@@ -331,7 +331,7 @@ func (s *DefaultService) QueueBuild(config *DesktopConfig, metadata *ScenarioMet
 		}
 	}
 
-	go s.Generate(buildID, config)
+	go s.generateOwned(buildID, config)
 
 	return buildStatus
 }
@@ -352,6 +352,7 @@ func cloneDesktopConfigForExecution(config *DesktopConfig) *DesktopConfig {
 		return nil
 	}
 	clone := *config
+	clone.desktopCustomizationDigest = ""
 	clone.Platforms = append([]string(nil), config.Platforms...)
 	clone.Features = cloneInterfaceMap(config.Features)
 	clone.Window = cloneInterfaceMap(config.Window)
@@ -419,8 +420,15 @@ func cloneInterfaceMap(values map[string]interface{}) map[string]interface{} {
 	return clone
 }
 
-// Generate generates a desktop application from a config.
+// Generate resolves scenario-owned defaults and signing state against an owned
+// copy of config, so generating for one scenario never mutates a caller's
+// shared configuration for another scenario.
 func (s *DefaultService) Generate(buildID string, config *DesktopConfig) {
+	s.generateOwned(buildID, cloneDesktopConfigForExecution(config))
+}
+
+// generateOwned runs generation with a config already owned by this attempt.
+func (s *DefaultService) generateOwned(buildID string, config *DesktopConfig) {
 	defer func() {
 		if r := recover(); r != nil {
 			s.updateBuildStatus(buildID, func(status *BuildStatus) {

@@ -7,6 +7,7 @@ import (
 	"scenario-to-desktop/cli/domains/deploytarget"
 	"scenario-to-desktop/cli/domains/docs"
 	"scenario-to-desktop/cli/domains/evidence"
+	"scenario-to-desktop/cli/domains/lifecycle"
 	"scenario-to-desktop/cli/domains/matrix"
 	"scenario-to-desktop/cli/domains/pipeline"
 	"scenario-to-desktop/cli/domains/preflight"
@@ -18,6 +19,7 @@ import (
 	"scenario-to-desktop/cli/domains/tasks"
 	"scenario-to-desktop/cli/domains/telemetry"
 	"scenario-to-desktop/cli/domains/validation"
+	"scenario-to-desktop/cli/domains/windowsprior"
 	"scenario-to-desktop/cli/internal/support"
 
 	"github.com/vrooli/cli-core/cliapp"
@@ -38,6 +40,8 @@ func SubcommandGroups(deps support.Dependencies) []cliapp.SubcommandGroup {
 		docs.Register(deps),
 		deploytarget.Register(deps),
 		evidence.Register(deps),
+		lifecycle.Register(deps),
+		windowsprior.Register(deps),
 		signing.Register(deps),
 		strategies.Register(deps),
 		state.Register(deps),

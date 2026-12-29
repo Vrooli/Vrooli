@@ -252,6 +252,36 @@ if (tracker.hasExitedUnexpectedly()) {
 
 **Testing Seams:** `IRuntimeHttpClient`, `IProcessSpawner`, `IRuntimeFileSystem`, `ITimer`
 
+#### Startup recovery and refusal invariants
+
+- Acquire the single-instance lock before emitting packaged-launch markers or
+  constructing startup UI. A refused duplicate quits without registering
+  listeners, overwriting the trace, or running shutdown side effects.
+- A startup failure owns one terminal transition. Cancellation, recovery
+  reports, and repeated dialog actions cannot race a second relaunch or
+  duplicate cleanup; the retry action adds `--disable-gpu` at most once.
+- Arm the renderer deadline before invoking the loader, and propagate the
+  failure directly to the startup owner. Do not call synchronous
+  `webContents.stop()` on the stalled navigation before recovery.
+- Emit bounded `[Desktop App] Startup checkpoint` lines with static stage/detail
+  names and elapsed milliseconds. They distinguish navigation load begin/return,
+  deadline armed/fired, failure handling, runtime/splash cleanup, and native
+  prompt shown before window release; never include paths or user data.
+- A failed startup that never became ready and has no live runtime or server
+  child exits through Electron `app.exit(0)` after the prompt resolves and
+  cleanup bookkeeping is logged; do not synchronously destroy a stalled hidden
+  Chromium window before terminal quit. Queue `app.relaunch()` first for retry.
+  Ready sessions and any live child keep the normal graceful `app.quit()` path.
+- In-window splash recovery stays interactive; its retry action uses the same
+  immediate failed-startup exit instead of blocking on hidden-window teardown.
+  Preserve runtime shutdown and telemetry/auth cleanup before terminal exit;
+  never quit before cleanup logs are emitted.
+- The splash manager removes only the IPC listeners it registered and attaches
+  its close owner before loading; creation failure destroys the window.
+- Recovery under an emulated GPU can stall Chromium's GPU teardown after the
+  splash closes. Treat that as an environment observation until reproduced on
+  native Windows; do not mask it by extending launch timeouts or forcing exit.
+
 ---
 
 ### splash/ - Splash Screen Management
@@ -272,7 +302,7 @@ await splash.close()
 
 Pass progress only when the operation can measure it. The default indicator shows activity. Startup phase messages come from `splash/types.ts`. The readiness checker and the main window own the actual transition to the app.
 
-**Testing Seams:** `IWindowFactory`, `IPathResolver`, `IHttpClient`, `ITimer`, `IClipboard`
+**Testing Seams:** `IWindowFactory`, `IPathResolver`, `IHttpClient`, `ITimer`, `IClipboard`, `IIpcMain`
 
 ---
 

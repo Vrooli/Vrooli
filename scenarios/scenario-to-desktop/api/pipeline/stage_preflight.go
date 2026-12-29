@@ -99,6 +99,13 @@ func (s *PreflightStage) Execute(ctx context.Context, input *StageInput) *StageR
 		return result
 	}
 
+	// Report license provenance before packaging. Public/signing/delivery
+	// paths require matched explicit terms; private unsigned previews remain
+	// possible with a truthful warning.
+	if failed := s.checkLicenseProvenance(input, result); failed {
+		return result
+	}
+
 	// FAIL-FAST: Check if scenario can run in bundled mode BEFORE doing expensive work.
 	if failed := s.checkBundleability(input, result); failed {
 		return result
@@ -191,6 +198,42 @@ func (s *PreflightStage) appendResourceEligibilityWarnings(input *StageInput, re
 		sort.Strings(facts)
 		result.Logs = append(result.Logs, fmt.Sprintf("Deferred resource target: %s for %s-%s (runtime facts: %s)", deferred.Resource, deferred.OS, deferred.Architecture, strings.Join(facts, ", ")))
 	}
+}
+
+// checkLicenseProvenance consults the analyzer's existing license owner. It
+// never selects or interprets license terms. Returns true when the stage must
+// stop because this flow requires matched publisher evidence.
+func (s *PreflightStage) checkLicenseProvenance(input *StageInput, result *StageResult) bool {
+	checker, ok := s.bundleabilityChecker.(LicenseProvenanceChecker)
+	if !ok {
+		return false
+	}
+	provenance, err := checker.LicenseProvenanceForScenario(input.Config.ScenarioName)
+	if err != nil {
+		if licenseTermsRequired(input.Config) {
+			failStage(result, s.timeProvider, errors.ErrScenarioAnalysisFailed(err, input.Config.ScenarioName))
+			return true
+		}
+		appendWarn(result, "Private unsigned preview license provenance unavailable: %v", err)
+		return false
+	}
+	if provenance.Matched() {
+		appendInfo(result, "License provenance matched: %s", expectedOrigin(provenance))
+		return false
+	}
+	if err := requireMatchedLicenseTerms(input.Config, provenance); err != nil {
+		failStage(result, s.timeProvider, err)
+		return true
+	}
+	appendWarn(result, "Private unsigned preview license provenance is %s: %s", provenance.Status, provenance.Reason)
+	return false
+}
+
+func expectedOrigin(provenance *generation.LicenseProvenance) string {
+	if provenance == nil || provenance.Notice == nil {
+		return "no notice"
+	}
+	return provenance.Notice.Origin
 }
 
 // checkBundleability checks if the scenario can run in bundled mode.

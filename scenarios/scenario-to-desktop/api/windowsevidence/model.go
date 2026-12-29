@@ -5,15 +5,19 @@ package windowsevidence
 import shared "github.com/vrooli/api-core/windowsevidence"
 
 const (
-	SchemaVersion    = shared.SchemaVersion
-	MarkerTimeBasis  = shared.MarkerTimeBasis
-	RecorderToolID   = shared.RecorderToolID
-	ImportAuthority  = shared.ImportAuthority
-	KindInstall      = shared.KindInstall
-	KindExpansion    = shared.KindExpansion
-	KindUpdate       = shared.KindUpdate
-	KindRestore      = shared.KindRestore
-	KindRemoval      = shared.KindRemoval
+	SchemaVersion              = shared.SchemaVersion
+	MarkerTimeBasis            = shared.MarkerTimeBasis
+	OwnedWindowCaptureMode     = shared.OwnedWindowCaptureMode
+	OwnedWindowMarkerTimeBasis = shared.OwnedWindowMarkerTimeBasis
+	HostKindDisposableLab      = shared.HostKindDisposableLab
+	HostKindOwnerLaptop        = shared.HostKindOwnerLaptop
+	RecorderToolID             = shared.RecorderToolID
+	ImportAuthority            = shared.ImportAuthority
+	KindInstall                = shared.KindInstall
+	KindExpansion              = shared.KindExpansion
+	KindUpdate                 = shared.KindUpdate
+	KindRestore                = shared.KindRestore
+	KindRemoval                = shared.KindRemoval
 )
 
 type Pack = shared.Pack
@@ -22,6 +26,7 @@ type OSInfo = shared.OSInfo
 type Producer = shared.Producer
 type Release = shared.Release
 type Recording = shared.Recording
+type Discontinuity = shared.Discontinuity
 type Phase = shared.Phase
 type Artifact = shared.Artifact
 

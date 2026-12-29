@@ -12,6 +12,10 @@ import (
 	"github.com/vrooli/vrooli/packages/delivery-ramp-go/desktopicon"
 )
 
+// desktopWindowsIcon is the multi-resolution Windows icon shared by the
+// electron-builder executable, installer/uninstaller and runtime window icon.
+const desktopWindowsIcon = "icon.ico"
+
 // iconTargets maps a desktop asset filename to its exact pixel size.
 var iconTargets = []struct {
 	Name string
@@ -47,11 +51,15 @@ func resolveScenarioIcon(vrooliRoot, scenario, outputDir, custom string) (image.
 	candidates := []string{
 		brandIcon,
 		filepath.Join(root, "ui", "public", "public", "icon-512.png"),
-		filepath.Join(assetsDir, "icon.png"),
-		filepath.Join(outputDir, "renderer", "manifest-icon-512.maskable.png"),
-		filepath.Join(outputDir, "renderer", "apple-icon-180.png"),
-		filepath.Join(root, "ui", "dist", "manifest-icon-512.maskable.png"),
 	}
+	if outputDir != "" {
+		candidates = append(candidates,
+			filepath.Join(assetsDir, "icon.png"),
+			filepath.Join(outputDir, "renderer", "manifest-icon-512.maskable.png"),
+			filepath.Join(outputDir, "renderer", "apple-icon-180.png"),
+		)
+	}
+	candidates = append(candidates, filepath.Join(root, "ui", "dist", "manifest-icon-512.maskable.png"))
 	if custom != "" {
 		candidates = []string{custom}
 	}
@@ -119,6 +127,10 @@ func (s *DefaultIconSyncer) SyncIcons(scenario, outputDir, custom string, logf f
 		}
 	}
 
+	if err := syncWindowsIcon(assetsDir, decoded); err != nil {
+		return err
+	}
+
 	if logf != nil {
 		logf("info", map[string]interface{}{
 			"msg":       "synced scenario icon into desktop assets",
@@ -126,6 +138,40 @@ func (s *DefaultIconSyncer) SyncIcons(scenario, outputDir, custom string, logf f
 			"source":    srcPath,
 			"assetsDir": assetsDir,
 		})
+	}
+	return nil
+}
+
+// syncWindowsIcon builds assets/icon.ico from the exact-size PNG siblings so
+// installer, shortcuts, executable, taskbar and uninstaller share one icon.
+func syncWindowsIcon(assetsDir string, fallback image.Image) error {
+	images := make(map[int]image.Image, len(desktopicon.WindowsICOSizes))
+	for _, size := range desktopicon.WindowsICOSizes {
+		var imageName string
+		for _, target := range iconTargets {
+			if target.Size == size {
+				imageName = target.Name
+				break
+			}
+		}
+		if imageName != "" {
+			if img, err := desktopicon.Read(filepath.Join(assetsDir, imageName), size); err == nil {
+				images[size] = img
+				continue
+			}
+		}
+		images[size] = scaleNearest(fallback, size, size)
+	}
+	data, err := desktopicon.EncodeICO(images)
+	if err != nil {
+		return fmt.Errorf("encode %s: %w", desktopWindowsIcon, err)
+	}
+	dst := filepath.Join(assetsDir, desktopWindowsIcon)
+	if current, err := os.ReadFile(dst); err == nil && bytes.Equal(current, data) {
+		return nil
+	}
+	if err := os.WriteFile(dst, data, 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", desktopWindowsIcon, err)
 	}
 	return nil
 }

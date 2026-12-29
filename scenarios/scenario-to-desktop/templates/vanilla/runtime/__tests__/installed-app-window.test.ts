@@ -65,6 +65,9 @@ describe("installed desktop applications", () => {
             expect(res.status).toBe(200);
         }
         const [first, second] = requests;
+        expect(first).toBeDefined();
+        expect(second).toBeDefined();
+        if (!first || !second) throw new Error("forwarded requests missing");
         expect(await first.text()).toBe("example data");
         expect(first.url).toBe("http://127.0.0.1:18765" + endpoint);
         expect(first.redirect).toBe("manual");
@@ -74,7 +77,14 @@ describe("installed desktop applications", () => {
             expect(first.headers.get(name)).toBeNull();
         }
         const marker = "X-Vrooli-Desktop-Renderer";
-        const [stamp, nonce, signature] = first.headers.get(marker)!.split(".");
+        const proof = first.headers.get(marker);
+        expect(proof).not.toBeNull();
+        if (proof === null) throw new Error("renderer proof header missing");
+        const [stamp, nonce, signature] = proof.split(".");
+        expect(stamp).toBeDefined();
+        expect(nonce).toBeDefined();
+        expect(signature).toBeDefined();
+        if (!stamp || !nonce || !signature) throw new Error("renderer proof header malformed");
         expect(second.headers.get(marker)).not.toBe(first.headers.get(marker));
         const scoped = createHmac("sha256", key).update(["installed-app", app, active.instance].join("\n")).digest();
         expect(signature).toBe(createHmac("sha256", scoped).update(
@@ -88,20 +98,29 @@ describe("installed desktop applications", () => {
         await apps.open({ request }, app);
         expect(request).toHaveBeenNthCalledWith(1, "/apps/window", { method: "POST", body: { app } });
         expect(desktop.configure).toHaveBeenCalledOnce();
-        const options = desktop.configure.mock.calls[0][0];
+        const configureCall = desktop.configure.mock.calls[0];
+        expect(configureCall).toBeDefined();
+        if (!configureCall) throw new Error("window configuration missing");
+        const [options] = configureCall;
         expect(options.webPreferences).toMatchObject({
             sandbox: true, nodeIntegration: false, contextIsolation: true, webviewTag: false, devTools: false,
         });
         expect(options.webPreferences.preload).toBeUndefined();
         expect(desktop.loadURL).toHaveBeenCalledWith(SECURE_DESKTOP_URL);
         expect(desktop.focus).toHaveBeenCalledOnce();
-        const check = desktop.partition.webRequest.onBeforeRequest.mock.calls[0][0];
+        const requestCall = desktop.partition.webRequest.onBeforeRequest.mock.calls[0];
+        expect(requestCall).toBeDefined();
+        if (!requestCall) throw new Error("request guard missing");
+        const [check] = requestCall;
         for (const url of ["https://outside.invalid/", "file:///private", "http://127.0.0.1:18765/", "vrooli-desktop://other/"]) {
             const cb = vi.fn();
             check({ url }, cb);
             expect(cb).toHaveBeenCalledWith({ cancel: true });
         }
-        desktop.instances[0].emit("closed");
+        const [instance] = desktop.instances;
+        expect(instance).toBeDefined();
+        if (!instance) throw new Error("application window missing");
+        instance.emit("closed");
         expect(request).toHaveBeenLastCalledWith("/apps/stop", {
             method: "POST", body: { app, instance: active.instance },
         });

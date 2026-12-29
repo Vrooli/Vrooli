@@ -1,0 +1,95 @@
+{
+  "schema_version": "windows-lifecycle-case/v1",
+  "host_kind": "owner_laptop",
+  "scenario": "hello-desktop",
+  "run_id": "owner-current-user-install-1",
+  "synthetic_profile": "synthetic-owner-laptop-current-user",
+  "target": "windows-x64",
+  "release_id": "hello-desktop-1.1.0",
+  "release_version": "1.1.0",
+  "prior_version": "1.0.0",
+  "subject": "owner-laptop-1",
+  "prerequisites": [
+    "isolated_synthetic_data",
+    "owner_capture",
+    "owner_install",
+    "owner_license",
+    "owner_removal",
+    "rollback_identity"
+  ],
+  "installer": {
+    "path": "C:\\Transfer\\hello-desktop-1.1.0-setup.exe",
+    "sha256": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "bytes": 73400320
+  },
+  "rollback_image": {
+    "path": "C:\\VrooliBackups\\hello-desktop-1.0.0-rollback.img",
+    "sha256": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "bytes": 52428800
+  },
+  "lab_root": "C:\\Users\\owner\\AppData\\Local\\VrooliEvidence\\owner-current-user-install-1",
+  "data_root": "C:\\Users\\owner\\AppData\\Local\\VrooliEvidence\\owner-current-user-install-1\\data",
+  "personal_install_paths": [
+    "C:\\VrooliSentinels\\personal-exclusion-sentinel"
+  ],
+  "association_probes": [
+    "HKCU\\Software\\Classes\\.hellodesktop"
+  ],
+  "existing_machine": {
+    "scope": "vrooli_owned_only",
+    "source_app": {
+      "path": "C:\\Program Files\\HelloDesktop\\HelloDesktop.exe",
+      "sha256": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "bytes": 4194304
+    },
+    "prior_installer_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+    "recoverable_baseline": {
+      "path": "C:\\VrooliBackups\\hello-desktop-1.0.0-profile-baseline.zip",
+      "sha256": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+      "bytes": 10485760
+    },
+    "owned_targets": [
+      "C:\\Program Files\\HelloDesktop",
+      "C:\\Users\\owner\\AppData\\Local\\Programs\\HelloDesktop"
+    ],
+    "owned_window_targets": [
+      {
+        "path": "C:\\Transfer\\hello-desktop-1.1.0-setup.exe",
+        "sha256": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 73400320
+      },
+      {
+        "path": "C:\\Users\\owner\\AppData\\Local\\Programs\\HelloDesktop\\HelloDesktop.exe",
+        "sha256": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+        "bytes": 44040192
+      }
+    ],
+    "app_profile_paths": [
+      "C:\\Users\\owner\\AppData\\Local\\Vrooli\\hello-profile"
+    ],
+    "profile_paths": [
+      "C:\\Users\\owner\\AppData\\Local\\VrooliSentinels\\profile-protected"
+    ],
+    "preserved_paths": [
+      "C:\\Users\\owner\\AppData\\Local\\VrooliSentinels\\outside-protected.dat"
+    ],
+    "preserved_registration_probes": [
+      "HKLM\\Software\\Vendor\\Unrelated"
+    ],
+    "owned_registration_probes": [
+      "HKLM\\Software\\HelloDesktop",
+      "HKLM\\Software\\Classes\\.hellodesktop"
+    ],
+    "prior_all_users_install": true
+  },
+  "actions": [
+    {
+      "kind": "install",
+      "witnesses": [
+        "installer=C:\\Transfer\\hello-desktop-1.1.0-setup.exe",
+        "application_executable=C:\\Users\\owner\\AppData\\Local\\Programs\\HelloDesktop\\HelloDesktop.exe",
+        "saved_work=C:\\Users\\owner\\AppData\\Local\\Vrooli\\hello-profile\\first-work.json"
+      ]
+    }
+  ]
+}

@@ -74,13 +74,61 @@
             "method": "Run"
           },
           "flags": [
-            {"name": "strategy", "description": "Registered packaging strategy override", "bind": {"field": "strategy_id"}},
-            {"name": "shared-runtime-readiness", "description": "Enable dependency-aware parallel runtime startup", "bool": true, "bind": {"field": "shared_runtime_readiness"}},
-            {"name": "secure-custom-scheme-ui", "description": "Enable the secure custom-scheme UI path", "bool": true, "bind": {"field": "secure_custom_scheme_ui"}},
-            {"name": "v8-snapshot-code-cache", "description": "Enable the V8 snapshot and code-cache path", "bool": true, "bind": {"field": "v8_snapshot_code_cache"}},
-            {"name": "electron-fuses", "description": "Enable Electron fuse hardening", "bool": true, "bind": {"field": "electron_fuses"}},
-            {"name": "skip-smoke-test", "description": "Skip the pipeline smoke-test stage", "bool": true, "bind": {"field": "skip_smoke_test"}},
-            {"name": "sign", "description": "Use the approved desktop signing configuration", "bool": true, "bind": {"field": "sign"}},
+            {
+              "name": "strategy",
+              "description": "Registered packaging strategy override",
+              "bind": {
+                "field": "strategy_id"
+              }
+            },
+            {
+              "name": "shared-runtime-readiness",
+              "description": "Enable dependency-aware parallel runtime startup",
+              "bool": true,
+              "bind": {
+                "field": "shared_runtime_readiness"
+              }
+            },
+            {
+              "name": "secure-custom-scheme-ui",
+              "description": "Enable the secure custom-scheme UI path",
+              "bool": true,
+              "bind": {
+                "field": "secure_custom_scheme_ui"
+              }
+            },
+            {
+              "name": "v8-snapshot-code-cache",
+              "description": "Enable the V8 snapshot and code-cache path",
+              "bool": true,
+              "bind": {
+                "field": "v8_snapshot_code_cache"
+              }
+            },
+            {
+              "name": "electron-fuses",
+              "description": "Enable Electron fuse hardening",
+              "bool": true,
+              "bind": {
+                "field": "electron_fuses"
+              }
+            },
+            {
+              "name": "skip-smoke-test",
+              "description": "Skip the pipeline smoke-test stage",
+              "bool": true,
+              "bind": {
+                "field": "skip_smoke_test"
+              }
+            },
+            {
+              "name": "sign",
+              "description": "Use the approved desktop signing configuration",
+              "bool": true,
+              "bind": {
+                "field": "sign"
+              }
+            },
             {
               "name": "journey",
               "description": "Provider/platform journey capability or catalog journey id",
@@ -102,12 +150,45 @@
         {
           "name": "wait",
           "description": "Wait for a pipeline to reach a terminal state",
-          "binding": {"kind": "connect-rpc", "service": "PipelineService", "method": "Wait"},
-          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
-          "architecture": {"primitive": "proto_list"},
-          "positionals": [{"name": "pipeline-id", "required": true, "description": "Pipeline ID"}],
-          "flags": [{"name": "timeout", "default": "3600", "description": "Maximum wait in seconds", "bind_waiver": "The CLI uses timeout to control its durable wait call; it is consumed by the wait primitive rather than projected by manifest binding.", "local_only": true}],
-          "semantics": {"kind": "query", "blocks": {"replaces": ["scenario-to-desktop pipeline status"]}}
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "PipelineService",
+            "method": "Wait"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "positionals": [
+            {
+              "name": "pipeline-id",
+              "required": true,
+              "description": "Pipeline ID"
+            }
+          ],
+          "flags": [
+            {
+              "name": "timeout",
+              "default": "3600",
+              "description": "Maximum wait in seconds",
+              "bind_waiver": "The CLI uses timeout to control its durable wait call; it is consumed by the wait primitive rather than projected by manifest binding.",
+              "local_only": true
+            }
+          ],
+          "semantics": {
+            "kind": "query",
+            "blocks": {
+              "replaces": [
+                "scenario-to-desktop pipeline status"
+              ]
+            }
+          }
         },
         {
           "name": "status",
@@ -141,11 +222,47 @@
         {
           "name": "logs",
           "description": "Show bounded redacted retained stage failure diagnostics without rerunning",
-          "binding": {"kind": "connect-rpc", "service": "PipelineService", "method": "Get"},
-          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
-          "architecture": {"primitive": "proto_list"},
-          "positionals": [{"name": "pipeline-id", "required": true, "description": "Pipeline ID", "bind": {"field": "pipeline_id"}}],
-          "flags": [{"name": "stage", "values": ["bundle", "preflight", "generate", "build", "smoketest", "deploy"], "description": "Restrict diagnostics to one stage", "bind_waiver": "The CLI filters the retained PipelineStatus response locally by stage.", "local_only": true}]
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "PipelineService",
+            "method": "Get"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "positionals": [
+            {
+              "name": "pipeline-id",
+              "required": true,
+              "description": "Pipeline ID",
+              "bind": {
+                "field": "pipeline_id"
+              }
+            }
+          ],
+          "flags": [
+            {
+              "name": "stage",
+              "values": [
+                "bundle",
+                "preflight",
+                "generate",
+                "build",
+                "smoketest",
+                "deploy"
+              ],
+              "description": "Restrict diagnostics to one stage",
+              "bind_waiver": "The CLI filters the retained PipelineStatus response locally by stage.",
+              "local_only": true
+            }
+          ]
         },
         {
           "name": "resume",
@@ -186,7 +303,7 @@
           }
         },
         {
-      "name": "list",
+          "name": "list",
           "description": "List pipelines",
           "binding": {
             "kind": "connect-rpc",
@@ -200,15 +317,30 @@
               "network:internal"
             ]
           },
-      "architecture": {
-        "primitive": "proto_list"
-      },
-      "flags": [
-            {"name": "scenario", "description": "Filter by scenario name", "bind_waiver": "The list primitive converts this filter into the request's scenario_name field.", "local_only": true},
-        {"name": "status", "description": "Filter by status"},
-        {"name": "since", "description": "Only pipelines started at or after RFC3339 time"},
-        {"name": "limit", "default": "100", "description": "Maximum rows"}
-      ]
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "flags": [
+            {
+              "name": "scenario",
+              "description": "Filter by scenario name",
+              "bind_waiver": "The list primitive converts this filter into the request's scenario_name field.",
+              "local_only": true
+            },
+            {
+              "name": "status",
+              "description": "Filter by status"
+            },
+            {
+              "name": "since",
+              "description": "Only pipelines started at or after RFC3339 time"
+            },
+            {
+              "name": "limit",
+              "default": "100",
+              "description": "Maximum rows"
+            }
+          ]
         },
         {
           "name": "active",
@@ -330,27 +462,155 @@
       "name": "matrix",
       "description": "Create and inspect desktop validation matrices",
       "commands": [
-        {"name":"create","description":"Create a validation matrix","binding":{"kind":"local"},"governance":{"effect":"write","run_eligible":true,"permissions":["network:internal","filesystem:write"]}},
-        {"name":"start","description":"Start a validation matrix","binding":{"kind":"local"},"governance":{"effect":"write","run_eligible":true,"permissions":["network:internal","filesystem:write"]}},
-        {"name":"wait","description":"Wait for a validation matrix","binding":{"kind":"local"},"governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]}, "semantics": {"kind": "query", "blocks": {"replaces": ["scenario-to-desktop matrix show"]}}},
-        {"name":"show","description":"Show a validation matrix","binding":{"kind":"local"},"governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]}},
-        {"name":"list","description":"List validation matrices","binding":{"kind":"local"},"governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]}},
-        {"name":"compare","description":"Compare two validation matrices","binding":{"kind":"local"},"governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]}}
+        {
+          "name": "create",
+          "description": "Create a validation matrix",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "start",
+          "description": "Start a validation matrix",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "wait",
+          "description": "Wait for a validation matrix",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "semantics": {
+            "kind": "query",
+            "blocks": {
+              "replaces": [
+                "scenario-to-desktop matrix show"
+              ]
+            }
+          }
+        },
+        {
+          "name": "show",
+          "description": "Show a validation matrix",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "list",
+          "description": "List validation matrices",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "compare",
+          "description": "Compare two validation matrices",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
       ]
     },
     {
       "name": "targets",
       "description": "Inspect desktop validation targets",
       "commands": [
-        {"name":"list","description":"List validation targets","binding":{"kind":"local"},"governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]}}
+        {
+          "name": "list",
+          "description": "List validation targets",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
       ]
     },
     {
       "name": "validation",
       "description": "Run desktop validation matrices",
       "commands": [
-        {"name":"run","description":"Run a JSON-selected validation matrix to completion","binding":{"kind":"local"},"governance":{"effect":"write","run_eligible":true,"permissions":["network:internal","filesystem:write"]}},
-        {"name":"status","description":"Read one validation run","binding":{"kind":"local"},"governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]}}
+        {
+          "name": "run",
+          "description": "Run a JSON-selected validation matrix to completion",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "status",
+          "description": "Read one validation run",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
       ]
     },
     {
@@ -684,18 +944,13 @@
           ],
           "flags": [
             {
-      "name": "file",
-      "required": true,
-      "description": "Telemetry JSONL file",
-      "local_only": true
-            },
-            {
-              "name": "source",
-              "default": "cli",
-              "description": "Telemetry source"
+              "name": "pipeline",
+              "description": "Filter by pipeline ID",
+              "bind": {
+                "field": "pipeline_id"
+              }
             }
-          ],
-          "flags": [{"name": "pipeline", "description": "Filter by pipeline ID", "bind": {"field": "pipeline_id"}}]
+          ]
         },
         {
           "name": "summary",
@@ -880,6 +1135,145 @@
       ]
     },
     {
+      "name": "lifecycle",
+      "description": "Validate attended synthetic Windows lifecycle evidence for a disposable lab or owner laptop existing-machine case",
+      "commands": [
+        {
+          "name": "qualify-windows",
+          "description": "Validate attended guest case, host kind, subject and recorded evidence; never executes an installer or lifecycle action",
+          "needs_api": false,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "flags": [
+            {
+              "name": "installer",
+              "required": true,
+              "description": "Approved Windows installer.exe drive path with forward slashes",
+              "local_only": true
+            },
+            {
+              "name": "installer-digest",
+              "required": true,
+              "description": "Reviewed sha256:<64 lowercase hex> installer digest",
+              "local_only": true
+            },
+            {
+              "name": "scenario",
+              "required": true,
+              "description": "Lowercase scenario id",
+              "local_only": true
+            },
+            {
+              "name": "run-id",
+              "required": true,
+              "description": "Lowercase lifecycle run id",
+              "local_only": true
+            },
+            {
+              "name": "synthetic-profile",
+              "required": true,
+              "description": "Lowercase synthetic profile id",
+              "local_only": true
+            },
+            {
+              "name": "lifecycle-output",
+              "required": true,
+              "description": "New worker-owned lifecycle qualification tar.gz path",
+              "local_only": true
+            },
+            {
+              "name": "guest-case",
+              "description": "Immutable approved guest case JSON path (or VROOLI_GUEST_CASE)",
+              "local_only": true
+            },
+            {
+              "name": "guest-case-digest",
+              "description": "sha256 digest of exact guest case bytes (or VROOLI_GUEST_CASE_DIGEST)",
+              "local_only": true
+            },
+            {
+              "name": "guest-evidence",
+              "description": "Completed attended guest evidence state directory (or VROOLI_GUEST_EVIDENCE)",
+              "local_only": true
+            },
+            {
+              "name": "guest-subject",
+              "description": "Explicit approved guest subject id (or VROOLI_GUEST_SUBJECT)",
+              "local_only": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "windows-prior",
+      "description": "Read-only preflight for an older Windows installation before attended separate OS uninstall and reinstall",
+      "commands": [
+        {
+          "name": "check",
+          "description": "Verify the full prior installed tree, uninstaller, installer and registered identity against an independently approved inventory; never mutates or executes anything",
+          "needs_api": false,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "flags": [
+            {
+              "name": "inventory",
+              "required": true,
+              "description": "Approved prior inventory JSON path (exact .6 schema)",
+              "local_only": true
+            },
+            {
+              "name": "inventory-digest",
+              "required": true,
+              "description": "Independently approved sha256:<64 lowercase hex> digest of the exact inventory file bytes",
+              "local_only": true
+            },
+            {
+              "name": "installer",
+              "required": true,
+              "description": "Available prior installer .exe drive path",
+              "local_only": true
+            },
+            {
+              "name": "installer-digest",
+              "required": true,
+              "description": "Approved sha256:<64 lowercase hex> digest of the prior installer",
+              "local_only": true
+            },
+            {
+              "name": "root",
+              "required": true,
+              "description": "Exact approved prior installation root drive path",
+              "local_only": true
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "evidence",
       "description": "Inspect durable desktop validation evidence",
       "commands": [
@@ -948,11 +1342,45 @@
         {
           "name": "show",
           "description": "Export or inspect one evidence capture",
-          "binding": {"kind": "connect-rpc", "service": "EvidenceService", "method": "GetEvidenceCapture"},
-          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
-          "architecture": {"primitive": "proto_list"},
-          "positionals": [{"name": "scenario", "required": true, "bind": {"field": "scenario_name"}}, {"name": "capture-id", "required": true, "bind": {"field": "capture_id"}, "bind_waiver": "The operator-facing capture-id spelling is retained while binding to the proto capture_id field."}],
-          "flags": [{"name": "output", "description": "Write capture bytes to this file", "local_only": true}]
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "EvidenceService",
+            "method": "GetEvidenceCapture"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "positionals": [
+            {
+              "name": "scenario",
+              "required": true,
+              "bind": {
+                "field": "scenario_name"
+              }
+            },
+            {
+              "name": "capture-id",
+              "required": true,
+              "bind": {
+                "field": "capture_id"
+              },
+              "bind_waiver": "The operator-facing capture-id spelling is retained while binding to the proto capture_id field."
+            }
+          ],
+          "flags": [
+            {
+              "name": "output",
+              "description": "Write capture bytes to this file",
+              "local_only": true
+            }
+          ]
         },
         {
           "name": "journey",
@@ -993,11 +1421,41 @@
         {
           "name": "manifest",
           "description": "Retrieve an evidence manifest without exposing its host path",
-          "binding": {"kind": "local"},
-          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal", "filesystem:write"]},
-          "architecture": {"primitive": "proto_mutation"},
-          "positionals": [{"name": "scenario", "required": true, "description": "Scenario name"}],
-          "flags": [{"name": "pipeline", "description": "Pipeline ID"}, {"name": "run", "description": "Smoke-test run ID"}, {"name": "output", "description": "Write manifest JSON to this file"}]
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "positionals": [
+            {
+              "name": "scenario",
+              "required": true,
+              "description": "Scenario name"
+            }
+          ],
+          "flags": [
+            {
+              "name": "pipeline",
+              "description": "Pipeline ID"
+            },
+            {
+              "name": "run",
+              "description": "Smoke-test run ID"
+            },
+            {
+              "name": "output",
+              "description": "Write manifest JSON to this file"
+            }
+          ]
         },
         {
           "name": "export",
@@ -1057,12 +1515,16 @@
             {
               "name": "scenario",
               "required": true,
-              "bind": {"field": "scenario_name"}
+              "bind": {
+                "field": "scenario_name"
+              }
             },
             {
               "name": "capture-id",
               "required": true,
-              "bind": {"field": "capture_id"},
+              "bind": {
+                "field": "capture_id"
+              },
               "bind_waiver": "The operator-facing capture-id spelling is retained while binding to the proto capture_id field."
             }
           ],
@@ -1109,11 +1571,16 @@
         {
           "name": "windows-import",
           "description": "Verify and import a private Windows lifecycle evidence zip",
-          "binding": {"kind": "local"},
+          "binding": {
+            "kind": "local"
+          },
           "governance": {
             "effect": "write",
             "run_eligible": false,
-            "permissions": ["network:internal", "filesystem:read"]
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
           },
           "architecture": {
             "exception": {
@@ -1121,26 +1588,139 @@
               "reason": "Multipart zip upload through the local controller REST route is the documented upload exception; the API verifies hashes/media and stores private capture records only."
             }
           },
-          "positionals": [{"name": "scenario", "required": true, "description": "Scenario name"}],
-          "flags": [{"name": "pack", "required": true, "description": "Path to the portable Windows evidence zip", "local_only": true}]
+          "positionals": [
+            {
+              "name": "scenario",
+              "required": true,
+              "description": "Scenario name"
+            }
+          ],
+          "flags": [
+            {
+              "name": "pack",
+              "required": true,
+              "description": "Path to the portable Windows evidence zip",
+              "local_only": true
+            }
+          ]
         },
         {
           "name": "qualify-windows",
           "description": "Verify an existing private Windows lifecycle evidence pack and write a bounded qualification bundle",
           "needs_api": false,
-          "binding": {"kind": "local"},
+          "binding": {
+            "kind": "local"
+          },
           "governance": {
             "effect": "write",
             "run_eligible": true,
-            "permissions": ["filesystem:read", "filesystem:write"]
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
           },
-          "architecture": {"primitive": "action"},
+          "architecture": {
+            "primitive": "action"
+          },
           "flags": [
-            {"name": "pack", "required": true, "description": "Windows drive path to the already recorded private evidence zip", "local_only": true},
-            {"name": "pack-digest", "required": true, "description": "Reviewed sha256:<64 lowercase hex> zip digest", "local_only": true},
-            {"name": "scenario", "required": true, "description": "Lowercase scenario id recorded in the pack", "local_only": true},
-            {"name": "run-id", "required": true, "description": "Lowercase pack run id", "local_only": true},
-            {"name": "qualification-output", "required": true, "description": "New worker-owned tar.gz qualification output path", "local_only": true}
+            {
+              "name": "pack",
+              "required": true,
+              "description": "Windows drive path to the already recorded private evidence zip",
+              "local_only": true
+            },
+            {
+              "name": "pack-digest",
+              "required": true,
+              "description": "Reviewed sha256:<64 lowercase hex> zip digest",
+              "local_only": true
+            },
+            {
+              "name": "scenario",
+              "required": true,
+              "description": "Lowercase scenario id recorded in the pack",
+              "local_only": true
+            },
+            {
+              "name": "run-id",
+              "required": true,
+              "description": "Lowercase pack run id",
+              "local_only": true
+            },
+            {
+              "name": "qualification-output",
+              "required": true,
+              "description": "New worker-owned tar.gz qualification output path",
+              "local_only": true
+            }
+          ]
+        },
+        {
+          "name": "windows-guest",
+          "description": "Orchestrate approved private Windows lifecycle recordings on a disposable lab or approved owner laptop scope with per-action consent and reboot-safe receipts",
+          "needs_api": false,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "flags": [
+            {
+              "name": "case",
+              "required": true,
+              "description": "Approved Windows lifecycle case JSON",
+              "local_only": true
+            },
+            {
+              "name": "state-dir",
+              "required": true,
+              "description": "Durable state directory under the approved data_root",
+              "local_only": true
+            },
+            {
+              "name": "recorder",
+              "description": "Path to Record-WindowsLifecycle.ps1",
+              "local_only": true
+            },
+            {
+              "name": "ffmpeg",
+              "description": "Explicit ffmpeg.exe path",
+              "local_only": true
+            },
+            {
+              "name": "ffprobe",
+              "description": "Explicit ffprobe.exe path",
+              "local_only": true
+            },
+            {
+              "name": "owned-window-only",
+              "description": "Capture only verified Vrooli application windows; required for owner_laptop cases",
+              "local_only": true
+            },
+            {
+              "name": "window-identity",
+              "description": "Strict owned-window-targets/v1 JSON derived from approved case identities",
+              "local_only": true
+            },
+            {
+              "name": "resume",
+              "description": "Resume an in-progress approved case after reboot",
+              "local_only": true
+            },
+            {
+              "name": "verify-only",
+              "description": "Validate case, durable state, receipts and manifest without recording",
+              "local_only": true
+            }
           ]
         },
         {
@@ -1482,7 +2062,11 @@
             {
               "name": "platform",
               "required": true,
-              "values": ["linux", "win", "mac"],
+              "values": [
+                "linux",
+                "win",
+                "mac"
+              ],
               "description": "Target platform"
             },
             {
@@ -1490,15 +2074,36 @@
               "description": "Optional app package.json whose explicit build target is checked (maximum 1 MiB)"
             }
           ],
-          "binding": {"kind": "local"},
-          "governance": {"effect": "read", "run_eligible": true, "permissions": ["filesystem:read"]},
-          "architecture": {"primitive": "action"}
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
         },
         {
           "name": "validate-artifact",
-          "binding": {"kind": "local"},
-          "governance": {"effect": "write", "run_eligible": true, "permissions": ["filesystem:read", "filesystem:write"]},
-          "architecture": {"primitive": "action"}
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
         }
       ]
     },
@@ -1737,16 +2342,16 @@
           ],
           "flags": [
             {
-      "name": "scenario",
-      "required": true,
-      "description": "Remote deployment scenario",
-      "local_only": true
+              "name": "scenario",
+              "required": true,
+              "description": "Remote deployment scenario",
+              "local_only": true
             },
             {
-      "name": "profile",
-      "required": true,
-      "description": "Remote deployment profile",
-      "local_only": true
+              "name": "profile",
+              "required": true,
+              "description": "Remote deployment profile",
+              "local_only": true
             },
             {
               "name": "label",

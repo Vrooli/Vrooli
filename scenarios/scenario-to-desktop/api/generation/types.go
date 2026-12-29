@@ -12,16 +12,20 @@ type DesktopConfig struct {
 	// Application identity
 	AppName        string `json:"app_name" validate:"required"`
 	AppDisplayName string `json:"app_display_name" validate:"required"`
-	AppDescription string `json:"app_description" validate:"required"`
-	Version        string `json:"version" validate:"required"`
-	Author         string `json:"author" validate:"required"`
-	AuthorEmail    string `json:"author_email"`
-	Icon           string `json:"icon,omitempty"`
-	Homepage       string `json:"homepage"`
-	License        string `json:"license"`
-	LicenseText    string `json:"license_text,omitempty"`
-	AppID          string `json:"app_id" validate:"required"`
-	AppURL         string `json:"app_url"`
+	// CustomerDisplayName is optional customer-facing branding. It never
+	// replaces AppDisplayName, the stable internal product identity.
+	CustomerDisplayName string             `json:"customer_display_name,omitempty"`
+	AppDescription      string             `json:"app_description" validate:"required"`
+	Version             string             `json:"version" validate:"required"`
+	Author              string             `json:"author" validate:"required"`
+	AuthorEmail         string             `json:"author_email"`
+	Icon                string             `json:"icon,omitempty"`
+	Homepage            string             `json:"homepage"`
+	License             string             `json:"license"`
+	LicenseText         string             `json:"license_text,omitempty"`
+	LicenseProvenance   *LicenseProvenance `json:"license_provenance,omitempty"`
+	AppID               string             `json:"app_id" validate:"required"`
+	AppURL              string             `json:"app_url"`
 
 	// Server configuration
 	ServerType          string `json:"server_type" validate:"required,oneof=node static external executable"`
@@ -167,20 +171,21 @@ type PortConfig struct {
 
 // ScenarioMetadata contains extracted information about a scenario.
 type ScenarioMetadata struct {
-	Name            string
-	DisplayName     string
-	Description     string
-	Version         string
-	Author          string
-	License         string
-	AppID           string
-	HasUI           bool
-	UIDistPath      string
-	ScenarioPath    string
-	Category        string
-	Tags            []string
-	ServiceJSONPath string
-	PackageJSONPath string
+	Name              string
+	DisplayName       string
+	Description       string
+	Version           string
+	Author            string
+	License           string
+	LicenseProvenance *LicenseProvenance `json:"license_provenance,omitempty"`
+	AppID             string
+	HasUI             bool
+	UIDistPath        string
+	ScenarioPath      string
+	Category          string
+	Tags              []string
+	ServiceJSONPath   string
+	PackageJSONPath   string
 
 	// Ports maps port keys to their configuration.
 	// Key is the port name (e.g., "api", "ui", "websocket").
@@ -190,6 +195,9 @@ type ScenarioMetadata struct {
 	// RequiredResources lists external resources the scenario requires (e.g., "postgres", "redis").
 	// Used to determine if the scenario can run in bundled mode.
 	RequiredResources []string
+
+	serviceLicense   string
+	uiPackageLicense string
 }
 
 // BuildStatus represents the status of a desktop build.

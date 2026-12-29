@@ -77,11 +77,30 @@ describe("miscellaneous generated API clients", () => {
         installer_sidebar: false,
       },
     };
+    const resolvedPreview = {
+      ...preview,
+      license: "TEST",
+      license_provenance: {
+        status: "matched",
+        declarations: [{ source: ".vrooli/service.json#service.license", value: "TEST" }],
+        notice: { origin: "scenarios/demo/LICENSE", sha256: "sha256:abc", bytes: 42 },
+      },
+      default_styling: { splashBackgroundStart: "#17162f" },
+      styling_overrides: { splashBackgroundStart: "#17162f" },
+      artwork: {
+        splash: true,
+        installer_header: false,
+        installer_sidebar: false,
+        splash_source: "scenario",
+        installer_header_source: "shared",
+        installer_sidebar_source: "unavailable",
+      },
+    };
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => preview,
+        json: async () => resolvedPreview,
       })
       .mockResolvedValueOnce({
         ok: false,
@@ -90,14 +109,24 @@ describe("miscellaneous generated API clients", () => {
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({ ...preview, styling: "broken" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          ...preview,
+          license_provenance: { status: "invented" },
+        }),
       });
     vi.stubGlobal("fetch", fetchMock);
     try {
-      await expect(fetchDesktopPreview("demo")).resolves.toEqual(preview);
+      await expect(fetchDesktopPreview("demo")).resolves.toEqual(resolvedPreview);
       await expect(fetchDesktopPreview("missing")).rejects.toThrow(
         "scenario not found",
       );
       await expect(fetchDesktopPreview("broken")).rejects.toThrow(
+        "Invalid desktop appearance preview response",
+      );
+      await expect(fetchDesktopPreview("bad-provenance")).rejects.toThrow(
         "Invalid desktop appearance preview response",
       );
     } finally {

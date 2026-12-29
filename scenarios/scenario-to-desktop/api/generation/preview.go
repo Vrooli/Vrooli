@@ -13,18 +13,26 @@ import (
 )
 
 type desktopPreviewArtwork struct {
-	Splash           bool `json:"splash"`
-	InstallerHeader  bool `json:"installer_header"`
-	InstallerSidebar bool `json:"installer_sidebar"`
+	Splash                 bool   `json:"splash"`
+	InstallerHeader        bool   `json:"installer_header"`
+	InstallerSidebar       bool   `json:"installer_sidebar"`
+	SplashSource           string `json:"splash_source"`
+	InstallerHeaderSource  string `json:"installer_header_source"`
+	InstallerSidebarSource string `json:"installer_sidebar_source"`
 }
 
 type desktopPreviewResponse struct {
-	Scenario      string                `json:"scenario"`
-	DisplayName   string                `json:"display_name"`
-	Styling       map[string]string     `json:"styling"`
-	StylingSource string                `json:"styling_source"`
-	Customized    bool                  `json:"customized"`
-	Artwork       desktopPreviewArtwork `json:"artwork"`
+	Scenario            string                `json:"scenario"`
+	DisplayName         string                `json:"display_name"`
+	CustomerDisplayName string                `json:"customer_display_name,omitempty"`
+	License             string                `json:"license,omitempty"`
+	LicenseProvenance   *LicenseProvenance    `json:"license_provenance,omitempty"`
+	Styling             map[string]string     `json:"styling"`
+	DefaultStyling      map[string]string     `json:"default_styling"`
+	StylingOverrides    map[string]string     `json:"styling_overrides"`
+	StylingSource       string                `json:"styling_source"`
+	Customized          bool                  `json:"customized"`
+	Artwork             desktopPreviewArtwork `json:"artwork"`
 }
 
 type desktopPreviewHandler struct {
@@ -71,15 +79,28 @@ func (h *desktopPreviewHandler) getPreview(w http.ResponseWriter, r *http.Reques
 	if displayName == "" {
 		displayName = scenario
 	}
+	defaultInstaller := previewDefaultInstallerArtwork(h.root, scenario, presentation.Styling)
+	splashSource := "shared"
+	if presentation.Artwork[splashPNG] != nil {
+		splashSource = "scenario"
+	}
 	response := desktopPreviewResponse{
-		Scenario:      scenario,
-		DisplayName:   displayName,
-		Styling:       presentation.Styling,
-		StylingSource: presentation.StylingSource,
+		Scenario:            scenario,
+		DisplayName:         displayName,
+		CustomerDisplayName: presentation.DisplayName,
+		License:             metadata.License,
+		LicenseProvenance:   metadata.LicenseProvenance,
+		Styling:             presentation.Styling,
+		DefaultStyling:      copyDesktopStyling(defaultDesktopStyling),
+		StylingOverrides:    copyDesktopStyling(presentation.Overrides),
+		StylingSource:       presentation.StylingSource,
 		Artwork: desktopPreviewArtwork{
-			Splash:           presentation.Artwork[splashPNG] != nil,
-			InstallerHeader:  presentation.Artwork["installerHeader.bmp"] != nil,
-			InstallerSidebar: presentation.Artwork["installerSidebar.bmp"] != nil,
+			Splash:                 presentation.Artwork[splashPNG] != nil,
+			InstallerHeader:        presentation.Artwork["installerHeader.bmp"] != nil,
+			InstallerSidebar:       presentation.Artwork["installerSidebar.bmp"] != nil,
+			SplashSource:           splashSource,
+			InstallerHeaderSource:  previewInstallerSource(presentation.Artwork["installerHeader.bmp"], defaultInstaller["installerHeader.bmp"]),
+			InstallerSidebarSource: previewInstallerSource(presentation.Artwork["installerSidebar.bmp"], defaultInstaller["installerSidebar.bmp"]),
 		},
 	}
 	response.Customized = response.StylingSource == "custom" || response.Artwork.Splash || response.Artwork.InstallerHeader || response.Artwork.InstallerSidebar
@@ -116,6 +137,11 @@ func (h *desktopPreviewHandler) getArtwork(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	data := presentation.Artwork[name]
+	if len(data) == 0 && name != splashPNG {
+		// Preview the same shared default installer branding that generation
+		// renders when the scenario does not supply its own files.
+		data = previewDefaultInstallerArtwork(h.root, scenario, presentation.Styling)[name]
+	}
 	if len(data) == 0 {
 		writePreviewError(w, http.StatusNotFound, fmt.Errorf("artwork not found"))
 		return
@@ -137,4 +163,29 @@ func writePreviewJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+func previewInstallerSource(custom, generated []byte) string {
+	if len(custom) > 0 {
+		return "scenario"
+	}
+	if len(generated) > 0 {
+		return "shared"
+	}
+	return "unavailable"
+}
+
+// previewDefaultInstallerArtwork uses the generator's icon and artwork owners so
+// the preview and generated installer cannot diverge. Missing or invalid icons
+// leave the shared artwork unavailable instead of blocking the preview.
+func previewDefaultInstallerArtwork(root, scenario string, styling map[string]string) desktopArtwork {
+	icon, _, err := resolveScenarioIcon(root, scenario, "", "")
+	if err != nil {
+		return nil
+	}
+	rendered, err := renderDefaultInstallerArtwork(styling, icon)
+	if err != nil {
+		return nil
+	}
+	return rendered
 }

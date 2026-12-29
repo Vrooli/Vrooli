@@ -39,7 +39,7 @@
     !insertmacro PositionLicense $mui.LicensePage.LicenseText 120 67 198 114
     CreateFont $ScopeHeadingFont "Segoe UI" 13 700
     CreateFont $ScopeBodyFont "Segoe UI" 9 400
-    StrCpy $1 "Set up $(^Name)"
+    StrCpy $1 "Set up ${APP_CUSTOMER_NAME}"
     StrLen $2 $1
     ${If} $2 > 33
       StrCpy $1 "Set up this app"
@@ -67,4 +67,8 @@
       System::Call 'gdi32::DeleteObject(p $ScopeBodyFont)'
     ${EndIf}
   FunctionEnd
+!macroend
+
+!macro SetupPresentation
+  !insertmacro SetupLicense
 !macroend

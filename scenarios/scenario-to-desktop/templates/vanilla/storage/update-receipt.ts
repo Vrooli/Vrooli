@@ -35,7 +35,8 @@ export function createUpdateReceiptHandlers({
 
     async function inspectUpdate(intent: UpdateIntent): Promise<{ artifactRef?: string; windows?: WindowsReadback }> {
         if (process.platform !== "win32" && !windowsPlatform(intent.platform)) {
-            return { artifactRef: await executableRef("sha512") };
+            const artifactRef = await executableRef("sha512");
+            return artifactRef === undefined ? {} : { artifactRef };
         }
         if (!windowsOwner || intent.applicationId !== appID || intent.arch !== process.arch) return {};
         try {

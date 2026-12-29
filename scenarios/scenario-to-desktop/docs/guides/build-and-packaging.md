@@ -188,7 +188,7 @@ tree and fixed-probe checks. Use a fresh output directory because artifact
 publication refuses to overwrite existing packages:
 
 ```bash
-ROOT=/home/matthalloran8/Vrooli
+ROOT=/home/operator/Vrooli
 RELEASE_DIR="$ROOT/scenarios/device-studio/docs/internal/goal/evidence/E7/desktop-private/renderer-release-1"
 cd "$ROOT"
 go run ./cmd/vrooli-dist --root "$ROOT" --out-dir "$RELEASE_DIR" --renderer-profiles blender,ffmpeg-video

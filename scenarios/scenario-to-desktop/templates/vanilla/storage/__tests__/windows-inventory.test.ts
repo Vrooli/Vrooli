@@ -25,13 +25,14 @@ const intent: UpdateIntent = {
     ...target, schemaVersion: 1, platform: "win32", toArtifactRef: download,
     nonce: "unique-trial-0", requestedAt: "2026-12-24T12:00:00Z",
 };
-const files = [
+const files: ReadonlyArray<readonly [name: string, data: string]> = [
     ["Example.exe", "installed shell"],
     ["resources/app.asar", "renderer"],
     ["resources/bin/service.exe", "service"],
     ["resources/runtime.exe", "runtime"],
     ["resources/é.test", "user interface"],
 ];
+const uninstallFile: readonly [name: string, data: string] = ["Uninstall Example.exe", "uninstall"];
 const payload = files.map(([name, data]) => [hash(data).slice(7), Buffer.byteLength(data), name].join("\t") + "\n").join("");
 const inputs = {
     "windows.executable_sha256": hash("installed shell"),
@@ -51,7 +52,7 @@ beforeEach(async () => {
         installerPath: join(tmp, "installer.exe"), savedTask: hash("saved task"), reopenedTask: hash("saved task"),
     };
     await fs.writeFile(approval.installerPath, setup);
-    for (const [name, data] of [...files, ["Uninstall Example.exe", "uninstall"]]) {
+    for (const [name, data] of [...files, uninstallFile]) {
         const path = join(root, name);
         await fs.mkdir(dirname(path), { recursive: true });
         await fs.writeFile(path, data);
@@ -67,10 +68,11 @@ function fixture(owner = true) {
         installedExecutable: exe, installedExecutableDigest: inventory.executable, installedArtifactRef: inventory.payload,
     };
     const file = join(tmp, "result.json");
+    const windowsOwner = owner ? { files: fs, approve: async () => approval } : undefined;
     const handlers = createUpdateReceiptHandlers({
         appID: target.applicationId, installedExecutable: exe,
         async *openExecutable() { yield await fs.readFile(exe); },
-        windowsOwner: owner ? { files: fs, approve: async () => approval } : undefined,
+        ...(windowsOwner ? { windowsOwner } : {}),
         recoveryFS: fs, getUpdateReceiptPath: () => file,
         env: {
             DEPLOYMENT_MANAGER_URL: "https://fixture.invalid", DEPLOYMENT_MANAGER_RELEASE_ID: "release",
@@ -177,7 +179,12 @@ it("records exact installed children and shares hashes with the canonical file i
     await fs.rename(join(tmp, "later.exe"), uninstaller);
     const guardHash = createHash("sha256").update(list).digest("hex");
     const lines = [...payload.trimEnd().split("\n"), [guardHash, list.byteLength, removalInventory].join("\t")];
-    lines.sort((a, b) => Buffer.compare(Buffer.from(a.split("\t")[2]), Buffer.from(b.split("\t")[2])));
+    const linePath = (line: string): string => {
+        const path = line.split("\t")[2];
+        if (path === undefined) throw new Error("inventory line is missing its path");
+        return path;
+    };
+    lines.sort((a, b) => Buffer.compare(Buffer.from(linePath(a)), Buffer.from(linePath(b))));
     const expected = {
         ...inventory, bytes: inventory.bytes + list.byteLength, files: inventory.files + 1,
         payload: hash(lines.join("\n") + "\n"),
@@ -279,8 +286,12 @@ it("leaves local success pending after a wrong acknowledgement and rechecks on t
     expect(await fixture.state()).toBe("healthy");
     expect(await readUpdateIntent(fs, fixture.marker)).toBeNull();
     expect(fixture.report).toHaveBeenCalledTimes(2);
-    expect(fixture.report.mock.calls[0][1]?.body).toEqual(fixture.report.mock.calls[1][1]?.body);
-    expect(String(fixture.report.mock.calls[1][1]?.body)).not.toContain("private value");
+    const [firstCall, secondCall] = fixture.report.mock.calls;
+    expect(firstCall).toBeDefined();
+    expect(secondCall).toBeDefined();
+    if (!firstCall || !secondCall) throw new Error("report calls missing");
+    expect(firstCall[1]?.body).toEqual(secondCall[1]?.body);
+    expect(String(secondCall[1]?.body)).not.toContain("private value");
     expect(await fs.readFile(fixture.file, "utf8")).not.toContain("ownerOnly");
 });
 
@@ -297,7 +308,11 @@ it("gives independent installations different retry identities without disclosin
     expect(fixture.report).toHaveBeenCalledTimes(2);
     const bodies = fixture.report.mock.calls.map(call => String(call[1]?.body));
     expect(bodies.join("")).not.toContain("account-");
-    expect(JSON.parse(bodies[0]).receipt.externalReceipt).not.toBe(JSON.parse(bodies[1]).receipt.externalReceipt);
+    const [firstBody, secondBody] = bodies;
+    expect(firstBody).toBeDefined();
+    expect(secondBody).toBeDefined();
+    if (!firstBody || !secondBody) throw new Error("report bodies missing");
+    expect(JSON.parse(firstBody).receipt.externalReceipt).not.toBe(JSON.parse(secondBody).receipt.externalReceipt);
 });
 
 it("keeps a newer marker if the release context changes while waiting for an acknowledgement", async () => {

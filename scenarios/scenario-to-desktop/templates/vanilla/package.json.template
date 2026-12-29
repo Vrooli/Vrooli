@@ -5,8 +5,7 @@
   "main": "dist/main.js",
   "author": "{{AUTHOR}} <{{AUTHOR_EMAIL}}>",
   "homepage": "{{HOMEPAGE}}",
-  "license": "{{LICENSE}}",
-  "private": true,
+  "private": true,{{PACKAGE_LICENSE_PROPERTY}}
   "vrooliScenario": "{{SCENARIO_NAME}}",
   "scripts": {
     "build": "tsc",
@@ -49,7 +48,7 @@
   },
   "build": {
     "appId": "{{APP_ID}}",
-    "productName": "{{APP_DISPLAY_NAME}}",
+    "productName": "{{APP_PRODUCT_NAME}}",
     "copyright": "Copyright © {{YEAR}} {{AUTHOR}}",
     "afterPack": "scripts/after-pack.js",
     "afterSign": "scripts/after-sign.cjs",
@@ -106,7 +105,7 @@
           "arch": ["x64"]
         }
       ],
-      "icon": "assets/icon.png",
+      "icon": "assets/icon.ico",
       "signExecutable": {{WIN_SIGN_EXECUTABLE}}
     },
     "toolsets": {
@@ -114,14 +113,16 @@
     },
     "nsis": {
       "include": "scripts/installer.nsh",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
       "installerHeader": "assets/installerHeader.bmp",
       "installerSidebar": "assets/installerSidebar.bmp",
+      "uninstallerSidebar": "assets/installerSidebar.bmp",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
       "packElevateHelper": false,
-      "deleteAppDataOnUninstall": false,
-      "license": "assets/license.txt"
+      "deleteAppDataOnUninstall": false{{NSIS_LICENSE_PROPERTY}}{{NSIS_DISPLAY_PROPERTIES}}
     },
     "linux": {
       "target": [

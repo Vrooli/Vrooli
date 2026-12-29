@@ -110,8 +110,8 @@ func TestNewApp_AllSubcommandGroupsRegistered(t *testing.T) {
 	}
 
 	subgroups := domains.SubcommandGroups(app.dependencies())
-	if len(subgroups) != 17 {
-		t.Errorf("NewApp subcommand callback returned %d groups, want 17", len(subgroups))
+	if len(subgroups) != 19 {
+		t.Errorf("NewApp subcommand callback returned %d groups, want 19", len(subgroups))
 	}
 
 	expectedNames := map[string]int{
@@ -123,7 +123,9 @@ func TestNewApp_AllSubcommandGroupsRegistered(t *testing.T) {
 		"docs":          1,
 		"app-release":   4,
 		"deploy-target": 6,
-		"evidence":      10,
+		"evidence":      11,
+		"lifecycle":     1,
+		"windows-prior": 1,
 		"signing":       8,
 		"state":         1,
 		"tasks":         1,

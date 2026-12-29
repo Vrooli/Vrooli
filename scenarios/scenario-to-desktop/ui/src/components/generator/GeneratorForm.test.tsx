@@ -39,8 +39,17 @@ vi.mock(".", () => ({
   AppMetadataSection: ({ appDisplayName }: { appDisplayName: string }) => (
     <div>Application: {appDisplayName}</div>
   ),
-  DesktopAppearancePreview: ({ scenarioName }: { scenarioName: string }) => (
-    <div>Appearance: {scenarioName}</div>
+  DesktopAppearancePreview: ({
+    scenarioName,
+    signingEnabled,
+  }: {
+    scenarioName: string;
+    signingEnabled?: boolean;
+  }) => (
+    <div>
+      Appearance: {scenarioName}
+      {signingEnabled ? " (signing)" : ""}
+    </div>
   ),
   FrameworkTemplateSection: ({
     selectedTemplate,

@@ -192,6 +192,17 @@
           "completion": "required"
         },
         {
+          "path": "guides/windows-prior-preflight.md",
+          "title": "Windows Prior-Installation Preflight",
+          "description": "Read-only verification of an older Windows installation before attended separate OS uninstall and reinstall",
+          "docType": "guides-windows-prior-preflight-md",
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
           "path": "guides/interactive-desktop.md",
           "title": "Interactive Desktop",
           "description": "Use the browser-based VNC viewer to interact with generated apps",

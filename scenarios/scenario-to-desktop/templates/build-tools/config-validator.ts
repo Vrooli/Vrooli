@@ -197,7 +197,7 @@ export class DesktopConfigValidator {
         }
         
         // Set defaults
-        sanitized.license = config.license || 'MIT';
+        sanitized.license = config.license || '';
         sanitized.appUrl = config.appUrl || '';
     }
     
@@ -440,7 +440,7 @@ export class DesktopConfigValidator {
             appDescription: "Desktop application for My Scenario",
             version: "1.0.0",
             author: "Your Name",
-            license: "MIT",
+            license: "",
             appId: "com.yourcompany.myscenario",
             appUrl: "https://yourcompany.com/myscenario",
             

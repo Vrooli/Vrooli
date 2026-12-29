@@ -121,6 +121,16 @@ import { resolveLocalIdentityProof } from "./auth/local-identity-proof";
 
 import { startDesktopBundledRuntime } from "./runtime/bundled-startup";
 import { startupReport, waitForRenderer } from "./runtime/startup-failure";
+import {
+    acquireSingleInstance,
+    createStartupTerminalGate,
+    formatStartupCheckpoint,
+    relaunchArguments,
+    releaseStartupWindow,
+    shouldUseImmediateFailedStartupExit,
+    type StartupCheckpointDetail,
+    type StartupCheckpointStage,
+} from "./runtime/startup-recovery";
 import { createSmokeTestProtocol } from "./runtime/smoke-probe";
 import { isOwnedValidationURL, readDesktopValidationContext, resolveValidationLpbsURL, validationHeaders, validationOrigins } from "./runtime/validation-context";
 import { v8CacheOptionsForProfile } from "./runtime/v8-cache-options";
@@ -211,6 +221,52 @@ const AUTH_CONFIG = {
 let serverProcess: ChildProcess | null = null;
 let runtimeProcess: ChildProcess | null = null;
 let runtimeQuitPending = false;
+let singleInstanceRefused = false;
+const startupTerminalGate = createStartupTerminalGate();
+const startupTraceOrigin = Date.now();
+function startupCheckpoint(stage: StartupCheckpointStage, detail?: StartupCheckpointDetail): void {
+    console.log(formatStartupCheckpoint(stage, detail, Date.now() - startupTraceOrigin));
+}
+const rendererDeadlineDetails = {
+    "deadline-armed": "armed",
+    "deadline-fired": "fired",
+    "deadline-cleared": "cleared",
+    "loader-invoked": "invoked",
+    "loader-returned": "returned",
+    "loader-settled": "settled",
+} as const;
+function canImmediateFailedStartupExit(): boolean {
+    return shouldUseImmediateFailedStartupExit({
+        ready: Boolean(telemetryRecorder?.session.readyAt),
+        runtimeRunning: Boolean(runtimeProcess),
+        runtimeQuitPending,
+        serverRunning: Boolean(serverProcess),
+    });
+}
+
+function completeFailedStartupCleanup(): void {
+    runLoopbackAuthorization.cancel();
+    presentationController?.prepareQuit();
+    void packagedLaunch.complete();
+    void telemetryRecorder?.recordSessionOutcome();
+    void recordTelemetry("app_shutdown");
+    if (ipcRegistration) ipcRegistration.unregister();
+    if (authManager) authManager.dispose();
+}
+
+// Failed startup owns no ready renderer state. Skip synchronous Chromium
+// window destruction when cleanup is already complete; Electron immediate
+// exit avoids blocking on a stalled window while preserving relaunch.
+function exitFailedStartupImmediately(): boolean {
+    if (!canImmediateFailedStartupExit()) return false;
+    startupCheckpoint("release", "skipped");
+    startupCheckpoint("cleanup", "terminal-begin");
+    completeFailedStartupCleanup();
+    startupCheckpoint("cleanup", "terminal-complete");
+    startupCheckpoint("prompt", "quit");
+    app.exit(0);
+    return true;
+}
 let mainWindow: BrowserWindow | null = null;
 let systemTrayAvailable = false;
 let panInsertionOwner: ReturnType<typeof inheritedPanInsertionOwner> | null = null;
@@ -942,6 +998,7 @@ if (isBundledMode && process.platform === "win32") {
 }
 
 function showStartupProblem(report: { title: string; message: string; suggestion: string; code: string }, recoverable = true): void {
+    if (!startupTerminalGate.claim()) return;
     // If Chromium itself failed, its splash and retry button may be
     // unresponsive too. The system dialog can still close or relaunch.
     const basic = report.code === "START_GRAPHICS";
@@ -955,20 +1012,33 @@ function showStartupProblem(report: { title: string; message: string; suggestion
             detail: report.message + "\n\n" + report.suggestion,
             buttons: recoverable ? [retry, "Close"] : ["Close"], defaultId: 0, cancelId: recoverable ? 1 : 0,
         };
-        void (owner ? dialog.showMessageBox(owner, options) : dialog.showMessageBox(options)).then(({ response }) => {
+        startupCheckpoint("prompt", basic ? "native-graphics" : "native-window");
+        const prompt = owner ? dialog.showMessageBox(owner, options) : dialog.showMessageBox(options);
+        startupCheckpoint("prompt", "shown");
+        void prompt.then(({ response }) => {
+            startupCheckpoint("prompt", recoverable && response === 0 ? "resolved-retry" : "resolved-close");
             if (recoverable && response === 0) {
-                if (basic) app.relaunch({ args: ["--disable-gpu", ...process.argv.slice(1)] });
+                startupCheckpoint("relaunch", basic ? "basic-graphics" : "normal");
+                if (basic) app.relaunch({ args: relaunchArguments(process.argv.slice(1), true) });
                 else app.relaunch();
             }
-        }).catch(() => undefined).finally(async () => {
+        }).catch(() => { startupCheckpoint("prompt", "rejected"); }).finally(async () => {
             // A frozen, never-shown renderer cannot finish beforeunload.
             // The supervisor is already stopped and these windows contain
             // only startup UI. Leave an active session entirely untouched.
+            // The native prompt owns the visible recovery; teardown follows it
+            // so a stalled window release cannot hide the prompt.
             if ((basic || report.code === "START_WINDOW") && !telemetryRecorder?.session.readyAt) {
                 presentationController?.prepareQuit();
-                if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.destroy();
+                if (exitFailedStartupImmediately()) return;
+                startupCheckpoint("release", "begin");
+                const released = releaseStartupWindow(mainWindow);
+                startupCheckpoint("release", released ? "destroyed" : "skipped");
+                startupCheckpoint("cleanup", "splash-begin");
                 await closeSplashWindow();
+                startupCheckpoint("cleanup", "splash-complete");
             }
+            startupCheckpoint("prompt", "quit");
             app.quit();
         });
         return;
@@ -981,13 +1051,17 @@ function showStartupProblem(report: { title: string; message: string; suggestion
         process.platform + " " + process.arch,
         "Session " + sessionId,
     ];
+    startupCheckpoint("prompt", "splash-error");
     splashManager.clearLogs();
     splashManager.onCopyLogs(() => logs.join("\n"));
     let retrying = false;
     if (recoverable) splashManager.onRetry(() => {
         if (retrying) return;
         retrying = true;
+        startupCheckpoint("relaunch", "normal");
         app.relaunch();
+        if (exitFailedStartupImmediately()) return;
+        startupCheckpoint("prompt", "quit");
         app.quit();
     });
     splashManager.updateStatus({
@@ -995,6 +1069,10 @@ function showStartupProblem(report: { title: string; message: string; suggestion
         message: report.title,
         error: { title: report.title, message: report.message, suggestion: report.suggestion, recoverable, logs },
     });
+    startupCheckpoint("prompt", "shown");
+    // The in-window error remains interactive; release waits for the terminal
+    // retry/close path so a stalled hidden window cannot block the UI update.
+    startupCheckpoint("release", "skipped");
 }
 
 // ===== BUNDLED RUNTIME STARTUP =====
@@ -1048,12 +1126,13 @@ async function startBundledRuntime(): Promise<string> {
 }
 
 async function shutdownRuntime(): Promise<void> {
+    startupCheckpoint("cleanup", "runtime-begin");
     const child = runtimeProcess;
     runtimeProcess = null;
     if (RUNTIME_CONTROL.ENABLED && runtimeControlClient) {
         try { await runtimeControlClient.request("/shutdown", { method: "POST", signal: AbortSignal.timeout(2000) }); } catch (error) { console.warn("[Desktop App] Failed to request runtime shutdown", error); }
     }
-    if (!child) return;
+    if (!child) { startupCheckpoint("cleanup", "runtime-complete"); return; }
     const waitForExit = async (timeoutMs: number): Promise<boolean> => await new Promise(resolve => {
         if (child.exitCode !== null) { resolve(true); return; }
         const timer = setTimeout(() => { child.removeListener("exit", onExit); resolve(false); }, timeoutMs);
@@ -1076,6 +1155,7 @@ async function shutdownRuntime(): Promise<void> {
         child.kill("SIGKILL");
         await waitForExit(1000);
     }
+    startupCheckpoint("cleanup", "runtime-complete");
 }
 
 // ===== SCENARIO SERVER (NON-BUNDLED MODES) =====
@@ -1145,11 +1225,20 @@ async function createSplashWindowManager(): Promise<void> {
 }
 
 async function handleStartupCancellation(): Promise<void> {
+    if (!startupTerminalGate.claim()) return;
+    startupCheckpoint("cancellation", "begin");
     console.log("[Desktop App] Cancelling startup...");
     void recordTelemetry("startup_cancelled_by_user");
-    if (splashManager) { await splashManager.close(); splashManager = null; }
     if (runtimeProcess) await shutdownRuntime();
     if (serverProcess) { serverProcess.kill(); serverProcess = null; }
+    if (exitFailedStartupImmediately()) return;
+    startupCheckpoint("cleanup", "splash-begin");
+    if (splashManager) { await splashManager.close(); splashManager = null; }
+    startupCheckpoint("cleanup", "splash-complete");
+    startupCheckpoint("release", "begin");
+    const released = releaseStartupWindow(mainWindow);
+    startupCheckpoint("release", released ? "destroyed" : "skipped");
+    startupCheckpoint("prompt", "quit");
     app.quit();
 }
 
@@ -1219,13 +1308,23 @@ async function loadAndShowMainWindow(window: BrowserWindow): Promise<void> {
     const startup = !telemetryRecorder?.session.readyAt;
     if (startup && isBundledMode) {
         const destination = ownedRendererURL;
-        try {
-            await waitForRenderer(() => window.loadURL(destination), serverCheckTimeoutMs,
-                () => graphicsStoppedDuringStartup && !app.commandLine.hasSwitch("disable-gpu"));
-        } catch (error) {
-            if (!window.isDestroyed()) window.webContents.stop();
-            throw error;
-        }
+        // The startup owner releases or destroys this hidden window on failure.
+        // Calling webContents.stop() here synchronously waits on the same
+        // navigation that may be paused; do not add a teardown step that can
+        // block before the failure reaches recovery.
+        startupCheckpoint("navigation", "begin");
+        await waitForRenderer(
+            () => {
+                startupCheckpoint("navigation", "load-begin");
+                const loading = window.loadURL(destination);
+                startupCheckpoint("navigation", "load-returned");
+                return loading;
+            },
+            serverCheckTimeoutMs,
+            () => graphicsStoppedDuringStartup && !app.commandLine.hasSwitch("disable-gpu"),
+            stage => startupCheckpoint("deadline", rendererDeadlineDetails[stage]),
+        );
+        startupCheckpoint("navigation", "complete");
     } else if (APP_CONFIG.SERVER_TYPE === "static" && !isBundledMode) {
         await window.loadFile(path.resolve(app.getAppPath(), APP_CONFIG.SERVER_PATH));
     } else {
@@ -1329,6 +1428,19 @@ async function runSmokeTest(): Promise<void> {
 // ===== APP LIFECYCLE =====
 
 app.whenReady().then(async () => {
+    // Acquire singleton ownership before touching shared telemetry or
+    // startup UI. A duplicate launch is refused with no side effects.
+    if (!isSmokeTest && APP_CONFIG.ENABLE_SINGLE_INSTANCE) {
+        const acquired = acquireSingleInstance(app, commandLine => {
+            const protocolUrl = commandLine.find(arg => arg.startsWith(`${AUTH_CONFIG.PROTOCOL}://`) || arg.startsWith(`${APP_CONFIG.APP_NAME.toLowerCase()}://`));
+            activateProtocol(protocolUrl);
+        });
+        if (!acquired) {
+            singleInstanceRefused = true;
+            app.quit();
+            return;
+        }
+    }
     // Persist the initial markers before any launch work begins. These writes
     // used to be fire-and-forget at module load, which could leave a demo
     // trace empty when the short-lived Electron process was terminated.
@@ -1336,14 +1448,6 @@ app.whenReady().then(async () => {
     await packagedLaunch.emit(isSmokeTestDemo ? "demo_spawn" : "protocol_started", "electron", "main");
     await packagedLaunch.emit("electron_ready", "electron", "main");
     if (isSmokeTest) { await runSmokeTest(); return; }
-    if (APP_CONFIG.ENABLE_SINGLE_INSTANCE) {
-        const gotTheLock = app.requestSingleInstanceLock();
-        if (!gotTheLock) { app.quit(); return; }
-        app.on("second-instance", (_event, commandLine) => {
-            const protocolUrl = commandLine.find(arg => arg.startsWith(`${AUTH_CONFIG.PROTOCOL}://`) || arg.startsWith(`${APP_CONFIG.APP_NAME.toLowerCase()}://`));
-            activateProtocol(protocolUrl);
-        });
-    }
     try {
         if (APP_CONFIG.OPTIMIZATION_PROFILE.secureCustomSchemeUI && !isBundledMode) {
             throw new Error("secure custom-scheme UI is supported only for bundled runtime builds");
@@ -1548,6 +1652,8 @@ app.whenReady().then(async () => {
         void recordTelemetry("app_ready", { serverUrl: targetUrl, bundled: isBundledMode });
     } catch (error) {
         const report = startupReport(error, exitTracker?.info.code);
+        startupCheckpoint("handling",
+            report.code === "START_GRAPHICS" ? "basic-graphics" : report.code === "START_WINDOW" ? "normal" : "other");
         await updateTrial?.finish(false).catch(() => undefined);
         if (runtimeProcess) await shutdownRuntime();
         if (serverProcess) { serverProcess.kill(); serverProcess = null; }
@@ -1556,6 +1662,8 @@ app.whenReady().then(async () => {
         void recordTelemetry("startup_error", { code: report.code }, "error").catch(() => undefined);
         void telemetryRecorder?.recordSessionOutcome(report.code).catch(() => undefined);
         if (updateTrial?.awaitingCommit) { app.quit(); return; }
+        // Recovery owns window release after the native prompt resolves. The
+        // prompt must not wait on synchronous destruction of a stalled window.
         showStartupProblem(report);
     }
 });
@@ -1563,6 +1671,7 @@ app.whenReady().then(async () => {
 app.on("window-all-closed", () => { if (process.platform !== "darwin" && !(APP_CONFIG.ENABLE_SYSTEM_TRAY && systemTrayAvailable)) app.quit(); });
 app.on("activate", () => { void activateMainWindow(); });
 app.on("before-quit", (event) => {
+    if (singleInstanceRefused) return;
     if (isSmokeTestDemo && !demoRecordingEnded) {
         event.preventDefault();
         presentationController?.prepareQuit();

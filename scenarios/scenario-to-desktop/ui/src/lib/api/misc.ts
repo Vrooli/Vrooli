@@ -31,16 +31,46 @@ export const getIconPreviewUrl = (path: string): string =>
 
 // ==================== Desktop Appearance Preview ====================
 
+export type DesktopPreviewInstallerSource =
+  | "scenario"
+  | "shared"
+  | "unavailable";
+
 export interface DesktopPreviewArtwork {
   splash: boolean;
   installer_header: boolean;
   installer_sidebar: boolean;
+  splash_source?: "scenario" | "shared";
+  installer_header_source?: DesktopPreviewInstallerSource;
+  installer_sidebar_source?: DesktopPreviewInstallerSource;
+}
+
+export interface DesktopLicenseDeclaration {
+  source: string;
+  value: string;
+}
+
+export interface DesktopLicenseNotice {
+  origin: string;
+  sha256: string;
+  bytes: number;
+}
+
+export interface DesktopLicenseProvenance {
+  status: "matched" | "missing" | "ambiguous" | "invalid";
+  declarations?: DesktopLicenseDeclaration[];
+  notice?: DesktopLicenseNotice;
+  reason?: string;
 }
 
 export interface DesktopPreview {
   scenario: string;
   display_name: string;
+  license?: string;
+  license_provenance?: DesktopLicenseProvenance;
   styling: Record<string, string>;
+  default_styling?: Record<string, string>;
+  styling_overrides?: Record<string, string>;
   styling_source: string;
   customized: boolean;
   artwork: DesktopPreviewArtwork;
@@ -62,27 +92,94 @@ export const getDesktopArtworkPreviewUrl = (
     `/desktop/preview/artwork?scenario=${encodeURIComponent(scenarioName)}&file=${encodeURIComponent(file)}`,
   );
 
+const isStringRecord = (value: unknown): value is Record<string, string> =>
+  !!value &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  Object.values(value as Record<string, unknown>).every(
+    (entry) => typeof entry === "string",
+  );
+
+const LICENSE_STATUSES = ["matched", "missing", "ambiguous", "invalid"];
+
+function isLicenseProvenance(value: unknown): value is DesktopLicenseProvenance {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const provenance = value as Record<string, unknown>;
+  if (
+    typeof provenance.status !== "string" ||
+    !LICENSE_STATUSES.includes(provenance.status)
+  ) {
+    return false;
+  }
+  if (provenance.reason !== undefined && typeof provenance.reason !== "string") {
+    return false;
+  }
+  if (provenance.declarations !== undefined) {
+    if (
+      !Array.isArray(provenance.declarations) ||
+      !provenance.declarations.every(
+        (entry) =>
+          !!entry &&
+          typeof entry === "object" &&
+          typeof (entry as Record<string, unknown>).source === "string" &&
+          typeof (entry as Record<string, unknown>).value === "string",
+      )
+    ) {
+      return false;
+    }
+  }
+  if (provenance.notice !== undefined) {
+    const notice = provenance.notice as Record<string, unknown> | null;
+    if (
+      !notice ||
+      typeof notice !== "object" ||
+      typeof notice.origin !== "string" ||
+      typeof notice.sha256 !== "string" ||
+      typeof notice.bytes !== "number" ||
+      !Number.isFinite(notice.bytes)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function isDesktopPreview(value: unknown): value is DesktopPreview {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Record<string, unknown>;
   const artwork = candidate.artwork;
-  if (!artwork || typeof artwork !== "object") return false;
+  if (!artwork || typeof artwork !== "object" || Array.isArray(artwork)) {
+    return false;
+  }
   const art = artwork as Record<string, unknown>;
   const styling = candidate.styling;
   return (
     typeof candidate.scenario === "string" &&
     typeof candidate.display_name === "string" &&
+    (candidate.license === undefined || typeof candidate.license === "string") &&
+    (candidate.license_provenance === undefined ||
+      isLicenseProvenance(candidate.license_provenance)) &&
     typeof candidate.styling_source === "string" &&
     typeof candidate.customized === "boolean" &&
-    !!styling &&
-    typeof styling === "object" &&
-    !Array.isArray(styling) &&
-    Object.values(styling as Record<string, unknown>).every(
-      (entry) => typeof entry === "string",
-    ) &&
+    isStringRecord(styling) &&
+    (candidate.default_styling === undefined ||
+      isStringRecord(candidate.default_styling)) &&
+    (candidate.styling_overrides === undefined ||
+      isStringRecord(candidate.styling_overrides)) &&
     typeof art.splash === "boolean" &&
     typeof art.installer_header === "boolean" &&
-    typeof art.installer_sidebar === "boolean"
+    typeof art.installer_sidebar === "boolean" &&
+    (art.splash_source === undefined ||
+      art.splash_source === "scenario" ||
+      art.splash_source === "shared") &&
+    (art.installer_header_source === undefined ||
+      art.installer_header_source === "scenario" ||
+      art.installer_header_source === "shared" ||
+      art.installer_header_source === "unavailable") &&
+    (art.installer_sidebar_source === undefined ||
+      art.installer_sidebar_source === "scenario" ||
+      art.installer_sidebar_source === "shared" ||
+      art.installer_sidebar_source === "unavailable")
   );
 }
 

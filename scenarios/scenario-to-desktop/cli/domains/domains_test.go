@@ -24,8 +24,8 @@ func TestRegisteredCommandSurface(t *testing.T) {
 	}
 
 	subcommandGroups := SubcommandGroups(deps)
-	if len(subcommandGroups) != 17 {
-		t.Fatalf("SubcommandGroups() returned %d groups, want 17", len(subcommandGroups))
+	if len(subcommandGroups) != 19 {
+		t.Fatalf("SubcommandGroups() returned %d groups, want 19", len(subcommandGroups))
 	}
 	for _, group := range subcommandGroups {
 		if len(group.Subcommands) == 0 {

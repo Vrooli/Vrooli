@@ -133,25 +133,29 @@ export function installDesktopMenus(options: DesktopMenuOptions): boolean {
         }
         const mac = process.platform === "darwin";
         const about: Item[] = [{ label: "About " + name, click: showAbout }];
-        if (options.updatesEnabled) {
+        if (options.updatesEnabled && options.updateTrial) {
             const trial = options.updateTrial;
-            if (trial) about.push({
+            about.push({
                 label: "Try early updates and share anonymous startup results", type: "checkbox", checked: trial.enabled,
                 click: item => {
                     try { trial.setEnabled(item.checked); }
                     catch { item.checked = trial.enabled; dialog.showErrorBox("Early updates", "Could not save your preference."); }
                 },
             });
-            about.push({ label: "Check for Updates…", click: () => { void options.checkForUpdatesManually(); } });
         }
-        const application: Item[] = [...about, { type: "separator" }];
+        // The command stays discoverable even for private or held builds. The
+        // updater owns the honest explanation, installed version and next step.
+        about.push({ label: "Check for Updates…", click: () => { void options.checkForUpdatesManually(); } });
+        const application: Item[] = [];
         if (mac) {
-            application.push(
+            application.push(...about, { type: "separator" },
                 { role: "services" }, { type: "separator" }, { role: "hide" },
                 { role: "hideOthers" }, { role: "unhide" }, { type: "separator" },
+                { role: "quit" },
             );
+        } else if (!options.fileCommands) {
+            application.push({ role: "quit" });
         }
-        application.push({ role: "quit" });
 
         // An unsolicited reload can discard a live session or an unsaved edit.
         const view: Item[] = [];
@@ -163,7 +167,8 @@ export function installDesktopMenus(options: DesktopMenuOptions): boolean {
             view.push({ type: "separator" }, { label: "Runtime Diagnostics", click: () => { void options.openRuntimeDiagnostics(); } });
         }
         const template: Item[] = [];
-        if (mac || !options.fileCommands) template.push({ label: name, submenu: application });
+        if (mac) template.push({ label: name, submenu: application });
+        else if (!options.fileCommands) template.push({ label: name, submenu: application });
         if (options.fileCommands) template.push(documentMenu(options));
         template.push(
             { label: "Edit", submenu: [
@@ -175,7 +180,7 @@ export function installDesktopMenus(options: DesktopMenuOptions): boolean {
                 { role: "minimize" }, { role: "close" }, ...(companion ? [backgroundMenuOption()] : []),
             ] },
         );
-        if (options.fileCommands && !mac) template.push({ label: "Help", submenu: about });
+        if (!mac) template.push({ label: "Help", submenu: about });
         Menu.setApplicationMenu(Menu.buildFromTemplate(template));
     }
 

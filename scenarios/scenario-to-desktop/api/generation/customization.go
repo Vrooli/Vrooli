@@ -10,11 +10,14 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
-	desktopManifestName = "desktop.json"
-	maxCustomization    = 8 << 10
+	desktopManifestName    = "desktop.json"
+	maxCustomization       = 8 << 10
+	maxCustomerDisplayName = 64
 )
 
 var desktopColorKeys = [...]string{
@@ -36,14 +39,36 @@ var defaultDesktopStyling = map[string]string{
 
 type desktopManifest struct {
 	SchemaVersion *int              `json:"schema_version"`
+	DisplayName   *string           `json:"display_name"`
 	Styling       map[string]string `json:"styling"`
 }
 
 type desktopPresentation struct {
+	DisplayName    string
 	Styling        map[string]string
+	Overrides      map[string]string
 	StylingSource  string
 	ManifestSHA256 string
 	Artwork        desktopArtwork
+}
+
+// normalizeCustomerDisplayName validates the optional customer-facing name.
+// The value is substituted into template JSON, TS strings and NSIS text, so
+// reject characters that those contexts cannot carry safely.
+func normalizeCustomerDisplayName(value string) (string, error) {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return "", fmt.Errorf("display_name must not be blank")
+	}
+	if utf8.RuneCountInString(trimmed) > maxCustomerDisplayName {
+		return "", fmt.Errorf("display_name must be at most %d characters", maxCustomerDisplayName)
+	}
+	for _, r := range trimmed {
+		if unicode.IsControl(r) || strings.ContainsRune("\"\\{}", r) {
+			return "", fmt.Errorf("display_name must be a single line without quotes, backslashes or braces")
+		}
+	}
+	return trimmed, nil
 }
 
 func copyDesktopStyling(source map[string]string) map[string]string {
@@ -60,6 +85,7 @@ func copyDesktopStyling(source map[string]string) map[string]string {
 func readDesktopPresentation(root, scenario string) (*desktopPresentation, error) {
 	presentation := &desktopPresentation{
 		Styling:       copyDesktopStyling(defaultDesktopStyling),
+		Overrides:     make(map[string]string),
 		StylingSource: "default",
 	}
 	dir, err := openScenarioDesktopDir(root, scenario)
@@ -84,10 +110,12 @@ func readDesktopPresentation(root, scenario string) (*desktopPresentation, error
 	if !exists {
 		return presentation, nil
 	}
-	overrides, err := parseDesktopManifest(data)
+	overrides, displayName, err := parseDesktopManifest(data)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", desktopManifestName, err)
 	}
+	presentation.DisplayName = displayName
+	presentation.Overrides = copyDesktopStyling(overrides)
 	for key, value := range overrides {
 		presentation.Styling[key] = value
 	}
@@ -125,34 +153,42 @@ func readDesktopManifest(dir *os.Root) ([]byte, bool, error) {
 	return data, true, nil
 }
 
-func parseDesktopManifest(data []byte) (map[string]string, error) {
+func parseDesktopManifest(data []byte) (map[string]string, string, error) {
 	decoder := json.NewDecoder(strings.NewReader(string(data)))
 	decoder.DisallowUnknownFields()
 	var manifest desktopManifest
 	if err := decoder.Decode(&manifest); err != nil {
-		return nil, fmt.Errorf("invalid JSON: %w", err)
+		return nil, "", fmt.Errorf("invalid JSON: %w", err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		return nil, fmt.Errorf("invalid JSON: unexpected trailing content")
+		return nil, "", fmt.Errorf("invalid JSON: unexpected trailing content")
 	}
 	if manifest.SchemaVersion == nil || *manifest.SchemaVersion != 1 {
-		return nil, fmt.Errorf("schema_version must be 1")
+		return nil, "", fmt.Errorf("schema_version must be 1")
 	}
-	if len(manifest.Styling) == 0 {
-		return nil, fmt.Errorf("styling must set at least one color")
+	if manifest.DisplayName == nil && len(manifest.Styling) == 0 {
+		return nil, "", fmt.Errorf("styling must set at least one color")
+	}
+	displayName := ""
+	if manifest.DisplayName != nil {
+		normalized, err := normalizeCustomerDisplayName(*manifest.DisplayName)
+		if err != nil {
+			return nil, "", err
+		}
+		displayName = normalized
 	}
 	overrides := make(map[string]string, len(manifest.Styling))
 	for key, value := range manifest.Styling {
 		if !isDesktopColorKey(key) {
-			return nil, fmt.Errorf("unknown styling field %q", key)
+			return nil, "", fmt.Errorf("unknown styling field %q", key)
 		}
 		normalized, ok := normalizeHexColor(value)
 		if !ok {
-			return nil, fmt.Errorf("styling.%s must be a hex color such as #f8fafc", key)
+			return nil, "", fmt.Errorf("styling.%s must be a hex color such as #f8fafc", key)
 		}
 		overrides[key] = normalized
 	}
-	return overrides, nil
+	return overrides, displayName, nil
 }
 
 func isDesktopColorKey(key string) bool {
@@ -242,6 +278,15 @@ func mustParseDesktopColor(value string) color.NRGBA {
 // applyDesktopPresentation resolves explicit config values, scenario overrides
 // and shared defaults into the template-facing configuration.
 func applyDesktopPresentation(config *DesktopConfig, presentation *desktopPresentation) error {
+	if config.CustomerDisplayName != "" {
+		normalized, err := normalizeCustomerDisplayName(config.CustomerDisplayName)
+		if err != nil {
+			return fmt.Errorf("desktop display_name: %w", err)
+		}
+		config.CustomerDisplayName = normalized
+	} else if presentation.DisplayName != "" {
+		config.CustomerDisplayName = presentation.DisplayName
+	}
 	if config.Styling == nil {
 		config.Styling = make(map[string]interface{})
 	}

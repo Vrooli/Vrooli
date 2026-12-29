@@ -74,6 +74,31 @@ Use an application version that can read the current profile's data format.
 Retain the application ID across builds so the default profile location stays
 consistent.
 
+### Check for Updates from Help
+
+**Help > Check for Updates…** is present in every generated app with a menu,
+including private builds with no verified update source and Windows builds
+whose automatic updates remain on hold. The command never invents a release
+feed for those builds. It shows a native dialog with the installed version, why
+updates are unavailable (disabled, no verified source, development build, or
+Windows hold), and the safe next step.
+
+A build with a verified source reports visible checking, current, available,
+offline, and error states. Current and available messages name the configured
+release channel only after the check or manifest binding is verified. The
+check uses an indeterminate native taskbar progress state while running and
+serializes repeated requests.
+
+Downloads still require a verified manifest binding (application, channel,
+platform, architecture, and artifact digest). Nothing installs until the user
+chooses **Restart Now** or **Later** (install when you quit) in the **Update
+Ready** dialog; dismissing the dialog does not approve an install on quit.
+Installation failures and interrupted recovery appear as native dialogs or in
+the next **Check for Updates** result with installed version and recovery facts.
+Windows builds keep their hold and report any recorded offer or recovery state
+without downloading or installing. Update dialogs and telemetry never include
+feed URLs, request headers, tokens, or raw provider errors.
+
 ## Provider: Generic (Self-Hosted)
 
 The generic provider is the default and recommended choice for most scenarios. It works with any HTTP server that can serve static files.

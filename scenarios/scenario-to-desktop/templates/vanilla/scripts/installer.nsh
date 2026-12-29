@@ -1,6 +1,7 @@
 ; Compose electron-builder's assisted setup using its own mode leave callback,
 ; elevated inner process and MUI directory picker. Other locales retain their
 ; translated pages. The updater, uninstaller and one-click builds stay native.
+{{NSIS_DISPLAY_NAME_DEFINE}}
 !ifndef ONE_CLICK & INSTALL_MODE_PER_ALL_USERS & APP_PACKAGE_URL & APP_BUILD_DIR
 !ifdef allowToChangeInstallationDirectory
   !include "${__FILEDIR__}/setup-scope.nsh"
@@ -71,7 +72,7 @@
     ${EndIf}
   !macroend
 
-  !include "${__FILEDIR__}/setup-license.nsh"
+  {{INSTALLER_PRESENTATION_INCLUDE}}
 
   !macro customHeader
     !insertmacro ScopePolicy
@@ -89,9 +90,7 @@
       ${EndIf}
     FunctionEnd
 
-    !ifmacrodef licensePage
-      !insertmacro SetupLicense
-    !endif
+    !insertmacro SetupPresentation
 
     Function ScopePage
       StrCpy $ScopeReview 0
@@ -110,7 +109,7 @@
       CreateFont $ScopeBoldFont "Segoe UI" 10 700
       CreateFont $ScopeBodyFont "Segoe UI" 9 400
 
-      StrCpy $1 "Who can open $(^Name)?"
+      StrCpy $1 "Who can open ${APP_CUSTOMER_NAME}?"
       StrLen $0 $1
       ${If} $0 > 34
         StrCpy $1 "Who can open this app?"

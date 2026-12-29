@@ -26,6 +26,8 @@ func TestPublisherNoticeBindsOnlyThePinnedSourceAndGeneratedAsset(t *testing.T) 
 		{"different terms", map[string]string{packaged: "different notice"}, false},
 		{"wrong path", map[string]string{manifest: `{"license":"MIT","version":"1.2.3","build":{"nsis":{"license":"default.txt"}}}`}, false},
 		{"different declaration", map[string]string{manifest: `{"license":"other","build":{"nsis":{"license":"assets/license.txt"}}}`}, false},
+		{"matching UI declaration", map[string]string{"ui/package.json": `{"license":"MIT"}`}, true},
+		{"conflicting UI declaration", map[string]string{"ui/package.json": `{"license":"Apache-2.0"}`}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -67,5 +69,42 @@ func TestPublisherNoticeBindsOnlyThePinnedSourceAndGeneratedAsset(t *testing.T) 
 				}
 			}
 		})
+	}
+}
+
+func TestPublisherNoticeRejectsActualOnboardingDeclarationWithoutScenarioLicense(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(repoRoot, "scenarios", "vrooli-onboarding")
+	if _, err := publisherNotice(app, "windows"); err == nil || !strings.Contains(err.Error(), "LICENSE") {
+		t.Fatalf("actual onboarding declaration qualified without a scenario LICENSE: %v", err)
+	}
+	rootLicense, err := os.ReadFile(filepath.Join(repoRoot, "LICENSE"))
+	if err != nil || !strings.Contains(string(rootLicense), "GNU AFFERO GENERAL PUBLIC LICENSE") {
+		t.Fatalf("unexpected repository root LICENSE fixture: %v", err)
+	}
+}
+
+func TestPublisherNoticeRejectsLinkedPublisherInputs(t *testing.T) {
+	root := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "package.json")
+	if err := os.WriteFile(outside, []byte(`{"license":"MIT","version":"1.2.3","build":{"nsis":{"license":"assets/license.txt"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeProject(root, map[string]string{
+		".vrooli/service.json":                  `{"service":{"license":"MIT"}}`,
+		"LICENSE":                               testLicenseNotice,
+		"platforms/electron/assets/license.txt": testLicenseNotice,
+		"ui/package.json":                       `{"license":"MIT"}`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "platforms", "electron", "package.json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := publisherNotice(root, "windows"); err == nil {
+		t.Fatal("linked desktop manifest qualified")
 	}
 }

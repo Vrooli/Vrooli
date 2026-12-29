@@ -4,6 +4,7 @@ import type { createUpdateReceiptHandlers } from "./update-receipt";
 import {
     classifyUpdateRecovery, clearUpdateIntent, readUpdateMarker, type InstalledUpdateReceipt, type UpdateIntent,
     type UpdateRecoveryFileSystem,
+    type UpdateState,
 } from "./update-recovery";
 import { windowsPlatform, type WindowsReadback } from "./windows-inventory";
 
@@ -17,8 +18,22 @@ type Dependencies = {
     recordTelemetry: Parameters<typeof createUpdateReceiptHandlers>[0]["recordTelemetry"];
 };
 
-function target({ applicationId, channel, platform, arch, fromVersion, toVersion }: UpdateIntent) {
-    return { applicationId, channel, platform, arch, fromVersion, toVersion };
+type UpdateTarget = {
+    applicationId?: string;
+    channel?: string;
+    platform?: string;
+    arch?: string;
+    fromVersion: string;
+    toVersion: string;
+};
+
+function target(intent: UpdateIntent): UpdateTarget {
+    const fields: UpdateTarget = { fromVersion: intent.fromVersion, toVersion: intent.toVersion };
+    if (intent.applicationId !== undefined) fields.applicationId = intent.applicationId;
+    if (intent.channel !== undefined) fields.channel = intent.channel;
+    if (intent.platform !== undefined) fields.platform = intent.platform;
+    if (intent.arch !== undefined) fields.arch = intent.arch;
+    return fields;
 }
 
 // The app can start on either side of replacement. Keep the initial observation
@@ -42,14 +57,19 @@ export function createUpdateSession({
         const passed = outcome === "applied";
         const receipt: InstalledUpdateReceipt = {
             schemaVersion: 1, outcome, health: passed ? "passed" : "failed", ...target(intent),
-            fromArtifactRef: intent.fromArtifactRef, toArtifactRef: intent.toArtifactRef,
-            installedExecutable: installedExecutable(),
-            installedExecutableDigest: await receipts.installedExecutableDigest(),
-            installedArtifactRef: observed, observedAt: new Date().toISOString(), reason,
+            installedExecutable: installedExecutable(), observedAt: new Date().toISOString(),
         };
+        if (intent.fromArtifactRef !== undefined) receipt.fromArtifactRef = intent.fromArtifactRef;
+        if (intent.toArtifactRef !== undefined) receipt.toArtifactRef = intent.toArtifactRef;
+        const installedExecutableDigest = await receipts.installedExecutableDigest();
+        if (installedExecutableDigest !== undefined) receipt.installedExecutableDigest = installedExecutableDigest;
+        if (observed !== undefined) receipt.installedArtifactRef = observed;
+        if (reason !== undefined) receipt.reason = reason;
         // An interrupted or replaced marker cannot authorize a different attempt.
         if (!isDeepStrictEqual(await readMarker(), intent)) return;
-        const state = { ...target(intent), artifactRef: intent.toArtifactRef, reason };
+        const state: Partial<UpdateState> = target(intent);
+        if (intent.toArtifactRef !== undefined) state.artifactRef = intent.toArtifactRef;
+        if (reason !== undefined) state.reason = reason;
         if (!passed) await persistUpdateState(outcome === "interrupted" ? "recovering" : "failed", state);
         if (!await receipts.persistUpdateReceipt(receipt, windows, intent)) return;
         // The release owner may have taken time to acknowledge. Never clear a
@@ -82,8 +102,10 @@ export function createUpdateSession({
             requested_at: intent.requestedAt, state: intent.state,
         }, disposition === "applied" ? "info" : "warn");
         if (disposition === "applied") {
-            pending = { intent, windows };
-            await persistUpdateState("relaunched", { ...target(intent), artifactRef: intent.toArtifactRef });
+            pending = windows === undefined ? { intent } : { intent, windows };
+            const relaunched: Partial<UpdateState> = target(intent);
+            if (intent.toArtifactRef !== undefined) relaunched.artifactRef = intent.toArtifactRef;
+            await persistUpdateState("relaunched", relaunched);
             return;
         }
         const reason = disposition === "interrupted" ? "successor did not relaunch"

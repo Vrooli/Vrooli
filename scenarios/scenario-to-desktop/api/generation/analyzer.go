@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"scenario-to-desktop-api/shared/path"
+	"scenario-to-desktop-api/shared/validation"
 
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
@@ -119,6 +120,9 @@ func NewAnalyzer(vrooliRoot string) *DefaultAnalyzer {
 
 // AnalyzeScenario analyzes a scenario and extracts all relevant metadata.
 func (a *DefaultAnalyzer) AnalyzeScenario(scenarioName string) (*ScenarioMetadata, error) {
+	if !validation.IsSafeScenarioName(scenarioName) || !filepath.IsLocal(scenarioName) {
+		return nil, fmt.Errorf("invalid scenario name %q", scenarioName)
+	}
 	scenarioPath := filepath.Join(a.vrooliRoot, "scenarios", scenarioName)
 
 	if _, err := os.Stat(scenarioPath); os.IsNotExist(err) {
@@ -128,15 +132,35 @@ func (a *DefaultAnalyzer) AnalyzeScenario(scenarioName string) (*ScenarioMetadat
 	metadata := &ScenarioMetadata{
 		Name:         scenarioName,
 		ScenarioPath: scenarioPath,
-		License:      "MIT", // Default
 	}
 
 	_ = a.readServiceJSON(metadata)
 	_ = a.readUIPackageJSON(metadata)
+	a.applyLicenseProvenance(metadata)
 	a.checkUIBuild(metadata)
 	a.setDefaults(metadata)
 
 	return metadata, nil
+}
+
+// applyLicenseProvenance records the explicit owner declarations and the
+// exact scenario-local notice without assuming a default license.
+func (a *DefaultAnalyzer) applyLicenseProvenance(metadata *ScenarioMetadata) {
+	declarations := make([]LicenseDeclaration, 0, 2)
+	if metadata.serviceLicense != "" {
+		declarations = append(declarations, LicenseDeclaration{Source: ".vrooli/service.json#service.license", Value: metadata.serviceLicense})
+	}
+	if metadata.uiPackageLicense != "" {
+		declarations = append(declarations, LicenseDeclaration{Source: "ui/package.json#license", Value: metadata.uiPackageLicense})
+	}
+	provenance, _ := resolveLicenseProvenance(metadata, declarations)
+	metadata.LicenseProvenance = provenance
+	declared, distinct := uniqueLicenseDeclarations(declarations)
+	if len(distinct) > 1 || declared == "" {
+		metadata.License = ""
+	} else {
+		metadata.License = declared
+	}
 }
 
 // ValidateScenarioForDesktop checks if a scenario is ready for desktop generation.
@@ -389,32 +413,33 @@ func (a *DefaultAnalyzer) CreateDesktopConfigFromMetadata(metadata *ScenarioMeta
 		apiEndpoint = externalAPIURL
 	}
 
-	// Carry the scenario's own installation notice into the desktop wrapper.
+	// Bind the scenario's own installation notice to explicit declarations.
 	// An SPDX identifier alone is insufficient to reconstruct its terms.
-	var license []byte
-	if metadata.ScenarioPath != "" {
-		file := filepath.Join(metadata.ScenarioPath, "LICENSE")
-		if info, err := os.Lstat(file); err == nil {
-			if !info.Mode().IsRegular() || info.Size() > 1<<20 {
-				return nil, fmt.Errorf("expected a regular LICENSE of at most 1 MiB")
-			}
-			license, err = os.ReadFile(file)
-			if err != nil {
-				return nil, fmt.Errorf("read installer license: %w", err)
-			}
-		} else if !os.IsNotExist(err) {
-			return nil, err
-		}
+	declarations := licenseDeclarationsForMetadata(metadata)
+	provenance, license := resolveLicenseProvenance(metadata, declarations)
+	if prior := metadata.LicenseProvenance; prior != nil && prior.noticeSHA256() != provenance.noticeSHA256() {
+		provenance.Status = LicenseProvenanceInvalid
+		provenance.Reason = "scenario LICENSE bytes changed after analysis"
+	}
+	declared, distinct := uniqueLicenseDeclarations(declarations)
+	effectiveLicense := declared
+	if len(distinct) > 1 {
+		effectiveLicense = ""
+	}
+	licenseText := ""
+	if provenance.Matched() {
+		licenseText = string(license)
 	}
 	config := &DesktopConfig{
-		AppName:        metadata.Name,
-		AppDisplayName: metadata.DisplayName,
-		AppDescription: metadata.Description,
-		Version:        metadata.Version,
-		Author:         metadata.Author,
-		License:        metadata.License,
-		LicenseText:    string(license),
-		AppID:          metadata.AppID,
+		AppName:           metadata.Name,
+		AppDisplayName:    metadata.DisplayName,
+		AppDescription:    metadata.Description,
+		Version:           metadata.Version,
+		Author:            metadata.Author,
+		License:           effectiveLicense,
+		LicenseText:       licenseText,
+		LicenseProvenance: provenance,
+		AppID:             metadata.AppID,
 
 		ServerType:        serverType,
 		ServerPort:        uiPort,
@@ -469,7 +494,7 @@ func (a *DefaultAnalyzer) readServiceJSON(metadata *ScenarioMetadata) error {
 	servicePath := filepath.Join(metadata.ScenarioPath, ".vrooli", "service.json")
 	metadata.ServiceJSONPath = servicePath
 
-	data, err := os.ReadFile(servicePath)
+	data, err := readScenarioRegularFile(metadata.ScenarioPath, filepath.Join(".vrooli", "service.json"), 4<<20)
 	if err != nil {
 		return fmt.Errorf("failed to read service.json: %w", err)
 	}
@@ -480,6 +505,7 @@ func (a *DefaultAnalyzer) readServiceJSON(metadata *ScenarioMetadata) error {
 	}
 
 	applyServiceFields(metadata, &serviceJSON)
+	metadata.serviceLicense = serviceJSON.Service.License
 	metadata.Ports = extractPorts(serviceJSON.Ports)
 	metadata.RequiredResources = extractRequiredResources(serviceJSON.Dependencies.Resources)
 	return nil
@@ -563,7 +589,7 @@ func (a *DefaultAnalyzer) readUIPackageJSON(metadata *ScenarioMetadata) error {
 	packagePath := filepath.Join(metadata.ScenarioPath, "ui", "package.json")
 	metadata.PackageJSONPath = packagePath
 
-	data, err := os.ReadFile(packagePath)
+	data, err := readScenarioRegularFile(metadata.ScenarioPath, filepath.Join("ui", "package.json"), 4<<20)
 	if err != nil {
 		return fmt.Errorf("failed to read ui/package.json: %w", err)
 	}
@@ -582,7 +608,8 @@ func (a *DefaultAnalyzer) readUIPackageJSON(metadata *ScenarioMetadata) error {
 	if pkgJSON.Author != "" && metadata.Author == "" {
 		metadata.Author = pkgJSON.Author
 	}
-	if pkgJSON.License != "" {
+	metadata.uiPackageLicense = pkgJSON.License
+	if pkgJSON.License != "" && metadata.serviceLicense == "" {
 		metadata.License = pkgJSON.License
 	}
 

@@ -104,6 +104,12 @@ func Register(deps support.Dependencies) cliapp.SubcommandGroup {
 			Args:             qualifyWindowsSchema(),
 			NeedsAPIOverride: &needsAPIFalse,
 		}.WithPrimitive(c.qualifyWindowsPrimitive())),
+		(cliapp.Command{
+			Name:             "windows-guest",
+			Description:      "Orchestrate approved private Windows guest recordings with per-action consent and reboot-safe receipts",
+			Args:             windowsGuestSchema(),
+			NeedsAPIOverride: &needsAPIFalse,
+		}.WithPrimitive(c.windowsGuestPrimitive())),
 		(cliapp.Command{Name: "publish-offer-fact", Description: "Publish a producer-owned release fact to Offer Desk: publish-offer-fact <trigger-id> --scenario <name> [--observed-at RFC3339]", Args: publishFactArgs()}).WithPrimitive(c.publishOfferFactPrimitive()),
 	}}
 }

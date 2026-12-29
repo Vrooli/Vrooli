@@ -61,7 +61,7 @@ it("keeps normal application quit pending until runtime cleanup finishes", async
     const quit = vi.fn();
     const context: Record<string, unknown> & { runtimeProcess: object | null } = {
         isSmokeTest: false, isSmokeTestDemo: false, demoRecordingEnded: false, presentationController: null,
-        runtimeProcess: {}, runtimeQuitPending: false, serverProcess: null,
+        singleInstanceRefused: false, runtimeProcess: {}, runtimeQuitPending: false, serverProcess: null,
         app: { quit }, packagedLaunch: { complete: vi.fn() },
         shutdownRuntime: vi.fn(() => { context.runtimeProcess = null; return cleanup; }),
         shutdownLocalVrooli: vi.fn(), telemetryRecorder: { recordSessionOutcome: vi.fn() }, recordTelemetry: vi.fn(),
@@ -142,6 +142,35 @@ it.each([true, false])("loads a complete replacement window with bundled=%s and 
     }) as (target: typeof window) => Promise<void>;
     await load(window);
     expect(events).toEqual([bundled ? "URL http://127.0.0.1:43210/" : "file /app/index.html", "show", "maximize", "focus"]);
+});
+
+it("propagates a first-window timeout without blocking on navigation stop", async () => {
+    const source = ts.createSourceFile("main.ts", fs.readFileSync(new URL("../../main.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
+    const loader = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "loadAndShowMainWindow");
+    if (!loader) throw new Error("Missing renderer loader");
+    const script = ts.transpileModule('(' + loader.getText(source) + ')', { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    const failure = new Error("renderer timeout");
+    const stop = vi.fn();
+    const window = {
+        loadURL: vi.fn(() => new Promise<void>(() => {})),
+        webContents: { stop }, isDestroyed: () => false,
+    };
+    const load = vm.runInNewContext(script, {
+        APP_CONFIG: { SERVER_TYPE: "static", SERVER_PATH: "index.html" },
+        telemetryRecorder: { session: { readyAt: null } }, isBundledMode: true, ownedRendererURL: "http://127.0.0.1:43210/",
+        serverCheckTimeoutMs: 30000, graphicsStoppedDuringStartup: true,
+        app: { commandLine: { hasSwitch: () => false } },
+        startupCheckpoint: vi.fn(),
+        rendererDeadlineDetails: {
+            "deadline-armed": "armed", "deadline-fired": "fired", "deadline-cleared": "cleared",
+            "loader-invoked": "invoked", "loader-returned": "returned", "loader-settled": "settled",
+        },
+        waitForRenderer: vi.fn(async () => { throw failure; }),
+        packagedLaunch: { emit: vi.fn() },
+    }) as (target: typeof window) => Promise<void>;
+    await expect(load(window)).rejects.toBe(failure);
+    expect(window.loadURL).not.toHaveBeenCalled();
+    expect(stop).not.toHaveBeenCalled();
 });
 
 it("finishes runtime shutdown before exiting on SIGTERM", async () => {

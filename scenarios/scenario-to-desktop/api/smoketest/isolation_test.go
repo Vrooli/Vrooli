@@ -26,13 +26,13 @@ func TestIsolationObservationDerivation(t *testing.T) {
 }
 
 func TestIsolationObservationRefusesOperatorHome(t *testing.T) {
-	if err := validateIsolationObservations([]deliveryramp.IsolationObservation{{StateRoot: "/home/matthalloran8/.local/state/vrooli/live-state"}}); err == nil || !strings.Contains(err.Error(), "live_state_resolved") {
+	if err := validateIsolationObservations([]deliveryramp.IsolationObservation{{StateRoot: "/home/operator/.local/state/vrooli/live-state"}}); err == nil || !strings.Contains(err.Error(), "live_state_resolved") {
 		t.Fatalf("error = %v, want live_state_resolved", err)
 	}
 }
 
 func TestIsolationObservationAllowsPrivateAppDataUnderUserHome(t *testing.T) {
-	if err := validateIsolationObservations([]deliveryramp.IsolationObservation{{StateRoot: "/home/matthalloran8/.config/hello-desktop/runtime", DatabasePath: "/home/matthalloran8/.config/hello-desktop/runtime/storage"}}); err != nil {
+	if err := validateIsolationObservations([]deliveryramp.IsolationObservation{{StateRoot: "/home/operator/.config/hello-desktop/runtime", DatabasePath: "/home/operator/.config/hello-desktop/runtime/storage"}}); err != nil {
 		t.Fatalf("private app data should be allowed: %v", err)
 	}
 }

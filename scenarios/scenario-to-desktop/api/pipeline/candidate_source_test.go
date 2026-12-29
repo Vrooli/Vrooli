@@ -1,10 +1,13 @@
 package pipeline
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/repo-contract-go/repocontracttest"
 )
 
 func writeCleanSourceFile(t *testing.T, root, rel, content string) {
@@ -21,6 +24,7 @@ func writeCleanSourceFile(t *testing.T, root, rel, content string) {
 func cleanSourceFixture(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
+	repocontracttest.WriteRepoContract(t, root, "scenarios")
 	writeCleanSourceFile(t, root, "go.mod", "module github.com/vrooli/vrooli\n\ngo 1.26.0\n")
 	writeCleanSourceFile(t, root, "shared/shared.go", "package shared\n")
 	writeCleanSourceFile(t, root, "other/other.go", "package other\n")
@@ -96,6 +100,37 @@ func TestCandidateCheckRefusesIncompletePinnedSource(t *testing.T) {
 				}
 			},
 			want: "pnpm-lock.yaml",
+		},
+		{
+			name: "missing runtime-home apps entry",
+			mutate: func(t *testing.T, root string) {
+				path := filepath.Join(root, ".vrooli", "repo-contract.json")
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var doc map[string]any
+				if err := json.Unmarshal(data, &doc); err != nil {
+					t.Fatal(err)
+				}
+				runtimeHome, ok := doc["runtime_home"].(map[string]any)
+				if !ok {
+					t.Fatal("fixture contract has no runtime_home")
+				}
+				entries, ok := runtimeHome["entries"].(map[string]any)
+				if !ok {
+					t.Fatal("fixture contract has no runtime_home.entries")
+				}
+				delete(entries, "apps")
+				updated, err := json.MarshalIndent(doc, "", "  ")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, append(updated, '\n'), 0600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: `"apps"`,
 		},
 		{
 			name: "module drift",

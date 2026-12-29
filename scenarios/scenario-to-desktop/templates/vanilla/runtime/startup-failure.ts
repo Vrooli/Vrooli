@@ -70,20 +70,40 @@ export function startupReport(error: unknown, exit?: number | null) {
     return { ...guidance[reason], code: "START_" + reason.toUpperCase() };
 }
 
+export type RendererDeadlineStage =
+    | "deadline-armed" | "deadline-fired" | "deadline-cleared"
+    | "loader-invoked" | "loader-returned" | "loader-settled";
+
 // A healthy service does not guarantee a working renderer. Time only the
 // navigation. A GPU exit alone is routine when Chromium recovers by itself.
+// Arm the deadline before starting the loader: loading can block or re-enter
+// Chromium's native navigation path, and the failure must not depend on that
+// call returning before the timer exists.
 export async function waitForRenderer(
-    load: () => Promise<void>, timeoutMs: number, failedGraphics?: () => boolean,
+    load: () => Promise<void>,
+    timeoutMs: number,
+    failedGraphics?: () => boolean,
+    checkpoint?: (stage: RendererDeadlineStage) => void,
 ): Promise<void> {
+    const emit = (stage: RendererDeadlineStage): void => {
+        try { checkpoint?.(stage); } catch { /* diagnostics cannot break startup */ }
+    };
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+            emit("deadline-fired");
+            reject(new StartupFailure(failedGraphics?.() ? "graphics" : "window"));
+        }, timeoutMs);
+    });
+    emit("deadline-armed");
     try {
-        await Promise.race([
-            load(),
-            new Promise<never>((_, reject) => {
-                timer = setTimeout(() => reject(new StartupFailure(failedGraphics?.() ? "graphics" : "window")), timeoutMs);
-            }),
-        ]);
+        emit("loader-invoked");
+        const loading = load();
+        emit("loader-returned");
+        await Promise.race([loading, deadline]);
     } finally {
         if (timer !== undefined) clearTimeout(timer);
+        emit("loader-settled");
+        emit("deadline-cleared");
     }
 }

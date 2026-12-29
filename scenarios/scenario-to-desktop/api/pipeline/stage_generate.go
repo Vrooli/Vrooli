@@ -190,6 +190,13 @@ func (s *GenerateStage) analyzeScenario(input *StageInput, result *StageResult) 
 		failStage(result, s.timeProvider, errors.ErrScenarioValidationFailed(err, scenarioName))
 		return nil, err
 	}
+	if metadata.LicenseProvenance != nil && !metadata.LicenseProvenance.Matched() {
+		if err := requireMatchedLicenseTerms(input.Config, metadata.LicenseProvenance); err != nil {
+			failStage(result, s.timeProvider, err)
+			return nil, err
+		}
+		appendWarn(result, "Private unsigned preview license provenance is %s: %s", metadata.LicenseProvenance.Status, metadata.LicenseProvenance.Reason)
+	}
 
 	return metadata, nil
 }

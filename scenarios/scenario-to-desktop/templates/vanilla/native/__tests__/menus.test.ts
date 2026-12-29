@@ -59,15 +59,28 @@ describe("application commands", () => {
         const { options } = fixture();
         expect(installDesktopMenus(options)).toBe(false);
         const items = applicationItems();
-        expect(items.some(item => ["File", "New", "Open…", "Check for Updates…"].includes(item.label ?? ""))).toBe(false);
+        expect(items.some(item => ["File", "New", "Open…"].includes(item.label ?? ""))).toBe(false);
         expect(items.some(item => ["toggleDevTools", "reload", "forceReload"].includes(item.role ?? ""))).toBe(false);
         expect(items.map(item => item.role)).toEqual(expect.arrayContaining([
             "quit", "undo", "redo", "cut", "copy", "paste", "selectAll", "zoomIn", "zoomOut", "close", "minimize",
         ]));
+        expect((shell.setMenu.mock.lastCall?.[0] ?? []).some(item => item.label === "Help")).toBe(true);
+        expect(items.find(item => item.label === "Check for Updates…")).toBeDefined();
         click(items.find(item => item.label === "Runtime Diagnostics"));
         expect(options.openRuntimeDiagnostics).toHaveBeenCalledOnce();
         click(items.find(item => item.label === "About Device Control"));
         expect(shell.info).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ detail: "Version 1.0.0" }));
+    });
+
+    it("keeps Help > Check for Updates discoverable when updates are disabled", () => {
+        const { options } = fixture();
+        options.updatesEnabled = false;
+        installDesktopMenus(options);
+        const items = applicationItems();
+        expect(items.find(item => item.label === "Check for Updates…")).toBeDefined();
+        click(items.find(item => item.label === "Check for Updates…"));
+        expect(options.checkForUpdatesManually).toHaveBeenCalledOnce();
+        expect(shell.info).not.toHaveBeenCalled();
     });
 
     it("uses the actual updater admission and opens About even when no main window is visible", () => {

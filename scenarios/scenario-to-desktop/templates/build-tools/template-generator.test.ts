@@ -56,14 +56,19 @@ describe('DesktopTemplateGenerator update configuration', () => {
         } as DesktopConfig;
     }
 
-    it('uses the application license instead of granting MIT rights to every installer', async () => {
-        const notice = 'Full terms supplied by this application';
+    it('preserves approved notice bytes and never synthesizes terms from a license identifier', async () => {
+        const notice = '\uFEFFApproved publisher notice\r\nSecond line\n';
         const file = path.join(tempDir, 'assets', 'license.txt');
-        for (const license_text of [undefined, notice]) {
-            const config = {...createMinimalConfig({license: 'AGPL-3.0-only'}), license_text};
-            await (new DesktopTemplateGenerator(config) as any).setupAssets();
-            expect(await fs.readFile(file, 'utf8')).toBe(license_text ?? 'AGPL-3.0-only');
-        }
+        await (new DesktopTemplateGenerator(createMinimalConfig({
+            license: 'MIT', license_text: notice,
+        })) as any).setupAssets();
+        expect(await fs.readFile(file, 'utf8')).toBe(notice);
+
+        await (new DesktopTemplateGenerator(createMinimalConfig({
+            license: 'MIT', scenario_name: 'private-preview',
+            license_provenance: { status: 'missing', reason: 'scenario LICENSE notice is absent' },
+        })) as any).setupAssets();
+        expect(await fs.pathExists(file)).toBe(false);
     });
 
     it.each([
@@ -91,6 +96,7 @@ describe('DesktopTemplateGenerator update configuration', () => {
                     await new DesktopTemplateGenerator(createMinimalConfig({
                         app_display_name: 'Tools & Music <studio>',
                         app_description: 'Long catalog description',
+                        license_text: 'Approved notice for launch fixture\n',
                         scenario_dist_path: '', platforms: ['win'], styling: { splashArtwork: art },
                     })).generate();
                     const html = await fs.readFile(path.join(tempDir, 'src', 'splash.html'), 'utf8');
@@ -166,6 +172,32 @@ describe('DesktopTemplateGenerator update configuration', () => {
                     expect(removal).toContain('!insertmacro MUI_UNPAGE_WELCOME');
                     expect(removal).toContain('DELETE_APP_DATA_ON_UNINSTALL');
                     expect(removal).not.toMatch(/RMDir|DeleteReg|WriteReg|UAC_RunElevated|RequestExecutionLevel/);
+                    expect(removal).toContain('CreateFont $RemovalHeadingFont "Segoe UI" 13 700');
+                    expect(removal).toContain('CreateFont $RemovalBoldFont "Segoe UI" 10 700');
+                    expect(removal).toContain('CreateFont $RemovalBodyFont "Segoe UI" 9 400');
+                    expect(removal).toContain('Call un.RemovalReadTheme');
+                    expect(removal).toContain('Function un.RemovalReadTheme');
+                    expect(removal).toContain('SystemParametersInfoW(i 66, i 12');
+                    expect(removal).toContain('${If} $RemovalDefaultTheme == 1');
+                    expect(removal).toContain('${If} $LANGUAGE != 1033');
+                    expect(removal).toContain('StrCpy $0 "Remove ${APP_CUSTOMER_NAME}?"');
+                    expect(removal).toContain('This removes the app just for your Windows account.');
+                    expect(removal).toContain('This removes the app for everyone on this PC.');
+                    expect(removal).toContain('Choose Keep app to cancel and leave it installed.');
+                    expect(removal).toContain('"App folder"');
+                    expect(removal).toContain('|${SS_NOPREFIX}" 0 120u 44u');
+                    expect(removal).toContain('0x8000|${SS_NOPREFIX}" 0 120u 84u 195u 14u "$INSTDIR"');
+                    expect(removal).toContain('"Saved data"');
+                    expect(removal).toContain('Saved app data stays in each Windows profile. Setup does not delete it.');
+                    expect(removal).toContain('The app folder and its files will be deleted. Move any personal files out of it first.');
+                    expect(removal).toContain('${NSD_SetText} $0 "&Uninstall"');
+                    expect(removal).toContain('${NSD_SetText} $0 "&Keep app"');
+                    expect(removal).toMatch(/GetDlgItem \$0 \$HWNDPARENT 2\s+\$\{NSD_SetText\} \$0 "&Keep app"\s+SendMessage \$HWNDPARENT \$\{WM_NEXTDLGCTL\} \$0 1/);
+                    expect(removal).not.toMatch(/MUI_UNPAGE_INSTFILES|MUI_UNPAGE_FINISH|MUI_UNPAGE_CONFIRM|MessageBox|ExecWait|ExecShell|nsExec|inetc|NSISdl|feedback|survey|repair|--delete-app-data/i);
+                    expect(build.nsis).toMatchObject({
+                        installerSidebar: 'assets/installerSidebar.bmp',
+                        uninstallerSidebar: 'assets/installerSidebar.bmp',
+                    });
                     const initialize = policy.split('!macro customInit')[1].split('!macroend')[0];
                     const install = page.split('Function ScopeInstallPre')[1].split('FunctionEnd')[0];
                     for (const step of [initialize, install]) {
@@ -314,6 +346,7 @@ describe('DesktopTemplateGenerator update configuration', () => {
                 try {
                     await new DesktopTemplateGenerator(createMinimalConfig({
                         distribution_channel: channel, scenario_dist_path: '', platforms: ['linux'],
+                        ...(channel === 'direct' ? {} : { license_text: 'Approved notice for store fixture\n' }),
                     })).generate();
                     const preload = await fs.readFile(path.join(tempDir, 'src', 'preload.ts'), 'utf8');
                     expect(preload).toContain(`contextBridge.exposeInMainWorld("__VROOLI_DISTRIBUTION__", "${channel}")`);
@@ -656,5 +689,260 @@ describe('DesktopTemplateGenerator update configuration', () => {
             'scripts/build-v8-snapshot.js',
             'scripts/v8-startup-snapshot.js',
         ]));
+    });
+
+    describe('license presentation and regeneration', () => {
+        async function generateWith(config: Partial<DesktopConfig>) {
+            const previous = process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL;
+            process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL = '1';
+            try {
+                await new DesktopTemplateGenerator(createMinimalConfig({
+                    scenario_dist_path: '', platforms: ['win'], ...config,
+                })).generate();
+            } finally {
+                if (previous === undefined) delete process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL;
+                else process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL = previous;
+            }
+        }
+
+        it('switches between approved notice and neutral introduction without carrying obsolete output', async () => {
+            const approved = 'Approved publisher notice\nExact bytes stay unchanged.\r\n';
+            await generateWith({
+                license: 'MIT', license_text: approved,
+                license_provenance: { status: 'matched', reason: 'matched' },
+            });
+
+            const licenseFile = path.join(tempDir, 'assets', 'license.txt');
+            const licensePage = path.join(tempDir, 'scripts', 'setup-license.nsh');
+            const introPage = path.join(tempDir, 'scripts', 'setup-intro.nsh');
+            expect(await fs.readFile(licenseFile, 'utf8')).toBe(approved);
+            expect(await fs.pathExists(introPage)).toBe(false);
+            const approvedPackage = await fs.readJSON(path.join(tempDir, 'package.json'));
+            expect(approvedPackage.license).toBe('MIT');
+            expect(approvedPackage.build.nsis.license).toBe('assets/license.txt');
+            const approvedPage = await fs.readFile(licensePage, 'utf8');
+            expect(approvedPage).toContain('MUI_PAGE_CUSTOMFUNCTION_SHOW ScopeLicenseShow');
+            expect(approvedPage).toContain('$mui.LicensePage.LicenseText');
+            expect(approvedPage).not.toMatch(/BM_CLICK|Abort|UAC_RunElevated|LicenseForceSelection/);
+            expect(await fs.readFile(path.join(tempDir, 'scripts', 'installer.nsh'), 'utf8'))
+                .toContain('!include "${__FILEDIR__}/setup-license.nsh"');
+
+            await generateWith({
+                license: 'MIT', scenario_name: 'private-preview',
+                license_provenance: { status: 'missing', reason: 'scenario LICENSE notice is absent' },
+                code_signing: { enabled: false },
+            });
+            expect(await fs.pathExists(licenseFile)).toBe(false);
+            expect(await fs.pathExists(licensePage)).toBe(false);
+            expect(await fs.pathExists(introPage)).toBe(true);
+            const missingPackage = await fs.readJSON(path.join(tempDir, 'package.json'));
+            expect(missingPackage.license).toBeUndefined();
+            expect(missingPackage.build.nsis.license).toBeNull();
+            expect(missingPackage.build.nsis).toMatchObject({
+                oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true,
+                packElevateHelper: false, deleteAppDataOnUninstall: false,
+                include: 'scripts/installer.nsh',
+            });
+            const intro = await fs.readFile(introPage, 'utf8');
+            expect(intro).toContain('MUI_PAGE_WELCOME');
+            expect(intro).toContain('MUI_WELCOMEPAGE_TITLE "Set up this app"');
+            expect(intro).toContain('StrCpy $1 "Set up ${APP_CUSTOMER_NAME}"');
+            expect(intro).toContain('StrLen $2 $1');
+            expect(intro).toContain('${If} $2 > 33');
+            expect(intro).toContain('${NSD_SetText} $mui.WelcomePage.Title $1');
+            expect(intro).not.toContain('$(^Name)');
+            expect(intro).toContain('MUI_WELCOMEPAGE_TEXT');
+            expect(intro).toContain('Function ScopeIntroShow');
+            expect(intro).toContain('${NSD_SetText} $ScopeNext "&Continue"');
+            expect(intro).not.toMatch(/SetCtlColors|ScopeColor|nsDialogs::Create/i);
+            expect(intro).toContain('Unsigned local test build');
+            expect(intro).toContain('prepared from the private-preview scenario for local testing only.');
+            expect(intro).toContain('No approved license notice is included, and it is not a public release.');
+            expect(intro).toContain('Continue to select who can use the app and where to install it.');
+            expect(intro).not.toMatch(/Origin:|Trust state:|License provenance:|\bmissing\b/i);
+            expect(intro).not.toMatch(/\{\{[A-Z0-9_]+\}\}/);
+            expect(intro).not.toMatch(/I Agree|LicenseForceSelection|BM_CLICK|Permission is hereby granted|MUI_PAGE_LICENSE/);
+            const missingInstaller = await fs.readFile(path.join(tempDir, 'scripts', 'installer.nsh'), 'utf8');
+            expect(missingInstaller).toContain('!define APP_CUSTOMER_NAME "Test App"');
+            expect(missingInstaller).not.toContain('!undef PRODUCT_NAME');
+            expect(missingInstaller).toContain('!include "${__FILEDIR__}/setup-intro.nsh"');
+            expect(missingInstaller).not.toContain('setup-license.nsh');
+            expect(missingInstaller).toContain('Call InstModeChange');
+            expect(missingInstaller).toContain('!insertmacro MUI_PAGE_DIRECTORY');
+            expect(missingInstaller).toContain('!insertmacro ScopePolicy');
+            expect(await fs.pathExists(path.join(tempDir, 'scripts', 'setup-scope.nsh'))).toBe(true);
+            expect(await fs.pathExists(path.join(tempDir, 'scripts', 'setup-inventory.nsh'))).toBe(true);
+            const readme = await fs.readFile(path.join(tempDir, 'README.md'), 'utf8');
+            expect(readme).toContain('No approved license notice is included');
+            expect(readme).not.toContain(approved);
+            const generatedFiles = await fs.readdir(path.join(tempDir, 'src'));
+            expect(generatedFiles).not.toContain('license.txt');
+
+            const secondApproved = 'Second approved publisher notice\n';
+            await generateWith({
+                license: 'Apache-2.0', license_text: secondApproved,
+                license_provenance: { status: 'matched', reason: 'matched' },
+            });
+            expect(await fs.readFile(licenseFile, 'utf8')).toBe(secondApproved);
+            expect(await fs.pathExists(introPage)).toBe(false);
+            expect(await fs.pathExists(licensePage)).toBe(true);
+            expect((await fs.readJSON(path.join(tempDir, 'package.json'))).build.nsis.license).toBe('assets/license.txt');
+        });
+
+        it('refuses missing notice for signing, store distribution or contradictory provenance', async () => {
+            for (const [, overrides, expected] of [
+                ['signing', { code_signing: { enabled: true } }, /signing requires/i],
+                ['store', { distribution_channel: 'microsoft-store' }, /distribution requires/i],
+                ['matched provenance', { license_provenance: { status: 'matched' } }, /matched license provenance/i],
+                ['unmatched notice', { license_text: 'Unapproved bytes\n', license_provenance: { status: 'missing' } }, /unmatched notice/i],
+            ] as const) {
+                await expect(generateWith(overrides as Partial<DesktopConfig>)).rejects.toThrow(expected);
+                expect(await fs.pathExists(path.join(tempDir, 'package.json'))).toBe(false);
+            }
+        });
+
+        it('escapes intro values so they remain installer text', async () => {
+            await generateWith({
+                app_display_name: 'Demo$Test App',
+                scenario_name: 'demo$INSTDIR',
+                license_provenance: { status: 'missing' },
+            });
+            const intro = await fs.readFile(path.join(tempDir, 'scripts', 'setup-intro.nsh'), 'utf8');
+            expect(intro).toContain('MUI_WELCOMEPAGE_TITLE "Set up this app"');
+            expect(intro).toContain('StrCpy $1 "Set up ${APP_CUSTOMER_NAME}"');
+            expect(intro).toContain('prepared from the demo$$INSTDIR scenario');
+            const installer = await fs.readFile(path.join(tempDir, 'scripts', 'installer.nsh'), 'utf8');
+            expect(installer).toContain('!define APP_CUSTOMER_NAME "Demo$$Test App"');
+        });
+    });
+
+    describe('customer-facing display name', () => {
+        async function generateWith(config: Partial<DesktopConfig>) {
+            const previous = process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL;
+            process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL = '1';
+            try {
+                await new DesktopTemplateGenerator(createMinimalConfig({
+                    scenario_dist_path: '', platforms: ['win'], ...config,
+                })).generate();
+            } finally {
+                if (previous === undefined) delete process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL;
+                else process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL = previous;
+            }
+        }
+
+        it('preserves every existing default when no customer display name is set', async () => {
+            await generateWith({});
+            const pkg = await fs.readJSON(path.join(tempDir, 'package.json'));
+            expect(pkg.name).toBe('test-app-desktop');
+            expect(pkg.build.appId).toBe('com.test.app');
+            expect(pkg.build.productName).toBe('Test App');
+            expect(pkg.build.executableName).toBeUndefined();
+            expect(pkg.build.artifactName).toBeUndefined();
+            expect(pkg.build.nsis.guid).toBeUndefined();
+            expect(pkg.build.nsis.shortcutName).toBeUndefined();
+            expect(pkg.build.nsis.uninstallDisplayName).toBeUndefined();
+            const installer = await fs.readFile(path.join(tempDir, 'scripts', 'installer.nsh'), 'utf8');
+            expect(installer).not.toContain('!undef PRODUCT_NAME');
+            expect(installer).toContain('!define APP_CUSTOMER_NAME "Test App"');
+            expect(installer).toContain('StrCpy $1 "Who can open ${APP_CUSTOMER_NAME}?"');
+            expect(installer).not.toContain('$(^Name)');
+            const removal = await fs.readFile(path.join(tempDir, 'scripts', 'setup-removal.nsh'), 'utf8');
+            expect(removal).toContain('StrCpy $0 "Remove ${APP_CUSTOMER_NAME}?"');
+            expect(removal).not.toContain('$(^Name)');
+            const intro = await fs.readFile(path.join(tempDir, 'scripts', 'setup-intro.nsh'), 'utf8');
+            expect(intro).toContain('StrCpy $1 "Set up ${APP_CUSTOMER_NAME}"');
+            expect(intro).not.toContain('$(^Name)');
+            const main = await fs.readFile(path.join(tempDir, 'src', 'main.ts'), 'utf8');
+            expect(main).toContain('APP_DISPLAY_NAME: "Test App"');
+            expect(main).toContain('WINDOW_TITLE: "Test App"');
+        });
+
+        it('brands Windows and app UI while keeping stable packaging identities', async () => {
+            await generateWith({
+                app_name: 'vrooli-onboarding',
+                app_display_name: 'Vrooli Onboarding',
+                customer_display_name: 'Cepheus',
+                app_id: 'com.vrooli.vrooli-onboarding',
+                version: '0.0.1',
+                scenario_name: 'vrooli-onboarding',
+            });
+            const pkg = await fs.readJSON(path.join(tempDir, 'package.json'));
+            expect(pkg.name).toBe('vrooli-onboarding-desktop');
+            expect(pkg.build.appId).toBe('com.vrooli.vrooli-onboarding');
+            expect(pkg.build.productName).toBe('Vrooli Onboarding');
+            expect(pkg.build.executableName).toBeUndefined();
+            expect(pkg.build.artifactName).toBeUndefined();
+            expect(pkg.build.nsis.guid).toBeUndefined();
+            expect(pkg.build.nsis).toMatchObject({
+                shortcutName: 'Cepheus',
+                uninstallDisplayName: 'Cepheus',
+                oneClick: false,
+                perMachine: false,
+                allowToChangeInstallationDirectory: true,
+                deleteAppDataOnUninstall: false,
+                installerSidebar: 'assets/installerSidebar.bmp',
+                uninstallerSidebar: 'assets/installerSidebar.bmp',
+            });
+            expect(pkg.build.linux.desktop.entry.Name).toBe('Cepheus');
+            const installer = await fs.readFile(path.join(tempDir, 'scripts', 'installer.nsh'), 'utf8');
+            expect(installer).toContain('!define APP_CUSTOMER_NAME "Cepheus"');
+            expect(installer).toContain('!ifdef PRODUCT_NAME\n!undef PRODUCT_NAME\n!endif\n!define PRODUCT_NAME "${APP_CUSTOMER_NAME}"');
+            expect(installer).toContain('StrCpy $1 "Who can open ${APP_CUSTOMER_NAME}?"');
+            expect(installer).not.toContain('$(^Name)');
+            const removal = await fs.readFile(path.join(tempDir, 'scripts', 'setup-removal.nsh'), 'utf8');
+            expect(removal).toContain('StrCpy $0 "Remove ${APP_CUSTOMER_NAME}?"');
+            expect(removal).not.toContain('$(^Name)');
+            expect(removal).not.toContain('Cepheus');
+            const intro = await fs.readFile(path.join(tempDir, 'scripts', 'setup-intro.nsh'), 'utf8');
+            expect(intro).toContain('StrCpy $1 "Set up ${APP_CUSTOMER_NAME}"');
+            expect(intro).not.toContain('$(^Name)');
+            expect(intro).toContain('Unsigned local test build');
+            const main = await fs.readFile(path.join(tempDir, 'src', 'main.ts'), 'utf8');
+            expect(main).toContain('APP_DISPLAY_NAME: "Cepheus"');
+            expect(main).toContain('WINDOW_TITLE: "Cepheus"');
+            const splash = await fs.readFile(path.join(tempDir, 'src', 'splash.html'), 'utf8');
+            expect(splash).toContain('<title>Cepheus</title>');
+        });
+
+        it('uses the generated customer label in the license heading as well', async () => {
+            await generateWith({
+                app_display_name: 'Vrooli Onboarding',
+                customer_display_name: 'Cepheus',
+                license: 'MIT',
+                license_text: 'Approved publisher notice\n',
+                license_provenance: { status: 'matched', reason: 'matched' },
+            });
+            const license = await fs.readFile(path.join(tempDir, 'scripts', 'setup-license.nsh'), 'utf8');
+            expect(license).toContain('StrCpy $1 "Set up ${APP_CUSTOMER_NAME}"');
+            expect(license).not.toContain('$(^Name)');
+            expect(license).not.toContain('Set up Vrooli Onboarding');
+            const installer = await fs.readFile(path.join(tempDir, 'scripts', 'installer.nsh'), 'utf8');
+            expect(installer).toContain('!define APP_CUSTOMER_NAME "Cepheus"');
+            expect(await fs.pathExists(path.join(tempDir, 'scripts', 'setup-intro.nsh'))).toBe(false);
+        });
+
+        it('escapes display names for installer and package JSON and rejects unsafe values', () => {
+            const values = (new DesktopTemplateGenerator(createMinimalConfig({
+                customer_display_name: 'Cepheus $INSTDIR $(^Name) $&',
+            })) as any).buildTemplateVariables({});
+            expect(values.APP_PRODUCT_NAME).toBe('Test App');
+            expect(values.APP_DISPLAY_NAME).toBe('Cepheus $INSTDIR $(^Name) $&');
+            expect(values.NSIS_DISPLAY_NAME_DEFINE).toContain('!define APP_CUSTOMER_NAME "Cepheus $$INSTDIR $$(^Name) $$&"');
+            expect(values.NSIS_DISPLAY_NAME_DEFINE).toContain('!define PRODUCT_NAME "${APP_CUSTOMER_NAME}"');
+            expect(values.NSIS_DISPLAY_NAME_DEFINE).not.toContain('"Cepheus $INSTDIR');
+            expect(values.NSIS_DISPLAY_PROPERTIES).toContain('"shortcutName": "Cepheus $INSTDIR $(^Name) $&"');
+            expect(values.NSIS_DISPLAY_PROPERTIES).toContain('"uninstallDisplayName": "Cepheus $INSTDIR $(^Name) $&"');
+            for (const [invalid, expected] of [
+                ['   ', 'must not be blank'],
+                ['Cepheus\nNext', 'single line'],
+                ['Cepheus "Next"', 'single line'],
+                ['Cepheus {{VERSION}}', 'single line'],
+                ['C'.repeat(65), 'at most 64'],
+            ] as const) {
+                expect(() => new DesktopTemplateGenerator(createMinimalConfig({
+                    customer_display_name: invalid,
+                }))).toThrow(expected);
+            }
+        });
     });
 });

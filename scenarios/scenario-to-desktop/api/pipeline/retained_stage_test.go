@@ -22,6 +22,11 @@ func stagingTestContext() context.Context {
 // sign anything and is never presented to a real publisher or verifier.
 func retainedTestCandidate(t *testing.T) (context.Context, *artifactcustody.Store, *PipelineConfig) {
 	t.Helper()
+	return retainedTestCandidateWithInputs(t, nil)
+}
+
+func retainedTestCandidateWithInputs(t *testing.T, mutateInputs func(map[string]string)) (context.Context, *artifactcustody.Store, *PipelineConfig) {
+	t.Helper()
 	ctx := stagingTestContext()
 	custody, err := artifactcustody.New(t.TempDir())
 	if err != nil {
@@ -33,6 +38,9 @@ func retainedTestCandidate(t *testing.T) (context.Context, *artifactcustody.Stor
 	p := artifactcustody.PrebuildIdentity{CandidateIntentID: "synthetic-intent", Scenario: "demo", ProfileID: "profile-1", CandidateCommit: strings.Repeat("a", 40), Channel: "stable", PolicyVersion: 6, DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, SourceReleaseDigest: h, ProfileRevision: "demo-v2", ExpectedLinuxSignerRef: signer, PolicyDigest: "test", Targets: []artifactcustody.TargetIdentity{target}, SourceBuildIdentity: artifactcustody.BuildIdentity{DependencyLockDigest: "sha256:" + h, BuildInputs: map[string]string{
 		"linux_signer_ref": signer, "desktop.license": "TEST", "desktop.notice_sha256": "sha256:" + h, "desktop.monetization": "null", "desktop.version": "1.2.3",
 	}}}
+	if mutateInputs != nil {
+		mutateInputs(p.SourceBuildIdentity.BuildInputs)
+	}
 	source := artifactcustody.SourceProvenance{ReleaseDigest: h, SourceCommit: p.CandidateCommit, SourceSnapshot: "pinned-git-commit", BundleSHA256: h, SourceContentManifestSHA256: h}
 	content := "qualified final candidate"
 	digest := fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(content)))
@@ -108,5 +116,32 @@ func TestReleaseStageRefusesAmbientAuthorityAndSubstitution(t *testing.T) {
 		t.Fatal(err)
 	} else {
 		f.Close()
+	}
+}
+
+func TestRetainedReleaseRefusesMissingChangedOrConflictingLicenseEvidence(t *testing.T) {
+	for name, mutate := range map[string]func(map[string]string){
+		"absent license":    func(inputs map[string]string) { delete(inputs, "desktop.license") },
+		"absent notice":     func(inputs map[string]string) { delete(inputs, "desktop.notice_sha256") },
+		"blank declaration": func(inputs map[string]string) { inputs["desktop.license"] = " " },
+		"malformed digest":  func(inputs map[string]string) { inputs["desktop.notice_sha256"] = "sha256:not-a-digest" },
+		"empty digest":      func(inputs map[string]string) { inputs["desktop.notice_sha256"] = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, custody, config := retainedTestCandidateWithInputs(t, mutate)
+			stage := NewDeployStage(WithDeployArtifactCustody(custody),
+				WithDeployClientFactory(func(string, func() string) *deploy.LPBSClient {
+					t.Fatal("unqualified license evidence reached the LPBS client")
+					return nil
+				}))
+			if _, file, err := stage.retainedUpload(ctx, config); err == nil {
+				if file != nil {
+					file.Close()
+				}
+				t.Fatal("release stage accepted missing or changed license evidence")
+			} else if file != nil {
+				file.Close()
+			}
+		})
 	}
 }

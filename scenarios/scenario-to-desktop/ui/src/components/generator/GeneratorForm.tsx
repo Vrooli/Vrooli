@@ -144,7 +144,10 @@ export function GeneratorForm({
           onAppDescriptionChange={state.setAppDescription}
         />
 
-        <DesktopAppearancePreview scenarioName={scenarioName} />
+        <DesktopAppearancePreview
+          scenarioName={scenarioName}
+          signingEnabled={state.signingEnabledForBuild}
+        />
 
         <FrameworkTemplateSection
           framework={state.framework}

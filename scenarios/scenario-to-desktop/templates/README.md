@@ -154,12 +154,16 @@ npm run build
 
 ### Testing Template Generation
 ```bash
-# Generate test app
-node build-tools/dist/template-generator.js \
-  --config test-config.json
+# Generate test app (config is a positional JSON file path)
+node build-tools/dist/template-generator.js test-config.json
 
 # Verify output
 ls -la /tmp/test-desktop-app/
+
+# Config presentation fields
+# - exact approved notice bytes: `license_text` (non-empty) -> assets/license.txt + license page
+# - no approved notice: omit `license_text` (private unsigned local test introduction;
+#   signing/store channels and contradictory `license_provenance` fail before output)
 ```
 
 ### Modifying Templates

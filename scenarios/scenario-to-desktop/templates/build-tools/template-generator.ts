@@ -23,6 +23,7 @@ interface DesktopConfig {
     // Application identity (matching Go JSON tags)
     app_name: string;
     app_display_name: string;
+    customer_display_name?: string;
     app_description: string;
     version: string;
     author: string;
@@ -31,6 +32,12 @@ interface DesktopConfig {
     icon?: string;
     license: string;
     license_text?: string;
+    license_provenance?: {
+        status?: 'matched' | 'missing' | 'ambiguous' | 'invalid';
+        reason?: string;
+        notice?: { origin?: string; sha256?: string; bytes?: number };
+        declarations?: Array<{ source?: string; value?: string }>;
+    };
     app_id: string;
     app_url?: string;
 
@@ -157,6 +164,14 @@ interface TemplateFile {
     isTemplate: boolean;
 }
 
+function nsisString(value: string): string {
+    return value
+        .replace(/\r\n?/g, '\n')
+        .split('$').join('$$')
+        .split('"').join('$\\"')
+        .split('\n').join('$\\r$\\n');
+}
+
 class DesktopTemplateGenerator {
     private config: DesktopConfig;
     private templateBasePath: string;
@@ -176,6 +191,7 @@ class DesktopTemplateGenerator {
         config.strategy_id = strategyID;
         validateNativeExtension(config.native_extension, config.framework, config.platforms);
         this.config = config;
+        this.resolveCustomerDisplayName();
         // Source tests run from build-tools/, while packaged invocations run
         // from build-tools/dist/. Resolve the canonical template root in both.
         const templateRoots = [path.resolve(__dirname, '..'), path.resolve(__dirname, '../..')];
@@ -214,6 +230,69 @@ class DesktopTemplateGenerator {
 
         this.outputPath = outputPath;
     }
+
+    private hasCustomerDisplayName(): boolean {
+        return typeof this.config.customer_display_name === 'string' && this.config.customer_display_name.trim() !== '';
+    }
+
+    private resolveCustomerDisplayName(): string {
+        const raw = this.config.customer_display_name;
+        if (raw === undefined || raw === '') {
+            return this.config.app_display_name;
+        }
+        if (typeof raw !== 'string') {
+            throw new Error('customer_display_name must be a string');
+        }
+        const trimmed = raw.trim();
+        if (!trimmed) {
+            throw new Error('customer_display_name must not be blank');
+        }
+        if ([...trimmed].length > 64) {
+            throw new Error('customer_display_name must be at most 64 characters');
+        }
+        if (/[\u0000-\u001f\u007f"\\{}]/.test(trimmed)) {
+            throw new Error('customer_display_name must be a single line without quotes, backslashes or braces');
+        }
+        return trimmed;
+    }
+
+    private approvedLicenseNotice(): string | null {
+        return typeof this.config.license_text === 'string' && this.config.license_text.length > 0
+            ? this.config.license_text
+            : null;
+    }
+
+    private licenseEvidenceFailure(): string | null {
+        const notice = this.approvedLicenseNotice();
+        const provenance = this.config.license_provenance;
+        const status = typeof provenance?.status === 'string' ? provenance.status : '';
+        if (status === 'matched' && !notice) {
+            return 'Matched license provenance requires approved license notice bytes.';
+        }
+        if (status && status !== 'matched' && notice) {
+            return `License provenance is ${status}; refusing to present unmatched notice bytes as approved.`;
+        }
+        if (!notice) {
+            if (this.config.code_signing?.enabled === true) {
+                return 'Signing requires matched license provenance and an approved license notice.';
+            }
+            const channel = this.config.distribution_channel;
+            if (channel && channel !== 'direct') {
+                return `${channel} distribution requires matched license provenance and an approved license notice.`;
+            }
+        }
+        return null;
+    }
+
+    private buildLicenseIntroBody(): string {
+        const scenario = this.config.scenario_name || this.config.app_name || 'this scenario';
+        const lines = [
+            'Unsigned local test build',
+            `This test build was prepared from the ${scenario} scenario for local testing only. No approved license notice is included, and it is not a public release.`,
+            'Continue to select who can use the app and where to install it.',
+        ];
+        return lines.join('\n\n');
+    }
     
     async generate(): Promise<void> {
         console.log(`🚀 Generating desktop application: ${this.config.app_display_name}`);
@@ -222,6 +301,10 @@ class DesktopTemplateGenerator {
         console.log(`⚡ Framework: ${this.config.framework}`);
         
         try {
+            const licenseFailure = this.licenseEvidenceFailure();
+            if (licenseFailure) {
+                throw new Error(licenseFailure);
+            }
             // Load template configuration
             const templateConfig = await this.loadTemplateConfig();
             
@@ -313,6 +396,12 @@ class DesktopTemplateGenerator {
             await this.processTemplateFile(file, templateConfig);
         }
 
+        await fs.rm(path.join(
+            this.outputPath,
+            'scripts',
+            this.approvedLicenseNotice() !== null ? 'setup-intro.nsh' : 'setup-license.nsh',
+        ), { force: true });
+
         if (this.config.optimization_profile?.v8_snapshot_code_cache !== true) {
             // These outputs are conditional generated files. Remove them when a
             // destination is regenerated with the snapshot toggle disabled.
@@ -370,6 +459,13 @@ class DesktopTemplateGenerator {
                     continue;
                 }
 
+                const normalizedRelative = relativePath.split(path.sep).join('/');
+                const approvedNotice = this.approvedLicenseNotice() !== null;
+                if ((normalizedRelative === 'scripts/setup-license.nsh' && !approvedNotice)
+                    || (normalizedRelative === 'scripts/setup-intro.nsh' && approvedNotice)) {
+                    continue;
+                }
+
                 let targetPath = entry.name.endsWith('.template')
                     ? relativePath.replace('.template', '')
                     : relativePath;
@@ -385,7 +481,7 @@ class DesktopTemplateGenerator {
 
                 // Determine if file should be processed as template
                 // Always process: .template files, and common code/config files that may contain variables
-                const templateExtensions = ['.ts', '.js', '.json', '.html', '.md', '.yml', '.yaml', '.xml', '.sh'];
+                const templateExtensions = ['.ts', '.js', '.json', '.html', '.md', '.yml', '.yaml', '.xml', '.sh', '.nsh'];
                 const isTemplateByExtension = templateExtensions.some(ext => entry.name.endsWith(ext));
                 const isTemplateByName = entry.name.includes('.template') || entry.name.includes('{{');
 
@@ -477,6 +573,26 @@ class DesktopTemplateGenerator {
             console.warn(`[template-generator] WARNING: splash styling is not readable: ${candidateErrors.join('; ')}. Using the shared palette.`);
         }
         const artwork = this.config.styling?.splashArtwork === true;
+        const customerDisplayName = this.resolveCustomerDisplayName();
+        const hasCustomerDisplayName = this.hasCustomerDisplayName();
+        const nsisCustomerDisplayName = customerDisplayName && String(customerDisplayName).trim() !== ''
+            ? String(customerDisplayName)
+            : String(this.config.app_name || 'this app');
+        const nsisCustomerLabel = [
+            '!ifdef APP_CUSTOMER_NAME',
+            '!undef APP_CUSTOMER_NAME',
+            '!endif',
+            `!define APP_CUSTOMER_NAME "${nsisString(nsisCustomerDisplayName)}"`,
+        ].join('\n');
+        const nsisDisplayNameDefine = hasCustomerDisplayName
+            ? [
+                nsisCustomerLabel,
+                '!ifdef PRODUCT_NAME',
+                '!undef PRODUCT_NAME',
+                '!endif',
+                '!define PRODUCT_NAME "${APP_CUSTOMER_NAME}"',
+            ].join('\n')
+            : nsisCustomerLabel;
         const variables: Record<string, any> = {
             // Keep template-only capabilities, while derived identity/security
             // values below remain authoritative. Configurable presentation
@@ -487,16 +603,37 @@ class DesktopTemplateGenerator {
                 ? { NSMicrophoneUsageDescription: 'Use the microphone for voice commands and dictation when you start voice input.' }
                 : {}),
             NATIVE_EXTENSION_CONFIG: JSON.stringify(JSON.stringify(this.config.native_extension ?? null)).slice(1, -1),
-            // Basic app info
+            // Basic app info. APP_PRODUCT_NAME is the stable internal identity;
+            // APP_DISPLAY_NAME is the customer-facing name.
             APP_NAME: this.config.app_name,
-            APP_DISPLAY_NAME: this.config.app_display_name,
+            APP_PRODUCT_NAME: this.config.app_display_name,
+            APP_DISPLAY_NAME: customerDisplayName,
+            // One generated, escaped NSIS label for every customer-facing
+            // heading. PRODUCT_NAME is only aliased when a scenario display
+            // name differs, preserving the legacy no-displayName default.
+            NSIS_DISPLAY_NAME_DEFINE: nsisDisplayNameDefine,
+            NSIS_DISPLAY_PROPERTIES: hasCustomerDisplayName
+                ? `,\n      "shortcutName": ${JSON.stringify(customerDisplayName)},\n      "uninstallDisplayName": ${JSON.stringify(customerDisplayName)}`
+                : '',
             APP_DESCRIPTION: this.config.app_description,
             VERSION: this.config.version,
             PACKAGING_STRATEGY: this.config.strategy_id || 'electron-sidecar',
             AUTHOR: this.config.author,
             AUTHOR_EMAIL: this.config.author_email || 'noreply@vrooli.com',
             HOMEPAGE: this.config.homepage || this.config.app_url || 'https://vrooli.com',
-            LICENSE: this.config.license,
+            LICENSE: this.config.license || '',
+            PACKAGE_LICENSE_PROPERTY: this.approvedLicenseNotice() !== null && this.config.license
+                ? `\n  "license": ${JSON.stringify(this.config.license)},`
+                : '',
+            NSIS_LICENSE_PROPERTY: this.approvedLicenseNotice() !== null
+                ? ',\n      "license": "assets/license.txt"'
+                : ',\n      "license": null',
+            INSTALLER_PRESENTATION_INCLUDE: this.approvedLicenseNotice() !== null
+                ? '!include "${__FILEDIR__}/setup-license.nsh"'
+                : '!include "${__FILEDIR__}/setup-intro.nsh"',
+            INSTALLER_INTRO_BODY: this.approvedLicenseNotice() !== null
+                ? ''
+                : nsisString(this.buildLicenseIntroBody()),
             APP_ID: this.config.app_id,
             APP_URL: this.config.app_url || '',
             YEAR: currentYear,
@@ -573,7 +710,7 @@ class DesktopTemplateGenerator {
             ENABLE_DEV_TOOLS: this.config.features?.devTools ?? templateVariables.ENABLE_DEV_TOOLS ?? true,
             
             // Styling
-            SPLASH_TITLE: (this.config.app_display_name || this.config.app_name || 'App').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+            SPLASH_TITLE: (customerDisplayName || this.config.app_name || 'App').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
             SPLASH_ART: artwork ? 'illustrated' : 'standard',
             SPLASH_IMAGE: artwork ? '../assets/splash.png' : '../assets/icon.png',
             // Resource editing belongs to electron-builder even on unsigned test builds.
@@ -853,9 +990,7 @@ ${this.config.app_name}-desktop/
 - **Startup and installer appearance**: Keep optional desktop.json, splash.png, installerHeader.bmp and installerSidebar.bmp in the scenario's ui/desktop folder. Regenerate through Scenario to Desktop.
 - **Build Config**: Edit \`package.json\` build section for distribution settings
 
-## 📝 License
-
-${this.config.license}
+${this.licenseReadmeSection()}
 
 ---
 
@@ -866,6 +1001,17 @@ Generated by [scenario-to-desktop](https://github.com/vrooli/vrooli) v1.0.0
         console.log('📄 Generated: README.md');
     }
     
+    private licenseReadmeSection(): string {
+        const notice = this.approvedLicenseNotice();
+        if (!notice) {
+            return '## 📝 License\n\nNo approved license notice is included in this private unsigned local test build.';
+        }
+        const declared = typeof this.config.license === 'string' && this.config.license.trim()
+            ? this.config.license.trim()
+            : 'Approved publisher notice';
+        return `## 📝 License\n\n${declared}\n\nFull approved notice: \`assets/license.txt\`.`;
+    }
+
     private async generateGitIgnore(): Promise<void> {
         const gitignore = `# Dependencies
 node_modules/
@@ -1029,32 +1175,18 @@ exports.default = async function notarizing(context) {
 
         // Brand Manager owns existing artwork. Go generation handles custom
         // sources and missing sizes before handing the wrapper to the builder.
-        // Create license file
-        const mit = `${this.config.app_display_name}
-Copyright (c) ${new Date().getFullYear()} ${this.config.author}
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.`;
-
-        const notice = this.config.license_text || (this.config.license === 'MIT' ? mit : this.config.license);
-        await fs.writeFile(path.join(assetsDir, 'license.txt'), notice);
-        
-        console.log('🎨 Prepared assets directory and license');
+        // Preserve only approved notice bytes. A declared identifier is not
+        // license terms, and a private test build without notice gets no
+        // synthetic license file or agreement text.
+        const licensePath = path.join(assetsDir, 'license.txt');
+        const notice = this.approvedLicenseNotice();
+        if (notice) {
+            await fs.writeFile(licensePath, notice);
+            console.log('🎨 Prepared assets directory and approved license notice');
+        } else {
+            await fs.rm(licensePath, { force: true });
+            console.log('🎨 Prepared assets directory without a license notice');
+        }
     }
     
     private async copyUIDistFiles(): Promise<void> {

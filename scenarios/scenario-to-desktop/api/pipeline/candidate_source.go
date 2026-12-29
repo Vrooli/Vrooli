@@ -14,6 +14,7 @@ import (
 
 	"github.com/vrooli/api-core/targetmodel"
 	"github.com/vrooli/envkit-go"
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 // cleanServiceManifest is the small, shared part of the service manifest that
@@ -65,6 +66,14 @@ func (p CandidateProject) Check(ctx context.Context, root, scenario, platform st
 	root = filepath.Clean(root)
 	if !filepath.IsAbs(root) {
 		return errors.New("a pinned candidate source directory is required")
+	}
+	contractRel := filepath.ToSlash(filepath.Join(".vrooli", "repo-contract.json"))
+	contract, err := repocontract.Load(repocontract.ContractPath(root))
+	if err != nil {
+		return fmt.Errorf("incomplete pinned source: load pinned repository contract %s: %w", contractRel, err)
+	}
+	if _, err := contract.RuntimeHomeEntry(root, repocontract.HomeKeyApps); err != nil {
+		return fmt.Errorf("incomplete pinned source: pinned repository contract %s has no usable %q runtime-home entry: %w", contractRel, repocontract.HomeKeyApps, err)
 	}
 	goos, goarch, err := cleanCheckPlatform(platform)
 	if err != nil {

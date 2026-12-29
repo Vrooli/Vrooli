@@ -32,6 +32,30 @@ describe("opening the first window", () => {
         expect(vi.getTimerCount()).toBe(0);
     });
 
+    it("arms the deadline before invoking the loader and clears it on synchronous failure", async () => {
+        vi.useFakeTimers();
+        let timersDuringLoad = 0;
+        const stages: string[] = [];
+        const pending = waitForRenderer(() => {
+            timersDuringLoad = vi.getTimerCount();
+            stages.push("load");
+            return new Promise<void>(() => {});
+        }, 30000, undefined, stage => stages.push(stage));
+        expect(timersDuringLoad).toBe(1);
+        expect(stages).toEqual(["deadline-armed", "loader-invoked", "load", "loader-returned"]);
+        const rejected = expect(pending).rejects.toMatchObject({ reason: "window" });
+        await vi.advanceTimersByTimeAsync(30000);
+        await rejected;
+        expect(vi.getTimerCount()).toBe(0);
+        expect(stages.slice(-3)).toEqual(["deadline-fired", "loader-settled", "deadline-cleared"]);
+
+        const stopped = new Error("navigation threw");
+        const failedStages: string[] = [];
+        await expect(waitForRenderer(() => { throw stopped; }, 30000, undefined, stage => failedStages.push(stage))).rejects.toBe(stopped);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(failedStages).toEqual(["deadline-armed", "loader-invoked", "loader-settled", "deadline-cleared"]);
+    });
+
     it.each([
         [true, "START_GRAPHICS"],
         [false, "START_WINDOW"],

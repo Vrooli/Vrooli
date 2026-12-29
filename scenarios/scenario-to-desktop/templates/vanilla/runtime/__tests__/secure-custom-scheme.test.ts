@@ -22,7 +22,10 @@ describe("secure desktop custom scheme", () => {
         const fetcher = vi.fn(async (_request: Request) => new Response("ok"));
         const handle = createSecureDesktopSchemeHandler("http://127.0.0.1:19000", fetcher);
         await handle(new Request("vrooli-desktop://desktop//outside.invalid/asset?q=1"));
-        expect(fetcher.mock.calls[0][0].url).toBe("http://127.0.0.1:19000//outside.invalid/asset?q=1");
+        const forwarded = fetcher.mock.calls[0]?.[0];
+        expect(forwarded).toBeDefined();
+        if (!forwarded) throw new Error("forwarded request missing");
+        expect(forwarded.url).toBe("http://127.0.0.1:19000//outside.invalid/asset?q=1");
     });
 
     it("forwards renderer paths, methods, and authorization to the bundled origin", async () => {

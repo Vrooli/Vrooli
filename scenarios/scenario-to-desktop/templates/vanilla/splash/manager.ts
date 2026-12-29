@@ -43,7 +43,8 @@ export interface IPathResolver {
 export interface IIpcMain {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Matches Electron's IPC API signature
     on(channel: string, listener: (event: IpcMainEvent, ...args: any[]) => void): void;
-    removeAllListeners(channel: string): void;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Matches Electron's IPC API signature
+    removeListener(channel: string, listener: (event: IpcMainEvent, ...args: any[]) => void): void;
 }
 
 /**
@@ -88,6 +89,8 @@ export class SplashWindowManager implements ISplashWindowManager {
     private escapeCallbacks: Array<() => void> = [];
     private copyLogsCallback: (() => string) | null = null;
     private retryCallback: (() => void) | null = null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Matches Electron's IPC API signature
+    private ipcListeners: Array<{ channel: string; listener: (event: IpcMainEvent, ...args: any[]) => void }> = [];
     private readonly config: SplashWindowConfig;
     private readonly deps: SplashManagerDeps;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Logger args are intentionally flexible
@@ -138,10 +141,17 @@ export class SplashWindowManager implements ISplashWindowManager {
                     preload: preloadPath,
                 },
             });
+            const window = this.window;
+            // Own the close path before loading can fail or the user can close
+            // the splash; otherwise its IPC listeners outlive the window.
+            window.on("closed", () => {
+                this.log("Splash window closed");
+                this.cleanup();
+            });
             await this.config.onPhase?.("created");
-            this.window.on("ready-to-show", () => {
+            window.on("ready-to-show", () => {
                 void Promise.resolve(this.config.onPhase?.("ready_to_show"));
-                if (this.window && !this.window.isDestroyed() && this.window.isVisible()) void Promise.resolve(this.config.onPhase?.("shown"));
+                if (this.window === window && !window.isDestroyed() && window.isVisible()) void Promise.resolve(this.config.onPhase?.("shown"));
             });
 
             // Set up IPC listeners
@@ -152,26 +162,24 @@ export class SplashWindowManager implements ISplashWindowManager {
                 this.deps.pathResolver.getAppPath(),
                 this.config.htmlPath
             );
-            await this.window.loadFile(htmlPath);
+            await window.loadFile(htmlPath);
             await this.config.onPhase?.("load_completed");
-            if (this.window.isVisible()) await this.config.onPhase?.("shown");
+            if (this.window === window && !window.isDestroyed() && window.isVisible()) await this.config.onPhase?.("shown");
 
             // Set up escape key handling
             if (this.config.allowEscapeClose) {
                 this.setupEscapeHandler();
             }
 
-            // Handle window close event
-            this.window.on("closed", () => {
-                this.log("Splash window closed");
-                this.cleanup();
-            });
-
             this.log("Splash window created successfully");
             return true;
         } catch (error) {
             this.log("Failed to create splash window:", error);
+            const failed = this.window;
             this.cleanup();
+            try {
+                if (failed && !failed.isDestroyed()) failed.destroy();
+            } catch { /* window already gone */ }
             return false;
         }
     }
@@ -179,9 +187,15 @@ export class SplashWindowManager implements ISplashWindowManager {
     /**
      * Set up IPC listeners for splash window communication.
      */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Matches Electron's IPC API signature
+    private listen(channel: string, listener: (event: IpcMainEvent, ...args: any[]) => void): void {
+        this.ipcListeners.push({ channel, listener });
+        this.deps.ipcMain.on(channel, listener);
+    }
+
     private setupIpcListeners(): void {
         // Listen for escape key from splash window
-        this.deps.ipcMain.on(SPLASH_IPC_CHANNELS.ESCAPE_PRESSED, () => {
+        this.listen(SPLASH_IPC_CHANNELS.ESCAPE_PRESSED, () => {
             this.log("Escape key received from splash window");
             this.escapeCallbacks.forEach((cb) => {
                 try {
@@ -193,7 +207,7 @@ export class SplashWindowManager implements ISplashWindowManager {
         });
 
         let painted = false;
-        this.deps.ipcMain.on(SPLASH_IPC_CHANNELS.FIRST_PAINT, (event, observedAt: unknown) => {
+        this.listen(SPLASH_IPC_CHANNELS.FIRST_PAINT, (event, observedAt: unknown) => {
             if (painted || !this.window || this.window.isDestroyed()) return;
             const source = this.window.webContents;
             if (event.sender !== source || event.senderFrame !== source.mainFrame) return;
@@ -203,7 +217,7 @@ export class SplashWindowManager implements ISplashWindowManager {
         });
 
         // Listen for copy logs request
-        this.deps.ipcMain.on(SPLASH_IPC_CHANNELS.COPY_LOGS, () => {
+        this.listen(SPLASH_IPC_CHANNELS.COPY_LOGS, () => {
             this.log("Copy logs requested from splash window");
             if (this.copyLogsCallback && this.window && !this.window.isDestroyed()) {
                 try {
@@ -222,7 +236,7 @@ export class SplashWindowManager implements ISplashWindowManager {
         });
 
         // Listen for retry request
-        this.deps.ipcMain.on(SPLASH_IPC_CHANNELS.RETRY, () => {
+        this.listen(SPLASH_IPC_CHANNELS.RETRY, () => {
             this.log("Retry requested from splash window");
             if (this.retryCallback) {
                 try {
@@ -396,14 +410,16 @@ export class SplashWindowManager implements ISplashWindowManager {
         this.copyLogsCallback = null;
         this.retryCallback = null;
 
-        // Remove IPC listeners
-        try {
-            this.deps.ipcMain.removeAllListeners(SPLASH_IPC_CHANNELS.ESCAPE_PRESSED);
-            this.deps.ipcMain.removeAllListeners(SPLASH_IPC_CHANNELS.FIRST_PAINT);
-            this.deps.ipcMain.removeAllListeners(SPLASH_IPC_CHANNELS.COPY_LOGS);
-            this.deps.ipcMain.removeAllListeners(SPLASH_IPC_CHANNELS.RETRY);
-        } catch (error) {
-            this.log("Error removing IPC listeners:", error);
+        // Remove only the listeners registered by this manager. Channels may
+        // carry listeners owned by other startup surfaces.
+        const listeners = this.ipcListeners;
+        this.ipcListeners = [];
+        for (const { channel, listener } of listeners) {
+            try {
+                this.deps.ipcMain.removeListener(channel, listener);
+            } catch (error) {
+                this.log("Error removing IPC listener:", error);
+            }
         }
     }
 }
@@ -432,7 +448,7 @@ export function createSplashManager(
         },
         ipcMain: {
             on: (channel, listener) => ipcMain.on(channel, listener),
-            removeAllListeners: (channel) => ipcMain.removeAllListeners(channel),
+            removeListener: (channel, listener) => ipcMain.removeListener(channel, listener),
         },
         clipboard: {
             writeText: (text) => clipboard.writeText(text),
