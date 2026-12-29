@@ -118,7 +118,7 @@ class ResolveRequest(_message.Message):
     def __init__(self, session_id: _Optional[str] = ..., path: _Optional[str] = ..., source_context: _Optional[_Union[SourceContext, str]] = ...) -> None: ...
 
 class ResolveResponse(_message.Message):
-    __slots__ = ("preview_id", "input_path", "resolved_path", "basename", "line", "has_line", "resolution_basis", "preview_kind", "mime_type", "size_bytes", "mtime_unix_nano", "can_preview", "can_download", "supports_range", "text_content_available", "blob_url", "expires_unix_nano", "warnings", "listing_available", "archive_member", "candidates", "unresolved", "search_bases")
+    __slots__ = ("preview_id", "input_path", "resolved_path", "basename", "line", "has_line", "resolution_basis", "preview_kind", "mime_type", "size_bytes", "mtime_unix_nano", "can_preview", "can_download", "supports_range", "text_content_available", "blob_url", "expires_unix_nano", "warnings", "listing_available", "archive_member", "candidates", "unresolved", "search_bases", "can_edit")
     PREVIEW_ID_FIELD_NUMBER: _ClassVar[int]
     INPUT_PATH_FIELD_NUMBER: _ClassVar[int]
     RESOLVED_PATH_FIELD_NUMBER: _ClassVar[int]
@@ -142,6 +142,7 @@ class ResolveResponse(_message.Message):
     CANDIDATES_FIELD_NUMBER: _ClassVar[int]
     UNRESOLVED_FIELD_NUMBER: _ClassVar[int]
     SEARCH_BASES_FIELD_NUMBER: _ClassVar[int]
+    CAN_EDIT_FIELD_NUMBER: _ClassVar[int]
     preview_id: str
     input_path: str
     resolved_path: str
@@ -165,7 +166,8 @@ class ResolveResponse(_message.Message):
     candidates: _containers.RepeatedCompositeFieldContainer[ResolveCandidate]
     unresolved: bool
     search_bases: _containers.RepeatedCompositeFieldContainer[ResolveCandidate]
-    def __init__(self, preview_id: _Optional[str] = ..., input_path: _Optional[str] = ..., resolved_path: _Optional[str] = ..., basename: _Optional[str] = ..., line: _Optional[int] = ..., has_line: _Optional[bool] = ..., resolution_basis: _Optional[str] = ..., preview_kind: _Optional[_Union[PreviewKind, str]] = ..., mime_type: _Optional[str] = ..., size_bytes: _Optional[int] = ..., mtime_unix_nano: _Optional[int] = ..., can_preview: _Optional[bool] = ..., can_download: _Optional[bool] = ..., supports_range: _Optional[bool] = ..., text_content_available: _Optional[bool] = ..., blob_url: _Optional[str] = ..., expires_unix_nano: _Optional[int] = ..., warnings: _Optional[_Iterable[str]] = ..., listing_available: _Optional[bool] = ..., archive_member: _Optional[bool] = ..., candidates: _Optional[_Iterable[_Union[ResolveCandidate, _Mapping]]] = ..., unresolved: _Optional[bool] = ..., search_bases: _Optional[_Iterable[_Union[ResolveCandidate, _Mapping]]] = ...) -> None: ...
+    can_edit: bool
+    def __init__(self, preview_id: _Optional[str] = ..., input_path: _Optional[str] = ..., resolved_path: _Optional[str] = ..., basename: _Optional[str] = ..., line: _Optional[int] = ..., has_line: _Optional[bool] = ..., resolution_basis: _Optional[str] = ..., preview_kind: _Optional[_Union[PreviewKind, str]] = ..., mime_type: _Optional[str] = ..., size_bytes: _Optional[int] = ..., mtime_unix_nano: _Optional[int] = ..., can_preview: _Optional[bool] = ..., can_download: _Optional[bool] = ..., supports_range: _Optional[bool] = ..., text_content_available: _Optional[bool] = ..., blob_url: _Optional[str] = ..., expires_unix_nano: _Optional[int] = ..., warnings: _Optional[_Iterable[str]] = ..., listing_available: _Optional[bool] = ..., archive_member: _Optional[bool] = ..., candidates: _Optional[_Iterable[_Union[ResolveCandidate, _Mapping]]] = ..., unresolved: _Optional[bool] = ..., search_bases: _Optional[_Iterable[_Union[ResolveCandidate, _Mapping]]] = ..., can_edit: _Optional[bool] = ...) -> None: ...
 
 class ResolveCandidate(_message.Message):
     __slots__ = ("resolved_path", "resolution_basis", "preview_kind", "can_preview", "basename")
@@ -190,7 +192,7 @@ class GetTextContentRequest(_message.Message):
     def __init__(self, session_id: _Optional[str] = ..., preview_id: _Optional[str] = ...) -> None: ...
 
 class GetTextContentResponse(_message.Message):
-    __slots__ = ("resolved_path", "preview_kind", "mime_type", "content", "truncated", "line", "has_line")
+    __slots__ = ("resolved_path", "preview_kind", "mime_type", "content", "truncated", "line", "has_line", "revision")
     RESOLVED_PATH_FIELD_NUMBER: _ClassVar[int]
     PREVIEW_KIND_FIELD_NUMBER: _ClassVar[int]
     MIME_TYPE_FIELD_NUMBER: _ClassVar[int]
@@ -198,6 +200,7 @@ class GetTextContentResponse(_message.Message):
     TRUNCATED_FIELD_NUMBER: _ClassVar[int]
     LINE_FIELD_NUMBER: _ClassVar[int]
     HAS_LINE_FIELD_NUMBER: _ClassVar[int]
+    REVISION_FIELD_NUMBER: _ClassVar[int]
     resolved_path: str
     preview_kind: PreviewKind
     mime_type: str
@@ -205,7 +208,36 @@ class GetTextContentResponse(_message.Message):
     truncated: bool
     line: int
     has_line: bool
-    def __init__(self, resolved_path: _Optional[str] = ..., preview_kind: _Optional[_Union[PreviewKind, str]] = ..., mime_type: _Optional[str] = ..., content: _Optional[str] = ..., truncated: _Optional[bool] = ..., line: _Optional[int] = ..., has_line: _Optional[bool] = ...) -> None: ...
+    revision: str
+    def __init__(self, resolved_path: _Optional[str] = ..., preview_kind: _Optional[_Union[PreviewKind, str]] = ..., mime_type: _Optional[str] = ..., content: _Optional[str] = ..., truncated: _Optional[bool] = ..., line: _Optional[int] = ..., has_line: _Optional[bool] = ..., revision: _Optional[str] = ...) -> None: ...
+
+class WriteTextContentRequest(_message.Message):
+    __slots__ = ("session_id", "preview_id", "content", "expected_revision")
+    SESSION_ID_FIELD_NUMBER: _ClassVar[int]
+    PREVIEW_ID_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    session_id: str
+    preview_id: str
+    content: str
+    expected_revision: str
+    def __init__(self, session_id: _Optional[str] = ..., preview_id: _Optional[str] = ..., content: _Optional[str] = ..., expected_revision: _Optional[str] = ...) -> None: ...
+
+class WriteTextContentResponse(_message.Message):
+    __slots__ = ("resolved_path", "preview_kind", "mime_type", "size_bytes", "mtime_unix_nano", "revision")
+    RESOLVED_PATH_FIELD_NUMBER: _ClassVar[int]
+    PREVIEW_KIND_FIELD_NUMBER: _ClassVar[int]
+    MIME_TYPE_FIELD_NUMBER: _ClassVar[int]
+    SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    MTIME_UNIX_NANO_FIELD_NUMBER: _ClassVar[int]
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    resolved_path: str
+    preview_kind: PreviewKind
+    mime_type: str
+    size_bytes: int
+    mtime_unix_nano: int
+    revision: str
+    def __init__(self, resolved_path: _Optional[str] = ..., preview_kind: _Optional[_Union[PreviewKind, str]] = ..., mime_type: _Optional[str] = ..., size_bytes: _Optional[int] = ..., mtime_unix_nano: _Optional[int] = ..., revision: _Optional[str] = ...) -> None: ...
 
 class ListDirectoryRequest(_message.Message):
     __slots__ = ("session_id", "preview_id", "sort", "show_hidden", "page_size", "page_token")

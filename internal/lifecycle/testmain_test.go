@@ -11,8 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/api-core/storage/storagetest"
+
 	"github.com/vrooli/vrooli/internal/runtimesupervisor"
-	"github.com/vrooli/vrooli/internal/testenv"
 )
 
 // TestMain makes process cleanup an explicit package invariant. Lifecycle
@@ -37,8 +38,22 @@ func TestMain(m *testing.M) {
 	before, beforeErr := lifecycleTestDescendants()
 	// Operator state resolves from the environment, not from the temporary
 	// repository a test builds; isolate storage so host-requirement preflight
-	// never reads the operator's live choices.
-	status := testenv.RunWithIsolatedStorage(m)
+	// never reads the operator's live choices. The runtime registry follows the
+	// home folder, and the desktop key store follows neither, so all three move.
+	storageRoot, err := os.MkdirTemp("", "vrooli-lifecycle-storage-")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "create private test storage: %v\n", err)
+		os.Exit(1)
+	}
+	for name, value := range map[string]string{storagetest.RootEnv: storageRoot, "VROOLI_CREDENTIAL_BACKEND": "encrypted-file"} {
+		if err := os.Setenv(name, value); err != nil {
+			fmt.Fprintf(os.Stderr, "make the tests private: %v\n", err)
+			os.Exit(1)
+		}
+	}
+	_ = os.Unsetenv("VROOLI_HOME")
+	status := storagetest.RunWithPrivateHome(m)
+	_ = os.RemoveAll(storageRoot)
 	after, afterErr := waitForLifecycleTestDescendants()
 
 	if beforeErr == nil && afterErr == nil {

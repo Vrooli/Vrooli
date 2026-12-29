@@ -28,7 +28,26 @@ type DeferredWork struct {
 	NotBefore time.Time
 	// Deadline is when the work must be done. Zero means it has none.
 	Deadline time.Time
+	// Prompt means a person chose when it starts: now, or at NotBefore. It does
+	// not wait for a quiet spell; it still needs room.
+	Prompt bool
+	// ByAgent means an agent asked for it; the agent_tasks lever decides.
+	ByAgent bool
+	// Behind are the jobs this one would start in front of, each waiting for
+	// queued work to end. It starts only where the model lets it pass them all.
+	Behind []kernel.Waiting
 }
+
+// HoldPermission holds work an agent asked for on a computer whose person has
+// not allowed agents to run tasks.
+const HoldPermission kernel.Hold = "permission"
+
+// AgentTasksReason says why, in the person's words.
+const AgentTasksReason = "agents may not run tasks on this computer (the agent_tasks setting is off)"
+
+// QueuePatience is how long a job that waits only for other queued work lets
+// shorter jobs start in front of it in the pools it is short of.
+const QueuePatience = 30 * time.Minute
 
 // StartResult is the answer to "may this deferred work start now".
 type StartResult struct {
@@ -41,6 +60,9 @@ type StartResult struct {
 	// Urgent reports that the deadline is near enough that the forecast no
 	// longer holds the work back.
 	Urgent bool
+	// WaitsFor are the pools the work is short of and would have once queued
+	// work ends. Empty unless Hold is NoRoom and only the queue is in the way.
+	WaitsFor []kernel.Pool
 	// Claims are the recorded claims when the start was admitted.
 	Claims []CapacityClaim
 }
@@ -95,13 +117,17 @@ func StartDeferred(ctx context.Context, store AdmitStore, work DeferredWork, opt
 
 	job := kernel.Job{
 		Tier: tierOf(work.Priority), Demand: kernel.Demand{}, Run: work.Run,
-		NotBefore: work.NotBefore, Deadline: work.Deadline, NoReclaim: work.NoReclaim,
+		NotBefore: work.NotBefore, Deadline: work.Deadline, NoReclaim: work.NoReclaim, Prompt: work.Prompt,
 	}
 	for _, req := range plan.requests {
 		job.Demand[poolOf(req.ResourceKind, req.GPUIndex)] = req.PreferredBytes
 	}
 	result := StartResult{Urgent: kernel.Urgent(job, now)}
-	// The first two holds need no sensing.
+	// The first three holds need no sensing.
+	if work.ByAgent && policy.AgentTasks != AgentTasksOn {
+		result.Hold, result.Reason = HoldPermission, AgentTasksReason
+		return result, nil
+	}
 	if now.Before(job.NotBefore) {
 		result.Hold, result.Reason = kernel.NotDue, "not due until "+job.NotBefore.UTC().Format(time.RFC3339)
 		return result, nil
@@ -123,6 +149,10 @@ func StartDeferred(ctx context.Context, store AdmitStore, work DeferredWork, opt
 	if err != nil {
 		return StartResult{}, err
 	}
+	// Sensing takes time. Judge its fresh attribution at decision time, just
+	// as immediate work does, including outstanding grants and memory PSI.
+	now = admitNow(AdmitOptions{Clock: admission.Clock})
+	sensing.swept.observations.apply(ledger)
 	host := kernel.Host{}
 	var leases []kernel.Lease
 	for _, part := range work.Parts {
@@ -130,6 +160,14 @@ func StartDeferred(ctx context.Context, store AdmitStore, work DeferredWork, opt
 		if problem != "" {
 			result.Hold, result.Reason = kernel.NoRoom, problem
 			return result, nil
+		}
+		if part.ResourceKind == ResourceKindRAM {
+			policy, err = MemoryPressurePolicy(policy, PressureReader(admission.MemoryPressure, admission.Source == nil))
+			if err != nil {
+				result.Hold, result.Reason = kernel.NoRoom, err.Error()
+				return result, nil
+			}
+			state.Pressured = SwapPressure(sensing.Snapshot, policy.SwapPressureThresholdPct)
 		}
 		host[pool] = state
 		leases = append(leases, leasesOn(pool, ledger, policy, now)...)
@@ -153,7 +191,21 @@ func StartDeferred(ctx context.Context, store AdmitStore, work DeferredWork, opt
 	if !decision.Run {
 		result.Hold = decision.Hold
 		result.Reason = holdReason(decision, host, outlook, quietHours, plan.requests, sensing, ledger, policy, now)
+		if decision.Hold == kernel.NoRoom {
+			queued := map[string]bool{}
+			for _, claim := range ledger {
+				queued[claim.ClaimID] = claim.Deferred
+			}
+			result.WaitsFor = kernel.WaitsFor(host, leases, func(l kernel.Lease) bool { return queued[l.ID] }, now, job.Demand)
+		}
 		return result, nil
+	}
+	for _, waiting := range work.Behind {
+		if !kernel.MayPass(QueuePatience, waiting, now, job) {
+			result.Hold = kernel.NoRoom
+			result.Reason = "room is kept for a job that has waited since " + waiting.Since.Local().Format("Mon 15:04") + "; this one is too long to start in front of it"
+			return result, nil
+		}
 	}
 	if !opts.Admit {
 		result.Run = true
@@ -182,7 +234,7 @@ func holdReason(decision kernel.StartDecision, host kernel.Host, outlook kernel.
 			if !known {
 				return fmt.Sprintf("no usage history yet for the hours this run touches (%s), and it is outside quiet hours %s", req.ResourceKind, quietHours)
 			}
-			if usable := host[pool].Total - host[pool].Reserve; expected+req.PreferredBytes > usable {
+			if usable := host[pool].Total - host[pool].Reserve; expected > usable || req.PreferredBytes > usable-expected {
 				return fmt.Sprintf("other work is expected to need %s during the run: forecast %s + this job %s exceeds %s", req.ResourceKind,
 					amountText(req.ResourceKind, expected), amountText(req.ResourceKind, req.PreferredBytes), amountText(req.ResourceKind, usable))
 			}

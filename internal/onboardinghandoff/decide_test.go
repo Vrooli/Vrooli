@@ -1,6 +1,9 @@
 package onboardinghandoff
 
 import (
+	"encoding/json"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
@@ -49,4 +52,30 @@ func TestParseModeRejectsUnknownValues(t *testing.T) {
 	if _, err := ParseMode("bogus"); err == nil {
 		t.Fatal("expected invalid onboarding mode")
 	}
+}
+
+func TestTheFirstDayInTheTerminalExists(t *testing.T) {
+	raw, err := os.ReadFile("../../scenarios/vrooli-onboarding/cli/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list struct {
+		Groups []struct {
+			Name     string `json:"name"`
+			Commands []struct {
+				Name string `json:"name"`
+			} `json:"commands"`
+		} `json:"groups"`
+	}
+	if err := json.Unmarshal(raw, &list); err != nil {
+		t.Fatal(err)
+	}
+	for _, group := range list.Groups {
+		for _, command := range group.Commands {
+			if group.Name+" "+command.Name == strings.Join(TerminalCommand, " ") {
+				return
+			}
+		}
+	}
+	t.Fatalf("onboarding has no command %q", TerminalCommand)
 }

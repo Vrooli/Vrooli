@@ -8,8 +8,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 // AUTH DOMAIN — typed credentials envelope.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain auth
 // @stability stable
 //
 // audio-tools per-request credentials travel in Connect metadata headers

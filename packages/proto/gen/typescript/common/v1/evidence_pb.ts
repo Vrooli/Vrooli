@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file common/v1/evidence.proto.
  */
 export const file_common_v1_evidence: GenFile = /*@__PURE__*/
-  fileDesc("Chhjb21tb24vdjEvZXZpZGVuY2UucHJvdG8SCWNvbW1vbi52MSLGAQoORXZpZGVuY2VUYXJnZXQSDAoEcmFtcBgBIAEoCRIQCghwbGF0Zm9ybRgCIAEoCRIKCgJvcxgDIAEoCRIqCgtkZXZpY2Vfa2luZBgEIAEoDjIVLmNvbW1vbi52MS5EZXZpY2VLaW5kEhsKDmJyaWRnZV9ub2RlX2lkGAUgASgJSACIAQESGgoNYnJpZGdlX2pvYl9pZBgGIAEoCUgBiAEBQhEKD19icmlkZ2Vfbm9kZV9pZEIQCg5fYnJpZGdlX2pvYl9pZCKYAQoLRXZpZGVuY2VSZWYSEAoIcHJvZHVjZXIYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSDAoEa2luZBgDIAEoCRIQCghjaGVja3N1bRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIsUBCg1UYXJnZXRWZXJkaWN0EikKBnRhcmdldBgBIAEoCzIZLmNvbW1vbi52MS5FdmlkZW5jZVRhcmdldBIrCgtkaXNwb3NpdGlvbhgCIAEoDjIWLmNvbW1vbi52MS5EaXNwb3NpdGlvbhIkCgRyZWZzGAMgAygLMhYuY29tbW9uLnYxLkV2aWRlbmNlUmVmEg4KBnJ1bl9pZBgEIAEoCRIOCgZkZXRhaWwYBSABKAkSFgoOZXZpZGVuY2VfY2xhc3MYBiABKAkqcwoKRGV2aWNlS2luZBIbChdERVZJQ0VfS0lORF9VTlNQRUNJRklFRBAAEhQKEERFVklDRV9LSU5EX0hPU1QQARIYChRERVZJQ0VfS0lORF9FTVVMQVRPUhACEhgKFERFVklDRV9LSU5EX1BIWVNJQ0FMEAMqjAEKC0Rpc3Bvc2l0aW9uEhsKF0RJU1BPU0lUSU9OX1VOU1BFQ0lGSUVEEAASFwoTRElTUE9TSVRJT05fUEVORElORxABEhYKEkRJU1BPU0lUSU9OX1BBU1NFRBACEhYKEkRJU1BPU0lUSU9OX0ZBSUxFRBADEhcKE0RJU1BPU0lUSU9OX1NLSVBQRUQQBEJDWkFnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2NvbW1vbi92MTtjb21tb252MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chhjb21tb24vdjEvZXZpZGVuY2UucHJvdG8SCWNvbW1vbi52MSKkAgoORXZpZGVuY2VUYXJnZXQSDAoEcmFtcBgBIAEoCRIQCghwbGF0Zm9ybRgCIAEoCRIKCgJvcxgDIAEoCRIqCgtkZXZpY2Vfa2luZBgEIAEoDjIVLmNvbW1vbi52MS5EZXZpY2VLaW5kEhsKDmJyaWRnZV9ub2RlX2lkGAUgASgJSACIAQESGgoNYnJpZGdlX2pvYl9pZBgGIAEoCUgBiAEBEhoKEmRlbGl2ZXJ5X3RhcmdldF9pZBgHIAEoCRIUCgxhcmNoaXRlY3R1cmUYCCABKAkSDgoGZm9ybWF0GAkgASgJEhoKEmluc3RhbGxhdGlvbl9zY29wZRgKIAEoCUIRCg9fYnJpZGdlX25vZGVfaWRCEAoOX2JyaWRnZV9qb2JfaWQimAEKC0V2aWRlbmNlUmVmEhAKCHByb2R1Y2VyGAEgASgJEhMKC2FydGlmYWN0X2lkGAIgASgJEgwKBGtpbmQYAyABKAkSEAoIY2hlY2tzdW0YBCABKAkSEgoKc2l6ZV9ieXRlcxgFIAEoAxIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKvAgoNVGFyZ2V0VmVyZGljdBIpCgZ0YXJnZXQYASABKAsyGS5jb21tb24udjEuRXZpZGVuY2VUYXJnZXQSKwoLZGlzcG9zaXRpb24YAiABKA4yFi5jb21tb24udjEuRGlzcG9zaXRpb24SJAoEcmVmcxgDIAMoCzIWLmNvbW1vbi52MS5FdmlkZW5jZVJlZhIOCgZydW5faWQYBCABKAkSDgoGZGV0YWlsGAUgASgJEhYKDmV2aWRlbmNlX2NsYXNzGAYgASgJEhQKDGNhbmRpZGF0ZV9pZBgHIAEoCRIgChhhcnRpZmFjdF9tYW5pZmVzdF9kaWdlc3QYCCABKAkSMAoMY29tcGxldGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCpzCgpEZXZpY2VLaW5kEhsKF0RFVklDRV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQREVWSUNFX0tJTkRfSE9TVBABEhgKFERFVklDRV9LSU5EX0VNVUxBVE9SEAISGAoUREVWSUNFX0tJTkRfUEhZU0lDQUwQAyqMAQoLRGlzcG9zaXRpb24SGwoXRElTUE9TSVRJT05fVU5TUEVDSUZJRUQQABIXChNESVNQT1NJVElPTl9QRU5ESU5HEAESFgoSRElTUE9TSVRJT05fUEFTU0VEEAISFgoSRElTUE9TSVRJT05fRkFJTEVEEAMSFwoTRElTUE9TSVRJT05fU0tJUFBFRBAEQkNaQWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vY29tbW9uL3YxO2NvbW1vbnYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * EvidenceTarget identifies one ramp, platform, and device combination.
@@ -51,6 +51,29 @@ export type EvidenceTarget = Message<"common.v1.EvidenceTarget"> & {
    * @generated from field: optional string bridge_job_id = 6;
    */
   bridgeJobId?: string | undefined;
+
+  /**
+   * The delivery target is a release coordinate, independent of the
+   * particular machine selected to exercise it.
+   *
+   * @generated from field: string delivery_target_id = 7;
+   */
+  deliveryTargetId: string;
+
+  /**
+   * @generated from field: string architecture = 8;
+   */
+  architecture: string;
+
+  /**
+   * @generated from field: string format = 9;
+   */
+  format: string;
+
+  /**
+   * @generated from field: string installation_scope = 10;
+   */
+  installationScope: string;
 };
 
 /**
@@ -145,6 +168,27 @@ export type TargetVerdict = Message<"common.v1.TargetVerdict"> & {
    * @generated from field: string evidence_class = 6;
    */
   evidenceClass: string;
+
+  /**
+   * A commit can produce multiple candidates. The named immutable bytes are
+   * also retained as an EvidenceRef of the selected target's format.
+   *
+   * @generated from field: string candidate_id = 7;
+   */
+  candidateId: string;
+
+  /**
+   * @generated from field: string artifact_manifest_digest = 8;
+   */
+  artifactManifestDigest: string;
+
+  /**
+   * Observation time is fixed by the producer and survives retries. It is
+   * distinct from the consumer's ledger insertion time.
+   *
+   * @generated from field: google.protobuf.Timestamp completed_at = 9;
+   */
+  completedAt?: Timestamp | undefined;
 };
 
 /**

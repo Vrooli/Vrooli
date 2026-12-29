@@ -72,7 +72,7 @@ func TestSetupDeclineAndCancellationNeverComplete(t *testing.T) {
 				}
 				return hostreqkit.Report{}, tc.ensureErr
 			}
-			svc.deps.markComplete = func(string, string) error {
+			svc.deps.markComplete = func(string, string, string) error {
 				completionCalls++
 				return nil
 			}

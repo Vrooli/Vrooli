@@ -349,6 +349,11 @@ service AgentManagerService {
     };
   }
 
+  // ApproveReviewedRun applies the usual approval policy to exactly the
+  // reviewed patch. A caller requiring this condition must never fall back
+  // to ApproveRun when the server does not implement this method.
+  rpc ApproveReviewedRun(ApproveReviewedRunRequest) returns (ApproveRunResponse);
+
   // RejectRun applies the existing owner rejection policy to one run.
   rpc RejectRun(RejectRunRequest) returns (RejectRunResponse) {
     option (google.api.http) = {
@@ -356,6 +361,10 @@ service AgentManagerService {
       body: "*"
     };
   }
+
+  // RejectReviewedRun rejects the exact patch from GetRunDiff. Older
+  // managers cannot honor this condition. Do not fall back to RejectRun.
+  rpc RejectReviewedRun(RejectReviewedRunRequest) returns (RejectRunResponse);
 
   // GetRunByTag retrieves the run identified by its caller-assigned tag.
   rpc GetRunByTag(GetRunByTagRequest) returns (GetRunByTagResponse) {
@@ -1476,6 +1485,33 @@ message RunReport {
   // as error events. event_counts now carries "error" and "quota" separately.
   reserved 31;
   reserved "error_breakdown";
+  RunGoalProgress goal_progress = 32;
+}
+
+// Observed harness events only. A completion marker does not settle a commission.
+message RunGoalProgress {
+  RunReportAvailability availability = 1;
+  string goal_id = 2;
+  optional int32 first_met_event_index = 3;
+  optional int32 first_met_turn_index = 4;
+  optional int64 time_to_first_met_ms = 5;
+  optional int64 tokens_to_first_met = 6;
+  int32 interventions_before_met = 7;
+  bool regression = 8;
+  bool restatement = 9;
+  RunGoalLoopEvidence loop = 10;
+}
+
+// Pressure is the count of decisions at or above the recorded threshold.
+// It establishes neither completed compactions nor billed savings.
+message RunGoalLoopEvidence {
+  int32 decisions = 1;
+  int32 measured = 2;
+  int32 pressure = 3;
+  int64 context_tokens = 4;
+  int64 window_tokens = 5;
+  int32 compact_percent = 6;
+  string stop_reason = 7;
 }
 
 // RunGoalOutcome is copied from Codex's rolling external goal store when a
@@ -2037,6 +2073,14 @@ message ApproveRunRequest {
   bool force = 4;
 }
 
+// ApproveReviewedRunRequest cannot force an approval or request a commit.
+message ApproveReviewedRunRequest {
+  string run_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string actor = 2;
+  // SHA-256 of the complete UTF-8 unified diff returned by GetRunDiff.
+  string expected_patch_sha256 = 3 [(buf.validate.field).string.pattern = "^[0-9a-f]{64}$"];
+}
+
 // ApproveRunResponse returns approval result.
 message ApproveRunResponse {
   // Approval result.
@@ -2054,6 +2098,15 @@ message RejectRunRequest {
 
   // Reason for rejection.
   string reason = 3;
+}
+
+// RejectReviewedRunRequest keeps a later edit safe from a stale rejection.
+message RejectReviewedRunRequest {
+  string run_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string actor = 2;
+  // SHA-256 of the complete UTF-8 unified diff returned by GetRunDiff.
+  string expected_patch_sha256 = 3 [(buf.validate.field).string.pattern = "^[0-9a-f]{64}$"];
+  string reason = 4;
 }
 
 // RejectRunResponse confirms rejection.

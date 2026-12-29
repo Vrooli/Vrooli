@@ -14,6 +14,17 @@ import (
 	projectsetup "github.com/vrooli/vrooli/internal/setup"
 )
 
+// An empty resource selector in project setup means every enabled engine.
+// Joining an empty production host asks for the connection alone. Resolve it
+// before both planning and execution so the saved intent stays user-owned.
+func (o Options) joinResources() string {
+	if o.SetupProfile == projectsetup.ProfileProduction && o.SetupResources == "" &&
+		(o.SetupScenarios == "" || o.SetupScenarios == "none") && !o.IncludeOptional {
+		return "none"
+	}
+	return o.SetupResources
+}
+
 // setupSelectionFlags is the single mapping from node join selection options to
 // the shared setup CLI selectors. Both the initial setup step and Darwin's
 // native finalization consume it so a new selector cannot drift between them.
@@ -25,8 +36,8 @@ func (e *Engine) setupSelectionFlags() []string {
 	if e.opts.SetupEnvironment != "" {
 		flags = append(flags, "--environment", e.opts.SetupEnvironment)
 	}
-	if e.opts.SetupResources != "" {
-		flags = append(flags, "--resources", e.opts.SetupResources)
+	if resources := e.opts.joinResources(); resources != "" {
+		flags = append(flags, "--resources", resources)
 	}
 	if e.opts.SetupScenarios != "" {
 		flags = append(flags, "--scenarios", e.opts.SetupScenarios)
@@ -52,13 +63,13 @@ func (e *Engine) setupFlags(ctx context.Context, bootstrapOnly bool) []string {
 
 // setupSudoFlags selects the native sudo posture shared by the initial setup
 // step and Darwin's native finalization. A one-command interactive join may use
-// the operator's normal sudo password; unattended transports (no terminal) keep
-// the safe non-interactive default so setup can never hang on a hidden prompt.
+// the operator's normal sudo password. Unattended joins use the setup privilege
+// session only after a non-interactive sudo probe succeeds.
 func (e *Engine) setupSudoFlags(ctx context.Context) []string {
 	switch {
 	case e.goos == platformDarwin && (e.canSudo(ctx) || e.rt.Interactive):
 		return []string{"--sudo-mode", "ask"}
-	case e.goos == platformLinux && e.rt.Uid != 0 && e.rt.Interactive && !e.canSudo(ctx):
+	case e.goos == platformLinux && e.rt.Uid != 0 && (e.rt.Interactive || e.canSudo(ctx)):
 		return []string{"--sudo-mode", "ask"}
 	}
 	return nil
@@ -142,15 +153,13 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 	if name == "" {
 		return stepResult{}, failf(1, "no Vrooli CLI is available for setup")
 	}
-	elevated := false
-	if e.goos != platformDarwin && e.canSudo(ctx) {
-		elevated = true
-		if e.rt.Uid != 0 {
-			name = "sudo"
-			args = append([]string{"-n", e.effectiveVrooliBin()}, args...)
-		}
-	}
+	// The enrolled account owns setup, its package builds and their snapshots.
+	// Elevating the whole CLI sends child generators to /root while the parent
+	// resolves artifacts under the invoking user's home.
 	env := []string{"VROOLI_SOURCE_ROOT=" + e.opts.CheckoutDir}
+	if !e.rt.Interactive {
+		env = append(env, "VROOLI_NONINTERACTIVE=1")
+	}
 	// Stream setup diagnostics live to stderr while keeping stdout reserved for
 	// the VBOOTSTRAP marker stream. Fake executors may still return captured
 	// output, so write it when present.
@@ -175,8 +184,8 @@ func (e *Engine) stepSetup(ctx context.Context) (stepResult, error) {
 	if err := writeFile(e.setupSentinel, "", 0o600); err != nil {
 		return stepResult{}, failf(1, "record setup sentinel: %v", err)
 	}
-	mode := "unprivileged"
-	if elevated {
+	mode := "enrolled user"
+	if e.goos == platformWindows || e.rt.Uid == 0 {
 		mode = "elevated"
 	}
 	detail := fmt.Sprintf("setup complete at %s (%s)", label, mode)

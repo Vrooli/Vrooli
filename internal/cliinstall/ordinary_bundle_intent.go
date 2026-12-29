@@ -16,10 +16,10 @@ import (
 // beginOrdinaryBundle retains the complete image set before recording intent.
 // All readers of the fence serialize with at least one of these locks.
 func beginOrdinaryBundle(home, source, bin, manifestSHA string, sameContract bool, qualifiedPrior string) (string, error) {
-	return beginOrdinaryBundleWithSource(home, source, bin, manifestSHA, sameContract, qualifiedPrior, "")
+	return beginOrdinaryBundleWithSource(home, source, bin, manifestSHA, bundleOptions{sameContract: sameContract}, qualifiedPrior, "")
 }
 
-func beginOrdinaryBundleWithSource(home, source, bin, manifestSHA string, sameContract bool, qualifiedPrior, sourceRoot string) (string, error) {
+func beginOrdinaryBundleWithSource(home, source, bin, manifestSHA string, opts bundleOptions, qualifiedPrior, sourceRoot string) (string, error) {
 	if sourceRoot != "" && (!filepath.IsAbs(sourceRoot) || filepath.Clean(sourceRoot) != sourceRoot) {
 		return "", fmt.Errorf("source root must be a canonical absolute path")
 	}
@@ -48,69 +48,29 @@ func beginOrdinaryBundleWithSource(home, source, bin, manifestSHA string, sameCo
 	if err := buildinfo.GuardRootActivationOperation(context.Background(), filepath.Join(bin, "vrooli")); err != nil {
 		return "", err
 	}
+	if sourceRoot != "" {
+		pointer := repocontract.SourceRootPointerPath(home)
+		if info, err := os.Lstat(pointer); err == nil && info.IsDir() {
+			return "", fmt.Errorf("source pointer %s is a directory", pointer)
+		} else if err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+	}
 	existing, err := buildinfo.ReadPreparedBundleIntent(home)
 	if err != nil {
 		return "", err
 	}
 	if existing != nil {
-		if existing.Manifest != manifestSHA || existing.SameContract != sameContract || existing.SourceRoot != sourceRoot {
-			return "", fmt.Errorf("an ordinary bundle install is incomplete; resume it with %q --resume-bundle %q (manifest %s), or, when the installed images still match the recorded prior state, discard it with %q --abort-bundle %q", filepath.Join(retained, "vrooli-atomic-install"), bin, existing.Manifest, filepath.Join(retained, "vrooli-atomic-install"), bin)
+		if existing.Manifest != manifestSHA || existing.SameContract != opts.sameContract || existing.SourceRoot != sourceRoot {
+			return "", errors.New(existing.RecoveryMessage())
 		}
 		if err := VerifyPreparedBundle(retained, existing.Manifest); err != nil {
 			return "", fmt.Errorf("retained bundle recovery failed: %w", err)
 		}
 		return retained, nil
 	}
-	if qualifiedPrior != "" {
-		actual, err := installedImageSHA(filepath.Join(bin, "vrooli"))
-		if err != nil && !os.IsNotExist(err) {
-			return "", err
-		}
-		if actual == "" {
-			actual = "absent"
-		}
-		if actual != qualifiedPrior {
-			return "", fmt.Errorf("serving root changed after bundle qualification")
-		}
-	}
-	if err := VerifyPreparedBundle(source, manifestSHA); err != nil {
-		return "", err
-	}
-	manifest, err := readPreparedManifest(source, manifestSHA)
+	manifest, err := verifyPreparedImages(source, manifestSHA)
 	if err != nil {
-		return "", err
-	}
-	if err := os.RemoveAll(retained); err != nil {
-		return "", err
-	}
-	if _, err := config.EnsureOwnedDirMode(retained, 0o700); err != nil {
-		return "", err
-	}
-	// Persist the newly created recovery-directory entry as well as the files
-	// inside it before making the intent durable.
-	parent, err := os.Open(filepath.Dir(filepath.Dir(retained)))
-	if err != nil {
-		return "", err
-	}
-	err = parent.Sync()
-	closeErr := parent.Close()
-	if err != nil {
-		return "", err
-	}
-	if closeErr != nil {
-		return "", closeErr
-	}
-
-	for _, name := range append(append([]string{}, bundleNames...), "SHA256SUMS") {
-		data, err := os.ReadFile(filepath.Join(source, name))
-		if err != nil {
-			return "", err
-		}
-		if err := config.WriteOwnedFileDurable(filepath.Join(retained, name), data, 0o700); err != nil {
-			return "", err
-		}
-	}
-	if err := VerifyPreparedBundle(retained, manifestSHA); err != nil {
 		return "", err
 	}
 	prior := map[string]string{}
@@ -121,7 +81,61 @@ func beginOrdinaryBundleWithSource(home, source, bin, manifestSHA string, sameCo
 		}
 		prior[name] = digest
 	}
-	if err := buildinfo.WritePreparedBundleIntent(home, buildinfo.PreparedBundleIntent{Version: 1, Manifest: manifestSHA, Root: manifest["vrooli"], Prior: prior, SameContract: sameContract, SourceRoot: sourceRoot}); err != nil {
+	if qualifiedPrior != "" {
+		actual := prior["vrooli"]
+		if actual == "" {
+			actual = "absent"
+		}
+		if actual != qualifiedPrior {
+			return "", fmt.Errorf("serving root changed after bundle qualification")
+		}
+	}
+	intent := buildinfo.PreparedBundleIntent{Version: 1, Manifest: manifestSHA, Root: manifest["vrooli"], Prior: prior, SameContract: opts.sameContract, SourceRoot: sourceRoot}
+	dir := filepath.Dir(retained)
+	if _, err := config.EnsureOwnedDirMode(dir, 0o700); err != nil {
+		return "", err
+	}
+	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+		return "", fmt.Errorf("expected recovery directory at %s", dir)
+	}
+	if opts.checkOnly {
+		// The workflow lock serializes use of this private home. Reuse one
+		// slot so killed checks cannot accumulate abandoned image sets.
+		scratch := filepath.Join(dir, ".install-rehearsal")
+		if err := os.RemoveAll(scratch); err != nil {
+			return "", err
+		}
+		if err := os.Mkdir(scratch, 0o700); err != nil {
+			return "", err
+		}
+		_, err = retainOrdinaryBundle(scratch, source, manifest, intent, config.SyncOwnedDirectoryChain)
+		return source, errors.Join(err, os.RemoveAll(scratch))
+	}
+	return retainOrdinaryBundle(home, source, manifest, intent, config.SyncOwnedDirectoryChain)
+}
+
+func retainOrdinaryBundle(home, source string, manifest map[string]string, intent buildinfo.PreparedBundleIntent, syncDir func(string) error) (string, error) {
+	_, retained, err := buildinfo.PreparedBundlePaths(home)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Lstat(retained); err == nil {
+		if err := discardRetiredBundle(retained, syncDir); err != nil {
+			return "", err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	if _, err := config.EnsureOwnedDirMode(retained, 0o700); err != nil {
+		return "", err
+	}
+	if err := copyPreparedBundle(source, retained, intent.Manifest, manifest, copyRootCLIImage); err != nil {
+		return "", err
+	}
+	if err := syncDir(retained); err != nil {
+		return "", err
+	}
+	if err := buildinfo.WritePreparedBundleIntent(home, intent); err != nil {
 		return "", err
 	}
 	return retained, nil
@@ -162,6 +176,10 @@ func finishOrdinaryBundle(home, bin string, expected map[string]string) error {
 // binaries behind, and an empty bundle directory reads to the recovery guard as
 // an install that is still in progress.
 func clearOrdinaryBundleIntent(home string) error {
+	return clearOrdinaryBundleIntentWith(home, config.SyncOwnedDirectoryChain)
+}
+
+func clearOrdinaryBundleIntentWith(home string, syncDir func(string) error) error {
 	path, bundle, err := buildinfo.PreparedBundlePaths(home)
 	if err != nil {
 		return err
@@ -169,13 +187,18 @@ func clearOrdinaryBundleIntent(home string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	return discardRetiredBundle(bundle, syncDir)
+}
+
+// Until the unlink is durable a crash can bring the intent back. A fresh
+// install finding an abandoned bundle must enforce the same ordering.
+func discardRetiredBundle(bundle string, syncDir func(string) error) error {
+	parent := filepath.Dir(bundle)
+	if err := syncDir(parent); err != nil {
+		return fmt.Errorf("confirm retirement of bundle intent: %w", err)
+	}
 	if err := os.RemoveAll(bundle); err != nil {
 		return err
 	}
-	dir, err := os.Open(filepath.Dir(path))
-	if err != nil {
-		return err
-	}
-	defer dir.Close()
-	return dir.Sync()
+	return syncDir(parent)
 }

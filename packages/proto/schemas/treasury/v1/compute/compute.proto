@@ -1,0 +1,107 @@
+syntax = "proto3";
+
+package vrooli.treasury.v1.compute;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/treasury/v1/compute;compute_v1";
+
+// What a person lets one agent spend on rented computers. It is an amount that
+// another app reports and Treasury counts. Nothing here can settle, sign, fund,
+// withdraw or reach a wallet or a payment rail: these records are read by no
+// other part of Treasury.
+//
+// An agent is its launch profile, as Agent Manager vouches for it. The sessions
+// a person starts themselves have no launch profile: each kind of them is one
+// agent of its own, "sessions:<kind>". Only the person's own choice gives an
+// agent anything, so a new name starts with nothing.
+
+enum SpendStatus {
+  SPEND_STATUS_UNSPECIFIED = 0;
+  SPEND_STATUS_APPROVED = 1;
+  // A person has to answer.
+  SPEND_STATUS_PENDING = 2;
+  SPEND_STATUS_REFUSED = 3;
+  SPEND_STATUS_DECLINED = 4;
+  SPEND_STATUS_EXPIRED = 5;
+}
+
+message Allowance {
+  string agent_profile = 1;
+  bool enabled = 2;
+  int64 weekly_minor = 3;
+  int64 ask_above_minor = 4;
+  string currency = 5;
+  // Approved in the last seven days. A spend counts at its full "at most" until
+  // Compute Manager says for good that it cost less or was never used.
+  int64 used_minor = 6;
+  // What a person calls this agent.
+  string name = 7;
+}
+
+message Spend {
+  // The caller's one operation. The same id is the same spend.
+  string id = 1;
+  string agent_profile = 2;
+  int64 amount_minor = 3;
+  string currency = 4;
+  string provider = 5;
+  // What was shown when the amount was worked out.
+  string review_digest = 6;
+  SpendStatus status = 7;
+  // Why it waits or was refused, for a person to read.
+  string reason = 8;
+  google.protobuf.Timestamp expires_at = 9;
+}
+
+message GetOwnAllowanceRequest {}
+message GetOwnAllowanceResponse { Allowance allowance = 1; }
+
+message ProposeSpendRequest {
+  string id = 1;
+  int64 amount_minor = 2;
+  string currency = 3;
+  string provider = 4;
+  string review_digest = 5;
+  // One short line saying what is rented.
+  string summary = 6;
+}
+message ProposeSpendResponse { Spend spend = 1; }
+
+message GetSpendRequest { string id = 1; }
+message GetSpendResponse { Spend spend = 1; }
+
+message ListAllowancesRequest {}
+message ListAllowancesResponse {
+  // Every profile a person chose something for, and every one that asked.
+  repeated Allowance allowances = 1;
+}
+
+message SetAllowanceRequest {
+  string agent_profile = 1;
+  bool enabled = 2;
+  int64 weekly_minor = 3;
+  int64 ask_above_minor = 4;
+  string currency = 5;
+}
+message SetAllowanceResponse { Allowance allowance = 1; }
+
+message ResolveSpendRequest {
+  string id = 1;
+  bool approve = 2;
+}
+message ResolveSpendResponse { Spend spend = 1; }
+
+// Called with the agent's own identity token.
+service ComputeSpendService {
+  rpc GetOwnAllowance(GetOwnAllowanceRequest) returns (GetOwnAllowanceResponse);
+  rpc ProposeSpend(ProposeSpendRequest) returns (ProposeSpendResponse);
+  rpc GetSpend(GetSpendRequest) returns (GetSpendResponse);
+}
+
+// Called with proof that the caller is the person who runs this installation.
+service ComputeAllowanceAdminService {
+  rpc ListAllowances(ListAllowancesRequest) returns (ListAllowancesResponse);
+  rpc SetAllowance(SetAllowanceRequest) returns (SetAllowanceResponse);
+  rpc ResolveSpend(ResolveSpendRequest) returns (ResolveSpendResponse);
+}

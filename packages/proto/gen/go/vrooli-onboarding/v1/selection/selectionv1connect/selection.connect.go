@@ -33,24 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// SelectionServiceListScenariosProcedure is the fully-qualified name of the SelectionService's
-	// ListScenarios RPC.
-	SelectionServiceListScenariosProcedure = "/vrooli.vrooli_onboarding.v1.selection.SelectionService/ListScenarios"
-	// SelectionServiceGetCoreSetProcedure is the fully-qualified name of the SelectionService's
-	// GetCoreSet RPC.
-	SelectionServiceGetCoreSetProcedure = "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetCoreSet"
-	// SelectionServiceGetRecommendationProcedure is the fully-qualified name of the SelectionService's
-	// GetRecommendation RPC.
-	SelectionServiceGetRecommendationProcedure = "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetRecommendation"
-	// SelectionServiceAcceptRecommendationProcedure is the fully-qualified name of the
-	// SelectionService's AcceptRecommendation RPC.
-	SelectionServiceAcceptRecommendationProcedure = "/vrooli.vrooli_onboarding.v1.selection.SelectionService/AcceptRecommendation"
-	// SelectionServiceGetClosureProcedure is the fully-qualified name of the SelectionService's
-	// GetClosure RPC.
-	SelectionServiceGetClosureProcedure = "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetClosure"
-	// SelectionServiceGetUnionProcedure is the fully-qualified name of the SelectionService's GetUnion
-	// RPC.
-	SelectionServiceGetUnionProcedure = "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetUnion"
 	// SelectionServiceCreateHandoffProcedure is the fully-qualified name of the SelectionService's
 	// CreateHandoff RPC.
 	SelectionServiceCreateHandoffProcedure = "/vrooli.vrooli_onboarding.v1.selection.SelectionService/CreateHandoff"
@@ -62,12 +44,6 @@ const (
 // SelectionServiceClient is a client for the vrooli.vrooli_onboarding.v1.selection.SelectionService
 // service.
 type SelectionServiceClient interface {
-	ListScenarios(context.Context, *connect.Request[selection.ListScenariosRequest]) (*connect.Response[selection.ListScenariosResponse], error)
-	GetCoreSet(context.Context, *connect.Request[selection.GetCoreSetRequest]) (*connect.Response[selection.GetCoreSetResponse], error)
-	GetRecommendation(context.Context, *connect.Request[selection.GetRecommendationRequest]) (*connect.Response[selection.GetRecommendationResponse], error)
-	AcceptRecommendation(context.Context, *connect.Request[selection.AcceptRecommendationRequest]) (*connect.Response[selection.AcceptRecommendationResponse], error)
-	GetClosure(context.Context, *connect.Request[selection.GetClosureRequest]) (*connect.Response[selection.GetClosureResponse], error)
-	GetUnion(context.Context, *connect.Request[selection.GetUnionRequest]) (*connect.Response[selection.GetUnionResponse], error)
 	CreateHandoff(context.Context, *connect.Request[selection.CreateHandoffRequest]) (*connect.Response[selection.CreateHandoffResponse], error)
 	GetHandoff(context.Context, *connect.Request[selection.GetHandoffRequest]) (*connect.Response[selection.GetHandoffResponse], error)
 }
@@ -84,42 +60,6 @@ func NewSelectionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 	baseURL = strings.TrimRight(baseURL, "/")
 	selectionServiceMethods := selection.File_vrooli_onboarding_v1_selection_selection_proto.Services().ByName("SelectionService").Methods()
 	return &selectionServiceClient{
-		listScenarios: connect.NewClient[selection.ListScenariosRequest, selection.ListScenariosResponse](
-			httpClient,
-			baseURL+SelectionServiceListScenariosProcedure,
-			connect.WithSchema(selectionServiceMethods.ByName("ListScenarios")),
-			connect.WithClientOptions(opts...),
-		),
-		getCoreSet: connect.NewClient[selection.GetCoreSetRequest, selection.GetCoreSetResponse](
-			httpClient,
-			baseURL+SelectionServiceGetCoreSetProcedure,
-			connect.WithSchema(selectionServiceMethods.ByName("GetCoreSet")),
-			connect.WithClientOptions(opts...),
-		),
-		getRecommendation: connect.NewClient[selection.GetRecommendationRequest, selection.GetRecommendationResponse](
-			httpClient,
-			baseURL+SelectionServiceGetRecommendationProcedure,
-			connect.WithSchema(selectionServiceMethods.ByName("GetRecommendation")),
-			connect.WithClientOptions(opts...),
-		),
-		acceptRecommendation: connect.NewClient[selection.AcceptRecommendationRequest, selection.AcceptRecommendationResponse](
-			httpClient,
-			baseURL+SelectionServiceAcceptRecommendationProcedure,
-			connect.WithSchema(selectionServiceMethods.ByName("AcceptRecommendation")),
-			connect.WithClientOptions(opts...),
-		),
-		getClosure: connect.NewClient[selection.GetClosureRequest, selection.GetClosureResponse](
-			httpClient,
-			baseURL+SelectionServiceGetClosureProcedure,
-			connect.WithSchema(selectionServiceMethods.ByName("GetClosure")),
-			connect.WithClientOptions(opts...),
-		),
-		getUnion: connect.NewClient[selection.GetUnionRequest, selection.GetUnionResponse](
-			httpClient,
-			baseURL+SelectionServiceGetUnionProcedure,
-			connect.WithSchema(selectionServiceMethods.ByName("GetUnion")),
-			connect.WithClientOptions(opts...),
-		),
 		createHandoff: connect.NewClient[selection.CreateHandoffRequest, selection.CreateHandoffResponse](
 			httpClient,
 			baseURL+SelectionServiceCreateHandoffProcedure,
@@ -137,45 +77,8 @@ func NewSelectionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // selectionServiceClient implements SelectionServiceClient.
 type selectionServiceClient struct {
-	listScenarios        *connect.Client[selection.ListScenariosRequest, selection.ListScenariosResponse]
-	getCoreSet           *connect.Client[selection.GetCoreSetRequest, selection.GetCoreSetResponse]
-	getRecommendation    *connect.Client[selection.GetRecommendationRequest, selection.GetRecommendationResponse]
-	acceptRecommendation *connect.Client[selection.AcceptRecommendationRequest, selection.AcceptRecommendationResponse]
-	getClosure           *connect.Client[selection.GetClosureRequest, selection.GetClosureResponse]
-	getUnion             *connect.Client[selection.GetUnionRequest, selection.GetUnionResponse]
-	createHandoff        *connect.Client[selection.CreateHandoffRequest, selection.CreateHandoffResponse]
-	getHandoff           *connect.Client[selection.GetHandoffRequest, selection.GetHandoffResponse]
-}
-
-// ListScenarios calls vrooli.vrooli_onboarding.v1.selection.SelectionService.ListScenarios.
-func (c *selectionServiceClient) ListScenarios(ctx context.Context, req *connect.Request[selection.ListScenariosRequest]) (*connect.Response[selection.ListScenariosResponse], error) {
-	return c.listScenarios.CallUnary(ctx, req)
-}
-
-// GetCoreSet calls vrooli.vrooli_onboarding.v1.selection.SelectionService.GetCoreSet.
-func (c *selectionServiceClient) GetCoreSet(ctx context.Context, req *connect.Request[selection.GetCoreSetRequest]) (*connect.Response[selection.GetCoreSetResponse], error) {
-	return c.getCoreSet.CallUnary(ctx, req)
-}
-
-// GetRecommendation calls vrooli.vrooli_onboarding.v1.selection.SelectionService.GetRecommendation.
-func (c *selectionServiceClient) GetRecommendation(ctx context.Context, req *connect.Request[selection.GetRecommendationRequest]) (*connect.Response[selection.GetRecommendationResponse], error) {
-	return c.getRecommendation.CallUnary(ctx, req)
-}
-
-// AcceptRecommendation calls
-// vrooli.vrooli_onboarding.v1.selection.SelectionService.AcceptRecommendation.
-func (c *selectionServiceClient) AcceptRecommendation(ctx context.Context, req *connect.Request[selection.AcceptRecommendationRequest]) (*connect.Response[selection.AcceptRecommendationResponse], error) {
-	return c.acceptRecommendation.CallUnary(ctx, req)
-}
-
-// GetClosure calls vrooli.vrooli_onboarding.v1.selection.SelectionService.GetClosure.
-func (c *selectionServiceClient) GetClosure(ctx context.Context, req *connect.Request[selection.GetClosureRequest]) (*connect.Response[selection.GetClosureResponse], error) {
-	return c.getClosure.CallUnary(ctx, req)
-}
-
-// GetUnion calls vrooli.vrooli_onboarding.v1.selection.SelectionService.GetUnion.
-func (c *selectionServiceClient) GetUnion(ctx context.Context, req *connect.Request[selection.GetUnionRequest]) (*connect.Response[selection.GetUnionResponse], error) {
-	return c.getUnion.CallUnary(ctx, req)
+	createHandoff *connect.Client[selection.CreateHandoffRequest, selection.CreateHandoffResponse]
+	getHandoff    *connect.Client[selection.GetHandoffRequest, selection.GetHandoffResponse]
 }
 
 // CreateHandoff calls vrooli.vrooli_onboarding.v1.selection.SelectionService.CreateHandoff.
@@ -191,12 +94,6 @@ func (c *selectionServiceClient) GetHandoff(ctx context.Context, req *connect.Re
 // SelectionServiceHandler is an implementation of the
 // vrooli.vrooli_onboarding.v1.selection.SelectionService service.
 type SelectionServiceHandler interface {
-	ListScenarios(context.Context, *connect.Request[selection.ListScenariosRequest]) (*connect.Response[selection.ListScenariosResponse], error)
-	GetCoreSet(context.Context, *connect.Request[selection.GetCoreSetRequest]) (*connect.Response[selection.GetCoreSetResponse], error)
-	GetRecommendation(context.Context, *connect.Request[selection.GetRecommendationRequest]) (*connect.Response[selection.GetRecommendationResponse], error)
-	AcceptRecommendation(context.Context, *connect.Request[selection.AcceptRecommendationRequest]) (*connect.Response[selection.AcceptRecommendationResponse], error)
-	GetClosure(context.Context, *connect.Request[selection.GetClosureRequest]) (*connect.Response[selection.GetClosureResponse], error)
-	GetUnion(context.Context, *connect.Request[selection.GetUnionRequest]) (*connect.Response[selection.GetUnionResponse], error)
 	CreateHandoff(context.Context, *connect.Request[selection.CreateHandoffRequest]) (*connect.Response[selection.CreateHandoffResponse], error)
 	GetHandoff(context.Context, *connect.Request[selection.GetHandoffRequest]) (*connect.Response[selection.GetHandoffResponse], error)
 }
@@ -208,42 +105,6 @@ type SelectionServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewSelectionServiceHandler(svc SelectionServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	selectionServiceMethods := selection.File_vrooli_onboarding_v1_selection_selection_proto.Services().ByName("SelectionService").Methods()
-	selectionServiceListScenariosHandler := connect.NewUnaryHandler(
-		SelectionServiceListScenariosProcedure,
-		svc.ListScenarios,
-		connect.WithSchema(selectionServiceMethods.ByName("ListScenarios")),
-		connect.WithHandlerOptions(opts...),
-	)
-	selectionServiceGetCoreSetHandler := connect.NewUnaryHandler(
-		SelectionServiceGetCoreSetProcedure,
-		svc.GetCoreSet,
-		connect.WithSchema(selectionServiceMethods.ByName("GetCoreSet")),
-		connect.WithHandlerOptions(opts...),
-	)
-	selectionServiceGetRecommendationHandler := connect.NewUnaryHandler(
-		SelectionServiceGetRecommendationProcedure,
-		svc.GetRecommendation,
-		connect.WithSchema(selectionServiceMethods.ByName("GetRecommendation")),
-		connect.WithHandlerOptions(opts...),
-	)
-	selectionServiceAcceptRecommendationHandler := connect.NewUnaryHandler(
-		SelectionServiceAcceptRecommendationProcedure,
-		svc.AcceptRecommendation,
-		connect.WithSchema(selectionServiceMethods.ByName("AcceptRecommendation")),
-		connect.WithHandlerOptions(opts...),
-	)
-	selectionServiceGetClosureHandler := connect.NewUnaryHandler(
-		SelectionServiceGetClosureProcedure,
-		svc.GetClosure,
-		connect.WithSchema(selectionServiceMethods.ByName("GetClosure")),
-		connect.WithHandlerOptions(opts...),
-	)
-	selectionServiceGetUnionHandler := connect.NewUnaryHandler(
-		SelectionServiceGetUnionProcedure,
-		svc.GetUnion,
-		connect.WithSchema(selectionServiceMethods.ByName("GetUnion")),
-		connect.WithHandlerOptions(opts...),
-	)
 	selectionServiceCreateHandoffHandler := connect.NewUnaryHandler(
 		SelectionServiceCreateHandoffProcedure,
 		svc.CreateHandoff,
@@ -258,18 +119,6 @@ func NewSelectionServiceHandler(svc SelectionServiceHandler, opts ...connect.Han
 	)
 	return "/vrooli.vrooli_onboarding.v1.selection.SelectionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case SelectionServiceListScenariosProcedure:
-			selectionServiceListScenariosHandler.ServeHTTP(w, r)
-		case SelectionServiceGetCoreSetProcedure:
-			selectionServiceGetCoreSetHandler.ServeHTTP(w, r)
-		case SelectionServiceGetRecommendationProcedure:
-			selectionServiceGetRecommendationHandler.ServeHTTP(w, r)
-		case SelectionServiceAcceptRecommendationProcedure:
-			selectionServiceAcceptRecommendationHandler.ServeHTTP(w, r)
-		case SelectionServiceGetClosureProcedure:
-			selectionServiceGetClosureHandler.ServeHTTP(w, r)
-		case SelectionServiceGetUnionProcedure:
-			selectionServiceGetUnionHandler.ServeHTTP(w, r)
 		case SelectionServiceCreateHandoffProcedure:
 			selectionServiceCreateHandoffHandler.ServeHTTP(w, r)
 		case SelectionServiceGetHandoffProcedure:
@@ -282,30 +131,6 @@ func NewSelectionServiceHandler(svc SelectionServiceHandler, opts ...connect.Han
 
 // UnimplementedSelectionServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedSelectionServiceHandler struct{}
-
-func (UnimplementedSelectionServiceHandler) ListScenarios(context.Context, *connect.Request[selection.ListScenariosRequest]) (*connect.Response[selection.ListScenariosResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.selection.SelectionService.ListScenarios is not implemented"))
-}
-
-func (UnimplementedSelectionServiceHandler) GetCoreSet(context.Context, *connect.Request[selection.GetCoreSetRequest]) (*connect.Response[selection.GetCoreSetResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.selection.SelectionService.GetCoreSet is not implemented"))
-}
-
-func (UnimplementedSelectionServiceHandler) GetRecommendation(context.Context, *connect.Request[selection.GetRecommendationRequest]) (*connect.Response[selection.GetRecommendationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.selection.SelectionService.GetRecommendation is not implemented"))
-}
-
-func (UnimplementedSelectionServiceHandler) AcceptRecommendation(context.Context, *connect.Request[selection.AcceptRecommendationRequest]) (*connect.Response[selection.AcceptRecommendationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.selection.SelectionService.AcceptRecommendation is not implemented"))
-}
-
-func (UnimplementedSelectionServiceHandler) GetClosure(context.Context, *connect.Request[selection.GetClosureRequest]) (*connect.Response[selection.GetClosureResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.selection.SelectionService.GetClosure is not implemented"))
-}
-
-func (UnimplementedSelectionServiceHandler) GetUnion(context.Context, *connect.Request[selection.GetUnionRequest]) (*connect.Response[selection.GetUnionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.selection.SelectionService.GetUnion is not implemented"))
-}
 
 func (UnimplementedSelectionServiceHandler) CreateHandoff(context.Context, *connect.Request[selection.CreateHandoffRequest]) (*connect.Response[selection.CreateHandoffResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.selection.SelectionService.CreateHandoff is not implemented"))

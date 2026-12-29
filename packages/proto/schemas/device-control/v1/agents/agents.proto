@@ -28,6 +28,8 @@ message StartAgentRequest {
   string planning_mode = 12;
   // Selects the owner's authorized semantic/image observation order.
   string observation_preference = 13;
+  // Independently verify one exact visible semantic text outcome.
+  string expect_text = 14;
 }
 
 message StartAgentResponse {

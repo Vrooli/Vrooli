@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "swarm-manager",
-  "input_digest": "sha256:78fcf13f5a51bae83387fc5cfd1a37768bf60f2e3ec5d8f0327688c654c838f0",
+  "input_digest": "sha256:bfc0199c82ff4d55e2310b6ec8cd04d962ec4f7cf989ddd0f0c0437a13310c34",
   "input_files": [
     "schemas/measures/v1/measures.proto",
     "schemas/swarm-manager/v1/api/agent_activity.proto",
@@ -49,7 +49,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:219ac60ba6bd351984d966a611027b1358c836ac09f959ac9c37137ba960f50f",
+    "generator_digest": "sha256:d72ae2848bd94ed7228864038b3e173a10b2faa73c4f96c87788d3e309b34080",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -84,7 +84,7 @@
     "gen/go/swarm-manager/v1/audio_admin/audio_admin.pb.go": "sha256:b12716f46f9b80d0c91ce3c4e53804d5db139c70c6e9e8fee544e98b84e60831",
     "gen/go/swarm-manager/v1/audio_admin/audio_admin_v1connect/audio_admin.connect.go": "sha256:aafa140a9b75718ff17ee7f6c36a7c0fcfa59b09a846ec30c5973dbe91987712",
     "gen/go/swarm-manager/v1/audio_common/audio_common.pb.go": "sha256:97d80cb5955c7f03ff27c5e23fb78731a4fe98e12b1841132f8a8eadf676f864",
-    "gen/go/swarm-manager/v1/audio_runtime/audio_runtime.pb.go": "sha256:04f993066b510b239b3362167cf40052397d0ec2be1a018f27f8896e02a55e1d",
+    "gen/go/swarm-manager/v1/audio_runtime/audio_runtime.pb.go": "sha256:53c2cc36946b73372578646ce37d0cf680886aad02fce37707cdaa2a65a05049",
     "gen/go/swarm-manager/v1/audio_runtime/audio_runtime_v1connect/audio_runtime.connect.go": "sha256:eeb1a7376c54fe2bca6bbf872752882f4679a9bbdc33024a458e6382aa051221",
     "gen/go/swarm-manager/v1/discovery/discovery.pb.go": "sha256:63d58515f63a5c12794989fccbd8595a05869f5fb5a0383c09558c5a636f3d6f",
     "gen/go/swarm-manager/v1/discovery/discovery_v1connect/discovery.connect.go": "sha256:7011572bdf8b20432b103f464e9554289d9fdfa978febed87c0c010b0652e398",
@@ -150,8 +150,8 @@
     "gen/python/swarm_manager/v1/audio_common/audio_common_pb2.py": "sha256:00d1efcd78ceea9cef31619eb03b06122d35f0e343a926883d76f335cb058b8a",
     "gen/python/swarm_manager/v1/audio_common/audio_common_pb2.pyi": "sha256:9bff735b9137967cee1ab7fb618764580a420a3d5ecda2d03a8453a208e506b6",
     "gen/python/swarm_manager/v1/audio_common/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/swarm_manager/v1/audio_runtime/audio_runtime_pb2.py": "sha256:ec22574d630ba33ce436d4fc6aa6806eeb264a89cc05f613297ffe085fe99f9e",
-    "gen/python/swarm_manager/v1/audio_runtime/audio_runtime_pb2.pyi": "sha256:f65bcb8487faba31563ca0c950699fb5e79ee1d4b7942409f95009f3e317001e",
+    "gen/python/swarm_manager/v1/audio_runtime/audio_runtime_pb2.py": "sha256:bcf8cbffa1bb66a5d7d6baabab5597561d144c13feb31a1c05e1a85a0788134d",
+    "gen/python/swarm_manager/v1/audio_runtime/audio_runtime_pb2.pyi": "sha256:6fbb7db2efbd2b348653b83b76eccdbc90c8ceaf6060c49502abcd489bf1a6a1",
     "gen/python/swarm_manager/v1/audio_runtime/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/swarm_manager/v1/discovery/discovery_pb2.py": "sha256:c99569440f5d158abfe2cfa4ef42f79702cc91eceffa4343a2536414222fe984",
     "gen/python/swarm_manager/v1/discovery/discovery_pb2.pyi": "sha256:6f503910692dd1836727569af3469b8135e10f9237a5539ed806be72e7771b5e",
@@ -220,7 +220,7 @@
     "gen/typescript/swarm-manager/v1/api/transition_pb.ts": "sha256:c42271ade9692f3bea037e68be1425635204bf09c9231c899cfc30193d2c5ca3",
     "gen/typescript/swarm-manager/v1/audio_admin/audio_admin_pb.ts": "sha256:2ba488a4cd18ae64965ee3477c0c631d2650c66bfd14b36373404d940383a3a7",
     "gen/typescript/swarm-manager/v1/audio_common/audio_common_pb.ts": "sha256:359eab1db1fbea640f1659169b1d80a772ff375795bf7c6da5470e8332f2d60e",
-    "gen/typescript/swarm-manager/v1/audio_runtime/audio_runtime_pb.ts": "sha256:430feaaf3b595796a94f48929dab9c1a2da9f87f1822fcfd7426bd45d0ebaf75",
+    "gen/typescript/swarm-manager/v1/audio_runtime/audio_runtime_pb.ts": "sha256:2883642c56fcdac7137cb7dbc57b9b0f9eb3001b5b1c6aa70269b0704d551170",
     "gen/typescript/swarm-manager/v1/discovery/discovery_pb.ts": "sha256:52753f3deb2900406e0ad3684427c44bf81d385d67bbab51ab118a7e2c934349",
     "gen/typescript/swarm-manager/v1/domain/agent_activity_pb.ts": "sha256:a0d86b2af092585127213ba40dd0712a2e6bb40ecd46bfce98033969c140a80a",
     "gen/typescript/swarm-manager/v1/domain/agent_session_pb.ts": "sha256:802b41c2173fffad742ec731424c38dfdde298e9e57c93d856267752ae7cd17d",

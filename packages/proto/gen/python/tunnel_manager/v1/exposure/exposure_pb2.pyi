@@ -16,13 +16,15 @@ class LeaseStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     LEASE_STATUS_ACTIVE: _ClassVar[LeaseStatus]
     LEASE_STATUS_EXPIRED: _ClassVar[LeaseStatus]
     LEASE_STATUS_REVOKED: _ClassVar[LeaseStatus]
+    LEASE_STATUS_CLOSING: _ClassVar[LeaseStatus]
 LEASE_STATUS_UNSPECIFIED: LeaseStatus
 LEASE_STATUS_ACTIVE: LeaseStatus
 LEASE_STATUS_EXPIRED: LeaseStatus
 LEASE_STATUS_REVOKED: LeaseStatus
+LEASE_STATUS_CLOSING: LeaseStatus
 
 class Lease(_message.Message):
-    __slots__ = ("id", "scenario", "requested_by", "created_at", "expires_at", "extended_count", "status")
+    __slots__ = ("id", "scenario", "requested_by", "created_at", "expires_at", "extended_count", "status", "until_stopped")
     ID_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     REQUESTED_BY_FIELD_NUMBER: _ClassVar[int]
@@ -30,6 +32,7 @@ class Lease(_message.Message):
     EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     EXTENDED_COUNT_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
+    UNTIL_STOPPED_FIELD_NUMBER: _ClassVar[int]
     id: str
     scenario: str
     requested_by: str
@@ -37,7 +40,8 @@ class Lease(_message.Message):
     expires_at: _timestamp_pb2.Timestamp
     extended_count: int
     status: LeaseStatus
-    def __init__(self, id: _Optional[str] = ..., scenario: _Optional[str] = ..., requested_by: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., extended_count: _Optional[int] = ..., status: _Optional[_Union[LeaseStatus, str]] = ...) -> None: ...
+    until_stopped: bool
+    def __init__(self, id: _Optional[str] = ..., scenario: _Optional[str] = ..., requested_by: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., extended_count: _Optional[int] = ..., status: _Optional[_Union[LeaseStatus, str]] = ..., until_stopped: _Optional[bool] = ...) -> None: ...
 
 class Exposure(_message.Message):
     __slots__ = ("scenario", "subdomain", "public_url", "local_port", "tier", "enabled", "lease")
@@ -58,14 +62,20 @@ class Exposure(_message.Message):
     def __init__(self, scenario: _Optional[str] = ..., subdomain: _Optional[str] = ..., public_url: _Optional[str] = ..., local_port: _Optional[int] = ..., tier: _Optional[str] = ..., enabled: _Optional[bool] = ..., lease: _Optional[_Union[Lease, _Mapping]] = ...) -> None: ...
 
 class ExposeRequest(_message.Message):
-    __slots__ = ("scenario", "ttl_seconds", "requested_by")
+    __slots__ = ("scenario", "ttl_seconds", "requested_by", "until_stopped", "expires_at", "local_owner_id")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     TTL_SECONDS_FIELD_NUMBER: _ClassVar[int]
     REQUESTED_BY_FIELD_NUMBER: _ClassVar[int]
+    UNTIL_STOPPED_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    LOCAL_OWNER_ID_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     ttl_seconds: int
     requested_by: str
-    def __init__(self, scenario: _Optional[str] = ..., ttl_seconds: _Optional[int] = ..., requested_by: _Optional[str] = ...) -> None: ...
+    until_stopped: bool
+    expires_at: _timestamp_pb2.Timestamp
+    local_owner_id: str
+    def __init__(self, scenario: _Optional[str] = ..., ttl_seconds: _Optional[int] = ..., requested_by: _Optional[str] = ..., until_stopped: _Optional[bool] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., local_owner_id: _Optional[str] = ...) -> None: ...
 
 class ExposeResponse(_message.Message):
     __slots__ = ("lease", "public_url", "local_port", "port_assigned")
@@ -80,12 +90,16 @@ class ExposeResponse(_message.Message):
     def __init__(self, lease: _Optional[_Union[Lease, _Mapping]] = ..., public_url: _Optional[str] = ..., local_port: _Optional[int] = ..., port_assigned: _Optional[bool] = ...) -> None: ...
 
 class ExtendLeaseRequest(_message.Message):
-    __slots__ = ("lease_id", "ttl_seconds")
+    __slots__ = ("lease_id", "ttl_seconds", "until_stopped", "expires_at")
     LEASE_ID_FIELD_NUMBER: _ClassVar[int]
     TTL_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    UNTIL_STOPPED_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     lease_id: str
     ttl_seconds: int
-    def __init__(self, lease_id: _Optional[str] = ..., ttl_seconds: _Optional[int] = ...) -> None: ...
+    until_stopped: bool
+    expires_at: _timestamp_pb2.Timestamp
+    def __init__(self, lease_id: _Optional[str] = ..., ttl_seconds: _Optional[int] = ..., until_stopped: _Optional[bool] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ExtendLeaseResponse(_message.Message):
     __slots__ = ("lease",)
@@ -160,9 +174,21 @@ class ReconcileRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class ReconcileResponse(_message.Message):
-    __slots__ = ("core_ensured", "leases_reaped")
-    CORE_ENSURED_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("leases_reaped",)
     LEASES_REAPED_FIELD_NUMBER: _ClassVar[int]
-    core_ensured: int
     leases_reaped: int
-    def __init__(self, core_ensured: _Optional[int] = ..., leases_reaped: _Optional[int] = ...) -> None: ...
+    def __init__(self, leases_reaped: _Optional[int] = ...) -> None: ...
+
+class CheckLocalAppRequest(_message.Message):
+    __slots__ = ("port",)
+    PORT_FIELD_NUMBER: _ClassVar[int]
+    port: int
+    def __init__(self, port: _Optional[int] = ...) -> None: ...
+
+class CheckLocalAppResponse(_message.Message):
+    __slots__ = ("status", "owner_id")
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    OWNER_ID_FIELD_NUMBER: _ClassVar[int]
+    status: int
+    owner_id: str
+    def __init__(self, status: _Optional[int] = ..., owner_id: _Optional[str] = ...) -> None: ...

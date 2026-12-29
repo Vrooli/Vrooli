@@ -77,10 +77,24 @@ message CreateProfileRequest {
   common.v1.JsonObject swaps = 4;
   common.v1.JsonObject secrets = 5;
   common.v1.JsonObject settings = 6;
+  // Optional named starting point. The server chooses the stable ID, tiers
+  // and initial settings. Repeating setup reopens the saved profile.
+  string preset = 7 [(buf.validate.field).string = {
+    in: ["", "cloud", "web-console/staging", "desktop", "plugin"]
+  }];
 }
 
 message CreateProfileResponse {
   Profile profile = 1;
+}
+
+// A plan selects shop IDs for preparation. It never authorizes publication.
+message OpeningPlan {
+  repeated string shop_ids = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    unique: true
+    items: {string: {min_len: 1}}
+  }];
 }
 
 message UpdateProfileRequest {
@@ -91,6 +105,10 @@ message UpdateProfileRequest {
   common.v1.JsonObject swaps = 5;
   common.v1.JsonObject secrets = 6;
   common.v1.JsonObject settings = 7;
+  // The version the editor actually read. Required for opening_plan.
+  optional int32 expected_version = 8 [(buf.validate.field).int32.gte = 1];
+  // Changes only settings.opening_shops. Cannot accompany settings.
+  OpeningPlan opening_plan = 9;
 }
 
 message UpdateProfileResponse {

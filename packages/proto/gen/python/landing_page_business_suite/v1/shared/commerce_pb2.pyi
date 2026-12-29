@@ -26,6 +26,7 @@ class PlanKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     PLAN_KIND_SUBSCRIPTION: _ClassVar[PlanKind]
     PLAN_KIND_CREDITS_TOPUP: _ClassVar[PlanKind]
     PLAN_KIND_SUPPORTER_CONTRIBUTION: _ClassVar[PlanKind]
+    PLAN_KIND_HOUSEHOLD_LICENSE: _ClassVar[PlanKind]
 
 class BillingInterval(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -49,6 +50,7 @@ PLAN_KIND_UNSPECIFIED: PlanKind
 PLAN_KIND_SUBSCRIPTION: PlanKind
 PLAN_KIND_CREDITS_TOPUP: PlanKind
 PLAN_KIND_SUPPORTER_CONTRIBUTION: PlanKind
+PLAN_KIND_HOUSEHOLD_LICENSE: PlanKind
 BILLING_INTERVAL_UNSPECIFIED: BillingInterval
 BILLING_INTERVAL_MONTH: BillingInterval
 BILLING_INTERVAL_YEAR: BillingInterval
@@ -203,17 +205,19 @@ class AmountRange(_message.Message):
     def __init__(self, min_cents: _Optional[int] = ..., max_cents: _Optional[int] = ..., step_cents: _Optional[int] = ..., default_cents: _Optional[int] = ...) -> None: ...
 
 class PricingOverview(_message.Message):
-    __slots__ = ("bundle", "monthly", "yearly", "updated_at", "credit_topups", "supporter_contributions")
+    __slots__ = ("bundle", "monthly", "yearly", "updated_at", "credit_topups", "supporter_contributions", "household_licenses")
     BUNDLE_FIELD_NUMBER: _ClassVar[int]
     MONTHLY_FIELD_NUMBER: _ClassVar[int]
     YEARLY_FIELD_NUMBER: _ClassVar[int]
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
     CREDIT_TOPUPS_FIELD_NUMBER: _ClassVar[int]
     SUPPORTER_CONTRIBUTIONS_FIELD_NUMBER: _ClassVar[int]
+    HOUSEHOLD_LICENSES_FIELD_NUMBER: _ClassVar[int]
     bundle: Bundle
     monthly: _containers.RepeatedCompositeFieldContainer[PlanOption]
     yearly: _containers.RepeatedCompositeFieldContainer[PlanOption]
     updated_at: _timestamp_pb2.Timestamp
     credit_topups: _containers.RepeatedCompositeFieldContainer[PlanOption]
     supporter_contributions: _containers.RepeatedCompositeFieldContainer[PlanOption]
-    def __init__(self, bundle: _Optional[_Union[Bundle, _Mapping]] = ..., monthly: _Optional[_Iterable[_Union[PlanOption, _Mapping]]] = ..., yearly: _Optional[_Iterable[_Union[PlanOption, _Mapping]]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., credit_topups: _Optional[_Iterable[_Union[PlanOption, _Mapping]]] = ..., supporter_contributions: _Optional[_Iterable[_Union[PlanOption, _Mapping]]] = ...) -> None: ...
+    household_licenses: _containers.RepeatedCompositeFieldContainer[PlanOption]
+    def __init__(self, bundle: _Optional[_Union[Bundle, _Mapping]] = ..., monthly: _Optional[_Iterable[_Union[PlanOption, _Mapping]]] = ..., yearly: _Optional[_Iterable[_Union[PlanOption, _Mapping]]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., credit_topups: _Optional[_Iterable[_Union[PlanOption, _Mapping]]] = ..., supporter_contributions: _Optional[_Iterable[_Union[PlanOption, _Mapping]]] = ..., household_licenses: _Optional[_Iterable[_Union[PlanOption, _Mapping]]] = ...) -> None: ...

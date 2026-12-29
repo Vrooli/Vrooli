@@ -14,6 +14,7 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/lightingruntime"
 	"github.com/vrooli/vrooli/internal/process"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 func (c *Controller) prepareOpenRGBInitialAttempt(ctx context.Context, launch openRGBHeadlessLaunch) (openRGBInitialAttempt, error) {
@@ -188,7 +189,7 @@ func (c *Controller) prepareOpenRGBInitialAttempt(ctx context.Context, launch op
 	if err := writeResourceOwnedFileDurable(a.tokenPath(), []byte(token), 0o600); err != nil {
 		return a, err
 	}
-	a.TokenHash = managedServiceTokenHash(token)
+	a.TokenHash = resourceenv.ManagedServiceTokenHash(token)
 	if _, err := renderManagedServiceInvocation(contract, a.Runtime, a.root(), token); err != nil {
 		return a, err
 	}
@@ -332,7 +333,7 @@ func executeOpenRGBInitial(ctx context.Context, a openRGBInitialAttempt, o openR
 	if err != nil {
 		return err
 	}
-	if managedServiceTokenHash(token) != a.TokenHash {
+	if resourceenv.ManagedServiceTokenHash(token) != a.TokenHash {
 		return errors.New("initial OpenRGB ownership token changed")
 	}
 	base, err := renderManagedServiceInvocation(a.Contract, a.Runtime, a.root(), token)

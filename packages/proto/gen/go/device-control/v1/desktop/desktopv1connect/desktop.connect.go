@@ -45,6 +45,9 @@ const (
 	// DesktopHelperServiceInsertFocusedTextProcedure is the fully-qualified name of the
 	// DesktopHelperService's InsertFocusedText RPC.
 	DesktopHelperServiceInsertFocusedTextProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/InsertFocusedText"
+	// DesktopHelperServiceUndoFocusedInsertionProcedure is the fully-qualified name of the
+	// DesktopHelperService's UndoFocusedInsertion RPC.
+	DesktopHelperServiceUndoFocusedInsertionProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/UndoFocusedInsertion"
 	// DesktopHelperServiceCaptureCompanionActivationProcedure is the fully-qualified name of the
 	// DesktopHelperService's CaptureCompanionActivation RPC.
 	DesktopHelperServiceCaptureCompanionActivationProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/CaptureCompanionActivation"
@@ -78,6 +81,24 @@ const (
 	// DesktopHelperServiceApplicationsProcedure is the fully-qualified name of the
 	// DesktopHelperService's Applications RPC.
 	DesktopHelperServiceApplicationsProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/Applications"
+	// DesktopHelperServiceAppDataProcedure is the fully-qualified name of the DesktopHelperService's
+	// AppData RPC.
+	DesktopHelperServiceAppDataProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/AppData"
+	// DesktopHelperServiceAppDataReadProcedure is the fully-qualified name of the
+	// DesktopHelperService's AppDataRead RPC.
+	DesktopHelperServiceAppDataReadProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/AppDataRead"
+	// DesktopHelperServiceAppDataQueryProcedure is the fully-qualified name of the
+	// DesktopHelperService's AppDataQuery RPC.
+	DesktopHelperServiceAppDataQueryProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/AppDataQuery"
+	// DesktopHelperServiceAppDataWriteProcedure is the fully-qualified name of the
+	// DesktopHelperService's AppDataWrite RPC.
+	DesktopHelperServiceAppDataWriteProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/AppDataWrite"
+	// DesktopHelperServiceAppDataWriteStreamProcedure is the fully-qualified name of the
+	// DesktopHelperService's AppDataWriteStream RPC.
+	DesktopHelperServiceAppDataWriteStreamProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/AppDataWriteStream"
+	// DesktopHelperServiceAppDataExportProcedure is the fully-qualified name of the
+	// DesktopHelperService's AppDataExport RPC.
+	DesktopHelperServiceAppDataExportProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/AppDataExport"
 	// DesktopHelperServiceObserveProcedure is the fully-qualified name of the DesktopHelperService's
 	// Observe RPC.
 	DesktopHelperServiceObserveProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/Observe"
@@ -135,6 +156,24 @@ const (
 	// DesktopOwnerServiceApplicationsProcedure is the fully-qualified name of the DesktopOwnerService's
 	// Applications RPC.
 	DesktopOwnerServiceApplicationsProcedure = "/vrooli.device_control.v1.desktop.DesktopOwnerService/Applications"
+	// DesktopOwnerServiceAppDataProcedure is the fully-qualified name of the DesktopOwnerService's
+	// AppData RPC.
+	DesktopOwnerServiceAppDataProcedure = "/vrooli.device_control.v1.desktop.DesktopOwnerService/AppData"
+	// DesktopOwnerServiceAppDataReadProcedure is the fully-qualified name of the DesktopOwnerService's
+	// AppDataRead RPC.
+	DesktopOwnerServiceAppDataReadProcedure = "/vrooli.device_control.v1.desktop.DesktopOwnerService/AppDataRead"
+	// DesktopOwnerServiceAppDataQueryProcedure is the fully-qualified name of the DesktopOwnerService's
+	// AppDataQuery RPC.
+	DesktopOwnerServiceAppDataQueryProcedure = "/vrooli.device_control.v1.desktop.DesktopOwnerService/AppDataQuery"
+	// DesktopOwnerServiceAppDataWriteProcedure is the fully-qualified name of the DesktopOwnerService's
+	// AppDataWrite RPC.
+	DesktopOwnerServiceAppDataWriteProcedure = "/vrooli.device_control.v1.desktop.DesktopOwnerService/AppDataWrite"
+	// DesktopOwnerServiceAppDataWriteStreamProcedure is the fully-qualified name of the
+	// DesktopOwnerService's AppDataWriteStream RPC.
+	DesktopOwnerServiceAppDataWriteStreamProcedure = "/vrooli.device_control.v1.desktop.DesktopOwnerService/AppDataWriteStream"
+	// DesktopOwnerServiceAppDataExportProcedure is the fully-qualified name of the
+	// DesktopOwnerService's AppDataExport RPC.
+	DesktopOwnerServiceAppDataExportProcedure = "/vrooli.device_control.v1.desktop.DesktopOwnerService/AppDataExport"
 	// DesktopOwnerServiceObserveProcedure is the fully-qualified name of the DesktopOwnerService's
 	// Observe RPC.
 	DesktopOwnerServiceObserveProcedure = "/vrooli.device_control.v1.desktop.DesktopOwnerService/Observe"
@@ -185,6 +224,24 @@ const (
 	// DesktopAccountServiceApplicationsProcedure is the fully-qualified name of the
 	// DesktopAccountService's Applications RPC.
 	DesktopAccountServiceApplicationsProcedure = "/vrooli.device_control.v1.desktop.DesktopAccountService/Applications"
+	// DesktopAccountServiceAppDataProcedure is the fully-qualified name of the DesktopAccountService's
+	// AppData RPC.
+	DesktopAccountServiceAppDataProcedure = "/vrooli.device_control.v1.desktop.DesktopAccountService/AppData"
+	// DesktopAccountServiceAppDataReadProcedure is the fully-qualified name of the
+	// DesktopAccountService's AppDataRead RPC.
+	DesktopAccountServiceAppDataReadProcedure = "/vrooli.device_control.v1.desktop.DesktopAccountService/AppDataRead"
+	// DesktopAccountServiceAppDataQueryProcedure is the fully-qualified name of the
+	// DesktopAccountService's AppDataQuery RPC.
+	DesktopAccountServiceAppDataQueryProcedure = "/vrooli.device_control.v1.desktop.DesktopAccountService/AppDataQuery"
+	// DesktopAccountServiceAppDataWriteProcedure is the fully-qualified name of the
+	// DesktopAccountService's AppDataWrite RPC.
+	DesktopAccountServiceAppDataWriteProcedure = "/vrooli.device_control.v1.desktop.DesktopAccountService/AppDataWrite"
+	// DesktopAccountServiceAppDataWriteStreamProcedure is the fully-qualified name of the
+	// DesktopAccountService's AppDataWriteStream RPC.
+	DesktopAccountServiceAppDataWriteStreamProcedure = "/vrooli.device_control.v1.desktop.DesktopAccountService/AppDataWriteStream"
+	// DesktopAccountServiceAppDataExportProcedure is the fully-qualified name of the
+	// DesktopAccountService's AppDataExport RPC.
+	DesktopAccountServiceAppDataExportProcedure = "/vrooli.device_control.v1.desktop.DesktopAccountService/AppDataExport"
 	// DesktopAccountServiceObserveProcedure is the fully-qualified name of the DesktopAccountService's
 	// Observe RPC.
 	DesktopAccountServiceObserveProcedure = "/vrooli.device_control.v1.desktop.DesktopAccountService/Observe"
@@ -239,6 +296,8 @@ type DesktopHelperServiceClient interface {
 	SelectFocusedInsertion(context.Context, *connect.Request[desktop.SelectFocusedInsertionRequest]) (*connect.Response[desktop.FocusedInsertionTarget], error)
 	// Insert one exact transcript only after the owner signs its approval.
 	InsertFocusedText(context.Context, *connect.Request[desktop.InsertFocusedTextRequest]) (*connect.Response[desktop.InsertFocusedTextResponse], error)
+	// A new selection and independent approval can undo one verified write.
+	UndoFocusedInsertion(context.Context, *connect.Request[desktop.UndoFocusedInsertionRequest]) (*connect.Response[desktop.UndoFocusedInsertionResponse], error)
 	CaptureCompanionActivation(context.Context, *connect.Request[desktop.CompanionActivationRequest]) (*connect.Response[desktop.ActivationReference], error)
 	CaptureActivation(context.Context, *connect.Request[desktop.StopRequest]) (*connect.Response[desktop.ActivationReference], error)
 	ReadActivation(context.Context, *connect.Request[desktop.ReadActivationRequest]) (*connect.Response[desktop.ActivationReference], error)
@@ -251,6 +310,12 @@ type DesktopHelperServiceClient interface {
 	Open(context.Context, *connect.Request[desktop.OpenRequest]) (*connect.Response[desktop.OpenResponse], error)
 	Resolve(context.Context, *connect.Request[desktop.ResolveRequest]) (*connect.Response[desktop.ResolveResponse], error)
 	Applications(context.Context, *connect.Request[desktop.ApplicationsRequest]) (*connect.Response[desktop.ApplicationsResponse], error)
+	AppData(context.Context, *connect.Request[desktop.AppDataRequest]) (*connect.Response[desktop.AppDataResponse], error)
+	AppDataRead(context.Context, *connect.Request[desktop.AppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error)
+	AppDataQuery(context.Context, *connect.Request[desktop.AppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error)
+	AppDataWrite(context.Context, *connect.Request[desktop.AppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error)
+	AppDataWriteStream(context.Context, *connect.Request[desktop.AppDataWriteRequest]) (*connect.ServerStreamForClient[desktop.AppDataWriteEvent], error)
+	AppDataExport(context.Context, *connect.Request[desktop.AppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error)
 	Observe(context.Context, *connect.Request[desktop.ObserveRequest]) (*connect.Response[desktop.ObserveResponse], error)
 	Act(context.Context, *connect.Request[desktop.ActRequest]) (*connect.Response[desktop.ActResponse], error)
 	Stop(context.Context, *connect.Request[desktop.StopRequest]) (*connect.Response[desktop.StopResponse], error)
@@ -278,6 +343,12 @@ func NewDesktopHelperServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+DesktopHelperServiceInsertFocusedTextProcedure,
 			connect.WithSchema(desktopHelperServiceMethods.ByName("InsertFocusedText")),
+			connect.WithClientOptions(opts...),
+		),
+		undoFocusedInsertion: connect.NewClient[desktop.UndoFocusedInsertionRequest, desktop.UndoFocusedInsertionResponse](
+			httpClient,
+			baseURL+DesktopHelperServiceUndoFocusedInsertionProcedure,
+			connect.WithSchema(desktopHelperServiceMethods.ByName("UndoFocusedInsertion")),
 			connect.WithClientOptions(opts...),
 		),
 		captureCompanionActivation: connect.NewClient[desktop.CompanionActivationRequest, desktop.ActivationReference](
@@ -346,6 +417,42 @@ func NewDesktopHelperServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(desktopHelperServiceMethods.ByName("Applications")),
 			connect.WithClientOptions(opts...),
 		),
+		appData: connect.NewClient[desktop.AppDataRequest, desktop.AppDataResponse](
+			httpClient,
+			baseURL+DesktopHelperServiceAppDataProcedure,
+			connect.WithSchema(desktopHelperServiceMethods.ByName("AppData")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataRead: connect.NewClient[desktop.AppDataReadRequest, desktop.AppDataReadResponse](
+			httpClient,
+			baseURL+DesktopHelperServiceAppDataReadProcedure,
+			connect.WithSchema(desktopHelperServiceMethods.ByName("AppDataRead")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataQuery: connect.NewClient[desktop.AppDataQueryRequest, desktop.AppDataQueryResponse](
+			httpClient,
+			baseURL+DesktopHelperServiceAppDataQueryProcedure,
+			connect.WithSchema(desktopHelperServiceMethods.ByName("AppDataQuery")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataWrite: connect.NewClient[desktop.AppDataWriteRequest, desktop.AppDataWriteResponse](
+			httpClient,
+			baseURL+DesktopHelperServiceAppDataWriteProcedure,
+			connect.WithSchema(desktopHelperServiceMethods.ByName("AppDataWrite")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataWriteStream: connect.NewClient[desktop.AppDataWriteRequest, desktop.AppDataWriteEvent](
+			httpClient,
+			baseURL+DesktopHelperServiceAppDataWriteStreamProcedure,
+			connect.WithSchema(desktopHelperServiceMethods.ByName("AppDataWriteStream")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataExport: connect.NewClient[desktop.AppDataExportRequest, desktop.AppDataExportResponse](
+			httpClient,
+			baseURL+DesktopHelperServiceAppDataExportProcedure,
+			connect.WithSchema(desktopHelperServiceMethods.ByName("AppDataExport")),
+			connect.WithClientOptions(opts...),
+		),
 		observe: connect.NewClient[desktop.ObserveRequest, desktop.ObserveResponse](
 			httpClient,
 			baseURL+DesktopHelperServiceObserveProcedure,
@@ -371,6 +478,7 @@ func NewDesktopHelperServiceClient(httpClient connect.HTTPClient, baseURL string
 type desktopHelperServiceClient struct {
 	selectFocusedInsertion     *connect.Client[desktop.SelectFocusedInsertionRequest, desktop.FocusedInsertionTarget]
 	insertFocusedText          *connect.Client[desktop.InsertFocusedTextRequest, desktop.InsertFocusedTextResponse]
+	undoFocusedInsertion       *connect.Client[desktop.UndoFocusedInsertionRequest, desktop.UndoFocusedInsertionResponse]
 	captureCompanionActivation *connect.Client[desktop.CompanionActivationRequest, desktop.ActivationReference]
 	captureActivation          *connect.Client[desktop.StopRequest, desktop.ActivationReference]
 	readActivation             *connect.Client[desktop.ReadActivationRequest, desktop.ActivationReference]
@@ -382,6 +490,12 @@ type desktopHelperServiceClient struct {
 	open                       *connect.Client[desktop.OpenRequest, desktop.OpenResponse]
 	resolve                    *connect.Client[desktop.ResolveRequest, desktop.ResolveResponse]
 	applications               *connect.Client[desktop.ApplicationsRequest, desktop.ApplicationsResponse]
+	appData                    *connect.Client[desktop.AppDataRequest, desktop.AppDataResponse]
+	appDataRead                *connect.Client[desktop.AppDataReadRequest, desktop.AppDataReadResponse]
+	appDataQuery               *connect.Client[desktop.AppDataQueryRequest, desktop.AppDataQueryResponse]
+	appDataWrite               *connect.Client[desktop.AppDataWriteRequest, desktop.AppDataWriteResponse]
+	appDataWriteStream         *connect.Client[desktop.AppDataWriteRequest, desktop.AppDataWriteEvent]
+	appDataExport              *connect.Client[desktop.AppDataExportRequest, desktop.AppDataExportResponse]
 	observe                    *connect.Client[desktop.ObserveRequest, desktop.ObserveResponse]
 	act                        *connect.Client[desktop.ActRequest, desktop.ActResponse]
 	stop                       *connect.Client[desktop.StopRequest, desktop.StopResponse]
@@ -396,6 +510,12 @@ func (c *desktopHelperServiceClient) SelectFocusedInsertion(ctx context.Context,
 // InsertFocusedText calls vrooli.device_control.v1.desktop.DesktopHelperService.InsertFocusedText.
 func (c *desktopHelperServiceClient) InsertFocusedText(ctx context.Context, req *connect.Request[desktop.InsertFocusedTextRequest]) (*connect.Response[desktop.InsertFocusedTextResponse], error) {
 	return c.insertFocusedText.CallUnary(ctx, req)
+}
+
+// UndoFocusedInsertion calls
+// vrooli.device_control.v1.desktop.DesktopHelperService.UndoFocusedInsertion.
+func (c *desktopHelperServiceClient) UndoFocusedInsertion(ctx context.Context, req *connect.Request[desktop.UndoFocusedInsertionRequest]) (*connect.Response[desktop.UndoFocusedInsertionResponse], error) {
+	return c.undoFocusedInsertion.CallUnary(ctx, req)
 }
 
 // CaptureCompanionActivation calls
@@ -455,6 +575,37 @@ func (c *desktopHelperServiceClient) Applications(ctx context.Context, req *conn
 	return c.applications.CallUnary(ctx, req)
 }
 
+// AppData calls vrooli.device_control.v1.desktop.DesktopHelperService.AppData.
+func (c *desktopHelperServiceClient) AppData(ctx context.Context, req *connect.Request[desktop.AppDataRequest]) (*connect.Response[desktop.AppDataResponse], error) {
+	return c.appData.CallUnary(ctx, req)
+}
+
+// AppDataRead calls vrooli.device_control.v1.desktop.DesktopHelperService.AppDataRead.
+func (c *desktopHelperServiceClient) AppDataRead(ctx context.Context, req *connect.Request[desktop.AppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error) {
+	return c.appDataRead.CallUnary(ctx, req)
+}
+
+// AppDataQuery calls vrooli.device_control.v1.desktop.DesktopHelperService.AppDataQuery.
+func (c *desktopHelperServiceClient) AppDataQuery(ctx context.Context, req *connect.Request[desktop.AppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error) {
+	return c.appDataQuery.CallUnary(ctx, req)
+}
+
+// AppDataWrite calls vrooli.device_control.v1.desktop.DesktopHelperService.AppDataWrite.
+func (c *desktopHelperServiceClient) AppDataWrite(ctx context.Context, req *connect.Request[desktop.AppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error) {
+	return c.appDataWrite.CallUnary(ctx, req)
+}
+
+// AppDataWriteStream calls
+// vrooli.device_control.v1.desktop.DesktopHelperService.AppDataWriteStream.
+func (c *desktopHelperServiceClient) AppDataWriteStream(ctx context.Context, req *connect.Request[desktop.AppDataWriteRequest]) (*connect.ServerStreamForClient[desktop.AppDataWriteEvent], error) {
+	return c.appDataWriteStream.CallServerStream(ctx, req)
+}
+
+// AppDataExport calls vrooli.device_control.v1.desktop.DesktopHelperService.AppDataExport.
+func (c *desktopHelperServiceClient) AppDataExport(ctx context.Context, req *connect.Request[desktop.AppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error) {
+	return c.appDataExport.CallUnary(ctx, req)
+}
+
 // Observe calls vrooli.device_control.v1.desktop.DesktopHelperService.Observe.
 func (c *desktopHelperServiceClient) Observe(ctx context.Context, req *connect.Request[desktop.ObserveRequest]) (*connect.Response[desktop.ObserveResponse], error) {
 	return c.observe.CallUnary(ctx, req)
@@ -477,6 +628,8 @@ type DesktopHelperServiceHandler interface {
 	SelectFocusedInsertion(context.Context, *connect.Request[desktop.SelectFocusedInsertionRequest]) (*connect.Response[desktop.FocusedInsertionTarget], error)
 	// Insert one exact transcript only after the owner signs its approval.
 	InsertFocusedText(context.Context, *connect.Request[desktop.InsertFocusedTextRequest]) (*connect.Response[desktop.InsertFocusedTextResponse], error)
+	// A new selection and independent approval can undo one verified write.
+	UndoFocusedInsertion(context.Context, *connect.Request[desktop.UndoFocusedInsertionRequest]) (*connect.Response[desktop.UndoFocusedInsertionResponse], error)
 	CaptureCompanionActivation(context.Context, *connect.Request[desktop.CompanionActivationRequest]) (*connect.Response[desktop.ActivationReference], error)
 	CaptureActivation(context.Context, *connect.Request[desktop.StopRequest]) (*connect.Response[desktop.ActivationReference], error)
 	ReadActivation(context.Context, *connect.Request[desktop.ReadActivationRequest]) (*connect.Response[desktop.ActivationReference], error)
@@ -489,6 +642,12 @@ type DesktopHelperServiceHandler interface {
 	Open(context.Context, *connect.Request[desktop.OpenRequest]) (*connect.Response[desktop.OpenResponse], error)
 	Resolve(context.Context, *connect.Request[desktop.ResolveRequest]) (*connect.Response[desktop.ResolveResponse], error)
 	Applications(context.Context, *connect.Request[desktop.ApplicationsRequest]) (*connect.Response[desktop.ApplicationsResponse], error)
+	AppData(context.Context, *connect.Request[desktop.AppDataRequest]) (*connect.Response[desktop.AppDataResponse], error)
+	AppDataRead(context.Context, *connect.Request[desktop.AppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error)
+	AppDataQuery(context.Context, *connect.Request[desktop.AppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error)
+	AppDataWrite(context.Context, *connect.Request[desktop.AppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error)
+	AppDataWriteStream(context.Context, *connect.Request[desktop.AppDataWriteRequest], *connect.ServerStream[desktop.AppDataWriteEvent]) error
+	AppDataExport(context.Context, *connect.Request[desktop.AppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error)
 	Observe(context.Context, *connect.Request[desktop.ObserveRequest]) (*connect.Response[desktop.ObserveResponse], error)
 	Act(context.Context, *connect.Request[desktop.ActRequest]) (*connect.Response[desktop.ActResponse], error)
 	Stop(context.Context, *connect.Request[desktop.StopRequest]) (*connect.Response[desktop.StopResponse], error)
@@ -511,6 +670,12 @@ func NewDesktopHelperServiceHandler(svc DesktopHelperServiceHandler, opts ...con
 		DesktopHelperServiceInsertFocusedTextProcedure,
 		svc.InsertFocusedText,
 		connect.WithSchema(desktopHelperServiceMethods.ByName("InsertFocusedText")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopHelperServiceUndoFocusedInsertionHandler := connect.NewUnaryHandler(
+		DesktopHelperServiceUndoFocusedInsertionProcedure,
+		svc.UndoFocusedInsertion,
+		connect.WithSchema(desktopHelperServiceMethods.ByName("UndoFocusedInsertion")),
 		connect.WithHandlerOptions(opts...),
 	)
 	desktopHelperServiceCaptureCompanionActivationHandler := connect.NewUnaryHandler(
@@ -579,6 +744,42 @@ func NewDesktopHelperServiceHandler(svc DesktopHelperServiceHandler, opts ...con
 		connect.WithSchema(desktopHelperServiceMethods.ByName("Applications")),
 		connect.WithHandlerOptions(opts...),
 	)
+	desktopHelperServiceAppDataHandler := connect.NewUnaryHandler(
+		DesktopHelperServiceAppDataProcedure,
+		svc.AppData,
+		connect.WithSchema(desktopHelperServiceMethods.ByName("AppData")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopHelperServiceAppDataReadHandler := connect.NewUnaryHandler(
+		DesktopHelperServiceAppDataReadProcedure,
+		svc.AppDataRead,
+		connect.WithSchema(desktopHelperServiceMethods.ByName("AppDataRead")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopHelperServiceAppDataQueryHandler := connect.NewUnaryHandler(
+		DesktopHelperServiceAppDataQueryProcedure,
+		svc.AppDataQuery,
+		connect.WithSchema(desktopHelperServiceMethods.ByName("AppDataQuery")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopHelperServiceAppDataWriteHandler := connect.NewUnaryHandler(
+		DesktopHelperServiceAppDataWriteProcedure,
+		svc.AppDataWrite,
+		connect.WithSchema(desktopHelperServiceMethods.ByName("AppDataWrite")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopHelperServiceAppDataWriteStreamHandler := connect.NewServerStreamHandler(
+		DesktopHelperServiceAppDataWriteStreamProcedure,
+		svc.AppDataWriteStream,
+		connect.WithSchema(desktopHelperServiceMethods.ByName("AppDataWriteStream")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopHelperServiceAppDataExportHandler := connect.NewUnaryHandler(
+		DesktopHelperServiceAppDataExportProcedure,
+		svc.AppDataExport,
+		connect.WithSchema(desktopHelperServiceMethods.ByName("AppDataExport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	desktopHelperServiceObserveHandler := connect.NewUnaryHandler(
 		DesktopHelperServiceObserveProcedure,
 		svc.Observe,
@@ -603,6 +804,8 @@ func NewDesktopHelperServiceHandler(svc DesktopHelperServiceHandler, opts ...con
 			desktopHelperServiceSelectFocusedInsertionHandler.ServeHTTP(w, r)
 		case DesktopHelperServiceInsertFocusedTextProcedure:
 			desktopHelperServiceInsertFocusedTextHandler.ServeHTTP(w, r)
+		case DesktopHelperServiceUndoFocusedInsertionProcedure:
+			desktopHelperServiceUndoFocusedInsertionHandler.ServeHTTP(w, r)
 		case DesktopHelperServiceCaptureCompanionActivationProcedure:
 			desktopHelperServiceCaptureCompanionActivationHandler.ServeHTTP(w, r)
 		case DesktopHelperServiceCaptureActivationProcedure:
@@ -625,6 +828,18 @@ func NewDesktopHelperServiceHandler(svc DesktopHelperServiceHandler, opts ...con
 			desktopHelperServiceResolveHandler.ServeHTTP(w, r)
 		case DesktopHelperServiceApplicationsProcedure:
 			desktopHelperServiceApplicationsHandler.ServeHTTP(w, r)
+		case DesktopHelperServiceAppDataProcedure:
+			desktopHelperServiceAppDataHandler.ServeHTTP(w, r)
+		case DesktopHelperServiceAppDataReadProcedure:
+			desktopHelperServiceAppDataReadHandler.ServeHTTP(w, r)
+		case DesktopHelperServiceAppDataQueryProcedure:
+			desktopHelperServiceAppDataQueryHandler.ServeHTTP(w, r)
+		case DesktopHelperServiceAppDataWriteProcedure:
+			desktopHelperServiceAppDataWriteHandler.ServeHTTP(w, r)
+		case DesktopHelperServiceAppDataWriteStreamProcedure:
+			desktopHelperServiceAppDataWriteStreamHandler.ServeHTTP(w, r)
+		case DesktopHelperServiceAppDataExportProcedure:
+			desktopHelperServiceAppDataExportHandler.ServeHTTP(w, r)
 		case DesktopHelperServiceObserveProcedure:
 			desktopHelperServiceObserveHandler.ServeHTTP(w, r)
 		case DesktopHelperServiceActProcedure:
@@ -646,6 +861,10 @@ func (UnimplementedDesktopHelperServiceHandler) SelectFocusedInsertion(context.C
 
 func (UnimplementedDesktopHelperServiceHandler) InsertFocusedText(context.Context, *connect.Request[desktop.InsertFocusedTextRequest]) (*connect.Response[desktop.InsertFocusedTextResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.InsertFocusedText is not implemented"))
+}
+
+func (UnimplementedDesktopHelperServiceHandler) UndoFocusedInsertion(context.Context, *connect.Request[desktop.UndoFocusedInsertionRequest]) (*connect.Response[desktop.UndoFocusedInsertionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.UndoFocusedInsertion is not implemented"))
 }
 
 func (UnimplementedDesktopHelperServiceHandler) CaptureCompanionActivation(context.Context, *connect.Request[desktop.CompanionActivationRequest]) (*connect.Response[desktop.ActivationReference], error) {
@@ -692,6 +911,30 @@ func (UnimplementedDesktopHelperServiceHandler) Applications(context.Context, *c
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.Applications is not implemented"))
 }
 
+func (UnimplementedDesktopHelperServiceHandler) AppData(context.Context, *connect.Request[desktop.AppDataRequest]) (*connect.Response[desktop.AppDataResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.AppData is not implemented"))
+}
+
+func (UnimplementedDesktopHelperServiceHandler) AppDataRead(context.Context, *connect.Request[desktop.AppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.AppDataRead is not implemented"))
+}
+
+func (UnimplementedDesktopHelperServiceHandler) AppDataQuery(context.Context, *connect.Request[desktop.AppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.AppDataQuery is not implemented"))
+}
+
+func (UnimplementedDesktopHelperServiceHandler) AppDataWrite(context.Context, *connect.Request[desktop.AppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.AppDataWrite is not implemented"))
+}
+
+func (UnimplementedDesktopHelperServiceHandler) AppDataWriteStream(context.Context, *connect.Request[desktop.AppDataWriteRequest], *connect.ServerStream[desktop.AppDataWriteEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.AppDataWriteStream is not implemented"))
+}
+
+func (UnimplementedDesktopHelperServiceHandler) AppDataExport(context.Context, *connect.Request[desktop.AppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.AppDataExport is not implemented"))
+}
+
 func (UnimplementedDesktopHelperServiceHandler) Observe(context.Context, *connect.Request[desktop.ObserveRequest]) (*connect.Response[desktop.ObserveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.Observe is not implemented"))
 }
@@ -723,6 +966,12 @@ type DesktopOwnerServiceClient interface {
 	Open(context.Context, *connect.Request[desktop.OwnerOpenRequest]) (*connect.Response[desktop.OwnerOpenResponse], error)
 	Resolve(context.Context, *connect.Request[desktop.OwnerResolveRequest]) (*connect.Response[desktop.ResolveResponse], error)
 	Applications(context.Context, *connect.Request[desktop.OwnerApplicationsRequest]) (*connect.Response[desktop.ApplicationsResponse], error)
+	AppData(context.Context, *connect.Request[desktop.OwnerAppDataRequest]) (*connect.Response[desktop.AppDataResponse], error)
+	AppDataRead(context.Context, *connect.Request[desktop.OwnerAppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error)
+	AppDataQuery(context.Context, *connect.Request[desktop.OwnerAppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error)
+	AppDataWrite(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error)
+	AppDataWriteStream(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.ServerStreamForClient[desktop.AppDataWriteEvent], error)
+	AppDataExport(context.Context, *connect.Request[desktop.OwnerAppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error)
 	Observe(context.Context, *connect.Request[desktop.OwnerObserveRequest]) (*connect.Response[desktop.ObserveResponse], error)
 	Act(context.Context, *connect.Request[desktop.OwnerActRequest]) (*connect.Response[desktop.ActResponse], error)
 	Stop(context.Context, *connect.Request[desktop.OwnerStopRequest]) (*connect.Response[desktop.StopResponse], error)
@@ -836,6 +1085,42 @@ func NewDesktopOwnerServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(desktopOwnerServiceMethods.ByName("Applications")),
 			connect.WithClientOptions(opts...),
 		),
+		appData: connect.NewClient[desktop.OwnerAppDataRequest, desktop.AppDataResponse](
+			httpClient,
+			baseURL+DesktopOwnerServiceAppDataProcedure,
+			connect.WithSchema(desktopOwnerServiceMethods.ByName("AppData")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataRead: connect.NewClient[desktop.OwnerAppDataReadRequest, desktop.AppDataReadResponse](
+			httpClient,
+			baseURL+DesktopOwnerServiceAppDataReadProcedure,
+			connect.WithSchema(desktopOwnerServiceMethods.ByName("AppDataRead")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataQuery: connect.NewClient[desktop.OwnerAppDataQueryRequest, desktop.AppDataQueryResponse](
+			httpClient,
+			baseURL+DesktopOwnerServiceAppDataQueryProcedure,
+			connect.WithSchema(desktopOwnerServiceMethods.ByName("AppDataQuery")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataWrite: connect.NewClient[desktop.OwnerAppDataWriteRequest, desktop.AppDataWriteResponse](
+			httpClient,
+			baseURL+DesktopOwnerServiceAppDataWriteProcedure,
+			connect.WithSchema(desktopOwnerServiceMethods.ByName("AppDataWrite")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataWriteStream: connect.NewClient[desktop.OwnerAppDataWriteRequest, desktop.AppDataWriteEvent](
+			httpClient,
+			baseURL+DesktopOwnerServiceAppDataWriteStreamProcedure,
+			connect.WithSchema(desktopOwnerServiceMethods.ByName("AppDataWriteStream")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataExport: connect.NewClient[desktop.OwnerAppDataExportRequest, desktop.AppDataExportResponse](
+			httpClient,
+			baseURL+DesktopOwnerServiceAppDataExportProcedure,
+			connect.WithSchema(desktopOwnerServiceMethods.ByName("AppDataExport")),
+			connect.WithClientOptions(opts...),
+		),
 		observe: connect.NewClient[desktop.OwnerObserveRequest, desktop.ObserveResponse](
 			httpClient,
 			baseURL+DesktopOwnerServiceObserveProcedure,
@@ -875,6 +1160,12 @@ type desktopOwnerServiceClient struct {
 	open                       *connect.Client[desktop.OwnerOpenRequest, desktop.OwnerOpenResponse]
 	resolve                    *connect.Client[desktop.OwnerResolveRequest, desktop.ResolveResponse]
 	applications               *connect.Client[desktop.OwnerApplicationsRequest, desktop.ApplicationsResponse]
+	appData                    *connect.Client[desktop.OwnerAppDataRequest, desktop.AppDataResponse]
+	appDataRead                *connect.Client[desktop.OwnerAppDataReadRequest, desktop.AppDataReadResponse]
+	appDataQuery               *connect.Client[desktop.OwnerAppDataQueryRequest, desktop.AppDataQueryResponse]
+	appDataWrite               *connect.Client[desktop.OwnerAppDataWriteRequest, desktop.AppDataWriteResponse]
+	appDataWriteStream         *connect.Client[desktop.OwnerAppDataWriteRequest, desktop.AppDataWriteEvent]
+	appDataExport              *connect.Client[desktop.OwnerAppDataExportRequest, desktop.AppDataExportResponse]
 	observe                    *connect.Client[desktop.OwnerObserveRequest, desktop.ObserveResponse]
 	act                        *connect.Client[desktop.OwnerActRequest, desktop.ActResponse]
 	stop                       *connect.Client[desktop.OwnerStopRequest, desktop.StopResponse]
@@ -962,6 +1253,36 @@ func (c *desktopOwnerServiceClient) Applications(ctx context.Context, req *conne
 	return c.applications.CallUnary(ctx, req)
 }
 
+// AppData calls vrooli.device_control.v1.desktop.DesktopOwnerService.AppData.
+func (c *desktopOwnerServiceClient) AppData(ctx context.Context, req *connect.Request[desktop.OwnerAppDataRequest]) (*connect.Response[desktop.AppDataResponse], error) {
+	return c.appData.CallUnary(ctx, req)
+}
+
+// AppDataRead calls vrooli.device_control.v1.desktop.DesktopOwnerService.AppDataRead.
+func (c *desktopOwnerServiceClient) AppDataRead(ctx context.Context, req *connect.Request[desktop.OwnerAppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error) {
+	return c.appDataRead.CallUnary(ctx, req)
+}
+
+// AppDataQuery calls vrooli.device_control.v1.desktop.DesktopOwnerService.AppDataQuery.
+func (c *desktopOwnerServiceClient) AppDataQuery(ctx context.Context, req *connect.Request[desktop.OwnerAppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error) {
+	return c.appDataQuery.CallUnary(ctx, req)
+}
+
+// AppDataWrite calls vrooli.device_control.v1.desktop.DesktopOwnerService.AppDataWrite.
+func (c *desktopOwnerServiceClient) AppDataWrite(ctx context.Context, req *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error) {
+	return c.appDataWrite.CallUnary(ctx, req)
+}
+
+// AppDataWriteStream calls vrooli.device_control.v1.desktop.DesktopOwnerService.AppDataWriteStream.
+func (c *desktopOwnerServiceClient) AppDataWriteStream(ctx context.Context, req *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.ServerStreamForClient[desktop.AppDataWriteEvent], error) {
+	return c.appDataWriteStream.CallServerStream(ctx, req)
+}
+
+// AppDataExport calls vrooli.device_control.v1.desktop.DesktopOwnerService.AppDataExport.
+func (c *desktopOwnerServiceClient) AppDataExport(ctx context.Context, req *connect.Request[desktop.OwnerAppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error) {
+	return c.appDataExport.CallUnary(ctx, req)
+}
+
 // Observe calls vrooli.device_control.v1.desktop.DesktopOwnerService.Observe.
 func (c *desktopOwnerServiceClient) Observe(ctx context.Context, req *connect.Request[desktop.OwnerObserveRequest]) (*connect.Response[desktop.ObserveResponse], error) {
 	return c.observe.CallUnary(ctx, req)
@@ -996,6 +1317,12 @@ type DesktopOwnerServiceHandler interface {
 	Open(context.Context, *connect.Request[desktop.OwnerOpenRequest]) (*connect.Response[desktop.OwnerOpenResponse], error)
 	Resolve(context.Context, *connect.Request[desktop.OwnerResolveRequest]) (*connect.Response[desktop.ResolveResponse], error)
 	Applications(context.Context, *connect.Request[desktop.OwnerApplicationsRequest]) (*connect.Response[desktop.ApplicationsResponse], error)
+	AppData(context.Context, *connect.Request[desktop.OwnerAppDataRequest]) (*connect.Response[desktop.AppDataResponse], error)
+	AppDataRead(context.Context, *connect.Request[desktop.OwnerAppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error)
+	AppDataQuery(context.Context, *connect.Request[desktop.OwnerAppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error)
+	AppDataWrite(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error)
+	AppDataWriteStream(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest], *connect.ServerStream[desktop.AppDataWriteEvent]) error
+	AppDataExport(context.Context, *connect.Request[desktop.OwnerAppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error)
 	Observe(context.Context, *connect.Request[desktop.OwnerObserveRequest]) (*connect.Response[desktop.ObserveResponse], error)
 	Act(context.Context, *connect.Request[desktop.OwnerActRequest]) (*connect.Response[desktop.ActResponse], error)
 	Stop(context.Context, *connect.Request[desktop.OwnerStopRequest]) (*connect.Response[desktop.StopResponse], error)
@@ -1104,6 +1431,42 @@ func NewDesktopOwnerServiceHandler(svc DesktopOwnerServiceHandler, opts ...conne
 		connect.WithSchema(desktopOwnerServiceMethods.ByName("Applications")),
 		connect.WithHandlerOptions(opts...),
 	)
+	desktopOwnerServiceAppDataHandler := connect.NewUnaryHandler(
+		DesktopOwnerServiceAppDataProcedure,
+		svc.AppData,
+		connect.WithSchema(desktopOwnerServiceMethods.ByName("AppData")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopOwnerServiceAppDataReadHandler := connect.NewUnaryHandler(
+		DesktopOwnerServiceAppDataReadProcedure,
+		svc.AppDataRead,
+		connect.WithSchema(desktopOwnerServiceMethods.ByName("AppDataRead")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopOwnerServiceAppDataQueryHandler := connect.NewUnaryHandler(
+		DesktopOwnerServiceAppDataQueryProcedure,
+		svc.AppDataQuery,
+		connect.WithSchema(desktopOwnerServiceMethods.ByName("AppDataQuery")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopOwnerServiceAppDataWriteHandler := connect.NewUnaryHandler(
+		DesktopOwnerServiceAppDataWriteProcedure,
+		svc.AppDataWrite,
+		connect.WithSchema(desktopOwnerServiceMethods.ByName("AppDataWrite")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopOwnerServiceAppDataWriteStreamHandler := connect.NewServerStreamHandler(
+		DesktopOwnerServiceAppDataWriteStreamProcedure,
+		svc.AppDataWriteStream,
+		connect.WithSchema(desktopOwnerServiceMethods.ByName("AppDataWriteStream")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopOwnerServiceAppDataExportHandler := connect.NewUnaryHandler(
+		DesktopOwnerServiceAppDataExportProcedure,
+		svc.AppDataExport,
+		connect.WithSchema(desktopOwnerServiceMethods.ByName("AppDataExport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	desktopOwnerServiceObserveHandler := connect.NewUnaryHandler(
 		DesktopOwnerServiceObserveProcedure,
 		svc.Observe,
@@ -1156,6 +1519,18 @@ func NewDesktopOwnerServiceHandler(svc DesktopOwnerServiceHandler, opts ...conne
 			desktopOwnerServiceResolveHandler.ServeHTTP(w, r)
 		case DesktopOwnerServiceApplicationsProcedure:
 			desktopOwnerServiceApplicationsHandler.ServeHTTP(w, r)
+		case DesktopOwnerServiceAppDataProcedure:
+			desktopOwnerServiceAppDataHandler.ServeHTTP(w, r)
+		case DesktopOwnerServiceAppDataReadProcedure:
+			desktopOwnerServiceAppDataReadHandler.ServeHTTP(w, r)
+		case DesktopOwnerServiceAppDataQueryProcedure:
+			desktopOwnerServiceAppDataQueryHandler.ServeHTTP(w, r)
+		case DesktopOwnerServiceAppDataWriteProcedure:
+			desktopOwnerServiceAppDataWriteHandler.ServeHTTP(w, r)
+		case DesktopOwnerServiceAppDataWriteStreamProcedure:
+			desktopOwnerServiceAppDataWriteStreamHandler.ServeHTTP(w, r)
+		case DesktopOwnerServiceAppDataExportProcedure:
+			desktopOwnerServiceAppDataExportHandler.ServeHTTP(w, r)
 		case DesktopOwnerServiceObserveProcedure:
 			desktopOwnerServiceObserveHandler.ServeHTTP(w, r)
 		case DesktopOwnerServiceActProcedure:
@@ -1235,6 +1610,30 @@ func (UnimplementedDesktopOwnerServiceHandler) Applications(context.Context, *co
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopOwnerService.Applications is not implemented"))
 }
 
+func (UnimplementedDesktopOwnerServiceHandler) AppData(context.Context, *connect.Request[desktop.OwnerAppDataRequest]) (*connect.Response[desktop.AppDataResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopOwnerService.AppData is not implemented"))
+}
+
+func (UnimplementedDesktopOwnerServiceHandler) AppDataRead(context.Context, *connect.Request[desktop.OwnerAppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopOwnerService.AppDataRead is not implemented"))
+}
+
+func (UnimplementedDesktopOwnerServiceHandler) AppDataQuery(context.Context, *connect.Request[desktop.OwnerAppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopOwnerService.AppDataQuery is not implemented"))
+}
+
+func (UnimplementedDesktopOwnerServiceHandler) AppDataWrite(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopOwnerService.AppDataWrite is not implemented"))
+}
+
+func (UnimplementedDesktopOwnerServiceHandler) AppDataWriteStream(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest], *connect.ServerStream[desktop.AppDataWriteEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopOwnerService.AppDataWriteStream is not implemented"))
+}
+
+func (UnimplementedDesktopOwnerServiceHandler) AppDataExport(context.Context, *connect.Request[desktop.OwnerAppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopOwnerService.AppDataExport is not implemented"))
+}
+
 func (UnimplementedDesktopOwnerServiceHandler) Observe(context.Context, *connect.Request[desktop.OwnerObserveRequest]) (*connect.Response[desktop.ObserveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopOwnerService.Observe is not implemented"))
 }
@@ -1264,6 +1663,12 @@ type DesktopAccountServiceClient interface {
 	Open(context.Context, *connect.Request[desktop.OwnerOpenRequest]) (*connect.Response[desktop.OwnerOpenResponse], error)
 	Resolve(context.Context, *connect.Request[desktop.OwnerResolveRequest]) (*connect.Response[desktop.ResolveResponse], error)
 	Applications(context.Context, *connect.Request[desktop.OwnerApplicationsRequest]) (*connect.Response[desktop.ApplicationsResponse], error)
+	AppData(context.Context, *connect.Request[desktop.OwnerAppDataRequest]) (*connect.Response[desktop.AppDataResponse], error)
+	AppDataRead(context.Context, *connect.Request[desktop.OwnerAppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error)
+	AppDataQuery(context.Context, *connect.Request[desktop.OwnerAppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error)
+	AppDataWrite(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error)
+	AppDataWriteStream(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.ServerStreamForClient[desktop.AppDataWriteEvent], error)
+	AppDataExport(context.Context, *connect.Request[desktop.OwnerAppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error)
 	Observe(context.Context, *connect.Request[desktop.OwnerObserveRequest]) (*connect.Response[desktop.ObserveResponse], error)
 	Act(context.Context, *connect.Request[desktop.OwnerActRequest]) (*connect.Response[desktop.ActResponse], error)
 	Stop(context.Context, *connect.Request[desktop.OwnerStopRequest]) (*connect.Response[desktop.StopResponse], error)
@@ -1365,6 +1770,42 @@ func NewDesktopAccountServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(desktopAccountServiceMethods.ByName("Applications")),
 			connect.WithClientOptions(opts...),
 		),
+		appData: connect.NewClient[desktop.OwnerAppDataRequest, desktop.AppDataResponse](
+			httpClient,
+			baseURL+DesktopAccountServiceAppDataProcedure,
+			connect.WithSchema(desktopAccountServiceMethods.ByName("AppData")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataRead: connect.NewClient[desktop.OwnerAppDataReadRequest, desktop.AppDataReadResponse](
+			httpClient,
+			baseURL+DesktopAccountServiceAppDataReadProcedure,
+			connect.WithSchema(desktopAccountServiceMethods.ByName("AppDataRead")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataQuery: connect.NewClient[desktop.OwnerAppDataQueryRequest, desktop.AppDataQueryResponse](
+			httpClient,
+			baseURL+DesktopAccountServiceAppDataQueryProcedure,
+			connect.WithSchema(desktopAccountServiceMethods.ByName("AppDataQuery")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataWrite: connect.NewClient[desktop.OwnerAppDataWriteRequest, desktop.AppDataWriteResponse](
+			httpClient,
+			baseURL+DesktopAccountServiceAppDataWriteProcedure,
+			connect.WithSchema(desktopAccountServiceMethods.ByName("AppDataWrite")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataWriteStream: connect.NewClient[desktop.OwnerAppDataWriteRequest, desktop.AppDataWriteEvent](
+			httpClient,
+			baseURL+DesktopAccountServiceAppDataWriteStreamProcedure,
+			connect.WithSchema(desktopAccountServiceMethods.ByName("AppDataWriteStream")),
+			connect.WithClientOptions(opts...),
+		),
+		appDataExport: connect.NewClient[desktop.OwnerAppDataExportRequest, desktop.AppDataExportResponse](
+			httpClient,
+			baseURL+DesktopAccountServiceAppDataExportProcedure,
+			connect.WithSchema(desktopAccountServiceMethods.ByName("AppDataExport")),
+			connect.WithClientOptions(opts...),
+		),
 		observe: connect.NewClient[desktop.OwnerObserveRequest, desktop.ObserveResponse](
 			httpClient,
 			baseURL+DesktopAccountServiceObserveProcedure,
@@ -1402,6 +1843,12 @@ type desktopAccountServiceClient struct {
 	open                *connect.Client[desktop.OwnerOpenRequest, desktop.OwnerOpenResponse]
 	resolve             *connect.Client[desktop.OwnerResolveRequest, desktop.ResolveResponse]
 	applications        *connect.Client[desktop.OwnerApplicationsRequest, desktop.ApplicationsResponse]
+	appData             *connect.Client[desktop.OwnerAppDataRequest, desktop.AppDataResponse]
+	appDataRead         *connect.Client[desktop.OwnerAppDataReadRequest, desktop.AppDataReadResponse]
+	appDataQuery        *connect.Client[desktop.OwnerAppDataQueryRequest, desktop.AppDataQueryResponse]
+	appDataWrite        *connect.Client[desktop.OwnerAppDataWriteRequest, desktop.AppDataWriteResponse]
+	appDataWriteStream  *connect.Client[desktop.OwnerAppDataWriteRequest, desktop.AppDataWriteEvent]
+	appDataExport       *connect.Client[desktop.OwnerAppDataExportRequest, desktop.AppDataExportResponse]
 	observe             *connect.Client[desktop.OwnerObserveRequest, desktop.ObserveResponse]
 	act                 *connect.Client[desktop.OwnerActRequest, desktop.ActResponse]
 	stop                *connect.Client[desktop.OwnerStopRequest, desktop.StopResponse]
@@ -1478,6 +1925,37 @@ func (c *desktopAccountServiceClient) Applications(ctx context.Context, req *con
 	return c.applications.CallUnary(ctx, req)
 }
 
+// AppData calls vrooli.device_control.v1.desktop.DesktopAccountService.AppData.
+func (c *desktopAccountServiceClient) AppData(ctx context.Context, req *connect.Request[desktop.OwnerAppDataRequest]) (*connect.Response[desktop.AppDataResponse], error) {
+	return c.appData.CallUnary(ctx, req)
+}
+
+// AppDataRead calls vrooli.device_control.v1.desktop.DesktopAccountService.AppDataRead.
+func (c *desktopAccountServiceClient) AppDataRead(ctx context.Context, req *connect.Request[desktop.OwnerAppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error) {
+	return c.appDataRead.CallUnary(ctx, req)
+}
+
+// AppDataQuery calls vrooli.device_control.v1.desktop.DesktopAccountService.AppDataQuery.
+func (c *desktopAccountServiceClient) AppDataQuery(ctx context.Context, req *connect.Request[desktop.OwnerAppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error) {
+	return c.appDataQuery.CallUnary(ctx, req)
+}
+
+// AppDataWrite calls vrooli.device_control.v1.desktop.DesktopAccountService.AppDataWrite.
+func (c *desktopAccountServiceClient) AppDataWrite(ctx context.Context, req *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error) {
+	return c.appDataWrite.CallUnary(ctx, req)
+}
+
+// AppDataWriteStream calls
+// vrooli.device_control.v1.desktop.DesktopAccountService.AppDataWriteStream.
+func (c *desktopAccountServiceClient) AppDataWriteStream(ctx context.Context, req *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.ServerStreamForClient[desktop.AppDataWriteEvent], error) {
+	return c.appDataWriteStream.CallServerStream(ctx, req)
+}
+
+// AppDataExport calls vrooli.device_control.v1.desktop.DesktopAccountService.AppDataExport.
+func (c *desktopAccountServiceClient) AppDataExport(ctx context.Context, req *connect.Request[desktop.OwnerAppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error) {
+	return c.appDataExport.CallUnary(ctx, req)
+}
+
 // Observe calls vrooli.device_control.v1.desktop.DesktopAccountService.Observe.
 func (c *desktopAccountServiceClient) Observe(ctx context.Context, req *connect.Request[desktop.OwnerObserveRequest]) (*connect.Response[desktop.ObserveResponse], error) {
 	return c.observe.CallUnary(ctx, req)
@@ -1510,6 +1988,12 @@ type DesktopAccountServiceHandler interface {
 	Open(context.Context, *connect.Request[desktop.OwnerOpenRequest]) (*connect.Response[desktop.OwnerOpenResponse], error)
 	Resolve(context.Context, *connect.Request[desktop.OwnerResolveRequest]) (*connect.Response[desktop.ResolveResponse], error)
 	Applications(context.Context, *connect.Request[desktop.OwnerApplicationsRequest]) (*connect.Response[desktop.ApplicationsResponse], error)
+	AppData(context.Context, *connect.Request[desktop.OwnerAppDataRequest]) (*connect.Response[desktop.AppDataResponse], error)
+	AppDataRead(context.Context, *connect.Request[desktop.OwnerAppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error)
+	AppDataQuery(context.Context, *connect.Request[desktop.OwnerAppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error)
+	AppDataWrite(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error)
+	AppDataWriteStream(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest], *connect.ServerStream[desktop.AppDataWriteEvent]) error
+	AppDataExport(context.Context, *connect.Request[desktop.OwnerAppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error)
 	Observe(context.Context, *connect.Request[desktop.OwnerObserveRequest]) (*connect.Response[desktop.ObserveResponse], error)
 	Act(context.Context, *connect.Request[desktop.OwnerActRequest]) (*connect.Response[desktop.ActResponse], error)
 	Stop(context.Context, *connect.Request[desktop.OwnerStopRequest]) (*connect.Response[desktop.StopResponse], error)
@@ -1606,6 +2090,42 @@ func NewDesktopAccountServiceHandler(svc DesktopAccountServiceHandler, opts ...c
 		connect.WithSchema(desktopAccountServiceMethods.ByName("Applications")),
 		connect.WithHandlerOptions(opts...),
 	)
+	desktopAccountServiceAppDataHandler := connect.NewUnaryHandler(
+		DesktopAccountServiceAppDataProcedure,
+		svc.AppData,
+		connect.WithSchema(desktopAccountServiceMethods.ByName("AppData")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopAccountServiceAppDataReadHandler := connect.NewUnaryHandler(
+		DesktopAccountServiceAppDataReadProcedure,
+		svc.AppDataRead,
+		connect.WithSchema(desktopAccountServiceMethods.ByName("AppDataRead")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopAccountServiceAppDataQueryHandler := connect.NewUnaryHandler(
+		DesktopAccountServiceAppDataQueryProcedure,
+		svc.AppDataQuery,
+		connect.WithSchema(desktopAccountServiceMethods.ByName("AppDataQuery")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopAccountServiceAppDataWriteHandler := connect.NewUnaryHandler(
+		DesktopAccountServiceAppDataWriteProcedure,
+		svc.AppDataWrite,
+		connect.WithSchema(desktopAccountServiceMethods.ByName("AppDataWrite")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopAccountServiceAppDataWriteStreamHandler := connect.NewServerStreamHandler(
+		DesktopAccountServiceAppDataWriteStreamProcedure,
+		svc.AppDataWriteStream,
+		connect.WithSchema(desktopAccountServiceMethods.ByName("AppDataWriteStream")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopAccountServiceAppDataExportHandler := connect.NewUnaryHandler(
+		DesktopAccountServiceAppDataExportProcedure,
+		svc.AppDataExport,
+		connect.WithSchema(desktopAccountServiceMethods.ByName("AppDataExport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	desktopAccountServiceObserveHandler := connect.NewUnaryHandler(
 		DesktopAccountServiceObserveProcedure,
 		svc.Observe,
@@ -1654,6 +2174,18 @@ func NewDesktopAccountServiceHandler(svc DesktopAccountServiceHandler, opts ...c
 			desktopAccountServiceResolveHandler.ServeHTTP(w, r)
 		case DesktopAccountServiceApplicationsProcedure:
 			desktopAccountServiceApplicationsHandler.ServeHTTP(w, r)
+		case DesktopAccountServiceAppDataProcedure:
+			desktopAccountServiceAppDataHandler.ServeHTTP(w, r)
+		case DesktopAccountServiceAppDataReadProcedure:
+			desktopAccountServiceAppDataReadHandler.ServeHTTP(w, r)
+		case DesktopAccountServiceAppDataQueryProcedure:
+			desktopAccountServiceAppDataQueryHandler.ServeHTTP(w, r)
+		case DesktopAccountServiceAppDataWriteProcedure:
+			desktopAccountServiceAppDataWriteHandler.ServeHTTP(w, r)
+		case DesktopAccountServiceAppDataWriteStreamProcedure:
+			desktopAccountServiceAppDataWriteStreamHandler.ServeHTTP(w, r)
+		case DesktopAccountServiceAppDataExportProcedure:
+			desktopAccountServiceAppDataExportHandler.ServeHTTP(w, r)
 		case DesktopAccountServiceObserveProcedure:
 			desktopAccountServiceObserveHandler.ServeHTTP(w, r)
 		case DesktopAccountServiceActProcedure:
@@ -1723,6 +2255,30 @@ func (UnimplementedDesktopAccountServiceHandler) Resolve(context.Context, *conne
 
 func (UnimplementedDesktopAccountServiceHandler) Applications(context.Context, *connect.Request[desktop.OwnerApplicationsRequest]) (*connect.Response[desktop.ApplicationsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopAccountService.Applications is not implemented"))
+}
+
+func (UnimplementedDesktopAccountServiceHandler) AppData(context.Context, *connect.Request[desktop.OwnerAppDataRequest]) (*connect.Response[desktop.AppDataResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopAccountService.AppData is not implemented"))
+}
+
+func (UnimplementedDesktopAccountServiceHandler) AppDataRead(context.Context, *connect.Request[desktop.OwnerAppDataReadRequest]) (*connect.Response[desktop.AppDataReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopAccountService.AppDataRead is not implemented"))
+}
+
+func (UnimplementedDesktopAccountServiceHandler) AppDataQuery(context.Context, *connect.Request[desktop.OwnerAppDataQueryRequest]) (*connect.Response[desktop.AppDataQueryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopAccountService.AppDataQuery is not implemented"))
+}
+
+func (UnimplementedDesktopAccountServiceHandler) AppDataWrite(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest]) (*connect.Response[desktop.AppDataWriteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopAccountService.AppDataWrite is not implemented"))
+}
+
+func (UnimplementedDesktopAccountServiceHandler) AppDataWriteStream(context.Context, *connect.Request[desktop.OwnerAppDataWriteRequest], *connect.ServerStream[desktop.AppDataWriteEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopAccountService.AppDataWriteStream is not implemented"))
+}
+
+func (UnimplementedDesktopAccountServiceHandler) AppDataExport(context.Context, *connect.Request[desktop.OwnerAppDataExportRequest]) (*connect.Response[desktop.AppDataExportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopAccountService.AppDataExport is not implemented"))
 }
 
 func (UnimplementedDesktopAccountServiceHandler) Observe(context.Context, *connect.Request[desktop.OwnerObserveRequest]) (*connect.Response[desktop.ObserveResponse], error) {

@@ -36,7 +36,6 @@ type Defaults struct {
 	AccessTokenTTL      time.Duration
 	BreakGlassAvailable bool
 	BreakGlassTTL       time.Duration
-	NodeExecutionScopes []string
 	JWKSCacheGrace      time.Duration
 }
 
@@ -45,32 +44,28 @@ var postureDefaults = map[Posture]Defaults{
 		AccessTokenTTL:      60 * time.Minute,
 		BreakGlassAvailable: true,
 		BreakGlassTTL:       15 * time.Minute,
-		NodeExecutionScopes: []string{"vrooli-bridge:read", "vrooli-bridge:write", "*:read", "*:write"},
 		JWKSCacheGrace:      24 * time.Hour,
 	},
 	Shared: {
 		AccessTokenTTL:      4 * time.Hour,
 		BreakGlassAvailable: true,
 		BreakGlassTTL:       10 * time.Minute,
-		NodeExecutionScopes: []string{},
 		JWKSCacheGrace:      4 * time.Hour,
 	},
 	Hosted: {
 		AccessTokenTTL:      10 * time.Minute,
 		BreakGlassAvailable: false,
 		BreakGlassTTL:       0,
-		NodeExecutionScopes: []string{},
 		JWKSCacheGrace:      time.Hour,
 	},
 }
 
-// DefaultsFor returns a defensive copy of the defaults for p.
+// DefaultsFor returns the defaults for p.
 func DefaultsFor(p Posture) (Defaults, error) {
 	d, ok := postureDefaults[p]
 	if !ok {
 		return Defaults{}, fmt.Errorf("trust posture %q: %w", p, ErrInvalidPosture)
 	}
-	d.NodeExecutionScopes = append([]string(nil), d.NodeExecutionScopes...)
 	return d, nil
 }
 

@@ -174,6 +174,8 @@ export interface WorldOptions {
   reducedMotion?: boolean;
   /** Never draw in three dimensions. */
   flat?: boolean;
+  /** Permit CPU-rendered 3D for offline pictures. It can block the page for seconds per frame. */
+  allowSoftware3D?: boolean;
   panel?: Inset;
   /** Words painted on the two fixed things in the cellar. Defaults: Keys, Toolbox. */
   labels?: { keys?: string; tools?: string };

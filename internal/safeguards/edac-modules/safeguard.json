@@ -20,6 +20,10 @@
     "rationale": "Linux-only module-load configuration is verified by the handler's driver detection."
   },
   "description": "Load EDAC drivers for memory error reporting on supported chipsets",
+  "plain": {
+    "name": "Memory faults get noticed",
+    "line": "Faulty memory is reported before it causes puzzling problems."
+  },
   "handler": "edac_modules",
   "risk": "high",
   "privilege": "elevated",

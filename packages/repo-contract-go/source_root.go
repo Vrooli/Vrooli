@@ -71,7 +71,7 @@ func SourceDigestFromRoot(home, sourceRoot string) string {
 }
 
 // ReleaseReceiptFile is what the release installer writes in the runtime home.
-// internal/releaseinstall owns its content.
+// The installer owns publication. ReadReleaseReceipt checks the versioned record.
 const ReleaseReceiptFile = "release-receipt.json"
 
 // ReleaseReceiptPath is where that file is.
@@ -90,7 +90,8 @@ func InReleaseSource(home, path string) bool {
 }
 
 // releaseSourceRoot is where the installed release was placed, also when the
-// person chose the folder.
+// person chose the folder. Protect data in older unversioned installations
+// too. This path hint alone does not establish release provenance.
 func releaseSourceRoot(home string) string {
 	file, err := os.Open(ReleaseReceiptPath(home))
 	if err != nil {

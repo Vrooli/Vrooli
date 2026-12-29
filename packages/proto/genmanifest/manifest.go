@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -100,6 +101,26 @@ func hasProtoFiles(root string) bool {
 	return found
 }
 
+// RemovedOwners finds manifest owners absent from the sorted ScenarioNames
+// result. The generated tree can be a checkout, a stage or an older snapshot.
+func RemovedOwners(generated string, names []string) ([]string, error) {
+	locks, err := os.ReadDir(filepath.Join(generated, "manifests"))
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	var removed []string
+	for _, lock := range locks {
+		name, ok := strings.CutSuffix(lock.Name(), ".lock.json")
+		if !ok || lock.IsDir() {
+			continue
+		}
+		if _, live := slices.BinarySearch(names, name); !live {
+			removed = append(removed, name)
+		}
+	}
+	return removed, nil
+}
+
 // ChangedScenarios derives generation scope from the committed per-scenario
 // locks. It compares each schema set's input closure digest, toolchain
 // fingerprint, and recorded owner output digests; descriptor publication
@@ -114,15 +135,17 @@ func ChangedScenarios(opts Options) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	removed, err := RemovedOwners(outputRoot(opts), names)
+	if err != nil {
+		return nil, err
+	}
 	changedSets := make(map[string]struct{})
+	for _, owner := range removed {
+		changedSets[owner] = struct{}{}
+	}
 	for _, name := range names {
-		lockRaw, readErr := os.ReadFile(ManifestPath(cleanProtoRoot(opts), name))
+		recorded, readErr := loadManifestAt(outputRoot(opts), name)
 		if readErr != nil {
-			changedSets[name] = struct{}{}
-			continue
-		}
-		var recorded Manifest
-		if json.Unmarshal(lockRaw, &recorded) != nil {
 			changedSets[name] = struct{}{}
 			continue
 		}
@@ -407,7 +430,11 @@ func ManifestPathAt(outputRoot, scenario string) string {
 }
 
 func LoadManifest(protoRoot, scenario string) (Manifest, error) {
-	raw, err := os.ReadFile(ManifestPath(protoRoot, scenario))
+	return loadManifestAt(filepath.Join(protoRoot, "gen"), scenario)
+}
+
+func loadManifestAt(root, scenario string) (Manifest, error) {
+	raw, err := os.ReadFile(ManifestPathAt(root, scenario))
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -548,4 +575,30 @@ func minInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// DescriptorInputDigest covers the workspace consumed by buf build, including
+// vendored modules which need not occur in any one owner's import closure.
+func DescriptorInputDigest(root string) (string, error) {
+	var files []string
+	for _, input := range []string{"buf.yaml", "buf.lock", "schemas", "vendor"} {
+		err := filepath.WalkDir(filepath.Join(root, input), func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() || (path != filepath.Join(root, input) && filepath.Ext(path) != ".proto") {
+				return nil
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			files = append(files, filepath.ToSlash(rel))
+			return nil
+		})
+		if err != nil && !(os.IsNotExist(err) && input != "schemas") {
+			return "", err
+		}
+	}
+	return digestFiles(root, files)
 }

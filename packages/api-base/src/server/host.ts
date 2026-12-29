@@ -18,6 +18,8 @@ import {
 } from '../shared/constants.js'
 import { buildProxyMetadata, injectProxyMetadata, injectBaseTag } from './inject.js'
 import { proxyToApi, proxyWebSocketUpgrade } from './proxy.js'
+import { setClientAddress, setForwardedHost } from './client-address.js'
+import { withoutAddressFrameRule } from './frame-rule.js'
 import { isCorsResponseHeader, withoutBrowserContext } from './origin-policy.js'
 import { resolveProxyAgent } from './agent.js'
 import { RequestTimer, NOOP_TIMER, ProxyMetrics, PHASE } from './perf.js'
@@ -451,7 +453,7 @@ async function streamProxiedHtml(options: {
   res: Response
   upstreamHost: string
   upstreamPort: number
-  requestHeaders: http.IncomingHttpHeaders
+  request: http.IncomingMessage
   timeout: number
   metadata: ProxyInfo
   basePath: string
@@ -486,6 +488,9 @@ async function streamProxiedHtml(options: {
       reject(error)
     }
 
+    const requestHeaders: http.OutgoingHttpHeaders = withoutBrowserContext(options.request.headers)
+    setClientAddress(requestHeaders, options.request)
+    setForwardedHost(requestHeaders, options.request)
     const request = http.request(
       {
         hostname: options.upstreamHost,
@@ -495,7 +500,7 @@ async function streamProxiedHtml(options: {
         headers: {
           // The hosted app is a different origin; the host's origin policy
           // already admitted this request, so the browser context is dropped.
-          ...withoutBrowserContext(options.requestHeaders),
+          ...requestHeaders,
           host: `${options.upstreamHost}:${options.upstreamPort}`,
           // HTML must be decoded before metadata/base-tag injection. Ask for
           // identity, while still handling servers that insist on compression.
@@ -604,9 +609,7 @@ function forwardHttpRequest(
   options: { upstreamHost: string; timeout: number; verbose: boolean; agent?: http.Agent }
 ): Promise<void> {
   const normalizedUrl = relativeUrl.startsWith('/') ? relativeUrl : `/${relativeUrl}`
-  const proxyReq = Object.create(req)
-  proxyReq.url = normalizedUrl
-  return proxyToApi(proxyReq, res, normalizedUrl, {
+  return proxyToApi(req, res, normalizedUrl, {
     apiPort: targetPort,
     apiHost: options.upstreamHost,
     timeout: options.timeout,
@@ -618,7 +621,7 @@ function forwardHttpRequest(
 
 function cloneHeaders(headers: http.IncomingHttpHeaders): Record<string, string | string[]> {
   const result: Record<string, string | string[]> = {}
-  for (const [key, value] of Object.entries(headers)) {
+  for (const [key, value] of Object.entries(withoutAddressFrameRule(headers))) {
     if (value === undefined) {
       continue
     }
@@ -1085,7 +1088,7 @@ function setCachedHtmlEntry(appId: string, path: string, payload: Omit<HtmlCache
           res,
           upstreamHost,
           upstreamPort: context.uiPort,
-          requestHeaders: req.headers,
+          request: req,
           timeout,
           metadata: metadataPayload,
           basePath,

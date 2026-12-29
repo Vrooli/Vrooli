@@ -12,6 +12,7 @@ import (
 
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 // A capsule contains only nonsecret frozen metadata. The owning resource
@@ -117,7 +118,7 @@ func (m openRGBNativeMaterial) validate(c openRGBNativeCapsule) error {
 		return err
 	}
 	token := values[managedServiceOwnershipTokenEnv]
-	if token == "" || managedServiceTokenHash(token) != m.TokenHash {
+	if token == "" || resourceenv.ManagedServiceTokenHash(token) != m.TokenHash {
 		return errors.New("native material ownership token changed")
 	}
 	if err := verifyOpenRGBExecInvocation(m.Invocation, m.Runtime.Port); err != nil {

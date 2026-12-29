@@ -2,6 +2,7 @@ import datetime
 
 from common.v1 import surface_pb2 as _surface_pb2
 from device_control.v1.shared import flow_pb2 as _flow_pb2
+from google.protobuf import struct_pb2 as _struct_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
@@ -180,6 +181,20 @@ class InsertFocusedTextRequest(_message.Message):
     def __init__(self, lease: _Optional[_Union[Lease, _Mapping]] = ..., selection_id: _Optional[str] = ..., text: _Optional[str] = ...) -> None: ...
 
 class InsertFocusedTextResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class UndoFocusedInsertionRequest(_message.Message):
+    __slots__ = ("lease", "selection_id", "insertion_id")
+    LEASE_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_ID_FIELD_NUMBER: _ClassVar[int]
+    INSERTION_ID_FIELD_NUMBER: _ClassVar[int]
+    lease: Lease
+    selection_id: str
+    insertion_id: str
+    def __init__(self, lease: _Optional[_Union[Lease, _Mapping]] = ..., selection_id: _Optional[str] = ..., insertion_id: _Optional[str] = ...) -> None: ...
+
+class UndoFocusedInsertionResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
@@ -442,14 +457,22 @@ class ObserveResponse(_message.Message):
     def __init__(self, png: _Optional[bytes] = ..., display_id: _Optional[str] = ..., geometry_revision: _Optional[str] = ..., captured_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., semantic: _Optional[_Union[SemanticObservation, _Mapping]] = ...) -> None: ...
 
 class Application(_message.Message):
-    __slots__ = ("application_id", "name", "process_id")
+    __slots__ = ("application_id", "name", "process_id", "focused", "minimized", "bounds", "data_dirs")
     APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     PROCESS_ID_FIELD_NUMBER: _ClassVar[int]
+    FOCUSED_FIELD_NUMBER: _ClassVar[int]
+    MINIMIZED_FIELD_NUMBER: _ClassVar[int]
+    BOUNDS_FIELD_NUMBER: _ClassVar[int]
+    DATA_DIRS_FIELD_NUMBER: _ClassVar[int]
     application_id: str
     name: str
     process_id: int
-    def __init__(self, application_id: _Optional[str] = ..., name: _Optional[str] = ..., process_id: _Optional[int] = ...) -> None: ...
+    focused: bool
+    minimized: bool
+    bounds: DesktopBounds
+    data_dirs: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, application_id: _Optional[str] = ..., name: _Optional[str] = ..., process_id: _Optional[int] = ..., focused: _Optional[bool] = ..., minimized: _Optional[bool] = ..., bounds: _Optional[_Union[DesktopBounds, _Mapping]] = ..., data_dirs: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class ApplicationsRequest(_message.Message):
     __slots__ = ("lease",)
@@ -472,6 +495,302 @@ class ApplicationsResponse(_message.Message):
     expires_at: _timestamp_pb2.Timestamp
     applications: _containers.RepeatedCompositeFieldContainer[Application]
     def __init__(self, revision: _Optional[str] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., applications: _Optional[_Iterable[_Union[Application, _Mapping]]] = ...) -> None: ...
+
+class AppDataRequest(_message.Message):
+    __slots__ = ("lease", "application_id", "application_revision", "path", "limit")
+    LEASE_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    lease: Lease
+    application_id: str
+    application_revision: str
+    path: str
+    limit: int
+    def __init__(self, lease: _Optional[_Union[Lease, _Mapping]] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., path: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class OwnerAppDataRequest(_message.Message):
+    __slots__ = ("session", "application_id", "application_revision", "path", "limit")
+    SESSION_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    session: _surface_pb2.SessionRef
+    application_id: str
+    application_revision: str
+    path: str
+    limit: int
+    def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., path: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class AppDataEntry(_message.Message):
+    __slots__ = ("name", "path", "directory", "size_bytes", "sqlite", "modified_at")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    DIRECTORY_FIELD_NUMBER: _ClassVar[int]
+    SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SQLITE_FIELD_NUMBER: _ClassVar[int]
+    MODIFIED_AT_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    path: str
+    directory: bool
+    size_bytes: int
+    sqlite: bool
+    modified_at: _timestamp_pb2.Timestamp
+    def __init__(self, name: _Optional[str] = ..., path: _Optional[str] = ..., directory: _Optional[bool] = ..., size_bytes: _Optional[int] = ..., sqlite: _Optional[bool] = ..., modified_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class AppDataResponse(_message.Message):
+    __slots__ = ("entries", "truncated")
+    ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    entries: _containers.RepeatedCompositeFieldContainer[AppDataEntry]
+    truncated: bool
+    def __init__(self, entries: _Optional[_Iterable[_Union[AppDataEntry, _Mapping]]] = ..., truncated: _Optional[bool] = ...) -> None: ...
+
+class AppDataReadRequest(_message.Message):
+    __slots__ = ("lease", "application_id", "application_revision", "path", "max_bytes")
+    LEASE_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    MAX_BYTES_FIELD_NUMBER: _ClassVar[int]
+    lease: Lease
+    application_id: str
+    application_revision: str
+    path: str
+    max_bytes: int
+    def __init__(self, lease: _Optional[_Union[Lease, _Mapping]] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., path: _Optional[str] = ..., max_bytes: _Optional[int] = ...) -> None: ...
+
+class OwnerAppDataReadRequest(_message.Message):
+    __slots__ = ("session", "application_id", "application_revision", "path", "max_bytes")
+    SESSION_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    MAX_BYTES_FIELD_NUMBER: _ClassVar[int]
+    session: _surface_pb2.SessionRef
+    application_id: str
+    application_revision: str
+    path: str
+    max_bytes: int
+    def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., path: _Optional[str] = ..., max_bytes: _Optional[int] = ...) -> None: ...
+
+class AppDataReadResponse(_message.Message):
+    __slots__ = ("data", "path", "size_bytes", "truncated")
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    data: bytes
+    path: str
+    size_bytes: int
+    truncated: bool
+    def __init__(self, data: _Optional[bytes] = ..., path: _Optional[str] = ..., size_bytes: _Optional[int] = ..., truncated: _Optional[bool] = ...) -> None: ...
+
+class AppDataQueryRequest(_message.Message):
+    __slots__ = ("lease", "application_id", "application_revision", "path", "query", "max_rows", "max_bytes")
+    LEASE_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    QUERY_FIELD_NUMBER: _ClassVar[int]
+    MAX_ROWS_FIELD_NUMBER: _ClassVar[int]
+    MAX_BYTES_FIELD_NUMBER: _ClassVar[int]
+    lease: Lease
+    application_id: str
+    application_revision: str
+    path: str
+    query: str
+    max_rows: int
+    max_bytes: int
+    def __init__(self, lease: _Optional[_Union[Lease, _Mapping]] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., path: _Optional[str] = ..., query: _Optional[str] = ..., max_rows: _Optional[int] = ..., max_bytes: _Optional[int] = ...) -> None: ...
+
+class OwnerAppDataQueryRequest(_message.Message):
+    __slots__ = ("session", "application_id", "application_revision", "path", "query", "max_rows", "max_bytes")
+    SESSION_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    QUERY_FIELD_NUMBER: _ClassVar[int]
+    MAX_ROWS_FIELD_NUMBER: _ClassVar[int]
+    MAX_BYTES_FIELD_NUMBER: _ClassVar[int]
+    session: _surface_pb2.SessionRef
+    application_id: str
+    application_revision: str
+    path: str
+    query: str
+    max_rows: int
+    max_bytes: int
+    def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., path: _Optional[str] = ..., query: _Optional[str] = ..., max_rows: _Optional[int] = ..., max_bytes: _Optional[int] = ...) -> None: ...
+
+class AppDataQueryRow(_message.Message):
+    __slots__ = ("values",)
+    VALUES_FIELD_NUMBER: _ClassVar[int]
+    values: _containers.RepeatedCompositeFieldContainer[_struct_pb2.Value]
+    def __init__(self, values: _Optional[_Iterable[_Union[_struct_pb2.Value, _Mapping]]] = ...) -> None: ...
+
+class AppDataQueryResponse(_message.Message):
+    __slots__ = ("path", "columns", "rows", "truncated", "query_authority")
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    COLUMNS_FIELD_NUMBER: _ClassVar[int]
+    ROWS_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    QUERY_AUTHORITY_FIELD_NUMBER: _ClassVar[int]
+    path: str
+    columns: _containers.RepeatedScalarFieldContainer[str]
+    rows: _containers.RepeatedCompositeFieldContainer[AppDataQueryRow]
+    truncated: bool
+    query_authority: str
+    def __init__(self, path: _Optional[str] = ..., columns: _Optional[_Iterable[str]] = ..., rows: _Optional[_Iterable[_Union[AppDataQueryRow, _Mapping]]] = ..., truncated: _Optional[bool] = ..., query_authority: _Optional[str] = ...) -> None: ...
+
+class AppDataWriteRequest(_message.Message):
+    __slots__ = ("lease", "application_id", "application_revision", "path", "statement", "statements", "expected_changes", "confirmed", "max_snapshot_bytes")
+    LEASE_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    STATEMENT_FIELD_NUMBER: _ClassVar[int]
+    STATEMENTS_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_CHANGES_FIELD_NUMBER: _ClassVar[int]
+    CONFIRMED_FIELD_NUMBER: _ClassVar[int]
+    MAX_SNAPSHOT_BYTES_FIELD_NUMBER: _ClassVar[int]
+    lease: Lease
+    application_id: str
+    application_revision: str
+    path: str
+    statement: str
+    statements: _containers.RepeatedScalarFieldContainer[str]
+    expected_changes: int
+    confirmed: bool
+    max_snapshot_bytes: int
+    def __init__(self, lease: _Optional[_Union[Lease, _Mapping]] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., path: _Optional[str] = ..., statement: _Optional[str] = ..., statements: _Optional[_Iterable[str]] = ..., expected_changes: _Optional[int] = ..., confirmed: _Optional[bool] = ..., max_snapshot_bytes: _Optional[int] = ...) -> None: ...
+
+class OwnerAppDataWriteRequest(_message.Message):
+    __slots__ = ("session", "application_id", "application_revision", "path", "statement", "statements", "expected_changes", "confirmed", "max_snapshot_bytes")
+    SESSION_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    STATEMENT_FIELD_NUMBER: _ClassVar[int]
+    STATEMENTS_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_CHANGES_FIELD_NUMBER: _ClassVar[int]
+    CONFIRMED_FIELD_NUMBER: _ClassVar[int]
+    MAX_SNAPSHOT_BYTES_FIELD_NUMBER: _ClassVar[int]
+    session: _surface_pb2.SessionRef
+    application_id: str
+    application_revision: str
+    path: str
+    statement: str
+    statements: _containers.RepeatedScalarFieldContainer[str]
+    expected_changes: int
+    confirmed: bool
+    max_snapshot_bytes: int
+    def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., path: _Optional[str] = ..., statement: _Optional[str] = ..., statements: _Optional[_Iterable[str]] = ..., expected_changes: _Optional[int] = ..., confirmed: _Optional[bool] = ..., max_snapshot_bytes: _Optional[int] = ...) -> None: ...
+
+class AppDataWriteResponse(_message.Message):
+    __slots__ = ("path", "backup_path", "rows_affected", "bytes_written", "snapshot_bytes", "verified", "receipt", "backup_bytes", "snapshot_limit_bytes", "snapshot_sha256", "backup_sha256", "written_sha256", "snapshot_chunks", "write_authority")
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    BACKUP_PATH_FIELD_NUMBER: _ClassVar[int]
+    ROWS_AFFECTED_FIELD_NUMBER: _ClassVar[int]
+    BYTES_WRITTEN_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_BYTES_FIELD_NUMBER: _ClassVar[int]
+    VERIFIED_FIELD_NUMBER: _ClassVar[int]
+    RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    BACKUP_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_LIMIT_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_SHA256_FIELD_NUMBER: _ClassVar[int]
+    BACKUP_SHA256_FIELD_NUMBER: _ClassVar[int]
+    WRITTEN_SHA256_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_CHUNKS_FIELD_NUMBER: _ClassVar[int]
+    WRITE_AUTHORITY_FIELD_NUMBER: _ClassVar[int]
+    path: str
+    backup_path: str
+    rows_affected: int
+    bytes_written: int
+    snapshot_bytes: int
+    verified: bool
+    receipt: Receipt
+    backup_bytes: int
+    snapshot_limit_bytes: int
+    snapshot_sha256: str
+    backup_sha256: str
+    written_sha256: str
+    snapshot_chunks: int
+    write_authority: str
+    def __init__(self, path: _Optional[str] = ..., backup_path: _Optional[str] = ..., rows_affected: _Optional[int] = ..., bytes_written: _Optional[int] = ..., snapshot_bytes: _Optional[int] = ..., verified: _Optional[bool] = ..., receipt: _Optional[_Union[Receipt, _Mapping]] = ..., backup_bytes: _Optional[int] = ..., snapshot_limit_bytes: _Optional[int] = ..., snapshot_sha256: _Optional[str] = ..., backup_sha256: _Optional[str] = ..., written_sha256: _Optional[str] = ..., snapshot_chunks: _Optional[int] = ..., write_authority: _Optional[str] = ...) -> None: ...
+
+class AppDataWriteProgress(_message.Message):
+    __slots__ = ("stage", "bytes_done", "bytes_total", "chunks_done", "detail")
+    STAGE_FIELD_NUMBER: _ClassVar[int]
+    BYTES_DONE_FIELD_NUMBER: _ClassVar[int]
+    BYTES_TOTAL_FIELD_NUMBER: _ClassVar[int]
+    CHUNKS_DONE_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    stage: str
+    bytes_done: int
+    bytes_total: int
+    chunks_done: int
+    detail: str
+    def __init__(self, stage: _Optional[str] = ..., bytes_done: _Optional[int] = ..., bytes_total: _Optional[int] = ..., chunks_done: _Optional[int] = ..., detail: _Optional[str] = ...) -> None: ...
+
+class AppDataWriteEvent(_message.Message):
+    __slots__ = ("progress", "result")
+    PROGRESS_FIELD_NUMBER: _ClassVar[int]
+    RESULT_FIELD_NUMBER: _ClassVar[int]
+    progress: AppDataWriteProgress
+    result: AppDataWriteResponse
+    def __init__(self, progress: _Optional[_Union[AppDataWriteProgress, _Mapping]] = ..., result: _Optional[_Union[AppDataWriteResponse, _Mapping]] = ...) -> None: ...
+
+class AppDataExportRequest(_message.Message):
+    __slots__ = ("lease", "application_id", "application_revision", "path", "offset", "max_bytes")
+    LEASE_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    OFFSET_FIELD_NUMBER: _ClassVar[int]
+    MAX_BYTES_FIELD_NUMBER: _ClassVar[int]
+    lease: Lease
+    application_id: str
+    application_revision: str
+    path: str
+    offset: int
+    max_bytes: int
+    def __init__(self, lease: _Optional[_Union[Lease, _Mapping]] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., path: _Optional[str] = ..., offset: _Optional[int] = ..., max_bytes: _Optional[int] = ...) -> None: ...
+
+class OwnerAppDataExportRequest(_message.Message):
+    __slots__ = ("session", "application_id", "application_revision", "path", "offset", "max_bytes")
+    SESSION_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    OFFSET_FIELD_NUMBER: _ClassVar[int]
+    MAX_BYTES_FIELD_NUMBER: _ClassVar[int]
+    session: _surface_pb2.SessionRef
+    application_id: str
+    application_revision: str
+    path: str
+    offset: int
+    max_bytes: int
+    def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., path: _Optional[str] = ..., offset: _Optional[int] = ..., max_bytes: _Optional[int] = ...) -> None: ...
+
+class AppDataExportResponse(_message.Message):
+    __slots__ = ("path", "offset", "next_offset", "size_bytes", "data", "eof", "sha256")
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    OFFSET_FIELD_NUMBER: _ClassVar[int]
+    NEXT_OFFSET_FIELD_NUMBER: _ClassVar[int]
+    SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    EOF_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    path: str
+    offset: int
+    next_offset: int
+    size_bytes: int
+    data: bytes
+    eof: bool
+    sha256: str
+    def __init__(self, path: _Optional[str] = ..., offset: _Optional[int] = ..., next_offset: _Optional[int] = ..., size_bytes: _Optional[int] = ..., data: _Optional[bytes] = ..., eof: _Optional[bool] = ..., sha256: _Optional[str] = ...) -> None: ...
 
 class SemanticSelector(_message.Message):
     __slots__ = ("observation_revision", "window_id", "name", "editable_only", "match_mode", "role", "refresh_epoch", "allow_hidden", "allow_disabled", "allow_offscreen")

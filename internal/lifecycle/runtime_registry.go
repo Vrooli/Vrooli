@@ -40,6 +40,7 @@ type scenarioRuntimeStore interface {
 	scenarioruntime.StartOperationRepository
 	scenarioruntime.DemandLeaseRepository
 	DemandStopStarted(context.Context, string, int64) (bool, error)
+	ExtendDemandIdle(context.Context, []scenarioruntime.Instance, time.Time) error
 	Close() error
 }
 
@@ -972,7 +973,12 @@ func (r *Runner) lookupRegistryRuntime(ctx context.Context, item scenario.Scenar
 	}
 
 	if latest.InstanceID == "" {
-		return registryRuntimeView{Present: true}, nil
+		// Only a single interrupted stop has an unambiguous provider inventory.
+		// Demand-owned stops were excluded above.
+		if len(instances) != 1 {
+			return registryRuntimeView{Present: true}, nil
+		}
+		latest = instances[0]
 	}
 	providerClaims, err := store.ListPortClaims(ctx, scenarioruntime.PortClaimFilter{
 		InstanceID: latest.InstanceID,
@@ -1004,6 +1010,12 @@ func (r *Runner) lookupRegistryRuntime(ctx context.Context, item scenario.Scenar
 	// Only Known/Listening is read below, so skip attribution and the
 	// subprocess it costs.
 	snapshot := network.CaptureTCPListenerPorts()
+	absent := providerKnownAbsent(item, latest, host.BootID, providerClaims, refs, snapshot.Listening, process.IsPIDRunning)
+	if latest.Status == scenarioruntime.StatusStopping {
+		// Never reuse a stopping instance. Normal teardown still verifies
+		// process ownership before completing the interrupted stop.
+		return registryRuntimeView{Present: true, ProviderAbsent: absent}, nil
+	}
 	reconciled := scenarioruntime.ReconcileRuntime(scenarioruntime.ReconcileInput{
 		Now:           time.Now().UTC(),
 		CurrentBootID: host.BootID,
@@ -1025,7 +1037,7 @@ func (r *Runner) lookupRegistryRuntime(ctx context.Context, item scenario.Scenar
 		Authoritative:  reconciled.Authoritative,
 		Instance:       latest,
 		HealthStatus:   health.Status,
-		ProviderAbsent: providerKnownAbsent(item, latest, host.BootID, providerClaims, refs, snapshot.Listening, process.IsPIDRunning),
+		ProviderAbsent: absent,
 	}
 	if !reconciled.Authoritative {
 		if reconciled.Classification == scenarioruntime.ReconcileUnverified {

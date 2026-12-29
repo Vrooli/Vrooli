@@ -63,13 +63,7 @@ func ParseStatusRequest(args []string) (StatusRequest, error) {
 	req := StatusRequest{
 		ResourcesOnly: parsed.HasFlag("--resources"),
 		ScenariosOnly: parsed.HasFlag("--scenarios"),
-		Fast:          true,
-	}
-	if parsed.HasFlag("--no-fast") {
-		req.Fast = false
-	}
-	if parsed.HasFlag("--fast") {
-		req.Fast = true
+		Live:          parsed.HasFlag("--live"),
 	}
 	if req.ResourcesOnly && req.ScenariosOnly {
 		return StatusRequest{}, clipolicy.UsageErrorf(lifecycleStatus, "status accepts only one of --resources or --scenarios")

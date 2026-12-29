@@ -34,6 +34,10 @@ var pathAuthorityDebt = map[string]int{
 	"resources/claude-code/cli/internal/statusline/statusline.go": 1,
 
 	// Scenarios, each owned by its scenario.
+	// hosttools is also linked into the desktop helper and companion, which pin
+	// no contract and run without a checkout; runtime_home_test.go beside it
+	// proves it agrees with the contract.
+	"scenarios/device-control/api/internal/hosttools/hosttools.go": 3,
 	"scenarios/command-center/cli/domains/domains.go":              1,
 	"scenarios/scenario-to-android/api/internal/builds/builder.go": 2,
 	"scenarios/scenario-to-cloud/api/authz/policy.go":              1,
@@ -41,9 +45,5 @@ var pathAuthorityDebt = map[string]int{
 	"scenarios/storage-manager/cli/domains/cleanup/chaos.go":       1,
 	"scenarios/storage-manager/cli/domains/cleanup/handlers.go":    1,
 	"scenarios/vrooli-bridge/agent/internal/channel/companion.go":  1,
-	"scenarios/vrooli-bridge/agent/internal/exec/command.go":       1,
-	"scenarios/vrooli-bridge/agent/internal/health/host.go":        1,
-	"scenarios/vrooli-bridge/agent/internal/privsep/cleanup.go":    3,
-	"scenarios/vrooli-bridge/agent/internal/privsep/principal.go":  1,
 	"scenarios/vrooli-memory/api/internal/harness/adapters.go":     1,
 }

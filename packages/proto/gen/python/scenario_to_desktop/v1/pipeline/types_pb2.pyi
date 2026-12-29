@@ -123,7 +123,7 @@ class ElectronOptimizationProfile(_message.Message):
     def __init__(self, shared_runtime_readiness: _Optional[bool] = ..., secure_custom_scheme_ui: _Optional[bool] = ..., v8_snapshot_code_cache: _Optional[bool] = ..., electron_fuses: _Optional[bool] = ...) -> None: ...
 
 class DeployConfig(_message.Message):
-    __slots__ = ("target_name", "scenario_name", "remote_profile", "app_key", "update_url", "release_id", "channel", "deployment_manager_profile_id", "gate_timeout", "gate_poll_interval", "candidate_id", "destination_revision_id", "authorization_epoch", "readiness_review_key", "appimage_signatures", "candidate_qualification")
+    __slots__ = ("target_name", "scenario_name", "remote_profile", "app_key", "update_url", "release_id", "channel", "deployment_manager_profile_id", "gate_timeout", "gate_poll_interval", "candidate_id", "destination_revision_id", "authorization_epoch", "readiness_review_key", "appimage_signatures", "candidate_qualification", "retained_artifact")
     class AppimageSignaturesEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -147,6 +147,7 @@ class DeployConfig(_message.Message):
     READINESS_REVIEW_KEY_FIELD_NUMBER: _ClassVar[int]
     APPIMAGE_SIGNATURES_FIELD_NUMBER: _ClassVar[int]
     CANDIDATE_QUALIFICATION_FIELD_NUMBER: _ClassVar[int]
+    RETAINED_ARTIFACT_FIELD_NUMBER: _ClassVar[int]
     target_name: str
     scenario_name: str
     remote_profile: str
@@ -163,7 +164,8 @@ class DeployConfig(_message.Message):
     readiness_review_key: str
     appimage_signatures: _containers.MessageMap[str, AppImageSignatureIdentity]
     candidate_qualification: CandidateQualificationBinding
-    def __init__(self, target_name: _Optional[str] = ..., scenario_name: _Optional[str] = ..., remote_profile: _Optional[str] = ..., app_key: _Optional[str] = ..., update_url: _Optional[str] = ..., release_id: _Optional[str] = ..., channel: _Optional[str] = ..., deployment_manager_profile_id: _Optional[str] = ..., gate_timeout: _Optional[str] = ..., gate_poll_interval: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., readiness_review_key: _Optional[str] = ..., appimage_signatures: _Optional[_Mapping[str, AppImageSignatureIdentity]] = ..., candidate_qualification: _Optional[_Union[CandidateQualificationBinding, _Mapping]] = ...) -> None: ...
+    retained_artifact: CandidateArtifactRef
+    def __init__(self, target_name: _Optional[str] = ..., scenario_name: _Optional[str] = ..., remote_profile: _Optional[str] = ..., app_key: _Optional[str] = ..., update_url: _Optional[str] = ..., release_id: _Optional[str] = ..., channel: _Optional[str] = ..., deployment_manager_profile_id: _Optional[str] = ..., gate_timeout: _Optional[str] = ..., gate_poll_interval: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., readiness_review_key: _Optional[str] = ..., appimage_signatures: _Optional[_Mapping[str, AppImageSignatureIdentity]] = ..., candidate_qualification: _Optional[_Union[CandidateQualificationBinding, _Mapping]] = ..., retained_artifact: _Optional[_Union[CandidateArtifactRef, _Mapping]] = ...) -> None: ...
 
 class CandidateQualificationBinding(_message.Message):
     __slots__ = ("scenario", "profile_id", "candidate_commit", "artifact_manifest_digest", "targets", "channel", "policy_version", "candidate_id", "destination_revision_id", "authorization_epoch")
@@ -190,7 +192,7 @@ class CandidateQualificationBinding(_message.Message):
     def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., artifact_manifest_digest: _Optional[str] = ..., targets: _Optional[_Iterable[str]] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ...) -> None: ...
 
 class CandidateIntent(_message.Message):
-    __slots__ = ("scenario", "profile_id", "candidate_commit", "targets", "channel", "policy_version", "destination_revision_id", "authorization_epoch", "source_release_digest", "profile_revision", "policy_digest", "capability_declaration", "expected_linux_signer_ref")
+    __slots__ = ("scenario", "profile_id", "candidate_commit", "targets", "channel", "policy_version", "destination_revision_id", "authorization_epoch", "source_release_digest", "profile_revision", "policy_digest", "capability_declaration", "expected_linux_signer_ref", "expected_signer_ref", "installation_scopes")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
     CANDIDATE_COMMIT_FIELD_NUMBER: _ClassVar[int]
@@ -204,6 +206,8 @@ class CandidateIntent(_message.Message):
     POLICY_DIGEST_FIELD_NUMBER: _ClassVar[int]
     CAPABILITY_DECLARATION_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_LINUX_SIGNER_REF_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_SIGNER_REF_FIELD_NUMBER: _ClassVar[int]
+    INSTALLATION_SCOPES_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     profile_id: str
     candidate_commit: str
@@ -217,7 +221,9 @@ class CandidateIntent(_message.Message):
     policy_digest: str
     capability_declaration: CandidateCapabilityDeclaration
     expected_linux_signer_ref: str
-    def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., targets: _Optional[_Iterable[_Union[CandidateTargetIdentity, _Mapping]]] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., source_release_digest: _Optional[str] = ..., profile_revision: _Optional[str] = ..., policy_digest: _Optional[str] = ..., capability_declaration: _Optional[_Union[CandidateCapabilityDeclaration, _Mapping]] = ..., expected_linux_signer_ref: _Optional[str] = ...) -> None: ...
+    expected_signer_ref: str
+    installation_scopes: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., targets: _Optional[_Iterable[_Union[CandidateTargetIdentity, _Mapping]]] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., source_release_digest: _Optional[str] = ..., profile_revision: _Optional[str] = ..., policy_digest: _Optional[str] = ..., capability_declaration: _Optional[_Union[CandidateCapabilityDeclaration, _Mapping]] = ..., expected_linux_signer_ref: _Optional[str] = ..., expected_signer_ref: _Optional[str] = ..., installation_scopes: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class CandidateBuildIdentity(_message.Message):
     __slots__ = ("dependency_lock_digest", "build_inputs")
@@ -265,12 +271,16 @@ class CandidateCapabilityDeclaration(_message.Message):
     def __init__(self, support_owner: _Optional[str] = ..., incident_owner: _Optional[str] = ..., customer_contact: _Optional[str] = ..., release_authority: _Optional[str] = ..., rollback_authority: _Optional[str] = ..., degraded_mode_authority: _Optional[str] = ...) -> None: ...
 
 class MaterializeCandidateArtifactRequest(_message.Message):
-    __slots__ = ("candidate_intent_id", "intent")
+    __slots__ = ("candidate_intent_id", "intent", "retained_object_id", "qualification")
     CANDIDATE_INTENT_ID_FIELD_NUMBER: _ClassVar[int]
     INTENT_FIELD_NUMBER: _ClassVar[int]
+    RETAINED_OBJECT_ID_FIELD_NUMBER: _ClassVar[int]
+    QUALIFICATION_FIELD_NUMBER: _ClassVar[int]
     candidate_intent_id: str
     intent: CandidateIntent
-    def __init__(self, candidate_intent_id: _Optional[str] = ..., intent: _Optional[_Union[CandidateIntent, _Mapping]] = ...) -> None: ...
+    retained_object_id: str
+    qualification: CandidateQualificationBinding
+    def __init__(self, candidate_intent_id: _Optional[str] = ..., intent: _Optional[_Union[CandidateIntent, _Mapping]] = ..., retained_object_id: _Optional[str] = ..., qualification: _Optional[_Union[CandidateQualificationBinding, _Mapping]] = ...) -> None: ...
 
 class CandidateArtifactRef(_message.Message):
     __slots__ = ("target_identity", "object_id", "sha256", "size", "created_at", "signature_digest", "signer_ref")
@@ -305,18 +315,20 @@ class CandidateSourceProvenance(_message.Message):
     def __init__(self, release_digest: _Optional[str] = ..., source_commit: _Optional[str] = ..., source_snapshot: _Optional[str] = ..., source_content_manifest_sha256: _Optional[str] = ..., bundle_sha256: _Optional[str] = ...) -> None: ...
 
 class MaterializeCandidateArtifactResponse(_message.Message):
-    __slots__ = ("candidate_intent_id", "intent", "source", "artifacts", "source_build_identity")
+    __slots__ = ("candidate_intent_id", "intent", "source", "artifacts", "source_build_identity", "qualification")
     CANDIDATE_INTENT_ID_FIELD_NUMBER: _ClassVar[int]
     INTENT_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     ARTIFACTS_FIELD_NUMBER: _ClassVar[int]
     SOURCE_BUILD_IDENTITY_FIELD_NUMBER: _ClassVar[int]
+    QUALIFICATION_FIELD_NUMBER: _ClassVar[int]
     candidate_intent_id: str
     intent: CandidateIntent
     source: CandidateSourceProvenance
     artifacts: _containers.RepeatedCompositeFieldContainer[CandidateArtifactRef]
     source_build_identity: CandidateBuildIdentity
-    def __init__(self, candidate_intent_id: _Optional[str] = ..., intent: _Optional[_Union[CandidateIntent, _Mapping]] = ..., source: _Optional[_Union[CandidateSourceProvenance, _Mapping]] = ..., artifacts: _Optional[_Iterable[_Union[CandidateArtifactRef, _Mapping]]] = ..., source_build_identity: _Optional[_Union[CandidateBuildIdentity, _Mapping]] = ...) -> None: ...
+    qualification: CandidateQualificationBinding
+    def __init__(self, candidate_intent_id: _Optional[str] = ..., intent: _Optional[_Union[CandidateIntent, _Mapping]] = ..., source: _Optional[_Union[CandidateSourceProvenance, _Mapping]] = ..., artifacts: _Optional[_Iterable[_Union[CandidateArtifactRef, _Mapping]]] = ..., source_build_identity: _Optional[_Union[CandidateBuildIdentity, _Mapping]] = ..., qualification: _Optional[_Union[CandidateQualificationBinding, _Mapping]] = ...) -> None: ...
 
 class AppImageSignatureIdentity(_message.Message):
     __slots__ = ("digest", "signer_ref")
@@ -592,28 +604,38 @@ class BundleLargeFile(_message.Message):
     def __init__(self, path: _Optional[str] = ..., size_bytes: _Optional[int] = ..., size_human: _Optional[str] = ...) -> None: ...
 
 class DeployStageDetails(_message.Message):
-    __slots__ = ("artifacts", "update_url")
+    __slots__ = ("artifacts", "update_url", "source_commit", "release_version", "release_id", "readiness_review_key")
     ARTIFACTS_FIELD_NUMBER: _ClassVar[int]
     UPDATE_URL_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    READINESS_REVIEW_KEY_FIELD_NUMBER: _ClassVar[int]
     artifacts: _containers.RepeatedCompositeFieldContainer[DeployArtifactResult]
     update_url: str
-    def __init__(self, artifacts: _Optional[_Iterable[_Union[DeployArtifactResult, _Mapping]]] = ..., update_url: _Optional[str] = ...) -> None: ...
+    source_commit: str
+    release_version: str
+    release_id: str
+    readiness_review_key: str
+    def __init__(self, artifacts: _Optional[_Iterable[_Union[DeployArtifactResult, _Mapping]]] = ..., update_url: _Optional[str] = ..., source_commit: _Optional[str] = ..., release_version: _Optional[str] = ..., release_id: _Optional[str] = ..., readiness_review_key: _Optional[str] = ...) -> None: ...
 
 class DeployArtifactResult(_message.Message):
-    __slots__ = ("artifact_id", "platform", "sha512", "destination_object", "target_id", "custody_object_id")
+    __slots__ = ("artifact_id", "platform", "sha512", "destination_object", "target_id", "custody_object_id", "sha256")
     ARTIFACT_ID_FIELD_NUMBER: _ClassVar[int]
     PLATFORM_FIELD_NUMBER: _ClassVar[int]
     SHA512_FIELD_NUMBER: _ClassVar[int]
     DESTINATION_OBJECT_FIELD_NUMBER: _ClassVar[int]
     TARGET_ID_FIELD_NUMBER: _ClassVar[int]
     CUSTODY_OBJECT_ID_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
     artifact_id: int
     platform: _common_pb2.Platform
     sha512: str
     destination_object: str
     target_id: str
     custody_object_id: str
-    def __init__(self, artifact_id: _Optional[int] = ..., platform: _Optional[_Union[_common_pb2.Platform, str]] = ..., sha512: _Optional[str] = ..., destination_object: _Optional[str] = ..., target_id: _Optional[str] = ..., custody_object_id: _Optional[str] = ...) -> None: ...
+    sha256: str
+    def __init__(self, artifact_id: _Optional[int] = ..., platform: _Optional[_Union[_common_pb2.Platform, str]] = ..., sha512: _Optional[str] = ..., destination_object: _Optional[str] = ..., target_id: _Optional[str] = ..., custody_object_id: _Optional[str] = ..., sha256: _Optional[str] = ...) -> None: ...
 
 class PipelineStatus(_message.Message):
     __slots__ = ("pipeline_id", "scenario_name", "status", "current_stage", "progress_percent", "progress_message", "current_state", "stages", "stage_order", "config", "started_at", "completed_at", "error", "final_artifacts", "stopped_after_stage", "parent_pipeline_id", "idempotency_key")

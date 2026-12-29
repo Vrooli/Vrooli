@@ -127,13 +127,14 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 		{Name: string(CommandCLISync), Summary: "Reconcile declared resource CLIs", Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--dry-run", Description: "Report actions without installing"}}}, Handler: CommandCLISync},
 		{
 			Name:    string(CommandStatus),
-			Summary: "Show resource status",
+			Summary: "Show the last known state of every resource, or ask one resource now",
 			Args: commandtree.ArgSchema{
 				Positionals: []commandtree.PositionalArg{{Name: "name"}},
 				Options: []commandtree.OptionArg{
-					{Name: "--fast", Description: "Use fast status probes"},
-					{Name: "--no-fast", Description: "Disable fast status probes"},
-					{Name: "--health-only", Description: "Observe process/health without auditing current artifact bytes; reports artifact_verification=not_evaluated"},
+					{Name: "--live", Description: "Without a name: ask every resource now instead of reading the last known states. Slow"},
+					{Name: "--fast", Description: "Ask now, with fast probes"},
+					{Name: "--no-fast", Description: "Ask now, with full probes"},
+					{Name: "--health-only", Description: "Ask now. Observe process/health without auditing current artifact bytes; reports artifact_verification=not_evaluated"},
 					commandtree.JSONOption(),
 				},
 			},
@@ -446,7 +447,9 @@ func AcquisitionPruneArgs() commandtree.ArgSchema {
 		commandtree.JSONOption(),
 		{Name: "--keep-previous", ValueName: "n", Description: "Previous versions kept for rollback beside the active one (default 1)"},
 		{Name: "--apply", Description: "Remove the versions the preview marks superseded; without it nothing is deleted"},
-		{Name: "--apply-compose-duplicates", Description: "Remove verified duplicate compose layers for one named resource"},
+		{Name: "--stale-compose", Description: "Preview compose cache entries older than 72 hours outside the current host recipe"},
+		{Name: "--apply-stale-compose", Description: "Remove these obsolete build caches for one resource. Older recipes may need to download again"},
+        {Name: "--apply-compose-duplicates", Description: "Remove verified duplicate compose layers for one named resource"},
 	}}
 }
 

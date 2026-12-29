@@ -9,10 +9,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"unicode/utf8"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/fsx"
 )
+
+const maxBundleIntentBytes = 64 << 10
 
 // PreparedBundleIntent is durable evidence of an unfinished bundle publication.
 // It is not authority to publish a different root or manifest.
@@ -49,6 +53,9 @@ func WritePreparedBundleIntent(home string, intent PreparedBundleIntent) error {
 	if err != nil {
 		return err
 	}
+	if len(data) > maxBundleIntentBytes {
+		return fmt.Errorf("ordinary bundle recovery intent exceeds %d bytes", maxBundleIntentBytes)
+	}
 	return config.WriteOwnedFileDurable(path, data, 0o600)
 }
 
@@ -57,7 +64,7 @@ func ReadPreparedBundleIntent(home string) (*PreparedBundleIntent, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
+	data, err := fsx.ReadBoundedRegular(path, maxBundleIntentBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -65,11 +72,11 @@ func ReadPreparedBundleIntent(home string) (*PreparedBundleIntent, error) {
 		return nil, err
 	}
 	var intent PreparedBundleIntent
-	if len(data) > 4096 || json.Unmarshal(data, &intent) != nil || intent.Version != 1 || !validPreparedBundleDigest(intent.Manifest) || !validPreparedBundleDigest(intent.Root) {
+	if !utf8.Valid(data) || json.Unmarshal(data, &intent) != nil {
 		return nil, fmt.Errorf("invalid ordinary bundle recovery intent at %s", path)
 	}
-	if intent.SourceRoot != "" && (!filepath.IsAbs(intent.SourceRoot) || filepath.Clean(intent.SourceRoot) != intent.SourceRoot) {
-		return nil, fmt.Errorf("invalid source root in ordinary bundle recovery intent at %s", path)
+	if err := validatePreparedBundleIntent(intent); err != nil {
+		return nil, fmt.Errorf("%w at %s", err, path)
 	}
 	return &intent, nil
 }
@@ -78,7 +85,7 @@ func validatePreparedBundleIntent(intent PreparedBundleIntent) error {
 	if intent.Version != 1 || !validPreparedBundleDigest(intent.Manifest) || !validPreparedBundleDigest(intent.Root) {
 		return fmt.Errorf("invalid ordinary bundle recovery intent")
 	}
-	if intent.SourceRoot != "" && (!filepath.IsAbs(intent.SourceRoot) || filepath.Clean(intent.SourceRoot) != intent.SourceRoot) {
+	if intent.SourceRoot != "" && (!utf8.ValidString(intent.SourceRoot) || !filepath.IsAbs(intent.SourceRoot) || filepath.Clean(intent.SourceRoot) != intent.SourceRoot) {
 		return fmt.Errorf("invalid source root in ordinary bundle recovery intent")
 	}
 	return nil
@@ -115,9 +122,11 @@ func GuardPreparedBundle(home, candidate string) error {
 			return nil
 		}
 	}
-	bin, pathErr := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if pathErr != nil {
-		return pathErr
-	}
-	return fmt.Errorf("an ordinary bundle install is incomplete; resume it with %q --resume-bundle %q, or, when the installed images still match the recorded prior state, discard it with %q --abort-bundle %q", filepath.Join(dir, "vrooli-atomic-install"), bin, filepath.Join(dir, "vrooli-atomic-install"), bin)
+	return errors.New(intent.RecoveryMessage())
+}
+
+// RecoveryMessage directs all readers to an independently built coordinator.
+// Retained executables are untrusted until checked against the intent.
+func (intent PreparedBundleIntent) RecoveryMessage() string {
+	return fmt.Sprintf("an ordinary bundle install is incomplete (manifest %s). From a trusted checkout, run `make install-resume` to verify and finish it. Use `make install-abort` to discard it only if the installed images still match the recorded prior state", intent.Manifest)
 }

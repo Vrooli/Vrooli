@@ -34,6 +34,13 @@ message HealthSnapshot {
   // control plane. They are intentionally additive to the transport health
   // fields above.
   repeated CapabilityObservation capabilities = 6;
+  // The same as own_limit "look-only": the agent refuses work and files, whatever
+  // scopes the node has.
+  bool readings_only = 7;
+  // The limit that a person set at that computer itself: "look-only" or
+  // "operate". Empty means none, so the node's scopes alone decide. Only a person
+  // there lifts it.
+  string own_limit = 8;
 }
 
 enum CapabilityObservationState {
@@ -61,6 +68,24 @@ message Heartbeat {
   HealthSnapshot health = 3;
   google.protobuf.Timestamp sent_at = 4;
   uint64 rejected_credential_pushes = 5;
+  // The four basics, taken by the agent itself. Absent from older agents.
+  BasicReading reading = 6;
+}
+
+// One moment of the four basics on one machine. A field that could not be
+// read is absent. It is never zero.
+message BasicReading {
+  google.protobuf.Timestamp taken_at = 1;
+  optional double cpu_percent = 2;
+  optional int64 memory_used_bytes = 3;
+  optional int64 gpu_memory_used_bytes = 4;
+  optional int64 disk_used_bytes = 5;
+  // Sizes change rarely, but travel with the reading so each stands alone.
+  double cpu_cores = 6;
+  int64 memory_total_bytes = 7;
+  int64 gpu_memory_total_bytes = 8;
+  int64 disk_total_bytes = 9;
+  string gpu_name = 10;
 }
 
 message RunEvent {

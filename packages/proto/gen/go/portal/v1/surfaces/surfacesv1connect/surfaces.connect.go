@@ -59,6 +59,9 @@ const (
 	// ApplicationCatalogServiceResolveApplicationProcedure is the fully-qualified name of the
 	// ApplicationCatalogService's ResolveApplication RPC.
 	ApplicationCatalogServiceResolveApplicationProcedure = "/vrooli.portal.v1.surfaces.ApplicationCatalogService/ResolveApplication"
+	// ApplicationCatalogServicePlanApplicationProcedure is the fully-qualified name of the
+	// ApplicationCatalogService's PlanApplication RPC.
+	ApplicationCatalogServicePlanApplicationProcedure = "/vrooli.portal.v1.surfaces.ApplicationCatalogService/PlanApplication"
 	// ApplicationPinServiceListPinnedApplicationsProcedure is the fully-qualified name of the
 	// ApplicationPinService's ListPinnedApplications RPC.
 	ApplicationPinServiceListPinnedApplicationsProcedure = "/vrooli.portal.v1.surfaces.ApplicationPinService/ListPinnedApplications"
@@ -228,6 +231,8 @@ func (UnimplementedSurfaceCatalogServiceHandler) Resolve(context.Context, *conne
 type ApplicationCatalogServiceClient interface {
 	ListApplications(context.Context, *connect.Request[surfaces.ListApplicationsRequest]) (*connect.Response[surfaces.ListApplicationsResponse], error)
 	ResolveApplication(context.Context, *connect.Request[surfaces.ResolveApplicationRequest]) (*connect.Response[surfaces.ResolveApplicationResponse], error)
+	// Where a person reads what getting an app would change, and says yes. Changes nothing.
+	PlanApplication(context.Context, *connect.Request[surfaces.PlanApplicationRequest]) (*connect.Response[surfaces.PlanApplicationResponse], error)
 }
 
 // NewApplicationCatalogServiceClient constructs a client for the
@@ -254,6 +259,12 @@ func NewApplicationCatalogServiceClient(httpClient connect.HTTPClient, baseURL s
 			connect.WithSchema(applicationCatalogServiceMethods.ByName("ResolveApplication")),
 			connect.WithClientOptions(opts...),
 		),
+		planApplication: connect.NewClient[surfaces.PlanApplicationRequest, surfaces.PlanApplicationResponse](
+			httpClient,
+			baseURL+ApplicationCatalogServicePlanApplicationProcedure,
+			connect.WithSchema(applicationCatalogServiceMethods.ByName("PlanApplication")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -261,6 +272,7 @@ func NewApplicationCatalogServiceClient(httpClient connect.HTTPClient, baseURL s
 type applicationCatalogServiceClient struct {
 	listApplications   *connect.Client[surfaces.ListApplicationsRequest, surfaces.ListApplicationsResponse]
 	resolveApplication *connect.Client[surfaces.ResolveApplicationRequest, surfaces.ResolveApplicationResponse]
+	planApplication    *connect.Client[surfaces.PlanApplicationRequest, surfaces.PlanApplicationResponse]
 }
 
 // ListApplications calls vrooli.portal.v1.surfaces.ApplicationCatalogService.ListApplications.
@@ -273,11 +285,18 @@ func (c *applicationCatalogServiceClient) ResolveApplication(ctx context.Context
 	return c.resolveApplication.CallUnary(ctx, req)
 }
 
+// PlanApplication calls vrooli.portal.v1.surfaces.ApplicationCatalogService.PlanApplication.
+func (c *applicationCatalogServiceClient) PlanApplication(ctx context.Context, req *connect.Request[surfaces.PlanApplicationRequest]) (*connect.Response[surfaces.PlanApplicationResponse], error) {
+	return c.planApplication.CallUnary(ctx, req)
+}
+
 // ApplicationCatalogServiceHandler is an implementation of the
 // vrooli.portal.v1.surfaces.ApplicationCatalogService service.
 type ApplicationCatalogServiceHandler interface {
 	ListApplications(context.Context, *connect.Request[surfaces.ListApplicationsRequest]) (*connect.Response[surfaces.ListApplicationsResponse], error)
 	ResolveApplication(context.Context, *connect.Request[surfaces.ResolveApplicationRequest]) (*connect.Response[surfaces.ResolveApplicationResponse], error)
+	// Where a person reads what getting an app would change, and says yes. Changes nothing.
+	PlanApplication(context.Context, *connect.Request[surfaces.PlanApplicationRequest]) (*connect.Response[surfaces.PlanApplicationResponse], error)
 }
 
 // NewApplicationCatalogServiceHandler builds an HTTP handler from the service implementation. It
@@ -299,12 +318,20 @@ func NewApplicationCatalogServiceHandler(svc ApplicationCatalogServiceHandler, o
 		connect.WithSchema(applicationCatalogServiceMethods.ByName("ResolveApplication")),
 		connect.WithHandlerOptions(opts...),
 	)
+	applicationCatalogServicePlanApplicationHandler := connect.NewUnaryHandler(
+		ApplicationCatalogServicePlanApplicationProcedure,
+		svc.PlanApplication,
+		connect.WithSchema(applicationCatalogServiceMethods.ByName("PlanApplication")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.portal.v1.surfaces.ApplicationCatalogService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ApplicationCatalogServiceListApplicationsProcedure:
 			applicationCatalogServiceListApplicationsHandler.ServeHTTP(w, r)
 		case ApplicationCatalogServiceResolveApplicationProcedure:
 			applicationCatalogServiceResolveApplicationHandler.ServeHTTP(w, r)
+		case ApplicationCatalogServicePlanApplicationProcedure:
+			applicationCatalogServicePlanApplicationHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -320,6 +347,10 @@ func (UnimplementedApplicationCatalogServiceHandler) ListApplications(context.Co
 
 func (UnimplementedApplicationCatalogServiceHandler) ResolveApplication(context.Context, *connect.Request[surfaces.ResolveApplicationRequest]) (*connect.Response[surfaces.ResolveApplicationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.portal.v1.surfaces.ApplicationCatalogService.ResolveApplication is not implemented"))
+}
+
+func (UnimplementedApplicationCatalogServiceHandler) PlanApplication(context.Context, *connect.Request[surfaces.PlanApplicationRequest]) (*connect.Response[surfaces.PlanApplicationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.portal.v1.surfaces.ApplicationCatalogService.PlanApplication is not implemented"))
 }
 
 // ApplicationPinServiceClient is a client for the vrooli.portal.v1.surfaces.ApplicationPinService
@@ -425,6 +456,8 @@ func (UnimplementedApplicationPinServiceHandler) SetPinnedApplication(context.Co
 // ApplicationLifecycleServiceClient is a client for the
 // vrooli.portal.v1.surfaces.ApplicationLifecycleService service.
 type ApplicationLifecycleServiceClient interface {
+	// START wakes a sleeping app and needs no more than showing Portal does.
+	// RESTART and STOP need a signed-in, verified person.
 	Act(context.Context, *connect.Request[surfaces.ApplicationLifecycleRequest]) (*connect.Response[surfaces.ApplicationLifecycleResponse], error)
 }
 
@@ -462,6 +495,8 @@ func (c *applicationLifecycleServiceClient) Act(ctx context.Context, req *connec
 // ApplicationLifecycleServiceHandler is an implementation of the
 // vrooli.portal.v1.surfaces.ApplicationLifecycleService service.
 type ApplicationLifecycleServiceHandler interface {
+	// START wakes a sleeping app and needs no more than showing Portal does.
+	// RESTART and STOP need a signed-in, verified person.
 	Act(context.Context, *connect.Request[surfaces.ApplicationLifecycleRequest]) (*connect.Response[surfaces.ApplicationLifecycleResponse], error)
 }
 

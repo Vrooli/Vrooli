@@ -98,6 +98,9 @@ func validateManifestContract(manifest ResourceManifest) error {
 			return fmt.Errorf("ports must be non-negative")
 		}
 	}
+	if err := validateEngineWords(manifest); err != nil {
+		return err
+	}
 	if err := validateActivityNetwork(manifest); err != nil {
 		return err
 	}

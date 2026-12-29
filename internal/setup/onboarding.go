@@ -14,7 +14,6 @@ import (
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	"github.com/vrooli/platform-go"
-	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/onboardinghandoff"
 	"github.com/vrooli/vrooli/internal/projectstate"
@@ -271,30 +270,6 @@ func (s *setupService) resolveOnboardingURL(ctx context.Context, executable stri
 		case <-timer.C:
 		}
 	}
-}
-
-func markComplete(home, root string) error {
-	locator, err := projectstate.NewLocator(home, root)
-	if err != nil {
-		return err
-	}
-	if _, err := config.EnsureOwnedDir(locator.SetupStateDir()); err != nil {
-		return err
-	}
-
-	payload := map[string]any{
-		"setup_version": "2.0.0",
-		"completed_at":  time.Now().Format(time.RFC3339),
-		"phase":         "bootstrap_complete",
-		"project_key":   locator.ProjectKey(),
-		"root":          locator.Root(),
-	}
-	data, err := json.MarshalIndent(payload, "", "  ")
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
-	return config.WriteOwnedFile(locator.BootstrapCompletePath(), data, tuning.PermFile)
 }
 
 // runSetupStatus runs an inspection-only pass and prints the grouped overview.

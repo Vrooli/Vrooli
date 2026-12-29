@@ -2,6 +2,10 @@
   "$schema": "../../../../.vrooli/schemas/safeguard.schema.json",
   "name": "autoheal_recovery_privileges",
   "description": "Verify the fixed host-service recovery capability installed by the project setup privilege broker; no runtime sudoers grant is created.",
+  "plain": {
+    "name": "Self-repair has permission",
+    "line": "Checks that broken services can be repaired without asking you."
+  },
   "handler": "autoheal_recovery_privileges",
   "risk": "medium",
   "privilege": "elevated",

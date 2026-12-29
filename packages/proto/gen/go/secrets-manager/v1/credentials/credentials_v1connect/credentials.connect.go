@@ -42,6 +42,12 @@ const (
 	// CredentialBrokerServiceWaitAccessRequestProcedure is the fully-qualified name of the
 	// CredentialBrokerService's WaitAccessRequest RPC.
 	CredentialBrokerServiceWaitAccessRequestProcedure = "/vrooli.secrets_manager.v1.credentials.CredentialBrokerService/WaitAccessRequest"
+	// CredentialBrokerServiceFinishAccessRequestProcedure is the fully-qualified name of the
+	// CredentialBrokerService's FinishAccessRequest RPC.
+	CredentialBrokerServiceFinishAccessRequestProcedure = "/vrooli.secrets_manager.v1.credentials.CredentialBrokerService/FinishAccessRequest"
+	// CredentialBrokerServiceConsumeAccessRequestProcedure is the fully-qualified name of the
+	// CredentialBrokerService's ConsumeAccessRequest RPC.
+	CredentialBrokerServiceConsumeAccessRequestProcedure = "/vrooli.secrets_manager.v1.credentials.CredentialBrokerService/ConsumeAccessRequest"
 	// CredentialBrokerServiceCreateBrokerSessionProcedure is the fully-qualified name of the
 	// CredentialBrokerService's CreateBrokerSession RPC.
 	CredentialBrokerServiceCreateBrokerSessionProcedure = "/vrooli.secrets_manager.v1.credentials.CredentialBrokerService/CreateBrokerSession"
@@ -56,12 +62,16 @@ const (
 // CredentialBrokerServiceClient is a client for the
 // vrooli.secrets_manager.v1.credentials.CredentialBrokerService service.
 type CredentialBrokerServiceClient interface {
-	// Creates a durable request for a grant-approved operation.
+	// Asks for a job before a grant exists, or within an existing grant.
 	RequestAccess(context.Context, *connect.Request[credentials.RequestAccessRequest]) (*connect.Response[credentials.AccessRequest], error)
 	// Reads the durable status of a request without exposing credential data.
 	GetAccessRequest(context.Context, *connect.Request[credentials.GetAccessRequestRequest]) (*connect.Response[credentials.AccessRequest], error)
 	// Waits for a durable decision or bounded timeout.
 	WaitAccessRequest(context.Context, *connect.Request[credentials.WaitAccessRequestRequest]) (*connect.Response[credentials.WaitAccessRequestResponse], error)
+	// Records a worker report and releases job-scoped access.
+	FinishAccessRequest(context.Context, *connect.Request[credentials.FinishAccessRequestRequest]) (*connect.Response[credentials.AccessRequest], error)
+	// Consumes an exact owner decision once. Records a requester report only.
+	ConsumeAccessRequest(context.Context, *connect.Request[credentials.ConsumeAccessRequestRequest]) (*connect.Response[credentials.AccessRequest], error)
 	// Mints a bounded broker capability for an already-approved use grant.
 	CreateBrokerSession(context.Context, *connect.Request[credentials.CreateBrokerSessionRequest]) (*connect.Response[credentials.BrokerSession], error)
 	// Executes one bounded operation against the session's pinned origin.
@@ -100,6 +110,18 @@ func NewCredentialBrokerServiceClient(httpClient connect.HTTPClient, baseURL str
 			connect.WithSchema(credentialBrokerServiceMethods.ByName("WaitAccessRequest")),
 			connect.WithClientOptions(opts...),
 		),
+		finishAccessRequest: connect.NewClient[credentials.FinishAccessRequestRequest, credentials.AccessRequest](
+			httpClient,
+			baseURL+CredentialBrokerServiceFinishAccessRequestProcedure,
+			connect.WithSchema(credentialBrokerServiceMethods.ByName("FinishAccessRequest")),
+			connect.WithClientOptions(opts...),
+		),
+		consumeAccessRequest: connect.NewClient[credentials.ConsumeAccessRequestRequest, credentials.AccessRequest](
+			httpClient,
+			baseURL+CredentialBrokerServiceConsumeAccessRequestProcedure,
+			connect.WithSchema(credentialBrokerServiceMethods.ByName("ConsumeAccessRequest")),
+			connect.WithClientOptions(opts...),
+		),
 		createBrokerSession: connect.NewClient[credentials.CreateBrokerSessionRequest, credentials.BrokerSession](
 			httpClient,
 			baseURL+CredentialBrokerServiceCreateBrokerSessionProcedure,
@@ -126,6 +148,8 @@ type credentialBrokerServiceClient struct {
 	requestAccess          *connect.Client[credentials.RequestAccessRequest, credentials.AccessRequest]
 	getAccessRequest       *connect.Client[credentials.GetAccessRequestRequest, credentials.AccessRequest]
 	waitAccessRequest      *connect.Client[credentials.WaitAccessRequestRequest, credentials.WaitAccessRequestResponse]
+	finishAccessRequest    *connect.Client[credentials.FinishAccessRequestRequest, credentials.AccessRequest]
+	consumeAccessRequest   *connect.Client[credentials.ConsumeAccessRequestRequest, credentials.AccessRequest]
 	createBrokerSession    *connect.Client[credentials.CreateBrokerSessionRequest, credentials.BrokerSession]
 	executeBrokerOperation *connect.Client[credentials.ExecuteBrokerOperationRequest, credentials.BrokerOperationResult]
 	revokeBrokerSession    *connect.Client[credentials.RevokeBrokerSessionRequest, credentials.RevokeBrokerSessionResponse]
@@ -146,6 +170,18 @@ func (c *credentialBrokerServiceClient) GetAccessRequest(ctx context.Context, re
 // vrooli.secrets_manager.v1.credentials.CredentialBrokerService.WaitAccessRequest.
 func (c *credentialBrokerServiceClient) WaitAccessRequest(ctx context.Context, req *connect.Request[credentials.WaitAccessRequestRequest]) (*connect.Response[credentials.WaitAccessRequestResponse], error) {
 	return c.waitAccessRequest.CallUnary(ctx, req)
+}
+
+// FinishAccessRequest calls
+// vrooli.secrets_manager.v1.credentials.CredentialBrokerService.FinishAccessRequest.
+func (c *credentialBrokerServiceClient) FinishAccessRequest(ctx context.Context, req *connect.Request[credentials.FinishAccessRequestRequest]) (*connect.Response[credentials.AccessRequest], error) {
+	return c.finishAccessRequest.CallUnary(ctx, req)
+}
+
+// ConsumeAccessRequest calls
+// vrooli.secrets_manager.v1.credentials.CredentialBrokerService.ConsumeAccessRequest.
+func (c *credentialBrokerServiceClient) ConsumeAccessRequest(ctx context.Context, req *connect.Request[credentials.ConsumeAccessRequestRequest]) (*connect.Response[credentials.AccessRequest], error) {
+	return c.consumeAccessRequest.CallUnary(ctx, req)
 }
 
 // CreateBrokerSession calls
@@ -169,12 +205,16 @@ func (c *credentialBrokerServiceClient) RevokeBrokerSession(ctx context.Context,
 // CredentialBrokerServiceHandler is an implementation of the
 // vrooli.secrets_manager.v1.credentials.CredentialBrokerService service.
 type CredentialBrokerServiceHandler interface {
-	// Creates a durable request for a grant-approved operation.
+	// Asks for a job before a grant exists, or within an existing grant.
 	RequestAccess(context.Context, *connect.Request[credentials.RequestAccessRequest]) (*connect.Response[credentials.AccessRequest], error)
 	// Reads the durable status of a request without exposing credential data.
 	GetAccessRequest(context.Context, *connect.Request[credentials.GetAccessRequestRequest]) (*connect.Response[credentials.AccessRequest], error)
 	// Waits for a durable decision or bounded timeout.
 	WaitAccessRequest(context.Context, *connect.Request[credentials.WaitAccessRequestRequest]) (*connect.Response[credentials.WaitAccessRequestResponse], error)
+	// Records a worker report and releases job-scoped access.
+	FinishAccessRequest(context.Context, *connect.Request[credentials.FinishAccessRequestRequest]) (*connect.Response[credentials.AccessRequest], error)
+	// Consumes an exact owner decision once. Records a requester report only.
+	ConsumeAccessRequest(context.Context, *connect.Request[credentials.ConsumeAccessRequestRequest]) (*connect.Response[credentials.AccessRequest], error)
 	// Mints a bounded broker capability for an already-approved use grant.
 	CreateBrokerSession(context.Context, *connect.Request[credentials.CreateBrokerSessionRequest]) (*connect.Response[credentials.BrokerSession], error)
 	// Executes one bounded operation against the session's pinned origin.
@@ -208,6 +248,18 @@ func NewCredentialBrokerServiceHandler(svc CredentialBrokerServiceHandler, opts 
 		connect.WithSchema(credentialBrokerServiceMethods.ByName("WaitAccessRequest")),
 		connect.WithHandlerOptions(opts...),
 	)
+	credentialBrokerServiceFinishAccessRequestHandler := connect.NewUnaryHandler(
+		CredentialBrokerServiceFinishAccessRequestProcedure,
+		svc.FinishAccessRequest,
+		connect.WithSchema(credentialBrokerServiceMethods.ByName("FinishAccessRequest")),
+		connect.WithHandlerOptions(opts...),
+	)
+	credentialBrokerServiceConsumeAccessRequestHandler := connect.NewUnaryHandler(
+		CredentialBrokerServiceConsumeAccessRequestProcedure,
+		svc.ConsumeAccessRequest,
+		connect.WithSchema(credentialBrokerServiceMethods.ByName("ConsumeAccessRequest")),
+		connect.WithHandlerOptions(opts...),
+	)
 	credentialBrokerServiceCreateBrokerSessionHandler := connect.NewUnaryHandler(
 		CredentialBrokerServiceCreateBrokerSessionProcedure,
 		svc.CreateBrokerSession,
@@ -234,6 +286,10 @@ func NewCredentialBrokerServiceHandler(svc CredentialBrokerServiceHandler, opts 
 			credentialBrokerServiceGetAccessRequestHandler.ServeHTTP(w, r)
 		case CredentialBrokerServiceWaitAccessRequestProcedure:
 			credentialBrokerServiceWaitAccessRequestHandler.ServeHTTP(w, r)
+		case CredentialBrokerServiceFinishAccessRequestProcedure:
+			credentialBrokerServiceFinishAccessRequestHandler.ServeHTTP(w, r)
+		case CredentialBrokerServiceConsumeAccessRequestProcedure:
+			credentialBrokerServiceConsumeAccessRequestHandler.ServeHTTP(w, r)
 		case CredentialBrokerServiceCreateBrokerSessionProcedure:
 			credentialBrokerServiceCreateBrokerSessionHandler.ServeHTTP(w, r)
 		case CredentialBrokerServiceExecuteBrokerOperationProcedure:
@@ -259,6 +315,14 @@ func (UnimplementedCredentialBrokerServiceHandler) GetAccessRequest(context.Cont
 
 func (UnimplementedCredentialBrokerServiceHandler) WaitAccessRequest(context.Context, *connect.Request[credentials.WaitAccessRequestRequest]) (*connect.Response[credentials.WaitAccessRequestResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.secrets_manager.v1.credentials.CredentialBrokerService.WaitAccessRequest is not implemented"))
+}
+
+func (UnimplementedCredentialBrokerServiceHandler) FinishAccessRequest(context.Context, *connect.Request[credentials.FinishAccessRequestRequest]) (*connect.Response[credentials.AccessRequest], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.secrets_manager.v1.credentials.CredentialBrokerService.FinishAccessRequest is not implemented"))
+}
+
+func (UnimplementedCredentialBrokerServiceHandler) ConsumeAccessRequest(context.Context, *connect.Request[credentials.ConsumeAccessRequestRequest]) (*connect.Response[credentials.AccessRequest], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.secrets_manager.v1.credentials.CredentialBrokerService.ConsumeAccessRequest is not implemented"))
 }
 
 func (UnimplementedCredentialBrokerServiceHandler) CreateBrokerSession(context.Context, *connect.Request[credentials.CreateBrokerSessionRequest]) (*connect.Response[credentials.BrokerSession], error) {

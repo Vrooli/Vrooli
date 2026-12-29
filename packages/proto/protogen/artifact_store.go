@@ -187,29 +187,12 @@ func BuildArtifactMetadata(root, sourceDigest, generatorDigest string, inputFile
 		return ArtifactMetadata{}, fmt.Errorf("generated root is not a directory")
 	}
 	var outputs []ArtifactOutput
-	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		if !entry.Type().IsRegular() {
-			return fmt.Errorf("unsupported generated entry %s", path)
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
+	err = walkArtifactFiles(context.Background(), root, func(path, rel string, size int64) error {
 		digest, err := artifactFileDigest(path)
 		if err != nil {
 			return err
 		}
-		fileInfo, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		outputs = append(outputs, ArtifactOutput{Path: filepath.ToSlash(rel), Digest: digest, Size: fileInfo.Size()})
+		outputs = append(outputs, ArtifactOutput{Path: rel, Digest: digest, Size: size})
 		return nil
 	})
 	if err != nil {
@@ -407,7 +390,7 @@ func (s *Store) Publish(ctx context.Context, candidate Candidate) (ArtifactMetad
 	if strings.TrimSpace(metadata.ValidationRef) != "" && candidate.ValidationReceipt == nil {
 		return ArtifactMetadata{}, fmt.Errorf("%w: validation receipt %q is required", ErrArtifactIncomplete, metadata.ValidationRef)
 	}
-	if err := validateSourceRoot(candidate.SourceRoot, metadata); err != nil {
+	if err := validateSourceRoot(ctx, candidate.SourceRoot, metadata, nil); err != nil {
 		return ArtifactMetadata{}, err
 	}
 
@@ -707,6 +690,24 @@ func (s *Store) MaterializeCompatibilityView(ctx context.Context, snapshot *Snap
 	if err := recoverCompatibilityView(target); err != nil {
 		return err
 	}
+	stamp, err := json.MarshalIndent(map[string]any{
+		"schema_version": 1,
+		"artifact_id":    snapshot.Metadata.ArtifactID,
+		"source_digest":  snapshot.Metadata.SourceDigest,
+	}, "", "  ")
+	if err != nil {
+		return err
+	}
+	stamp = append(stamp, '\n')
+	// A stamp alone cannot detect edits in the checkout. Reuse a view
+	// only if its complete file set, including the stamp, matches.
+	if info, err := os.Lstat(target); err == nil && info.IsDir() && info.Mode().Perm()&0755 == 0755 &&
+		validateSourceRoot(ctx, target, snapshot.Metadata, stamp) == nil {
+		return ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	stageParent := resolveStageParent(StagingRoot(s.Root), parent, parent)
 	logger := s.Logger
 	if logger == nil {
@@ -722,11 +723,7 @@ func (s *Store) MaterializeCompatibilityView(ctx context.Context, snapshot *Snap
 	if err := copyTree(ctx, snapshot.GenRoot(), view); err != nil {
 		return fmt.Errorf("copy selected Proto snapshot: %w", err)
 	}
-	if err := writeJSON(filepath.Join(view, CompatibilityStampName), map[string]any{
-		"schema_version": 1,
-		"artifact_id":    snapshot.Metadata.ArtifactID,
-		"source_digest":  snapshot.Metadata.SourceDigest,
-	}); err != nil {
+	if err := os.WriteFile(filepath.Join(view, CompatibilityStampName), stamp, 0644); err != nil {
 		return fmt.Errorf("write Proto compatibility stamp: %w", err)
 	}
 	// The generated tree is a committed, world-readable compatibility view. If
@@ -1012,32 +1009,70 @@ func validateSelection(record selectionRecord) error {
 	return nil
 }
 
-func validateSourceRoot(root string, metadata ArtifactMetadata) error {
-	if strings.TrimSpace(root) == "" {
-		return fmt.Errorf("candidate source root is empty")
-	}
-	if info, err := os.Stat(root); err != nil || !info.IsDir() {
-		return fmt.Errorf("candidate source root is not a directory: %w", err)
-	}
-	for _, output := range metadata.Outputs {
-		path, err := secureJoin(root, output.Path)
+func walkArtifactFiles(ctx context.Context, root string, visit func(path, rel string, size int64) error) error {
+	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		info, err := os.Stat(path)
-		if err != nil || !info.Mode().IsRegular() {
-			return fmt.Errorf("%w: missing output %s", ErrArtifactIncomplete, output.Path)
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		if info.Size() != output.Size {
-			return fmt.Errorf("%w: size mismatch for %s", ErrArtifactDigestMismatch, output.Path)
+		if entry.IsDir() {
+			return nil
+		}
+		if !entry.Type().IsRegular() || path == root {
+			return fmt.Errorf("%w: unsupported generated entry %s", ErrArtifactIncomplete, path)
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		return visit(path, filepath.ToSlash(rel), info.Size())
+	})
+}
+
+// Walk the actual tree. Checking only declared paths would let a stale source
+// file enter the compiler's inputs without being bound to the artifact.
+func validateSourceRoot(ctx context.Context, root string, metadata ArtifactMetadata, stamp []byte) error {
+	if strings.TrimSpace(root) == "" {
+		return fmt.Errorf("candidate source root is empty")
+	}
+	want := make(map[string]ArtifactOutput, len(metadata.Outputs)+1)
+	for _, out := range metadata.Outputs {
+		want[out.Path] = out
+	}
+	if stamp != nil {
+		want[CompatibilityStampName] = ArtifactOutput{
+			Path: CompatibilityStampName, Size: int64(len(stamp)), Digest: fmt.Sprintf("sha256:%x", sha256.Sum256(stamp)),
+		}
+	}
+	err := walkArtifactFiles(ctx, root, func(path, rel string, size int64) error {
+		output, ok := want[rel]
+		if !ok {
+			return fmt.Errorf("%w: unrecorded output %s", ErrArtifactIncomplete, rel)
+		}
+		if size != output.Size {
+			return fmt.Errorf("%w: size mismatch for %s", ErrArtifactDigestMismatch, rel)
 		}
 		digest, err := artifactFileDigest(path)
 		if err != nil {
 			return err
 		}
 		if digest != output.Digest {
-			return fmt.Errorf("%w: %s", ErrArtifactDigestMismatch, output.Path)
+			return fmt.Errorf("%w: %s", ErrArtifactDigestMismatch, rel)
 		}
+		delete(want, rel)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for missing := range want {
+		return fmt.Errorf("%w: missing output %s", ErrArtifactIncomplete, missing)
 	}
 	return nil
 }
@@ -1046,7 +1081,7 @@ func validateSnapshot(root string, metadata ArtifactMetadata) error {
 	if err := validateMetadata(metadata); err != nil {
 		return fmt.Errorf("%w: %v", ErrArtifactIncomplete, err)
 	}
-	return validateSourceRoot(filepath.Join(root, "gen"), metadata)
+	return validateSourceRoot(context.Background(), filepath.Join(root, "gen"), metadata, nil)
 }
 
 func (s *Store) readSelection(path string) (selectionRecord, error) {

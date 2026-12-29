@@ -1,6 +1,7 @@
 package resources
 
 import (
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	"strings"
 	"testing"
 )
@@ -31,7 +32,7 @@ func TestWhisperLaunchDataBindsOwnershipAssertionToOneGeneration(t *testing.T) {
 	}
 	legacy := first
 	legacy.SelectedData = nil
-	expectedLegacy := managedServiceTokenHash(strings.Join([]string{
+	expectedLegacy := resourceenv.ManagedServiceTokenHash(strings.Join([]string{
 		legacy.InstanceID, legacy.ArtifactSHA256, endpoint, control, legacy.OwnershipTokenHash,
 	}, "\x00"))
 	if !matchesManagedSelectedData(legacy, OwnershipAttestation{}) ||

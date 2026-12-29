@@ -1738,7 +1738,16 @@ type AwaitHandle struct {
 	// deadline is supplied).
 	Deadline *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=deadline,proto3,oneof" json:"deadline,omitempty"`
 	// When the run was parked (for observability / ETA display).
-	RegisteredAt  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=registered_at,json=registeredAt,proto3" json:"registered_at,omitempty"`
+	RegisteredAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=registered_at,json=registeredAt,proto3" json:"registered_at,omitempty"`
+	// Observed registration for this exact park at read time. Absent when
+	// the serving process cannot attest to watcher ownership.
+	WatcherActive *bool `protobuf:"varint,5,opt,name=watcher_active,json=watcherActive,proto3,oneof" json:"watcher_active,omitempty"`
+	// A producer result is already saved and awaiting delivery. The result
+	// itself stays private to the wake owner.
+	DeliveryPending bool `protobuf:"varint,6,opt,name=delivery_pending,json=deliveryPending,proto3" json:"delivery_pending,omitempty"`
+	// Only meaningful for a pending delivery. The wait expired without
+	// establishing that the producer had completed.
+	WaitTimedOut  bool `protobuf:"varint,7,opt,name=wait_timed_out,json=waitTimedOut,proto3" json:"wait_timed_out,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1799,6 +1808,27 @@ func (x *AwaitHandle) GetRegisteredAt() *timestamppb.Timestamp {
 		return x.RegisteredAt
 	}
 	return nil
+}
+
+func (x *AwaitHandle) GetWatcherActive() bool {
+	if x != nil && x.WatcherActive != nil {
+		return *x.WatcherActive
+	}
+	return false
+}
+
+func (x *AwaitHandle) GetDeliveryPending() bool {
+	if x != nil {
+		return x.DeliveryPending
+	}
+	return false
+}
+
+func (x *AwaitHandle) GetWaitTimedOut() bool {
+	if x != nil {
+		return x.WaitTimedOut
+	}
+	return false
 }
 
 // RunActions captures which operations are currently allowed for a run.
@@ -4372,13 +4402,17 @@ const file_agent_manager_v1_domain_run_proto_rawDesc = "" +
 	"statusCode\x127\n" +
 	"\n" +
 	"projection\x18\v \x01(\v2\x17.google.protobuf.StructR\n" +
-	"projection\"\xc6\x01\n" +
+	"projection\"\xd6\x02\n" +
 	"\vAwaitHandle\x12\x1a\n" +
 	"\bproducer\x18\x01 \x01(\tR\bproducer\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12;\n" +
 	"\bdeadline\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\bdeadline\x88\x01\x01\x12?\n" +
-	"\rregistered_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fregisteredAtB\v\n" +
-	"\t_deadline\"\xdf\x05\n" +
+	"\rregistered_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fregisteredAt\x12*\n" +
+	"\x0ewatcher_active\x18\x05 \x01(\bH\x01R\rwatcherActive\x88\x01\x01\x12)\n" +
+	"\x10delivery_pending\x18\x06 \x01(\bR\x0fdeliveryPending\x12$\n" +
+	"\x0ewait_timed_out\x18\a \x01(\bR\fwaitTimedOutB\v\n" +
+	"\t_deadlineB\x11\n" +
+	"\x0f_watcher_active\"\xdf\x05\n" +
 	"\n" +
 	"RunActions\x12'\n" +
 	"\x0fcan_investigate\x18\x01 \x01(\bR\x0ecanInvestigate\x126\n" +

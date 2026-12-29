@@ -23,6 +23,16 @@ const DemandIdleGrace = 10 * time.Minute
 // never demotes an operator-owned instance, and an explicit start cannot claim
 // success against a generation already being stopped.
 func (s *SQLiteStore) RetainExplicitInstance(ctx context.Context, instanceID string, generation int64) (Instance, error) {
+	return s.setSupervision(ctx, instanceID, generation, SupervisionPolicyManaged)
+}
+
+// AllowSleep is the reverse of RetainExplicitInstance: a running app that was
+// kept up may now sleep, but not before its first quiet spell is over.
+func (s *SQLiteStore) AllowSleep(ctx context.Context, instanceID string, generation int64) (Instance, error) {
+	return s.setSupervision(ctx, instanceID, generation, SupervisionPolicyDemand)
+}
+
+func (s *SQLiteStore) setSupervision(ctx context.Context, instanceID string, generation int64, policy string) (Instance, error) {
 	var out Instance
 	err := s.withRetryableTx(ctx, func(tx *sql.Tx) error {
 		current, err := getInstanceTx(ctx, tx, instanceID)
@@ -32,21 +42,50 @@ func (s *SQLiteStore) RetainExplicitInstance(ctx context.Context, instanceID str
 		if current.Generation != generation {
 			return ErrStaleGeneration
 		}
-		if current.Status != StatusRunning {
+		if policy == SupervisionPolicyManaged && current.Status != StatusRunning {
 			return fmt.Errorf("%w: explicit retention requires a running instance", ErrDemandLeaseConflict)
 		}
-		if current.SupervisionPolicy == SupervisionPolicyDemand {
-			if _, err := tx.ExecContext(ctx, `UPDATE runtime_instances SET supervision_policy = ?, updated_at = ? WHERE instance_id = ? AND generation = ? AND status = ?`, SupervisionPolicyManaged, formatTime(s.now()), instanceID, generation, StatusRunning); err != nil {
-				return err
-			}
-			if err := s.auditDemandInstanceTx(ctx, tx, demandAuditRetainedExplicitly, current); err != nil {
-				return err
-			}
+		if err := s.setSupervisionTx(ctx, tx, current, policy); err != nil {
+			return err
 		}
 		out, err = getInstanceTx(ctx, tx, instanceID)
 		return err
 	})
 	return out, err
+}
+
+// The caller has read this generation inside the same writer transaction.
+func (s *SQLiteStore) setSupervisionTx(ctx context.Context, tx *sql.Tx, current Instance, policy string) error {
+	now := s.now()
+	var operation string
+	switch policy {
+	case SupervisionPolicyManaged:
+		if current.SupervisionPolicy != SupervisionPolicyDemand {
+			return nil // An explicit start leaves manual supervision alone.
+		}
+		operation = demandAuditRetainedExplicitly
+	case SupervisionPolicyManual:
+		operation = demandAuditRestoredManual
+	case SupervisionPolicyDemand:
+		operation = demandAuditMaySleep
+		if _, err := tx.ExecContext(ctx, `INSERT INTO runtime_demand_idle_windows
+(scenario, variant, last_used_at, idle_until) VALUES (?, ?, ?, ?)
+ON CONFLICT(scenario, variant) DO UPDATE SET last_used_at = excluded.last_used_at, idle_until = excluded.idle_until
+WHERE excluded.idle_until > runtime_demand_idle_windows.idle_until`,
+			current.Scenario, current.Variant, formatTime(now), formatTime(now.Add(DemandIdleGrace))); err != nil {
+			return err
+		}
+
+	default:
+		return fmt.Errorf("invalid supervision policy %q", policy)
+	}
+	if current.SupervisionPolicy == policy {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE runtime_instances SET supervision_policy = ?, updated_at = ? WHERE instance_id = ? AND generation = ?`, policy, formatTime(now), current.InstanceID, current.Generation); err != nil {
+		return err
+	}
+	return s.auditDemandInstanceTx(ctx, tx, operation, current)
 }
 
 const demandLeaseSelectSQL = `

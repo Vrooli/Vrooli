@@ -49,6 +49,7 @@ func TestStatusJSONContract(t *testing.T) {
 				Orphans:          []maintenance.SystemProcess{{PID: 42, PPID: 1, Command: "node"}},
 			},
 			Summary: map[string]int{"resources_total": 1},
+			Notice:  "one step is left",
 		},
 	}
 
@@ -89,6 +90,9 @@ func TestStatusJSONContract(t *testing.T) {
 	mnt := status["maintenance"].(map[string]any)
 	if _, ok := mnt["tracked_processes"].(float64); !ok {
 		t.Errorf("tracked_processes must be a JSON number, got %T", mnt["tracked_processes"])
+	}
+	if status["notice"] != "one step is left" {
+		t.Errorf("notice = %v", status["notice"])
 	}
 	summary := status["summary"].(map[string]any)
 	if v, ok := summary["resources_total"].(float64); !ok || v != 1 {

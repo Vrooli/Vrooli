@@ -59,6 +59,14 @@ const (
 	// DeviceServiceInspectSystemInventoryProcedure is the fully-qualified name of the DeviceService's
 	// InspectSystemInventory RPC.
 	DeviceServiceInspectSystemInventoryProcedure = "/vrooli.device_control.v1.devices.DeviceService/InspectSystemInventory"
+	// DeviceServicePlanDeviceProcedure is the fully-qualified name of the DeviceService's PlanDevice
+	// RPC.
+	DeviceServicePlanDeviceProcedure = "/vrooli.device_control.v1.devices.DeviceService/PlanDevice"
+	// DeviceServiceRunDeviceProcedure is the fully-qualified name of the DeviceService's RunDevice RPC.
+	DeviceServiceRunDeviceProcedure = "/vrooli.device_control.v1.devices.DeviceService/RunDevice"
+	// DeviceServiceSurfaceDeviceProcedure is the fully-qualified name of the DeviceService's
+	// SurfaceDevice RPC.
+	DeviceServiceSurfaceDeviceProcedure = "/vrooli.device_control.v1.devices.DeviceService/SurfaceDevice"
 )
 
 // DeviceServiceClient is a client for the vrooli.device_control.v1.devices.DeviceService service.
@@ -79,6 +87,17 @@ type DeviceServiceClient interface {
 	InspectDevice(context.Context, *connect.Request[devices.InspectDeviceRequest]) (*connect.Response[devices.InspectDeviceResponse], error)
 	// Lease-bound bounded system inventory. Returns facts only, never raw command output.
 	InspectSystemInventory(context.Context, *connect.Request[devices.InspectSystemInventoryRequest]) (*connect.Response[devices.InspectSystemInventoryResponse], error)
+	// Resolve one goal to the cheapest deterministic route before inference, or
+	// name the observation it needs. Read-only: no lease, no actuation.
+	PlanDevice(context.Context, *connect.Request[devices.PlanDeviceRequest]) (*connect.Response[devices.DevicePlan], error)
+	// Execute a goal by its cheapest deterministic route in one call. It shares
+	// the plan's route selection and never spends inference; a goal without a
+	// deterministic route is reported, not guessed.
+	RunDevice(context.Context, *connect.Request[devices.RunDeviceRequest]) (*connect.Response[devices.RunDeviceResponse], error)
+	// Read one device's complete operational surface — its executable steps, the
+	// observation modalities it offers, every gap with its fix, and the live
+	// channels it can follow right now. Read-only; it never takes a lease.
+	SurfaceDevice(context.Context, *connect.Request[devices.SurfaceDeviceRequest]) (*connect.Response[devices.SurfaceDeviceResponse], error)
 }
 
 // NewDeviceServiceClient constructs a client for the vrooli.device_control.v1.devices.DeviceService
@@ -146,6 +165,24 @@ func NewDeviceServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(deviceServiceMethods.ByName("InspectSystemInventory")),
 			connect.WithClientOptions(opts...),
 		),
+		planDevice: connect.NewClient[devices.PlanDeviceRequest, devices.DevicePlan](
+			httpClient,
+			baseURL+DeviceServicePlanDeviceProcedure,
+			connect.WithSchema(deviceServiceMethods.ByName("PlanDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		runDevice: connect.NewClient[devices.RunDeviceRequest, devices.RunDeviceResponse](
+			httpClient,
+			baseURL+DeviceServiceRunDeviceProcedure,
+			connect.WithSchema(deviceServiceMethods.ByName("RunDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		surfaceDevice: connect.NewClient[devices.SurfaceDeviceRequest, devices.SurfaceDeviceResponse](
+			httpClient,
+			baseURL+DeviceServiceSurfaceDeviceProcedure,
+			connect.WithSchema(deviceServiceMethods.ByName("SurfaceDevice")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -160,6 +197,9 @@ type deviceServiceClient struct {
 	installApp             *connect.Client[devices.InstallAppRequest, devices.InstallAppResponse]
 	inspectDevice          *connect.Client[devices.InspectDeviceRequest, devices.InspectDeviceResponse]
 	inspectSystemInventory *connect.Client[devices.InspectSystemInventoryRequest, devices.InspectSystemInventoryResponse]
+	planDevice             *connect.Client[devices.PlanDeviceRequest, devices.DevicePlan]
+	runDevice              *connect.Client[devices.RunDeviceRequest, devices.RunDeviceResponse]
+	surfaceDevice          *connect.Client[devices.SurfaceDeviceRequest, devices.SurfaceDeviceResponse]
 }
 
 // ListDevices calls vrooli.device_control.v1.devices.DeviceService.ListDevices.
@@ -208,6 +248,21 @@ func (c *deviceServiceClient) InspectSystemInventory(ctx context.Context, req *c
 	return c.inspectSystemInventory.CallUnary(ctx, req)
 }
 
+// PlanDevice calls vrooli.device_control.v1.devices.DeviceService.PlanDevice.
+func (c *deviceServiceClient) PlanDevice(ctx context.Context, req *connect.Request[devices.PlanDeviceRequest]) (*connect.Response[devices.DevicePlan], error) {
+	return c.planDevice.CallUnary(ctx, req)
+}
+
+// RunDevice calls vrooli.device_control.v1.devices.DeviceService.RunDevice.
+func (c *deviceServiceClient) RunDevice(ctx context.Context, req *connect.Request[devices.RunDeviceRequest]) (*connect.Response[devices.RunDeviceResponse], error) {
+	return c.runDevice.CallUnary(ctx, req)
+}
+
+// SurfaceDevice calls vrooli.device_control.v1.devices.DeviceService.SurfaceDevice.
+func (c *deviceServiceClient) SurfaceDevice(ctx context.Context, req *connect.Request[devices.SurfaceDeviceRequest]) (*connect.Response[devices.SurfaceDeviceResponse], error) {
+	return c.surfaceDevice.CallUnary(ctx, req)
+}
+
 // DeviceServiceHandler is an implementation of the vrooli.device_control.v1.devices.DeviceService
 // service.
 type DeviceServiceHandler interface {
@@ -227,6 +282,17 @@ type DeviceServiceHandler interface {
 	InspectDevice(context.Context, *connect.Request[devices.InspectDeviceRequest]) (*connect.Response[devices.InspectDeviceResponse], error)
 	// Lease-bound bounded system inventory. Returns facts only, never raw command output.
 	InspectSystemInventory(context.Context, *connect.Request[devices.InspectSystemInventoryRequest]) (*connect.Response[devices.InspectSystemInventoryResponse], error)
+	// Resolve one goal to the cheapest deterministic route before inference, or
+	// name the observation it needs. Read-only: no lease, no actuation.
+	PlanDevice(context.Context, *connect.Request[devices.PlanDeviceRequest]) (*connect.Response[devices.DevicePlan], error)
+	// Execute a goal by its cheapest deterministic route in one call. It shares
+	// the plan's route selection and never spends inference; a goal without a
+	// deterministic route is reported, not guessed.
+	RunDevice(context.Context, *connect.Request[devices.RunDeviceRequest]) (*connect.Response[devices.RunDeviceResponse], error)
+	// Read one device's complete operational surface — its executable steps, the
+	// observation modalities it offers, every gap with its fix, and the live
+	// channels it can follow right now. Read-only; it never takes a lease.
+	SurfaceDevice(context.Context, *connect.Request[devices.SurfaceDeviceRequest]) (*connect.Response[devices.SurfaceDeviceResponse], error)
 }
 
 // NewDeviceServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -290,6 +356,24 @@ func NewDeviceServiceHandler(svc DeviceServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(deviceServiceMethods.ByName("InspectSystemInventory")),
 		connect.WithHandlerOptions(opts...),
 	)
+	deviceServicePlanDeviceHandler := connect.NewUnaryHandler(
+		DeviceServicePlanDeviceProcedure,
+		svc.PlanDevice,
+		connect.WithSchema(deviceServiceMethods.ByName("PlanDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	deviceServiceRunDeviceHandler := connect.NewUnaryHandler(
+		DeviceServiceRunDeviceProcedure,
+		svc.RunDevice,
+		connect.WithSchema(deviceServiceMethods.ByName("RunDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	deviceServiceSurfaceDeviceHandler := connect.NewUnaryHandler(
+		DeviceServiceSurfaceDeviceProcedure,
+		svc.SurfaceDevice,
+		connect.WithSchema(deviceServiceMethods.ByName("SurfaceDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.device_control.v1.devices.DeviceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DeviceServiceListDevicesProcedure:
@@ -310,6 +394,12 @@ func NewDeviceServiceHandler(svc DeviceServiceHandler, opts ...connect.HandlerOp
 			deviceServiceInspectDeviceHandler.ServeHTTP(w, r)
 		case DeviceServiceInspectSystemInventoryProcedure:
 			deviceServiceInspectSystemInventoryHandler.ServeHTTP(w, r)
+		case DeviceServicePlanDeviceProcedure:
+			deviceServicePlanDeviceHandler.ServeHTTP(w, r)
+		case DeviceServiceRunDeviceProcedure:
+			deviceServiceRunDeviceHandler.ServeHTTP(w, r)
+		case DeviceServiceSurfaceDeviceProcedure:
+			deviceServiceSurfaceDeviceHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -353,4 +443,16 @@ func (UnimplementedDeviceServiceHandler) InspectDevice(context.Context, *connect
 
 func (UnimplementedDeviceServiceHandler) InspectSystemInventory(context.Context, *connect.Request[devices.InspectSystemInventoryRequest]) (*connect.Response[devices.InspectSystemInventoryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory is not implemented"))
+}
+
+func (UnimplementedDeviceServiceHandler) PlanDevice(context.Context, *connect.Request[devices.PlanDeviceRequest]) (*connect.Response[devices.DevicePlan], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.devices.DeviceService.PlanDevice is not implemented"))
+}
+
+func (UnimplementedDeviceServiceHandler) RunDevice(context.Context, *connect.Request[devices.RunDeviceRequest]) (*connect.Response[devices.RunDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.devices.DeviceService.RunDevice is not implemented"))
+}
+
+func (UnimplementedDeviceServiceHandler) SurfaceDevice(context.Context, *connect.Request[devices.SurfaceDeviceRequest]) (*connect.Response[devices.SurfaceDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.devices.DeviceService.SurfaceDevice is not implemented"))
 }

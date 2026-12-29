@@ -3,6 +3,7 @@ package cloudtarget
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -189,14 +190,18 @@ func (a ScenarioRestartActivator) Activate(ctx context.Context, activation Activ
 		// behind; ask the lifecycle owner to reconcile those reservations before
 		// allocating ports so retries do not exhaust an otherwise idle host.
 		out, err := a.run(ctx, env, executable, "scenario", "start", scenario, "--path", scenarioDir, "--clean-stale", "--json")
-		if err != nil {
-			return fmt.Errorf("start %s from %s: %v: %s", scenario, scenarioDir, err, strings.TrimSpace(string(out)))
-		}
-		if err := activation.verifyStart(scenario, out); err != nil {
-			return err
+		// A degraded but successful start exits 2 with a valid receipt. Accept
+		// that outcome; a genuine failure still fails receipt verification.
+		if verifyErr := activation.verifyStart(scenario, out); verifyErr != nil {
+			if err != nil {
+				return fmt.Errorf("start %s from %s: %v: %s", scenario, scenarioDir, err, strings.TrimSpace(string(out)))
+			}
+			return verifyErr
 		}
 		if out, err := a.run(ctx, env, executable, "scenario", "wait", scenario, "--json"); err != nil {
-			return fmt.Errorf("wait for %s activation: %v: %s", scenario, err, strings.TrimSpace(string(out)))
+			if !receiptReportsSuccess(out) {
+				return fmt.Errorf("wait for %s activation: %v: %s", scenario, err, strings.TrimSpace(string(out)))
+			}
 		}
 	}
 	return nil
@@ -205,9 +210,34 @@ func (a ScenarioRestartActivator) Activate(ctx context.Context, activation Activ
 // An ordinary start can successfully reuse another release. Readiness alone
 // would then promote a candidate which never ran. Only an explicit resume of
 // the already-active digest can reuse an instance, with current identity.
+// receiptJSON isolates the JSON payload of a lifecycle command that may write
+// operator guidance to stdout before its JSON receipt (for example credential
+// provisioning instructions). The CLI emits the receipt last.
+func receiptJSON(data []byte) []byte {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) > 0 && trimmed[0] == '{' {
+		return trimmed
+	}
+	index := bytes.IndexByte(data, '{')
+	if index < 0 {
+		return trimmed
+	}
+	return bytes.TrimSpace(data[index:])
+}
+
+func receiptReportsSuccess(data []byte) bool {
+	var payload struct {
+		Success bool `json:"success"`
+	}
+	if err := json.Unmarshal(receiptJSON(data), &payload); err != nil {
+		return false
+	}
+	return payload.Success
+}
+
 func (a Activation) verifyStart(scenario string, data []byte) error {
 	var response cliv1.ScenarioLifecycleResponse
-	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(data, &response); err != nil {
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(receiptJSON(data), &response); err != nil {
 		return fmt.Errorf("decode start receipt for %s: %w", scenario, err)
 	}
 	if !response.Success || len(response.Scenarios) != 1 || response.Scenarios[0].GetName() != scenario {

@@ -174,6 +174,15 @@ func Connect(ctx context.Context, cfg Config) (*sql.DB, error) {
 		}
 	}
 
+	// A Postgres pool shares the server with the other apps: see serverBudget.
+	var share *poolShare
+	if cfg.Driver == DriverPostgres && cfg.Opener == nil {
+		var err error
+		if share, err = shareServer(ctx, cfg); err != nil {
+			return nil, fmt.Errorf("database connection failed: %w", err)
+		}
+	}
+
 	var db *sql.DB
 	err := retry.Do(ctx, retryCfg, func(attempt int) error {
 		var openErr error
@@ -191,6 +200,7 @@ func Connect(ctx context.Context, cfg Config) (*sql.DB, error) {
 		return nil
 	})
 	if err != nil {
+		share.giveBack(0)
 		return nil, fmt.Errorf("database connection failed: %w", err)
 	}
 
@@ -198,6 +208,7 @@ func Connect(ctx context.Context, cfg Config) (*sql.DB, error) {
 	db.SetMaxOpenConns(cfg.MaxOpenConns)
 	db.SetMaxIdleConns(cfg.MaxIdleConns)
 	db.SetConnMaxLifetime(cfg.ConnMaxLifetime)
+	share.govern(ctx, db)
 
 	if cfg.Logger != nil {
 		cfg.Logger("database connected (pool: %d open, %d idle, %v lifetime)",

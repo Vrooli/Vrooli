@@ -31,7 +31,6 @@ func TestRunDevelopRunsSetupWhenNeededAndStartsNativeServices(t *testing.T) {
 	projectScenario := writeProjectFixture(t, root)
 	testresource.WritePortRegistry(t, root, nil)
 	testkitgo.WriteExecutable(t, filepath.Join(root, ".vrooli", "build", "vrooli-api"), shelltest.BashShebang()+"exit 0\n")
-	t.Setenv("VROOLI_API_PORT", "18096")
 	t.Setenv("VROOLI_API_PORT", "18095")
 
 	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
@@ -47,7 +46,7 @@ func TestRunDevelopRunsSetupWhenNeededAndStartsNativeServices(t *testing.T) {
 	}
 
 	setupCalls := 0
-	svc.deps.markComplete = func(gotHome, gotRoot string) error {
+	svc.deps.markComplete = func(gotHome, gotRoot, environment string) error {
 		setupCalls++
 		return writeSetupCompleteMarker(t, gotHome, gotRoot)
 	}
@@ -135,7 +134,7 @@ func TestRunDevelopSkipsSetupWhenMarkerExists(t *testing.T) {
 	}
 
 	setupCalls := 0
-	svc.deps.markComplete = func(string, string) error {
+	svc.deps.markComplete = func(string, string, string) error {
 		setupCalls++
 		return nil
 	}
@@ -198,11 +197,11 @@ func TestRunDevelopRestartAPIOnlyRestartsManagedAPIOwner(t *testing.T) {
 	t.Setenv("VROOLI_API_PORT", "18095")
 	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
-	svc.deps.apiAlreadyHealthy = func(port int) (bool, error) {
+	svc.deps.askAPI = func(port int) apiState {
 		if port != 18095 {
 			t.Fatalf("health probe port = %d, want 18095", port)
 		}
-		return true, nil
+		return apiServes
 	}
 	stopCalls := 0
 	svc.deps.stopProjectAPI = func(port int) []int {
@@ -264,7 +263,7 @@ func TestRunDevelopAPIStartupStillUnhealthyReturnsBoundedFailure(t *testing.T) {
 	}
 	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
-	svc.deps.apiAlreadyHealthy = func(int) (bool, error) { return true, nil }
+	svc.deps.askAPI = func(int) apiState { return apiServes }
 	stopCalls, startCalls := 0, 0
 	svc.deps.stopProjectAPI = func(int) []int { stopCalls++; return []int{34567} }
 	svc.deps.startProjectAPI = func(string, apiLaunchSpec, io.Writer, io.Writer) error { startCalls++; return nil }
@@ -306,7 +305,7 @@ func TestRunDevelopAPIOnlyRestartFailsClosedForUnownedHealthyListener(t *testing
 	t.Setenv("VROOLI_API_PORT", "18095")
 	svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
 	svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
-	svc.deps.apiAlreadyHealthy = func(int) (bool, error) { return true, nil }
+	svc.deps.askAPI = func(int) apiState { return apiServes }
 	svc.deps.stopProjectAPI = func(int) []int { return nil }
 	startCalls := 0
 	svc.deps.startProjectAPI = func(string, apiLaunchSpec, io.Writer, io.Writer) error { startCalls++; return nil }
@@ -316,6 +315,32 @@ func TestRunDevelopAPIOnlyRestartFailsClosedForUnownedHealthyListener(t *testing
 	}
 	if startCalls != 0 {
 		t.Fatalf("API start calls = %d, want 0 when the healthy listener is not owned", startCalls)
+	}
+}
+
+func TestDevelopDryRunChangesNothing(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		svc := stubSetupDeps(t)
+		root, home := t.TempDir(), t.TempDir()
+		projectScenario := writeProjectFixture(t, root)
+		testresource.WritePortRegistry(t, root, nil)
+		writeAPIProgram(t, root)
+		if err := writeSetupCompleteMarker(t, home, root); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("VROOLI_API_PORT", "18095")
+		svc.deps.currentHost = func() hostreqkit.Host { return hostreqkit.Host{SupportsSetup: true, SupportsDevelop: true} }
+		svc.deps.loadProject = func(string) (scenario.Scenario, error) { return projectScenario, nil }
+		svc.deps.stopProjectAPI = func(int) []int { t.Error("it stopped the API"); return nil }
+		svc.deps.startProjectAPI = func(string, apiLaunchSpec, io.Writer, io.Writer) error { t.Error("it started the API"); return nil }
+		svc.deps.startOrchestrator = func(string, string, io.Writer, io.Writer) error { t.Error("it started apps"); return nil }
+		var stdout strings.Builder
+		if err := svc.RunDevelopWithOptions(root, home, Options{DryRun: true, RestartAPI: restart}, &stdout, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(stdout.String(), "[dry-run]") || !strings.Contains(stdout.String(), "18095") {
+			t.Errorf("restart %v: it said %q", restart, stdout.String())
+		}
 	}
 }
 
@@ -377,5 +402,26 @@ func TestLoadDotEnvParsesCommonForms(t *testing.T) {
 	}
 	if values["FOO"] != "bar" || values["BAZ"] != "two" {
 		t.Fatalf("values = %#v", values)
+	}
+}
+
+func TestProjectAPIPortSelection(t *testing.T) {
+	const key = "VROOLI_API_PORT"
+	for _, tc := range []struct {
+		file, env, manifest string
+		want                int
+	}{
+		{" 65535 ", "123", "456", 65535},
+		{"", "123", "456", 123},
+		{"", "", "456", 456},
+		{"65536", "123", "456", 0},
+		{"", "0", "456", 0},
+		{"", "", "invalid", 0},
+	} {
+		t.Setenv(key, tc.env)
+		got, err := resolveAPIPort(map[string]string{key: tc.file}, map[string]string{key: tc.manifest})
+		if got != tc.want || (err != nil) != (tc.want == 0) {
+			t.Errorf("selection %+v gave %d, %v", tc, got, err)
+		}
 	}
 }

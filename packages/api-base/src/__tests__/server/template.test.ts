@@ -1035,10 +1035,12 @@ describe('startScenarioServer', () => {
     try {
       const app = startScenarioServer(options)
       server = listen.mock.instances[0]
-      expect(listen).toHaveBeenCalledWith(Number(options.uiPort), '0.0.0.0', expect.any(Function))
+      const host = options.listenHost ?? '0.0.0.0'
+      expect(listen).toHaveBeenCalledWith(Number(options.uiPort), host, expect.any(Function))
       if (!server.listening) {
         await once(server, 'listening')
       }
+      expect(server.address()).toMatchObject({ address: host })
 
       expect(typeof app.use).toBe('function')
       expect((await makeRequest(server, '/config')).status).toBe(200)
@@ -1064,6 +1066,10 @@ describe('startScenarioServer', () => {
 
   it('creates a listening scenario server', async () => {
     await startOnEphemeralPort({ uiPort: 33009, apiPort: 8080, distDir: './dist' })
+  })
+
+  it('can listen on loopback only', async () => {
+    await startOnEphemeralPort({ uiPort: 33010, apiPort: 8080, listenHost: '127.0.0.1' })
   })
 
   it('accepts all ServerTemplateOptions', async () => {

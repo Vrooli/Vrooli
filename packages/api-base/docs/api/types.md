@@ -506,6 +506,7 @@ interface ServerTemplateOptions {
   publicPaths?: ReadonlyArray<string | RegExp>
   verbose?: boolean
   configBuilder?: (env: Record<string, string | undefined>) => ScenarioConfig
+  setupBeforeProxy?: (app: any) => void
   setupRoutes?: (app: any) => void
   proxyMetadata?: ProxyInfo
   scenarioConfig?: ScenarioConfig
@@ -536,7 +537,8 @@ interface ServerTemplateOptions {
 | `publicPaths` | `ReadonlyArray<string \| RegExp>` | `[]` | Paths any origin may read (GET/HEAD) without credentials |
 | `verbose` | `boolean` | `false` | Enable verbose logging |
 | `configBuilder` | `function` | - | Custom config builder |
-| `setupRoutes` | `function` | - | Custom route setup function |
+| `setupBeforeProxy` | `function` | - | Install ingress checks and raw relays before the built-in proxies and body parser |
+| `setupRoutes` | `function` | - | Install UI routes after the body parser |
 | `proxyMetadata` | [`ProxyInfo`](#proxyinfo) | - | Metadata to inject into HTML |
 | `scenarioConfig` | [`ScenarioConfig`](#scenarioconfig) | - | Config to inject into HTML |
 | `wsPathPrefix` | `string` | - | Mount path that should be proxied for WebSockets |
@@ -631,7 +633,7 @@ interface ScenarioProxyHostOptions {
 | `loopbackHosts` | `string[]` | `['127.0.0.1', 'localhost', '::1']` | Hosts for metadata injection |
 | `cacheTtlMs` | `number` | `300000` | Metadata cache TTL in ms |
 | `upstreamHost` | `string` | `'127.0.0.1'` | Host running scenarios |
-| `timeoutMs` | `number` | `30000` | Upstream request timeout in ms |
+| `timeoutMs` | `number` | `15000` | Upstream request timeout in ms |
 | `verbose` | `boolean` | `false` | Enable logging |
 | `patchFetch` | `boolean` | `false` | Patch fetch/XHR/WebSocket in injected scripts |
 | `childBaseTagAttribute` | `string` | `'data-proxy-host'` | Data attribute on injected `<base>` tag |

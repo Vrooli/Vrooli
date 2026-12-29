@@ -69,7 +69,7 @@ func (s *Service) Inventory() ([]Detail, error) {
 }
 
 func (s *Service) InventoryReport() (InventoryReport, error) {
-	discoveryReport, err := scenario.DiscoverReport(s.Root, scenario.SandboxEnvFromEnv())
+	discoveryReport, err := scenario.DiscoverReportFrom(s.Root, s.Home, scenario.SandboxEnvFromEnv())
 	if err != nil {
 		return InventoryReport{}, err
 	}
@@ -121,7 +121,7 @@ func (s *Service) LookupContext(ctx context.Context, name string) (Detail, bool,
 	if err != nil {
 		return Detail{}, false, err
 	}
-	item, err := scenario.Load(s.Root, key.Scenario, scenario.SandboxEnvFromEnv())
+	item, err := scenario.LoadFrom(s.Root, s.Home, key.Scenario, scenario.SandboxEnvFromEnv())
 	if err != nil {
 		if err == scenario.ErrNotFound {
 			return Detail{}, false, nil
@@ -263,7 +263,7 @@ func (s *Service) runDetailed(name, operation string, opts lifecycle.StartOption
 }
 
 func (s *Service) startResultFromLiveDetail(name string, alreadyRunning bool) (StartResult, error) {
-	item, err := scenario.Load(s.Root, name, scenario.SandboxEnvFromEnv())
+	item, err := scenario.LoadFrom(s.Root, s.Home, name, scenario.SandboxEnvFromEnv())
 	if err != nil {
 		return StartResult{}, err
 	}

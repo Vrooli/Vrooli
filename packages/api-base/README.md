@@ -68,7 +68,7 @@ const app = createScenarioServer({
 app.listen(process.env.UI_PORT)
 ```
 
-> 🔒 **Same-origin by default:** the server refuses cross-origin browser requests (Fetch Metadata plus CORS) before any route or proxy runs, so a page the operator visits cannot read or change scenario data through `localhost` or the tunnel. The scenario's own pages, the tunnel, Web Console, host proxies, CLIs and services need no configuration. Declare exact cross-origin callers with `allowedOrigins` and uncredentialed public resources with `publicPaths`. `corsOrigins` was removed and is refused. See [SECURITY.md](SECURITY.md).
+> 🔒 **Same-origin by default**. The server checks cross-origin browser requests with Fetch Metadata and CORS. An API that trusts local callers must also check the original host. A website can point its own name at a local address and still be same-origin. See [Who is asking](SECURITY.md#who-is-asking). Declare exact cross-origin callers with `allowedOrigins` and public resources with `publicPaths`. The server refuses the former `corsOrigins` option.
 
 > 🔄 **Fast proxying by default:** `createScenarioServer` now reuses HTTP connections between the UI and API, so proxied requests feel as fast as direct calls. Pass `proxyKeepAlive: false` (or provide a custom `proxyAgent`) to opt out when working with servers that don't support keep-alive.
 
@@ -427,6 +427,7 @@ const app = createScenarioServer({
   version: '1.0.0',
   allowedOrigins: [],      // Exact cross-origin callers (default: same-origin only)
   publicPaths: [],         // Paths any origin may read without credentials
+  framedBy: [],            // Scenarios that show this one in a frame (Portal needs no entry)
   verbose: false,
   proxyTimeoutMs: 60000, // Optional: extend API proxy timeout for long-running requests
 
@@ -489,8 +490,8 @@ Creates a proxy middleware for API requests.
 import { createProxyMiddleware } from '@vrooli/api-base/server'
 
 app.use('/api', createProxyMiddleware({
-  targetPort: process.env.API_PORT,
-  targetHost: 'localhost',
+  apiPort: process.env.API_PORT,
+  apiHost: '127.0.0.1',
   timeout: 30000,
   verbose: false
 }))
@@ -502,7 +503,7 @@ Complete proxy stack for host scenarios like **app-monitor** that need to embed
 other scenarios via `/apps/:id/proxy/*`.
 
 ```typescript
-import { createScenarioProxyHost } from '@vrooli/api-base/server'
+import { createScenarioProxyHost, createScenarioServer } from '@vrooli/api-base/server'
 import axios from 'axios'
 
 const proxyHost = createScenarioProxyHost({
@@ -514,7 +515,14 @@ const proxyHost = createScenarioProxyHost({
   },
 })
 
-app.use(proxyHost.router)
+// Let the child receive the original request before the host parses UI JSON.
+const app = createScenarioServer({
+  uiPort: process.env.UI_PORT!,
+  apiPort: process.env.API_PORT!,
+  setupBeforeProxy: app => app.use(proxyHost.router),
+})
+const server = app.listen(Number(process.env.UI_PORT))
+server.on('close', () => proxyHost.destroy())
 
 server.on('upgrade', async (req, socket, head) => {
   if (await proxyHost.handleUpgrade(req, socket, head)) {
@@ -538,7 +546,7 @@ Common options:
 - `appsPathPrefix` (default: `/apps`)
 - `proxyPathSegment` (default: `proxy`)
 - `portsPathSegment` (default: `ports`)
-- `cacheTtlMs` (default: 30000)
+- `cacheTtlMs` (default: 300000)
 - `loopbackHosts` (defaults to standard localhost values)
 - `patchFetch` (default: `false`)
 - `childBaseTagAttribute` (default: `data-proxy-host`)
@@ -947,7 +955,8 @@ pnpm test:coverage     # With coverage report
 
 ## Contributing
 
-See [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) for development roadmap and architecture details.
+The [documentation index](./docs/README.md) links to the API reference,
+concepts and integration guides.
 
 ## License
 

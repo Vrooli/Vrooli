@@ -13,6 +13,7 @@ import (
 
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 type nativeExecSessionFixture struct {
@@ -318,7 +319,7 @@ func TestOpenRGBNativeCapsuleRejectsAmbiguousEnvironmentAndPrivateHomePaths(t *t
 						m.Invocation.Env[i] = managedServiceOwnershipTokenEnv + "="
 					}
 				}
-				m.TokenHash = managedServiceTokenHash("")
+				m.TokenHash = resourceenv.ManagedServiceTokenHash("")
 			}
 			c.MaterialSHA256 = m.digest()
 			if err := m.validate(c); err == nil {

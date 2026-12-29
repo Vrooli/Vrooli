@@ -1,6 +1,8 @@
 package resourcecli
 
 import (
+	"time"
+
 	"encoding/json"
 
 	structpb "google.golang.org/protobuf/types/known/structpb"
@@ -80,7 +82,12 @@ func resourceStatusMessage(item resources.Status) *cliv1.ResourceStatus {
 	if observedMode == "" {
 		observedMode = "not_evaluated"
 	}
+	observedAt := ""
+	if !item.ObservedAt.IsZero() {
+		observedAt = item.ObservedAt.UTC().Format(time.RFC3339)
+	}
 	return &cliv1.ResourceStatus{
+		ObservedAt: observedAt,
 		Resource:   resourceCatalogMessage(item.Resource),
 		Installed:  item.Installed,
 		Running:    item.Running,

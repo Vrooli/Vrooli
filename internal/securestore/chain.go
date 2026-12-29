@@ -10,8 +10,6 @@ import (
 	"sync"
 
 	"github.com/vrooli/platform-go/credentialunlock"
-	repocontract "github.com/vrooli/repo-contract-go"
-	"github.com/vrooli/vrooli/internal/config"
 )
 
 // Default is the credential authority for this host. It is a chain: the native
@@ -35,7 +33,7 @@ import (
 // mind about that. A uniform encoding is what lets a value written under one
 // backend still be read under another.
 func Default() Store {
-	native := nativeDefault()
+	native := nativeStore()
 	if backend := strings.TrimSpace(os.Getenv(BackendOverrideEnv)); backend != "" {
 		return guardValues(overrideStore(backend, native))
 	}
@@ -76,9 +74,7 @@ func overrideStore(backend string, native Store) Store {
 // so the location is declared in one place rather than assembled here. It is a
 // variable so tests can point the whole chain at a temporary file without an
 // environment variable that would also exist in production.
-var credentialStorePath = func() (string, error) {
-	return config.VrooliPath(repocontract.HomeKeySecretsEnc)
-}
+var credentialStorePath = homeStorePath
 
 // passphraseSource supplies the operator passphrase for the encrypted store. It
 // is a variable rather than a parameter because the CLI, the runtime injection
@@ -154,7 +150,7 @@ func SetPassphrase(value string) {
 func defaultEncryptedStore() Store {
 	path, err := credentialStorePath()
 	if err != nil {
-		return Absent(fmt.Sprintf("cannot resolve the credential store path: %v", err))
+		return Absent(fmt.Sprintf("no credential store path: %v", err))
 	}
 	return newEncryptedStore(filepath.Clean(path), defaultKeyProviders()...)
 }
@@ -168,6 +164,7 @@ var defaultKeyProviders = func() []keyProvider {
 	return []keyProvider{
 		newNativeWrapProvider(),
 		newHostBoundProvider(),
+		newLocalKeyProvider(),
 		passphraseProvider{source: passphraseSource},
 	}
 }

@@ -196,7 +196,7 @@ class TopicRef(_message.Message):
     def __init__(self, topic: _Optional[str] = ..., basis: _Optional[str] = ..., source: _Optional[str] = ...) -> None: ...
 
 class CommissionSummary(_message.Message):
-    __slots__ = ("id", "folder", "title", "state", "state_rule", "state_evidence", "stalled", "topics", "topics_evidence", "started", "allowance_end", "last_write", "claim", "session", "launched_by", "ended", "touched_after_end", "never_started", "entry_reading", "historical_settlement", "flags", "halt")
+    __slots__ = ("id", "folder", "title", "state", "state_rule", "state_evidence", "stalled", "topics", "topics_evidence", "started", "allowance_end", "last_write", "claim", "session", "launched_by", "ended", "touched_after_end", "never_started", "entry_reading", "historical_settlement", "flags", "halt", "observed_manager")
     ID_FIELD_NUMBER: _ClassVar[int]
     FOLDER_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
@@ -219,6 +219,7 @@ class CommissionSummary(_message.Message):
     HISTORICAL_SETTLEMENT_FIELD_NUMBER: _ClassVar[int]
     FLAGS_FIELD_NUMBER: _ClassVar[int]
     HALT_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_MANAGER_FIELD_NUMBER: _ClassVar[int]
     id: str
     folder: str
     title: _evidence_pb2.DerivedText
@@ -241,7 +242,16 @@ class CommissionSummary(_message.Message):
     historical_settlement: HistoricalSettlement
     flags: _containers.RepeatedScalarFieldContainer[str]
     halt: TurnHalt
-    def __init__(self, id: _Optional[str] = ..., folder: _Optional[str] = ..., title: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., state: _Optional[_Union[CommissionState, str]] = ..., state_rule: _Optional[str] = ..., state_evidence: _Optional[_Iterable[_Union[_evidence_pb2.Evidence, _Mapping]]] = ..., stalled: _Optional[bool] = ..., topics: _Optional[_Iterable[_Union[TopicRef, _Mapping]]] = ..., topics_evidence: _Optional[_Union[_evidence_pb2.Evidence, _Mapping]] = ..., started: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., allowance_end: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., last_write: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., claim: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., session: _Optional[_Union[SessionMatch, _Mapping]] = ..., launched_by: _Optional[str] = ..., ended: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., touched_after_end: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., never_started: _Optional[_Union[_commission_pb2.NeverStarted, _Mapping]] = ..., entry_reading: _Optional[_Union[_commission_pb2.EntryReading, _Mapping]] = ..., historical_settlement: _Optional[_Union[HistoricalSettlement, _Mapping]] = ..., flags: _Optional[_Iterable[str]] = ..., halt: _Optional[_Union[TurnHalt, _Mapping]] = ...) -> None: ...
+    observed_manager: ObservedManager
+    def __init__(self, id: _Optional[str] = ..., folder: _Optional[str] = ..., title: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., state: _Optional[_Union[CommissionState, str]] = ..., state_rule: _Optional[str] = ..., state_evidence: _Optional[_Iterable[_Union[_evidence_pb2.Evidence, _Mapping]]] = ..., stalled: _Optional[bool] = ..., topics: _Optional[_Iterable[_Union[TopicRef, _Mapping]]] = ..., topics_evidence: _Optional[_Union[_evidence_pb2.Evidence, _Mapping]] = ..., started: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., allowance_end: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., last_write: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., claim: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., session: _Optional[_Union[SessionMatch, _Mapping]] = ..., launched_by: _Optional[str] = ..., ended: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., touched_after_end: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., never_started: _Optional[_Union[_commission_pb2.NeverStarted, _Mapping]] = ..., entry_reading: _Optional[_Union[_commission_pb2.EntryReading, _Mapping]] = ..., historical_settlement: _Optional[_Union[HistoricalSettlement, _Mapping]] = ..., flags: _Optional[_Iterable[str]] = ..., halt: _Optional[_Union[TurnHalt, _Mapping]] = ..., observed_manager: _Optional[_Union[ObservedManager, _Mapping]] = ...) -> None: ...
+
+class ObservedManager(_message.Message):
+    __slots__ = ("run_id", "session_id")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    SESSION_ID_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    session_id: str
+    def __init__(self, run_id: _Optional[str] = ..., session_id: _Optional[str] = ...) -> None: ...
 
 class TurnHalt(_message.Message):
     __slots__ = ("at", "turn_id", "source", "message", "codex_error_info", "http_status", "error_class", "meaning", "rule", "recovery_action", "attempts", "max_attempts", "next_attempt_at", "escalation", "escalated", "last_outcome")

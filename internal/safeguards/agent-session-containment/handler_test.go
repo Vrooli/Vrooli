@@ -104,6 +104,7 @@ func (f *fixture) installRendered(t *testing.T) {
 	}
 	f.files["/home/op/.config/systemd/user/vrooli-services.slice"] = services.Primary().Content
 	f.files["/home/op/"+scopeOOMRelPath] = scopeOOMContent
+	f.files["/home/op/"+startupRelPath] = startupContent
 }
 
 func TestRenderMatchesPlatformFixture(t *testing.T) {
@@ -144,6 +145,30 @@ func TestInspectReportsAppliedWhenFileAndLiveMatch(t *testing.T) {
 	}
 	if _, ok := status.Evidence["validator_verdict"]; !ok {
 		t.Fatalf("evidence lacks the validator verdict: %+v", status.Evidence)
+	}
+}
+
+func TestContainmentSurvivesUserManagerRestart(t *testing.T) {
+	f := newFixture(t)
+	f.installRendered(t)
+	const path = "/home/op/.config/systemd/user/default.target.d/50-vrooli-containment.conf"
+	// An older setup starts the static units for this login only. Both can
+	// be active now and still have no parent at the next manager start.
+	delete(f.files, path)
+	h := newTestHandler()
+	status := h.Inspect(hostreqkittest.LinuxHost(), linuxReq())
+	if status.Applied || !strings.Contains(strings.Join(status.Notes, " "), path) {
+		t.Fatalf("a one-login install was accepted: %+v", status)
+	}
+	if _, err := h.Apply(hostreqkittest.LinuxHost(), status, hostreqkit.EnsureOptions{DryRun: true}); err != nil || len(f.installed) != 0 {
+		t.Fatalf("dry run: %v, installed %v", err, f.installed)
+	}
+	applied, err := h.Apply(hostreqkittest.LinuxHost(), status, hostreqkit.EnsureOptions{})
+	if err != nil || !applied.Applied {
+		t.Fatalf("repair: %+v, %v", applied, err)
+	}
+	if got := f.installed[path]; got != "[Unit]\nWants=vrooli-agents.slice vrooli-services.slice\n" || len(f.installed) != 1 {
+		t.Fatalf("expected only the two startup dependencies, installed %v", f.installed)
 	}
 }
 

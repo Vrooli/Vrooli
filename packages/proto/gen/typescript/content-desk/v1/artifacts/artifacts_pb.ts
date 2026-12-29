@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file content-desk/v1/artifacts/artifacts.proto.
  */
 export const file_content_desk_v1_artifacts_artifacts: GenFile = /*@__PURE__*/
-  fileDesc("Ciljb250ZW50LWRlc2svdjEvYXJ0aWZhY3RzL2FydGlmYWN0cy5wcm90bxIgdnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMi1AEKBURyYWZ0EgoKAmlkGAEgASgJEhMKC2NhbXBhaWduX2lkGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIUCgxwb3N0X3R5cGVfaWQYBCABKAkSDAoEYm9keRgFIAEoCRIPCgdjaGFubmVsGAYgASgJEg4KBmZvcm1hdBgHIAEoCRIMCgRsYW5lGAggASgJEgsKA3NrdRgJIAEoCRIVCg1zY2VuYXJpb19uYW1lGAogASgJEhIKCnByb2plY3RfaWQYCyABKAkSDwoHb25lX29mZhgMIAEoCCITChFMaXN0RHJhZnRzUmVxdWVzdCJNChJMaXN0RHJhZnRzUmVzcG9uc2USNwoGZHJhZnRzGAEgAygLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQi3gEKEkNyZWF0ZURyYWZ0UmVxdWVzdBITCgtjYW1wYWlnbl9pZBgBIAEoCRIUCgxwb3N0X3R5cGVfaWQYAiABKAkSDAoEYm9keRgDIAEoCRIPCgdjaGFubmVsGAQgASgJEg4KBmZvcm1hdBgFIAEoCRIMCgRsYW5lGAYgASgJEgsKA3NrdRgHIAEoCRIVCg1zY2VuYXJpb19uYW1lGAggASgJEhIKCnByb2plY3RfaWQYCSABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAogASgJEg8KB29uZV9vZmYYCyABKAgiTQoTQ3JlYXRlRHJhZnRSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0IjIKFlVwZGF0ZURyYWZ0Qm9keVJlcXVlc3QSCgoCaWQYASABKAkSDAoEYm9keRgCIAEoCSJRChdVcGRhdGVEcmFmdEJvZHlSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0IokBCg9EcmFmdEF0dGFjaG1lbnQSCgoCaWQYASABKAkSEAoIZHJhZnRfaWQYAiABKAkSEAoIYXNzZXRfaWQYAyABKAkSDAoEcm9sZRgEIAEoCRIUCgxhc3BlY3RfcmF0aW8YBSABKAkSEAoIYWx0X3RleHQYBiABKAkSEAoIcG9zaXRpb24YByABKAUiiAEKGkF0dGFjaFJlbGVhc2VkQXNzZXRSZXF1ZXN0EhAKCGRyYWZ0X2lkGAEgASgJEhAKCGFzc2V0X2lkGAIgASgJEgwKBHJvbGUYAyABKAkSFAoMYXNwZWN0X3JhdGlvGAQgASgJEhAKCGFsdF90ZXh0GAUgASgJEhAKCHBvc2l0aW9uGAYgASgFImQKG0F0dGFjaFJlbGVhc2VkQXNzZXRSZXNwb25zZRJFCgphdHRhY2htZW50GAEgASgLMjEudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnRBdHRhY2htZW50Ii8KG0xpc3REcmFmdEF0dGFjaG1lbnRzUmVxdWVzdBIQCghkcmFmdF9pZBgBIAEoCSJmChxMaXN0RHJhZnRBdHRhY2htZW50c1Jlc3BvbnNlEkYKC2F0dGFjaG1lbnRzGAEgAygLMjEudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnRBdHRhY2htZW50Ij4KGkNvbW1pc3Npb25BZ2VudFdvcmtSZXF1ZXN0EhAKCGRyYWZ0X2lkGAEgASgJEg4KBmFjdGlvbhgCIAEoCSJlChtDb21taXNzaW9uQWdlbnRXb3JrUmVzcG9uc2USFQoNY29tbWlzc2lvbl9pZBgBIAEoCRIPCgd0YXNrX2lkGAIgASgJEg4KBnJ1bl9pZBgDIAEoCRIOCgZzdGF0dXMYBCABKAkiMgoZR2V0QWdlbnRXb3JrUmVzdWx0UmVxdWVzdBIVCg1jb21taXNzaW9uX2lkGAEgASgJIkoKGkdldEFnZW50V29ya1Jlc3VsdFJlc3BvbnNlEg4KBnJ1bl9pZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDAoEYm9keRgDIAEoCSJCChtBZG9wdEFnZW50U3VnZ2VzdGlvblJlcXVlc3QSFQoNY29tbWlzc2lvbl9pZBgBIAEoCRIMCgRib2R5GAIgASgJIlYKHEFkb3B0QWdlbnRTdWdnZXN0aW9uUmVzcG9uc2USNgoFZHJhZnQYASABKAsyJy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdCJ/ChlTdWJtaXRSZWxlYXNlRHJhZnRSZXF1ZXN0EgoKAmlkGAEgASgJEhMKC2lkZW50aXR5X2lkGAIgASgJEgwKBGxhbmUYAyABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAQgASgJEhoKEmRpc2Nsb3N1cmVfdmlzaWJsZRgFIAEoCCKTAQoaU3VibWl0UmVsZWFzZURyYWZ0UmVzcG9uc2USNgoFZHJhZnQYASABKAsyJy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdBISCgpyZWxlYXNlX2lkGAIgASgJEhEKCWFjdGlvbl9pZBgDIAEoCRIWCg5yZWxlYXNlX3N0YXR1cxgEIAEoCSKaAQobUmVjb3JkUmVsZWFzZU91dGNvbWVSZXF1ZXN0EhIKCnJlY2VpcHRfaWQYASABKAkSEAoIZHJhZnRfaWQYAiABKAkSDgoGc3RhdHVzGAMgASgJEhgKEHBsYXRmb3JtX3Bvc3RfaWQYBCABKAkSFQoNcHVibGlzaGVkX3VybBgFIAEoCRIUCgxwdWJsaXNoZWRfYXQYBiABKAkicQocUmVjb3JkUmVsZWFzZU91dGNvbWVSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0EhkKEXB1Ymxpc2hfcmVjb3JkX2lkGAIgASgJIjMKFlRyYW5zaXRpb25EcmFmdFJlcXVlc3QSCgoCaWQYASABKAkSDQoFZXZlbnQYAiABKAkiUQoXVHJhbnNpdGlvbkRyYWZ0UmVzcG9uc2USNgoFZHJhZnQYASABKAsyJy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdCJ5ChNBcHByb3ZlRHJhZnRSZXF1ZXN0EgoKAmlkGAEgASgJEhMKC2lkZW50aXR5X2lkGAIgASgJEgwKBGxhbmUYAyABKAkSHAoUZXhwZWN0ZWRfcmV2aXNpb25faWQYBCABKAkSFQoNZXhwZWN0ZWRfYm9keRgFIAEoCSJOChRBcHByb3ZlRHJhZnRSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0IpADChREcmFmdEN1cnJlbnRSZXZpc2lvbhIQCghkcmFmdF9pZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDAoEYm9keRgDIAEoCRITCgtyZXZpc2lvbl9pZBgEIAEoCRIbChNyZXZpc2lvbl9hY3Rvcl9raW5kGAUgASgJEhkKEXJldmlzaW9uX2NhcGFjaXR5GAYgASgJEhIKCmNyZWF0ZWRfYXQYByABKAkSFQoNcmV2aWV3X3J1bl9pZBgIIAEoCRIRCglyZXZpZXdfYXQYCSABKAkSGwoTYXBwcm92YWxfYWN0b3Jfa2luZBgKIAEoCRIZChFhcHByb3ZhbF9jYXBhY2l0eRgLIAEoCRITCgthcHByb3ZlZF9hdBgMIAEoCRIbChNoYXNfc3RvcmVkX3JldmlzaW9uGA0gASgIEh0KFWhhc19hcHBsaWNhYmxlX3JldmlldxgOIAEoCBIfChdoYXNfYXBwbGljYWJsZV9hcHByb3ZhbBgPIAEoCBITCgtib2R5X3NoYTI1NhgQIAEoCSIsCh5HZXREcmFmdEN1cnJlbnRSZXZpc2lvblJlcXVlc3QSCgoCaWQYASABKAkicwofR2V0RHJhZnRDdXJyZW50UmV2aXNpb25SZXNwb25zZRJQChBjdXJyZW50X3JldmlzaW9uGAEgASgLMjYudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnRDdXJyZW50UmV2aXNpb24ihgEKFURyYWZ0UmV2aXNpb25TbmFwc2hvdBIQCghkcmFmdF9pZBgBIAEoCRITCgtyZXZpc2lvbl9pZBgCIAEoCRIMCgRib2R5GAMgASgJEhIKCmFjdG9yX2tpbmQYBCABKAkSEAoIY2FwYWNpdHkYBSABKAkSEgoKY3JlYXRlZF9hdBgGIAEoCSJAChdHZXREcmFmdFJldmlzaW9uUmVxdWVzdBIQCghkcmFmdF9pZBgBIAEoCRITCgtyZXZpc2lvbl9pZBgCIAEoCSJlChhHZXREcmFmdFJldmlzaW9uUmVzcG9uc2USSQoIcmV2aXNpb24YASABKAsyNy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdFJldmlzaW9uU25hcHNob3Qy2w8KEEFydGlmYWN0c1NlcnZpY2USdwoKTGlzdERyYWZ0cxIzLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkxpc3REcmFmdHNSZXF1ZXN0GjQudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuTGlzdERyYWZ0c1Jlc3BvbnNlEnoKC0NyZWF0ZURyYWZ0EjQudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQ3JlYXRlRHJhZnRSZXF1ZXN0GjUudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQ3JlYXRlRHJhZnRSZXNwb25zZRKGAQoPVXBkYXRlRHJhZnRCb2R5EjgudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuVXBkYXRlRHJhZnRCb2R5UmVxdWVzdBo5LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlVwZGF0ZURyYWZ0Qm9keVJlc3BvbnNlEpIBChNBdHRhY2hSZWxlYXNlZEFzc2V0EjwudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQXR0YWNoUmVsZWFzZWRBc3NldFJlcXVlc3QaPS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BdHRhY2hSZWxlYXNlZEFzc2V0UmVzcG9uc2USlQEKFExpc3REcmFmdEF0dGFjaG1lbnRzEj0udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuTGlzdERyYWZ0QXR0YWNobWVudHNSZXF1ZXN0Gj4udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuTGlzdERyYWZ0QXR0YWNobWVudHNSZXNwb25zZRKSAQoTQ29tbWlzc2lvbkFnZW50V29yaxI8LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkNvbW1pc3Npb25BZ2VudFdvcmtSZXF1ZXN0Gj0udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQ29tbWlzc2lvbkFnZW50V29ya1Jlc3BvbnNlEo8BChJHZXRBZ2VudFdvcmtSZXN1bHQSOy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXRBZ2VudFdvcmtSZXN1bHRSZXF1ZXN0GjwudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuR2V0QWdlbnRXb3JrUmVzdWx0UmVzcG9uc2USlQEKFEFkb3B0QWdlbnRTdWdnZXN0aW9uEj0udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQWRvcHRBZ2VudFN1Z2dlc3Rpb25SZXF1ZXN0Gj4udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQWRvcHRBZ2VudFN1Z2dlc3Rpb25SZXNwb25zZRKPAQoSU3VibWl0UmVsZWFzZURyYWZ0EjsudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuU3VibWl0UmVsZWFzZURyYWZ0UmVxdWVzdBo8LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlN1Ym1pdFJlbGVhc2VEcmFmdFJlc3BvbnNlEpUBChRSZWNvcmRSZWxlYXNlT3V0Y29tZRI9LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlJlY29yZFJlbGVhc2VPdXRjb21lUmVxdWVzdBo+LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlJlY29yZFJlbGVhc2VPdXRjb21lUmVzcG9uc2UShgEKD1RyYW5zaXRpb25EcmFmdBI4LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlRyYW5zaXRpb25EcmFmdFJlcXVlc3QaOS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5UcmFuc2l0aW9uRHJhZnRSZXNwb25zZRJ9CgxBcHByb3ZlRHJhZnQSNS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BcHByb3ZlRHJhZnRSZXF1ZXN0GjYudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQXBwcm92ZURyYWZ0UmVzcG9uc2USngEKF0dldERyYWZ0Q3VycmVudFJldmlzaW9uEkAudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuR2V0RHJhZnRDdXJyZW50UmV2aXNpb25SZXF1ZXN0GkEudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuR2V0RHJhZnRDdXJyZW50UmV2aXNpb25SZXNwb25zZRKJAQoQR2V0RHJhZnRSZXZpc2lvbhI5LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkdldERyYWZ0UmV2aXNpb25SZXF1ZXN0GjoudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuR2V0RHJhZnRSZXZpc2lvblJlc3BvbnNlQldaVWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vY29udGVudC1kZXNrL3YxL2FydGlmYWN0czthcnRpZmFjdHNfdjFiBnByb3RvMw");
+  fileDesc("Ciljb250ZW50LWRlc2svdjEvYXJ0aWZhY3RzL2FydGlmYWN0cy5wcm90bxIgdnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMi1AEKBURyYWZ0EgoKAmlkGAEgASgJEhMKC2NhbXBhaWduX2lkGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIUCgxwb3N0X3R5cGVfaWQYBCABKAkSDAoEYm9keRgFIAEoCRIPCgdjaGFubmVsGAYgASgJEg4KBmZvcm1hdBgHIAEoCRIMCgRsYW5lGAggASgJEgsKA3NrdRgJIAEoCRIVCg1zY2VuYXJpb19uYW1lGAogASgJEhIKCnByb2plY3RfaWQYCyABKAkSDwoHb25lX29mZhgMIAEoCCITChFMaXN0RHJhZnRzUmVxdWVzdCJNChJMaXN0RHJhZnRzUmVzcG9uc2USNwoGZHJhZnRzGAEgAygLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQi3gEKEkNyZWF0ZURyYWZ0UmVxdWVzdBITCgtjYW1wYWlnbl9pZBgBIAEoCRIUCgxwb3N0X3R5cGVfaWQYAiABKAkSDAoEYm9keRgDIAEoCRIPCgdjaGFubmVsGAQgASgJEg4KBmZvcm1hdBgFIAEoCRIMCgRsYW5lGAYgASgJEgsKA3NrdRgHIAEoCRIVCg1zY2VuYXJpb19uYW1lGAggASgJEhIKCnByb2plY3RfaWQYCSABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAogASgJEg8KB29uZV9vZmYYCyABKAgiTQoTQ3JlYXRlRHJhZnRSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0ImkKEkRyYWZ0UmV2aXNpb25HdWFyZBIQCghkcmFmdF9pZBgBIAEoCRITCgtyZXZpc2lvbl9pZBgCIAEoCRITCgtib2R5X3NoYTI1NhgDIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAkidwoWVXBkYXRlRHJhZnRCb2R5UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRib2R5GAIgASgJEkMKBWd1YXJkGAMgASgLMjQudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnRSZXZpc2lvbkd1YXJkImYKF1VwZGF0ZURyYWZ0Qm9keVJlc3BvbnNlEjYKBWRyYWZ0GAEgASgLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQSEwoLcmV2aXNpb25faWQYAiABKAkiiQEKD0RyYWZ0QXR0YWNobWVudBIKCgJpZBgBIAEoCRIQCghkcmFmdF9pZBgCIAEoCRIQCghhc3NldF9pZBgDIAEoCRIMCgRyb2xlGAQgASgJEhQKDGFzcGVjdF9yYXRpbxgFIAEoCRIQCghhbHRfdGV4dBgGIAEoCRIQCghwb3NpdGlvbhgHIAEoBSKIAQoaQXR0YWNoUmVsZWFzZWRBc3NldFJlcXVlc3QSEAoIZHJhZnRfaWQYASABKAkSEAoIYXNzZXRfaWQYAiABKAkSDAoEcm9sZRgDIAEoCRIUCgxhc3BlY3RfcmF0aW8YBCABKAkSEAoIYWx0X3RleHQYBSABKAkSEAoIcG9zaXRpb24YBiABKAUiZAobQXR0YWNoUmVsZWFzZWRBc3NldFJlc3BvbnNlEkUKCmF0dGFjaG1lbnQYASABKAsyMS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdEF0dGFjaG1lbnQiLwobTGlzdERyYWZ0QXR0YWNobWVudHNSZXF1ZXN0EhAKCGRyYWZ0X2lkGAEgASgJImYKHExpc3REcmFmdEF0dGFjaG1lbnRzUmVzcG9uc2USRgoLYXR0YWNobWVudHMYASADKAsyMS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdEF0dGFjaG1lbnQiPgoaQ29tbWlzc2lvbkFnZW50V29ya1JlcXVlc3QSEAoIZHJhZnRfaWQYASABKAkSDgoGYWN0aW9uGAIgASgJImUKG0NvbW1pc3Npb25BZ2VudFdvcmtSZXNwb25zZRIVCg1jb21taXNzaW9uX2lkGAEgASgJEg8KB3Rhc2tfaWQYAiABKAkSDgoGcnVuX2lkGAMgASgJEg4KBnN0YXR1cxgEIAEoCSIyChlHZXRBZ2VudFdvcmtSZXN1bHRSZXF1ZXN0EhUKDWNvbW1pc3Npb25faWQYASABKAkiSgoaR2V0QWdlbnRXb3JrUmVzdWx0UmVzcG9uc2USDgoGcnVuX2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIMCgRib2R5GAMgASgJIkIKG0Fkb3B0QWdlbnRTdWdnZXN0aW9uUmVxdWVzdBIVCg1jb21taXNzaW9uX2lkGAEgASgJEgwKBGJvZHkYAiABKAkiVgocQWRvcHRBZ2VudFN1Z2dlc3Rpb25SZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0In8KGVN1Ym1pdFJlbGVhc2VEcmFmdFJlcXVlc3QSCgoCaWQYASABKAkSEwoLaWRlbnRpdHlfaWQYAiABKAkSDAoEbGFuZRgDIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAkSGgoSZGlzY2xvc3VyZV92aXNpYmxlGAUgASgIIpMBChpTdWJtaXRSZWxlYXNlRHJhZnRSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0EhIKCnJlbGVhc2VfaWQYAiABKAkSEQoJYWN0aW9uX2lkGAMgASgJEhYKDnJlbGVhc2Vfc3RhdHVzGAQgASgJIpoBChtSZWNvcmRSZWxlYXNlT3V0Y29tZVJlcXVlc3QSEgoKcmVjZWlwdF9pZBgBIAEoCRIQCghkcmFmdF9pZBgCIAEoCRIOCgZzdGF0dXMYAyABKAkSGAoQcGxhdGZvcm1fcG9zdF9pZBgEIAEoCRIVCg1wdWJsaXNoZWRfdXJsGAUgASgJEhQKDHB1Ymxpc2hlZF9hdBgGIAEoCSJxChxSZWNvcmRSZWxlYXNlT3V0Y29tZVJlc3BvbnNlEjYKBWRyYWZ0GAEgASgLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQSGQoRcHVibGlzaF9yZWNvcmRfaWQYAiABKAkiMwoWVHJhbnNpdGlvbkRyYWZ0UmVxdWVzdBIKCgJpZBgBIAEoCRINCgVldmVudBgCIAEoCSJRChdUcmFuc2l0aW9uRHJhZnRSZXNwb25zZRI2CgVkcmFmdBgBIAEoCzInLnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0InkKE0FwcHJvdmVEcmFmdFJlcXVlc3QSCgoCaWQYASABKAkSEwoLaWRlbnRpdHlfaWQYAiABKAkSDAoEbGFuZRgDIAEoCRIcChRleHBlY3RlZF9yZXZpc2lvbl9pZBgEIAEoCRIVCg1leHBlY3RlZF9ib2R5GAUgASgJIk4KFEFwcHJvdmVEcmFmdFJlc3BvbnNlEjYKBWRyYWZ0GAEgASgLMicudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuRHJhZnQikAMKFERyYWZ0Q3VycmVudFJldmlzaW9uEhAKCGRyYWZ0X2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIMCgRib2R5GAMgASgJEhMKC3JldmlzaW9uX2lkGAQgASgJEhsKE3JldmlzaW9uX2FjdG9yX2tpbmQYBSABKAkSGQoRcmV2aXNpb25fY2FwYWNpdHkYBiABKAkSEgoKY3JlYXRlZF9hdBgHIAEoCRIVCg1yZXZpZXdfcnVuX2lkGAggASgJEhEKCXJldmlld19hdBgJIAEoCRIbChNhcHByb3ZhbF9hY3Rvcl9raW5kGAogASgJEhkKEWFwcHJvdmFsX2NhcGFjaXR5GAsgASgJEhMKC2FwcHJvdmVkX2F0GAwgASgJEhsKE2hhc19zdG9yZWRfcmV2aXNpb24YDSABKAgSHQoVaGFzX2FwcGxpY2FibGVfcmV2aWV3GA4gASgIEh8KF2hhc19hcHBsaWNhYmxlX2FwcHJvdmFsGA8gASgIEhMKC2JvZHlfc2hhMjU2GBAgASgJIiwKHkdldERyYWZ0Q3VycmVudFJldmlzaW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJzCh9HZXREcmFmdEN1cnJlbnRSZXZpc2lvblJlc3BvbnNlElAKEGN1cnJlbnRfcmV2aXNpb24YASABKAsyNi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5EcmFmdEN1cnJlbnRSZXZpc2lvbiKGAQoVRHJhZnRSZXZpc2lvblNuYXBzaG90EhAKCGRyYWZ0X2lkGAEgASgJEhMKC3JldmlzaW9uX2lkGAIgASgJEgwKBGJvZHkYAyABKAkSEgoKYWN0b3Jfa2luZBgEIAEoCRIQCghjYXBhY2l0eRgFIAEoCRISCgpjcmVhdGVkX2F0GAYgASgJIkAKF0dldERyYWZ0UmV2aXNpb25SZXF1ZXN0EhAKCGRyYWZ0X2lkGAEgASgJEhMKC3JldmlzaW9uX2lkGAIgASgJImUKGEdldERyYWZ0UmV2aXNpb25SZXNwb25zZRJJCghyZXZpc2lvbhgBIAEoCzI3LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkRyYWZ0UmV2aXNpb25TbmFwc2hvdDLbDwoQQXJ0aWZhY3RzU2VydmljZRJ3CgpMaXN0RHJhZnRzEjMudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuTGlzdERyYWZ0c1JlcXVlc3QaNC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0RHJhZnRzUmVzcG9uc2USegoLQ3JlYXRlRHJhZnQSNC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5DcmVhdGVEcmFmdFJlcXVlc3QaNS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5DcmVhdGVEcmFmdFJlc3BvbnNlEoYBCg9VcGRhdGVEcmFmdEJvZHkSOC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5VcGRhdGVEcmFmdEJvZHlSZXF1ZXN0GjkudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuVXBkYXRlRHJhZnRCb2R5UmVzcG9uc2USkgEKE0F0dGFjaFJlbGVhc2VkQXNzZXQSPC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BdHRhY2hSZWxlYXNlZEFzc2V0UmVxdWVzdBo9LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkF0dGFjaFJlbGVhc2VkQXNzZXRSZXNwb25zZRKVAQoUTGlzdERyYWZ0QXR0YWNobWVudHMSPS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0RHJhZnRBdHRhY2htZW50c1JlcXVlc3QaPi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5MaXN0RHJhZnRBdHRhY2htZW50c1Jlc3BvbnNlEpIBChNDb21taXNzaW9uQWdlbnRXb3JrEjwudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuQ29tbWlzc2lvbkFnZW50V29ya1JlcXVlc3QaPS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5Db21taXNzaW9uQWdlbnRXb3JrUmVzcG9uc2USjwEKEkdldEFnZW50V29ya1Jlc3VsdBI7LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkdldEFnZW50V29ya1Jlc3VsdFJlcXVlc3QaPC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXRBZ2VudFdvcmtSZXN1bHRSZXNwb25zZRKVAQoUQWRvcHRBZ2VudFN1Z2dlc3Rpb24SPS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BZG9wdEFnZW50U3VnZ2VzdGlvblJlcXVlc3QaPi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BZG9wdEFnZW50U3VnZ2VzdGlvblJlc3BvbnNlEo8BChJTdWJtaXRSZWxlYXNlRHJhZnQSOy52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5TdWJtaXRSZWxlYXNlRHJhZnRSZXF1ZXN0GjwudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuU3VibWl0UmVsZWFzZURyYWZ0UmVzcG9uc2USlQEKFFJlY29yZFJlbGVhc2VPdXRjb21lEj0udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuUmVjb3JkUmVsZWFzZU91dGNvbWVSZXF1ZXN0Gj4udnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuUmVjb3JkUmVsZWFzZU91dGNvbWVSZXNwb25zZRKGAQoPVHJhbnNpdGlvbkRyYWZ0EjgudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuVHJhbnNpdGlvbkRyYWZ0UmVxdWVzdBo5LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLlRyYW5zaXRpb25EcmFmdFJlc3BvbnNlEn0KDEFwcHJvdmVEcmFmdBI1LnZyb29saS5jb250ZW50X2Rlc2sudjEuYXJ0aWZhY3RzLkFwcHJvdmVEcmFmdFJlcXVlc3QaNi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5BcHByb3ZlRHJhZnRSZXNwb25zZRKeAQoXR2V0RHJhZnRDdXJyZW50UmV2aXNpb24SQC52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXREcmFmdEN1cnJlbnRSZXZpc2lvblJlcXVlc3QaQS52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXREcmFmdEN1cnJlbnRSZXZpc2lvblJlc3BvbnNlEokBChBHZXREcmFmdFJldmlzaW9uEjkudnJvb2xpLmNvbnRlbnRfZGVzay52MS5hcnRpZmFjdHMuR2V0RHJhZnRSZXZpc2lvblJlcXVlc3QaOi52cm9vbGkuY29udGVudF9kZXNrLnYxLmFydGlmYWN0cy5HZXREcmFmdFJldmlzaW9uUmVzcG9uc2VCV1pVZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9jb250ZW50LWRlc2svdjEvYXJ0aWZhY3RzO2FydGlmYWN0c192MWIGcHJvdG8z");
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.Draft
@@ -199,6 +199,41 @@ export const CreateDraftResponseSchema: GenMessage<CreateDraftResponse> = /*@__P
   messageDesc(file_content_desk_v1_artifacts_artifacts, 4);
 
 /**
+ * A conditional return carries the destination inside the guard. Omitting the
+ * legacy id makes the call fail closed on older servers that ignore new fields.
+ *
+ * @generated from message vrooli.content_desk.v1.artifacts.DraftRevisionGuard
+ */
+export type DraftRevisionGuard = Message<"vrooli.content_desk.v1.artifacts.DraftRevisionGuard"> & {
+  /**
+   * @generated from field: string draft_id = 1;
+   */
+  draftId: string;
+
+  /**
+   * @generated from field: string revision_id = 2;
+   */
+  revisionId: string;
+
+  /**
+   * @generated from field: string body_sha256 = 3;
+   */
+  bodySha256: string;
+
+  /**
+   * @generated from field: string idempotency_key = 4;
+   */
+  idempotencyKey: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.artifacts.DraftRevisionGuard.
+ * Use `create(DraftRevisionGuardSchema)` to create a new message.
+ */
+export const DraftRevisionGuardSchema: GenMessage<DraftRevisionGuard> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 5);
+
+/**
  * @generated from message vrooli.content_desk.v1.artifacts.UpdateDraftBodyRequest
  */
 export type UpdateDraftBodyRequest = Message<"vrooli.content_desk.v1.artifacts.UpdateDraftBodyRequest"> & {
@@ -211,6 +246,11 @@ export type UpdateDraftBodyRequest = Message<"vrooli.content_desk.v1.artifacts.U
    * @generated from field: string body = 2;
    */
   body: string;
+
+  /**
+   * @generated from field: vrooli.content_desk.v1.artifacts.DraftRevisionGuard guard = 3;
+   */
+  guard?: DraftRevisionGuard | undefined;
 };
 
 /**
@@ -218,7 +258,7 @@ export type UpdateDraftBodyRequest = Message<"vrooli.content_desk.v1.artifacts.U
  * Use `create(UpdateDraftBodyRequestSchema)` to create a new message.
  */
 export const UpdateDraftBodyRequestSchema: GenMessage<UpdateDraftBodyRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 5);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 6);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.UpdateDraftBodyResponse
@@ -228,6 +268,11 @@ export type UpdateDraftBodyResponse = Message<"vrooli.content_desk.v1.artifacts.
    * @generated from field: vrooli.content_desk.v1.artifacts.Draft draft = 1;
    */
   draft?: Draft | undefined;
+
+  /**
+   * @generated from field: string revision_id = 2;
+   */
+  revisionId: string;
 };
 
 /**
@@ -235,7 +280,7 @@ export type UpdateDraftBodyResponse = Message<"vrooli.content_desk.v1.artifacts.
  * Use `create(UpdateDraftBodyResponseSchema)` to create a new message.
  */
 export const UpdateDraftBodyResponseSchema: GenMessage<UpdateDraftBodyResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 6);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 7);
 
 /**
  * DraftAttachment carries Asset Studio metadata only. Artifact bytes remain
@@ -285,7 +330,7 @@ export type DraftAttachment = Message<"vrooli.content_desk.v1.artifacts.DraftAtt
  * Use `create(DraftAttachmentSchema)` to create a new message.
  */
 export const DraftAttachmentSchema: GenMessage<DraftAttachment> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 7);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 8);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.AttachReleasedAssetRequest
@@ -327,7 +372,7 @@ export type AttachReleasedAssetRequest = Message<"vrooli.content_desk.v1.artifac
  * Use `create(AttachReleasedAssetRequestSchema)` to create a new message.
  */
 export const AttachReleasedAssetRequestSchema: GenMessage<AttachReleasedAssetRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 8);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 9);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.AttachReleasedAssetResponse
@@ -344,7 +389,7 @@ export type AttachReleasedAssetResponse = Message<"vrooli.content_desk.v1.artifa
  * Use `create(AttachReleasedAssetResponseSchema)` to create a new message.
  */
 export const AttachReleasedAssetResponseSchema: GenMessage<AttachReleasedAssetResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 9);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 10);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.ListDraftAttachmentsRequest
@@ -361,7 +406,7 @@ export type ListDraftAttachmentsRequest = Message<"vrooli.content_desk.v1.artifa
  * Use `create(ListDraftAttachmentsRequestSchema)` to create a new message.
  */
 export const ListDraftAttachmentsRequestSchema: GenMessage<ListDraftAttachmentsRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 10);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 11);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.ListDraftAttachmentsResponse
@@ -378,7 +423,7 @@ export type ListDraftAttachmentsResponse = Message<"vrooli.content_desk.v1.artif
  * Use `create(ListDraftAttachmentsResponseSchema)` to create a new message.
  */
 export const ListDraftAttachmentsResponseSchema: GenMessage<ListDraftAttachmentsResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 11);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 12);
 
 /**
  * CommissionAgentWork starts only a declared, read-only Agent Manager profile.
@@ -403,7 +448,7 @@ export type CommissionAgentWorkRequest = Message<"vrooli.content_desk.v1.artifac
  * Use `create(CommissionAgentWorkRequestSchema)` to create a new message.
  */
 export const CommissionAgentWorkRequestSchema: GenMessage<CommissionAgentWorkRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 12);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 13);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.CommissionAgentWorkResponse
@@ -435,7 +480,7 @@ export type CommissionAgentWorkResponse = Message<"vrooli.content_desk.v1.artifa
  * Use `create(CommissionAgentWorkResponseSchema)` to create a new message.
  */
 export const CommissionAgentWorkResponseSchema: GenMessage<CommissionAgentWorkResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 13);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 14);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.GetAgentWorkResultRequest
@@ -452,7 +497,7 @@ export type GetAgentWorkResultRequest = Message<"vrooli.content_desk.v1.artifact
  * Use `create(GetAgentWorkResultRequestSchema)` to create a new message.
  */
 export const GetAgentWorkResultRequestSchema: GenMessage<GetAgentWorkResultRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 14);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 15);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.GetAgentWorkResultResponse
@@ -479,7 +524,7 @@ export type GetAgentWorkResultResponse = Message<"vrooli.content_desk.v1.artifac
  * Use `create(GetAgentWorkResultResponseSchema)` to create a new message.
  */
 export const GetAgentWorkResultResponseSchema: GenMessage<GetAgentWorkResultResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 15);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 16);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.AdoptAgentSuggestionRequest
@@ -501,7 +546,7 @@ export type AdoptAgentSuggestionRequest = Message<"vrooli.content_desk.v1.artifa
  * Use `create(AdoptAgentSuggestionRequestSchema)` to create a new message.
  */
 export const AdoptAgentSuggestionRequestSchema: GenMessage<AdoptAgentSuggestionRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 16);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 17);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.AdoptAgentSuggestionResponse
@@ -518,7 +563,7 @@ export type AdoptAgentSuggestionResponse = Message<"vrooli.content_desk.v1.artif
  * Use `create(AdoptAgentSuggestionResponseSchema)` to create a new message.
  */
 export const AdoptAgentSuggestionResponseSchema: GenMessage<AdoptAgentSuggestionResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 17);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 18);
 
 /**
  * SubmitReleaseDraft asks Channel Manager to own a durable release action.
@@ -562,7 +607,7 @@ export type SubmitReleaseDraftRequest = Message<"vrooli.content_desk.v1.artifact
  * Use `create(SubmitReleaseDraftRequestSchema)` to create a new message.
  */
 export const SubmitReleaseDraftRequestSchema: GenMessage<SubmitReleaseDraftRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 18);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 19);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.SubmitReleaseDraftResponse
@@ -594,7 +639,7 @@ export type SubmitReleaseDraftResponse = Message<"vrooli.content_desk.v1.artifac
  * Use `create(SubmitReleaseDraftResponseSchema)` to create a new message.
  */
 export const SubmitReleaseDraftResponseSchema: GenMessage<SubmitReleaseDraftResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 19);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 20);
 
 /**
  * RecordReleaseOutcome is Channel Manager's idempotent completion callback.
@@ -639,7 +684,7 @@ export type RecordReleaseOutcomeRequest = Message<"vrooli.content_desk.v1.artifa
  * Use `create(RecordReleaseOutcomeRequestSchema)` to create a new message.
  */
 export const RecordReleaseOutcomeRequestSchema: GenMessage<RecordReleaseOutcomeRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 20);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 21);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.RecordReleaseOutcomeResponse
@@ -661,7 +706,7 @@ export type RecordReleaseOutcomeResponse = Message<"vrooli.content_desk.v1.artif
  * Use `create(RecordReleaseOutcomeResponseSchema)` to create a new message.
  */
 export const RecordReleaseOutcomeResponseSchema: GenMessage<RecordReleaseOutcomeResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 21);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 22);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.TransitionDraftRequest
@@ -683,7 +728,7 @@ export type TransitionDraftRequest = Message<"vrooli.content_desk.v1.artifacts.T
  * Use `create(TransitionDraftRequestSchema)` to create a new message.
  */
 export const TransitionDraftRequestSchema: GenMessage<TransitionDraftRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 22);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 23);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.TransitionDraftResponse
@@ -700,7 +745,7 @@ export type TransitionDraftResponse = Message<"vrooli.content_desk.v1.artifacts.
  * Use `create(TransitionDraftResponseSchema)` to create a new message.
  */
 export const TransitionDraftResponseSchema: GenMessage<TransitionDraftResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 23);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 24);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.ApproveDraftRequest
@@ -740,7 +785,7 @@ export type ApproveDraftRequest = Message<"vrooli.content_desk.v1.artifacts.Appr
  * Use `create(ApproveDraftRequestSchema)` to create a new message.
  */
 export const ApproveDraftRequestSchema: GenMessage<ApproveDraftRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 24);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 25);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.ApproveDraftResponse
@@ -757,7 +802,7 @@ export type ApproveDraftResponse = Message<"vrooli.content_desk.v1.artifacts.App
  * Use `create(ApproveDraftResponseSchema)` to create a new message.
  */
 export const ApproveDraftResponseSchema: GenMessage<ApproveDraftResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 25);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 26);
 
 /**
  * DraftCurrentRevision is an artifact's effective body plus only the editorial
@@ -856,7 +901,7 @@ export type DraftCurrentRevision = Message<"vrooli.content_desk.v1.artifacts.Dra
  * Use `create(DraftCurrentRevisionSchema)` to create a new message.
  */
 export const DraftCurrentRevisionSchema: GenMessage<DraftCurrentRevision> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 26);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 27);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.GetDraftCurrentRevisionRequest
@@ -873,7 +918,7 @@ export type GetDraftCurrentRevisionRequest = Message<"vrooli.content_desk.v1.art
  * Use `create(GetDraftCurrentRevisionRequestSchema)` to create a new message.
  */
 export const GetDraftCurrentRevisionRequestSchema: GenMessage<GetDraftCurrentRevisionRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 27);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 28);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.GetDraftCurrentRevisionResponse
@@ -890,7 +935,7 @@ export type GetDraftCurrentRevisionResponse = Message<"vrooli.content_desk.v1.ar
  * Use `create(GetDraftCurrentRevisionResponseSchema)` to create a new message.
  */
 export const GetDraftCurrentRevisionResponseSchema: GenMessage<GetDraftCurrentRevisionResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 28);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 29);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.DraftRevisionSnapshot
@@ -932,7 +977,7 @@ export type DraftRevisionSnapshot = Message<"vrooli.content_desk.v1.artifacts.Dr
  * Use `create(DraftRevisionSnapshotSchema)` to create a new message.
  */
 export const DraftRevisionSnapshotSchema: GenMessage<DraftRevisionSnapshot> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 29);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 30);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.GetDraftRevisionRequest
@@ -954,7 +999,7 @@ export type GetDraftRevisionRequest = Message<"vrooli.content_desk.v1.artifacts.
  * Use `create(GetDraftRevisionRequestSchema)` to create a new message.
  */
 export const GetDraftRevisionRequestSchema: GenMessage<GetDraftRevisionRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 30);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 31);
 
 /**
  * @generated from message vrooli.content_desk.v1.artifacts.GetDraftRevisionResponse
@@ -971,7 +1016,7 @@ export type GetDraftRevisionResponse = Message<"vrooli.content_desk.v1.artifacts
  * Use `create(GetDraftRevisionResponseSchema)` to create a new message.
  */
 export const GetDraftRevisionResponseSchema: GenMessage<GetDraftRevisionResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_artifacts_artifacts, 31);
+  messageDesc(file_content_desk_v1_artifacts_artifacts, 32);
 
 /**
  * ArtifactsService owns drafts and their constrained lifecycle.

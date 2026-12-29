@@ -167,3 +167,26 @@ func TestSQLiteDSNAtOpensPathsWithURIQueryAndFragmentCharacters(t *testing.T) {
 		})
 	}
 }
+
+func TestSQLiteSecureDeleteIsOptIn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "catalog.db")
+	defaults, err := SQLiteDSNAt(path, SQLiteTuning{})
+	if err != nil || strings.Contains(defaults, "secure_delete") {
+		t.Fatalf("default changed: %s, %v", defaults, err)
+	}
+	dsn, err := SQLiteDSNAt(path, SQLiteTuning{SecureDelete: true, Synchronous: "FULL"})
+	if err != nil || !strings.Contains(dsn, "_pragma=secure_delete(ON)") {
+		t.Fatalf("missing secure_delete: %s, %v", dsn, err)
+	}
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for key, want := range map[string]int{"secure_delete": 1, "synchronous": 2} {
+		var value int
+		if err := db.QueryRow("PRAGMA " + key).Scan(&value); err != nil || value != want {
+			t.Fatalf("%s=%d expected %d err=%v", key, value, want, err)
+		}
+	}
+}

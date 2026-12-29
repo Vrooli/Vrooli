@@ -101,22 +101,30 @@ func (a *Authority) ExportRecovery(entries []RecoveryEntry, passphrase string) (
 
 // RestoreRecovery decrypts and writes a bundle only through this authority.
 func (a *Authority) RestoreRecovery(bundle []byte, passphrase string) error {
+	_, _, err := a.RestoreRecoveryCounted(bundle, passphrase, false)
+	return err
+}
+
+// RestoreRecoveryCounted is RestoreRecovery that says how many values it wrote.
+// With onlyMissing it writes only those that are not here: one that exists stays
+// as it is and is named in kept.
+func (a *Authority) RestoreRecoveryCounted(bundle []byte, passphrase string, onlyMissing bool) (int, []RecoveryEntry, error) {
 	if strings.TrimSpace(passphrase) == "" {
-		return fmt.Errorf("recovery passphrase is required")
+		return 0, nil, fmt.Errorf("recovery passphrase is required")
 	}
 	if err := a.Availability(); err != nil {
-		return fmt.Errorf("restore recovery bundle: %w", err)
+		return 0, nil, fmt.Errorf("restore recovery bundle: %w", err)
 	}
 	plain, err := decryptRecovery(bundle, passphrase)
 	if err != nil {
-		return err
+		return 0, nil, err
 	}
 	var payload recoveryPayload
 	if err := json.Unmarshal(plain, &payload); err != nil {
-		return fmt.Errorf("decode recovery bundle: %w", err)
+		return 0, nil, fmt.Errorf("decode recovery bundle: %w", err)
 	}
 	if payload.Version != 1 || len(payload.Values) == 0 {
-		return fmt.Errorf("unsupported or empty recovery bundle")
+		return 0, nil, fmt.Errorf("unsupported or empty recovery bundle")
 	}
 
 	// Complete all structural and payload validation before touching the target
@@ -127,18 +135,18 @@ func (a *Authority) RestoreRecovery(bundle []byte, passphrase string) error {
 	for _, value := range payload.Values {
 		identity, err := ParseIdentity(string(value.Identity))
 		if err != nil {
-			return fmt.Errorf("validate recovery identity: %w", err)
+			return 0, nil, fmt.Errorf("validate recovery identity: %w", err)
 		}
 		field := strings.TrimSpace(value.Field)
 		if field == "" || strings.ContainsAny(field, "/\\") {
-			return fmt.Errorf("validate recovery field for %s: field is required and cannot contain a path separator", identity)
+			return 0, nil, fmt.Errorf("validate recovery field for %s: field is required and cannot contain a path separator", identity)
 		}
 		if strings.TrimSpace(value.Value) == "" {
-			return fmt.Errorf("validate recovery value for %s/%s: value is empty", identity, field)
+			return 0, nil, fmt.Errorf("validate recovery value for %s/%s: value is empty", identity, field)
 		}
 		key := string(identity) + "\x00" + field
 		if _, exists := seen[key]; exists {
-			return fmt.Errorf("recovery bundle contains duplicate entry %s/%s", identity, field)
+			return 0, nil, fmt.Errorf("recovery bundle contains duplicate entry %s/%s", identity, field)
 		}
 		seen[key] = struct{}{}
 		staged = append(staged, stagedRecoveryValue{identity: identity, field: field, value: value.Value})
@@ -148,28 +156,67 @@ func (a *Authority) RestoreRecovery(bundle []byte, passphrase string) error {
 	// writes but fails part way through can be rolled back. The normal recovery
 	// path uses a separate target authority; this rollback also makes an
 	// accidental in-place drill fail closed instead of leaving a mixed store.
+	var kept []RecoveryEntry
+	missing := staged[:0]
 	for i := range staged {
 		previous, err := a.get(staged[i].identity, staged[i].field)
 		switch {
+		case err == nil && onlyMissing:
+			kept = append(kept, RecoveryEntry{Identity: staged[i].identity, Field: staged[i].field})
+			continue
 		case err == nil:
 			staged[i].previous, staged[i].present = previous, true
 		case errors.Is(err, ErrUnconfigured):
 			// A missing target value is a valid rollback state.
 		default:
-			return fmt.Errorf("stage existing %s/%s: %w", staged[i].identity, staged[i].field, err)
+			return 0, nil, fmt.Errorf("stage existing %s/%s: %w", staged[i].identity, staged[i].field, err)
 		}
+		missing = append(missing, staged[i])
+	}
+	staged = missing
+	if onlyMissing {
+		written, more, err := a.putAllMissing(staged)
+		if err != nil {
+			return 0, nil, err
+		}
+		return written, append(kept, more...), nil
 	}
 
 	for i, value := range staged {
 		if err := a.Put(value.identity, value.field, value.value); err != nil {
 			rollbackErr := rollbackRecoveryValues(a, staged[:i])
 			if rollbackErr != nil {
-				return fmt.Errorf("restore %s/%s: %w (rollback failed: %v)", value.identity, value.field, err, rollbackErr)
+				return 0, nil, fmt.Errorf("restore %s/%s: %w (rollback failed: %v)", value.identity, value.field, err, rollbackErr)
 			}
-			return fmt.Errorf("restore %s/%s: %w", value.identity, value.field, err)
+			return 0, nil, fmt.Errorf("restore %s/%s: %w", value.identity, value.field, err)
 		}
 	}
-	return nil
+	return len(staged), kept, nil
+}
+
+// putAllMissing writes the values that are still missing when their turn comes.
+// After a failure it takes back only what it wrote itself, and only while that
+// is still the value there.
+func (a *Authority) putAllMissing(values []stagedRecoveryValue) (int, []RecoveryEntry, error) {
+	var kept []RecoveryEntry
+	versions := make(map[int]string, len(values))
+	for i, value := range values {
+		version, err := a.putMissing(value.identity, value.field, value.value)
+		if err != nil {
+			for at, own := range versions {
+				if back := a.DeleteExpected(values[at].identity, values[at].field, own); back != nil && !errors.Is(back, ErrVersionConflict) {
+					return 0, nil, fmt.Errorf("restore %s/%s: %w (rollback failed: %v)", value.identity, value.field, err, back)
+				}
+			}
+			return 0, nil, fmt.Errorf("restore %s/%s: %w", value.identity, value.field, err)
+		}
+		if version == "" {
+			kept = append(kept, RecoveryEntry{Identity: value.identity, Field: value.field})
+			continue
+		}
+		versions[i] = version
+	}
+	return len(versions), kept, nil
 }
 
 func rollbackRecoveryValues(a *Authority, values []stagedRecoveryValue) error {
@@ -343,6 +390,10 @@ func InspectRecovery(bundle []byte, passphrase string) (RecoveryManifest, error)
 // a bundle covers, all of which are already public in manifests.
 const recoveryReceiptFile = "recovery-receipt.json"
 
+// sheetReceiptFile records the last recovery sheet a person made. It is its own
+// record: a sheet says nothing about the age or the checks of the last export.
+const sheetReceiptFile = "sheet-receipt.json"
+
 // RecoveryReceipt is evidence that a bundle was made, so an operator can be
 // told when one has not been.
 //
@@ -375,6 +426,17 @@ func (r RecoveryReceipt) Covers(identity Identity, field string) bool {
 	return false
 }
 
+// WriteSheetReceipt records that a recovery sheet was made.
+func WriteSheetReceipt(stateDir, bundlePath string, entries []RecoveryEntry, now time.Time) error {
+	return writeReceipt(stateDir, sheetReceiptFile, bundlePath, entries, RecoveryReceipt{}, now)
+}
+
+// ReadSheetReceipt returns the last recorded sheet. found is false when none was
+// made.
+func ReadSheetReceipt(stateDir string) (RecoveryReceipt, bool, error) {
+	return readReceipt(stateDir, sheetReceiptFile)
+}
+
 // WriteRecoveryReceipt records a successful export. A failure to record is
 // deliberately not a failure to export: the bundle on disk is the thing that
 // matters, and refusing to acknowledge a good backup because a note could not
@@ -386,6 +448,10 @@ func WriteRecoveryReceipt(stateDir, bundlePath string, entries []RecoveryEntry, 
 // WriteRecoveryReceiptWithMetadata records a verified bundle and its
 // metadata-only evidence. Callers invoke it only after read-back verification.
 func WriteRecoveryReceiptWithMetadata(stateDir, bundlePath string, entries []RecoveryEntry, metadata RecoveryReceipt, now time.Time) error {
+	return writeReceipt(stateDir, recoveryReceiptFile, bundlePath, entries, metadata, now)
+}
+
+func writeReceipt(stateDir, name, bundlePath string, entries []RecoveryEntry, metadata RecoveryReceipt, now time.Time) error {
 	receipt := metadata
 	receipt.Path = bundlePath
 	receipt.ExportedAt = now.UTC()
@@ -397,14 +463,18 @@ func WriteRecoveryReceiptWithMetadata(stateDir, bundlePath string, entries []Rec
 	if err := os.MkdirAll(stateDir, tuning.PermPrivateDir); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(stateDir, recoveryReceiptFile), encoded, tuning.PermSecret)
+	return os.WriteFile(filepath.Join(stateDir, name), encoded, tuning.PermSecret)
 }
 
 // ReadRecoveryReceipt returns the last recorded export. found is false when no
 // bundle has ever been exported on this host, which is a normal answer for a
 // fresh install and the exact condition worth reporting.
 func ReadRecoveryReceipt(stateDir string) (RecoveryReceipt, bool, error) {
-	data, err := os.ReadFile(filepath.Join(stateDir, recoveryReceiptFile))
+	return readReceipt(stateDir, recoveryReceiptFile)
+}
+
+func readReceipt(stateDir, name string) (RecoveryReceipt, bool, error) {
+	data, err := os.ReadFile(filepath.Join(stateDir, name))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return RecoveryReceipt{}, false, nil

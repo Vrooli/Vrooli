@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import struct_pb2 as google_dot_protobuf_dot_struct__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n3deployment-manager/v1/deployments/deployments.proto\x12(vrooli.deployment_manager.v1.deployments\x1a\x1cgoogle/protobuf/struct.proto2\xc9\x01\n\x12\x44\x65ploymentsService\x12\x38\n\x06\x44\x65ploy\x12\x16.google.protobuf.Value\x1a\x16.google.protobuf.Value\x12?\n\rDeployDesktop\x12\x16.google.protobuf.Value\x1a\x16.google.protobuf.Value\x12\x38\n\x06Status\x12\x16.google.protobuf.Value\x1a\x16.google.protobuf.ValueB`Z^github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/deployments;deploymentsv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n3deployment-manager/v1/deployments/deployments.proto\x12(vrooli.deployment_manager.v1.deployments\x1a\x1cgoogle/protobuf/struct.proto2U\n\x12\x44\x65ploymentsService\x12?\n\rDeployDesktop\x12\x16.google.protobuf.Value\x1a\x16.google.protobuf.ValueB`Z^github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/deployments;deploymentsv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,6 +33,6 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'deployment_manager.v1.deplo
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'Z^github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/deployments;deploymentsv1'
-  _globals['_DEPLOYMENTSSERVICE']._serialized_start=128
-  _globals['_DEPLOYMENTSSERVICE']._serialized_end=329
+  _globals['_DEPLOYMENTSSERVICE']._serialized_start=127
+  _globals['_DEPLOYMENTSSERVICE']._serialized_end=212
 # @@protoc_insertion_point(module_scope)

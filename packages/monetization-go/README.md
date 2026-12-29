@@ -4,6 +4,17 @@ Shared scenario-side paid-surface gates, durable usage outbox, and LPBS usage
 transport (Go package `monetization`). Every lease is untrusted until
 `entitlementclient` verifies its signature against LPBS's published JWKS.
 
+## Read a customer account
+
+Use [accountview.NewReader](accountview/view.go) once per application for
+Settings that display linked businesses, usage, and the signed Compute Manager
+allowance. Call the reader with the request context. Its view binds each read
+to a linked business and keeps the customer session private. The allowance is
+a plan limit. Only Compute Manager can authorize or charge for a rental.
+
+The [account-view dependency contract](../../scenarios/test-genie/docs/phases/monetization-conformance/README.md#reading-a-customer-account)
+applies to consumers outside the active product catalog.
+
 ## Gate and app-grant contracts
 
 `NewGateForApp` binds the generated meter inventory to an app and bundle. It

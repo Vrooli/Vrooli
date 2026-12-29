@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n.nutrition-planner/v1/workspace/workspace.proto\x12%vrooli.nutrition_planner.v1.workspace\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe6\x01\n\tWorkspace\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12#\n\rowner_subject\x18\x03 \x01(\tR\x0cownerSubject\x12\x1a\n\x08revision\x18\x04 \x01(\x03R\x08revision\x12\x39\n\ncreated_at\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nupdated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tupdatedAt\"\x17\n\x15ListWorkspacesRequest\"j\n\x16ListWorkspacesResponse\x12P\n\nworkspaces\x18\x01 \x03(\x0b\x32\x30.vrooli.nutrition_planner.v1.workspace.WorkspaceR\nworkspaces\"U\n\x16\x43reateWorkspaceRequest\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12\'\n\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"i\n\x17\x43reateWorkspaceResponse\x12N\n\tworkspace\x18\x01 \x01(\x0b\x32\x30.vrooli.nutrition_planner.v1.workspace.WorkspaceR\tworkspace\"%\n\x13GetWorkspaceRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"f\n\x14GetWorkspaceResponse\x12N\n\tworkspace\x18\x01 \x01(\x0b\x32\x30.vrooli.nutrition_planner.v1.workspace.WorkspaceR\tworkspace2\xbf\x03\n\x10WorkspaceService\x12\x8d\x01\n\x0eListWorkspaces\x12<.vrooli.nutrition_planner.v1.workspace.ListWorkspacesRequest\x1a=.vrooli.nutrition_planner.v1.workspace.ListWorkspacesResponse\x12\x90\x01\n\x0f\x43reateWorkspace\x12=.vrooli.nutrition_planner.v1.workspace.CreateWorkspaceRequest\x1a>.vrooli.nutrition_planner.v1.workspace.CreateWorkspaceResponse\x12\x87\x01\n\x0cGetWorkspace\x12:.vrooli.nutrition_planner.v1.workspace.GetWorkspaceRequest\x1a;.vrooli.nutrition_planner.v1.workspace.GetWorkspaceResponseB\\ZZgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/workspace;workspace_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n.nutrition-planner/v1/workspace/workspace.proto\x12%vrooli.nutrition_planner.v1.workspace\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9c\x02\n\tWorkspace\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12#\n\rowner_subject\x18\x03 \x01(\tR\x0cownerSubject\x12\x1a\n\x08revision\x18\x04 \x01(\x03R\x08revision\x12\x39\n\ncreated_at\x18\x05 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nupdated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tupdatedAt\x12$\n\x0bhas_profile\x18\x07 \x01(\x08H\x00R\nhasProfile\x88\x01\x01\x42\x0e\n\x0c_has_profile\"\x17\n\x15ListWorkspacesRequest\"j\n\x16ListWorkspacesResponse\x12P\n\nworkspaces\x18\x01 \x03(\x0b\x32\x30.vrooli.nutrition_planner.v1.workspace.WorkspaceR\nworkspaces\"U\n\x16\x43reateWorkspaceRequest\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12\'\n\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"i\n\x17\x43reateWorkspaceResponse\x12N\n\tworkspace\x18\x01 \x01(\x0b\x32\x30.vrooli.nutrition_planner.v1.workspace.WorkspaceR\tworkspace\"%\n\x13GetWorkspaceRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"f\n\x14GetWorkspaceResponse\x12N\n\tworkspace\x18\x01 \x01(\x0b\x32\x30.vrooli.nutrition_planner.v1.workspace.WorkspaceR\tworkspace2\xbf\x03\n\x10WorkspaceService\x12\x8d\x01\n\x0eListWorkspaces\x12<.vrooli.nutrition_planner.v1.workspace.ListWorkspacesRequest\x1a=.vrooli.nutrition_planner.v1.workspace.ListWorkspacesResponse\x12\x90\x01\n\x0f\x43reateWorkspace\x12=.vrooli.nutrition_planner.v1.workspace.CreateWorkspaceRequest\x1a>.vrooli.nutrition_planner.v1.workspace.CreateWorkspaceResponse\x12\x87\x01\n\x0cGetWorkspace\x12:.vrooli.nutrition_planner.v1.workspace.GetWorkspaceRequest\x1a;.vrooli.nutrition_planner.v1.workspace.GetWorkspaceResponseB\\ZZgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/workspace;workspace_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -34,19 +34,19 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZZgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/workspace;workspace_v1'
   _globals['_WORKSPACE']._serialized_start=123
-  _globals['_WORKSPACE']._serialized_end=353
-  _globals['_LISTWORKSPACESREQUEST']._serialized_start=355
-  _globals['_LISTWORKSPACESREQUEST']._serialized_end=378
-  _globals['_LISTWORKSPACESRESPONSE']._serialized_start=380
-  _globals['_LISTWORKSPACESRESPONSE']._serialized_end=486
-  _globals['_CREATEWORKSPACEREQUEST']._serialized_start=488
-  _globals['_CREATEWORKSPACEREQUEST']._serialized_end=573
-  _globals['_CREATEWORKSPACERESPONSE']._serialized_start=575
-  _globals['_CREATEWORKSPACERESPONSE']._serialized_end=680
-  _globals['_GETWORKSPACEREQUEST']._serialized_start=682
-  _globals['_GETWORKSPACEREQUEST']._serialized_end=719
-  _globals['_GETWORKSPACERESPONSE']._serialized_start=721
-  _globals['_GETWORKSPACERESPONSE']._serialized_end=823
-  _globals['_WORKSPACESERVICE']._serialized_start=826
-  _globals['_WORKSPACESERVICE']._serialized_end=1273
+  _globals['_WORKSPACE']._serialized_end=407
+  _globals['_LISTWORKSPACESREQUEST']._serialized_start=409
+  _globals['_LISTWORKSPACESREQUEST']._serialized_end=432
+  _globals['_LISTWORKSPACESRESPONSE']._serialized_start=434
+  _globals['_LISTWORKSPACESRESPONSE']._serialized_end=540
+  _globals['_CREATEWORKSPACEREQUEST']._serialized_start=542
+  _globals['_CREATEWORKSPACEREQUEST']._serialized_end=627
+  _globals['_CREATEWORKSPACERESPONSE']._serialized_start=629
+  _globals['_CREATEWORKSPACERESPONSE']._serialized_end=734
+  _globals['_GETWORKSPACEREQUEST']._serialized_start=736
+  _globals['_GETWORKSPACEREQUEST']._serialized_end=773
+  _globals['_GETWORKSPACERESPONSE']._serialized_start=775
+  _globals['_GETWORKSPACERESPONSE']._serialized_end=877
+  _globals['_WORKSPACESERVICE']._serialized_start=880
+  _globals['_WORKSPACESERVICE']._serialized_end=1327
 # @@protoc_insertion_point(module_scope)

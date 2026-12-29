@@ -135,15 +135,21 @@ func (Disposition) EnumDescriptor() ([]byte, []int) {
 // bridge_* are optional because local host and emulator runs need no reach-plane
 // identity. A consumer may store this target, but it never stores producer bytes.
 type EvidenceTarget struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Ramp          string                 `protobuf:"bytes,1,opt,name=ramp,proto3" json:"ramp,omitempty"`
-	Platform      string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
-	Os            string                 `protobuf:"bytes,3,opt,name=os,proto3" json:"os,omitempty"`
-	DeviceKind    DeviceKind             `protobuf:"varint,4,opt,name=device_kind,json=deviceKind,proto3,enum=common.v1.DeviceKind" json:"device_kind,omitempty"`
-	BridgeNodeId  *string                `protobuf:"bytes,5,opt,name=bridge_node_id,json=bridgeNodeId,proto3,oneof" json:"bridge_node_id,omitempty"`
-	BridgeJobId   *string                `protobuf:"bytes,6,opt,name=bridge_job_id,json=bridgeJobId,proto3,oneof" json:"bridge_job_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Ramp         string                 `protobuf:"bytes,1,opt,name=ramp,proto3" json:"ramp,omitempty"`
+	Platform     string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
+	Os           string                 `protobuf:"bytes,3,opt,name=os,proto3" json:"os,omitempty"`
+	DeviceKind   DeviceKind             `protobuf:"varint,4,opt,name=device_kind,json=deviceKind,proto3,enum=common.v1.DeviceKind" json:"device_kind,omitempty"`
+	BridgeNodeId *string                `protobuf:"bytes,5,opt,name=bridge_node_id,json=bridgeNodeId,proto3,oneof" json:"bridge_node_id,omitempty"`
+	BridgeJobId  *string                `protobuf:"bytes,6,opt,name=bridge_job_id,json=bridgeJobId,proto3,oneof" json:"bridge_job_id,omitempty"`
+	// The delivery target is a release coordinate, independent of the
+	// particular machine selected to exercise it.
+	DeliveryTargetId  string `protobuf:"bytes,7,opt,name=delivery_target_id,json=deliveryTargetId,proto3" json:"delivery_target_id,omitempty"`
+	Architecture      string `protobuf:"bytes,8,opt,name=architecture,proto3" json:"architecture,omitempty"`
+	Format            string `protobuf:"bytes,9,opt,name=format,proto3" json:"format,omitempty"`
+	InstallationScope string `protobuf:"bytes,10,opt,name=installation_scope,json=installationScope,proto3" json:"installation_scope,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *EvidenceTarget) Reset() {
@@ -214,6 +220,34 @@ func (x *EvidenceTarget) GetBridgeNodeId() string {
 func (x *EvidenceTarget) GetBridgeJobId() string {
 	if x != nil && x.BridgeJobId != nil {
 		return *x.BridgeJobId
+	}
+	return ""
+}
+
+func (x *EvidenceTarget) GetDeliveryTargetId() string {
+	if x != nil {
+		return x.DeliveryTargetId
+	}
+	return ""
+}
+
+func (x *EvidenceTarget) GetArchitecture() string {
+	if x != nil {
+		return x.Architecture
+	}
+	return ""
+}
+
+func (x *EvidenceTarget) GetFormat() string {
+	if x != nil {
+		return x.Format
+	}
+	return ""
+}
+
+func (x *EvidenceTarget) GetInstallationScope() string {
+	if x != nil {
+		return x.InstallationScope
 	}
 	return ""
 }
@@ -317,6 +351,13 @@ type TargetVerdict struct {
 	// free-form detail text because advisory strategies are not promotable to
 	// release evidence.
 	EvidenceClass string `protobuf:"bytes,6,opt,name=evidence_class,json=evidenceClass,proto3" json:"evidence_class,omitempty"`
+	// A commit can produce multiple candidates. The named immutable bytes are
+	// also retained as an EvidenceRef of the selected target's format.
+	CandidateId            string `protobuf:"bytes,7,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	ArtifactManifestDigest string `protobuf:"bytes,8,opt,name=artifact_manifest_digest,json=artifactManifestDigest,proto3" json:"artifact_manifest_digest,omitempty"`
+	// Observation time is fixed by the producer and survives retries. It is
+	// distinct from the consumer's ledger insertion time.
+	CompletedAt   *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -393,11 +434,32 @@ func (x *TargetVerdict) GetEvidenceClass() string {
 	return ""
 }
 
+func (x *TargetVerdict) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *TargetVerdict) GetArtifactManifestDigest() string {
+	if x != nil {
+		return x.ArtifactManifestDigest
+	}
+	return ""
+}
+
+func (x *TargetVerdict) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
+}
+
 var File_common_v1_evidence_proto protoreflect.FileDescriptor
 
 const file_common_v1_evidence_proto_rawDesc = "" +
 	"\n" +
-	"\x18common/v1/evidence.proto\x12\tcommon.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x81\x02\n" +
+	"\x18common/v1/evidence.proto\x12\tcommon.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9a\x03\n" +
 	"\x0eEvidenceTarget\x12\x12\n" +
 	"\x04ramp\x18\x01 \x01(\tR\x04ramp\x12\x1a\n" +
 	"\bplatform\x18\x02 \x01(\tR\bplatform\x12\x0e\n" +
@@ -405,7 +467,12 @@ const file_common_v1_evidence_proto_rawDesc = "" +
 	"\vdevice_kind\x18\x04 \x01(\x0e2\x15.common.v1.DeviceKindR\n" +
 	"deviceKind\x12)\n" +
 	"\x0ebridge_node_id\x18\x05 \x01(\tH\x00R\fbridgeNodeId\x88\x01\x01\x12'\n" +
-	"\rbridge_job_id\x18\x06 \x01(\tH\x01R\vbridgeJobId\x88\x01\x01B\x11\n" +
+	"\rbridge_job_id\x18\x06 \x01(\tH\x01R\vbridgeJobId\x88\x01\x01\x12,\n" +
+	"\x12delivery_target_id\x18\a \x01(\tR\x10deliveryTargetId\x12\"\n" +
+	"\farchitecture\x18\b \x01(\tR\farchitecture\x12\x16\n" +
+	"\x06format\x18\t \x01(\tR\x06format\x12-\n" +
+	"\x12installation_scope\x18\n" +
+	" \x01(\tR\x11installationScopeB\x11\n" +
 	"\x0f_bridge_node_idB\x10\n" +
 	"\x0e_bridge_job_id\"\xd4\x01\n" +
 	"\vEvidenceRef\x12\x1a\n" +
@@ -417,14 +484,17 @@ const file_common_v1_evidence_proto_rawDesc = "" +
 	"\n" +
 	"size_bytes\x18\x05 \x01(\x03R\tsizeBytes\x129\n" +
 	"\n" +
-	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xfe\x01\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x9a\x03\n" +
 	"\rTargetVerdict\x121\n" +
 	"\x06target\x18\x01 \x01(\v2\x19.common.v1.EvidenceTargetR\x06target\x128\n" +
 	"\vdisposition\x18\x02 \x01(\x0e2\x16.common.v1.DispositionR\vdisposition\x12*\n" +
 	"\x04refs\x18\x03 \x03(\v2\x16.common.v1.EvidenceRefR\x04refs\x12\x15\n" +
 	"\x06run_id\x18\x04 \x01(\tR\x05runId\x12\x16\n" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\x12%\n" +
-	"\x0eevidence_class\x18\x06 \x01(\tR\revidenceClass*s\n" +
+	"\x0eevidence_class\x18\x06 \x01(\tR\revidenceClass\x12!\n" +
+	"\fcandidate_id\x18\a \x01(\tR\vcandidateId\x128\n" +
+	"\x18artifact_manifest_digest\x18\b \x01(\tR\x16artifactManifestDigest\x12=\n" +
+	"\fcompleted_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt*s\n" +
 	"\n" +
 	"DeviceKind\x12\x1b\n" +
 	"\x17DEVICE_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -466,11 +536,12 @@ var file_common_v1_evidence_proto_depIdxs = []int32{
 	2, // 2: common.v1.TargetVerdict.target:type_name -> common.v1.EvidenceTarget
 	1, // 3: common.v1.TargetVerdict.disposition:type_name -> common.v1.Disposition
 	3, // 4: common.v1.TargetVerdict.refs:type_name -> common.v1.EvidenceRef
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	5, // 5: common.v1.TargetVerdict.completed_at:type_name -> google.protobuf.Timestamp
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_common_v1_evidence_proto_init() }

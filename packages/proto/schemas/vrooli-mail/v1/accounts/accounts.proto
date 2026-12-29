@@ -40,12 +40,29 @@ message AccessSettings {
   int64 revision = 1;
   bool allow_owner_agents_read = 2;
   bool allow_owner_agents_draft = 3;
+  // Unix-seconds deadline for installation-wide agent access. 0 means no
+  // time bound. A non-zero deadline in the past leaves the boolean set in the
+  // record but denies agent access, so access can be restored without a full
+  // re-enable by moving the deadline forward. Send authority is never implied.
+  int64 read_expires_at_unix = 4;
+  int64 draft_expires_at_unix = 5;
+  // Separate permission for verification/sign-in codes extracted from mail.
+  bool allow_owner_agents_read_codes = 6;
+  int64 read_codes_expires_at_unix = 7;
 }
 message GetAccessSettingsRequest {}
 message UpdateAccessSettingsRequest {
   int64 expected_revision = 1;
   bool allow_owner_agents_read = 2;
   bool allow_owner_agents_draft = 3;
+  // Optional presence distinguishes "leave the deadline unchanged" from an
+  // explicit 0 ("clear the time bound"). An absent field preserves the stored
+  // deadline so a client that only toggles the boolean cannot silently extend
+  // agent access.
+  optional int64 read_expires_at_unix = 4;
+  optional int64 draft_expires_at_unix = 5;
+  bool allow_owner_agents_read_codes = 6;
+  optional int64 read_codes_expires_at_unix = 7;
 }
 
 message ListAccountsRequest {}

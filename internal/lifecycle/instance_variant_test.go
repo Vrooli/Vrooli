@@ -504,3 +504,36 @@ func TestVariantBuildAdmissionAllowsFreshDependenciesAndDistinctArtifacts(t *tes
 		t.Fatal("force setup was admitted while the live variant serves shared build dependencies")
 	}
 }
+
+func TestStopPathCannotStopDifferentLiveDirectory(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	writeLifecycleFixture(t, root, "alpha")
+	runner := newLifecycleRunnerForTest(t, root, home, nil)
+	started, err := runner.Start("alpha", StartOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanupRunner(t, runner, "alpha", StopOptions{})
+	other := t.TempDir()
+	writeLifecycleFixture(t, other, "alpha")
+	err = runner.Stop("alpha", StopOptions{CustomPath: filepath.Join(other, "scenarios", "alpha")})
+	if err == nil || !strings.Contains(err.Error(), "does not match") {
+		t.Fatalf("wrong-path stop returned %v", err)
+	}
+	store, err := scenarioruntime.NewSQLiteStore(t.Context(), scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	mustSingleRunningInstance(t, store, "alpha", "live")
+	if !network.CaptureTCPListenerPorts().Listening(started.AllocatedPorts["api"]).Listening {
+		t.Fatal("wrong-path stop interrupted live API")
+	}
+	alias := filepath.Join(other, "alias")
+	if err := os.Symlink(filepath.Join(root, "scenarios", "alpha"), alias); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.Stop("alpha", StopOptions{CustomPath: alias}); err != nil {
+		t.Fatalf("same directory through symlink: %v", err)
+	}
+}

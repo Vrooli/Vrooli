@@ -416,8 +416,10 @@ type NativeThreadState struct {
 	TimeUsedSeconds int64  `protobuf:"varint,8,opt,name=time_used_seconds,json=timeUsedSeconds,proto3" json:"time_used_seconds,omitempty"`
 	TokenBudget     *int64 `protobuf:"varint,9,opt,name=token_budget,json=tokenBudget,proto3,oneof" json:"token_budget,omitempty"`
 	ActiveTurnId    string `protobuf:"bytes,10,opt,name=active_turn_id,json=activeTurnId,proto3" json:"active_turn_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Objective text belongs to the selected thread's verified goal.
+	GoalObjective string `protobuf:"bytes,11,opt,name=goal_objective,json=goalObjective,proto3" json:"goal_objective,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NativeThreadState) Reset() {
@@ -516,6 +518,13 @@ func (x *NativeThreadState) GetTokenBudget() int64 {
 func (x *NativeThreadState) GetActiveTurnId() string {
 	if x != nil {
 		return x.ActiveTurnId
+	}
+	return ""
+}
+
+func (x *NativeThreadState) GetGoalObjective() string {
+	if x != nil {
+		return x.GoalObjective
 	}
 	return ""
 }
@@ -956,8 +965,10 @@ type Session struct {
 	LastVerifiedTurnId      string           `protobuf:"bytes,27,opt,name=last_verified_turn_id,json=lastVerifiedTurnId,proto3" json:"last_verified_turn_id,omitempty"`
 	ForkedFromNativeSession string           `protobuf:"bytes,28,opt,name=forked_from_native_session,json=forkedFromNativeSession,proto3" json:"forked_from_native_session,omitempty"`
 	CreateFingerprint       string           `protobuf:"bytes,29,opt,name=create_fingerprint,json=createFingerprint,proto3" json:"create_fingerprint,omitempty"` // persisted creation request identity for exact recovery
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// List includes prior pane IDs in recovery order, most recent first.
+	RecoveredFrom []string `protobuf:"bytes,30,rep,name=recovered_from,json=recoveredFrom,proto3" json:"recovered_from,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Session) Reset() {
@@ -1156,6 +1167,13 @@ func (x *Session) GetCreateFingerprint() string {
 		return x.CreateFingerprint
 	}
 	return ""
+}
+
+func (x *Session) GetRecoveredFrom() []string {
+	if x != nil {
+		return x.RecoveredFrom
+	}
+	return nil
 }
 
 // PromptOption is one choice in a prompt the agent is showing.
@@ -4418,7 +4436,7 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
 	"\n" +
-	"thread_ids\x18\x02 \x03(\tR\tthreadIds\"\xfa\x02\n" +
+	"thread_ids\x18\x02 \x03(\tR\tthreadIds\"\xa1\x03\n" +
 	"\x11NativeThreadState\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12!\n" +
@@ -4432,7 +4450,8 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\x11time_used_seconds\x18\b \x01(\x03R\x0ftimeUsedSeconds\x12&\n" +
 	"\ftoken_budget\x18\t \x01(\x03H\x00R\vtokenBudget\x88\x01\x01\x12$\n" +
 	"\x0eactive_turn_id\x18\n" +
-	" \x01(\tR\factiveTurnIdB\x0f\n" +
+	" \x01(\tR\factiveTurnId\x12%\n" +
+	"\x0egoal_objective\x18\v \x01(\tR\rgoalObjectiveB\x0f\n" +
 	"\r_token_budget\"l\n" +
 	"\x1dReadNativeThreadStateResponse\x12K\n" +
 	"\athreads\x18\x01 \x03(\v21.vrooli.web_console.v1.sessions.NativeThreadStateR\athreads\"\xf3\x01\n" +
@@ -4464,7 +4483,7 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\tobjective\x18\x03 \x01(\tR\tobjective\"B\n" +
 	"\x10ExpirationPolicy\x12\x12\n" +
 	"\x04mode\x18\x01 \x01(\tR\x04mode\x12\x1a\n" +
-	"\bduration\x18\x02 \x01(\tR\bduration\"\xe3\a\n" +
+	"\bduration\x18\x02 \x01(\tR\bduration\"\x8a\b\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05shell\x18\x02 \x01(\tR\x05shell\x12\x1d\n" +
@@ -4492,7 +4511,8 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\x10native_thread_id\x18\x1a \x01(\tR\x0enativeThreadId\x121\n" +
 	"\x15last_verified_turn_id\x18\x1b \x01(\tR\x12lastVerifiedTurnId\x12;\n" +
 	"\x1aforked_from_native_session\x18\x1c \x01(\tR\x17forkedFromNativeSession\x12-\n" +
-	"\x12create_fingerprint\x18\x1d \x01(\tR\x11createFingerprint\"R\n" +
+	"\x12create_fingerprint\x18\x1d \x01(\tR\x11createFingerprint\x12%\n" +
+	"\x0erecovered_from\x18\x1e \x03(\tR\rrecoveredFrom\"R\n" +
 	"\fPromptOption\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1a\n" +

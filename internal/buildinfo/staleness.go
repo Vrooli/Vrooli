@@ -94,6 +94,16 @@ func SidecarMatchesReceipt(executable string, receipt ExecutableFingerprintRecei
 	return SidecarMatches(executable, receipt.Fingerprint())
 }
 
+// BuiltFrom reports whether this vrooli was built from exactly the files in
+// root. It needs no Go, so a computer that was given both can ask.
+func BuiltFrom(root string) (bool, error) {
+	receipt, err := ComputeExecutableFingerprintReceipt(root, "vrooli")
+	if err != nil {
+		return false, err
+	}
+	return receipt.Fingerprint() == strings.TrimSpace(Fingerprint), nil
+}
+
 // WriteSidecarFingerprint writes <executable>.fp atomically via a temp file and
 // replacement. Its mtime is clamped to at least the binary mtime so copied or
 // reproducibly timestamped binaries remain fresh even under clock skew.

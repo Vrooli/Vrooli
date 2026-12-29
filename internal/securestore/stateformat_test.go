@@ -27,6 +27,7 @@ func TestStateFormatPinsItsShape(t *testing.T) {
 			"credentialCopyLaunchLabel",
 			"credentialCopyTask",
 			"keyringControlSocket",
+			"lockedStoresFolder", // a folder of the runtime home, not a stored word
 			"keyringDaemonComm",
 			"nativeScheduleProvider",
 			"probeKey",

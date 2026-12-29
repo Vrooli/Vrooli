@@ -177,7 +177,7 @@ func (a *auditor) classify(pid int, sessionParents map[int]bool, report *AuditRe
 	case settings.Program != a.program:
 		finding(fmt.Sprintf("uses GOCACHEPROG %q", settings.Program))
 	case !settings.ProgramFromEnv && !fileTrusted:
-		finding("started before its go env file last changed")
+		finding(uncertainEnvOrder)
 	default:
 		// It will start the helper on first cache use and has not touched the
 		// cache yet.

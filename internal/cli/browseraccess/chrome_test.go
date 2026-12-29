@@ -217,3 +217,47 @@ func TestBrowserHandlerUsesCurrentResolvedIdentityToken(t *testing.T) {
 		t.Fatalf("resolved token = %q, want fresh broker identity", gotToken)
 	}
 }
+
+func TestOpenExactSharedChromeTab(t *testing.T) {
+	const id = "d8f00353-a125-40e4-bbdb-2ea7d7c3c536"
+	calls := 0
+	console := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		data, _ := io.ReadAll(r.Body)
+		if r.Method != "POST" || r.URL.Path != "/api/v1/browser/hosts/agent" || string(data) != `{"shared_tab":"`+id+`"}` || r.Header.Get("X-Agent-Identity-Token") != "identity" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "" {
+			t.Errorf("unexpected request %s %s %s", r.Method, r.URL, data)
+		}
+		if calls == 1 {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if calls == 2 {
+			io.WriteString(w, `{"session_id":"other","mode":"user_attached"}`)
+			return
+		}
+		io.WriteString(w, `{"shared_tab":"`+id+`","session_id":"exact","mode":"user_attached","reused":true}`)
+	}))
+	defer console.Close()
+	env := map[string]string{"VROOLI_AGENT_IDENTITY_TOKEN": "identity", "VROOLI_BROWSER_GRANT_RECEIPT": "grant", "DEVICE_CONTROL_API_BASE_URL": console.URL}
+	var out strings.Builder
+	h := Handler(Config{Stdout: &out, Client: console.Client(), LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok }, ResolveConsole: func(context.Context) (string, error) { return console.URL, nil }})
+	ctx := context.Background()
+	args := []string{"open", "--backend", "chrome", "--shared-tab", id}
+	for _, invalid := range [][]string{append(args, "--start-url", "https://example.org"), {"open", "--shared-tab", id}, {"open", "--backend", "chrome", "--shared-tab="}, {"open", "--backend", "chrome", "--shared-tab", "bad"}} {
+		if h(ctx, invalid) == nil {
+			t.Errorf("accepted %v", invalid)
+		}
+	}
+	if calls != 0 {
+		t.Fatal("invalid flags reached the host")
+	}
+	if h(ctx, args) == nil || calls != 1 {
+		t.Fatal("missing share should fail without fallback")
+	}
+	if h(ctx, args) == nil || calls != 2 || out.Len() != 0 {
+		t.Fatal("unconfirmed share should fail without exposing another session")
+	}
+	if err := h(ctx, args); err != nil || calls != 3 || !strings.Contains(out.String(), `"session_id":"exact"`) {
+		t.Fatalf("open failed %v %s", err, out.String())
+	}
+}

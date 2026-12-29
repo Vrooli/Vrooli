@@ -138,3 +138,74 @@ func deleteWindowsQuiescentTask(query func() (WindowsTaskSnapshot, error), remov
 	}
 	return ErrOperationNotQuiescent
 }
+
+// Each query checks the registered definition and its principal against the
+// installation being retired. A retry can find the task already disabled,
+// stopped or gone, but cannot silently take over a replacement.
+type windowsServiceRetirement struct {
+	query   func() (WindowsTaskSnapshot, error)
+	disable func() error
+	stop    func() error
+	remove  func(string) error
+	missing func(error) bool
+}
+
+func (r windowsServiceRetirement) retire(ctx context.Context) error {
+	s, err := r.query()
+	if r.missing(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if len(s.Instances) > 1 {
+		return ErrOperationIdentity
+	}
+	if _, err := windowsTaskQuiescent(s); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.Enabled {
+		if err := r.disable(); err != nil {
+			return err
+		}
+	}
+	disabled := func() (WindowsTaskSnapshot, error) {
+		current, err := r.query()
+		if err == nil && (current.Enabled || current.Name != s.Name || len(current.Instances) > 1) {
+			err = ErrOperationIdentity
+		}
+		return current, err
+	}
+	current, err := disabled()
+	if r.missing(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	quiet, err := windowsTaskQuiescent(current)
+	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !quiet {
+		if err := r.stop(); err != nil {
+			return err
+		}
+		if err := waitWindowsTaskQuiescent(ctx, disabled); err != nil {
+			if r.missing(err) {
+				return nil
+			}
+			return err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return deleteWindowsQuiescentTask(disabled, r.remove, r.missing)
+}

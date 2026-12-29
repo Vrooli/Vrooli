@@ -4,14 +4,16 @@ package setup
 import (
 	"context"
 	"io"
+	"path/filepath"
 	"testing"
 
+	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 
 	"github.com/vrooli/vrooli/internal/hostreq"
 	hostreqspec "github.com/vrooli/vrooli/internal/hostreqspec"
-	"github.com/vrooli/vrooli/internal/operatorcapability"
 	"github.com/vrooli/vrooli/internal/resources"
+	"github.com/vrooli/vrooli/internal/shell/shelltest"
 )
 
 type resourceRunnerFunc func(name string, args []string, stdout, stderr io.Writer) error
@@ -80,6 +82,11 @@ func stubSetupDeps(t *testing.T) *setupService {
 	deps.ensureBootstrapTools = func(string, hostreqkit.EnsureOptions, []string) error { return nil }
 	deps.newCLIInstallManager = func(root, home string) (cliInstallManager, error) { return &stubCLIInstallManager{}, nil }
 	deps.recordProjectInstall = func(string, string) error { return nil }
+	// The real ones look at the computer's own API on its port and stop it when it
+	// calls itself unhealthy. A test run took down the live API that way.
+	deps.askAPI = func(int) apiState { return apiGone }
+	deps.stopProjectAPI = func(int) []int { return nil }
+	deps.outdatedAPI = func(int, string, string) string { return "" }
 	// These tests exercise setup orchestration with isolated temporary homes;
 	// credential backend readiness is covered by the securestore tests and is
 	// deliberately not allowed to probe the developer's real keyring here.
@@ -89,7 +96,6 @@ func stubSetupDeps(t *testing.T) *setupService {
 	deps.resourceController = func(string, string) resourceRunner {
 		return resourceRunnerFunc(func(string, []string, io.Writer, io.Writer) error { return nil })
 	}
-	deps.discoverCapabilities = func(context.Context, string, string) ([]operatorcapability.Status, error) { return nil, nil }
 	return newSetupService(deps)
 }
 
@@ -145,4 +151,10 @@ var _ resourceRunner = (*resources.Controller)(nil)
 
 func intPtr(value int) *int {
 	return &value
+}
+
+// writeAPIProgram puts a stand-in where the built vrooli-api is looked for.
+func writeAPIProgram(t *testing.T, root string) {
+	t.Helper()
+	testkitgo.WriteExecutable(t, filepath.Join(root, ".vrooli", "build", "vrooli-api"), shelltest.BashShebang()+"exit 0\n")
 }

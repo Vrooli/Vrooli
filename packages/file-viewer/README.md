@@ -240,8 +240,8 @@ picker does): `PreviewBreadcrumbs`, `DirectoryPreview`, `DirectorySelection`,
 ## Editing
 
 A source that declares `capabilities.edit` and implements `writeText` lets
-text kinds (`markdown`, `code`, `text`, `csv`) enter the viewer's in-place
-editor when the resolved model sets `canEdit: true`. The viewer owns the
+the viewer edit complete text previews when the resolved model sets
+`canEdit: true`. For diffs, the editor shows the raw patch source. The viewer owns the
 editor chrome, unsaved-change guard, keyboard shortcuts (`Ctrl/⌘+S`, `Tab`
 indent, auto-indent on Enter), conflict recovery, and read-only cue. The source
 owns the actual save and returns a content-bound revision; the viewer never

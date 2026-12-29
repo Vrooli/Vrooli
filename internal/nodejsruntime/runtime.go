@@ -4,6 +4,7 @@
 package nodejsruntime
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -22,6 +23,9 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/tools"
 )
+
+// ToolName is what a manifest calls Node among its host tools.
+const ToolName = "node"
 
 var exactVersion = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
@@ -51,18 +55,6 @@ type RuntimeManager struct {
 // releases live under ~/.vrooli/opt/node-versions/<version>.
 func (m RuntimeManager) Ensure(ctx context.Context, version string) (string, error) {
 	version = strings.TrimSpace(version)
-	if !exactVersion.MatchString(version) {
-		return "", fmt.Errorf("Node runtime version %q must be an exact x.y.z release", version)
-	}
-	if m.Home == "" {
-		return "", fmt.Errorf("Node runtime requires the invoking user's home directory")
-	}
-	if m.OS == "" {
-		m.OS = runtime.GOOS
-	}
-	if m.Arch == "" {
-		m.Arch = runtime.GOARCH
-	}
 	if m.FetchDir == nil {
 		m.FetchDir = binaryfetch.FetchDir
 	}
@@ -73,25 +65,9 @@ func (m RuntimeManager) Ensure(ctx context.Context, version string) (string, err
 		m.RecordArtifacts = cliinstall.RecordToolArtifacts
 	}
 
-	acquisition, isDefault, err := acquisitionFor(version)
+	installRoot, target, err := m.place(version)
 	if err != nil {
 		return "", err
-	}
-	target, ok := hostreqkit.TargetFor(&acquisition, m.OS, m.Arch)
-	if !ok || target.Layout != "dir" || target.BinPath == "" {
-		return "", fmt.Errorf("Node %s has no verified archive for %s/%s", version, m.OS, m.Arch)
-	}
-	if err := acquisition.Validate(); err != nil {
-		return "", fmt.Errorf("Node %s release catalog is invalid: %w", version, err)
-	}
-
-	runtimeRoot, err := repocontract.VrooliUserRoot(m.Home)
-	if err != nil {
-		return "", fmt.Errorf("resolve user-owned Vrooli runtime root: %w", err)
-	}
-	installRoot := filepath.Join(runtimeRoot, "opt", "node-versions", version)
-	if isDefault {
-		installRoot = filepath.Join(runtimeRoot, "opt", "node")
 	}
 	entryPath := filepath.Join(installRoot, filepath.FromSlash(target.BinPath))
 	if err := verifyNode(ctx, entryPath, version); err == nil {
@@ -110,13 +86,16 @@ func (m RuntimeManager) Ensure(ctx context.Context, version string) (string, err
 	}
 
 	spec := binaryfetch.Target{
-		Name:    "node",
-		URL:     target.URL,
-		SHA256:  target.SHA256,
-		Archive: target.Archive,
-		Layout:  target.Layout,
-		BinPath: target.BinPath,
-		Mode:    target.Mode,
+		Name:             "node",
+		URL:              target.URL,
+		SHA256:           target.SHA256,
+		Archive:          target.Archive,
+		Layout:           target.Layout,
+		BinPath:          target.BinPath,
+		Mode:             target.Mode,
+		DownloadBytes:    target.DownloadBytes,
+		MaxExpandedBytes: target.MaxExpandedBytes,
+		MaxEntries:       target.MaxEntries,
 	}
 	entryPath, err = m.FetchDir(ctx, spec, installRoot, nil)
 	if err != nil {
@@ -130,6 +109,107 @@ func (m RuntimeManager) Ensure(ctx context.Context, version string) (string, err
 		return "", fmt.Errorf("record installed Node %s runtime: %w", version, err)
 	}
 	return filepath.Dir(entryPath), nil
+}
+
+// place is where an exact, supported release belongs in this home, and its
+// checksum-pinned archive for this computer.
+func (m RuntimeManager) place(version string) (string, binaryfetch.AcquisitionTarget, error) {
+	var none binaryfetch.AcquisitionTarget
+	if !exactVersion.MatchString(version) {
+		return "", none, fmt.Errorf("Node runtime version %q must be an exact x.y.z release", version)
+	}
+	if m.Home == "" {
+		return "", none, fmt.Errorf("Node runtime requires the invoking user's home directory")
+	}
+	acquisition, isDefault, err := acquisitionFor(version)
+	if err != nil {
+		return "", none, err
+	}
+	system, processor := cmp.Or(m.OS, runtime.GOOS), cmp.Or(m.Arch, runtime.GOARCH)
+	target, ok := hostreqkit.TargetFor(&acquisition, system, processor)
+	if !ok || target.Layout != "dir" || target.BinPath == "" {
+		return "", none, fmt.Errorf("Node %s has no verified archive for %s/%s", version, system, processor)
+	}
+	if err := acquisition.Validate(); err != nil {
+		return "", none, fmt.Errorf("Node %s release catalog is invalid: %w", version, err)
+	}
+	runtimeRoot, err := repocontract.VrooliUserRoot(m.Home)
+	if err != nil {
+		return "", none, fmt.Errorf("resolve user-owned Vrooli runtime root: %w", err)
+	}
+	if isDefault {
+		return filepath.Join(runtimeRoot, "opt", "node"), target, nil
+	}
+	return filepath.Join(runtimeRoot, "opt", "node-versions", version), target, nil
+}
+
+// PinnedVersion is the release for everything that names none of its own.
+func PinnedVersion() (string, error) {
+	manifest, err := pinned()
+	return manifest.Version, err
+}
+
+// EnsurePinned is Ensure for the pinned release. When that one cannot be
+// fetched, the one that an earlier Vrooli put there serves: an update of Vrooli
+// must not stop apps on a computer without the internet.
+func (m RuntimeManager) EnsurePinned(ctx context.Context) (string, error) {
+	version, err := PinnedVersion()
+	if err != nil {
+		return "", err
+	}
+	dir, err := m.Ensure(ctx, version)
+	if err == nil {
+		return dir, nil
+	}
+	root, target, placeErr := m.place(version)
+	if placeErr != nil {
+		return "", err
+	}
+	before, after, _ := strings.Cut(filepath.Join(root, filepath.FromSlash(target.BinPath)), version)
+	earlier, globErr := filepath.Glob(before + "*" + after)
+	if globErr != nil {
+		return "", err
+	}
+	for _, path := range earlier {
+		if verifyNode(ctx, path, strings.TrimSuffix(strings.TrimPrefix(path, before), after)) == nil {
+			return filepath.Dir(path), nil
+		}
+	}
+	return "", err
+}
+
+// Has reports whether a release is ready in this home, without fetching it.
+func (m RuntimeManager) Has(ctx context.Context, version string) bool {
+	root, target, err := m.place(version)
+	return err == nil && verifyNode(ctx, filepath.Join(root, filepath.FromSlash(target.BinPath)), version) == nil
+}
+
+// DownloadBytes is how much a release has to be fetched for this computer.
+func (m RuntimeManager) DownloadBytes(version string) (int64, error) {
+	_, target, err := m.place(version)
+	return target.DownloadBytes, err
+}
+
+// Lend lets another home on this computer use this home's copy of a release, for
+// trying something in an empty home without fetching it again. It returns
+// the folder it lends.
+func (m RuntimeManager) Lend(ctx context.Context, version, home string) (from string, err error) {
+	if _, err := m.Ensure(ctx, version); err != nil {
+		return "", err
+	}
+	from, _, err = m.place(version)
+	if err != nil {
+		return "", err
+	}
+	m.Home = home
+	to, _, err := m.place(version)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		return "", err
+	}
+	return from, os.Symlink(from, to)
 }
 
 func (m RuntimeManager) recordInstallArtifact(path string) error {
@@ -148,14 +228,22 @@ func (m RuntimeManager) recordInstallArtifact(path string) error {
 	})
 }
 
-func acquisitionFor(version string) (binaryfetch.Acquisition, bool, error) {
+func pinned() (toolManifest, error) {
 	var manifest toolManifest
 	data, err := tools.Manifests.ReadFile("node/tool.json")
 	if err != nil {
-		return binaryfetch.Acquisition{}, false, err
+		return manifest, err
 	}
 	if err := json.Unmarshal(data, &manifest); err != nil {
-		return binaryfetch.Acquisition{}, false, fmt.Errorf("parse default Node tool manifest: %w", err)
+		return manifest, fmt.Errorf("parse default Node tool manifest: %w", err)
+	}
+	return manifest, nil
+}
+
+func acquisitionFor(version string) (binaryfetch.Acquisition, bool, error) {
+	manifest, err := pinned()
+	if err != nil {
+		return binaryfetch.Acquisition{}, false, err
 	}
 	if version == manifest.Version {
 		if manifest.Acquisition == nil {
@@ -164,7 +252,7 @@ func acquisitionFor(version string) (binaryfetch.Acquisition, bool, error) {
 		return *manifest.Acquisition, true, nil
 	}
 
-	data, err = tools.Manifests.ReadFile("node/versions.json")
+	data, err := tools.Manifests.ReadFile("node/versions.json")
 	if err != nil {
 		return binaryfetch.Acquisition{}, false, err
 	}

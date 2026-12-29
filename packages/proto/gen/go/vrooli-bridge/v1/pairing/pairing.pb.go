@@ -30,6 +30,7 @@ const (
 	PairingRequestStatus_PAIRING_REQUEST_STATUS_PENDING     PairingRequestStatus = 1 // awaiting owner decision
 	PairingRequestStatus_PAIRING_REQUEST_STATUS_APPROVED    PairingRequestStatus = 2 // approved; node minted
 	PairingRequestStatus_PAIRING_REQUEST_STATUS_REJECTED    PairingRequestStatus = 3 // owner declined
+	PairingRequestStatus_PAIRING_REQUEST_STATUS_EXPIRED     PairingRequestStatus = 4 // deadline passed before approval
 )
 
 // Enum value maps for PairingRequestStatus.
@@ -39,12 +40,14 @@ var (
 		1: "PAIRING_REQUEST_STATUS_PENDING",
 		2: "PAIRING_REQUEST_STATUS_APPROVED",
 		3: "PAIRING_REQUEST_STATUS_REJECTED",
+		4: "PAIRING_REQUEST_STATUS_EXPIRED",
 	}
 	PairingRequestStatus_value = map[string]int32{
 		"PAIRING_REQUEST_STATUS_UNSPECIFIED": 0,
 		"PAIRING_REQUEST_STATUS_PENDING":     1,
 		"PAIRING_REQUEST_STATUS_APPROVED":    2,
 		"PAIRING_REQUEST_STATUS_REJECTED":    3,
+		"PAIRING_REQUEST_STATUS_EXPIRED":     4,
 	}
 )
 
@@ -79,8 +82,10 @@ type RegisterEncryptionKeyRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	NodeId              string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	EncryptionPublicKey string                 `protobuf:"bytes,2,opt,name=encryption_public_key,json=encryptionPublicKey,proto3" json:"encryption_public_key,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Recorded for nodes that joined before they sent it.
+	MachineId     string `protobuf:"bytes,3,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RegisterEncryptionKeyRequest) Reset() {
@@ -123,6 +128,13 @@ func (x *RegisterEncryptionKeyRequest) GetNodeId() string {
 func (x *RegisterEncryptionKeyRequest) GetEncryptionPublicKey() string {
 	if x != nil {
 		return x.EncryptionPublicKey
+	}
+	return ""
+}
+
+func (x *RegisterEncryptionKeyRequest) GetMachineId() string {
+	if x != nil {
+		return x.MachineId
 	}
 	return ""
 }
@@ -200,7 +212,10 @@ type IssuePairingCodeRequest struct {
 	Scopes []string `protobuf:"bytes,2,rep,name=scopes,proto3" json:"scopes,omitempty"`
 	// Time-to-live for the code in seconds; clamped server-side to a safe short
 	// window. Zero uses the server default.
-	TtlSeconds    int64 `protobuf:"varint,3,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	TtlSeconds int64 `protobuf:"varint,3,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	// A six-character code a person can type on a computer that is not on this
+	// network. It burns once, like any code, and guessing it is rate limited.
+	Short         bool `protobuf:"varint,4,opt,name=short,proto3" json:"short,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -256,6 +271,13 @@ func (x *IssuePairingCodeRequest) GetTtlSeconds() int64 {
 	return 0
 }
 
+func (x *IssuePairingCodeRequest) GetShort() bool {
+	if x != nil {
+		return x.Short
+	}
+	return false
+}
+
 type IssuePairingCodeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The single-use plaintext pairing code. Returned ONCE; only its hash is
@@ -265,9 +287,12 @@ type IssuePairingCodeResponse struct {
 	// at bootstrap and verifies every CP→node push against.
 	ControlPlanePublicKey string `protobuf:"bytes,2,opt,name=control_plane_public_key,json=controlPlanePublicKey,proto3" json:"control_plane_public_key,omitempty"`
 	// When the code expires (single-use also burns it earlier on redeem).
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// The address the other computer connects to. A code carries no address, so
+	// show it with the code when the computer is not on this network.
+	ControlPlaneUrl string `protobuf:"bytes,4,opt,name=control_plane_url,json=controlPlaneUrl,proto3" json:"control_plane_url,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *IssuePairingCodeResponse) Reset() {
@@ -321,6 +346,13 @@ func (x *IssuePairingCodeResponse) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *IssuePairingCodeResponse) GetControlPlaneUrl() string {
+	if x != nil {
+		return x.ControlPlaneUrl
+	}
+	return ""
+}
+
 // RedeemPairingCodeRequest is what the node's bootstrap installer sends.
 type RedeemPairingCodeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -331,13 +363,16 @@ type RedeemPairingCodeRequest struct {
 	NodePublicKey string `protobuf:"bytes,2,opt,name=node_public_key,json=nodePublicKey,proto3" json:"node_public_key,omitempty"`
 	// Node-proposed facts. The owner-assigned name from IssuePairingCode wins if
 	// it was set; os/arch/endpoint/capabilities are the node's self-report.
-	Name          string   `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Os            string   `protobuf:"bytes,4,opt,name=os,proto3" json:"os,omitempty"`
-	Arch          string   `protobuf:"bytes,5,opt,name=arch,proto3" json:"arch,omitempty"`
-	Endpoint      string   `protobuf:"bytes,6,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
-	Capabilities  []string `protobuf:"bytes,7,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
-	MachineArch   string   `protobuf:"bytes,8,opt,name=machine_arch,json=machineArch,proto3" json:"machine_arch,omitempty"`
-	BinaryArch    string   `protobuf:"bytes,9,opt,name=binary_arch,json=binaryArch,proto3" json:"binary_arch,omitempty"`
+	Name         string   `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Os           string   `protobuf:"bytes,4,opt,name=os,proto3" json:"os,omitempty"`
+	Arch         string   `protobuf:"bytes,5,opt,name=arch,proto3" json:"arch,omitempty"`
+	Endpoint     string   `protobuf:"bytes,6,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	Capabilities []string `protobuf:"bytes,7,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	MachineArch  string   `protobuf:"bytes,8,opt,name=machine_arch,json=machineArch,proto3" json:"machine_arch,omitempty"`
+	BinaryArch   string   `protobuf:"bytes,9,opt,name=binary_arch,json=binaryArch,proto3" json:"binary_arch,omitempty"`
+	// A digest of the operating system's own machine id. A computer that lost its
+	// key is matched by it to the node it already is.
+	MachineId     string `protobuf:"bytes,10,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -435,6 +470,13 @@ func (x *RedeemPairingCodeRequest) GetBinaryArch() string {
 	return ""
 }
 
+func (x *RedeemPairingCodeRequest) GetMachineId() string {
+	if x != nil {
+		return x.MachineId
+	}
+	return ""
+}
+
 type RedeemPairingCodeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The durable node id assigned at registration; the agent uses it as its
@@ -502,6 +544,9 @@ type RequestPairingRequest struct {
 	Capabilities  []string               `protobuf:"bytes,6,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
 	MachineArch   string                 `protobuf:"bytes,7,opt,name=machine_arch,json=machineArch,proto3" json:"machine_arch,omitempty"`
 	BinaryArch    string                 `protobuf:"bytes,8,opt,name=binary_arch,json=binaryArch,proto3" json:"binary_arch,omitempty"`
+	// A digest of the operating system's own machine id. A computer that lost its
+	// key is matched by it to the node it already is.
+	MachineId     string `protobuf:"bytes,9,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -592,6 +637,13 @@ func (x *RequestPairingRequest) GetBinaryArch() string {
 	return ""
 }
 
+func (x *RequestPairingRequest) GetMachineId() string {
+	if x != nil {
+		return x.MachineId
+	}
+	return ""
+}
+
 type RequestPairingResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The pending request id the owner approves; the node polls this until
@@ -603,8 +655,13 @@ type RequestPairingResponse struct {
 	// Short fingerprint of the node's own public key, shown beside the words so
 	// an operator comparing two screens has a second, independent value to read.
 	KeyFingerprint string `protobuf:"bytes,4,opt,name=key_fingerprint,json=keyFingerprint,proto3" json:"key_fingerprint,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The controller's deadline for claiming this request.
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// The worker derives the displayed words from this key and its own key,
+	// then checks the same controller identity on every poll.
+	ControlPlanePublicKey string `protobuf:"bytes,6,opt,name=control_plane_public_key,json=controlPlanePublicKey,proto3" json:"control_plane_public_key,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *RequestPairingResponse) Reset() {
@@ -665,11 +722,28 @@ func (x *RequestPairingResponse) GetKeyFingerprint() string {
 	return ""
 }
 
+func (x *RequestPairingResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *RequestPairingResponse) GetControlPlanePublicKey() string {
+	if x != nil {
+		return x.ControlPlanePublicKey
+	}
+	return ""
+}
+
 type GetPairingRequestRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Fresh 32-byte challenge chosen by the worker for this join. A worker
+	// must verify the signed response before it persists a node identity.
+	ApprovalChallenge []byte `protobuf:"bytes,2,opt,name=approval_challenge,json=approvalChallenge,proto3" json:"approval_challenge,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetPairingRequestRequest) Reset() {
@@ -709,12 +783,22 @@ func (x *GetPairingRequestRequest) GetRequestId() string {
 	return ""
 }
 
+func (x *GetPairingRequestRequest) GetApprovalChallenge() []byte {
+	if x != nil {
+		return x.ApprovalChallenge
+	}
+	return nil
+}
+
 type GetPairingRequestResponse struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	Request               *PairingRequest        `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	ControlPlanePublicKey string                 `protobuf:"bytes,2,opt,name=control_plane_public_key,json=controlPlanePublicKey,proto3" json:"control_plane_public_key,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Ed25519 proof over the request, node, key, deadline and challenge.
+	// Present only after approval and while the enrollment is active.
+	ApprovalSignature []byte `protobuf:"bytes,3,opt,name=approval_signature,json=approvalSignature,proto3" json:"approval_signature,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetPairingRequestResponse) Reset() {
@@ -761,6 +845,13 @@ func (x *GetPairingRequestResponse) GetControlPlanePublicKey() string {
 	return ""
 }
 
+func (x *GetPairingRequestResponse) GetApprovalSignature() []byte {
+	if x != nil {
+		return x.ApprovalSignature
+	}
+	return nil
+}
+
 // ApprovePairingRequest is the owner's decision on a pending request.
 type ApprovePairingRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -771,8 +862,12 @@ type ApprovePairingRequest struct {
 	Scopes []string `protobuf:"bytes,3,rep,name=scopes,proto3" json:"scopes,omitempty"`
 	// The owner must confirm the key-derived words shown by the joining machine.
 	ConfirmationWords []string `protobuf:"bytes,4,rep,name=confirmation_words,json=confirmationWords,proto3" json:"confirmation_words,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The request is this node again, chosen by a person: its new key replaces
+	// the old one there. Only the node the request looks like, and only while it
+	// is off the line. Empty joins as a new node.
+	SameComputerAsNodeId string `protobuf:"bytes,5,opt,name=same_computer_as_node_id,json=sameComputerAsNodeId,proto3" json:"same_computer_as_node_id,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ApprovePairingRequest) Reset() {
@@ -831,6 +926,13 @@ func (x *ApprovePairingRequest) GetConfirmationWords() []string {
 		return x.ConfirmationWords
 	}
 	return nil
+}
+
+func (x *ApprovePairingRequest) GetSameComputerAsNodeId() string {
+	if x != nil {
+		return x.SameComputerAsNodeId
+	}
+	return ""
 }
 
 type ApprovePairingResponse struct {
@@ -906,8 +1008,13 @@ type PairingRequest struct {
 	KeyFingerprint string `protobuf:"bytes,12,opt,name=key_fingerprint,json=keyFingerprint,proto3" json:"key_fingerprint,omitempty"`
 	MachineArch    string `protobuf:"bytes,13,opt,name=machine_arch,json=machineArch,proto3" json:"machine_arch,omitempty"`
 	BinaryArch     string `protobuf:"bytes,14,opt,name=binary_arch,json=binaryArch,proto3" json:"binary_arch,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// A node this computer may already be, going by the machine id it states.
+	// It is a hint for a person, never proof.
+	LooksLikeNodeId   string                 `protobuf:"bytes,15,opt,name=looks_like_node_id,json=looksLikeNodeId,proto3" json:"looks_like_node_id,omitempty"`
+	LooksLikeNodeName string                 `protobuf:"bytes,16,opt,name=looks_like_node_name,json=looksLikeNodeName,proto3" json:"looks_like_node_name,omitempty"`
+	ExpiresAt         *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *PairingRequest) Reset() {
@@ -1036,6 +1143,27 @@ func (x *PairingRequest) GetBinaryArch() string {
 		return x.BinaryArch
 	}
 	return ""
+}
+
+func (x *PairingRequest) GetLooksLikeNodeId() string {
+	if x != nil {
+		return x.LooksLikeNodeId
+	}
+	return ""
+}
+
+func (x *PairingRequest) GetLooksLikeNodeName() string {
+	if x != nil {
+		return x.LooksLikeNodeName
+	}
+	return ""
+}
+
+func (x *PairingRequest) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
 }
 
 type ListPairingRequestsRequest struct {
@@ -1210,26 +1338,30 @@ var File_vrooli_bridge_v1_pairing_pairing_proto protoreflect.FileDescriptor
 
 const file_vrooli_bridge_v1_pairing_pairing_proto_rawDesc = "" +
 	"\n" +
-	"&vrooli-bridge/v1/pairing/pairing.proto\x12\x1fvrooli.vrooli_bridge.v1.pairing\x1a\x1fgoogle/protobuf/timestamp.proto\"k\n" +
+	"&vrooli-bridge/v1/pairing/pairing.proto\x12\x1fvrooli.vrooli_bridge.v1.pairing\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8a\x01\n" +
 	"\x1cRegisterEncryptionKeyRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x122\n" +
-	"\x15encryption_public_key\x18\x02 \x01(\tR\x13encryptionPublicKey\"v\n" +
+	"\x15encryption_public_key\x18\x02 \x01(\tR\x13encryptionPublicKey\x12\x1d\n" +
+	"\n" +
+	"machine_id\x18\x03 \x01(\tR\tmachineId\"v\n" +
 	"\x1dRegisterEncryptionKeyResponse\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1c\n" +
 	"\talgorithm\x18\x02 \x01(\tR\talgorithm\x12\x1e\n" +
 	"\n" +
 	"registered\x18\x03 \x01(\bR\n" +
-	"registered\"f\n" +
+	"registered\"|\n" +
 	"\x17IssuePairingCodeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06scopes\x18\x02 \x03(\tR\x06scopes\x12\x1f\n" +
 	"\vttl_seconds\x18\x03 \x01(\x03R\n" +
-	"ttlSeconds\"\xa2\x01\n" +
+	"ttlSeconds\x12\x14\n" +
+	"\x05short\x18\x04 \x01(\bR\x05short\"\xce\x01\n" +
 	"\x18IssuePairingCodeResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x127\n" +
 	"\x18control_plane_public_key\x18\x02 \x01(\tR\x15controlPlanePublicKey\x129\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x92\x02\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12*\n" +
+	"\x11control_plane_url\x18\x04 \x01(\tR\x0fcontrolPlaneUrl\"\xb1\x02\n" +
 	"\x18RedeemPairingCodeRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12&\n" +
 	"\x0fnode_public_key\x18\x02 \x01(\tR\rnodePublicKey\x12\x12\n" +
@@ -1240,10 +1372,13 @@ const file_vrooli_bridge_v1_pairing_pairing_proto_rawDesc = "" +
 	"\fcapabilities\x18\a \x03(\tR\fcapabilities\x12!\n" +
 	"\fmachine_arch\x18\b \x01(\tR\vmachineArch\x12\x1f\n" +
 	"\vbinary_arch\x18\t \x01(\tR\n" +
-	"binaryArch\"m\n" +
+	"binaryArch\x12\x1d\n" +
+	"\n" +
+	"machine_id\x18\n" +
+	" \x01(\tR\tmachineId\"m\n" +
 	"\x19RedeemPairingCodeResponse\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x127\n" +
-	"\x18control_plane_public_key\x18\x02 \x01(\tR\x15controlPlanePublicKey\"\xfb\x01\n" +
+	"\x18control_plane_public_key\x18\x02 \x01(\tR\x15controlPlanePublicKey\"\x9a\x02\n" +
 	"\x15RequestPairingRequest\x12&\n" +
 	"\x0fnode_public_key\x18\x01 \x01(\tR\rnodePublicKey\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
@@ -1253,28 +1388,36 @@ const file_vrooli_bridge_v1_pairing_pairing_proto_rawDesc = "" +
 	"\fcapabilities\x18\x06 \x03(\tR\fcapabilities\x12!\n" +
 	"\fmachine_arch\x18\a \x01(\tR\vmachineArch\x12\x1f\n" +
 	"\vbinary_arch\x18\b \x01(\tR\n" +
-	"binaryArch\"\xde\x01\n" +
+	"binaryArch\x12\x1d\n" +
+	"\n" +
+	"machine_id\x18\t \x01(\tR\tmachineId\"\xd2\x02\n" +
 	"\x16RequestPairingResponse\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12M\n" +
 	"\x06status\x18\x02 \x01(\x0e25.vrooli.vrooli_bridge.v1.pairing.PairingRequestStatusR\x06status\x12-\n" +
 	"\x12confirmation_words\x18\x03 \x03(\tR\x11confirmationWords\x12'\n" +
-	"\x0fkey_fingerprint\x18\x04 \x01(\tR\x0ekeyFingerprint\"9\n" +
+	"\x0fkey_fingerprint\x18\x04 \x01(\tR\x0ekeyFingerprint\x129\n" +
+	"\n" +
+	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x127\n" +
+	"\x18control_plane_public_key\x18\x06 \x01(\tR\x15controlPlanePublicKey\"h\n" +
 	"\x18GetPairingRequestRequest\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x01 \x01(\tR\trequestId\"\x9f\x01\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12-\n" +
+	"\x12approval_challenge\x18\x02 \x01(\fR\x11approvalChallenge\"\xce\x01\n" +
 	"\x19GetPairingRequestResponse\x12I\n" +
 	"\arequest\x18\x01 \x01(\v2/.vrooli.vrooli_bridge.v1.pairing.PairingRequestR\arequest\x127\n" +
-	"\x18control_plane_public_key\x18\x02 \x01(\tR\x15controlPlanePublicKey\"\x97\x01\n" +
+	"\x18control_plane_public_key\x18\x02 \x01(\tR\x15controlPlanePublicKey\x12-\n" +
+	"\x12approval_signature\x18\x03 \x01(\fR\x11approvalSignature\"\xcf\x01\n" +
 	"\x15ApprovePairingRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x18\n" +
 	"\aapprove\x18\x02 \x01(\bR\aapprove\x12\x16\n" +
 	"\x06scopes\x18\x03 \x03(\tR\x06scopes\x12-\n" +
-	"\x12confirmation_words\x18\x04 \x03(\tR\x11confirmationWords\"\x80\x01\n" +
+	"\x12confirmation_words\x18\x04 \x03(\tR\x11confirmationWords\x126\n" +
+	"\x18same_computer_as_node_id\x18\x05 \x01(\tR\x14sameComputerAsNodeId\"\x80\x01\n" +
 	"\x16ApprovePairingResponse\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12M\n" +
-	"\x06status\x18\x02 \x01(\x0e25.vrooli.vrooli_bridge.v1.pairing.PairingRequestStatusR\x06status\"\x92\x04\n" +
+	"\x06status\x18\x02 \x01(\x0e25.vrooli.vrooli_bridge.v1.pairing.PairingRequestStatusR\x06status\"\xab\x05\n" +
 	"\x0ePairingRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
@@ -1293,7 +1436,11 @@ const file_vrooli_bridge_v1_pairing_pairing_proto_rawDesc = "" +
 	"\x0fkey_fingerprint\x18\f \x01(\tR\x0ekeyFingerprint\x12!\n" +
 	"\fmachine_arch\x18\r \x01(\tR\vmachineArch\x12\x1f\n" +
 	"\vbinary_arch\x18\x0e \x01(\tR\n" +
-	"binaryArch\"E\n" +
+	"binaryArch\x12+\n" +
+	"\x12looks_like_node_id\x18\x0f \x01(\tR\x0flooksLikeNodeId\x12/\n" +
+	"\x14looks_like_node_name\x18\x10 \x01(\tR\x11looksLikeNodeName\x129\n" +
+	"\n" +
+	"expires_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"E\n" +
 	"\x1aListPairingRequestsRequest\x12'\n" +
 	"\x0finclude_decided\x18\x01 \x01(\bR\x0eincludeDecided\"\xb7\x01\n" +
 	"\x1bListPairingRequestsResponse\x12K\n" +
@@ -1303,12 +1450,13 @@ const file_vrooli_bridge_v1_pairing_pairing_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x16\n" +
 	"\x06scopes\x18\x03 \x03(\tR\x06scopes\x12\x1c\n" +
-	"\twithholds\x18\x04 \x03(\tR\twithholds*\xac\x01\n" +
+	"\twithholds\x18\x04 \x03(\tR\twithholds*\xd0\x01\n" +
 	"\x14PairingRequestStatus\x12&\n" +
 	"\"PAIRING_REQUEST_STATUS_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1ePAIRING_REQUEST_STATUS_PENDING\x10\x01\x12#\n" +
 	"\x1fPAIRING_REQUEST_STATUS_APPROVED\x10\x02\x12#\n" +
-	"\x1fPAIRING_REQUEST_STATUS_REJECTED\x10\x032\xe8\a\n" +
+	"\x1fPAIRING_REQUEST_STATUS_REJECTED\x10\x03\x12\"\n" +
+	"\x1ePAIRING_REQUEST_STATUS_EXPIRED\x10\x042\xe8\a\n" +
 	"\x0ePairingService\x12\x87\x01\n" +
 	"\x10IssuePairingCode\x128.vrooli.vrooli_bridge.v1.pairing.IssuePairingCodeRequest\x1a9.vrooli.vrooli_bridge.v1.pairing.IssuePairingCodeResponse\x12\x8a\x01\n" +
 	"\x11RedeemPairingCode\x129.vrooli.vrooli_bridge.v1.pairing.RedeemPairingCodeRequest\x1a:.vrooli.vrooli_bridge.v1.pairing.RedeemPairingCodeResponse\x12\x81\x01\n" +
@@ -1355,32 +1503,34 @@ var file_vrooli_bridge_v1_pairing_pairing_proto_goTypes = []any{
 var file_vrooli_bridge_v1_pairing_pairing_proto_depIdxs = []int32{
 	17, // 0: vrooli.vrooli_bridge.v1.pairing.IssuePairingCodeResponse.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: vrooli.vrooli_bridge.v1.pairing.RequestPairingResponse.status:type_name -> vrooli.vrooli_bridge.v1.pairing.PairingRequestStatus
-	13, // 2: vrooli.vrooli_bridge.v1.pairing.GetPairingRequestResponse.request:type_name -> vrooli.vrooli_bridge.v1.pairing.PairingRequest
-	0,  // 3: vrooli.vrooli_bridge.v1.pairing.ApprovePairingResponse.status:type_name -> vrooli.vrooli_bridge.v1.pairing.PairingRequestStatus
-	0,  // 4: vrooli.vrooli_bridge.v1.pairing.PairingRequest.status:type_name -> vrooli.vrooli_bridge.v1.pairing.PairingRequestStatus
-	17, // 5: vrooli.vrooli_bridge.v1.pairing.PairingRequest.created_at:type_name -> google.protobuf.Timestamp
-	17, // 6: vrooli.vrooli_bridge.v1.pairing.PairingRequest.decided_at:type_name -> google.protobuf.Timestamp
-	13, // 7: vrooli.vrooli_bridge.v1.pairing.ListPairingRequestsResponse.requests:type_name -> vrooli.vrooli_bridge.v1.pairing.PairingRequest
-	16, // 8: vrooli.vrooli_bridge.v1.pairing.ListPairingRequestsResponse.presets:type_name -> vrooli.vrooli_bridge.v1.pairing.PermissionPreset
-	3,  // 9: vrooli.vrooli_bridge.v1.pairing.PairingService.IssuePairingCode:input_type -> vrooli.vrooli_bridge.v1.pairing.IssuePairingCodeRequest
-	5,  // 10: vrooli.vrooli_bridge.v1.pairing.PairingService.RedeemPairingCode:input_type -> vrooli.vrooli_bridge.v1.pairing.RedeemPairingCodeRequest
-	7,  // 11: vrooli.vrooli_bridge.v1.pairing.PairingService.RequestPairing:input_type -> vrooli.vrooli_bridge.v1.pairing.RequestPairingRequest
-	9,  // 12: vrooli.vrooli_bridge.v1.pairing.PairingService.GetPairingRequest:input_type -> vrooli.vrooli_bridge.v1.pairing.GetPairingRequestRequest
-	11, // 13: vrooli.vrooli_bridge.v1.pairing.PairingService.ApprovePairing:input_type -> vrooli.vrooli_bridge.v1.pairing.ApprovePairingRequest
-	14, // 14: vrooli.vrooli_bridge.v1.pairing.PairingService.ListPairingRequests:input_type -> vrooli.vrooli_bridge.v1.pairing.ListPairingRequestsRequest
-	1,  // 15: vrooli.vrooli_bridge.v1.pairing.PairingService.RegisterEncryptionKey:input_type -> vrooli.vrooli_bridge.v1.pairing.RegisterEncryptionKeyRequest
-	4,  // 16: vrooli.vrooli_bridge.v1.pairing.PairingService.IssuePairingCode:output_type -> vrooli.vrooli_bridge.v1.pairing.IssuePairingCodeResponse
-	6,  // 17: vrooli.vrooli_bridge.v1.pairing.PairingService.RedeemPairingCode:output_type -> vrooli.vrooli_bridge.v1.pairing.RedeemPairingCodeResponse
-	8,  // 18: vrooli.vrooli_bridge.v1.pairing.PairingService.RequestPairing:output_type -> vrooli.vrooli_bridge.v1.pairing.RequestPairingResponse
-	10, // 19: vrooli.vrooli_bridge.v1.pairing.PairingService.GetPairingRequest:output_type -> vrooli.vrooli_bridge.v1.pairing.GetPairingRequestResponse
-	12, // 20: vrooli.vrooli_bridge.v1.pairing.PairingService.ApprovePairing:output_type -> vrooli.vrooli_bridge.v1.pairing.ApprovePairingResponse
-	15, // 21: vrooli.vrooli_bridge.v1.pairing.PairingService.ListPairingRequests:output_type -> vrooli.vrooli_bridge.v1.pairing.ListPairingRequestsResponse
-	2,  // 22: vrooli.vrooli_bridge.v1.pairing.PairingService.RegisterEncryptionKey:output_type -> vrooli.vrooli_bridge.v1.pairing.RegisterEncryptionKeyResponse
-	16, // [16:23] is the sub-list for method output_type
-	9,  // [9:16] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	17, // 2: vrooli.vrooli_bridge.v1.pairing.RequestPairingResponse.expires_at:type_name -> google.protobuf.Timestamp
+	13, // 3: vrooli.vrooli_bridge.v1.pairing.GetPairingRequestResponse.request:type_name -> vrooli.vrooli_bridge.v1.pairing.PairingRequest
+	0,  // 4: vrooli.vrooli_bridge.v1.pairing.ApprovePairingResponse.status:type_name -> vrooli.vrooli_bridge.v1.pairing.PairingRequestStatus
+	0,  // 5: vrooli.vrooli_bridge.v1.pairing.PairingRequest.status:type_name -> vrooli.vrooli_bridge.v1.pairing.PairingRequestStatus
+	17, // 6: vrooli.vrooli_bridge.v1.pairing.PairingRequest.created_at:type_name -> google.protobuf.Timestamp
+	17, // 7: vrooli.vrooli_bridge.v1.pairing.PairingRequest.decided_at:type_name -> google.protobuf.Timestamp
+	17, // 8: vrooli.vrooli_bridge.v1.pairing.PairingRequest.expires_at:type_name -> google.protobuf.Timestamp
+	13, // 9: vrooli.vrooli_bridge.v1.pairing.ListPairingRequestsResponse.requests:type_name -> vrooli.vrooli_bridge.v1.pairing.PairingRequest
+	16, // 10: vrooli.vrooli_bridge.v1.pairing.ListPairingRequestsResponse.presets:type_name -> vrooli.vrooli_bridge.v1.pairing.PermissionPreset
+	3,  // 11: vrooli.vrooli_bridge.v1.pairing.PairingService.IssuePairingCode:input_type -> vrooli.vrooli_bridge.v1.pairing.IssuePairingCodeRequest
+	5,  // 12: vrooli.vrooli_bridge.v1.pairing.PairingService.RedeemPairingCode:input_type -> vrooli.vrooli_bridge.v1.pairing.RedeemPairingCodeRequest
+	7,  // 13: vrooli.vrooli_bridge.v1.pairing.PairingService.RequestPairing:input_type -> vrooli.vrooli_bridge.v1.pairing.RequestPairingRequest
+	9,  // 14: vrooli.vrooli_bridge.v1.pairing.PairingService.GetPairingRequest:input_type -> vrooli.vrooli_bridge.v1.pairing.GetPairingRequestRequest
+	11, // 15: vrooli.vrooli_bridge.v1.pairing.PairingService.ApprovePairing:input_type -> vrooli.vrooli_bridge.v1.pairing.ApprovePairingRequest
+	14, // 16: vrooli.vrooli_bridge.v1.pairing.PairingService.ListPairingRequests:input_type -> vrooli.vrooli_bridge.v1.pairing.ListPairingRequestsRequest
+	1,  // 17: vrooli.vrooli_bridge.v1.pairing.PairingService.RegisterEncryptionKey:input_type -> vrooli.vrooli_bridge.v1.pairing.RegisterEncryptionKeyRequest
+	4,  // 18: vrooli.vrooli_bridge.v1.pairing.PairingService.IssuePairingCode:output_type -> vrooli.vrooli_bridge.v1.pairing.IssuePairingCodeResponse
+	6,  // 19: vrooli.vrooli_bridge.v1.pairing.PairingService.RedeemPairingCode:output_type -> vrooli.vrooli_bridge.v1.pairing.RedeemPairingCodeResponse
+	8,  // 20: vrooli.vrooli_bridge.v1.pairing.PairingService.RequestPairing:output_type -> vrooli.vrooli_bridge.v1.pairing.RequestPairingResponse
+	10, // 21: vrooli.vrooli_bridge.v1.pairing.PairingService.GetPairingRequest:output_type -> vrooli.vrooli_bridge.v1.pairing.GetPairingRequestResponse
+	12, // 22: vrooli.vrooli_bridge.v1.pairing.PairingService.ApprovePairing:output_type -> vrooli.vrooli_bridge.v1.pairing.ApprovePairingResponse
+	15, // 23: vrooli.vrooli_bridge.v1.pairing.PairingService.ListPairingRequests:output_type -> vrooli.vrooli_bridge.v1.pairing.ListPairingRequestsResponse
+	2,  // 24: vrooli.vrooli_bridge.v1.pairing.PairingService.RegisterEncryptionKey:output_type -> vrooli.vrooli_bridge.v1.pairing.RegisterEncryptionKeyResponse
+	18, // [18:25] is the sub-list for method output_type
+	11, // [11:18] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_bridge_v1_pairing_pairing_proto_init() }

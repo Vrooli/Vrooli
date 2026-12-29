@@ -27,7 +27,7 @@
       "generate": [
         {
           "name": "generate",
-          "run": ["go", "run", "-mod=mod", "./cmd/protogen", "generate", "--changed", "--scenario", "{scenario}"],
+          "run": ["go", "run", "./cmd/protogen", "generate", "--changed", "--scenario", "{scenario}"],
           "inputs": ["schemas/**", "vendor/**", "buf.yaml", "buf.gen.yaml", "buf.lock", "cmd/protogen/**", "protogen/**", "genmanifest/**"],
           "ignore": ["**/*_test.go"],
           "outputs": ["gen/**"],

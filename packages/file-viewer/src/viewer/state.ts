@@ -1,4 +1,14 @@
-import type { ArchiveSource, PreviewArchive, PreviewCandidate, PreviewListing, PreviewModel, PreviewTextContent, PreviewWriteFailureCode } from "../source/types.js";
+import {
+  supportsEditing,
+  type ArchiveSource,
+  type PreviewArchive,
+  type PreviewCandidate,
+  type PreviewListing,
+  type PreviewModel,
+  type PreviewSource,
+  type PreviewTextContent,
+  type PreviewWriteFailureCode,
+} from "../source/types.js";
 import type { ArchiveView } from "../preview/types.js";
 
 /**
@@ -88,6 +98,13 @@ export interface PreviewState {
    * by `openPreview(path, context, { anchor })`. Cleared by navigating away.
    */
   anchor?: string;
+}
+
+/** Keep the toolbar and the editor on the same source-provided text contract. */
+export function textEditAccess(source: PreviewSource, { status, model, text }: PreviewState): "editable" | "read-only" | null {
+  if (status !== "ready" || !supportsEditing(source) || !model?.textContentAvailable || !text) return null;
+  if (model.archiveMember || model.kind === "archive" || model.kind === "directory") return null;
+  return model.canEdit && !text.truncated ? "editable" : "read-only";
 }
 
 export const IDLE_PREVIEW_STATE: PreviewState = {

@@ -1,9 +1,9 @@
 package scenarioruntime
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/vrooli/vrooli/internal/stateformat"
+	"github.com/vrooli/vrooli/internal/testenv"
 )
 
 func TestStateFormatDescribesTheCurrentSchema(t *testing.T) {
@@ -47,39 +48,27 @@ func TestSchemaHistoryIsMinimalAndCurrent(t *testing.T) {
 	}
 }
 
-// TestRuntimeRegistryAdditiveFromFixture proves the additive claim against the
-// previous format's reader. It writes data with the current schema and then
-// runs the column list a v16 reader used. An additive claim that this test
-// cannot exercise must stay zero.
-func TestRuntimeRegistryAdditiveFromFixture(t *testing.T) {
-	if additiveFromRuntimeRegistry == 0 {
-		t.Skip("the runtime registry makes no additive claim")
-	}
-	if additiveFromRuntimeRegistry != SchemaVersion-1 {
-		t.Fatalf("additive_from = %d but the only frozen prior reader is v%d; re-earn the claim for the new version", additiveFromRuntimeRegistry, SchemaVersion-1)
-	}
-	store := openStateFormatFixture(t)
-	ctx := t.Context()
-	created, err := store.CreateInstance(ctx, Instance{InstanceID: "fixture", Scenario: "demo", Phase: "api"})
+// TestNoOlderProgramIsPromisedToReadThisFormat uses the real reader: a claim
+// that it could go on after an upgrade would let an ordinary install keep the
+// old program as its way back, and then no command would work.
+func TestNoOlderProgramIsPromisedToReadThisFormat(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "runtime.db")
+	store, err := NewSQLiteStore(t.Context(), Config{DBPath: path})
 	if err != nil {
-		t.Fatalf("write current-format row: %v", err)
+		t.Fatal(err)
 	}
-	// The v16 reader's column list. It must keep working against v17 data, and
-	// the values it reads must be unchanged.
-	var (
-		instanceID, scenario, build, variant, status string
-		generation                                   int64
-		startedAt, updatedAt                         string
-	)
-	if err := store.db.QueryRowContext(ctx, `
-SELECT instance_id, scenario, build_identity, variant, generation, status, started_at, updated_at
-FROM runtime_instances WHERE instance_id = 'fixture'`).Scan(
-		&instanceID, &scenario, &build, &variant, &generation, &status, &startedAt, &updatedAt,
-	); err != nil {
-		t.Fatalf("v16 reader cannot read v17 data, so the additive claim is false: %v", err)
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
 	}
-	if instanceID != created.InstanceID || scenario != created.Scenario || variant != created.Variant || generation != created.Generation || status != string(created.Status) || build != created.BuildIdentity {
-		t.Fatalf("v16 reader observed rewritten values: %q %q %q %q %d %q %q", instanceID, scenario, build, variant, generation, status, startedAt)
+	testenv.StampSQLiteUserVersion(t, path, SchemaVersion+1)
+	for _, readOnly := range []bool{false, true} {
+		var newer *SchemaCompatibilityError
+		if _, err := NewSQLiteStore(t.Context(), Config{DBPath: path, ReadOnly: readOnly}); !errors.As(err, &newer) {
+			t.Fatalf("a program reads a newer registry (read only %v): %v. Then the claim can be earned again", readOnly, err)
+		}
+	}
+	if claim := StateFormat().AdditiveFrom; claim != 0 {
+		t.Fatalf("additive_from = %d, and no older program reads this format", claim)
 	}
 }
 
@@ -145,16 +134,4 @@ func TestDigestSchemaTextIgnoresLayout(t *testing.T) {
 		t.Fatal("schema digest depends on layout")
 	}
 	_ = strings.TrimSpace
-}
-
-// openStateFormatFixture opens a fresh runtime registry so fixtures can inspect
-// the exact schema this binary creates.
-func openStateFormatFixture(t *testing.T) *SQLiteStore {
-	t.Helper()
-	store, err := NewSQLiteStore(context.Background(), Config{DBPath: filepath.Join(t.TempDir(), "runtime.db")})
-	if err != nil {
-		t.Fatalf("open runtime registry: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
-	return store
 }

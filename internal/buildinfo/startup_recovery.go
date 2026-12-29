@@ -26,6 +26,16 @@ func RecoverPendingEnrolledRootBundleAtStartup(ctx context.Context) (recovered b
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
+	// An installed CLI can start from an SSH login directory before command
+	// setup exports the source root. Recovery and the activation guard must
+	// inspect the same layout, even if a different checkout is in the cwd.
+	// Pin only runtime paths. Freshness still checks the selected source.
+	// Unstamped development builds resolve paths from their source contract.
+	if RuntimeHomeSnapshotBase64 != "" {
+		if err := PinCompiledRuntimeHome(); err != nil {
+			return false, fmt.Errorf("resolve installed runtime home for root bundle recovery: %w", err)
+		}
+	}
 	home, err := homeDirFn()
 	if err != nil {
 		return false, fmt.Errorf("resolve runtime home for root bundle startup recovery: %w", err)

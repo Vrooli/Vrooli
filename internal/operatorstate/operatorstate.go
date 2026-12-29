@@ -18,12 +18,12 @@ import (
 	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
-	"github.com/vrooli/api-core/coreset"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/storage"
 	"github.com/vrooli/platform-go"
 	capacityengine "github.com/vrooli/vrooli/internal/capacity"
+	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/repocontractmeta"
 )
@@ -31,7 +31,6 @@ import (
 const (
 	SchemaPath                    = ".vrooli/schemas/operator-state.schema.json"
 	StateFile                     = "operator-state.json"
-	DefaultDraftRetention         = 30 * 24 * time.Hour
 	hostWorkloadPostureVrooliOnly = "vrooli_only"
 	HostWorkloadPostureWholeHost  = "whole_host"
 	capacityPostureBalanced       = "balanced"
@@ -44,16 +43,14 @@ const (
 	updateControlObserve          = "observe"
 	updateControlGuard            = "guard"
 	updateControlOwn              = "own"
-	profileSessionGuided          = "guided"
-	profileSessionManual          = "manual"
 	AccelPreferenceAuto           = "auto"
 	AccelPreferencePreferGPU      = "prefer_gpu"
 	AccelPreferenceForceCPU       = "force_cpu"
 )
 
+// ScenarioChoice is how a person wants one app to run.
 type ScenarioChoice struct {
-	Enabled     *bool `json:"enabled,omitempty"`
-	AutoRestart *bool `json:"auto_restart,omitempty"`
+	Mode Mode `json:"mode,omitempty"`
 }
 
 type EnabledChoice struct {
@@ -135,159 +132,12 @@ type OptInChoice struct {
 	Config  map[string]any `json:"config,omitempty"`
 }
 
-type CoreSet struct {
-	Seed        []string              `json:"seed"`
-	TrustedBase []string              `json:"trusted_base"`
-	Important   []coreset.ComponentID `json:"important,omitempty"`
-	CoreMembers []coreset.ComponentID `json:"members,omitempty"`
-}
-
 type Completion struct {
 	SelectionDigest string `json:"selection_digest"`
 	AppliedAt       string `json:"applied_at"`
-	// DegradedAcknowledgement records that the operator accepted a specific set
-	// of degraded optional items. It carries the digest of the set that was
-	// acknowledged rather than a bare flag, so an acknowledgement of one gap
-	// cannot authorise completion over a different gap later, and a page reload
-	// cannot silently discard it.
-	DegradedAcknowledgement *DegradedAcknowledgement `json:"degraded_acknowledgement,omitempty"`
 }
 
-type DegradedAcknowledgement struct {
-	ReadinessDigest string `json:"readiness_digest"`
-	AcknowledgedAt  string `json:"acknowledged_at"`
-}
-
-type Session struct {
-	Step           int             `json:"step"`
-	StepID         string          `json:"step_id,omitempty"`
-	FurthestStepID string          `json:"furthest_step_id,omitempty"`
-	Profile        *ProfileSession `json:"profile,omitempty"`
-}
-
-// ProfileSession is the durable, non-secret guided/manual selection context.
-// Answers are JSON values because profile questions have typed controls; raw
-// credential input and executable data are rejected by validateProfileSession.
-type ProfileSession struct {
-	Target            string                     `json:"target"`
-	Actor             string                     `json:"actor"`
-	Mode              string                     `json:"mode"`
-	ProfileID         string                     `json:"profile_id,omitempty"`
-	ProfileVersion    string                     `json:"profile_version,omitempty"`
-	CatalogRevision   string                     `json:"catalog_revision,omitempty"`
-	ConsequenceDigest string                     `json:"consequence_digest,omitempty"`
-	BaseRevision      string                     `json:"base_revision"`
-	Answers           map[string]json.RawMessage `json:"answers,omitempty"`
-	ManualDecisions   map[string]bool            `json:"manual_decisions,omitempty"`
-	TargetContext     map[string]string          `json:"target_context,omitempty"`
-	UpdatedAt         string                     `json:"updated_at"`
-}
-
-var ErrProfileSessionConflict = errors.New("profile session conflict")
-
-func validateProfileSession(value *ProfileSession) error {
-	if value == nil {
-		return nil
-	}
-	if strings.TrimSpace(value.Target) == "" || len(value.Target) > 256 {
-		return errors.New("profile session target is required and must be at most 256 characters")
-	}
-	if strings.TrimSpace(value.Actor) == "" || len(value.Actor) > 512 {
-		return errors.New("profile session actor is required and must be at most 512 characters")
-	}
-	if value.Mode != profileSessionGuided && value.Mode != profileSessionManual {
-		return errors.New("profile session mode must be guided or manual")
-	}
-	if len(value.ProfileID) > 128 || len(value.ProfileVersion) > 64 || len(value.CatalogRevision) > 256 || len(value.ConsequenceDigest) > 256 || len(value.BaseRevision) > 256 {
-		return errors.New("profile session revision or profile reference is too long")
-	}
-	if len(value.Answers) > 250 {
-		return errors.New("profile session answers exceed the maximum of 250 entries")
-	}
-	for key, answer := range value.Answers {
-		if err := validateProfileSessionKey(key); err != nil {
-			return err
-		}
-		if len(answer) == 0 || len(answer) > 16*1024 || !json.Valid(answer) {
-			return fmt.Errorf("profile session answer %q must be valid JSON of at most 16 KiB", key)
-		}
-		var decoded any
-		if err := json.Unmarshal(answer, &decoded); err != nil {
-			return fmt.Errorf("profile session answer %q: %w", key, err)
-		}
-		if !profileAnswerValueAllowed(decoded) {
-			return fmt.Errorf("profile session answer %q must be a scalar or an array of scalars", key)
-		}
-	}
-	if len(value.ManualDecisions) > 256 {
-		return errors.New("profile session manual decisions exceed the maximum of 256 entries")
-	}
-	for key := range value.ManualDecisions {
-		if err := validateProfileSessionKey(key); err != nil {
-			return err
-		}
-	}
-	if len(value.TargetContext) > 64 {
-		return errors.New("profile session target context exceeds the maximum of 64 entries")
-	}
-	for key, item := range value.TargetContext {
-		if err := validateProfileSessionKey(key); err != nil {
-			return err
-		}
-		if len(item) > 512 {
-			return fmt.Errorf("profile session target context %q is too long", key)
-		}
-	}
-	if _, err := time.Parse(time.RFC3339Nano, value.UpdatedAt); err != nil {
-		return fmt.Errorf("profile session updated_at must be RFC3339: %w", err)
-	}
-	return nil
-}
-
-func validateProfileSessionKey(key string) error {
-	key = strings.TrimSpace(key)
-	if key == "" || len(key) > 128 {
-		return errors.New("profile session key must be between 1 and 128 characters")
-	}
-	for _, secretWord := range []string{"password", "passphrase", "secret", "token", "private_key", "credential"} {
-		if strings.Contains(strings.ToLower(key), secretWord) {
-			return fmt.Errorf("profile session key %q may not contain secret material", key)
-		}
-	}
-	return nil
-}
-
-func profileAnswerValueAllowed(value any) bool {
-	switch item := value.(type) {
-	case nil, bool, string, float64:
-		return true
-	case []any:
-		for _, element := range item {
-			if !profileAnswerValueAllowed(element) {
-				return false
-			}
-		}
-		return true
-	default:
-		return false
-	}
-}
-
-// Draft is a target- and actor-scoped, non-secret working copy. Drafts are
-// deliberately separate from effective operator choices: saving one must not
-// start a service, grant a permission, or change host state.
-type Draft struct {
-	Target       string            `json:"target"`
-	Actor        string            `json:"actor"`
-	BaseRevision string            `json:"base_revision"`
-	Revision     string            `json:"revision"`
-	StepID       string            `json:"step_id,omitempty"`
-	Choices      map[string]string `json:"choices,omitempty"`
-	UpdatedAt    string            `json:"updated_at"`
-}
-
-// Handoff is a non-secret, target-bound onboarding continuation. It is kept
-// beside drafts because both are resumable operator intent, but a handoff has
+// Handoff is a non-secret, target-bound onboarding continuation. It has
 // an owner-issued identity and explicit fences for the cloud deployment that
 // created it.
 type Handoff struct {
@@ -321,8 +171,6 @@ type HandoffSelection struct {
 	OperatingMode     map[string]string `json:"operating_mode,omitempty"`
 }
 
-var ErrDraftConflict = errors.New("operator draft conflict")
-
 // NotificationsChoice names the person the host's notifications go to.
 // notification-hub reads it at event intake; a host with no recipient records
 // every incident notification as unroutable with this setting named.
@@ -334,28 +182,28 @@ type NotificationsChoice struct {
 // fields not yet understood by this binary. Their JSON bytes are retained so
 // a patch from this version cannot erase a field owned by a newer version.
 type Document struct {
-	Schema              string                     `json:"$schema,omitempty"`
-	Version             string                     `json:"version"`
-	UpdatedAt           string                     `json:"updated_at"`
-	TrustPosture        string                     `json:"trust_posture,omitempty"`
-	HostWorkloadPosture string                     `json:"host_workload_posture,omitempty"`
-	CapacityPosture     string                     `json:"capacity_posture,omitempty"`
-	AccelPreference     string                     `json:"accel_preference,omitempty"`
-	UpdateControl       string                     `json:"update_control,omitempty"`
-	Core                *CoreSet                   `json:"core,omitempty"`
-	ActiveProfile       *string                    `json:"active_profile,omitempty"`
-	Scenarios           map[string]ScenarioChoice  `json:"scenarios,omitempty"`
-	Resources           map[string]EnabledChoice   `json:"resources,omitempty"`
-	Capacity            *CapacitySettings          `json:"capacity,omitempty"`
-	HostTools           map[string]OptInChoice     `json:"host_tools,omitempty"`
-	HostSafeguards      map[string]OptInChoice     `json:"host_safeguards,omitempty"`
-	Notifications       *NotificationsChoice       `json:"notifications,omitempty"`
-	Completion          *Completion                `json:"completion,omitempty"`
-	Session             *Session                   `json:"session,omitempty"`
-	Drafts              map[string]Draft           `json:"drafts,omitempty"`
-	Handoffs            map[string]Handoff         `json:"handoffs,omitempty"`
-	PermissionReceipts  map[string]MutationReceipt `json:"permission_receipts,omitempty"`
-	RawFields           map[string]json.RawMessage `json:"-"`
+	Schema              string `json:"$schema,omitempty"`
+	Version             string `json:"version"`
+	UpdatedAt           string `json:"updated_at"`
+	TrustPosture        string `json:"trust_posture,omitempty"`
+	HostWorkloadPosture string `json:"host_workload_posture,omitempty"`
+	CapacityPosture     string `json:"capacity_posture,omitempty"`
+	AccelPreference     string `json:"accel_preference,omitempty"`
+	UpdateControl       string `json:"update_control,omitempty"`
+	// Scenarios is stored as apps, a section older programs do not know and so
+	// leave alone. Its presence, even empty, says that modes are in use here.
+	Scenarios          map[string]ScenarioChoice  `json:"apps,omitzero"`
+	ModesMove          *ModesMove                 `json:"modes_move,omitempty"`
+	Resources          map[string]EnabledChoice   `json:"resources,omitempty"`
+	Jobs               map[string]ClockJob        `json:"jobs,omitempty"`
+	Capacity           *CapacitySettings          `json:"capacity,omitempty"`
+	HostTools          map[string]OptInChoice     `json:"host_tools,omitempty"`
+	HostSafeguards     map[string]OptInChoice     `json:"host_safeguards,omitempty"`
+	Notifications      *NotificationsChoice       `json:"notifications,omitempty"`
+	Completion         *Completion                `json:"completion,omitempty"`
+	Handoffs           map[string]Handoff         `json:"handoffs,omitempty"`
+	PermissionReceipts map[string]MutationReceipt `json:"permission_receipts,omitempty"`
+	RawFields          map[string]json.RawMessage `json:"-"`
 }
 
 func (d Document) EffectiveAccelPreference() string {
@@ -402,6 +250,9 @@ type Config struct {
 	// package resolve the contract-routed onboarding state namespace.
 	StatePath func(context.Context) (string, error)
 	Now       func() time.Time
+	// MayMove replaces, for isolated tests, the rule that only the installed
+	// control plane moves older settings to this version's.
+	MayMove func() (bool, error)
 }
 
 type DocumentValidator func(Document) error
@@ -453,7 +304,8 @@ func (s *Service) Path(ctx context.Context) (string, error) {
 	// Under go test the shared resolver refuses the operator's live storage, so
 	// a test with only a temporary RepoRoot (which keys the writer lock but does
 	// not place the document) fails instead of seeding the real file.
-	resolverConfig := storage.ResolverConfig{AppID: "vrooli", Profile: storage.ProfileAuto}
+	// Under sudo HOME is root's. The choices are still the person's.
+	resolverConfig := storage.ResolverConfig{AppID: "vrooli", Profile: storage.ProfileAuto, UserHomeDir: config.HomeDir}
 	if home := s.cfg.LogicalOperatorHome; home != "" {
 		if !filepath.IsAbs(home) || filepath.Clean(home) != home {
 			return "", errors.New("operator state requires a canonical logical operator home")
@@ -510,212 +362,6 @@ func (s *Service) ApplyAtRevision(ctx context.Context, expectedRevision string, 
 	return s.applyAtRevision(ctx, expectedRevision, patch, nil)
 }
 
-// SaveProfileSession persists the non-secret guided/manual context without
-// changing effective operator choices. The session is revision-checked so a
-// resumed client cannot overwrite another actor's newer selection context.
-func (s *Service) SaveProfileSession(ctx context.Context, value ProfileSession, expectedRevision string) (Document, error) {
-	if strings.TrimSpace(value.BaseRevision) == "" {
-		return Document{}, errors.New("profile session base revision is required")
-	}
-	value.Target = strings.TrimSpace(value.Target)
-	value.Actor = strings.TrimSpace(value.Actor)
-	value.Mode = strings.TrimSpace(value.Mode)
-	value.UpdatedAt = s.cfg.Now().UTC().Format(time.RFC3339Nano)
-	if err := validateProfileSession(&value); err != nil {
-		return Document{}, err
-	}
-	current, err := s.Load(ctx)
-	if err != nil {
-		return Document{}, err
-	}
-	if expectedRevision != "" && Revision(current) != expectedRevision {
-		return Document{}, fmt.Errorf("%w: expected %q, found %q", ErrRevisionConflict, expectedRevision, Revision(current))
-	}
-	if current.Session == nil {
-		current.Session = &Session{}
-	}
-	patch, err := json.Marshal(map[string]any{"session": map[string]any{"profile": value}})
-	if err != nil {
-		return Document{}, err
-	}
-	return s.ApplyAtRevision(ctx, Revision(current), patch)
-}
-
-// ProfileSession returns a copy of the durable profile context. Callers may
-// safely mutate the returned maps while preparing a new revision.
-func (s *Service) ProfileSession(ctx context.Context) (*ProfileSession, error) {
-	document, err := s.Load(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if document.Session == nil || document.Session.Profile == nil {
-		return nil, nil
-	}
-	value := *document.Session.Profile
-	value.Answers = cloneRawMessageMap(value.Answers)
-	value.ManualDecisions = cloneBoolMap(value.ManualDecisions)
-	value.TargetContext = cloneStringMap(value.TargetContext)
-	return &value, nil
-}
-
-// DraftKey is stable across UI, CLI, and API clients. The actor is explicit so
-// a draft from one authenticated operator cannot appear when another operator
-// or target is selected.
-func DraftKey(target, actor string) string {
-	return strings.TrimSpace(target) + "::" + strings.TrimSpace(actor)
-}
-
-func validateDraftInput(target, actor, baseRevision, stepID string, choices map[string]string) error {
-	if strings.TrimSpace(target) == "" {
-		return errors.New("draft target is required")
-	}
-	if strings.TrimSpace(actor) == "" {
-		return errors.New("draft actor is required")
-	}
-	if strings.TrimSpace(baseRevision) == "" {
-		return errors.New("draft base revision is required")
-	}
-	if len(choices) > 256 {
-		return errors.New("draft choices exceed the maximum of 256 entries")
-	}
-	for key, value := range choices {
-		key = strings.ToLower(strings.TrimSpace(key))
-		if key == "" || len(key) > 128 || len(value) > 4096 {
-			return errors.New("draft choice has an invalid size")
-		}
-		for _, secretWord := range []string{"password", "passphrase", "secret", "token", "private_key", "credential"} {
-			if strings.Contains(key, secretWord) {
-				return fmt.Errorf("draft choice %q may not contain secret material", key)
-			}
-		}
-	}
-	if len(stepID) > 128 {
-		return errors.New("draft step id is too long")
-	}
-	return nil
-}
-
-// SaveDraft persists only safe, non-secret choices under the state authority.
-// expectedRevision is the document revision observed by the client. A stale
-// client is rejected atomically and its existing draft remains inspectable.
-func (s *Service) SaveDraft(ctx context.Context, target, actor, expectedRevision, baseRevision, stepID string, choices map[string]string) (Document, error) {
-	if err := validateDraftInput(target, actor, baseRevision, stepID, choices); err != nil {
-		return Document{}, err
-	}
-	current, err := s.Load(ctx)
-	if err != nil {
-		return Document{}, err
-	}
-	if expectedRevision != "" && Revision(current) != expectedRevision {
-		return Document{}, fmt.Errorf("%w: expected %q, found %q", ErrDraftConflict, expectedRevision, Revision(current))
-	}
-	drafts := make(map[string]Draft, len(current.Drafts)+1)
-	for key, draft := range current.Drafts {
-		drafts[key] = draft
-	}
-	key := DraftKey(target, actor)
-	prior := drafts[key]
-	if prior.Revision != "" && expectedRevision == "" {
-		return Document{}, fmt.Errorf("%w: an existing draft must be saved with its observed revision", ErrDraftConflict)
-	}
-	now := s.cfg.Now().UTC().Format(time.RFC3339Nano)
-	drafts[key] = Draft{Target: strings.TrimSpace(target), Actor: strings.TrimSpace(actor), BaseRevision: strings.TrimSpace(baseRevision), Revision: now, StepID: strings.TrimSpace(stepID), Choices: cloneStringMap(choices), UpdatedAt: now}
-	patch, err := json.Marshal(map[string]any{"drafts": drafts})
-	if err != nil {
-		return Document{}, err
-	}
-	return s.ApplyAtRevision(ctx, Revision(current), patch)
-}
-
-func (s *Service) DiscardDraft(ctx context.Context, target, actor string) (Document, error) {
-	if strings.TrimSpace(target) == "" || strings.TrimSpace(actor) == "" {
-		return Document{}, errors.New("draft target and actor are required")
-	}
-	current, err := s.Load(ctx)
-	if err != nil {
-		return Document{}, err
-	}
-	drafts := make(map[string]any, len(current.Drafts)+1)
-	for key, draft := range current.Drafts {
-		drafts[key] = draft
-	}
-	drafts[DraftKey(target, actor)] = nil
-	patch, err := json.Marshal(map[string]any{"drafts": drafts})
-	if err != nil {
-		return Document{}, err
-	}
-	return s.ApplyAtRevision(ctx, Revision(current), patch)
-}
-
-// PruneDrafts removes only drafts whose explicit UpdatedAt timestamp is older
-// than maxAge. Malformed timestamps are retained for manual recovery, and this
-// method never changes effective operator choices.
-func (s *Service) PruneDrafts(ctx context.Context, maxAge time.Duration) (Document, error) {
-	if maxAge <= 0 {
-		return Document{}, errors.New("draft retention must be positive")
-	}
-	current, err := s.Load(ctx)
-	if err != nil {
-		return Document{}, err
-	}
-	if len(current.Drafts) == 0 {
-		return current, nil
-	}
-	cutoff := s.cfg.Now().UTC().Add(-maxAge)
-	drafts := make(map[string]any, len(current.Drafts))
-	changed := false
-	for key, draft := range current.Drafts {
-		updated, parseErr := time.Parse(time.RFC3339Nano, draft.UpdatedAt)
-		if parseErr == nil && updated.Before(cutoff) {
-			changed = true
-			drafts[key] = nil
-			continue
-		}
-		drafts[key] = draft
-	}
-	if !changed {
-		return current, nil
-	}
-	patch, err := json.Marshal(map[string]any{"drafts": drafts})
-	if err != nil {
-		return Document{}, err
-	}
-	return s.ApplyAtRevision(ctx, Revision(current), patch)
-}
-
-func cloneStringMap(values map[string]string) map[string]string {
-	if len(values) == 0 {
-		return nil
-	}
-	result := make(map[string]string, len(values))
-	for key, value := range values {
-		result[key] = value
-	}
-	return result
-}
-
-func cloneBoolMap(values map[string]bool) map[string]bool {
-	if len(values) == 0 {
-		return nil
-	}
-	result := make(map[string]bool, len(values))
-	for key, value := range values {
-		result[key] = value
-	}
-	return result
-}
-
-func cloneRawMessageMap(values map[string]json.RawMessage) map[string]json.RawMessage {
-	if len(values) == 0 {
-		return nil
-	}
-	result := make(map[string]json.RawMessage, len(values))
-	for key, value := range values {
-		result[key] = append(json.RawMessage(nil), value...)
-	}
-	return result
-}
-
 // ApplyValidated performs the read/merge/validate/write sequence while the
 // path lock is held. Callers can add domain validation without creating a
 // second, racy read-modify-write sequence.
@@ -756,12 +402,16 @@ func (s *Service) lockContext(ctx context.Context) error {
 }
 
 func acquireStateFileLock(ctx context.Context, path string) (func(), error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if _, err := config.EnsureOwnedDirMode(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("prepare operator state lock directory: %w", err)
 	}
 	lockPath := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".lock")
 	release, err := platform.AcquireFileLockContext(ctx, lockPath)
 	if err != nil {
+		return nil, fmt.Errorf("lock operator state: %w", err)
+	}
+	if err := config.ChownToInvokingUser(lockPath); err != nil {
+		release()
 		return nil, fmt.Errorf("lock operator state: %w", err)
 	}
 	return release, nil
@@ -793,30 +443,6 @@ func (s *Service) MarkApplied(ctx context.Context, selectionDigest string, at ti
 	return s.Apply(ctx, patch)
 }
 
-// RecordDegradedAcknowledgement stores the operator's acceptance of one named
-// set of degraded optional items. The digest is computed by the caller from the
-// sorted names of that set.
-func (s *Service) RecordDegradedAcknowledgement(ctx context.Context, readinessDigest string, at time.Time) (Document, error) {
-	if strings.TrimSpace(readinessDigest) == "" {
-		return Document{}, fmt.Errorf("degraded acknowledgement requires a readiness digest")
-	}
-	if at.IsZero() {
-		at = s.cfg.Now()
-	}
-	patch, err := json.Marshal(map[string]any{
-		"completion": map[string]any{
-			"degraded_acknowledgement": map[string]any{
-				"readiness_digest": readinessDigest,
-				"acknowledged_at":  at.UTC().Format(time.RFC3339),
-			},
-		},
-	})
-	if err != nil {
-		return Document{}, err
-	}
-	return s.Apply(ctx, patch)
-}
-
 // Effective returns the current operator choices. Manifest defaults are
 // resolved by the catalog consumers; this method is the single read boundary
 // for the durable override values.
@@ -830,6 +456,10 @@ func (s *Service) loadLocked(path string) (Document, error) {
 	if err != nil {
 		return Document{}, fmt.Errorf("read operator state: %w", err)
 	}
+	return decodeStoredDocument(data)
+}
+
+func decodeStoredDocument(data []byte) (Document, error) {
 	var doc Document
 	if err := unmarshalDocument(data, &doc); err != nil {
 		return Document{}, fmt.Errorf("decode operator state: %w", err)
@@ -845,6 +475,9 @@ func (s *Service) loadLocked(path string) (Document, error) {
 	if doc.CapacityPosture == "" {
 		doc.CapacityPosture = capacityPostureBalanced
 	}
+	if err := doc.readOlderSettings(data); err != nil {
+		return Document{}, err
+	}
 	return doc, nil
 }
 
@@ -855,18 +488,26 @@ func Default() Document {
 		CapacityPosture:     capacityPostureBalanced,
 		Scenarios:           map[string]ScenarioChoice{}, Resources: map[string]EnabledChoice{},
 		HostTools: map[string]OptInChoice{}, HostSafeguards: map[string]OptInChoice{},
-		Drafts:    map[string]Draft{},
 		Handoffs:  map[string]Handoff{},
 		RawFields: map[string]json.RawMessage{},
 	}
 }
 
+const (
+	appsField      = "apps"
+	modesMoveField = "modes_move"
+	// Older programs still write these. They are read as OlderSettings, and
+	// never stored again.
+	olderCoreField      = "core"
+	olderScenariosField = repocontractmeta.ScenarioDir
+)
+
 var knownFields = map[string]bool{
 	"$schema": true, "version": true, "updated_at": true, "trust_posture": true, "host_workload_posture": true, "capacity_posture": true, "accel_preference": true,
 	"update_control": true,
-	"core":           true, "active_profile": true, repocontractmeta.ScenarioDir: true, "resources": true, "capacity": true,
-	"host_tools": true, "host_safeguards": true, "completion": true, "session": true, "drafts": true, "handoffs": true,
-	"permission_receipts": true,
+	appsField:        true, modesMoveField: true, "resources": true, "capacity": true,
+	"host_tools": true, "host_safeguards": true, "completion": true, "handoffs": true,
+	"permission_receipts": true, "jobs": true, "notifications": true,
 }
 
 func unmarshalDocument(data []byte, doc *Document) error {
@@ -881,7 +522,7 @@ func unmarshalDocument(data []byte, doc *Document) error {
 	}
 	raw := make(map[string]json.RawMessage)
 	for key, value := range fields {
-		if !knownFields[key] {
+		if !knownFields[key] && key != olderCoreField && key != olderScenariosField {
 			raw[key] = append(json.RawMessage(nil), value...)
 		}
 	}
@@ -952,12 +593,7 @@ func applyMerge(target, patch any) any {
 	return targetObject
 }
 
-func (s *Service) validate(merged []byte, doc Document) error {
-	if doc.Session != nil {
-		if err := validateProfileSession(doc.Session.Profile); err != nil {
-			return fmt.Errorf("operator state validation failed at /session/profile: %w", err)
-		}
-	}
+func (s *Service) validate(doc Document) error {
 	if doc.TrustPosture != "" && doc.TrustPosture != trustPosturePersonal && doc.TrustPosture != trustPostureShared && doc.TrustPosture != trustPostureHosted {
 		return errors.New("operator state validation failed at /trust_posture: must be personal, shared, or hosted")
 	}
@@ -969,6 +605,17 @@ func (s *Service) validate(merged []byte, doc Document) error {
 	}
 	if doc.AccelPreference != "" && doc.AccelPreference != AccelPreferenceAuto && doc.AccelPreference != AccelPreferencePreferGPU && doc.AccelPreference != AccelPreferenceForceCPU {
 		return errors.New("operator state validation failed at /accel_preference: must be auto, prefer_gpu, or force_cpu")
+	}
+	for app, choice := range doc.Scenarios {
+		if choice.Mode == "" {
+			continue
+		}
+		if _, err := ParseMode(string(choice.Mode)); err != nil {
+			return fmt.Errorf("operator state validation failed at /apps/%s/mode: %w", app, err)
+		}
+	}
+	if err := validateClockJobs(doc.Jobs); err != nil {
+		return fmt.Errorf("operator state validation failed at /jobs: %w", err)
 	}
 	schemaPath := strings.TrimSpace(s.cfg.SchemaPath)
 	if schemaPath == "" && strings.TrimSpace(s.cfg.RepoRoot) != "" {
@@ -1002,14 +649,13 @@ func (s *Service) validate(merged []byte, doc Document) error {
 	}
 	// Validate the fields owned by this version. RawFields are deliberately
 	// excluded: they are future schema fields and must survive this writer.
-	owned, err := marshalDocument(Document{Schema: doc.Schema, Version: doc.Version, UpdatedAt: doc.UpdatedAt, TrustPosture: doc.TrustPosture, HostWorkloadPosture: doc.HostWorkloadPosture, Core: doc.Core, ActiveProfile: doc.ActiveProfile, Scenarios: doc.Scenarios, Resources: doc.Resources, HostTools: doc.HostTools, HostSafeguards: doc.HostSafeguards, Completion: doc.Completion, Session: doc.Session, Drafts: doc.Drafts, Handoffs: doc.Handoffs})
+	owned, err := marshalDocument(Document{Schema: doc.Schema, Version: doc.Version, UpdatedAt: doc.UpdatedAt, TrustPosture: doc.TrustPosture, HostWorkloadPosture: doc.HostWorkloadPosture, Scenarios: doc.Scenarios, ModesMove: doc.ModesMove, Jobs: doc.Jobs, Resources: doc.Resources, HostTools: doc.HostTools, HostSafeguards: doc.HostSafeguards, Completion: doc.Completion, Handoffs: doc.Handoffs})
 	if err != nil {
 		return err
 	}
 	if err := schema.Validate(mustJSON(owned)); err != nil {
 		return fmt.Errorf("operator state validation failed: %w", err)
 	}
-	_ = merged
 	return nil
 }
 
@@ -1037,5 +683,8 @@ func (s *Service) writeStateFile(path string, data []byte) error {
 	if s.nativePrivateStorage() {
 		return s.writeNativeStateFile(path, data)
 	}
-	return storage.WriteFileAtomic(path, data, storage.SecretFilePerm)
+	if err := storage.WriteFileAtomic(path, data, storage.SecretFilePerm); err != nil {
+		return err
+	}
+	return config.ChownToInvokingUser(path)
 }

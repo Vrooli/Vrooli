@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
+	"github.com/vrooli/api-core/storage"
 	nodestate "github.com/vrooli/platform-go/nodestate"
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	projectsetup "github.com/vrooli/vrooli/internal/setup"
 	nodebundle "github.com/vrooli/vrooli/packages/node-bundle"
@@ -26,6 +29,9 @@ func (e *Engine) stepDetectOS(_ context.Context) (stepResult, error) {
 		if err != nil {
 			return stepResult{}, failf(1, "could not determine Windows elevation state: %v", err)
 		}
+		if !elevated && e.managed != nil {
+			return stepResult{}, failf(1, "Windows needs Administrator approval from the same account to register the protected S4U auto-start task. Run node plan to inspect the connection before an attended join")
+		}
 		if !elevated {
 			return stepResult{}, failf(1, "vrooli node join on Windows requires an elevated Administrator PowerShell token: run install\\bridge-node.ps1 (it self-elevates through UAC), or open PowerShell as Administrator and re-run this command. Non-elevated setup cannot install required host tools or register the protected S4U auto-start task")
 		}
@@ -33,7 +39,7 @@ func (e *Engine) stepDetectOS(_ context.Context) (stepResult, error) {
 	if e.goos == platformDarwin {
 		e.logf("    note: macOS nodes need Remote Login enabled (and auto-login if headless); Docker is only for container workloads later, not to onboard (see README).")
 	}
-	if e.opts.ProvisionSocket == "" {
+	if e.managed == nil && e.opts.ProvisionSocket == "" {
 		switch e.goos {
 		case platformLinux:
 			e.opts.ProvisionSocket = "/run/vrooli-bridge/provision.sock"
@@ -53,6 +59,16 @@ func (e *Engine) stepControlPlane(ctx context.Context) (stepResult, error) {
 	}
 	if err := probe(ctx, e.opts.ControlPlaneURL); err != nil {
 		return stepResult{}, failf(1, "control plane at %s is unreachable from this node: %v — verify --control-plane-url/BRIDGE_CONTROL_PLANE_URL, outbound access to the Bridge port (18767), and that the control plane is running", e.opts.ControlPlaneURL, err)
+	}
+	// A bare retry can reuse the endpoint as soon as this step succeeds.
+	// Keep any tighter local limit before saving that resumable intent.
+	if e.managed != nil {
+		if err := storage.EnsurePrivateDirectory(e.stateDir); err != nil {
+			return stepResult{}, fmt.Errorf("prepare private connection state: %w", err)
+		}
+	}
+	if err := e.applyLocalLimit(false); err != nil {
+		return stepResult{}, err
 	}
 	return ok("reachable at " + e.opts.ControlPlaneURL), nil
 }
@@ -129,6 +145,27 @@ func (e *Engine) missingPrebuiltSupport() error {
 	return failf(1, "%s", e.prebuiltSupportError)
 }
 
+// A same-build retry must preserve the running supervisor's executable.
+// Replacing even an identical file invalidates its process identity. Check
+// each artifact independently so a retry can still repair a partial install.
+func installPrebuiltFile(source, destination string, mode os.FileMode) error {
+	current, err := os.Lstat(destination)
+	if err != nil || !current.Mode().IsRegular() {
+		return copyFile(source, destination, mode)
+	}
+	mask := ^os.FileMode(0)
+	if runtime.GOOS == platformWindows {
+		mask = 0o200 // Windows chmod only controls the read-only attribute.
+	}
+	incoming, err := os.Stat(source)
+	if err == nil && incoming.Mode().IsRegular() && incoming.Size() == current.Size() && current.Mode()&mask == mode&mask {
+		if digest := fileDigest(source); digest != "" && digest == fileDigest(destination) {
+			return nil
+		}
+	}
+	return copyFile(source, destination, mode)
+}
+
 func (e *Engine) installPrebuiltSupportBinaries(installDir string) error {
 	sourceDir := filepath.Dir(e.opts.VrooliBin)
 	if sourceDir == "" || filepath.Clean(sourceDir) == filepath.Clean(installDir) {
@@ -147,7 +184,7 @@ func (e *Engine) installPrebuiltSupportBinaries(installDir string) error {
 			continue
 		}
 		destination := filepath.Join(installDir, filepath.Base(item.path))
-		if err := copyFile(item.path, destination, item.mode); err != nil {
+		if err := installPrebuiltFile(item.path, destination, item.mode); err != nil {
 			return fmt.Errorf("install prebuilt %s: %w", filepath.Base(item.path), err)
 		}
 	}
@@ -159,7 +196,7 @@ func (e *Engine) installPrebuiltSupportBinaries(installDir string) error {
 // Windows Bridge-onboarded nodes. Darwin rebuilds a native CGO CLI later, so its
 // transferred bootstrap image is never installed as the final host CLI.
 func (e *Engine) installPrebuiltRuntimeCLI() error {
-	if !e.prebuilt || e.goos == platformDarwin {
+	if e.managed != nil || !e.prebuilt || e.goos == platformDarwin {
 		return nil
 	}
 	source := strings.TrimSpace(e.opts.VrooliBin)
@@ -177,12 +214,12 @@ func (e *Engine) installPrebuiltRuntimeCLI() error {
 		samePath = strings.EqualFold(filepath.Clean(source), filepath.Clean(destination))
 	}
 	if !samePath {
-		if err := copyFile(source, destination, 0o755); err != nil {
+		if err := installPrebuiltFile(source, destination, 0o755); err != nil {
 			return fmt.Errorf("install prebuilt Vrooli CLI at %s: %w", destination, err)
 		}
 		sidecar := source + nodebundle.SidecarSuffix
 		destinationSidecar := destination + nodebundle.SidecarSuffix
-		if err := copyFile(sidecar, destinationSidecar, 0o600); err != nil {
+		if err := installPrebuiltFile(sidecar, destinationSidecar, 0o600); err != nil {
 			return fmt.Errorf("install prebuilt Vrooli CLI freshness sidecar at %s: %w", destinationSidecar, err)
 		}
 		e.installedCLI = destination
@@ -343,6 +380,11 @@ func (e *Engine) stepClone(ctx context.Context) (stepResult, error) {
 			detail += ", digest " + e.opts.SourceDigest
 		}
 		detail += "); " + e.gitBaseNote
+		if !e.desktopBundle() {
+			if err := e.rememberSource(sourceDir); err != nil {
+				return stepResult{}, err
+			}
+		}
 		return ok(detail), nil
 	}
 
@@ -408,7 +450,23 @@ func (e *Engine) stepClone(ctx context.Context) (stepResult, error) {
 	if e.opts.WorkDir == "" {
 		e.opts.WorkDir = checkoutDir
 	}
+	if err := e.rememberSource(checkoutDir); err != nil {
+		return stepResult{}, err
+	}
 	return ok("at " + e.revisionSHA), nil
+}
+
+// rememberSource notes where Vrooli's folder is, so the installed vrooli finds
+// it from any folder.
+func (e *Engine) rememberSource(dir string) error {
+	root, err := filepath.Abs(dir)
+	if err == nil {
+		err = config.WriteOwnedFileDurable(repocontract.SourceRootPointerPath(e.home), []byte(root+"\n"), 0o600)
+	}
+	if err != nil {
+		return failf(1, "note where Vrooli's folder is: %v", err)
+	}
+	return nil
 }
 
 func (e *Engine) ensureGitBase(ctx context.Context, dir string) {
@@ -487,11 +545,11 @@ func (e *Engine) repairIdentityOwnership(ctx context.Context) {
 	if e.canSudo(ctx) {
 		chown := ExecSpec{Name: "chown", Args: []string{"-R", fmt.Sprintf("%d", e.rt.Uid), dir}, Combined: true}
 		if result, err := e.runAsRoot(ctx, chown); err == nil && result.ExitCode == 0 {
-			e.logf("    returned %s to %s", dir, currentUserName())
+			e.logf("    returned %s to %s", dir, CurrentUserName())
 		}
 		return
 	}
-	e.logf("    warning: %s holds entries not owned by %s and no passwordless sudo is available to repair them", dir, currentUserName())
+	e.logf("    warning: %s holds entries not owned by %s and no passwordless sudo is available to repair them", dir, CurrentUserName())
 }
 
 func (e *Engine) ensureStateDirAccess(ctx context.Context) error {

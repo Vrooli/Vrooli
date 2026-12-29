@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package vrooli.compute_manager.v1.shared;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared;shared_v1";
+
+// A workload describes an advisory sizing comparison on a catalog offer.
+// No field grants capacity, authorizes a provider mutation or quotes spend.
+message Workload {
+  string scenario = 1;
+  string offer_id = 2;
+  uint32 browser_slots = 3;
+  uint32 execution_seconds = 4;
+  uint32 drain_seconds = 5;
+  uint32 lease_seconds = 6;
+  uint32 cpu_millis = 7;
+  uint32 memory_mib = 8;
+  string compute_manager_review_path = 9;
+  string preflight_path = 10;
+  string image = 11;
+}

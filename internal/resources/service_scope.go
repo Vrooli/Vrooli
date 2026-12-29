@@ -79,11 +79,11 @@ func existingResourceCompanion(resource string, c ResourceCompanion, bin string,
 	if err != nil {
 		return 0, fmt.Errorf("inspect companion parent scope: %w", err)
 	}
-	if parentScope == "" { // Platforms without persisted resource scopes.
-		return 0, nil
-	}
 	if filepath.Base(parentScope) != resourceServiceScopeName(resource, "service")+".scope" || filepath.Base(filepath.Dir(parentScope)) != platform.ServicesSlice {
-		return 0, fmt.Errorf("companion parent is outside the resource's service scope")
+		// The service could not get a scope of its own, as on a server without
+		// a user session, so its companions have none either and there is
+		// nothing to find. Refusing here would keep the service from starting.
+		return 0, nil
 	}
 	name := resourceServiceScopeName(resource, "companion-"+c.Name) + ".scope"
 	scope := filepath.Join(filepath.Dir(parentScope), name)

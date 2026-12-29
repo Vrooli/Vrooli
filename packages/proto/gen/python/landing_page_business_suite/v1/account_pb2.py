@@ -22,10 +22,11 @@ _runtime_version.ValidateProtobufRuntimeVersion(
 _sym_db = _symbol_database.Default()
 
 
+from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 from landing_page_business_suite.v1.shared import commerce_pb2 as landing__page__business__suite_dot_v1_dot_shared_dot_commerce__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n,landing-page-business-suite/v1/account.proto\x12\x1elanding_page_business_suite.v1\x1a\x34landing-page-business-suite/v1/shared/commerce.proto\"\x1a\n\x18GetMySubscriptionRequest\"\x15\n\x13GetMyCreditsRequest\"\xe0\x01\n\x14GetMyCreditsResponse\x12V\n\x07\x62\x61lance\x18\x01 \x01(\x0b\x32<.vrooli.landing_page_business_suite.v1.shared.CreditsBalanceR\x07\x62\x61lance\x12\x32\n\x15\x64isplay_credits_label\x18\x02 \x01(\tR\x13\x64isplayCreditsLabel\x12<\n\x1a\x64isplay_credits_multiplier\x18\x03 \x01(\x01R\x18\x64isplayCreditsMultiplier\"\x18\n\x16GetEntitlementsRequest\"\xed\x03\n\x17GetEntitlementsResponse\x12\x16\n\x06status\x18\x01 \x01(\tR\x06status\x12\x1b\n\tplan_tier\x18\x02 \x01(\tR\x08planTier\x12\x19\n\x08price_id\x18\x03 \x01(\tR\x07priceId\x12\x1a\n\x08\x66\x65\x61tures\x18\x04 \x03(\tR\x08\x66\x65\x61tures\x12V\n\x07\x63redits\x18\x05 \x01(\x0b\x32<.vrooli.landing_page_business_suite.v1.shared.CreditsBalanceR\x07\x63redits\x12\x64\n\x0csubscription\x18\x06 \x01(\x0b\x32@.vrooli.landing_page_business_suite.v1.shared.SubscriptionStatusR\x0csubscription\x12.\n\x13\x62illing_cycle_start\x18\x07 \x01(\x05R\x11\x62illingCycleStart\x12O\n\napp_access\x18\x08 \x03(\x0b\x32\x30.landing_page_business_suite.v1.AccountAppAccessR\tappAccess\x12\'\n\x0f\x62illing_sources\x18\t \x03(\tR\x0e\x62illingSources\"b\n\x10\x41\x63\x63ountAppAccess\x12\x17\n\x07\x61pp_key\x18\x01 \x01(\tR\x06\x61ppKey\x12\x1d\n\nbundle_key\x18\x02 \x01(\tR\tbundleKey\x12\x16\n\x06status\x18\x03 \x01(\tR\x06status\"]\n\x18\x43ommercialContextRequest\x12\x1c\n\tplacement\x18\x01 \x01(\tR\tplacement\x12#\n\rcapability_id\x18\x02 \x01(\tR\x0c\x63\x61pabilityId\"\xd9\x01\n\x16\x43ommercialAccountFacts\x12/\n\x13subscription_status\x18\x01 \x01(\tR\x12subscriptionStatus\x12\x1b\n\tplan_tier\x18\x02 \x01(\tR\x08planTier\x12%\n\x0e\x63redit_balance\x18\x03 \x01(\x03R\rcreditBalance\x12\'\n\x0f\x65ntitlement_ids\x18\x04 \x03(\tR\x0e\x65ntitlementIds\x12!\n\x0c\x65valuated_at\x18\x05 \x01(\tR\x0b\x65valuatedAt\"\xf0\x02\n\x11\x43ommercialContent\x12\x1d\n\ncontent_id\x18\x01 \x01(\tR\tcontentId\x12\x1c\n\tplacement\x18\x02 \x01(\tR\tplacement\x12\x14\n\x05title\x18\x03 \x01(\tR\x05title\x12 \n\x0b\x64\x65scription\x18\x04 \x01(\tR\x0b\x64\x65scription\x12\x1a\n\x08priority\x18\x05 \x01(\tR\x08priority\x12\x1a\n\x08\x65ligible\x18\x06 \x01(\x08R\x08\x65ligible\x12\x1b\n\tcta_label\x18\x07 \x01(\tR\x08\x63taLabel\x12\'\n\x0f\x63ta_destination\x18\x08 \x01(\tR\x0e\x63taDestination\x12\x1d\n\nexpires_at\x18\t \x01(\tR\texpiresAt\x12 \n\x0b\x64ismissible\x18\n \x01(\x08R\x0b\x64ismissible\x12\'\n\x0f\x64ismissed_until\x18\x0b \x01(\tR\x0e\x64ismissedUntil\"\x96\x02\n\x19\x43ommercialContextResponse\x12P\n\x07\x61\x63\x63ount\x18\x01 \x01(\x0b\x32\x36.landing_page_business_suite.v1.CommercialAccountFactsR\x07\x61\x63\x63ount\x12K\n\x07\x63ontent\x18\x02 \x03(\x0b\x32\x31.landing_page_business_suite.v1.CommercialContentR\x07\x63ontent\x12!\n\x0cgenerated_at\x18\x03 \x01(\tR\x0bgeneratedAt\x12\x1f\n\x0bstale_after\x18\x04 \x01(\tR\nstaleAfter\x12\x16\n\x06source\x18\x05 \x01(\tR\x06source2\xb8\x04\n\x0e\x41\x63\x63ountService\x12\x97\x01\n\x11GetMySubscription\x12\x38.landing_page_business_suite.v1.GetMySubscriptionRequest\x1aH.vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse\x12y\n\x0cGetMyCredits\x12\x33.landing_page_business_suite.v1.GetMyCreditsRequest\x1a\x34.landing_page_business_suite.v1.GetMyCreditsResponse\x12\x82\x01\n\x0fGetEntitlements\x12\x36.landing_page_business_suite.v1.GetEntitlementsRequest\x1a\x37.landing_page_business_suite.v1.GetEntitlementsResponse\x12\x8b\x01\n\x14GetCommercialContext\x12\x38.landing_page_business_suite.v1.CommercialContextRequest\x1a\x39.landing_page_business_suite.v1.CommercialContextResponseBnZlgithub.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n,landing-page-business-suite/v1/account.proto\x12\x1elanding_page_business_suite.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x34landing-page-business-suite/v1/shared/commerce.proto\"\x1a\n\x18GetMySubscriptionRequest\"\x15\n\x13GetMyCreditsRequest\"\xe0\x01\n\x14GetMyCreditsResponse\x12V\n\x07\x62\x61lance\x18\x01 \x01(\x0b\x32<.vrooli.landing_page_business_suite.v1.shared.CreditsBalanceR\x07\x62\x61lance\x12\x32\n\x15\x64isplay_credits_label\x18\x02 \x01(\tR\x13\x64isplayCreditsLabel\x12<\n\x1a\x64isplay_credits_multiplier\x18\x03 \x01(\x01R\x18\x64isplayCreditsMultiplier\"\x18\n\x16GetEntitlementsRequest\"\xce\x04\n\x17GetEntitlementsResponse\x12\x16\n\x06status\x18\x01 \x01(\tR\x06status\x12\x1b\n\tplan_tier\x18\x02 \x01(\tR\x08planTier\x12\x19\n\x08price_id\x18\x03 \x01(\tR\x07priceId\x12\x1a\n\x08\x66\x65\x61tures\x18\x04 \x03(\tR\x08\x66\x65\x61tures\x12V\n\x07\x63redits\x18\x05 \x01(\x0b\x32<.vrooli.landing_page_business_suite.v1.shared.CreditsBalanceR\x07\x63redits\x12\x64\n\x0csubscription\x18\x06 \x01(\x0b\x32@.vrooli.landing_page_business_suite.v1.shared.SubscriptionStatusR\x0csubscription\x12.\n\x13\x62illing_cycle_start\x18\x07 \x01(\x05R\x11\x62illingCycleStart\x12O\n\napp_access\x18\x08 \x03(\x0b\x32\x30.landing_page_business_suite.v1.AccountAppAccessR\tappAccess\x12\'\n\x0f\x62illing_sources\x18\t \x03(\tR\x0e\x62illingSources\x12_\n\x12household_licenses\x18\n \x03(\x0b\x32\x30.landing_page_business_suite.v1.AccountAppAccessR\x11householdLicenses\"b\n\x10\x41\x63\x63ountAppAccess\x12\x17\n\x07\x61pp_key\x18\x01 \x01(\tR\x06\x61ppKey\x12\x1d\n\nbundle_key\x18\x02 \x01(\tR\tbundleKey\x12\x16\n\x06status\x18\x03 \x01(\tR\x06status\"]\n\x18\x43ommercialContextRequest\x12\x1c\n\tplacement\x18\x01 \x01(\tR\tplacement\x12#\n\rcapability_id\x18\x02 \x01(\tR\x0c\x63\x61pabilityId\"\xd9\x01\n\x16\x43ommercialAccountFacts\x12/\n\x13subscription_status\x18\x01 \x01(\tR\x12subscriptionStatus\x12\x1b\n\tplan_tier\x18\x02 \x01(\tR\x08planTier\x12%\n\x0e\x63redit_balance\x18\x03 \x01(\x03R\rcreditBalance\x12\'\n\x0f\x65ntitlement_ids\x18\x04 \x03(\tR\x0e\x65ntitlementIds\x12!\n\x0c\x65valuated_at\x18\x05 \x01(\tR\x0b\x65valuatedAt\"\xf0\x02\n\x11\x43ommercialContent\x12\x1d\n\ncontent_id\x18\x01 \x01(\tR\tcontentId\x12\x1c\n\tplacement\x18\x02 \x01(\tR\tplacement\x12\x14\n\x05title\x18\x03 \x01(\tR\x05title\x12 \n\x0b\x64\x65scription\x18\x04 \x01(\tR\x0b\x64\x65scription\x12\x1a\n\x08priority\x18\x05 \x01(\tR\x08priority\x12\x1a\n\x08\x65ligible\x18\x06 \x01(\x08R\x08\x65ligible\x12\x1b\n\tcta_label\x18\x07 \x01(\tR\x08\x63taLabel\x12\'\n\x0f\x63ta_destination\x18\x08 \x01(\tR\x0e\x63taDestination\x12\x1d\n\nexpires_at\x18\t \x01(\tR\texpiresAt\x12 \n\x0b\x64ismissible\x18\n \x01(\x08R\x0b\x64ismissible\x12\'\n\x0f\x64ismissed_until\x18\x0b \x01(\tR\x0e\x64ismissedUntil\"\x96\x02\n\x19\x43ommercialContextResponse\x12P\n\x07\x61\x63\x63ount\x18\x01 \x01(\x0b\x32\x36.landing_page_business_suite.v1.CommercialAccountFactsR\x07\x61\x63\x63ount\x12K\n\x07\x63ontent\x18\x02 \x03(\x0b\x32\x31.landing_page_business_suite.v1.CommercialContentR\x07\x63ontent\x12!\n\x0cgenerated_at\x18\x03 \x01(\tR\x0bgeneratedAt\x12\x1f\n\x0bstale_after\x18\x04 \x01(\tR\nstaleAfter\x12\x16\n\x06source\x18\x05 \x01(\tR\x06source\"5\n\x1aGetHouseholdLicenseRequest\x12\x17\n\x07\x61pp_key\x18\x01 \x01(\tR\x06\x61ppKey\"\x9d\x01\n\x1bGetHouseholdLicenseResponse\x12!\n\x0csigned_lease\x18\x01 \x01(\tR\x0bsignedLease\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status\x12\x43\n\x0fupdates_through\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x0eupdatesThrough2\xc9\x05\n\x0e\x41\x63\x63ountService\x12\x97\x01\n\x11GetMySubscription\x12\x38.landing_page_business_suite.v1.GetMySubscriptionRequest\x1aH.vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse\x12y\n\x0cGetMyCredits\x12\x33.landing_page_business_suite.v1.GetMyCreditsRequest\x1a\x34.landing_page_business_suite.v1.GetMyCreditsResponse\x12\x82\x01\n\x0fGetEntitlements\x12\x36.landing_page_business_suite.v1.GetEntitlementsRequest\x1a\x37.landing_page_business_suite.v1.GetEntitlementsResponse\x12\x8e\x01\n\x13GetHouseholdLicense\x12:.landing_page_business_suite.v1.GetHouseholdLicenseRequest\x1a;.landing_page_business_suite.v1.GetHouseholdLicenseResponse\x12\x8b\x01\n\x14GetCommercialContext\x12\x38.landing_page_business_suite.v1.CommercialContextRequest\x1a\x39.landing_page_business_suite.v1.CommercialContextResponseBnZlgithub.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,26 +34,30 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'landing_page_business_suite
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'Zlgithub.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1'
-  _globals['_GETMYSUBSCRIPTIONREQUEST']._serialized_start=134
-  _globals['_GETMYSUBSCRIPTIONREQUEST']._serialized_end=160
-  _globals['_GETMYCREDITSREQUEST']._serialized_start=162
-  _globals['_GETMYCREDITSREQUEST']._serialized_end=183
-  _globals['_GETMYCREDITSRESPONSE']._serialized_start=186
-  _globals['_GETMYCREDITSRESPONSE']._serialized_end=410
-  _globals['_GETENTITLEMENTSREQUEST']._serialized_start=412
-  _globals['_GETENTITLEMENTSREQUEST']._serialized_end=436
-  _globals['_GETENTITLEMENTSRESPONSE']._serialized_start=439
-  _globals['_GETENTITLEMENTSRESPONSE']._serialized_end=932
-  _globals['_ACCOUNTAPPACCESS']._serialized_start=934
-  _globals['_ACCOUNTAPPACCESS']._serialized_end=1032
-  _globals['_COMMERCIALCONTEXTREQUEST']._serialized_start=1034
-  _globals['_COMMERCIALCONTEXTREQUEST']._serialized_end=1127
-  _globals['_COMMERCIALACCOUNTFACTS']._serialized_start=1130
-  _globals['_COMMERCIALACCOUNTFACTS']._serialized_end=1347
-  _globals['_COMMERCIALCONTENT']._serialized_start=1350
-  _globals['_COMMERCIALCONTENT']._serialized_end=1718
-  _globals['_COMMERCIALCONTEXTRESPONSE']._serialized_start=1721
-  _globals['_COMMERCIALCONTEXTRESPONSE']._serialized_end=1999
-  _globals['_ACCOUNTSERVICE']._serialized_start=2002
-  _globals['_ACCOUNTSERVICE']._serialized_end=2570
+  _globals['_GETMYSUBSCRIPTIONREQUEST']._serialized_start=167
+  _globals['_GETMYSUBSCRIPTIONREQUEST']._serialized_end=193
+  _globals['_GETMYCREDITSREQUEST']._serialized_start=195
+  _globals['_GETMYCREDITSREQUEST']._serialized_end=216
+  _globals['_GETMYCREDITSRESPONSE']._serialized_start=219
+  _globals['_GETMYCREDITSRESPONSE']._serialized_end=443
+  _globals['_GETENTITLEMENTSREQUEST']._serialized_start=445
+  _globals['_GETENTITLEMENTSREQUEST']._serialized_end=469
+  _globals['_GETENTITLEMENTSRESPONSE']._serialized_start=472
+  _globals['_GETENTITLEMENTSRESPONSE']._serialized_end=1062
+  _globals['_ACCOUNTAPPACCESS']._serialized_start=1064
+  _globals['_ACCOUNTAPPACCESS']._serialized_end=1162
+  _globals['_COMMERCIALCONTEXTREQUEST']._serialized_start=1164
+  _globals['_COMMERCIALCONTEXTREQUEST']._serialized_end=1257
+  _globals['_COMMERCIALACCOUNTFACTS']._serialized_start=1260
+  _globals['_COMMERCIALACCOUNTFACTS']._serialized_end=1477
+  _globals['_COMMERCIALCONTENT']._serialized_start=1480
+  _globals['_COMMERCIALCONTENT']._serialized_end=1848
+  _globals['_COMMERCIALCONTEXTRESPONSE']._serialized_start=1851
+  _globals['_COMMERCIALCONTEXTRESPONSE']._serialized_end=2129
+  _globals['_GETHOUSEHOLDLICENSEREQUEST']._serialized_start=2131
+  _globals['_GETHOUSEHOLDLICENSEREQUEST']._serialized_end=2184
+  _globals['_GETHOUSEHOLDLICENSERESPONSE']._serialized_start=2187
+  _globals['_GETHOUSEHOLDLICENSERESPONSE']._serialized_end=2344
+  _globals['_ACCOUNTSERVICE']._serialized_start=2347
+  _globals['_ACCOUNTSERVICE']._serialized_end=3060
 # @@protoc_insertion_point(module_scope)

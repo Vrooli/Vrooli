@@ -61,6 +61,8 @@ message TranscribeResponse {
   string provider_id = 5;
   string model_id = 6;
   double latency_ms = 7;
+  // Speaker verification verdict for retained audio recovery.
+  string speaker_policy = 11;
 }
 
 // -----------------------------------------------------------------------------

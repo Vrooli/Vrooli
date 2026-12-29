@@ -20,6 +20,8 @@ const (
 	demandAuditReleased           = "released"
 	demandAuditExpired            = "expired"
 	demandAuditRetainedExplicitly = "retained_explicitly"
+	demandAuditMaySleep           = "may_sleep"
+	demandAuditRestoredManual     = "restored_manual"
 	demandAuditStopClaimed        = "stop_claimed"
 	demandAuditStopRestored       = "stop_restored"
 	demandAuditStopSignaling      = "stop_signaling"

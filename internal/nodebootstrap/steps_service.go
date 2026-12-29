@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -60,7 +61,6 @@ func (e *Engine) agentServiceArgs(ctx context.Context) []string {
 			args = append(args, "--provision-helper-uid", fmt.Sprintf("%d", uid))
 		}
 	}
-	args = append(args, "--presence-only="+e.opts.PresenceOnly)
 	// Installing a binary is never a grant. Persist only the operator's
 	// explicit desktop opt-in in the paired agent's own service arguments.
 	if e.desktopEnabled() {
@@ -69,7 +69,7 @@ func (e *Engine) agentServiceArgs(ctx context.Context) []string {
 	if e.opts.Capabilities != "" {
 		args = append(args, "--capabilities", e.opts.Capabilities)
 	}
-	return args
+	return e.agentArguments(args)
 }
 
 // helperServiceArgs builds the provisioning helper service argv. The helper
@@ -191,7 +191,7 @@ func (e *Engine) stepProvisionerInstall(ctx context.Context) (stepResult, error)
 	}
 	runnerUser := e.opts.ServiceUser
 	if runnerUser == "" {
-		runnerUser = currentUserName()
+		runnerUser = CurrentUserName()
 	}
 	runnerUID, found := e.resolveUID(ctx, runnerUser)
 	if !found {
@@ -278,13 +278,46 @@ func (e *Engine) serviceArtifactIdentity() string {
 	return identity
 }
 
+// A restriction takes effect before pairing. Never expand existing access
+// until pairing has succeeded. Keep the decision in local state alone so a
+// repair follows any later change by the person at this computer.
+func (e *Engine) applyLocalLimit(allowIncrease bool) error {
+	want := e.opts.Limit
+	if want == "" {
+		return nil
+	}
+	current, err := nodestate.AllowedLevel(e.stateDir)
+	if err == nil && want == current {
+		return nil
+	}
+	levels := nodestate.Levels()
+	if !allowIncrease && slices.Index(levels, want) > slices.Index(levels, current) {
+		return nil
+	}
+	if err := nodestate.LimitAccess(e.stateDir, want, CurrentUserName(), e.rt.Now()); err != nil {
+		return failf(1, "could not keep the limit of this computer: %v", err)
+	}
+	return nil
+}
+
 func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
+	if err := e.applyLocalLimit(true); err != nil {
+		return stepResult{}, err
+	}
 	args := e.agentServiceArgs(ctx)
 	identity := e.serviceArtifactIdentity()
 	markerPath := e.serviceArtifactMarkerPath()
 	markerFresh := identity != "" && readTrim(markerPath) == identity
 	statusResult, _ := e.runCapture(ctx, e.agentBin, append([]string{"service", "status"}, append(args, "--json")...))
 	existing, existingOK := parseAgentServiceResult(statusResult.Stdout)
+	if e.managed != nil {
+		if !existingOK {
+			return stepResult{}, failf(1, "Windows could not confirm the existing Bridge task. Registration was not attempted")
+		}
+		if err := e.prepareManagedService(ctx, existing); err != nil {
+			return stepResult{}, failf(1, "check managed Bridge task: %v", err)
+		}
+	}
 	existingInstalled := existingOK && existing.Installed
 	if existingOK {
 		installed := existingInstalled
@@ -318,7 +351,7 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 	// A changed binary, unit definition, or profile requires a converged restart.
 	// Windows Task Scheduler cannot reliably restart an already-running task by
 	// re-registering it, so remove the prior task before installing the new one.
-	if e.goos == platformWindows && existingInstalled {
+	if e.goos == platformWindows && existingInstalled && e.managed == nil {
 		uninstallArgs := append([]string{"service", "uninstall"}, args...)
 		uninstallArgs = append(uninstallArgs, "--json")
 		uninstallResult, uninstallErr := e.runCapture(ctx, e.agentBin, uninstallArgs)
@@ -359,6 +392,9 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 	}
 	running := parsed.Running
 	if e.goos == platformWindows {
+		if e.managed != nil && (!parsed.Enabled || parsed.Kind != existing.Kind || parsed.UnitName != existing.UnitName || parsed.UnitPath != existing.UnitPath) {
+			return stepResult{}, failf(1, "the Windows service result differs from the reviewed Bridge task")
+		}
 		if !running || !parsed.Configured {
 			return stepResult{}, failf(1, "Windows service installed but did not reach configured running state")
 		}
@@ -378,7 +414,7 @@ func (e *Engine) stepServiceInstall(ctx context.Context) (stepResult, error) {
 	if e.goos == platformWindows {
 		return ok(fmt.Sprintf("service installed and running as %s", e.opts.ServiceUser)), nil
 	}
-	return ok(fmt.Sprintf("service installed and running (presence-only=%s)", e.opts.PresenceOnly)), nil
+	return ok("service installed and running"), nil
 }
 
 func (e *Engine) defaultServiceManager() string {
@@ -404,7 +440,7 @@ func (e *Engine) stepAutostart(ctx context.Context) (stepResult, error) {
 	}
 	targetUser := e.opts.ServiceUser
 	if targetUser == "" {
-		targetUser = currentUserName()
+		targetUser = CurrentUserName()
 	}
 	show, err := e.runCapture(ctx, "loginctl", []string{"show-user", targetUser, "-p", "Linger", "--value"})
 	if err == nil && show.ExitCode == 0 && strings.TrimSpace(show.Stdout) == "yes" {
@@ -426,45 +462,50 @@ func (e *Engine) stepAutostart(ctx context.Context) (stepResult, error) {
 }
 
 func (e *Engine) stepRecordInstall(_ context.Context) (stepResult, error) {
-	entries := []cliinstall.InstallEntry{
-		{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryDirectory, Path: e.opts.CheckoutDir, Prefix: e.opts.CheckoutDir},
-	}
-	if e.runtimeCLI != "" {
-		entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.runtimeCLI, Prefix: filepath.Dir(e.runtimeCLI)})
-	}
-	if e.installedCLI != "" {
-		entries = append(entries,
-			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.installedCLI, Prefix: filepath.Dir(e.installedCLI)},
-			cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: e.installedCLI + nodebundle.SidecarSuffix, Prefix: filepath.Dir(e.installedCLI)},
-		)
-	}
-	if e.companionBin != "" {
-		entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.companionBin, Prefix: filepath.Dir(e.companionBin)})
-	}
-	supportDir := nodebundle.RuntimeBinDir(e.home)
-	watchdog, loop, loopManifest := e.prebuiltSupportPaths(supportDir)
-	for _, item := range []struct {
-		path string
-		kind cliinstall.InstallEntryKind
-	}{
-		{watchdog, cliinstall.EntryBinary},
-		{loop, cliinstall.EntryBinary},
-		{loopManifest, cliinstall.EntryFile},
-	} {
-		if info, err := os.Stat(item.path); err == nil && !info.IsDir() {
-			entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: item.kind, Path: item.path, Prefix: supportDir})
+	var entries []cliinstall.InstallEntry
+	if e.managed == nil {
+		// The release installer already owns every signed managed file.
+		// A disconnect must not claim the entire release or remove its agent.
+		entries = []cliinstall.InstallEntry{
+			{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryDirectory, Path: e.opts.CheckoutDir, Prefix: e.opts.CheckoutDir},
+		}
+		if e.runtimeCLI != "" {
+			entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.runtimeCLI, Prefix: filepath.Dir(e.runtimeCLI)})
+		}
+		if e.installedCLI != "" {
+			entries = append(entries,
+				cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.installedCLI, Prefix: filepath.Dir(e.installedCLI)},
+				cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: e.installedCLI + nodebundle.SidecarSuffix, Prefix: filepath.Dir(e.installedCLI)},
+			)
+		}
+		if e.companionBin != "" {
+			entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: e.companionBin, Prefix: filepath.Dir(e.companionBin)})
+		}
+		supportDir := nodebundle.RuntimeBinDir(e.home)
+		watchdog, loop, loopManifest := e.prebuiltSupportPaths(supportDir)
+		for _, item := range []struct {
+			path string
+			kind cliinstall.InstallEntryKind
+		}{
+			{watchdog, cliinstall.EntryBinary},
+			{loop, cliinstall.EntryBinary},
+			{loopManifest, cliinstall.EntryFile},
+		} {
+			if info, err := os.Stat(item.path); err == nil && !info.IsDir() {
+				entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: item.kind, Path: item.path, Prefix: supportDir})
+			}
+		}
+		if e.agentBin != "" {
+			entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryBinary, Path: e.agentBin, Prefix: filepath.Dir(e.agentBin)})
+		}
+		if e.bridgeCLI != "" && !pathWithin(e.bridgeCLI, e.opts.CheckoutDir) {
+			entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryBinary, Path: e.bridgeCLI, Prefix: filepath.Dir(e.bridgeCLI)})
 		}
 	}
 	entries = append(entries, cliinstall.InstallEntry{
 		Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryDirectory,
 		Path: e.stateDir, Prefix: e.stateDir, Volatile: true,
 	})
-	if e.agentBin != "" {
-		entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryBinary, Path: e.agentBin, Prefix: filepath.Dir(e.agentBin)})
-	}
-	if e.bridgeCLI != "" && !pathWithin(e.bridgeCLI, e.opts.CheckoutDir) {
-		entries = append(entries, cliinstall.InstallEntry{Scope: cliinstall.ScopeAgent, Kind: cliinstall.EntryBinary, Path: e.bridgeCLI, Prefix: filepath.Dir(e.bridgeCLI)})
-	}
 	if err := e.recordEntries(entries...); err != nil {
 		return stepResult{}, failf(1, "could not record bootstrap-owned artifacts: %v", err)
 	}
@@ -489,13 +530,29 @@ func (e *Engine) stepVerifyOnline(ctx context.Context) (stepResult, error) {
 	}
 	deadline := e.rt.Now().Add(time.Duration(timeout) * time.Second)
 	lastObservation := "no node-status record"
+	var digest string
+	var since int64
+	if e.managed != nil {
+		digest = e.managed.AgentSHA256
+		if digest == "" {
+			return stepResult{}, failf(1, "cannot identify the installed connection agent")
+		}
+		since = e.rt.Now().Unix()
+	}
 	var localNetwork string
 	for {
 		status, statusErr := ReadNodeStatus(e.stateDir, e.rt.Now())
 		switch {
 		case statusErr != nil:
 			lastObservation = statusErr.Error()
+		case e.managed != nil && status.Fresh && !e.matchManagedAgent(status, digest, since):
+			lastObservation = "waiting for a fresh heartbeat from the approved node, release and endpoint"
 		case status.Fresh && (e.nodeID == "" || status.NodeID == "" || status.NodeID == e.nodeID):
+			if e.managed != nil {
+				if err := verifyManagedRegistration(ctx, e.rt, *e.managed, status); err != nil {
+					return stepResult{}, failf(1, "the agent connected but the Windows task could not be verified: %v", err)
+				}
+			}
 			return ok("agent connected (node status)"), nil
 		case status.State != "":
 			lastObservation = fmt.Sprintf("state=%s fresh=%t node_id=%s", status.State, status.Fresh, status.NodeID)

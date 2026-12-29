@@ -13,6 +13,7 @@ import (
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/process"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 func validateManagedInitialServing(state ManagedServiceState) error {
@@ -115,7 +116,7 @@ func (c *Controller) observeOpenRGBInitialProcess(ctx context.Context, a openRGB
 	if err != nil {
 		return ManagedServiceState{}, err
 	}
-	if managedServiceTokenHash(token) != a.TokenHash {
+	if resourceenv.ManagedServiceTokenHash(token) != a.TokenHash {
 		return ManagedServiceState{}, errors.New("initial OpenRGB token changed")
 	}
 	base, err := renderManagedServiceInvocation(a.Contract, a.Runtime, a.root(), token)

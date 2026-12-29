@@ -7,25 +7,22 @@
 package validationmatrix
 
 import (
-	"archive/tar"
-	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
-	"github.com/vrooli/api-core/scopecatalog"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/nodereach"
+	"github.com/vrooli/api-core/nodereach/jobcase"
+	"github.com/vrooli/api-core/scopecatalog"
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
 	artifactsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/artifacts"
@@ -215,7 +212,7 @@ func (c *Client) Execute(ctx context.Context, request CellRequest) CellResult {
 		command = DefaultCommand
 	}
 	dispatchScenario := request.Cell.GetScenarioName()
-	if command == "scenario-to-desktop validate-artifact" {
+	if command == jobcase.Validate {
 		dispatchScenario = "scenario-to-desktop"
 	}
 	dispatched, err := c.dispatcher.DispatchJob(ctx, connect.NewRequest(&dispatchv1.DispatchJobRequest{
@@ -258,80 +255,16 @@ func (c *Client) retrieveEvidenceBundle(ctx context.Context, runID string) (map[
 	if err != nil {
 		return nil, err
 	}
-	client := artifactsconnect.NewArtifactsServiceClient(c.node.ConnectTransport(ctx, baseURL), baseURL)
-	response, err := client.GetRunArtifact(ctx, connect.NewRequest(&artifactsv1.GetRunArtifactRequest{RunId: runID, Name: "evidence-bundle.tar.gz"}))
+	client := artifactsconnect.NewArtifactsServiceClient(c.node.ConnectTransport(ctx, baseURL), baseURL, connect.WithReadMaxBytes(2*jobcase.MaxBundleBytes))
+	response, err := client.GetRunArtifact(ctx, connect.NewRequest(&artifactsv1.GetRunArtifactRequest{RunId: runID, Name: jobcase.Bundle}))
 	if err != nil {
 		return nil, err
 	}
-	if response == nil || response.Msg == nil || len(response.Msg.Data) == 0 {
-		return nil, fmt.Errorf("run %s has no evidence-bundle.tar.gz output", runID)
+	if response == nil || response.Msg.GetRunId() != runID || response.Msg.GetName() != jobcase.Bundle ||
+		response.Msg.GetMediaType() != "application/gzip" || response.Msg.GetArtifactRef() != bundleRef(runID) {
+		return nil, fmt.Errorf("run %s has no matching launch archive", runID)
 	}
 	return readEvidenceBundle(response.Msg.Data)
-}
-
-func readEvidenceBundle(data []byte) (map[string][]byte, error) {
-	gz, err := gzip.NewReader(bytes.NewReader(data))
-	if err != nil {
-		return nil, fmt.Errorf("open gzip archive: %w", err)
-	}
-	defer gz.Close()
-	reader := tar.NewReader(gz)
-	members := make(map[string][]byte)
-	for {
-		header, nextErr := reader.Next()
-		if nextErr == io.EOF {
-			break
-		}
-		if nextErr != nil {
-			return nil, fmt.Errorf("read evidence archive: %w", nextErr)
-		}
-		if header == nil || header.Name == "" || header.Size < 0 || header.Size > 64<<20 {
-			return nil, fmt.Errorf("invalid evidence archive member")
-		}
-		payload, readErr := io.ReadAll(io.LimitReader(reader, header.Size+1))
-		if readErr != nil || int64(len(payload)) != header.Size {
-			return nil, fmt.Errorf("incomplete evidence archive member %q", header.Name)
-		}
-		members[header.Name] = payload
-	}
-	return members, nil
-}
-
-func expandEvidenceBundle(bundle map[string][]byte, nodeID, runID string, request CellRequest) ([]*domainv1.LayeredEvidence, error) {
-	items := []struct {
-		name string
-		kind domainv1.LayeredEvidence_Kind
-	}{
-		{"launch-trace.json", domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME},
-		{"machine-assertion.json", domainv1.LayeredEvidence_KIND_MACHINE_ASSERTION},
-	}
-	// The target command always records the declared journey, even for the
-	// platform launch mode. Platform mode changes the required capability
-	// predicate; it does not erase the target's workflow receipt.
-	items = append(items, struct {
-		name string
-		kind domainv1.LayeredEvidence_Kind
-	}{"journey-sidecar.json", domainv1.LayeredEvidence_KIND_BAS_WORKFLOW})
-	result := make([]*domainv1.LayeredEvidence, 0, len(items))
-	for _, item := range items {
-		data, ok := bundle[item.name]
-		if !ok || len(data) == 0 {
-			return result, fmt.Errorf("required member %q is absent", item.name)
-		}
-		var assertion struct {
-			Status string `json:"status"`
-		}
-		if err := json.Unmarshal(data, &assertion); err != nil {
-			return result, fmt.Errorf("member %q is not JSON: %w", item.name, err)
-		}
-		if !strings.EqualFold(strings.TrimSpace(assertion.Status), "passed") {
-			return result, fmt.Errorf("member %q has status %q", item.name, assertion.Status)
-		}
-		sum := sha256.Sum256(data)
-		mediaType := "application/json"
-		result = append(result, &domainv1.LayeredEvidence{Kind: item.kind, EvidenceId: fmt.Sprintf("%s-%s", strings.TrimSuffix(item.name, ".json"), runID), Uri: fmt.Sprintf("bridge://%s/runs/%s/artifacts/%s", nodeID, runID, url.PathEscape(item.name)), Sha256: "sha256:" + hex.EncodeToString(sum[:]), MediaType: &mediaType, Redacted: true})
-	}
-	return result, nil
 }
 
 func (c *Client) executeNode(ctx context.Context, request CellRequest) CellResult {
@@ -341,6 +274,22 @@ func (c *Client) executeNode(ctx context.Context, request CellRequest) CellResul
 	nodeID := strings.TrimPrefix(request.Cell.GetTargetId(), "bridge:")
 	if nodeID == "" {
 		return CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_REFUSED, Reason: "bridge target identity is malformed"}
+	}
+	command := strings.TrimSpace(request.Command)
+	if command == "" {
+		command = DefaultCommand
+	}
+	if command == jobcase.Validate {
+		if err := validateLaunchRequest(nodeID, request); err != nil {
+			return CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_REFUSED, Reason: err.Error()}
+		}
+		// Select all identity fields from the frozen cell. Bridge alone adds
+		// --evidence-output in a private, run-scoped directory on the target.
+		request.Args = []string{"--scenario", request.Cell.GetScenarioName(), "--journey", request.Cell.GetJourneyId(), "--profile", "normal",
+			"--run-id", request.RunID, "--matrix-id", request.MatrixID, "--cell-id", request.Cell.GetCellId(), "--target-id", request.Cell.GetTargetId()}
+		if strings.TrimSpace(request.ArtifactPath) == "" {
+			return CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_REFUSED, Reason: "desktop launch requires an exact placed artifact"}
+		}
 	}
 	if strings.TrimSpace(request.ArtifactPath) != "" {
 		if c.artifactPlacer == nil {
@@ -352,22 +301,18 @@ func (c *Client) executeNode(ctx context.Context, request CellRequest) CellResul
 		}
 		request.Args = append([]string{"--artifact", destination, "--artifact-digest", request.ArtifactDigest}, request.Args...)
 	}
-	command := strings.TrimSpace(request.Command)
-	if command == "" {
-		command = DefaultCommand
-	}
 	dispatchTimeout := 120 * time.Second
-	if command == "scenario-to-desktop validate-artifact" {
+	if command == jobcase.Validate {
 		dispatchTimeout = 900 * time.Second
 	}
 	dispatchScenario := request.Cell.GetScenarioName()
-	if command == "scenario-to-desktop validate-artifact" {
+	if command == jobcase.Validate {
 		// The cell scenario is the product being validated. Bridge's typed
 		// dispatch scenario is the installed CLI owner, which is separate from
 		// the product name and is also carried explicitly in request.Args.
 		dispatchScenario = "scenario-to-desktop"
 	}
-	dispatched, err := c.node.Dispatch(ctx, nodereach.DispatchRequest{NodeID: nodeID, Scenario: dispatchScenario, Verb: command, Args: request.Args, Timeout: dispatchTimeout})
+	dispatched, err := c.node.Dispatch(ctx, nodereach.DispatchRequest{NodeID: nodeID, Scenario: dispatchScenario, Verb: command, Args: request.Args, Timeout: dispatchTimeout, RequestID: request.Cell.GetCellId()})
 	if err != nil {
 		return CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_UNAVAILABLE, Reason: fmt.Sprintf("bridge dispatch unavailable: %v", err), Retryable: true}
 	}
@@ -388,6 +333,11 @@ func (c *Client) executeNode(ctx context.Context, request CellRequest) CellResul
 	}
 	switch run.Status {
 	case runsv1.RunStatus_RUN_STATUS_PASSED:
+		if command != jobcase.Validate || run.GetExitCode() != 0 || run.GetNodeId() != nodeID ||
+			run.GetScenario() != dispatchScenario || run.GetVerb() != command || !slices.Equal(run.GetArgs(), request.Args) ||
+			!slices.Contains(run.GetArtifactRefs(), bundleRef(dispatched.RunID)) {
+			return CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_DEGRADED, Reason: "Bridge job did not return a matching desktop launch receipt", Evidence: []*domainv1.LayeredEvidence{evidence}, Identity: identity}
+		}
 		bundle, bundleErr := c.retrieveEvidenceBundle(ctx, dispatched.RunID)
 		if bundleErr != nil {
 			return CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_DEGRADED, Reason: "bridge evidence retrieval failed: " + bundleErr.Error(), Evidence: []*domainv1.LayeredEvidence{evidence}, Identity: identity}

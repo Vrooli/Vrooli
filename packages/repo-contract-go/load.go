@@ -24,6 +24,12 @@ func Load(path string) (*Contract, error) {
 	return parsedContracts.load(data, func() (*Contract, error) { return decodeContract(data, path) })
 }
 
+// Parse validates the exact bytes held by a caller, such as an authenticated
+// release. It does not consult the environment or read a second copy.
+func Parse(data []byte) (*Contract, error) {
+	return parsedContracts.load(data, func() (*Contract, error) { return decodeContract(data, "contract bytes") })
+}
+
 func decodeContract(data []byte, path string) (*Contract, error) {
 	var doc contractDoc
 	if err := json.Unmarshal(data, &doc); err != nil {

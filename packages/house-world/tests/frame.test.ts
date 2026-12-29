@@ -40,6 +40,19 @@ function highest(house: HouseId, m: Model): number {
 }
 
 describe.each(houses.map((h) => h.id))('the whole %s house is under the menu', (house) => {
+  it('keeps a proposed second room fully visible above a cabin', () => {
+    const m = buildModel({ ...spec(house, 1), shape: 'cabin', preview: { id: 'another', name: 'A second app', kind: 'study', glow: 'on' } });
+    const view: View = { at: 'front' };
+    const p = m.preview;
+    if (!p || !m.over) throw new Error('second room was not proposed above the roof');
+    for (const [width, height, panel] of SCREENS) {
+      const rect = frameRect(width, height, panel, view);
+      const f = framing(subject(m, view, width, [], 0), rect);
+      expect(toScreen(f, p.x, p.y)[1], `${width}×${height}`).toBeGreaterThanOrEqual(rect[1] + 2);
+      expect(toScreen(f, 0, 0)[1]).toBeLessThan(rect[3]);
+    }
+  });
+
   it.each([6, 100])('with %i apps', (apps) => {
     const m = buildModel(spec(house, apps));
     for (const [width, height, panel] of SCREENS) {

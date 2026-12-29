@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/process"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
 func whisperEdgeProcessOwned(pid int, bin, socket string, declaredArgs []string) bool {
@@ -32,17 +34,11 @@ func activityEdgeProcessMatches(pid int, bin string, expected []string) bool {
 		return false
 	}
 	executable, executableErr := platform.ProcessExecutablePath(pid)
-	command, commandErr := platform.ProcessCommandLine(pid)
+	actual, commandErr := platform.ProcessArguments(pid)
 	if executableErr != nil || commandErr != nil || filepath.Clean(strings.TrimSuffix(executable, " (deleted)")) != filepath.Clean(bin) {
 		return false
 	}
-	for _, arg := range expected {
-		if arg == "" || strings.ContainsAny(arg, " \t\r\n") {
-			return false
-		}
-	}
-	actual := strings.Fields(command)
-	return len(actual) == len(expected)+1 && strings.Join(actual[1:], " ") == strings.Join(expected, " ")
+	return len(actual) > 0 && slices.Equal(actual[1:], expected)
 }
 
 // gracefullyRetireLegacyActivityEdge handles only the transition where the
@@ -228,10 +224,5 @@ func companionLaunchArgs(resourceName string, c ResourceCompanion, dir string, p
 }
 
 func hasStableActivityEdge(resourceName string) bool {
-	switch resourceName {
-	case "whisper", "reranker", "ollama", "kyutai-stt", "nemotron-stt":
-		return true
-	default:
-		return false
-	}
+	return activityedge.RequiresResidentAdmission(resourceName) || resourceName == "ollama" || resourceName == "kyutai-stt" || resourceName == "nemotron-stt"
 }

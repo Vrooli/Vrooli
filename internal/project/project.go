@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/cliinstall"
@@ -15,8 +16,10 @@ import (
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/maintenance"
 	"github.com/vrooli/vrooli/internal/network"
+	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/internal/orchestrator"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
+	"github.com/vrooli/vrooli/internal/projectapi"
 	"github.com/vrooli/vrooli/internal/repocontractmeta"
 	"github.com/vrooli/vrooli/internal/resources"
 	"github.com/vrooli/vrooli/internal/rootstatus"
@@ -53,12 +56,10 @@ type Dependencies struct {
 }
 
 type ResourceController interface {
-	ListStatuses(fast bool, includeDisabled bool) ([]resources.Status, error)
-	// ListStatusesForHealthObservation skips current artifact byte audits and
-	// marks artifact verification not_evaluated. Fast project status is a
-	// frequent operational observation; callers that need the full audit use
-	// ListStatuses with fast=false.
-	ListStatusesForHealthObservation(fast bool, includeDisabled bool) ([]resources.Status, error)
+	// LastKnownStatuses reads what the supervisor last saw. ListStatusesReport
+	// asks every resource now.
+	LastKnownStatuses(ctx context.Context) (resources.StatusReport, error)
+	ListStatusesReport(fast bool, onlyEnabled bool) (resources.StatusReport, error)
 	StopAll(stdout, stderr io.Writer) (control.StopReport, error)
 	Run(name string, args []string, stdout, stderr io.Writer) error
 }
@@ -95,7 +96,8 @@ type DoctorOptions struct {
 type StatusOptions struct {
 	ResourcesOnly bool
 	ScenariosOnly bool
-	Fast          bool
+	// Live asks every resource now instead of reading the last known states.
+	Live bool
 }
 
 type StatusReport struct {
@@ -103,6 +105,8 @@ type StatusReport struct {
 	Scenarios   []orchestrator.ScenarioView  `json:"scenarios,omitempty"`
 	Maintenance *maintenance.ProcessSnapshot `json:"maintenance,omitempty"`
 	Summary     map[string]int               `json:"summary"`
+	// Notice is a step a person still has to take. Usually empty.
+	Notice string `json:"notice,omitempty"`
 }
 
 type StopOptions struct {
@@ -188,17 +192,19 @@ func (c *Controller) RunProjectPhase(phase string, args []string) error {
 
 func (c *Controller) Status(opts StatusOptions) (StatusReport, error) {
 	report := StatusReport{Summary: map[string]int{}}
+	report.Notice = operatorstate.New(operatorstate.ConfigForOperator(c.Root, c.Home)).MoveNotice(context.Background())
 	if !opts.ScenariosOnly {
-		var resourceStatuses []resources.Status
+		var known resources.StatusReport
 		var err error
-		if opts.Fast {
-			resourceStatuses, err = c.Resources.ListStatusesForHealthObservation(true, false)
+		if opts.Live {
+			known, err = c.Resources.ListStatusesReport(false, false)
 		} else {
-			resourceStatuses, err = c.Resources.ListStatuses(false, false)
+			known, err = c.Resources.LastKnownStatuses(context.Background())
 		}
 		if err != nil {
 			return StatusReport{}, err
 		}
+		resourceStatuses := known.Items
 		report.Resources = resourceStatuses
 		report.Summary["resources_total"] = len(resourceStatuses)
 		for _, item := range resourceStatuses {
@@ -249,6 +255,9 @@ func (c *Controller) Doctor() (DoctorReport, error) {
 	return c.DoctorWithOptions(DoctorOptions{})
 }
 
+// outdatedAPI is a variable for tests.
+var outdatedAPI = projectapi.ThisComputer().Outdated
+
 func (c *Controller) DoctorWithOptions(options DoctorOptions) (DoctorReport, error) {
 	checks := make([]DoctorCheck, 0, projectParameterC)
 	for _, name := range []string{"jq", "curl", "git", "docker", "go", "lsof", "tput"} {
@@ -271,6 +280,11 @@ func (c *Controller) DoctorWithOptions(options DoctorOptions) (DoctorReport, err
 		Name:   "api_port_" + apiPort,
 		Status: apiPortStatus(apiPort),
 	})
+	if port, err := strconv.Atoi(apiPort); err == nil {
+		if program := outdatedAPI(port, c.Root, c.Home); program != "" {
+			checks = append(checks, DoctorCheck{Name: "api_program", Status: "attention", Message: "Vrooli's own API runs from " + program + ", not from the installed version, and may not read its records. To change that: vrooli develop --restart-api"})
+		}
+	}
 
 	servicePath := filepath.Join(c.Root, repocontractmeta.ProjectConfigDir, "service.json")
 	if _, err := os.Stat(servicePath); err == nil {

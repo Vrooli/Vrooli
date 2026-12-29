@@ -33,9 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// InstanceServicePreviewInstanceProcedure is the fully-qualified name of the InstanceService's
-	// PreviewInstance RPC.
-	InstanceServicePreviewInstanceProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/PreviewInstance"
 	// InstanceServiceRequestInstanceProcedure is the fully-qualified name of the InstanceService's
 	// RequestInstance RPC.
 	InstanceServiceRequestInstanceProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/RequestInstance"
@@ -54,18 +51,12 @@ const (
 	// InstanceServiceGetSpendReceiptProcedure is the fully-qualified name of the InstanceService's
 	// GetSpendReceipt RPC.
 	InstanceServiceGetSpendReceiptProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/GetSpendReceipt"
-	// InstanceServiceListFleetRentalsProcedure is the fully-qualified name of the InstanceService's
-	// ListFleetRentals RPC.
-	InstanceServiceListFleetRentalsProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/ListFleetRentals"
 	// InstanceServiceListInstancesProcedure is the fully-qualified name of the InstanceService's
 	// ListInstances RPC.
 	InstanceServiceListInstancesProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/ListInstances"
 	// InstanceServiceGetInstanceProcedure is the fully-qualified name of the InstanceService's
 	// GetInstance RPC.
 	InstanceServiceGetInstanceProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/GetInstance"
-	// InstanceServiceExtendInstanceProcedure is the fully-qualified name of the InstanceService's
-	// ExtendInstance RPC.
-	InstanceServiceExtendInstanceProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/ExtendInstance"
 	// InstanceServiceDestroyInstanceProcedure is the fully-qualified name of the InstanceService's
 	// DestroyInstance RPC.
 	InstanceServiceDestroyInstanceProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/DestroyInstance"
@@ -84,37 +75,25 @@ const (
 	// InstanceServiceResetInstanceProcedure is the fully-qualified name of the InstanceService's
 	// ResetInstance RPC.
 	InstanceServiceResetInstanceProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/ResetInstance"
-	// InstanceServiceAdoptInstanceProcedure is the fully-qualified name of the InstanceService's
-	// AdoptInstance RPC.
-	InstanceServiceAdoptInstanceProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/AdoptInstance"
-	// InstanceServiceSubmitAdoptionCredentialProcedure is the fully-qualified name of the
-	// InstanceService's SubmitAdoptionCredential RPC.
-	InstanceServiceSubmitAdoptionCredentialProcedure = "/vrooli.compute_manager.v1.instance.InstanceService/SubmitAdoptionCredential"
 )
 
 // InstanceServiceClient is a client for the vrooli.compute_manager.v1.instance.InstanceService
 // service.
 type InstanceServiceClient interface {
-	PreviewInstance(context.Context, *connect.Request[instance.PreviewInstanceRequest]) (*connect.Response[instance.PreviewInstanceResponse], error)
 	RequestInstance(context.Context, *connect.Request[instance.RequestInstanceRequest]) (*connect.Response[instance.RequestInstanceResponse], error)
 	AcquireInstance(context.Context, *connect.Request[instance.AcquireInstanceRequest]) (*connect.Response[instance.AcquireInstanceResponse], error)
 	GetAcquireReceipt(context.Context, *connect.Request[instance.GetAcquireReceiptRequest]) (*connect.Response[instance.GetAcquireReceiptResponse], error)
 	EnrollInstance(context.Context, *connect.Request[instance.EnrollInstanceRequest]) (*connect.Response[instance.EnrollInstanceResponse], error)
 	GetEnrollmentReceipt(context.Context, *connect.Request[instance.GetEnrollmentReceiptRequest]) (*connect.Response[instance.GetEnrollmentReceiptResponse], error)
 	GetSpendReceipt(context.Context, *connect.Request[instance.GetSpendReceiptRequest]) (*connect.Response[instance.GetSpendReceiptResponse], error)
-	// Read approved rental terms for the verified human's active Bridge links.
-	ListFleetRentals(context.Context, *connect.Request[instance.ListFleetRentalsRequest]) (*connect.Response[instance.ListFleetRentalsResponse], error)
 	ListInstances(context.Context, *connect.Request[instance.ListInstancesRequest]) (*connect.Response[instance.ListInstancesResponse], error)
 	GetInstance(context.Context, *connect.Request[instance.GetInstanceRequest]) (*connect.Response[instance.GetInstanceResponse], error)
-	ExtendInstance(context.Context, *connect.Request[instance.ExtendInstanceRequest]) (*connect.Response[instance.ExtendInstanceResponse], error)
 	DestroyInstance(context.Context, *connect.Request[instance.DestroyInstanceRequest]) (*connect.Response[instance.DestroyInstanceResponse], error)
 	GetDestroyReceipt(context.Context, *connect.Request[instance.GetDestroyReceiptRequest]) (*connect.Response[instance.GetDestroyReceiptResponse], error)
 	RequestRenewal(context.Context, *connect.Request[instance.RequestRenewalRequest]) (*connect.Response[instance.RequestRenewalResponse], error)
 	GetRenewalReceipt(context.Context, *connect.Request[instance.GetRenewalReceiptRequest]) (*connect.Response[instance.GetRenewalReceiptResponse], error)
 	SnapshotInstance(context.Context, *connect.Request[instance.SnapshotInstanceRequest]) (*connect.Response[instance.SnapshotInstanceResponse], error)
 	ResetInstance(context.Context, *connect.Request[instance.ResetInstanceRequest]) (*connect.Response[instance.ResetInstanceResponse], error)
-	AdoptInstance(context.Context, *connect.Request[instance.AdoptInstanceRequest]) (*connect.Response[instance.AdoptInstanceResponse], error)
-	SubmitAdoptionCredential(context.Context, *connect.Request[instance.SubmitAdoptionCredentialRequest]) (*connect.Response[instance.SubmitAdoptionCredentialResponse], error)
 }
 
 // NewInstanceServiceClient constructs a client for the
@@ -129,12 +108,6 @@ func NewInstanceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 	baseURL = strings.TrimRight(baseURL, "/")
 	instanceServiceMethods := instance.File_compute_manager_v1_instance_instance_proto.Services().ByName("InstanceService").Methods()
 	return &instanceServiceClient{
-		previewInstance: connect.NewClient[instance.PreviewInstanceRequest, instance.PreviewInstanceResponse](
-			httpClient,
-			baseURL+InstanceServicePreviewInstanceProcedure,
-			connect.WithSchema(instanceServiceMethods.ByName("PreviewInstance")),
-			connect.WithClientOptions(opts...),
-		),
 		requestInstance: connect.NewClient[instance.RequestInstanceRequest, instance.RequestInstanceResponse](
 			httpClient,
 			baseURL+InstanceServiceRequestInstanceProcedure,
@@ -171,12 +144,6 @@ func NewInstanceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(instanceServiceMethods.ByName("GetSpendReceipt")),
 			connect.WithClientOptions(opts...),
 		),
-		listFleetRentals: connect.NewClient[instance.ListFleetRentalsRequest, instance.ListFleetRentalsResponse](
-			httpClient,
-			baseURL+InstanceServiceListFleetRentalsProcedure,
-			connect.WithSchema(instanceServiceMethods.ByName("ListFleetRentals")),
-			connect.WithClientOptions(opts...),
-		),
 		listInstances: connect.NewClient[instance.ListInstancesRequest, instance.ListInstancesResponse](
 			httpClient,
 			baseURL+InstanceServiceListInstancesProcedure,
@@ -187,12 +154,6 @@ func NewInstanceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+InstanceServiceGetInstanceProcedure,
 			connect.WithSchema(instanceServiceMethods.ByName("GetInstance")),
-			connect.WithClientOptions(opts...),
-		),
-		extendInstance: connect.NewClient[instance.ExtendInstanceRequest, instance.ExtendInstanceResponse](
-			httpClient,
-			baseURL+InstanceServiceExtendInstanceProcedure,
-			connect.WithSchema(instanceServiceMethods.ByName("ExtendInstance")),
 			connect.WithClientOptions(opts...),
 		),
 		destroyInstance: connect.NewClient[instance.DestroyInstanceRequest, instance.DestroyInstanceResponse](
@@ -231,47 +192,25 @@ func NewInstanceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(instanceServiceMethods.ByName("ResetInstance")),
 			connect.WithClientOptions(opts...),
 		),
-		adoptInstance: connect.NewClient[instance.AdoptInstanceRequest, instance.AdoptInstanceResponse](
-			httpClient,
-			baseURL+InstanceServiceAdoptInstanceProcedure,
-			connect.WithSchema(instanceServiceMethods.ByName("AdoptInstance")),
-			connect.WithClientOptions(opts...),
-		),
-		submitAdoptionCredential: connect.NewClient[instance.SubmitAdoptionCredentialRequest, instance.SubmitAdoptionCredentialResponse](
-			httpClient,
-			baseURL+InstanceServiceSubmitAdoptionCredentialProcedure,
-			connect.WithSchema(instanceServiceMethods.ByName("SubmitAdoptionCredential")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // instanceServiceClient implements InstanceServiceClient.
 type instanceServiceClient struct {
-	previewInstance          *connect.Client[instance.PreviewInstanceRequest, instance.PreviewInstanceResponse]
-	requestInstance          *connect.Client[instance.RequestInstanceRequest, instance.RequestInstanceResponse]
-	acquireInstance          *connect.Client[instance.AcquireInstanceRequest, instance.AcquireInstanceResponse]
-	getAcquireReceipt        *connect.Client[instance.GetAcquireReceiptRequest, instance.GetAcquireReceiptResponse]
-	enrollInstance           *connect.Client[instance.EnrollInstanceRequest, instance.EnrollInstanceResponse]
-	getEnrollmentReceipt     *connect.Client[instance.GetEnrollmentReceiptRequest, instance.GetEnrollmentReceiptResponse]
-	getSpendReceipt          *connect.Client[instance.GetSpendReceiptRequest, instance.GetSpendReceiptResponse]
-	listFleetRentals         *connect.Client[instance.ListFleetRentalsRequest, instance.ListFleetRentalsResponse]
-	listInstances            *connect.Client[instance.ListInstancesRequest, instance.ListInstancesResponse]
-	getInstance              *connect.Client[instance.GetInstanceRequest, instance.GetInstanceResponse]
-	extendInstance           *connect.Client[instance.ExtendInstanceRequest, instance.ExtendInstanceResponse]
-	destroyInstance          *connect.Client[instance.DestroyInstanceRequest, instance.DestroyInstanceResponse]
-	getDestroyReceipt        *connect.Client[instance.GetDestroyReceiptRequest, instance.GetDestroyReceiptResponse]
-	requestRenewal           *connect.Client[instance.RequestRenewalRequest, instance.RequestRenewalResponse]
-	getRenewalReceipt        *connect.Client[instance.GetRenewalReceiptRequest, instance.GetRenewalReceiptResponse]
-	snapshotInstance         *connect.Client[instance.SnapshotInstanceRequest, instance.SnapshotInstanceResponse]
-	resetInstance            *connect.Client[instance.ResetInstanceRequest, instance.ResetInstanceResponse]
-	adoptInstance            *connect.Client[instance.AdoptInstanceRequest, instance.AdoptInstanceResponse]
-	submitAdoptionCredential *connect.Client[instance.SubmitAdoptionCredentialRequest, instance.SubmitAdoptionCredentialResponse]
-}
-
-// PreviewInstance calls vrooli.compute_manager.v1.instance.InstanceService.PreviewInstance.
-func (c *instanceServiceClient) PreviewInstance(ctx context.Context, req *connect.Request[instance.PreviewInstanceRequest]) (*connect.Response[instance.PreviewInstanceResponse], error) {
-	return c.previewInstance.CallUnary(ctx, req)
+	requestInstance      *connect.Client[instance.RequestInstanceRequest, instance.RequestInstanceResponse]
+	acquireInstance      *connect.Client[instance.AcquireInstanceRequest, instance.AcquireInstanceResponse]
+	getAcquireReceipt    *connect.Client[instance.GetAcquireReceiptRequest, instance.GetAcquireReceiptResponse]
+	enrollInstance       *connect.Client[instance.EnrollInstanceRequest, instance.EnrollInstanceResponse]
+	getEnrollmentReceipt *connect.Client[instance.GetEnrollmentReceiptRequest, instance.GetEnrollmentReceiptResponse]
+	getSpendReceipt      *connect.Client[instance.GetSpendReceiptRequest, instance.GetSpendReceiptResponse]
+	listInstances        *connect.Client[instance.ListInstancesRequest, instance.ListInstancesResponse]
+	getInstance          *connect.Client[instance.GetInstanceRequest, instance.GetInstanceResponse]
+	destroyInstance      *connect.Client[instance.DestroyInstanceRequest, instance.DestroyInstanceResponse]
+	getDestroyReceipt    *connect.Client[instance.GetDestroyReceiptRequest, instance.GetDestroyReceiptResponse]
+	requestRenewal       *connect.Client[instance.RequestRenewalRequest, instance.RequestRenewalResponse]
+	getRenewalReceipt    *connect.Client[instance.GetRenewalReceiptRequest, instance.GetRenewalReceiptResponse]
+	snapshotInstance     *connect.Client[instance.SnapshotInstanceRequest, instance.SnapshotInstanceResponse]
+	resetInstance        *connect.Client[instance.ResetInstanceRequest, instance.ResetInstanceResponse]
 }
 
 // RequestInstance calls vrooli.compute_manager.v1.instance.InstanceService.RequestInstance.
@@ -305,11 +244,6 @@ func (c *instanceServiceClient) GetSpendReceipt(ctx context.Context, req *connec
 	return c.getSpendReceipt.CallUnary(ctx, req)
 }
 
-// ListFleetRentals calls vrooli.compute_manager.v1.instance.InstanceService.ListFleetRentals.
-func (c *instanceServiceClient) ListFleetRentals(ctx context.Context, req *connect.Request[instance.ListFleetRentalsRequest]) (*connect.Response[instance.ListFleetRentalsResponse], error) {
-	return c.listFleetRentals.CallUnary(ctx, req)
-}
-
 // ListInstances calls vrooli.compute_manager.v1.instance.InstanceService.ListInstances.
 func (c *instanceServiceClient) ListInstances(ctx context.Context, req *connect.Request[instance.ListInstancesRequest]) (*connect.Response[instance.ListInstancesResponse], error) {
 	return c.listInstances.CallUnary(ctx, req)
@@ -318,11 +252,6 @@ func (c *instanceServiceClient) ListInstances(ctx context.Context, req *connect.
 // GetInstance calls vrooli.compute_manager.v1.instance.InstanceService.GetInstance.
 func (c *instanceServiceClient) GetInstance(ctx context.Context, req *connect.Request[instance.GetInstanceRequest]) (*connect.Response[instance.GetInstanceResponse], error) {
 	return c.getInstance.CallUnary(ctx, req)
-}
-
-// ExtendInstance calls vrooli.compute_manager.v1.instance.InstanceService.ExtendInstance.
-func (c *instanceServiceClient) ExtendInstance(ctx context.Context, req *connect.Request[instance.ExtendInstanceRequest]) (*connect.Response[instance.ExtendInstanceResponse], error) {
-	return c.extendInstance.CallUnary(ctx, req)
 }
 
 // DestroyInstance calls vrooli.compute_manager.v1.instance.InstanceService.DestroyInstance.
@@ -355,40 +284,23 @@ func (c *instanceServiceClient) ResetInstance(ctx context.Context, req *connect.
 	return c.resetInstance.CallUnary(ctx, req)
 }
 
-// AdoptInstance calls vrooli.compute_manager.v1.instance.InstanceService.AdoptInstance.
-func (c *instanceServiceClient) AdoptInstance(ctx context.Context, req *connect.Request[instance.AdoptInstanceRequest]) (*connect.Response[instance.AdoptInstanceResponse], error) {
-	return c.adoptInstance.CallUnary(ctx, req)
-}
-
-// SubmitAdoptionCredential calls
-// vrooli.compute_manager.v1.instance.InstanceService.SubmitAdoptionCredential.
-func (c *instanceServiceClient) SubmitAdoptionCredential(ctx context.Context, req *connect.Request[instance.SubmitAdoptionCredentialRequest]) (*connect.Response[instance.SubmitAdoptionCredentialResponse], error) {
-	return c.submitAdoptionCredential.CallUnary(ctx, req)
-}
-
 // InstanceServiceHandler is an implementation of the
 // vrooli.compute_manager.v1.instance.InstanceService service.
 type InstanceServiceHandler interface {
-	PreviewInstance(context.Context, *connect.Request[instance.PreviewInstanceRequest]) (*connect.Response[instance.PreviewInstanceResponse], error)
 	RequestInstance(context.Context, *connect.Request[instance.RequestInstanceRequest]) (*connect.Response[instance.RequestInstanceResponse], error)
 	AcquireInstance(context.Context, *connect.Request[instance.AcquireInstanceRequest]) (*connect.Response[instance.AcquireInstanceResponse], error)
 	GetAcquireReceipt(context.Context, *connect.Request[instance.GetAcquireReceiptRequest]) (*connect.Response[instance.GetAcquireReceiptResponse], error)
 	EnrollInstance(context.Context, *connect.Request[instance.EnrollInstanceRequest]) (*connect.Response[instance.EnrollInstanceResponse], error)
 	GetEnrollmentReceipt(context.Context, *connect.Request[instance.GetEnrollmentReceiptRequest]) (*connect.Response[instance.GetEnrollmentReceiptResponse], error)
 	GetSpendReceipt(context.Context, *connect.Request[instance.GetSpendReceiptRequest]) (*connect.Response[instance.GetSpendReceiptResponse], error)
-	// Read approved rental terms for the verified human's active Bridge links.
-	ListFleetRentals(context.Context, *connect.Request[instance.ListFleetRentalsRequest]) (*connect.Response[instance.ListFleetRentalsResponse], error)
 	ListInstances(context.Context, *connect.Request[instance.ListInstancesRequest]) (*connect.Response[instance.ListInstancesResponse], error)
 	GetInstance(context.Context, *connect.Request[instance.GetInstanceRequest]) (*connect.Response[instance.GetInstanceResponse], error)
-	ExtendInstance(context.Context, *connect.Request[instance.ExtendInstanceRequest]) (*connect.Response[instance.ExtendInstanceResponse], error)
 	DestroyInstance(context.Context, *connect.Request[instance.DestroyInstanceRequest]) (*connect.Response[instance.DestroyInstanceResponse], error)
 	GetDestroyReceipt(context.Context, *connect.Request[instance.GetDestroyReceiptRequest]) (*connect.Response[instance.GetDestroyReceiptResponse], error)
 	RequestRenewal(context.Context, *connect.Request[instance.RequestRenewalRequest]) (*connect.Response[instance.RequestRenewalResponse], error)
 	GetRenewalReceipt(context.Context, *connect.Request[instance.GetRenewalReceiptRequest]) (*connect.Response[instance.GetRenewalReceiptResponse], error)
 	SnapshotInstance(context.Context, *connect.Request[instance.SnapshotInstanceRequest]) (*connect.Response[instance.SnapshotInstanceResponse], error)
 	ResetInstance(context.Context, *connect.Request[instance.ResetInstanceRequest]) (*connect.Response[instance.ResetInstanceResponse], error)
-	AdoptInstance(context.Context, *connect.Request[instance.AdoptInstanceRequest]) (*connect.Response[instance.AdoptInstanceResponse], error)
-	SubmitAdoptionCredential(context.Context, *connect.Request[instance.SubmitAdoptionCredentialRequest]) (*connect.Response[instance.SubmitAdoptionCredentialResponse], error)
 }
 
 // NewInstanceServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -398,12 +310,6 @@ type InstanceServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	instanceServiceMethods := instance.File_compute_manager_v1_instance_instance_proto.Services().ByName("InstanceService").Methods()
-	instanceServicePreviewInstanceHandler := connect.NewUnaryHandler(
-		InstanceServicePreviewInstanceProcedure,
-		svc.PreviewInstance,
-		connect.WithSchema(instanceServiceMethods.ByName("PreviewInstance")),
-		connect.WithHandlerOptions(opts...),
-	)
 	instanceServiceRequestInstanceHandler := connect.NewUnaryHandler(
 		InstanceServiceRequestInstanceProcedure,
 		svc.RequestInstance,
@@ -440,12 +346,6 @@ func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.Handl
 		connect.WithSchema(instanceServiceMethods.ByName("GetSpendReceipt")),
 		connect.WithHandlerOptions(opts...),
 	)
-	instanceServiceListFleetRentalsHandler := connect.NewUnaryHandler(
-		InstanceServiceListFleetRentalsProcedure,
-		svc.ListFleetRentals,
-		connect.WithSchema(instanceServiceMethods.ByName("ListFleetRentals")),
-		connect.WithHandlerOptions(opts...),
-	)
 	instanceServiceListInstancesHandler := connect.NewUnaryHandler(
 		InstanceServiceListInstancesProcedure,
 		svc.ListInstances,
@@ -456,12 +356,6 @@ func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.Handl
 		InstanceServiceGetInstanceProcedure,
 		svc.GetInstance,
 		connect.WithSchema(instanceServiceMethods.ByName("GetInstance")),
-		connect.WithHandlerOptions(opts...),
-	)
-	instanceServiceExtendInstanceHandler := connect.NewUnaryHandler(
-		InstanceServiceExtendInstanceProcedure,
-		svc.ExtendInstance,
-		connect.WithSchema(instanceServiceMethods.ByName("ExtendInstance")),
 		connect.WithHandlerOptions(opts...),
 	)
 	instanceServiceDestroyInstanceHandler := connect.NewUnaryHandler(
@@ -500,22 +394,8 @@ func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.Handl
 		connect.WithSchema(instanceServiceMethods.ByName("ResetInstance")),
 		connect.WithHandlerOptions(opts...),
 	)
-	instanceServiceAdoptInstanceHandler := connect.NewUnaryHandler(
-		InstanceServiceAdoptInstanceProcedure,
-		svc.AdoptInstance,
-		connect.WithSchema(instanceServiceMethods.ByName("AdoptInstance")),
-		connect.WithHandlerOptions(opts...),
-	)
-	instanceServiceSubmitAdoptionCredentialHandler := connect.NewUnaryHandler(
-		InstanceServiceSubmitAdoptionCredentialProcedure,
-		svc.SubmitAdoptionCredential,
-		connect.WithSchema(instanceServiceMethods.ByName("SubmitAdoptionCredential")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/vrooli.compute_manager.v1.instance.InstanceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case InstanceServicePreviewInstanceProcedure:
-			instanceServicePreviewInstanceHandler.ServeHTTP(w, r)
 		case InstanceServiceRequestInstanceProcedure:
 			instanceServiceRequestInstanceHandler.ServeHTTP(w, r)
 		case InstanceServiceAcquireInstanceProcedure:
@@ -528,14 +408,10 @@ func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.Handl
 			instanceServiceGetEnrollmentReceiptHandler.ServeHTTP(w, r)
 		case InstanceServiceGetSpendReceiptProcedure:
 			instanceServiceGetSpendReceiptHandler.ServeHTTP(w, r)
-		case InstanceServiceListFleetRentalsProcedure:
-			instanceServiceListFleetRentalsHandler.ServeHTTP(w, r)
 		case InstanceServiceListInstancesProcedure:
 			instanceServiceListInstancesHandler.ServeHTTP(w, r)
 		case InstanceServiceGetInstanceProcedure:
 			instanceServiceGetInstanceHandler.ServeHTTP(w, r)
-		case InstanceServiceExtendInstanceProcedure:
-			instanceServiceExtendInstanceHandler.ServeHTTP(w, r)
 		case InstanceServiceDestroyInstanceProcedure:
 			instanceServiceDestroyInstanceHandler.ServeHTTP(w, r)
 		case InstanceServiceGetDestroyReceiptProcedure:
@@ -548,10 +424,6 @@ func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.Handl
 			instanceServiceSnapshotInstanceHandler.ServeHTTP(w, r)
 		case InstanceServiceResetInstanceProcedure:
 			instanceServiceResetInstanceHandler.ServeHTTP(w, r)
-		case InstanceServiceAdoptInstanceProcedure:
-			instanceServiceAdoptInstanceHandler.ServeHTTP(w, r)
-		case InstanceServiceSubmitAdoptionCredentialProcedure:
-			instanceServiceSubmitAdoptionCredentialHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -560,10 +432,6 @@ func NewInstanceServiceHandler(svc InstanceServiceHandler, opts ...connect.Handl
 
 // UnimplementedInstanceServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedInstanceServiceHandler struct{}
-
-func (UnimplementedInstanceServiceHandler) PreviewInstance(context.Context, *connect.Request[instance.PreviewInstanceRequest]) (*connect.Response[instance.PreviewInstanceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.compute_manager.v1.instance.InstanceService.PreviewInstance is not implemented"))
-}
 
 func (UnimplementedInstanceServiceHandler) RequestInstance(context.Context, *connect.Request[instance.RequestInstanceRequest]) (*connect.Response[instance.RequestInstanceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.compute_manager.v1.instance.InstanceService.RequestInstance is not implemented"))
@@ -589,20 +457,12 @@ func (UnimplementedInstanceServiceHandler) GetSpendReceipt(context.Context, *con
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.compute_manager.v1.instance.InstanceService.GetSpendReceipt is not implemented"))
 }
 
-func (UnimplementedInstanceServiceHandler) ListFleetRentals(context.Context, *connect.Request[instance.ListFleetRentalsRequest]) (*connect.Response[instance.ListFleetRentalsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.compute_manager.v1.instance.InstanceService.ListFleetRentals is not implemented"))
-}
-
 func (UnimplementedInstanceServiceHandler) ListInstances(context.Context, *connect.Request[instance.ListInstancesRequest]) (*connect.Response[instance.ListInstancesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.compute_manager.v1.instance.InstanceService.ListInstances is not implemented"))
 }
 
 func (UnimplementedInstanceServiceHandler) GetInstance(context.Context, *connect.Request[instance.GetInstanceRequest]) (*connect.Response[instance.GetInstanceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.compute_manager.v1.instance.InstanceService.GetInstance is not implemented"))
-}
-
-func (UnimplementedInstanceServiceHandler) ExtendInstance(context.Context, *connect.Request[instance.ExtendInstanceRequest]) (*connect.Response[instance.ExtendInstanceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.compute_manager.v1.instance.InstanceService.ExtendInstance is not implemented"))
 }
 
 func (UnimplementedInstanceServiceHandler) DestroyInstance(context.Context, *connect.Request[instance.DestroyInstanceRequest]) (*connect.Response[instance.DestroyInstanceResponse], error) {
@@ -627,12 +487,4 @@ func (UnimplementedInstanceServiceHandler) SnapshotInstance(context.Context, *co
 
 func (UnimplementedInstanceServiceHandler) ResetInstance(context.Context, *connect.Request[instance.ResetInstanceRequest]) (*connect.Response[instance.ResetInstanceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.compute_manager.v1.instance.InstanceService.ResetInstance is not implemented"))
-}
-
-func (UnimplementedInstanceServiceHandler) AdoptInstance(context.Context, *connect.Request[instance.AdoptInstanceRequest]) (*connect.Response[instance.AdoptInstanceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.compute_manager.v1.instance.InstanceService.AdoptInstance is not implemented"))
-}
-
-func (UnimplementedInstanceServiceHandler) SubmitAdoptionCredential(context.Context, *connect.Request[instance.SubmitAdoptionCredentialRequest]) (*connect.Response[instance.SubmitAdoptionCredentialResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.compute_manager.v1.instance.InstanceService.SubmitAdoptionCredential is not implemented"))
 }

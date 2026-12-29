@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 
+	corestorage "github.com/vrooli/api-core/storage"
 	"github.com/vrooli/vrooli/internal/values"
 )
 
@@ -290,55 +291,131 @@ func effectiveGoSettings(ctx context.Context, root, command string, environment 
 // returned environment for both compiler-context resolution and compilation.
 // The caller owns and removes directory after both operations finish.
 func PinGoEnvironmentConfig(ctx context.Context, root, command, directory string, environment []string) ([]string, error) {
+	pinned, err := PinGoEnvironment(ctx, root, command, directory, environment)
+	if err != nil {
+		return nil, err
+	}
+	return pinned.Environment, nil
+}
+
+// PinnedGoEnvironment carries the effective settings queried from the captured
+// GOENV, including workspace discovery for the directory used to pin it.
+type PinnedGoEnvironment struct {
+	Environment   []string
+	Settings      map[string]string
+	root, command string
+	original      []string
+	config        goConfigIdentity
+}
+
+type goConfigIdentity struct {
+	path   string
+	exists bool
+	digest [sha256.Size]byte
+}
+
+func (c goConfigIdentity) String() string {
+	if c.path == "" || c.path == "off" {
+		return "disabled"
+	}
+	if !c.exists {
+		return c.path + " (missing)"
+	}
+	return fmt.Sprintf("%s (%x)", c.path, c.digest)
+}
+
+func readGoConfig(ctx context.Context, root, command string, environment []string) (goConfigIdentity, []byte, error) {
+	cmd := exec.CommandContext(ctx, command, "env", "GOENV")
+	cmd.Dir = root
+	cmd.Env = environment
+	output, err := cmd.Output()
+	if err != nil {
+		if contextErr := ctx.Err(); contextErr != nil {
+			return goConfigIdentity{}, nil, fmt.Errorf("resolve Go configuration path: %w", contextErr)
+		}
+		return goConfigIdentity{}, nil, fmt.Errorf("resolve Go configuration path: %w", err)
+	}
+	path := strings.TrimSpace(string(output))
+	config := goConfigIdentity{path: path}
+	if path == "" || path == "off" {
+		return config, nil, nil
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(root, path)
+	}
+	config.path = filepath.Clean(path)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return config, nil, nil
+	}
+	if err != nil {
+		return config, nil, fmt.Errorf("read Go configuration %s: %w", path, err)
+	}
+	config.digest = sha256.Sum256(data)
+	config.exists = true
+	return config, data, nil
+}
+
+// VerifyConfig compares the live persistent configuration with the very bytes
+// copied to the compiler, including whether a previously missing file appeared.
+func (p *PinnedGoEnvironment) VerifyConfig(ctx context.Context) error {
+	current, _, err := readGoConfig(ctx, p.root, p.command, p.original)
+	if err != nil {
+		return err
+	}
+	if current != p.config {
+		return fmt.Errorf("persistent Go configuration changed during compilation (%s -> %s)", p.config, current)
+	}
+	return nil
+}
+
+// PinGoEnvironment also exposes the settings resolved while pinning GOENV.
+// The caller owns the directory until compilation and verification finish.
+func PinGoEnvironment(ctx context.Context, root, command, directory string, environment []string) (*PinnedGoEnvironment, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return nil, fmt.Errorf("prepare pinned Go configuration directory: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, command, "env", "GOENV")
-	cmd.Dir = root
-	cmd.Env = compilerEnvironment(environment, false)
-	output, err := cmd.Output()
+	original := compilerEnvironment(environment, false)
+	config, data, err := readGoConfig(ctx, root, command, original)
 	if err != nil {
-		if contextErr := ctx.Err(); contextErr != nil {
-			return nil, fmt.Errorf("resolve Go configuration path: %w", contextErr)
-		}
-		return nil, fmt.Errorf("resolve Go configuration path: %w", err)
+		return nil, err
 	}
-	path := strings.TrimSpace(string(output))
 	pinnedPath := "off"
-	if path != "" && path != "off" {
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(root, path)
+	if config.exists {
+		file, createErr := os.CreateTemp(directory, "go-env-*")
+		if createErr != nil {
+			return nil, fmt.Errorf("create pinned Go configuration: %w", createErr)
 		}
-		data, readErr := os.ReadFile(path)
-		if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
-			return nil, fmt.Errorf("read Go configuration %s: %w", path, readErr)
+		pinnedPath = file.Name()
+		if _, err := file.Write(data); err != nil {
+			_ = file.Close()
+			_ = os.Remove(pinnedPath)
+			return nil, fmt.Errorf("write pinned Go configuration: %w", err)
 		}
-		if readErr == nil {
-			file, createErr := os.CreateTemp(directory, "go-env-*")
-			if createErr != nil {
-				return nil, fmt.Errorf("create pinned Go configuration: %w", createErr)
-			}
-			pinnedPath = file.Name()
-			if _, err := file.Write(data); err != nil {
-				_ = file.Close()
-				_ = os.Remove(pinnedPath)
-				return nil, fmt.Errorf("write pinned Go configuration: %w", err)
-			}
-			if err := file.Sync(); err != nil {
-				_ = file.Close()
-				_ = os.Remove(pinnedPath)
-				return nil, fmt.Errorf("sync pinned Go configuration: %w", err)
-			}
-			if err := file.Close(); err != nil {
-				_ = os.Remove(pinnedPath)
-				return nil, fmt.Errorf("close pinned Go configuration: %w", err)
-			}
+		if err := file.Sync(); err != nil {
+			_ = file.Close()
+			_ = os.Remove(pinnedPath)
+			return nil, fmt.Errorf("sync pinned Go configuration: %w", err)
+		}
+		if err := file.Close(); err != nil {
+			_ = os.Remove(pinnedPath)
+			return nil, fmt.Errorf("close pinned Go configuration: %w", err)
 		}
 	}
 	pinnedEnvironment := values.SetEnv(environment, "GOENV", pinnedPath)
+	// The process auditor cannot prove the order of a freshly written GOENV
+	// and the following go env probe within Linux boot-time precision. Expose
+	// the same helper explicitly before even the first probe. Preserve process
+	// overrides and leave unmediated configurations unmediated.
+	cache := corestorage.ResolveGoSettings(func(key string) string {
+		return explicitEnvironmentValue(pinnedEnvironment, true, key)
+	}, corestorage.GoDirs{})
+	if cache.Program != "" && !cache.ProgramFromEnv {
+		pinnedEnvironment = values.SetEnv(pinnedEnvironment, "GOCACHEPROG", cache.Program)
+	}
 	settings, err := effectiveGoSettings(ctx, root, command, pinnedEnvironment, true)
 	if err != nil {
 		return nil, fmt.Errorf("resolve pinned Go module settings: %w", err)
@@ -348,7 +425,10 @@ func PinGoEnvironmentConfig(ctx context.Context, root, command, directory string
 			pinnedEnvironment = values.SetEnv(pinnedEnvironment, key, value)
 		}
 	}
-	return pinnedEnvironment, nil
+	return &PinnedGoEnvironment{
+		Environment: pinnedEnvironment, Settings: settings,
+		root: root, command: command, original: original, config: config,
+	}, nil
 }
 
 func mergeEnvironment(base, overlay []string) []string {

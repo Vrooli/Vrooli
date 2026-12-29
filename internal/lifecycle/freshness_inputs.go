@@ -133,8 +133,9 @@ func resolveGoProjection(ctx context.Context, invocation goBuildInvocation, repo
 	cachePath := invocation.closureCachePath()
 	readFile := deps.read
 	invocationIdentity := goBuildInvocationFingerprint(invocation, deps)
+	cacheIdentity := invocation.closureCacheIdentity(goBin, invocationIdentity)
 	if !deps.disableClosureCache {
-		if cached, ok := readClosureCache(cachePath, toolchain, readFile); ok && cached.Invocation == invocationIdentity && closureCacheInputsRepresentable(cached.Inputs) {
+		if cached, ok := readClosureCache(cachePath, toolchain, readFile); ok && cached.Invocation == cacheIdentity && closureCacheInputsRepresentable(cached.Inputs) {
 			if cached.Key == resolvedClosureCacheKey(invocation.Dir, repoRoot, toolchain, cached, deps, watches) {
 				return goCompilerFreshnessProjection{InvocationFingerprint: invocationIdentity, AllFiles: cached.Files, RepositoryFiles: cached.RepositoryFiles, ExternalInputs: cached.ExternalInputs, ClosureFingerprint: cached.Closure, AuthorityFingerprint: cached.Authority}, nil
 			}
@@ -266,7 +267,7 @@ func resolveGoProjection(ctx context.Context, invocation goBuildInvocation, repo
 	// Cache writes are best-effort. A read-only or interrupted build directory
 	// must still fall back to the in-process result without making freshness
 	// itself fail.
-	cached := closureCache{Version: closureCacheVersion, Inputs: watchInputs, Files: allFiles, RepositoryFiles: repositoryFiles, ExternalInputs: externalInputs, EmbedWatches: embedWatches, Toolchain: toolchain, Invocation: invocationIdentity, Closure: closure.Fingerprint, Authority: closure.AuthorityFingerprint}
+	cached := closureCache{Version: closureCacheVersion, Inputs: watchInputs, Files: allFiles, RepositoryFiles: repositoryFiles, ExternalInputs: externalInputs, EmbedWatches: embedWatches, Toolchain: toolchain, Invocation: cacheIdentity, Closure: closure.Fingerprint, Authority: closure.AuthorityFingerprint}
 	if !deps.disableClosureCache && closureCacheInputsRepresentable(cached.Inputs) {
 		cached.Key = resolvedClosureCacheKey(invocation.Dir, repoRoot, toolchain, cached, deps, nil)
 		_ = writeClosureCache(cachePath, cached)

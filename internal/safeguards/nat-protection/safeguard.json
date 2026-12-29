@@ -6,6 +6,10 @@
     "rationale": "This safeguard does not persist a host file or directory; the explicit empty declaration records that its effect is runtime-only or externally owned."
   },
   "description": "Detect and remove dead simple TCP iptables REDIRECT rules in OUTPUT that hijack web traffic",
+  "plain": {
+    "name": "Websites aren't hijacked",
+    "line": "Removes leftover redirects that send your secure web traffic elsewhere."
+  },
   "handler": "nat_protection",
   "risk": "medium",
   "privilege": "elevated",

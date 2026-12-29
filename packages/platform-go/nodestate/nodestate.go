@@ -51,11 +51,21 @@ const (
 	AgentServiceName       = "vrooli-bridge-agent"
 	ProvisionerServiceName = "vrooli-bridge-provisioner"
 
+	// ManagedConnectionPrefix begins the first argument of a managed agent.
+	// Its value is the executable digest from the reviewed signed release.
+	ManagedConnectionPrefix = "--managed-connection="
+
 	StateStarting     = "starting"
 	StatePairing      = "pairing"
 	StateConnected    = "connected"
 	StateDisconnected = "disconnected"
 )
+
+// WindowsTaskDefinitionPath is shared by the scheduler owner and the
+// installation ledger. The caller resolves the current account's config dir.
+func WindowsTaskDefinitionPath(configDir, name string) string {
+	return filepath.Join(configDir, "Vrooli", "Bridge", "tasks", name+".xml")
+}
 
 // Shared operator runtime-home layout under ~/.vrooli. These helpers are pure
 // path composition so callers in different modules (node bootstrap, node

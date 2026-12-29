@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -261,5 +262,96 @@ func TestFilesystemBlobStoreConcurrentPut(t *testing.T) {
 	data, _ := io.ReadAll(rc)
 	if string(data) != "value" {
 		t.Fatalf("data = %q", data)
+	}
+}
+
+// The data and MIME sidecar must be synced before either rename. A failed
+// write barrier must leave the previous, complete pair readable.
+func TestFilesystemBlobDurability(t *testing.T) {
+	for _, failAt := range []int{0, 1, 2} {
+		root := t.TempDir()
+		s := &filesystemBlobStore{root: root}
+		ctx := context.Background()
+		if err := s.Put(ctx, "a", strings.NewReader("old"), "text/plain"); err != nil {
+			t.Fatal(err)
+		}
+		failure := errors.New("disk could not flush")
+		var calls int
+		s.syncFile = func(file *os.File) error {
+			calls++
+			if calls == failAt {
+				return failure
+			}
+			return file.Sync()
+		}
+		s.renameFile = func(from, to string) error {
+			if calls < 2 {
+				t.Fatal("published before syncing both files")
+			}
+			return os.Rename(from, to)
+		}
+		err := s.Put(ctx, "a", strings.NewReader("new"), "text/csv")
+		if failAt != 0 && !errors.Is(err, failure) {
+			t.Fatalf("sync %d: %v", failAt, err)
+		}
+		if failAt == 0 && (err != nil || calls < 2) {
+			t.Fatalf("sync calls %d: %v", calls, err)
+		}
+		r, mime, err := s.Get(ctx, "a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(r)
+		r.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if failAt != 0 && (string(body) != "old" || mime != "text/plain") {
+			t.Fatal("failed sync lost old pair")
+		}
+	}
+}
+
+func TestRegenerableCacheKeepsAtomicPublicationWithoutBarriers(t *testing.T) {
+	cache := NewFilesystemCacheBlobStore(t.TempDir()).(*filesystemBlobStore)
+	cache.syncFile = func(*os.File) error { t.Fatal("regenerable data attempted a disk barrier"); return nil }
+	ctx := t.Context()
+	if err := cache.Put(ctx, "test/a", strings.NewReader("original"), "image/jpeg"); err != nil {
+		t.Fatal(err)
+	}
+	cache.renameFile = func(string, string) error { return errors.New("interrupted") }
+	if err := cache.Put(ctx, "test/a", strings.NewReader("broken"), "image/png"); err == nil {
+		t.Fatal("interrupted replacement succeeded")
+	}
+	src, mime, err := cache.Get(ctx, "test/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	raw, err := io.ReadAll(src)
+	if err != nil || string(raw) != "original" || mime != "image/jpeg" {
+		t.Fatal(string(raw), mime, err)
+	}
+}
+
+func TestOriginalPersistsNewShardDirectories(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows file handles cannot sync directories")
+	}
+	s := NewFilesystemBlobStore(t.TempDir()).(*filesystemBlobStore)
+	synced := map[string]bool{}
+	s.syncFile = func(f *os.File) error {
+		if info, err := f.Stat(); err == nil && info.IsDir() {
+			synced[f.Name()] = true
+		}
+		return f.Sync()
+	}
+	if err := s.Put(t.Context(), "library/13/content", strings.NewReader("bytes"), "image/jpeg"); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"", "library", "library/13"} {
+		if !synced[filepath.Join(s.root, dir)] {
+			t.Fatalf("missing parent barrier for %q", dir)
+		}
 	}
 }

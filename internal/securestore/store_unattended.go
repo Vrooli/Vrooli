@@ -1,8 +1,11 @@
 package securestore
 
 import (
+	"context"
 	"fmt"
 	"strings"
+
+	"github.com/vrooli/vrooli/internal/hostinventory"
 )
 
 // UnattendedStatus answers whether this host opens its credential store with
@@ -64,6 +67,48 @@ func EnsureUnattendedWrap(passphrase string) (UnattendedStatus, error) {
 		SetPassphrase(passphrase)
 	}
 	return ensureUnattendedWrap(encrypted)
+}
+
+// Kept says how long a store stays open after a person's passphrase opened it.
+type Kept int
+
+const (
+	KeptForThisProgram Kept = iota // the next program finds it locked
+	KeptUntilRestart
+	KeptByThisComputer // it opens by itself
+)
+
+// withoutDesktop is a variable for tests.
+var withoutDesktop = func() bool { return hostinventory.WithoutDesktop(context.Background()) }
+
+// KeepOpen is for the moment a person's passphrase has just opened the store.
+// Nobody sits at a server after its restart, so there the store also gets a key
+// of this computer, like a new store does. The passphrase stays valid, and
+// OnlyPassphraseStore takes the key away again. At a desktop somebody chose the
+// passphrase on purpose, so it gets no easier way in.
+func KeepOpen(passphrase string) (Kept, error) {
+	status, err := EnsureUnattendedWrap(passphrase)
+	switch {
+	case err != nil:
+		return KeptForThisProgram, err
+	case status.Enabled:
+		return KeptByThisComputer, nil
+	case !withoutDesktop():
+		if _, forgets := sessionUnlockCache().(noUnlockCache); forgets {
+			return KeptForThisProgram, nil
+		}
+		return KeptUntilRestart, nil
+	}
+	if err := newLocalKeyProvider().makeLocalKey(); err != nil {
+		return KeptForThisProgram, fmt.Errorf("make a key for this computer: %w", err)
+	}
+	if status, err = EnsureUnattendedWrap(passphrase); err == nil && !status.Enabled {
+		err = fmt.Errorf("%w: %s", errKeyProviderUnavailable, status.Blocked)
+	}
+	if err != nil {
+		return KeptForThisProgram, err
+	}
+	return KeptByThisComputer, nil
 }
 
 func ensureUnattendedWrap(encrypted *encryptedStore) (UnattendedStatus, error) {

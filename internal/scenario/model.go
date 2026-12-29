@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/credentialspec"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
@@ -49,7 +50,17 @@ type Scenario struct {
 	Path        string
 	ServicePath string
 	Redirected  bool
-	Manifest    ServiceManifest
+	// Origin says where this copy came from: with Vrooli, added as a signed
+	// package, or made here.
+	Origin repocontract.AppOrigin
+	// Release is the added package's release folder. Empty for other origins.
+	Release string
+	// Shadowed is the copy that came with Vrooli when an added one runs instead.
+	Shadowed string
+	// Packaged means this tree carries its own builds. It is started as it is:
+	// there is no source here to build, and nothing on this computer may try.
+	Packaged bool
+	Manifest ServiceManifest
 	// Variant names which instance of the scenario this descriptor addresses.
 	// Empty means the canonical "live" instance, so every pre-variant caller is
 	// a backward-compatible no-op. The lifecycle sets it from the parsed
@@ -89,6 +100,12 @@ func (s Scenario) SourcePath() string {
 	return s.Path
 }
 
+// Locked reports whether Vrooli cannot run without this app. Only an app that
+// came with Vrooli can say so of itself.
+func (s Scenario) Locked() bool {
+	return s.Origin == repocontract.AppBundled && s.Manifest.Service.SystemRequired
+}
+
 type ServiceManifest struct {
 	Schema          string                                 `json:"$schema,omitempty"`
 	Version         string                                 `json:"version,omitempty"`
@@ -120,9 +137,8 @@ type ServiceManifest struct {
 // ScenarioRuntime declares language runtimes used by lifecycle-managed
 // components. Empty selectors inherit the host development toolchain.
 type ScenarioRuntime struct {
-	Kind               string      `json:"kind,omitempty"`
-	AutoRestartDefault *bool       `json:"auto_restart_default,omitempty"`
-	Node               NodeRuntime `json:"node,omitempty,omitzero"`
+	Kind string      `json:"kind,omitempty"`
+	Node NodeRuntime `json:"node,omitempty,omitzero"`
 }
 
 // NodeRuntime pins an exact Node.js release for this scenario's lifecycle
@@ -262,9 +278,18 @@ type ServiceMetadata struct {
 	DisplayName string   `json:"displayName,omitempty"`
 	Description string   `json:"description,omitempty"`
 	Version     string   `json:"version,omitempty"`
+	License     string   `json:"license,omitempty"`
 	Type        string   `json:"type,omitempty"`
 	Category    string   `json:"category,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
+	// SystemRequired says Vrooli cannot run without this app. It counts only in
+	// Vrooli's own files, so ask Scenario.Locked.
+	SystemRequired bool `json:"system_required,omitempty"`
+	// RestoreFirst says this app comes back before the others.
+	RestoreFirst bool `json:"restore_first,omitempty"`
+	// ChecksOthers says this app connects to others only to see how they are,
+	// so its connections do not mean that somebody uses them.
+	ChecksOthers bool `json:"checks_others,omitempty"`
 }
 
 type CLIConfig struct {

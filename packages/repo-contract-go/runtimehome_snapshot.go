@@ -117,3 +117,21 @@ func RuntimeHomeBuildFlag(root string) (string, error) {
 	}
 	return "-X github.com/vrooli/vrooli/internal/buildinfo.RuntimeHomeSnapshotBase64=" + base64.StdEncoding.EncodeToString(data), nil
 }
+
+// AppCatalogContract uses a build owner's runtime-home snapshot and the two
+// directories needed for LocateApp and ResourceRoot. It performs no checkout
+// discovery and neither reads nor changes process-wide path authority.
+func AppCatalogContract(snapshot []byte, scenarios, resources string) (*Contract, error) {
+	c, err := decodeRuntimeHomeSnapshot(snapshot)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateSlashPath("scenario_dir", scenarios); err != nil {
+		return nil, err
+	}
+	if err := validateSlashPath("resource_dir", resources); err != nil {
+		return nil, err
+	}
+	c.doc.Layout = Layout{ScenarioDir: scenarios, ResourceDir: resources}
+	return c, nil
+}

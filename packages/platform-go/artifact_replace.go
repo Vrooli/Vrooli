@@ -14,10 +14,25 @@ func AtomicReplace(staged, target string) error {
 }
 
 func atomicRenameReplace(staged, target string) error {
-	displaced := filepath.Join(filepath.Dir(target), ".vrooli-displaced-"+filepath.Base(target))
-	if err := os.RemoveAll(displaced); err != nil {
+	info, err := os.Lstat(staged)
+	if err != nil {
 		return err
 	}
+	if !info.IsDir() {
+		return os.Rename(staged, target)
+	}
+	return replaceDirectory(staged, target)
+}
+
+func replaceDirectory(staged, target string) error {
+	// Reserve a private sibling. A pre-existing file at a predictable
+	// name may be independent data or the sole copy after interruption.
+	holding, err := os.MkdirTemp(filepath.Dir(target), ".vrooli-displaced-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(holding) // succeeds only when empty
+	displaced := filepath.Join(holding, "previous")
 	targetMoved := false
 	if err := os.Rename(target, displaced); err != nil {
 		if !os.IsNotExist(err) {
@@ -28,7 +43,9 @@ func atomicRenameReplace(staged, target string) error {
 	}
 	if err := os.Rename(staged, target); err != nil {
 		if targetMoved {
-			_ = os.Rename(displaced, target)
+			if restoreErr := os.Rename(displaced, target); restoreErr != nil {
+				return fmt.Errorf("install staged artifact: %w. Restore previous artifact at %s: %w", err, displaced, restoreErr)
+			}
 		}
 		return fmt.Errorf("install staged artifact: %w", err)
 	}

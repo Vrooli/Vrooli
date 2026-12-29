@@ -395,3 +395,40 @@ func TestProjectFingerprintRefusesEmbeddedAliasAndEscapingPatterns(t *testing.T)
 		})
 	}
 }
+
+// A vendor folder is on one computer and not in a copy of the source, so a
+// program built here must still match the source over there.
+func TestFingerprintCountsOnlyTheVendorFolderGoBuildsFrom(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, root, "go.mod", "module example.test/app\n\ngo 1.26\n")
+	writeTestFile(t, root, "packages/tool/tool.go", "package tool\n")
+	before, err := ComputeSourceFingerprint(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, root, "packages/tool/vendor/example.test/dep/dep.go", "package dep\n")
+	after, err := ComputeSourceFingerprint(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before != after {
+		t.Fatal("a vendor folder changed the fingerprint")
+	}
+	inputs, err := CompilerInputPaths(root, "packages/tool")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(inputs, []string{"packages/tool/tool.go"}) {
+		t.Fatalf("inputs from the package itself = %v, want its vendor folder left out", inputs)
+	}
+
+	// The one beside the module that is built is what Go compiles.
+	writeTestFile(t, root, "vendor/example.test/dep/dep.go", "package dep\n")
+	built, err := ComputeSourceFingerprint(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if built == after {
+		t.Fatal("the module's own vendor folder is an input of its build")
+	}
+}

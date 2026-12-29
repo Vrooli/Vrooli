@@ -1,5 +1,6 @@
 from buf.validate import validate_pb2 as _validate_pb2
 from google.protobuf import struct_pb2 as _struct_pb2
+from vrooli_onboarding.v1.library import library_pb2 as _library_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
@@ -34,18 +35,8 @@ class ListHostRequirementsRequest(_message.Message):
     target: str
     def __init__(self, target: _Optional[str] = ...) -> None: ...
 
-class GetHostFactsRequest(_message.Message):
-    __slots__ = ("target",)
-    TARGET_FIELD_NUMBER: _ClassVar[int]
-    target: str
-    def __init__(self, target: _Optional[str] = ...) -> None: ...
-
-class ListTargetsRequest(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
-
 class HostRequirement(_message.Message):
-    __slots__ = ("name", "required", "reason", "notes", "description", "risk", "privilege", "bundling", "platforms", "commands", "config_schema", "config", "status", "disposition", "detail", "remediation")
+    __slots__ = ("name", "required", "reason", "notes", "description", "risk", "privilege", "bundling", "platforms", "commands", "config_schema", "config", "status", "disposition", "detail", "remediation", "plain_name", "plain_line")
     NAME_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
@@ -62,6 +53,8 @@ class HostRequirement(_message.Message):
     DISPOSITION_FIELD_NUMBER: _ClassVar[int]
     DETAIL_FIELD_NUMBER: _ClassVar[int]
     REMEDIATION_FIELD_NUMBER: _ClassVar[int]
+    PLAIN_NAME_FIELD_NUMBER: _ClassVar[int]
+    PLAIN_LINE_FIELD_NUMBER: _ClassVar[int]
     name: str
     required: bool
     reason: str
@@ -78,91 +71,19 @@ class HostRequirement(_message.Message):
     disposition: SafeguardDisposition
     detail: str
     remediation: str
-    def __init__(self, name: _Optional[str] = ..., required: _Optional[bool] = ..., reason: _Optional[str] = ..., notes: _Optional[str] = ..., description: _Optional[str] = ..., risk: _Optional[str] = ..., privilege: _Optional[str] = ..., bundling: _Optional[str] = ..., platforms: _Optional[_Iterable[str]] = ..., commands: _Optional[_Iterable[str]] = ..., config_schema: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., config: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., status: _Optional[str] = ..., disposition: _Optional[_Union[SafeguardDisposition, str]] = ..., detail: _Optional[str] = ..., remediation: _Optional[str] = ...) -> None: ...
+    plain_name: str
+    plain_line: str
+    def __init__(self, name: _Optional[str] = ..., required: _Optional[bool] = ..., reason: _Optional[str] = ..., notes: _Optional[str] = ..., description: _Optional[str] = ..., risk: _Optional[str] = ..., privilege: _Optional[str] = ..., bundling: _Optional[str] = ..., platforms: _Optional[_Iterable[str]] = ..., commands: _Optional[_Iterable[str]] = ..., config_schema: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., config: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., status: _Optional[str] = ..., disposition: _Optional[_Union[SafeguardDisposition, str]] = ..., detail: _Optional[str] = ..., remediation: _Optional[str] = ..., plain_name: _Optional[str] = ..., plain_line: _Optional[str] = ...) -> None: ...
 
 class ListHostRequirementsResponse(_message.Message):
-    __slots__ = ("tools", "safeguards")
+    __slots__ = ("tools", "safeguards", "computer")
     TOOLS_FIELD_NUMBER: _ClassVar[int]
     SAFEGUARDS_FIELD_NUMBER: _ClassVar[int]
+    COMPUTER_FIELD_NUMBER: _ClassVar[int]
     tools: _containers.RepeatedCompositeFieldContainer[HostRequirement]
     safeguards: _containers.RepeatedCompositeFieldContainer[HostRequirement]
-    def __init__(self, tools: _Optional[_Iterable[_Union[HostRequirement, _Mapping]]] = ..., safeguards: _Optional[_Iterable[_Union[HostRequirement, _Mapping]]] = ...) -> None: ...
-
-class GetHostFactsResponse(_message.Message):
-    __slots__ = ("available", "reason", "cpu_count", "memory_total_bytes", "memory_available_bytes", "disk_free_bytes", "gpus", "platform")
-    AVAILABLE_FIELD_NUMBER: _ClassVar[int]
-    REASON_FIELD_NUMBER: _ClassVar[int]
-    CPU_COUNT_FIELD_NUMBER: _ClassVar[int]
-    MEMORY_TOTAL_BYTES_FIELD_NUMBER: _ClassVar[int]
-    MEMORY_AVAILABLE_BYTES_FIELD_NUMBER: _ClassVar[int]
-    DISK_FREE_BYTES_FIELD_NUMBER: _ClassVar[int]
-    GPUS_FIELD_NUMBER: _ClassVar[int]
-    PLATFORM_FIELD_NUMBER: _ClassVar[int]
-    available: bool
-    reason: str
-    cpu_count: int
-    memory_total_bytes: int
-    memory_available_bytes: int
-    disk_free_bytes: int
-    gpus: _containers.RepeatedScalarFieldContainer[str]
-    platform: str
-    def __init__(self, available: _Optional[bool] = ..., reason: _Optional[str] = ..., cpu_count: _Optional[int] = ..., memory_total_bytes: _Optional[int] = ..., memory_available_bytes: _Optional[int] = ..., disk_free_bytes: _Optional[int] = ..., gpus: _Optional[_Iterable[str]] = ..., platform: _Optional[str] = ...) -> None: ...
-
-class ReadinessCheck(_message.Message):
-    __slots__ = ("identity", "label", "passed", "state", "version", "detail", "recovery_action")
-    IDENTITY_FIELD_NUMBER: _ClassVar[int]
-    LABEL_FIELD_NUMBER: _ClassVar[int]
-    PASSED_FIELD_NUMBER: _ClassVar[int]
-    STATE_FIELD_NUMBER: _ClassVar[int]
-    VERSION_FIELD_NUMBER: _ClassVar[int]
-    DETAIL_FIELD_NUMBER: _ClassVar[int]
-    RECOVERY_ACTION_FIELD_NUMBER: _ClassVar[int]
-    identity: str
-    label: str
-    passed: bool
-    state: str
-    version: str
-    detail: str
-    recovery_action: str
-    def __init__(self, identity: _Optional[str] = ..., label: _Optional[str] = ..., passed: _Optional[bool] = ..., state: _Optional[str] = ..., version: _Optional[str] = ..., detail: _Optional[str] = ..., recovery_action: _Optional[str] = ...) -> None: ...
-
-class Target(_message.Message):
-    __slots__ = ("id", "name", "status", "os", "architecture", "kind", "online", "available", "reason", "next_action", "capabilities", "scopes", "readiness")
-    ID_FIELD_NUMBER: _ClassVar[int]
-    NAME_FIELD_NUMBER: _ClassVar[int]
-    STATUS_FIELD_NUMBER: _ClassVar[int]
-    OS_FIELD_NUMBER: _ClassVar[int]
-    ARCHITECTURE_FIELD_NUMBER: _ClassVar[int]
-    KIND_FIELD_NUMBER: _ClassVar[int]
-    ONLINE_FIELD_NUMBER: _ClassVar[int]
-    AVAILABLE_FIELD_NUMBER: _ClassVar[int]
-    REASON_FIELD_NUMBER: _ClassVar[int]
-    NEXT_ACTION_FIELD_NUMBER: _ClassVar[int]
-    CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
-    SCOPES_FIELD_NUMBER: _ClassVar[int]
-    READINESS_FIELD_NUMBER: _ClassVar[int]
-    id: str
-    name: str
-    status: str
-    os: str
-    architecture: str
-    kind: str
-    online: bool
-    available: bool
-    reason: str
-    next_action: str
-    capabilities: _containers.RepeatedScalarFieldContainer[str]
-    scopes: _containers.RepeatedScalarFieldContainer[str]
-    readiness: _containers.RepeatedCompositeFieldContainer[ReadinessCheck]
-    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., status: _Optional[str] = ..., os: _Optional[str] = ..., architecture: _Optional[str] = ..., kind: _Optional[str] = ..., online: _Optional[bool] = ..., available: _Optional[bool] = ..., reason: _Optional[str] = ..., next_action: _Optional[str] = ..., capabilities: _Optional[_Iterable[str]] = ..., scopes: _Optional[_Iterable[str]] = ..., readiness: _Optional[_Iterable[_Union[ReadinessCheck, _Mapping]]] = ...) -> None: ...
-
-class ListTargetsResponse(_message.Message):
-    __slots__ = ("targets", "error")
-    TARGETS_FIELD_NUMBER: _ClassVar[int]
-    ERROR_FIELD_NUMBER: _ClassVar[int]
-    targets: _containers.RepeatedCompositeFieldContainer[Target]
-    error: str
-    def __init__(self, targets: _Optional[_Iterable[_Union[Target, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
+    computer: _library_pb2.Computer
+    def __init__(self, tools: _Optional[_Iterable[_Union[HostRequirement, _Mapping]]] = ..., safeguards: _Optional[_Iterable[_Union[HostRequirement, _Mapping]]] = ..., computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ...) -> None: ...
 
 class PatchHostSafeguardConfigRequest(_message.Message):
     __slots__ = ("target", "safeguard_name", "config_key", "value")

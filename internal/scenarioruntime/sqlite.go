@@ -10,8 +10,10 @@ import (
 	mathrand "math/rand/v2"
 	"net/url"
 	"os"
+	"os/user"
 	"path/filepath"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/clock"
@@ -82,6 +84,9 @@ func NewSQLiteStore(ctx context.Context, cfg Config) (*SQLiteStore, error) {
 	}
 	readOnly := cfg.ReadOnly || strings.TrimSpace(os.Getenv("VROOLI_SANDBOX_MERGED")) != ""
 	if !readOnly {
+		if testing.Testing() && isPersonsRegistry(dbPath) {
+			return nil, errors.New("a test may not write to the registry of the person at this computer: give it a home of its own")
+		}
 		if _, err := config.EnsureOwnedDir(filepath.Dir(dbPath)); err != nil {
 			return nil, fmt.Errorf("prepare runtime registry directory: %w", err)
 		}
@@ -98,7 +103,11 @@ func NewSQLiteStore(ctx context.Context, cfg Config) (*SQLiteStore, error) {
 	db.SetMaxOpenConns(1)
 
 	store := &SQLiteStore{db: db, clock: clk, path: dbPath}
-	if err := store.ensureSchema(ctx); err != nil {
+	prepare := store.ensureSchema
+	if readOnly {
+		prepare = store.requireCurrentSchema
+	}
+	if err := prepare(ctx); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -109,6 +118,22 @@ func NewSQLiteStore(ctx context.Context, cfg Config) (*SQLiteStore, error) {
 		}
 	}
 	return store, nil
+}
+
+// isPersonsRegistry reports whether path is the registry in the home that this
+// computer's accounts name, whatever HOME and VROOLI_HOME say.
+func isPersonsRegistry(path string) bool {
+	account, err := user.Current()
+	if err != nil {
+		return false
+	}
+	theirs, err := repocontract.RuntimeHomeEntryPath(account.HomeDir, repocontract.HomeKeyRuntimeDB)
+	if err != nil {
+		return false
+	}
+	a, errA := os.Stat(theirs)
+	b, errB := os.Stat(path)
+	return errA == nil && errB == nil && os.SameFile(a, b)
 }
 
 func (s *SQLiteStore) Close() error {

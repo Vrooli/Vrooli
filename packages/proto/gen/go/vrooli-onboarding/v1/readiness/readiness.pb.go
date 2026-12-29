@@ -35,6 +35,8 @@ const (
 	ReadinessState_READINESS_STATE_UNSUPPORTED    ReadinessState = 4
 	ReadinessState_READINESS_STATE_DEFERRED       ReadinessState = 5
 	ReadinessState_READINESS_STATE_NOT_APPLICABLE ReadinessState = 6
+	// It could not be checked, for example because its file is missing.
+	ReadinessState_READINESS_STATE_NOT_KNOWN ReadinessState = 7
 )
 
 // Enum value maps for ReadinessState.
@@ -47,6 +49,7 @@ var (
 		4: "READINESS_STATE_UNSUPPORTED",
 		5: "READINESS_STATE_DEFERRED",
 		6: "READINESS_STATE_NOT_APPLICABLE",
+		7: "READINESS_STATE_NOT_KNOWN",
 	}
 	ReadinessState_value = map[string]int32{
 		"READINESS_STATE_UNSPECIFIED":    0,
@@ -56,6 +59,7 @@ var (
 		"READINESS_STATE_UNSUPPORTED":    4,
 		"READINESS_STATE_DEFERRED":       5,
 		"READINESS_STATE_NOT_APPLICABLE": 6,
+		"READINESS_STATE_NOT_KNOWN":      7,
 	}
 )
 
@@ -87,8 +91,11 @@ func (ReadinessState) EnumDescriptor() ([]byte, []int) {
 }
 
 type GetReadinessRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Target string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	// Interactive screens can show a pending check. A single command or
+	// handoff can wait up to ten seconds for pending checks to finish.
+	WaitForChecks bool `protobuf:"varint,2,opt,name=wait_for_checks,json=waitForChecks,proto3" json:"wait_for_checks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -130,56 +137,11 @@ func (x *GetReadinessRequest) GetTarget() string {
 	return ""
 }
 
-type AcknowledgeDegradedReadinessRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Target          string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	ReadinessDigest string                 `protobuf:"bytes,2,opt,name=readiness_digest,json=readinessDigest,proto3" json:"readiness_digest,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *AcknowledgeDegradedReadinessRequest) Reset() {
-	*x = AcknowledgeDegradedReadinessRequest{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AcknowledgeDegradedReadinessRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AcknowledgeDegradedReadinessRequest) ProtoMessage() {}
-
-func (x *AcknowledgeDegradedReadinessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[1]
+func (x *GetReadinessRequest) GetWaitForChecks() bool {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
+		return x.WaitForChecks
 	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AcknowledgeDegradedReadinessRequest.ProtoReflect.Descriptor instead.
-func (*AcknowledgeDegradedReadinessRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *AcknowledgeDegradedReadinessRequest) GetTarget() string {
-	if x != nil {
-		return x.Target
-	}
-	return ""
-}
-
-func (x *AcknowledgeDegradedReadinessRequest) GetReadinessDigest() string {
-	if x != nil {
-		return x.ReadinessDigest
-	}
-	return ""
+	return false
 }
 
 type CredentialConsumerProvenance struct {
@@ -199,7 +161,7 @@ type CredentialConsumerProvenance struct {
 
 func (x *CredentialConsumerProvenance) Reset() {
 	*x = CredentialConsumerProvenance{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[2]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -211,7 +173,7 @@ func (x *CredentialConsumerProvenance) String() string {
 func (*CredentialConsumerProvenance) ProtoMessage() {}
 
 func (x *CredentialConsumerProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[2]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -224,7 +186,7 @@ func (x *CredentialConsumerProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialConsumerProvenance.ProtoReflect.Descriptor instead.
 func (*CredentialConsumerProvenance) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{2}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *CredentialConsumerProvenance) GetLogicalId() string {
@@ -307,7 +269,7 @@ type CredentialApplicabilityMatch struct {
 
 func (x *CredentialApplicabilityMatch) Reset() {
 	*x = CredentialApplicabilityMatch{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[3]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -319,7 +281,7 @@ func (x *CredentialApplicabilityMatch) String() string {
 func (*CredentialApplicabilityMatch) ProtoMessage() {}
 
 func (x *CredentialApplicabilityMatch) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[3]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -332,7 +294,7 @@ func (x *CredentialApplicabilityMatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialApplicabilityMatch.ProtoReflect.Descriptor instead.
 func (*CredentialApplicabilityMatch) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{3}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CredentialApplicabilityMatch) GetContext() string {
@@ -411,7 +373,7 @@ type CredentialApplicabilityRule struct {
 
 func (x *CredentialApplicabilityRule) Reset() {
 	*x = CredentialApplicabilityRule{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[4]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -423,7 +385,7 @@ func (x *CredentialApplicabilityRule) String() string {
 func (*CredentialApplicabilityRule) ProtoMessage() {}
 
 func (x *CredentialApplicabilityRule) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[4]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -436,7 +398,7 @@ func (x *CredentialApplicabilityRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialApplicabilityRule.ProtoReflect.Descriptor instead.
 func (*CredentialApplicabilityRule) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CredentialApplicabilityRule) GetComparison() isCredentialApplicabilityRule_Comparison {
@@ -491,7 +453,7 @@ type CredentialApplicability struct {
 
 func (x *CredentialApplicability) Reset() {
 	*x = CredentialApplicability{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[5]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -503,7 +465,7 @@ func (x *CredentialApplicability) String() string {
 func (*CredentialApplicability) ProtoMessage() {}
 
 func (x *CredentialApplicability) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[5]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -516,7 +478,7 @@ func (x *CredentialApplicability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialApplicability.ProtoReflect.Descriptor instead.
 func (*CredentialApplicability) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{5}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CredentialApplicability) GetAll() []*CredentialApplicabilityRule {
@@ -552,7 +514,7 @@ type CredentialMigrationDiagnostic struct {
 
 func (x *CredentialMigrationDiagnostic) Reset() {
 	*x = CredentialMigrationDiagnostic{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[6]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -564,7 +526,7 @@ func (x *CredentialMigrationDiagnostic) String() string {
 func (*CredentialMigrationDiagnostic) ProtoMessage() {}
 
 func (x *CredentialMigrationDiagnostic) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[6]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -577,7 +539,7 @@ func (x *CredentialMigrationDiagnostic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialMigrationDiagnostic.ProtoReflect.Descriptor instead.
 func (*CredentialMigrationDiagnostic) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{6}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CredentialMigrationDiagnostic) GetAddress() string {
@@ -643,7 +605,7 @@ type CredentialProvenance struct {
 
 func (x *CredentialProvenance) Reset() {
 	*x = CredentialProvenance{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[7]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -655,7 +617,7 @@ func (x *CredentialProvenance) String() string {
 func (*CredentialProvenance) ProtoMessage() {}
 
 func (x *CredentialProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[7]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -668,7 +630,7 @@ func (x *CredentialProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialProvenance.ProtoReflect.Descriptor instead.
 func (*CredentialProvenance) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{7}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CredentialProvenance) GetOwner() string {
@@ -901,7 +863,7 @@ type Credential struct {
 
 func (x *Credential) Reset() {
 	*x = Credential{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[8]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -913,7 +875,7 @@ func (x *Credential) String() string {
 func (*Credential) ProtoMessage() {}
 
 func (x *Credential) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[8]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -926,7 +888,7 @@ func (x *Credential) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Credential.ProtoReflect.Descriptor instead.
 func (*Credential) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Credential) GetResource() string {
@@ -1210,7 +1172,7 @@ type ReadinessItem struct {
 
 func (x *ReadinessItem) Reset() {
 	*x = ReadinessItem{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[9]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1222,7 +1184,7 @@ func (x *ReadinessItem) String() string {
 func (*ReadinessItem) ProtoMessage() {}
 
 func (x *ReadinessItem) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[9]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1235,7 +1197,7 @@ func (x *ReadinessItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadinessItem.ProtoReflect.Descriptor instead.
 func (*ReadinessItem) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{9}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReadinessItem) GetName() string {
@@ -1298,7 +1260,7 @@ type HostReadiness struct {
 
 func (x *HostReadiness) Reset() {
 	*x = HostReadiness{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[10]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1310,7 +1272,7 @@ func (x *HostReadiness) String() string {
 func (*HostReadiness) ProtoMessage() {}
 
 func (x *HostReadiness) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[10]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1323,7 +1285,7 @@ func (x *HostReadiness) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostReadiness.ProtoReflect.Descriptor instead.
 func (*HostReadiness) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *HostReadiness) GetItem() *ReadinessItem {
@@ -1357,7 +1319,7 @@ type RecoveryGap struct {
 
 func (x *RecoveryGap) Reset() {
 	*x = RecoveryGap{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[11]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1369,7 +1331,7 @@ func (x *RecoveryGap) String() string {
 func (*RecoveryGap) ProtoMessage() {}
 
 func (x *RecoveryGap) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[11]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1382,7 +1344,7 @@ func (x *RecoveryGap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoveryGap.ProtoReflect.Descriptor instead.
 func (*RecoveryGap) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RecoveryGap) GetAddress() string {
@@ -1418,7 +1380,7 @@ type Recovery struct {
 
 func (x *Recovery) Reset() {
 	*x = Recovery{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[12]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1430,7 +1392,7 @@ func (x *Recovery) String() string {
 func (*Recovery) ProtoMessage() {}
 
 func (x *Recovery) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[12]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1443,7 +1405,7 @@ func (x *Recovery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Recovery.ProtoReflect.Descriptor instead.
 func (*Recovery) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{12}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Recovery) GetReceiptExists() bool {
@@ -1539,8 +1501,6 @@ type GetReadinessResponse struct {
 	Recovery              *Recovery                   `protobuf:"bytes,9,opt,name=recovery,proto3" json:"recovery,omitempty"`
 	Blockers              []*shared.CompletionBlocker `protobuf:"bytes,10,rep,name=blockers,proto3" json:"blockers,omitempty"`
 	Degraded              []*shared.CompletionBlocker `protobuf:"bytes,11,rep,name=degraded,proto3" json:"degraded,omitempty"`
-	DegradedDigest        string                      `protobuf:"bytes,12,opt,name=degraded_digest,json=degradedDigest,proto3" json:"degraded_digest,omitempty"`
-	DegradedAcknowledged  bool                        `protobuf:"varint,13,opt,name=degraded_acknowledged,json=degradedAcknowledged,proto3" json:"degraded_acknowledged,omitempty"`
 	ManagedKeyConfigured  bool                        `protobuf:"varint,14,opt,name=managed_key_configured,json=managedKeyConfigured,proto3" json:"managed_key_configured,omitempty"`
 	TrustAnchorMatch      bool                        `protobuf:"varint,15,opt,name=trust_anchor_match,json=trustAnchorMatch,proto3" json:"trust_anchor_match,omitempty"`
 	unknownFields         protoimpl.UnknownFields
@@ -1549,7 +1509,7 @@ type GetReadinessResponse struct {
 
 func (x *GetReadinessResponse) Reset() {
 	*x = GetReadinessResponse{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[13]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1561,7 +1521,7 @@ func (x *GetReadinessResponse) String() string {
 func (*GetReadinessResponse) ProtoMessage() {}
 
 func (x *GetReadinessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[13]
+	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1574,7 +1534,7 @@ func (x *GetReadinessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadinessResponse.ProtoReflect.Descriptor instead.
 func (*GetReadinessResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{13}
+	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetReadinessResponse) GetTarget() string {
@@ -1675,20 +1635,6 @@ func (x *GetReadinessResponse) GetDegraded() []*shared.CompletionBlocker {
 	return nil
 }
 
-func (x *GetReadinessResponse) GetDegradedDigest() string {
-	if x != nil {
-		return x.DegradedDigest
-	}
-	return ""
-}
-
-func (x *GetReadinessResponse) GetDegradedAcknowledged() bool {
-	if x != nil {
-		return x.DegradedAcknowledged
-	}
-	return false
-}
-
 func (x *GetReadinessResponse) GetManagedKeyConfigured() bool {
 	if x != nil {
 		return x.ManagedKeyConfigured
@@ -1703,76 +1649,14 @@ func (x *GetReadinessResponse) GetTrustAnchorMatch() bool {
 	return false
 }
 
-type AcknowledgeDegradedReadinessResponse struct {
-	state           protoimpl.MessageState      `protogen:"open.v1"`
-	Status          string                      `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	ReadinessDigest string                      `protobuf:"bytes,2,opt,name=readiness_digest,json=readinessDigest,proto3" json:"readiness_digest,omitempty"`
-	Degraded        []*shared.CompletionBlocker `protobuf:"bytes,3,rep,name=degraded,proto3" json:"degraded,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *AcknowledgeDegradedReadinessResponse) Reset() {
-	*x = AcknowledgeDegradedReadinessResponse{}
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AcknowledgeDegradedReadinessResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AcknowledgeDegradedReadinessResponse) ProtoMessage() {}
-
-func (x *AcknowledgeDegradedReadinessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AcknowledgeDegradedReadinessResponse.ProtoReflect.Descriptor instead.
-func (*AcknowledgeDegradedReadinessResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP(), []int{14}
-}
-
-func (x *AcknowledgeDegradedReadinessResponse) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *AcknowledgeDegradedReadinessResponse) GetReadinessDigest() string {
-	if x != nil {
-		return x.ReadinessDigest
-	}
-	return ""
-}
-
-func (x *AcknowledgeDegradedReadinessResponse) GetDegraded() []*shared.CompletionBlocker {
-	if x != nil {
-		return x.Degraded
-	}
-	return nil
-}
-
 var File_vrooli_onboarding_v1_readiness_readiness_proto protoreflect.FileDescriptor
 
 const file_vrooli_onboarding_v1_readiness_readiness_proto_rawDesc = "" +
 	"\n" +
-	".vrooli-onboarding/v1/readiness/readiness.proto\x12%vrooli.vrooli_onboarding.v1.readiness\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a(vrooli-onboarding/v1/shared/shared.proto\"-\n" +
+	".vrooli-onboarding/v1/readiness/readiness.proto\x12%vrooli.vrooli_onboarding.v1.readiness\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a(vrooli-onboarding/v1/shared/shared.proto\"U\n" +
 	"\x13GetReadinessRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\"q\n" +
-	"#AcknowledgeDegradedReadinessRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\x122\n" +
-	"\x10readiness_digest\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0freadinessDigest\"\x95\x02\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12&\n" +
+	"\x0fwait_for_checks\x18\x02 \x01(\bR\rwaitForChecks\"\x95\x02\n" +
 	"\x1cCredentialConsumerProvenance\x12\x1d\n" +
 	"\n" +
 	"logical_id\x18\x01 \x01(\tR\tlogicalId\x12'\n" +
@@ -1917,7 +1801,7 @@ const file_vrooli_onboarding_v1_readiness_readiness_proto_rawDesc = "" +
 	"\vage_seconds\x18\n" +
 	" \x01(\x03R\n" +
 	"ageSeconds\x12)\n" +
-	"\x10freshness_reason\x18\v \x01(\tR\x0ffreshnessReason\"\xe2\b\n" +
+	"\x10freshness_reason\x18\v \x01(\tR\x0ffreshnessReason\"\xb8\b\n" +
 	"\x14GetReadinessResponse\x12\x16\n" +
 	"\x06target\x18\x10 \x01(\tR\x06target\x125\n" +
 	"\x16configuration_revision\x18\x11 \x01(\tR\x15configurationRevision\x129\n" +
@@ -1935,15 +1819,9 @@ const file_vrooli_onboarding_v1_readiness_readiness_proto_rawDesc = "" +
 	"\brecovery\x18\t \x01(\v2/.vrooli.vrooli_onboarding.v1.readiness.RecoveryR\brecovery\x12Q\n" +
 	"\bblockers\x18\n" +
 	" \x03(\v25.vrooli.vrooli_onboarding.v1.shared.CompletionBlockerR\bblockers\x12Q\n" +
-	"\bdegraded\x18\v \x03(\v25.vrooli.vrooli_onboarding.v1.shared.CompletionBlockerR\bdegraded\x12'\n" +
-	"\x0fdegraded_digest\x18\f \x01(\tR\x0edegradedDigest\x123\n" +
-	"\x15degraded_acknowledged\x18\r \x01(\bR\x14degradedAcknowledged\x124\n" +
+	"\bdegraded\x18\v \x03(\v25.vrooli.vrooli_onboarding.v1.shared.CompletionBlockerR\bdegraded\x124\n" +
 	"\x16managed_key_configured\x18\x0e \x01(\bR\x14managedKeyConfigured\x12,\n" +
-	"\x12trust_anchor_match\x18\x0f \x01(\bR\x10trustAnchorMatch\"\xbc\x01\n" +
-	"$AcknowledgeDegradedReadinessResponse\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status\x12)\n" +
-	"\x10readiness_digest\x18\x02 \x01(\tR\x0freadinessDigest\x12Q\n" +
-	"\bdegraded\x18\x03 \x03(\v25.vrooli.vrooli_onboarding.v1.shared.CompletionBlockerR\bdegraded*\xea\x01\n" +
+	"\x12trust_anchor_match\x18\x0f \x01(\bR\x10trustAnchorMatchJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eR\x0fdegraded_digestR\x15degraded_acknowledged*\x89\x02\n" +
 	"\x0eReadinessState\x12\x1f\n" +
 	"\x1bREADINESS_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15READINESS_STATE_READY\x10\x01\x12\x1b\n" +
@@ -1951,10 +1829,10 @@ const file_vrooli_onboarding_v1_readiness_readiness_proto_rawDesc = "" +
 	"\x18READINESS_STATE_DEGRADED\x10\x03\x12\x1f\n" +
 	"\x1bREADINESS_STATE_UNSUPPORTED\x10\x04\x12\x1c\n" +
 	"\x18READINESS_STATE_DEFERRED\x10\x05\x12\"\n" +
-	"\x1eREADINESS_STATE_NOT_APPLICABLE\x10\x062\xd6\x02\n" +
+	"\x1eREADINESS_STATE_NOT_APPLICABLE\x10\x06\x12\x1d\n" +
+	"\x19READINESS_STATE_NOT_KNOWN\x10\a2\x9c\x01\n" +
 	"\x10ReadinessService\x12\x87\x01\n" +
-	"\fGetReadiness\x12:.vrooli.vrooli_onboarding.v1.readiness.GetReadinessRequest\x1a;.vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse\x12\xb7\x01\n" +
-	"\x1cAcknowledgeDegradedReadiness\x12J.vrooli.vrooli_onboarding.v1.readiness.AcknowledgeDegradedReadinessRequest\x1aK.vrooli.vrooli_onboarding.v1.readiness.AcknowledgeDegradedReadinessResponseB[ZYgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/readiness;readinessv1b\x06proto3"
+	"\fGetReadiness\x12:.vrooli.vrooli_onboarding.v1.readiness.GetReadinessRequest\x1a;.vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponseB[ZYgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/readiness;readinessv1b\x06proto3"
 
 var (
 	file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescOnce sync.Once
@@ -1969,64 +1847,59 @@ func file_vrooli_onboarding_v1_readiness_readiness_proto_rawDescGZIP() []byte {
 }
 
 var file_vrooli_onboarding_v1_readiness_readiness_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_vrooli_onboarding_v1_readiness_readiness_proto_goTypes = []any{
-	(ReadinessState)(0),                          // 0: vrooli.vrooli_onboarding.v1.readiness.ReadinessState
-	(*GetReadinessRequest)(nil),                  // 1: vrooli.vrooli_onboarding.v1.readiness.GetReadinessRequest
-	(*AcknowledgeDegradedReadinessRequest)(nil),  // 2: vrooli.vrooli_onboarding.v1.readiness.AcknowledgeDegradedReadinessRequest
-	(*CredentialConsumerProvenance)(nil),         // 3: vrooli.vrooli_onboarding.v1.readiness.CredentialConsumerProvenance
-	(*CredentialApplicabilityMatch)(nil),         // 4: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityMatch
-	(*CredentialApplicabilityRule)(nil),          // 5: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule
-	(*CredentialApplicability)(nil),              // 6: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability
-	(*CredentialMigrationDiagnostic)(nil),        // 7: vrooli.vrooli_onboarding.v1.readiness.CredentialMigrationDiagnostic
-	(*CredentialProvenance)(nil),                 // 8: vrooli.vrooli_onboarding.v1.readiness.CredentialProvenance
-	(*Credential)(nil),                           // 9: vrooli.vrooli_onboarding.v1.readiness.Credential
-	(*ReadinessItem)(nil),                        // 10: vrooli.vrooli_onboarding.v1.readiness.ReadinessItem
-	(*HostReadiness)(nil),                        // 11: vrooli.vrooli_onboarding.v1.readiness.HostReadiness
-	(*RecoveryGap)(nil),                          // 12: vrooli.vrooli_onboarding.v1.readiness.RecoveryGap
-	(*Recovery)(nil),                             // 13: vrooli.vrooli_onboarding.v1.readiness.Recovery
-	(*GetReadinessResponse)(nil),                 // 14: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse
-	(*AcknowledgeDegradedReadinessResponse)(nil), // 15: vrooli.vrooli_onboarding.v1.readiness.AcknowledgeDegradedReadinessResponse
-	(*structpb.Struct)(nil),                      // 16: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),                // 17: google.protobuf.Timestamp
-	(*shared.CompletionBlocker)(nil),             // 18: vrooli.vrooli_onboarding.v1.shared.CompletionBlocker
+	(ReadinessState)(0),                   // 0: vrooli.vrooli_onboarding.v1.readiness.ReadinessState
+	(*GetReadinessRequest)(nil),           // 1: vrooli.vrooli_onboarding.v1.readiness.GetReadinessRequest
+	(*CredentialConsumerProvenance)(nil),  // 2: vrooli.vrooli_onboarding.v1.readiness.CredentialConsumerProvenance
+	(*CredentialApplicabilityMatch)(nil),  // 3: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityMatch
+	(*CredentialApplicabilityRule)(nil),   // 4: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule
+	(*CredentialApplicability)(nil),       // 5: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability
+	(*CredentialMigrationDiagnostic)(nil), // 6: vrooli.vrooli_onboarding.v1.readiness.CredentialMigrationDiagnostic
+	(*CredentialProvenance)(nil),          // 7: vrooli.vrooli_onboarding.v1.readiness.CredentialProvenance
+	(*Credential)(nil),                    // 8: vrooli.vrooli_onboarding.v1.readiness.Credential
+	(*ReadinessItem)(nil),                 // 9: vrooli.vrooli_onboarding.v1.readiness.ReadinessItem
+	(*HostReadiness)(nil),                 // 10: vrooli.vrooli_onboarding.v1.readiness.HostReadiness
+	(*RecoveryGap)(nil),                   // 11: vrooli.vrooli_onboarding.v1.readiness.RecoveryGap
+	(*Recovery)(nil),                      // 12: vrooli.vrooli_onboarding.v1.readiness.Recovery
+	(*GetReadinessResponse)(nil),          // 13: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse
+	(*structpb.Struct)(nil),               // 14: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),         // 15: google.protobuf.Timestamp
+	(*shared.CompletionBlocker)(nil),      // 16: vrooli.vrooli_onboarding.v1.shared.CompletionBlocker
 }
 var file_vrooli_onboarding_v1_readiness_readiness_proto_depIdxs = []int32{
-	4,  // 0: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule.eq:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityMatch
-	4,  // 1: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule.neq:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityMatch
-	5,  // 2: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability.all:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule
-	5,  // 3: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability.any:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule
-	5,  // 4: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability.not:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule
-	3,  // 5: vrooli.vrooli_onboarding.v1.readiness.CredentialProvenance.consumers:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialConsumerProvenance
-	6,  // 6: vrooli.vrooli_onboarding.v1.readiness.CredentialProvenance.applies_when:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability
+	3,  // 0: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule.eq:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityMatch
+	3,  // 1: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule.neq:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityMatch
+	4,  // 2: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability.all:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule
+	4,  // 3: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability.any:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule
+	4,  // 4: vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability.not:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicabilityRule
+	2,  // 5: vrooli.vrooli_onboarding.v1.readiness.CredentialProvenance.consumers:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialConsumerProvenance
+	5,  // 6: vrooli.vrooli_onboarding.v1.readiness.CredentialProvenance.applies_when:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability
 	0,  // 7: vrooli.vrooli_onboarding.v1.readiness.Credential.status:type_name -> vrooli.vrooli_onboarding.v1.readiness.ReadinessState
-	8,  // 8: vrooli.vrooli_onboarding.v1.readiness.Credential.provenance:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialProvenance
-	6,  // 9: vrooli.vrooli_onboarding.v1.readiness.Credential.applies_when:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability
-	7,  // 10: vrooli.vrooli_onboarding.v1.readiness.Credential.migration_diagnostics:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialMigrationDiagnostic
+	7,  // 8: vrooli.vrooli_onboarding.v1.readiness.Credential.provenance:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialProvenance
+	5,  // 9: vrooli.vrooli_onboarding.v1.readiness.Credential.applies_when:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialApplicability
+	6,  // 10: vrooli.vrooli_onboarding.v1.readiness.Credential.migration_diagnostics:type_name -> vrooli.vrooli_onboarding.v1.readiness.CredentialMigrationDiagnostic
 	0,  // 11: vrooli.vrooli_onboarding.v1.readiness.ReadinessItem.status:type_name -> vrooli.vrooli_onboarding.v1.readiness.ReadinessState
-	10, // 12: vrooli.vrooli_onboarding.v1.readiness.HostReadiness.item:type_name -> vrooli.vrooli_onboarding.v1.readiness.ReadinessItem
-	12, // 13: vrooli.vrooli_onboarding.v1.readiness.Recovery.required_absent_details:type_name -> vrooli.vrooli_onboarding.v1.readiness.RecoveryGap
-	16, // 14: vrooli.vrooli_onboarding.v1.readiness.Recovery.root_copy:type_name -> google.protobuf.Struct
-	17, // 15: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.expires_at:type_name -> google.protobuf.Timestamp
+	9,  // 12: vrooli.vrooli_onboarding.v1.readiness.HostReadiness.item:type_name -> vrooli.vrooli_onboarding.v1.readiness.ReadinessItem
+	11, // 13: vrooli.vrooli_onboarding.v1.readiness.Recovery.required_absent_details:type_name -> vrooli.vrooli_onboarding.v1.readiness.RecoveryGap
+	14, // 14: vrooli.vrooli_onboarding.v1.readiness.Recovery.root_copy:type_name -> google.protobuf.Struct
+	15, // 15: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 16: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.status:type_name -> vrooli.vrooli_onboarding.v1.readiness.ReadinessState
-	9,  // 17: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.credentials:type_name -> vrooli.vrooli_onboarding.v1.readiness.Credential
-	11, // 18: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.hosts:type_name -> vrooli.vrooli_onboarding.v1.readiness.HostReadiness
-	10, // 19: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.integrations:type_name -> vrooli.vrooli_onboarding.v1.readiness.ReadinessItem
-	17, // 20: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.checked_at:type_name -> google.protobuf.Timestamp
-	16, // 21: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.credential_diagnosis:type_name -> google.protobuf.Struct
-	13, // 22: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.readiness.Recovery
-	18, // 23: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.blockers:type_name -> vrooli.vrooli_onboarding.v1.shared.CompletionBlocker
-	18, // 24: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.degraded:type_name -> vrooli.vrooli_onboarding.v1.shared.CompletionBlocker
-	18, // 25: vrooli.vrooli_onboarding.v1.readiness.AcknowledgeDegradedReadinessResponse.degraded:type_name -> vrooli.vrooli_onboarding.v1.shared.CompletionBlocker
-	1,  // 26: vrooli.vrooli_onboarding.v1.readiness.ReadinessService.GetReadiness:input_type -> vrooli.vrooli_onboarding.v1.readiness.GetReadinessRequest
-	2,  // 27: vrooli.vrooli_onboarding.v1.readiness.ReadinessService.AcknowledgeDegradedReadiness:input_type -> vrooli.vrooli_onboarding.v1.readiness.AcknowledgeDegradedReadinessRequest
-	14, // 28: vrooli.vrooli_onboarding.v1.readiness.ReadinessService.GetReadiness:output_type -> vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse
-	15, // 29: vrooli.vrooli_onboarding.v1.readiness.ReadinessService.AcknowledgeDegradedReadiness:output_type -> vrooli.vrooli_onboarding.v1.readiness.AcknowledgeDegradedReadinessResponse
-	28, // [28:30] is the sub-list for method output_type
-	26, // [26:28] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	8,  // 17: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.credentials:type_name -> vrooli.vrooli_onboarding.v1.readiness.Credential
+	10, // 18: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.hosts:type_name -> vrooli.vrooli_onboarding.v1.readiness.HostReadiness
+	9,  // 19: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.integrations:type_name -> vrooli.vrooli_onboarding.v1.readiness.ReadinessItem
+	15, // 20: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.checked_at:type_name -> google.protobuf.Timestamp
+	14, // 21: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.credential_diagnosis:type_name -> google.protobuf.Struct
+	12, // 22: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.readiness.Recovery
+	16, // 23: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.blockers:type_name -> vrooli.vrooli_onboarding.v1.shared.CompletionBlocker
+	16, // 24: vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse.degraded:type_name -> vrooli.vrooli_onboarding.v1.shared.CompletionBlocker
+	1,  // 25: vrooli.vrooli_onboarding.v1.readiness.ReadinessService.GetReadiness:input_type -> vrooli.vrooli_onboarding.v1.readiness.GetReadinessRequest
+	13, // 26: vrooli.vrooli_onboarding.v1.readiness.ReadinessService.GetReadiness:output_type -> vrooli.vrooli_onboarding.v1.readiness.GetReadinessResponse
+	26, // [26:27] is the sub-list for method output_type
+	25, // [25:26] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_onboarding_v1_readiness_readiness_proto_init() }
@@ -2034,7 +1907,7 @@ func file_vrooli_onboarding_v1_readiness_readiness_proto_init() {
 	if File_vrooli_onboarding_v1_readiness_readiness_proto != nil {
 		return
 	}
-	file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[4].OneofWrappers = []any{
+	file_vrooli_onboarding_v1_readiness_readiness_proto_msgTypes[3].OneofWrappers = []any{
 		(*CredentialApplicabilityRule_Eq)(nil),
 		(*CredentialApplicabilityRule_Neq)(nil),
 	}
@@ -2044,7 +1917,7 @@ func file_vrooli_onboarding_v1_readiness_readiness_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_onboarding_v1_readiness_readiness_proto_rawDesc), len(file_vrooli_onboarding_v1_readiness_readiness_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   15,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

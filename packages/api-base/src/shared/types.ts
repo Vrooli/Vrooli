@@ -488,6 +488,8 @@ export interface EmbeddedProxyOptions {
 export interface ServerTemplateOptions extends LifecycleGuardConfig {
   /** UI server port */
   uiPort: number | string
+  /** UI bind address for startScenarioServer. Defaults to all IPv4 interfaces. */
+  listenHost?: string
   /** API server port */
   apiPort: number | string
   /** API server host */
@@ -510,6 +512,11 @@ export interface ServerTemplateOptions extends LifecycleGuardConfig {
   allowedOrigins?: OriginPolicyOptions['allowedOrigins']
   /** Paths any origin may read without credentials. See OriginPolicyOptions. */
   publicPaths?: OriginPolicyOptions['publicPaths']
+  /**
+   * Scenarios (by name) or exact origins whose pages may show this one in a
+   * frame. Its own pages and Portal, which opens every scenario, need no entry.
+   */
+  framedBy?: readonly string[]
   /**
    * Removed. Wildcard CORS let any page the operator visited read and change
    * scenario data. createScenarioServer refuses this option; use

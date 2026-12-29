@@ -17,7 +17,7 @@ class ProjectStatusResponse(_message.Message):
     def __init__(self, success: _Optional[bool] = ..., status: _Optional[_Union[ProjectStatusReport, _Mapping]] = ...) -> None: ...
 
 class ProjectStatusReport(_message.Message):
-    __slots__ = ("resources", "scenarios", "maintenance", "summary")
+    __slots__ = ("resources", "scenarios", "maintenance", "summary", "notice")
     class SummaryEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -29,11 +29,13 @@ class ProjectStatusReport(_message.Message):
     SCENARIOS_FIELD_NUMBER: _ClassVar[int]
     MAINTENANCE_FIELD_NUMBER: _ClassVar[int]
     SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    NOTICE_FIELD_NUMBER: _ClassVar[int]
     resources: _containers.RepeatedCompositeFieldContainer[ProjectResourceStatus]
     scenarios: _containers.RepeatedCompositeFieldContainer[ProjectScenarioStatus]
     maintenance: ProjectProcessSnapshot
     summary: _containers.ScalarMap[str, int]
-    def __init__(self, resources: _Optional[_Iterable[_Union[ProjectResourceStatus, _Mapping]]] = ..., scenarios: _Optional[_Iterable[_Union[ProjectScenarioStatus, _Mapping]]] = ..., maintenance: _Optional[_Union[ProjectProcessSnapshot, _Mapping]] = ..., summary: _Optional[_Mapping[str, int]] = ...) -> None: ...
+    notice: str
+    def __init__(self, resources: _Optional[_Iterable[_Union[ProjectResourceStatus, _Mapping]]] = ..., scenarios: _Optional[_Iterable[_Union[ProjectScenarioStatus, _Mapping]]] = ..., maintenance: _Optional[_Union[ProjectProcessSnapshot, _Mapping]] = ..., summary: _Optional[_Mapping[str, int]] = ..., notice: _Optional[str] = ...) -> None: ...
 
 class ProjectResourceStatus(_message.Message):
     __slots__ = ("resource", "installed", "running", "healthy", "health", "status_code", "message", "probe_error", "raw", "artifact_verification")

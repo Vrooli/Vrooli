@@ -14,6 +14,7 @@ import (
 	internalcontrol "github.com/vrooli/vrooli/internal/control"
 	catalogpkg "github.com/vrooli/vrooli/internal/resources/catalog"
 	resourcecontrol "github.com/vrooli/vrooli/internal/resources/control"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/shell"
@@ -47,7 +48,11 @@ func (c *Controller) resourceControl() *resourcecontrol.Service {
 			if err != nil {
 				return Status{}, err
 			}
-			return driver.Status(ctx, c, item, manifest, fast)
+			observer := c
+			if observationOnly(ctx) {
+				observer = c.ForHealthObservation()
+			}
+			return driver.Status(ctx, observer, item, manifest, fast)
 		},
 		StartupTimeoutFn: func(manifest ResourceManifest) time.Duration {
 			seconds := managedServiceStartTimeoutSeconds(c, manifest)
@@ -82,6 +87,8 @@ func (c *Controller) resourceControl() *resourcecontrol.Service {
 			result := runCommandResource(ctx, cmd)
 			return resourcecontrol.CommandResult{Output: result.output, Err: result.err}
 		},
+		BeforeStartFn: c.waitUntilNotStopping,
+		AfterChangeFn: c.recordAfterChange,
 	}
 }
 
@@ -110,14 +117,9 @@ func (c *Controller) ListStatuses(fast bool, onlyEnabled bool) ([]Status, error)
 	return report.Items, err
 }
 
-// ListStatusesForHealthObservation observes process and health state without
-// auditing current artifact bytes. Callers that need artifact attestation use
-// ListStatuses instead. The returned statuses identify skipped audits as
-// artifact_verification=not_evaluated.
-func (c *Controller) ListStatusesForHealthObservation(fast bool, onlyEnabled bool) ([]Status, error) {
-	return c.ForHealthObservation().ListStatuses(fast, onlyEnabled)
-}
-
+// ListStatusesReport asks every resource now, which takes seconds and much of
+// the processor. A reader that only wants to show or count uses
+// LastKnownStatuses.
 func (c *Controller) ListStatusesReport(fast bool, onlyEnabled bool) (StatusReport, error) {
 	report, err := c.resourceControl().ListStatusesReport(fast, onlyEnabled)
 	if err != nil {
@@ -207,16 +209,17 @@ func (c *Controller) commandForResourceContext(ctx context.Context, name string,
 					Env:     env,
 				}), nil
 			}
-			for _, port := range manifest.Ports {
+			// The CLI talks to the service that is running, where it is.
+			for _, port := range resourceenv.WithRunningPorts(c.Home, manifest).Ports {
 				portValue := manifestpkg.RuntimePortValue(manifest, port)
 				if portValue > 0 {
 					env = values.SetEnv(env, resourcedeployment.ServicePortEnvironmentName(port.Name), fmt.Sprintf("%d", portValue))
 				}
 			}
-			for key, value := range manifest.ManagedService.Environment {
+			for key, value := range manifestpkg.ServiceEnvironment(manifest) {
 				env = values.SetEnv(env, key, value)
 			}
-			env = renderManagedServiceEnvironment(env, manifest.ManagedService.Environment)
+			env = renderManagedServiceEnvironment(env, manifestpkg.ServiceEnvironment(manifest))
 			if artifact, err := managedServiceArtifactPath(c, manifest); err == nil {
 				env = values.SetEnv(env, "VROOLI_MANAGED_SERVICE_ARTIFACT", artifact)
 			}
@@ -276,7 +279,8 @@ func (c *Controller) withResourceCapacity(ctx context.Context, name, operation s
 	noReclaim, _ := ctx.Value(noReclaimContextKey{}).(bool)
 	claimID, _ := ctx.Value(reuseCapacityClaimContextKey{}).(string)
 	minimumBytes, _ := ctx.Value(minimumCapacityClaimContextKey{}).(int64)
-	return admit(ctx, capacity.AdmitOptions{Root: c.Root, ResourceName: name, NoReclaim: c.NoReclaim || noReclaim, ReuseClaimID: claimID, MinimumClaimBytes: minimumBytes, OperatorChoices: c.capacityChoices, Log: os.Stderr}, run)
+	model, _ := ctx.Value(whisperLaunchModelKey{}).(capacity.ModelIdentity)
+	return admit(ctx, capacity.AdmitOptions{ExpectedModel: model, Root: c.Root, ResourceName: name, NoReclaim: c.NoReclaim || noReclaim, ReuseClaimID: claimID, MinimumClaimBytes: minimumBytes, OperatorChoices: c.capacityChoices, Log: os.Stderr}, run)
 }
 
 // capacityChoices reads the operator's per-resource capacity choices, which

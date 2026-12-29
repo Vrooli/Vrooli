@@ -158,9 +158,17 @@ func TestAdmitWorkReclaimsThenAdmitsFromFreeCapacity(t *testing.T) {
 			}
 			work := Work{OwnerID: "forge:job", Priority: PriorityBatch, Parts: []Part{{ResourceKind: ResourceKindVRAM, GPUIndex: gpu(0), Amount: 10 * gib}}}
 
+			notifications := 0
+			ctx := WithReclaimProgress(ctx, func() { notifications++ })
+			if _, err := ProbeWork(ctx, store, work, opts); err != nil || notifications != 0 {
+				t.Fatalf("read-only probe began reclaim: %v %d", err, notifications)
+			}
 			got, err := AdmitWork(ctx, store, work, opts)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if (notifications == 1) != tc.steppedDown || notifications > 1 {
+				t.Fatalf("notifications %d for step-down=%v", notifications, tc.steppedDown)
 			}
 			if got.Verdict.Kind != tc.verdict || (len(got.Claims) == 1) != (tc.verdict == VerdictGrant) {
 				t.Fatalf("verdict = %+v with %d claim(s), want %s", got.Verdict, len(got.Claims), tc.verdict)

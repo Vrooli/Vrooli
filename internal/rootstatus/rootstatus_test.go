@@ -9,8 +9,10 @@ import (
 
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/coreactivation"
+	"github.com/vrooli/vrooli/internal/privilegebroker"
 	"github.com/vrooli/vrooli/internal/rebaselineprogress"
 	"github.com/vrooli/vrooli/internal/stateformat"
+	"github.com/vrooli/vrooli/internal/updatelog"
 )
 
 func TestUpdatesCheckNamesTheAction(t *testing.T) {
@@ -117,9 +119,45 @@ func TestChecksNamesTheRecoveryForAnUnfinishedOrdinaryBundle(t *testing.T) {
 	if got.Status != "attention" {
 		t.Fatalf("status = %q (%s)", got.Status, got.Message)
 	}
-	for _, want := range []string{"--resume-bundle", "--abort-bundle", "vrooli-atomic-install"} {
+	for _, want := range []string{"make install-resume", "make install-abort", intent.Manifest} {
 		if !strings.Contains(got.Message, want) {
 			t.Fatalf("message = %q, want it to name %q", got.Message, want)
+		}
+	}
+}
+
+func TestAnOldAdministratorHelperIsNamedWithItsLine(t *testing.T) {
+	previous := inspectHelper
+	t.Cleanup(func() { inspectHelper = previous })
+	for name, tc := range map[string]struct {
+		helper privilegebroker.SetupStatus
+		says   bool
+	}{
+		"older":   {helper: privilegebroker.SetupStatus{Available: true, UpgradeRequired: true, Reason: "too old"}, says: true},
+		"current": {helper: privilegebroker.SetupStatus{Available: true}},
+		"none":    {helper: privilegebroker.SetupStatus{Supported: true}},
+	} {
+		inspectHelper = func() privilegebroker.SetupStatus { return tc.helper }
+		check, present := helperCheck()
+		if present != tc.says || (tc.says && !strings.Contains(check.Message, privilegebroker.SetupBrokerRecoveryCommand)) {
+			t.Errorf("%s: %+v", name, check)
+		}
+	}
+}
+
+func TestAnUpdateThatFailedIsNamed(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("VROOLI_HOME", "")
+	for _, ok := range []bool{false, true} {
+		log := updatelog.New(home)
+		log.Begin("install")
+		if check, present := lastRunCheck(home); !present || !strings.Contains(check.Message, "has not ended") {
+			t.Errorf("a run in the middle: %+v", check)
+		}
+		log.End(ok)
+		check, present := lastRunCheck(home)
+		if present == ok || (present && !strings.Contains(check.Message, "vrooli runtime update status")) {
+			t.Errorf("worked %v: %+v", ok, check)
 		}
 	}
 }

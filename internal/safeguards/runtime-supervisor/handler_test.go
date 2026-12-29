@@ -191,6 +191,11 @@ func TestApplyAdoptsNewBinaryWhenUnitContentIsCurrent(t *testing.T) {
 				if applied.Applied || applied.ExecutionState != hostreqkit.ExecutionFailed {
 					t.Fatalf("unadopted binary reported applied: %+v", applied)
 				}
+				// The setup error prints only the last note.
+				detail := applied.Notes[len(applied.Notes)-1]
+				if !strings.Contains(detail, "intended executable") || !strings.Contains(detail, "runtime-supervisor.log") {
+					t.Fatalf("missing cause or recovery in the setup report: %q", detail)
+				}
 			} else if !applied.Applied || applied.Evidence["process_image_current"] != true {
 				t.Fatalf("adoption unverified: %+v", applied)
 			}

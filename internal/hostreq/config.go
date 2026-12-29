@@ -64,7 +64,7 @@ func resolveSafeguardConfig(name string, manifest hostreqkit.SafeguardManifest, 
 		return nil, fmt.Sprintf("invalid safeguard parameter(s) for %s: %v", name, err), ""
 	}
 	if len(missing) > 0 && !required {
-		return config, "", fmt.Sprintf("optional safeguard is unconfigured; set %s with `vrooli-onboarding operator set-safeguard-config --name %s --key <name> --value-json <json>`", strings.Join(missing, ", "), name)
+		return config, "", fmt.Sprintf("optional safeguard is unconfigured; set %s with `vrooli-onboarding host set-config --name %s --key <name> --value-json <json>`", strings.Join(missing, ", "), name)
 	}
 	return config, "", ""
 }

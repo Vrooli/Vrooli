@@ -33,6 +33,8 @@ const (
 	SourceAgentProvenance       AuthSource = "agent_provenance"
 	SourceUIFailOpen            AuthSource = "ui_fail_open"
 	SourceConsumerAccessToken   AuthSource = "consumer_access_token"
+	// SourceOtherComputer is a person at the computer that this one joined.
+	SourceOtherComputer AuthSource = "other_computer"
 )
 
 type FailureClass string

@@ -48,7 +48,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
 
   /* The best painter this computer can run; the flat drawing otherwise. */
   const draw3d = (): Painter | null =>
-    options.flat ? null : createSolidPainter(canvas, { moved: () => hang(), lost: () => change(createFlatPainter(overlay.layer)) });
+    options.flat ? null : createSolidPainter(canvas, { moved: () => hang(), lost: () => change(createFlatPainter(overlay.layer)) }, options.allowSoftware3D);
   let painter: Painter = draw3d() ?? createFlatPainter(overlay.layer);
   const change = (next: Painter) => {
     painter.dispose();

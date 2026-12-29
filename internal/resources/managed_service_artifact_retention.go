@@ -33,9 +33,10 @@ const (
 // dry run that keeps no rollback versions; callers normally start from
 // DefaultArtifactKeepPrevious.
 type ArtifactRetentionOptions struct {
-	KeepPrevious           int
-	Apply                  bool
-	ApplyComposeDuplicates bool
+	KeepPrevious                    int
+	Apply                           bool
+	ApplyComposeDuplicates          bool
+	StaleCompose, ApplyStaleCompose bool
 }
 
 // ArtifactVersionDecision is one version directory and why it stays or goes.
@@ -51,6 +52,8 @@ type ArtifactVersionDecision struct {
 
 // ArtifactRetentionPlan is the full decision for one resource's version store.
 type ArtifactRetentionPlan struct {
+	StaleCompose             bool                                     `json:"stale_compose,omitempty"`
+	StalePaths               []string                                 `json:"stale_paths,omitempty"`
 	ComposeDuplicatesApplied bool                                     `json:"compose_duplicates_applied,omitempty"`
 	ComposeRemovedBytes      int64                                    `json:"compose_removed_bytes,omitempty"`
 	ComposeDuplicates        []resourcedeployment.DuplicateCachedTree `json:"verified_compose_duplicates,omitempty"`
@@ -92,6 +95,12 @@ func (c *Controller) PruneManagedServiceArtifacts(name string, opts ArtifactRete
 	}
 	if manifest.ManagedService == nil || manifest.ManagedService.Acquisition == nil {
 		return ArtifactRetentionPlan{Resource: manifest.Name}, nil
+	}
+	if opts.StaleCompose || opts.ApplyStaleCompose {
+		if opts.Apply || opts.ApplyComposeDuplicates {
+			return ArtifactRetentionPlan{}, errors.New("choose only one cleanup operation")
+		}
+		return c.pruneStaleCompose(manifest, opts.ApplyStaleCompose)
 	}
 	if opts.ApplyComposeDuplicates {
 		if opts.Apply {

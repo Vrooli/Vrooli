@@ -29,6 +29,7 @@ func TestStateFormatPinsItsShape(t *testing.T) {
 			"coordinationLockName",
 			"cursorFileName",
 			"goCommandMainPath",
+			"uncertainEnvOrder", // Existing free-text audit diagnostic, not a new persisted stop reason.
 			"pinJournalHeader",
 			"pinJournalSuffix",
 			"planFileName",

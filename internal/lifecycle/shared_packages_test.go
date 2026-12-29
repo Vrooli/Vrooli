@@ -214,33 +214,39 @@ func TestSharedPackageDependenciesDeriveGovernedFileDependencies(t *testing.T) {
 	}
 }
 
-// The component library's build type-checks against audio-capture-browser's
-// generated outputs, so a scenario that depends only on the library must get
-// audio-capture-browser provisioned first; each package is provisioned once.
+// The component library type-checks against the compiled browser audio and
+// notification declarations. A clean repository build starts with the library
+// alone. A consumer may also request one of those dependencies directly.
 func TestSharedPackageRequirementsProvisionBeforeTheirDependents(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
-	direct, err := sharedPackageDependencies(repoRoot, filepath.Join(repoRoot, "scenarios", "vrooli-onboarding", "ui", "package.json"))
+	library, err := requiredSharedPackage(repoRoot, "react-component-library")
 	if err != nil {
-		t.Fatalf("sharedPackageDependencies: %v", err)
+		t.Fatal(err)
 	}
-	ordered, err := withRequiredPackages(repoRoot, direct)
+	api, err := requiredSharedPackage(repoRoot, "api-base")
 	if err != nil {
-		t.Fatalf("withRequiredPackages: %v", err)
+		t.Fatal(err)
 	}
-	index := make(map[string]int, len(ordered))
-	for i, dependency := range ordered {
-		if _, dup := index[dependency.Name]; dup {
-			t.Fatalf("%s is provisioned twice", dependency.Name)
+	for _, direct := range [][]sharedPackageDependency{{library}, {library, api}} {
+		ordered, err := withRequiredPackages(repoRoot, direct)
+		if err != nil {
+			t.Fatal(err)
 		}
-		index[dependency.Name] = i
-	}
-	library, hasLibrary := index["@vrooli/react-component-library"]
-	audio, hasAudio := index["@vrooli/audio-capture-browser"]
-	if !hasLibrary || !hasAudio || audio > library {
-		t.Fatalf("order = %v; want @vrooli/audio-capture-browser before @vrooli/react-component-library", index)
+		index := make(map[string]int, len(ordered))
+		for i, dependency := range ordered {
+			if _, dup := index[dependency.Name]; dup {
+				t.Fatalf("%s is provisioned twice", dependency.Name)
+			}
+			index[dependency.Name] = i
+		}
+		for _, required := range []string{"@vrooli/audio-capture-browser", "@vrooli/api-base"} {
+			if i, ok := index[required]; !ok || i >= index[library.Name] {
+				t.Fatalf("order = %v; want %s before %s", index, required, library.Name)
+			}
+		}
 	}
 }
 

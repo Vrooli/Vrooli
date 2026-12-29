@@ -11,8 +11,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 // AUDIO PROCESSING DOMAIN — ffmpeg-backed transformations.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain audio
 // @stability stable
 //
 // Byte payloads use a REST exception:

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	platform "github.com/vrooli/platform-go"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 func TestManagedUpdateNativeResourcePayload(t *testing.T) {
@@ -122,7 +123,7 @@ func TestManagedUpdateCurrentHostProductionWrapperProbe(t *testing.T) {
 			reservation.Close()
 			r := ManagedUpdateRuntime{Root: projectRoot(t), Home: home, StateHome: os.Getenv("XDG_STATE_HOME"), StateDir: paths.StateDir, Launcher: launcher, LauncherSHA256: launcherDigest, Port: port, Limits: platform.ServiceLimits{MemoryMaxBytes: 512 << 20, TasksMax: 128, CPUWeight: 100}}
 			instance := u.ID + "-candidate"
-			i := ManagedUpdateLaunchIntent{InstanceID: instance, ContractDigest: u.Target.Digest, OwnershipTokenHash: managedServiceTokenHash("isolated-native-token"), Runtime: r}
+			i := ManagedUpdateLaunchIntent{InstanceID: instance, ContractDigest: u.Target.Digest, OwnershipTokenHash: resourceenv.ManagedServiceTokenHash("isolated-native-token"), Runtime: r}
 			i.NativeIntent, err = platform.NewServiceIntent("resource-update", instance, managedUpdateWrapperSpec(u, i))
 			if err != nil {
 				t.Fatal(err)

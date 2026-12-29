@@ -2,6 +2,10 @@
   "$schema": "../../../../.vrooli/schemas/safeguard.schema.json",
   "name": "graphical_session",
   "description": "Report and, only with explicit opt-in, configure a persistent graphical login session for desktop validation",
+  "plain": {
+    "name": "A desktop is always ready",
+    "line": "Reports whether apps can use a screen, and sets it up if asked."
+  },
   "handler": "graphical_session",
   "risk": "high",
   "privilege": "elevated",

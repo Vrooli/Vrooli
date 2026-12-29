@@ -23,7 +23,11 @@ import (
 // documentation. Describing how privilege works is not instructing the
 // operator, and a text scan cannot tell the two apart.
 var operatorRemediationFiles = []string{
-	"../../scenarios/vrooli-onboarding/api/apply.go",
+	"../../scenarios/vrooli-onboarding/api/internal/engine/executor.go",
+	"../../scenarios/vrooli-onboarding/api/internal/engine/run.go",
+	"../../scenarios/vrooli-onboarding/api/internal/engine/runner.go",
+	"../../scenarios/vrooli-onboarding/api/internal/checkup/checkup.go",
+	"../../scenarios/vrooli-onboarding/api/internal/checkup/verdict.go",
 	"../privilegebroker/install.go",
 	"../volumeremediation/service.go",
 	"../volumeremediation/elevated.go",

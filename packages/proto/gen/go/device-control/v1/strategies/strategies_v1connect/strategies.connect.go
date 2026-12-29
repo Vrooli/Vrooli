@@ -39,6 +39,21 @@ const (
 	// StrategyServiceVerifyStrategyProcedure is the fully-qualified name of the StrategyService's
 	// VerifyStrategy RPC.
 	StrategyServiceVerifyStrategyProcedure = "/vrooli.device_control.v1.strategies.StrategyService/VerifyStrategy"
+	// StrategyServiceListOperationsProcedure is the fully-qualified name of the StrategyService's
+	// ListOperations RPC.
+	StrategyServiceListOperationsProcedure = "/vrooli.device_control.v1.strategies.StrategyService/ListOperations"
+	// StrategyServiceListObservationsProcedure is the fully-qualified name of the StrategyService's
+	// ListObservations RPC.
+	StrategyServiceListObservationsProcedure = "/vrooli.device_control.v1.strategies.StrategyService/ListObservations"
+	// StrategyServiceListComponentsProcedure is the fully-qualified name of the StrategyService's
+	// ListComponents RPC.
+	StrategyServiceListComponentsProcedure = "/vrooli.device_control.v1.strategies.StrategyService/ListComponents"
+	// StrategyServiceListActionsProcedure is the fully-qualified name of the StrategyService's
+	// ListActions RPC.
+	StrategyServiceListActionsProcedure = "/vrooli.device_control.v1.strategies.StrategyService/ListActions"
+	// StrategyServiceRunComponentActionProcedure is the fully-qualified name of the StrategyService's
+	// RunComponentAction RPC.
+	StrategyServiceRunComponentActionProcedure = "/vrooli.device_control.v1.strategies.StrategyService/RunComponentAction"
 )
 
 // StrategyServiceClient is a client for the vrooli.device_control.v1.strategies.StrategyService
@@ -46,6 +61,23 @@ const (
 type StrategyServiceClient interface {
 	ListStrategies(context.Context, *connect.Request[strategies.ListStrategiesRequest]) (*connect.Response[strategies.ListStrategiesResponse], error)
 	VerifyStrategy(context.Context, *connect.Request[strategies.VerifyStrategyRequest]) (*connect.Response[strategies.ConformanceReport], error)
+	// The declared native step-kind catalog: every step a flow may use, with its
+	// gating capability, route, risk class and agent eligibility. Read-only.
+	ListOperations(context.Context, *connect.Request[strategies.ListOperationsRequest]) (*connect.Response[strategies.ListOperationsResponse], error)
+	// The declared observation catalog: every way an agent may read a target, with
+	// its gating capability, acquisition shape, live channel and requirement.
+	ListObservations(context.Context, *connect.Request[strategies.ListObservationsRequest]) (*connect.Response[strategies.ListObservationsResponse], error)
+	// The declared host-component readiness for this machine: every component
+	// with its platform artifact, installability, health, consumers and guided
+	// actions. Read-only and never installs or mutates a host tool.
+	ListComponents(context.Context, *connect.Request[strategies.ListComponentsRequest]) (*connect.Response[strategies.ListComponentsResponse], error)
+	// The shared onboarding and component action catalog, with owner, inputs,
+	// instructions and verification probes. Read-only.
+	ListActions(context.Context, *connect.Request[strategies.ListActionsRequest]) (*connect.Response[strategies.ListActionsResponse], error)
+	// Execute one declared component lifecycle action (verify, install, update or
+	// repair). Unpinned or host-package artifacts return a guided outcome rather
+	// than downloading unverified bytes.
+	RunComponentAction(context.Context, *connect.Request[strategies.RunComponentActionRequest]) (*connect.Response[strategies.RunComponentActionResponse], error)
 }
 
 // NewStrategyServiceClient constructs a client for the
@@ -72,13 +104,48 @@ func NewStrategyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(strategyServiceMethods.ByName("VerifyStrategy")),
 			connect.WithClientOptions(opts...),
 		),
+		listOperations: connect.NewClient[strategies.ListOperationsRequest, strategies.ListOperationsResponse](
+			httpClient,
+			baseURL+StrategyServiceListOperationsProcedure,
+			connect.WithSchema(strategyServiceMethods.ByName("ListOperations")),
+			connect.WithClientOptions(opts...),
+		),
+		listObservations: connect.NewClient[strategies.ListObservationsRequest, strategies.ListObservationsResponse](
+			httpClient,
+			baseURL+StrategyServiceListObservationsProcedure,
+			connect.WithSchema(strategyServiceMethods.ByName("ListObservations")),
+			connect.WithClientOptions(opts...),
+		),
+		listComponents: connect.NewClient[strategies.ListComponentsRequest, strategies.ListComponentsResponse](
+			httpClient,
+			baseURL+StrategyServiceListComponentsProcedure,
+			connect.WithSchema(strategyServiceMethods.ByName("ListComponents")),
+			connect.WithClientOptions(opts...),
+		),
+		listActions: connect.NewClient[strategies.ListActionsRequest, strategies.ListActionsResponse](
+			httpClient,
+			baseURL+StrategyServiceListActionsProcedure,
+			connect.WithSchema(strategyServiceMethods.ByName("ListActions")),
+			connect.WithClientOptions(opts...),
+		),
+		runComponentAction: connect.NewClient[strategies.RunComponentActionRequest, strategies.RunComponentActionResponse](
+			httpClient,
+			baseURL+StrategyServiceRunComponentActionProcedure,
+			connect.WithSchema(strategyServiceMethods.ByName("RunComponentAction")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // strategyServiceClient implements StrategyServiceClient.
 type strategyServiceClient struct {
-	listStrategies *connect.Client[strategies.ListStrategiesRequest, strategies.ListStrategiesResponse]
-	verifyStrategy *connect.Client[strategies.VerifyStrategyRequest, strategies.ConformanceReport]
+	listStrategies     *connect.Client[strategies.ListStrategiesRequest, strategies.ListStrategiesResponse]
+	verifyStrategy     *connect.Client[strategies.VerifyStrategyRequest, strategies.ConformanceReport]
+	listOperations     *connect.Client[strategies.ListOperationsRequest, strategies.ListOperationsResponse]
+	listObservations   *connect.Client[strategies.ListObservationsRequest, strategies.ListObservationsResponse]
+	listComponents     *connect.Client[strategies.ListComponentsRequest, strategies.ListComponentsResponse]
+	listActions        *connect.Client[strategies.ListActionsRequest, strategies.ListActionsResponse]
+	runComponentAction *connect.Client[strategies.RunComponentActionRequest, strategies.RunComponentActionResponse]
 }
 
 // ListStrategies calls vrooli.device_control.v1.strategies.StrategyService.ListStrategies.
@@ -91,11 +158,53 @@ func (c *strategyServiceClient) VerifyStrategy(ctx context.Context, req *connect
 	return c.verifyStrategy.CallUnary(ctx, req)
 }
 
+// ListOperations calls vrooli.device_control.v1.strategies.StrategyService.ListOperations.
+func (c *strategyServiceClient) ListOperations(ctx context.Context, req *connect.Request[strategies.ListOperationsRequest]) (*connect.Response[strategies.ListOperationsResponse], error) {
+	return c.listOperations.CallUnary(ctx, req)
+}
+
+// ListObservations calls vrooli.device_control.v1.strategies.StrategyService.ListObservations.
+func (c *strategyServiceClient) ListObservations(ctx context.Context, req *connect.Request[strategies.ListObservationsRequest]) (*connect.Response[strategies.ListObservationsResponse], error) {
+	return c.listObservations.CallUnary(ctx, req)
+}
+
+// ListComponents calls vrooli.device_control.v1.strategies.StrategyService.ListComponents.
+func (c *strategyServiceClient) ListComponents(ctx context.Context, req *connect.Request[strategies.ListComponentsRequest]) (*connect.Response[strategies.ListComponentsResponse], error) {
+	return c.listComponents.CallUnary(ctx, req)
+}
+
+// ListActions calls vrooli.device_control.v1.strategies.StrategyService.ListActions.
+func (c *strategyServiceClient) ListActions(ctx context.Context, req *connect.Request[strategies.ListActionsRequest]) (*connect.Response[strategies.ListActionsResponse], error) {
+	return c.listActions.CallUnary(ctx, req)
+}
+
+// RunComponentAction calls vrooli.device_control.v1.strategies.StrategyService.RunComponentAction.
+func (c *strategyServiceClient) RunComponentAction(ctx context.Context, req *connect.Request[strategies.RunComponentActionRequest]) (*connect.Response[strategies.RunComponentActionResponse], error) {
+	return c.runComponentAction.CallUnary(ctx, req)
+}
+
 // StrategyServiceHandler is an implementation of the
 // vrooli.device_control.v1.strategies.StrategyService service.
 type StrategyServiceHandler interface {
 	ListStrategies(context.Context, *connect.Request[strategies.ListStrategiesRequest]) (*connect.Response[strategies.ListStrategiesResponse], error)
 	VerifyStrategy(context.Context, *connect.Request[strategies.VerifyStrategyRequest]) (*connect.Response[strategies.ConformanceReport], error)
+	// The declared native step-kind catalog: every step a flow may use, with its
+	// gating capability, route, risk class and agent eligibility. Read-only.
+	ListOperations(context.Context, *connect.Request[strategies.ListOperationsRequest]) (*connect.Response[strategies.ListOperationsResponse], error)
+	// The declared observation catalog: every way an agent may read a target, with
+	// its gating capability, acquisition shape, live channel and requirement.
+	ListObservations(context.Context, *connect.Request[strategies.ListObservationsRequest]) (*connect.Response[strategies.ListObservationsResponse], error)
+	// The declared host-component readiness for this machine: every component
+	// with its platform artifact, installability, health, consumers and guided
+	// actions. Read-only and never installs or mutates a host tool.
+	ListComponents(context.Context, *connect.Request[strategies.ListComponentsRequest]) (*connect.Response[strategies.ListComponentsResponse], error)
+	// The shared onboarding and component action catalog, with owner, inputs,
+	// instructions and verification probes. Read-only.
+	ListActions(context.Context, *connect.Request[strategies.ListActionsRequest]) (*connect.Response[strategies.ListActionsResponse], error)
+	// Execute one declared component lifecycle action (verify, install, update or
+	// repair). Unpinned or host-package artifacts return a guided outcome rather
+	// than downloading unverified bytes.
+	RunComponentAction(context.Context, *connect.Request[strategies.RunComponentActionRequest]) (*connect.Response[strategies.RunComponentActionResponse], error)
 }
 
 // NewStrategyServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -117,12 +226,52 @@ func NewStrategyServiceHandler(svc StrategyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(strategyServiceMethods.ByName("VerifyStrategy")),
 		connect.WithHandlerOptions(opts...),
 	)
+	strategyServiceListOperationsHandler := connect.NewUnaryHandler(
+		StrategyServiceListOperationsProcedure,
+		svc.ListOperations,
+		connect.WithSchema(strategyServiceMethods.ByName("ListOperations")),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategyServiceListObservationsHandler := connect.NewUnaryHandler(
+		StrategyServiceListObservationsProcedure,
+		svc.ListObservations,
+		connect.WithSchema(strategyServiceMethods.ByName("ListObservations")),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategyServiceListComponentsHandler := connect.NewUnaryHandler(
+		StrategyServiceListComponentsProcedure,
+		svc.ListComponents,
+		connect.WithSchema(strategyServiceMethods.ByName("ListComponents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategyServiceListActionsHandler := connect.NewUnaryHandler(
+		StrategyServiceListActionsProcedure,
+		svc.ListActions,
+		connect.WithSchema(strategyServiceMethods.ByName("ListActions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategyServiceRunComponentActionHandler := connect.NewUnaryHandler(
+		StrategyServiceRunComponentActionProcedure,
+		svc.RunComponentAction,
+		connect.WithSchema(strategyServiceMethods.ByName("RunComponentAction")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.device_control.v1.strategies.StrategyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case StrategyServiceListStrategiesProcedure:
 			strategyServiceListStrategiesHandler.ServeHTTP(w, r)
 		case StrategyServiceVerifyStrategyProcedure:
 			strategyServiceVerifyStrategyHandler.ServeHTTP(w, r)
+		case StrategyServiceListOperationsProcedure:
+			strategyServiceListOperationsHandler.ServeHTTP(w, r)
+		case StrategyServiceListObservationsProcedure:
+			strategyServiceListObservationsHandler.ServeHTTP(w, r)
+		case StrategyServiceListComponentsProcedure:
+			strategyServiceListComponentsHandler.ServeHTTP(w, r)
+		case StrategyServiceListActionsProcedure:
+			strategyServiceListActionsHandler.ServeHTTP(w, r)
+		case StrategyServiceRunComponentActionProcedure:
+			strategyServiceRunComponentActionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -138,4 +287,24 @@ func (UnimplementedStrategyServiceHandler) ListStrategies(context.Context, *conn
 
 func (UnimplementedStrategyServiceHandler) VerifyStrategy(context.Context, *connect.Request[strategies.VerifyStrategyRequest]) (*connect.Response[strategies.ConformanceReport], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.strategies.StrategyService.VerifyStrategy is not implemented"))
+}
+
+func (UnimplementedStrategyServiceHandler) ListOperations(context.Context, *connect.Request[strategies.ListOperationsRequest]) (*connect.Response[strategies.ListOperationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.strategies.StrategyService.ListOperations is not implemented"))
+}
+
+func (UnimplementedStrategyServiceHandler) ListObservations(context.Context, *connect.Request[strategies.ListObservationsRequest]) (*connect.Response[strategies.ListObservationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.strategies.StrategyService.ListObservations is not implemented"))
+}
+
+func (UnimplementedStrategyServiceHandler) ListComponents(context.Context, *connect.Request[strategies.ListComponentsRequest]) (*connect.Response[strategies.ListComponentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.strategies.StrategyService.ListComponents is not implemented"))
+}
+
+func (UnimplementedStrategyServiceHandler) ListActions(context.Context, *connect.Request[strategies.ListActionsRequest]) (*connect.Response[strategies.ListActionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.strategies.StrategyService.ListActions is not implemented"))
+}
+
+func (UnimplementedStrategyServiceHandler) RunComponentAction(context.Context, *connect.Request[strategies.RunComponentActionRequest]) (*connect.Response[strategies.RunComponentActionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.strategies.StrategyService.RunComponentAction is not implemented"))
 }

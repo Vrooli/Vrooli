@@ -145,7 +145,8 @@ message GetApplyRunResponse {
   repeated ApplyStep steps = 8;
   repeated shared.CompletionBlocker blockers = 9;
   repeated shared.CompletionBlocker degraded = 10;
-  string degraded_digest = 11;
+  reserved 11;
+  reserved "degraded_digest";
   int64 runner_pid = 12;
   google.protobuf.Timestamp heartbeat = 13;
 }

@@ -10,15 +10,10 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 // CORPUS DOMAIN — the speech-eval clip store.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain corpus
-// @stability stable
+// @stability experimental
 //
-// Holds operator-recorded audio clips with corrected ground-truth
-// transcripts for the offline STT eval harness. Metadata lives in the
-// `corpus` SQLite domain; the audio BYTES live in the blob store under the
-// git-ignored runtime data dir (never git, never the DB). Operator-facing
-// and local-only in v1 — not exposed cross-scenario.
+// Historical offline evaluation contract. CorpusService is not mounted
+// on the product API. Declaring this schema does not provide clip storage.
 // =============================================================================
 
 service CorpusService {

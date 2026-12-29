@@ -1,6 +1,7 @@
 package capacityhandlers
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -10,38 +11,112 @@ import (
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	"github.com/vrooli/vrooli/internal/cli/capacitycli"
 	"github.com/vrooli/vrooli/internal/cli/rootcli"
+	"github.com/vrooli/vrooli/internal/cliout"
+	"github.com/vrooli/vrooli/packages/capacity/schedule"
 )
 
-// deferHandler is `vrooli capacity defer`.
-func deferHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
-	return func(ctx C, args []string) error {
-		format, err := deps.OutputFormat(ctx)
-		if err != nil {
-			return err
-		}
-		req, err := capacitycli.ParseDeferRequest(args, time.Now())
-		if err != nil {
-			return err
-		}
-		if req.HomeDir, err = homeDir(deps, ctx); err != nil {
-			return err
-		}
-		out, err := service(deps, ctx).Defer(rootcli.ResolveOperationContext(deps, ctx), req)
-		if err != nil {
-			return err
-		}
-		return capacitycli.RenderDefer(deps.Stdout(ctx), format, out)
+// queueHandlers are the verbs of the host queue.
+func queueHandlers[C any](deps rootcli.HandlerDeps[C]) map[capacitycli.CommandID]rootcli.Handler[C] {
+	job := func(id capacitycli.CommandID, act func(context.Context, capacityapp.Service, string, capacitycli.JobRequest) (schedule.Job, error)) rootcli.Handler[C] {
+		return queueVerb(deps, func(ctx context.Context, call queueCall, args []string) error {
+			req, err := capacitycli.ParseJobRequest(id, args, time.Now())
+			if err != nil {
+				return err
+			}
+			changed, err := act(ctx, call.service, call.home, req)
+			if err != nil {
+				return err
+			}
+			return capacitycli.RenderQueueJob(call.stdout, call.format, capacityapp.QueueJobDetail{Job: changed})
+		})
+	}
+	submit := func(parse func([]string, time.Time) (capacityapp.DeferRequest, error)) rootcli.Handler[C] {
+		return queueVerb(deps, func(ctx context.Context, call queueCall, args []string) error {
+			req, err := parse(args, time.Now())
+			if err != nil {
+				return err
+			}
+			req.HomeDir = call.home
+			out, err := call.service.Defer(ctx, req)
+			if err != nil {
+				return err
+			}
+			return capacitycli.RenderDefer(call.stdout, call.format, out)
+		})
+	}
+	return map[capacitycli.CommandID]rootcli.Handler[C]{
+		capacitycli.CommandDefer:     submit(capacitycli.ParseDeferRequest),
+		capacitycli.CommandDeferKind: submit(capacitycli.ParseDeferKindRequest),
+		capacitycli.CommandKinds: queueVerb(deps, func(ctx context.Context, call queueCall, args []string) error {
+			if err := capacitycli.ParseNone(capacitycli.CommandKinds, args); err != nil {
+				return err
+			}
+			out, err := call.service.Kinds(ctx)
+			if err != nil {
+				return err
+			}
+			return capacitycli.RenderKinds(call.stdout, call.format, out)
+		}),
+		capacitycli.CommandQueue: queueVerb(deps, func(ctx context.Context, call queueCall, args []string) error {
+			if err := capacitycli.ParseNone(capacitycli.CommandQueue, args); err != nil {
+				return err
+			}
+			out, err := call.service.Queue(ctx, call.home)
+			if err != nil {
+				return err
+			}
+			return capacitycli.RenderQueue(call.stdout, call.format, out)
+		}),
+		capacitycli.CommandQueueRun: queueVerb(deps, func(ctx context.Context, call queueCall, args []string) error {
+			once, err := capacitycli.ParseQueueRun(args)
+			if err != nil {
+				return err
+			}
+			result, err := capacityapp.RunDeferredQueue(ctx, capacityapp.DeferredQueueOptions{HomeDir: call.home, Once: once})
+			if err != nil && !(errors.Is(err, ctx.Err()) && ctx.Err() != nil) {
+				return err
+			}
+			return capacitycli.RenderTick(call.stdout, call.format, result)
+		}),
+		capacitycli.CommandJobShow: queueVerb(deps, func(ctx context.Context, call queueCall, args []string) error {
+			req, err := capacitycli.ParseJobRequest(capacitycli.CommandJobShow, args, time.Now())
+			if err != nil {
+				return err
+			}
+			out, err := call.service.QueueShow(ctx, call.home, req.ID)
+			if err != nil {
+				return err
+			}
+			return capacitycli.RenderQueueJob(call.stdout, call.format, out)
+		}),
+		capacitycli.CommandJobCancel: job(capacitycli.CommandJobCancel, func(ctx context.Context, svc capacityapp.Service, home string, req capacitycli.JobRequest) (schedule.Job, error) {
+			return svc.QueueCancel(ctx, home, req.ID)
+		}),
+		capacitycli.CommandJobNow: job(capacitycli.CommandJobNow, func(ctx context.Context, svc capacityapp.Service, home string, req capacitycli.JobRequest) (schedule.Job, error) {
+			return svc.QueueReschedule(ctx, home, req.ID, schedule.StartNow, time.Time{})
+		}),
+		capacitycli.CommandJobReschedule: job(capacitycli.CommandJobReschedule, func(ctx context.Context, svc capacityapp.Service, home string, req capacitycli.JobRequest) (schedule.Job, error) {
+			return svc.QueueReschedule(ctx, home, req.ID, req.Start, req.After)
+		}),
+		capacitycli.CommandJobExtend: job(capacitycli.CommandJobExtend, func(ctx context.Context, svc capacityapp.Service, home string, req capacitycli.JobRequest) (schedule.Job, error) {
+			return svc.QueueExtend(ctx, home, req.ID, req.Limit)
+		}),
 	}
 }
 
-// queueHandler is `vrooli capacity queue [show|cancel <id> | reschedule <id> --after <time> | run [--once]]`.
-func queueHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
+// queueCall is what every verb of the queue starts from.
+type queueCall struct {
+	service capacityapp.Service
+	home    string
+	format  cliout.Format
+	stdout  io.Writer
+}
+
+func queueVerb[C any](deps rootcli.HandlerDeps[C], run func(context.Context, queueCall, []string) error) rootcli.Handler[C] {
 	return func(ctx C, args []string) error {
+		// The output format is resolved first, like every capacity verb, so a
+		// broken invocation fails the same way everywhere.
 		format, err := deps.OutputFormat(ctx)
-		if err != nil {
-			return err
-		}
-		req, err := capacitycli.ParseQueueRequest(args)
 		if err != nil {
 			return err
 		}
@@ -49,42 +124,7 @@ func queueHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
 		if err != nil {
 			return err
 		}
-		operation := rootcli.ResolveOperationContext(deps, ctx)
-		svc := service(deps, ctx)
-		stdout := deps.Stdout(ctx)
-		switch req.Action {
-		case "show":
-			out, err := svc.QueueShow(operation, home, req.ID)
-			if err != nil {
-				return err
-			}
-			return capacitycli.RenderQueueJob(stdout, format, out)
-		case "reschedule":
-			job, err := svc.QueueReschedule(operation, home, req.ID, req.After)
-			if err != nil {
-				return err
-			}
-			job.Command = nil
-			return capacitycli.RenderQueueJob(stdout, format, capacityapp.QueueJobDetail{Job: job})
-		case "cancel":
-			job, err := svc.QueueCancel(operation, home, req.ID)
-			if err != nil {
-				return err
-			}
-			return capacitycli.RenderQueueJob(stdout, format, capacityapp.QueueJobDetail{Job: job})
-		case "run":
-			result, err := capacityapp.RunDeferredQueue(operation, capacityapp.DeferredQueueOptions{HomeDir: home, Once: req.Once})
-			if err != nil && !(errors.Is(err, operation.Err()) && operation.Err() != nil) {
-				return err
-			}
-			return capacitycli.RenderTick(stdout, format, result)
-		default:
-			out, err := svc.Queue(operation, home)
-			if err != nil {
-				return err
-			}
-			return capacitycli.RenderQueue(stdout, format, out)
-		}
+		return run(rootcli.ResolveOperationContext(deps, ctx), queueCall{service: service(deps, ctx), home: home, format: format, stdout: deps.Stdout(ctx)}, args)
 	}
 }
 

@@ -94,14 +94,17 @@ func (s Scope) Verb() string {
 	return strings.TrimSpace(s.Scenario + " " + command)
 }
 
-// OmittedResolution records how an intentionally unbound RPC gets a
-// most-restrictive scenario scope.
+// OmittedResolution records the scope of an intentionally unbound RPC: the one
+// its manifest declares, or else the scenario's most restrictive one.
 type OmittedResolution struct {
 	Scenario string `json:"scenario"`
 	Service  string `json:"service"`
 	Method   string `json:"method"`
 	Scope    string `json:"scope"`
 	Reason   string `json:"reason"`
+	// Effect is empty when the manifest declares none. Such an RPC is not for
+	// other computers.
+	Effect Effect `json:"effect,omitempty"`
 }
 
 // RPCMethod identifies a method enumerated from a proto service descriptor.
@@ -214,6 +217,7 @@ type manifestOmission struct {
 	Service string `json:"service"`
 	Method  string `json:"method"`
 	Reason  string `json:"reason"`
+	Effect  string `json:"effect,omitempty"`
 }
 
 // Build reads and schema-validates the project CLI manifest and every scenario
@@ -543,10 +547,14 @@ func deriveManifest(catalog *Catalog, m manifest) {
 	}
 	for _, omitted := range m.Omitted {
 		catalog.OmittedCount++
-		catalog.MostRestrictiveDefaultCount++
+		effect := Effect(omitted.Effect)
+		if effect == "" {
+			effect = mostRestrictive
+			catalog.MostRestrictiveDefaultCount++
+		}
 		catalog.OmittedResolutions = append(catalog.OmittedResolutions, OmittedResolution{
 			Scenario: m.Name, Service: omitted.Service, Method: omitted.Method,
-			Scope: m.Name + ":" + string(mostRestrictive), Reason: omitted.Reason,
+			Scope: m.Name + ":" + string(effect), Reason: omitted.Reason, Effect: Effect(omitted.Effect),
 		})
 	}
 }

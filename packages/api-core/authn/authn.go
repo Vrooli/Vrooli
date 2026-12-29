@@ -241,7 +241,7 @@ func (c Config) Authenticate(ctx context.Context, req *http.Request) (identity.P
 	if req != nil && len(req.Header.Values("Authorization")) > 0 {
 		bearerProvider := false
 		for _, provider := range c.Providers {
-			if provider != nil && provider.Source() != identity.SourceCloudflareAccess {
+			if provider != nil && provider.Source() != identity.SourceCloudflareAccess && provider.Source() != identity.SourceOtherComputer {
 				bearerProvider = true
 			}
 		}
@@ -484,10 +484,12 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 	}
 }
 
+// configuredSources are where a person can sign in. Nobody signs in at another
+// computer.
 func configuredSources(providers []Provider) []identity.AuthSource {
 	result := make([]identity.AuthSource, 0, len(providers))
 	for _, provider := range providers {
-		if provider == nil || provider.Source() == identity.SourceUnknown {
+		if provider == nil || provider.Source() == identity.SourceUnknown || provider.Source() == identity.SourceOtherComputer {
 			continue
 		}
 		seen := false

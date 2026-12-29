@@ -214,8 +214,19 @@ type Node struct {
 	EnrollmentGeneration int64 `protobuf:"varint,31,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
 	// Monotonic Bridge owner-state revision used by UpdateNode compare-and-set.
 	OwnerRevision int64 `protobuf:"varint,32,opt,name=owner_revision,json=ownerRevision,proto3" json:"owner_revision,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// An older node this one may be the same computer as, going by the machine
+	// id each stated when it joined. A hint, never proof.
+	LooksLikeNodeId string `protobuf:"bytes,33,opt,name=looks_like_node_id,json=looksLikeNodeId,proto3" json:"looks_like_node_id,omitempty"`
+	// The limit that a person set at that computer itself, as it last said:
+	// "look-only" or "operate". Empty means none. It holds whatever the scopes
+	// allow, and only a person there lifts it. An overlay, never persisted.
+	OwnLimit string `protobuf:"bytes,34,opt,name=own_limit,json=ownLimit,proto3" json:"own_limit,omitempty"`
+	// SHA-256 of the current paired signing public key. GetNode supplies
+	// this for reviewed work. A replacement key needs fresh approval.
+	// Empty when unavailable, including on lists and before enrollment.
+	EnrollmentKeyDigest string `protobuf:"bytes,35,opt,name=enrollment_key_digest,json=enrollmentKeyDigest,proto3" json:"enrollment_key_digest,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Node) Reset() {
@@ -470,6 +481,27 @@ func (x *Node) GetOwnerRevision() int64 {
 		return x.OwnerRevision
 	}
 	return 0
+}
+
+func (x *Node) GetLooksLikeNodeId() string {
+	if x != nil {
+		return x.LooksLikeNodeId
+	}
+	return ""
+}
+
+func (x *Node) GetOwnLimit() string {
+	if x != nil {
+		return x.OwnLimit
+	}
+	return ""
+}
+
+func (x *Node) GetEnrollmentKeyDigest() string {
+	if x != nil {
+		return x.EnrollmentKeyDigest
+	}
+	return ""
 }
 
 // RegisterNodeRequest carries the durable identity of a node being registered.
@@ -1305,7 +1337,7 @@ var File_vrooli_bridge_v1_registry_registry_proto protoreflect.FileDescriptor
 
 const file_vrooli_bridge_v1_registry_registry_proto_rawDesc = "" +
 	"\n" +
-	"(vrooli-bridge/v1/registry/registry.proto\x12 vrooli.vrooli_bridge.v1.registry\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$vrooli-bridge/v1/shared/shared.proto\"\xb6\v\n" +
+	"(vrooli-bridge/v1/registry/registry.proto\x12 vrooli.vrooli_bridge.v1.registry\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$vrooli-bridge/v1/shared/shared.proto\"\xb4\f\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
@@ -1344,7 +1376,10 @@ const file_vrooli_bridge_v1_registry_registry_proto_rawDesc = "" +
 	"\x13configuration_unmet\x18\x1d \x03(\tR\x12configurationUnmet\x12'\n" +
 	"\x0fdeployment_tier\x18\x1e \x01(\tR\x0edeploymentTier\x123\n" +
 	"\x15enrollment_generation\x18\x1f \x01(\x03R\x14enrollmentGeneration\x12%\n" +
-	"\x0eowner_revision\x18  \x01(\x03R\rownerRevision\"\xd2\x02\n" +
+	"\x0eowner_revision\x18  \x01(\x03R\rownerRevision\x12+\n" +
+	"\x12looks_like_node_id\x18! \x01(\tR\x0flooksLikeNodeId\x12\x1b\n" +
+	"\town_limit\x18\" \x01(\tR\bownLimit\x122\n" +
+	"\x15enrollment_key_digest\x18# \x01(\tR\x13enrollmentKeyDigest\"\xd2\x02\n" +
 	"\x13RegisterNodeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
 	"\x02os\x18\x02 \x01(\tR\x02os\x12\x12\n" +

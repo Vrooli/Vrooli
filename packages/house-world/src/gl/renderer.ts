@@ -95,11 +95,18 @@ type ProgramName = keyof typeof PROGRAMS;
 export type Renderer = NonNullable<ReturnType<typeof createRenderer>>;
 
 /** Null when this computer cannot draw in three dimensions. */
-export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas) {
+export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, allowSoftware3D = false) {
   // `alpha` stays on although the picture is opaque: without it, Chromium's software renderer now and then
   // hands the page a black or empty rectangle. It also lets the sky behind show until the first picture.
-  const g = canvas.getContext('webgl2', { antialias: false, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }) as WebGL2RenderingContext | null;
+  const g = canvas.getContext('webgl2', {
+    antialias: false, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: false,
+    failIfMajorPerformanceCaveat: !allowSoftware3D,
+  }) as WebGL2RenderingContext | null;
   if (!g || g.isContextLost()) return null;
+  // Some browsers still return a software context. Fall back before compiling shaders or reading pixels.
+  const info = g.getExtension('WEBGL_debug_renderer_info');
+  const soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(info ? String(g.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '');
+  if (soft && !allowSoftware3D) return null;
   const halfFloat = g.getExtension('EXT_color_buffer_float') || g.getExtension('EXT_color_buffer_half_float');
   g.getExtension('OES_texture_float_linear');
   type Format = [number, number, number];
@@ -246,9 +253,6 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas) {
     g.enableVertexAttribArray(4);
     g.vertexAttribIPointer(4, 1, g.UNSIGNED_INT, 28, 24);
   };
-
-  const info = g.getExtension('WEBGL_debug_renderer_info');
-  const soft = /swiftshader|llvmpipe|software|basic render/i.test(info ? String(g.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '');
 
   const bind = (unit: number, t: WebGLTexture | null) => {
     g.activeTexture(g.TEXTURE0 + unit);

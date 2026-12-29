@@ -170,6 +170,8 @@ func managedServiceRuntimeEnvironment(ctx context.Context, controller *Controlle
 	if err != nil {
 		return nil, fmt.Errorf("resolve managed-service credentials: %w", err)
 	}
+	resolved := managedServiceEnvValues(env)
+	resourceenv.ApplyServicePassword(manifest, resolved["RESOURCE_DATA_DIR"], resolved["RESOURCE_CREDENTIAL_DIR"], &credentials)
 	for key, value := range credentials.Values {
 		env = valuehelpers.SetEnv(env, key, value)
 	}
@@ -199,10 +201,10 @@ func managedServiceRuntimeEnvironment(ctx context.Context, controller *Controlle
 			env = valuehelpers.SetEnv(env, resourcedeployment.ServicePortEnvironmentName(port.Name), fmt.Sprintf("%d", portValue))
 		}
 	}
-	for key, value := range manifest.ManagedService.Environment {
+	for key, value := range manifestpkg.ServiceEnvironment(manifest) {
 		env = valuehelpers.SetEnv(env, key, value)
 	}
-	env = renderManagedServiceEnvironment(env, manifest.ManagedService.Environment)
+	env = renderManagedServiceEnvironment(env, manifestpkg.ServiceEnvironment(manifest))
 	if strings.TrimSpace(manifest.ManagedService.EnvironmentFile) != "" {
 		fileEnv, err := readManagedServiceEnvironmentFile(manifest.ManagedService.EnvironmentFile, env)
 		if err != nil {
@@ -216,7 +218,55 @@ func managedServiceRuntimeEnvironment(ctx context.Context, controller *Controlle
 	if err != nil {
 		return nil, err
 	}
-	return env, nil
+	return managedServiceTempEnvironment(manifest, env)
+}
+
+// Resolve cache-backed scratch space after the final backend has overridden
+// artifact defaults. Kokoro serializes device-bound voice tensors in TMPDIR.
+// A CPU worker must never load a preceding CUDA worker's temporary copy.
+func managedServiceTempEnvironment(manifest ResourceManifest, env []string) ([]string, error) {
+	template := managedServiceTempTemplate(manifest)
+	if template == "" {
+		return env, nil
+	}
+	values := managedServiceEnvValues(env)
+	path := renderManagedServiceValue(template, values)
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.Contains(path, "${") ||
+		filepath.Dir(path) != values["RESOURCE_CACHE_DIR"] {
+		return nil, fmt.Errorf("invalid %s cache-backed TMPDIR %q", manifest.Name, path)
+	}
+	return valuehelpers.SetEnv(env, "TMPDIR", path), nil
+}
+
+func managedServiceTempTemplate(manifest ResourceManifest) string {
+	if manifest.ManagedService != nil {
+		if path := manifestpkg.ServiceEnvironment(manifest)["TMPDIR"]; strings.HasPrefix(path, "${RESOURCE_CACHE_DIR}/") {
+			return path
+		}
+	}
+	return ""
+}
+
+// Python silently falls back to the shared system temp directory when its
+// configured location is absent or unwritable. Check it before draining the
+// old worker and again at launch, never during status or environment reads.
+func prepareManagedServiceTemp(manifest ResourceManifest, env []string) error {
+	if managedServiceTempTemplate(manifest) == "" {
+		return nil
+	}
+	dir := managedServiceEnvValues(env)["TMPDIR"]
+	if err := config.EnsurePrivateDirectory(dir, config.PrivatePathPolicy{}); err != nil {
+		return fmt.Errorf("prepare %s private TMPDIR: %w", manifest.Name, err)
+	}
+	probe, err := os.CreateTemp(dir, ".writable-*")
+	if err != nil {
+		return fmt.Errorf("check %s private TMPDIR: %w", manifest.Name, err)
+	}
+	if err := probe.Close(); err != nil {
+		_ = os.Remove(probe.Name())
+		return err
+	}
+	return os.Remove(probe.Name())
 }
 
 func (d managedServiceDriver) startPrivateAt(ctx context.Context, controller *Controller, manifest ResourceManifest, supervisor *ManagedServiceSupervisor, path string) error {
@@ -240,8 +290,14 @@ func (d managedServiceDriver) startPrivateAtWithConnectorLock(ctx context.Contex
 	if err != nil {
 		return err
 	}
+	if err := ensureGeneratedBootstrapPassword(controller, manifest); err != nil {
+		return err
+	}
 	env, err := managedServiceRuntimeEnvironment(ctx, controller, manifest, path, artifact)
 	if err != nil {
+		return err
+	}
+	if err := prepareManagedServiceTemp(manifest, env); err != nil {
 		return err
 	}
 	if err := ensureManagedServiceRunAsUser(ctx, manifest, env, path); err != nil {

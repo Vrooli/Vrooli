@@ -7,14 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/logx"
@@ -1033,7 +1031,7 @@ func (r *Runner) ensureResourceConfig(ctx context.Context, scenarioSlug, resourc
 	// deployment plan. Running source-oriented resource `ensure` here can pull
 	// development-only host requirements (for example protoc-gen-es) onto a
 	// minimal VPS and block an otherwise valid release start.
-	if os.Getenv(buildinfo.ArtifactModeEnvVar) == "1" {
+	if releaseInstallation() {
 		return nil
 	}
 	deps := r.runtimeDeps()

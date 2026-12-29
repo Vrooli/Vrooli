@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
@@ -421,10 +420,9 @@ func buildDSN(path string) string {
 }
 
 func buildReadOnlyDSN(path string) string {
-	if _, err := os.Stat(path + "-wal"); err != nil {
-		return "file:" + url.PathEscape(path) + "?mode=ro&immutable=1&_pragma=foreign_keys(ON)&_pragma=query_only(ON)&_pragma=busy_timeout(10000)&_pragma=temp_store(MEMORY)"
-	}
-	return "file:" + url.PathEscape(path) + "?mode=ro&nolock=1&_pragma=foreign_keys(ON)&_pragma=query_only(ON)&_pragma=busy_timeout(10000)&_pragma=temp_store(MEMORY)"
+	// Readers share SQLite's WAL index with active owners. A WAL can appear
+	// after open, so a missing sidecar cannot establish an immutable snapshot.
+	return "file:" + url.PathEscape(path) + "?mode=ro&_pragma=foreign_keys(ON)&_pragma=query_only(ON)&_pragma=busy_timeout(10000)&_pragma=temp_store(MEMORY)"
 }
 
 func newID(prefix string) string {

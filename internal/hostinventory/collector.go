@@ -54,6 +54,8 @@ type Collector struct {
 	GOOS     string
 	GOARCH   string
 	CPUCount func() int
+	// NativeMemory supplies physical memory counters for Windows fixtures.
+	NativeMemory func() (HostMemory, error)
 	// NativeDevices injects the shared Windows/macOS identity adapter for fixtures.
 	NativeDevices func(context.Context, CommandRunner) NativeDeviceObservation
 	// DeviceRoots overrides the filesystem locations device-tree enumeration
@@ -273,6 +275,10 @@ func (c Collector) withDefaults() Collector {
 	if c.CPUCount == nil {
 		c.CPUCount = runtime.NumCPU
 	}
+	// A simulated target must never inherit the build host's memory.
+	if c.NativeMemory == nil && c.GOOS == runtime.GOOS {
+		c.NativeMemory = HostMemoryFacts
+	}
 	return c
 }
 
@@ -355,27 +361,31 @@ func (c Collector) collectMemory(snap *Snapshot, observedAt time.Time) {
 			Command:    "sysctl -n hw.memsize",
 		}
 	case hostreqspec.PlatformWindows:
-		out, err := c.Commands.Run(context.Background(), "wmic", "ComputerSystem", "get", "TotalPhysicalMemory", "/Value")
-		if err != nil {
-			snap.Warnings = append(snap.Warnings, fmt.Sprintf("wmic TotalPhysicalMemory: %v", err))
+		if c.NativeMemory == nil {
+			snap.ProbeStatuses["memory"] = collectorUnsupported
+			return
+		}
+		facts, err := c.NativeMemory()
+		if err != nil || !facts.Trustworthy {
+			warning := "Windows physical memory counters are unavailable"
+			if err != nil {
+				warning += ": " + err.Error()
+			}
+			snap.Warnings = append(snap.Warnings, warning)
 			snap.ProbeStatuses["memory"] = scenarioruntime.StatusFailed
 			return
 		}
-		total, err := ParseWindowsTotalPhysicalMemory(string(out))
-		if err != nil {
-			snap.Warnings = append(snap.Warnings, err.Error())
-			snap.ProbeStatuses["memory"] = scenarioruntime.StatusFailed
-			return
-		}
-		snap.Memory.TotalBytes = total
+		snap.Memory.TotalBytes = facts.TotalBytes
+		snap.Memory.AvailableBytes = facts.AvailableBytes
 		snap.ProbeStatuses["memory"] = "ok"
-		snap.FieldProvenance["memory.total_bytes"] = Provenance{
-			SourceKind: SourceKindCommand,
-			Source:     "windows wmic",
+		source := Provenance{
+			SourceKind: SourceKindRuntime,
+			Source:     "GlobalMemoryStatusEx",
 			ObservedAt: observedAt,
-			Confidence: "medium",
-			Command:    "wmic ComputerSystem get TotalPhysicalMemory /Value",
+			Confidence: "high",
 		}
+		snap.FieldProvenance["memory.total_bytes"] = source
+		snap.FieldProvenance["memory.available_bytes"] = source
 	default:
 		snap.ProbeStatuses["memory"] = collectorUnsupported
 	}

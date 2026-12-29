@@ -2137,11 +2137,21 @@ type S2DCandidateArtifactBinding struct {
 	Target               string                    `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
 	Platform             string                    `protobuf:"bytes,4,opt,name=platform,proto3" json:"platform,omitempty"`
 	Qualification        *S2DQualificationIdentity `protobuf:"bytes,5,opt,name=qualification,proto3" json:"qualification,omitempty"`
-	// Immutable S2C release whose verified source bundle is used for LPBS
-	// journey qualification. This is distinct from the S2D artifact manifest.
+	// The verified source bundle is distinct from the S2D artifact manifest.
 	SourceReleaseDigest string `protobuf:"bytes,6,opt,name=source_release_digest,json=sourceReleaseDigest,proto3" json:"source_release_digest,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Preserve the release coordinate supplied by custody. A Linux staging
+	// machine does not establish the platform or format of a customer download.
+	Architecture       string   `protobuf:"bytes,7,opt,name=architecture,proto3" json:"architecture,omitempty"`
+	Format             string   `protobuf:"bytes,8,opt,name=format,proto3" json:"format,omitempty"`
+	InstallationScopes []string `protobuf:"bytes,9,rep,name=installation_scopes,json=installationScopes,proto3" json:"installation_scopes,omitempty"`
+	SizeBytes          int64    `protobuf:"varint,10,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	SignerRef          string   `protobuf:"bytes,11,opt,name=signer_ref,json=signerRef,proto3" json:"signer_ref,omitempty"`
+	SignatureDigest    string   `protobuf:"bytes,12,opt,name=signature_digest,json=signatureDigest,proto3" json:"signature_digest,omitempty"`
+	// Installed content and embedded signature receipts on Windows.
+	PayloadDigest   string `protobuf:"bytes,13,opt,name=payload_digest,json=payloadDigest,proto3" json:"payload_digest,omitempty"`
+	InventoryDigest string `protobuf:"bytes,14,opt,name=inventory_digest,json=inventoryDigest,proto3" json:"inventory_digest,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *S2DCandidateArtifactBinding) Reset() {
@@ -2212,6 +2222,62 @@ func (x *S2DCandidateArtifactBinding) GetQualification() *S2DQualificationIdenti
 func (x *S2DCandidateArtifactBinding) GetSourceReleaseDigest() string {
 	if x != nil {
 		return x.SourceReleaseDigest
+	}
+	return ""
+}
+
+func (x *S2DCandidateArtifactBinding) GetArchitecture() string {
+	if x != nil {
+		return x.Architecture
+	}
+	return ""
+}
+
+func (x *S2DCandidateArtifactBinding) GetFormat() string {
+	if x != nil {
+		return x.Format
+	}
+	return ""
+}
+
+func (x *S2DCandidateArtifactBinding) GetInstallationScopes() []string {
+	if x != nil {
+		return x.InstallationScopes
+	}
+	return nil
+}
+
+func (x *S2DCandidateArtifactBinding) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *S2DCandidateArtifactBinding) GetSignerRef() string {
+	if x != nil {
+		return x.SignerRef
+	}
+	return ""
+}
+
+func (x *S2DCandidateArtifactBinding) GetSignatureDigest() string {
+	if x != nil {
+		return x.SignatureDigest
+	}
+	return ""
+}
+
+func (x *S2DCandidateArtifactBinding) GetPayloadDigest() string {
+	if x != nil {
+		return x.PayloadDigest
+	}
+	return ""
+}
+
+func (x *S2DCandidateArtifactBinding) GetInventoryDigest() string {
+	if x != nil {
+		return x.InventoryDigest
 	}
 	return ""
 }
@@ -5223,14 +5289,25 @@ const file_test_genie_v1_validation_validation_proto_rawDesc = "" +
 	"\fcandidate_id\x18\b \x01(\tR\vcandidateId\x126\n" +
 	"\x17destination_revision_id\x18\t \x01(\tR\x15destinationRevisionId\x12/\n" +
 	"\x13authorization_epoch\x18\n" +
-	" \x01(\x04R\x12authorizationEpoch\"\xb9\x02\n" +
+	" \x01(\x04R\x12authorizationEpoch\"\xe1\x04\n" +
 	"\x1bS2DCandidateArtifactBinding\x12\x1b\n" +
 	"\tobject_id\x18\x01 \x01(\tR\bobjectId\x124\n" +
 	"\x16target_artifact_digest\x18\x02 \x01(\tR\x14targetArtifactDigest\x12\x16\n" +
 	"\x06target\x18\x03 \x01(\tR\x06target\x12\x1a\n" +
 	"\bplatform\x18\x04 \x01(\tR\bplatform\x12_\n" +
 	"\rqualification\x18\x05 \x01(\v29.vrooli.test_genie.v1.validation.S2DQualificationIdentityR\rqualification\x122\n" +
-	"\x15source_release_digest\x18\x06 \x01(\tR\x13sourceReleaseDigest\"\x86\x02\n" +
+	"\x15source_release_digest\x18\x06 \x01(\tR\x13sourceReleaseDigest\x12\"\n" +
+	"\farchitecture\x18\a \x01(\tR\farchitecture\x12\x16\n" +
+	"\x06format\x18\b \x01(\tR\x06format\x12/\n" +
+	"\x13installation_scopes\x18\t \x03(\tR\x12installationScopes\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\n" +
+	" \x01(\x03R\tsizeBytes\x12\x1d\n" +
+	"\n" +
+	"signer_ref\x18\v \x01(\tR\tsignerRef\x12)\n" +
+	"\x10signature_digest\x18\f \x01(\tR\x0fsignatureDigest\x12%\n" +
+	"\x0epayload_digest\x18\r \x01(\tR\rpayloadDigest\x12)\n" +
+	"\x10inventory_digest\x18\x0e \x01(\tR\x0finventoryDigest\"\x86\x02\n" +
 	"\x17CloudTargetVerification\x12#\n" +
 	"\rdeployment_id\x18\x01 \x01(\tR\fdeploymentId\x12\x1d\n" +
 	"\n" +

@@ -185,6 +185,9 @@ message Job {
   string priority = 17;
   // The operator's rating of this job's output; unset until rated.
   JobRating rating = 18;
+  // True when the scheduler can safely pause or defer this job now. Absent
+  // on older servers. Schedule rechecks under the same lock as admission.
+  optional bool can_pause = 19;
 }
 
 // JobRating is the operator's judgement of one job's output.
@@ -282,6 +285,10 @@ message ListJobsRequest {
   // Opaque cursor returned by the preceding page. Empty starts at the newest
   // job. The server orders by creation time and id for stable pagination.
   string cursor = 2;
+  // Activity places every unfinished job before the newest finished jobs.
+  // Limit and cursor apply only to the finished portion, ordered by completion
+  // time then id. Only the first page includes unfinished work.
+  bool activity = 3;
 }
 
 message ListJobsResponse {

@@ -35,6 +35,7 @@ import (
 	testpackage "github.com/vrooli/vrooli/internal/packagegov/packagegovtest"
 	"github.com/vrooli/vrooli/internal/ports"
 	"github.com/vrooli/vrooli/internal/process"
+	"github.com/vrooli/vrooli/internal/projectstate"
 	"github.com/vrooli/vrooli/internal/resources"
 	resourcecontrol "github.com/vrooli/vrooli/internal/resources/control"
 	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
@@ -3189,6 +3190,34 @@ func TestNewRunnerUsesEnvironmentOverrideForScenarioPreflight(t *testing.T) {
 	if runner.Environment != "production" {
 		t.Fatalf("Environment = %q, want production", runner.Environment)
 	}
+}
+
+func TestNewRunnerUsesLastCompletedSetupEnvironment(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	t.Setenv(lifecycleEnvironmentEnv, "")
+	check := func(root, want string) {
+		t.Helper()
+		runner, err := NewRunner(root, home, io.Discard, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if runner.Environment != want {
+			t.Fatalf("environment = %q, want %q", runner.Environment, want)
+		}
+	}
+	check(root, "development")
+	if err := projectstate.MarkBootstrapComplete(home, root, "production"); err != nil {
+		t.Fatal(err)
+	}
+	check(root, "production")
+	check(t.TempDir(), "development")
+	t.Setenv(lifecycleEnvironmentEnv, "development")
+	check(root, "development")
+	t.Setenv(lifecycleEnvironmentEnv, "")
+	if err := projectstate.MarkBootstrapComplete(home, root, "minimal"); err != nil {
+		t.Fatal(err)
+	}
+	check(root, "minimal")
 }
 
 func TestLifecycleStepEnvAugmentsUserToolPath(t *testing.T) {

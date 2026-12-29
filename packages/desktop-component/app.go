@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/folders"
 	repocontract "github.com/vrooli/repo-contract-go"
 )
 
@@ -25,14 +26,15 @@ const VrooliPublisher = "Vrooli"
 // packaged app. It repeats the signed facts, so a tree says what it is without
 // its entry, and it holds the fingerprint of every other file.
 type AppMarker struct {
-	SchemaVersion int    `json:"schema_version"`
-	ID            string `json:"id"`
-	Version       string `json:"version"`
-	Publisher     string `json:"publisher"`
-	ReleasedAt    string `json:"released_at"`
-	OS            string `json:"os"`
-	Arch          string `json:"arch"`
-	ContentSHA256 string `json:"content_sha256"`
+	SchemaVersion int           `json:"schema_version"`
+	ID            string        `json:"id"`
+	Version       string        `json:"version"`
+	Publisher     string        `json:"publisher"`
+	ReleasedAt    string        `json:"released_at"`
+	OS            string        `json:"os"`
+	Arch          string        `json:"arch"`
+	ContentSHA256 string        `json:"content_sha256"`
+	Desktop       DesktopLaunch `json:"desktop,omitzero"`
 }
 
 // Released returns the app's release time.
@@ -51,6 +53,28 @@ func (e Entry) Release() string {
 }
 
 func (e Entry) validateApp() error {
+	if e.Startup != nil && !e.HasDesktopProof() {
+		return fmt.Errorf("invalid isolated startup evidence")
+	}
+	if (e.ExpandedBytes == 0) != (e.Entries == 0) || e.ExpandedBytes < 0 || e.ExpandedBytes > MaxPackageBytes || e.Entries < 0 || e.Entries > MaxPackageEntries {
+		return fmt.Errorf("invalid package footprint")
+	}
+	if int64(len(e.EmptyDirectories)) > e.Entries {
+		return fmt.Errorf("invalid package directory count")
+	}
+	for i, name := range e.EmptyDirectories {
+		if folders.CheckPath(e.OS, name) != nil || i > 0 && e.EmptyDirectories[i-1] >= name {
+			return fmt.Errorf("invalid package directory list")
+		}
+	}
+	if e.Desktop != nil {
+		if e.ExpandedBytes == 0 {
+			return fmt.Errorf("a desktop app needs a measured footprint")
+		}
+		if err := e.Desktop.Validate(e.OS); err != nil {
+			return err
+		}
+	}
 	if !repocontract.IsScenarioSlug(e.ID) || e.Owner != e.ID || e.Slice != "" || len(e.Provides) != 0 {
 		return fmt.Errorf("invalid app identity")
 	}
@@ -86,12 +110,21 @@ func (e Entry) validateApp() error {
 
 // Marker returns the marker that belongs in the app's tree.
 func (e Entry) Marker(contentSHA256 string) AppMarker {
-	return AppMarker{SchemaVersion: 1, ID: e.ID, Version: e.Version, Publisher: e.Publisher, ReleasedAt: e.ReleasedAt, OS: e.OS, Arch: e.Arch, ContentSHA256: contentSHA256}
+	m := AppMarker{SchemaVersion: 1, ID: e.ID, Version: e.Version, Publisher: e.Publisher, ReleasedAt: e.ReleasedAt, OS: e.OS, Arch: e.Arch, ContentSHA256: contentSHA256}
+	if e.Desktop != nil {
+		m.Desktop = *e.Desktop
+	}
+	return m
 }
 
 // VerifyAppTree checks that an unpacked tree is the app its entry describes.
 // The tree's fingerprint has been checked by Unpack.
 func (e Entry) VerifyAppTree(tree string) error {
+	if e.Desktop != nil || len(e.EmptyDirectories) > 0 {
+		if err := e.verifyDirectories(tree); err != nil {
+			return err
+		}
+	}
 	raw, err := readSmallFile(filepath.Join(tree, filepath.FromSlash(appManifestFile)))
 	if err != nil {
 		return fmt.Errorf("read packaged app manifest: %w", err)
@@ -109,6 +142,9 @@ func (e Entry) VerifyAppTree(tree string) error {
 	}
 	if !digest.MatchString(marker.ContentSHA256) || marker != e.Marker(marker.ContentSHA256) {
 		return fmt.Errorf("app package marker differs from the signed entry")
+	}
+	if e.Desktop != nil {
+		return e.Desktop.checkFiles(tree, e.OS)
 	}
 	return nil
 }

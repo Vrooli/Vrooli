@@ -23,13 +23,16 @@ const (
 )
 
 type Workspace struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	OwnerSubject  string                 `protobuf:"bytes,3,opt,name=owner_subject,json=ownerSubject,proto3" json:"owner_subject,omitempty"`
-	Revision      int64                  `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name         string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	OwnerSubject string                 `protobuf:"bytes,3,opt,name=owner_subject,json=ownerSubject,proto3" json:"owner_subject,omitempty"`
+	Revision     int64                  `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
+	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// On list, whether this workspace has a saved profile or setup draft.
+	// An older service may leave this unknown. Reading it never starts setup.
+	HasProfile    *bool `protobuf:"varint,7,opt,name=has_profile,json=hasProfile,proto3,oneof" json:"has_profile,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -104,6 +107,13 @@ func (x *Workspace) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *Workspace) GetHasProfile() bool {
+	if x != nil && x.HasProfile != nil {
+		return *x.HasProfile
+	}
+	return false
 }
 
 type ListWorkspacesRequest struct {
@@ -374,7 +384,7 @@ var File_nutrition_planner_v1_workspace_workspace_proto protoreflect.FileDescrip
 
 const file_nutrition_planner_v1_workspace_workspace_proto_rawDesc = "" +
 	"\n" +
-	".nutrition-planner/v1/workspace/workspace.proto\x12%vrooli.nutrition_planner.v1.workspace\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe6\x01\n" +
+	".nutrition-planner/v1/workspace/workspace.proto\x12%vrooli.nutrition_planner.v1.workspace\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9c\x02\n" +
 	"\tWorkspace\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +
@@ -383,7 +393,10 @@ const file_nutrition_planner_v1_workspace_workspace_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x17\n" +
+	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12$\n" +
+	"\vhas_profile\x18\a \x01(\bH\x00R\n" +
+	"hasProfile\x88\x01\x01B\x0e\n" +
+	"\f_has_profile\"\x17\n" +
 	"\x15ListWorkspacesRequest\"j\n" +
 	"\x16ListWorkspacesResponse\x12P\n" +
 	"\n" +
@@ -450,6 +463,7 @@ func file_nutrition_planner_v1_workspace_workspace_proto_init() {
 	if File_nutrition_planner_v1_workspace_workspace_proto != nil {
 		return
 	}
+	file_nutrition_planner_v1_workspace_workspace_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

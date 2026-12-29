@@ -24,6 +24,8 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// CatalogServiceName is the fully-qualified name of the CatalogService service.
 	CatalogServiceName = "vrooli.image_tools.v1.catalog.CatalogService"
+	// ToolServiceName is the fully-qualified name of the ToolService service.
+	ToolServiceName = "vrooli.image_tools.v1.catalog.ToolService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -37,6 +39,10 @@ const (
 	// CatalogServiceGetOperationCatalogProcedure is the fully-qualified name of the CatalogService's
 	// GetOperationCatalog RPC.
 	CatalogServiceGetOperationCatalogProcedure = "/vrooli.image_tools.v1.catalog.CatalogService/GetOperationCatalog"
+	// ToolServiceRunToolProcedure is the fully-qualified name of the ToolService's RunTool RPC.
+	ToolServiceRunToolProcedure = "/vrooli.image_tools.v1.catalog.ToolService/RunTool"
+	// ToolServiceGetToolRunProcedure is the fully-qualified name of the ToolService's GetToolRun RPC.
+	ToolServiceGetToolRunProcedure = "/vrooli.image_tools.v1.catalog.ToolService/GetToolRun"
 )
 
 // CatalogServiceClient is a client for the vrooli.image_tools.v1.catalog.CatalogService service.
@@ -112,4 +118,102 @@ type UnimplementedCatalogServiceHandler struct{}
 
 func (UnimplementedCatalogServiceHandler) GetOperationCatalog(context.Context, *connect.Request[catalog.GetOperationCatalogRequest]) (*connect.Response[v1.MediaOperationCatalog], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.catalog.CatalogService.GetOperationCatalog is not implemented"))
+}
+
+// ToolServiceClient is a client for the vrooli.image_tools.v1.catalog.ToolService service.
+type ToolServiceClient interface {
+	RunTool(context.Context, *connect.Request[catalog.RunToolRequest]) (*connect.Response[catalog.RunToolResponse], error)
+	// Read the caller's stored progress for a tool with more than one step.
+	GetToolRun(context.Context, *connect.Request[catalog.GetToolRunRequest]) (*connect.Response[catalog.ToolRun], error)
+}
+
+// NewToolServiceClient constructs a client for the vrooli.image_tools.v1.catalog.ToolService
+// service. By default, it uses the Connect protocol with the binary Protobuf Codec, asks for
+// gzipped responses, and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply
+// the connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewToolServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ToolServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	toolServiceMethods := catalog.File_image_tools_v1_catalog_catalog_proto.Services().ByName("ToolService").Methods()
+	return &toolServiceClient{
+		runTool: connect.NewClient[catalog.RunToolRequest, catalog.RunToolResponse](
+			httpClient,
+			baseURL+ToolServiceRunToolProcedure,
+			connect.WithSchema(toolServiceMethods.ByName("RunTool")),
+			connect.WithClientOptions(opts...),
+		),
+		getToolRun: connect.NewClient[catalog.GetToolRunRequest, catalog.ToolRun](
+			httpClient,
+			baseURL+ToolServiceGetToolRunProcedure,
+			connect.WithSchema(toolServiceMethods.ByName("GetToolRun")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// toolServiceClient implements ToolServiceClient.
+type toolServiceClient struct {
+	runTool    *connect.Client[catalog.RunToolRequest, catalog.RunToolResponse]
+	getToolRun *connect.Client[catalog.GetToolRunRequest, catalog.ToolRun]
+}
+
+// RunTool calls vrooli.image_tools.v1.catalog.ToolService.RunTool.
+func (c *toolServiceClient) RunTool(ctx context.Context, req *connect.Request[catalog.RunToolRequest]) (*connect.Response[catalog.RunToolResponse], error) {
+	return c.runTool.CallUnary(ctx, req)
+}
+
+// GetToolRun calls vrooli.image_tools.v1.catalog.ToolService.GetToolRun.
+func (c *toolServiceClient) GetToolRun(ctx context.Context, req *connect.Request[catalog.GetToolRunRequest]) (*connect.Response[catalog.ToolRun], error) {
+	return c.getToolRun.CallUnary(ctx, req)
+}
+
+// ToolServiceHandler is an implementation of the vrooli.image_tools.v1.catalog.ToolService service.
+type ToolServiceHandler interface {
+	RunTool(context.Context, *connect.Request[catalog.RunToolRequest]) (*connect.Response[catalog.RunToolResponse], error)
+	// Read the caller's stored progress for a tool with more than one step.
+	GetToolRun(context.Context, *connect.Request[catalog.GetToolRunRequest]) (*connect.Response[catalog.ToolRun], error)
+}
+
+// NewToolServiceHandler builds an HTTP handler from the service implementation. It returns the path
+// on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewToolServiceHandler(svc ToolServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	toolServiceMethods := catalog.File_image_tools_v1_catalog_catalog_proto.Services().ByName("ToolService").Methods()
+	toolServiceRunToolHandler := connect.NewUnaryHandler(
+		ToolServiceRunToolProcedure,
+		svc.RunTool,
+		connect.WithSchema(toolServiceMethods.ByName("RunTool")),
+		connect.WithHandlerOptions(opts...),
+	)
+	toolServiceGetToolRunHandler := connect.NewUnaryHandler(
+		ToolServiceGetToolRunProcedure,
+		svc.GetToolRun,
+		connect.WithSchema(toolServiceMethods.ByName("GetToolRun")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/vrooli.image_tools.v1.catalog.ToolService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ToolServiceRunToolProcedure:
+			toolServiceRunToolHandler.ServeHTTP(w, r)
+		case ToolServiceGetToolRunProcedure:
+			toolServiceGetToolRunHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedToolServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedToolServiceHandler struct{}
+
+func (UnimplementedToolServiceHandler) RunTool(context.Context, *connect.Request[catalog.RunToolRequest]) (*connect.Response[catalog.RunToolResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.catalog.ToolService.RunTool is not implemented"))
+}
+
+func (UnimplementedToolServiceHandler) GetToolRun(context.Context, *connect.Request[catalog.GetToolRunRequest]) (*connect.Response[catalog.ToolRun], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.catalog.ToolService.GetToolRun is not implemented"))
 }

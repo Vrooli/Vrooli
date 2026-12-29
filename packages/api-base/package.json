@@ -24,6 +24,10 @@
       "import": "./dist/client/url.js",
       "types": "./dist/client/url.d.ts"
     },
+    "./client/way-back": {
+      "import": "./dist/client/way-back.js",
+      "types": "./dist/client/way-back.d.ts"
+    },
     "./client/chunk-reload": {
       "import": "./dist/client/chunk-reload.js",
       "types": "./dist/client/chunk-reload.d.ts"

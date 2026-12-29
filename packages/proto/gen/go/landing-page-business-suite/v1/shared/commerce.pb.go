@@ -91,6 +91,8 @@ const (
 	PlanKind_PLAN_KIND_SUBSCRIPTION           PlanKind = 1
 	PlanKind_PLAN_KIND_CREDITS_TOPUP          PlanKind = 2
 	PlanKind_PLAN_KIND_SUPPORTER_CONTRIBUTION PlanKind = 3
+	// A fixed one-time price for one app, with no subscription or wallet grant.
+	PlanKind_PLAN_KIND_HOUSEHOLD_LICENSE PlanKind = 4
 )
 
 // Enum value maps for PlanKind.
@@ -100,12 +102,14 @@ var (
 		1: "PLAN_KIND_SUBSCRIPTION",
 		2: "PLAN_KIND_CREDITS_TOPUP",
 		3: "PLAN_KIND_SUPPORTER_CONTRIBUTION",
+		4: "PLAN_KIND_HOUSEHOLD_LICENSE",
 	}
 	PlanKind_value = map[string]int32{
 		"PLAN_KIND_UNSPECIFIED":            0,
 		"PLAN_KIND_SUBSCRIPTION":           1,
 		"PLAN_KIND_CREDITS_TOPUP":          2,
 		"PLAN_KIND_SUPPORTER_CONTRIBUTION": 3,
+		"PLAN_KIND_HOUSEHOLD_LICENSE":      4,
 	}
 )
 
@@ -874,6 +878,7 @@ type PricingOverview struct {
 	// Optional one-time supporter contributions. They never grant credits or a
 	// subscription tier; apps may project them as an optional support path.
 	SupporterContributions []*PlanOption `protobuf:"bytes,6,rep,name=supporter_contributions,json=supporterContributions,proto3" json:"supporter_contributions,omitempty"`
+	HouseholdLicenses      []*PlanOption `protobuf:"bytes,7,rep,name=household_licenses,json=householdLicenses,proto3" json:"household_licenses,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -946,6 +951,13 @@ func (x *PricingOverview) GetCreditTopups() []*PlanOption {
 func (x *PricingOverview) GetSupporterContributions() []*PlanOption {
 	if x != nil {
 		return x.SupporterContributions
+	}
+	return nil
+}
+
+func (x *PricingOverview) GetHouseholdLicenses() []*PlanOption {
+	if x != nil {
+		return x.HouseholdLicenses
 	}
 	return nil
 }
@@ -1041,7 +1053,7 @@ const file_landing_page_business_suite_v1_shared_commerce_proto_rawDesc = "" +
 	"\tmax_cents\x18\x02 \x01(\x03R\bmaxCents\x12\x1d\n" +
 	"\n" +
 	"step_cents\x18\x03 \x01(\x03R\tstepCents\x12#\n" +
-	"\rdefault_cents\x18\x04 \x01(\x03R\fdefaultCents\"\x92\x04\n" +
+	"\rdefault_cents\x18\x04 \x01(\x03R\fdefaultCents\"\xfb\x04\n" +
 	"\x0fPricingOverview\x12L\n" +
 	"\x06bundle\x18\x01 \x01(\v24.vrooli.landing_page_business_suite.v1.shared.BundleR\x06bundle\x12R\n" +
 	"\amonthly\x18\x02 \x03(\v28.vrooli.landing_page_business_suite.v1.shared.PlanOptionR\amonthly\x12P\n" +
@@ -1049,19 +1061,21 @@ const file_landing_page_business_suite_v1_shared_commerce_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12]\n" +
 	"\rcredit_topups\x18\x05 \x03(\v28.vrooli.landing_page_business_suite.v1.shared.PlanOptionR\fcreditTopups\x12q\n" +
-	"\x17supporter_contributions\x18\x06 \x03(\v28.vrooli.landing_page_business_suite.v1.shared.PlanOptionR\x16supporterContributions*\xda\x01\n" +
+	"\x17supporter_contributions\x18\x06 \x03(\v28.vrooli.landing_page_business_suite.v1.shared.PlanOptionR\x16supporterContributions\x12g\n" +
+	"\x12household_licenses\x18\a \x03(\v28.vrooli.landing_page_business_suite.v1.shared.PlanOptionR\x11householdLicenses*\xda\x01\n" +
 	"\x11SubscriptionState\x12\"\n" +
 	"\x1eSUBSCRIPTION_STATE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SUBSCRIPTION_STATE_ACTIVE\x10\x01\x12\x1f\n" +
 	"\x1bSUBSCRIPTION_STATE_TRIALING\x10\x02\x12\x1f\n" +
 	"\x1bSUBSCRIPTION_STATE_PAST_DUE\x10\x03\x12\x1f\n" +
 	"\x1bSUBSCRIPTION_STATE_CANCELED\x10\x04\x12\x1f\n" +
-	"\x1bSUBSCRIPTION_STATE_INACTIVE\x10\x05*\x84\x01\n" +
+	"\x1bSUBSCRIPTION_STATE_INACTIVE\x10\x05*\xa5\x01\n" +
 	"\bPlanKind\x12\x19\n" +
 	"\x15PLAN_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16PLAN_KIND_SUBSCRIPTION\x10\x01\x12\x1b\n" +
 	"\x17PLAN_KIND_CREDITS_TOPUP\x10\x02\x12$\n" +
-	" PLAN_KIND_SUPPORTER_CONTRIBUTION\x10\x03*\x89\x01\n" +
+	" PLAN_KIND_SUPPORTER_CONTRIBUTION\x10\x03\x12\x1f\n" +
+	"\x1bPLAN_KIND_HOUSEHOLD_LICENSE\x10\x04*\x89\x01\n" +
 	"\x0fBillingInterval\x12 \n" +
 	"\x1cBILLING_INTERVAL_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16BILLING_INTERVAL_MONTH\x10\x01\x12\x19\n" +
@@ -1123,14 +1137,15 @@ var file_landing_page_business_suite_v1_shared_commerce_proto_depIdxs = []int32{
 	14, // 15: vrooli.landing_page_business_suite.v1.shared.PricingOverview.updated_at:type_name -> google.protobuf.Timestamp
 	8,  // 16: vrooli.landing_page_business_suite.v1.shared.PricingOverview.credit_topups:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
 	8,  // 17: vrooli.landing_page_business_suite.v1.shared.PricingOverview.supporter_contributions:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
-	15, // 18: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.MetadataEntry.value:type_name -> common.v1.JsonValue
-	15, // 19: vrooli.landing_page_business_suite.v1.shared.Bundle.MetadataEntry.value:type_name -> common.v1.JsonValue
-	15, // 20: vrooli.landing_page_business_suite.v1.shared.PlanOption.MetadataEntry.value:type_name -> common.v1.JsonValue
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	8,  // 18: vrooli.landing_page_business_suite.v1.shared.PricingOverview.household_licenses:type_name -> vrooli.landing_page_business_suite.v1.shared.PlanOption
+	15, // 19: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus.MetadataEntry.value:type_name -> common.v1.JsonValue
+	15, // 20: vrooli.landing_page_business_suite.v1.shared.Bundle.MetadataEntry.value:type_name -> common.v1.JsonValue
+	15, // 21: vrooli.landing_page_business_suite.v1.shared.PlanOption.MetadataEntry.value:type_name -> common.v1.JsonValue
+	22, // [22:22] is the sub-list for method output_type
+	22, // [22:22] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_landing_page_business_suite_v1_shared_commerce_proto_init() }

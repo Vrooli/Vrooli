@@ -34,9 +34,11 @@
  * See packages/api-base/SECURITY.md.
  */
 
+import type { Socket } from 'node:net'
 import type { IncomingHttpHeaders, IncomingMessage, OutgoingHttpHeaders } from 'node:http'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import type { OriginPolicyOptions } from '../shared/types.js'
+import { closeSocket } from './close-socket.js'
 
 /** Why a request was admitted or refused. */
 export type OriginVerdict =
@@ -354,9 +356,10 @@ export function isCorsResponseHeader(name: string): boolean {
 }
 
 /** Write a refusal to a raw upgrade socket and close it. */
-export function refuseUpgrade(socket: { end: (chunk: string) => void; destroy?: () => void }, reason: string): void {
+export function refuseUpgrade(socket: Socket, reason: string): void {
   const body = `${reason}\r\n`
-  socket.end(
+  closeSocket(
+    socket,
     'HTTP/1.1 403 Forbidden\r\n' +
     'Content-Type: text/plain; charset=utf-8\r\n' +
     `Content-Length: ${Buffer.byteLength(body)}\r\n` +

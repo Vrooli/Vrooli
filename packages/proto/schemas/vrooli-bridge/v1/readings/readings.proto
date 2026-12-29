@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package vrooli.vrooli_bridge.v1.readings;
+
+import "google/protobuf/timestamp.proto";
+import "vrooli-bridge/v1/shared/shared.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/readings;readings_v1";
+
+// The four basics of every joined machine, without System Monitor on it.
+// Bridge keeps the last hour in memory. System Monitor keeps history.
+
+message NodeReadings {
+  string node_id = 1;
+  google.protobuf.Timestamp last_seen_at = 2;
+  // True when the newest reading is recent enough to show as now.
+  bool current = 3;
+  // Oldest first, at most the last hour.
+  repeated vrooli.vrooli_bridge.v1.shared.BasicReading readings = 4;
+}
+message ListReadingsRequest {
+  // Empty means every joined machine.
+  repeated string node_ids = 1;
+  // Only the newest of each.
+  bool latest_only = 2;
+  // Someone is looking now, so ask the agents for a quicker pace.
+  bool looking = 3;
+}
+message ListReadingsResponse { repeated NodeReadings nodes = 1; }
+
+service ReadingsService {
+  rpc ListReadings(ListReadingsRequest) returns (ListReadingsResponse);
+}

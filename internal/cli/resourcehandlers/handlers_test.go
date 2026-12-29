@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/internal/projectstate"
 
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/credentialauthority"
@@ -503,7 +504,9 @@ func TestEnforceResourceHostRequirementsPropagatesErrors(t *testing.T) {
 	}
 }
 
-func TestEnforceResourceHostRequirementsUsesControllerEnvironment(t *testing.T) {
+func TestEnforceResourceHostRequirementsUsesCompletedSetup(t *testing.T) {
+	t.Setenv("VROOLI_CLI_ARTIFACT_MODE", "")
+	t.Setenv(projectstate.SetupEnvironmentVariable, "")
 	prev := enforceHostRequirementsFn
 	var captured vrooliruntime.Options
 	enforceHostRequirementsFn = func(opts vrooliruntime.Options) (hostreqkit.Report, error) {
@@ -517,14 +520,26 @@ func TestEnforceResourceHostRequirementsUsesControllerEnvironment(t *testing.T) 
 		Stdout: func(c testContext) io.Writer { return c.stdout },
 		Stderr: func(c testContext) io.Writer { return c.stderr },
 	}
-	controller := &resources.Controller{Root: "/root", Home: "/home", Environment: "production"}
-
-	if err := enforceResourceHostRequirements(ctx, deps, controller, "postgres", "install"); err != nil {
-		t.Fatalf("enforceResourceHostRequirements: %v", err)
+	root, home := t.TempDir(), t.TempDir()
+	check := func(project, want string) {
+		t.Helper()
+		controller := resources.NewController(project, home)
+		captured = vrooliruntime.Options{}
+		if err := enforceResourceHostRequirements(ctx, deps, controller, "postgres", "install"); err != nil {
+			t.Fatal(err)
+		}
+		if captured.Environment != want {
+			t.Fatalf("PostgreSQL install used %q, want %q", captured.Environment, want)
+		}
 	}
-	if captured.Environment != "production" {
-		t.Fatalf("Environment = %q, want production", captured.Environment)
+	check(root, "development")
+	if err := projectstate.MarkBootstrapComplete(home, root, "production"); err != nil {
+		t.Fatal(err)
 	}
+	check(root, "production")
+	check(t.TempDir(), "development")
+	t.Setenv(projectstate.SetupEnvironmentVariable, "minimal")
+	check(root, "minimal")
 }
 
 func TestEnforceResourceHostRequirementsUsesProductionForCLIArtifact(t *testing.T) {
@@ -615,6 +630,36 @@ wait:
 	}
 	if _, err := os.Stat(installMarker); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("cancelled probe fell through to install: %v", err)
+	}
+}
+
+// Reading has to work when nothing can be built.
+func TestReadingAResourceBuildsNothing(t *testing.T) {
+	root := t.TempDir()
+	binary := filepath.Join(root, "fake-cli")
+	if err := os.WriteFile(binary, []byte(shelltest.BashShebang()+"echo fine\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	testscenario.WriteProjectResourceConfig(t, root, "fixture", true)
+	testresource.WriteResourceManifest(t, root, "fixture", testresource.ResourceManifest("fixture", testresource.WithResourceDriver("external-cli"), testresource.WithResourceBinary(binary), testresource.WithResourceVersionArgs("--version")))
+	asked := errors.New("a build was asked for")
+	deps := rootcli.HandlerDeps[testContext]{
+		Stdout:       func(c testContext) io.Writer { return c.stdout },
+		Stderr:       func(c testContext) io.Writer { return c.stderr },
+		OutputFormat: func(testContext) (cliout.Format, error) { return cliout.FormatJSON, nil },
+		EnsureCLI:    func(testContext, string) error { return asked },
+	}
+	handlers := buildResourceCommandHandlers(deps)
+	for _, command := range []resourcecli.CommandID{resourcecli.CommandStatus, resourcecli.CommandInfo, resourcecli.CommandLogs} {
+		ctx := testContext{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
+		err := handlers[string(command)](ctx, resources.NewController(root, t.TempDir()), []string{"fixture"})
+		if errors.Is(err, asked) || command != resourcecli.CommandLogs && (err != nil || !strings.Contains(ctx.stdout.String(), "fixture")) {
+			t.Errorf("%v: %v, %s", command, err, ctx.stdout)
+		}
+	}
+	ctx := testContext{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
+	if err := handlers[string(resourcecli.CommandStart)](ctx, resources.NewController(root, t.TempDir()), []string{"fixture"}); !errors.Is(err, asked) {
+		t.Errorf("a start needs the command: %v", err)
 	}
 }
 

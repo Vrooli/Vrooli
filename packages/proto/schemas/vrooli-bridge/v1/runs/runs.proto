@@ -236,11 +236,16 @@ message RunEventMessage {
 
 message ReportRunEventRequest {
   vrooli.vrooli_bridge.v1.shared.RunEvent event = 1;
+
+  // Bind a reviewed job's execution handshake and receipts to its exact
+  // signed assignment. This is a public identifier, never a bearer token.
+  // Empty only for ordinary jobs.
+  string case_scope = 2;
 }
 
 message ReportRunEventResponse {
-  // True once the event was accepted and persisted. An event for an unknown or
-  // already-terminal run is acknowledged (accepted=false) without error so a
-  // re-sending node never spins.
+  // True once the event was accepted and persisted, including an exact
+  // repeat of a recorded reviewed exit. Other events for a terminal or
+  // unknown run return false. Do not continuously resend declined events.
   bool accepted = 1;
 }

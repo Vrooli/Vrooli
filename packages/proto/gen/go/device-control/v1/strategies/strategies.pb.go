@@ -9,6 +9,7 @@ package strategies_v1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	structpb "google.golang.org/protobuf/types/known/structpb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -21,6 +22,439 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ListOperationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOperationsRequest) Reset() {
+	*x = ListOperationsRequest{}
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOperationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOperationsRequest) ProtoMessage() {}
+
+func (x *ListOperationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOperationsRequest.ProtoReflect.Descriptor instead.
+func (*ListOperationsRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{0}
+}
+
+type ListOperationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Operations    []*structpb.Struct     `protobuf:"bytes,1,rep,name=operations,proto3" json:"operations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOperationsResponse) Reset() {
+	*x = ListOperationsResponse{}
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOperationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOperationsResponse) ProtoMessage() {}
+
+func (x *ListOperationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOperationsResponse.ProtoReflect.Descriptor instead.
+func (*ListOperationsResponse) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListOperationsResponse) GetOperations() []*structpb.Struct {
+	if x != nil {
+		return x.Operations
+	}
+	return nil
+}
+
+type ListObservationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListObservationsRequest) Reset() {
+	*x = ListObservationsRequest{}
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListObservationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListObservationsRequest) ProtoMessage() {}
+
+func (x *ListObservationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListObservationsRequest.ProtoReflect.Descriptor instead.
+func (*ListObservationsRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{2}
+}
+
+type ListObservationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Observations  []*structpb.Struct     `protobuf:"bytes,1,rep,name=observations,proto3" json:"observations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListObservationsResponse) Reset() {
+	*x = ListObservationsResponse{}
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListObservationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListObservationsResponse) ProtoMessage() {}
+
+func (x *ListObservationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListObservationsResponse.ProtoReflect.Descriptor instead.
+func (*ListObservationsResponse) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListObservationsResponse) GetObservations() []*structpb.Struct {
+	if x != nil {
+		return x.Observations
+	}
+	return nil
+}
+
+type ListComponentsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Run each resolved component's bounded health probe when true.
+	Verify        bool `protobuf:"varint,1,opt,name=verify,proto3" json:"verify,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListComponentsRequest) Reset() {
+	*x = ListComponentsRequest{}
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListComponentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListComponentsRequest) ProtoMessage() {}
+
+func (x *ListComponentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListComponentsRequest.ProtoReflect.Descriptor instead.
+func (*ListComponentsRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListComponentsRequest) GetVerify() bool {
+	if x != nil {
+		return x.Verify
+	}
+	return false
+}
+
+type ListComponentsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Components    []*structpb.Struct     `protobuf:"bytes,1,rep,name=components,proto3" json:"components,omitempty"`
+	Actions       []*structpb.Struct     `protobuf:"bytes,2,rep,name=actions,proto3" json:"actions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListComponentsResponse) Reset() {
+	*x = ListComponentsResponse{}
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListComponentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListComponentsResponse) ProtoMessage() {}
+
+func (x *ListComponentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListComponentsResponse.ProtoReflect.Descriptor instead.
+func (*ListComponentsResponse) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListComponentsResponse) GetComponents() []*structpb.Struct {
+	if x != nil {
+		return x.Components
+	}
+	return nil
+}
+
+func (x *ListComponentsResponse) GetActions() []*structpb.Struct {
+	if x != nil {
+		return x.Actions
+	}
+	return nil
+}
+
+type ListActionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListActionsRequest) Reset() {
+	*x = ListActionsRequest{}
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListActionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListActionsRequest) ProtoMessage() {}
+
+func (x *ListActionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListActionsRequest.ProtoReflect.Descriptor instead.
+func (*ListActionsRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{6}
+}
+
+type ListActionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Actions       []*structpb.Struct     `protobuf:"bytes,1,rep,name=actions,proto3" json:"actions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListActionsResponse) Reset() {
+	*x = ListActionsResponse{}
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListActionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListActionsResponse) ProtoMessage() {}
+
+func (x *ListActionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListActionsResponse.ProtoReflect.Descriptor instead.
+func (*ListActionsResponse) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListActionsResponse) GetActions() []*structpb.Struct {
+	if x != nil {
+		return x.Actions
+	}
+	return nil
+}
+
+type RunComponentActionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Component     string                 `protobuf:"bytes,1,opt,name=component,proto3" json:"component,omitempty"`
+	Action        string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunComponentActionRequest) Reset() {
+	*x = RunComponentActionRequest{}
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunComponentActionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunComponentActionRequest) ProtoMessage() {}
+
+func (x *RunComponentActionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunComponentActionRequest.ProtoReflect.Descriptor instead.
+func (*RunComponentActionRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *RunComponentActionRequest) GetComponent() string {
+	if x != nil {
+		return x.Component
+	}
+	return ""
+}
+
+func (x *RunComponentActionRequest) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+type RunComponentActionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Outcome       *structpb.Struct       `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunComponentActionResponse) Reset() {
+	*x = RunComponentActionResponse{}
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunComponentActionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunComponentActionResponse) ProtoMessage() {}
+
+func (x *RunComponentActionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunComponentActionResponse.ProtoReflect.Descriptor instead.
+func (*RunComponentActionResponse) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RunComponentActionResponse) GetOutcome() *structpb.Struct {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
 type ListStrategiesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -29,7 +463,7 @@ type ListStrategiesRequest struct {
 
 func (x *ListStrategiesRequest) Reset() {
 	*x = ListStrategiesRequest{}
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[0]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -41,7 +475,7 @@ func (x *ListStrategiesRequest) String() string {
 func (*ListStrategiesRequest) ProtoMessage() {}
 
 func (x *ListStrategiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[0]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -54,7 +488,7 @@ func (x *ListStrategiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStrategiesRequest.ProtoReflect.Descriptor instead.
 func (*ListStrategiesRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{0}
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{10}
 }
 
 type ListStrategiesResponse struct {
@@ -66,7 +500,7 @@ type ListStrategiesResponse struct {
 
 func (x *ListStrategiesResponse) Reset() {
 	*x = ListStrategiesResponse{}
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[1]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -78,7 +512,7 @@ func (x *ListStrategiesResponse) String() string {
 func (*ListStrategiesResponse) ProtoMessage() {}
 
 func (x *ListStrategiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[1]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -91,7 +525,7 @@ func (x *ListStrategiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStrategiesResponse.ProtoReflect.Descriptor instead.
 func (*ListStrategiesResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{1}
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListStrategiesResponse) GetStrategies() []*Strategy {
@@ -110,7 +544,7 @@ type VerifyStrategyRequest struct {
 
 func (x *VerifyStrategyRequest) Reset() {
 	*x = VerifyStrategyRequest{}
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[2]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -122,7 +556,7 @@ func (x *VerifyStrategyRequest) String() string {
 func (*VerifyStrategyRequest) ProtoMessage() {}
 
 func (x *VerifyStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[2]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -135,7 +569,7 @@ func (x *VerifyStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyStrategyRequest.ProtoReflect.Descriptor instead.
 func (*VerifyStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{2}
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *VerifyStrategyRequest) GetId() string {
@@ -163,7 +597,7 @@ type Strategy struct {
 
 func (x *Strategy) Reset() {
 	*x = Strategy{}
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[3]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -175,7 +609,7 @@ func (x *Strategy) String() string {
 func (*Strategy) ProtoMessage() {}
 
 func (x *Strategy) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[3]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -188,7 +622,7 @@ func (x *Strategy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Strategy.ProtoReflect.Descriptor instead.
 func (*Strategy) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{3}
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Strategy) GetId() string {
@@ -273,7 +707,7 @@ type Capability struct {
 
 func (x *Capability) Reset() {
 	*x = Capability{}
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[4]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -285,7 +719,7 @@ func (x *Capability) String() string {
 func (*Capability) ProtoMessage() {}
 
 func (x *Capability) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[4]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -298,7 +732,7 @@ func (x *Capability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Capability.ProtoReflect.Descriptor instead.
 func (*Capability) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{4}
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Capability) GetName() string {
@@ -347,7 +781,7 @@ type ConformanceReport struct {
 
 func (x *ConformanceReport) Reset() {
 	*x = ConformanceReport{}
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[5]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -359,7 +793,7 @@ func (x *ConformanceReport) String() string {
 func (*ConformanceReport) ProtoMessage() {}
 
 func (x *ConformanceReport) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[5]
+	mi := &file_device_control_v1_strategies_strategies_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -372,7 +806,7 @@ func (x *ConformanceReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConformanceReport.ProtoReflect.Descriptor instead.
 func (*ConformanceReport) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{5}
+	return file_device_control_v1_strategies_strategies_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ConformanceReport) GetStrategyId() string {
@@ -449,7 +883,30 @@ var File_device_control_v1_strategies_strategies_proto protoreflect.FileDescript
 
 const file_device_control_v1_strategies_strategies_proto_rawDesc = "" +
 	"\n" +
-	"-device-control/v1/strategies/strategies.proto\x12#vrooli.device_control.v1.strategies\"\x17\n" +
+	"-device-control/v1/strategies/strategies.proto\x12#vrooli.device_control.v1.strategies\x1a\x1cgoogle/protobuf/struct.proto\"\x17\n" +
+	"\x15ListOperationsRequest\"Q\n" +
+	"\x16ListOperationsResponse\x127\n" +
+	"\n" +
+	"operations\x18\x01 \x03(\v2\x17.google.protobuf.StructR\n" +
+	"operations\"\x19\n" +
+	"\x17ListObservationsRequest\"W\n" +
+	"\x18ListObservationsResponse\x12;\n" +
+	"\fobservations\x18\x01 \x03(\v2\x17.google.protobuf.StructR\fobservations\"/\n" +
+	"\x15ListComponentsRequest\x12\x16\n" +
+	"\x06verify\x18\x01 \x01(\bR\x06verify\"\x84\x01\n" +
+	"\x16ListComponentsResponse\x127\n" +
+	"\n" +
+	"components\x18\x01 \x03(\v2\x17.google.protobuf.StructR\n" +
+	"components\x121\n" +
+	"\aactions\x18\x02 \x03(\v2\x17.google.protobuf.StructR\aactions\"\x14\n" +
+	"\x12ListActionsRequest\"H\n" +
+	"\x13ListActionsResponse\x121\n" +
+	"\aactions\x18\x01 \x03(\v2\x17.google.protobuf.StructR\aactions\"Q\n" +
+	"\x19RunComponentActionRequest\x12\x1c\n" +
+	"\tcomponent\x18\x01 \x01(\tR\tcomponent\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\"O\n" +
+	"\x1aRunComponentActionResponse\x121\n" +
+	"\aoutcome\x18\x01 \x01(\v2\x17.google.protobuf.StructR\aoutcome\"\x17\n" +
 	"\x15ListStrategiesRequest\"g\n" +
 	"\x16ListStrategiesResponse\x12M\n" +
 	"\n" +
@@ -492,10 +949,15 @@ const file_device_control_v1_strategies_strategies_proto_rawDesc = "" +
 	"promotable\x12%\n" +
 	"\x0eevidence_class\x18\t \x01(\tR\revidenceClass\x12,\n" +
 	"\x12minimum_useful_fps\x18\n" +
-	" \x01(\x01R\x10minimumUsefulFps2\xa4\x02\n" +
+	" \x01(\x01R\x10minimumUsefulFps2\xe9\a\n" +
 	"\x0fStrategyService\x12\x89\x01\n" +
 	"\x0eListStrategies\x12:.vrooli.device_control.v1.strategies.ListStrategiesRequest\x1a;.vrooli.device_control.v1.strategies.ListStrategiesResponse\x12\x84\x01\n" +
-	"\x0eVerifyStrategy\x12:.vrooli.device_control.v1.strategies.VerifyStrategyRequest\x1a6.vrooli.device_control.v1.strategies.ConformanceReportB[ZYgithub.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/strategies;strategies_v1b\x06proto3"
+	"\x0eVerifyStrategy\x12:.vrooli.device_control.v1.strategies.VerifyStrategyRequest\x1a6.vrooli.device_control.v1.strategies.ConformanceReport\x12\x89\x01\n" +
+	"\x0eListOperations\x12:.vrooli.device_control.v1.strategies.ListOperationsRequest\x1a;.vrooli.device_control.v1.strategies.ListOperationsResponse\x12\x8f\x01\n" +
+	"\x10ListObservations\x12<.vrooli.device_control.v1.strategies.ListObservationsRequest\x1a=.vrooli.device_control.v1.strategies.ListObservationsResponse\x12\x89\x01\n" +
+	"\x0eListComponents\x12:.vrooli.device_control.v1.strategies.ListComponentsRequest\x1a;.vrooli.device_control.v1.strategies.ListComponentsResponse\x12\x80\x01\n" +
+	"\vListActions\x127.vrooli.device_control.v1.strategies.ListActionsRequest\x1a8.vrooli.device_control.v1.strategies.ListActionsResponse\x12\x95\x01\n" +
+	"\x12RunComponentAction\x12>.vrooli.device_control.v1.strategies.RunComponentActionRequest\x1a?.vrooli.device_control.v1.strategies.RunComponentActionResponseB[ZYgithub.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/strategies;strategies_v1b\x06proto3"
 
 var (
 	file_device_control_v1_strategies_strategies_proto_rawDescOnce sync.Once
@@ -509,27 +971,54 @@ func file_device_control_v1_strategies_strategies_proto_rawDescGZIP() []byte {
 	return file_device_control_v1_strategies_strategies_proto_rawDescData
 }
 
-var file_device_control_v1_strategies_strategies_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_device_control_v1_strategies_strategies_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_device_control_v1_strategies_strategies_proto_goTypes = []any{
-	(*ListStrategiesRequest)(nil),  // 0: vrooli.device_control.v1.strategies.ListStrategiesRequest
-	(*ListStrategiesResponse)(nil), // 1: vrooli.device_control.v1.strategies.ListStrategiesResponse
-	(*VerifyStrategyRequest)(nil),  // 2: vrooli.device_control.v1.strategies.VerifyStrategyRequest
-	(*Strategy)(nil),               // 3: vrooli.device_control.v1.strategies.Strategy
-	(*Capability)(nil),             // 4: vrooli.device_control.v1.strategies.Capability
-	(*ConformanceReport)(nil),      // 5: vrooli.device_control.v1.strategies.ConformanceReport
+	(*ListOperationsRequest)(nil),      // 0: vrooli.device_control.v1.strategies.ListOperationsRequest
+	(*ListOperationsResponse)(nil),     // 1: vrooli.device_control.v1.strategies.ListOperationsResponse
+	(*ListObservationsRequest)(nil),    // 2: vrooli.device_control.v1.strategies.ListObservationsRequest
+	(*ListObservationsResponse)(nil),   // 3: vrooli.device_control.v1.strategies.ListObservationsResponse
+	(*ListComponentsRequest)(nil),      // 4: vrooli.device_control.v1.strategies.ListComponentsRequest
+	(*ListComponentsResponse)(nil),     // 5: vrooli.device_control.v1.strategies.ListComponentsResponse
+	(*ListActionsRequest)(nil),         // 6: vrooli.device_control.v1.strategies.ListActionsRequest
+	(*ListActionsResponse)(nil),        // 7: vrooli.device_control.v1.strategies.ListActionsResponse
+	(*RunComponentActionRequest)(nil),  // 8: vrooli.device_control.v1.strategies.RunComponentActionRequest
+	(*RunComponentActionResponse)(nil), // 9: vrooli.device_control.v1.strategies.RunComponentActionResponse
+	(*ListStrategiesRequest)(nil),      // 10: vrooli.device_control.v1.strategies.ListStrategiesRequest
+	(*ListStrategiesResponse)(nil),     // 11: vrooli.device_control.v1.strategies.ListStrategiesResponse
+	(*VerifyStrategyRequest)(nil),      // 12: vrooli.device_control.v1.strategies.VerifyStrategyRequest
+	(*Strategy)(nil),                   // 13: vrooli.device_control.v1.strategies.Strategy
+	(*Capability)(nil),                 // 14: vrooli.device_control.v1.strategies.Capability
+	(*ConformanceReport)(nil),          // 15: vrooli.device_control.v1.strategies.ConformanceReport
+	(*structpb.Struct)(nil),            // 16: google.protobuf.Struct
 }
 var file_device_control_v1_strategies_strategies_proto_depIdxs = []int32{
-	3, // 0: vrooli.device_control.v1.strategies.ListStrategiesResponse.strategies:type_name -> vrooli.device_control.v1.strategies.Strategy
-	4, // 1: vrooli.device_control.v1.strategies.Strategy.capabilities:type_name -> vrooli.device_control.v1.strategies.Capability
-	0, // 2: vrooli.device_control.v1.strategies.StrategyService.ListStrategies:input_type -> vrooli.device_control.v1.strategies.ListStrategiesRequest
-	2, // 3: vrooli.device_control.v1.strategies.StrategyService.VerifyStrategy:input_type -> vrooli.device_control.v1.strategies.VerifyStrategyRequest
-	1, // 4: vrooli.device_control.v1.strategies.StrategyService.ListStrategies:output_type -> vrooli.device_control.v1.strategies.ListStrategiesResponse
-	5, // 5: vrooli.device_control.v1.strategies.StrategyService.VerifyStrategy:output_type -> vrooli.device_control.v1.strategies.ConformanceReport
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	16, // 0: vrooli.device_control.v1.strategies.ListOperationsResponse.operations:type_name -> google.protobuf.Struct
+	16, // 1: vrooli.device_control.v1.strategies.ListObservationsResponse.observations:type_name -> google.protobuf.Struct
+	16, // 2: vrooli.device_control.v1.strategies.ListComponentsResponse.components:type_name -> google.protobuf.Struct
+	16, // 3: vrooli.device_control.v1.strategies.ListComponentsResponse.actions:type_name -> google.protobuf.Struct
+	16, // 4: vrooli.device_control.v1.strategies.ListActionsResponse.actions:type_name -> google.protobuf.Struct
+	16, // 5: vrooli.device_control.v1.strategies.RunComponentActionResponse.outcome:type_name -> google.protobuf.Struct
+	13, // 6: vrooli.device_control.v1.strategies.ListStrategiesResponse.strategies:type_name -> vrooli.device_control.v1.strategies.Strategy
+	14, // 7: vrooli.device_control.v1.strategies.Strategy.capabilities:type_name -> vrooli.device_control.v1.strategies.Capability
+	10, // 8: vrooli.device_control.v1.strategies.StrategyService.ListStrategies:input_type -> vrooli.device_control.v1.strategies.ListStrategiesRequest
+	12, // 9: vrooli.device_control.v1.strategies.StrategyService.VerifyStrategy:input_type -> vrooli.device_control.v1.strategies.VerifyStrategyRequest
+	0,  // 10: vrooli.device_control.v1.strategies.StrategyService.ListOperations:input_type -> vrooli.device_control.v1.strategies.ListOperationsRequest
+	2,  // 11: vrooli.device_control.v1.strategies.StrategyService.ListObservations:input_type -> vrooli.device_control.v1.strategies.ListObservationsRequest
+	4,  // 12: vrooli.device_control.v1.strategies.StrategyService.ListComponents:input_type -> vrooli.device_control.v1.strategies.ListComponentsRequest
+	6,  // 13: vrooli.device_control.v1.strategies.StrategyService.ListActions:input_type -> vrooli.device_control.v1.strategies.ListActionsRequest
+	8,  // 14: vrooli.device_control.v1.strategies.StrategyService.RunComponentAction:input_type -> vrooli.device_control.v1.strategies.RunComponentActionRequest
+	11, // 15: vrooli.device_control.v1.strategies.StrategyService.ListStrategies:output_type -> vrooli.device_control.v1.strategies.ListStrategiesResponse
+	15, // 16: vrooli.device_control.v1.strategies.StrategyService.VerifyStrategy:output_type -> vrooli.device_control.v1.strategies.ConformanceReport
+	1,  // 17: vrooli.device_control.v1.strategies.StrategyService.ListOperations:output_type -> vrooli.device_control.v1.strategies.ListOperationsResponse
+	3,  // 18: vrooli.device_control.v1.strategies.StrategyService.ListObservations:output_type -> vrooli.device_control.v1.strategies.ListObservationsResponse
+	5,  // 19: vrooli.device_control.v1.strategies.StrategyService.ListComponents:output_type -> vrooli.device_control.v1.strategies.ListComponentsResponse
+	7,  // 20: vrooli.device_control.v1.strategies.StrategyService.ListActions:output_type -> vrooli.device_control.v1.strategies.ListActionsResponse
+	9,  // 21: vrooli.device_control.v1.strategies.StrategyService.RunComponentAction:output_type -> vrooli.device_control.v1.strategies.RunComponentActionResponse
+	15, // [15:22] is the sub-list for method output_type
+	8,  // [8:15] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_device_control_v1_strategies_strategies_proto_init() }
@@ -543,7 +1032,7 @@ func file_device_control_v1_strategies_strategies_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_device_control_v1_strategies_strategies_proto_rawDesc), len(file_device_control_v1_strategies_strategies_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

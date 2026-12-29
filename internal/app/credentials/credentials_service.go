@@ -14,6 +14,11 @@ import (
 	"github.com/vrooli/vrooli/internal/tuning"
 )
 
+type credentialRecoveryRestoreReport struct {
+	Restored int      `json:"restored"`
+	Kept     []string `json:"kept"`
+}
+
 //nolint:gocyclo // recovery export branches by provider, encryption, and artifact verification state.
 func (app *Service) ExportRecovery(ctx context.Context, root string, out, errOut io.Writer, opts RecoveryExportOptions, input io.Reader) error {
 	entries := opts.Entries
@@ -36,7 +41,7 @@ func (app *Service) ExportRecovery(ctx context.Context, root string, out, errOut
 	selected := make([]credentialauthority.RecoveryEntry, 0, len(entries))
 	skipped := []string{}
 	if all {
-		declared, err := collectCredentialEntries(root)
+		declared, unlisted, err := collectCredentialInventory(root)
 		if err != nil {
 			return err
 		}
@@ -64,6 +69,7 @@ func (app *Service) ExportRecovery(ctx context.Context, root string, out, errOut
 			}
 			selected = append(selected, credentialauthority.RecoveryEntry{Identity: parsed, Field: entry.Field})
 		}
+		selected = append(selected, unlisted...)
 		if len(selected) == 0 {
 			return fmt.Errorf("recovery export --all found no configured credentials; skipped %s", strings.Join(skipped, ", "))
 		}
@@ -78,6 +84,16 @@ func (app *Service) ExportRecovery(ctx context.Context, root string, out, errOut
 			return err
 		}
 		selected = append(selected, credentialauthority.RecoveryEntry{Identity: identity, Field: field})
+	}
+	record := credentialauthority.WriteRecoveryReceipt
+	switch opts.Record {
+	case "", "recovery":
+	case "sheet":
+		record = credentialauthority.WriteSheetReceipt
+	case "none":
+		record = nil
+	default:
+		return fmt.Errorf("recovery export --record must be recovery, sheet or none")
 	}
 	passphrase, err := recoveryPassphrase(input, errOut)
 	if err != nil {
@@ -109,8 +125,8 @@ func (app *Service) ExportRecovery(ctx context.Context, root string, out, errOut
 	// bundle. A failure here does not fail the export: the bundle on disk is
 	// what matters, and refusing to acknowledge a good backup because a note
 	// could not be written would be the wrong trade.
-	if stateDir, dirErr := recoveryStateDir(); dirErr == nil {
-		_ = credentialauthority.WriteRecoveryReceipt(stateDir, output, selected, time.Now())
+	if stateDir, dirErr := recoveryStateDir(); dirErr == nil && record != nil {
+		_ = record(stateDir, output, selected, time.Now())
 	}
 
 	if format == string(cliout.FormatJSON) {
@@ -192,8 +208,24 @@ func (app *Service) RestoreRecovery(ctx context.Context, out, errOut io.Writer, 
 	if err != nil {
 		return err
 	}
-	if err := authority.RestoreRecovery(bundle, passphrase); err != nil {
+	format, formatOK := normalizeOutputFormat(strings.TrimSpace(opts.Format))
+	if !formatOK {
+		return fmt.Errorf("credentials recovery restore format must be text or json")
+	}
+	report := credentialRecoveryRestoreReport{Kept: []string{}}
+	var kept []credentialauthority.RecoveryEntry
+	if report.Restored, kept, err = authority.RestoreRecoveryCounted(bundle, passphrase, opts.OnlyMissing); err != nil {
 		return err
+	}
+	for _, entry := range kept {
+		report.Kept = append(report.Kept, string(entry.Identity)+":"+entry.Field)
+	}
+	if format == string(cliout.FormatJSON) {
+		return cliout.WriteJSONValue(out, report)
+	}
+	if opts.OnlyMissing {
+		fmt.Fprintf(out, "%d added. Left as they were: %d.\n", report.Restored, len(report.Kept))
+		return nil
 	}
 	_, err = fmt.Fprintf(out, "Encrypted recovery bundle restored to the %s credential store.\n", authority.Provider())
 	return err

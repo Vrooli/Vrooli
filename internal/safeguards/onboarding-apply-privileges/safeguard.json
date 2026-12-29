@@ -2,6 +2,10 @@
   "$schema": "../../../../.vrooli/schemas/safeguard.schema.json",
   "name": "onboarding_apply_privileges",
   "description": "Install the literal, per-host sudoers grant that lets onboarding apply selected elevated host requirements without a second prompt.",
+  "plain": {
+    "name": "Changes without password prompts",
+    "line": "Settings you choose here can be applied without asking for your password."
+  },
   "handler": "onboarding_apply_privileges",
   "risk": "high",
   "privilege": "elevated",

@@ -147,6 +147,18 @@ message JobPush {
   reserved 8 to 15; // future env scoping, artifact inputs, queue metadata
 }
 
+// A reviewed, expiring service job uses a separate signed frame. An older
+// agent ignores this variant, never treating it as an ordinary job. The
+// agent reconstructs the approval from its own node, key and platform before
+// admitting the command. The scope is an identifier, never a bearer token.
+message ReviewedJob {
+  JobPush job = 1;
+  string subject = 2;
+  string request_id = 3;
+  string scope = 4;
+  int64 enrollment_generation = 5;
+}
+
 // ArtifactDelivery is a signed, node-facing placement instruction. The
 // device-sync-hub item carries the bytes; the node agent, acting as the target
 // hub device, downloads that item and atomically places it at destination_path.
@@ -325,6 +337,76 @@ message ClosureShipmentReceipt {
   uint64 desired_revision = 23;
 }
 
+// FolderDescription fixes a folder's exact contents: the hashes cover a
+// manifest of every file and the hashes of the pieces the contents are cut
+// into. api-core/folders defines both files.
+message FolderDescription {
+  int64 piece_size = 1;
+  int64 files = 2;
+  int64 dirs = 3;
+  int64 links = 4;
+  int64 bytes = 5;
+  uint32 root_mode = 6;
+  int64 manifest_bytes = 7;
+  string manifest_sha256 = 8;
+  string pieces_sha256 = 9;
+  // Names, contents and links only: the same on every computer.
+  string contents = 10;
+}
+
+enum FolderAction {
+  FOLDER_ACTION_UNSPECIFIED = 0;
+  // Collect a folder from the control plane and place it at path.
+  FOLDER_ACTION_TAKE = 1;
+  // Send the folder at path to the control plane. An empty path means the
+  // copy this node is holding for another one.
+  FOLDER_ACTION_GIVE = 2;
+  // Send the folder at leave_at without being asked: to the control plane, or
+  // to peer when the control plane does not answer.
+  FOLDER_ACTION_GIVE_LATER = 3;
+  // Hold the folder peer brings when the control plane is away.
+  FOLDER_ACTION_HOLD = 4;
+  // Stop, and remove what was staged or held for this transfer. A folder that
+  // was already placed stays.
+  FOLDER_ACTION_FORGET = 5;
+  // Remove the folder this transfer made at path. Only one in the agent's own
+  // files folder that still carries this transfer's mark.
+  FOLDER_ACTION_REMOVE = 6;
+}
+
+// FolderPeer is the other computer of a transfer that has to work without the
+// control plane. The two prove themselves to each other with their node keys.
+message FolderPeer {
+  string node_id = 1;
+  // Raw Ed25519 public key.
+  bytes public_key = 2;
+  // host:port, most likely first.
+  repeated string addresses = 3;
+}
+
+// FolderCommand asks the node to move a folder. It carries no contents: the
+// node moves those with its own outbound requests beneath
+// /api/v1/channel/folders/. Every command may be repeated.
+message FolderCommand {
+  FolderAction action = 1;
+  string transfer_id = 2;
+  // A path in the agent's own files folder, or a full path when the node's
+  // grant allows that.
+  string path = 3;
+  // refuse, replace or keep_both.
+  string if_there = 4;
+  // Set for TAKE. The signature on this frame therefore covers every file.
+  FolderDescription description = 5;
+  // Rises with every change to a later order. A lower one is ignored.
+  int64 settings = 6;
+  google.protobuf.Timestamp leave_at = 7;
+  FolderPeer peer = 8;
+  int64 expect_bytes = 9;
+  // Leaves out folders that are home and unchanged. Only for the whole files
+  // folder. An agent that does not know this copies everything.
+  bool leave_out_home = 10;
+}
+
 message CredentialInjection {
   string logical_id = 1;
   string field = 2;
@@ -433,6 +515,72 @@ message ScenarioRequest {
   string http_path = 9;
 
   reserved 10 to 15;
+
+  // The person who asks, verified by Bridge. The agent passes it to the
+  // scenario, which checks it and decides what that person may do there.
+  SignedCaller caller = 16;
+}
+
+// SignedCaller is a Caller with the control plane's signature. See
+// nodestate.CallerProof for what exactly is signed.
+message SignedCaller {
+  // The proto-serialized Caller the signature covers.
+  bytes caller = 1;
+  bytes signature = 2;
+}
+
+// Caller says which person asks for one call. It is good for that call on that
+// node only, once, and for a short time.
+message Caller {
+  string node_id = 1;
+  string scenario = 2;
+  // The generated procedure path, with its leading slash.
+  string procedure = 3;
+  // Of the request bytes as the scenario receives them.
+  bytes request_sha256 = 4;
+  // The verified person at the control plane, or the id of the app that asks. The
+  // control plane takes both from the proof that came with the call.
+  string subject = 5;
+  google.protobuf.Timestamp issued_at = 6;
+  google.protobuf.Timestamp expires_at = 7;
+  string nonce = 8;
+  CallerKind kind = 9;
+}
+
+// CallerKind says whether a person asks, or an app while nobody is there.
+enum CallerKind {
+  // Refused by the scenario that is asked.
+  CALLER_KIND_UNSPECIFIED = 0;
+  CALLER_KIND_PERSON = 1;
+  // Never counts where a person has to say yes.
+  CALLER_KIND_APP = 2;
+}
+
+// AccessAsk brings a question to a computer where a person set a limit.
+// The agent keeps it until a person there answers. The same id is the same
+// question, also when it comes again.
+message AccessAsk {
+  string ask_id = 1;
+  // "operate" or "full-control".
+  string level = 2;
+  reserved 3;
+  string reason = 4;
+  string asked_by = 5;
+  google.protobuf.Timestamp asked_at = 6;
+  google.protobuf.Timestamp expires_at = 7;
+  // The question is over; the agent forgets it.
+  bool withdrawn = 8;
+}
+
+// AccessAnswer is what a person at the node said. The agent sends it through
+// AccessService.ReportAnswer.
+message AccessAnswer {
+  string ask_id = 1;
+  string node_id = 2;
+  bool allowed = 3;
+  repeated string scopes = 4;
+  string answered_by = 5;
+  google.protobuf.Timestamp answered_at = 6;
 }
 
 // ArtifactOutput describes one bounded file a typed job is allowed to produce.
@@ -592,6 +740,12 @@ message ServerFrame {
     vrooli.vrooli_bridge.v1.companion.CompanionCommand companion_command = 17;
     InteractiveRevoke interactive_revoke = 18;
     ClosureShipmentCommand closure_shipment = 19;
+    FolderCommand folder = 21;
+    // Every companion except the desktop one. An agent that predates this
+    // field ignores it, so it can never mistake one program for another.
+    vrooli.vrooli_bridge.v1.companion.CompanionCommand service_command = 20;
+    AccessAsk access_ask = 22;
+    ReviewedJob reviewed_job = 23;
   }
 }
 
@@ -636,5 +790,6 @@ message NodeFrame {
     InteractiveSignalResponse interactive_signal_response = 10;
     vrooli.vrooli_bridge.v1.companion.CompanionResponse companion_response = 11;
     ClosureShipmentReceipt closure_shipment_receipt = 12;
+    AccessAnswer access_answer = 13;
   }
 }

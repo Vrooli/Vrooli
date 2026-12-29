@@ -1,6 +1,7 @@
 package nodebootstrap
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/storage"
 	platformgo "github.com/vrooli/platform-go"
 	nodestate "github.com/vrooli/platform-go/nodestate"
 	repocontract "github.com/vrooli/repo-contract-go"
@@ -68,6 +70,8 @@ type NodeInspectOptions struct {
 // state files without contacting the control plane or interpreting service
 // liveness as ONLINE.
 type NodeStatus struct {
+	AgentSHA256     string `json:"agent_sha256,omitempty"`
+	reportedNodeID  string
 	StateDir        string       `json:"state_dir"`
 	StatusFile      string       `json:"status_file"`
 	State           string       `json:"state"`
@@ -97,14 +101,17 @@ type NodeStatus struct {
 // release installer. It is distinct from the agent status record: the receipt
 // describes what was installed, while node status describes whether it runs.
 type NodeRelease struct {
-	Version      string `json:"version"`
-	Channel      string `json:"channel,omitempty"`
-	Revision     string `json:"revision,omitempty"`
-	Dirty        bool   `json:"dirty,omitempty"`
-	InstalledAt  string `json:"installed_at,omitempty"`
-	SourceRoot   string `json:"source_root,omitempty"`
-	SourceDigest string `json:"source_digest,omitempty"`
-	SetupProfile string `json:"setup_profile,omitempty"`
+	RuntimeSHA256   string `json:"manifest_sha256,omitempty"`
+	PreviousSHA256  string `json:"previous_manifest_sha256,omitempty"`
+	runtimeIdentity releaseinstall.RuntimeIdentity
+	Version         string `json:"version"`
+	Channel         string `json:"channel,omitempty"`
+	Revision        string `json:"revision,omitempty"`
+	Dirty           bool   `json:"dirty,omitempty"`
+	InstalledAt     string `json:"installed_at,omitempty"`
+	SourceRoot      string `json:"source_root,omitempty"`
+	SourceDigest    string `json:"source_digest,omitempty"`
+	SetupProfile    string `json:"setup_profile,omitempty"`
 }
 
 // StateDirFromRuntime resolves the canonical default state directory using a
@@ -191,15 +198,20 @@ func InspectNodeStatus(stateDir string, now time.Time, opts NodeInspectOptions) 
 	addNodeCheck(&checks, checkStatusRecord(status, stateDir))
 	addNodeCheck(&checks, checkBootstrapReport(stateDir, status, report, reportOK, reportErr))
 	addNodeCheck(&checks, checkStateDirPermissions(stateDir, opts))
+	releaseCheck := checkReleaseReceipt(&status, opts)
 	sourceCheck := checkSourceRoot(&status, opts)
 	addNodeCheck(&checks, sourceCheck)
 	for _, item := range checkService(status, opts) {
 		addNodeCheck(&checks, item)
 	}
-	addNodeCheck(&checks, checkSetupSentinel(stateDir))
+	if status.Release != nil && status.Release.RuntimeSHA256 != "" {
+		addNodeCheck(&checks, NodeCheck{ID: "setup", Status: NodeCheckOK, Detail: "Minimal connection installed. No separate workstation setup selected."})
+	} else {
+		addNodeCheck(&checks, checkSetupSentinel(stateDir))
+	}
 	addNodeCheck(&checks, checkRuntimeArtifacts(status, opts))
 	addNodeCheck(&checks, checkAgentBinary(status, opts))
-	addNodeCheck(&checks, checkReleaseReceipt(&status, opts))
+	addNodeCheck(&checks, releaseCheck)
 	status.Checks = checks
 	status.Healthy = true
 	for _, item := range checks {
@@ -228,6 +240,8 @@ func readBaseNodeStatus(stateDir string, now time.Time) (NodeStatus, error) {
 	case err == nil:
 		result.State = raw.State
 		result.NodeID = strings.TrimSpace(raw.NodeID)
+		result.reportedNodeID = result.NodeID
+		result.AgentSHA256 = raw.AgentSHA256
 		result.ControlPlaneURL = raw.ControlPlaneURL
 		result.UpdatedAt = raw.UpdatedAt
 		result.UpdatedUnix = raw.UpdatedUnix
@@ -242,7 +256,7 @@ func readBaseNodeStatus(stateDir string, now time.Time) (NodeStatus, error) {
 	pinPath := nodestate.ControlPlaneKeyPath(stateDir)
 	result.PinPresent = fileNonEmpty(pinPath)
 	result.PairingComplete = result.NodeID != "" && result.PinPresent
-	result.Fresh = result.State == nodestate.StateConnected && result.UpdatedUnix >= now.Unix()-nodeStatusFreshSeconds
+	result.Fresh = result.State == nodestate.StateConnected && result.UpdatedUnix >= now.Unix()-nodeStatusFreshSeconds && result.UpdatedUnix <= now.Unix()
 	return result, nil
 }
 
@@ -397,10 +411,7 @@ func checkStateDirPermissions(stateDir string, opts NodeInspectOptions) NodeChec
 	if goos == "" {
 		goos = runtime.GOOS
 	}
-	if goos == "windows" {
-		return NodeCheck{ID: "state-dir", Status: NodeCheckOK, Detail: "state directory access is governed by Windows ACLs"}
-	}
-	info, err := os.Stat(stateDir)
+	info, err := os.Lstat(stateDir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return NodeCheck{ID: "state-dir", Status: NodeCheckWarn, Detail: "state directory does not exist yet: " + stateDir}
@@ -409,6 +420,15 @@ func checkStateDirPermissions(stateDir string, opts NodeInspectOptions) NodeChec
 	}
 	if !info.IsDir() {
 		return NodeCheck{ID: "state-dir", Status: NodeCheckFail, Detail: "state path is not a directory: " + stateDir}
+	}
+	if goos == platformWindows {
+		if runtime.GOOS != platformWindows {
+			return NodeCheck{ID: "state-dir", Status: NodeCheckUnknown, Detail: "Windows permissions require a native check"}
+		}
+		if err := storage.VerifyPrivateDirectory(stateDir, info); err != nil {
+			return NodeCheck{ID: "state-dir", Status: NodeCheckFail, Detail: "Private Windows access could not be confirmed: " + err.Error()}
+		}
+		return NodeCheck{ID: "state-dir", Status: NodeCheckOK, Detail: "Windows owner and private grants verified"}
 	}
 	if info.Mode().Perm()&0o077 != 0 {
 		return NodeCheck{
@@ -422,6 +442,9 @@ func checkStateDirPermissions(stateDir string, opts NodeInspectOptions) NodeChec
 }
 
 func checkSourceRoot(status *NodeStatus, opts NodeInspectOptions) NodeCheck {
+	if status.Release != nil && status.Release.RuntimeSHA256 != "" {
+		return NodeCheck{ID: "source", Status: NodeCheckOK, Detail: "Verified release contracts available without a checkout"}
+	}
 	home := strings.TrimSpace(opts.Home)
 	if home == "" {
 		return NodeCheck{ID: "source", Status: NodeCheckUnknown, Detail: "home directory not available; source root not inspected"}
@@ -451,6 +474,19 @@ func checkSourceRoot(status *NodeStatus, opts NodeInspectOptions) NodeCheck {
 
 func checkService(status NodeStatus, opts NodeInspectOptions) []NodeCheck {
 	home := strings.TrimSpace(opts.Home)
+	if release := status.Release; release != nil && release.RuntimeSHA256 != "" {
+		rt := DefaultRuntime()
+		rt.Home = home
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := verifyManagedRegistration(ctx, rt, release.runtimeIdentity, status); err != nil {
+			return []NodeCheck{{ID: "service", Status: NodeCheckFail, Detail: err.Error()}}
+		}
+		return []NodeCheck{
+			{ID: "service", Status: NodeCheckOK, Detail: "The verified Bridge task is running for this account."},
+			{ID: "autostart", Status: NodeCheckOK, Detail: "The verified task is enabled at startup."},
+		}
+	}
 	if home == "" {
 		return []NodeCheck{{ID: "service", Status: NodeCheckUnknown, Detail: "home directory not available; install ledger not inspected"}}
 	}
@@ -591,6 +627,9 @@ func checkRuntimeArtifacts(status NodeStatus, opts NodeInspectOptions) NodeCheck
 		goos = runtime.GOOS
 	}
 	binDir := publicbundle.RuntimeBinDir(home)
+	if status.Release != nil && status.Release.RuntimeSHA256 != "" {
+		binDir = status.Release.runtimeIdentity.InstallDir
+	}
 	vrooliName, _, _ := publicbundle.Paths(publicbundle.Target{OS: goos}, false)
 	cli := filepath.Join(binDir, vrooliName)
 	if !fileNonEmpty(cli) {
@@ -617,6 +656,16 @@ func checkAgentBinary(status NodeStatus, opts NodeInspectOptions) NodeCheck {
 	home := strings.TrimSpace(opts.Home)
 	if home == "" {
 		return NodeCheck{ID: "agent-binary", Status: NodeCheckUnknown, Detail: "home directory not available; agent binary not inspected"}
+	}
+	if release := status.Release; release != nil && release.RuntimeSHA256 != "" {
+		digest := release.runtimeIdentity.AgentSHA256
+		if digest == "" || status.Fresh && (status.AgentSHA256 != digest || status.reportedNodeID == "" || status.reportedNodeID != readTrim(nodestate.NodeIDPath(status.StateDir))) {
+			return NodeCheck{ID: "agent-binary", Status: NodeCheckFail, Detail: "The running agent is not confirmed for this release", Remediation: joinRemediation(status.ControlPlaneURL)}
+		}
+		if !status.Fresh {
+			return NodeCheck{ID: "agent-binary", Status: NodeCheckUnknown, Detail: "Installed agent verified. Waiting for a fresh connection."}
+		}
+		return NodeCheck{ID: "agent-binary", Status: NodeCheckOK, Detail: "Connected agent matches the selected release"}
 	}
 	record, err := cliinstall.LoadInstallRecord(home)
 	if err != nil {
@@ -673,6 +722,15 @@ func checkReleaseReceipt(status *NodeStatus, opts NodeInspectOptions) NodeCheck 
 			Detail: "no release receipt at " + releaseinstall.ReceiptPath(home) + " (manual source install or pre-provenance release)",
 		}
 	}
+	var identity releaseinstall.RuntimeIdentity
+	if receipt.Runtime != nil {
+		verified, ok, err := releaseinstall.VerifiedRuntime(context.Background(), home)
+		receipt = verified.Receipt
+		identity = verified
+		if err != nil || !ok {
+			return NodeCheck{ID: "release", Status: NodeCheckFail, Detail: "The selected managed release could not be verified"}
+		}
+	}
 	status.Release = &NodeRelease{
 		Version:      receipt.Version,
 		Channel:      receipt.Channel,
@@ -682,6 +740,11 @@ func checkReleaseReceipt(status *NodeStatus, opts NodeInspectOptions) NodeCheck 
 		SourceRoot:   receipt.SourceRoot,
 		SourceDigest: receipt.SourceDigest,
 		SetupProfile: receipt.SetupProfile,
+	}
+	if receipt.Runtime != nil {
+		status.Release.RuntimeSHA256 = receipt.Runtime.ManifestSHA256
+		status.Release.PreviousSHA256 = receipt.Runtime.PreviousSHA256
+		status.Release.runtimeIdentity = identity
 	}
 	detail := "installed release " + receipt.Version
 	var parts []string

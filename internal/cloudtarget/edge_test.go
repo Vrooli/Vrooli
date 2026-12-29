@@ -368,3 +368,32 @@ func TestEdgeRouteStatusReportsCertificateExpiry(t *testing.T) {
 		t.Fatal("status carries private key material")
 	}
 }
+
+func TestEdgeRouteSpecAcceptsCanonicalRedirectHostAndRefusesOutOfScopeRedirect(t *testing.T) {
+	valid := EdgeRouteSpec{
+		SchemaVersion:   EdgeSpecSchemaVersion,
+		DeploymentID:    "dep-www",
+		Domain:          "example.test",
+		Routes:          []EdgeRoute{{Host: "example.test", UpstreamPort: 3000, ListenerID: "app/ui"}},
+		RedirectHosts:   []string{"www.example.test"},
+		ACMEEnvironment: "production",
+		Snippet: "example.test {\n  reverse_proxy 127.0.0.1:3000\n}\n" +
+			"www.example.test {\n  redir https://example.test{uri} permanent\n}\n",
+	}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid redirect spec refused: %v", err)
+	}
+	// A redirect block that points at another site is out of scope.
+	bad := valid
+	bad.Snippet = "example.test {\n  reverse_proxy 127.0.0.1:3000\n}\n" +
+		"www.example.test {\n  redir https://evil.example{uri} permanent\n}\n"
+	if err := bad.Validate(); err == nil {
+		t.Fatal("out-of-scope redirect was accepted")
+	}
+	// A redirect host without a site block must be refused.
+	missing := valid
+	missing.Snippet = "example.test {\n  reverse_proxy 127.0.0.1:3000\n}\n"
+	if err := missing.Validate(); err == nil {
+		t.Fatal("missing redirect block was accepted")
+	}
+}

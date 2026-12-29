@@ -6,13 +6,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"syscall"
-	"time"
 
 	"github.com/vrooli/api-core/storage"
 	"github.com/vrooli/vrooli/internal/network"
@@ -149,12 +149,12 @@ func resolveAdmissionListener(ctx context.Context, policy LocalAdmissionPolicy, 
 	}
 	store, err := scenarioruntime.NewSQLiteStore(ctx, scenarioruntime.Config{DBPath: policy.RuntimeDB, ReadOnly: true})
 	if err != nil {
-		return 0, err
+		return 0, errors.Join(errCantTell, err)
 	}
 	defer store.Close()
 	claims, err := store.ListPortClaims(ctx, scenarioruntime.PortClaimFilter{Scenario: binding.Scenario, Variant: scenarioruntime.DefaultVariant, Statuses: []string{scenarioruntime.ClaimStatusBound}})
 	if err != nil {
-		return 0, err
+		return 0, errors.Join(errCantTell, err)
 	}
 	var selected *scenarioruntime.PortClaim
 	for i := range claims {
@@ -171,11 +171,19 @@ func resolveAdmissionListener(ctx context.Context, policy LocalAdmissionPolicy, 
 		return 0, fmt.Errorf("live listener missing")
 	}
 	instance, err := store.GetInstance(ctx, selected.InstanceID)
-	if err != nil || instance.Status != scenarioruntime.StatusRunning || instance.Variant != scenarioruntime.DefaultVariant || instance.Scenario != binding.Scenario || instance.HeartbeatDeadlineAt == nil || !instance.HeartbeatDeadlineAt.After(time.Now()) {
+	if err != nil && !errors.Is(err, scenarioruntime.ErrNotFound) {
+		return 0, errors.Join(errCantTell, err)
+	}
+	// The heartbeat isn't asked: it also stops while the supervisor starts again.
+	// Whether the app still answers is seen below, at the process itself.
+	if err != nil || instance.Status != scenarioruntime.StatusRunning || instance.Variant != scenarioruntime.DefaultVariant || instance.Scenario != binding.Scenario {
 		return 0, fmt.Errorf("live lifecycle owner missing")
 	}
 	listeners := network.CaptureTCPListenerSnapshot().Listening(selected.Port)
-	if !listeners.Known || !listeners.Listening || len(listeners.Listeners) == 0 {
+	if !listeners.Known {
+		return 0, errCantTell
+	}
+	if !listeners.Listening || len(listeners.Listeners) == 0 {
 		return 0, fmt.Errorf("listener process attribution missing")
 	}
 	for _, listener := range listeners.Listeners {

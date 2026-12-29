@@ -25,7 +25,7 @@ func TestResolveRendersExactCopyableCommands(t *testing.T) {
 	if resolved.Commands.Unix != wantUnix {
 		t.Fatalf("unix command:\n got %q\nwant %q", resolved.Commands.Unix, wantUnix)
 	}
-	wantWindows := `$env:VROOLI_INSTALL_SCRIPT_URL = 'https://raw.githubusercontent.com/Fork/Vrooli/main/install/install.ps1'; irm https://raw.githubusercontent.com/Fork/Vrooli/main/install/bridge-node.ps1 -OutFile "$env:TEMP\vrooli-bridge-node.ps1"; & "$env:TEMP\vrooli-bridge-node.ps1" -ControlPlaneUrl 'http://swarminator:18767' -Profile 'minimal' -NodeName 'my laptop'`
+	wantWindows := `$env:VROOLI_INSTALL_SCRIPT_URL = 'https://raw.githubusercontent.com/Fork/Vrooli/main/install/install.ps1'; irm https://raw.githubusercontent.com/Fork/Vrooli/main/install/bridge-node.ps1 -ErrorAction Stop -OutFile "$env:TEMP\vrooli-bridge-node.ps1"; & "$env:TEMP\vrooli-bridge-node.ps1" -ControlPlaneUrl 'http://swarminator:18767' -Profile 'minimal' -NodeName 'my laptop'`
 	if resolved.Commands.Windows != wantWindows {
 		t.Fatalf("windows command:\n got %q\nwant %q", resolved.Commands.Windows, wantWindows)
 	}
@@ -119,9 +119,84 @@ func TestParseTargetAcceptsOperatorSpellings(t *testing.T) {
 }
 
 func TestApprovalCommandQuotesUnsafeTokens(t *testing.T) {
-	got := ApprovalCommand("req one", []string{"amber", "two"})
-	want := "vrooli-bridge pair approve 'req one' --confirm amber --confirm two"
+	got := ApprovalCommand("req one", []string{"amber", "two", "leaf"})
+	want := "vrooli-bridge pair approve 'req one' --preset inventory --confirm amber --confirm two --confirm leaf"
 	if got != want {
 		t.Fatalf("ApprovalCommand = %q, want %q", got, want)
+	}
+}
+
+func TestApprovalNeedsTheRequestAndAllThreeWords(t *testing.T) {
+	if ApprovalCommand("", []string{"lamp", "river", "seven"}) != "" {
+		t.Error("offered approval without a request id")
+	}
+	for _, words := range [][]string{nil, {"lamp", "river"}, {"lamp", " ", "seven"}, {"lamp", "river", "seven", "extra"}} {
+		if ApprovalCommand("req", words) != "" {
+			t.Errorf("offered approval with %v", words)
+		}
+	}
+}
+
+func TestMinimalInvitationKeepsTheReleaseAndLocalLimit(t *testing.T) {
+	req := Request{
+		ControlPlaneURL: "https://bridge.example.test",
+		Profile:         "minimal", Limit: "look-only", ReleaseVersion: "v1.2.3-rc.1",
+		InstallBaseURL: "https://raw.githubusercontent.com/Fork/Vrooli/main/install",
+	}
+	resolved, err := Resolve(req)
+	if err != nil || !resolved.Matches(req) {
+		t.Fatalf("unexpected resolution: %+v, %v", resolved, err)
+	}
+	const base = "https://raw.githubusercontent.com/Fork/Vrooli/v1.2.3-rc.1/install"
+	for command, parts := range map[string][]string{
+		resolved.Commands.Unix:    {base + "/bridge-node.sh", base + "/install.sh", "VROOLI_VERSION='v1.2.3-rc.1'", "--limit 'look-only'", "--profile 'minimal'", "BRIDGE_PAIRING_CODE=''"},
+		resolved.Commands.Windows: {base + "/bridge-node.ps1", base + "/install.ps1", "-Version 'v1.2.3-rc.1'", "-Limit 'look-only'", "-Profile 'minimal'", "if ($env:BRIDGE_PAIRING_CODE)", "-ErrorAction Stop"},
+	} {
+		for _, part := range parts {
+			if !strings.Contains(command, part) {
+				t.Errorf("missing %q from %q", part, command)
+			}
+		}
+	}
+	for _, change := range []func(*Resolved){
+		func(r *Resolved) { r.Version = "unknown" },
+		func(r *Resolved) { r.Profile = "production" },
+		func(r *Resolved) { r.Limit = "" },
+		func(r *Resolved) { r.ReleaseVersion = "edge" },
+		func(r *Resolved) { r.Commands.Unix = "" },
+		func(r *Resolved) { r.Commands.Windows += " -Limit full-control" },
+	} {
+		changed := resolved
+		change(&changed)
+		if changed.Matches(req) {
+			t.Errorf("accepted an unexpected command: %+v", changed)
+		}
+	}
+}
+
+func TestInvalidLimitsAndFloatingVersionsDoNotProduceCommands(t *testing.T) {
+	for _, req := range []Request{
+		{Limit: "read-only"}, {Limit: " "}, {ReleaseVersion: "edge"}, {ReleaseVersion: "latest"},
+		{ReleaseVersion: "v1"}, {ReleaseVersion: "v1.2.3/../main"},
+		{ReleaseVersion: "v1.2.3", InstallBaseURL: "https://example.test/v2.0.0/install"},
+		{ReleaseVersion: "v1.2.3", InstallBaseURL: "http://example.test/main/install"},
+	} {
+		req.ControlPlaneURL = "https://desktop.example.test"
+		if got, err := Resolve(req); err == nil || got.Commands != (Commands{}) {
+			t.Errorf("accepted %+v: %+v, %v", req, got, err)
+		}
+	}
+}
+
+func TestInventoryGrantMatchesExactly(t *testing.T) {
+	for _, scopes := range [][]string{{"vrooli:read", "vrooli-bridge:read"}, {"vrooli-bridge:read", "vrooli:read"}} {
+		if !IsInventory(scopes) {
+			t.Errorf("refused %v", scopes)
+		}
+	}
+	for _, scopes := range [][]string{nil, {"*"}, {"*:read"}, {"vrooli:*", "vrooli-bridge:read"}, {"vrooli:read"}, {"vrooli:read", "vrooli:read"}, {"vrooli:read", "vrooli-bridge:read", "demo:read"}} {
+		if IsInventory(scopes) {
+			t.Errorf("accepted %v", scopes)
+		}
 	}
 }

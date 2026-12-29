@@ -71,8 +71,9 @@ receives no browser `Origin`, `Referer` or `Sec-Fetch-*` headers: they describe
 the proxy page, and the proxy has already applied its own policy, so a target
 scenario's origin policy sees a non-browser caller.
 Proxied cookies are renamed and scoped to that port's proxy path;
-operator `Authorization` and forwarded headers are not sent upstream. The
-bootstrap supports common fetch, XHR, and WebSocket APIs, but not every browser
+operator `Authorization` and the forwarded headers a caller sent are not passed
+on. The proxy states who asks and under which name itself
+([Who is asking](../../SECURITY.md#who-is-asking)). The bootstrap supports common fetch, XHR, and WebSocket APIs, but not every browser
 API; WebAuthn, service workers, root-relative URLs assembled in unusual ways,
 and application-specific CSP rules may require extra support.
 

@@ -364,6 +364,90 @@ func TestSessionReconnectMintsAFreshCredential(t *testing.T) {
 	}
 }
 
+func TestSessionBindingDropReplayAndWriteCommand(t *testing.T) {
+	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+	var connections atomic.Int32
+	drop := make(chan struct{})
+	commands := make(chan *sessionv1.Frame, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		for field, want := range map[string]string{
+			"surface_owner": "device-control", "surface_id": "device-1", "transport": "device-media",
+			"lease_id": "lease-1", "lease_epoch": "7", "policy_revision": "device-media-v1",
+		} {
+			if got := query.Get(field); got != want {
+				t.Errorf("session query %s = %q, want %q", field, got, want)
+			}
+		}
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		open, _ := proto.Marshal(&sessionv1.Frame{Payload: &sessionv1.Frame_Open{Open: &sessionv1.Open{SessionId: "media-1"}}})
+		if err := conn.WriteMessage(websocket.BinaryMessage, open); err != nil {
+			return
+		}
+		number := connections.Add(1)
+		writeData := func(sequence uint64, data string) {
+			encoded, _ := proto.Marshal(&sessionv1.Frame{Payload: &sessionv1.Frame_Data{Data: &sessionv1.Data{Sequence: sequence, Data: []byte(data)}}})
+			_ = conn.WriteMessage(websocket.BinaryMessage, encoded)
+		}
+		if number == 1 {
+			writeData(0, "a")
+			writeData(1, "b")
+			_, raw, readErr := conn.ReadMessage()
+			if readErr == nil {
+				var frame sessionv1.Frame
+				if proto.Unmarshal(raw, &frame) == nil {
+					commands <- &frame
+				}
+			}
+			<-drop
+			return
+		}
+		writeData(0, "a")
+		writeData(1, "b")
+		writeData(2, "c")
+		select {}
+	}))
+	defer server.Close()
+
+	client := New(Config{BridgeURL: server.URL})
+	session, err := client.Open(context.Background(), OpenRequest{
+		NodeID: "node-1", SessionID: "media-1", DropReplay: true,
+		Binding: &SessionBinding{
+			SurfaceOwner: "device-control", SurfaceID: "device-1", Transport: "device-media",
+			LeaseID: "lease-1", LeaseEpoch: 7, PolicyRevision: "device-media-v1",
+		},
+	}, 2*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	if _, err := session.WriteCommand("cmd-1", []byte("hello")); err != nil {
+		t.Fatalf("WriteCommand: %v", err)
+	}
+	select {
+	case frame := <-commands:
+		data := frame.GetData()
+		if frame.Payload == nil || data == nil || data.GetCommandId() != "cmd-1" || string(data.GetData()) != "hello" {
+			t.Fatalf("WriteCommand frame = %+v", frame)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("server did not receive WriteCommand data")
+	}
+	first := make([]byte, 2)
+	if _, err := io.ReadFull(session, first); err != nil || string(first) != "ab" {
+		t.Fatalf("first read = %q, %v", first, err)
+	}
+	close(drop)
+	next := make([]byte, 1)
+	if _, err := io.ReadFull(session, next); err != nil || string(next) != "c" {
+		t.Fatalf("read after replay = %q, %v", next, err)
+	}
+}
+
 func TestSessionReportsReconnectExhaustion(t *testing.T) {
 	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 	var connections atomic.Int32
@@ -468,5 +552,20 @@ func TestAuthTransportUsesProviderScheme(t *testing.T) {
 	response.Body.Close()
 	if got, want := authorization, "LocalSession OS1.test"; got != want {
 		t.Fatalf("authorization = %q, want %q", got, want)
+	}
+}
+
+func TestCallScenarioSaysWhichPermissionIsMissing(t *testing.T) {
+	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Vrooli-Retryable", "false")
+		w.Header().Set("X-Vrooli-Missing-Scope", "system-monitor:write")
+		w.Header().Set("X-Vrooli-Target-Detail", "not allowed there")
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(bridge.Close)
+	_, err := New(Config{BridgeURL: bridge.URL}).CallScenario(context.Background(), ScenarioRequest{NodeID: "n", Scenario: "system-monitor", Procedure: "/s/M"})
+	var failed *Error
+	if !errors.As(err, &failed) || failed.Kind != ErrMissingScope || !failed.Final || failed.Scope != "system-monitor:write" || failed.Detail != "not allowed there" {
+		t.Fatalf("error = %+v", err)
 	}
 }

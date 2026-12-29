@@ -21,12 +21,14 @@ var frozen = []Contract{
 		Owner: "resource-storage",
 		Patterns: []string{
 			"internal/resources/runtime/storage",
+			// Who is refused these places, not where they are.
+			"!internal/resources/runtime/storage/persons_storage.go",
 			"internal/resources/storage_paths.go*",
 			"internal/resources/openrgb_native_storage*",
 			"internal/resources/openrgb_native_sealed_root*",
 			"internal/resources/openrgb_native_ipc_root.go*",
 		},
-		Digest: "06c6271777ca64af8a81e677d3955a543bc8e63b9d93fa0ab24513d58ee2e83a",
+		Digest: "ce5b101f8f7402d99fcaccbc649eb47da39b994b808900d1d947ed7ee5782182",
 	},
 	{
 		// The acquisition vocabulary and the artifact identity digests the prior
@@ -34,7 +36,7 @@ var frozen = []Contract{
 		// manifest values with inline literals.
 		Owner:    "acquisition",
 		Patterns: []string{"packages/binaryfetch"},
-		Digest:   "63542af7412c2ea8eea51a0435ce8cacf2c00e642e9f4555f4bfa54a8c82169b",
+		Digest:   "96abd2e5cea8e8ca8b0c83f919b14dd337ebeaa24c4938ab2db8b1082d20ccae",
 	},
 	{
 		// Native operation and owned-service identities. The stored shapes are
@@ -47,12 +49,12 @@ var frozen = []Contract{
 			"packages/platform-go/native_system_broker*", "packages/platform-go/native_system_supervisor*", "packages/platform-go/service_system_broker*", "packages/platform-go/native_resource_storage*",
 			"packages/platform-go/darwin_image_exec*", "packages/platform-go/darwin_nochildren*", "packages/platform-go/process_image*", "packages/platform-go/process_facts_darwin*", "packages/platform-go/process_security_darwin*", "packages/platform-go/native_process_security_proof*", "packages/platform-go/service_manager_query_darwin*",
 			"packages/platform-go/owned_image_child*", "packages/platform-go/owned_launcher_image*", "packages/platform-go/native_image_handoff*", "packages/platform-go/native_immutable_publish*", "packages/platform-go/native_serving_image*", "packages/platform-go/process_alive_observed*",
-			"packages/platform-go/task_scheduler_windows.go*", "packages/platform-go/windows_task_contract*", "packages/platform-go/task_boot_*", "packages/platform-go/task_legacy_retirement_windows.go*", "packages/platform-go/render_windowstask.go*",
+			"packages/platform-go/task_scheduler_windows.go*", "packages/platform-go/windows_task_contract*", "packages/platform-go/task_boot_*", "packages/platform-go/render_windowstask.go*",
 			"internal/resources/openrgb_native_capsule*",
 			"internal/runtimesupervisor/service_install*", "internal/app/runtime/runtime_native*", "internal/app/runtime/lighting_native*", "internal/app/runtime/lighting_commands.go*",
 			"cmd/vrooli/native_system_broker*", "cmd/vrooli/openrgb_native_capsule.go*",
 		},
-		Digest: "c2c59799cbf24431a27d0c09590ccc79479ea748c70a772107315e55d442587b",
+		Digest: "9dc442405897cc289d81e9a42756d5dca706c8b84fe113cdfc8a6a85371e35ca",
 	},
 	{
 		// Wireless codecs recompute content-addressed publication and recovery
@@ -76,7 +78,7 @@ var frozen = []Contract{
 			"internal/hostwireless/journal_operations*",
 			"internal/tools/mt7927-source",
 		},
-		Digest: "9ffbce9d9acfd542cb1e3550a3e5175f5bfddfba46f83fba52a6085b750cd484",
+		Digest: "7b05c2617e5952bd5511e1d0bf4ad186fc6d158ef6331c379e8b566cc98afad0",
 	},
 }
 

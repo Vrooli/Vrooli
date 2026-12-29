@@ -4,13 +4,184 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Message } from "@bufbuild/protobuf";
+import { file_google_protobuf_struct } from "@bufbuild/protobuf/wkt";
+import type { JsonObject, Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file device-control/v1/strategies/strategies.proto.
  */
 export const file_device_control_v1_strategies_strategies: GenFile = /*@__PURE__*/
-  fileDesc("Ci1kZXZpY2UtY29udHJvbC92MS9zdHJhdGVnaWVzL3N0cmF0ZWdpZXMucHJvdG8SI3Zyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzIhcKFUxpc3RTdHJhdGVnaWVzUmVxdWVzdCJbChZMaXN0U3RyYXRlZ2llc1Jlc3BvbnNlEkEKCnN0cmF0ZWdpZXMYASADKAsyLS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuc3RyYXRlZ2llcy5TdHJhdGVneSIjChVWZXJpZnlTdHJhdGVneVJlcXVlc3QSCgoCaWQYASABKAkijgIKCFN0cmF0ZWd5EgoKAmlkGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEg4KBnN0YXR1cxgDIAEoCRJFCgxjYXBhYmlsaXRpZXMYBCADKAsyLy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuc3RyYXRlZ2llcy5DYXBhYmlsaXR5Eg0KBXRpZXJzGAUgAygJEh0KFWV4ZWN1dGFibGVfc3RlcF9raW5kcxgGIAMoCRIUCgxuZXh0X2FjdGlvbnMYByADKAkSEgoKcHJvbW90YWJsZRgIIAEoCBIWCg5ldmlkZW5jZV9jbGFzcxgJIAEoCRIaChJtaW5pbXVtX3VzZWZ1bF9mcHMYCiABKAEiVQoKQ2FwYWJpbGl0eRIMCgRuYW1lGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIUCgxwcmVyZXF1aXNpdGUYAyABKAkSEwoLbmV4dF9hY3Rpb24YBCABKAki5AEKEUNvbmZvcm1hbmNlUmVwb3J0EhMKC3N0cmF0ZWd5X2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIOCgZwYXNzZWQYAyADKAkSDgoGZmFpbGVkGAQgAygJEg0KBXRpZXJzGAUgAygJEh0KFWV4ZWN1dGFibGVfc3RlcF9raW5kcxgGIAMoCRIUCgxuZXh0X2FjdGlvbnMYByADKAkSEgoKcHJvbW90YWJsZRgIIAEoCBIWCg5ldmlkZW5jZV9jbGFzcxgJIAEoCRIaChJtaW5pbXVtX3VzZWZ1bF9mcHMYCiABKAEypAIKD1N0cmF0ZWd5U2VydmljZRKJAQoOTGlzdFN0cmF0ZWdpZXMSOi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuc3RyYXRlZ2llcy5MaXN0U3RyYXRlZ2llc1JlcXVlc3QaOy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuc3RyYXRlZ2llcy5MaXN0U3RyYXRlZ2llc1Jlc3BvbnNlEoQBCg5WZXJpZnlTdHJhdGVneRI6LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzLlZlcmlmeVN0cmF0ZWd5UmVxdWVzdBo2LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzLkNvbmZvcm1hbmNlUmVwb3J0QltaWWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vZGV2aWNlLWNvbnRyb2wvdjEvc3RyYXRlZ2llcztzdHJhdGVnaWVzX3YxYgZwcm90bzM");
+  fileDesc("Ci1kZXZpY2UtY29udHJvbC92MS9zdHJhdGVnaWVzL3N0cmF0ZWdpZXMucHJvdG8SI3Zyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzIhcKFUxpc3RPcGVyYXRpb25zUmVxdWVzdCJFChZMaXN0T3BlcmF0aW9uc1Jlc3BvbnNlEisKCm9wZXJhdGlvbnMYASADKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0IhkKF0xpc3RPYnNlcnZhdGlvbnNSZXF1ZXN0IkkKGExpc3RPYnNlcnZhdGlvbnNSZXNwb25zZRItCgxvYnNlcnZhdGlvbnMYASADKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0IicKFUxpc3RDb21wb25lbnRzUmVxdWVzdBIOCgZ2ZXJpZnkYASABKAgibwoWTGlzdENvbXBvbmVudHNSZXNwb25zZRIrCgpjb21wb25lbnRzGAEgAygLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIoCgdhY3Rpb25zGAIgAygLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdCIUChJMaXN0QWN0aW9uc1JlcXVlc3QiPwoTTGlzdEFjdGlvbnNSZXNwb25zZRIoCgdhY3Rpb25zGAEgAygLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdCI+ChlSdW5Db21wb25lbnRBY3Rpb25SZXF1ZXN0EhEKCWNvbXBvbmVudBgBIAEoCRIOCgZhY3Rpb24YAiABKAkiRgoaUnVuQ29tcG9uZW50QWN0aW9uUmVzcG9uc2USKAoHb3V0Y29tZRgBIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QiFwoVTGlzdFN0cmF0ZWdpZXNSZXF1ZXN0IlsKFkxpc3RTdHJhdGVnaWVzUmVzcG9uc2USQQoKc3RyYXRlZ2llcxgBIAMoCzItLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzLlN0cmF0ZWd5IiMKFVZlcmlmeVN0cmF0ZWd5UmVxdWVzdBIKCgJpZBgBIAEoCSKOAgoIU3RyYXRlZ3kSCgoCaWQYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSDgoGc3RhdHVzGAMgASgJEkUKDGNhcGFiaWxpdGllcxgEIAMoCzIvLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzLkNhcGFiaWxpdHkSDQoFdGllcnMYBSADKAkSHQoVZXhlY3V0YWJsZV9zdGVwX2tpbmRzGAYgAygJEhQKDG5leHRfYWN0aW9ucxgHIAMoCRISCgpwcm9tb3RhYmxlGAggASgIEhYKDmV2aWRlbmNlX2NsYXNzGAkgASgJEhoKEm1pbmltdW1fdXNlZnVsX2ZwcxgKIAEoASJVCgpDYXBhYmlsaXR5EgwKBG5hbWUYASABKAkSDgoGc3RhdHVzGAIgASgJEhQKDHByZXJlcXVpc2l0ZRgDIAEoCRITCgtuZXh0X2FjdGlvbhgEIAEoCSLkAQoRQ29uZm9ybWFuY2VSZXBvcnQSEwoLc3RyYXRlZ3lfaWQYASABKAkSDgoGc3RhdHVzGAIgASgJEg4KBnBhc3NlZBgDIAMoCRIOCgZmYWlsZWQYBCADKAkSDQoFdGllcnMYBSADKAkSHQoVZXhlY3V0YWJsZV9zdGVwX2tpbmRzGAYgAygJEhQKDG5leHRfYWN0aW9ucxgHIAMoCRISCgpwcm9tb3RhYmxlGAggASgIEhYKDmV2aWRlbmNlX2NsYXNzGAkgASgJEhoKEm1pbmltdW1fdXNlZnVsX2ZwcxgKIAEoATLpBwoPU3RyYXRlZ3lTZXJ2aWNlEokBCg5MaXN0U3RyYXRlZ2llcxI6LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzLkxpc3RTdHJhdGVnaWVzUmVxdWVzdBo7LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzLkxpc3RTdHJhdGVnaWVzUmVzcG9uc2UShAEKDlZlcmlmeVN0cmF0ZWd5EjoudnJvb2xpLmRldmljZV9jb250cm9sLnYxLnN0cmF0ZWdpZXMuVmVyaWZ5U3RyYXRlZ3lSZXF1ZXN0GjYudnJvb2xpLmRldmljZV9jb250cm9sLnYxLnN0cmF0ZWdpZXMuQ29uZm9ybWFuY2VSZXBvcnQSiQEKDkxpc3RPcGVyYXRpb25zEjoudnJvb2xpLmRldmljZV9jb250cm9sLnYxLnN0cmF0ZWdpZXMuTGlzdE9wZXJhdGlvbnNSZXF1ZXN0GjsudnJvb2xpLmRldmljZV9jb250cm9sLnYxLnN0cmF0ZWdpZXMuTGlzdE9wZXJhdGlvbnNSZXNwb25zZRKPAQoQTGlzdE9ic2VydmF0aW9ucxI8LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzLkxpc3RPYnNlcnZhdGlvbnNSZXF1ZXN0Gj0udnJvb2xpLmRldmljZV9jb250cm9sLnYxLnN0cmF0ZWdpZXMuTGlzdE9ic2VydmF0aW9uc1Jlc3BvbnNlEokBCg5MaXN0Q29tcG9uZW50cxI6LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzLkxpc3RDb21wb25lbnRzUmVxdWVzdBo7LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzLkxpc3RDb21wb25lbnRzUmVzcG9uc2USgAEKC0xpc3RBY3Rpb25zEjcudnJvb2xpLmRldmljZV9jb250cm9sLnYxLnN0cmF0ZWdpZXMuTGlzdEFjdGlvbnNSZXF1ZXN0GjgudnJvb2xpLmRldmljZV9jb250cm9sLnYxLnN0cmF0ZWdpZXMuTGlzdEFjdGlvbnNSZXNwb25zZRKVAQoSUnVuQ29tcG9uZW50QWN0aW9uEj4udnJvb2xpLmRldmljZV9jb250cm9sLnYxLnN0cmF0ZWdpZXMuUnVuQ29tcG9uZW50QWN0aW9uUmVxdWVzdBo/LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zdHJhdGVnaWVzLlJ1bkNvbXBvbmVudEFjdGlvblJlc3BvbnNlQltaWWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vZGV2aWNlLWNvbnRyb2wvdjEvc3RyYXRlZ2llcztzdHJhdGVnaWVzX3YxYgZwcm90bzM", [file_google_protobuf_struct]);
+
+/**
+ * @generated from message vrooli.device_control.v1.strategies.ListOperationsRequest
+ */
+export type ListOperationsRequest = Message<"vrooli.device_control.v1.strategies.ListOperationsRequest"> & {
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.strategies.ListOperationsRequest.
+ * Use `create(ListOperationsRequestSchema)` to create a new message.
+ */
+export const ListOperationsRequestSchema: GenMessage<ListOperationsRequest> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_strategies_strategies, 0);
+
+/**
+ * @generated from message vrooli.device_control.v1.strategies.ListOperationsResponse
+ */
+export type ListOperationsResponse = Message<"vrooli.device_control.v1.strategies.ListOperationsResponse"> & {
+  /**
+   * @generated from field: repeated google.protobuf.Struct operations = 1;
+   */
+  operations: JsonObject[];
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.strategies.ListOperationsResponse.
+ * Use `create(ListOperationsResponseSchema)` to create a new message.
+ */
+export const ListOperationsResponseSchema: GenMessage<ListOperationsResponse> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_strategies_strategies, 1);
+
+/**
+ * @generated from message vrooli.device_control.v1.strategies.ListObservationsRequest
+ */
+export type ListObservationsRequest = Message<"vrooli.device_control.v1.strategies.ListObservationsRequest"> & {
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.strategies.ListObservationsRequest.
+ * Use `create(ListObservationsRequestSchema)` to create a new message.
+ */
+export const ListObservationsRequestSchema: GenMessage<ListObservationsRequest> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_strategies_strategies, 2);
+
+/**
+ * @generated from message vrooli.device_control.v1.strategies.ListObservationsResponse
+ */
+export type ListObservationsResponse = Message<"vrooli.device_control.v1.strategies.ListObservationsResponse"> & {
+  /**
+   * @generated from field: repeated google.protobuf.Struct observations = 1;
+   */
+  observations: JsonObject[];
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.strategies.ListObservationsResponse.
+ * Use `create(ListObservationsResponseSchema)` to create a new message.
+ */
+export const ListObservationsResponseSchema: GenMessage<ListObservationsResponse> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_strategies_strategies, 3);
+
+/**
+ * @generated from message vrooli.device_control.v1.strategies.ListComponentsRequest
+ */
+export type ListComponentsRequest = Message<"vrooli.device_control.v1.strategies.ListComponentsRequest"> & {
+  /**
+   * Run each resolved component's bounded health probe when true.
+   *
+   * @generated from field: bool verify = 1;
+   */
+  verify: boolean;
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.strategies.ListComponentsRequest.
+ * Use `create(ListComponentsRequestSchema)` to create a new message.
+ */
+export const ListComponentsRequestSchema: GenMessage<ListComponentsRequest> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_strategies_strategies, 4);
+
+/**
+ * @generated from message vrooli.device_control.v1.strategies.ListComponentsResponse
+ */
+export type ListComponentsResponse = Message<"vrooli.device_control.v1.strategies.ListComponentsResponse"> & {
+  /**
+   * @generated from field: repeated google.protobuf.Struct components = 1;
+   */
+  components: JsonObject[];
+
+  /**
+   * @generated from field: repeated google.protobuf.Struct actions = 2;
+   */
+  actions: JsonObject[];
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.strategies.ListComponentsResponse.
+ * Use `create(ListComponentsResponseSchema)` to create a new message.
+ */
+export const ListComponentsResponseSchema: GenMessage<ListComponentsResponse> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_strategies_strategies, 5);
+
+/**
+ * @generated from message vrooli.device_control.v1.strategies.ListActionsRequest
+ */
+export type ListActionsRequest = Message<"vrooli.device_control.v1.strategies.ListActionsRequest"> & {
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.strategies.ListActionsRequest.
+ * Use `create(ListActionsRequestSchema)` to create a new message.
+ */
+export const ListActionsRequestSchema: GenMessage<ListActionsRequest> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_strategies_strategies, 6);
+
+/**
+ * @generated from message vrooli.device_control.v1.strategies.ListActionsResponse
+ */
+export type ListActionsResponse = Message<"vrooli.device_control.v1.strategies.ListActionsResponse"> & {
+  /**
+   * @generated from field: repeated google.protobuf.Struct actions = 1;
+   */
+  actions: JsonObject[];
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.strategies.ListActionsResponse.
+ * Use `create(ListActionsResponseSchema)` to create a new message.
+ */
+export const ListActionsResponseSchema: GenMessage<ListActionsResponse> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_strategies_strategies, 7);
+
+/**
+ * @generated from message vrooli.device_control.v1.strategies.RunComponentActionRequest
+ */
+export type RunComponentActionRequest = Message<"vrooli.device_control.v1.strategies.RunComponentActionRequest"> & {
+  /**
+   * @generated from field: string component = 1;
+   */
+  component: string;
+
+  /**
+   * @generated from field: string action = 2;
+   */
+  action: string;
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.strategies.RunComponentActionRequest.
+ * Use `create(RunComponentActionRequestSchema)` to create a new message.
+ */
+export const RunComponentActionRequestSchema: GenMessage<RunComponentActionRequest> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_strategies_strategies, 8);
+
+/**
+ * @generated from message vrooli.device_control.v1.strategies.RunComponentActionResponse
+ */
+export type RunComponentActionResponse = Message<"vrooli.device_control.v1.strategies.RunComponentActionResponse"> & {
+  /**
+   * @generated from field: google.protobuf.Struct outcome = 1;
+   */
+  outcome?: JsonObject | undefined;
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.strategies.RunComponentActionResponse.
+ * Use `create(RunComponentActionResponseSchema)` to create a new message.
+ */
+export const RunComponentActionResponseSchema: GenMessage<RunComponentActionResponse> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_strategies_strategies, 9);
 
 /**
  * @generated from message vrooli.device_control.v1.strategies.ListStrategiesRequest
@@ -23,7 +194,7 @@ export type ListStrategiesRequest = Message<"vrooli.device_control.v1.strategies
  * Use `create(ListStrategiesRequestSchema)` to create a new message.
  */
 export const ListStrategiesRequestSchema: GenMessage<ListStrategiesRequest> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_strategies_strategies, 0);
+  messageDesc(file_device_control_v1_strategies_strategies, 10);
 
 /**
  * @generated from message vrooli.device_control.v1.strategies.ListStrategiesResponse
@@ -40,7 +211,7 @@ export type ListStrategiesResponse = Message<"vrooli.device_control.v1.strategie
  * Use `create(ListStrategiesResponseSchema)` to create a new message.
  */
 export const ListStrategiesResponseSchema: GenMessage<ListStrategiesResponse> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_strategies_strategies, 1);
+  messageDesc(file_device_control_v1_strategies_strategies, 11);
 
 /**
  * @generated from message vrooli.device_control.v1.strategies.VerifyStrategyRequest
@@ -57,7 +228,7 @@ export type VerifyStrategyRequest = Message<"vrooli.device_control.v1.strategies
  * Use `create(VerifyStrategyRequestSchema)` to create a new message.
  */
 export const VerifyStrategyRequestSchema: GenMessage<VerifyStrategyRequest> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_strategies_strategies, 2);
+  messageDesc(file_device_control_v1_strategies_strategies, 12);
 
 /**
  * @generated from message vrooli.device_control.v1.strategies.Strategy
@@ -119,7 +290,7 @@ export type Strategy = Message<"vrooli.device_control.v1.strategies.Strategy"> &
  * Use `create(StrategySchema)` to create a new message.
  */
 export const StrategySchema: GenMessage<Strategy> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_strategies_strategies, 3);
+  messageDesc(file_device_control_v1_strategies_strategies, 13);
 
 /**
  * @generated from message vrooli.device_control.v1.strategies.Capability
@@ -151,7 +322,7 @@ export type Capability = Message<"vrooli.device_control.v1.strategies.Capability
  * Use `create(CapabilitySchema)` to create a new message.
  */
 export const CapabilitySchema: GenMessage<Capability> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_strategies_strategies, 4);
+  messageDesc(file_device_control_v1_strategies_strategies, 14);
 
 /**
  * @generated from message vrooli.device_control.v1.strategies.ConformanceReport
@@ -213,7 +384,7 @@ export type ConformanceReport = Message<"vrooli.device_control.v1.strategies.Con
  * Use `create(ConformanceReportSchema)` to create a new message.
  */
 export const ConformanceReportSchema: GenMessage<ConformanceReport> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_strategies_strategies, 5);
+  messageDesc(file_device_control_v1_strategies_strategies, 15);
 
 /**
  * @generated from service vrooli.device_control.v1.strategies.StrategyService
@@ -234,6 +405,63 @@ export const StrategyService: GenService<{
     methodKind: "unary";
     input: typeof VerifyStrategyRequestSchema;
     output: typeof ConformanceReportSchema;
+  },
+  /**
+   * The declared native step-kind catalog: every step a flow may use, with its
+   * gating capability, route, risk class and agent eligibility. Read-only.
+   *
+   * @generated from rpc vrooli.device_control.v1.strategies.StrategyService.ListOperations
+   */
+  listOperations: {
+    methodKind: "unary";
+    input: typeof ListOperationsRequestSchema;
+    output: typeof ListOperationsResponseSchema;
+  },
+  /**
+   * The declared observation catalog: every way an agent may read a target, with
+   * its gating capability, acquisition shape, live channel and requirement.
+   *
+   * @generated from rpc vrooli.device_control.v1.strategies.StrategyService.ListObservations
+   */
+  listObservations: {
+    methodKind: "unary";
+    input: typeof ListObservationsRequestSchema;
+    output: typeof ListObservationsResponseSchema;
+  },
+  /**
+   * The declared host-component readiness for this machine: every component
+   * with its platform artifact, installability, health, consumers and guided
+   * actions. Read-only and never installs or mutates a host tool.
+   *
+   * @generated from rpc vrooli.device_control.v1.strategies.StrategyService.ListComponents
+   */
+  listComponents: {
+    methodKind: "unary";
+    input: typeof ListComponentsRequestSchema;
+    output: typeof ListComponentsResponseSchema;
+  },
+  /**
+   * The shared onboarding and component action catalog, with owner, inputs,
+   * instructions and verification probes. Read-only.
+   *
+   * @generated from rpc vrooli.device_control.v1.strategies.StrategyService.ListActions
+   */
+  listActions: {
+    methodKind: "unary";
+    input: typeof ListActionsRequestSchema;
+    output: typeof ListActionsResponseSchema;
+  },
+  /**
+   * Execute one declared component lifecycle action (verify, install, update or
+   * repair). Unpinned or host-package artifacts return a guided outcome rather
+   * than downloading unverified bytes.
+   *
+   * @generated from rpc vrooli.device_control.v1.strategies.StrategyService.RunComponentAction
+   */
+  runComponentAction: {
+    methodKind: "unary";
+    input: typeof RunComponentActionRequestSchema;
+    output: typeof RunComponentActionResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_device_control_v1_strategies_strategies, 0);

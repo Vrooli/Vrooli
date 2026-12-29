@@ -10,6 +10,7 @@ import (
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -223,8 +224,11 @@ type GetEntitlementsResponse struct {
 	AppAccess []*AccountAppAccess `protobuf:"bytes,8,rep,name=app_access,json=appAccess,proto3" json:"app_access,omitempty"`
 	// Distinct billing providers for current plans, for display only.
 	BillingSources []string `protobuf:"bytes,9,rep,name=billing_sources,json=billingSources,proto3" json:"billing_sources,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// One-time purchases are distinct from recurring subscription grants.
+	// A buyer requests the signed file separately, only on download.
+	HouseholdLicenses []*AccountAppAccess `protobuf:"bytes,10,rep,name=household_licenses,json=householdLicenses,proto3" json:"household_licenses,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetEntitlementsResponse) Reset() {
@@ -316,6 +320,13 @@ func (x *GetEntitlementsResponse) GetAppAccess() []*AccountAppAccess {
 func (x *GetEntitlementsResponse) GetBillingSources() []string {
 	if x != nil {
 		return x.BillingSources
+	}
+	return nil
+}
+
+func (x *GetEntitlementsResponse) GetHouseholdLicenses() []*AccountAppAccess {
+	if x != nil {
+		return x.HouseholdLicenses
 	}
 	return nil
 }
@@ -712,18 +723,126 @@ func (x *CommercialContextResponse) GetSource() string {
 	return ""
 }
 
+// The shop authenticates the buyer. No address or payment id is accepted
+// from the caller as proof of purchase.
+type GetHouseholdLicenseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AppKey        string                 `protobuf:"bytes,1,opt,name=app_key,json=appKey,proto3" json:"app_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetHouseholdLicenseRequest) Reset() {
+	*x = GetHouseholdLicenseRequest{}
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetHouseholdLicenseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetHouseholdLicenseRequest) ProtoMessage() {}
+
+func (x *GetHouseholdLicenseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetHouseholdLicenseRequest.ProtoReflect.Descriptor instead.
+func (*GetHouseholdLicenseRequest) Descriptor() ([]byte, []int) {
+	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetHouseholdLicenseRequest) GetAppKey() string {
+	if x != nil {
+		return x.AppKey
+	}
+	return ""
+}
+
+// The original signed lease is the portable file. The other fields describe
+// it for display. They confer no access on their own.
+type GetHouseholdLicenseResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	SignedLease    string                 `protobuf:"bytes,1,opt,name=signed_lease,json=signedLease,proto3" json:"signed_lease,omitempty"`
+	Status         string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	UpdatesThrough *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=updates_through,json=updatesThrough,proto3" json:"updates_through,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetHouseholdLicenseResponse) Reset() {
+	*x = GetHouseholdLicenseResponse{}
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetHouseholdLicenseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetHouseholdLicenseResponse) ProtoMessage() {}
+
+func (x *GetHouseholdLicenseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetHouseholdLicenseResponse.ProtoReflect.Descriptor instead.
+func (*GetHouseholdLicenseResponse) Descriptor() ([]byte, []int) {
+	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetHouseholdLicenseResponse) GetSignedLease() string {
+	if x != nil {
+		return x.SignedLease
+	}
+	return ""
+}
+
+func (x *GetHouseholdLicenseResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *GetHouseholdLicenseResponse) GetUpdatesThrough() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatesThrough
+	}
+	return nil
+}
+
 var File_landing_page_business_suite_v1_account_proto protoreflect.FileDescriptor
 
 const file_landing_page_business_suite_v1_account_proto_rawDesc = "" +
 	"\n" +
-	",landing-page-business-suite/v1/account.proto\x12\x1elanding_page_business_suite.v1\x1a4landing-page-business-suite/v1/shared/commerce.proto\"\x1a\n" +
+	",landing-page-business-suite/v1/account.proto\x12\x1elanding_page_business_suite.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a4landing-page-business-suite/v1/shared/commerce.proto\"\x1a\n" +
 	"\x18GetMySubscriptionRequest\"\x15\n" +
 	"\x13GetMyCreditsRequest\"\xe0\x01\n" +
 	"\x14GetMyCreditsResponse\x12V\n" +
 	"\abalance\x18\x01 \x01(\v2<.vrooli.landing_page_business_suite.v1.shared.CreditsBalanceR\abalance\x122\n" +
 	"\x15display_credits_label\x18\x02 \x01(\tR\x13displayCreditsLabel\x12<\n" +
 	"\x1adisplay_credits_multiplier\x18\x03 \x01(\x01R\x18displayCreditsMultiplier\"\x18\n" +
-	"\x16GetEntitlementsRequest\"\xed\x03\n" +
+	"\x16GetEntitlementsRequest\"\xce\x04\n" +
 	"\x17GetEntitlementsResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1b\n" +
 	"\tplan_tier\x18\x02 \x01(\tR\bplanTier\x12\x19\n" +
@@ -734,7 +853,9 @@ const file_landing_page_business_suite_v1_account_proto_rawDesc = "" +
 	"\x13billing_cycle_start\x18\a \x01(\x05R\x11billingCycleStart\x12O\n" +
 	"\n" +
 	"app_access\x18\b \x03(\v20.landing_page_business_suite.v1.AccountAppAccessR\tappAccess\x12'\n" +
-	"\x0fbilling_sources\x18\t \x03(\tR\x0ebillingSources\"b\n" +
+	"\x0fbilling_sources\x18\t \x03(\tR\x0ebillingSources\x12_\n" +
+	"\x12household_licenses\x18\n" +
+	" \x03(\v20.landing_page_business_suite.v1.AccountAppAccessR\x11householdLicenses\"b\n" +
 	"\x10AccountAppAccess\x12\x17\n" +
 	"\aapp_key\x18\x01 \x01(\tR\x06appKey\x12\x1d\n" +
 	"\n" +
@@ -770,11 +891,18 @@ const file_landing_page_business_suite_v1_account_proto_rawDesc = "" +
 	"\fgenerated_at\x18\x03 \x01(\tR\vgeneratedAt\x12\x1f\n" +
 	"\vstale_after\x18\x04 \x01(\tR\n" +
 	"staleAfter\x12\x16\n" +
-	"\x06source\x18\x05 \x01(\tR\x06source2\xb8\x04\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source\"5\n" +
+	"\x1aGetHouseholdLicenseRequest\x12\x17\n" +
+	"\aapp_key\x18\x01 \x01(\tR\x06appKey\"\x9d\x01\n" +
+	"\x1bGetHouseholdLicenseResponse\x12!\n" +
+	"\fsigned_lease\x18\x01 \x01(\tR\vsignedLease\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12C\n" +
+	"\x0fupdates_through\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0eupdatesThrough2\xc9\x05\n" +
 	"\x0eAccountService\x12\x97\x01\n" +
 	"\x11GetMySubscription\x128.landing_page_business_suite.v1.GetMySubscriptionRequest\x1aH.vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse\x12y\n" +
 	"\fGetMyCredits\x123.landing_page_business_suite.v1.GetMyCreditsRequest\x1a4.landing_page_business_suite.v1.GetMyCreditsResponse\x12\x82\x01\n" +
-	"\x0fGetEntitlements\x126.landing_page_business_suite.v1.GetEntitlementsRequest\x1a7.landing_page_business_suite.v1.GetEntitlementsResponse\x12\x8b\x01\n" +
+	"\x0fGetEntitlements\x126.landing_page_business_suite.v1.GetEntitlementsRequest\x1a7.landing_page_business_suite.v1.GetEntitlementsResponse\x12\x8e\x01\n" +
+	"\x13GetHouseholdLicense\x12:.landing_page_business_suite.v1.GetHouseholdLicenseRequest\x1a;.landing_page_business_suite.v1.GetHouseholdLicenseResponse\x12\x8b\x01\n" +
 	"\x14GetCommercialContext\x128.landing_page_business_suite.v1.CommercialContextRequest\x1a9.landing_page_business_suite.v1.CommercialContextResponseBnZlgithub.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1b\x06proto3"
 
 var (
@@ -789,7 +917,7 @@ func file_landing_page_business_suite_v1_account_proto_rawDescGZIP() []byte {
 	return file_landing_page_business_suite_v1_account_proto_rawDescData
 }
 
-var file_landing_page_business_suite_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_landing_page_business_suite_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_landing_page_business_suite_v1_account_proto_goTypes = []any{
 	(*GetMySubscriptionRequest)(nil),          // 0: landing_page_business_suite.v1.GetMySubscriptionRequest
 	(*GetMyCreditsRequest)(nil),               // 1: landing_page_business_suite.v1.GetMyCreditsRequest
@@ -801,30 +929,37 @@ var file_landing_page_business_suite_v1_account_proto_goTypes = []any{
 	(*CommercialAccountFacts)(nil),            // 7: landing_page_business_suite.v1.CommercialAccountFacts
 	(*CommercialContent)(nil),                 // 8: landing_page_business_suite.v1.CommercialContent
 	(*CommercialContextResponse)(nil),         // 9: landing_page_business_suite.v1.CommercialContextResponse
-	(*shared.CreditsBalance)(nil),             // 10: vrooli.landing_page_business_suite.v1.shared.CreditsBalance
-	(*shared.SubscriptionStatus)(nil),         // 11: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus
-	(*shared.VerifySubscriptionResponse)(nil), // 12: vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse
+	(*GetHouseholdLicenseRequest)(nil),        // 10: landing_page_business_suite.v1.GetHouseholdLicenseRequest
+	(*GetHouseholdLicenseResponse)(nil),       // 11: landing_page_business_suite.v1.GetHouseholdLicenseResponse
+	(*shared.CreditsBalance)(nil),             // 12: vrooli.landing_page_business_suite.v1.shared.CreditsBalance
+	(*shared.SubscriptionStatus)(nil),         // 13: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus
+	(*timestamppb.Timestamp)(nil),             // 14: google.protobuf.Timestamp
+	(*shared.VerifySubscriptionResponse)(nil), // 15: vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse
 }
 var file_landing_page_business_suite_v1_account_proto_depIdxs = []int32{
-	10, // 0: landing_page_business_suite.v1.GetMyCreditsResponse.balance:type_name -> vrooli.landing_page_business_suite.v1.shared.CreditsBalance
-	10, // 1: landing_page_business_suite.v1.GetEntitlementsResponse.credits:type_name -> vrooli.landing_page_business_suite.v1.shared.CreditsBalance
-	11, // 2: landing_page_business_suite.v1.GetEntitlementsResponse.subscription:type_name -> vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus
+	12, // 0: landing_page_business_suite.v1.GetMyCreditsResponse.balance:type_name -> vrooli.landing_page_business_suite.v1.shared.CreditsBalance
+	12, // 1: landing_page_business_suite.v1.GetEntitlementsResponse.credits:type_name -> vrooli.landing_page_business_suite.v1.shared.CreditsBalance
+	13, // 2: landing_page_business_suite.v1.GetEntitlementsResponse.subscription:type_name -> vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus
 	5,  // 3: landing_page_business_suite.v1.GetEntitlementsResponse.app_access:type_name -> landing_page_business_suite.v1.AccountAppAccess
-	7,  // 4: landing_page_business_suite.v1.CommercialContextResponse.account:type_name -> landing_page_business_suite.v1.CommercialAccountFacts
-	8,  // 5: landing_page_business_suite.v1.CommercialContextResponse.content:type_name -> landing_page_business_suite.v1.CommercialContent
-	0,  // 6: landing_page_business_suite.v1.AccountService.GetMySubscription:input_type -> landing_page_business_suite.v1.GetMySubscriptionRequest
-	1,  // 7: landing_page_business_suite.v1.AccountService.GetMyCredits:input_type -> landing_page_business_suite.v1.GetMyCreditsRequest
-	3,  // 8: landing_page_business_suite.v1.AccountService.GetEntitlements:input_type -> landing_page_business_suite.v1.GetEntitlementsRequest
-	6,  // 9: landing_page_business_suite.v1.AccountService.GetCommercialContext:input_type -> landing_page_business_suite.v1.CommercialContextRequest
-	12, // 10: landing_page_business_suite.v1.AccountService.GetMySubscription:output_type -> vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse
-	2,  // 11: landing_page_business_suite.v1.AccountService.GetMyCredits:output_type -> landing_page_business_suite.v1.GetMyCreditsResponse
-	4,  // 12: landing_page_business_suite.v1.AccountService.GetEntitlements:output_type -> landing_page_business_suite.v1.GetEntitlementsResponse
-	9,  // 13: landing_page_business_suite.v1.AccountService.GetCommercialContext:output_type -> landing_page_business_suite.v1.CommercialContextResponse
-	10, // [10:14] is the sub-list for method output_type
-	6,  // [6:10] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	5,  // 4: landing_page_business_suite.v1.GetEntitlementsResponse.household_licenses:type_name -> landing_page_business_suite.v1.AccountAppAccess
+	7,  // 5: landing_page_business_suite.v1.CommercialContextResponse.account:type_name -> landing_page_business_suite.v1.CommercialAccountFacts
+	8,  // 6: landing_page_business_suite.v1.CommercialContextResponse.content:type_name -> landing_page_business_suite.v1.CommercialContent
+	14, // 7: landing_page_business_suite.v1.GetHouseholdLicenseResponse.updates_through:type_name -> google.protobuf.Timestamp
+	0,  // 8: landing_page_business_suite.v1.AccountService.GetMySubscription:input_type -> landing_page_business_suite.v1.GetMySubscriptionRequest
+	1,  // 9: landing_page_business_suite.v1.AccountService.GetMyCredits:input_type -> landing_page_business_suite.v1.GetMyCreditsRequest
+	3,  // 10: landing_page_business_suite.v1.AccountService.GetEntitlements:input_type -> landing_page_business_suite.v1.GetEntitlementsRequest
+	10, // 11: landing_page_business_suite.v1.AccountService.GetHouseholdLicense:input_type -> landing_page_business_suite.v1.GetHouseholdLicenseRequest
+	6,  // 12: landing_page_business_suite.v1.AccountService.GetCommercialContext:input_type -> landing_page_business_suite.v1.CommercialContextRequest
+	15, // 13: landing_page_business_suite.v1.AccountService.GetMySubscription:output_type -> vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse
+	2,  // 14: landing_page_business_suite.v1.AccountService.GetMyCredits:output_type -> landing_page_business_suite.v1.GetMyCreditsResponse
+	4,  // 15: landing_page_business_suite.v1.AccountService.GetEntitlements:output_type -> landing_page_business_suite.v1.GetEntitlementsResponse
+	11, // 16: landing_page_business_suite.v1.AccountService.GetHouseholdLicense:output_type -> landing_page_business_suite.v1.GetHouseholdLicenseResponse
+	9,  // 17: landing_page_business_suite.v1.AccountService.GetCommercialContext:output_type -> landing_page_business_suite.v1.CommercialContextResponse
+	13, // [13:18] is the sub-list for method output_type
+	8,  // [8:13] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_landing_page_business_suite_v1_account_proto_init() }
@@ -838,7 +973,7 @@ func file_landing_page_business_suite_v1_account_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_landing_page_business_suite_v1_account_proto_rawDesc), len(file_landing_page_business_suite_v1_account_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -107,6 +107,7 @@ type SafeguardManifest struct {
 	Capability        string                    `json:"capability,omitempty"`
 	CapabilityRole    string                    `json:"capability_role,omitempty"`
 	Description       string                    `json:"description"`
+	Plain             hostreqspec.PlainWords    `json:"plain"`
 	Platforms         []string                  `json:"platforms,omitempty"`
 	RiskClass         string                    `json:"risk_class,omitempty"`
 	PlatformStatus    map[string]PlatformStatus `json:"platform_status,omitempty"`

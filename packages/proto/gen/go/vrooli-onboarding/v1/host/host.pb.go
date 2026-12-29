@@ -8,6 +8,7 @@ package hostv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	library "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	structpb "google.golang.org/protobuf/types/known/structpb"
@@ -135,111 +136,35 @@ func (x *ListHostRequirementsRequest) GetTarget() string {
 	return ""
 }
 
-type GetHostFactsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetHostFactsRequest) Reset() {
-	*x = GetHostFactsRequest{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetHostFactsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetHostFactsRequest) ProtoMessage() {}
-
-func (x *GetHostFactsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetHostFactsRequest.ProtoReflect.Descriptor instead.
-func (*GetHostFactsRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *GetHostFactsRequest) GetTarget() string {
-	if x != nil {
-		return x.Target
-	}
-	return ""
-}
-
-type ListTargetsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListTargetsRequest) Reset() {
-	*x = ListTargetsRequest{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListTargetsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListTargetsRequest) ProtoMessage() {}
-
-func (x *ListTargetsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListTargetsRequest.ProtoReflect.Descriptor instead.
-func (*ListTargetsRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{2}
-}
-
 type HostRequirement struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Required      bool                   `protobuf:"varint,2,opt,name=required,proto3" json:"required,omitempty"`
-	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
-	Notes         string                 `protobuf:"bytes,4,opt,name=notes,proto3" json:"notes,omitempty"`
-	Description   string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
-	Risk          string                 `protobuf:"bytes,6,opt,name=risk,proto3" json:"risk,omitempty"`
-	Privilege     string                 `protobuf:"bytes,7,opt,name=privilege,proto3" json:"privilege,omitempty"`
-	Bundling      string                 `protobuf:"bytes,8,opt,name=bundling,proto3" json:"bundling,omitempty"`
-	Platforms     []string               `protobuf:"bytes,9,rep,name=platforms,proto3" json:"platforms,omitempty"`
-	Commands      []string               `protobuf:"bytes,10,rep,name=commands,proto3" json:"commands,omitempty"`
-	ConfigSchema  *structpb.Struct       `protobuf:"bytes,11,opt,name=config_schema,json=configSchema,proto3" json:"config_schema,omitempty"`
-	Config        *structpb.Struct       `protobuf:"bytes,12,opt,name=config,proto3" json:"config,omitempty"`
-	Status        string                 `protobuf:"bytes,13,opt,name=status,proto3" json:"status,omitempty"`
-	Disposition   SafeguardDisposition   `protobuf:"varint,14,opt,name=disposition,proto3,enum=vrooli.vrooli_onboarding.v1.host.SafeguardDisposition" json:"disposition,omitempty"`
-	Detail        string                 `protobuf:"bytes,15,opt,name=detail,proto3" json:"detail,omitempty"`
-	Remediation   string                 `protobuf:"bytes,16,opt,name=remediation,proto3" json:"remediation,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Name         string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Required     bool                   `protobuf:"varint,2,opt,name=required,proto3" json:"required,omitempty"`
+	Reason       string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	Notes        string                 `protobuf:"bytes,4,opt,name=notes,proto3" json:"notes,omitempty"`
+	Description  string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	Risk         string                 `protobuf:"bytes,6,opt,name=risk,proto3" json:"risk,omitempty"`
+	Privilege    string                 `protobuf:"bytes,7,opt,name=privilege,proto3" json:"privilege,omitempty"`
+	Bundling     string                 `protobuf:"bytes,8,opt,name=bundling,proto3" json:"bundling,omitempty"`
+	Platforms    []string               `protobuf:"bytes,9,rep,name=platforms,proto3" json:"platforms,omitempty"`
+	Commands     []string               `protobuf:"bytes,10,rep,name=commands,proto3" json:"commands,omitempty"`
+	ConfigSchema *structpb.Struct       `protobuf:"bytes,11,opt,name=config_schema,json=configSchema,proto3" json:"config_schema,omitempty"`
+	Config       *structpb.Struct       `protobuf:"bytes,12,opt,name=config,proto3" json:"config,omitempty"`
+	Status       string                 `protobuf:"bytes,13,opt,name=status,proto3" json:"status,omitempty"`
+	Disposition  SafeguardDisposition   `protobuf:"varint,14,opt,name=disposition,proto3,enum=vrooli.vrooli_onboarding.v1.host.SafeguardDisposition" json:"disposition,omitempty"`
+	Detail       string                 `protobuf:"bytes,15,opt,name=detail,proto3" json:"detail,omitempty"`
+	Remediation  string                 `protobuf:"bytes,16,opt,name=remediation,proto3" json:"remediation,omitempty"`
+	// What it is and what it does, in words for a person who has never seen
+	// Vrooli. From the safeguard's own file. Empty: it has no such words yet.
+	PlainName     string `protobuf:"bytes,17,opt,name=plain_name,json=plainName,proto3" json:"plain_name,omitempty"`
+	PlainLine     string `protobuf:"bytes,18,opt,name=plain_line,json=plainLine,proto3" json:"plain_line,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HostRequirement) Reset() {
 	*x = HostRequirement{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[3]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -251,7 +176,7 @@ func (x *HostRequirement) String() string {
 func (*HostRequirement) ProtoMessage() {}
 
 func (x *HostRequirement) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[3]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -264,7 +189,7 @@ func (x *HostRequirement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostRequirement.ProtoReflect.Descriptor instead.
 func (*HostRequirement) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{3}
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *HostRequirement) GetName() string {
@@ -379,17 +304,33 @@ func (x *HostRequirement) GetRemediation() string {
 	return ""
 }
 
+func (x *HostRequirement) GetPlainName() string {
+	if x != nil {
+		return x.PlainName
+	}
+	return ""
+}
+
+func (x *HostRequirement) GetPlainLine() string {
+	if x != nil {
+		return x.PlainLine
+	}
+	return ""
+}
+
 type ListHostRequirementsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Tools         []*HostRequirement     `protobuf:"bytes,1,rep,name=tools,proto3" json:"tools,omitempty"`
-	Safeguards    []*HostRequirement     `protobuf:"bytes,2,rep,name=safeguards,proto3" json:"safeguards,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Tools      []*HostRequirement     `protobuf:"bytes,1,rep,name=tools,proto3" json:"tools,omitempty"`
+	Safeguards []*HostRequirement     `protobuf:"bytes,2,rep,name=safeguards,proto3" json:"safeguards,omitempty"`
+	// The computer this answer came from.
+	Computer      *library.Computer `protobuf:"bytes,3,opt,name=computer,proto3" json:"computer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListHostRequirementsResponse) Reset() {
 	*x = ListHostRequirementsResponse{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[4]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -401,7 +342,7 @@ func (x *ListHostRequirementsResponse) String() string {
 func (*ListHostRequirementsResponse) ProtoMessage() {}
 
 func (x *ListHostRequirementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[4]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -414,7 +355,7 @@ func (x *ListHostRequirementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHostRequirementsResponse.ProtoReflect.Descriptor instead.
 func (*ListHostRequirementsResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ListHostRequirementsResponse) GetTools() []*HostRequirement {
@@ -431,388 +372,11 @@ func (x *ListHostRequirementsResponse) GetSafeguards() []*HostRequirement {
 	return nil
 }
 
-type GetHostFactsResponse struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	Available            bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
-	Reason               string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
-	CpuCount             *int32                 `protobuf:"varint,3,opt,name=cpu_count,json=cpuCount,proto3,oneof" json:"cpu_count,omitempty"`
-	MemoryTotalBytes     *uint64                `protobuf:"varint,4,opt,name=memory_total_bytes,json=memoryTotalBytes,proto3,oneof" json:"memory_total_bytes,omitempty"`
-	MemoryAvailableBytes *uint64                `protobuf:"varint,5,opt,name=memory_available_bytes,json=memoryAvailableBytes,proto3,oneof" json:"memory_available_bytes,omitempty"`
-	DiskFreeBytes        *uint64                `protobuf:"varint,6,opt,name=disk_free_bytes,json=diskFreeBytes,proto3,oneof" json:"disk_free_bytes,omitempty"`
-	Gpus                 []string               `protobuf:"bytes,7,rep,name=gpus,proto3" json:"gpus,omitempty"`
-	Platform             string                 `protobuf:"bytes,8,opt,name=platform,proto3" json:"platform,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
-}
-
-func (x *GetHostFactsResponse) Reset() {
-	*x = GetHostFactsResponse{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetHostFactsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetHostFactsResponse) ProtoMessage() {}
-
-func (x *GetHostFactsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[5]
+func (x *ListHostRequirementsResponse) GetComputer() *library.Computer {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetHostFactsResponse.ProtoReflect.Descriptor instead.
-func (*GetHostFactsResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *GetHostFactsResponse) GetAvailable() bool {
-	if x != nil {
-		return x.Available
-	}
-	return false
-}
-
-func (x *GetHostFactsResponse) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-func (x *GetHostFactsResponse) GetCpuCount() int32 {
-	if x != nil && x.CpuCount != nil {
-		return *x.CpuCount
-	}
-	return 0
-}
-
-func (x *GetHostFactsResponse) GetMemoryTotalBytes() uint64 {
-	if x != nil && x.MemoryTotalBytes != nil {
-		return *x.MemoryTotalBytes
-	}
-	return 0
-}
-
-func (x *GetHostFactsResponse) GetMemoryAvailableBytes() uint64 {
-	if x != nil && x.MemoryAvailableBytes != nil {
-		return *x.MemoryAvailableBytes
-	}
-	return 0
-}
-
-func (x *GetHostFactsResponse) GetDiskFreeBytes() uint64 {
-	if x != nil && x.DiskFreeBytes != nil {
-		return *x.DiskFreeBytes
-	}
-	return 0
-}
-
-func (x *GetHostFactsResponse) GetGpus() []string {
-	if x != nil {
-		return x.Gpus
+		return x.Computer
 	}
 	return nil
-}
-
-func (x *GetHostFactsResponse) GetPlatform() string {
-	if x != nil {
-		return x.Platform
-	}
-	return ""
-}
-
-type ReadinessCheck struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Identity       string                 `protobuf:"bytes,1,opt,name=identity,proto3" json:"identity,omitempty"`
-	Label          string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Passed         bool                   `protobuf:"varint,3,opt,name=passed,proto3" json:"passed,omitempty"`
-	State          string                 `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
-	Version        string                 `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
-	Detail         string                 `protobuf:"bytes,6,opt,name=detail,proto3" json:"detail,omitempty"`
-	RecoveryAction string                 `protobuf:"bytes,7,opt,name=recovery_action,json=recoveryAction,proto3" json:"recovery_action,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *ReadinessCheck) Reset() {
-	*x = ReadinessCheck{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReadinessCheck) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReadinessCheck) ProtoMessage() {}
-
-func (x *ReadinessCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReadinessCheck.ProtoReflect.Descriptor instead.
-func (*ReadinessCheck) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *ReadinessCheck) GetIdentity() string {
-	if x != nil {
-		return x.Identity
-	}
-	return ""
-}
-
-func (x *ReadinessCheck) GetLabel() string {
-	if x != nil {
-		return x.Label
-	}
-	return ""
-}
-
-func (x *ReadinessCheck) GetPassed() bool {
-	if x != nil {
-		return x.Passed
-	}
-	return false
-}
-
-func (x *ReadinessCheck) GetState() string {
-	if x != nil {
-		return x.State
-	}
-	return ""
-}
-
-func (x *ReadinessCheck) GetVersion() string {
-	if x != nil {
-		return x.Version
-	}
-	return ""
-}
-
-func (x *ReadinessCheck) GetDetail() string {
-	if x != nil {
-		return x.Detail
-	}
-	return ""
-}
-
-func (x *ReadinessCheck) GetRecoveryAction() string {
-	if x != nil {
-		return x.RecoveryAction
-	}
-	return ""
-}
-
-type Target struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	Os            string                 `protobuf:"bytes,4,opt,name=os,proto3" json:"os,omitempty"`
-	Architecture  string                 `protobuf:"bytes,5,opt,name=architecture,proto3" json:"architecture,omitempty"`
-	Kind          string                 `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
-	Online        bool                   `protobuf:"varint,7,opt,name=online,proto3" json:"online,omitempty"`
-	Available     bool                   `protobuf:"varint,8,opt,name=available,proto3" json:"available,omitempty"`
-	Reason        string                 `protobuf:"bytes,9,opt,name=reason,proto3" json:"reason,omitempty"`
-	NextAction    string                 `protobuf:"bytes,10,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
-	Capabilities  []string               `protobuf:"bytes,11,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
-	Scopes        []string               `protobuf:"bytes,12,rep,name=scopes,proto3" json:"scopes,omitempty"`
-	Readiness     []*ReadinessCheck      `protobuf:"bytes,13,rep,name=readiness,proto3" json:"readiness,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Target) Reset() {
-	*x = Target{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Target) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Target) ProtoMessage() {}
-
-func (x *Target) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Target.ProtoReflect.Descriptor instead.
-func (*Target) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *Target) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *Target) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *Target) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *Target) GetOs() string {
-	if x != nil {
-		return x.Os
-	}
-	return ""
-}
-
-func (x *Target) GetArchitecture() string {
-	if x != nil {
-		return x.Architecture
-	}
-	return ""
-}
-
-func (x *Target) GetKind() string {
-	if x != nil {
-		return x.Kind
-	}
-	return ""
-}
-
-func (x *Target) GetOnline() bool {
-	if x != nil {
-		return x.Online
-	}
-	return false
-}
-
-func (x *Target) GetAvailable() bool {
-	if x != nil {
-		return x.Available
-	}
-	return false
-}
-
-func (x *Target) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-func (x *Target) GetNextAction() string {
-	if x != nil {
-		return x.NextAction
-	}
-	return ""
-}
-
-func (x *Target) GetCapabilities() []string {
-	if x != nil {
-		return x.Capabilities
-	}
-	return nil
-}
-
-func (x *Target) GetScopes() []string {
-	if x != nil {
-		return x.Scopes
-	}
-	return nil
-}
-
-func (x *Target) GetReadiness() []*ReadinessCheck {
-	if x != nil {
-		return x.Readiness
-	}
-	return nil
-}
-
-type ListTargetsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Targets       []*Target              `protobuf:"bytes,1,rep,name=targets,proto3" json:"targets,omitempty"`
-	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListTargetsResponse) Reset() {
-	*x = ListTargetsResponse{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListTargetsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListTargetsResponse) ProtoMessage() {}
-
-func (x *ListTargetsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListTargetsResponse.ProtoReflect.Descriptor instead.
-func (*ListTargetsResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *ListTargetsResponse) GetTargets() []*Target {
-	if x != nil {
-		return x.Targets
-	}
-	return nil
-}
-
-func (x *ListTargetsResponse) GetError() string {
-	if x != nil {
-		return x.Error
-	}
-	return ""
 }
 
 type PatchHostSafeguardConfigRequest struct {
@@ -827,7 +391,7 @@ type PatchHostSafeguardConfigRequest struct {
 
 func (x *PatchHostSafeguardConfigRequest) Reset() {
 	*x = PatchHostSafeguardConfigRequest{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[9]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -839,7 +403,7 @@ func (x *PatchHostSafeguardConfigRequest) String() string {
 func (*PatchHostSafeguardConfigRequest) ProtoMessage() {}
 
 func (x *PatchHostSafeguardConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[9]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -852,7 +416,7 @@ func (x *PatchHostSafeguardConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PatchHostSafeguardConfigRequest.ProtoReflect.Descriptor instead.
 func (*PatchHostSafeguardConfigRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{9}
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *PatchHostSafeguardConfigRequest) GetTarget() string {
@@ -892,7 +456,7 @@ type PatchHostSafeguardConfigResponse struct {
 
 func (x *PatchHostSafeguardConfigResponse) Reset() {
 	*x = PatchHostSafeguardConfigResponse{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[10]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -904,7 +468,7 @@ func (x *PatchHostSafeguardConfigResponse) String() string {
 func (*PatchHostSafeguardConfigResponse) ProtoMessage() {}
 
 func (x *PatchHostSafeguardConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[10]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -917,7 +481,7 @@ func (x *PatchHostSafeguardConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PatchHostSafeguardConfigResponse.ProtoReflect.Descriptor instead.
 func (*PatchHostSafeguardConfigResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PatchHostSafeguardConfigResponse) GetStatus() string {
@@ -937,7 +501,7 @@ type SetNotificationRecipientRequest struct {
 
 func (x *SetNotificationRecipientRequest) Reset() {
 	*x = SetNotificationRecipientRequest{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[11]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -949,7 +513,7 @@ func (x *SetNotificationRecipientRequest) String() string {
 func (*SetNotificationRecipientRequest) ProtoMessage() {}
 
 func (x *SetNotificationRecipientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[11]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -962,7 +526,7 @@ func (x *SetNotificationRecipientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetNotificationRecipientRequest.ProtoReflect.Descriptor instead.
 func (*SetNotificationRecipientRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SetNotificationRecipientRequest) GetTarget() string {
@@ -988,7 +552,7 @@ type SetNotificationRecipientResponse struct {
 
 func (x *SetNotificationRecipientResponse) Reset() {
 	*x = SetNotificationRecipientResponse{}
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[12]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1000,7 +564,7 @@ func (x *SetNotificationRecipientResponse) String() string {
 func (*SetNotificationRecipientResponse) ProtoMessage() {}
 
 func (x *SetNotificationRecipientResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[12]
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1013,7 +577,7 @@ func (x *SetNotificationRecipientResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetNotificationRecipientResponse.ProtoReflect.Descriptor instead.
 func (*SetNotificationRecipientResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{12}
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SetNotificationRecipientResponse) GetStatus() string {
@@ -1027,12 +591,9 @@ var File_vrooli_onboarding_v1_host_host_proto protoreflect.FileDescriptor
 
 const file_vrooli_onboarding_v1_host_host_proto_rawDesc = "" +
 	"\n" +
-	"$vrooli-onboarding/v1/host/host.proto\x12 vrooli.vrooli_onboarding.v1.host\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\"5\n" +
+	"$vrooli-onboarding/v1/host/host.proto\x12 vrooli.vrooli_onboarding.v1.host\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a*vrooli-onboarding/v1/library/library.proto\"5\n" +
 	"\x1bListHostRequirementsRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\"-\n" +
-	"\x13GetHostFactsRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\"\x14\n" +
-	"\x12ListTargetsRequest\"\xb4\x04\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\"\xf2\x04\n" +
 	"\x0fHostRequirement\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\brequired\x18\x02 \x01(\bR\brequired\x12\x16\n" +
@@ -1050,53 +611,17 @@ const file_vrooli_onboarding_v1_host_host_proto_rawDesc = "" +
 	"\x06status\x18\r \x01(\tR\x06status\x12X\n" +
 	"\vdisposition\x18\x0e \x01(\x0e26.vrooli.vrooli_onboarding.v1.host.SafeguardDispositionR\vdisposition\x12\x16\n" +
 	"\x06detail\x18\x0f \x01(\tR\x06detail\x12 \n" +
-	"\vremediation\x18\x10 \x01(\tR\vremediation\"\xba\x01\n" +
+	"\vremediation\x18\x10 \x01(\tR\vremediation\x12\x1d\n" +
+	"\n" +
+	"plain_name\x18\x11 \x01(\tR\tplainName\x12\x1d\n" +
+	"\n" +
+	"plain_line\x18\x12 \x01(\tR\tplainLine\"\x85\x02\n" +
 	"\x1cListHostRequirementsResponse\x12G\n" +
 	"\x05tools\x18\x01 \x03(\v21.vrooli.vrooli_onboarding.v1.host.HostRequirementR\x05tools\x12Q\n" +
 	"\n" +
 	"safeguards\x18\x02 \x03(\v21.vrooli.vrooli_onboarding.v1.host.HostRequirementR\n" +
-	"safeguards\"\x8d\x03\n" +
-	"\x14GetHostFactsResponse\x12\x1c\n" +
-	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\x12 \n" +
-	"\tcpu_count\x18\x03 \x01(\x05H\x00R\bcpuCount\x88\x01\x01\x121\n" +
-	"\x12memory_total_bytes\x18\x04 \x01(\x04H\x01R\x10memoryTotalBytes\x88\x01\x01\x129\n" +
-	"\x16memory_available_bytes\x18\x05 \x01(\x04H\x02R\x14memoryAvailableBytes\x88\x01\x01\x12+\n" +
-	"\x0fdisk_free_bytes\x18\x06 \x01(\x04H\x03R\rdiskFreeBytes\x88\x01\x01\x12\x12\n" +
-	"\x04gpus\x18\a \x03(\tR\x04gpus\x12\x1a\n" +
-	"\bplatform\x18\b \x01(\tR\bplatformB\f\n" +
-	"\n" +
-	"_cpu_countB\x15\n" +
-	"\x13_memory_total_bytesB\x19\n" +
-	"\x17_memory_available_bytesB\x12\n" +
-	"\x10_disk_free_bytes\"\xcb\x01\n" +
-	"\x0eReadinessCheck\x12\x1a\n" +
-	"\bidentity\x18\x01 \x01(\tR\bidentity\x12\x14\n" +
-	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
-	"\x06passed\x18\x03 \x01(\bR\x06passed\x12\x14\n" +
-	"\x05state\x18\x04 \x01(\tR\x05state\x12\x18\n" +
-	"\aversion\x18\x05 \x01(\tR\aversion\x12\x16\n" +
-	"\x06detail\x18\x06 \x01(\tR\x06detail\x12'\n" +
-	"\x0frecovery_action\x18\a \x01(\tR\x0erecoveryAction\"\x87\x03\n" +
-	"\x06Target\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\x12\x0e\n" +
-	"\x02os\x18\x04 \x01(\tR\x02os\x12\"\n" +
-	"\farchitecture\x18\x05 \x01(\tR\farchitecture\x12\x12\n" +
-	"\x04kind\x18\x06 \x01(\tR\x04kind\x12\x16\n" +
-	"\x06online\x18\a \x01(\bR\x06online\x12\x1c\n" +
-	"\tavailable\x18\b \x01(\bR\tavailable\x12\x16\n" +
-	"\x06reason\x18\t \x01(\tR\x06reason\x12\x1f\n" +
-	"\vnext_action\x18\n" +
-	" \x01(\tR\n" +
-	"nextAction\x12\"\n" +
-	"\fcapabilities\x18\v \x03(\tR\fcapabilities\x12\x16\n" +
-	"\x06scopes\x18\f \x03(\tR\x06scopes\x12N\n" +
-	"\treadiness\x18\r \x03(\v20.vrooli.vrooli_onboarding.v1.host.ReadinessCheckR\treadiness\"o\n" +
-	"\x13ListTargetsResponse\x12B\n" +
-	"\atargets\x18\x01 \x03(\v2(.vrooli.vrooli_onboarding.v1.host.TargetR\atargets\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"\xbf\x01\n" +
+	"safeguards\x12I\n" +
+	"\bcomputer\x18\x03 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\"\xbf\x01\n" +
 	"\x1fPatchHostSafeguardConfigRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12.\n" +
 	"\x0esafeguard_name\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\rsafeguardName\x12&\n" +
@@ -1118,11 +643,9 @@ const file_vrooli_onboarding_v1_host_host_proto_rawDesc = "" +
 	"&SAFEGUARD_DISPOSITION_CONTENT_MISMATCH\x10\x04\x12\"\n" +
 	"\x1eSAFEGUARD_DISPOSITION_DEFERRED\x10\x05\x12%\n" +
 	"!SAFEGUARD_DISPOSITION_UNSUPPORTED\x10\x06\x12(\n" +
-	"$SAFEGUARD_DISPOSITION_NOT_APPLICABLE\x10\a2\xe8\x05\n" +
+	"$SAFEGUARD_DISPOSITION_NOT_APPLICABLE\x10\a2\xed\x03\n" +
 	"\vHostService\x12\x95\x01\n" +
-	"\x14ListHostRequirements\x12=.vrooli.vrooli_onboarding.v1.host.ListHostRequirementsRequest\x1a>.vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse\x12}\n" +
-	"\fGetHostFacts\x125.vrooli.vrooli_onboarding.v1.host.GetHostFactsRequest\x1a6.vrooli.vrooli_onboarding.v1.host.GetHostFactsResponse\x12z\n" +
-	"\vListTargets\x124.vrooli.vrooli_onboarding.v1.host.ListTargetsRequest\x1a5.vrooli.vrooli_onboarding.v1.host.ListTargetsResponse\x12\xa1\x01\n" +
+	"\x14ListHostRequirements\x12=.vrooli.vrooli_onboarding.v1.host.ListHostRequirementsRequest\x1a>.vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse\x12\xa1\x01\n" +
 	"\x18PatchHostSafeguardConfig\x12A.vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest\x1aB.vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse\x12\xa1\x01\n" +
 	"\x18SetNotificationRecipient\x12A.vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest\x1aB.vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host;hostv1b\x06proto3"
 
@@ -1139,49 +662,39 @@ func file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP() []byte {
 }
 
 var file_vrooli_onboarding_v1_host_host_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_vrooli_onboarding_v1_host_host_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_vrooli_onboarding_v1_host_host_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_vrooli_onboarding_v1_host_host_proto_goTypes = []any{
 	(SafeguardDisposition)(0),                // 0: vrooli.vrooli_onboarding.v1.host.SafeguardDisposition
 	(*ListHostRequirementsRequest)(nil),      // 1: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsRequest
-	(*GetHostFactsRequest)(nil),              // 2: vrooli.vrooli_onboarding.v1.host.GetHostFactsRequest
-	(*ListTargetsRequest)(nil),               // 3: vrooli.vrooli_onboarding.v1.host.ListTargetsRequest
-	(*HostRequirement)(nil),                  // 4: vrooli.vrooli_onboarding.v1.host.HostRequirement
-	(*ListHostRequirementsResponse)(nil),     // 5: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse
-	(*GetHostFactsResponse)(nil),             // 6: vrooli.vrooli_onboarding.v1.host.GetHostFactsResponse
-	(*ReadinessCheck)(nil),                   // 7: vrooli.vrooli_onboarding.v1.host.ReadinessCheck
-	(*Target)(nil),                           // 8: vrooli.vrooli_onboarding.v1.host.Target
-	(*ListTargetsResponse)(nil),              // 9: vrooli.vrooli_onboarding.v1.host.ListTargetsResponse
-	(*PatchHostSafeguardConfigRequest)(nil),  // 10: vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest
-	(*PatchHostSafeguardConfigResponse)(nil), // 11: vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse
-	(*SetNotificationRecipientRequest)(nil),  // 12: vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest
-	(*SetNotificationRecipientResponse)(nil), // 13: vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponse
-	(*structpb.Struct)(nil),                  // 14: google.protobuf.Struct
-	(*structpb.Value)(nil),                   // 15: google.protobuf.Value
+	(*HostRequirement)(nil),                  // 2: vrooli.vrooli_onboarding.v1.host.HostRequirement
+	(*ListHostRequirementsResponse)(nil),     // 3: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse
+	(*PatchHostSafeguardConfigRequest)(nil),  // 4: vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest
+	(*PatchHostSafeguardConfigResponse)(nil), // 5: vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse
+	(*SetNotificationRecipientRequest)(nil),  // 6: vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest
+	(*SetNotificationRecipientResponse)(nil), // 7: vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponse
+	(*structpb.Struct)(nil),                  // 8: google.protobuf.Struct
+	(*library.Computer)(nil),                 // 9: vrooli.vrooli_onboarding.v1.library.Computer
+	(*structpb.Value)(nil),                   // 10: google.protobuf.Value
 }
 var file_vrooli_onboarding_v1_host_host_proto_depIdxs = []int32{
-	14, // 0: vrooli.vrooli_onboarding.v1.host.HostRequirement.config_schema:type_name -> google.protobuf.Struct
-	14, // 1: vrooli.vrooli_onboarding.v1.host.HostRequirement.config:type_name -> google.protobuf.Struct
+	8,  // 0: vrooli.vrooli_onboarding.v1.host.HostRequirement.config_schema:type_name -> google.protobuf.Struct
+	8,  // 1: vrooli.vrooli_onboarding.v1.host.HostRequirement.config:type_name -> google.protobuf.Struct
 	0,  // 2: vrooli.vrooli_onboarding.v1.host.HostRequirement.disposition:type_name -> vrooli.vrooli_onboarding.v1.host.SafeguardDisposition
-	4,  // 3: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse.tools:type_name -> vrooli.vrooli_onboarding.v1.host.HostRequirement
-	4,  // 4: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse.safeguards:type_name -> vrooli.vrooli_onboarding.v1.host.HostRequirement
-	7,  // 5: vrooli.vrooli_onboarding.v1.host.Target.readiness:type_name -> vrooli.vrooli_onboarding.v1.host.ReadinessCheck
-	8,  // 6: vrooli.vrooli_onboarding.v1.host.ListTargetsResponse.targets:type_name -> vrooli.vrooli_onboarding.v1.host.Target
-	15, // 7: vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest.value:type_name -> google.protobuf.Value
-	1,  // 8: vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements:input_type -> vrooli.vrooli_onboarding.v1.host.ListHostRequirementsRequest
-	2,  // 9: vrooli.vrooli_onboarding.v1.host.HostService.GetHostFacts:input_type -> vrooli.vrooli_onboarding.v1.host.GetHostFactsRequest
-	3,  // 10: vrooli.vrooli_onboarding.v1.host.HostService.ListTargets:input_type -> vrooli.vrooli_onboarding.v1.host.ListTargetsRequest
-	10, // 11: vrooli.vrooli_onboarding.v1.host.HostService.PatchHostSafeguardConfig:input_type -> vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest
-	12, // 12: vrooli.vrooli_onboarding.v1.host.HostService.SetNotificationRecipient:input_type -> vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest
-	5,  // 13: vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements:output_type -> vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse
-	6,  // 14: vrooli.vrooli_onboarding.v1.host.HostService.GetHostFacts:output_type -> vrooli.vrooli_onboarding.v1.host.GetHostFactsResponse
-	9,  // 15: vrooli.vrooli_onboarding.v1.host.HostService.ListTargets:output_type -> vrooli.vrooli_onboarding.v1.host.ListTargetsResponse
-	11, // 16: vrooli.vrooli_onboarding.v1.host.HostService.PatchHostSafeguardConfig:output_type -> vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse
-	13, // 17: vrooli.vrooli_onboarding.v1.host.HostService.SetNotificationRecipient:output_type -> vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponse
-	13, // [13:18] is the sub-list for method output_type
-	8,  // [8:13] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	2,  // 3: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse.tools:type_name -> vrooli.vrooli_onboarding.v1.host.HostRequirement
+	2,  // 4: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse.safeguards:type_name -> vrooli.vrooli_onboarding.v1.host.HostRequirement
+	9,  // 5: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	10, // 6: vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest.value:type_name -> google.protobuf.Value
+	1,  // 7: vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements:input_type -> vrooli.vrooli_onboarding.v1.host.ListHostRequirementsRequest
+	4,  // 8: vrooli.vrooli_onboarding.v1.host.HostService.PatchHostSafeguardConfig:input_type -> vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest
+	6,  // 9: vrooli.vrooli_onboarding.v1.host.HostService.SetNotificationRecipient:input_type -> vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest
+	3,  // 10: vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements:output_type -> vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse
+	5,  // 11: vrooli.vrooli_onboarding.v1.host.HostService.PatchHostSafeguardConfig:output_type -> vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse
+	7,  // 12: vrooli.vrooli_onboarding.v1.host.HostService.SetNotificationRecipient:output_type -> vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponse
+	10, // [10:13] is the sub-list for method output_type
+	7,  // [7:10] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_onboarding_v1_host_host_proto_init() }
@@ -1189,14 +702,13 @@ func file_vrooli_onboarding_v1_host_host_proto_init() {
 	if File_vrooli_onboarding_v1_host_host_proto != nil {
 		return
 	}
-	file_vrooli_onboarding_v1_host_host_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_onboarding_v1_host_host_proto_rawDesc), len(file_vrooli_onboarding_v1_host_host_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

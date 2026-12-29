@@ -206,8 +206,7 @@ func TestConvergenceKeepsAnExistingSessionUnlock(t *testing.T) {
 	fake := newFakeSystemdCreds(hostBoundTPM2Mode)
 	useTestUnattendedProviders(t, hostBoundProvider{run: fake.run})
 
-	cachePath := filepath.Join(t.TempDir(), "credential-unlock")
-	session := fileUnlockCache{path: cachePath}
+	session := fileUnlockCache{dir: t.TempDir()}
 
 	// A session that has already unlocked: the key is cached, and the process
 	// itself holds no passphrase.
@@ -216,7 +215,7 @@ func TestConvergenceKeepsAnExistingSessionUnlock(t *testing.T) {
 	if _, _, err := unlocking.open(); err != nil {
 		t.Fatalf("initial unlock: %v", err)
 	}
-	if _, err := os.Stat(cachePath); err != nil {
+	if _, err := os.Stat(unlockFile(t, session, path)); err != nil {
 		t.Fatalf("the unlock was not cached: %v", err)
 	}
 

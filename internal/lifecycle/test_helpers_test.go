@@ -172,6 +172,9 @@ func main() {
 		}
 		cmd := exec.Command("go", "mod", "tidy")
 		cmd.Dir = apiDir
+		// A made-up app needs nobody to vouch for its modules, and a test asks no
+		// service for it.
+		cmd.Env = append(os.Environ(), "GOSUMDB=off")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("fixture dependency resolution: %v\n%s", err, out)
 		}

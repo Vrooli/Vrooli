@@ -1,6 +1,7 @@
 package cliinstall
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,7 @@ import (
 
 	"github.com/vrooli/cli-core/cliutil"
 	platform "github.com/vrooli/platform-go"
+	repocontract "github.com/vrooli/repo-contract-go"
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
 	"github.com/vrooli/vrooli/internal/scenario"
@@ -1301,5 +1303,49 @@ func TestGuardedAtomicInstallKeepsRootRoleCheckOnIdempotence(t *testing.T) {
 	expected, _ := installedImageSHA(dst)
 	if err := AtomicInstallExpected(src, dst, expected); err == nil {
 		t.Fatal("identical unqualified root role accepted")
+	}
+}
+
+func TestAPackagedAppBringsItsOwnCommand(t *testing.T) {
+	fixture := testkitgo.NewRepoFixture(t)
+	fixture.WriteRepoContract(t)
+	fixture.WriteScenarioStub(t, "alpha")
+	writeGoScenarioCLIManifest(t, fixture.Root, "alpha")
+	manifest, err := os.ReadFile(filepath.Join(fixture.Root, "scenarios", "alpha", ".vrooli", "service.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(fixture.Home, ".vrooli", "apps", "alpha")
+	release := "1.0.0-aaaaaaaaaaaa"
+	pointer, err := json.Marshal(repocontract.NewAppPointer("alpha", release, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := append(validNativeExecutableHeader(), "packaged"...)
+	for path, content := range map[string][]byte{
+		filepath.Join(app, repocontract.AppPointerFile):                                             pointer,
+		filepath.Join(app, release, ".vrooli", "service.json"):                                      manifest,
+		filepath.Join(app, release, filepath.FromSlash(repocontract.AppPackageMarker)):              []byte("{}"),
+		filepath.Join(app, release, "cli", InstallableCLI{BinaryName: "alpha"}.installedFilename()): command,
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, content, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	installer := &stubInstaller{}
+	manager := mustManager(t, fixture.Root, fixture.Home)
+	manager.Installer = installer
+	if err := manager.EnsureScenarioCLI("alpha"); err != nil {
+		t.Fatal(err)
+	}
+	installed, err := os.ReadFile(filepath.Join(manager.InstallDir(), InstallableCLI{BinaryName: "alpha"}.installedFilename()))
+	if err != nil || !bytes.Equal(installed, command) {
+		t.Fatalf("the package's command is not in place: %v", err)
+	}
+	if len(installer.calls) != 0 {
+		t.Fatal("a packaged command was built from source")
 	}
 }

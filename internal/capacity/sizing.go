@@ -36,8 +36,8 @@ const (
 	FootprintRungDynamic = "dynamic"
 
 	// FootprintRungOperation is the one rung of an operation family. An
-	// operation's RAM footprint is keyed by its owner family, this rung, no
-	// tunables and GPU 0.
+	// operation's RAM footprint is keyed by its owner family, this rung and GPU 0.
+	// OperationFootprint distinguishes component builds by tunables key.
 	FootprintRungOperation = "operation"
 
 	rungPreferred = "preferred"
@@ -147,6 +147,12 @@ func measuredFootprint(rows []Footprint, config FootprintConfig, rung string) (F
 	return Footprint{}, false
 }
 
+// A GPU observation at a declared zero-VRAM placement is drift. It cannot
+// turn the CPU or unloaded alternative into a GPU work budget.
+func nonGPUPlacement(label string) bool {
+	return label == "cpu" || label == ResidencyBackendUnloaded
+}
+
 // SizeLadder sizes every rung of a declared ladder from the footprints of one
 // configuration. It is the only sizing rule.
 func SizeLadder(spec ResourceClaimSpec, config FootprintConfig, footprints []Footprint, policy Policy) SizedLadder {
@@ -155,6 +161,11 @@ func SizeLadder(spec ResourceClaimSpec, config FootprintConfig, footprints []Foo
 	out := SizedLadder{Rungs: make([]SizedRung, 0, len(steps))}
 	for _, step := range steps {
 		rung := SizedRung{Label: step.Label, DeclaredBytes: step.AmountBytes}
+		if step.AmountBytes == 0 && nonGPUPlacement(step.Label) {
+			rung.Basis = kernel.Sourced
+			out.Rungs = append(out.Rungs, rung)
+			continue
+		}
 		evidence := kernel.Evidence{Declared: step.AmountBytes, Peak: kernel.Absent}
 		if row, ok := measuredFootprint(footprints, config, step.Label); ok && SeedEqual(row, step.AmountBytes) {
 			rung.PeakBytes, rung.Samples, rung.SeedEqual = row.PeakBytes, row.Samples, true

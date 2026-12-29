@@ -135,7 +135,7 @@ func renderManagedServiceInvocation(c ManagedUpdateContract, r ManagedUpdateRunt
 		managedServiceOwnershipTokenEnv:   token,
 		resourcedeployment.ServicePortEnvironmentName(m.ManagedService.UpdatePolicy.CandidatePort): strconv.Itoa(r.Port),
 	}
-	expand, err := managedUpdateTemplateResolver(values, m.ManagedService.Environment)
+	expand, err := managedUpdateTemplateResolver(values, manifestpkg.ServiceEnvironment(m))
 	if err != nil {
 		return managedUpdateInvocation{}, err
 	}

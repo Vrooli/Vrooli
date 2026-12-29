@@ -33,6 +33,10 @@
     "rationale": "Linux-only module-load configuration is verified by the handler's module seam."
   },
   "description": "Activate native kernel pstore backends (efi_pstore / erst) so panic dumps survive resets without modifying GRUB",
+  "plain": {
+    "name": "Crash notes survive restarts",
+    "line": "The computer keeps its last error messages even after a sudden restart."
+  },
   "handler": "pstore_native",
   "risk": "low",
   "privilege": "elevated",

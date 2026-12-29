@@ -546,3 +546,19 @@ func TestCompactBrowserTask(t *testing.T) {
 		}
 	}
 }
+
+func TestCompactBrowserSequencePartial(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/browser/sessions/s1/sequence" {
+			t.Error(r.URL)
+		}
+		w.Write([]byte(`{"completed":false,"steps":[{"index":0,"failure":"action_failed"}]}`))
+	}))
+	defer server.Close()
+	env := map[string]string{"DEVICE_CONTROL_API_BASE_URL": server.URL, "VROOLI_AGENT_IDENTITY_TOKEN": "token", "VROOLI_BROWSER_GRANT_RECEIPT": "grant"}
+	var out strings.Builder
+	h := Handler(Config{Stdin: strings.NewReader(`[{"operation":"click","selector":"#go"}]`), Stdout: &out, LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok }})
+	if err := h(context.Background(), []string{"task", "s1"}); err == nil || !strings.Contains(out.String(), "action_failed") {
+		t.Fatalf("%v %s", err, out.String())
+	}
+}

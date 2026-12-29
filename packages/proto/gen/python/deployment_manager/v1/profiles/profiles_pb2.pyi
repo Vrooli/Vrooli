@@ -94,20 +94,22 @@ class GetProfileResponse(_message.Message):
     def __init__(self, profile: _Optional[_Union[Profile, _Mapping]] = ...) -> None: ...
 
 class CreateProfileRequest(_message.Message):
-    __slots__ = ("name", "scenario", "tiers", "swaps", "secrets", "settings")
+    __slots__ = ("name", "scenario", "tiers", "swaps", "secrets", "settings", "preset")
     NAME_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     TIERS_FIELD_NUMBER: _ClassVar[int]
     SWAPS_FIELD_NUMBER: _ClassVar[int]
     SECRETS_FIELD_NUMBER: _ClassVar[int]
     SETTINGS_FIELD_NUMBER: _ClassVar[int]
+    PRESET_FIELD_NUMBER: _ClassVar[int]
     name: str
     scenario: str
     tiers: _containers.RepeatedScalarFieldContainer[int]
     swaps: _types_pb2.JsonObject
     secrets: _types_pb2.JsonObject
     settings: _types_pb2.JsonObject
-    def __init__(self, name: _Optional[str] = ..., scenario: _Optional[str] = ..., tiers: _Optional[_Iterable[int]] = ..., swaps: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ..., secrets: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ..., settings: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ...) -> None: ...
+    preset: str
+    def __init__(self, name: _Optional[str] = ..., scenario: _Optional[str] = ..., tiers: _Optional[_Iterable[int]] = ..., swaps: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ..., secrets: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ..., settings: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ..., preset: _Optional[str] = ...) -> None: ...
 
 class CreateProfileResponse(_message.Message):
     __slots__ = ("profile",)
@@ -115,8 +117,14 @@ class CreateProfileResponse(_message.Message):
     profile: Profile
     def __init__(self, profile: _Optional[_Union[Profile, _Mapping]] = ...) -> None: ...
 
+class OpeningPlan(_message.Message):
+    __slots__ = ("shop_ids",)
+    SHOP_IDS_FIELD_NUMBER: _ClassVar[int]
+    shop_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, shop_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
 class UpdateProfileRequest(_message.Message):
-    __slots__ = ("profile_id", "name", "scenario", "tiers", "swaps", "secrets", "settings")
+    __slots__ = ("profile_id", "name", "scenario", "tiers", "swaps", "secrets", "settings", "expected_version", "opening_plan")
     PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
@@ -124,6 +132,8 @@ class UpdateProfileRequest(_message.Message):
     SWAPS_FIELD_NUMBER: _ClassVar[int]
     SECRETS_FIELD_NUMBER: _ClassVar[int]
     SETTINGS_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_VERSION_FIELD_NUMBER: _ClassVar[int]
+    OPENING_PLAN_FIELD_NUMBER: _ClassVar[int]
     profile_id: str
     name: str
     scenario: str
@@ -131,7 +141,9 @@ class UpdateProfileRequest(_message.Message):
     swaps: _types_pb2.JsonObject
     secrets: _types_pb2.JsonObject
     settings: _types_pb2.JsonObject
-    def __init__(self, profile_id: _Optional[str] = ..., name: _Optional[str] = ..., scenario: _Optional[str] = ..., tiers: _Optional[_Iterable[int]] = ..., swaps: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ..., secrets: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ..., settings: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ...) -> None: ...
+    expected_version: int
+    opening_plan: OpeningPlan
+    def __init__(self, profile_id: _Optional[str] = ..., name: _Optional[str] = ..., scenario: _Optional[str] = ..., tiers: _Optional[_Iterable[int]] = ..., swaps: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ..., secrets: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ..., settings: _Optional[_Union[_types_pb2.JsonObject, _Mapping]] = ..., expected_version: _Optional[int] = ..., opening_plan: _Optional[_Union[OpeningPlan, _Mapping]] = ...) -> None: ...
 
 class UpdateProfileResponse(_message.Message):
     __slots__ = ("profile",)

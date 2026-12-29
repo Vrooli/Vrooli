@@ -10,6 +10,10 @@ import (
 
 // SweepResult reports the outcome of a presence-driven sweep.
 type SweepResult struct {
+	// Only the observations from this sensing may offset its grants. A concurrent
+	// sweep can change durable telemetry while admission waits for the lock.
+	observations gpuObservations
+	evidence     []processEvidence
 	// Refreshed are active resident claims whose owner is still observed holding
 	// GPU memory; their heartbeat deadline was renewed so the stale sweep does
 	// not expire a still-alive owner.
@@ -61,6 +65,8 @@ func SweepWithFootprints(ctx context.Context, store ClaimRepository, snapshot ho
 
 	usage := observeClaimUsage(ctx, active, snapshot, attr)
 	var result SweepResult
+	result.observations = usage.observations(active, snapshot, now)
+	result.evidence = usage.evidence
 	result.Deferred = ExpiryExclusions{}
 	proofs := AbsenceProofs{}
 	for _, claim := range active {

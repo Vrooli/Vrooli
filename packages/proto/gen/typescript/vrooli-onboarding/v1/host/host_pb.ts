@@ -7,13 +7,15 @@ import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import type { Value } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_struct } from "@bufbuild/protobuf/wkt";
+import type { Computer } from "../library/library_pb";
+import { file_vrooli_onboarding_v1_library_library } from "../library/library_pb";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file vrooli-onboarding/v1/host/host.proto.
  */
 export const file_vrooli_onboarding_v1_host_host: GenFile = /*@__PURE__*/
-  fileDesc("CiR2cm9vbGktb25ib2FyZGluZy92MS9ob3N0L2hvc3QucHJvdG8SIHZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0Ii0KG0xpc3RIb3N0UmVxdWlyZW1lbnRzUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkiJQoTR2V0SG9zdEZhY3RzUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkiFAoSTGlzdFRhcmdldHNSZXF1ZXN0IpgDCg9Ib3N0UmVxdWlyZW1lbnQSDAoEbmFtZRgBIAEoCRIQCghyZXF1aXJlZBgCIAEoCBIOCgZyZWFzb24YAyABKAkSDQoFbm90ZXMYBCABKAkSEwoLZGVzY3JpcHRpb24YBSABKAkSDAoEcmlzaxgGIAEoCRIRCglwcml2aWxlZ2UYByABKAkSEAoIYnVuZGxpbmcYCCABKAkSEQoJcGxhdGZvcm1zGAkgAygJEhAKCGNvbW1hbmRzGAogAygJEi4KDWNvbmZpZ19zY2hlbWEYCyABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EicKBmNvbmZpZxgMIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSDgoGc3RhdHVzGA0gASgJEksKC2Rpc3Bvc2l0aW9uGA4gASgOMjYudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuU2FmZWd1YXJkRGlzcG9zaXRpb24SDgoGZGV0YWlsGA8gASgJEhMKC3JlbWVkaWF0aW9uGBAgASgJIqcBChxMaXN0SG9zdFJlcXVpcmVtZW50c1Jlc3BvbnNlEkAKBXRvb2xzGAEgAygLMjEudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuSG9zdFJlcXVpcmVtZW50EkUKCnNhZmVndWFyZHMYAiADKAsyMS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5Ib3N0UmVxdWlyZW1lbnQiqQIKFEdldEhvc3RGYWN0c1Jlc3BvbnNlEhEKCWF2YWlsYWJsZRgBIAEoCBIOCgZyZWFzb24YAiABKAkSFgoJY3B1X2NvdW50GAMgASgFSACIAQESHwoSbWVtb3J5X3RvdGFsX2J5dGVzGAQgASgESAGIAQESIwoWbWVtb3J5X2F2YWlsYWJsZV9ieXRlcxgFIAEoBEgCiAEBEhwKD2Rpc2tfZnJlZV9ieXRlcxgGIAEoBEgDiAEBEgwKBGdwdXMYByADKAkSEAoIcGxhdGZvcm0YCCABKAlCDAoKX2NwdV9jb3VudEIVChNfbWVtb3J5X3RvdGFsX2J5dGVzQhkKF19tZW1vcnlfYXZhaWxhYmxlX2J5dGVzQhIKEF9kaXNrX2ZyZWVfYnl0ZXMiigEKDlJlYWRpbmVzc0NoZWNrEhAKCGlkZW50aXR5GAEgASgJEg0KBWxhYmVsGAIgASgJEg4KBnBhc3NlZBgDIAEoCBINCgVzdGF0ZRgEIAEoCRIPCgd2ZXJzaW9uGAUgASgJEg4KBmRldGFpbBgGIAEoCRIXCg9yZWNvdmVyeV9hY3Rpb24YByABKAkilQIKBlRhcmdldBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIKCgJvcxgEIAEoCRIUCgxhcmNoaXRlY3R1cmUYBSABKAkSDAoEa2luZBgGIAEoCRIOCgZvbmxpbmUYByABKAgSEQoJYXZhaWxhYmxlGAggASgIEg4KBnJlYXNvbhgJIAEoCRITCgtuZXh0X2FjdGlvbhgKIAEoCRIUCgxjYXBhYmlsaXRpZXMYCyADKAkSDgoGc2NvcGVzGAwgAygJEkMKCXJlYWRpbmVzcxgNIAMoCzIwLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0LlJlYWRpbmVzc0NoZWNrIl8KE0xpc3RUYXJnZXRzUmVzcG9uc2USOQoHdGFyZ2V0cxgBIAMoCzIoLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0LlRhcmdldBINCgVlcnJvchgCIAEoCSKWAQofUGF0Y2hIb3N0U2FmZWd1YXJkQ29uZmlnUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSHwoOc2FmZWd1YXJkX25hbWUYAiABKAlCB7pIBHICEAESGwoKY29uZmlnX2tleRgDIAEoCUIHukgEcgIQARIlCgV2YWx1ZRgEIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZSIyCiBQYXRjaEhvc3RTYWZlZ3VhcmRDb25maWdSZXNwb25zZRIOCgZzdGF0dXMYASABKAkiSwofU2V0Tm90aWZpY2F0aW9uUmVjaXBpZW50UmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSGAoHc3ViamVjdBgCIAEoCUIHukgEcgIQASIyCiBTZXROb3RpZmljYXRpb25SZWNpcGllbnRSZXNwb25zZRIOCgZzdGF0dXMYASABKAkqzwIKFFNhZmVndWFyZERpc3Bvc2l0aW9uEiUKIVNBRkVHVUFSRF9ESVNQT1NJVElPTl9VTlNQRUNJRklFRBAAEh8KG1NBRkVHVUFSRF9ESVNQT1NJVElPTl9SRUFEWRABEiEKHVNBRkVHVUFSRF9ESVNQT1NJVElPTl9NSVNTSU5HEAISKwonU0FGRUdVQVJEX0RJU1BPU0lUSU9OX1BFUk1JU1NJT05fREVOSUVEEAMSKgomU0FGRUdVQVJEX0RJU1BPU0lUSU9OX0NPTlRFTlRfTUlTTUFUQ0gQBBIiCh5TQUZFR1VBUkRfRElTUE9TSVRJT05fREVGRVJSRUQQBRIlCiFTQUZFR1VBUkRfRElTUE9TSVRJT05fVU5TVVBQT1JURUQQBhIoCiRTQUZFR1VBUkRfRElTUE9TSVRJT05fTk9UX0FQUExJQ0FCTEUQBzLoBQoLSG9zdFNlcnZpY2USlQEKFExpc3RIb3N0UmVxdWlyZW1lbnRzEj0udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuTGlzdEhvc3RSZXF1aXJlbWVudHNSZXF1ZXN0Gj4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuTGlzdEhvc3RSZXF1aXJlbWVudHNSZXNwb25zZRJ9CgxHZXRIb3N0RmFjdHMSNS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5HZXRIb3N0RmFjdHNSZXF1ZXN0GjYudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuR2V0SG9zdEZhY3RzUmVzcG9uc2USegoLTGlzdFRhcmdldHMSNC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5MaXN0VGFyZ2V0c1JlcXVlc3QaNS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5MaXN0VGFyZ2V0c1Jlc3BvbnNlEqEBChhQYXRjaEhvc3RTYWZlZ3VhcmRDb25maWcSQS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5QYXRjaEhvc3RTYWZlZ3VhcmRDb25maWdSZXF1ZXN0GkIudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuUGF0Y2hIb3N0U2FmZWd1YXJkQ29uZmlnUmVzcG9uc2USoQEKGFNldE5vdGlmaWNhdGlvblJlY2lwaWVudBJBLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0LlNldE5vdGlmaWNhdGlvblJlY2lwaWVudFJlcXVlc3QaQi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5TZXROb3RpZmljYXRpb25SZWNpcGllbnRSZXNwb25zZUJRWk9naXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1vbmJvYXJkaW5nL3YxL2hvc3Q7aG9zdHYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_struct]);
+  fileDesc("CiR2cm9vbGktb25ib2FyZGluZy92MS9ob3N0L2hvc3QucHJvdG8SIHZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0Ii0KG0xpc3RIb3N0UmVxdWlyZW1lbnRzUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkiwAMKD0hvc3RSZXF1aXJlbWVudBIMCgRuYW1lGAEgASgJEhAKCHJlcXVpcmVkGAIgASgIEg4KBnJlYXNvbhgDIAEoCRINCgVub3RlcxgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIMCgRyaXNrGAYgASgJEhEKCXByaXZpbGVnZRgHIAEoCRIQCghidW5kbGluZxgIIAEoCRIRCglwbGF0Zm9ybXMYCSADKAkSEAoIY29tbWFuZHMYCiADKAkSLgoNY29uZmlnX3NjaGVtYRgLIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoGY29uZmlnGAwgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIOCgZzdGF0dXMYDSABKAkSSwoLZGlzcG9zaXRpb24YDiABKA4yNi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5TYWZlZ3VhcmREaXNwb3NpdGlvbhIOCgZkZXRhaWwYDyABKAkSEwoLcmVtZWRpYXRpb24YECABKAkSEgoKcGxhaW5fbmFtZRgRIAEoCRISCgpwbGFpbl9saW5lGBIgASgJIugBChxMaXN0SG9zdFJlcXVpcmVtZW50c1Jlc3BvbnNlEkAKBXRvb2xzGAEgAygLMjEudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuSG9zdFJlcXVpcmVtZW50EkUKCnNhZmVndWFyZHMYAiADKAsyMS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5Ib3N0UmVxdWlyZW1lbnQSPwoIY29tcHV0ZXIYAyABKAsyLS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Db21wdXRlciKWAQofUGF0Y2hIb3N0U2FmZWd1YXJkQ29uZmlnUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSHwoOc2FmZWd1YXJkX25hbWUYAiABKAlCB7pIBHICEAESGwoKY29uZmlnX2tleRgDIAEoCUIHukgEcgIQARIlCgV2YWx1ZRgEIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZSIyCiBQYXRjaEhvc3RTYWZlZ3VhcmRDb25maWdSZXNwb25zZRIOCgZzdGF0dXMYASABKAkiSwofU2V0Tm90aWZpY2F0aW9uUmVjaXBpZW50UmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSGAoHc3ViamVjdBgCIAEoCUIHukgEcgIQASIyCiBTZXROb3RpZmljYXRpb25SZWNpcGllbnRSZXNwb25zZRIOCgZzdGF0dXMYASABKAkqzwIKFFNhZmVndWFyZERpc3Bvc2l0aW9uEiUKIVNBRkVHVUFSRF9ESVNQT1NJVElPTl9VTlNQRUNJRklFRBAAEh8KG1NBRkVHVUFSRF9ESVNQT1NJVElPTl9SRUFEWRABEiEKHVNBRkVHVUFSRF9ESVNQT1NJVElPTl9NSVNTSU5HEAISKwonU0FGRUdVQVJEX0RJU1BPU0lUSU9OX1BFUk1JU1NJT05fREVOSUVEEAMSKgomU0FGRUdVQVJEX0RJU1BPU0lUSU9OX0NPTlRFTlRfTUlTTUFUQ0gQBBIiCh5TQUZFR1VBUkRfRElTUE9TSVRJT05fREVGRVJSRUQQBRIlCiFTQUZFR1VBUkRfRElTUE9TSVRJT05fVU5TVVBQT1JURUQQBhIoCiRTQUZFR1VBUkRfRElTUE9TSVRJT05fTk9UX0FQUExJQ0FCTEUQBzLtAwoLSG9zdFNlcnZpY2USlQEKFExpc3RIb3N0UmVxdWlyZW1lbnRzEj0udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuTGlzdEhvc3RSZXF1aXJlbWVudHNSZXF1ZXN0Gj4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuTGlzdEhvc3RSZXF1aXJlbWVudHNSZXNwb25zZRKhAQoYUGF0Y2hIb3N0U2FmZWd1YXJkQ29uZmlnEkEudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuUGF0Y2hIb3N0U2FmZWd1YXJkQ29uZmlnUmVxdWVzdBpCLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0LlBhdGNoSG9zdFNhZmVndWFyZENvbmZpZ1Jlc3BvbnNlEqEBChhTZXROb3RpZmljYXRpb25SZWNpcGllbnQSQS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5TZXROb3RpZmljYXRpb25SZWNpcGllbnRSZXF1ZXN0GkIudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuU2V0Tm90aWZpY2F0aW9uUmVjaXBpZW50UmVzcG9uc2VCUVpPZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktb25ib2FyZGluZy92MS9ob3N0O2hvc3R2MWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_struct, file_vrooli_onboarding_v1_library_library]);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.ListHostRequirementsRequest
@@ -31,36 +33,6 @@ export type ListHostRequirementsRequest = Message<"vrooli.vrooli_onboarding.v1.h
  */
 export const ListHostRequirementsRequestSchema: GenMessage<ListHostRequirementsRequest> = /*@__PURE__*/
   messageDesc(file_vrooli_onboarding_v1_host_host, 0);
-
-/**
- * @generated from message vrooli.vrooli_onboarding.v1.host.GetHostFactsRequest
- */
-export type GetHostFactsRequest = Message<"vrooli.vrooli_onboarding.v1.host.GetHostFactsRequest"> & {
-  /**
-   * @generated from field: string target = 1;
-   */
-  target: string;
-};
-
-/**
- * Describes the message vrooli.vrooli_onboarding.v1.host.GetHostFactsRequest.
- * Use `create(GetHostFactsRequestSchema)` to create a new message.
- */
-export const GetHostFactsRequestSchema: GenMessage<GetHostFactsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 1);
-
-/**
- * @generated from message vrooli.vrooli_onboarding.v1.host.ListTargetsRequest
- */
-export type ListTargetsRequest = Message<"vrooli.vrooli_onboarding.v1.host.ListTargetsRequest"> & {
-};
-
-/**
- * Describes the message vrooli.vrooli_onboarding.v1.host.ListTargetsRequest.
- * Use `create(ListTargetsRequestSchema)` to create a new message.
- */
-export const ListTargetsRequestSchema: GenMessage<ListTargetsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 2);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.HostRequirement
@@ -145,6 +117,19 @@ export type HostRequirement = Message<"vrooli.vrooli_onboarding.v1.host.HostRequ
    * @generated from field: string remediation = 16;
    */
   remediation: string;
+
+  /**
+   * What it is and what it does, in words for a person who has never seen
+   * Vrooli. From the safeguard's own file. Empty: it has no such words yet.
+   *
+   * @generated from field: string plain_name = 17;
+   */
+  plainName: string;
+
+  /**
+   * @generated from field: string plain_line = 18;
+   */
+  plainLine: string;
 };
 
 /**
@@ -152,7 +137,7 @@ export type HostRequirement = Message<"vrooli.vrooli_onboarding.v1.host.HostRequ
  * Use `create(HostRequirementSchema)` to create a new message.
  */
 export const HostRequirementSchema: GenMessage<HostRequirement> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 3);
+  messageDesc(file_vrooli_onboarding_v1_host_host, 1);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse
@@ -167,6 +152,13 @@ export type ListHostRequirementsResponse = Message<"vrooli.vrooli_onboarding.v1.
    * @generated from field: repeated vrooli.vrooli_onboarding.v1.host.HostRequirement safeguards = 2;
    */
   safeguards: HostRequirement[];
+
+  /**
+   * The computer this answer came from.
+   *
+   * @generated from field: vrooli.vrooli_onboarding.v1.library.Computer computer = 3;
+   */
+  computer?: Computer | undefined;
 };
 
 /**
@@ -174,205 +166,7 @@ export type ListHostRequirementsResponse = Message<"vrooli.vrooli_onboarding.v1.
  * Use `create(ListHostRequirementsResponseSchema)` to create a new message.
  */
 export const ListHostRequirementsResponseSchema: GenMessage<ListHostRequirementsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 4);
-
-/**
- * @generated from message vrooli.vrooli_onboarding.v1.host.GetHostFactsResponse
- */
-export type GetHostFactsResponse = Message<"vrooli.vrooli_onboarding.v1.host.GetHostFactsResponse"> & {
-  /**
-   * @generated from field: bool available = 1;
-   */
-  available: boolean;
-
-  /**
-   * @generated from field: string reason = 2;
-   */
-  reason: string;
-
-  /**
-   * @generated from field: optional int32 cpu_count = 3;
-   */
-  cpuCount?: number | undefined;
-
-  /**
-   * @generated from field: optional uint64 memory_total_bytes = 4;
-   */
-  memoryTotalBytes?: bigint | undefined;
-
-  /**
-   * @generated from field: optional uint64 memory_available_bytes = 5;
-   */
-  memoryAvailableBytes?: bigint | undefined;
-
-  /**
-   * @generated from field: optional uint64 disk_free_bytes = 6;
-   */
-  diskFreeBytes?: bigint | undefined;
-
-  /**
-   * @generated from field: repeated string gpus = 7;
-   */
-  gpus: string[];
-
-  /**
-   * @generated from field: string platform = 8;
-   */
-  platform: string;
-};
-
-/**
- * Describes the message vrooli.vrooli_onboarding.v1.host.GetHostFactsResponse.
- * Use `create(GetHostFactsResponseSchema)` to create a new message.
- */
-export const GetHostFactsResponseSchema: GenMessage<GetHostFactsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 5);
-
-/**
- * @generated from message vrooli.vrooli_onboarding.v1.host.ReadinessCheck
- */
-export type ReadinessCheck = Message<"vrooli.vrooli_onboarding.v1.host.ReadinessCheck"> & {
-  /**
-   * @generated from field: string identity = 1;
-   */
-  identity: string;
-
-  /**
-   * @generated from field: string label = 2;
-   */
-  label: string;
-
-  /**
-   * @generated from field: bool passed = 3;
-   */
-  passed: boolean;
-
-  /**
-   * @generated from field: string state = 4;
-   */
-  state: string;
-
-  /**
-   * @generated from field: string version = 5;
-   */
-  version: string;
-
-  /**
-   * @generated from field: string detail = 6;
-   */
-  detail: string;
-
-  /**
-   * @generated from field: string recovery_action = 7;
-   */
-  recoveryAction: string;
-};
-
-/**
- * Describes the message vrooli.vrooli_onboarding.v1.host.ReadinessCheck.
- * Use `create(ReadinessCheckSchema)` to create a new message.
- */
-export const ReadinessCheckSchema: GenMessage<ReadinessCheck> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 6);
-
-/**
- * @generated from message vrooli.vrooli_onboarding.v1.host.Target
- */
-export type Target = Message<"vrooli.vrooli_onboarding.v1.host.Target"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: string name = 2;
-   */
-  name: string;
-
-  /**
-   * @generated from field: string status = 3;
-   */
-  status: string;
-
-  /**
-   * @generated from field: string os = 4;
-   */
-  os: string;
-
-  /**
-   * @generated from field: string architecture = 5;
-   */
-  architecture: string;
-
-  /**
-   * @generated from field: string kind = 6;
-   */
-  kind: string;
-
-  /**
-   * @generated from field: bool online = 7;
-   */
-  online: boolean;
-
-  /**
-   * @generated from field: bool available = 8;
-   */
-  available: boolean;
-
-  /**
-   * @generated from field: string reason = 9;
-   */
-  reason: string;
-
-  /**
-   * @generated from field: string next_action = 10;
-   */
-  nextAction: string;
-
-  /**
-   * @generated from field: repeated string capabilities = 11;
-   */
-  capabilities: string[];
-
-  /**
-   * @generated from field: repeated string scopes = 12;
-   */
-  scopes: string[];
-
-  /**
-   * @generated from field: repeated vrooli.vrooli_onboarding.v1.host.ReadinessCheck readiness = 13;
-   */
-  readiness: ReadinessCheck[];
-};
-
-/**
- * Describes the message vrooli.vrooli_onboarding.v1.host.Target.
- * Use `create(TargetSchema)` to create a new message.
- */
-export const TargetSchema: GenMessage<Target> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 7);
-
-/**
- * @generated from message vrooli.vrooli_onboarding.v1.host.ListTargetsResponse
- */
-export type ListTargetsResponse = Message<"vrooli.vrooli_onboarding.v1.host.ListTargetsResponse"> & {
-  /**
-   * @generated from field: repeated vrooli.vrooli_onboarding.v1.host.Target targets = 1;
-   */
-  targets: Target[];
-
-  /**
-   * @generated from field: string error = 2;
-   */
-  error: string;
-};
-
-/**
- * Describes the message vrooli.vrooli_onboarding.v1.host.ListTargetsResponse.
- * Use `create(ListTargetsResponseSchema)` to create a new message.
- */
-export const ListTargetsResponseSchema: GenMessage<ListTargetsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 8);
+  messageDesc(file_vrooli_onboarding_v1_host_host, 2);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest
@@ -404,7 +198,7 @@ export type PatchHostSafeguardConfigRequest = Message<"vrooli.vrooli_onboarding.
  * Use `create(PatchHostSafeguardConfigRequestSchema)` to create a new message.
  */
 export const PatchHostSafeguardConfigRequestSchema: GenMessage<PatchHostSafeguardConfigRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 9);
+  messageDesc(file_vrooli_onboarding_v1_host_host, 3);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse
@@ -421,7 +215,7 @@ export type PatchHostSafeguardConfigResponse = Message<"vrooli.vrooli_onboarding
  * Use `create(PatchHostSafeguardConfigResponseSchema)` to create a new message.
  */
 export const PatchHostSafeguardConfigResponseSchema: GenMessage<PatchHostSafeguardConfigResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 10);
+  messageDesc(file_vrooli_onboarding_v1_host_host, 4);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest
@@ -443,7 +237,7 @@ export type SetNotificationRecipientRequest = Message<"vrooli.vrooli_onboarding.
  * Use `create(SetNotificationRecipientRequestSchema)` to create a new message.
  */
 export const SetNotificationRecipientRequestSchema: GenMessage<SetNotificationRecipientRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 11);
+  messageDesc(file_vrooli_onboarding_v1_host_host, 5);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponse
@@ -460,7 +254,7 @@ export type SetNotificationRecipientResponse = Message<"vrooli.vrooli_onboarding
  * Use `create(SetNotificationRecipientResponseSchema)` to create a new message.
  */
 export const SetNotificationRecipientResponseSchema: GenMessage<SetNotificationRecipientResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 12);
+  messageDesc(file_vrooli_onboarding_v1_host_host, 6);
 
 /**
  * @generated from enum vrooli.vrooli_onboarding.v1.host.SafeguardDisposition
@@ -534,25 +328,6 @@ export const HostService: GenService<{
     methodKind: "unary";
     input: typeof ListHostRequirementsRequestSchema;
     output: typeof ListHostRequirementsResponseSchema;
-  },
-  /**
-   * @generated from rpc vrooli.vrooli_onboarding.v1.host.HostService.GetHostFacts
-   */
-  getHostFacts: {
-    methodKind: "unary";
-    input: typeof GetHostFactsRequestSchema;
-    output: typeof GetHostFactsResponseSchema;
-  },
-  /**
-   * ListTargets is fleet-wide and intentionally has no target field: a target
-   * selector cannot scope the inventory it is asking the operator to choose.
-   *
-   * @generated from rpc vrooli.vrooli_onboarding.v1.host.HostService.ListTargets
-   */
-  listTargets: {
-    methodKind: "unary";
-    input: typeof ListTargetsRequestSchema;
-    output: typeof ListTargetsResponseSchema;
   },
   /**
    * @generated from rpc vrooli.vrooli_onboarding.v1.host.HostService.PatchHostSafeguardConfig

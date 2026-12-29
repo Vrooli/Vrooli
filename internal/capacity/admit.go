@@ -74,6 +74,18 @@ func (w Work) validate() error {
 	return nil
 }
 
+type reclaimProgressKey struct{}
+
+// WithReclaimProgress observes the start of enforced owner handoff. The
+// observer runs synchronously outside the admission lock. It must not call
+// the broker. A probe and a grant from free capacity never invoke it.
+func WithReclaimProgress(ctx context.Context, notify func()) context.Context {
+	if notify == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, reclaimProgressKey{}, notify)
+}
+
 // AdmitWork is the admission pipeline for operations. It senses the host and
 // sweeps the ledger, decides every part with the same rule as any other
 // request, and records the claims only when all parts are granted.
@@ -106,6 +118,9 @@ func AdmitWork(ctx context.Context, store AdmitStore, work Work, opts AdmissionO
 	if opts.Enforce != EnforceOn {
 		return refusal(Verdict{Kind: VerdictQueue,
 			Reason: fmt.Sprintf("%s fits only after reclaiming idle claims, and enforcement is %s", part.ResourceKind, opts.Enforce)}, part), nil
+	}
+	if notify, _ := ctx.Value(reclaimProgressKey{}).(func()); notify != nil {
+		notify()
 	}
 	sensing, err := SenseAdmission(ctx, store, opts)
 	if err != nil {
@@ -223,6 +238,7 @@ func ProbeWork(ctx context.Context, store AdmitStore, work Work, opts AdmissionO
 	probe.Verdict = Verdict{Kind: VerdictGrant}
 	for _, verdict := range verdicts {
 		probe.Verdict.Warnings = append(probe.Verdict.Warnings, verdict.Warnings...)
+		probe.Verdict.Budgets = append(probe.Verdict.Budgets, verdict.Budgets...)
 		probe.Verdict.ReclaimBytes += verdict.ReclaimBytes
 		probe.Verdict.ReclaimTargets = append(probe.Verdict.ReclaimTargets, verdict.ReclaimTargets...)
 	}
@@ -330,6 +346,7 @@ func admitLocked(ctx context.Context, store AdmitStore, work Work, requests []Ca
 			return WorkAdmission{}, nil, errors.Join(errs...)
 		}
 		admission.Claims = append(admission.Claims, recorded)
+		admission.Verdict.Budgets = append(admission.Verdict.Budgets, verdicts[i].Budgets...)
 		admission.Verdict.Warnings = append(admission.Verdict.Warnings, verdicts[i].Warnings...)
 		countAdmission(ctx, store, opts, req, &verdicts[i])
 	}

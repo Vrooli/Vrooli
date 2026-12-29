@@ -125,6 +125,12 @@ func Fit(machine FitMachine, state FitState, manifests []DeclaredResource, footp
 			continue
 		}
 		tunables := effectiveTunables(resource.Tunables, choice.Tunables)
+		selected, err := sizer.selectedSpec(resource.Name, *resource.Claim)
+		if err != nil {
+			out.Unrunnable = append(out.Unrunnable, FitUnrunnable{Resource: resource.Name, Reason: err.Error()})
+			continue
+		}
+		resource.Claim = &selected
 		ladder := sizer.Ladder(resource.Name, choice.GPUIndex, *resource.Claim)
 		step := chosenRung(resource.Claim, choice.Rung)
 		rung := ladder.Rungs[step]

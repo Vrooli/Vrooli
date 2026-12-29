@@ -36,6 +36,15 @@ const (
 	// DeploymentServiceDeployProcedure is the fully-qualified name of the DeploymentService's Deploy
 	// RPC.
 	DeploymentServiceDeployProcedure = "/vrooli.decentralized_deploy.v1.deployment.DeploymentService/Deploy"
+	// DeploymentServiceUpdateProcedure is the fully-qualified name of the DeploymentService's Update
+	// RPC.
+	DeploymentServiceUpdateProcedure = "/vrooli.decentralized_deploy.v1.deployment.DeploymentService/Update"
+	// DeploymentServiceExportProcedure is the fully-qualified name of the DeploymentService's Export
+	// RPC.
+	DeploymentServiceExportProcedure = "/vrooli.decentralized_deploy.v1.deployment.DeploymentService/Export"
+	// DeploymentServiceRestoreProcedure is the fully-qualified name of the DeploymentService's Restore
+	// RPC.
+	DeploymentServiceRestoreProcedure = "/vrooli.decentralized_deploy.v1.deployment.DeploymentService/Restore"
 	// DeploymentServiceGetProcedure is the fully-qualified name of the DeploymentService's Get RPC.
 	DeploymentServiceGetProcedure = "/vrooli.decentralized_deploy.v1.deployment.DeploymentService/Get"
 	// DeploymentServiceResolveProcedure is the fully-qualified name of the DeploymentService's Resolve
@@ -52,6 +61,9 @@ const (
 // vrooli.decentralized_deploy.v1.deployment.DeploymentService service.
 type DeploymentServiceClient interface {
 	Deploy(context.Context, *connect.Request[deployment.DeployRequest]) (*connect.Response[deployment.DeployResponse], error)
+	Update(context.Context, *connect.Request[deployment.UpdateRequest]) (*connect.Response[deployment.UpdateResponse], error)
+	Export(context.Context, *connect.Request[deployment.ExportRequest]) (*connect.Response[deployment.ExportResponse], error)
+	Restore(context.Context, *connect.Request[deployment.RestoreRequest]) (*connect.Response[deployment.RestoreResponse], error)
 	Get(context.Context, *connect.Request[deployment.GetRequest]) (*connect.Response[deployment.GetResponse], error)
 	Resolve(context.Context, *connect.Request[deployment.ResolveRequest]) (*connect.Response[deployment.ResolveResponse], error)
 	Renew(context.Context, *connect.Request[deployment.RenewRequest]) (*connect.Response[deployment.RenewResponse], error)
@@ -74,6 +86,24 @@ func NewDeploymentServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+DeploymentServiceDeployProcedure,
 			connect.WithSchema(deploymentServiceMethods.ByName("Deploy")),
+			connect.WithClientOptions(opts...),
+		),
+		update: connect.NewClient[deployment.UpdateRequest, deployment.UpdateResponse](
+			httpClient,
+			baseURL+DeploymentServiceUpdateProcedure,
+			connect.WithSchema(deploymentServiceMethods.ByName("Update")),
+			connect.WithClientOptions(opts...),
+		),
+		export: connect.NewClient[deployment.ExportRequest, deployment.ExportResponse](
+			httpClient,
+			baseURL+DeploymentServiceExportProcedure,
+			connect.WithSchema(deploymentServiceMethods.ByName("Export")),
+			connect.WithClientOptions(opts...),
+		),
+		restore: connect.NewClient[deployment.RestoreRequest, deployment.RestoreResponse](
+			httpClient,
+			baseURL+DeploymentServiceRestoreProcedure,
+			connect.WithSchema(deploymentServiceMethods.ByName("Restore")),
 			connect.WithClientOptions(opts...),
 		),
 		get: connect.NewClient[deployment.GetRequest, deployment.GetResponse](
@@ -106,6 +136,9 @@ func NewDeploymentServiceClient(httpClient connect.HTTPClient, baseURL string, o
 // deploymentServiceClient implements DeploymentServiceClient.
 type deploymentServiceClient struct {
 	deploy   *connect.Client[deployment.DeployRequest, deployment.DeployResponse]
+	update   *connect.Client[deployment.UpdateRequest, deployment.UpdateResponse]
+	export   *connect.Client[deployment.ExportRequest, deployment.ExportResponse]
+	restore  *connect.Client[deployment.RestoreRequest, deployment.RestoreResponse]
 	get      *connect.Client[deployment.GetRequest, deployment.GetResponse]
 	resolve  *connect.Client[deployment.ResolveRequest, deployment.ResolveResponse]
 	renew    *connect.Client[deployment.RenewRequest, deployment.RenewResponse]
@@ -115,6 +148,21 @@ type deploymentServiceClient struct {
 // Deploy calls vrooli.decentralized_deploy.v1.deployment.DeploymentService.Deploy.
 func (c *deploymentServiceClient) Deploy(ctx context.Context, req *connect.Request[deployment.DeployRequest]) (*connect.Response[deployment.DeployResponse], error) {
 	return c.deploy.CallUnary(ctx, req)
+}
+
+// Update calls vrooli.decentralized_deploy.v1.deployment.DeploymentService.Update.
+func (c *deploymentServiceClient) Update(ctx context.Context, req *connect.Request[deployment.UpdateRequest]) (*connect.Response[deployment.UpdateResponse], error) {
+	return c.update.CallUnary(ctx, req)
+}
+
+// Export calls vrooli.decentralized_deploy.v1.deployment.DeploymentService.Export.
+func (c *deploymentServiceClient) Export(ctx context.Context, req *connect.Request[deployment.ExportRequest]) (*connect.Response[deployment.ExportResponse], error) {
+	return c.export.CallUnary(ctx, req)
+}
+
+// Restore calls vrooli.decentralized_deploy.v1.deployment.DeploymentService.Restore.
+func (c *deploymentServiceClient) Restore(ctx context.Context, req *connect.Request[deployment.RestoreRequest]) (*connect.Response[deployment.RestoreResponse], error) {
+	return c.restore.CallUnary(ctx, req)
 }
 
 // Get calls vrooli.decentralized_deploy.v1.deployment.DeploymentService.Get.
@@ -141,6 +189,9 @@ func (c *deploymentServiceClient) Teardown(ctx context.Context, req *connect.Req
 // vrooli.decentralized_deploy.v1.deployment.DeploymentService service.
 type DeploymentServiceHandler interface {
 	Deploy(context.Context, *connect.Request[deployment.DeployRequest]) (*connect.Response[deployment.DeployResponse], error)
+	Update(context.Context, *connect.Request[deployment.UpdateRequest]) (*connect.Response[deployment.UpdateResponse], error)
+	Export(context.Context, *connect.Request[deployment.ExportRequest]) (*connect.Response[deployment.ExportResponse], error)
+	Restore(context.Context, *connect.Request[deployment.RestoreRequest]) (*connect.Response[deployment.RestoreResponse], error)
 	Get(context.Context, *connect.Request[deployment.GetRequest]) (*connect.Response[deployment.GetResponse], error)
 	Resolve(context.Context, *connect.Request[deployment.ResolveRequest]) (*connect.Response[deployment.ResolveResponse], error)
 	Renew(context.Context, *connect.Request[deployment.RenewRequest]) (*connect.Response[deployment.RenewResponse], error)
@@ -158,6 +209,24 @@ func NewDeploymentServiceHandler(svc DeploymentServiceHandler, opts ...connect.H
 		DeploymentServiceDeployProcedure,
 		svc.Deploy,
 		connect.WithSchema(deploymentServiceMethods.ByName("Deploy")),
+		connect.WithHandlerOptions(opts...),
+	)
+	deploymentServiceUpdateHandler := connect.NewUnaryHandler(
+		DeploymentServiceUpdateProcedure,
+		svc.Update,
+		connect.WithSchema(deploymentServiceMethods.ByName("Update")),
+		connect.WithHandlerOptions(opts...),
+	)
+	deploymentServiceExportHandler := connect.NewUnaryHandler(
+		DeploymentServiceExportProcedure,
+		svc.Export,
+		connect.WithSchema(deploymentServiceMethods.ByName("Export")),
+		connect.WithHandlerOptions(opts...),
+	)
+	deploymentServiceRestoreHandler := connect.NewUnaryHandler(
+		DeploymentServiceRestoreProcedure,
+		svc.Restore,
+		connect.WithSchema(deploymentServiceMethods.ByName("Restore")),
 		connect.WithHandlerOptions(opts...),
 	)
 	deploymentServiceGetHandler := connect.NewUnaryHandler(
@@ -188,6 +257,12 @@ func NewDeploymentServiceHandler(svc DeploymentServiceHandler, opts ...connect.H
 		switch r.URL.Path {
 		case DeploymentServiceDeployProcedure:
 			deploymentServiceDeployHandler.ServeHTTP(w, r)
+		case DeploymentServiceUpdateProcedure:
+			deploymentServiceUpdateHandler.ServeHTTP(w, r)
+		case DeploymentServiceExportProcedure:
+			deploymentServiceExportHandler.ServeHTTP(w, r)
+		case DeploymentServiceRestoreProcedure:
+			deploymentServiceRestoreHandler.ServeHTTP(w, r)
 		case DeploymentServiceGetProcedure:
 			deploymentServiceGetHandler.ServeHTTP(w, r)
 		case DeploymentServiceResolveProcedure:
@@ -207,6 +282,18 @@ type UnimplementedDeploymentServiceHandler struct{}
 
 func (UnimplementedDeploymentServiceHandler) Deploy(context.Context, *connect.Request[deployment.DeployRequest]) (*connect.Response[deployment.DeployResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.decentralized_deploy.v1.deployment.DeploymentService.Deploy is not implemented"))
+}
+
+func (UnimplementedDeploymentServiceHandler) Update(context.Context, *connect.Request[deployment.UpdateRequest]) (*connect.Response[deployment.UpdateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.decentralized_deploy.v1.deployment.DeploymentService.Update is not implemented"))
+}
+
+func (UnimplementedDeploymentServiceHandler) Export(context.Context, *connect.Request[deployment.ExportRequest]) (*connect.Response[deployment.ExportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.decentralized_deploy.v1.deployment.DeploymentService.Export is not implemented"))
+}
+
+func (UnimplementedDeploymentServiceHandler) Restore(context.Context, *connect.Request[deployment.RestoreRequest]) (*connect.Response[deployment.RestoreResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.decentralized_deploy.v1.deployment.DeploymentService.Restore is not implemented"))
 }
 
 func (UnimplementedDeploymentServiceHandler) Get(context.Context, *connect.Request[deployment.GetRequest]) (*connect.Response[deployment.GetResponse], error) {

@@ -89,15 +89,16 @@ func TestOpenRGBCleanCanonicalDefaultStartupHasNoLightingEffects(t *testing.T) {
 	if err := c.SetEnabled("openrgb", true); err != nil {
 		t.Fatal(err)
 	}
+	// It is looked at before the start, and again after it for the record.
 	report, err = control.StartAll(io.Discard, io.Discard)
-	if err != nil || statusCalls != 1 || driverCalls != 1 || cliCalls != 0 || len(report.Failed) != 1 {
+	if err != nil || statusCalls != 2 || driverCalls != 1 || cliCalls != 0 || len(report.Failed) != 1 {
 		t.Fatalf("opt-in control not observable: report=%+v status=%d driver=%d cli=%d err=%v", report, statusCalls, driverCalls, cliCalls, err)
 	}
 	if err := c.SetEnabled("openrgb", false); err != nil {
 		t.Fatal(err)
 	}
 	report, err = control.StartAll(io.Discard, io.Discard)
-	if err != nil || statusCalls != 1 || driverCalls != 1 || cliCalls != 0 || len(report.Started) != 0 || len(report.Failed) != 0 {
+	if err != nil || statusCalls != 2 || driverCalls != 1 || cliCalls != 0 || len(report.Started) != 0 || len(report.Failed) != 0 {
 		t.Fatalf("disabled startup re-entered effect boundary: report=%+v status=%d driver=%d cli=%d err=%v", report, statusCalls, driverCalls, cliCalls, err)
 	}
 	assertAbsent()

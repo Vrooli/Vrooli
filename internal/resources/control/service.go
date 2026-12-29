@@ -82,7 +82,13 @@ type Status struct {
 	// ModeReason is the evidence behind ObservedMode, in the words of whatever
 	// produced it.
 	ModeReason string `json:"mode_reason,omitempty"`
+	// ObservedAt is when this was seen. It is zero for a resource nobody has
+	// looked at yet, which is not the same as one that is not running.
+	ObservedAt time.Time `json:"observed_at,omitzero"`
 }
+
+// StatusCodeNotObserved marks a last-known status with nothing behind it yet.
+const StatusCodeNotObserved = "not_observed"
 
 // StatusCodeModeDrift marks a resource that is serving on a backend below the
 // one it declared. running is true, serving is true, healthy is false.
@@ -123,6 +129,21 @@ type Service struct {
 	RunResourceCommandFn func(ctx context.Context, name, operation string, args []string, stdout, stderr io.Writer) error
 	CommandForResourceFn func(name string, args ...string) (*exec.Cmd, error)
 	RunCommandFn         func(ctx context.Context, cmd *exec.Cmd) CommandResult
+	// BeforeStartFn runs before a start or restart. It waits out a sleep that is
+	// already under way, so a start never revives a process that is stopping.
+	BeforeStartFn func(ctx context.Context, name string) error
+	// AfterChangeFn runs after an operation that may have changed what is
+	// installed or running. look asks the resource for its new state.
+	AfterChangeFn func(ctx context.Context, item catalog.Resource, look func(context.Context) (Status, error))
+}
+
+// changesState names the operations after which the last known state is stale.
+func changesState(operation string) bool {
+	switch operation {
+	case "install", "uninstall", "start", "stop", "restart", "update":
+		return true
+	}
+	return false
 }
 
 func (s *Service) ListStatuses(fast bool, onlyEnabled bool) ([]Status, error) {
@@ -240,10 +261,22 @@ func (s *Service) RunContext(ctx context.Context, name string, args []string, st
 	if err != nil {
 		return err
 	}
-	if s.useManifestNativeControl(item) {
-		return s.runNativeResourceCommand(ctx, *item, operation, args[1:], stdout, stderr)
+	if s.BeforeStartFn != nil && (operation == "start" || operation == "restart") {
+		if err := s.BeforeStartFn(ctx, name); err != nil {
+			return err
+		}
 	}
-	return s.runResourceCommand(ctx, name, operation, args[1:], stdout, stderr)
+	if s.useManifestNativeControl(item) {
+		err = s.runNativeResourceCommand(ctx, *item, operation, args[1:], stdout, stderr)
+	} else {
+		err = s.runResourceCommand(ctx, name, operation, args[1:], stdout, stderr)
+	}
+	// A tool that refused an operation is as it was. A service may have stopped
+	// or half started, so it is looked at either way.
+	if s.AfterChangeFn != nil && item != nil && changesState(operation) && (err == nil || item.Driver == manifestpkg.DriverManagedService) {
+		s.AfterChangeFn(ctx, *item, func(ctx context.Context) (Status, error) { return s.StatusForResourceContext(ctx, *item, false) })
+	}
+	return err
 }
 
 func (s *Service) validateActiveResource(name string, forStatus bool) error {
@@ -419,6 +452,13 @@ func (s *Service) StatusForResource(item catalog.Resource, fast bool) (Status, e
 }
 
 func (s *Service) StatusForResourceContext(ctx context.Context, item catalog.Resource, fast bool) (Status, error) {
+	observedAt := time.Now().UTC()
+	status, err := s.probeResource(ctx, item, fast)
+	status.ObservedAt = observedAt
+	return status, err
+}
+
+func (s *Service) probeResource(ctx context.Context, item catalog.Resource, fast bool) (Status, error) {
 	if err := ctx.Err(); err != nil {
 		return Status{}, err
 	}

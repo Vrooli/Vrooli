@@ -69,6 +69,10 @@ service PresenceService {
   // ReportCompanionResponse returns the node-local lifecycle observation for a
   // Bridge-managed Device Control companion operation.
   rpc ReportCompanionResponse(ReportCompanionResponseRequest) returns (ReportCompanionResponseResponse);
+
+  // ReadServiceBinary returns one part of the program a pending service
+  // command named, only to the node that command was sent to.
+  rpc ReadServiceBinary(ReadServiceBinaryRequest) returns (ReadServiceBinaryResponse);
 }
 
 message ReportHeartbeatRequest {
@@ -80,6 +84,9 @@ message ReportHeartbeatResponse {
   // The control plane's verdict on the node's protocol version (echoed from the
   // handshake negotiation). OK while the agent is current.
   vrooli.vrooli_bridge.v1.shared.CompatibilityStatus compatibility = 1;
+  // How long until the next reading is wanted: short while someone looks,
+  // longer otherwise. Zero leaves the agent's own pace.
+  int32 next_reading_seconds = 2;
 }
 
 message ReportDeliveryAckRequest {
@@ -163,4 +170,15 @@ message ReportCompanionResponseRequest {
 
 message ReportCompanionResponseResponse {
   bool accepted = 1;
+}
+
+message ReadServiceBinaryRequest {
+  string operation_id = 1;
+  string node_id = 2;
+  int64 offset = 3;
+}
+
+message ReadServiceBinaryResponse {
+  // Empty at the end of the program.
+  bytes data = 1;
 }

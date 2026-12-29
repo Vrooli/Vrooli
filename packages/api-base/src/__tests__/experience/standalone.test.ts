@@ -98,6 +98,7 @@ describe('installExperienceTelemetry for custom servers', () => {
       body: JSON.stringify({
         v: 1,
         sessionId: 'abcdefgh12345678',
+        automation: false,
         events: [{ type: 'action', ts: Date.now(), seq: 0, action: 'click', element: { tag: 'button', path: 'button', fp: 'f' } }],
       }),
     })

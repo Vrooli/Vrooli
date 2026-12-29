@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -36,9 +35,7 @@ func (snapshot *goBuildInputSnapshot) Remove(ctx context.Context) error {
 	if snapshot == nil || snapshot.inner == nil {
 		return nil
 	}
-	writableErr := makeSnapshotWritable(snapshot.Dir)
-	removeErr := snapshot.inner.Remove(ctx)
-	return errors.Join(writableErr, removeErr)
+	return snapshot.inner.Remove(ctx)
 }
 
 func pinGoBuildInvocationEnvironment(ctx context.Context, root string, invocation goBuildInvocation) (goBuildInvocation, string, error) {
@@ -171,6 +168,14 @@ func captureGoBuildInputs(ctx context.Context, repoRoot string, invocation goBui
 		Overlays:             append([]buildinfo.GoOverlayEntry(nil), projection.Overlays...),
 		OverlayDescriptors:   append([]string(nil), projection.OverlayDescriptors...),
 	}
+	// A compiler closure contains its own toolchain and module trees. Keeping
+	// it beside the source makes every source scanner treat a concurrent or
+	// interrupted build as part of the scenario. Use the build's temporary
+	// workspace, falling back to the system temporary owner when unset.
+	parent := values.EnvValue(invocation.Env, "GOTMPDIR")
+	if !filepath.IsAbs(parent) || pathUnderRoot(repoRoot, parent) {
+		parent = ""
+	}
 	captured, err := buildinfo.CaptureGoCompilerInputClosureSnapshot(ctx, repoRoot, buildinfo.GoCompilerInputOptions{
 		Context:          ctx,
 		Root:             repoRoot,
@@ -180,7 +185,7 @@ func captureGoBuildInputs(ctx context.Context, repoRoot string, invocation goBui
 		Target:           invocation.Package,
 		BuildFlags:       flags,
 		Overlays:         closure.Overlays,
-	}, closure, filepath.Dir(invocation.Dir))
+	}, closure, parent)
 	if err != nil {
 		return nil, fmt.Errorf("capture exact Go compiler closure: %w", err)
 	}
@@ -355,29 +360,6 @@ func freezeCompilerSnapshot(root string) error {
 	}
 	for index := len(directories) - 1; index >= 0; index-- {
 		if err := os.Chmod(directories[index], 0o555); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func makeSnapshotWritable(root string) error {
-	var directories []string
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() {
-			directories = append(directories, path)
-			return os.Chmod(path, 0o700)
-		}
-		return os.Chmod(path, 0o600)
-	})
-	if err != nil {
-		return err
-	}
-	for _, directory := range directories {
-		if err := os.Chmod(directory, 0o700); err != nil {
 			return err
 		}
 	}

@@ -43,6 +43,8 @@ type rebaselineFixture struct {
 func newRebaselineFixture(t *testing.T) *rebaselineFixture {
 	t.Helper()
 	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("SUDO_USER", "")
 	layout, err := rootUpdateLayout(home)
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +54,7 @@ func newRebaselineFixture(t *testing.T) *rebaselineFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for path, content := range map[string]string{layout.Executable: "serving image", f.candidate: "candidate image", worker: "watchdog image", layout.UnitPath: "[Unit]\n"} {
+	for path, content := range map[string]string{layout.Executable: "serving image", f.candidate: "candidate image", worker: "watchdog image", filepath.Join(filepath.Dir(layout.Executable), "vrooli-api"): "older API", layout.UnitPath: "[Unit]\n"} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -312,7 +314,18 @@ func TestRebaselineQualifiesBeforeActingAndComposesTheOwnersInOrder(t *testing.T
 	if !result.Enrolled || result.Finished || result.Contract != strings.Repeat("d", 64) || result.RetainedDir != f.confirmed[0].RetainedDir {
 		t.Fatalf("unexpected result: %+v", result)
 	}
-	for name, want := range map[string]string{"vrooli": "serving image", "vrooli-watchdog": "watchdog image", f.layout.UnitName: "[Unit]\n"} {
+	data, err := os.ReadFile(filepath.Join(result.RetainedDir, "receipt.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var receipt rebaselineReceipt
+	if err := json.Unmarshal(data, &receipt); err != nil {
+		t.Fatal(err)
+	}
+	if digest, err := fileDigest(filepath.Join(result.RetainedDir, "vrooli-api")); err != nil || digest != receipt.APISHA {
+		t.Fatalf("retained API checksum %q, receipt %q: %v", digest, receipt.APISHA, err)
+	}
+	for name, want := range map[string]string{"vrooli": "serving image", "vrooli-watchdog": "watchdog image", "vrooli-api": "older API", f.layout.UnitName: "[Unit]\n"} {
 		data, err := os.ReadFile(filepath.Join(result.RetainedDir, name))
 		if err != nil || string(data) != want {
 			t.Fatalf("retained %s = %q, %v", name, data, err)
@@ -334,6 +347,21 @@ func TestRebaselineInstallsConfirmedBytesWhenTheBuildPathIsReplaced(t *testing.T
 		}
 		return probe(ctx, path)
 	}
+	qualify, worker := effects.qualify, effects.probeWorker
+	comparisons := 0
+	effects.qualify = func(ctx context.Context, serving, candidate *cliv1.CliVersion, prior, next string) error {
+		comparisons++
+		if next != qualifiedPath {
+			t.Fatalf("rollback qualification used %q, expected %q", next, qualifiedPath)
+		}
+		return qualify(ctx, serving, candidate, prior, next)
+	}
+	effects.probeWorker = func(ctx context.Context, path string, identity *cliv1.CliVersion, rootImage string) error {
+		if rootImage != qualifiedPath {
+			t.Fatalf("watchdog qualification used %q, expected %q", rootImage, qualifiedPath)
+		}
+		return worker(ctx, path, identity, rootImage)
+	}
 	request := f.request(true)
 	confirm := request.Confirm
 	request.Confirm = func(plan RebaselinePlan) (bool, error) {
@@ -351,6 +379,9 @@ func TestRebaselineInstallsConfirmedBytesWhenTheBuildPathIsReplaced(t *testing.T
 	result, err := effects.run(context.Background(), f.home, request)
 	if err != nil {
 		t.Fatalf("a concurrent candidate build changed the confirmed transition: %v", err)
+	}
+	if comparisons != 1 {
+		t.Fatalf("compared rollback images %d times", comparisons)
 	}
 	if qualifiedPath == f.candidate || qualifiedPath == "" {
 		t.Fatalf("qualification used the mutable build path: %q", qualifiedPath)
@@ -566,8 +597,8 @@ func TestRuntimeHomeChangeRequiresExplicitReviewedApproval(t *testing.T) {
 
 func TestDeclinedRebaselineChangesNothing(t *testing.T) {
 	f := newRebaselineFixture(t)
-	_, err := f.effects().run(context.Background(), f.home, f.request(false))
-	if err == nil || !strings.Contains(err.Error(), "nothing was changed") {
+	result, err := f.effects().run(context.Background(), f.home, f.request(false))
+	if result.ActivationStarted || err == nil || !strings.Contains(err.Error(), "nothing was changed") {
 		t.Fatalf("decline = %v", err)
 	}
 	if strings.Join(f.calls, ",") != "guard,build-watchdog,qualify-watchdog" || !f.enrolled {
@@ -599,6 +630,46 @@ func TestStoppedRebaselineFinishesFromLiveStateWithoutAskingAgain(t *testing.T) 
 	}
 	if got := strings.Join(f.calls, ","); got != "guard" {
 		t.Fatalf("an idempotent rerun performed recovery: %s", got)
+	}
+}
+
+func TestFreshForcedSameRootStillRequiresConfirmation(t *testing.T) {
+	f := newRebaselineFixture(t)
+	if err := os.WriteFile(f.layout.Executable, []byte("candidate image"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	request := f.request(false)
+	request.Forced = true
+	request.AfterActivation = func(context.Context, RebaselineRecovery) error {
+		t.Fatal("declined transition attempted companion publication")
+		return nil
+	}
+	_, err := f.effects().run(t.Context(), f.home, request)
+	if err == nil || !strings.Contains(err.Error(), "nothing was changed") || len(f.confirmed) != 1 || !f.enrolled || slices.Contains(f.calls, "publish-watchdog") {
+		t.Fatalf("existing root bypassed review: %v, effects %v", err, f.calls)
+	}
+}
+
+func TestConfirmedSameRootRetainsAndPublishesCompanions(t *testing.T) {
+	f := newRebaselineFixture(t)
+	if err := os.WriteFile(f.layout.Executable, []byte("candidate image"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	request := f.request(true)
+	request.Forced = true
+	request.AfterActivation = func(context.Context, RebaselineRecovery) error {
+		if f.enrolled || !f.paused {
+			t.Fatal("companion publication was not fenced by enrollment pause")
+		}
+		f.calls = append(f.calls, "companions")
+		return nil
+	}
+	result, err := f.effects().run(t.Context(), f.home, request)
+	if err != nil || result.Finished || !result.Enrolled || result.RetainedDir == "" || len(f.confirmed) != 1 {
+		t.Fatalf("same-root refresh: %+v, %v", result, err)
+	}
+	if !slices.Contains(f.calls, "companions") || !slices.Contains(f.calls, "publish-watchdog") || slices.Contains(f.calls, "install") {
+		t.Fatalf("same-root effects: %v", f.calls)
 	}
 }
 
@@ -792,6 +863,12 @@ func TestRebaselinePublishesCompanionsUnderRootFence(t *testing.T) {
 	called := false
 	var admitted RebaselineAdmission
 	request.BeforeEffects = func(_ context.Context, admission RebaselineAdmission) error {
+		if admission.PrivateCandidate == request.Candidate {
+			t.Fatal("admission exposed the replaceable candidate path")
+		}
+		if digest, err := fileDigest(admission.PrivateCandidate); err != nil || digest != admission.CandidateSHA {
+			t.Fatalf("admission did not bind the qualified private image: %s %v", digest, err)
+		}
 		admitted = admission
 		return nil
 	}
@@ -823,7 +900,7 @@ func TestCompanionFailureKeepsRootPausedAndNamesResume(t *testing.T) {
 	request := f.request(true)
 	request.BeforeEffects = func(context.Context, RebaselineAdmission) error { return nil }
 	request.AfterActivation = func(context.Context, RebaselineRecovery) error { return errors.New("companion unavailable") }
-	if _, err := e.run(context.Background(), f.home, request); err == nil || !strings.Contains(err.Error(), "runtime update rebaseline") {
+	if result, err := e.run(context.Background(), f.home, request); !result.ActivationStarted || err == nil || !strings.Contains(err.Error(), "runtime update rebaseline") {
 		t.Fatalf("failure lacked resume guidance: %v", err)
 	}
 	if f.enrolled || !f.paused {
@@ -838,7 +915,7 @@ func TestCompanionFailureKeepsRootPausedAndNamesResume(t *testing.T) {
 	}
 }
 
-func TestPreparedInteractiveFailureGuidanceRunsRetainedCandidate(t *testing.T) {
+func TestStandaloneFailureGuidancePassesCandidateToCoordinator(t *testing.T) {
 	f := newRebaselineFixture(t)
 	// Shell metacharacters must remain literal in both the executable and its argument.
 	f.candidate = filepath.Join(filepath.Dir(f.candidate), "candidate ' $HOME `false`", "vrooli")
@@ -855,20 +932,22 @@ func TestPreparedInteractiveFailureGuidanceRunsRetainedCandidate(t *testing.T) {
 		t.Fatal("expected interrupted transition")
 	}
 	message := err.Error()
-	start := strings.Index(message, "rerun `")
-	end := strings.LastIndex(message, "`; it re-qualifies")
-	if start < 0 || end < start {
+	// The quoted path may itself contain backticks. The text after the
+	// command explains re-qualification and is never part of the command.
+	_, tail, found := strings.Cut(message, "rerun `")
+	end := strings.LastIndexByte(tail, '`')
+	if !found || end <= 0 || !strings.Contains(tail[end:], "re-qualifies") {
 		t.Fatalf("missing recovery command: %s", message)
 	}
-	command := message[start+len("rerun `") : end]
-	// Replace the fixture image only after the failure, so executing the printed
-	// command can safely record exactly what a shell would invoke.
-	output := filepath.Join(t.TempDir(), "arguments")
-	if err := os.WriteFile(f.candidate, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$RECOVERY_ARGS\"\n"), 0o700); err != nil {
+	command := tail[:end]
+	// Only the coordinator should be executed. The candidate remains data.
+	bin := t.TempDir()
+	output := filepath.Join(bin, "arguments")
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$RECOVERY_ARGS\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("sh", "-c", command)
-	cmd.Env = append(os.Environ(), "RECOVERY_ARGS="+output)
+	cmd.Env = append(os.Environ(), "PATH="+bin, "RECOVERY_ARGS="+output)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("recovery command failed: %v: %s\n%s", err, out, command)
 	}
@@ -1038,26 +1117,25 @@ func TestPreparedRecoveryCannotBeCompletedByAnotherPath(t *testing.T) {
 	}
 }
 
-func TestRecoveryResumeGuidanceRequiresProgressAndAuthority(t *testing.T) {
-	original := "/snapshot/candidate"
-	bundle := "/snapshot/retained"
-	prepared := RebaselineRequest{AfterActivation: func(context.Context, RebaselineRecovery) error { return nil }}
-	tests := []struct {
-		name, got, want string
-	}{
-		{"prepared progress write failed", preparedRebaselineResumeCommand(prepared, original, bundle, false), "'/snapshot/candidate' runtime update rebaseline '/snapshot/candidate'"},
-		{"prepared recovery is ready", preparedRebaselineResumeCommand(prepared, original, bundle, true), "'/snapshot/retained/vrooli' runtime update rebaseline '/snapshot/retained/vrooli'"},
+func TestFailedPreparedRecoveryPreservesSelection(t *testing.T) {
+	pin := strings.Repeat("a", 64)
+	for _, key := range []string{"", "VROOLI_REVIEWED_BUNDLE", "VROOLI_EXPECTED_SOURCE"} {
+		t.Setenv("VROOLI_REVIEWED_BUNDLE", "")
+		t.Setenv("VROOLI_EXPECTED_SOURCE", "")
+		want := "make rebaseline"
+		if key != "" {
+			t.Setenv(key, pin)
+			want += " " + key + "=" + pin
+		}
+		if got := preparedRebaselineResumeCommand(pin, "/deleted", false); got != want {
+			t.Fatalf("resume = %q, want %q", got, want)
+		}
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if tc.got != tc.want {
-				t.Fatalf("resume command = %q, want %q", tc.got, tc.want)
-			}
-		})
-	}
+}
 
-	// A later mutation failure is resumable from the retained, progress-bound
-	// Hub bundle. A pre-progress failure above must continue from the snapshot.
+func TestRecoveryResumeGuidanceRequiresProgressAndAuthority(t *testing.T) {
+	// Recovery must pass through the independent verifier even when the
+	// progress record identifies an existing executable.
 	f := newRebaselineFixture(t)
 	f.failAt = "converge"
 	request := f.request(true)
@@ -1070,8 +1148,8 @@ func TestRecoveryResumeGuidanceRequiresProgressAndAuthority(t *testing.T) {
 	if _, err := effects.run(context.Background(), f.home, request); err == nil {
 		t.Fatal("expected mutation interruption")
 	} else {
-		want := "'" + filepath.Join(retained, "vrooli") + "' runtime update rebaseline '" + filepath.Join(retained, "vrooli") + "'"
-		if !strings.Contains(err.Error(), want) {
+		want := "make rebaseline VROOLI_REVIEWED_BUNDLE=" + request.BundleSHA
+		if !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), filepath.Join(retained, "vrooli")) {
 			t.Fatalf("post-progress mutation failure did not use retained recovery bundle: %v", err)
 		}
 	}
@@ -1198,7 +1276,7 @@ func TestInterruptedProcessResumesPreparedBundle(t *testing.T) {
 			f := newRebaselineFixture(t)
 			f.operatorSets(false)
 			source := t.TempDir()
-			for _, name := range []string{"vrooli", "vrooli-atomic-install", "vrooli-api", "vrooli-agent-launcher", "vrooli-policy-runner", "vrooli-gocacheprog", "vrooli-watchdog"} {
+			for _, name := range cliinstall.BundleNames() {
 				data := []byte(name)
 				if name == "vrooli" {
 					data = []byte("candidate image")
@@ -1317,6 +1395,22 @@ func TestIncompleteProgressContinuesAfterServingSameContractImageChanges(t *test
 	}
 }
 
+func TestDeclinedRebaselineAttributionAvoidsCallerPath(t *testing.T) {
+	f := newRebaselineFixture(t)
+	e := f.effects()
+	var attempt *rootAttempt
+	e.newAttempt = func(home, kind string) *rootAttempt { attempt = beginRootAttempt(home, kind); return attempt }
+	if _, err := e.run(t.Context(), f.home, f.request(false)); err == nil {
+		t.Fatal("expected refusal")
+	}
+	if attempt.candidate == "" || attempt.candidate == f.candidate {
+		t.Fatalf("attribution fell back to caller path %q", attempt.candidate)
+	}
+	if _, err := os.Stat(attempt.candidate); !os.IsNotExist(err) {
+		t.Fatalf("private candidate survived attribution: %v", err)
+	}
+}
+
 func TestSuccessfulRebaselineAttributionUsesRetainedPriorAndInstalledCandidate(t *testing.T) {
 	f := newRebaselineFixture(t)
 	effects := f.effects()
@@ -1342,7 +1436,7 @@ func TestSuccessfulRebaselineAttributionUsesRetainedPriorAndInstalledCandidate(t
 func TestPreparedTransitionUsesManifestWatchdogAfterSourceChanges(t *testing.T) {
 	f := newRebaselineFixture(t)
 	input := t.TempDir()
-	for _, name := range []string{"vrooli", "vrooli-api", "vrooli-atomic-install", "vrooli-agent-launcher", "vrooli-policy-runner", "vrooli-gocacheprog", "vrooli-watchdog"} {
+	for _, name := range cliinstall.BundleNames() {
 		data := name
 		if name == "vrooli" {
 			data = "candidate image"
@@ -1409,7 +1503,7 @@ func TestLegacyPreparedWatchdogRecovery(t *testing.T) {
 			f := newRebaselineFixture(t)
 			f.operatorSets(false)
 			input := t.TempDir()
-			for _, name := range []string{"vrooli", "vrooli-api", "vrooli-atomic-install", "vrooli-agent-launcher", "vrooli-policy-runner", "vrooli-gocacheprog", "vrooli-watchdog"} {
+			for _, name := range cliinstall.BundleNames() {
 				data := name
 				if name == "vrooli" {
 					data = "candidate image"
@@ -1516,6 +1610,81 @@ func TestForcedTransitionDoesNotDelegateToTheOrdinaryInstaller(t *testing.T) {
 			}
 			if slices.Contains(f.calls, "install") {
 				t.Fatalf("unforced transition installed anyway: %v", f.calls)
+			}
+		})
+	}
+}
+
+func TestRebaselineDryRunQualifiesWithoutEffects(t *testing.T) {
+	for _, tc := range []string{"changed", "watchdog failure", "retention failure", "paused", "forced", "same"} {
+		t.Run(tc, func(t *testing.T) {
+			f := newRebaselineFixture(t)
+			req := f.request(true)
+			req.BundleSHA = strings.Repeat("a", 64)
+			var builds []string
+			req.CheckBuild = func(build string) error { builds = append(builds, build); return nil }
+			var preview RebaselinePlan
+			req.Preview = func(p RebaselinePlan) { preview = p }
+			req.RequireTransitionCaller = func() error { t.Fatal("asked for authority"); return nil }
+			req.BeforeEffects = func(context.Context, RebaselineAdmission) error { t.Fatal("entered transaction"); return nil }
+			switch tc {
+			case "retention failure":
+				if err := os.Remove(f.layout.UnitPath); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Mkdir(f.layout.UnitPath, 0700); err != nil {
+					t.Fatal(err)
+				}
+			case "watchdog failure":
+				f.failAt = "qualify-watchdog"
+			case "paused":
+				f.paused, f.enrolled = true, false
+			case "forced":
+				req.Forced = true
+			case "same":
+				f.identities["candidate image"].PersistentStateContractSha256 = f.identities["serving image"].PersistentStateContractSha256
+			}
+			_, err := f.effects().run(t.Context(), f.home, req)
+			if tc != "forced" && !slices.Equal(builds, []string{f.identities["candidate image"].GetBuildIdentity()}) {
+				t.Fatalf("expected one source check against the probed candidate, got %v", builds)
+			}
+			switch tc {
+			case "changed":
+				if err != nil || preview.WatchdogSHA == "" || len(preview.Changes) == 0 || !slices.Contains(f.calls, "qualify-watchdog") {
+					t.Fatalf("%+v %v %v", preview, f.calls, err)
+				}
+				if _, err := os.Stat(preview.RetainedDir); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("retained baseline: %v", err)
+				}
+			case "retention failure":
+				if err == nil || !strings.Contains(err.Error(), "retain supervisor unit") {
+					t.Fatal(err)
+				}
+			case "same":
+				if !errors.Is(err, ErrRebaselineNotRequired) {
+					t.Fatal(err)
+				}
+			default:
+				if err == nil || preview.CandidateSHA != "" {
+					t.Fatalf("accepted %s: %+v", tc, preview)
+				}
+			}
+			for _, call := range f.calls {
+				if call != "guard" && call != "build-watchdog" && call != "qualify-watchdog" {
+					t.Fatalf("unexpected effect %q", call)
+				}
+			}
+			if len(f.confirmed) > 0 {
+				t.Fatal("asked for confirmation")
+			}
+			paths, err := preparedRebaselineStatePathsForHome(f.home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range []string{paths.progress, filepath.Join(paths.transitions, "attempts"), preparedRebaselineWatchdogPath(paths.transitions), filepath.Join(filepath.Dir(paths.transitions), "locks", "owned-writes")} {
+				if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("dry run wrote %s: %v", path, err)
+				}
 			}
 		})
 	}

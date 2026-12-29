@@ -200,6 +200,9 @@ func TestGenerateStagesBesideArtifactStoreOutsideRepository(t *testing.T) {
 			if output := argumentAfter(args, "--output"); output != "" {
 				outputs = append(outputs, output)
 			}
+			if path := argumentAfter(args, "-o"); path != "" {
+				return os.WriteFile(path, demoDescriptor(t, "demo/v1/demo.proto", ""), 0644)
+			}
 			return nil
 		},
 	})
@@ -389,6 +392,9 @@ func newStagingGenerator(t *testing.T, toolErr error) (*Generator, string) {
 	writeGeneratorFixture(t, root, protoRoot)
 	stageParent := filepath.Join(t.TempDir(), "staging")
 	fakeTool := func(_ context.Context, _ string, _ string, args ...string) error {
+		if path := argumentAfter(args, "-o"); path != "" && toolErr == nil {
+			return os.WriteFile(path, demoDescriptor(t, "demo/v1/demo.proto", ""), 0644)
+		}
 		if len(args) > 0 && args[0] == "generate" {
 			// Emit into the staging tree first so the assertion is about
 			// cleanup, not about an empty directory.

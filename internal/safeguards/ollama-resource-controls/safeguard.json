@@ -2,6 +2,10 @@
   "$schema": "../../../../.vrooli/schemas/safeguard.schema.json",
   "name": "ollama_resource_controls",
   "description": "Verify that the supervised Ollama process carries its OOM priority and keeps an uncapped address space, since an address-space cap breaks CUDA model loads",
+  "plain": {
+    "name": "Local AI gives way",
+    "line": "Checks that local AI is stopped first when memory runs out."
+  },
   "handler": "ollama_resource_controls",
   "risk": "low",
   "privilege": "user",

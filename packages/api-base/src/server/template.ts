@@ -28,6 +28,7 @@ import type { ResolvedExperienceTelemetry } from '../experience/types.js'
 import { resolveProxyAgent } from './agent.js'
 import { createEmbeddedProxyRouter } from './embedded.js'
 import { createLocalPortProxy } from './local-port-proxy.js'
+import { createFramePolicy } from './frame-policy.js'
 import { createOriginPolicy } from './origin-policy.js'
 import { APP_NOTIFICATIONS_PREFIX, createAppNotificationsRouter, resolveAppNotifications } from './app-notifications.js'
 import { assertLifecycleManagedUI } from './lifecycle.js'
@@ -284,6 +285,7 @@ export function createScenarioServer(options: ServerTemplateOptions): Express {
     allowedOrigins: options.allowedOrigins,
     publicPaths: options.publicPaths,
   })
+  const framePolicy = createFramePolicy({ serviceName: options.serviceName, framedBy: options.framedBy })
 
   const {
     uiPort,
@@ -354,6 +356,9 @@ export function createScenarioServer(options: ServerTemplateOptions): Express {
     app.use(localPortPathPrefix, localPortProxy.router)
     ;(app as any).__localPortProxyDestroy = localPortProxy.destroy
   }
+
+  // Mounted after the loopback proxy, whose documents carry their own policy.
+  app.use(framePolicy)
 
   // Browser origin policy: refuse cross-origin browser requests before any
   // route, proxy or static handler runs (see origin-policy.ts).
@@ -695,7 +700,7 @@ export function startScenarioServer(options: ServerTemplateOptions): Express {
   // Attach WebSocket upgrade handler if it was configured
   attachWsUpgradeHandler(server, app)
 
-  server.listen(Number.parseInt(port, 10), '0.0.0.0', () => {
+  server.listen(Number.parseInt(port, 10), options.listenHost ?? '0.0.0.0', () => {
     console.log(`${options.serviceName || 'Scenario'} UI server listening on port ${port}`)
     console.log(`Health: http://localhost:${port}/health`)
     console.log(`Config: http://localhost:${port}/config`)

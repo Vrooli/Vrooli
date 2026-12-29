@@ -47,6 +47,21 @@ function concat(...parts: Float32Array[]): Float32Array {
 }
 
 describe("package-owned wake-word engine", () => {
+  it("rejects a changed ending even when the shared greeting gives a high overall score", () => {
+    const engine = new MfccDtwEngine();
+    const take = (start: number, end: number) => features(Array.from({ length: 80 }, (_, i) =>
+      [0, i / 3, i < 40 ? start : end]));
+    const samples = [take(0, 0), take(0.05, 0), take(-0.05, 0)];
+    const command = (query: AudioFeatures, refs = samples) => engine.compareBest(query, refs, 0.95, undefined, "command");
+    const changed = command(take(0, 1));
+    expect(changed.score).toBeGreaterThan(0.95);
+    expect(changed.isMatch).toBe(false);
+    expect(engine.compareBest(take(0, 1), samples, 0.95)).toEqual({ score: changed.score, isMatch: true });
+    expect(command(take(1, 0)).isMatch).toBe(false);
+    expect(command(take(1, 1)).isMatch).toBe(true);
+    expect(command(take(0, 1), [...samples, take(0, 1)]).isMatch).toBe(true);
+  });
+
   afterEach(() => { vi.restoreAllMocks(); });
 
   it("normalizes each coefficient without changing frame shape", () => {

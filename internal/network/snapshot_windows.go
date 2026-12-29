@@ -5,6 +5,7 @@ package network
 import (
 	"encoding/binary"
 	"fmt"
+	"net/netip"
 	"syscall"
 	"unsafe"
 
@@ -83,11 +84,24 @@ type listenerTableEntry struct {
 }
 
 func listListenerTable(family uint32) ([]listenerTableEntry, error) {
+	rows, count, err := readTCPTable(family, tcpTableOwnerPidListener)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]listenerTableEntry, 0, count)
+	eachTCPRow(family, rows, count, func(row tcpRow) {
+		entries = append(entries, listenerTableEntry{port: int(row.local.Port()), pid: row.pid})
+	})
+	return entries, nil
+}
+
+// readTCPTable fetches one table and returns its rows and their number.
+func readTCPTable(family uint32, table uintptr) ([]byte, int, error) {
 	var size uint32
 	// First call sizes the buffer (ERROR_INSUFFICIENT_BUFFER expected).
-	_, _, _ = procGetExtendedTcpTable.Call(0, uintptr(unsafe.Pointer(&size)), 0, uintptr(family), tcpTableOwnerPidListener, 0)
+	_, _, _ = procGetExtendedTcpTable.Call(0, uintptr(unsafe.Pointer(&size)), 0, uintptr(family), table, 0)
 	if size == 0 {
-		return nil, fmt.Errorf("GetExtendedTcpTable returned zero size for family %d", family)
+		return nil, 0, fmt.Errorf("GetExtendedTcpTable returned zero size for family %d", family)
 	}
 	// The table can grow between the sizing call and the fetch — exactly when
 	// scenarios are starting or stopping — and the API then fails with
@@ -96,35 +110,56 @@ func listListenerTable(family uint32) ([]listenerTableEntry, error) {
 	var buf []byte
 	for attempt := 0; ; attempt++ {
 		buf = make([]byte, size)
-		ret, _, _ := procGetExtendedTcpTable.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 0, uintptr(family), tcpTableOwnerPidListener, 0)
+		ret, _, _ := procGetExtendedTcpTable.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 0, uintptr(family), table, 0)
 		if ret == 0 {
 			break
 		}
 		if syscall.Errno(ret) != windows.ERROR_INSUFFICIENT_BUFFER || attempt >= 3 {
-			return nil, fmt.Errorf("GetExtendedTcpTable(family=%d) failed: code %d", family, ret)
+			return nil, 0, fmt.Errorf("GetExtendedTcpTable(family=%d) failed: code %d", family, ret)
 		}
 	}
 	if len(buf) < 4 {
-		return nil, fmt.Errorf("GetExtendedTcpTable(family=%d) returned short buffer", family)
+		return nil, 0, fmt.Errorf("GetExtendedTcpTable(family=%d) returned short buffer", family)
 	}
-	count := binary.LittleEndian.Uint32(buf[:4])
-	rows := buf[4:]
-	entries := make([]listenerTableEntry, 0, count)
+	return buf[4:], int(binary.LittleEndian.Uint32(buf[:4])), nil
+}
+
+type tcpRow struct {
+	state         uint32
+	local, remote netip.AddrPort
+	pid           int
+}
+
+func eachTCPRow(family uint32, rows []byte, count int, visit func(tcpRow)) {
 	switch family {
 	case windows.AF_INET:
 		rowSize := int(unsafe.Sizeof(mibTCPRowOwnerPid{}))
-		for i := 0; i < int(count) && (i+1)*rowSize <= len(rows); i++ {
+		for i := 0; i < count && (i+1)*rowSize <= len(rows); i++ {
 			row := (*mibTCPRowOwnerPid)(unsafe.Pointer(&rows[i*rowSize]))
-			entries = append(entries, listenerTableEntry{port: ntohsPort(row.LocalPort), pid: int(row.OwningPid)})
+			visit(tcpRow{
+				state: row.State, pid: int(row.OwningPid),
+				local:  netip.AddrPortFrom(ipv4Address(row.LocalAddr), uint16(ntohsPort(row.LocalPort))),
+				remote: netip.AddrPortFrom(ipv4Address(row.RemoteAddr), uint16(ntohsPort(row.RemotePort))),
+			})
 		}
 	case windows.AF_INET6:
 		rowSize := int(unsafe.Sizeof(mibTCP6RowOwnerPid{}))
-		for i := 0; i < int(count) && (i+1)*rowSize <= len(rows); i++ {
+		for i := 0; i < count && (i+1)*rowSize <= len(rows); i++ {
 			row := (*mibTCP6RowOwnerPid)(unsafe.Pointer(&rows[i*rowSize]))
-			entries = append(entries, listenerTableEntry{port: ntohsPort(row.LocalPort), pid: int(row.OwningPid)})
+			visit(tcpRow{
+				state: row.State, pid: int(row.OwningPid),
+				local:  netip.AddrPortFrom(netip.AddrFrom16(row.LocalAddr), uint16(ntohsPort(row.LocalPort))),
+				remote: netip.AddrPortFrom(netip.AddrFrom16(row.RemoteAddr), uint16(ntohsPort(row.RemotePort))),
+			})
 		}
 	}
-	return entries, nil
+}
+
+// ipv4Address reads the network-byte-order address the MIB rows carry.
+func ipv4Address(value uint32) netip.Addr {
+	var raw [4]byte
+	binary.LittleEndian.PutUint32(raw[:], value)
+	return netip.AddrFrom4(raw)
 }
 
 // ntohsPort converts the DWORD-encoded network-byte-order port used by the

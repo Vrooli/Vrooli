@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -142,6 +143,8 @@ func windowsTaskDefinitionsMatch(observed, expected windowsTaskDefinition) bool 
 	if len(observed.Principals) != 1 || len(expected.Principals) != 1 {
 		return false
 	}
+	observed.Principals = slices.Clone(observed.Principals)
+	expected.Principals = slices.Clone(expected.Principals)
 	observed.Principals[0].UserID = ""
 	expected.Principals[0].UserID = ""
 	return reflect.DeepEqual(observed, expected)

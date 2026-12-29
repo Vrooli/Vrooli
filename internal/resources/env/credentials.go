@@ -299,7 +299,7 @@ func remediation(gap MissingCredential, obtainURL string, descriptor credentials
 		if !descriptor.OperatorSupplied() {
 			switch strings.TrimSpace(descriptor.Provisioning) {
 			case credentialspec.ProvisioningGenerated:
-				return "the declaring component generates this value on first start; do not prompt for or recreate it"
+				return "the declaring component generates this value when it first sets up its data; do not prompt for or recreate it (data set up earlier keeps the value it has)"
 			case credentialspec.ProvisioningDerived:
 				return fmt.Sprintf("the declaring component derives this value from %s; provision that source credential first", descriptor.DerivedFrom)
 			}

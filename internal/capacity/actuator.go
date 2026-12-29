@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -257,22 +258,8 @@ func actuateDegrade(ctx context.Context, store ClaimRepository, exec ApplyExecut
 	}
 	degraded, err := store.DegradeClaim(ctx, claim.ClaimID, claim.Generation, action.ToStep, targetAmount)
 	if err != nil {
-		// A managed-service adopter commonly restarts during activation. Its
-		// lifecycle admission may expire the old claim while the process is down
-		// and create a replacement before the callback returns. Reconcile that
-		// replacement by owner/profile so a successful model switch cannot leave
-		// the broker claiming the old preferred footprint.
-		if errors.Is(err, ErrStaleGeneration) || errors.Is(err, ErrNotFound) {
-			if replacement, replacementErr := degradeReplacementClaim(ctx, store, claim, action.ToStep, targetAmount); replacementErr == nil {
-				degraded = replacement
-				outcome.Applied = true
-				outcome.FreedBytes = claim.AmountBytes - degraded.AmountBytes
-				outcome.Reason = "adopter resized and replacement claim was reconciled"
-				return true, nil
-			}
-		}
-		// The adopter resized but the ledger write lost a race; surface it, but the
-		// resource itself did step down so this is not a "strand". Report and move on.
+		// A restart can leave a lookalike claim for a different worker.
+		// The callback had authority over the captured generation alone.
 		outcome.Err = "adopter resized but ledger update failed: " + err.Error()
 		return false, nil
 	}
@@ -281,32 +268,31 @@ func actuateDegrade(ctx context.Context, store ClaimRepository, exec ApplyExecut
 	return true, nil
 }
 
-func degradeReplacementClaim(ctx context.Context, store ClaimRepository, original CapacityClaim, step string, amount int64) (CapacityClaim, error) {
-	candidates, err := store.ListClaims(ctx, ClaimFilter{
-		OwnerKind:    original.OwnerKind,
-		OwnerID:      original.OwnerID,
-		ResourceKind: original.ResourceKind,
-		Statuses:     ActiveClaimStatuses(),
-	})
-	if err != nil {
-		return CapacityClaim{}, err
+// A private resident moving from CPU or unloaded to GPU must win a
+// new admission before it starts. Observe that postcondition without writing
+// to the new lease. This never earns reclaim credit for another requester.
+func residentUpshiftCompleted(ctx context.Context, store ClaimRepository, old CapacityClaim, target int64, since time.Time) bool {
+	if old.OwnerKind != OwnerKindResource || old.ResourceKind != ResourceKindVRAM ||
+		old.Status != StatusDegraded || old.AmountBytes != 0 || target != old.PreferredBytes {
+		return false
 	}
-	for _, candidate := range candidates {
-		if candidate.ClaimID == original.ClaimID || candidate.ActivityState != ActivityIdle || candidate.Protected ||
-			candidate.PreferredBytes != original.PreferredBytes ||
-			candidate.FloorBytes != original.FloorBytes ||
-			candidate.GPUIndex == nil != (original.GPUIndex == nil) {
-			continue
-		}
-		if candidate.GPUIndex != nil && original.GPUIndex != nil && *candidate.GPUIndex != *original.GPUIndex {
-			continue
-		}
-		if _, ok := stepAmount(candidate.DegradeProfile, step); !ok || candidate.AmountBytes <= amount {
-			continue
-		}
-		return store.DegradeClaim(ctx, candidate.ClaimID, candidate.Generation, step, amount)
+	end, err := store.GetClaim(ctx, old.ClaimID)
+	if err != nil || end.Generation != old.Generation+1 || (end.Status != StatusReleased && end.Status != StatusExpired) {
+		return false
 	}
-	return CapacityClaim{}, ErrNotFound
+	next, err := ResidentBudget(ctx, store, old.OwnerID)
+	if err != nil || next.ClaimID == old.ClaimID || next.CreatedAt.Before(since) ||
+		next.InstanceID != old.InstanceID || !sameGPU(next.GPUIndex, old.GPUIndex) ||
+		next.PreferredBytes != target || next.FloorBytes != old.FloorBytes ||
+		next.Priority != old.Priority || next.YieldWhenIdle != old.YieldWhenIdle ||
+		!reflect.DeepEqual(next.DegradeProfile, old.DegradeProfile) {
+		return false
+	}
+	// The edge may already have drained its first idle period.
+	return next.AmountBytes == target || (next.AmountBytes < target && next.Generation > 1 &&
+		next.ActivityState == ActivityIdle && next.YieldWhenIdle && !next.Protected &&
+		next.ObservedAt != nil && !next.ObservedAt.Before(next.CreatedAt) &&
+		next.ObservedBytes > 0 && next.ObservedBytes <= next.AmountBytes)
 }
 
 // actuateUpshift applies a single request-upshift action — the symmetric
@@ -373,6 +359,11 @@ func actuateUpshift(ctx context.Context, store ClaimRepository, exec ApplyExecut
 	}
 	upshifted, err := store.UpshiftClaim(ctx, claim.ClaimID, claim.Generation, action.ToStep, targetAmount)
 	if err != nil {
+		if errors.Is(err, ErrStaleGeneration) && residentUpshiftCompleted(ctx, store, claim, targetAmount, now) {
+			outcome.Applied = true
+			outcome.Reason = "resident restarted with a fresh GPU admission"
+			return true, nil
+		}
 		outcome.Err = "adopter resized but ledger update failed: " + err.Error()
 		return false, nil
 	}

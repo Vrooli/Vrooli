@@ -2,6 +2,10 @@
   "$schema": "../../../../.vrooli/schemas/safeguard.schema.json",
   "name": "runtime_supervisor",
   "description": "Render, validate, install and verify the runtime supervisor's native user unit so every setup run converges it and the readiness phase re-inspects it.",
+  "plain": {
+    "name": "Apps are kept running",
+    "line": "A helper that manages your apps is installed, started and checked."
+  },
   "handler": "runtime_supervisor",
   "platforms": ["linux", "macos"],
   "risk": "low",
@@ -16,7 +20,7 @@
   },
   "storage": {
     "entries": {},
-    "rationale": "The safeguard writes only the invoking user's native scheduler unit and the supervisor log directory under the user's Vrooli home; it needs no privilege."
+    "rationale": "The safeguard writes the native unit that runs the supervisor as the invoking user, and the supervisor log directory under the user's Vrooli home. It needs no privilege, except once on a Mac, to put the unit where it starts before anybody signs in."
   },
   "verificationCheck": {
     "files": [

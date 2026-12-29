@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,12 +65,61 @@ func TestAnAppPackageComesBackAsItWas(t *testing.T) {
 	if err := entry.Unpack(context.Background(), archive, dest); err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Stat(filepath.Join(dest, "api", "alpha-api"))
-	if err != nil || info.Mode()&0o111 == 0 {
-		t.Fatalf("the program cannot be run: %v, %v", info, err)
+	program := filepath.Join(dest, "api", "alpha-api")
+	got, err := os.ReadFile(program)
+	if err != nil || string(got) != "a program" {
+		t.Fatalf("unpacked program = %q, %v", got, err)
+	}
+	// Windows file modes do not expose POSIX execute permissions.
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(program)
+		if err != nil || info.Mode()&0o111 == 0 {
+			t.Fatalf("the program cannot be run: %v, %v", info, err)
+		}
 	}
 	if entry.Release() != "1.0.0-"+entry.SHA256[:12] {
 		t.Fatalf("release = %q", entry.Release())
+	}
+}
+
+func TestSignedPackageNamesItsEmptyDirectories(t *testing.T) {
+	tree := appTree(t)
+	names := []string{"a.b", "a/placeholder", "api/subfolder", "files/空"}
+	for _, name := range names {
+		if err := os.MkdirAll(filepath.Join(tree, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	archive := filepath.Join(t.TempDir(), "app.tar.gz")
+	e, err := component.PackApp(tree, archive, appFacts())
+	if err != nil || !slices.Equal(e.EmptyDirectories, names) {
+		t.Fatalf("empty directories %v, %v", e.EmptyDirectories, err)
+	}
+	e.ArtifactURL = "https://example.invalid/app"
+	key := releasetest.NewKey(t)
+	signed := key.Entry(t, e)
+	if err := signed.Verify(string(key.PublicPEM)); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(t.TempDir(), "test")
+	if err := e.Unpack(t.Context(), archive, dest); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(dest, "a.b"), filepath.Join(dest, "a.c")); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.VerifyAppTree(dest); err == nil {
+		t.Fatal("swapping an empty folder left the same file bytes but must change the tree")
+	}
+	signed.Entry.EmptyDirectories = []string{"a.c", "a/placeholder", "api/subfolder", "files/空"}
+	if err := signed.Verify(string(key.PublicPEM)); err == nil {
+		t.Fatal("the empty folder inventory was not signed")
+	}
+	for _, broken := range [][]string{{"../outside"}, {"a", "a"}, {"b", "a"}} {
+		e.EmptyDirectories = broken
+		if err := e.ValidateStagedApp(); err == nil {
+			t.Fatalf("accepted directory list %v", broken)
+		}
 	}
 }
 

@@ -148,6 +148,77 @@ func (ClosureShipmentReceiptState) EnumDescriptor() ([]byte, []int) {
 	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{1}
 }
 
+type FolderAction int32
+
+const (
+	FolderAction_FOLDER_ACTION_UNSPECIFIED FolderAction = 0
+	// Collect a folder from the control plane and place it at path.
+	FolderAction_FOLDER_ACTION_TAKE FolderAction = 1
+	// Send the folder at path to the control plane. An empty path means the
+	// copy this node is holding for another one.
+	FolderAction_FOLDER_ACTION_GIVE FolderAction = 2
+	// Send the folder at leave_at without being asked: to the control plane, or
+	// to peer when the control plane does not answer.
+	FolderAction_FOLDER_ACTION_GIVE_LATER FolderAction = 3
+	// Hold the folder peer brings when the control plane is away.
+	FolderAction_FOLDER_ACTION_HOLD FolderAction = 4
+	// Stop, and remove what was staged or held for this transfer. A folder that
+	// was already placed stays.
+	FolderAction_FOLDER_ACTION_FORGET FolderAction = 5
+	// Remove the folder this transfer made at path. Only one in the agent's own
+	// files folder that still carries this transfer's mark.
+	FolderAction_FOLDER_ACTION_REMOVE FolderAction = 6
+)
+
+// Enum value maps for FolderAction.
+var (
+	FolderAction_name = map[int32]string{
+		0: "FOLDER_ACTION_UNSPECIFIED",
+		1: "FOLDER_ACTION_TAKE",
+		2: "FOLDER_ACTION_GIVE",
+		3: "FOLDER_ACTION_GIVE_LATER",
+		4: "FOLDER_ACTION_HOLD",
+		5: "FOLDER_ACTION_FORGET",
+		6: "FOLDER_ACTION_REMOVE",
+	}
+	FolderAction_value = map[string]int32{
+		"FOLDER_ACTION_UNSPECIFIED": 0,
+		"FOLDER_ACTION_TAKE":        1,
+		"FOLDER_ACTION_GIVE":        2,
+		"FOLDER_ACTION_GIVE_LATER":  3,
+		"FOLDER_ACTION_HOLD":        4,
+		"FOLDER_ACTION_FORGET":      5,
+		"FOLDER_ACTION_REMOVE":      6,
+	}
+)
+
+func (x FolderAction) Enum() *FolderAction {
+	p := new(FolderAction)
+	*p = x
+	return p
+}
+
+func (x FolderAction) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FolderAction) Descriptor() protoreflect.EnumDescriptor {
+	return file_vrooli_bridge_v1_channel_channel_proto_enumTypes[2].Descriptor()
+}
+
+func (FolderAction) Type() protoreflect.EnumType {
+	return &file_vrooli_bridge_v1_channel_channel_proto_enumTypes[2]
+}
+
+func (x FolderAction) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FolderAction.Descriptor instead.
+func (FolderAction) EnumDescriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{2}
+}
+
 // PrivilegedOperation is the closed vocabulary accepted by the separate
 // privileged helper.  The enum is deliberately owned by the channel contract:
 // the control plane cannot invent an operation that the helper has not been
@@ -206,11 +277,11 @@ func (x PrivilegedOperation) String() string {
 }
 
 func (PrivilegedOperation) Descriptor() protoreflect.EnumDescriptor {
-	return file_vrooli_bridge_v1_channel_channel_proto_enumTypes[2].Descriptor()
+	return file_vrooli_bridge_v1_channel_channel_proto_enumTypes[3].Descriptor()
 }
 
 func (PrivilegedOperation) Type() protoreflect.EnumType {
-	return &file_vrooli_bridge_v1_channel_channel_proto_enumTypes[2]
+	return &file_vrooli_bridge_v1_channel_channel_proto_enumTypes[3]
 }
 
 func (x PrivilegedOperation) Number() protoreflect.EnumNumber {
@@ -219,7 +290,59 @@ func (x PrivilegedOperation) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PrivilegedOperation.Descriptor instead.
 func (PrivilegedOperation) EnumDescriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{2}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{3}
+}
+
+// CallerKind says whether a person asks, or an app while nobody is there.
+type CallerKind int32
+
+const (
+	// Refused by the scenario that is asked.
+	CallerKind_CALLER_KIND_UNSPECIFIED CallerKind = 0
+	CallerKind_CALLER_KIND_PERSON      CallerKind = 1
+	// Never counts where a person has to say yes.
+	CallerKind_CALLER_KIND_APP CallerKind = 2
+)
+
+// Enum value maps for CallerKind.
+var (
+	CallerKind_name = map[int32]string{
+		0: "CALLER_KIND_UNSPECIFIED",
+		1: "CALLER_KIND_PERSON",
+		2: "CALLER_KIND_APP",
+	}
+	CallerKind_value = map[string]int32{
+		"CALLER_KIND_UNSPECIFIED": 0,
+		"CALLER_KIND_PERSON":      1,
+		"CALLER_KIND_APP":         2,
+	}
+)
+
+func (x CallerKind) Enum() *CallerKind {
+	p := new(CallerKind)
+	*p = x
+	return p
+}
+
+func (x CallerKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CallerKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_vrooli_bridge_v1_channel_channel_proto_enumTypes[4].Descriptor()
+}
+
+func (CallerKind) Type() protoreflect.EnumType {
+	return &file_vrooli_bridge_v1_channel_channel_proto_enumTypes[4]
+}
+
+func (x CallerKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CallerKind.Descriptor instead.
+func (CallerKind) EnumDescriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{4}
 }
 
 // Handshake is the first frame a node sends when it opens the channel. It
@@ -548,6 +671,86 @@ func (x *JobPush) GetCredentialInjections() []*CredentialInjection {
 	return nil
 }
 
+// A reviewed, expiring service job uses a separate signed frame. An older
+// agent ignores this variant, never treating it as an ordinary job. The
+// agent reconstructs the approval from its own node, key and platform before
+// admitting the command. The scope is an identifier, never a bearer token.
+type ReviewedJob struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Job                  *JobPush               `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	Subject              string                 `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	RequestId            string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Scope                string                 `protobuf:"bytes,4,opt,name=scope,proto3" json:"scope,omitempty"`
+	EnrollmentGeneration int64                  `protobuf:"varint,5,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ReviewedJob) Reset() {
+	*x = ReviewedJob{}
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewedJob) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewedJob) ProtoMessage() {}
+
+func (x *ReviewedJob) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewedJob.ProtoReflect.Descriptor instead.
+func (*ReviewedJob) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ReviewedJob) GetJob() *JobPush {
+	if x != nil {
+		return x.Job
+	}
+	return nil
+}
+
+func (x *ReviewedJob) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *ReviewedJob) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *ReviewedJob) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ReviewedJob) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
+}
+
 // ArtifactDelivery is a signed, node-facing placement instruction. The
 // device-sync-hub item carries the bytes; the node agent, acting as the target
 // hub device, downloads that item and atomically places it at destination_path.
@@ -580,7 +783,7 @@ type ArtifactDelivery struct {
 
 func (x *ArtifactDelivery) Reset() {
 	*x = ArtifactDelivery{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[3]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -592,7 +795,7 @@ func (x *ArtifactDelivery) String() string {
 func (*ArtifactDelivery) ProtoMessage() {}
 
 func (x *ArtifactDelivery) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[3]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +808,7 @@ func (x *ArtifactDelivery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactDelivery.ProtoReflect.Descriptor instead.
 func (*ArtifactDelivery) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{3}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ArtifactDelivery) GetDistributionId() string {
@@ -669,7 +872,7 @@ type ClosureComponentID struct {
 
 func (x *ClosureComponentID) Reset() {
 	*x = ClosureComponentID{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[4]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -681,7 +884,7 @@ func (x *ClosureComponentID) String() string {
 func (*ClosureComponentID) ProtoMessage() {}
 
 func (x *ClosureComponentID) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[4]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -694,7 +897,7 @@ func (x *ClosureComponentID) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosureComponentID.ProtoReflect.Descriptor instead.
 func (*ClosureComponentID) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ClosureComponentID) GetKind() string {
@@ -726,7 +929,7 @@ type ClosureReason struct {
 
 func (x *ClosureReason) Reset() {
 	*x = ClosureReason{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[5]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -738,7 +941,7 @@ func (x *ClosureReason) String() string {
 func (*ClosureReason) ProtoMessage() {}
 
 func (x *ClosureReason) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[5]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -751,7 +954,7 @@ func (x *ClosureReason) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosureReason.ProtoReflect.Descriptor instead.
 func (*ClosureReason) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{5}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ClosureReason) GetFrom() *ClosureComponentID {
@@ -816,7 +1019,7 @@ type ClosureMember struct {
 
 func (x *ClosureMember) Reset() {
 	*x = ClosureMember{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[6]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -828,7 +1031,7 @@ func (x *ClosureMember) String() string {
 func (*ClosureMember) ProtoMessage() {}
 
 func (x *ClosureMember) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[6]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -841,7 +1044,7 @@ func (x *ClosureMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosureMember.ProtoReflect.Descriptor instead.
 func (*ClosureMember) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{6}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ClosureMember) GetComponent() *ClosureComponentID {
@@ -890,7 +1093,7 @@ type DependencyClosure struct {
 
 func (x *DependencyClosure) Reset() {
 	*x = DependencyClosure{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[7]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -902,7 +1105,7 @@ func (x *DependencyClosure) String() string {
 func (*DependencyClosure) ProtoMessage() {}
 
 func (x *DependencyClosure) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[7]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -915,7 +1118,7 @@ func (x *DependencyClosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DependencyClosure.ProtoReflect.Descriptor instead.
 func (*DependencyClosure) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{7}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DependencyClosure) GetSchemaVersion() int32 {
@@ -954,7 +1157,7 @@ type ClosureFile struct {
 
 func (x *ClosureFile) Reset() {
 	*x = ClosureFile{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -966,7 +1169,7 @@ func (x *ClosureFile) String() string {
 func (*ClosureFile) ProtoMessage() {}
 
 func (x *ClosureFile) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -979,7 +1182,7 @@ func (x *ClosureFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosureFile.ProtoReflect.Descriptor instead.
 func (*ClosureFile) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ClosureFile) GetPath() string {
@@ -1038,7 +1241,7 @@ type ClosureShipmentRequest struct {
 
 func (x *ClosureShipmentRequest) Reset() {
 	*x = ClosureShipmentRequest{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[9]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1253,7 @@ func (x *ClosureShipmentRequest) String() string {
 func (*ClosureShipmentRequest) ProtoMessage() {}
 
 func (x *ClosureShipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[9]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1266,7 @@ func (x *ClosureShipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosureShipmentRequest.ProtoReflect.Descriptor instead.
 func (*ClosureShipmentRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{9}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ClosureShipmentRequest) GetShipmentId() string {
@@ -1222,7 +1425,7 @@ type ClosureShipmentCommand struct {
 
 func (x *ClosureShipmentCommand) Reset() {
 	*x = ClosureShipmentCommand{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[10]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1234,7 +1437,7 @@ func (x *ClosureShipmentCommand) String() string {
 func (*ClosureShipmentCommand) ProtoMessage() {}
 
 func (x *ClosureShipmentCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[10]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1247,7 +1450,7 @@ func (x *ClosureShipmentCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosureShipmentCommand.ProtoReflect.Descriptor instead.
 func (*ClosureShipmentCommand) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ClosureShipmentCommand) GetAction() ClosureShipmentAction {
@@ -1445,7 +1648,7 @@ type ClosureShipmentReceipt struct {
 
 func (x *ClosureShipmentReceipt) Reset() {
 	*x = ClosureShipmentReceipt{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[11]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1457,7 +1660,7 @@ func (x *ClosureShipmentReceipt) String() string {
 func (*ClosureShipmentReceipt) ProtoMessage() {}
 
 func (x *ClosureShipmentReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[11]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1470,7 +1673,7 @@ func (x *ClosureShipmentReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosureShipmentReceipt.ProtoReflect.Descriptor instead.
 func (*ClosureShipmentReceipt) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ClosureShipmentReceipt) GetShipmentId() string {
@@ -1634,6 +1837,316 @@ func (x *ClosureShipmentReceipt) GetDesiredRevision() uint64 {
 	return 0
 }
 
+// FolderDescription fixes a folder's exact contents: the hashes cover a
+// manifest of every file and the hashes of the pieces the contents are cut
+// into. api-core/folders defines both files.
+type FolderDescription struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	PieceSize      int64                  `protobuf:"varint,1,opt,name=piece_size,json=pieceSize,proto3" json:"piece_size,omitempty"`
+	Files          int64                  `protobuf:"varint,2,opt,name=files,proto3" json:"files,omitempty"`
+	Dirs           int64                  `protobuf:"varint,3,opt,name=dirs,proto3" json:"dirs,omitempty"`
+	Links          int64                  `protobuf:"varint,4,opt,name=links,proto3" json:"links,omitempty"`
+	Bytes          int64                  `protobuf:"varint,5,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	RootMode       uint32                 `protobuf:"varint,6,opt,name=root_mode,json=rootMode,proto3" json:"root_mode,omitempty"`
+	ManifestBytes  int64                  `protobuf:"varint,7,opt,name=manifest_bytes,json=manifestBytes,proto3" json:"manifest_bytes,omitempty"`
+	ManifestSha256 string                 `protobuf:"bytes,8,opt,name=manifest_sha256,json=manifestSha256,proto3" json:"manifest_sha256,omitempty"`
+	PiecesSha256   string                 `protobuf:"bytes,9,opt,name=pieces_sha256,json=piecesSha256,proto3" json:"pieces_sha256,omitempty"`
+	// Names, contents and links only: the same on every computer.
+	Contents      string `protobuf:"bytes,10,opt,name=contents,proto3" json:"contents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderDescription) Reset() {
+	*x = FolderDescription{}
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderDescription) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderDescription) ProtoMessage() {}
+
+func (x *FolderDescription) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderDescription.ProtoReflect.Descriptor instead.
+func (*FolderDescription) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *FolderDescription) GetPieceSize() int64 {
+	if x != nil {
+		return x.PieceSize
+	}
+	return 0
+}
+
+func (x *FolderDescription) GetFiles() int64 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *FolderDescription) GetDirs() int64 {
+	if x != nil {
+		return x.Dirs
+	}
+	return 0
+}
+
+func (x *FolderDescription) GetLinks() int64 {
+	if x != nil {
+		return x.Links
+	}
+	return 0
+}
+
+func (x *FolderDescription) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *FolderDescription) GetRootMode() uint32 {
+	if x != nil {
+		return x.RootMode
+	}
+	return 0
+}
+
+func (x *FolderDescription) GetManifestBytes() int64 {
+	if x != nil {
+		return x.ManifestBytes
+	}
+	return 0
+}
+
+func (x *FolderDescription) GetManifestSha256() string {
+	if x != nil {
+		return x.ManifestSha256
+	}
+	return ""
+}
+
+func (x *FolderDescription) GetPiecesSha256() string {
+	if x != nil {
+		return x.PiecesSha256
+	}
+	return ""
+}
+
+func (x *FolderDescription) GetContents() string {
+	if x != nil {
+		return x.Contents
+	}
+	return ""
+}
+
+// FolderPeer is the other computer of a transfer that has to work without the
+// control plane. The two prove themselves to each other with their node keys.
+type FolderPeer struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// Raw Ed25519 public key.
+	PublicKey []byte `protobuf:"bytes,2,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	// host:port, most likely first.
+	Addresses     []string `protobuf:"bytes,3,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderPeer) Reset() {
+	*x = FolderPeer{}
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderPeer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderPeer) ProtoMessage() {}
+
+func (x *FolderPeer) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderPeer.ProtoReflect.Descriptor instead.
+func (*FolderPeer) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *FolderPeer) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *FolderPeer) GetPublicKey() []byte {
+	if x != nil {
+		return x.PublicKey
+	}
+	return nil
+}
+
+func (x *FolderPeer) GetAddresses() []string {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
+// FolderCommand asks the node to move a folder. It carries no contents: the
+// node moves those with its own outbound requests beneath
+// /api/v1/channel/folders/. Every command may be repeated.
+type FolderCommand struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Action     FolderAction           `protobuf:"varint,1,opt,name=action,proto3,enum=vrooli.vrooli_bridge.v1.channel.FolderAction" json:"action,omitempty"`
+	TransferId string                 `protobuf:"bytes,2,opt,name=transfer_id,json=transferId,proto3" json:"transfer_id,omitempty"`
+	// A path in the agent's own files folder, or a full path when the node's
+	// grant allows that.
+	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	// refuse, replace or keep_both.
+	IfThere string `protobuf:"bytes,4,opt,name=if_there,json=ifThere,proto3" json:"if_there,omitempty"`
+	// Set for TAKE. The signature on this frame therefore covers every file.
+	Description *FolderDescription `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	// Rises with every change to a later order. A lower one is ignored.
+	Settings    int64                  `protobuf:"varint,6,opt,name=settings,proto3" json:"settings,omitempty"`
+	LeaveAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=leave_at,json=leaveAt,proto3" json:"leave_at,omitempty"`
+	Peer        *FolderPeer            `protobuf:"bytes,8,opt,name=peer,proto3" json:"peer,omitempty"`
+	ExpectBytes int64                  `protobuf:"varint,9,opt,name=expect_bytes,json=expectBytes,proto3" json:"expect_bytes,omitempty"`
+	// Leaves out folders that are home and unchanged. Only for the whole files
+	// folder. An agent that does not know this copies everything.
+	LeaveOutHome  bool `protobuf:"varint,10,opt,name=leave_out_home,json=leaveOutHome,proto3" json:"leave_out_home,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderCommand) Reset() {
+	*x = FolderCommand{}
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderCommand) ProtoMessage() {}
+
+func (x *FolderCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderCommand.ProtoReflect.Descriptor instead.
+func (*FolderCommand) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *FolderCommand) GetAction() FolderAction {
+	if x != nil {
+		return x.Action
+	}
+	return FolderAction_FOLDER_ACTION_UNSPECIFIED
+}
+
+func (x *FolderCommand) GetTransferId() string {
+	if x != nil {
+		return x.TransferId
+	}
+	return ""
+}
+
+func (x *FolderCommand) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *FolderCommand) GetIfThere() string {
+	if x != nil {
+		return x.IfThere
+	}
+	return ""
+}
+
+func (x *FolderCommand) GetDescription() *FolderDescription {
+	if x != nil {
+		return x.Description
+	}
+	return nil
+}
+
+func (x *FolderCommand) GetSettings() int64 {
+	if x != nil {
+		return x.Settings
+	}
+	return 0
+}
+
+func (x *FolderCommand) GetLeaveAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LeaveAt
+	}
+	return nil
+}
+
+func (x *FolderCommand) GetPeer() *FolderPeer {
+	if x != nil {
+		return x.Peer
+	}
+	return nil
+}
+
+func (x *FolderCommand) GetExpectBytes() int64 {
+	if x != nil {
+		return x.ExpectBytes
+	}
+	return 0
+}
+
+func (x *FolderCommand) GetLeaveOutHome() bool {
+	if x != nil {
+		return x.LeaveOutHome
+	}
+	return false
+}
+
 type CredentialInjection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	LogicalId     string                 `protobuf:"bytes,1,opt,name=logical_id,json=logicalId,proto3" json:"logical_id,omitempty"`
@@ -1645,7 +2158,7 @@ type CredentialInjection struct {
 
 func (x *CredentialInjection) Reset() {
 	*x = CredentialInjection{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[12]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +2170,7 @@ func (x *CredentialInjection) String() string {
 func (*CredentialInjection) ProtoMessage() {}
 
 func (x *CredentialInjection) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[12]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +2183,7 @@ func (x *CredentialInjection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialInjection.ProtoReflect.Descriptor instead.
 func (*CredentialInjection) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{12}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CredentialInjection) GetLogicalId() string {
@@ -1718,7 +2231,7 @@ type CleanupCommand struct {
 
 func (x *CleanupCommand) Reset() {
 	*x = CleanupCommand{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[13]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1730,7 +2243,7 @@ func (x *CleanupCommand) String() string {
 func (*CleanupCommand) ProtoMessage() {}
 
 func (x *CleanupCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[13]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +2256,7 @@ func (x *CleanupCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CleanupCommand.ProtoReflect.Descriptor instead.
 func (*CleanupCommand) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{13}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CleanupCommand) GetOperation() PrivilegedOperation {
@@ -1849,7 +2362,7 @@ type CredentialPush struct {
 
 func (x *CredentialPush) Reset() {
 	*x = CredentialPush{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[14]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1861,7 +2374,7 @@ func (x *CredentialPush) String() string {
 func (*CredentialPush) ProtoMessage() {}
 
 func (x *CredentialPush) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[14]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1874,7 +2387,7 @@ func (x *CredentialPush) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialPush.ProtoReflect.Descriptor instead.
 func (*CredentialPush) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{14}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CredentialPush) GetGrantId() string {
@@ -1952,7 +2465,7 @@ type CredentialPurge struct {
 
 func (x *CredentialPurge) Reset() {
 	*x = CredentialPurge{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[15]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1964,7 +2477,7 @@ func (x *CredentialPurge) String() string {
 func (*CredentialPurge) ProtoMessage() {}
 
 func (x *CredentialPurge) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[15]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1977,7 +2490,7 @@ func (x *CredentialPurge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialPurge.ProtoReflect.Descriptor instead.
 func (*CredentialPurge) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{15}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CredentialPurge) GetNodeId() string {
@@ -2027,7 +2540,7 @@ type CredentialGrant struct {
 
 func (x *CredentialGrant) Reset() {
 	*x = CredentialGrant{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[16]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2039,7 +2552,7 @@ func (x *CredentialGrant) String() string {
 func (*CredentialGrant) ProtoMessage() {}
 
 func (x *CredentialGrant) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[16]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2052,7 +2565,7 @@ func (x *CredentialGrant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialGrant.ProtoReflect.Descriptor instead.
 func (*CredentialGrant) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{16}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CredentialGrant) GetGrantId() string {
@@ -2127,7 +2640,7 @@ type CredentialReceipt struct {
 
 func (x *CredentialReceipt) Reset() {
 	*x = CredentialReceipt{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[17]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2139,7 +2652,7 @@ func (x *CredentialReceipt) String() string {
 func (*CredentialReceipt) ProtoMessage() {}
 
 func (x *CredentialReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[17]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2152,7 +2665,7 @@ func (x *CredentialReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialReceipt.ProtoReflect.Descriptor instead.
 func (*CredentialReceipt) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{17}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CredentialReceipt) GetGrantId() string {
@@ -2226,15 +2739,18 @@ type ScenarioRequest struct {
 	MaxResponseBytes uint64                 `protobuf:"varint,7,opt,name=max_response_bytes,json=maxResponseBytes,proto3" json:"max_response_bytes,omitempty"`
 	// HTTP verb used by the node-local scenario endpoint. Empty preserves the
 	// historical POST behavior for Connect-style calls.
-	HttpMethod    string `protobuf:"bytes,8,opt,name=http_method,json=httpMethod,proto3" json:"http_method,omitempty"`
-	HttpPath      string `protobuf:"bytes,9,opt,name=http_path,json=httpPath,proto3" json:"http_path,omitempty"`
+	HttpMethod string `protobuf:"bytes,8,opt,name=http_method,json=httpMethod,proto3" json:"http_method,omitempty"`
+	HttpPath   string `protobuf:"bytes,9,opt,name=http_path,json=httpPath,proto3" json:"http_path,omitempty"`
+	// The person who asks, verified by Bridge. The agent passes it to the
+	// scenario, which checks it and decides what that person may do there.
+	Caller        *SignedCaller `protobuf:"bytes,16,opt,name=caller,proto3" json:"caller,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ScenarioRequest) Reset() {
 	*x = ScenarioRequest{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[18]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2246,7 +2762,7 @@ func (x *ScenarioRequest) String() string {
 func (*ScenarioRequest) ProtoMessage() {}
 
 func (x *ScenarioRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[18]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2259,7 +2775,7 @@ func (x *ScenarioRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioRequest.ProtoReflect.Descriptor instead.
 func (*ScenarioRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{18}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ScenarioRequest) GetCorrelationId() string {
@@ -2325,6 +2841,365 @@ func (x *ScenarioRequest) GetHttpPath() string {
 	return ""
 }
 
+func (x *ScenarioRequest) GetCaller() *SignedCaller {
+	if x != nil {
+		return x.Caller
+	}
+	return nil
+}
+
+// SignedCaller is a Caller with the control plane's signature. See
+// nodestate.CallerProof for what exactly is signed.
+type SignedCaller struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The proto-serialized Caller the signature covers.
+	Caller        []byte `protobuf:"bytes,1,opt,name=caller,proto3" json:"caller,omitempty"`
+	Signature     []byte `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignedCaller) Reset() {
+	*x = SignedCaller{}
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignedCaller) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignedCaller) ProtoMessage() {}
+
+func (x *SignedCaller) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignedCaller.ProtoReflect.Descriptor instead.
+func (*SignedCaller) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *SignedCaller) GetCaller() []byte {
+	if x != nil {
+		return x.Caller
+	}
+	return nil
+}
+
+func (x *SignedCaller) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
+// Caller says which person asks for one call. It is good for that call on that
+// node only, once, and for a short time.
+type Caller struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	NodeId   string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Scenario string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	// The generated procedure path, with its leading slash.
+	Procedure string `protobuf:"bytes,3,opt,name=procedure,proto3" json:"procedure,omitempty"`
+	// Of the request bytes as the scenario receives them.
+	RequestSha256 []byte `protobuf:"bytes,4,opt,name=request_sha256,json=requestSha256,proto3" json:"request_sha256,omitempty"`
+	// The verified person at the control plane, or the id of the app that asks. The
+	// control plane takes both from the proof that came with the call.
+	Subject       string                 `protobuf:"bytes,5,opt,name=subject,proto3" json:"subject,omitempty"`
+	IssuedAt      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Nonce         string                 `protobuf:"bytes,8,opt,name=nonce,proto3" json:"nonce,omitempty"`
+	Kind          CallerKind             `protobuf:"varint,9,opt,name=kind,proto3,enum=vrooli.vrooli_bridge.v1.channel.CallerKind" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Caller) Reset() {
+	*x = Caller{}
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Caller) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Caller) ProtoMessage() {}
+
+func (x *Caller) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Caller.ProtoReflect.Descriptor instead.
+func (*Caller) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *Caller) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *Caller) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *Caller) GetProcedure() string {
+	if x != nil {
+		return x.Procedure
+	}
+	return ""
+}
+
+func (x *Caller) GetRequestSha256() []byte {
+	if x != nil {
+		return x.RequestSha256
+	}
+	return nil
+}
+
+func (x *Caller) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *Caller) GetIssuedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.IssuedAt
+	}
+	return nil
+}
+
+func (x *Caller) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *Caller) GetNonce() string {
+	if x != nil {
+		return x.Nonce
+	}
+	return ""
+}
+
+func (x *Caller) GetKind() CallerKind {
+	if x != nil {
+		return x.Kind
+	}
+	return CallerKind_CALLER_KIND_UNSPECIFIED
+}
+
+// AccessAsk brings a question to a computer where a person set a limit.
+// The agent keeps it until a person there answers. The same id is the same
+// question, also when it comes again.
+type AccessAsk struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	AskId string                 `protobuf:"bytes,1,opt,name=ask_id,json=askId,proto3" json:"ask_id,omitempty"`
+	// "operate" or "full-control".
+	Level     string                 `protobuf:"bytes,2,opt,name=level,proto3" json:"level,omitempty"`
+	Reason    string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	AskedBy   string                 `protobuf:"bytes,5,opt,name=asked_by,json=askedBy,proto3" json:"asked_by,omitempty"`
+	AskedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=asked_at,json=askedAt,proto3" json:"asked_at,omitempty"`
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// The question is over; the agent forgets it.
+	Withdrawn     bool `protobuf:"varint,8,opt,name=withdrawn,proto3" json:"withdrawn,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccessAsk) Reset() {
+	*x = AccessAsk{}
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccessAsk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccessAsk) ProtoMessage() {}
+
+func (x *AccessAsk) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccessAsk.ProtoReflect.Descriptor instead.
+func (*AccessAsk) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *AccessAsk) GetAskId() string {
+	if x != nil {
+		return x.AskId
+	}
+	return ""
+}
+
+func (x *AccessAsk) GetLevel() string {
+	if x != nil {
+		return x.Level
+	}
+	return ""
+}
+
+func (x *AccessAsk) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *AccessAsk) GetAskedBy() string {
+	if x != nil {
+		return x.AskedBy
+	}
+	return ""
+}
+
+func (x *AccessAsk) GetAskedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AskedAt
+	}
+	return nil
+}
+
+func (x *AccessAsk) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *AccessAsk) GetWithdrawn() bool {
+	if x != nil {
+		return x.Withdrawn
+	}
+	return false
+}
+
+// AccessAnswer is what a person at the node said. The agent sends it through
+// AccessService.ReportAnswer.
+type AccessAnswer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AskId         string                 `protobuf:"bytes,1,opt,name=ask_id,json=askId,proto3" json:"ask_id,omitempty"`
+	NodeId        string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Allowed       bool                   `protobuf:"varint,3,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	Scopes        []string               `protobuf:"bytes,4,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	AnsweredBy    string                 `protobuf:"bytes,5,opt,name=answered_by,json=answeredBy,proto3" json:"answered_by,omitempty"`
+	AnsweredAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=answered_at,json=answeredAt,proto3" json:"answered_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccessAnswer) Reset() {
+	*x = AccessAnswer{}
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccessAnswer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccessAnswer) ProtoMessage() {}
+
+func (x *AccessAnswer) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccessAnswer.ProtoReflect.Descriptor instead.
+func (*AccessAnswer) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *AccessAnswer) GetAskId() string {
+	if x != nil {
+		return x.AskId
+	}
+	return ""
+}
+
+func (x *AccessAnswer) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *AccessAnswer) GetAllowed() bool {
+	if x != nil {
+		return x.Allowed
+	}
+	return false
+}
+
+func (x *AccessAnswer) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *AccessAnswer) GetAnsweredBy() string {
+	if x != nil {
+		return x.AnsweredBy
+	}
+	return ""
+}
+
+func (x *AccessAnswer) GetAnsweredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AnsweredAt
+	}
+	return nil
+}
+
 // ArtifactOutput describes one bounded file a typed job is allowed to produce.
 // The output_flag is a fixed flag name selected by the control-plane manifest;
 // it is not caller-supplied shell text.
@@ -2340,7 +3215,7 @@ type ArtifactOutput struct {
 
 func (x *ArtifactOutput) Reset() {
 	*x = ArtifactOutput{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[19]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2352,7 +3227,7 @@ func (x *ArtifactOutput) String() string {
 func (*ArtifactOutput) ProtoMessage() {}
 
 func (x *ArtifactOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[19]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2365,7 +3240,7 @@ func (x *ArtifactOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactOutput.ProtoReflect.Descriptor instead.
 func (*ArtifactOutput) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{19}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ArtifactOutput) GetName() string {
@@ -2416,7 +3291,7 @@ type ProvisionCommand struct {
 
 func (x *ProvisionCommand) Reset() {
 	*x = ProvisionCommand{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[20]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2428,7 +3303,7 @@ func (x *ProvisionCommand) String() string {
 func (*ProvisionCommand) ProtoMessage() {}
 
 func (x *ProvisionCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[20]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2441,7 +3316,7 @@ func (x *ProvisionCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProvisionCommand.ProtoReflect.Descriptor instead.
 func (*ProvisionCommand) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{20}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ProvisionCommand) GetOpId() string {
@@ -2476,7 +3351,7 @@ type ControlPing struct {
 
 func (x *ControlPing) Reset() {
 	*x = ControlPing{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[21]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2488,7 +3363,7 @@ func (x *ControlPing) String() string {
 func (*ControlPing) ProtoMessage() {}
 
 func (x *ControlPing) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[21]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2501,7 +3376,7 @@ func (x *ControlPing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlPing.ProtoReflect.Descriptor instead.
 func (*ControlPing) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{21}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ControlPing) GetSentAt() *timestamppb.Timestamp {
@@ -2530,7 +3405,7 @@ type AbortJob struct {
 
 func (x *AbortJob) Reset() {
 	*x = AbortJob{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[22]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2542,7 +3417,7 @@ func (x *AbortJob) String() string {
 func (*AbortJob) ProtoMessage() {}
 
 func (x *AbortJob) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[22]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2555,7 +3430,7 @@ func (x *AbortJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbortJob.ProtoReflect.Descriptor instead.
 func (*AbortJob) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{22}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *AbortJob) GetRunId() string {
@@ -2597,7 +3472,7 @@ type RelayRequest struct {
 
 func (x *RelayRequest) Reset() {
 	*x = RelayRequest{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[23]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2609,7 +3484,7 @@ func (x *RelayRequest) String() string {
 func (*RelayRequest) ProtoMessage() {}
 
 func (x *RelayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[23]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2622,7 +3497,7 @@ func (x *RelayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayRequest.ProtoReflect.Descriptor instead.
 func (*RelayRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{23}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RelayRequest) GetCorrelationId() string {
@@ -2679,7 +3554,7 @@ type RelayCancel struct {
 
 func (x *RelayCancel) Reset() {
 	*x = RelayCancel{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[24]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2691,7 +3566,7 @@ func (x *RelayCancel) String() string {
 func (*RelayCancel) ProtoMessage() {}
 
 func (x *RelayCancel) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[24]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2704,7 +3579,7 @@ func (x *RelayCancel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayCancel.ProtoReflect.Descriptor instead.
 func (*RelayCancel) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{24}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RelayCancel) GetCorrelationId() string {
@@ -2742,7 +3617,7 @@ type InteractiveSignal struct {
 
 func (x *InteractiveSignal) Reset() {
 	*x = InteractiveSignal{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[25]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2754,7 +3629,7 @@ func (x *InteractiveSignal) String() string {
 func (*InteractiveSignal) ProtoMessage() {}
 
 func (x *InteractiveSignal) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[25]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2767,7 +3642,7 @@ func (x *InteractiveSignal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InteractiveSignal.ProtoReflect.Descriptor instead.
 func (*InteractiveSignal) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{25}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *InteractiveSignal) GetChannelId() string {
@@ -2857,7 +3732,7 @@ type InteractiveSignalResponse struct {
 
 func (x *InteractiveSignalResponse) Reset() {
 	*x = InteractiveSignalResponse{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[26]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2869,7 +3744,7 @@ func (x *InteractiveSignalResponse) String() string {
 func (*InteractiveSignalResponse) ProtoMessage() {}
 
 func (x *InteractiveSignalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[26]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2882,7 +3757,7 @@ func (x *InteractiveSignalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InteractiveSignalResponse.ProtoReflect.Descriptor instead.
 func (*InteractiveSignalResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{26}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *InteractiveSignalResponse) GetChannelId() string {
@@ -2966,7 +3841,7 @@ type InteractiveRevoke struct {
 
 func (x *InteractiveRevoke) Reset() {
 	*x = InteractiveRevoke{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[27]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2978,7 +3853,7 @@ func (x *InteractiveRevoke) String() string {
 func (*InteractiveRevoke) ProtoMessage() {}
 
 func (x *InteractiveRevoke) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[27]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2991,7 +3866,7 @@ func (x *InteractiveRevoke) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InteractiveRevoke.ProtoReflect.Descriptor instead.
 func (*InteractiveRevoke) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{27}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *InteractiveRevoke) GetChannelId() string {
@@ -3074,6 +3949,10 @@ type ServerFrame struct {
 	//	*ServerFrame_CompanionCommand
 	//	*ServerFrame_InteractiveRevoke
 	//	*ServerFrame_ClosureShipment
+	//	*ServerFrame_Folder
+	//	*ServerFrame_ServiceCommand
+	//	*ServerFrame_AccessAsk
+	//	*ServerFrame_ReviewedJob
 	Payload       isServerFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3081,7 +3960,7 @@ type ServerFrame struct {
 
 func (x *ServerFrame) Reset() {
 	*x = ServerFrame{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[28]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3093,7 +3972,7 @@ func (x *ServerFrame) String() string {
 func (*ServerFrame) ProtoMessage() {}
 
 func (x *ServerFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[28]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3106,7 +3985,7 @@ func (x *ServerFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerFrame.ProtoReflect.Descriptor instead.
 func (*ServerFrame) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{28}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ServerFrame) GetFrameId() string {
@@ -3285,6 +4164,42 @@ func (x *ServerFrame) GetClosureShipment() *ClosureShipmentCommand {
 	return nil
 }
 
+func (x *ServerFrame) GetFolder() *FolderCommand {
+	if x != nil {
+		if x, ok := x.Payload.(*ServerFrame_Folder); ok {
+			return x.Folder
+		}
+	}
+	return nil
+}
+
+func (x *ServerFrame) GetServiceCommand() *companion.CompanionCommand {
+	if x != nil {
+		if x, ok := x.Payload.(*ServerFrame_ServiceCommand); ok {
+			return x.ServiceCommand
+		}
+	}
+	return nil
+}
+
+func (x *ServerFrame) GetAccessAsk() *AccessAsk {
+	if x != nil {
+		if x, ok := x.Payload.(*ServerFrame_AccessAsk); ok {
+			return x.AccessAsk
+		}
+	}
+	return nil
+}
+
+func (x *ServerFrame) GetReviewedJob() *ReviewedJob {
+	if x != nil {
+		if x, ok := x.Payload.(*ServerFrame_ReviewedJob); ok {
+			return x.ReviewedJob
+		}
+	}
+	return nil
+}
+
 type isServerFrame_Payload interface {
 	isServerFrame_Payload()
 }
@@ -3361,6 +4276,24 @@ type ServerFrame_ClosureShipment struct {
 	ClosureShipment *ClosureShipmentCommand `protobuf:"bytes,19,opt,name=closure_shipment,json=closureShipment,proto3,oneof"`
 }
 
+type ServerFrame_Folder struct {
+	Folder *FolderCommand `protobuf:"bytes,21,opt,name=folder,proto3,oneof"`
+}
+
+type ServerFrame_ServiceCommand struct {
+	// Every companion except the desktop one. An agent that predates this
+	// field ignores it, so it can never mistake one program for another.
+	ServiceCommand *companion.CompanionCommand `protobuf:"bytes,20,opt,name=service_command,json=serviceCommand,proto3,oneof"`
+}
+
+type ServerFrame_AccessAsk struct {
+	AccessAsk *AccessAsk `protobuf:"bytes,22,opt,name=access_ask,json=accessAsk,proto3,oneof"`
+}
+
+type ServerFrame_ReviewedJob struct {
+	ReviewedJob *ReviewedJob `protobuf:"bytes,23,opt,name=reviewed_job,json=reviewedJob,proto3,oneof"`
+}
+
 func (*ServerFrame_Ack) isServerFrame_Payload() {}
 
 func (*ServerFrame_Job) isServerFrame_Payload() {}
@@ -3397,6 +4330,14 @@ func (*ServerFrame_InteractiveRevoke) isServerFrame_Payload() {}
 
 func (*ServerFrame_ClosureShipment) isServerFrame_Payload() {}
 
+func (*ServerFrame_Folder) isServerFrame_Payload() {}
+
+func (*ServerFrame_ServiceCommand) isServerFrame_Payload() {}
+
+func (*ServerFrame_AccessAsk) isServerFrame_Payload() {}
+
+func (*ServerFrame_ReviewedJob) isServerFrame_Payload() {}
+
 // SignedServerFrame is the mutual-auth envelope EVERY control-plane → node push
 // is wrapped in (SECURITY.md boundary 2, DECISIONS.md 2026-06-18). The control
 // plane signs the serialized ServerFrame with its long-lived Ed25519 identity
@@ -3424,7 +4365,7 @@ type SignedServerFrame struct {
 
 func (x *SignedServerFrame) Reset() {
 	*x = SignedServerFrame{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[29]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3436,7 +4377,7 @@ func (x *SignedServerFrame) String() string {
 func (*SignedServerFrame) ProtoMessage() {}
 
 func (x *SignedServerFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[29]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3449,7 +4390,7 @@ func (x *SignedServerFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignedServerFrame.ProtoReflect.Descriptor instead.
 func (*SignedServerFrame) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{29}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SignedServerFrame) GetFrame() []byte {
@@ -3486,6 +4427,7 @@ type NodeFrame struct {
 	//	*NodeFrame_InteractiveSignalResponse
 	//	*NodeFrame_CompanionResponse
 	//	*NodeFrame_ClosureShipmentReceipt
+	//	*NodeFrame_AccessAnswer
 	Payload       isNodeFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3493,7 +4435,7 @@ type NodeFrame struct {
 
 func (x *NodeFrame) Reset() {
 	*x = NodeFrame{}
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[30]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3505,7 +4447,7 @@ func (x *NodeFrame) String() string {
 func (*NodeFrame) ProtoMessage() {}
 
 func (x *NodeFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[30]
+	mi := &file_vrooli_bridge_v1_channel_channel_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3518,7 +4460,7 @@ func (x *NodeFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeFrame.ProtoReflect.Descriptor instead.
 func (*NodeFrame) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{30}
+	return file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *NodeFrame) GetPayload() isNodeFrame_Payload {
@@ -3636,6 +4578,15 @@ func (x *NodeFrame) GetClosureShipmentReceipt() *ClosureShipmentReceipt {
 	return nil
 }
 
+func (x *NodeFrame) GetAccessAnswer() *AccessAnswer {
+	if x != nil {
+		if x, ok := x.Payload.(*NodeFrame_AccessAnswer); ok {
+			return x.AccessAnswer
+		}
+	}
+	return nil
+}
+
 type isNodeFrame_Payload interface {
 	isNodeFrame_Payload()
 }
@@ -3688,6 +4639,10 @@ type NodeFrame_ClosureShipmentReceipt struct {
 	ClosureShipmentReceipt *ClosureShipmentReceipt `protobuf:"bytes,12,opt,name=closure_shipment_receipt,json=closureShipmentReceipt,proto3,oneof"`
 }
 
+type NodeFrame_AccessAnswer struct {
+	AccessAnswer *AccessAnswer `protobuf:"bytes,13,opt,name=access_answer,json=accessAnswer,proto3,oneof"`
+}
+
 func (*NodeFrame_Handshake) isNodeFrame_Payload() {}
 
 func (*NodeFrame_Heartbeat) isNodeFrame_Payload() {}
@@ -3711,6 +4666,8 @@ func (*NodeFrame_InteractiveSignalResponse) isNodeFrame_Payload() {}
 func (*NodeFrame_CompanionResponse) isNodeFrame_Payload() {}
 
 func (*NodeFrame_ClosureShipmentReceipt) isNodeFrame_Payload() {}
+
+func (*NodeFrame_AccessAnswer) isNodeFrame_Payload() {}
 
 var File_vrooli_bridge_v1_channel_channel_proto protoreflect.FileDescriptor
 
@@ -3743,7 +4700,14 @@ const file_vrooli_bridge_v1_channel_channel_proto_rawDesc = "" +
 	"\x04args\x18\x04 \x03(\tR\x04args\x12'\n" +
 	"\x0ftimeout_seconds\x18\x05 \x01(\x03R\x0etimeoutSeconds\x12I\n" +
 	"\aoutputs\x18\x06 \x03(\v2/.vrooli.vrooli_bridge.v1.channel.ArtifactOutputR\aoutputs\x12i\n" +
-	"\x15credential_injections\x18\a \x03(\v24.vrooli.vrooli_bridge.v1.channel.CredentialInjectionR\x14credentialInjectionsJ\x04\b\b\x10\x10\"\x8a\x02\n" +
+	"\x15credential_injections\x18\a \x03(\v24.vrooli.vrooli_bridge.v1.channel.CredentialInjectionR\x14credentialInjectionsJ\x04\b\b\x10\x10\"\xcd\x01\n" +
+	"\vReviewedJob\x12:\n" +
+	"\x03job\x18\x01 \x01(\v2(.vrooli.vrooli_bridge.v1.channel.JobPushR\x03job\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId\x12\x14\n" +
+	"\x05scope\x18\x04 \x01(\tR\x05scope\x123\n" +
+	"\x15enrollment_generation\x18\x05 \x01(\x03R\x14enrollmentGeneration\"\x8a\x02\n" +
 	"\x10ArtifactDelivery\x12'\n" +
 	"\x0fdistribution_id\x18\x01 \x01(\tR\x0edistributionId\x12\x17\n" +
 	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x12\n" +
@@ -3860,7 +4824,39 @@ const file_vrooli_bridge_v1_channel_channel_proto_rawDesc = "" +
 	"machine_id\x18\x14 \x01(\tR\tmachineId\x12\x17\n" +
 	"\anode_id\x18\x15 \x01(\tR\x06nodeId\x123\n" +
 	"\x15enrollment_generation\x18\x16 \x01(\x04R\x14enrollmentGeneration\x12)\n" +
-	"\x10desired_revision\x18\x17 \x01(\x04R\x0fdesiredRevision\"e\n" +
+	"\x10desired_revision\x18\x17 \x01(\x04R\x0fdesiredRevision\"\xb6\x02\n" +
+	"\x11FolderDescription\x12\x1d\n" +
+	"\n" +
+	"piece_size\x18\x01 \x01(\x03R\tpieceSize\x12\x14\n" +
+	"\x05files\x18\x02 \x01(\x03R\x05files\x12\x12\n" +
+	"\x04dirs\x18\x03 \x01(\x03R\x04dirs\x12\x14\n" +
+	"\x05links\x18\x04 \x01(\x03R\x05links\x12\x14\n" +
+	"\x05bytes\x18\x05 \x01(\x03R\x05bytes\x12\x1b\n" +
+	"\troot_mode\x18\x06 \x01(\rR\brootMode\x12%\n" +
+	"\x0emanifest_bytes\x18\a \x01(\x03R\rmanifestBytes\x12'\n" +
+	"\x0fmanifest_sha256\x18\b \x01(\tR\x0emanifestSha256\x12#\n" +
+	"\rpieces_sha256\x18\t \x01(\tR\fpiecesSha256\x12\x1a\n" +
+	"\bcontents\x18\n" +
+	" \x01(\tR\bcontents\"b\n" +
+	"\n" +
+	"FolderPeer\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\x02 \x01(\fR\tpublicKey\x12\x1c\n" +
+	"\taddresses\x18\x03 \x03(\tR\taddresses\"\xd9\x03\n" +
+	"\rFolderCommand\x12E\n" +
+	"\x06action\x18\x01 \x01(\x0e2-.vrooli.vrooli_bridge.v1.channel.FolderActionR\x06action\x12\x1f\n" +
+	"\vtransfer_id\x18\x02 \x01(\tR\n" +
+	"transferId\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x19\n" +
+	"\bif_there\x18\x04 \x01(\tR\aifThere\x12T\n" +
+	"\vdescription\x18\x05 \x01(\v22.vrooli.vrooli_bridge.v1.channel.FolderDescriptionR\vdescription\x12\x1a\n" +
+	"\bsettings\x18\x06 \x01(\x03R\bsettings\x125\n" +
+	"\bleave_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aleaveAt\x12?\n" +
+	"\x04peer\x18\b \x01(\v2+.vrooli.vrooli_bridge.v1.channel.FolderPeerR\x04peer\x12!\n" +
+	"\fexpect_bytes\x18\t \x01(\x03R\vexpectBytes\x12$\n" +
+	"\x0eleave_out_home\x18\n" +
+	" \x01(\bR\fleaveOutHome\"e\n" +
 	"\x13CredentialInjection\x12\x1d\n" +
 	"\n" +
 	"logical_id\x18\x01 \x01(\tR\tlogicalId\x12\x14\n" +
@@ -3927,7 +4923,7 @@ const file_vrooli_bridge_v1_channel_channel_proto_rawDesc = "" +
 	"generation\x12\x1a\n" +
 	"\baccepted\x18\x06 \x01(\bR\baccepted\x12\x16\n" +
 	"\x06reason\x18\a \x01(\tR\x06reason\x12\x1c\n" +
-	"\toperation\x18\b \x01(\tR\toperation\"\xbb\x02\n" +
+	"\toperation\x18\b \x01(\tR\toperation\"\x82\x03\n" +
 	"\x0fScenarioRequest\x12%\n" +
 	"\x0ecorrelation_id\x18\x01 \x01(\tR\rcorrelationId\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x18\n" +
@@ -3938,8 +4934,41 @@ const file_vrooli_bridge_v1_channel_channel_proto_rawDesc = "" +
 	"\x12max_response_bytes\x18\a \x01(\x04R\x10maxResponseBytes\x12\x1f\n" +
 	"\vhttp_method\x18\b \x01(\tR\n" +
 	"httpMethod\x12\x1b\n" +
-	"\thttp_path\x18\t \x01(\tR\bhttpPathJ\x04\b\n" +
-	"\x10\x10\"\x81\x01\n" +
+	"\thttp_path\x18\t \x01(\tR\bhttpPath\x12E\n" +
+	"\x06caller\x18\x10 \x01(\v2-.vrooli.vrooli_bridge.v1.channel.SignedCallerR\x06callerJ\x04\b\n" +
+	"\x10\x10\"D\n" +
+	"\fSignedCaller\x12\x16\n" +
+	"\x06caller\x18\x01 \x01(\fR\x06caller\x12\x1c\n" +
+	"\tsignature\x18\x02 \x01(\fR\tsignature\"\xe7\x02\n" +
+	"\x06Caller\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n" +
+	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x1c\n" +
+	"\tprocedure\x18\x03 \x01(\tR\tprocedure\x12%\n" +
+	"\x0erequest_sha256\x18\x04 \x01(\fR\rrequestSha256\x12\x18\n" +
+	"\asubject\x18\x05 \x01(\tR\asubject\x127\n" +
+	"\tissued_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bissuedAt\x129\n" +
+	"\n" +
+	"expires_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x14\n" +
+	"\x05nonce\x18\b \x01(\tR\x05nonce\x12?\n" +
+	"\x04kind\x18\t \x01(\x0e2+.vrooli.vrooli_bridge.v1.channel.CallerKindR\x04kind\"\x81\x02\n" +
+	"\tAccessAsk\x12\x15\n" +
+	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12\x14\n" +
+	"\x05level\x18\x02 \x01(\tR\x05level\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x19\n" +
+	"\basked_by\x18\x05 \x01(\tR\aaskedBy\x125\n" +
+	"\basked_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\aaskedAt\x129\n" +
+	"\n" +
+	"expires_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x1c\n" +
+	"\twithdrawn\x18\b \x01(\bR\twithdrawnJ\x04\b\x03\x10\x04\"\xce\x01\n" +
+	"\fAccessAnswer\x12\x15\n" +
+	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x18\n" +
+	"\aallowed\x18\x03 \x01(\bR\aallowed\x12\x16\n" +
+	"\x06scopes\x18\x04 \x03(\tR\x06scopes\x12\x1f\n" +
+	"\vanswered_by\x18\x05 \x01(\tR\n" +
+	"answeredBy\x12;\n" +
+	"\vanswered_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"answeredAt\"\x81\x01\n" +
 	"\x0eArtifactOutput\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
@@ -4011,7 +5040,7 @@ const file_vrooli_bridge_v1_channel_channel_proto_rawDesc = "" +
 	"\vlease_epoch\x18\x05 \x01(\x04R\n" +
 	"leaseEpoch\x12\x16\n" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12/\n" +
-	"\asurface\x18\a \x01(\v2\x15.common.v1.SurfaceRefR\asurface\"\xae\f\n" +
+	"\asurface\x18\a \x01(\v2\x15.common.v1.SurfaceRefR\asurface\"\xf8\x0e\n" +
 	"\vServerFrame\x12\x19\n" +
 	"\bframe_id\x18\x06 \x01(\tR\aframeId\x12A\n" +
 	"\x03ack\x18\x01 \x01(\v2-.vrooli.vrooli_bridge.v1.channel.HandshakeAckH\x00R\x03ack\x12<\n" +
@@ -4032,11 +5061,16 @@ const file_vrooli_bridge_v1_channel_channel_proto_rawDesc = "" +
 	"\x12interactive_signal\x18\x10 \x01(\v22.vrooli.vrooli_bridge.v1.channel.InteractiveSignalH\x00R\x11interactiveSignal\x12b\n" +
 	"\x11companion_command\x18\x11 \x01(\v23.vrooli.vrooli_bridge.v1.companion.CompanionCommandH\x00R\x10companionCommand\x12c\n" +
 	"\x12interactive_revoke\x18\x12 \x01(\v22.vrooli.vrooli_bridge.v1.channel.InteractiveRevokeH\x00R\x11interactiveRevoke\x12d\n" +
-	"\x10closure_shipment\x18\x13 \x01(\v27.vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommandH\x00R\x0fclosureShipmentB\t\n" +
+	"\x10closure_shipment\x18\x13 \x01(\v27.vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommandH\x00R\x0fclosureShipment\x12H\n" +
+	"\x06folder\x18\x15 \x01(\v2..vrooli.vrooli_bridge.v1.channel.FolderCommandH\x00R\x06folder\x12^\n" +
+	"\x0fservice_command\x18\x14 \x01(\v23.vrooli.vrooli_bridge.v1.companion.CompanionCommandH\x00R\x0eserviceCommand\x12K\n" +
+	"\n" +
+	"access_ask\x18\x16 \x01(\v2*.vrooli.vrooli_bridge.v1.channel.AccessAskH\x00R\taccessAsk\x12Q\n" +
+	"\freviewed_job\x18\x17 \x01(\v2,.vrooli.vrooli_bridge.v1.channel.ReviewedJobH\x00R\vreviewedJobB\t\n" +
 	"\apayload\"G\n" +
 	"\x11SignedServerFrame\x12\x14\n" +
 	"\x05frame\x18\x01 \x01(\fR\x05frame\x12\x1c\n" +
-	"\tsignature\x18\x02 \x01(\fR\tsignature\"\xe8\b\n" +
+	"\tsignature\x18\x02 \x01(\fR\tsignature\"\xbe\t\n" +
 	"\tNodeFrame\x12J\n" +
 	"\thandshake\x18\x01 \x01(\v2*.vrooli.vrooli_bridge.v1.channel.HandshakeH\x00R\thandshake\x12I\n" +
 	"\theartbeat\x18\x02 \x01(\v2).vrooli.vrooli_bridge.v1.shared.HeartbeatH\x00R\theartbeat\x12G\n" +
@@ -4050,7 +5084,8 @@ const file_vrooli_bridge_v1_channel_channel_proto_rawDesc = "" +
 	"\x1binteractive_signal_response\x18\n" +
 	" \x01(\v2:.vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponseH\x00R\x19interactiveSignalResponse\x12e\n" +
 	"\x12companion_response\x18\v \x01(\v24.vrooli.vrooli_bridge.v1.companion.CompanionResponseH\x00R\x11companionResponse\x12s\n" +
-	"\x18closure_shipment_receipt\x18\f \x01(\v27.vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceiptH\x00R\x16closureShipmentReceiptB\t\n" +
+	"\x18closure_shipment_receipt\x18\f \x01(\v27.vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceiptH\x00R\x16closureShipmentReceipt\x12T\n" +
+	"\raccess_answer\x18\r \x01(\v2-.vrooli.vrooli_bridge.v1.channel.AccessAnswerH\x00R\faccessAnswerB\t\n" +
 	"\apayload*\x9f\x02\n" +
 	"\x15ClosureShipmentAction\x12'\n" +
 	"#CLOSURE_SHIPMENT_ACTION_UNSPECIFIED\x10\x00\x12!\n" +
@@ -4067,7 +5102,15 @@ const file_vrooli_bridge_v1_channel_channel_proto_rawDesc = "" +
 	"(CLOSURE_SHIPMENT_RECEIPT_STATE_ACTIVATED\x10\x03\x12.\n" +
 	"*CLOSURE_SHIPMENT_RECEIPT_STATE_ROLLED_BACK\x10\x04\x12+\n" +
 	"'CLOSURE_SHIPMENT_RECEIPT_STATE_REJECTED\x10\x05\x12,\n" +
-	"(CLOSURE_SHIPMENT_RECEIPT_STATE_UNCERTAIN\x10\x06*\xc9\x03\n" +
+	"(CLOSURE_SHIPMENT_RECEIPT_STATE_UNCERTAIN\x10\x06*\xc7\x01\n" +
+	"\fFolderAction\x12\x1d\n" +
+	"\x19FOLDER_ACTION_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12FOLDER_ACTION_TAKE\x10\x01\x12\x16\n" +
+	"\x12FOLDER_ACTION_GIVE\x10\x02\x12\x1c\n" +
+	"\x18FOLDER_ACTION_GIVE_LATER\x10\x03\x12\x16\n" +
+	"\x12FOLDER_ACTION_HOLD\x10\x04\x12\x18\n" +
+	"\x14FOLDER_ACTION_FORGET\x10\x05\x12\x18\n" +
+	"\x14FOLDER_ACTION_REMOVE\x10\x06*\xc9\x03\n" +
 	"\x13PrivilegedOperation\x12$\n" +
 	" PRIVILEGED_OPERATION_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1ePRIVILEGED_OPERATION_PROVISION\x10\x01\x12/\n" +
@@ -4078,7 +5121,12 @@ const file_vrooli_bridge_v1_channel_channel_proto_rawDesc = "" +
 	"&PRIVILEGED_OPERATION_APPLY_FROZEN_PLAN\x10\x06\x12&\n" +
 	"\"PRIVILEGED_OPERATION_VERIFY_RESULT\x10\a\x12+\n" +
 	"'PRIVILEGED_OPERATION_ROTATE_BREAK_GLASS\x10\b\x12*\n" +
-	"&PRIVILEGED_OPERATION_RESET_BREAK_GLASS\x10\tBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel;channel_v1b\x06proto3"
+	"&PRIVILEGED_OPERATION_RESET_BREAK_GLASS\x10\t*V\n" +
+	"\n" +
+	"CallerKind\x12\x1b\n" +
+	"\x17CALLER_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12CALLER_KIND_PERSON\x10\x01\x12\x13\n" +
+	"\x0fCALLER_KIND_APP\x10\x02BTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel;channel_v1b\x06proto3"
 
 var (
 	file_vrooli_bridge_v1_channel_channel_proto_rawDescOnce sync.Once
@@ -4092,113 +5140,140 @@ func file_vrooli_bridge_v1_channel_channel_proto_rawDescGZIP() []byte {
 	return file_vrooli_bridge_v1_channel_channel_proto_rawDescData
 }
 
-var file_vrooli_bridge_v1_channel_channel_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_vrooli_bridge_v1_channel_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_vrooli_bridge_v1_channel_channel_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_vrooli_bridge_v1_channel_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_vrooli_bridge_v1_channel_channel_proto_goTypes = []any{
 	(ClosureShipmentAction)(0),          // 0: vrooli.vrooli_bridge.v1.channel.ClosureShipmentAction
 	(ClosureShipmentReceiptState)(0),    // 1: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceiptState
-	(PrivilegedOperation)(0),            // 2: vrooli.vrooli_bridge.v1.channel.PrivilegedOperation
-	(*Handshake)(nil),                   // 3: vrooli.vrooli_bridge.v1.channel.Handshake
-	(*HandshakeAck)(nil),                // 4: vrooli.vrooli_bridge.v1.channel.HandshakeAck
-	(*JobPush)(nil),                     // 5: vrooli.vrooli_bridge.v1.channel.JobPush
-	(*ArtifactDelivery)(nil),            // 6: vrooli.vrooli_bridge.v1.channel.ArtifactDelivery
-	(*ClosureComponentID)(nil),          // 7: vrooli.vrooli_bridge.v1.channel.ClosureComponentID
-	(*ClosureReason)(nil),               // 8: vrooli.vrooli_bridge.v1.channel.ClosureReason
-	(*ClosureMember)(nil),               // 9: vrooli.vrooli_bridge.v1.channel.ClosureMember
-	(*DependencyClosure)(nil),           // 10: vrooli.vrooli_bridge.v1.channel.DependencyClosure
-	(*ClosureFile)(nil),                 // 11: vrooli.vrooli_bridge.v1.channel.ClosureFile
-	(*ClosureShipmentRequest)(nil),      // 12: vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest
-	(*ClosureShipmentCommand)(nil),      // 13: vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand
-	(*ClosureShipmentReceipt)(nil),      // 14: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
-	(*CredentialInjection)(nil),         // 15: vrooli.vrooli_bridge.v1.channel.CredentialInjection
-	(*CleanupCommand)(nil),              // 16: vrooli.vrooli_bridge.v1.channel.CleanupCommand
-	(*CredentialPush)(nil),              // 17: vrooli.vrooli_bridge.v1.channel.CredentialPush
-	(*CredentialPurge)(nil),             // 18: vrooli.vrooli_bridge.v1.channel.CredentialPurge
-	(*CredentialGrant)(nil),             // 19: vrooli.vrooli_bridge.v1.channel.CredentialGrant
-	(*CredentialReceipt)(nil),           // 20: vrooli.vrooli_bridge.v1.channel.CredentialReceipt
-	(*ScenarioRequest)(nil),             // 21: vrooli.vrooli_bridge.v1.channel.ScenarioRequest
-	(*ArtifactOutput)(nil),              // 22: vrooli.vrooli_bridge.v1.channel.ArtifactOutput
-	(*ProvisionCommand)(nil),            // 23: vrooli.vrooli_bridge.v1.channel.ProvisionCommand
-	(*ControlPing)(nil),                 // 24: vrooli.vrooli_bridge.v1.channel.ControlPing
-	(*AbortJob)(nil),                    // 25: vrooli.vrooli_bridge.v1.channel.AbortJob
-	(*RelayRequest)(nil),                // 26: vrooli.vrooli_bridge.v1.channel.RelayRequest
-	(*RelayCancel)(nil),                 // 27: vrooli.vrooli_bridge.v1.channel.RelayCancel
-	(*InteractiveSignal)(nil),           // 28: vrooli.vrooli_bridge.v1.channel.InteractiveSignal
-	(*InteractiveSignalResponse)(nil),   // 29: vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponse
-	(*InteractiveRevoke)(nil),           // 30: vrooli.vrooli_bridge.v1.channel.InteractiveRevoke
-	(*ServerFrame)(nil),                 // 31: vrooli.vrooli_bridge.v1.channel.ServerFrame
-	(*SignedServerFrame)(nil),           // 32: vrooli.vrooli_bridge.v1.channel.SignedServerFrame
-	(*NodeFrame)(nil),                   // 33: vrooli.vrooli_bridge.v1.channel.NodeFrame
-	(shared.CompatibilityStatus)(0),     // 34: vrooli.vrooli_bridge.v1.shared.CompatibilityStatus
-	(*timestamppb.Timestamp)(nil),       // 35: google.protobuf.Timestamp
-	(*interactive.RouteCandidate)(nil),  // 36: vrooli.vrooli_bridge.v1.interactive.RouteCandidate
-	(*v1.SurfaceRef)(nil),               // 37: common.v1.SurfaceRef
-	(*shared.SessionFrame)(nil),         // 38: vrooli.vrooli_bridge.v1.shared.SessionFrame
-	(*companion.CompanionCommand)(nil),  // 39: vrooli.vrooli_bridge.v1.companion.CompanionCommand
-	(*shared.Heartbeat)(nil),            // 40: vrooli.vrooli_bridge.v1.shared.Heartbeat
-	(*shared.RunEvent)(nil),             // 41: vrooli.vrooli_bridge.v1.shared.RunEvent
-	(*shared.DeliveryAck)(nil),          // 42: vrooli.vrooli_bridge.v1.shared.DeliveryAck
-	(*shared.RelayResponse)(nil),        // 43: vrooli.vrooli_bridge.v1.shared.RelayResponse
-	(*shared.ScenarioResponse)(nil),     // 44: vrooli.vrooli_bridge.v1.shared.ScenarioResponse
-	(*shared.ArtifactReceipt)(nil),      // 45: vrooli.vrooli_bridge.v1.shared.ArtifactReceipt
-	(*companion.CompanionResponse)(nil), // 46: vrooli.vrooli_bridge.v1.companion.CompanionResponse
+	(FolderAction)(0),                   // 2: vrooli.vrooli_bridge.v1.channel.FolderAction
+	(PrivilegedOperation)(0),            // 3: vrooli.vrooli_bridge.v1.channel.PrivilegedOperation
+	(CallerKind)(0),                     // 4: vrooli.vrooli_bridge.v1.channel.CallerKind
+	(*Handshake)(nil),                   // 5: vrooli.vrooli_bridge.v1.channel.Handshake
+	(*HandshakeAck)(nil),                // 6: vrooli.vrooli_bridge.v1.channel.HandshakeAck
+	(*JobPush)(nil),                     // 7: vrooli.vrooli_bridge.v1.channel.JobPush
+	(*ReviewedJob)(nil),                 // 8: vrooli.vrooli_bridge.v1.channel.ReviewedJob
+	(*ArtifactDelivery)(nil),            // 9: vrooli.vrooli_bridge.v1.channel.ArtifactDelivery
+	(*ClosureComponentID)(nil),          // 10: vrooli.vrooli_bridge.v1.channel.ClosureComponentID
+	(*ClosureReason)(nil),               // 11: vrooli.vrooli_bridge.v1.channel.ClosureReason
+	(*ClosureMember)(nil),               // 12: vrooli.vrooli_bridge.v1.channel.ClosureMember
+	(*DependencyClosure)(nil),           // 13: vrooli.vrooli_bridge.v1.channel.DependencyClosure
+	(*ClosureFile)(nil),                 // 14: vrooli.vrooli_bridge.v1.channel.ClosureFile
+	(*ClosureShipmentRequest)(nil),      // 15: vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest
+	(*ClosureShipmentCommand)(nil),      // 16: vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand
+	(*ClosureShipmentReceipt)(nil),      // 17: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
+	(*FolderDescription)(nil),           // 18: vrooli.vrooli_bridge.v1.channel.FolderDescription
+	(*FolderPeer)(nil),                  // 19: vrooli.vrooli_bridge.v1.channel.FolderPeer
+	(*FolderCommand)(nil),               // 20: vrooli.vrooli_bridge.v1.channel.FolderCommand
+	(*CredentialInjection)(nil),         // 21: vrooli.vrooli_bridge.v1.channel.CredentialInjection
+	(*CleanupCommand)(nil),              // 22: vrooli.vrooli_bridge.v1.channel.CleanupCommand
+	(*CredentialPush)(nil),              // 23: vrooli.vrooli_bridge.v1.channel.CredentialPush
+	(*CredentialPurge)(nil),             // 24: vrooli.vrooli_bridge.v1.channel.CredentialPurge
+	(*CredentialGrant)(nil),             // 25: vrooli.vrooli_bridge.v1.channel.CredentialGrant
+	(*CredentialReceipt)(nil),           // 26: vrooli.vrooli_bridge.v1.channel.CredentialReceipt
+	(*ScenarioRequest)(nil),             // 27: vrooli.vrooli_bridge.v1.channel.ScenarioRequest
+	(*SignedCaller)(nil),                // 28: vrooli.vrooli_bridge.v1.channel.SignedCaller
+	(*Caller)(nil),                      // 29: vrooli.vrooli_bridge.v1.channel.Caller
+	(*AccessAsk)(nil),                   // 30: vrooli.vrooli_bridge.v1.channel.AccessAsk
+	(*AccessAnswer)(nil),                // 31: vrooli.vrooli_bridge.v1.channel.AccessAnswer
+	(*ArtifactOutput)(nil),              // 32: vrooli.vrooli_bridge.v1.channel.ArtifactOutput
+	(*ProvisionCommand)(nil),            // 33: vrooli.vrooli_bridge.v1.channel.ProvisionCommand
+	(*ControlPing)(nil),                 // 34: vrooli.vrooli_bridge.v1.channel.ControlPing
+	(*AbortJob)(nil),                    // 35: vrooli.vrooli_bridge.v1.channel.AbortJob
+	(*RelayRequest)(nil),                // 36: vrooli.vrooli_bridge.v1.channel.RelayRequest
+	(*RelayCancel)(nil),                 // 37: vrooli.vrooli_bridge.v1.channel.RelayCancel
+	(*InteractiveSignal)(nil),           // 38: vrooli.vrooli_bridge.v1.channel.InteractiveSignal
+	(*InteractiveSignalResponse)(nil),   // 39: vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponse
+	(*InteractiveRevoke)(nil),           // 40: vrooli.vrooli_bridge.v1.channel.InteractiveRevoke
+	(*ServerFrame)(nil),                 // 41: vrooli.vrooli_bridge.v1.channel.ServerFrame
+	(*SignedServerFrame)(nil),           // 42: vrooli.vrooli_bridge.v1.channel.SignedServerFrame
+	(*NodeFrame)(nil),                   // 43: vrooli.vrooli_bridge.v1.channel.NodeFrame
+	(shared.CompatibilityStatus)(0),     // 44: vrooli.vrooli_bridge.v1.shared.CompatibilityStatus
+	(*timestamppb.Timestamp)(nil),       // 45: google.protobuf.Timestamp
+	(*interactive.RouteCandidate)(nil),  // 46: vrooli.vrooli_bridge.v1.interactive.RouteCandidate
+	(*v1.SurfaceRef)(nil),               // 47: common.v1.SurfaceRef
+	(*shared.SessionFrame)(nil),         // 48: vrooli.vrooli_bridge.v1.shared.SessionFrame
+	(*companion.CompanionCommand)(nil),  // 49: vrooli.vrooli_bridge.v1.companion.CompanionCommand
+	(*shared.Heartbeat)(nil),            // 50: vrooli.vrooli_bridge.v1.shared.Heartbeat
+	(*shared.RunEvent)(nil),             // 51: vrooli.vrooli_bridge.v1.shared.RunEvent
+	(*shared.DeliveryAck)(nil),          // 52: vrooli.vrooli_bridge.v1.shared.DeliveryAck
+	(*shared.RelayResponse)(nil),        // 53: vrooli.vrooli_bridge.v1.shared.RelayResponse
+	(*shared.ScenarioResponse)(nil),     // 54: vrooli.vrooli_bridge.v1.shared.ScenarioResponse
+	(*shared.ArtifactReceipt)(nil),      // 55: vrooli.vrooli_bridge.v1.shared.ArtifactReceipt
+	(*companion.CompanionResponse)(nil), // 56: vrooli.vrooli_bridge.v1.companion.CompanionResponse
 }
 var file_vrooli_bridge_v1_channel_channel_proto_depIdxs = []int32{
-	34, // 0: vrooli.vrooli_bridge.v1.channel.HandshakeAck.compatibility:type_name -> vrooli.vrooli_bridge.v1.shared.CompatibilityStatus
-	22, // 1: vrooli.vrooli_bridge.v1.channel.JobPush.outputs:type_name -> vrooli.vrooli_bridge.v1.channel.ArtifactOutput
-	15, // 2: vrooli.vrooli_bridge.v1.channel.JobPush.credential_injections:type_name -> vrooli.vrooli_bridge.v1.channel.CredentialInjection
-	7,  // 3: vrooli.vrooli_bridge.v1.channel.ClosureReason.from:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureComponentID
-	7,  // 4: vrooli.vrooli_bridge.v1.channel.ClosureReason.to:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureComponentID
-	7,  // 5: vrooli.vrooli_bridge.v1.channel.ClosureMember.component:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureComponentID
-	7,  // 6: vrooli.vrooli_bridge.v1.channel.ClosureMember.root:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureComponentID
-	8,  // 7: vrooli.vrooli_bridge.v1.channel.ClosureMember.path:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureReason
-	8,  // 8: vrooli.vrooli_bridge.v1.channel.ClosureMember.reasons:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureReason
-	9,  // 9: vrooli.vrooli_bridge.v1.channel.DependencyClosure.members:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureMember
-	10, // 10: vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest.closure:type_name -> vrooli.vrooli_bridge.v1.channel.DependencyClosure
-	11, // 11: vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest.files:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureFile
-	0,  // 12: vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand.action:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentAction
-	12, // 13: vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand.request:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest
-	1,  // 14: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt.state:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceiptState
-	11, // 15: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt.actual_files:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureFile
-	2,  // 16: vrooli.vrooli_bridge.v1.channel.CleanupCommand.operation:type_name -> vrooli.vrooli_bridge.v1.channel.PrivilegedOperation
-	35, // 17: vrooli.vrooli_bridge.v1.channel.ControlPing.sent_at:type_name -> google.protobuf.Timestamp
-	36, // 18: vrooli.vrooli_bridge.v1.channel.InteractiveSignal.routes:type_name -> vrooli.vrooli_bridge.v1.interactive.RouteCandidate
-	37, // 19: vrooli.vrooli_bridge.v1.channel.InteractiveRevoke.surface:type_name -> common.v1.SurfaceRef
-	4,  // 20: vrooli.vrooli_bridge.v1.channel.ServerFrame.ack:type_name -> vrooli.vrooli_bridge.v1.channel.HandshakeAck
-	5,  // 21: vrooli.vrooli_bridge.v1.channel.ServerFrame.job:type_name -> vrooli.vrooli_bridge.v1.channel.JobPush
-	23, // 22: vrooli.vrooli_bridge.v1.channel.ServerFrame.provision:type_name -> vrooli.vrooli_bridge.v1.channel.ProvisionCommand
-	24, // 23: vrooli.vrooli_bridge.v1.channel.ServerFrame.ping:type_name -> vrooli.vrooli_bridge.v1.channel.ControlPing
-	25, // 24: vrooli.vrooli_bridge.v1.channel.ServerFrame.abort:type_name -> vrooli.vrooli_bridge.v1.channel.AbortJob
-	38, // 25: vrooli.vrooli_bridge.v1.channel.ServerFrame.session:type_name -> vrooli.vrooli_bridge.v1.shared.SessionFrame
-	26, // 26: vrooli.vrooli_bridge.v1.channel.ServerFrame.relay:type_name -> vrooli.vrooli_bridge.v1.channel.RelayRequest
-	27, // 27: vrooli.vrooli_bridge.v1.channel.ServerFrame.relay_cancel:type_name -> vrooli.vrooli_bridge.v1.channel.RelayCancel
-	16, // 28: vrooli.vrooli_bridge.v1.channel.ServerFrame.cleanup:type_name -> vrooli.vrooli_bridge.v1.channel.CleanupCommand
-	17, // 29: vrooli.vrooli_bridge.v1.channel.ServerFrame.credential_push:type_name -> vrooli.vrooli_bridge.v1.channel.CredentialPush
-	18, // 30: vrooli.vrooli_bridge.v1.channel.ServerFrame.credential_purge:type_name -> vrooli.vrooli_bridge.v1.channel.CredentialPurge
-	19, // 31: vrooli.vrooli_bridge.v1.channel.ServerFrame.credential_grant:type_name -> vrooli.vrooli_bridge.v1.channel.CredentialGrant
-	21, // 32: vrooli.vrooli_bridge.v1.channel.ServerFrame.scenario_request:type_name -> vrooli.vrooli_bridge.v1.channel.ScenarioRequest
-	6,  // 33: vrooli.vrooli_bridge.v1.channel.ServerFrame.artifact_delivery:type_name -> vrooli.vrooli_bridge.v1.channel.ArtifactDelivery
-	28, // 34: vrooli.vrooli_bridge.v1.channel.ServerFrame.interactive_signal:type_name -> vrooli.vrooli_bridge.v1.channel.InteractiveSignal
-	39, // 35: vrooli.vrooli_bridge.v1.channel.ServerFrame.companion_command:type_name -> vrooli.vrooli_bridge.v1.companion.CompanionCommand
-	30, // 36: vrooli.vrooli_bridge.v1.channel.ServerFrame.interactive_revoke:type_name -> vrooli.vrooli_bridge.v1.channel.InteractiveRevoke
-	13, // 37: vrooli.vrooli_bridge.v1.channel.ServerFrame.closure_shipment:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand
-	3,  // 38: vrooli.vrooli_bridge.v1.channel.NodeFrame.handshake:type_name -> vrooli.vrooli_bridge.v1.channel.Handshake
-	40, // 39: vrooli.vrooli_bridge.v1.channel.NodeFrame.heartbeat:type_name -> vrooli.vrooli_bridge.v1.shared.Heartbeat
-	41, // 40: vrooli.vrooli_bridge.v1.channel.NodeFrame.run_event:type_name -> vrooli.vrooli_bridge.v1.shared.RunEvent
-	42, // 41: vrooli.vrooli_bridge.v1.channel.NodeFrame.delivery_ack:type_name -> vrooli.vrooli_bridge.v1.shared.DeliveryAck
-	38, // 42: vrooli.vrooli_bridge.v1.channel.NodeFrame.session:type_name -> vrooli.vrooli_bridge.v1.shared.SessionFrame
-	43, // 43: vrooli.vrooli_bridge.v1.channel.NodeFrame.relay_response:type_name -> vrooli.vrooli_bridge.v1.shared.RelayResponse
-	20, // 44: vrooli.vrooli_bridge.v1.channel.NodeFrame.credential_receipt:type_name -> vrooli.vrooli_bridge.v1.channel.CredentialReceipt
-	44, // 45: vrooli.vrooli_bridge.v1.channel.NodeFrame.scenario_response:type_name -> vrooli.vrooli_bridge.v1.shared.ScenarioResponse
-	45, // 46: vrooli.vrooli_bridge.v1.channel.NodeFrame.artifact_receipt:type_name -> vrooli.vrooli_bridge.v1.shared.ArtifactReceipt
-	29, // 47: vrooli.vrooli_bridge.v1.channel.NodeFrame.interactive_signal_response:type_name -> vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponse
-	46, // 48: vrooli.vrooli_bridge.v1.channel.NodeFrame.companion_response:type_name -> vrooli.vrooli_bridge.v1.companion.CompanionResponse
-	14, // 49: vrooli.vrooli_bridge.v1.channel.NodeFrame.closure_shipment_receipt:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
-	50, // [50:50] is the sub-list for method output_type
-	50, // [50:50] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	44, // 0: vrooli.vrooli_bridge.v1.channel.HandshakeAck.compatibility:type_name -> vrooli.vrooli_bridge.v1.shared.CompatibilityStatus
+	32, // 1: vrooli.vrooli_bridge.v1.channel.JobPush.outputs:type_name -> vrooli.vrooli_bridge.v1.channel.ArtifactOutput
+	21, // 2: vrooli.vrooli_bridge.v1.channel.JobPush.credential_injections:type_name -> vrooli.vrooli_bridge.v1.channel.CredentialInjection
+	7,  // 3: vrooli.vrooli_bridge.v1.channel.ReviewedJob.job:type_name -> vrooli.vrooli_bridge.v1.channel.JobPush
+	10, // 4: vrooli.vrooli_bridge.v1.channel.ClosureReason.from:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureComponentID
+	10, // 5: vrooli.vrooli_bridge.v1.channel.ClosureReason.to:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureComponentID
+	10, // 6: vrooli.vrooli_bridge.v1.channel.ClosureMember.component:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureComponentID
+	10, // 7: vrooli.vrooli_bridge.v1.channel.ClosureMember.root:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureComponentID
+	11, // 8: vrooli.vrooli_bridge.v1.channel.ClosureMember.path:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureReason
+	11, // 9: vrooli.vrooli_bridge.v1.channel.ClosureMember.reasons:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureReason
+	12, // 10: vrooli.vrooli_bridge.v1.channel.DependencyClosure.members:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureMember
+	13, // 11: vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest.closure:type_name -> vrooli.vrooli_bridge.v1.channel.DependencyClosure
+	14, // 12: vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest.files:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureFile
+	0,  // 13: vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand.action:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentAction
+	15, // 14: vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand.request:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest
+	1,  // 15: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt.state:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceiptState
+	14, // 16: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt.actual_files:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureFile
+	2,  // 17: vrooli.vrooli_bridge.v1.channel.FolderCommand.action:type_name -> vrooli.vrooli_bridge.v1.channel.FolderAction
+	18, // 18: vrooli.vrooli_bridge.v1.channel.FolderCommand.description:type_name -> vrooli.vrooli_bridge.v1.channel.FolderDescription
+	45, // 19: vrooli.vrooli_bridge.v1.channel.FolderCommand.leave_at:type_name -> google.protobuf.Timestamp
+	19, // 20: vrooli.vrooli_bridge.v1.channel.FolderCommand.peer:type_name -> vrooli.vrooli_bridge.v1.channel.FolderPeer
+	3,  // 21: vrooli.vrooli_bridge.v1.channel.CleanupCommand.operation:type_name -> vrooli.vrooli_bridge.v1.channel.PrivilegedOperation
+	28, // 22: vrooli.vrooli_bridge.v1.channel.ScenarioRequest.caller:type_name -> vrooli.vrooli_bridge.v1.channel.SignedCaller
+	45, // 23: vrooli.vrooli_bridge.v1.channel.Caller.issued_at:type_name -> google.protobuf.Timestamp
+	45, // 24: vrooli.vrooli_bridge.v1.channel.Caller.expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 25: vrooli.vrooli_bridge.v1.channel.Caller.kind:type_name -> vrooli.vrooli_bridge.v1.channel.CallerKind
+	45, // 26: vrooli.vrooli_bridge.v1.channel.AccessAsk.asked_at:type_name -> google.protobuf.Timestamp
+	45, // 27: vrooli.vrooli_bridge.v1.channel.AccessAsk.expires_at:type_name -> google.protobuf.Timestamp
+	45, // 28: vrooli.vrooli_bridge.v1.channel.AccessAnswer.answered_at:type_name -> google.protobuf.Timestamp
+	45, // 29: vrooli.vrooli_bridge.v1.channel.ControlPing.sent_at:type_name -> google.protobuf.Timestamp
+	46, // 30: vrooli.vrooli_bridge.v1.channel.InteractiveSignal.routes:type_name -> vrooli.vrooli_bridge.v1.interactive.RouteCandidate
+	47, // 31: vrooli.vrooli_bridge.v1.channel.InteractiveRevoke.surface:type_name -> common.v1.SurfaceRef
+	6,  // 32: vrooli.vrooli_bridge.v1.channel.ServerFrame.ack:type_name -> vrooli.vrooli_bridge.v1.channel.HandshakeAck
+	7,  // 33: vrooli.vrooli_bridge.v1.channel.ServerFrame.job:type_name -> vrooli.vrooli_bridge.v1.channel.JobPush
+	33, // 34: vrooli.vrooli_bridge.v1.channel.ServerFrame.provision:type_name -> vrooli.vrooli_bridge.v1.channel.ProvisionCommand
+	34, // 35: vrooli.vrooli_bridge.v1.channel.ServerFrame.ping:type_name -> vrooli.vrooli_bridge.v1.channel.ControlPing
+	35, // 36: vrooli.vrooli_bridge.v1.channel.ServerFrame.abort:type_name -> vrooli.vrooli_bridge.v1.channel.AbortJob
+	48, // 37: vrooli.vrooli_bridge.v1.channel.ServerFrame.session:type_name -> vrooli.vrooli_bridge.v1.shared.SessionFrame
+	36, // 38: vrooli.vrooli_bridge.v1.channel.ServerFrame.relay:type_name -> vrooli.vrooli_bridge.v1.channel.RelayRequest
+	37, // 39: vrooli.vrooli_bridge.v1.channel.ServerFrame.relay_cancel:type_name -> vrooli.vrooli_bridge.v1.channel.RelayCancel
+	22, // 40: vrooli.vrooli_bridge.v1.channel.ServerFrame.cleanup:type_name -> vrooli.vrooli_bridge.v1.channel.CleanupCommand
+	23, // 41: vrooli.vrooli_bridge.v1.channel.ServerFrame.credential_push:type_name -> vrooli.vrooli_bridge.v1.channel.CredentialPush
+	24, // 42: vrooli.vrooli_bridge.v1.channel.ServerFrame.credential_purge:type_name -> vrooli.vrooli_bridge.v1.channel.CredentialPurge
+	25, // 43: vrooli.vrooli_bridge.v1.channel.ServerFrame.credential_grant:type_name -> vrooli.vrooli_bridge.v1.channel.CredentialGrant
+	27, // 44: vrooli.vrooli_bridge.v1.channel.ServerFrame.scenario_request:type_name -> vrooli.vrooli_bridge.v1.channel.ScenarioRequest
+	9,  // 45: vrooli.vrooli_bridge.v1.channel.ServerFrame.artifact_delivery:type_name -> vrooli.vrooli_bridge.v1.channel.ArtifactDelivery
+	38, // 46: vrooli.vrooli_bridge.v1.channel.ServerFrame.interactive_signal:type_name -> vrooli.vrooli_bridge.v1.channel.InteractiveSignal
+	49, // 47: vrooli.vrooli_bridge.v1.channel.ServerFrame.companion_command:type_name -> vrooli.vrooli_bridge.v1.companion.CompanionCommand
+	40, // 48: vrooli.vrooli_bridge.v1.channel.ServerFrame.interactive_revoke:type_name -> vrooli.vrooli_bridge.v1.channel.InteractiveRevoke
+	16, // 49: vrooli.vrooli_bridge.v1.channel.ServerFrame.closure_shipment:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand
+	20, // 50: vrooli.vrooli_bridge.v1.channel.ServerFrame.folder:type_name -> vrooli.vrooli_bridge.v1.channel.FolderCommand
+	49, // 51: vrooli.vrooli_bridge.v1.channel.ServerFrame.service_command:type_name -> vrooli.vrooli_bridge.v1.companion.CompanionCommand
+	30, // 52: vrooli.vrooli_bridge.v1.channel.ServerFrame.access_ask:type_name -> vrooli.vrooli_bridge.v1.channel.AccessAsk
+	8,  // 53: vrooli.vrooli_bridge.v1.channel.ServerFrame.reviewed_job:type_name -> vrooli.vrooli_bridge.v1.channel.ReviewedJob
+	5,  // 54: vrooli.vrooli_bridge.v1.channel.NodeFrame.handshake:type_name -> vrooli.vrooli_bridge.v1.channel.Handshake
+	50, // 55: vrooli.vrooli_bridge.v1.channel.NodeFrame.heartbeat:type_name -> vrooli.vrooli_bridge.v1.shared.Heartbeat
+	51, // 56: vrooli.vrooli_bridge.v1.channel.NodeFrame.run_event:type_name -> vrooli.vrooli_bridge.v1.shared.RunEvent
+	52, // 57: vrooli.vrooli_bridge.v1.channel.NodeFrame.delivery_ack:type_name -> vrooli.vrooli_bridge.v1.shared.DeliveryAck
+	48, // 58: vrooli.vrooli_bridge.v1.channel.NodeFrame.session:type_name -> vrooli.vrooli_bridge.v1.shared.SessionFrame
+	53, // 59: vrooli.vrooli_bridge.v1.channel.NodeFrame.relay_response:type_name -> vrooli.vrooli_bridge.v1.shared.RelayResponse
+	26, // 60: vrooli.vrooli_bridge.v1.channel.NodeFrame.credential_receipt:type_name -> vrooli.vrooli_bridge.v1.channel.CredentialReceipt
+	54, // 61: vrooli.vrooli_bridge.v1.channel.NodeFrame.scenario_response:type_name -> vrooli.vrooli_bridge.v1.shared.ScenarioResponse
+	55, // 62: vrooli.vrooli_bridge.v1.channel.NodeFrame.artifact_receipt:type_name -> vrooli.vrooli_bridge.v1.shared.ArtifactReceipt
+	39, // 63: vrooli.vrooli_bridge.v1.channel.NodeFrame.interactive_signal_response:type_name -> vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponse
+	56, // 64: vrooli.vrooli_bridge.v1.channel.NodeFrame.companion_response:type_name -> vrooli.vrooli_bridge.v1.companion.CompanionResponse
+	17, // 65: vrooli.vrooli_bridge.v1.channel.NodeFrame.closure_shipment_receipt:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
+	31, // 66: vrooli.vrooli_bridge.v1.channel.NodeFrame.access_answer:type_name -> vrooli.vrooli_bridge.v1.channel.AccessAnswer
+	67, // [67:67] is the sub-list for method output_type
+	67, // [67:67] is the sub-list for method input_type
+	67, // [67:67] is the sub-list for extension type_name
+	67, // [67:67] is the sub-list for extension extendee
+	0,  // [0:67] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_bridge_v1_channel_channel_proto_init() }
@@ -4206,7 +5281,7 @@ func file_vrooli_bridge_v1_channel_channel_proto_init() {
 	if File_vrooli_bridge_v1_channel_channel_proto != nil {
 		return
 	}
-	file_vrooli_bridge_v1_channel_channel_proto_msgTypes[28].OneofWrappers = []any{
+	file_vrooli_bridge_v1_channel_channel_proto_msgTypes[36].OneofWrappers = []any{
 		(*ServerFrame_Ack)(nil),
 		(*ServerFrame_Job)(nil),
 		(*ServerFrame_Provision)(nil),
@@ -4225,8 +5300,12 @@ func file_vrooli_bridge_v1_channel_channel_proto_init() {
 		(*ServerFrame_CompanionCommand)(nil),
 		(*ServerFrame_InteractiveRevoke)(nil),
 		(*ServerFrame_ClosureShipment)(nil),
+		(*ServerFrame_Folder)(nil),
+		(*ServerFrame_ServiceCommand)(nil),
+		(*ServerFrame_AccessAsk)(nil),
+		(*ServerFrame_ReviewedJob)(nil),
 	}
-	file_vrooli_bridge_v1_channel_channel_proto_msgTypes[30].OneofWrappers = []any{
+	file_vrooli_bridge_v1_channel_channel_proto_msgTypes[38].OneofWrappers = []any{
 		(*NodeFrame_Handshake)(nil),
 		(*NodeFrame_Heartbeat)(nil),
 		(*NodeFrame_RunEvent)(nil),
@@ -4239,14 +5318,15 @@ func file_vrooli_bridge_v1_channel_channel_proto_init() {
 		(*NodeFrame_InteractiveSignalResponse)(nil),
 		(*NodeFrame_CompanionResponse)(nil),
 		(*NodeFrame_ClosureShipmentReceipt)(nil),
+		(*NodeFrame_AccessAnswer)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_bridge_v1_channel_channel_proto_rawDesc), len(file_vrooli_bridge_v1_channel_channel_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   31,
+			NumEnums:      5,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

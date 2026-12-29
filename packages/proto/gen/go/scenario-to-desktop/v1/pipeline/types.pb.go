@@ -527,8 +527,11 @@ type DeployConfig struct {
 	// Exact preapproval qualification identity supplied by the release owner.
 	// Its target list scopes this binding to the finalized platform artifacts.
 	CandidateQualification *CandidateQualificationBinding `protobuf:"bytes,16,opt,name=candidate_qualification,json=candidateQualification,proto3" json:"candidate_qualification,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// The approved object already held by the candidate owner. Staging must
+	// reopen these exact signed bytes, even if other build jobs have run since.
+	RetainedArtifact *CandidateArtifactRef `protobuf:"bytes,17,opt,name=retained_artifact,json=retainedArtifact,proto3" json:"retained_artifact,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DeployConfig) Reset() {
@@ -673,6 +676,13 @@ func (x *DeployConfig) GetCandidateQualification() *CandidateQualificationBindin
 	return nil
 }
 
+func (x *DeployConfig) GetRetainedArtifact() *CandidateArtifactRef {
+	if x != nil {
+		return x.RetainedArtifact
+	}
+	return nil
+}
+
 type CandidateQualificationBinding struct {
 	state                  protoimpl.MessageState `protogen:"open.v1"`
 	Scenario               string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
@@ -806,6 +816,8 @@ type CandidateIntent struct {
 	PolicyDigest           string                          `protobuf:"bytes,11,opt,name=policy_digest,json=policyDigest,proto3" json:"policy_digest,omitempty"`
 	CapabilityDeclaration  *CandidateCapabilityDeclaration `protobuf:"bytes,12,opt,name=capability_declaration,json=capabilityDeclaration,proto3" json:"capability_declaration,omitempty"`
 	ExpectedLinuxSignerRef string                          `protobuf:"bytes,13,opt,name=expected_linux_signer_ref,json=expectedLinuxSignerRef,proto3" json:"expected_linux_signer_ref,omitempty"`
+	ExpectedSignerRef      string                          `protobuf:"bytes,14,opt,name=expected_signer_ref,json=expectedSignerRef,proto3" json:"expected_signer_ref,omitempty"`
+	InstallationScopes     []string                        `protobuf:"bytes,15,rep,name=installation_scopes,json=installationScopes,proto3" json:"installation_scopes,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -929,6 +941,20 @@ func (x *CandidateIntent) GetExpectedLinuxSignerRef() string {
 		return x.ExpectedLinuxSignerRef
 	}
 	return ""
+}
+
+func (x *CandidateIntent) GetExpectedSignerRef() string {
+	if x != nil {
+		return x.ExpectedSignerRef
+	}
+	return ""
+}
+
+func (x *CandidateIntent) GetInstallationScopes() []string {
+	if x != nil {
+		return x.InstallationScopes
+	}
+	return nil
 }
 
 type CandidateBuildIdentity struct {
@@ -1147,8 +1173,13 @@ type MaterializeCandidateArtifactRequest struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	CandidateIntentId string                 `protobuf:"bytes,1,opt,name=candidate_intent_id,json=candidateIntentId,proto3" json:"candidate_intent_id,omitempty"`
 	Intent            *CandidateIntent       `protobuf:"bytes,2,opt,name=intent,proto3" json:"intent,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Once Deployment Manager has finalized the candidate, repeat the intent
+	// with this exact object and qualification. This phase only binds retained
+	// bytes. Missing objects cannot trigger another build or signature.
+	RetainedObjectId string                         `protobuf:"bytes,3,opt,name=retained_object_id,json=retainedObjectId,proto3" json:"retained_object_id,omitempty"`
+	Qualification    *CandidateQualificationBinding `protobuf:"bytes,4,opt,name=qualification,proto3" json:"qualification,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *MaterializeCandidateArtifactRequest) Reset() {
@@ -1191,6 +1222,20 @@ func (x *MaterializeCandidateArtifactRequest) GetCandidateIntentId() string {
 func (x *MaterializeCandidateArtifactRequest) GetIntent() *CandidateIntent {
 	if x != nil {
 		return x.Intent
+	}
+	return nil
+}
+
+func (x *MaterializeCandidateArtifactRequest) GetRetainedObjectId() string {
+	if x != nil {
+		return x.RetainedObjectId
+	}
+	return ""
+}
+
+func (x *MaterializeCandidateArtifactRequest) GetQualification() *CandidateQualificationBinding {
+	if x != nil {
+		return x.Qualification
 	}
 	return nil
 }
@@ -1370,8 +1415,10 @@ type MaterializeCandidateArtifactResponse struct {
 	Source              *CandidateSourceProvenance `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
 	Artifacts           []*CandidateArtifactRef    `protobuf:"bytes,4,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
 	SourceBuildIdentity *CandidateBuildIdentity    `protobuf:"bytes,5,opt,name=source_build_identity,json=sourceBuildIdentity,proto3" json:"source_build_identity,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Present only after the qualification is durably bound in custody.
+	Qualification *CandidateQualificationBinding `protobuf:"bytes,6,opt,name=qualification,proto3" json:"qualification,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MaterializeCandidateArtifactResponse) Reset() {
@@ -1435,6 +1482,13 @@ func (x *MaterializeCandidateArtifactResponse) GetArtifacts() []*CandidateArtifa
 func (x *MaterializeCandidateArtifactResponse) GetSourceBuildIdentity() *CandidateBuildIdentity {
 	if x != nil {
 		return x.SourceBuildIdentity
+	}
+	return nil
+}
+
+func (x *MaterializeCandidateArtifactResponse) GetQualification() *CandidateQualificationBinding {
+	if x != nil {
+		return x.Qualification
 	}
 	return nil
 }
@@ -2849,11 +2903,16 @@ func (x *BundleLargeFile) GetSizeHuman() string {
 }
 
 type DeployStageDetails struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Artifacts     []*DeployArtifactResult `protobuf:"bytes,1,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
-	UpdateUrl     *string                 `protobuf:"bytes,2,opt,name=update_url,json=updateUrl,proto3,oneof" json:"update_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state     protoimpl.MessageState  `protogen:"open.v1"`
+	Artifacts []*DeployArtifactResult `protobuf:"bytes,1,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
+	UpdateUrl *string                 `protobuf:"bytes,2,opt,name=update_url,json=updateUrl,proto3,oneof" json:"update_url,omitempty"`
+	// Source and version come from the signed object read for this release.
+	SourceCommit       string `protobuf:"bytes,3,opt,name=source_commit,json=sourceCommit,proto3" json:"source_commit,omitempty"`
+	ReleaseVersion     string `protobuf:"bytes,4,opt,name=release_version,json=releaseVersion,proto3" json:"release_version,omitempty"`
+	ReleaseId          string `protobuf:"bytes,5,opt,name=release_id,json=releaseId,proto3" json:"release_id,omitempty"`
+	ReadinessReviewKey string `protobuf:"bytes,6,opt,name=readiness_review_key,json=readinessReviewKey,proto3" json:"readiness_review_key,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *DeployStageDetails) Reset() {
@@ -2900,6 +2959,34 @@ func (x *DeployStageDetails) GetUpdateUrl() string {
 	return ""
 }
 
+func (x *DeployStageDetails) GetSourceCommit() string {
+	if x != nil {
+		return x.SourceCommit
+	}
+	return ""
+}
+
+func (x *DeployStageDetails) GetReleaseVersion() string {
+	if x != nil {
+		return x.ReleaseVersion
+	}
+	return ""
+}
+
+func (x *DeployStageDetails) GetReleaseId() string {
+	if x != nil {
+		return x.ReleaseId
+	}
+	return ""
+}
+
+func (x *DeployStageDetails) GetReadinessReviewKey() string {
+	if x != nil {
+		return x.ReadinessReviewKey
+	}
+	return ""
+}
+
 type DeployArtifactResult struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	ArtifactId        int64                  `protobuf:"varint,1,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
@@ -2908,8 +2995,10 @@ type DeployArtifactResult struct {
 	DestinationObject string                 `protobuf:"bytes,4,opt,name=destination_object,json=destinationObject,proto3" json:"destination_object,omitempty"`
 	TargetId          string                 `protobuf:"bytes,5,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
 	CustodyObjectId   string                 `protobuf:"bytes,6,opt,name=custody_object_id,json=custodyObjectId,proto3" json:"custody_object_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// SHA-256 of the uploaded bytes as lowercase hexadecimal.
+	Sha256        string `protobuf:"bytes,7,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeployArtifactResult) Reset() {
@@ -2980,6 +3069,13 @@ func (x *DeployArtifactResult) GetTargetId() string {
 func (x *DeployArtifactResult) GetCustodyObjectId() string {
 	if x != nil {
 		return x.CustodyObjectId
+	}
+	return ""
+}
+
+func (x *DeployArtifactResult) GetSha256() string {
+	if x != nil {
+		return x.Sha256
 	}
 	return ""
 }
@@ -4750,7 +4846,7 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\x18shared_runtime_readiness\x18\x01 \x01(\bR\x16sharedRuntimeReadiness\x125\n" +
 	"\x17secure_custom_scheme_ui\x18\x02 \x01(\bR\x14secureCustomSchemeUi\x123\n" +
 	"\x16v8_snapshot_code_cache\x18\x03 \x01(\bR\x13v8SnapshotCodeCache\x12%\n" +
-	"\x0eelectron_fuses\x18\x04 \x01(\bR\relectronFuses\"\xc8\a\n" +
+	"\x0eelectron_fuses\x18\x04 \x01(\bR\relectronFuses\"\xb3\b\n" +
 	"\fDeployConfig\x12\x1f\n" +
 	"\vtarget_name\x18\x01 \x01(\tR\n" +
 	"targetName\x12#\n" +
@@ -4771,7 +4867,8 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\x13authorization_epoch\x18\r \x01(\x04R\x12authorizationEpoch\x120\n" +
 	"\x14readiness_review_key\x18\x0e \x01(\tR\x12readinessReviewKey\x12}\n" +
 	"\x13appimage_signatures\x18\x0f \x03(\v2L.vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntryR\x12appimageSignatures\x12~\n" +
-	"\x17candidate_qualification\x18\x10 \x01(\v2E.vrooli.scenario_to_desktop.v1.pipeline.CandidateQualificationBindingR\x16candidateQualification\x1a\x88\x01\n" +
+	"\x17candidate_qualification\x18\x10 \x01(\v2E.vrooli.scenario_to_desktop.v1.pipeline.CandidateQualificationBindingR\x16candidateQualification\x12i\n" +
+	"\x11retained_artifact\x18\x11 \x01(\v2<.vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRefR\x10retainedArtifact\x1a\x88\x01\n" +
 	"\x17AppimageSignaturesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12W\n" +
 	"\x05value\x18\x02 \x01(\v2A.vrooli.scenario_to_desktop.v1.pipeline.AppImageSignatureIdentityR\x05value:\x028\x01\"\xa6\x03\n" +
@@ -4787,7 +4884,7 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\fcandidate_id\x18\b \x01(\tR\vcandidateId\x126\n" +
 	"\x17destination_revision_id\x18\t \x01(\tR\x15destinationRevisionId\x12/\n" +
 	"\x13authorization_epoch\x18\n" +
-	" \x01(\x04R\x12authorizationEpoch\"\xba\x05\n" +
+	" \x01(\x04R\x12authorizationEpoch\"\x9b\x06\n" +
 	"\x0fCandidateIntent\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1d\n" +
 	"\n" +
@@ -4803,7 +4900,9 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	" \x01(\tR\x0fprofileRevision\x12#\n" +
 	"\rpolicy_digest\x18\v \x01(\tR\fpolicyDigest\x12}\n" +
 	"\x16capability_declaration\x18\f \x01(\v2F.vrooli.scenario_to_desktop.v1.pipeline.CandidateCapabilityDeclarationR\x15capabilityDeclaration\x129\n" +
-	"\x19expected_linux_signer_ref\x18\r \x01(\tR\x16expectedLinuxSignerRef\"\x82\x02\n" +
+	"\x19expected_linux_signer_ref\x18\r \x01(\tR\x16expectedLinuxSignerRef\x12.\n" +
+	"\x13expected_signer_ref\x18\x0e \x01(\tR\x11expectedSignerRef\x12/\n" +
+	"\x13installation_scopes\x18\x0f \x03(\tR\x12installationScopes\"\x82\x02\n" +
 	"\x16CandidateBuildIdentity\x124\n" +
 	"\x16dependency_lock_digest\x18\x01 \x01(\tR\x14dependencyLockDigest\x12r\n" +
 	"\fbuild_inputs\x18\x02 \x03(\v2O.vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity.BuildInputsEntryR\vbuildInputs\x1a>\n" +
@@ -4822,10 +4921,12 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\x10customer_contact\x18\x03 \x01(\tR\x0fcustomerContact\x12+\n" +
 	"\x11release_authority\x18\x04 \x01(\tR\x10releaseAuthority\x12-\n" +
 	"\x12rollback_authority\x18\x05 \x01(\tR\x11rollbackAuthority\x126\n" +
-	"\x17degraded_mode_authority\x18\x06 \x01(\tR\x15degradedModeAuthority\"\xa6\x01\n" +
+	"\x17degraded_mode_authority\x18\x06 \x01(\tR\x15degradedModeAuthority\"\xc1\x02\n" +
 	"#MaterializeCandidateArtifactRequest\x12.\n" +
 	"\x13candidate_intent_id\x18\x01 \x01(\tR\x11candidateIntentId\x12O\n" +
-	"\x06intent\x18\x02 \x01(\v27.vrooli.scenario_to_desktop.v1.pipeline.CandidateIntentR\x06intent\"\xce\x02\n" +
+	"\x06intent\x18\x02 \x01(\v27.vrooli.scenario_to_desktop.v1.pipeline.CandidateIntentR\x06intent\x12,\n" +
+	"\x12retained_object_id\x18\x03 \x01(\tR\x10retainedObjectId\x12k\n" +
+	"\rqualification\x18\x04 \x01(\v2E.vrooli.scenario_to_desktop.v1.pipeline.CandidateQualificationBindingR\rqualification\"\xce\x02\n" +
 	"\x14CandidateArtifactRef\x12h\n" +
 	"\x0ftarget_identity\x18\x01 \x01(\v2?.vrooli.scenario_to_desktop.v1.pipeline.CandidateTargetIdentityR\x0etargetIdentity\x12\x1b\n" +
 	"\tobject_id\x18\x02 \x01(\tR\bobjectId\x12\x16\n" +
@@ -4841,13 +4942,14 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\rsource_commit\x18\x02 \x01(\tR\fsourceCommit\x12'\n" +
 	"\x0fsource_snapshot\x18\x03 \x01(\tR\x0esourceSnapshot\x12C\n" +
 	"\x1esource_content_manifest_sha256\x18\x04 \x01(\tR\x1bsourceContentManifestSha256\x12#\n" +
-	"\rbundle_sha256\x18\x05 \x01(\tR\fbundleSha256\"\xd2\x03\n" +
+	"\rbundle_sha256\x18\x05 \x01(\tR\fbundleSha256\"\xbf\x04\n" +
 	"$MaterializeCandidateArtifactResponse\x12.\n" +
 	"\x13candidate_intent_id\x18\x01 \x01(\tR\x11candidateIntentId\x12O\n" +
 	"\x06intent\x18\x02 \x01(\v27.vrooli.scenario_to_desktop.v1.pipeline.CandidateIntentR\x06intent\x12Y\n" +
 	"\x06source\x18\x03 \x01(\v2A.vrooli.scenario_to_desktop.v1.pipeline.CandidateSourceProvenanceR\x06source\x12Z\n" +
 	"\tartifacts\x18\x04 \x03(\v2<.vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRefR\tartifacts\x12r\n" +
-	"\x15source_build_identity\x18\x05 \x01(\v2>.vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentityR\x13sourceBuildIdentity\"R\n" +
+	"\x15source_build_identity\x18\x05 \x01(\v2>.vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentityR\x13sourceBuildIdentity\x12k\n" +
+	"\rqualification\x18\x06 \x01(\v2E.vrooli.scenario_to_desktop.v1.pipeline.CandidateQualificationBindingR\rqualification\"R\n" +
 	"\x19AppImageSignatureIdentity\x12\x16\n" +
 	"\x06digest\x18\x01 \x01(\tR\x06digest\x12\x1d\n" +
 	"\n" +
@@ -4996,12 +5098,17 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\n" +
 	"size_bytes\x18\x02 \x01(\x03R\tsizeBytes\x12\x1d\n" +
 	"\n" +
-	"size_human\x18\x03 \x01(\tR\tsizeHuman\"\xa3\x01\n" +
+	"size_human\x18\x03 \x01(\tR\tsizeHuman\"\xc2\x02\n" +
 	"\x12DeployStageDetails\x12Z\n" +
 	"\tartifacts\x18\x01 \x03(\v2<.vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResultR\tartifacts\x12\"\n" +
 	"\n" +
-	"update_url\x18\x02 \x01(\tH\x00R\tupdateUrl\x88\x01\x01B\r\n" +
-	"\v_update_url\"\x93\x02\n" +
+	"update_url\x18\x02 \x01(\tH\x00R\tupdateUrl\x88\x01\x01\x12#\n" +
+	"\rsource_commit\x18\x03 \x01(\tR\fsourceCommit\x12'\n" +
+	"\x0frelease_version\x18\x04 \x01(\tR\x0ereleaseVersion\x12\x1d\n" +
+	"\n" +
+	"release_id\x18\x05 \x01(\tR\treleaseId\x120\n" +
+	"\x14readiness_review_key\x18\x06 \x01(\tR\x12readinessReviewKeyB\r\n" +
+	"\v_update_url\"\xab\x02\n" +
 	"\x14DeployArtifactResult\x12\x1f\n" +
 	"\vartifact_id\x18\x01 \x01(\x03R\n" +
 	"artifactId\x12J\n" +
@@ -5009,7 +5116,8 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\x06sha512\x18\x03 \x01(\tR\x06sha512\x12-\n" +
 	"\x12destination_object\x18\x04 \x01(\tR\x11destinationObject\x12\x1b\n" +
 	"\ttarget_id\x18\x05 \x01(\tR\btargetId\x12*\n" +
-	"\x11custody_object_id\x18\x06 \x01(\tR\x0fcustodyObjectId\"\x9f\v\n" +
+	"\x11custody_object_id\x18\x06 \x01(\tR\x0fcustodyObjectId\x12\x16\n" +
+	"\x06sha256\x18\a \x01(\tR\x06sha256\"\x9f\v\n" +
 	"\x0ePipelineStatus\x12\x1f\n" +
 	"\vpipeline_id\x18\x01 \x01(\tR\n" +
 	"pipelineId\x12#\n" +
@@ -5310,106 +5418,109 @@ var file_scenario_to_desktop_v1_pipeline_types_proto_depIdxs = []int32{
 	2,  // 12: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.deploy:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployConfig
 	57, // 13: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.appimage_signatures:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntry
 	3,  // 14: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.candidate_qualification:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateQualificationBinding
-	6,  // 15: vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent.targets:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateTargetIdentity
-	7,  // 16: vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent.capability_declaration:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateCapabilityDeclaration
-	58, // 17: vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity.build_inputs:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity.BuildInputsEntry
-	4,  // 18: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactRequest.intent:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent
-	6,  // 19: vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef.target_identity:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateTargetIdentity
-	71, // 20: vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef.created_at:type_name -> google.protobuf.Timestamp
-	4,  // 21: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.intent:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent
-	10, // 22: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.source:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateSourceProvenance
-	9,  // 23: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef
-	5,  // 24: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.source_build_identity:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity
-	68, // 25: vrooli.scenario_to_desktop.v1.pipeline.StageResult.stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	72, // 26: vrooli.scenario_to_desktop.v1.pipeline.StageResult.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
-	71, // 27: vrooli.scenario_to_desktop.v1.pipeline.StageResult.started_at:type_name -> google.protobuf.Timestamp
-	71, // 28: vrooli.scenario_to_desktop.v1.pipeline.StageResult.completed_at:type_name -> google.protobuf.Timestamp
-	14, // 29: vrooli.scenario_to_desktop.v1.pipeline.StageResult.details:type_name -> vrooli.scenario_to_desktop.v1.pipeline.StageDetails
-	15, // 30: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.resolve_deployment:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan
-	25, // 31: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.bundle:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails
-	73, // 32: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.preflight:type_name -> vrooli.scenario_to_desktop.v1.shared.PreflightResponse
-	54, // 33: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.generate:type_name -> vrooli.scenario_to_desktop.v1.pipeline.GenerateResponse
-	74, // 34: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.build:type_name -> vrooli.scenario_to_desktop.v1.shared.BuildStatusResponse
-	75, // 35: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.smoke_test:type_name -> vrooli.scenario_to_desktop.v1.shared.SmokeTestStatusResponse
-	28, // 36: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.deploy:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployStageDetails
-	17, // 37: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan.resources:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem
-	16, // 38: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan.host_requirements:type_name -> vrooli.scenario_to_desktop.v1.pipeline.HostRequirementPlanItem
-	18, // 39: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.selected_fallback:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentFallback
-	19, // 40: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentArtifact
-	20, // 41: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.service:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService
-	21, // 42: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.provider_policy:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy
-	59, // 43: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.environment:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.EnvironmentEntry
-	23, // 44: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.ports:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServicePort
-	24, // 45: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.health_checks:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentHealthCheck
-	19, // 46: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentArtifact
-	22, // 47: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServiceConfig
-	60, // 48: vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy.target_defaults:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy.TargetDefaultsEntry
-	61, // 49: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.runtime_binaries:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.RuntimeBinariesEntry
-	26, // 50: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.size_warning:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleSizeWarning
-	27, // 51: vrooli.scenario_to_desktop.v1.pipeline.BundleSizeWarning.large_files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleLargeFile
-	29, // 52: vrooli.scenario_to_desktop.v1.pipeline.DeployStageDetails.artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResult
-	64, // 53: vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResult.platform:type_name -> vrooli.scenario_to_desktop.v1.shared.Platform
-	72, // 54: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
-	68, // 55: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.current_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	62, // 56: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stages:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.StagesEntry
-	68, // 57: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stage_order:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	0,  // 58: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	71, // 59: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.started_at:type_name -> google.protobuf.Timestamp
-	71, // 60: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.completed_at:type_name -> google.protobuf.Timestamp
-	63, // 61: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.final_artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.FinalArtifactsEntry
-	68, // 62: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stopped_after_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	0,  // 63: vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	0,  // 64: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	71, // 65: vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest.since:type_name -> google.protobuf.Timestamp
-	68, // 66: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeResponse.resume_from_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	72, // 67: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
-	68, // 68: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.current_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	71, // 69: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.created_at:type_name -> google.protobuf.Timestamp
-	71, // 70: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.updated_at:type_name -> google.protobuf.Timestamp
-	71, // 71: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.completed_at:type_name -> google.protobuf.Timestamp
-	40, // 72: vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse.pipelines:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem
-	30, // 73: vrooli.scenario_to_desktop.v1.pipeline.ActivePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	0,  // 74: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	30, // 75: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	30, // 76: vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse.pipelines:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	0,  // 77: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest.config_overrides:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	30, // 78: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	76, // 79: vrooli.scenario_to_desktop.v1.pipeline.GenerateResponse.detected_metadata:type_name -> vrooli.scenario_to_desktop.v1.shared.ScenarioMetadata
-	12, // 80: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntry.value:type_name -> vrooli.scenario_to_desktop.v1.pipeline.AppImageSignatureIdentity
-	13, // 81: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.StagesEntry.value:type_name -> vrooli.scenario_to_desktop.v1.pipeline.StageResult
-	31, // 82: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Run:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest
-	33, // 83: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Get:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest
-	34, // 84: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Wait:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineWaitRequest
-	33, // 85: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetReleaseGate:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest
-	35, // 86: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Resume:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeRequest
-	36, // 87: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Cancel:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelRequest
-	37, // 88: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.List:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest
-	43, // 89: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.GetActivePipelineRequest
-	45, // 90: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CreateActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineRequest
-	42, // 91: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.ResetActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.ScenarioPipelineRequest
-	48, // 92: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetHistory:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryRequest
-	50, // 93: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.StartActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest
-	52, // 94: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CleanBundle:input_type -> vrooli.scenario_to_desktop.v1.pipeline.BundleCleanRequest
-	8,  // 95: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.MaterializeCandidateArtifact:input_type -> vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactRequest
-	32, // 96: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Run:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineRunResponse
-	30, // 97: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Get:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	30, // 98: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Wait:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	30, // 99: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetReleaseGate:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	39, // 100: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Resume:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeResponse
-	38, // 101: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Cancel:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelResponse
-	41, // 102: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.List:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse
-	44, // 103: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.ActivePipelineResponse
-	46, // 104: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CreateActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineResponse
-	47, // 105: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.ResetActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.ResetPipelineResponse
-	49, // 106: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetHistory:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse
-	51, // 107: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.StartActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse
-	53, // 108: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CleanBundle:output_type -> vrooli.scenario_to_desktop.v1.pipeline.BundleCleanResponse
-	11, // 109: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.MaterializeCandidateArtifact:output_type -> vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse
-	96, // [96:110] is the sub-list for method output_type
-	82, // [82:96] is the sub-list for method input_type
-	82, // [82:82] is the sub-list for extension type_name
-	82, // [82:82] is the sub-list for extension extendee
-	0,  // [0:82] is the sub-list for field type_name
+	9,  // 15: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.retained_artifact:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef
+	6,  // 16: vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent.targets:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateTargetIdentity
+	7,  // 17: vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent.capability_declaration:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateCapabilityDeclaration
+	58, // 18: vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity.build_inputs:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity.BuildInputsEntry
+	4,  // 19: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactRequest.intent:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent
+	3,  // 20: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactRequest.qualification:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateQualificationBinding
+	6,  // 21: vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef.target_identity:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateTargetIdentity
+	71, // 22: vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef.created_at:type_name -> google.protobuf.Timestamp
+	4,  // 23: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.intent:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent
+	10, // 24: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.source:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateSourceProvenance
+	9,  // 25: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef
+	5,  // 26: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.source_build_identity:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity
+	3,  // 27: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.qualification:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateQualificationBinding
+	68, // 28: vrooli.scenario_to_desktop.v1.pipeline.StageResult.stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	72, // 29: vrooli.scenario_to_desktop.v1.pipeline.StageResult.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
+	71, // 30: vrooli.scenario_to_desktop.v1.pipeline.StageResult.started_at:type_name -> google.protobuf.Timestamp
+	71, // 31: vrooli.scenario_to_desktop.v1.pipeline.StageResult.completed_at:type_name -> google.protobuf.Timestamp
+	14, // 32: vrooli.scenario_to_desktop.v1.pipeline.StageResult.details:type_name -> vrooli.scenario_to_desktop.v1.pipeline.StageDetails
+	15, // 33: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.resolve_deployment:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan
+	25, // 34: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.bundle:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails
+	73, // 35: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.preflight:type_name -> vrooli.scenario_to_desktop.v1.shared.PreflightResponse
+	54, // 36: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.generate:type_name -> vrooli.scenario_to_desktop.v1.pipeline.GenerateResponse
+	74, // 37: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.build:type_name -> vrooli.scenario_to_desktop.v1.shared.BuildStatusResponse
+	75, // 38: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.smoke_test:type_name -> vrooli.scenario_to_desktop.v1.shared.SmokeTestStatusResponse
+	28, // 39: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.deploy:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployStageDetails
+	17, // 40: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan.resources:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem
+	16, // 41: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan.host_requirements:type_name -> vrooli.scenario_to_desktop.v1.pipeline.HostRequirementPlanItem
+	18, // 42: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.selected_fallback:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentFallback
+	19, // 43: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentArtifact
+	20, // 44: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.service:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService
+	21, // 45: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.provider_policy:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy
+	59, // 46: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.environment:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.EnvironmentEntry
+	23, // 47: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.ports:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServicePort
+	24, // 48: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.health_checks:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentHealthCheck
+	19, // 49: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentArtifact
+	22, // 50: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServiceConfig
+	60, // 51: vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy.target_defaults:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy.TargetDefaultsEntry
+	61, // 52: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.runtime_binaries:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.RuntimeBinariesEntry
+	26, // 53: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.size_warning:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleSizeWarning
+	27, // 54: vrooli.scenario_to_desktop.v1.pipeline.BundleSizeWarning.large_files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleLargeFile
+	29, // 55: vrooli.scenario_to_desktop.v1.pipeline.DeployStageDetails.artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResult
+	64, // 56: vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResult.platform:type_name -> vrooli.scenario_to_desktop.v1.shared.Platform
+	72, // 57: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
+	68, // 58: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.current_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	62, // 59: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stages:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.StagesEntry
+	68, // 60: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stage_order:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	0,  // 61: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	71, // 62: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.started_at:type_name -> google.protobuf.Timestamp
+	71, // 63: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.completed_at:type_name -> google.protobuf.Timestamp
+	63, // 64: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.final_artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.FinalArtifactsEntry
+	68, // 65: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stopped_after_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	0,  // 66: vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	0,  // 67: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	71, // 68: vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest.since:type_name -> google.protobuf.Timestamp
+	68, // 69: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeResponse.resume_from_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	72, // 70: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
+	68, // 71: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.current_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	71, // 72: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.created_at:type_name -> google.protobuf.Timestamp
+	71, // 73: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.updated_at:type_name -> google.protobuf.Timestamp
+	71, // 74: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.completed_at:type_name -> google.protobuf.Timestamp
+	40, // 75: vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse.pipelines:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem
+	30, // 76: vrooli.scenario_to_desktop.v1.pipeline.ActivePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	0,  // 77: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	30, // 78: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	30, // 79: vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse.pipelines:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	0,  // 80: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest.config_overrides:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	30, // 81: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	76, // 82: vrooli.scenario_to_desktop.v1.pipeline.GenerateResponse.detected_metadata:type_name -> vrooli.scenario_to_desktop.v1.shared.ScenarioMetadata
+	12, // 83: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntry.value:type_name -> vrooli.scenario_to_desktop.v1.pipeline.AppImageSignatureIdentity
+	13, // 84: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.StagesEntry.value:type_name -> vrooli.scenario_to_desktop.v1.pipeline.StageResult
+	31, // 85: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Run:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest
+	33, // 86: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Get:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest
+	34, // 87: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Wait:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineWaitRequest
+	33, // 88: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetReleaseGate:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest
+	35, // 89: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Resume:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeRequest
+	36, // 90: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Cancel:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelRequest
+	37, // 91: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.List:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest
+	43, // 92: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.GetActivePipelineRequest
+	45, // 93: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CreateActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineRequest
+	42, // 94: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.ResetActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.ScenarioPipelineRequest
+	48, // 95: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetHistory:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryRequest
+	50, // 96: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.StartActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest
+	52, // 97: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CleanBundle:input_type -> vrooli.scenario_to_desktop.v1.pipeline.BundleCleanRequest
+	8,  // 98: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.MaterializeCandidateArtifact:input_type -> vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactRequest
+	32, // 99: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Run:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineRunResponse
+	30, // 100: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Get:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	30, // 101: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Wait:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	30, // 102: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetReleaseGate:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	39, // 103: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Resume:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeResponse
+	38, // 104: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Cancel:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelResponse
+	41, // 105: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.List:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse
+	44, // 106: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.ActivePipelineResponse
+	46, // 107: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CreateActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineResponse
+	47, // 108: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.ResetActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.ResetPipelineResponse
+	49, // 109: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetHistory:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse
+	51, // 110: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.StartActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse
+	53, // 111: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CleanBundle:output_type -> vrooli.scenario_to_desktop.v1.pipeline.BundleCleanResponse
+	11, // 112: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.MaterializeCandidateArtifact:output_type -> vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse
+	99, // [99:113] is the sub-list for method output_type
+	85, // [85:99] is the sub-list for method input_type
+	85, // [85:85] is the sub-list for extension type_name
+	85, // [85:85] is the sub-list for extension extendee
+	0,  // [0:85] is the sub-list for field type_name
 }
 
 func init() { file_scenario_to_desktop_v1_pipeline_types_proto_init() }

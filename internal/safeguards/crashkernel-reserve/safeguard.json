@@ -20,6 +20,10 @@
     "rationale": "Linux-only boot configuration is verified by the handler's GRUB seam."
   },
   "description": "Reserve memory for the kdump capture kernel via the crashkernel= boot parameter",
+  "plain": {
+    "name": "Room to record crashes",
+    "line": "Sets aside a little memory, so a crash can still be written down."
+  },
   "handler": "crashkernel_reserve",
   "risk": "high",
   "privilege": "elevated",

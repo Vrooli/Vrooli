@@ -99,6 +99,8 @@ message ReleaseInputs {
   ReleaseProvenance provenance = 13;
   ReleaseReproducibility reproducibility = 14;
   repeated string limitations = 15;
+  // Root app from the cloud manifest, distinct from its dependency closure.
+  string scenario_id = 16;
 }
 
 message ReleaseBuilder {
@@ -263,6 +265,9 @@ message ReleaseCandidate {
   // Source identity lets callers match a candidate without fetching each item.
   string source_commit = 10;
   bool source_dirty = 11;
+  // Empty on legacy records whose app has not been resolved.
+  string scenario_id = 12;
+  string source_snapshot = 13;
 }
 
 message ListReleasesResponse {

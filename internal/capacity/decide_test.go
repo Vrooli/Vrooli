@@ -63,6 +63,9 @@ func TestDecideNoReclaimIncludesIdleYieldTargets(t *testing.T) {
 			Status: StatusGranted, AmountBytes: 8 * gib, Priority: PriorityInteractive,
 			YieldWhenIdle: true, ActivityState: ActivityIdle, LastActiveAt: &lastActive,
 		}}
+		// The 14 GiB in use includes these 8 GiB. Without that evidence
+		// a separate 8 GiB promise would put the GPU over budget.
+		ledger[0] = seenLoaded(ledger[0], now)
 		v := Decide(req, snapshotWith(16, 14), ledger, DefaultPolicy(), now)
 		if v.Kind != VerdictDegrade || v.Step != "cpu" || v.ReclaimBytes != 0 || len(v.ReclaimTargets) != 0 {
 			t.Fatalf("priority %d: no-reclaim used another owner's memory: %+v", priority, v)

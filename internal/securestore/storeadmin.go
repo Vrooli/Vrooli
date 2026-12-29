@@ -56,7 +56,11 @@ type StoreStatus struct {
 	// the file and would otherwise report this host as unattended right up
 	// until the reboot that strands it.
 	Unattended UnattendedStatus `json:"unattended"`
-	Copy       *CopyStatus      `json:"copy,omitempty"`
+	// OutOfReach is true when nothing here opens the store and no passphrase
+	// would: it was locked with something that only another computer has, or
+	// that is gone. A store brought back from a backup is like that.
+	OutOfReach bool        `json:"out_of_reach,omitempty"`
+	Copy       *CopyStatus `json:"copy,omitempty"`
 }
 
 // EntryRef is metadata from the encrypted store's cleartext index. It is safe
@@ -127,7 +131,6 @@ func DescribeStore() (StoreStatus, error) {
 	status := StoreStatus{
 		Path:             encrypted.path,
 		Active:           backendName(chain) == adapterEncryptedFile,
-		UnlockCache:      encrypted.cache.Location(),
 		HostBoundBlocked: hostBoundFix(),
 	}
 	provider, keyStore := encrypted.ActiveWrap()
@@ -142,6 +145,7 @@ func DescribeStore() (StoreStatus, error) {
 		return status, encrypted.classifyFileError(err)
 	}
 	status.Initialized = true
+	status.UnlockCache = encrypted.cache.Location(storeFingerprint(file))
 	status.Entries = len(file.Entries)
 	for _, wrap := range file.Wraps {
 		status.Wraps = append(status.Wraps, WrapInfo{Provider: wrap.Provider, KeyStore: wrap.KeyStore})
@@ -160,10 +164,12 @@ func DescribeStore() (StoreStatus, error) {
 	// A store the host-bound wrap opens needs no unlock and therefore never
 	// writes one. Naming a location it does not use would tell an operator to
 	// go looking for a file that is not there.
-	if status.ActiveWrap == providerHostBound || status.ActiveWrap == providerNativeWrap {
+	if status.ActiveWrap != "" && status.ActiveWrap != providerPassphrase {
 		status.UnlockCache = ""
 	}
 	status.Unattended = inspectUnattendedWrap(file)
+	_, hasPassphrase := file.wrapFor(providerPassphrase)
+	status.OutOfReach = !status.Unlocked && !hasPassphrase
 	return status, nil
 }
 

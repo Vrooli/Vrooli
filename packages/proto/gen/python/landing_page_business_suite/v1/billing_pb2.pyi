@@ -18,6 +18,7 @@ class SessionKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     SESSION_KIND_SUBSCRIPTION: _ClassVar[SessionKind]
     SESSION_KIND_CREDITS_TOPUP: _ClassVar[SessionKind]
     SESSION_KIND_SUPPORTER_CONTRIBUTION: _ClassVar[SessionKind]
+    SESSION_KIND_HOUSEHOLD_LICENSE: _ClassVar[SessionKind]
 
 class CheckoutSessionStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -39,6 +40,7 @@ SESSION_KIND_UNSPECIFIED: SessionKind
 SESSION_KIND_SUBSCRIPTION: SessionKind
 SESSION_KIND_CREDITS_TOPUP: SessionKind
 SESSION_KIND_SUPPORTER_CONTRIBUTION: SessionKind
+SESSION_KIND_HOUSEHOLD_LICENSE: SessionKind
 CHECKOUT_SESSION_STATUS_UNSPECIFIED: CheckoutSessionStatus
 CHECKOUT_SESSION_STATUS_OPEN: CheckoutSessionStatus
 CHECKOUT_SESSION_STATUS_COMPLETE: CheckoutSessionStatus

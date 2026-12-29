@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
+	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/buildflags"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/buildrepair"
@@ -25,6 +25,13 @@ const localCLICompilerDiagnosticLimit = 12 << 10
 const (
 	localCLIStageStaleAfter = 30 * time.Minute
 	localCLIStageHeartbeat  = 5 * time.Minute
+	// localCLIStageOwner is locked by the build that owns a stage. The system
+	// drops the lock with the process, however it ends.
+	localCLIStageOwner = ".owner.lock"
+	// localCLIStageSettle is how long a new stage has to take its lock.
+	localCLIStageSettle = 10 * time.Second
+	// localCLIStagesPerRefresh bounds the clean-up one refresh does for others.
+	localCLIStagesPerRefresh = 4
 )
 
 var writeLocalCLIReceipt = buildinfo.WriteExecutableBuildReceipt
@@ -60,9 +67,14 @@ func BuildLocalCLI(ctx context.Context, root, outputPath string) (buildErr error
 			buildErr = errors.Join(buildErr, fmt.Errorf("remove local CLI stage %q: %w", stageDir, err))
 		}
 	}()
+	disown, err := platform.AcquireFileLock(filepath.Join(stageDir, localCLIStageOwner))
+	if err != nil {
+		return fmt.Errorf("own the local CLI stage: %w", err)
+	}
+	defer disown()
 	stopStageHeartbeat := keepLocalCLIStageFresh(stageDir)
 	defer stopStageHeartbeat()
-	buildEnv, err := freezeGoBuildEnvironment(root, stageDir)
+	buildEnv, err := freezeGoBuildEnvironment(ctx, root, stageDir)
 	if err != nil {
 		return fmt.Errorf("capture Go build environment: %w", err)
 	}
@@ -71,12 +83,7 @@ func BuildLocalCLI(ctx context.Context, root, outputPath string) (buildErr error
 		return err
 	}
 
-	gitCommit := "unknown"
-	if output, cmdErr := shell.Output(shell.Spec{Context: ctx, Dir: root, Name: "git", Args: []string{"rev-parse", "HEAD"}}); cmdErr == nil {
-		if value := strings.TrimSpace(string(output)); value != "" {
-			gitCommit = value
-		}
-	}
+	gitCommit := buildCommit(ctx, root)
 	stagedPath := filepath.Join(stageDir, "vrooli")
 	buildTime := time.Now().UTC().Format(time.RFC3339)
 	receipt, err := buildLocalCLIBinary(ctx, root, stageDir, stagedPath, buildEnv, goFlags, gitCommit, buildTime, io.Discard, io.Discard, false)
@@ -101,17 +108,8 @@ func BuildLocalCLI(ctx context.Context, root, outputPath string) (buildErr error
 	if err := writeLocalCLIReceipt(stagedPath, receipt); err != nil {
 		return fmt.Errorf("stage local CLI build receipt: %w", err)
 	}
-	if err := buildEnv.verifyPersistentGoEnvironment(root); err != nil {
-		return fmt.Errorf("verify persistent Go configuration after compilation: %w", err)
-	}
-	// The receipt describes the immutable compiler-input snapshot used above.
-	// Workspace edits made after that snapshot belong to the next refresh; they
-	// must not invalidate a build that is already internally consistent.
-	if err := buildEnv.verifyWorkspaces(); err != nil {
-		return fmt.Errorf("verify local CLI workspaces after compilation: %w", err)
-	}
-	if err := buildEnv.verifyNoVendor(); err != nil {
-		return fmt.Errorf("verify local CLI vendor inputs after compilation: %w", err)
+	if err := buildEnv.verifyAfterBuild(ctx); err != nil {
+		return fmt.Errorf("verify local CLI compiler inputs: %w", err)
 	}
 	if err := buildinfo.PublishExecutableBuildBundleContext(ctx, stagedPath, outputPath); err != nil {
 		return fmt.Errorf("publish local CLI artifact bundle: %w", err)
@@ -120,12 +118,12 @@ func BuildLocalCLI(ctx context.Context, root, outputPath string) (buildErr error
 }
 
 // removeStaleLocalCLIStages reclaims scratch left by an interrupted CLI build.
-// Active builds refresh their stage directory periodically, so a slow compiler
-// remains distinguishable from a stage abandoned by a killed process.
+// A stage whose build is gone can go at once. Builds of older programs hold no
+// lock; they refresh their stage directory periodically, and age decides.
 func removeStaleLocalCLIStages(buildDir string, now time.Time) error {
 	// The caller holds the shared refresh lock. Draining a backlog here
 	// can exhaust every other caller's lock timeout.
-	return pruneLocalCLIStages(buildDir, now, 1, false, nil)
+	return pruneLocalCLIStages(buildDir, now, localCLIStagesPerRefresh, false, nil)
 }
 
 // SweepLocalCLIStages drains abandoned numeric scratch stages independently
@@ -141,7 +139,22 @@ func SweepLocalCLIStages(root string, report func(string)) error {
 			return fmt.Errorf("not a real directory: %s", root)
 		}
 	}
-	return pruneLocalCLIStages(root, time.Now().Add(-time.Hour), -1, true, report)
+	// clifreshness also builds beside alternate executables in .cli-env-N.
+	// Inspect just those direct children. The executable and receipt stay put.
+	now := time.Now().Add(-time.Hour)
+	result := pruneLocalCLIStages(root, now, -1, true, report)
+	slots, err := os.ReadDir(root)
+	if err != nil {
+		return errors.Join(result, err)
+	}
+	for _, slot := range slots {
+		suffix, ok := strings.CutPrefix(slot.Name(), ".cli-env-")
+		if !ok || !slot.IsDir() || suffix == "" || strings.Trim(suffix, "0123456789") != "" {
+			continue
+		}
+		result = errors.Join(result, pruneLocalCLIStages(filepath.Join(root, slot.Name()), now, -1, true, report))
+	}
+	return result
 }
 
 func pruneLocalCLIStages(buildDir string, now time.Time, limit int, numericOnly bool, report func(string)) error {
@@ -167,7 +180,11 @@ func pruneLocalCLIStages(buildDir string, now time.Time, limit int, numericOnly 
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("inspect local CLI stage %q: %w", path, err))
 			continue
 		}
-		if now.Before(info.ModTime()) || now.Sub(info.ModTime()) <= localCLIStageStaleAfter {
+		abandoned, owned := localCLIStageAbandoned(path)
+		if !owned {
+			abandoned = now.Sub(info.ModTime()) > localCLIStageStaleAfter
+		}
+		if !abandoned {
 			continue
 		}
 		if err := os.RemoveAll(path); err != nil {
@@ -183,6 +200,27 @@ func pruneLocalCLIStages(buildDir string, now time.Time, limit int, numericOnly 
 		}
 	}
 	return cleanupErr
+}
+
+// localCLIStageAbandoned reports whether the build that owns a stage is gone.
+// owned is false for a stage of a program that takes no lock.
+func localCLIStageAbandoned(stageDir string) (abandoned, owned bool) {
+	lock := filepath.Join(stageDir, localCLIStageOwner)
+	info, err := os.Lstat(lock)
+	if err != nil {
+		return false, false
+	}
+	if time.Since(info.ModTime()) < localCLIStageSettle {
+		return false, true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	release, err := platform.AcquireFileLockContext(ctx, lock)
+	if err != nil {
+		return false, true
+	}
+	release()
+	return true, true
 }
 
 func keepLocalCLIStageFresh(stageDir string) func() {
@@ -240,16 +278,13 @@ func buildLocalCLIBinary(ctx context.Context, sourceRoot, parentDir, outputPath 
 		return buildinfo.ExecutableBuildReceipt{}, fmt.Errorf("compute root CLI build receipt: %w", err)
 	}
 	build := func(out, errOut io.Writer) error {
-		return buildLocalCLIProjectBinary(ctx, buildRoot, outputPath, "./cmd/vrooli", receipt, gitCommit, buildTime, capturedEnvironment.root, capturedEnvironment.goCommand, flags, out, errOut)
+		return buildLocalCLIProjectBinary(ctx, buildRoot, outputPath, "./cmd/vrooli", receipt, gitCommit, buildTime, buildinfo.SnapshotCompileEnvironment(capturedEnvironment.root), capturedEnvironment.goCommand, flags, out, errOut)
 	}
 	if streamSuccess {
 		if err := build(stdout, stderr); err != nil {
 			return buildinfo.ExecutableBuildReceipt{}, fmt.Errorf("build local CLI: %w", err)
 		}
 	} else if err := runLocalCLICompiler(build); err != nil {
-		return buildinfo.ExecutableBuildReceipt{}, err
-	}
-	if err := environment.verifyNoVendor(); err != nil {
 		return buildinfo.ExecutableBuildReceipt{}, err
 	}
 	return receipt, nil
@@ -299,7 +334,7 @@ func withLocalCLIContextInputs(ctx context.Context, root string, fn func(root st
 		return fmt.Errorf("create local CLI context stage: %w", err)
 	}
 	defer os.RemoveAll(stageDir)
-	buildEnv, err := freezeGoBuildEnvironment(root, stageDir)
+	buildEnv, err := freezeGoBuildEnvironment(ctx, root, stageDir)
 	if err != nil {
 		return fmt.Errorf("capture local CLI build environment: %w", err)
 	}
@@ -357,41 +392,11 @@ func resolveLocalCLIContext(ctx context.Context, root string, environment *goBui
 	})
 }
 
-type boundedTailBuffer struct {
-	mu    sync.Mutex
-	data  []byte
-	limit int
-}
-
-func (b *boundedTailBuffer) Write(data []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.limit <= 0 {
-		return len(data), nil
-	}
-	if len(data) >= b.limit {
-		b.data = append(b.data[:0], data[len(data)-b.limit:]...)
-		return len(data), nil
-	}
-	if overflow := len(b.data) + len(data) - b.limit; overflow > 0 {
-		copy(b.data, b.data[overflow:])
-		b.data = b.data[:len(b.data)-overflow]
-	}
-	b.data = append(b.data, data...)
-	return len(data), nil
-}
-
-func (b *boundedTailBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return string(b.data)
-}
-
 // runLocalCLICompiler suppresses successful compiler output and returns a
 // concise, bounded diagnostic when compilation fails. The tail is retained
 // because Go's final error lines usually name the failing source and cause.
 func runLocalCLICompiler(build func(stdout, stderr io.Writer) error) error {
-	diagnostics := &boundedTailBuffer{limit: localCLICompilerDiagnosticLimit}
+	diagnostics := &shell.Tail{Limit: localCLICompilerDiagnosticLimit}
 	if err := build(diagnostics, diagnostics); err != nil {
 		detail := strings.Join(strings.Fields(diagnostics.String()), " ")
 		if detail == "" {

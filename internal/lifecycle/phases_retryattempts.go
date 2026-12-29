@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/buildadmission"
 	"github.com/vrooli/vrooli/internal/buildrepair"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/logx"
@@ -255,7 +256,11 @@ func (r *Runner) buildDeclaredComponents(ctx context.Context, item scenario.Scen
 			resultMu.Lock()
 			executed += count
 			if err != nil && firstErr == nil {
-				firstErr = fmt.Errorf("component %s: %w", name, err)
+				firstErr = err
+				// A refused build is about this computer and not about the component.
+				if refused := (*buildadmission.RefusedError)(nil); !errors.As(err, &refused) {
+					firstErr = fmt.Errorf("component %s: %w", name, err)
+				}
 				cancel()
 			}
 			resultMu.Unlock()
@@ -419,8 +424,8 @@ func (r *Runner) buildDeclaredComponentsSerial(ctx context.Context, item scenari
 					CWD:  filepath.ToSlash(component.Build.Dir),
 					Env:  stepEnv,
 				}
-				if err := r.runForegroundStep(buildCtx, item, phasesSetup, step, env, writer); err != nil {
-					return executed, fmt.Errorf("build component %s: %w", name, err)
+				if err := r.runBuildStep(buildCtx, item, name, step, env, writer); err != nil {
+					return executed, err
 				}
 				if err := recordInstallDigest(r.Root, item.SourcePath(), component, spec, &deps); err != nil {
 					return executed, fmt.Errorf("component %s install digest: %w", name, err)
@@ -464,10 +469,7 @@ func (r *Runner) buildDeclaredComponentsSerial(ctx context.Context, item scenari
 				target := stagedBuild{buildRequest: request, target: buildTarget, output: stagedOutput, mode: buildMode, stamp: preBuildStampArtifacts[index], capture: plan.capture}
 				err := provider.build(buildCtx, target, func(step scenario.PhaseStep) error {
 					step.Name = fmt.Sprintf("build-%s-%d", name, executed+1)
-					if err := r.runForegroundStep(buildCtx, item, phasesSetup, step, env, writer); err != nil {
-						return fmt.Errorf("build component %s: %w", name, err)
-					}
-					return nil
+					return r.runBuildStep(buildCtx, item, name, step, env, writer)
 				})
 				if err != nil {
 					return executed, err

@@ -47,7 +47,7 @@ CREATE INDEX IF NOT EXISTS idx_editor_bindings_session ON runtime_editor_lease_b
 CREATE UNIQUE INDEX IF NOT EXISTS idx_editor_binding_active ON runtime_editor_lease_bindings(session_id) WHERE state = 'active';
 `
 
-func addEditorLeaseProvenance(ctx context.Context, db *sql.DB) error {
+func addEditorLeaseProvenance(ctx context.Context, db statements) error {
 	if _, err := db.ExecContext(ctx, `ALTER TABLE runtime_editor_leases ADD COLUMN binding_id TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column name") {
 		return err
 	}

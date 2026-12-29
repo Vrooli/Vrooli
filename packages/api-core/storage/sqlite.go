@@ -108,6 +108,10 @@ type SQLiteTuning struct {
 	// Synchronous overrides DefaultSQLiteSynchronous ("OFF", "NORMAL", "FULL",
 	// or "EXTRA").
 	Synchronous string
+	// SecureDelete asks SQLite to overwrite deleted records in ordinary
+	// tables. Separate copies, WAL files and search indexes still need
+	// their own retention policies.
+	SecureDelete bool
 	// PageSizeBytes emits a page_size pragma. It takes effect only on a
 	// database that has not been created yet, or after a VACUUM. Zero omits it.
 	PageSizeBytes int
@@ -415,6 +419,22 @@ func SQLiteLiveReadOnlyDSNAt(path string) (string, error) {
 	return sqliteReadOnlyDSNAt(path, "")
 }
 
+// SQLiteSnapshotDSNAt addresses an already reserved, empty destination for
+// SQLite's online backup operation. The backup determines the page size.
+// Setting journal_mode=WAL before it runs forbids changing the destination
+// page size and can reject valid source databases.
+func SQLiteSnapshotDSNAt(path string) (string, error) {
+	trimmed, err := validateSQLitePath(path)
+	if err != nil {
+		return "", err
+	}
+	uri, err := sqliteFileURI(trimmed)
+	if err != nil {
+		return "", err
+	}
+	return uri + "?mode=rw", nil
+}
+
 // SQLiteReadOnlyDSNAt builds a DSN that opens an existing database for
 // INSPECTION and cannot modify it.
 //
@@ -601,6 +621,9 @@ func sqliteDSNParams(tuning SQLiteTuning) (string, error) {
 	}
 	pragma("synchronous(" + sync + ")")
 	pragma("temp_store(MEMORY)")
+	if tuning.SecureDelete {
+		pragma("secure_delete(ON)")
+	}
 	if tuning.MMapSizeBytes != 0 {
 		if tuning.MMapSizeBytes < 0 {
 			return "", &Error{Kind: ErrInvalidInput, Message: "sqlite mmap size must not be negative", Details: strconv.FormatInt(tuning.MMapSizeBytes, 10)}

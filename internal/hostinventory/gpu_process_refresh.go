@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,48 +57,69 @@ func (c Collector) RefreshNvidiaGPUProcesses(ctx context.Context, snapshot Snaps
 }
 
 // nvidiaMemoryUsedArgs asks only for what changes between cached readings.
-var nvidiaMemoryUsedArgs = []string{"--query-gpu=index,memory.used", "--format=csv,noheader,nounits"}
+var nvidiaMemoryUsedArgs = []string{"--query-gpu=index,uuid,memory.used,memory.free", "--format=csv,noheader,nounits"}
 
 // refreshNvidiaGPUMemoryUsed replaces each GPU's cached memory-in-use with a
 // current reading. The cached host facts can be minutes old, and capacity
 // admission must not count memory a model released in the meantime, nor miss
 // memory one has just taken. A failed or partial reading keeps the cached
-// value for the GPUs it did not cover and says so; it never reads as zero.
+// value for diagnostics only. MeasuredVRAM rejects an unwitnessed counter.
 func (c Collector) refreshNvidiaGPUMemoryUsed(ctx context.Context, snap *Snapshot) {
+	// Invalidate old witnesses before reading, including on an early error.
+	delete(snap.FieldProvenance, "gpu_memory_used")
+	snap.GPUs = slices.Clone(snap.GPUs)
+	for i := range snap.GPUs {
+		if g := &snap.GPUs[i]; g.Source == SourceNvidiaSMI && g.VRAMUsedStatus == "measured" {
+			g.VRAMUsedStatus = "unavailable"
+			g.VRAMReservedBytes = 0
+		}
+	}
 	out, err := c.Commands.Run(ctx, "nvidia-smi", nvidiaMemoryUsedArgs...)
 	if err != nil {
-		snap.Warnings = append(snap.Warnings, fmt.Sprintf("nvidia-smi GPU memory refresh: %v; using the cached reading", err))
+		snap.Warnings = append(snap.Warnings, fmt.Sprintf("nvidia-smi GPU memory refresh: %v; cached reading is diagnostic only", err))
 		return
 	}
-	used := map[int]uint64{}
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		index, mib, ok := strings.Cut(line, ",")
-		if !ok {
-			continue
-		}
-		gpu, indexErr := strconv.Atoi(strings.TrimSpace(index))
-		megabytes, usedErr := strconv.ParseUint(strings.TrimSpace(mib), 10, 64)
-		if indexErr != nil || usedErr != nil {
-			continue
-		}
-		used[gpu] = megabytes * 1024 * 1024
+	// Reading used and free together protects driver memory that belongs
+	// to neither number. An index alone cannot identify a replaced device.
+	type counters struct {
+		uuid       string
+		used, free uint64
 	}
-	// The GPU slice belongs to the cached facts; refresh a copy.
-	gpus := slices.Clone(snap.GPUs)
+	readings := map[int]counters{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fields := strings.Split(line, ",")
+		gpu, indexErr := strconv.Atoi(strings.TrimSpace(fields[0]))
+		if indexErr != nil || gpu < 0 {
+			continue
+		}
+		_, duplicate := readings[gpu]
+		readings[gpu] = counters{}
+		if duplicate || len(fields) != 4 {
+			continue
+		}
+		used, usedErr := strconv.ParseUint(strings.TrimSpace(fields[2]), 10, 64)
+		free, freeErr := strconv.ParseUint(strings.TrimSpace(fields[3]), 10, 64)
+		if usedErr != nil || freeErr != nil || max(used, free) > math.MaxInt64>>20 {
+			continue
+		}
+		readings[gpu] = counters{strings.TrimSpace(fields[1]), used << 20, free << 20}
+	}
 	refreshed := 0
-	for i := range gpus {
-		if gpus[i].Source != SourceNvidiaSMI {
+	for i := range snap.GPUs {
+		g := &snap.GPUs[i]
+		if g.Source != SourceNvidiaSMI {
 			continue
 		}
-		bytes, ok := used[gpus[i].Index]
-		if !ok {
-			snap.Warnings = append(snap.Warnings, fmt.Sprintf("nvidia-smi GPU memory refresh did not report gpu %d; using the cached reading", gpus[i].Index))
+		r := readings[g.Index]
+		if r.uuid == "" || (g.UUID != "" && g.UUID != r.uuid) || r.used > g.VRAMBytes || r.free > g.VRAMBytes {
+			snap.Warnings = append(snap.Warnings, fmt.Sprintf("nvidia-smi GPU memory refresh has no valid reading for gpu %d. Cached counters are diagnostic only", g.Index))
 			continue
 		}
-		gpus[i].VRAMUsedBytes, gpus[i].VRAMUsedStatus = bytes, "measured"
+		g.VRAMUsedBytes, g.VRAMUsedStatus = r.used, "measured"
+		// Whole MiB rounding may put used + free just above total.
+		g.VRAMReservedBytes = g.VRAMBytes - min(g.VRAMBytes, r.used+r.free)
 		refreshed++
 	}
-	snap.GPUs = gpus
 	if refreshed > 0 {
 		snap.FieldProvenance["gpu_memory_used"] = Provenance{
 			SourceKind: SourceKindCommand, Source: "nvidia-smi", ObservedAt: c.Clock.Now(), Confidence: "high",

@@ -198,16 +198,19 @@ type Subject struct {
 }
 
 type Result struct {
-	Version            string                                 `json:"version"`
-	RequestID          string                                 `json:"request_id,omitempty"`
-	Action             string                                 `json:"action,omitempty"`
-	Status             string                                 `json:"status"`
-	Code               string                                 `json:"code,omitempty"`
-	Changed            bool                                   `json:"changed,omitempty"`
-	Evidence           Evidence                               `json:"evidence,omitempty"`
-	TemporaryActivity  *storageactivity.Snapshot              `json:"temporary_activity,omitempty"`
-	HostReboot         *hostreboot.Status                     `json:"host_reboot,omitempty"`
-	Capabilities       []string                               `json:"capabilities,omitempty"`
+	Version           string                    `json:"version"`
+	RequestID         string                    `json:"request_id,omitempty"`
+	Action            string                    `json:"action,omitempty"`
+	Status            string                    `json:"status"`
+	Code              string                    `json:"code,omitempty"`
+	Changed           bool                      `json:"changed,omitempty"`
+	Evidence          Evidence                  `json:"evidence,omitempty"`
+	TemporaryActivity *storageactivity.Snapshot `json:"temporary_activity,omitempty"`
+	HostReboot        *hostreboot.Status        `json:"host_reboot,omitempty"`
+	Capabilities      []string                  `json:"capabilities,omitempty"`
+	// AppRecord is the version of the app record this helper reads. A helper from
+	// before it was reported sends none.
+	AppRecord          int                                    `json:"app_record,omitempty"`
 	LocalAdmission     *LocalAdmissionReport                  `json:"local_admission,omitempty"`
 	KernelMemory       *hostinventory.KernelMemoryReport      `json:"kernel_memory,omitempty"`
 	KernelMemoryStacks *hostinventory.KernelMemoryStackReport `json:"kernel_memory_stacks,omitempty"`

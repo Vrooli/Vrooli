@@ -9,6 +9,7 @@ package operatorinputsv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/setup/v1"
+	library "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -31,6 +32,10 @@ const (
 	AnswerOutcomeStatus_ANSWER_OUTCOME_STATUS_ACCEPTED    AnswerOutcomeStatus = 1
 	AnswerOutcomeStatus_ANSWER_OUTCOME_STATUS_APPLIED     AnswerOutcomeStatus = 2
 	AnswerOutcomeStatus_ANSWER_OUTCOME_STATUS_DECLINED    AnswerOutcomeStatus = 3
+	// Not right, such as a wrong passphrase. The answers of one call count together:
+	// when one is not taken, none is, and every question stays open. An answer that
+	// could not be tried is an error of the call.
+	AnswerOutcomeStatus_ANSWER_OUTCOME_STATUS_NOT_TAKEN AnswerOutcomeStatus = 4
 )
 
 // Enum value maps for AnswerOutcomeStatus.
@@ -40,12 +45,14 @@ var (
 		1: "ANSWER_OUTCOME_STATUS_ACCEPTED",
 		2: "ANSWER_OUTCOME_STATUS_APPLIED",
 		3: "ANSWER_OUTCOME_STATUS_DECLINED",
+		4: "ANSWER_OUTCOME_STATUS_NOT_TAKEN",
 	}
 	AnswerOutcomeStatus_value = map[string]int32{
 		"ANSWER_OUTCOME_STATUS_UNSPECIFIED": 0,
 		"ANSWER_OUTCOME_STATUS_ACCEPTED":    1,
 		"ANSWER_OUTCOME_STATUS_APPLIED":     2,
 		"ANSWER_OUTCOME_STATUS_DECLINED":    3,
+		"ANSWER_OUTCOME_STATUS_NOT_TAKEN":   4,
 	}
 )
 
@@ -129,8 +136,10 @@ type ListOperatorInputsResponse struct {
 	// so an older onboarding deployment is reported as incompatible instead of
 	// failing later with a generic gateway error.
 	ContractVersion string `protobuf:"bytes,4,opt,name=contract_version,json=contractVersion,proto3" json:"contract_version,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The computer that answers.
+	Computer      *library.Computer `protobuf:"bytes,5,opt,name=computer,proto3" json:"computer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListOperatorInputsResponse) Reset() {
@@ -189,6 +198,13 @@ func (x *ListOperatorInputsResponse) GetContractVersion() string {
 		return x.ContractVersion
 	}
 	return ""
+}
+
+func (x *ListOperatorInputsResponse) GetComputer() *library.Computer {
+	if x != nil {
+		return x.Computer
+	}
+	return nil
 }
 
 type Answer struct {
@@ -317,10 +333,11 @@ func (x *ResolveOperatorInputsRequest) GetAnswers() []*Answer {
 }
 
 type AnswerOutcome struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Status        AnswerOutcomeStatus    `protobuf:"varint,2,opt,name=status,proto3,enum=vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcomeStatus" json:"status,omitempty"`
-	Remediation   string                 `protobuf:"bytes,3,opt,name=remediation,proto3" json:"remediation,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Status    AnswerOutcomeStatus    `protobuf:"varint,2,opt,name=status,proto3,enum=vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcomeStatus" json:"status,omitempty"`
+	// A sentence for the person, on the answer that was not right.
+	Remediation   string `protobuf:"bytes,3,opt,name=remediation,proto3" json:"remediation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -380,8 +397,10 @@ type ResolveOperatorInputsResponse struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	ConfigurationPending bool                   `protobuf:"varint,1,opt,name=configuration_pending,json=configurationPending,proto3" json:"configuration_pending,omitempty"`
 	Outcomes             []*AnswerOutcome       `protobuf:"bytes,2,rep,name=outcomes,proto3" json:"outcomes,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// The computer that answers.
+	Computer      *library.Computer `protobuf:"bytes,3,opt,name=computer,proto3" json:"computer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ResolveOperatorInputsResponse) Reset() {
@@ -428,19 +447,27 @@ func (x *ResolveOperatorInputsResponse) GetOutcomes() []*AnswerOutcome {
 	return nil
 }
 
+func (x *ResolveOperatorInputsResponse) GetComputer() *library.Computer {
+	if x != nil {
+		return x.Computer
+	}
+	return nil
+}
+
 var File_vrooli_onboarding_v1_operatorinputs_operatorinputs_proto protoreflect.FileDescriptor
 
 const file_vrooli_onboarding_v1_operatorinputs_operatorinputs_proto_rawDesc = "" +
 	"\n" +
-	"8vrooli-onboarding/v1/operatorinputs/operatorinputs.proto\x12*vrooli.vrooli_onboarding.v1.operatorinputs\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dsetup/v1/operator_input.proto\"3\n" +
+	"8vrooli-onboarding/v1/operatorinputs/operatorinputs.proto\x12*vrooli.vrooli_onboarding.v1.operatorinputs\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dsetup/v1/operator_input.proto\x1a*vrooli-onboarding/v1/library/library.proto\"3\n" +
 	"\x19ListOperatorInputsRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\"\xdf\x01\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\"\xaa\x02\n" +
 	"\x1aListOperatorInputsResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\x129\n" +
 	"\n" +
 	"updated_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12A\n" +
 	"\brequests\x18\x03 \x03(\v2%.vrooli.setup.v1.OperatorInputRequestR\brequests\x12)\n" +
-	"\x10contract_version\x18\x04 \x01(\tR\x0fcontractVersion\"b\n" +
+	"\x10contract_version\x18\x04 \x01(\tR\x0fcontractVersion\x12I\n" +
+	"\bcomputer\x18\x05 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\"b\n" +
 	"\x06Answer\x12&\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\trequestId\x12\x14\n" +
@@ -454,15 +481,17 @@ const file_vrooli_onboarding_v1_operatorinputs_operatorinputs_proto_rawDesc = ""
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12W\n" +
 	"\x06status\x18\x02 \x01(\x0e2?.vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcomeStatusR\x06status\x12 \n" +
-	"\vremediation\x18\x03 \x01(\tR\vremediation\"\xab\x01\n" +
+	"\vremediation\x18\x03 \x01(\tR\vremediation\"\xf6\x01\n" +
 	"\x1dResolveOperatorInputsResponse\x123\n" +
 	"\x15configuration_pending\x18\x01 \x01(\bR\x14configurationPending\x12U\n" +
-	"\boutcomes\x18\x02 \x03(\v29.vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcomeR\boutcomes*\xa7\x01\n" +
+	"\boutcomes\x18\x02 \x03(\v29.vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcomeR\boutcomes\x12I\n" +
+	"\bcomputer\x18\x03 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer*\xcc\x01\n" +
 	"\x13AnswerOutcomeStatus\x12%\n" +
 	"!ANSWER_OUTCOME_STATUS_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eANSWER_OUTCOME_STATUS_ACCEPTED\x10\x01\x12!\n" +
 	"\x1dANSWER_OUTCOME_STATUS_APPLIED\x10\x02\x12\"\n" +
-	"\x1eANSWER_OUTCOME_STATUS_DECLINED\x10\x032\xec\x02\n" +
+	"\x1eANSWER_OUTCOME_STATUS_DECLINED\x10\x03\x12#\n" +
+	"\x1fANSWER_OUTCOME_STATUS_NOT_TAKEN\x10\x042\xec\x02\n" +
 	"\x15OperatorInputsService\x12\xa3\x01\n" +
 	"\x12ListOperatorInputs\x12E.vrooli.vrooli_onboarding.v1.operatorinputs.ListOperatorInputsRequest\x1aF.vrooli.vrooli_onboarding.v1.operatorinputs.ListOperatorInputsResponse\x12\xac\x01\n" +
 	"\x15ResolveOperatorInputs\x12H.vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsRequest\x1aI.vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsResponseBeZcgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorinputs;operatorinputsv1b\x06proto3"
@@ -491,22 +520,25 @@ var file_vrooli_onboarding_v1_operatorinputs_operatorinputs_proto_goTypes = []an
 	(*ResolveOperatorInputsResponse)(nil), // 6: vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsResponse
 	(*timestamppb.Timestamp)(nil),         // 7: google.protobuf.Timestamp
 	(*v1.OperatorInputRequest)(nil),       // 8: vrooli.setup.v1.OperatorInputRequest
+	(*library.Computer)(nil),              // 9: vrooli.vrooli_onboarding.v1.library.Computer
 }
 var file_vrooli_onboarding_v1_operatorinputs_operatorinputs_proto_depIdxs = []int32{
 	7, // 0: vrooli.vrooli_onboarding.v1.operatorinputs.ListOperatorInputsResponse.updated_at:type_name -> google.protobuf.Timestamp
 	8, // 1: vrooli.vrooli_onboarding.v1.operatorinputs.ListOperatorInputsResponse.requests:type_name -> vrooli.setup.v1.OperatorInputRequest
-	3, // 2: vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsRequest.answers:type_name -> vrooli.vrooli_onboarding.v1.operatorinputs.Answer
-	0, // 3: vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcome.status:type_name -> vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcomeStatus
-	5, // 4: vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsResponse.outcomes:type_name -> vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcome
-	1, // 5: vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService.ListOperatorInputs:input_type -> vrooli.vrooli_onboarding.v1.operatorinputs.ListOperatorInputsRequest
-	4, // 6: vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService.ResolveOperatorInputs:input_type -> vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsRequest
-	2, // 7: vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService.ListOperatorInputs:output_type -> vrooli.vrooli_onboarding.v1.operatorinputs.ListOperatorInputsResponse
-	6, // 8: vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService.ResolveOperatorInputs:output_type -> vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsResponse
-	7, // [7:9] is the sub-list for method output_type
-	5, // [5:7] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	9, // 2: vrooli.vrooli_onboarding.v1.operatorinputs.ListOperatorInputsResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	3, // 3: vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsRequest.answers:type_name -> vrooli.vrooli_onboarding.v1.operatorinputs.Answer
+	0, // 4: vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcome.status:type_name -> vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcomeStatus
+	5, // 5: vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsResponse.outcomes:type_name -> vrooli.vrooli_onboarding.v1.operatorinputs.AnswerOutcome
+	9, // 6: vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	1, // 7: vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService.ListOperatorInputs:input_type -> vrooli.vrooli_onboarding.v1.operatorinputs.ListOperatorInputsRequest
+	4, // 8: vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService.ResolveOperatorInputs:input_type -> vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsRequest
+	2, // 9: vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService.ListOperatorInputs:output_type -> vrooli.vrooli_onboarding.v1.operatorinputs.ListOperatorInputsResponse
+	6, // 10: vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService.ResolveOperatorInputs:output_type -> vrooli.vrooli_onboarding.v1.operatorinputs.ResolveOperatorInputsResponse
+	9, // [9:11] is the sub-list for method output_type
+	7, // [7:9] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_onboarding_v1_operatorinputs_operatorinputs_proto_init() }

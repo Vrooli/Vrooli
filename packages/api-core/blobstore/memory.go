@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"strings"
 	"sync"
 )
@@ -58,7 +59,7 @@ func (s *MemoryBlobStore) Get(ctx context.Context, key string) (io.ReadCloser, s
 	item, ok := s.items[key]
 	s.mu.RUnlock()
 	if !ok {
-		return nil, "", fmt.Errorf("blobstore: %q not found", key)
+		return nil, "", fmt.Errorf("blobstore: %q not found: %w", key, fs.ErrNotExist)
 	}
 	return io.NopCloser(bytes.NewReader(item.data)), item.mime, nil
 }

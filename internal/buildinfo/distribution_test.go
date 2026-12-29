@@ -135,6 +135,7 @@ func TestBuildDistributionPinsGOENVAcrossReceiptAndCompiler(t *testing.T) {
 
 	originalRun := distributionRun
 	t.Cleanup(func() { distributionRun = originalRun })
+	moduleSource := goEnvSetting(t, "go", t.TempDir(), os.Environ(), "GOPROXY")
 	var pinnedSetting string
 	var observedContext string
 	distributionRun = func(spec shell.Spec) error {
@@ -146,13 +147,18 @@ func TestBuildDistributionPinsGOENVAcrossReceiptAndCompiler(t *testing.T) {
 			return err
 		}
 		pinnedSetting = goEnvSetting(t, spec.Name, spec.Dir, spec.Env, "GOEXPERIMENT")
+		// As in a self-rebuild: the compile may fetch nothing, and the receipt
+		// names this computer's own module source.
+		if source := goEnvSetting(t, spec.Name, spec.Dir, spec.Env, "GOPROXY"); source != "off" {
+			t.Fatalf("distribution compiler may fetch modules from %q", source)
+		}
 		var buildFlags []string
 		for i := 1; i < len(spec.Args) && spec.Args[i] != "-ldflags"; i++ {
 			buildFlags = append(buildFlags, spec.Args[i])
 		}
 		context, err := ResolveGoBuildContext(GoBuildContextOptions{
 			Context: context.Background(), Root: spec.Dir, GoCommand: spec.Name,
-			Environment: spec.Env, Target: "./cmd/vrooli", BuildFlags: buildFlags,
+			Environment: replaceEnvironmentValue(spec.Env, "GOPROXY", moduleSource), Target: "./cmd/vrooli", BuildFlags: buildFlags,
 			IncludeRuntimeHomeAuthority: true,
 		})
 		if err != nil {

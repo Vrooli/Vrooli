@@ -9,6 +9,12 @@ import (
 	"github.com/vrooli/vrooli/internal/hostinventory"
 )
 
+// TerminalCommand is the first day in a terminal, as the onboarding command
+// knows it.
+var TerminalCommand = []string{"setup", "start"}
+
+var terminalLine = "vrooli-onboarding " + strings.Join(TerminalCommand, " ")
+
 type Mode string
 
 const (
@@ -29,7 +35,7 @@ type Decision struct {
 type CLINeedsTerminalError struct{}
 
 func (CLINeedsTerminalError) Error() string {
-	return "cli onboarding needs a terminal on standard input; use --onboarding=url or run `vrooli-onboarding wizard run --interactive` from a terminal"
+	return "the first day in the terminal needs somebody who can type here: use --onboarding=url, or run `" + terminalLine + "` in a terminal"
 }
 
 func ParseMode(value string) (Mode, error) {
@@ -50,7 +56,7 @@ func Decide(cap hostinventory.Capability, mode Mode, stdinIsTTY bool) (Decision,
 	if err != nil {
 		return Decision{}, err
 	}
-	decision := Decision{Action: "url", Kind: cap.Kind, ResumeCommand: "vrooli-onboarding wizard run --interactive"}
+	decision := Decision{Action: "url", Kind: cap.Kind, ResumeCommand: terminalLine}
 	if parsed == ModeNone {
 		decision.Action = "none"
 		decision.ResumeCommand = ""
@@ -62,7 +68,7 @@ func Decide(cap hostinventory.Capability, mode Mode, stdinIsTTY bool) (Decision,
 			return Decision{}, CLINeedsTerminalError{}
 		}
 		decision.Action = "cli"
-		decision.Reason = "interactive terminal requested"
+		decision.Reason = "the first day in the terminal was asked for"
 		return decision, nil
 	}
 	if parsed == ModeURL {

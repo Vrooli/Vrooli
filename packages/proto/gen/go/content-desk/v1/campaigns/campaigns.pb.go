@@ -27,6 +27,8 @@ type Campaign struct {
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
 	ScenarioNames []string               `protobuf:"bytes,4,rep,name=scenario_names,json=scenarioNames,proto3" json:"scenario_names,omitempty"`
+	// Derived from campaign provenance. Nonproduction work stays out of release queues.
+	WorkScope     string `protobuf:"bytes,5,opt,name=work_scope,json=workScope,proto3" json:"work_scope,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -87,6 +89,13 @@ func (x *Campaign) GetScenarioNames() []string {
 		return x.ScenarioNames
 	}
 	return nil
+}
+
+func (x *Campaign) GetWorkScope() string {
+	if x != nil {
+		return x.WorkScope
+	}
+	return ""
 }
 
 type ListCampaignsRequest struct {
@@ -649,12 +658,14 @@ var File_content_desk_v1_campaigns_campaigns_proto protoreflect.FileDescriptor
 
 const file_content_desk_v1_campaigns_campaigns_proto_rawDesc = "" +
 	"\n" +
-	")content-desk/v1/campaigns/campaigns.proto\x12 vrooli.content_desk.v1.campaigns\"m\n" +
+	")content-desk/v1/campaigns/campaigns.proto\x12 vrooli.content_desk.v1.campaigns\"\x8c\x01\n" +
 	"\bCampaign\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12%\n" +
-	"\x0escenario_names\x18\x04 \x03(\tR\rscenarioNames\"\x16\n" +
+	"\x0escenario_names\x18\x04 \x03(\tR\rscenarioNames\x12\x1d\n" +
+	"\n" +
+	"work_scope\x18\x05 \x01(\tR\tworkScope\"\x16\n" +
 	"\x14ListCampaignsRequest\"a\n" +
 	"\x15ListCampaignsResponse\x12H\n" +
 	"\tcampaigns\x18\x01 \x03(\v2*.vrooli.content_desk.v1.campaigns.CampaignR\tcampaigns\"\\\n" +

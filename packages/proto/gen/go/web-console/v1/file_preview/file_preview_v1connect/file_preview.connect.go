@@ -42,6 +42,9 @@ const (
 	// FilePreviewServiceGetTextContentProcedure is the fully-qualified name of the FilePreviewService's
 	// GetTextContent RPC.
 	FilePreviewServiceGetTextContentProcedure = "/vrooli.web_console.v1.file_preview.FilePreviewService/GetTextContent"
+	// FilePreviewServiceWriteTextContentProcedure is the fully-qualified name of the
+	// FilePreviewService's WriteTextContent RPC.
+	FilePreviewServiceWriteTextContentProcedure = "/vrooli.web_console.v1.file_preview.FilePreviewService/WriteTextContent"
 	// FilePreviewServiceListDirectoryProcedure is the fully-qualified name of the FilePreviewService's
 	// ListDirectory RPC.
 	FilePreviewServiceListDirectoryProcedure = "/vrooli.web_console.v1.file_preview.FilePreviewService/ListDirectory"
@@ -66,6 +69,10 @@ type FilePreviewServiceClient interface {
 	// (markdown/code/text/csv/diff). Media and images never use this — they
 	// stream from the blob route.
 	GetTextContent(context.Context, *connect.Request[file_preview.GetTextContentRequest]) (*connect.Response[file_preview.GetTextContentResponse], error)
+	// WriteTextContent saves a new UTF-8 version of an editable text preview.
+	// The call fails with ABORTED when expected_revision no longer matches the
+	// file on disk; callers keep their draft and reload before retrying.
+	WriteTextContent(context.Context, *connect.Request[file_preview.WriteTextContentRequest]) (*connect.Response[file_preview.WriteTextContentResponse], error)
 	// ListDirectory returns one bounded, sorted page of a directory previously
 	// resolved by Resolve. It accepts only a preview_id — never a raw path — so
 	// a directory handle can never be repointed at another directory.
@@ -105,6 +112,12 @@ func NewFilePreviewServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(filePreviewServiceMethods.ByName("GetTextContent")),
 			connect.WithClientOptions(opts...),
 		),
+		writeTextContent: connect.NewClient[file_preview.WriteTextContentRequest, file_preview.WriteTextContentResponse](
+			httpClient,
+			baseURL+FilePreviewServiceWriteTextContentProcedure,
+			connect.WithSchema(filePreviewServiceMethods.ByName("WriteTextContent")),
+			connect.WithClientOptions(opts...),
+		),
 		listDirectory: connect.NewClient[file_preview.ListDirectoryRequest, file_preview.ListDirectoryResponse](
 			httpClient,
 			baseURL+FilePreviewServiceListDirectoryProcedure,
@@ -131,6 +144,7 @@ type filePreviewServiceClient struct {
 	listProjectFolders *connect.Client[file_preview.ListProjectFoldersRequest, file_preview.ListProjectFoldersResponse]
 	resolve            *connect.Client[file_preview.ResolveRequest, file_preview.ResolveResponse]
 	getTextContent     *connect.Client[file_preview.GetTextContentRequest, file_preview.GetTextContentResponse]
+	writeTextContent   *connect.Client[file_preview.WriteTextContentRequest, file_preview.WriteTextContentResponse]
 	listDirectory      *connect.Client[file_preview.ListDirectoryRequest, file_preview.ListDirectoryResponse]
 	listArchive        *connect.Client[file_preview.ListArchiveRequest, file_preview.ListArchiveResponse]
 	openArchiveEntry   *connect.Client[file_preview.OpenArchiveEntryRequest, file_preview.OpenArchiveEntryResponse]
@@ -150,6 +164,11 @@ func (c *filePreviewServiceClient) Resolve(ctx context.Context, req *connect.Req
 // GetTextContent calls vrooli.web_console.v1.file_preview.FilePreviewService.GetTextContent.
 func (c *filePreviewServiceClient) GetTextContent(ctx context.Context, req *connect.Request[file_preview.GetTextContentRequest]) (*connect.Response[file_preview.GetTextContentResponse], error) {
 	return c.getTextContent.CallUnary(ctx, req)
+}
+
+// WriteTextContent calls vrooli.web_console.v1.file_preview.FilePreviewService.WriteTextContent.
+func (c *filePreviewServiceClient) WriteTextContent(ctx context.Context, req *connect.Request[file_preview.WriteTextContentRequest]) (*connect.Response[file_preview.WriteTextContentResponse], error) {
+	return c.writeTextContent.CallUnary(ctx, req)
 }
 
 // ListDirectory calls vrooli.web_console.v1.file_preview.FilePreviewService.ListDirectory.
@@ -180,6 +199,10 @@ type FilePreviewServiceHandler interface {
 	// (markdown/code/text/csv/diff). Media and images never use this — they
 	// stream from the blob route.
 	GetTextContent(context.Context, *connect.Request[file_preview.GetTextContentRequest]) (*connect.Response[file_preview.GetTextContentResponse], error)
+	// WriteTextContent saves a new UTF-8 version of an editable text preview.
+	// The call fails with ABORTED when expected_revision no longer matches the
+	// file on disk; callers keep their draft and reload before retrying.
+	WriteTextContent(context.Context, *connect.Request[file_preview.WriteTextContentRequest]) (*connect.Response[file_preview.WriteTextContentResponse], error)
 	// ListDirectory returns one bounded, sorted page of a directory previously
 	// resolved by Resolve. It accepts only a preview_id — never a raw path — so
 	// a directory handle can never be repointed at another directory.
@@ -214,6 +237,12 @@ func NewFilePreviewServiceHandler(svc FilePreviewServiceHandler, opts ...connect
 		connect.WithSchema(filePreviewServiceMethods.ByName("GetTextContent")),
 		connect.WithHandlerOptions(opts...),
 	)
+	filePreviewServiceWriteTextContentHandler := connect.NewUnaryHandler(
+		FilePreviewServiceWriteTextContentProcedure,
+		svc.WriteTextContent,
+		connect.WithSchema(filePreviewServiceMethods.ByName("WriteTextContent")),
+		connect.WithHandlerOptions(opts...),
+	)
 	filePreviewServiceListDirectoryHandler := connect.NewUnaryHandler(
 		FilePreviewServiceListDirectoryProcedure,
 		svc.ListDirectory,
@@ -240,6 +269,8 @@ func NewFilePreviewServiceHandler(svc FilePreviewServiceHandler, opts ...connect
 			filePreviewServiceResolveHandler.ServeHTTP(w, r)
 		case FilePreviewServiceGetTextContentProcedure:
 			filePreviewServiceGetTextContentHandler.ServeHTTP(w, r)
+		case FilePreviewServiceWriteTextContentProcedure:
+			filePreviewServiceWriteTextContentHandler.ServeHTTP(w, r)
 		case FilePreviewServiceListDirectoryProcedure:
 			filePreviewServiceListDirectoryHandler.ServeHTTP(w, r)
 		case FilePreviewServiceListArchiveProcedure:
@@ -265,6 +296,10 @@ func (UnimplementedFilePreviewServiceHandler) Resolve(context.Context, *connect.
 
 func (UnimplementedFilePreviewServiceHandler) GetTextContent(context.Context, *connect.Request[file_preview.GetTextContentRequest]) (*connect.Response[file_preview.GetTextContentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.file_preview.FilePreviewService.GetTextContent is not implemented"))
+}
+
+func (UnimplementedFilePreviewServiceHandler) WriteTextContent(context.Context, *connect.Request[file_preview.WriteTextContentRequest]) (*connect.Response[file_preview.WriteTextContentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.file_preview.FilePreviewService.WriteTextContent is not implemented"))
 }
 
 func (UnimplementedFilePreviewServiceHandler) ListDirectory(context.Context, *connect.Request[file_preview.ListDirectoryRequest]) (*connect.Response[file_preview.ListDirectoryResponse], error) {

@@ -9,11 +9,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"time"
 
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/coreactivation"
+	"github.com/vrooli/vrooli/internal/fsx"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 )
 
@@ -36,12 +36,7 @@ func installRootCLICandidate(source, destination string) error {
 	if err != nil {
 		return fmt.Errorf("stage root CLI: %w", err)
 	}
-	if err := coreactivation.ValidateRootExecutableRole(stage); err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if _, err := probeRootCLIIdentity(ctx, stage); err != nil {
+	if _, err := probeRootCLIIdentity(context.Background(), stage); err != nil {
 		return err
 	}
 	// Rejected candidates must not rotate the existing fallback copy.
@@ -65,22 +60,11 @@ func retireRootCLIStage(stage string) {
 }
 
 func copyRootCLIImage(source, destination, expected string, perm os.FileMode) (string, error) {
-	before, err := os.Lstat(source)
-	if err != nil {
-		return "", err
-	}
-	if !before.Mode().IsRegular() || before.Size() <= 0 || before.Size() > rootCLIImageLimit {
-		return "", fmt.Errorf("root CLI image must be a bounded nonempty regular file")
-	}
-	file, err := os.Open(source)
+	file, err := fsx.OpenBoundedRegular(source, rootCLIImageLimit)
 	if err != nil {
 		return "", err
 	}
 	defer file.Close()
-	opened, err := file.Stat()
-	if err != nil || !os.SameFile(before, opened) {
-		return "", fmt.Errorf("root CLI source changed while opening")
-	}
 	var digest string
 	err = config.WriteOwnedFileDurableStream(destination, perm, func(w io.Writer) error {
 		h := sha256.New()
@@ -101,5 +85,10 @@ func copyRootCLIImage(source, destination, expected string, perm os.FileMode) (s
 }
 
 func probeRootCLIIdentity(ctx context.Context, path string) (*cliv1.CliVersion, error) {
+	// Check the role before executing any version probe. ProbeRootIdentity
+	// owns the timeout and isolates the probe from the installation home.
+	if err := coreactivation.ValidateRootExecutableRole(path); err != nil {
+		return nil, err
+	}
 	return coreactivation.ProbeRootIdentity(ctx, path)
 }

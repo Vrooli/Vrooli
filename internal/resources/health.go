@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os/exec"
 
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 
 	"github.com/vrooli/vrooli/internal/accel"
@@ -45,6 +46,7 @@ func (c *Controller) runResourceHealthChecks(ctx context.Context, manifest Resou
 	if err != nil {
 		return HealthResult{}, err
 	}
+	manifest = resourceenv.WithRunningPorts(c.Home, manifest)
 	for _, port := range manifest.Ports {
 		portValue := manifestpkg.RuntimePortValue(manifest, port)
 		if portValue > 0 {

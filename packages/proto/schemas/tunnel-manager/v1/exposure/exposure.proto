@@ -6,28 +6,13 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/exposure;exposure_v1";
 
-// =============================================================================
-// EXPOSURE DOMAIN — tiered exposure broker (the heart)
-// =============================================================================
-//
-// @stability stable
-//
-// Wire contract for ExposureService. Turns "should this scenario be reachable,
-// for how long?" into manifest + ingress + run state. CORE scenarios (the
-// api-core/coreset closure) are always exposed; LEASED scenarios are exposed
-// on demand with a TTL and reaped on expiry. Process lifecycle is delegated to
-// internal/lifecycle, the manifest to the routes domain, Cloudflare calls to
-// the config domain — this domain owns only the leases table and the policy.
-//
-// IsExposed / ExposeAndGetURL back the app-monitor "open in new tab" feature.
-//
-// Consumed by:
-//   - API: handlers/exposure/connect_handler.go implements ExposureServiceHandler.
-//   - CLI: cli/domains/exposure/handlers.go (expose, lease {extend,revoke,list}).
-//   - UI:  ui/src/features/exposure/ (the primary operations surface).
-// =============================================================================
-
+// A saved address can be switched on for a time or until explicitly
+// stopped. Running an app never publishes it. Legacy CORE routes are
+// independent of these grants and must be managed through RoutesService.
 service ExposureService {
+  // CheckLocalApp sends an unauthenticated HTTP HEAD to the loopback port.
+  rpc CheckLocalApp(CheckLocalAppRequest) returns (CheckLocalAppResponse);
+
   // Expose ensures the scenario has a LEASED route, is running, and has live
   // ingress; returns the lease and the reachable public URL. Idempotent:
   // calling twice for an already-exposed scenario extends/returns the lease
@@ -58,8 +43,7 @@ service ExposureService {
   // its public URL — the read backing app-monitor new-tab.
   rpc IsExposed(IsExposedRequest) returns (IsExposedResponse);
 
-  // Reconcile re-derives CORE routes from the coreset closure and reaps
-  // expired leases. Safe to call repeatedly (idempotent); also run on a timer.
+  // Reconcile ends expired grants and retries interrupted closures.
   rpc Reconcile(ReconcileRequest) returns (ReconcileResponse);
 }
 
@@ -69,6 +53,8 @@ enum LeaseStatus {
   LEASE_STATUS_ACTIVE = 1;
   LEASE_STATUS_EXPIRED = 2;
   LEASE_STATUS_REVOKED = 3;
+  // Remote removal is pending. Never treat this as verified off.
+  LEASE_STATUS_CLOSING = 4;
 }
 
 // Lease records an on-demand exposure grant for a scenario.
@@ -82,6 +68,8 @@ message Lease {
   // How many times the lease has been extended.
   int32 extended_count = 6;
   LeaseStatus status = 7;
+  // True when there is no automatic deadline. In that case expires_at is absent.
+  bool until_stopped = 8;
 }
 
 // Exposure is the reconciled view of one scenario's exposure state.
@@ -103,6 +91,11 @@ message ExposeRequest {
   int64 ttl_seconds = 2;
   // Optional caller identity recorded on the lease.
   string requested_by = 3;
+  // Choose at most one of ttl_seconds, until_stopped and expires_at.
+  bool until_stopped = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  // Required for loopback apps. Repeat CheckLocalApp when the process changes.
+  string local_owner_id = 6;
 }
 
 message ExposeResponse {
@@ -121,6 +114,9 @@ message ExtendLeaseRequest {
   string lease_id = 1;
   // New duration from now in seconds; 0 uses the default.
   int64 ttl_seconds = 2;
+  // Choose at most one of ttl_seconds, until_stopped and expires_at.
+  bool until_stopped = 3;
+  google.protobuf.Timestamp expires_at = 4;
 }
 
 message ExtendLeaseResponse {
@@ -177,8 +173,19 @@ message IsExposedResponse {
 message ReconcileRequest {}
 
 message ReconcileResponse {
-  // Number of CORE routes ensured during reconciliation.
-  int32 core_ensured = 1;
+  // Was core_ensured. Nothing is published because it is kept running.
+  reserved 1;
+  reserved "core_ensured";
   // Number of expired leases reaped.
   int32 leases_reaped = 2;
+}
+
+message CheckLocalAppRequest {
+  int32 port = 1;
+}
+
+message CheckLocalAppResponse {
+  int32 status = 1;
+  // Opaque identity of the listener that answered this check.
+  string owner_id = 2;
 }

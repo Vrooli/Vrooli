@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package vrooli.compute_manager.v1.watch;
+
+import "compute-manager/v1/watch/watch.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/watch;watch_v1";
+
+// Served by the watcher on its own computer, to that computer's owner only.
+// Bridge carries the call there over the connection the computer already holds.
+service WatchKeeperService {
+  // Hands over the whole list and answers with the number now held. An older
+  // number changes nothing. A refusal is part of the answer, so it arrives
+  // whole whatever carries the call.
+  rpc Exchange(WatchList) returns (WatchReport);
+}

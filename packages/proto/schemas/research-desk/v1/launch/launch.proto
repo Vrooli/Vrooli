@@ -132,6 +132,13 @@ message PacketLimits {
 }
 
 // PacketResult is packet.py's result (FILE-CONTRACT §2), unchanged.
+enum ManagerRoute {
+  MANAGER_ROUTE_UNSPECIFIED = 0;
+  MANAGER_ROUTE_WEB_CONSOLE = 1;
+  MANAGER_ROUTE_MANAGED_CODEX = 2;
+  MANAGER_ROUTE_MANAGED_OPENCODE = 3;
+}
+
 message PacketResult {
   bool ok = 1;
   string commission_id = 2;
@@ -144,6 +151,9 @@ message PacketResult {
   repeated PacketError errors = 8;
   // 0 ok, 1 a gate failed, 2 invalid spec, 3 filesystem error or folder exists.
   int32 exit_code = 9;
+  // Nonblocking observations retained from preview, build and stored packet checks.
+  repeated PacketError warnings = 10;
+  ManagerRoute manager_route = 11;
 }
 
 message Gate {
@@ -350,8 +360,9 @@ message GetLaunchMessagesResponse {
   string charter_path = 1;
   // STANCE-MESSAGE.txt, verbatim.
   string stance = 2;
-  // KERNEL.txt, trimmed; send it as "/goal <kernel>".
+  // KERNEL.txt, trimmed. Only the Web Console route uses manual /goal.
   string kernel = 3;
+  ManagerRoute manager_route = 4;
 }
 
 message GetLaunchRequest {
@@ -388,6 +399,10 @@ message LaunchRecord {
   string superseded_by = 16;
   // The exact effect authority retained in LAUNCH.json.
   EffectAuthority authority = 17;
+  ManagerRoute manager_route = 18;
+  string managed_run_id = 19;
+  string managed_session_id = 20;
+  string goal_delivery = 21;
 }
 
 message NeverStartedAssertion {

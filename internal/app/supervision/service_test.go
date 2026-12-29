@@ -3,20 +3,22 @@ package supervision
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/vrooli/api-core/coreset"
 )
 
-func TestComputeAlwaysRetainsOperationalRecoveryPlane(t *testing.T) {
-	report := Compute("", coreset.Authority{Seed: []string{"writer"}, TrustedBase: []string{"writer"}})
-
-	for _, name := range coreset.RequiredOperationalScenarios {
-		if !contains(report.Seed, name) || !contains(report.CoreSet, name) || !contains(report.TrustedBase, name) {
-			t.Errorf("required operational scenario %q missing from report: %+v", name, report)
-		}
+func TestAnAppWithoutAReadableFileStaysInTheSet(t *testing.T) {
+	report := computeFrom(t.TempDir(), coreset.Authority{Seed: []string{"writer"}, TrustedBase: []string{"writer"}})
+	if len(report.Members) != 1 || report.Members[0].Name != "writer" || report.LoadErrors["writer"] == "" {
+		t.Fatalf("report = %+v, want writer with the reason its needs are unknown", report)
 	}
+}
+
+func computeFrom(root string, authority coreset.Authority) coreset.Report {
+	return Compute(Input{Authority: authority, Load: FromFolder(root)})
 }
 
 func TestComputeSharedDependencyUsesStrongestSupervisionIntent(t *testing.T) {
@@ -38,11 +40,11 @@ func TestComputeSharedDependencyUsesStrongestSupervisionIntent(t *testing.T) {
 	writeManifest("z-required", `{"service":{"name":"z-required"},"dependencies":{"scenarios":{"shared":{"enabled":true,"required":true,"startup_policy":"must_start"}}}}`)
 	writeManifest("shared", `{"service":{"name":"shared"}}`)
 
-	report := Compute(root, coreset.Authority{Seed: []string{"a-optional", "z-required"}, TrustedBase: []string{"a-optional", "z-required"}})
+	report := computeFrom(root, coreset.Authority{Seed: []string{"a-optional", "z-required"}, TrustedBase: []string{"a-optional", "z-required"}})
 	if report.ClosureDigest == "" || !strings.HasPrefix(report.ClosureDigest, "sha256:") {
 		t.Fatalf("closure digest = %q", report.ClosureDigest)
 	}
-	again := Compute(root, coreset.Authority{Seed: []string{"z-required", "a-optional"}, TrustedBase: []string{"z-required", "a-optional"}})
+	again := computeFrom(root, coreset.Authority{Seed: []string{"z-required", "a-optional"}, TrustedBase: []string{"z-required", "a-optional"}})
 	if report.ClosureDigest != again.ClosureDigest {
 		t.Fatalf("seed input order changed closure digest: %s != %s", report.ClosureDigest, again.ClosureDigest)
 	}
@@ -51,8 +53,8 @@ func TestComputeSharedDependencyUsesStrongestSupervisionIntent(t *testing.T) {
 			if member.SupervisionIntent != coreset.IntentMustStart {
 				t.Fatalf("shared supervision intent = %q, want %q; report=%+v", member.SupervisionIntent, coreset.IntentMustStart, report)
 			}
-			if len(member.AttributionChain) < 2 || member.AttributionChain[len(member.AttributionChain)-1].Source != "core.seed" {
-				t.Fatalf("shared attribution chain lost its seed source: %+v", member.AttributionChain)
+			if len(member.AttributionChain) < 2 || member.AttributionChain[len(member.AttributionChain)-1].Source != coreset.SourceLocked {
+				t.Fatalf("shared attribution chain lost its source: %+v", member.AttributionChain)
 			}
 			return
 		}
@@ -60,11 +62,13 @@ func TestComputeSharedDependencyUsesStrongestSupervisionIntent(t *testing.T) {
 	t.Fatalf("shared dependency missing from supervision report: %+v", report)
 }
 
-func TestComputeImportantRootIsMonitorOnlyWhileCoreRemainsAutoStart(t *testing.T) {
+func TestWhatAPersonDecidedNarrowsTheSet(t *testing.T) {
 	root := t.TempDir()
 	for name, body := range map[string]string{
-		"core-app":      `{"service":{"name":"core-app"}}`,
-		"important-app": `{"service":{"name":"important-app"}}`,
+		"home": `{"service":{"name":"home"},"dependencies":{
+			"scenarios":{"away":{"enabled":true,"required":true},"sleeper":{"enabled":true,"startup_policy":"try_start"},"held":{"enabled":true,"required":true}},
+			"resources":{"music":{"enabled":true,"startup_policy":"try_start"},"records":{"enabled":true,"required":true}}}}`,
+		"away": `{"service":{"name":"away"}}`, "sleeper": `{"service":{"name":"sleeper"}}`, "held": `{"service":{"name":"held"}}`,
 	} {
 		dir := filepath.Join(root, name, ".vrooli")
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -74,43 +78,23 @@ func TestComputeImportantRootIsMonitorOnlyWhileCoreRemainsAutoStart(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	report := Compute(root, coreset.Authority{
-		Seed: []string{"core-app"}, TrustedBase: []string{"core-app"},
-		Important:   []coreset.ComponentID{{Kind: coreset.MemberKindScenario, Name: "important-app"}},
-		CoreMembers: []coreset.ComponentID{{Kind: coreset.MemberKindResource, Name: "core-db"}},
+	report := Compute(Input{
+		Authority: coreset.Authority{Seed: []string{"home"}},
+		Load:      FromFolder(root),
+		Refuses:   func(id coreset.ComponentID) bool { return id.Name == "away" || id.Name == "music" },
+		Sleeps:    func(id coreset.ComponentID) bool { return id.Name == "sleeper" || id.Name == "held" },
 	})
-	intents := map[string]string{}
+	var names []string
 	for _, member := range report.Members {
-		intents[member.Kind+":"+member.Name] = member.SupervisionIntent
-	}
-	if intents["scenario:core-app"] != coreset.IntentMustStart {
-		t.Fatalf("core intent=%q; want must_start", intents["scenario:core-app"])
-	}
-	if intents["resource:core-db"] != coreset.IntentMustStart {
-		t.Fatalf("core resource intent=%q; want must_start", intents["resource:core-db"])
-	}
-	if intents["scenario:important-app"] != coreset.IntentTryStart {
-		t.Fatalf("important intent=%q; want try_start", intents["scenario:important-app"])
-	}
-	var important coreset.Member
-	for _, member := range report.Members {
-		if member.Name == "important-app" {
-			important = member
-			break
+		names = append(names, member.Name)
+		if source := member.AttributionChain[len(member.AttributionChain)-1].Source; source != coreset.SourceAlwaysOn {
+			t.Errorf("%s is kept up because of %q, want %q", member.Name, source, coreset.SourceAlwaysOn)
 		}
 	}
-	if len(important.AttributionChain) == 0 || important.AttributionChain[len(important.AttributionChain)-1].Source != "core.important" {
-		t.Fatalf("important root attribution=%+v", important.AttributionChain)
+	slices.Sort(names)
+	if want := []string{"held", "home", "records"}; !slices.Equal(names, want) {
+		t.Fatalf("kept up = %v, want %v", names, want)
 	}
-}
-
-func contains(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
 }
 
 func TestComputeOptionalCycleKeepsTheFullClosure(t *testing.T) {
@@ -130,7 +114,7 @@ func TestComputeOptionalCycleKeepsTheFullClosure(t *testing.T) {
 	write("ring-b", `{"service":{"name":"ring-b"},"dependencies":{"scenarios":{"ring-a":{"enabled":true,"required":false,"startup_policy":"try_start"}}}}`)
 	write("leaf", `{"service":{"name":"leaf"}}`)
 
-	report := Compute(root, coreset.Authority{Seed: []string{"ring-a"}, TrustedBase: []string{"ring-a"}})
+	report := computeFrom(root, coreset.Authority{Seed: []string{"ring-a"}, TrustedBase: []string{"ring-a"}})
 	if msg, ok := report.LoadErrors["closure"]; ok {
 		t.Fatalf("optional cycle fell back to the seed set: %s", msg)
 	}

@@ -105,6 +105,17 @@ type Entry struct {
 	// decides which of two releases is newer. Version numbers cannot.
 	Publisher  string `json:"publisher,omitempty"`
 	ReleasedAt string `json:"released_at,omitempty"`
+	// App packages carry the measured logical footprint. Omission preserves
+	// the signatures of older packages, whose expanded size is unknown.
+	ExpandedBytes int64 `json:"expanded_bytes,omitempty"`
+	Entries       int64 `json:"entries,omitempty"`
+	// File names imply their parents. An empty leaf has no file to carry
+	// its name, so sign those names explicitly for installed recovery.
+	EmptyDirectories []string       `json:"empty_directories,omitempty"`
+	Desktop          *DesktopLaunch `json:"desktop,omitempty"`
+	// Startup is covered by the release signature, so an installed package
+	// still has its exact startup evidence after the catalog is upgraded.
+	Startup *StartCheck `json:"startup,omitempty"`
 }
 
 type Feature struct {
@@ -132,6 +143,20 @@ func ValidID(value string) bool {
 // JSONB catalog may normalize both. Sort those objects recursively, preserving
 // array order and JSON numbers, before encoding the fixed entry fields.
 func (e Entry) CanonicalBytes() ([]byte, error) {
+	return e.validatedBytes(true)
+}
+
+// ValidateStagedApp validates an unsigned package before a release address
+// has been chosen. The public signing path still requires an artifact URL.
+func (e Entry) ValidateStagedApp() error {
+	if e.Kind != KindApp {
+		return fmt.Errorf("expected a complete app package")
+	}
+	_, err := e.validatedBytes(false)
+	return err
+}
+
+func (e Entry) validatedBytes(requireURL bool) ([]byte, error) {
 	if e.SchemaVersion != 1 || !ValidID(e.ID) || !ValidID(e.Owner) || (e.Slice != "" && !ValidID(e.Slice)) {
 		return nil, fmt.Errorf("invalid component identity")
 	}
@@ -156,7 +181,7 @@ func (e Entry) CanonicalBytes() ([]byte, error) {
 			return nil, fmt.Errorf("invalid component URL")
 		}
 	}
-	if e.ArtifactURL == "" || e.License == "" || !json.Valid(e.Manifest) {
+	if requireURL && e.ArtifactURL == "" || e.License == "" || !json.Valid(e.Manifest) {
 		return nil, fmt.Errorf("incomplete component metadata")
 	}
 	var serviceManifest any
@@ -176,6 +201,9 @@ func (e Entry) CanonicalBytes() ([]byte, error) {
 func (e Entry) validateKind() error {
 	switch e.Kind {
 	case KindComponent:
+		if e.Desktop != nil || e.Startup != nil || e.ExpandedBytes != 0 || e.Entries != 0 || len(e.EmptyDirectories) > 0 {
+			return fmt.Errorf("a component cannot claim an app launch or footprint")
+		}
 		if e.StateClass != StateStateless {
 			return fmt.Errorf("stateful standalone components require their own governed data contract")
 		}

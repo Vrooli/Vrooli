@@ -11,7 +11,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file decentralized-deploy/v1/deployment/deployment.proto.
  */
 export const file_decentralized_deploy_v1_deployment_deployment: GenFile = /*@__PURE__*/
-  fileDesc("CjNkZWNlbnRyYWxpemVkLWRlcGxveS92MS9kZXBsb3ltZW50L2RlcGxveW1lbnQucHJvdG8SKXZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50IkIKF0NhcGFiaWxpdGllc0Rlc2NyaXB0aW9uEicKBnJlcG9ydBgBIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3Qi1AEKEURlcGxveW1lbnRSZWNlaXB0EgoKAmlkGAEgASgJEhgKEHN0b3JhZ2VfcHJvdmlkZXIYAiABKAkSEgoKY29udGVudF9pZBgDIAEoCRITCgtjb250ZW50X3VyaRgEIAEoCRINCgVzdGF0ZRgFIAEoCRJGCgVuYW1lcxgGIAMoCzI3LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50Lk5hbWVkQ29udGVudBIZChFjb21wdXRlX3JlZmVyZW5jZRgHIAEoCSI+CgxOYW1lZENvbnRlbnQSEAoIcHJvdmlkZXIYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZ0YXJnZXQYAyABKAkiXgoNRGVwbG95UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhkKEWNvbXB1dGVfcmVmZXJlbmNlGAMgASgJEhgKEHN0b3JhZ2VfcHJvdmlkZXIYBCABKAkiYgoORGVwbG95UmVzcG9uc2USUAoKZGVwbG95bWVudBgBIAEoCzI8LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LkRlcGxveW1lbnRSZWNlaXB0IhgKCkdldFJlcXVlc3QSCgoCaWQYASABKAkiXwoLR2V0UmVzcG9uc2USUAoKZGVwbG95bWVudBgBIAEoCzI8LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LkRlcGxveW1lbnRSZWNlaXB0IhwKDlJlc29sdmVSZXF1ZXN0EgoKAmlkGAEgASgJInQKD1Jlc29sdmVSZXNwb25zZRJQCgpkZXBsb3ltZW50GAEgASgLMjwudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuRGVwbG95bWVudFJlY2VpcHQSDwoHY29udGVudBgCIAEoDCIaCgxSZW5ld1JlcXVlc3QSCgoCaWQYASABKAkiYQoNUmVuZXdSZXNwb25zZRJQCgpkZXBsb3ltZW50GAEgASgLMjwudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuRGVwbG95bWVudFJlY2VpcHQiHQoPVGVhcmRvd25SZXF1ZXN0EgoKAmlkGAEgASgJImQKEFRlYXJkb3duUmVzcG9uc2USUAoKZGVwbG95bWVudBgBIAEoCzI8LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LkRlcGxveW1lbnRSZWNlaXB0Mo0FChFEZXBsb3ltZW50U2VydmljZRJ9CgZEZXBsb3kSOC52cm9vbGkuZGVjZW50cmFsaXplZF9kZXBsb3kudjEuZGVwbG95bWVudC5EZXBsb3lSZXF1ZXN0GjkudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuRGVwbG95UmVzcG9uc2USdAoDR2V0EjUudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuR2V0UmVxdWVzdBo2LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LkdldFJlc3BvbnNlEoABCgdSZXNvbHZlEjkudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuUmVzb2x2ZVJlcXVlc3QaOi52cm9vbGkuZGVjZW50cmFsaXplZF9kZXBsb3kudjEuZGVwbG95bWVudC5SZXNvbHZlUmVzcG9uc2USegoFUmVuZXcSNy52cm9vbGkuZGVjZW50cmFsaXplZF9kZXBsb3kudjEuZGVwbG95bWVudC5SZW5ld1JlcXVlc3QaOC52cm9vbGkuZGVjZW50cmFsaXplZF9kZXBsb3kudjEuZGVwbG95bWVudC5SZW5ld1Jlc3BvbnNlEoMBCghUZWFyZG93bhI6LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LlRlYXJkb3duUmVxdWVzdBo7LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LlRlYXJkb3duUmVzcG9uc2VCYVpfZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9kZWNlbnRyYWxpemVkLWRlcGxveS92MS9kZXBsb3ltZW50O2RlcGxveW1lbnRfdjFiBnByb3RvMw", [file_google_protobuf_struct]);
+  fileDesc("CjNkZWNlbnRyYWxpemVkLWRlcGxveS92MS9kZXBsb3ltZW50L2RlcGxveW1lbnQucHJvdG8SKXZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50IkIKF0NhcGFiaWxpdGllc0Rlc2NyaXB0aW9uEicKBnJlcG9ydBgBIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QihAIKEURlcGxveW1lbnRSZWNlaXB0EgoKAmlkGAEgASgJEhgKEHN0b3JhZ2VfcHJvdmlkZXIYAiABKAkSEgoKY29udGVudF9pZBgDIAEoCRITCgtjb250ZW50X3VyaRgEIAEoCRINCgVzdGF0ZRgFIAEoCRJGCgVuYW1lcxgGIAMoCzI3LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50Lk5hbWVkQ29udGVudBIZChFjb21wdXRlX3JlZmVyZW5jZRgHIAEoCRISCgplbnRyeV9wYXRoGAggASgJEhoKEnBlbmRpbmdfY29udGVudF9pZBgJIAEoCSI+CgxOYW1lZENvbnRlbnQSEAoIcHJvdmlkZXIYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZ0YXJnZXQYAyABKAkicgoNRGVwbG95UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhkKEWNvbXB1dGVfcmVmZXJlbmNlGAMgASgJEhgKEHN0b3JhZ2VfcHJvdmlkZXIYBCABKAkSEgoKZW50cnlfcGF0aBgFIAEoCSJiCg5EZXBsb3lSZXNwb25zZRJQCgpkZXBsb3ltZW50GAEgASgLMjwudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuRGVwbG95bWVudFJlY2VpcHQidQoNVXBkYXRlUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgl1cGRhdGVfaWQYAiABKAkSGwoTZXhwZWN0ZWRfY29udGVudF9pZBgDIAEoCRISCgplbnRyeV9wYXRoGAQgASgJEhQKDGFydGlmYWN0X2NhchgFIAEoDCJiCg5VcGRhdGVSZXNwb25zZRJQCgpkZXBsb3ltZW50GAEgASgLMjwudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuRGVwbG95bWVudFJlY2VpcHQiegoVUG9ydGFibGVOYW1lQXV0aG9yaXR5EhAKCHByb3ZpZGVyGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGdGFyZ2V0GAMgASgJEhcKD2F1dGhvcml0eV9ieXRlcxgEIAEoDBIYChBhdXRob3JpdHlfc2hhMjU2GAUgASgJIo0CChJQb3J0YWJsZURlcGxveW1lbnQSFgoOc2NoZW1hX3ZlcnNpb24YASABKA0SUAoKZGVwbG95bWVudBgCIAEoCzI8LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LkRlcGxveW1lbnRSZWNlaXB0EhQKDGFydGlmYWN0X2NhchgDIAEoDBIbChNhcnRpZmFjdF9jYXJfc2hhMjU2GAQgASgJEloKEG5hbWVfYXV0aG9yaXRpZXMYBSADKAsyQC52cm9vbGkuZGVjZW50cmFsaXplZF9kZXBsb3kudjEuZGVwbG95bWVudC5Qb3J0YWJsZU5hbWVBdXRob3JpdHkiGwoNRXhwb3J0UmVxdWVzdBIKCgJpZBgBIAEoCSJhCg5FeHBvcnRSZXNwb25zZRJPCghwb3J0YWJsZRgBIAEoCzI9LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LlBvcnRhYmxlRGVwbG95bWVudCJhCg5SZXN0b3JlUmVxdWVzdBJPCghwb3J0YWJsZRgBIAEoCzI9LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LlBvcnRhYmxlRGVwbG95bWVudCJjCg9SZXN0b3JlUmVzcG9uc2USUAoKZGVwbG95bWVudBgBIAEoCzI8LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LkRlcGxveW1lbnRSZWNlaXB0IhgKCkdldFJlcXVlc3QSCgoCaWQYASABKAkiXwoLR2V0UmVzcG9uc2USUAoKZGVwbG95bWVudBgBIAEoCzI8LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LkRlcGxveW1lbnRSZWNlaXB0IhwKDlJlc29sdmVSZXF1ZXN0EgoKAmlkGAEgASgJInQKD1Jlc29sdmVSZXNwb25zZRJQCgpkZXBsb3ltZW50GAEgASgLMjwudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuRGVwbG95bWVudFJlY2VpcHQSDwoHY29udGVudBgCIAEoDCIaCgxSZW5ld1JlcXVlc3QSCgoCaWQYASABKAkiYQoNUmVuZXdSZXNwb25zZRJQCgpkZXBsb3ltZW50GAEgASgLMjwudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuRGVwbG95bWVudFJlY2VpcHQiHQoPVGVhcmRvd25SZXF1ZXN0EgoKAmlkGAEgASgJImQKEFRlYXJkb3duUmVzcG9uc2USUAoKZGVwbG95bWVudBgBIAEoCzI8LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LkRlcGxveW1lbnRSZWNlaXB0Mo4IChFEZXBsb3ltZW50U2VydmljZRJ9CgZEZXBsb3kSOC52cm9vbGkuZGVjZW50cmFsaXplZF9kZXBsb3kudjEuZGVwbG95bWVudC5EZXBsb3lSZXF1ZXN0GjkudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuRGVwbG95UmVzcG9uc2USfQoGVXBkYXRlEjgudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuVXBkYXRlUmVxdWVzdBo5LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LlVwZGF0ZVJlc3BvbnNlEn0KBkV4cG9ydBI4LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LkV4cG9ydFJlcXVlc3QaOS52cm9vbGkuZGVjZW50cmFsaXplZF9kZXBsb3kudjEuZGVwbG95bWVudC5FeHBvcnRSZXNwb25zZRKAAQoHUmVzdG9yZRI5LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LlJlc3RvcmVSZXF1ZXN0GjoudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuUmVzdG9yZVJlc3BvbnNlEnQKA0dldBI1LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LkdldFJlcXVlc3QaNi52cm9vbGkuZGVjZW50cmFsaXplZF9kZXBsb3kudjEuZGVwbG95bWVudC5HZXRSZXNwb25zZRKAAQoHUmVzb2x2ZRI5LnZyb29saS5kZWNlbnRyYWxpemVkX2RlcGxveS52MS5kZXBsb3ltZW50LlJlc29sdmVSZXF1ZXN0GjoudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuUmVzb2x2ZVJlc3BvbnNlEnoKBVJlbmV3EjcudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuUmVuZXdSZXF1ZXN0GjgudnJvb2xpLmRlY2VudHJhbGl6ZWRfZGVwbG95LnYxLmRlcGxveW1lbnQuUmVuZXdSZXNwb25zZRKDAQoIVGVhcmRvd24SOi52cm9vbGkuZGVjZW50cmFsaXplZF9kZXBsb3kudjEuZGVwbG95bWVudC5UZWFyZG93blJlcXVlc3QaOy52cm9vbGkuZGVjZW50cmFsaXplZF9kZXBsb3kudjEuZGVwbG95bWVudC5UZWFyZG93blJlc3BvbnNlQmFaX2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vZGVjZW50cmFsaXplZC1kZXBsb3kvdjEvZGVwbG95bWVudDtkZXBsb3ltZW50X3YxYgZwcm90bzM", [file_google_protobuf_struct]);
 
 /**
  * @generated from message vrooli.decentralized_deploy.v1.deployment.CapabilitiesDescription
@@ -68,6 +68,16 @@ export type DeploymentReceipt = Message<"vrooli.decentralized_deploy.v1.deployme
    * @generated from field: string compute_reference = 7;
    */
   computeReference: string;
+
+  /**
+   * @generated from field: string entry_path = 8;
+   */
+  entryPath: string;
+
+  /**
+   * @generated from field: string pending_content_id = 9;
+   */
+  pendingContentId: string;
 };
 
 /**
@@ -127,6 +137,14 @@ export type DeployRequest = Message<"vrooli.decentralized_deploy.v1.deployment.D
    * @generated from field: string storage_provider = 4;
    */
   storageProvider: string;
+
+  /**
+   * Relative entry file within the scenario's bundled reference artifact.
+   * Empty selects the scenario default.
+   *
+   * @generated from field: string entry_path = 5;
+   */
+  entryPath: string;
 };
 
 /**
@@ -154,6 +172,209 @@ export const DeployResponseSchema: GenMessage<DeployResponse> = /*@__PURE__*/
   messageDesc(file_decentralized_deploy_v1_deployment_deployment, 4);
 
 /**
+ * @generated from message vrooli.decentralized_deploy.v1.deployment.UpdateRequest
+ */
+export type UpdateRequest = Message<"vrooli.decentralized_deploy.v1.deployment.UpdateRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string update_id = 2;
+   */
+  updateId: string;
+
+  /**
+   * @generated from field: string expected_content_id = 3;
+   */
+  expectedContentId: string;
+
+  /**
+   * @generated from field: string entry_path = 4;
+   */
+  entryPath: string;
+
+  /**
+   * Immutable CAR bundle produced by the publisher. The API stages it in the
+   * existing task-owned Kubo repository before moving the local IPNS name.
+   *
+   * @generated from field: bytes artifact_car = 5;
+   */
+  artifactCar: Uint8Array;
+};
+
+/**
+ * Describes the message vrooli.decentralized_deploy.v1.deployment.UpdateRequest.
+ * Use `create(UpdateRequestSchema)` to create a new message.
+ */
+export const UpdateRequestSchema: GenMessage<UpdateRequest> = /*@__PURE__*/
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 5);
+
+/**
+ * @generated from message vrooli.decentralized_deploy.v1.deployment.UpdateResponse
+ */
+export type UpdateResponse = Message<"vrooli.decentralized_deploy.v1.deployment.UpdateResponse"> & {
+  /**
+   * @generated from field: vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt deployment = 1;
+   */
+  deployment?: DeploymentReceipt | undefined;
+};
+
+/**
+ * Describes the message vrooli.decentralized_deploy.v1.deployment.UpdateResponse.
+ * Use `create(UpdateResponseSchema)` to create a new message.
+ */
+export const UpdateResponseSchema: GenMessage<UpdateResponse> = /*@__PURE__*/
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 6);
+
+/**
+ * PortableDeployment carries one local Kubo release and its task-owned IPNS
+ * signing material between operators. The authority bytes are sensitive and
+ * are returned only by the local export operation.
+ *
+ * @generated from message vrooli.decentralized_deploy.v1.deployment.PortableNameAuthority
+ */
+export type PortableNameAuthority = Message<"vrooli.decentralized_deploy.v1.deployment.PortableNameAuthority"> & {
+  /**
+   * @generated from field: string provider = 1;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string target = 3;
+   */
+  target: string;
+
+  /**
+   * @generated from field: bytes authority_bytes = 4;
+   */
+  authorityBytes: Uint8Array;
+
+  /**
+   * @generated from field: string authority_sha256 = 5;
+   */
+  authoritySha256: string;
+};
+
+/**
+ * Describes the message vrooli.decentralized_deploy.v1.deployment.PortableNameAuthority.
+ * Use `create(PortableNameAuthoritySchema)` to create a new message.
+ */
+export const PortableNameAuthoritySchema: GenMessage<PortableNameAuthority> = /*@__PURE__*/
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 7);
+
+/**
+ * @generated from message vrooli.decentralized_deploy.v1.deployment.PortableDeployment
+ */
+export type PortableDeployment = Message<"vrooli.decentralized_deploy.v1.deployment.PortableDeployment"> & {
+  /**
+   * @generated from field: uint32 schema_version = 1;
+   */
+  schemaVersion: number;
+
+  /**
+   * @generated from field: vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt deployment = 2;
+   */
+  deployment?: DeploymentReceipt | undefined;
+
+  /**
+   * @generated from field: bytes artifact_car = 3;
+   */
+  artifactCar: Uint8Array;
+
+  /**
+   * @generated from field: string artifact_car_sha256 = 4;
+   */
+  artifactCarSha256: string;
+
+  /**
+   * @generated from field: repeated vrooli.decentralized_deploy.v1.deployment.PortableNameAuthority name_authorities = 5;
+   */
+  nameAuthorities: PortableNameAuthority[];
+};
+
+/**
+ * Describes the message vrooli.decentralized_deploy.v1.deployment.PortableDeployment.
+ * Use `create(PortableDeploymentSchema)` to create a new message.
+ */
+export const PortableDeploymentSchema: GenMessage<PortableDeployment> = /*@__PURE__*/
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 8);
+
+/**
+ * @generated from message vrooli.decentralized_deploy.v1.deployment.ExportRequest
+ */
+export type ExportRequest = Message<"vrooli.decentralized_deploy.v1.deployment.ExportRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message vrooli.decentralized_deploy.v1.deployment.ExportRequest.
+ * Use `create(ExportRequestSchema)` to create a new message.
+ */
+export const ExportRequestSchema: GenMessage<ExportRequest> = /*@__PURE__*/
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 9);
+
+/**
+ * @generated from message vrooli.decentralized_deploy.v1.deployment.ExportResponse
+ */
+export type ExportResponse = Message<"vrooli.decentralized_deploy.v1.deployment.ExportResponse"> & {
+  /**
+   * @generated from field: vrooli.decentralized_deploy.v1.deployment.PortableDeployment portable = 1;
+   */
+  portable?: PortableDeployment | undefined;
+};
+
+/**
+ * Describes the message vrooli.decentralized_deploy.v1.deployment.ExportResponse.
+ * Use `create(ExportResponseSchema)` to create a new message.
+ */
+export const ExportResponseSchema: GenMessage<ExportResponse> = /*@__PURE__*/
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 10);
+
+/**
+ * @generated from message vrooli.decentralized_deploy.v1.deployment.RestoreRequest
+ */
+export type RestoreRequest = Message<"vrooli.decentralized_deploy.v1.deployment.RestoreRequest"> & {
+  /**
+   * @generated from field: vrooli.decentralized_deploy.v1.deployment.PortableDeployment portable = 1;
+   */
+  portable?: PortableDeployment | undefined;
+};
+
+/**
+ * Describes the message vrooli.decentralized_deploy.v1.deployment.RestoreRequest.
+ * Use `create(RestoreRequestSchema)` to create a new message.
+ */
+export const RestoreRequestSchema: GenMessage<RestoreRequest> = /*@__PURE__*/
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 11);
+
+/**
+ * @generated from message vrooli.decentralized_deploy.v1.deployment.RestoreResponse
+ */
+export type RestoreResponse = Message<"vrooli.decentralized_deploy.v1.deployment.RestoreResponse"> & {
+  /**
+   * @generated from field: vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt deployment = 1;
+   */
+  deployment?: DeploymentReceipt | undefined;
+};
+
+/**
+ * Describes the message vrooli.decentralized_deploy.v1.deployment.RestoreResponse.
+ * Use `create(RestoreResponseSchema)` to create a new message.
+ */
+export const RestoreResponseSchema: GenMessage<RestoreResponse> = /*@__PURE__*/
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 12);
+
+/**
  * @generated from message vrooli.decentralized_deploy.v1.deployment.GetRequest
  */
 export type GetRequest = Message<"vrooli.decentralized_deploy.v1.deployment.GetRequest"> & {
@@ -168,7 +389,7 @@ export type GetRequest = Message<"vrooli.decentralized_deploy.v1.deployment.GetR
  * Use `create(GetRequestSchema)` to create a new message.
  */
 export const GetRequestSchema: GenMessage<GetRequest> = /*@__PURE__*/
-  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 5);
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 13);
 
 /**
  * @generated from message vrooli.decentralized_deploy.v1.deployment.GetResponse
@@ -185,7 +406,7 @@ export type GetResponse = Message<"vrooli.decentralized_deploy.v1.deployment.Get
  * Use `create(GetResponseSchema)` to create a new message.
  */
 export const GetResponseSchema: GenMessage<GetResponse> = /*@__PURE__*/
-  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 6);
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 14);
 
 /**
  * @generated from message vrooli.decentralized_deploy.v1.deployment.ResolveRequest
@@ -202,7 +423,7 @@ export type ResolveRequest = Message<"vrooli.decentralized_deploy.v1.deployment.
  * Use `create(ResolveRequestSchema)` to create a new message.
  */
 export const ResolveRequestSchema: GenMessage<ResolveRequest> = /*@__PURE__*/
-  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 7);
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 15);
 
 /**
  * @generated from message vrooli.decentralized_deploy.v1.deployment.ResolveResponse
@@ -224,7 +445,7 @@ export type ResolveResponse = Message<"vrooli.decentralized_deploy.v1.deployment
  * Use `create(ResolveResponseSchema)` to create a new message.
  */
 export const ResolveResponseSchema: GenMessage<ResolveResponse> = /*@__PURE__*/
-  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 8);
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 16);
 
 /**
  * @generated from message vrooli.decentralized_deploy.v1.deployment.RenewRequest
@@ -241,7 +462,7 @@ export type RenewRequest = Message<"vrooli.decentralized_deploy.v1.deployment.Re
  * Use `create(RenewRequestSchema)` to create a new message.
  */
 export const RenewRequestSchema: GenMessage<RenewRequest> = /*@__PURE__*/
-  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 9);
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 17);
 
 /**
  * @generated from message vrooli.decentralized_deploy.v1.deployment.RenewResponse
@@ -258,7 +479,7 @@ export type RenewResponse = Message<"vrooli.decentralized_deploy.v1.deployment.R
  * Use `create(RenewResponseSchema)` to create a new message.
  */
 export const RenewResponseSchema: GenMessage<RenewResponse> = /*@__PURE__*/
-  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 10);
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 18);
 
 /**
  * @generated from message vrooli.decentralized_deploy.v1.deployment.TeardownRequest
@@ -275,7 +496,7 @@ export type TeardownRequest = Message<"vrooli.decentralized_deploy.v1.deployment
  * Use `create(TeardownRequestSchema)` to create a new message.
  */
 export const TeardownRequestSchema: GenMessage<TeardownRequest> = /*@__PURE__*/
-  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 11);
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 19);
 
 /**
  * @generated from message vrooli.decentralized_deploy.v1.deployment.TeardownResponse
@@ -292,7 +513,7 @@ export type TeardownResponse = Message<"vrooli.decentralized_deploy.v1.deploymen
  * Use `create(TeardownResponseSchema)` to create a new message.
  */
 export const TeardownResponseSchema: GenMessage<TeardownResponse> = /*@__PURE__*/
-  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 12);
+  messageDesc(file_decentralized_deploy_v1_deployment_deployment, 20);
 
 /**
  * DeploymentService exposes the local-first decentralized storage and naming
@@ -309,6 +530,30 @@ export const DeploymentService: GenService<{
     methodKind: "unary";
     input: typeof DeployRequestSchema;
     output: typeof DeployResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.decentralized_deploy.v1.deployment.DeploymentService.Update
+   */
+  update: {
+    methodKind: "unary";
+    input: typeof UpdateRequestSchema;
+    output: typeof UpdateResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.decentralized_deploy.v1.deployment.DeploymentService.Export
+   */
+  export: {
+    methodKind: "unary";
+    input: typeof ExportRequestSchema;
+    output: typeof ExportResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.decentralized_deploy.v1.deployment.DeploymentService.Restore
+   */
+  restore: {
+    methodKind: "unary";
+    input: typeof RestoreRequestSchema;
+    output: typeof RestoreResponseSchema;
   },
   /**
    * @generated from rpc vrooli.decentralized_deploy.v1.deployment.DeploymentService.Get

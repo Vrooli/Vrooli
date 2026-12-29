@@ -248,7 +248,7 @@ func verifyRegisteredProcess(ctx context.Context, pid uint32, scenario string) e
 	}
 	result := cliinvoke.Run(ctx, cliinvoke.Invocation{
 		Binary: binary,
-		Args:   []string{"runtime", "instance", "inspect", instance, "--json"},
+		Args:   cliinvoke.RuntimeInstanceInspect(instance),
 	})
 	if err := result.Error(); err != nil {
 		return err

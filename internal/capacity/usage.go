@@ -26,6 +26,8 @@ type UsageSample struct {
 	At       time.Time
 	// Total is the pool's capacity.
 	Total int64
+	// Reserve is unavailable to the scheduler, including the driver's share.
+	Reserve int64
 	// Used is occupied capacity: what sensing shows plus what live claims hold
 	// that it does not show.
 	Used int64
@@ -121,7 +123,7 @@ func SampleUsage(snapshot hostinventory.Snapshot, ledger []CapacityClaim, policy
 			measured = &state.Observed
 		}
 		samples = append(samples, UsageSample{
-			Pool: pool, At: now, Total: state.Total, Measured: measured,
+			Pool: pool, At: now, Total: state.Total, Reserve: state.Reserve, Measured: measured,
 			Used: kernel.Occupied(state.Observed, all, now, pool),
 			Firm: max(kernel.Occupied(max(state.Observed-deferredSeen, 0), firm, now, pool)-yielded, 0),
 			Held: kernel.HeldBy(all, now, pool),

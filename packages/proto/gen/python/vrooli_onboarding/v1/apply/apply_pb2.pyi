@@ -209,7 +209,7 @@ class CancelApplyResponse(_message.Message):
     def __init__(self, run: _Optional[_Union[GetApplyRunResponse, _Mapping]] = ...) -> None: ...
 
 class GetApplyRunResponse(_message.Message):
-    __slots__ = ("run_id", "status", "legacy_status", "selection_digest", "started_at", "completed_at", "error", "steps", "blockers", "degraded", "degraded_digest", "runner_pid", "heartbeat")
+    __slots__ = ("run_id", "status", "legacy_status", "selection_digest", "started_at", "completed_at", "error", "steps", "blockers", "degraded", "runner_pid", "heartbeat")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     LEGACY_STATUS_FIELD_NUMBER: _ClassVar[int]
@@ -220,7 +220,6 @@ class GetApplyRunResponse(_message.Message):
     STEPS_FIELD_NUMBER: _ClassVar[int]
     BLOCKERS_FIELD_NUMBER: _ClassVar[int]
     DEGRADED_FIELD_NUMBER: _ClassVar[int]
-    DEGRADED_DIGEST_FIELD_NUMBER: _ClassVar[int]
     RUNNER_PID_FIELD_NUMBER: _ClassVar[int]
     HEARTBEAT_FIELD_NUMBER: _ClassVar[int]
     run_id: str
@@ -233,7 +232,6 @@ class GetApplyRunResponse(_message.Message):
     steps: _containers.RepeatedCompositeFieldContainer[ApplyStep]
     blockers: _containers.RepeatedCompositeFieldContainer[_shared_pb2.CompletionBlocker]
     degraded: _containers.RepeatedCompositeFieldContainer[_shared_pb2.CompletionBlocker]
-    degraded_digest: str
     runner_pid: int
     heartbeat: _timestamp_pb2.Timestamp
-    def __init__(self, run_id: _Optional[str] = ..., status: _Optional[_Union[ApplyRunState, str]] = ..., legacy_status: _Optional[str] = ..., selection_digest: _Optional[str] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., completed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., error: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[ApplyStep, _Mapping]]] = ..., blockers: _Optional[_Iterable[_Union[_shared_pb2.CompletionBlocker, _Mapping]]] = ..., degraded: _Optional[_Iterable[_Union[_shared_pb2.CompletionBlocker, _Mapping]]] = ..., degraded_digest: _Optional[str] = ..., runner_pid: _Optional[int] = ..., heartbeat: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    def __init__(self, run_id: _Optional[str] = ..., status: _Optional[_Union[ApplyRunState, str]] = ..., legacy_status: _Optional[str] = ..., selection_digest: _Optional[str] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., completed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., error: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[ApplyStep, _Mapping]]] = ..., blockers: _Optional[_Iterable[_Union[_shared_pb2.CompletionBlocker, _Mapping]]] = ..., degraded: _Optional[_Iterable[_Union[_shared_pb2.CompletionBlocker, _Mapping]]] = ..., runner_pid: _Optional[int] = ..., heartbeat: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...

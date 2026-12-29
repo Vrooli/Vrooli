@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web-console/v1/file_preview/file_preview.proto.
  */
 export const file_web_console_v1_file_preview_file_preview: GenFile = /*@__PURE__*/
-  fileDesc("Ci53ZWItY29uc29sZS92MS9maWxlX3ByZXZpZXcvZmlsZV9wcmV2aWV3LnByb3RvEiJ2cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3IikKGUxpc3RQcm9qZWN0Rm9sZGVyc1JlcXVlc3QSDAoEcGF0aBgBIAEoCSJeChpMaXN0UHJvamVjdEZvbGRlcnNSZXNwb25zZRIMCgRwYXRoGAEgASgJEg4KBnBhcmVudBgCIAEoCRIPCgdmb2xkZXJzGAMgAygJEhEKCXRydW5jYXRlZBgEIAEoCCJ9Cg5SZXNvbHZlUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEgwKBHBhdGgYAiABKAkSSQoOc291cmNlX2NvbnRleHQYAyABKA4yMS52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3LlNvdXJjZUNvbnRleHQiogUKD1Jlc29sdmVSZXNwb25zZRISCgpwcmV2aWV3X2lkGAEgASgJEhIKCmlucHV0X3BhdGgYAiABKAkSFQoNcmVzb2x2ZWRfcGF0aBgDIAEoCRIQCghiYXNlbmFtZRgEIAEoCRIMCgRsaW5lGAUgASgFEhAKCGhhc19saW5lGAYgASgIEhgKEHJlc29sdXRpb25fYmFzaXMYByABKAkSRQoMcHJldmlld19raW5kGAggASgOMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5QcmV2aWV3S2luZBIRCgltaW1lX3R5cGUYCSABKAkSEgoKc2l6ZV9ieXRlcxgKIAEoAxIXCg9tdGltZV91bml4X25hbm8YCyABKAMSEwoLY2FuX3ByZXZpZXcYDCABKAgSFAoMY2FuX2Rvd25sb2FkGA0gASgIEhYKDnN1cHBvcnRzX3JhbmdlGA4gASgIEh4KFnRleHRfY29udGVudF9hdmFpbGFibGUYDyABKAgSEAoIYmxvYl91cmwYECABKAkSGQoRZXhwaXJlc191bml4X25hbm8YESABKAMSEAoId2FybmluZ3MYEiADKAkSGQoRbGlzdGluZ19hdmFpbGFibGUYEyABKAgSFgoOYXJjaGl2ZV9tZW1iZXIYFCABKAgSSAoKY2FuZGlkYXRlcxgVIAMoCzI0LnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuUmVzb2x2ZUNhbmRpZGF0ZRISCgp1bnJlc29sdmVkGBYgASgIEkoKDHNlYXJjaF9iYXNlcxgXIAMoCzI0LnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuUmVzb2x2ZUNhbmRpZGF0ZSKxAQoQUmVzb2x2ZUNhbmRpZGF0ZRIVCg1yZXNvbHZlZF9wYXRoGAEgASgJEhgKEHJlc29sdXRpb25fYmFzaXMYAiABKAkSRQoMcHJldmlld19raW5kGAMgASgOMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5QcmV2aWV3S2luZBITCgtjYW5fcHJldmlldxgEIAEoCBIQCghiYXNlbmFtZRgFIAEoCSI/ChVHZXRUZXh0Q29udGVudFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRISCgpwcmV2aWV3X2lkGAIgASgJIs0BChZHZXRUZXh0Q29udGVudFJlc3BvbnNlEhUKDXJlc29sdmVkX3BhdGgYASABKAkSRQoMcHJldmlld19raW5kGAIgASgOMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5QcmV2aWV3S2luZBIRCgltaW1lX3R5cGUYAyABKAkSDwoHY29udGVudBgEIAEoCRIRCgl0cnVuY2F0ZWQYBSABKAgSDAoEbGluZRgGIAEoBRIQCghoYXNfbGluZRgHIAEoCCK7AQoUTGlzdERpcmVjdG9yeVJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRISCgpwcmV2aWV3X2lkGAIgASgJEj8KBHNvcnQYAyABKA4yMS52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3LkRpcmVjdG9yeVNvcnQSEwoLc2hvd19oaWRkZW4YBCABKAgSEQoJcGFnZV9zaXplGAUgASgFEhIKCnBhZ2VfdG9rZW4YBiABKAkivQIKDkRpcmVjdG9yeUVudHJ5EgwKBG5hbWUYASABKAkSQQoKZW50cnlfdHlwZRgCIAEoDjItLnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuRW50cnlUeXBlEkUKDHByZXZpZXdfa2luZBgDIAEoDjIvLnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuUHJldmlld0tpbmQSEgoKc2l6ZV9ieXRlcxgEIAEoAxIXCg9tdGltZV91bml4X25hbm8YBSABKAMSEwoLY2FuX3ByZXZpZXcYBiABKAgSFgoOc3ltbGlua190YXJnZXQYByABKAkSFgoOc3ltbGlua19icm9rZW4YCCABKAgSDAoEbW9kZRgJIAEoCRITCgtjaGlsZF9jb3VudBgKIAEoAyKoAgoVTGlzdERpcmVjdG9yeVJlc3BvbnNlEhUKDXJlc29sdmVkX3BhdGgYASABKAkSEwoLcGFyZW50X3BhdGgYAiABKAkSQwoHZW50cmllcxgDIAMoCzIyLnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuRGlyZWN0b3J5RW50cnkSFQoNdG90YWxfZW50cmllcxgEIAEoBRIRCgl0cnVuY2F0ZWQYBSABKAgSFwoPbmV4dF9wYWdlX3Rva2VuGAYgASgJEkkKDmVmZmVjdGl2ZV9zb3J0GAcgASgOMjEudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5EaXJlY3RvcnlTb3J0EhAKCHdhcm5pbmdzGAggAygJIjwKEkxpc3RBcmNoaXZlUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhIKCnByZXZpZXdfaWQYAiABKAkieAoTTGlzdEFyY2hpdmVSZXNwb25zZRIOCgZmb3JtYXQYASABKAkSDgoGc3RhdHVzGAIgASgJEkEKB2VudHJpZXMYAyADKAsyMC52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3LkFyY2hpdmVFbnRyeSJSCgxBcmNoaXZlRW50cnkSEAoIZW50cnlfaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpzaXplX2J5dGVzGAMgASgDEg4KBnN0YXR1cxgEIAEoCSJTChdPcGVuQXJjaGl2ZUVudHJ5UmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhIKCnByZXZpZXdfaWQYAiABKAkSEAoIZW50cnlfaWQYAyABKAkibwoYT3BlbkFyY2hpdmVFbnRyeVJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRJDCgZ0YXJnZXQYAiABKAsyMy52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3LlJlc29sdmVSZXNwb25zZSqmBAoLUHJldmlld0tpbmQSHAoYUFJFVklFV19LSU5EX1VOU1BFQ0lGSUVEEAASGQoVUFJFVklFV19LSU5EX01BUktET1dOEAESFQoRUFJFVklFV19LSU5EX0NPREUQAhIVChFQUkVWSUVXX0tJTkRfVEVYVBADEhQKEFBSRVZJRVdfS0lORF9TVkcQBBIWChJQUkVWSUVXX0tJTkRfSU1BR0UQBRIUChBQUkVWSUVXX0tJTkRfUERGEAYSFgoSUFJFVklFV19LSU5EX0FVRElPEAcSFgoSUFJFVklFV19LSU5EX1ZJREVPEAgSFAoQUFJFVklFV19LSU5EX0NTVhAJEhUKEVBSRVZJRVdfS0lORF9ESUZGEAoSHAoYUFJFVklFV19LSU5EX1VOU1VQUE9SVEVEEAsSGgoWUFJFVklFV19LSU5EX0RJUkVDVE9SWRAMEhwKGFBSRVZJRVdfS0lORF9TUFJFQURTSEVFVBANEhkKFVBSRVZJRVdfS0lORF9ET0NVTUVOVBAOEhgKFFBSRVZJRVdfS0lORF9BUkNISVZFEA8SHQoZUFJFVklFV19LSU5EX1BSRVNFTlRBVElPThAQEhYKElBSRVZJRVdfS0lORF9FQk9PSxAREhkKFVBSRVZJRVdfS0lORF9NT0RFTF8zRBASEhUKEVBSRVZJRVdfS0lORF9GT05UEBMSGQoVUFJFVklFV19LSU5EX0RBVEFCQVNFEBQqqQEKDURpcmVjdG9yeVNvcnQSHgoaRElSRUNUT1JZX1NPUlRfVU5TUEVDSUZJRUQQABIiCh5ESVJFQ1RPUllfU09SVF9ESVJTX0ZJUlNUX05BTUUQARIXChNESVJFQ1RPUllfU09SVF9OQU1FEAISHAoYRElSRUNUT1JZX1NPUlRfU0laRV9ERVNDEAMSHQoZRElSRUNUT1JZX1NPUlRfTVRJTUVfREVTQxAEKoQBCglFbnRyeVR5cGUSGgoWRU5UUllfVFlQRV9VTlNQRUNJRklFRBAAEhMKD0VOVFJZX1RZUEVfRklMRRABEhgKFEVOVFJZX1RZUEVfRElSRUNUT1JZEAISFgoSRU5UUllfVFlQRV9TWU1MSU5LEAMSFAoQRU5UUllfVFlQRV9PVEhFUhAEKogBCg1Tb3VyY2VDb250ZXh0Eh4KGlNPVVJDRV9DT05URVhUX1VOU1BFQ0lGSUVEEAASHwobU09VUkNFX0NPTlRFWFRfTUVTU0FHRV9MSU5LEAESHgoaU09VUkNFX0NPTlRFWFRfSU5MSU5FX0NPREUQAhIWChJTT1VSQ0VfQ09OVEVYVF9DTEkQAzK/BgoSRmlsZVByZXZpZXdTZXJ2aWNlEpMBChJMaXN0UHJvamVjdEZvbGRlcnMSPS52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3Lkxpc3RQcm9qZWN0Rm9sZGVyc1JlcXVlc3QaPi52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3Lkxpc3RQcm9qZWN0Rm9sZGVyc1Jlc3BvbnNlEnIKB1Jlc29sdmUSMi52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3LlJlc29sdmVSZXF1ZXN0GjMudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5SZXNvbHZlUmVzcG9uc2UShwEKDkdldFRleHRDb250ZW50EjkudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5HZXRUZXh0Q29udGVudFJlcXVlc3QaOi52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3LkdldFRleHRDb250ZW50UmVzcG9uc2UShAEKDUxpc3REaXJlY3RvcnkSOC52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3Lkxpc3REaXJlY3RvcnlSZXF1ZXN0GjkudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5MaXN0RGlyZWN0b3J5UmVzcG9uc2USfgoLTGlzdEFyY2hpdmUSNi52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3Lkxpc3RBcmNoaXZlUmVxdWVzdBo3LnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuTGlzdEFyY2hpdmVSZXNwb25zZRKNAQoQT3BlbkFyY2hpdmVFbnRyeRI7LnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuT3BlbkFyY2hpdmVFbnRyeVJlcXVlc3QaPC52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3Lk9wZW5BcmNoaXZlRW50cnlSZXNwb25zZUJcWlpnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3dlYi1jb25zb2xlL3YxL2ZpbGVfcHJldmlldztmaWxlX3ByZXZpZXdfdjFiBnByb3RvMw");
+  fileDesc("Ci53ZWItY29uc29sZS92MS9maWxlX3ByZXZpZXcvZmlsZV9wcmV2aWV3LnByb3RvEiJ2cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3IikKGUxpc3RQcm9qZWN0Rm9sZGVyc1JlcXVlc3QSDAoEcGF0aBgBIAEoCSJeChpMaXN0UHJvamVjdEZvbGRlcnNSZXNwb25zZRIMCgRwYXRoGAEgASgJEg4KBnBhcmVudBgCIAEoCRIPCgdmb2xkZXJzGAMgAygJEhEKCXRydW5jYXRlZBgEIAEoCCJ9Cg5SZXNvbHZlUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEgwKBHBhdGgYAiABKAkSSQoOc291cmNlX2NvbnRleHQYAyABKA4yMS52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3LlNvdXJjZUNvbnRleHQitAUKD1Jlc29sdmVSZXNwb25zZRISCgpwcmV2aWV3X2lkGAEgASgJEhIKCmlucHV0X3BhdGgYAiABKAkSFQoNcmVzb2x2ZWRfcGF0aBgDIAEoCRIQCghiYXNlbmFtZRgEIAEoCRIMCgRsaW5lGAUgASgFEhAKCGhhc19saW5lGAYgASgIEhgKEHJlc29sdXRpb25fYmFzaXMYByABKAkSRQoMcHJldmlld19raW5kGAggASgOMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5QcmV2aWV3S2luZBIRCgltaW1lX3R5cGUYCSABKAkSEgoKc2l6ZV9ieXRlcxgKIAEoAxIXCg9tdGltZV91bml4X25hbm8YCyABKAMSEwoLY2FuX3ByZXZpZXcYDCABKAgSFAoMY2FuX2Rvd25sb2FkGA0gASgIEhYKDnN1cHBvcnRzX3JhbmdlGA4gASgIEh4KFnRleHRfY29udGVudF9hdmFpbGFibGUYDyABKAgSEAoIYmxvYl91cmwYECABKAkSGQoRZXhwaXJlc191bml4X25hbm8YESABKAMSEAoId2FybmluZ3MYEiADKAkSGQoRbGlzdGluZ19hdmFpbGFibGUYEyABKAgSFgoOYXJjaGl2ZV9tZW1iZXIYFCABKAgSSAoKY2FuZGlkYXRlcxgVIAMoCzI0LnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuUmVzb2x2ZUNhbmRpZGF0ZRISCgp1bnJlc29sdmVkGBYgASgIEkoKDHNlYXJjaF9iYXNlcxgXIAMoCzI0LnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuUmVzb2x2ZUNhbmRpZGF0ZRIQCghjYW5fZWRpdBgYIAEoCCKxAQoQUmVzb2x2ZUNhbmRpZGF0ZRIVCg1yZXNvbHZlZF9wYXRoGAEgASgJEhgKEHJlc29sdXRpb25fYmFzaXMYAiABKAkSRQoMcHJldmlld19raW5kGAMgASgOMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5QcmV2aWV3S2luZBITCgtjYW5fcHJldmlldxgEIAEoCBIQCghiYXNlbmFtZRgFIAEoCSI/ChVHZXRUZXh0Q29udGVudFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRISCgpwcmV2aWV3X2lkGAIgASgJIt8BChZHZXRUZXh0Q29udGVudFJlc3BvbnNlEhUKDXJlc29sdmVkX3BhdGgYASABKAkSRQoMcHJldmlld19raW5kGAIgASgOMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5QcmV2aWV3S2luZBIRCgltaW1lX3R5cGUYAyABKAkSDwoHY29udGVudBgEIAEoCRIRCgl0cnVuY2F0ZWQYBSABKAgSDAoEbGluZRgGIAEoBRIQCghoYXNfbGluZRgHIAEoCBIQCghyZXZpc2lvbhgIIAEoCSJtChdXcml0ZVRleHRDb250ZW50UmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhIKCnByZXZpZXdfaWQYAiABKAkSDwoHY29udGVudBgDIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgEIAEoCSLKAQoYV3JpdGVUZXh0Q29udGVudFJlc3BvbnNlEhUKDXJlc29sdmVkX3BhdGgYASABKAkSRQoMcHJldmlld19raW5kGAIgASgOMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5QcmV2aWV3S2luZBIRCgltaW1lX3R5cGUYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoAxIXCg9tdGltZV91bml4X25hbm8YBSABKAMSEAoIcmV2aXNpb24YBiABKAkiuwEKFExpc3REaXJlY3RvcnlSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSEgoKcHJldmlld19pZBgCIAEoCRI/CgRzb3J0GAMgASgOMjEudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5EaXJlY3RvcnlTb3J0EhMKC3Nob3dfaGlkZGVuGAQgASgIEhEKCXBhZ2Vfc2l6ZRgFIAEoBRISCgpwYWdlX3Rva2VuGAYgASgJIr0CCg5EaXJlY3RvcnlFbnRyeRIMCgRuYW1lGAEgASgJEkEKCmVudHJ5X3R5cGUYAiABKA4yLS52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3LkVudHJ5VHlwZRJFCgxwcmV2aWV3X2tpbmQYAyABKA4yLy52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3LlByZXZpZXdLaW5kEhIKCnNpemVfYnl0ZXMYBCABKAMSFwoPbXRpbWVfdW5peF9uYW5vGAUgASgDEhMKC2Nhbl9wcmV2aWV3GAYgASgIEhYKDnN5bWxpbmtfdGFyZ2V0GAcgASgJEhYKDnN5bWxpbmtfYnJva2VuGAggASgIEgwKBG1vZGUYCSABKAkSEwoLY2hpbGRfY291bnQYCiABKAMiqAIKFUxpc3REaXJlY3RvcnlSZXNwb25zZRIVCg1yZXNvbHZlZF9wYXRoGAEgASgJEhMKC3BhcmVudF9wYXRoGAIgASgJEkMKB2VudHJpZXMYAyADKAsyMi52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3LkRpcmVjdG9yeUVudHJ5EhUKDXRvdGFsX2VudHJpZXMYBCABKAUSEQoJdHJ1bmNhdGVkGAUgASgIEhcKD25leHRfcGFnZV90b2tlbhgGIAEoCRJJCg5lZmZlY3RpdmVfc29ydBgHIAEoDjIxLnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuRGlyZWN0b3J5U29ydBIQCgh3YXJuaW5ncxgIIAMoCSI8ChJMaXN0QXJjaGl2ZVJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRISCgpwcmV2aWV3X2lkGAIgASgJIngKE0xpc3RBcmNoaXZlUmVzcG9uc2USDgoGZm9ybWF0GAEgASgJEg4KBnN0YXR1cxgCIAEoCRJBCgdlbnRyaWVzGAMgAygLMjAudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5BcmNoaXZlRW50cnkiUgoMQXJjaGl2ZUVudHJ5EhAKCGVudHJ5X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKc2l6ZV9ieXRlcxgDIAEoAxIOCgZzdGF0dXMYBCABKAkiUwoXT3BlbkFyY2hpdmVFbnRyeVJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRISCgpwcmV2aWV3X2lkGAIgASgJEhAKCGVudHJ5X2lkGAMgASgJIm8KGE9wZW5BcmNoaXZlRW50cnlSZXNwb25zZRIOCgZzdGF0dXMYASABKAkSQwoGdGFyZ2V0GAIgASgLMjMudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5SZXNvbHZlUmVzcG9uc2UqpgQKC1ByZXZpZXdLaW5kEhwKGFBSRVZJRVdfS0lORF9VTlNQRUNJRklFRBAAEhkKFVBSRVZJRVdfS0lORF9NQVJLRE9XThABEhUKEVBSRVZJRVdfS0lORF9DT0RFEAISFQoRUFJFVklFV19LSU5EX1RFWFQQAxIUChBQUkVWSUVXX0tJTkRfU1ZHEAQSFgoSUFJFVklFV19LSU5EX0lNQUdFEAUSFAoQUFJFVklFV19LSU5EX1BERhAGEhYKElBSRVZJRVdfS0lORF9BVURJTxAHEhYKElBSRVZJRVdfS0lORF9WSURFTxAIEhQKEFBSRVZJRVdfS0lORF9DU1YQCRIVChFQUkVWSUVXX0tJTkRfRElGRhAKEhwKGFBSRVZJRVdfS0lORF9VTlNVUFBPUlRFRBALEhoKFlBSRVZJRVdfS0lORF9ESVJFQ1RPUlkQDBIcChhQUkVWSUVXX0tJTkRfU1BSRUFEU0hFRVQQDRIZChVQUkVWSUVXX0tJTkRfRE9DVU1FTlQQDhIYChRQUkVWSUVXX0tJTkRfQVJDSElWRRAPEh0KGVBSRVZJRVdfS0lORF9QUkVTRU5UQVRJT04QEBIWChJQUkVWSUVXX0tJTkRfRUJPT0sQERIZChVQUkVWSUVXX0tJTkRfTU9ERUxfM0QQEhIVChFQUkVWSUVXX0tJTkRfRk9OVBATEhkKFVBSRVZJRVdfS0lORF9EQVRBQkFTRRAUKqkBCg1EaXJlY3RvcnlTb3J0Eh4KGkRJUkVDVE9SWV9TT1JUX1VOU1BFQ0lGSUVEEAASIgoeRElSRUNUT1JZX1NPUlRfRElSU19GSVJTVF9OQU1FEAESFwoTRElSRUNUT1JZX1NPUlRfTkFNRRACEhwKGERJUkVDVE9SWV9TT1JUX1NJWkVfREVTQxADEh0KGURJUkVDVE9SWV9TT1JUX01USU1FX0RFU0MQBCqEAQoJRW50cnlUeXBlEhoKFkVOVFJZX1RZUEVfVU5TUEVDSUZJRUQQABITCg9FTlRSWV9UWVBFX0ZJTEUQARIYChRFTlRSWV9UWVBFX0RJUkVDVE9SWRACEhYKEkVOVFJZX1RZUEVfU1lNTElOSxADEhQKEEVOVFJZX1RZUEVfT1RIRVIQBCqIAQoNU291cmNlQ29udGV4dBIeChpTT1VSQ0VfQ09OVEVYVF9VTlNQRUNJRklFRBAAEh8KG1NPVVJDRV9DT05URVhUX01FU1NBR0VfTElOSxABEh4KGlNPVVJDRV9DT05URVhUX0lOTElORV9DT0RFEAISFgoSU09VUkNFX0NPTlRFWFRfQ0xJEAMyzwcKEkZpbGVQcmV2aWV3U2VydmljZRKTAQoSTGlzdFByb2plY3RGb2xkZXJzEj0udnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5MaXN0UHJvamVjdEZvbGRlcnNSZXF1ZXN0Gj4udnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5MaXN0UHJvamVjdEZvbGRlcnNSZXNwb25zZRJyCgdSZXNvbHZlEjIudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5SZXNvbHZlUmVxdWVzdBozLnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuUmVzb2x2ZVJlc3BvbnNlEocBCg5HZXRUZXh0Q29udGVudBI5LnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuR2V0VGV4dENvbnRlbnRSZXF1ZXN0GjoudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5HZXRUZXh0Q29udGVudFJlc3BvbnNlEo0BChBXcml0ZVRleHRDb250ZW50EjsudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5Xcml0ZVRleHRDb250ZW50UmVxdWVzdBo8LnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuV3JpdGVUZXh0Q29udGVudFJlc3BvbnNlEoQBCg1MaXN0RGlyZWN0b3J5EjgudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5MaXN0RGlyZWN0b3J5UmVxdWVzdBo5LnZyb29saS53ZWJfY29uc29sZS52MS5maWxlX3ByZXZpZXcuTGlzdERpcmVjdG9yeVJlc3BvbnNlEn4KC0xpc3RBcmNoaXZlEjYudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5MaXN0QXJjaGl2ZVJlcXVlc3QaNy52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3Lkxpc3RBcmNoaXZlUmVzcG9uc2USjQEKEE9wZW5BcmNoaXZlRW50cnkSOy52cm9vbGkud2ViX2NvbnNvbGUudjEuZmlsZV9wcmV2aWV3Lk9wZW5BcmNoaXZlRW50cnlSZXF1ZXN0GjwudnJvb2xpLndlYl9jb25zb2xlLnYxLmZpbGVfcHJldmlldy5PcGVuQXJjaGl2ZUVudHJ5UmVzcG9uc2VCXFpaZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby93ZWItY29uc29sZS92MS9maWxlX3ByZXZpZXc7ZmlsZV9wcmV2aWV3X3YxYgZwcm90bzM");
 
 /**
  * @generated from message vrooli.web_console.v1.file_preview.ListProjectFoldersRequest
@@ -235,6 +235,15 @@ export type ResolveResponse = Message<"vrooli.web_console.v1.file_preview.Resolv
    * @generated from field: repeated vrooli.web_console.v1.file_preview.ResolveCandidate search_bases = 23;
    */
   searchBases: ResolveCandidate[];
+
+  /**
+   * can_edit is true for a writable regular text file that WriteTextContent
+   * accepts. Directories, archive members, binary kinds, oversized or
+   * read-only files stay false.
+   *
+   * @generated from field: bool can_edit = 24;
+   */
+  canEdit: boolean;
 };
 
 /**
@@ -349,6 +358,14 @@ export type GetTextContentResponse = Message<"vrooli.web_console.v1.file_preview
    * @generated from field: bool has_line = 7;
    */
   hasLine: boolean;
+
+  /**
+   * revision is an opaque content revision for optimistic concurrency. Pass it
+   * back as expected_revision when saving an edited copy of this content.
+   *
+   * @generated from field: string revision = 8;
+   */
+  revision: string;
 };
 
 /**
@@ -357,6 +374,84 @@ export type GetTextContentResponse = Message<"vrooli.web_console.v1.file_preview
  */
 export const GetTextContentResponseSchema: GenMessage<GetTextContentResponse> = /*@__PURE__*/
   messageDesc(file_web_console_v1_file_preview_file_preview, 6);
+
+/**
+ * @generated from message vrooli.web_console.v1.file_preview.WriteTextContentRequest
+ */
+export type WriteTextContentRequest = Message<"vrooli.web_console.v1.file_preview.WriteTextContentRequest"> & {
+  /**
+   * @generated from field: string session_id = 1;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: string preview_id = 2;
+   */
+  previewId: string;
+
+  /**
+   * @generated from field: string content = 3;
+   */
+  content: string;
+
+  /**
+   * expected_revision is the revision returned with the text being edited.
+   *
+   * @generated from field: string expected_revision = 4;
+   */
+  expectedRevision: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.file_preview.WriteTextContentRequest.
+ * Use `create(WriteTextContentRequestSchema)` to create a new message.
+ */
+export const WriteTextContentRequestSchema: GenMessage<WriteTextContentRequest> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_file_preview_file_preview, 7);
+
+/**
+ * @generated from message vrooli.web_console.v1.file_preview.WriteTextContentResponse
+ */
+export type WriteTextContentResponse = Message<"vrooli.web_console.v1.file_preview.WriteTextContentResponse"> & {
+  /**
+   * @generated from field: string resolved_path = 1;
+   */
+  resolvedPath: string;
+
+  /**
+   * @generated from field: vrooli.web_console.v1.file_preview.PreviewKind preview_kind = 2;
+   */
+  previewKind: PreviewKind;
+
+  /**
+   * @generated from field: string mime_type = 3;
+   */
+  mimeType: string;
+
+  /**
+   * @generated from field: int64 size_bytes = 4;
+   */
+  sizeBytes: bigint;
+
+  /**
+   * @generated from field: int64 mtime_unix_nano = 5;
+   */
+  mtimeUnixNano: bigint;
+
+  /**
+   * revision identifies the saved bytes and is accepted by the next save.
+   *
+   * @generated from field: string revision = 6;
+   */
+  revision: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.file_preview.WriteTextContentResponse.
+ * Use `create(WriteTextContentResponseSchema)` to create a new message.
+ */
+export const WriteTextContentResponseSchema: GenMessage<WriteTextContentResponse> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_file_preview_file_preview, 8);
 
 /**
  * @generated from message vrooli.web_console.v1.file_preview.ListDirectoryRequest
@@ -408,7 +503,7 @@ export type ListDirectoryRequest = Message<"vrooli.web_console.v1.file_preview.L
  * Use `create(ListDirectoryRequestSchema)` to create a new message.
  */
 export const ListDirectoryRequestSchema: GenMessage<ListDirectoryRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_file_preview_file_preview, 7);
+  messageDesc(file_web_console_v1_file_preview_file_preview, 9);
 
 /**
  * DirectoryEntry is one child of a listed directory. Sizes and times come from
@@ -486,7 +581,7 @@ export type DirectoryEntry = Message<"vrooli.web_console.v1.file_preview.Directo
  * Use `create(DirectoryEntrySchema)` to create a new message.
  */
 export const DirectoryEntrySchema: GenMessage<DirectoryEntry> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_file_preview_file_preview, 8);
+  messageDesc(file_web_console_v1_file_preview_file_preview, 10);
 
 /**
  * @generated from message vrooli.web_console.v1.file_preview.ListDirectoryResponse
@@ -548,7 +643,7 @@ export type ListDirectoryResponse = Message<"vrooli.web_console.v1.file_preview.
  * Use `create(ListDirectoryResponseSchema)` to create a new message.
  */
 export const ListDirectoryResponseSchema: GenMessage<ListDirectoryResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_file_preview_file_preview, 9);
+  messageDesc(file_web_console_v1_file_preview_file_preview, 11);
 
 /**
  * @generated from message vrooli.web_console.v1.file_preview.ListArchiveRequest
@@ -570,7 +665,7 @@ export type ListArchiveRequest = Message<"vrooli.web_console.v1.file_preview.Lis
  * Use `create(ListArchiveRequestSchema)` to create a new message.
  */
 export const ListArchiveRequestSchema: GenMessage<ListArchiveRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_file_preview_file_preview, 10);
+  messageDesc(file_web_console_v1_file_preview_file_preview, 12);
 
 /**
  * Stable machine codes: ready, unsupported, corrupt, limit, busy, timeout,
@@ -600,7 +695,7 @@ export type ListArchiveResponse = Message<"vrooli.web_console.v1.file_preview.Li
  * Use `create(ListArchiveResponseSchema)` to create a new message.
  */
 export const ListArchiveResponseSchema: GenMessage<ListArchiveResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_file_preview_file_preview, 11);
+  messageDesc(file_web_console_v1_file_preview_file_preview, 13);
 
 /**
  * @generated from message vrooli.web_console.v1.file_preview.ArchiveEntry
@@ -636,7 +731,7 @@ export type ArchiveEntry = Message<"vrooli.web_console.v1.file_preview.ArchiveEn
  * Use `create(ArchiveEntrySchema)` to create a new message.
  */
 export const ArchiveEntrySchema: GenMessage<ArchiveEntry> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_file_preview_file_preview, 12);
+  messageDesc(file_web_console_v1_file_preview_file_preview, 14);
 
 /**
  * @generated from message vrooli.web_console.v1.file_preview.OpenArchiveEntryRequest
@@ -663,7 +758,7 @@ export type OpenArchiveEntryRequest = Message<"vrooli.web_console.v1.file_previe
  * Use `create(OpenArchiveEntryRequestSchema)` to create a new message.
  */
 export const OpenArchiveEntryRequestSchema: GenMessage<OpenArchiveEntryRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_file_preview_file_preview, 13);
+  messageDesc(file_web_console_v1_file_preview_file_preview, 15);
 
 /**
  * @generated from message vrooli.web_console.v1.file_preview.OpenArchiveEntryResponse
@@ -685,7 +780,7 @@ export type OpenArchiveEntryResponse = Message<"vrooli.web_console.v1.file_previ
  * Use `create(OpenArchiveEntryResponseSchema)` to create a new message.
  */
 export const OpenArchiveEntryResponseSchema: GenMessage<OpenArchiveEntryResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_file_preview_file_preview, 14);
+  messageDesc(file_web_console_v1_file_preview_file_preview, 16);
 
 /**
  * PreviewKind classifies how a resolved file should be rendered. The UI keys
@@ -979,6 +1074,18 @@ export const FilePreviewService: GenService<{
     methodKind: "unary";
     input: typeof GetTextContentRequestSchema;
     output: typeof GetTextContentResponseSchema;
+  },
+  /**
+   * WriteTextContent saves a new UTF-8 version of an editable text preview.
+   * The call fails with ABORTED when expected_revision no longer matches the
+   * file on disk; callers keep their draft and reload before retrying.
+   *
+   * @generated from rpc vrooli.web_console.v1.file_preview.FilePreviewService.WriteTextContent
+   */
+  writeTextContent: {
+    methodKind: "unary";
+    input: typeof WriteTextContentRequestSchema;
+    output: typeof WriteTextContentResponseSchema;
   },
   /**
    * ListDirectory returns one bounded, sorted page of a directory previously

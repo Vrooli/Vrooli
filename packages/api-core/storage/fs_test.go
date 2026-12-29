@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -194,4 +195,61 @@ func rootEntries(root *os.Root, path string) ([]os.DirEntry, error) {
 	}
 	defer file.Close()
 	return file.ReadDir(-1)
+}
+
+func TestCreateTempFileIsPrivateAndExclusive(t *testing.T) {
+	root := t.TempDir()
+	for range 2 {
+		f, err := CreateTempFile(root, "archive-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.WriteString("private"); err != nil {
+			f.Close()
+			t.Fatal(err)
+		}
+		if err = f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(f.Name())
+		if err != nil || filepath.Dir(f.Name()) != root || runtime.GOOS != "windows" && info.Mode().Perm() != SecretFilePerm {
+			t.Fatalf("temporary file %v, %v", info, err)
+		}
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("reuse: %v, %v", entries, err)
+	}
+	if _, err := CreateTempFile(filepath.Join(root, "absent"), "archive-*"); err == nil {
+		t.Fatal("created a parent implicitly")
+	}
+}
+
+func TestScratchFileOnlyAccessibleThroughHandle(t *testing.T) {
+	for _, prefix := range []string{"../", "a/b", "a\\b", "C:"} {
+		if _, err := CreateScratchFile(prefix); err == nil {
+			t.Fatalf("allowed non-local prefix %q", prefix)
+		}
+	}
+	f, err := CreateScratchFile("private-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString("private"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.ReadFile(f.Name()); err == nil {
+		t.Fatal("read open file through another handle")
+	}
+	var b [7]byte
+	if _, err := f.ReadAt(b[:], 0); err != nil || string(b[:]) != "private" {
+		t.Fatal(string(b[:]), err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(f.Name()); !os.IsNotExist(err) {
+		t.Fatalf("file survived close: %v", err)
+	}
 }

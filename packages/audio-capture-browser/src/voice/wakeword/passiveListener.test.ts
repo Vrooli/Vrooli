@@ -64,6 +64,36 @@ const engine: WakeWordEngine = {
 const template = { samples: [], label: "Hey Test", threshold: 0.5, updatedAt: 0, calibration: null } as unknown as WakeWordTemplate;
 
 describe("package-owned PassiveListener mic lifecycle", () => {
+  it("reports a completed unmatched utterance without a handoff and keeps listening", async () => {
+    installGetUserMedia();
+    let now = 1_000;
+    let frame!: FrameRequestCallback;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frame = callback; return 1; });
+    const onUnmatchedSpeech = vi.fn();
+    const onWakeWordDetected = vi.fn();
+    const listener = new PassiveListener({
+      engine, template, onError: vi.fn(), onWakeWordDetected, onUnmatchedSpeech, captureCommand: true,
+      seams: {
+        ...seams,
+        vadTick: (vad, _rms, tick) => {
+          if (tick === 1_000) vad.state = "waitingForSpeech";
+          if (tick === 1_100 || tick === 1_500) vad.state = "speechDetected";
+          return tick === 1_200 || tick === 2_100 ? "segment-boundary" : null;
+        },
+      },
+    });
+    await listener.start();
+    for (now of [1_100, 1_200, 1_500]) frame(now);
+    expect(onUnmatchedSpeech).not.toHaveBeenCalled();
+    now = 2_100;
+    frame(now);
+    expect(onUnmatchedSpeech).toHaveBeenCalledExactlyOnceWith();
+    expect(onWakeWordDetected).not.toHaveBeenCalled();
+    expect(getActiveMicLeases()).toHaveLength(1);
+    listener.dispose();
+  });
+
   beforeEach(() => {
     vi.stubGlobal("AudioContext", vi.fn(() => fakeAudioContext()));
     vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));

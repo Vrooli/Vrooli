@@ -6,6 +6,10 @@
     "rationale": "The safeguard is read-only and persists no host state."
   },
   "description": "Compare resource-owned model policies with live runner catalogs without modifying policy files",
+  "plain": {
+    "name": "Model lists stay honest",
+    "line": "Tells you when saved AI model choices no longer match what's offered."
+  },
   "handler": "model_policy_drift",
   "risk": "low",
   "privilege": "user",

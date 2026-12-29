@@ -150,6 +150,9 @@ type Runtime struct {
 	Now      func() time.Time
 	Sleep    func(time.Duration)
 	ExePath  string // path of the running vrooli binary, if known
+	// RequireControllerFlag prevents endpoint selection by discovery,
+	// saved intent or the environment in the installed Windows command.
+	RequireControllerFlag bool
 	// Interactive reports whether stdin is attached to an interactive terminal.
 	// It lets one-command setup opt into a sudo prompt on an operator terminal
 	// without ever allowing a prompt in unattended transports.
@@ -338,11 +341,12 @@ func parseEnvFor(r Runtime) ParseEnv {
 		}
 	}
 	return ParseEnv{
-		Getenv:   r.getenv,
-		Home:     r.Home,
-		Hostname: r.Hostname,
-		UserName: username,
-		GOOS:     r.GOOS,
+		Getenv:                r.getenv,
+		Home:                  r.Home,
+		Hostname:              r.Hostname,
+		UserName:              username,
+		GOOS:                  r.GOOS,
+		RequireControllerFlag: r.RequireControllerFlag,
 	}
 }
 

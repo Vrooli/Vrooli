@@ -2,6 +2,10 @@
   "$schema": "../../../.vrooli/schemas/safeguard.schema.json",
   "name": "generated_tree_ownership",
   "description": "Hand root-owned generated Proto trees in the repository back to the operator, so unprivileged builds can replace them without elevating",
+  "plain": {
+    "name": "Updates can replace files",
+    "line": "Files left locked by the administrator become yours again."
+  },
   "handler": "generated_tree_ownership",
   "risk": "low",
   "privilege": "elevated",

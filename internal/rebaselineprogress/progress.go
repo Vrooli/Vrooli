@@ -10,14 +10,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"unicode/utf8"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/fsx"
 )
 
 // Version is the progress record's format. A shape change bumps it and updates
 // the versioned store descriptor, exactly like any other stored format.
 const Version = 1
+
+// Allow a long checkout path even when JSON escapes every character.
+const maxRecordBytes = 64 << 10
 
 // Progress records effects already completed; it is never operator
 // authority. Incomplete or unreadable evidence cannot establish completion.
@@ -31,7 +36,7 @@ type Progress struct {
 }
 
 func Read(path string) (*Progress, error) {
-	data, err := os.ReadFile(path)
+	data, err := fsx.ReadBoundedRegular(path, maxRecordBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -39,10 +44,15 @@ func Read(path string) (*Progress, error) {
 		return nil, err
 	}
 	var p Progress
-	if len(data) > 4096 || json.Unmarshal(data, &p) != nil || p.Version != Version || !validDigest(p.Candidate) || !validDigest(p.Watchdog) || p.Bundle != "" && !validDigest(p.Bundle) {
+	if !utf8.Valid(data) || json.Unmarshal(data, &p) != nil || !p.valid() {
 		return nil, fmt.Errorf("invalid rebaseline progress at %s; inspect recovery state before continuing", path)
 	}
 	return &p, nil
+}
+
+func (p Progress) valid() bool {
+	return p.Version == Version && validDigest(p.Candidate) && validDigest(p.Watchdog) &&
+		(p.Bundle == "" || validDigest(p.Bundle)) && utf8.ValidString(p.SourceRoot)
 }
 
 func validDigest(value string) bool {
@@ -53,32 +63,26 @@ func validDigest(value string) bool {
 	return err == nil
 }
 
-// PendingCandidate resolves the bundle locator recorded by an incomplete
-// transition. Progress is evidence, never authority; callers still qualify
-// the candidate before performing any operation.
-func PendingCandidate(home string) (string, bool, error) {
+// Pending returns only unfinished progress. It never authorizes execution.
+func Pending(home string) (*Progress, error) {
 	state, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
 	progress, err := Read(filepath.Join(state, "root-rebaseline", "progress.json"))
 	if err != nil || progress == nil || progress.Complete {
-		return "", false, err
+		return nil, err
 	}
-	if progress.Bundle == "" {
-		return "", false, fmt.Errorf("the interrupted transition has no prepared bundle locator; run `make rebaseline` to prepare a new one")
-	}
-	candidate := filepath.Join(state, "root-rebaseline", "prepared-bundles", progress.Bundle, "vrooli")
-	if _, err := os.Stat(candidate); err != nil {
-		return "", false, fmt.Errorf("the prepared bundle for the interrupted transition is gone (%v); run `make rebaseline` to prepare a new one", err)
-	}
-	return candidate, true, nil
+	return progress, nil
 }
 
 func Write(path string, p Progress) error {
 	data, err := json.Marshal(p)
 	if err != nil {
 		return err
+	}
+	if len(data) > maxRecordBytes || !p.valid() {
+		return fmt.Errorf("refuse to write unreadable rebaseline progress at %s", path)
 	}
 	return config.WriteOwnedFileDurable(path, data, 0o600)
 }

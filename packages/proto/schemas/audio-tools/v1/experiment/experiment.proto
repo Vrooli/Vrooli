@@ -13,13 +13,11 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 // EXPERIMENT DOMAIN — persisted async STT experiment lifecycle.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain experiment
-// @stability stable
+// @stability experimental
 //
-// Long-running operation surface for Dictation Studio's STT experiment lab.
-// StartExperiment persists a reproducible recipe and returns immediately; the
-// server owns execution, so WaitExperiment cancellation never aborts the run.
+// Historical experiment lab contract. The product API does not mount
+// ExperimentService. Local inspection uses the evidence messages without
+// submitting a lab run or recording product qualification.
 // =============================================================================
 
 service ExperimentService {

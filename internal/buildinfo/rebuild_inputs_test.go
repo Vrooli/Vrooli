@@ -159,6 +159,7 @@ func TestRebuildAndReexecPinsGOENVAcrossReceiptAndCompiler(t *testing.T) {
 		}
 		return nil
 	}
+	moduleSource := goEnvSetting(t, "go", t.TempDir(), os.Environ(), "GOPROXY")
 	var observedSetting string
 	var observedContext string
 	goBuildFn = func(spec shell.Spec) error {
@@ -177,9 +178,15 @@ func TestRebuildAndReexecPinsGOENVAcrossReceiptAndCompiler(t *testing.T) {
 			return err
 		}
 		observedSetting = goEnvSetting(t, spec.Name, spec.Dir, spec.Env, "GOEXPERIMENT")
+		// The compile may fetch nothing. That is the one difference: the receipt
+		// names this computer's own module source, or no program would match it.
+		if source := goEnvSetting(t, spec.Name, spec.Dir, spec.Env, "GOPROXY"); source != "off" {
+			t.Fatalf("self-rebuild may fetch modules from %q", source)
+		}
+		recorded := replaceEnvironmentValue(spec.Env, "GOPROXY", moduleSource)
 		context, err := ResolveGoBuildContext(GoBuildContextOptions{
 			Context: context.Background(), Root: spec.Dir, GoCommand: spec.Name,
-			Environment: spec.Env, Target: "./cmd/vrooli", BuildFlags: []string{"-trimpath"},
+			Environment: recorded, Target: "./cmd/vrooli", BuildFlags: []string{"-trimpath"},
 			IncludeRuntimeHomeAuthority: true,
 		})
 		if err != nil {

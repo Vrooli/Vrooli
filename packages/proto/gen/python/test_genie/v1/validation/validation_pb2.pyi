@@ -488,20 +488,36 @@ class S2DQualificationIdentity(_message.Message):
     def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., artifact_manifest_digest: _Optional[str] = ..., target: _Optional[str] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ...) -> None: ...
 
 class S2DCandidateArtifactBinding(_message.Message):
-    __slots__ = ("object_id", "target_artifact_digest", "target", "platform", "qualification", "source_release_digest")
+    __slots__ = ("object_id", "target_artifact_digest", "target", "platform", "qualification", "source_release_digest", "architecture", "format", "installation_scopes", "size_bytes", "signer_ref", "signature_digest", "payload_digest", "inventory_digest")
     OBJECT_ID_FIELD_NUMBER: _ClassVar[int]
     TARGET_ARTIFACT_DIGEST_FIELD_NUMBER: _ClassVar[int]
     TARGET_FIELD_NUMBER: _ClassVar[int]
     PLATFORM_FIELD_NUMBER: _ClassVar[int]
     QUALIFICATION_FIELD_NUMBER: _ClassVar[int]
     SOURCE_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    ARCHITECTURE_FIELD_NUMBER: _ClassVar[int]
+    FORMAT_FIELD_NUMBER: _ClassVar[int]
+    INSTALLATION_SCOPES_FIELD_NUMBER: _ClassVar[int]
+    SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SIGNER_REF_FIELD_NUMBER: _ClassVar[int]
+    SIGNATURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    PAYLOAD_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    INVENTORY_DIGEST_FIELD_NUMBER: _ClassVar[int]
     object_id: str
     target_artifact_digest: str
     target: str
     platform: str
     qualification: S2DQualificationIdentity
     source_release_digest: str
-    def __init__(self, object_id: _Optional[str] = ..., target_artifact_digest: _Optional[str] = ..., target: _Optional[str] = ..., platform: _Optional[str] = ..., qualification: _Optional[_Union[S2DQualificationIdentity, _Mapping]] = ..., source_release_digest: _Optional[str] = ...) -> None: ...
+    architecture: str
+    format: str
+    installation_scopes: _containers.RepeatedScalarFieldContainer[str]
+    size_bytes: int
+    signer_ref: str
+    signature_digest: str
+    payload_digest: str
+    inventory_digest: str
+    def __init__(self, object_id: _Optional[str] = ..., target_artifact_digest: _Optional[str] = ..., target: _Optional[str] = ..., platform: _Optional[str] = ..., qualification: _Optional[_Union[S2DQualificationIdentity, _Mapping]] = ..., source_release_digest: _Optional[str] = ..., architecture: _Optional[str] = ..., format: _Optional[str] = ..., installation_scopes: _Optional[_Iterable[str]] = ..., size_bytes: _Optional[int] = ..., signer_ref: _Optional[str] = ..., signature_digest: _Optional[str] = ..., payload_digest: _Optional[str] = ..., inventory_digest: _Optional[str] = ...) -> None: ...
 
 class CloudTargetVerification(_message.Message):
     __slots__ = ("deployment_id", "target_key", "https_origin", "expected_s2c_release_digest", "expected_deployed_bundle_sha256")

@@ -16,3 +16,8 @@ func nativePrivatePathOwner(_ string, info os.FileInfo) (string, error) {
 	}
 	return fmt.Sprintf("uid:%d", st.Uid), nil
 }
+
+// CurrentPrivatePrincipal uses the same native identity as PrivatePathOwner.
+func CurrentPrivatePrincipal() (string, error) {
+	return fmt.Sprintf("uid:%d", os.Geteuid()), nil
+}

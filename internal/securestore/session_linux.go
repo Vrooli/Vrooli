@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"testing"
 
 	"github.com/vrooli/vrooli/internal/tuning"
 	"github.com/vrooli/vrooli/internal/values"
@@ -156,17 +157,44 @@ func repairSession() (sessionRepair, bool) {
 	return planSessionRepair(os.Getuid(), os.Getenv, statPathFact)
 }
 
-// sessionRuntimeDir reports this login session's runtime directory, which
-// logind creates on a tmpfs and removes at logout. It is where an open
-// credential data key may be kept between commands, so the checks are the same
-// ones the bus repair applies: only this uid's own directory is ever
-// considered, it must be a directory this uid owns, and it must grant nothing
-// to group or other. Anything else means no session cache and an unlock that
-// lasts one process — never a fallback onto durable disk.
+// sessionRuntimeDir reports the folder where an open credential data key may be
+// kept between commands. For the person's own home it is this login session's
+// runtime directory, which logind creates on a tmpfs and removes at logout.
+//
+// A Vrooli with another home never writes there. It uses the XDG_RUNTIME_DIR it
+// was given, if that is a folder of its own.
+//
+// The checks are the ones the bus repair applies: it must be a directory this
+// uid owns, and it must grant nothing to group or other. Anything else means no
+// session cache and an unlock that lasts one process, never a fallback onto
+// durable disk, and so never into the home itself.
 func sessionRuntimeDir() (string, bool) {
-	uid := os.Getuid()
+	if testing.Testing() {
+		// The person's own session: a test would leave an open key there.
+		return "", false
+	}
+	path, err := credentialStorePath()
+	if err != nil {
+		return "", false
+	}
+	// Root works for the person who called it, and has a session folder of its own.
+	persons := os.Geteuid() == 0 || isPersonsStore(path)
+	return unlockFolder(persons, os.Getenv("XDG_RUNTIME_DIR"), os.Getuid(), statPathFact)
+}
+
+func unlockFolder(persons bool, given string, uid int, stat func(string) pathFact) (string, bool) {
 	dir := filepath.Join(runtimeRoot, strconv.Itoa(uid))
-	fact := statPathFact(dir)
+	if !persons {
+		given = strings.TrimSpace(given)
+		if !filepath.IsAbs(given) {
+			return "", false
+		}
+		if within, err := filepath.Rel(dir, followed(given)); err == nil && filepath.IsLocal(within) {
+			return "", false
+		}
+		dir = filepath.Clean(given)
+	}
+	fact := stat(dir)
 	if !fact.exists || !fact.mode.IsDir() || fact.uid != uid || fact.mode.Perm()&tuning.PermGroupAndOtherMask != 0 {
 		return "", false
 	}

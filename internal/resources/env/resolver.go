@@ -2,6 +2,7 @@ package env
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/credentialauthority"
+	credentialspec "github.com/vrooli/vrooli/internal/credentialspec"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
@@ -231,7 +233,7 @@ func resolveFromManifest(root, home string, resourceManifest manifestpkg.Resourc
 		values[key] = expandTemplateWithContext(value, values, templateContext)
 	}
 
-	hostPorts, err := loadHostPorts(root, resourceManifest)
+	hostPorts, err := loadHostPorts(root, WithRunningPorts(home, resourceManifest))
 	if err != nil {
 		return nil, nil, CredentialResolution{}, err
 	}
@@ -263,6 +265,7 @@ func resolveFromManifest(root, home string, resourceManifest manifestpkg.Resourc
 	if err != nil {
 		return nil, nil, CredentialResolution{}, err
 	}
+	ApplyServicePassword(resourceManifest, templateContext["RESOURCE_DATA_DIR"], templateContext["RESOURCE_CREDENTIAL_DIR"], &credentials)
 	for key, value := range credentials.Values {
 		values[key] = value
 	}
@@ -326,6 +329,11 @@ func resolveRequestedEnvValues(
 		if value, ok := runtimeEnvironment[name]; ok {
 			values[name] = expandTemplateWithContext(value, baseValues, templateContext)
 			continue
+		}
+		if slices.ContainsFunc(resourceManifest.Credentials.All(), func(descriptor credentialspec.Descriptor) bool {
+			return strings.TrimSpace(descriptor.Env) == name
+		}) {
+			continue // the credential overlay supplies it
 		}
 		warnings = append(warnings, fmt.Sprintf("%s environment export %s was requested but no runtime or secret value was found", resourceManifest.Name, name))
 	}
@@ -391,6 +399,12 @@ func ValidateResourceManifest(root string, resourceManifest manifestpkg.Resource
 			baseValues[key] = value
 		}
 	}
+	// A credential's variable is supplied when the resource is resolved.
+	for _, descriptor := range resourceManifest.Credentials.All() {
+		if name := strings.TrimSpace(descriptor.Env); slices.Contains(resourceManifest.EnvironmentExports.FromRuntimeEnv, name) {
+			baseValues[name] = ""
+		}
+	}
 	for key, derived := range resourceManifest.EnvironmentExports.Derived {
 		if previous, exists := exports[key]; exists {
 			issues = append(issues, fmt.Sprintf("environment export %s declared in both %s and derived", key, previous))
@@ -413,19 +427,10 @@ func ValidateResourceManifest(root string, resourceManifest manifestpkg.Resource
 }
 
 func declaredRuntimeEnvironment(manifest manifestpkg.ResourceManifest) map[string]string {
-	managedEnvironmentSize := 0
-	if manifest.ManagedService != nil {
-		managedEnvironmentSize = len(manifest.ManagedService.Environment)
-	}
-	values := make(map[string]string, len(manifest.Runtime.Env)+managedEnvironmentSize)
-	for key, value := range manifest.Runtime.Env {
-		values[key] = value
-	}
-	if manifest.ManagedService != nil {
-		for key, value := range manifest.ManagedService.Environment {
-			values[key] = value
-		}
-	}
+	service := manifestpkg.ServiceEnvironment(manifest)
+	values := make(map[string]string, len(manifest.Runtime.Env)+len(service))
+	maps.Copy(values, manifest.Runtime.Env)
+	maps.Copy(values, service)
 	return values
 }
 

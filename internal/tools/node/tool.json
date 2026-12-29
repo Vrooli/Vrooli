@@ -25,6 +25,9 @@
         "when": { "os": "linux", "arch": "amd64" },
         "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.xz",
         "sha256": "4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb",
+        "download_bytes": 32064292,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "tar.xz",
         "layout": "dir",
         "bin_path": "node-v24.22.3-linux-x64/bin/node"
@@ -33,6 +36,9 @@
         "when": { "os": "linux", "arch": "arm64" },
         "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-arm64.tar.xz",
         "sha256": "6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c",
+        "download_bytes": 30991864,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "tar.xz",
         "layout": "dir",
         "bin_path": "node-v24.22.3-linux-arm64/bin/node"
@@ -41,6 +47,9 @@
         "when": { "os": "darwin", "arch": "amd64" },
         "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-x64.tar.gz",
         "sha256": "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7",
+        "download_bytes": 54395976,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "tar.gz",
         "layout": "dir",
         "bin_path": "node-v24.22.3-darwin-x64/bin/node"
@@ -49,6 +58,9 @@
         "when": { "os": "darwin", "arch": "arm64" },
         "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-arm64.tar.gz",
         "sha256": "ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd",
+        "download_bytes": 53084299,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "tar.gz",
         "layout": "dir",
         "bin_path": "node-v24.22.3-darwin-arm64/bin/node"
@@ -57,6 +69,9 @@
         "when": { "os": "windows", "arch": "amd64" },
         "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip",
         "sha256": "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f",
+        "download_bytes": 37762649,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "zip",
         "layout": "dir",
         "bin_path": "node-v24.22.3-win-x64/node.exe"
@@ -65,6 +80,9 @@
         "when": { "os": "windows", "arch": "arm64" },
         "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-arm64.zip",
         "sha256": "b3cc74a295b39d4f273271e96f58c06dd2b35757ca12abec64c7d0598b434f14",
+        "download_bytes": 33802073,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "zip",
         "layout": "dir",
         "bin_path": "node-v24.22.3-win-arm64/node.exe"

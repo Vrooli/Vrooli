@@ -280,18 +280,14 @@ type Instance struct {
 	RemainingSeconds   int64                  `protobuf:"varint,16,opt,name=remaining_seconds,json=remainingSeconds,proto3" json:"remaining_seconds,omitempty"`
 	SshPort            int32                  `protobuf:"varint,17,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
 	SshUser            string                 `protobuf:"bytes,18,opt,name=ssh_user,json=sshUser,proto3" json:"ssh_user,omitempty"`
-	// Adopted-vps-only fields. They contain no credential value.
-	DisplayName                string                 `protobuf:"bytes,19,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	AdoptionState              string                 `protobuf:"bytes,20,opt,name=adoption_state,json=adoptionState,proto3" json:"adoption_state,omitempty"`
-	CredentialStepRef          string                 `protobuf:"bytes,21,opt,name=credential_step_ref,json=credentialStepRef,proto3" json:"credential_step_ref,omitempty"`
-	AdoptionEvidenceVerified   bool                   `protobuf:"varint,22,opt,name=adoption_evidence_verified,json=adoptionEvidenceVerified,proto3" json:"adoption_evidence_verified,omitempty"`
-	SpendIdempotencyKey        string                 `protobuf:"bytes,23,opt,name=spend_idempotency_key,json=spendIdempotencyKey,proto3" json:"spend_idempotency_key,omitempty"`
-	AdoptionAttemptKey         string                 `protobuf:"bytes,24,opt,name=adoption_attempt_key,json=adoptionAttemptKey,proto3" json:"adoption_attempt_key,omitempty"`
-	BridgeOnboardingOpId       string                 `protobuf:"bytes,25,opt,name=bridge_onboarding_op_id,json=bridgeOnboardingOpId,proto3" json:"bridge_onboarding_op_id,omitempty"`
-	AdoptionEvidenceStatus     string                 `protobuf:"bytes,26,opt,name=adoption_evidence_status,json=adoptionEvidenceStatus,proto3" json:"adoption_evidence_status,omitempty"`
-	AdoptionEvidenceObservedAt *timestamppb.Timestamp `protobuf:"bytes,27,opt,name=adoption_evidence_observed_at,json=adoptionEvidenceObservedAt,proto3" json:"adoption_evidence_observed_at,omitempty"`
-	unknownFields              protoimpl.UnknownFields
-	sizeCache                  protoimpl.SizeCache
+	// The name the person gave it.
+	DisplayName         string `protobuf:"bytes,19,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	SpendIdempotencyKey string `protobuf:"bytes,23,opt,name=spend_idempotency_key,json=spendIdempotencyKey,proto3" json:"spend_idempotency_key,omitempty"`
+	// What it has. Zero when the provider did not say.
+	Cores         float64 `protobuf:"fixed64,28,opt,name=cores,proto3" json:"cores,omitempty"`
+	MemoryBytes   int64   `protobuf:"varint,29,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Instance) Reset() {
@@ -457,27 +453,6 @@ func (x *Instance) GetDisplayName() string {
 	return ""
 }
 
-func (x *Instance) GetAdoptionState() string {
-	if x != nil {
-		return x.AdoptionState
-	}
-	return ""
-}
-
-func (x *Instance) GetCredentialStepRef() string {
-	if x != nil {
-		return x.CredentialStepRef
-	}
-	return ""
-}
-
-func (x *Instance) GetAdoptionEvidenceVerified() bool {
-	if x != nil {
-		return x.AdoptionEvidenceVerified
-	}
-	return false
-}
-
 func (x *Instance) GetSpendIdempotencyKey() string {
 	if x != nil {
 		return x.SpendIdempotencyKey
@@ -485,32 +460,18 @@ func (x *Instance) GetSpendIdempotencyKey() string {
 	return ""
 }
 
-func (x *Instance) GetAdoptionAttemptKey() string {
+func (x *Instance) GetCores() float64 {
 	if x != nil {
-		return x.AdoptionAttemptKey
+		return x.Cores
 	}
-	return ""
+	return 0
 }
 
-func (x *Instance) GetBridgeOnboardingOpId() string {
+func (x *Instance) GetMemoryBytes() int64 {
 	if x != nil {
-		return x.BridgeOnboardingOpId
+		return x.MemoryBytes
 	}
-	return ""
-}
-
-func (x *Instance) GetAdoptionEvidenceStatus() string {
-	if x != nil {
-		return x.AdoptionEvidenceStatus
-	}
-	return ""
-}
-
-func (x *Instance) GetAdoptionEvidenceObservedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.AdoptionEvidenceObservedAt
-	}
-	return nil
+	return 0
 }
 
 type RequestInstanceRequest struct {
@@ -528,18 +489,8 @@ type RequestInstanceRequest struct {
 	SshPort          int32                  `protobuf:"varint,11,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
 	Profile          string                 `protobuf:"bytes,12,opt,name=profile,proto3" json:"profile,omitempty"`
 	SshAuthorizedKey string                 `protobuf:"bytes,13,opt,name=ssh_authorized_key,json=sshAuthorizedKey,proto3" json:"ssh_authorized_key,omitempty"`
-	// Akash selected-bid facts. Compute Manager persists the complete tuple
-	// before admission and refuses to infer any missing value.
-	AkashDseq        string `protobuf:"bytes,14,opt,name=akash_dseq,json=akashDseq,proto3" json:"akash_dseq,omitempty"`
-	AkashGseq        uint32 `protobuf:"varint,15,opt,name=akash_gseq,json=akashGseq,proto3" json:"akash_gseq,omitempty"`
-	AkashOseq        uint32 `protobuf:"varint,16,opt,name=akash_oseq,json=akashOseq,proto3" json:"akash_oseq,omitempty"`
-	AkashBidProvider string `protobuf:"bytes,17,opt,name=akash_bid_provider,json=akashBidProvider,proto3" json:"akash_bid_provider,omitempty"`
-	AkashRateAmount  string `protobuf:"bytes,18,opt,name=akash_rate_amount,json=akashRateAmount,proto3" json:"akash_rate_amount,omitempty"`
-	AkashRateDenom   string `protobuf:"bytes,19,opt,name=akash_rate_denom,json=akashRateDenom,proto3" json:"akash_rate_denom,omitempty"`
-	// Binds a human cloud purchase to the exact owner, selection and prices reviewed.
-	ReviewDigest  string `protobuf:"bytes,20,opt,name=review_digest,json=reviewDigest,proto3" json:"review_digest,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RequestInstanceRequest) Reset() {
@@ -663,305 +614,6 @@ func (x *RequestInstanceRequest) GetSshAuthorizedKey() string {
 	return ""
 }
 
-func (x *RequestInstanceRequest) GetAkashDseq() string {
-	if x != nil {
-		return x.AkashDseq
-	}
-	return ""
-}
-
-func (x *RequestInstanceRequest) GetAkashGseq() uint32 {
-	if x != nil {
-		return x.AkashGseq
-	}
-	return 0
-}
-
-func (x *RequestInstanceRequest) GetAkashOseq() uint32 {
-	if x != nil {
-		return x.AkashOseq
-	}
-	return 0
-}
-
-func (x *RequestInstanceRequest) GetAkashBidProvider() string {
-	if x != nil {
-		return x.AkashBidProvider
-	}
-	return ""
-}
-
-func (x *RequestInstanceRequest) GetAkashRateAmount() string {
-	if x != nil {
-		return x.AkashRateAmount
-	}
-	return ""
-}
-
-func (x *RequestInstanceRequest) GetAkashRateDenom() string {
-	if x != nil {
-		return x.AkashRateDenom
-	}
-	return ""
-}
-
-func (x *RequestInstanceRequest) GetReviewDigest() string {
-	if x != nil {
-		return x.ReviewDigest
-	}
-	return ""
-}
-
-type PreviewInstanceRequest struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Selection     *RequestInstanceRequest `protobuf:"bytes,1,opt,name=selection,proto3" json:"selection,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PreviewInstanceRequest) Reset() {
-	*x = PreviewInstanceRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PreviewInstanceRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PreviewInstanceRequest) ProtoMessage() {}
-
-func (x *PreviewInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PreviewInstanceRequest.ProtoReflect.Descriptor instead.
-func (*PreviewInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *PreviewInstanceRequest) GetSelection() *RequestInstanceRequest {
-	if x != nil {
-		return x.Selection
-	}
-	return nil
-}
-
-// Read-only monthly provider prices. No order, credit hold or lease is created.
-type PreviewInstanceResponse struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	ReviewDigest        string                 `protobuf:"bytes,1,opt,name=review_digest,json=reviewDigest,proto3" json:"review_digest,omitempty"`
-	Provider            string                 `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
-	Region              string                 `protobuf:"bytes,3,opt,name=region,proto3" json:"region,omitempty"`
-	Size                string                 `protobuf:"bytes,4,opt,name=size,proto3" json:"size,omitempty"`
-	Image               string                 `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
-	LifetimeSeconds     int64                  `protobuf:"varint,6,opt,name=lifetime_seconds,json=lifetimeSeconds,proto3" json:"lifetime_seconds,omitempty"`
-	Currency            string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
-	TaxBasis            string                 `protobuf:"bytes,8,opt,name=tax_basis,json=taxBasis,proto3" json:"tax_basis,omitempty"`
-	ServerMinorPerMonth int64                  `protobuf:"varint,9,opt,name=server_minor_per_month,json=serverMinorPerMonth,proto3" json:"server_minor_per_month,omitempty"`
-	Ipv4MinorPerMonth   int64                  `protobuf:"varint,10,opt,name=ipv4_minor_per_month,json=ipv4MinorPerMonth,proto3" json:"ipv4_minor_per_month,omitempty"`
-	TotalMinorPerMonth  int64                  `protobuf:"varint,11,opt,name=total_minor_per_month,json=totalMinorPerMonth,proto3" json:"total_minor_per_month,omitempty"`
-	CapMonthlyMinor     int64                  `protobuf:"varint,12,opt,name=cap_monthly_minor,json=capMonthlyMinor,proto3" json:"cap_monthly_minor,omitempty"`
-	SourceUrl           string                 `protobuf:"bytes,13,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
-	SourceVersion       string                 `protobuf:"bytes,14,opt,name=source_version,json=sourceVersion,proto3" json:"source_version,omitempty"`
-	ObservedAt          *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
-	ExpiresAt           *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	WithinCap           bool                   `protobuf:"varint,17,opt,name=within_cap,json=withinCap,proto3" json:"within_cap,omitempty"`
-	OfferId             string                 `protobuf:"bytes,18,opt,name=offer_id,json=offerId,proto3" json:"offer_id,omitempty"`
-	PurchaseReady       bool                   `protobuf:"varint,19,opt,name=purchase_ready,json=purchaseReady,proto3" json:"purchase_ready,omitempty"`
-	UnavailableReason   string                 `protobuf:"bytes,20,opt,name=unavailable_reason,json=unavailableReason,proto3" json:"unavailable_reason,omitempty"`
-	// Display-only reference for the reviewed subscription account. Never authorizes spend.
-	PayerReference string `protobuf:"bytes,21,opt,name=payer_reference,json=payerReference,proto3" json:"payer_reference,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *PreviewInstanceResponse) Reset() {
-	*x = PreviewInstanceResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PreviewInstanceResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PreviewInstanceResponse) ProtoMessage() {}
-
-func (x *PreviewInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PreviewInstanceResponse.ProtoReflect.Descriptor instead.
-func (*PreviewInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *PreviewInstanceResponse) GetReviewDigest() string {
-	if x != nil {
-		return x.ReviewDigest
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetProvider() string {
-	if x != nil {
-		return x.Provider
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetRegion() string {
-	if x != nil {
-		return x.Region
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetSize() string {
-	if x != nil {
-		return x.Size
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetImage() string {
-	if x != nil {
-		return x.Image
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetLifetimeSeconds() int64 {
-	if x != nil {
-		return x.LifetimeSeconds
-	}
-	return 0
-}
-
-func (x *PreviewInstanceResponse) GetCurrency() string {
-	if x != nil {
-		return x.Currency
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetTaxBasis() string {
-	if x != nil {
-		return x.TaxBasis
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetServerMinorPerMonth() int64 {
-	if x != nil {
-		return x.ServerMinorPerMonth
-	}
-	return 0
-}
-
-func (x *PreviewInstanceResponse) GetIpv4MinorPerMonth() int64 {
-	if x != nil {
-		return x.Ipv4MinorPerMonth
-	}
-	return 0
-}
-
-func (x *PreviewInstanceResponse) GetTotalMinorPerMonth() int64 {
-	if x != nil {
-		return x.TotalMinorPerMonth
-	}
-	return 0
-}
-
-func (x *PreviewInstanceResponse) GetCapMonthlyMinor() int64 {
-	if x != nil {
-		return x.CapMonthlyMinor
-	}
-	return 0
-}
-
-func (x *PreviewInstanceResponse) GetSourceUrl() string {
-	if x != nil {
-		return x.SourceUrl
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetSourceVersion() string {
-	if x != nil {
-		return x.SourceVersion
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetObservedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.ObservedAt
-	}
-	return nil
-}
-
-func (x *PreviewInstanceResponse) GetExpiresAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.ExpiresAt
-	}
-	return nil
-}
-
-func (x *PreviewInstanceResponse) GetWithinCap() bool {
-	if x != nil {
-		return x.WithinCap
-	}
-	return false
-}
-
-func (x *PreviewInstanceResponse) GetOfferId() string {
-	if x != nil {
-		return x.OfferId
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetPurchaseReady() bool {
-	if x != nil {
-		return x.PurchaseReady
-	}
-	return false
-}
-
-func (x *PreviewInstanceResponse) GetUnavailableReason() string {
-	if x != nil {
-		return x.UnavailableReason
-	}
-	return ""
-}
-
-func (x *PreviewInstanceResponse) GetPayerReference() string {
-	if x != nil {
-		return x.PayerReference
-	}
-	return ""
-}
-
 type RequestInstanceResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Instance      *Instance              `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
@@ -971,7 +623,7 @@ type RequestInstanceResponse struct {
 
 func (x *RequestInstanceResponse) Reset() {
 	*x = RequestInstanceResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[4]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -983,7 +635,7 @@ func (x *RequestInstanceResponse) String() string {
 func (*RequestInstanceResponse) ProtoMessage() {}
 
 func (x *RequestInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[4]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -996,7 +648,7 @@ func (x *RequestInstanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestInstanceResponse.ProtoReflect.Descriptor instead.
 func (*RequestInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{4}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *RequestInstanceResponse) GetInstance() *Instance {
@@ -1021,7 +673,7 @@ type AcquireInstanceRequest struct {
 
 func (x *AcquireInstanceRequest) Reset() {
 	*x = AcquireInstanceRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[5]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1033,7 +685,7 @@ func (x *AcquireInstanceRequest) String() string {
 func (*AcquireInstanceRequest) ProtoMessage() {}
 
 func (x *AcquireInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[5]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1046,7 +698,7 @@ func (x *AcquireInstanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcquireInstanceRequest.ProtoReflect.Descriptor instead.
 func (*AcquireInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{5}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AcquireInstanceRequest) GetIdempotencyKey() string {
@@ -1087,7 +739,7 @@ type AcquireInstanceResponse struct {
 
 func (x *AcquireInstanceResponse) Reset() {
 	*x = AcquireInstanceResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[6]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1099,7 +751,7 @@ func (x *AcquireInstanceResponse) String() string {
 func (*AcquireInstanceResponse) ProtoMessage() {}
 
 func (x *AcquireInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[6]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1112,7 +764,7 @@ func (x *AcquireInstanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcquireInstanceResponse.ProtoReflect.Descriptor instead.
 func (*AcquireInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{6}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AcquireInstanceResponse) GetInstance() *Instance {
@@ -1138,7 +790,7 @@ type GetAcquireReceiptRequest struct {
 
 func (x *GetAcquireReceiptRequest) Reset() {
 	*x = GetAcquireReceiptRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[7]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1150,7 +802,7 @@ func (x *GetAcquireReceiptRequest) String() string {
 func (*GetAcquireReceiptRequest) ProtoMessage() {}
 
 func (x *GetAcquireReceiptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[7]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1163,7 +815,7 @@ func (x *GetAcquireReceiptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAcquireReceiptRequest.ProtoReflect.Descriptor instead.
 func (*GetAcquireReceiptRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{7}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetAcquireReceiptRequest) GetIdempotencyKey() string {
@@ -1185,7 +837,7 @@ type GetAcquireReceiptResponse struct {
 
 func (x *GetAcquireReceiptResponse) Reset() {
 	*x = GetAcquireReceiptResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[8]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1197,7 +849,7 @@ func (x *GetAcquireReceiptResponse) String() string {
 func (*GetAcquireReceiptResponse) ProtoMessage() {}
 
 func (x *GetAcquireReceiptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[8]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1210,7 +862,7 @@ func (x *GetAcquireReceiptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAcquireReceiptResponse.ProtoReflect.Descriptor instead.
 func (*GetAcquireReceiptResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{8}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetAcquireReceiptResponse) GetInstance() *Instance {
@@ -1252,7 +904,7 @@ type EnrollInstanceRequest struct {
 
 func (x *EnrollInstanceRequest) Reset() {
 	*x = EnrollInstanceRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[9]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1264,7 +916,7 @@ func (x *EnrollInstanceRequest) String() string {
 func (*EnrollInstanceRequest) ProtoMessage() {}
 
 func (x *EnrollInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[9]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1277,7 +929,7 @@ func (x *EnrollInstanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrollInstanceRequest.ProtoReflect.Descriptor instead.
 func (*EnrollInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{9}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EnrollInstanceRequest) GetIdempotencyKey() string {
@@ -1318,7 +970,7 @@ type EnrollmentReceipt struct {
 
 func (x *EnrollmentReceipt) Reset() {
 	*x = EnrollmentReceipt{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[10]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1330,7 +982,7 @@ func (x *EnrollmentReceipt) String() string {
 func (*EnrollmentReceipt) ProtoMessage() {}
 
 func (x *EnrollmentReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[10]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1343,7 +995,7 @@ func (x *EnrollmentReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrollmentReceipt.ProtoReflect.Descriptor instead.
 func (*EnrollmentReceipt) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{10}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *EnrollmentReceipt) GetIdempotencyKey() string {
@@ -1419,7 +1071,7 @@ type EnrollInstanceResponse struct {
 
 func (x *EnrollInstanceResponse) Reset() {
 	*x = EnrollInstanceResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[11]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1431,7 +1083,7 @@ func (x *EnrollInstanceResponse) String() string {
 func (*EnrollInstanceResponse) ProtoMessage() {}
 
 func (x *EnrollInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[11]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1444,7 +1096,7 @@ func (x *EnrollInstanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrollInstanceResponse.ProtoReflect.Descriptor instead.
 func (*EnrollInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{11}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *EnrollInstanceResponse) GetInstance() *Instance {
@@ -1470,7 +1122,7 @@ type GetEnrollmentReceiptRequest struct {
 
 func (x *GetEnrollmentReceiptRequest) Reset() {
 	*x = GetEnrollmentReceiptRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[12]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1482,7 +1134,7 @@ func (x *GetEnrollmentReceiptRequest) String() string {
 func (*GetEnrollmentReceiptRequest) ProtoMessage() {}
 
 func (x *GetEnrollmentReceiptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[12]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1495,7 +1147,7 @@ func (x *GetEnrollmentReceiptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEnrollmentReceiptRequest.ProtoReflect.Descriptor instead.
 func (*GetEnrollmentReceiptRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{12}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetEnrollmentReceiptRequest) GetIdempotencyKey() string {
@@ -1515,7 +1167,7 @@ type GetEnrollmentReceiptResponse struct {
 
 func (x *GetEnrollmentReceiptResponse) Reset() {
 	*x = GetEnrollmentReceiptResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[13]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1527,7 +1179,7 @@ func (x *GetEnrollmentReceiptResponse) String() string {
 func (*GetEnrollmentReceiptResponse) ProtoMessage() {}
 
 func (x *GetEnrollmentReceiptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[13]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1540,7 +1192,7 @@ func (x *GetEnrollmentReceiptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEnrollmentReceiptResponse.ProtoReflect.Descriptor instead.
 func (*GetEnrollmentReceiptResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{13}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetEnrollmentReceiptResponse) GetReceipt() *EnrollmentReceipt {
@@ -1596,7 +1248,7 @@ type SpendReceipt struct {
 
 func (x *SpendReceipt) Reset() {
 	*x = SpendReceipt{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[14]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1608,7 +1260,7 @@ func (x *SpendReceipt) String() string {
 func (*SpendReceipt) ProtoMessage() {}
 
 func (x *SpendReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[14]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1621,7 +1273,7 @@ func (x *SpendReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpendReceipt.ProtoReflect.Descriptor instead.
 func (*SpendReceipt) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{14}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SpendReceipt) GetIdempotencyKey() string {
@@ -1836,7 +1488,7 @@ type GetSpendReceiptRequest struct {
 
 func (x *GetSpendReceiptRequest) Reset() {
 	*x = GetSpendReceiptRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[15]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1848,7 +1500,7 @@ func (x *GetSpendReceiptRequest) String() string {
 func (*GetSpendReceiptRequest) ProtoMessage() {}
 
 func (x *GetSpendReceiptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[15]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1861,7 +1513,7 @@ func (x *GetSpendReceiptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpendReceiptRequest.ProtoReflect.Descriptor instead.
 func (*GetSpendReceiptRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{15}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetSpendReceiptRequest) GetIdempotencyKey() string {
@@ -1880,7 +1532,7 @@ type GetSpendReceiptResponse struct {
 
 func (x *GetSpendReceiptResponse) Reset() {
 	*x = GetSpendReceiptResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[16]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1892,7 +1544,7 @@ func (x *GetSpendReceiptResponse) String() string {
 func (*GetSpendReceiptResponse) ProtoMessage() {}
 
 func (x *GetSpendReceiptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[16]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1905,203 +1557,12 @@ func (x *GetSpendReceiptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpendReceiptResponse.ProtoReflect.Descriptor instead.
 func (*GetSpendReceiptResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{16}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetSpendReceiptResponse) GetReceipt() *SpendReceipt {
 	if x != nil {
 		return x.Receipt
-	}
-	return nil
-}
-
-// A point-in-time owner projection for linked machines. The approved monthly
-// amount is a planning figure, never a bill or the authority to spend.
-type FleetRental struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	NodeId               string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	EnrollmentGeneration int64                  `protobuf:"varint,2,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
-	Provider             string                 `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
-	Region               string                 `protobuf:"bytes,4,opt,name=region,proto3" json:"region,omitempty"`
-	MonthlyMinor         int64                  `protobuf:"varint,5,opt,name=monthly_minor,json=monthlyMinor,proto3" json:"monthly_minor,omitempty"`
-	Currency             string                 `protobuf:"bytes,6,opt,name=currency,proto3" json:"currency,omitempty"`
-	TaxBasis             string                 `protobuf:"bytes,7,opt,name=tax_basis,json=taxBasis,proto3" json:"tax_basis,omitempty"`
-	PriceObservedAt      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=price_observed_at,json=priceObservedAt,proto3" json:"price_observed_at,omitempty"`
-	// Scheduled cleanup does not prove that provider billing stopped.
-	CleanupDueAt  *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=cleanup_due_at,json=cleanupDueAt,proto3" json:"cleanup_due_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *FleetRental) Reset() {
-	*x = FleetRental{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *FleetRental) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*FleetRental) ProtoMessage() {}
-
-func (x *FleetRental) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use FleetRental.ProtoReflect.Descriptor instead.
-func (*FleetRental) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *FleetRental) GetNodeId() string {
-	if x != nil {
-		return x.NodeId
-	}
-	return ""
-}
-
-func (x *FleetRental) GetEnrollmentGeneration() int64 {
-	if x != nil {
-		return x.EnrollmentGeneration
-	}
-	return 0
-}
-
-func (x *FleetRental) GetProvider() string {
-	if x != nil {
-		return x.Provider
-	}
-	return ""
-}
-
-func (x *FleetRental) GetRegion() string {
-	if x != nil {
-		return x.Region
-	}
-	return ""
-}
-
-func (x *FleetRental) GetMonthlyMinor() int64 {
-	if x != nil {
-		return x.MonthlyMinor
-	}
-	return 0
-}
-
-func (x *FleetRental) GetCurrency() string {
-	if x != nil {
-		return x.Currency
-	}
-	return ""
-}
-
-func (x *FleetRental) GetTaxBasis() string {
-	if x != nil {
-		return x.TaxBasis
-	}
-	return ""
-}
-
-func (x *FleetRental) GetPriceObservedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.PriceObservedAt
-	}
-	return nil
-}
-
-func (x *FleetRental) GetCleanupDueAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.CleanupDueAt
-	}
-	return nil
-}
-
-type ListFleetRentalsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListFleetRentalsRequest) Reset() {
-	*x = ListFleetRentalsRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListFleetRentalsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListFleetRentalsRequest) ProtoMessage() {}
-
-func (x *ListFleetRentalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListFleetRentalsRequest.ProtoReflect.Descriptor instead.
-func (*ListFleetRentalsRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{18}
-}
-
-type ListFleetRentalsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Rentals       []*FleetRental         `protobuf:"bytes,1,rep,name=rentals,proto3" json:"rentals,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListFleetRentalsResponse) Reset() {
-	*x = ListFleetRentalsResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListFleetRentalsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListFleetRentalsResponse) ProtoMessage() {}
-
-func (x *ListFleetRentalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListFleetRentalsResponse.ProtoReflect.Descriptor instead.
-func (*ListFleetRentalsResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *ListFleetRentalsResponse) GetRentals() []*FleetRental {
-	if x != nil {
-		return x.Rentals
 	}
 	return nil
 }
@@ -2114,7 +1575,7 @@ type ListInstancesRequest struct {
 
 func (x *ListInstancesRequest) Reset() {
 	*x = ListInstancesRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[20]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2126,7 +1587,7 @@ func (x *ListInstancesRequest) String() string {
 func (*ListInstancesRequest) ProtoMessage() {}
 
 func (x *ListInstancesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[20]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2139,7 +1600,7 @@ func (x *ListInstancesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInstancesRequest.ProtoReflect.Descriptor instead.
 func (*ListInstancesRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{20}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{15}
 }
 
 type ListInstancesResponse struct {
@@ -2151,7 +1612,7 @@ type ListInstancesResponse struct {
 
 func (x *ListInstancesResponse) Reset() {
 	*x = ListInstancesResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[21]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2163,7 +1624,7 @@ func (x *ListInstancesResponse) String() string {
 func (*ListInstancesResponse) ProtoMessage() {}
 
 func (x *ListInstancesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[21]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2176,7 +1637,7 @@ func (x *ListInstancesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInstancesResponse.ProtoReflect.Descriptor instead.
 func (*ListInstancesResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{21}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListInstancesResponse) GetInstances() []*Instance {
@@ -2195,7 +1656,7 @@ type GetInstanceRequest struct {
 
 func (x *GetInstanceRequest) Reset() {
 	*x = GetInstanceRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[22]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2207,7 +1668,7 @@ func (x *GetInstanceRequest) String() string {
 func (*GetInstanceRequest) ProtoMessage() {}
 
 func (x *GetInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[22]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2220,7 +1681,7 @@ func (x *GetInstanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInstanceRequest.ProtoReflect.Descriptor instead.
 func (*GetInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{22}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetInstanceRequest) GetId() string {
@@ -2244,7 +1705,7 @@ type GetInstanceResponse struct {
 
 func (x *GetInstanceResponse) Reset() {
 	*x = GetInstanceResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[23]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2256,7 +1717,7 @@ func (x *GetInstanceResponse) String() string {
 func (*GetInstanceResponse) ProtoMessage() {}
 
 func (x *GetInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[23]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2269,7 +1730,7 @@ func (x *GetInstanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInstanceResponse.ProtoReflect.Descriptor instead.
 func (*GetInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{23}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetInstanceResponse) GetInstance() *Instance {
@@ -2293,102 +1754,6 @@ func (x *GetInstanceResponse) GetReleaseReview() string {
 	return ""
 }
 
-type ExtendInstanceRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Until         *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=until,proto3" json:"until,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ExtendInstanceRequest) Reset() {
-	*x = ExtendInstanceRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[24]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ExtendInstanceRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ExtendInstanceRequest) ProtoMessage() {}
-
-func (x *ExtendInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[24]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ExtendInstanceRequest.ProtoReflect.Descriptor instead.
-func (*ExtendInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{24}
-}
-
-func (x *ExtendInstanceRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ExtendInstanceRequest) GetUntil() *timestamppb.Timestamp {
-	if x != nil {
-		return x.Until
-	}
-	return nil
-}
-
-type ExtendInstanceResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Instance      *Instance              `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ExtendInstanceResponse) Reset() {
-	*x = ExtendInstanceResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[25]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ExtendInstanceResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ExtendInstanceResponse) ProtoMessage() {}
-
-func (x *ExtendInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[25]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ExtendInstanceResponse.ProtoReflect.Descriptor instead.
-func (*ExtendInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{25}
-}
-
-func (x *ExtendInstanceResponse) GetInstance() *Instance {
-	if x != nil {
-		return x.Instance
-	}
-	return nil
-}
-
 type DestroyInstanceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2402,7 +1767,7 @@ type DestroyInstanceRequest struct {
 
 func (x *DestroyInstanceRequest) Reset() {
 	*x = DestroyInstanceRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[26]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2414,7 +1779,7 @@ func (x *DestroyInstanceRequest) String() string {
 func (*DestroyInstanceRequest) ProtoMessage() {}
 
 func (x *DestroyInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[26]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2427,7 +1792,7 @@ func (x *DestroyInstanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DestroyInstanceRequest.ProtoReflect.Descriptor instead.
 func (*DestroyInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{26}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DestroyInstanceRequest) GetId() string {
@@ -2461,7 +1826,7 @@ type DestroyInstanceResponse struct {
 
 func (x *DestroyInstanceResponse) Reset() {
 	*x = DestroyInstanceResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[27]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2473,7 +1838,7 @@ func (x *DestroyInstanceResponse) String() string {
 func (*DestroyInstanceResponse) ProtoMessage() {}
 
 func (x *DestroyInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[27]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2486,7 +1851,7 @@ func (x *DestroyInstanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DestroyInstanceResponse.ProtoReflect.Descriptor instead.
 func (*DestroyInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{27}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DestroyInstanceResponse) GetInstance() *Instance {
@@ -2521,7 +1886,7 @@ type ReleaseReceipt struct {
 
 func (x *ReleaseReceipt) Reset() {
 	*x = ReleaseReceipt{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[28]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2533,7 +1898,7 @@ func (x *ReleaseReceipt) String() string {
 func (*ReleaseReceipt) ProtoMessage() {}
 
 func (x *ReleaseReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[28]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2546,7 +1911,7 @@ func (x *ReleaseReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseReceipt.ProtoReflect.Descriptor instead.
 func (*ReleaseReceipt) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{28}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReleaseReceipt) GetIdempotencyKey() string {
@@ -2628,7 +1993,7 @@ type GetDestroyReceiptRequest struct {
 
 func (x *GetDestroyReceiptRequest) Reset() {
 	*x = GetDestroyReceiptRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[29]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2640,7 +2005,7 @@ func (x *GetDestroyReceiptRequest) String() string {
 func (*GetDestroyReceiptRequest) ProtoMessage() {}
 
 func (x *GetDestroyReceiptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[29]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2653,7 +2018,7 @@ func (x *GetDestroyReceiptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDestroyReceiptRequest.ProtoReflect.Descriptor instead.
 func (*GetDestroyReceiptRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{29}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetDestroyReceiptRequest) GetIdempotencyKey() string {
@@ -2673,7 +2038,7 @@ type GetDestroyReceiptResponse struct {
 
 func (x *GetDestroyReceiptResponse) Reset() {
 	*x = GetDestroyReceiptResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[30]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2685,7 +2050,7 @@ func (x *GetDestroyReceiptResponse) String() string {
 func (*GetDestroyReceiptResponse) ProtoMessage() {}
 
 func (x *GetDestroyReceiptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[30]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2698,7 +2063,7 @@ func (x *GetDestroyReceiptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDestroyReceiptResponse.ProtoReflect.Descriptor instead.
 func (*GetDestroyReceiptResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{30}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetDestroyReceiptResponse) GetReceipt() *ReleaseReceipt {
@@ -2728,7 +2093,7 @@ type RequestRenewalRequest struct {
 
 func (x *RequestRenewalRequest) Reset() {
 	*x = RequestRenewalRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[31]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2740,7 +2105,7 @@ func (x *RequestRenewalRequest) String() string {
 func (*RequestRenewalRequest) ProtoMessage() {}
 
 func (x *RequestRenewalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[31]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2753,7 +2118,7 @@ func (x *RequestRenewalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRenewalRequest.ProtoReflect.Descriptor instead.
 func (*RequestRenewalRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{31}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RequestRenewalRequest) GetIdempotencyKey() string {
@@ -2798,7 +2163,7 @@ type RenewalReceipt struct {
 
 func (x *RenewalReceipt) Reset() {
 	*x = RenewalReceipt{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[32]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2810,7 +2175,7 @@ func (x *RenewalReceipt) String() string {
 func (*RenewalReceipt) ProtoMessage() {}
 
 func (x *RenewalReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[32]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2823,7 +2188,7 @@ func (x *RenewalReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewalReceipt.ProtoReflect.Descriptor instead.
 func (*RenewalReceipt) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{32}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RenewalReceipt) GetIdempotencyKey() string {
@@ -2926,7 +2291,7 @@ type RequestRenewalResponse struct {
 
 func (x *RequestRenewalResponse) Reset() {
 	*x = RequestRenewalResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[33]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2938,7 +2303,7 @@ func (x *RequestRenewalResponse) String() string {
 func (*RequestRenewalResponse) ProtoMessage() {}
 
 func (x *RequestRenewalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[33]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2951,7 +2316,7 @@ func (x *RequestRenewalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRenewalResponse.ProtoReflect.Descriptor instead.
 func (*RequestRenewalResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{33}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RequestRenewalResponse) GetReceipt() *RenewalReceipt {
@@ -2970,7 +2335,7 @@ type GetRenewalReceiptRequest struct {
 
 func (x *GetRenewalReceiptRequest) Reset() {
 	*x = GetRenewalReceiptRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[34]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2982,7 +2347,7 @@ func (x *GetRenewalReceiptRequest) String() string {
 func (*GetRenewalReceiptRequest) ProtoMessage() {}
 
 func (x *GetRenewalReceiptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[34]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2995,7 +2360,7 @@ func (x *GetRenewalReceiptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRenewalReceiptRequest.ProtoReflect.Descriptor instead.
 func (*GetRenewalReceiptRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{34}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetRenewalReceiptRequest) GetIdempotencyKey() string {
@@ -3014,7 +2379,7 @@ type GetRenewalReceiptResponse struct {
 
 func (x *GetRenewalReceiptResponse) Reset() {
 	*x = GetRenewalReceiptResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[35]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3026,7 +2391,7 @@ func (x *GetRenewalReceiptResponse) String() string {
 func (*GetRenewalReceiptResponse) ProtoMessage() {}
 
 func (x *GetRenewalReceiptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[35]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3039,7 +2404,7 @@ func (x *GetRenewalReceiptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRenewalReceiptResponse.ProtoReflect.Descriptor instead.
 func (*GetRenewalReceiptResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{35}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetRenewalReceiptResponse) GetReceipt() *RenewalReceipt {
@@ -3059,7 +2424,7 @@ type SnapshotInstanceRequest struct {
 
 func (x *SnapshotInstanceRequest) Reset() {
 	*x = SnapshotInstanceRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[36]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3071,7 +2436,7 @@ func (x *SnapshotInstanceRequest) String() string {
 func (*SnapshotInstanceRequest) ProtoMessage() {}
 
 func (x *SnapshotInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[36]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3084,7 +2449,7 @@ func (x *SnapshotInstanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotInstanceRequest.ProtoReflect.Descriptor instead.
 func (*SnapshotInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{36}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SnapshotInstanceRequest) GetId() string {
@@ -3110,7 +2475,7 @@ type SnapshotInstanceResponse struct {
 
 func (x *SnapshotInstanceResponse) Reset() {
 	*x = SnapshotInstanceResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[37]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3122,7 +2487,7 @@ func (x *SnapshotInstanceResponse) String() string {
 func (*SnapshotInstanceResponse) ProtoMessage() {}
 
 func (x *SnapshotInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[37]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3135,7 +2500,7 @@ func (x *SnapshotInstanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotInstanceResponse.ProtoReflect.Descriptor instead.
 func (*SnapshotInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{37}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SnapshotInstanceResponse) GetInstance() *Instance {
@@ -3155,7 +2520,7 @@ type ResetInstanceRequest struct {
 
 func (x *ResetInstanceRequest) Reset() {
 	*x = ResetInstanceRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[38]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3167,7 +2532,7 @@ func (x *ResetInstanceRequest) String() string {
 func (*ResetInstanceRequest) ProtoMessage() {}
 
 func (x *ResetInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[38]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3180,7 +2545,7 @@ func (x *ResetInstanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetInstanceRequest.ProtoReflect.Descriptor instead.
 func (*ResetInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{38}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ResetInstanceRequest) GetId() string {
@@ -3206,7 +2571,7 @@ type ResetInstanceResponse struct {
 
 func (x *ResetInstanceResponse) Reset() {
 	*x = ResetInstanceResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[39]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3218,7 +2583,7 @@ func (x *ResetInstanceResponse) String() string {
 func (*ResetInstanceResponse) ProtoMessage() {}
 
 func (x *ResetInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[39]
+	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3231,7 +2596,7 @@ func (x *ResetInstanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetInstanceResponse.ProtoReflect.Descriptor instead.
 func (*ResetInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{39}
+	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ResetInstanceResponse) GetInstance() *Instance {
@@ -3241,290 +2606,11 @@ func (x *ResetInstanceResponse) GetInstance() *Instance {
 	return nil
 }
 
-type AdoptInstanceRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Required client idempotency key; the server derives the exact catalogue
-	// offer identity from it instead of accepting a caller-selected offer.
-	IdempotencyKey string `protobuf:"bytes,6,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	Host           string `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
-	User           string `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
-	// Deprecated hints are ignored; adopted-vps always uses region=manual and
-	// an opaque server-derived declared offer key.
-	Region           string `protobuf:"bytes,4,opt,name=region,proto3" json:"region,omitempty"`
-	Size             string `protobuf:"bytes,5,opt,name=size,proto3" json:"size,omitempty"`
-	DisplayName      string `protobuf:"bytes,7,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	MonthlyCostMinor int64  `protobuf:"varint,8,opt,name=monthly_cost_minor,json=monthlyCostMinor,proto3" json:"monthly_cost_minor,omitempty"`
-	Currency         string `protobuf:"bytes,9,opt,name=currency,proto3" json:"currency,omitempty"`
-	TaxBasis         string `protobuf:"bytes,10,opt,name=tax_basis,json=taxBasis,proto3" json:"tax_basis,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *AdoptInstanceRequest) Reset() {
-	*x = AdoptInstanceRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[40]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdoptInstanceRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdoptInstanceRequest) ProtoMessage() {}
-
-func (x *AdoptInstanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[40]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdoptInstanceRequest.ProtoReflect.Descriptor instead.
-func (*AdoptInstanceRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{40}
-}
-
-func (x *AdoptInstanceRequest) GetIdempotencyKey() string {
-	if x != nil {
-		return x.IdempotencyKey
-	}
-	return ""
-}
-
-func (x *AdoptInstanceRequest) GetHost() string {
-	if x != nil {
-		return x.Host
-	}
-	return ""
-}
-
-func (x *AdoptInstanceRequest) GetUser() string {
-	if x != nil {
-		return x.User
-	}
-	return ""
-}
-
-func (x *AdoptInstanceRequest) GetRegion() string {
-	if x != nil {
-		return x.Region
-	}
-	return ""
-}
-
-func (x *AdoptInstanceRequest) GetSize() string {
-	if x != nil {
-		return x.Size
-	}
-	return ""
-}
-
-func (x *AdoptInstanceRequest) GetDisplayName() string {
-	if x != nil {
-		return x.DisplayName
-	}
-	return ""
-}
-
-func (x *AdoptInstanceRequest) GetMonthlyCostMinor() int64 {
-	if x != nil {
-		return x.MonthlyCostMinor
-	}
-	return 0
-}
-
-func (x *AdoptInstanceRequest) GetCurrency() string {
-	if x != nil {
-		return x.Currency
-	}
-	return ""
-}
-
-func (x *AdoptInstanceRequest) GetTaxBasis() string {
-	if x != nil {
-		return x.TaxBasis
-	}
-	return ""
-}
-
-type AdoptInstanceResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Instance      *Instance              `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
-	SpendReceipt  *SpendReceipt          `protobuf:"bytes,2,opt,name=spend_receipt,json=spendReceipt,proto3" json:"spend_receipt,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AdoptInstanceResponse) Reset() {
-	*x = AdoptInstanceResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[41]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdoptInstanceResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdoptInstanceResponse) ProtoMessage() {}
-
-func (x *AdoptInstanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[41]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdoptInstanceResponse.ProtoReflect.Descriptor instead.
-func (*AdoptInstanceResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{41}
-}
-
-func (x *AdoptInstanceResponse) GetInstance() *Instance {
-	if x != nil {
-		return x.Instance
-	}
-	return nil
-}
-
-func (x *AdoptInstanceResponse) GetSpendReceipt() *SpendReceipt {
-	if x != nil {
-		return x.SpendReceipt
-	}
-	return nil
-}
-
-type SubmitAdoptionCredentialRequest struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	InstanceId string                 `protobuf:"bytes,1,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
-	// Independent, random retry key. It never contains or hashes the credential.
-	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	// Transient write-only SSH password. Compute Manager forwards it once to
-	// Bridge and never persists or returns it.
-	SshPassword   []byte `protobuf:"bytes,3,opt,name=ssh_password,json=sshPassword,proto3" json:"ssh_password,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SubmitAdoptionCredentialRequest) Reset() {
-	*x = SubmitAdoptionCredentialRequest{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[42]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SubmitAdoptionCredentialRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SubmitAdoptionCredentialRequest) ProtoMessage() {}
-
-func (x *SubmitAdoptionCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[42]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SubmitAdoptionCredentialRequest.ProtoReflect.Descriptor instead.
-func (*SubmitAdoptionCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{42}
-}
-
-func (x *SubmitAdoptionCredentialRequest) GetInstanceId() string {
-	if x != nil {
-		return x.InstanceId
-	}
-	return ""
-}
-
-func (x *SubmitAdoptionCredentialRequest) GetIdempotencyKey() string {
-	if x != nil {
-		return x.IdempotencyKey
-	}
-	return ""
-}
-
-func (x *SubmitAdoptionCredentialRequest) GetSshPassword() []byte {
-	if x != nil {
-		return x.SshPassword
-	}
-	return nil
-}
-
-type SubmitAdoptionCredentialResponse struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Instance         *Instance              `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
-	EvidenceVerified bool                   `protobuf:"varint,2,opt,name=evidence_verified,json=evidenceVerified,proto3" json:"evidence_verified,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *SubmitAdoptionCredentialResponse) Reset() {
-	*x = SubmitAdoptionCredentialResponse{}
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[43]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SubmitAdoptionCredentialResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SubmitAdoptionCredentialResponse) ProtoMessage() {}
-
-func (x *SubmitAdoptionCredentialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_compute_manager_v1_instance_instance_proto_msgTypes[43]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SubmitAdoptionCredentialResponse.ProtoReflect.Descriptor instead.
-func (*SubmitAdoptionCredentialResponse) Descriptor() ([]byte, []int) {
-	return file_compute_manager_v1_instance_instance_proto_rawDescGZIP(), []int{43}
-}
-
-func (x *SubmitAdoptionCredentialResponse) GetInstance() *Instance {
-	if x != nil {
-		return x.Instance
-	}
-	return nil
-}
-
-func (x *SubmitAdoptionCredentialResponse) GetEvidenceVerified() bool {
-	if x != nil {
-		return x.EvidenceVerified
-	}
-	return false
-}
-
 var File_compute_manager_v1_instance_instance_proto protoreflect.FileDescriptor
 
 const file_compute_manager_v1_instance_instance_proto_rawDesc = "" +
 	"\n" +
-	"*compute-manager/v1/instance/instance.proto\x12\"vrooli.compute_manager.v1.instance\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb5\t\n" +
+	"*compute-manager/v1/instance/instance.proto\x12\"vrooli.compute_manager.v1.instance\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe3\x06\n" +
 	"\bInstance\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x120\n" +
@@ -3548,15 +2634,10 @@ const file_compute_manager_v1_instance_instance_proto_rawDesc = "" +
 	"\x11remaining_seconds\x18\x10 \x01(\x03R\x10remainingSeconds\x12\x19\n" +
 	"\bssh_port\x18\x11 \x01(\x05R\asshPort\x12\x19\n" +
 	"\bssh_user\x18\x12 \x01(\tR\asshUser\x12!\n" +
-	"\fdisplay_name\x18\x13 \x01(\tR\vdisplayName\x12%\n" +
-	"\x0eadoption_state\x18\x14 \x01(\tR\radoptionState\x12.\n" +
-	"\x13credential_step_ref\x18\x15 \x01(\tR\x11credentialStepRef\x12<\n" +
-	"\x1aadoption_evidence_verified\x18\x16 \x01(\bR\x18adoptionEvidenceVerified\x122\n" +
-	"\x15spend_idempotency_key\x18\x17 \x01(\tR\x13spendIdempotencyKey\x120\n" +
-	"\x14adoption_attempt_key\x18\x18 \x01(\tR\x12adoptionAttemptKey\x125\n" +
-	"\x17bridge_onboarding_op_id\x18\x19 \x01(\tR\x14bridgeOnboardingOpId\x128\n" +
-	"\x18adoption_evidence_status\x18\x1a \x01(\tR\x16adoptionEvidenceStatus\x12]\n" +
-	"\x1dadoption_evidence_observed_at\x18\x1b \x01(\v2\x1a.google.protobuf.TimestampR\x1aadoptionEvidenceObservedAt\"\x9d\x05\n" +
+	"\fdisplay_name\x18\x13 \x01(\tR\vdisplayName\x122\n" +
+	"\x15spend_idempotency_key\x18\x17 \x01(\tR\x13spendIdempotencyKey\x12\x14\n" +
+	"\x05cores\x18\x1c \x01(\x01R\x05cores\x12!\n" +
+	"\fmemory_bytes\x18\x1d \x01(\x03R\vmemoryBytesJ\x04\b\x14\x10\x17J\x04\b\x18\x10\x1c\"\xfa\x03\n" +
 	"\x16RequestInstanceRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x16\n" +
@@ -3571,46 +2652,10 @@ const file_compute_manager_v1_instance_instance_proto_rawDesc = "" +
 	" \x01(\tR\asshUser\x12\x19\n" +
 	"\bssh_port\x18\v \x01(\x05R\asshPort\x12\x18\n" +
 	"\aprofile\x18\f \x01(\tR\aprofile\x12,\n" +
-	"\x12ssh_authorized_key\x18\r \x01(\tR\x10sshAuthorizedKey\x12\x1d\n" +
-	"\n" +
-	"akash_dseq\x18\x0e \x01(\tR\takashDseq\x12\x1d\n" +
-	"\n" +
-	"akash_gseq\x18\x0f \x01(\rR\takashGseq\x12\x1d\n" +
-	"\n" +
-	"akash_oseq\x18\x10 \x01(\rR\takashOseq\x12,\n" +
-	"\x12akash_bid_provider\x18\x11 \x01(\tR\x10akashBidProvider\x12*\n" +
-	"\x11akash_rate_amount\x18\x12 \x01(\tR\x0fakashRateAmount\x12(\n" +
-	"\x10akash_rate_denom\x18\x13 \x01(\tR\x0eakashRateDenom\x12#\n" +
-	"\rreview_digest\x18\x14 \x01(\tR\freviewDigest\"r\n" +
-	"\x16PreviewInstanceRequest\x12X\n" +
-	"\tselection\x18\x01 \x01(\v2:.vrooli.compute_manager.v1.instance.RequestInstanceRequestR\tselection\"\xbc\x06\n" +
-	"\x17PreviewInstanceResponse\x12#\n" +
-	"\rreview_digest\x18\x01 \x01(\tR\freviewDigest\x12\x1a\n" +
-	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x16\n" +
-	"\x06region\x18\x03 \x01(\tR\x06region\x12\x12\n" +
-	"\x04size\x18\x04 \x01(\tR\x04size\x12\x14\n" +
-	"\x05image\x18\x05 \x01(\tR\x05image\x12)\n" +
-	"\x10lifetime_seconds\x18\x06 \x01(\x03R\x0flifetimeSeconds\x12\x1a\n" +
-	"\bcurrency\x18\a \x01(\tR\bcurrency\x12\x1b\n" +
-	"\ttax_basis\x18\b \x01(\tR\btaxBasis\x123\n" +
-	"\x16server_minor_per_month\x18\t \x01(\x03R\x13serverMinorPerMonth\x12/\n" +
-	"\x14ipv4_minor_per_month\x18\n" +
-	" \x01(\x03R\x11ipv4MinorPerMonth\x121\n" +
-	"\x15total_minor_per_month\x18\v \x01(\x03R\x12totalMinorPerMonth\x12*\n" +
-	"\x11cap_monthly_minor\x18\f \x01(\x03R\x0fcapMonthlyMinor\x12\x1d\n" +
-	"\n" +
-	"source_url\x18\r \x01(\tR\tsourceUrl\x12%\n" +
-	"\x0esource_version\x18\x0e \x01(\tR\rsourceVersion\x12;\n" +
-	"\vobserved_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"observedAt\x129\n" +
-	"\n" +
-	"expires_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x1d\n" +
-	"\n" +
-	"within_cap\x18\x11 \x01(\bR\twithinCap\x12\x19\n" +
-	"\boffer_id\x18\x12 \x01(\tR\aofferId\x12%\n" +
-	"\x0epurchase_ready\x18\x13 \x01(\bR\rpurchaseReady\x12-\n" +
-	"\x12unavailable_reason\x18\x14 \x01(\tR\x11unavailableReason\x12'\n" +
-	"\x0fpayer_reference\x18\x15 \x01(\tR\x0epayerReference\"c\n" +
+	"\x12ssh_authorized_key\x18\r \x01(\tR\x10sshAuthorizedKeyJ\x04\b\x0e\x10\x15R\n" +
+	"akash_dseqR\n" +
+	"akash_gseqR\n" +
+	"akash_oseqR\x12akash_bid_providerR\x11akash_rate_amountR\x10akash_rate_denom\"c\n" +
 	"\x17RequestInstanceResponse\x12H\n" +
 	"\binstance\x18\x01 \x01(\v2,.vrooli.compute_manager.v1.instance.InstanceR\binstance\"\xa3\x01\n" +
 	"\x16AcquireInstanceRequest\x12'\n" +
@@ -3695,20 +2740,7 @@ const file_compute_manager_v1_instance_instance_proto_rawDesc = "" +
 	"\x16GetSpendReceiptRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\"e\n" +
 	"\x17GetSpendReceiptResponse\x12J\n" +
-	"\areceipt\x18\x01 \x01(\v20.vrooli.compute_manager.v1.instance.SpendReceiptR\areceipt\"\xf7\x02\n" +
-	"\vFleetRental\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x123\n" +
-	"\x15enrollment_generation\x18\x02 \x01(\x03R\x14enrollmentGeneration\x12\x1a\n" +
-	"\bprovider\x18\x03 \x01(\tR\bprovider\x12\x16\n" +
-	"\x06region\x18\x04 \x01(\tR\x06region\x12#\n" +
-	"\rmonthly_minor\x18\x05 \x01(\x03R\fmonthlyMinor\x12\x1a\n" +
-	"\bcurrency\x18\x06 \x01(\tR\bcurrency\x12\x1b\n" +
-	"\ttax_basis\x18\a \x01(\tR\btaxBasis\x12F\n" +
-	"\x11price_observed_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x0fpriceObservedAt\x12@\n" +
-	"\x0ecleanup_due_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\fcleanupDueAt\"\x19\n" +
-	"\x17ListFleetRentalsRequest\"e\n" +
-	"\x18ListFleetRentalsResponse\x12I\n" +
-	"\arentals\x18\x01 \x03(\v2/.vrooli.compute_manager.v1.instance.FleetRentalR\arentals\"\x16\n" +
+	"\areceipt\x18\x01 \x01(\v20.vrooli.compute_manager.v1.instance.SpendReceiptR\areceipt\"\x16\n" +
 	"\x14ListInstancesRequest\"c\n" +
 	"\x15ListInstancesResponse\x12J\n" +
 	"\tinstances\x18\x01 \x03(\v2,.vrooli.compute_manager.v1.instance.InstanceR\tinstances\"$\n" +
@@ -3717,12 +2749,7 @@ const file_compute_manager_v1_instance_instance_proto_rawDesc = "" +
 	"\x13GetInstanceResponse\x12H\n" +
 	"\binstance\x18\x01 \x01(\v2,.vrooli.compute_manager.v1.instance.InstanceR\binstance\x12[\n" +
 	"\x0frelease_receipt\x18\x02 \x01(\v22.vrooli.compute_manager.v1.instance.ReleaseReceiptR\x0ereleaseReceipt\x12%\n" +
-	"\x0erelease_review\x18\x03 \x01(\tR\rreleaseReview\"Y\n" +
-	"\x15ExtendInstanceRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
-	"\x05until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\"b\n" +
-	"\x16ExtendInstanceResponse\x12H\n" +
-	"\binstance\x18\x01 \x01(\v2,.vrooli.compute_manager.v1.instance.InstanceR\binstance\"x\n" +
+	"\x0erelease_review\x18\x03 \x01(\tR\rreleaseReview\"x\n" +
 	"\x16DestroyInstanceRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12%\n" +
@@ -3788,29 +2815,7 @@ const file_compute_manager_v1_instance_instance_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"a\n" +
 	"\x15ResetInstanceResponse\x12H\n" +
-	"\binstance\x18\x01 \x01(\v2,.vrooli.compute_manager.v1.instance.InstanceR\binstance\"\xb1\x02\n" +
-	"\x14AdoptInstanceRequest\x12'\n" +
-	"\x0fidempotency_key\x18\x06 \x01(\tR\x0eidempotencyKey\x12\x12\n" +
-	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
-	"\x04user\x18\x02 \x01(\tR\x04user\x12\x16\n" +
-	"\x06region\x18\x04 \x01(\tR\x06region\x12\x12\n" +
-	"\x04size\x18\x05 \x01(\tR\x04size\x12!\n" +
-	"\fdisplay_name\x18\a \x01(\tR\vdisplayName\x12,\n" +
-	"\x12monthly_cost_minor\x18\b \x01(\x03R\x10monthlyCostMinor\x12\x1a\n" +
-	"\bcurrency\x18\t \x01(\tR\bcurrency\x12\x1b\n" +
-	"\ttax_basis\x18\n" +
-	" \x01(\tR\btaxBasisJ\x04\b\x03\x10\x04R\frequested_by\"\xb8\x01\n" +
-	"\x15AdoptInstanceResponse\x12H\n" +
-	"\binstance\x18\x01 \x01(\v2,.vrooli.compute_manager.v1.instance.InstanceR\binstance\x12U\n" +
-	"\rspend_receipt\x18\x02 \x01(\v20.vrooli.compute_manager.v1.instance.SpendReceiptR\fspendReceipt\"\x8e\x01\n" +
-	"\x1fSubmitAdoptionCredentialRequest\x12\x1f\n" +
-	"\vinstance_id\x18\x01 \x01(\tR\n" +
-	"instanceId\x12'\n" +
-	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12!\n" +
-	"\fssh_password\x18\x03 \x01(\fR\vsshPassword\"\x99\x01\n" +
-	" SubmitAdoptionCredentialResponse\x12H\n" +
-	"\binstance\x18\x01 \x01(\v2,.vrooli.compute_manager.v1.instance.InstanceR\binstance\x12+\n" +
-	"\x11evidence_verified\x18\x02 \x01(\bR\x10evidenceVerified*\xfa\x01\n" +
+	"\binstance\x18\x01 \x01(\v2,.vrooli.compute_manager.v1.instance.InstanceR\binstance*\xfa\x01\n" +
 	"\rInstanceState\x12\x1e\n" +
 	"\x1aINSTANCE_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18INSTANCE_STATE_REQUESTED\x10\x01\x12\x1b\n" +
@@ -3840,27 +2845,22 @@ const file_compute_manager_v1_instance_instance_proto_rawDesc = "" +
 	"\x15RENEWAL_STATE_RENEWED\x10\x02\x12\x19\n" +
 	"\x15RENEWAL_STATE_REFUSED\x10\x03\x12\x18\n" +
 	"\x14RENEWAL_STATE_FAILED\x10\x04\x12\x1b\n" +
-	"\x17RENEWAL_STATE_AMBIGUOUS\x10\x052\xa2\x15\n" +
+	"\x17RENEWAL_STATE_AMBIGUOUS\x10\x052\xcc\x0f\n" +
 	"\x0fInstanceService\x12\x8a\x01\n" +
-	"\x0fPreviewInstance\x12:.vrooli.compute_manager.v1.instance.PreviewInstanceRequest\x1a;.vrooli.compute_manager.v1.instance.PreviewInstanceResponse\x12\x8a\x01\n" +
 	"\x0fRequestInstance\x12:.vrooli.compute_manager.v1.instance.RequestInstanceRequest\x1a;.vrooli.compute_manager.v1.instance.RequestInstanceResponse\x12\x8a\x01\n" +
 	"\x0fAcquireInstance\x12:.vrooli.compute_manager.v1.instance.AcquireInstanceRequest\x1a;.vrooli.compute_manager.v1.instance.AcquireInstanceResponse\x12\x90\x01\n" +
 	"\x11GetAcquireReceipt\x12<.vrooli.compute_manager.v1.instance.GetAcquireReceiptRequest\x1a=.vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse\x12\x87\x01\n" +
 	"\x0eEnrollInstance\x129.vrooli.compute_manager.v1.instance.EnrollInstanceRequest\x1a:.vrooli.compute_manager.v1.instance.EnrollInstanceResponse\x12\x99\x01\n" +
 	"\x14GetEnrollmentReceipt\x12?.vrooli.compute_manager.v1.instance.GetEnrollmentReceiptRequest\x1a@.vrooli.compute_manager.v1.instance.GetEnrollmentReceiptResponse\x12\x8a\x01\n" +
-	"\x0fGetSpendReceipt\x12:.vrooli.compute_manager.v1.instance.GetSpendReceiptRequest\x1a;.vrooli.compute_manager.v1.instance.GetSpendReceiptResponse\x12\x8d\x01\n" +
-	"\x10ListFleetRentals\x12;.vrooli.compute_manager.v1.instance.ListFleetRentalsRequest\x1a<.vrooli.compute_manager.v1.instance.ListFleetRentalsResponse\x12\x84\x01\n" +
+	"\x0fGetSpendReceipt\x12:.vrooli.compute_manager.v1.instance.GetSpendReceiptRequest\x1a;.vrooli.compute_manager.v1.instance.GetSpendReceiptResponse\x12\x84\x01\n" +
 	"\rListInstances\x128.vrooli.compute_manager.v1.instance.ListInstancesRequest\x1a9.vrooli.compute_manager.v1.instance.ListInstancesResponse\x12~\n" +
-	"\vGetInstance\x126.vrooli.compute_manager.v1.instance.GetInstanceRequest\x1a7.vrooli.compute_manager.v1.instance.GetInstanceResponse\x12\x87\x01\n" +
-	"\x0eExtendInstance\x129.vrooli.compute_manager.v1.instance.ExtendInstanceRequest\x1a:.vrooli.compute_manager.v1.instance.ExtendInstanceResponse\x12\x8a\x01\n" +
+	"\vGetInstance\x126.vrooli.compute_manager.v1.instance.GetInstanceRequest\x1a7.vrooli.compute_manager.v1.instance.GetInstanceResponse\x12\x8a\x01\n" +
 	"\x0fDestroyInstance\x12:.vrooli.compute_manager.v1.instance.DestroyInstanceRequest\x1a;.vrooli.compute_manager.v1.instance.DestroyInstanceResponse\x12\x90\x01\n" +
 	"\x11GetDestroyReceipt\x12<.vrooli.compute_manager.v1.instance.GetDestroyReceiptRequest\x1a=.vrooli.compute_manager.v1.instance.GetDestroyReceiptResponse\x12\x87\x01\n" +
 	"\x0eRequestRenewal\x129.vrooli.compute_manager.v1.instance.RequestRenewalRequest\x1a:.vrooli.compute_manager.v1.instance.RequestRenewalResponse\x12\x90\x01\n" +
 	"\x11GetRenewalReceipt\x12<.vrooli.compute_manager.v1.instance.GetRenewalReceiptRequest\x1a=.vrooli.compute_manager.v1.instance.GetRenewalReceiptResponse\x12\x8d\x01\n" +
 	"\x10SnapshotInstance\x12;.vrooli.compute_manager.v1.instance.SnapshotInstanceRequest\x1a<.vrooli.compute_manager.v1.instance.SnapshotInstanceResponse\x12\x84\x01\n" +
-	"\rResetInstance\x128.vrooli.compute_manager.v1.instance.ResetInstanceRequest\x1a9.vrooli.compute_manager.v1.instance.ResetInstanceResponse\x12\x84\x01\n" +
-	"\rAdoptInstance\x128.vrooli.compute_manager.v1.instance.AdoptInstanceRequest\x1a9.vrooli.compute_manager.v1.instance.AdoptInstanceResponse\x12\xa5\x01\n" +
-	"\x18SubmitAdoptionCredential\x12C.vrooli.compute_manager.v1.instance.SubmitAdoptionCredentialRequest\x1aD.vrooli.compute_manager.v1.instance.SubmitAdoptionCredentialResponseBXZVgithub.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance;instance_v1b\x06proto3"
+	"\rResetInstance\x128.vrooli.compute_manager.v1.instance.ResetInstanceRequest\x1a9.vrooli.compute_manager.v1.instance.ResetInstanceResponseBXZVgithub.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance;instance_v1b\x06proto3"
 
 var (
 	file_compute_manager_v1_instance_instance_proto_rawDescOnce sync.Once
@@ -3875,155 +2875,122 @@ func file_compute_manager_v1_instance_instance_proto_rawDescGZIP() []byte {
 }
 
 var file_compute_manager_v1_instance_instance_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_compute_manager_v1_instance_instance_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_compute_manager_v1_instance_instance_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_compute_manager_v1_instance_instance_proto_goTypes = []any{
-	(InstanceState)(0),                       // 0: vrooli.compute_manager.v1.instance.InstanceState
-	(EnrollmentState)(0),                     // 1: vrooli.compute_manager.v1.instance.EnrollmentState
-	(ReleaseState)(0),                        // 2: vrooli.compute_manager.v1.instance.ReleaseState
-	(RenewalState)(0),                        // 3: vrooli.compute_manager.v1.instance.RenewalState
-	(*Instance)(nil),                         // 4: vrooli.compute_manager.v1.instance.Instance
-	(*RequestInstanceRequest)(nil),           // 5: vrooli.compute_manager.v1.instance.RequestInstanceRequest
-	(*PreviewInstanceRequest)(nil),           // 6: vrooli.compute_manager.v1.instance.PreviewInstanceRequest
-	(*PreviewInstanceResponse)(nil),          // 7: vrooli.compute_manager.v1.instance.PreviewInstanceResponse
-	(*RequestInstanceResponse)(nil),          // 8: vrooli.compute_manager.v1.instance.RequestInstanceResponse
-	(*AcquireInstanceRequest)(nil),           // 9: vrooli.compute_manager.v1.instance.AcquireInstanceRequest
-	(*AcquireInstanceResponse)(nil),          // 10: vrooli.compute_manager.v1.instance.AcquireInstanceResponse
-	(*GetAcquireReceiptRequest)(nil),         // 11: vrooli.compute_manager.v1.instance.GetAcquireReceiptRequest
-	(*GetAcquireReceiptResponse)(nil),        // 12: vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse
-	(*EnrollInstanceRequest)(nil),            // 13: vrooli.compute_manager.v1.instance.EnrollInstanceRequest
-	(*EnrollmentReceipt)(nil),                // 14: vrooli.compute_manager.v1.instance.EnrollmentReceipt
-	(*EnrollInstanceResponse)(nil),           // 15: vrooli.compute_manager.v1.instance.EnrollInstanceResponse
-	(*GetEnrollmentReceiptRequest)(nil),      // 16: vrooli.compute_manager.v1.instance.GetEnrollmentReceiptRequest
-	(*GetEnrollmentReceiptResponse)(nil),     // 17: vrooli.compute_manager.v1.instance.GetEnrollmentReceiptResponse
-	(*SpendReceipt)(nil),                     // 18: vrooli.compute_manager.v1.instance.SpendReceipt
-	(*GetSpendReceiptRequest)(nil),           // 19: vrooli.compute_manager.v1.instance.GetSpendReceiptRequest
-	(*GetSpendReceiptResponse)(nil),          // 20: vrooli.compute_manager.v1.instance.GetSpendReceiptResponse
-	(*FleetRental)(nil),                      // 21: vrooli.compute_manager.v1.instance.FleetRental
-	(*ListFleetRentalsRequest)(nil),          // 22: vrooli.compute_manager.v1.instance.ListFleetRentalsRequest
-	(*ListFleetRentalsResponse)(nil),         // 23: vrooli.compute_manager.v1.instance.ListFleetRentalsResponse
-	(*ListInstancesRequest)(nil),             // 24: vrooli.compute_manager.v1.instance.ListInstancesRequest
-	(*ListInstancesResponse)(nil),            // 25: vrooli.compute_manager.v1.instance.ListInstancesResponse
-	(*GetInstanceRequest)(nil),               // 26: vrooli.compute_manager.v1.instance.GetInstanceRequest
-	(*GetInstanceResponse)(nil),              // 27: vrooli.compute_manager.v1.instance.GetInstanceResponse
-	(*ExtendInstanceRequest)(nil),            // 28: vrooli.compute_manager.v1.instance.ExtendInstanceRequest
-	(*ExtendInstanceResponse)(nil),           // 29: vrooli.compute_manager.v1.instance.ExtendInstanceResponse
-	(*DestroyInstanceRequest)(nil),           // 30: vrooli.compute_manager.v1.instance.DestroyInstanceRequest
-	(*DestroyInstanceResponse)(nil),          // 31: vrooli.compute_manager.v1.instance.DestroyInstanceResponse
-	(*ReleaseReceipt)(nil),                   // 32: vrooli.compute_manager.v1.instance.ReleaseReceipt
-	(*GetDestroyReceiptRequest)(nil),         // 33: vrooli.compute_manager.v1.instance.GetDestroyReceiptRequest
-	(*GetDestroyReceiptResponse)(nil),        // 34: vrooli.compute_manager.v1.instance.GetDestroyReceiptResponse
-	(*RequestRenewalRequest)(nil),            // 35: vrooli.compute_manager.v1.instance.RequestRenewalRequest
-	(*RenewalReceipt)(nil),                   // 36: vrooli.compute_manager.v1.instance.RenewalReceipt
-	(*RequestRenewalResponse)(nil),           // 37: vrooli.compute_manager.v1.instance.RequestRenewalResponse
-	(*GetRenewalReceiptRequest)(nil),         // 38: vrooli.compute_manager.v1.instance.GetRenewalReceiptRequest
-	(*GetRenewalReceiptResponse)(nil),        // 39: vrooli.compute_manager.v1.instance.GetRenewalReceiptResponse
-	(*SnapshotInstanceRequest)(nil),          // 40: vrooli.compute_manager.v1.instance.SnapshotInstanceRequest
-	(*SnapshotInstanceResponse)(nil),         // 41: vrooli.compute_manager.v1.instance.SnapshotInstanceResponse
-	(*ResetInstanceRequest)(nil),             // 42: vrooli.compute_manager.v1.instance.ResetInstanceRequest
-	(*ResetInstanceResponse)(nil),            // 43: vrooli.compute_manager.v1.instance.ResetInstanceResponse
-	(*AdoptInstanceRequest)(nil),             // 44: vrooli.compute_manager.v1.instance.AdoptInstanceRequest
-	(*AdoptInstanceResponse)(nil),            // 45: vrooli.compute_manager.v1.instance.AdoptInstanceResponse
-	(*SubmitAdoptionCredentialRequest)(nil),  // 46: vrooli.compute_manager.v1.instance.SubmitAdoptionCredentialRequest
-	(*SubmitAdoptionCredentialResponse)(nil), // 47: vrooli.compute_manager.v1.instance.SubmitAdoptionCredentialResponse
-	(*timestamppb.Timestamp)(nil),            // 48: google.protobuf.Timestamp
+	(InstanceState)(0),                   // 0: vrooli.compute_manager.v1.instance.InstanceState
+	(EnrollmentState)(0),                 // 1: vrooli.compute_manager.v1.instance.EnrollmentState
+	(ReleaseState)(0),                    // 2: vrooli.compute_manager.v1.instance.ReleaseState
+	(RenewalState)(0),                    // 3: vrooli.compute_manager.v1.instance.RenewalState
+	(*Instance)(nil),                     // 4: vrooli.compute_manager.v1.instance.Instance
+	(*RequestInstanceRequest)(nil),       // 5: vrooli.compute_manager.v1.instance.RequestInstanceRequest
+	(*RequestInstanceResponse)(nil),      // 6: vrooli.compute_manager.v1.instance.RequestInstanceResponse
+	(*AcquireInstanceRequest)(nil),       // 7: vrooli.compute_manager.v1.instance.AcquireInstanceRequest
+	(*AcquireInstanceResponse)(nil),      // 8: vrooli.compute_manager.v1.instance.AcquireInstanceResponse
+	(*GetAcquireReceiptRequest)(nil),     // 9: vrooli.compute_manager.v1.instance.GetAcquireReceiptRequest
+	(*GetAcquireReceiptResponse)(nil),    // 10: vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse
+	(*EnrollInstanceRequest)(nil),        // 11: vrooli.compute_manager.v1.instance.EnrollInstanceRequest
+	(*EnrollmentReceipt)(nil),            // 12: vrooli.compute_manager.v1.instance.EnrollmentReceipt
+	(*EnrollInstanceResponse)(nil),       // 13: vrooli.compute_manager.v1.instance.EnrollInstanceResponse
+	(*GetEnrollmentReceiptRequest)(nil),  // 14: vrooli.compute_manager.v1.instance.GetEnrollmentReceiptRequest
+	(*GetEnrollmentReceiptResponse)(nil), // 15: vrooli.compute_manager.v1.instance.GetEnrollmentReceiptResponse
+	(*SpendReceipt)(nil),                 // 16: vrooli.compute_manager.v1.instance.SpendReceipt
+	(*GetSpendReceiptRequest)(nil),       // 17: vrooli.compute_manager.v1.instance.GetSpendReceiptRequest
+	(*GetSpendReceiptResponse)(nil),      // 18: vrooli.compute_manager.v1.instance.GetSpendReceiptResponse
+	(*ListInstancesRequest)(nil),         // 19: vrooli.compute_manager.v1.instance.ListInstancesRequest
+	(*ListInstancesResponse)(nil),        // 20: vrooli.compute_manager.v1.instance.ListInstancesResponse
+	(*GetInstanceRequest)(nil),           // 21: vrooli.compute_manager.v1.instance.GetInstanceRequest
+	(*GetInstanceResponse)(nil),          // 22: vrooli.compute_manager.v1.instance.GetInstanceResponse
+	(*DestroyInstanceRequest)(nil),       // 23: vrooli.compute_manager.v1.instance.DestroyInstanceRequest
+	(*DestroyInstanceResponse)(nil),      // 24: vrooli.compute_manager.v1.instance.DestroyInstanceResponse
+	(*ReleaseReceipt)(nil),               // 25: vrooli.compute_manager.v1.instance.ReleaseReceipt
+	(*GetDestroyReceiptRequest)(nil),     // 26: vrooli.compute_manager.v1.instance.GetDestroyReceiptRequest
+	(*GetDestroyReceiptResponse)(nil),    // 27: vrooli.compute_manager.v1.instance.GetDestroyReceiptResponse
+	(*RequestRenewalRequest)(nil),        // 28: vrooli.compute_manager.v1.instance.RequestRenewalRequest
+	(*RenewalReceipt)(nil),               // 29: vrooli.compute_manager.v1.instance.RenewalReceipt
+	(*RequestRenewalResponse)(nil),       // 30: vrooli.compute_manager.v1.instance.RequestRenewalResponse
+	(*GetRenewalReceiptRequest)(nil),     // 31: vrooli.compute_manager.v1.instance.GetRenewalReceiptRequest
+	(*GetRenewalReceiptResponse)(nil),    // 32: vrooli.compute_manager.v1.instance.GetRenewalReceiptResponse
+	(*SnapshotInstanceRequest)(nil),      // 33: vrooli.compute_manager.v1.instance.SnapshotInstanceRequest
+	(*SnapshotInstanceResponse)(nil),     // 34: vrooli.compute_manager.v1.instance.SnapshotInstanceResponse
+	(*ResetInstanceRequest)(nil),         // 35: vrooli.compute_manager.v1.instance.ResetInstanceRequest
+	(*ResetInstanceResponse)(nil),        // 36: vrooli.compute_manager.v1.instance.ResetInstanceResponse
+	(*timestamppb.Timestamp)(nil),        // 37: google.protobuf.Timestamp
 }
 var file_compute_manager_v1_instance_instance_proto_depIdxs = []int32{
 	0,  // 0: vrooli.compute_manager.v1.instance.Instance.state:type_name -> vrooli.compute_manager.v1.instance.InstanceState
-	48, // 1: vrooli.compute_manager.v1.instance.Instance.expires_at:type_name -> google.protobuf.Timestamp
-	48, // 2: vrooli.compute_manager.v1.instance.Instance.created_at:type_name -> google.protobuf.Timestamp
-	48, // 3: vrooli.compute_manager.v1.instance.Instance.running_at:type_name -> google.protobuf.Timestamp
-	48, // 4: vrooli.compute_manager.v1.instance.Instance.destroyed_at:type_name -> google.protobuf.Timestamp
-	48, // 5: vrooli.compute_manager.v1.instance.Instance.adoption_evidence_observed_at:type_name -> google.protobuf.Timestamp
-	5,  // 6: vrooli.compute_manager.v1.instance.PreviewInstanceRequest.selection:type_name -> vrooli.compute_manager.v1.instance.RequestInstanceRequest
-	48, // 7: vrooli.compute_manager.v1.instance.PreviewInstanceResponse.observed_at:type_name -> google.protobuf.Timestamp
-	48, // 8: vrooli.compute_manager.v1.instance.PreviewInstanceResponse.expires_at:type_name -> google.protobuf.Timestamp
-	4,  // 9: vrooli.compute_manager.v1.instance.RequestInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	4,  // 10: vrooli.compute_manager.v1.instance.AcquireInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	18, // 11: vrooli.compute_manager.v1.instance.AcquireInstanceResponse.spend_receipt:type_name -> vrooli.compute_manager.v1.instance.SpendReceipt
-	4,  // 12: vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	18, // 13: vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse.spend_receipt:type_name -> vrooli.compute_manager.v1.instance.SpendReceipt
-	1,  // 14: vrooli.compute_manager.v1.instance.EnrollmentReceipt.state:type_name -> vrooli.compute_manager.v1.instance.EnrollmentState
-	48, // 15: vrooli.compute_manager.v1.instance.EnrollmentReceipt.created_at:type_name -> google.protobuf.Timestamp
-	48, // 16: vrooli.compute_manager.v1.instance.EnrollmentReceipt.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 17: vrooli.compute_manager.v1.instance.EnrollInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	14, // 18: vrooli.compute_manager.v1.instance.EnrollInstanceResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.EnrollmentReceipt
-	14, // 19: vrooli.compute_manager.v1.instance.GetEnrollmentReceiptResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.EnrollmentReceipt
-	4,  // 20: vrooli.compute_manager.v1.instance.GetEnrollmentReceiptResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	48, // 21: vrooli.compute_manager.v1.instance.SpendReceipt.observed_at:type_name -> google.protobuf.Timestamp
-	48, // 22: vrooli.compute_manager.v1.instance.SpendReceipt.expires_at:type_name -> google.protobuf.Timestamp
-	48, // 23: vrooli.compute_manager.v1.instance.SpendReceipt.created_at:type_name -> google.protobuf.Timestamp
-	18, // 24: vrooli.compute_manager.v1.instance.GetSpendReceiptResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.SpendReceipt
-	48, // 25: vrooli.compute_manager.v1.instance.FleetRental.price_observed_at:type_name -> google.protobuf.Timestamp
-	48, // 26: vrooli.compute_manager.v1.instance.FleetRental.cleanup_due_at:type_name -> google.protobuf.Timestamp
-	21, // 27: vrooli.compute_manager.v1.instance.ListFleetRentalsResponse.rentals:type_name -> vrooli.compute_manager.v1.instance.FleetRental
-	4,  // 28: vrooli.compute_manager.v1.instance.ListInstancesResponse.instances:type_name -> vrooli.compute_manager.v1.instance.Instance
-	4,  // 29: vrooli.compute_manager.v1.instance.GetInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	32, // 30: vrooli.compute_manager.v1.instance.GetInstanceResponse.release_receipt:type_name -> vrooli.compute_manager.v1.instance.ReleaseReceipt
-	48, // 31: vrooli.compute_manager.v1.instance.ExtendInstanceRequest.until:type_name -> google.protobuf.Timestamp
-	4,  // 32: vrooli.compute_manager.v1.instance.ExtendInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	4,  // 33: vrooli.compute_manager.v1.instance.DestroyInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	32, // 34: vrooli.compute_manager.v1.instance.DestroyInstanceResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.ReleaseReceipt
-	2,  // 35: vrooli.compute_manager.v1.instance.ReleaseReceipt.state:type_name -> vrooli.compute_manager.v1.instance.ReleaseState
-	48, // 36: vrooli.compute_manager.v1.instance.ReleaseReceipt.created_at:type_name -> google.protobuf.Timestamp
-	48, // 37: vrooli.compute_manager.v1.instance.ReleaseReceipt.updated_at:type_name -> google.protobuf.Timestamp
-	32, // 38: vrooli.compute_manager.v1.instance.GetDestroyReceiptResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.ReleaseReceipt
-	4,  // 39: vrooli.compute_manager.v1.instance.GetDestroyReceiptResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	48, // 40: vrooli.compute_manager.v1.instance.RequestRenewalRequest.requested_until:type_name -> google.protobuf.Timestamp
-	48, // 41: vrooli.compute_manager.v1.instance.RenewalReceipt.prior_expires_at:type_name -> google.protobuf.Timestamp
-	48, // 42: vrooli.compute_manager.v1.instance.RenewalReceipt.requested_until:type_name -> google.protobuf.Timestamp
-	3,  // 43: vrooli.compute_manager.v1.instance.RenewalReceipt.state:type_name -> vrooli.compute_manager.v1.instance.RenewalState
-	48, // 44: vrooli.compute_manager.v1.instance.RenewalReceipt.created_at:type_name -> google.protobuf.Timestamp
-	48, // 45: vrooli.compute_manager.v1.instance.RenewalReceipt.updated_at:type_name -> google.protobuf.Timestamp
-	36, // 46: vrooli.compute_manager.v1.instance.RequestRenewalResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.RenewalReceipt
-	36, // 47: vrooli.compute_manager.v1.instance.GetRenewalReceiptResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.RenewalReceipt
-	4,  // 48: vrooli.compute_manager.v1.instance.SnapshotInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	4,  // 49: vrooli.compute_manager.v1.instance.ResetInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	4,  // 50: vrooli.compute_manager.v1.instance.AdoptInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	18, // 51: vrooli.compute_manager.v1.instance.AdoptInstanceResponse.spend_receipt:type_name -> vrooli.compute_manager.v1.instance.SpendReceipt
-	4,  // 52: vrooli.compute_manager.v1.instance.SubmitAdoptionCredentialResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
-	6,  // 53: vrooli.compute_manager.v1.instance.InstanceService.PreviewInstance:input_type -> vrooli.compute_manager.v1.instance.PreviewInstanceRequest
-	5,  // 54: vrooli.compute_manager.v1.instance.InstanceService.RequestInstance:input_type -> vrooli.compute_manager.v1.instance.RequestInstanceRequest
-	9,  // 55: vrooli.compute_manager.v1.instance.InstanceService.AcquireInstance:input_type -> vrooli.compute_manager.v1.instance.AcquireInstanceRequest
-	11, // 56: vrooli.compute_manager.v1.instance.InstanceService.GetAcquireReceipt:input_type -> vrooli.compute_manager.v1.instance.GetAcquireReceiptRequest
-	13, // 57: vrooli.compute_manager.v1.instance.InstanceService.EnrollInstance:input_type -> vrooli.compute_manager.v1.instance.EnrollInstanceRequest
-	16, // 58: vrooli.compute_manager.v1.instance.InstanceService.GetEnrollmentReceipt:input_type -> vrooli.compute_manager.v1.instance.GetEnrollmentReceiptRequest
-	19, // 59: vrooli.compute_manager.v1.instance.InstanceService.GetSpendReceipt:input_type -> vrooli.compute_manager.v1.instance.GetSpendReceiptRequest
-	22, // 60: vrooli.compute_manager.v1.instance.InstanceService.ListFleetRentals:input_type -> vrooli.compute_manager.v1.instance.ListFleetRentalsRequest
-	24, // 61: vrooli.compute_manager.v1.instance.InstanceService.ListInstances:input_type -> vrooli.compute_manager.v1.instance.ListInstancesRequest
-	26, // 62: vrooli.compute_manager.v1.instance.InstanceService.GetInstance:input_type -> vrooli.compute_manager.v1.instance.GetInstanceRequest
-	28, // 63: vrooli.compute_manager.v1.instance.InstanceService.ExtendInstance:input_type -> vrooli.compute_manager.v1.instance.ExtendInstanceRequest
-	30, // 64: vrooli.compute_manager.v1.instance.InstanceService.DestroyInstance:input_type -> vrooli.compute_manager.v1.instance.DestroyInstanceRequest
-	33, // 65: vrooli.compute_manager.v1.instance.InstanceService.GetDestroyReceipt:input_type -> vrooli.compute_manager.v1.instance.GetDestroyReceiptRequest
-	35, // 66: vrooli.compute_manager.v1.instance.InstanceService.RequestRenewal:input_type -> vrooli.compute_manager.v1.instance.RequestRenewalRequest
-	38, // 67: vrooli.compute_manager.v1.instance.InstanceService.GetRenewalReceipt:input_type -> vrooli.compute_manager.v1.instance.GetRenewalReceiptRequest
-	40, // 68: vrooli.compute_manager.v1.instance.InstanceService.SnapshotInstance:input_type -> vrooli.compute_manager.v1.instance.SnapshotInstanceRequest
-	42, // 69: vrooli.compute_manager.v1.instance.InstanceService.ResetInstance:input_type -> vrooli.compute_manager.v1.instance.ResetInstanceRequest
-	44, // 70: vrooli.compute_manager.v1.instance.InstanceService.AdoptInstance:input_type -> vrooli.compute_manager.v1.instance.AdoptInstanceRequest
-	46, // 71: vrooli.compute_manager.v1.instance.InstanceService.SubmitAdoptionCredential:input_type -> vrooli.compute_manager.v1.instance.SubmitAdoptionCredentialRequest
-	7,  // 72: vrooli.compute_manager.v1.instance.InstanceService.PreviewInstance:output_type -> vrooli.compute_manager.v1.instance.PreviewInstanceResponse
-	8,  // 73: vrooli.compute_manager.v1.instance.InstanceService.RequestInstance:output_type -> vrooli.compute_manager.v1.instance.RequestInstanceResponse
-	10, // 74: vrooli.compute_manager.v1.instance.InstanceService.AcquireInstance:output_type -> vrooli.compute_manager.v1.instance.AcquireInstanceResponse
-	12, // 75: vrooli.compute_manager.v1.instance.InstanceService.GetAcquireReceipt:output_type -> vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse
-	15, // 76: vrooli.compute_manager.v1.instance.InstanceService.EnrollInstance:output_type -> vrooli.compute_manager.v1.instance.EnrollInstanceResponse
-	17, // 77: vrooli.compute_manager.v1.instance.InstanceService.GetEnrollmentReceipt:output_type -> vrooli.compute_manager.v1.instance.GetEnrollmentReceiptResponse
-	20, // 78: vrooli.compute_manager.v1.instance.InstanceService.GetSpendReceipt:output_type -> vrooli.compute_manager.v1.instance.GetSpendReceiptResponse
-	23, // 79: vrooli.compute_manager.v1.instance.InstanceService.ListFleetRentals:output_type -> vrooli.compute_manager.v1.instance.ListFleetRentalsResponse
-	25, // 80: vrooli.compute_manager.v1.instance.InstanceService.ListInstances:output_type -> vrooli.compute_manager.v1.instance.ListInstancesResponse
-	27, // 81: vrooli.compute_manager.v1.instance.InstanceService.GetInstance:output_type -> vrooli.compute_manager.v1.instance.GetInstanceResponse
-	29, // 82: vrooli.compute_manager.v1.instance.InstanceService.ExtendInstance:output_type -> vrooli.compute_manager.v1.instance.ExtendInstanceResponse
-	31, // 83: vrooli.compute_manager.v1.instance.InstanceService.DestroyInstance:output_type -> vrooli.compute_manager.v1.instance.DestroyInstanceResponse
-	34, // 84: vrooli.compute_manager.v1.instance.InstanceService.GetDestroyReceipt:output_type -> vrooli.compute_manager.v1.instance.GetDestroyReceiptResponse
-	37, // 85: vrooli.compute_manager.v1.instance.InstanceService.RequestRenewal:output_type -> vrooli.compute_manager.v1.instance.RequestRenewalResponse
-	39, // 86: vrooli.compute_manager.v1.instance.InstanceService.GetRenewalReceipt:output_type -> vrooli.compute_manager.v1.instance.GetRenewalReceiptResponse
-	41, // 87: vrooli.compute_manager.v1.instance.InstanceService.SnapshotInstance:output_type -> vrooli.compute_manager.v1.instance.SnapshotInstanceResponse
-	43, // 88: vrooli.compute_manager.v1.instance.InstanceService.ResetInstance:output_type -> vrooli.compute_manager.v1.instance.ResetInstanceResponse
-	45, // 89: vrooli.compute_manager.v1.instance.InstanceService.AdoptInstance:output_type -> vrooli.compute_manager.v1.instance.AdoptInstanceResponse
-	47, // 90: vrooli.compute_manager.v1.instance.InstanceService.SubmitAdoptionCredential:output_type -> vrooli.compute_manager.v1.instance.SubmitAdoptionCredentialResponse
-	72, // [72:91] is the sub-list for method output_type
-	53, // [53:72] is the sub-list for method input_type
-	53, // [53:53] is the sub-list for extension type_name
-	53, // [53:53] is the sub-list for extension extendee
-	0,  // [0:53] is the sub-list for field type_name
+	37, // 1: vrooli.compute_manager.v1.instance.Instance.expires_at:type_name -> google.protobuf.Timestamp
+	37, // 2: vrooli.compute_manager.v1.instance.Instance.created_at:type_name -> google.protobuf.Timestamp
+	37, // 3: vrooli.compute_manager.v1.instance.Instance.running_at:type_name -> google.protobuf.Timestamp
+	37, // 4: vrooli.compute_manager.v1.instance.Instance.destroyed_at:type_name -> google.protobuf.Timestamp
+	4,  // 5: vrooli.compute_manager.v1.instance.RequestInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	4,  // 6: vrooli.compute_manager.v1.instance.AcquireInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	16, // 7: vrooli.compute_manager.v1.instance.AcquireInstanceResponse.spend_receipt:type_name -> vrooli.compute_manager.v1.instance.SpendReceipt
+	4,  // 8: vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	16, // 9: vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse.spend_receipt:type_name -> vrooli.compute_manager.v1.instance.SpendReceipt
+	1,  // 10: vrooli.compute_manager.v1.instance.EnrollmentReceipt.state:type_name -> vrooli.compute_manager.v1.instance.EnrollmentState
+	37, // 11: vrooli.compute_manager.v1.instance.EnrollmentReceipt.created_at:type_name -> google.protobuf.Timestamp
+	37, // 12: vrooli.compute_manager.v1.instance.EnrollmentReceipt.updated_at:type_name -> google.protobuf.Timestamp
+	4,  // 13: vrooli.compute_manager.v1.instance.EnrollInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	12, // 14: vrooli.compute_manager.v1.instance.EnrollInstanceResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.EnrollmentReceipt
+	12, // 15: vrooli.compute_manager.v1.instance.GetEnrollmentReceiptResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.EnrollmentReceipt
+	4,  // 16: vrooli.compute_manager.v1.instance.GetEnrollmentReceiptResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	37, // 17: vrooli.compute_manager.v1.instance.SpendReceipt.observed_at:type_name -> google.protobuf.Timestamp
+	37, // 18: vrooli.compute_manager.v1.instance.SpendReceipt.expires_at:type_name -> google.protobuf.Timestamp
+	37, // 19: vrooli.compute_manager.v1.instance.SpendReceipt.created_at:type_name -> google.protobuf.Timestamp
+	16, // 20: vrooli.compute_manager.v1.instance.GetSpendReceiptResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.SpendReceipt
+	4,  // 21: vrooli.compute_manager.v1.instance.ListInstancesResponse.instances:type_name -> vrooli.compute_manager.v1.instance.Instance
+	4,  // 22: vrooli.compute_manager.v1.instance.GetInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	25, // 23: vrooli.compute_manager.v1.instance.GetInstanceResponse.release_receipt:type_name -> vrooli.compute_manager.v1.instance.ReleaseReceipt
+	4,  // 24: vrooli.compute_manager.v1.instance.DestroyInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	25, // 25: vrooli.compute_manager.v1.instance.DestroyInstanceResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.ReleaseReceipt
+	2,  // 26: vrooli.compute_manager.v1.instance.ReleaseReceipt.state:type_name -> vrooli.compute_manager.v1.instance.ReleaseState
+	37, // 27: vrooli.compute_manager.v1.instance.ReleaseReceipt.created_at:type_name -> google.protobuf.Timestamp
+	37, // 28: vrooli.compute_manager.v1.instance.ReleaseReceipt.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 29: vrooli.compute_manager.v1.instance.GetDestroyReceiptResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.ReleaseReceipt
+	4,  // 30: vrooli.compute_manager.v1.instance.GetDestroyReceiptResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	37, // 31: vrooli.compute_manager.v1.instance.RequestRenewalRequest.requested_until:type_name -> google.protobuf.Timestamp
+	37, // 32: vrooli.compute_manager.v1.instance.RenewalReceipt.prior_expires_at:type_name -> google.protobuf.Timestamp
+	37, // 33: vrooli.compute_manager.v1.instance.RenewalReceipt.requested_until:type_name -> google.protobuf.Timestamp
+	3,  // 34: vrooli.compute_manager.v1.instance.RenewalReceipt.state:type_name -> vrooli.compute_manager.v1.instance.RenewalState
+	37, // 35: vrooli.compute_manager.v1.instance.RenewalReceipt.created_at:type_name -> google.protobuf.Timestamp
+	37, // 36: vrooli.compute_manager.v1.instance.RenewalReceipt.updated_at:type_name -> google.protobuf.Timestamp
+	29, // 37: vrooli.compute_manager.v1.instance.RequestRenewalResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.RenewalReceipt
+	29, // 38: vrooli.compute_manager.v1.instance.GetRenewalReceiptResponse.receipt:type_name -> vrooli.compute_manager.v1.instance.RenewalReceipt
+	4,  // 39: vrooli.compute_manager.v1.instance.SnapshotInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	4,  // 40: vrooli.compute_manager.v1.instance.ResetInstanceResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	5,  // 41: vrooli.compute_manager.v1.instance.InstanceService.RequestInstance:input_type -> vrooli.compute_manager.v1.instance.RequestInstanceRequest
+	7,  // 42: vrooli.compute_manager.v1.instance.InstanceService.AcquireInstance:input_type -> vrooli.compute_manager.v1.instance.AcquireInstanceRequest
+	9,  // 43: vrooli.compute_manager.v1.instance.InstanceService.GetAcquireReceipt:input_type -> vrooli.compute_manager.v1.instance.GetAcquireReceiptRequest
+	11, // 44: vrooli.compute_manager.v1.instance.InstanceService.EnrollInstance:input_type -> vrooli.compute_manager.v1.instance.EnrollInstanceRequest
+	14, // 45: vrooli.compute_manager.v1.instance.InstanceService.GetEnrollmentReceipt:input_type -> vrooli.compute_manager.v1.instance.GetEnrollmentReceiptRequest
+	17, // 46: vrooli.compute_manager.v1.instance.InstanceService.GetSpendReceipt:input_type -> vrooli.compute_manager.v1.instance.GetSpendReceiptRequest
+	19, // 47: vrooli.compute_manager.v1.instance.InstanceService.ListInstances:input_type -> vrooli.compute_manager.v1.instance.ListInstancesRequest
+	21, // 48: vrooli.compute_manager.v1.instance.InstanceService.GetInstance:input_type -> vrooli.compute_manager.v1.instance.GetInstanceRequest
+	23, // 49: vrooli.compute_manager.v1.instance.InstanceService.DestroyInstance:input_type -> vrooli.compute_manager.v1.instance.DestroyInstanceRequest
+	26, // 50: vrooli.compute_manager.v1.instance.InstanceService.GetDestroyReceipt:input_type -> vrooli.compute_manager.v1.instance.GetDestroyReceiptRequest
+	28, // 51: vrooli.compute_manager.v1.instance.InstanceService.RequestRenewal:input_type -> vrooli.compute_manager.v1.instance.RequestRenewalRequest
+	31, // 52: vrooli.compute_manager.v1.instance.InstanceService.GetRenewalReceipt:input_type -> vrooli.compute_manager.v1.instance.GetRenewalReceiptRequest
+	33, // 53: vrooli.compute_manager.v1.instance.InstanceService.SnapshotInstance:input_type -> vrooli.compute_manager.v1.instance.SnapshotInstanceRequest
+	35, // 54: vrooli.compute_manager.v1.instance.InstanceService.ResetInstance:input_type -> vrooli.compute_manager.v1.instance.ResetInstanceRequest
+	6,  // 55: vrooli.compute_manager.v1.instance.InstanceService.RequestInstance:output_type -> vrooli.compute_manager.v1.instance.RequestInstanceResponse
+	8,  // 56: vrooli.compute_manager.v1.instance.InstanceService.AcquireInstance:output_type -> vrooli.compute_manager.v1.instance.AcquireInstanceResponse
+	10, // 57: vrooli.compute_manager.v1.instance.InstanceService.GetAcquireReceipt:output_type -> vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse
+	13, // 58: vrooli.compute_manager.v1.instance.InstanceService.EnrollInstance:output_type -> vrooli.compute_manager.v1.instance.EnrollInstanceResponse
+	15, // 59: vrooli.compute_manager.v1.instance.InstanceService.GetEnrollmentReceipt:output_type -> vrooli.compute_manager.v1.instance.GetEnrollmentReceiptResponse
+	18, // 60: vrooli.compute_manager.v1.instance.InstanceService.GetSpendReceipt:output_type -> vrooli.compute_manager.v1.instance.GetSpendReceiptResponse
+	20, // 61: vrooli.compute_manager.v1.instance.InstanceService.ListInstances:output_type -> vrooli.compute_manager.v1.instance.ListInstancesResponse
+	22, // 62: vrooli.compute_manager.v1.instance.InstanceService.GetInstance:output_type -> vrooli.compute_manager.v1.instance.GetInstanceResponse
+	24, // 63: vrooli.compute_manager.v1.instance.InstanceService.DestroyInstance:output_type -> vrooli.compute_manager.v1.instance.DestroyInstanceResponse
+	27, // 64: vrooli.compute_manager.v1.instance.InstanceService.GetDestroyReceipt:output_type -> vrooli.compute_manager.v1.instance.GetDestroyReceiptResponse
+	30, // 65: vrooli.compute_manager.v1.instance.InstanceService.RequestRenewal:output_type -> vrooli.compute_manager.v1.instance.RequestRenewalResponse
+	32, // 66: vrooli.compute_manager.v1.instance.InstanceService.GetRenewalReceipt:output_type -> vrooli.compute_manager.v1.instance.GetRenewalReceiptResponse
+	34, // 67: vrooli.compute_manager.v1.instance.InstanceService.SnapshotInstance:output_type -> vrooli.compute_manager.v1.instance.SnapshotInstanceResponse
+	36, // 68: vrooli.compute_manager.v1.instance.InstanceService.ResetInstance:output_type -> vrooli.compute_manager.v1.instance.ResetInstanceResponse
+	55, // [55:69] is the sub-list for method output_type
+	41, // [41:55] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_compute_manager_v1_instance_instance_proto_init() }
@@ -4037,7 +3004,7 @@ func file_compute_manager_v1_instance_instance_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_compute_manager_v1_instance_instance_proto_rawDesc), len(file_compute_manager_v1_instance_instance_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   44,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

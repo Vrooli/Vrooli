@@ -16,6 +16,7 @@ import (
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/coreactivation"
+	"github.com/vrooli/vrooli/internal/projectapi"
 	"github.com/vrooli/vrooli/internal/rebaselineprogress"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 )
@@ -62,6 +63,7 @@ type rebaselineReceipt struct {
 	ServingBuild          string   `json:"serving_build_identity"`
 	ServingContract       string   `json:"serving_state_contract"`
 	ServingHomeContract   string   `json:"serving_runtime_home_contract"`
+	APISHA                string   `json:"api_sha256,omitempty"`
 	WatchdogSHA           string   `json:"watchdog_sha256,omitempty"`
 	UnitSHA               string   `json:"supervisor_unit_sha256,omitempty"`
 	CandidateSHA          string   `json:"candidate_sha256"`
@@ -85,43 +87,20 @@ func (e rebaselineEffects) pause(ctx context.Context, home string) error {
 	return e.compareEnrollment(ctx, home, enrollment, false, true)
 }
 
-// qualifyAndRetain qualifies the actual images, obtains the operator
-// decision and retains the prior baseline. Nothing on the serving path
-// changes before it returns.
-func (e rebaselineEffects) qualifyAndRetain(ctx context.Context, home string, layout coreactivation.Layout, transitions string, request RebaselineRequest, servingSHA, candidateSHA, watchdogSHA string, candidate *cliv1.CliVersion, continuing bool, attempt *rootAttempt) (string, error) {
-	serving, err := e.probeIdentity(ctx, layout.Executable)
-	if err != nil {
-		return "", fmt.Errorf("serving root CLI identity: %w", err)
-	}
-	qualification := e.qualify(ctx, serving, candidate, layout.Executable, request.Candidate)
-	if qualification == nil {
-		// Identical formats mean nothing changed, so every coordinator accepts
-		// the record and a transition is unnecessary. A compatible but
-		// *different* manifest is decided by the installed coordinator's own
-		// rule, which this build cannot evaluate (an older coordinator may be
-		// stricter, as when a rule itself changes). Delegating on our judgement
-		// would install through a coordinator that refuses, so that case takes
-		// the forced route, which replaces the coordinator.
-		if !request.Forced {
-			if continuing || serving.GetPersistentStateContractSha256() == candidate.GetPersistentStateContractSha256() {
-				return "", nil
-			}
-			if enrollment, exists, err := e.enrollment(home); err == nil && exists && enrollment.Enabled {
-				return "", fmt.Errorf("%w; activate it with `make install`, which keeps automatic rollback", ErrRebaselineNotRequired)
-			}
-			return "", fmt.Errorf("%w; `make install` installs it directly because automatic root updates are not enrolled", ErrRebaselineNotRequired)
-		}
-		// Forced: the caller already decided, so the transition proceeds.
-	} else if errors.Is(qualification, coreactivation.ErrRuntimeHomeContractChanged) {
-		// The operator-gated plan presents state-owner changes and runtime-home
-		// authority digests before any host mutation.
-	} else if !errors.Is(qualification, coreactivation.ErrStateContractChanged) {
+// reviewAndRetain records the qualified pair only after operator consent.
+func (e rebaselineEffects) reviewAndRetain(ctx context.Context, home, transitions string, plan preparedRebaselinePlan, serving *cliv1.CliVersion, qualification error, attempt *rootAttempt) (string, error) {
+	request, layout, candidate := plan.request, plan.layout, plan.candidate
+	servingSHA, candidateSHA, watchdogSHA := plan.servingSHA, plan.candidateSHA, plan.watchdogSHA
+	if qualification != nil && !errors.Is(qualification, coreactivation.ErrRuntimeHomeContractChanged) && !errors.Is(qualification, coreactivation.ErrStateContractChanged) {
 		return "", fmt.Errorf("root rebaseline cannot review this compatibility blocker: %w", coreactivation.ExplainRollbackRefusal(ctx, qualification, layout.Executable, request.Candidate))
 	}
 	attempt.identities(serving.GetPersistentStateContractSha256(), candidate.GetPersistentStateContractSha256())
 	attempt.attributeLater(layout.Executable, request.Candidate)
-	qualificationKind := "state_contract_changed"
-	if errors.Is(qualification, coreactivation.ErrRuntimeHomeContractChanged) {
+	qualificationKind := "compatible"
+	switch {
+	case errors.Is(qualification, coreactivation.ErrStateContractChanged):
+		qualificationKind = "state_contract_changed"
+	case errors.Is(qualification, coreactivation.ErrRuntimeHomeContractChanged):
 		qualificationKind = "runtime_home_contract_changed"
 	}
 	attempt.event("qualification", qualificationKind)
@@ -143,12 +122,20 @@ func (e rebaselineEffects) qualifyAndRetain(ctx context.Context, home string, la
 		return "", err
 	}
 	dir := filepath.Join(transitions, receipt.ID)
-	confirmed, err := request.Confirm(RebaselinePlan{RuntimeHomeChanged: errors.Is(qualification, coreactivation.ErrRuntimeHomeContractChanged), ServingSHA: servingSHA, CandidateSHA: candidateSHA, WatchdogSHA: watchdogSHA, ServingBuild: receipt.ServingBuild, ServingContract: receipt.ServingContract, ServingRuntimeHomeContract: serving.GetRuntimeHomeContractSha256(), CandidateBuild: receipt.CandidateBuild, CandidateContract: receipt.CandidateContract, CandidateRuntimeHomeContract: candidate.GetRuntimeHomeContractSha256(), Changes: receipt.Changes, RetainedDir: dir})
-	if err != nil {
-		return "", err
-	}
-	if !confirmed {
-		return "", fmt.Errorf("root rebaseline cancelled; nothing was changed")
+	review := RebaselinePlan{RuntimeHomeChanged: errors.Is(qualification, coreactivation.ErrRuntimeHomeContractChanged), ServingSHA: servingSHA, CandidateSHA: candidateSHA, WatchdogSHA: watchdogSHA, ServingBuild: receipt.ServingBuild, ServingContract: receipt.ServingContract, ServingRuntimeHomeContract: serving.GetRuntimeHomeContractSha256(), CandidateBuild: receipt.CandidateBuild, CandidateContract: receipt.CandidateContract, CandidateRuntimeHomeContract: candidate.GetRuntimeHomeContractSha256(), Changes: receipt.Changes, RetainedDir: dir}
+	if request.Preview != nil {
+		request.Preview(review)
+		// Rehearse retention on the same filesystem, inside the private work
+		// directory that the caller removes on every return.
+		dir = filepath.Join(filepath.Dir(request.Candidate), "prior")
+	} else {
+		confirmed, err := request.Confirm(review)
+		if err != nil {
+			return "", err
+		}
+		if !confirmed {
+			return "", fmt.Errorf("root rebaseline cancelled; nothing was changed")
+		}
 	}
 	if err := e.verifyPrivateCandidate(ctx, request.Candidate, candidateSHA); err != nil {
 		return "", err
@@ -159,17 +146,24 @@ func (e rebaselineEffects) qualifyAndRetain(ctx context.Context, home string, la
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return "", err
 	}
-	retained, err := retainRebaselineFile(layout.Executable, filepath.Join(dir, "vrooli"))
+	retained, err := stageRebaselineFile(layout.Executable, filepath.Join(dir, "vrooli"))
 	if err != nil || retained != servingSHA {
 		return "", fmt.Errorf("retain serving root CLI: %w", errors.Join(err, errors.New("retained bytes must match the observed serving image")))
 	}
 	if worker, err := coreactivation.InstalledWatchdogPath(home); err == nil {
-		if receipt.WatchdogSHA, err = retainRebaselineFile(worker, filepath.Join(dir, "vrooli-watchdog")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if receipt.WatchdogSHA, err = stageRebaselineFile(worker, filepath.Join(dir, "vrooli-watchdog")); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return "", fmt.Errorf("retain serving watchdog: %w", err)
 		}
 	}
-	if receipt.UnitSHA, err = retainRebaselineFile(layout.UnitPath, filepath.Join(dir, layout.UnitName)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	// The API opens the same records, so it goes back with the vrooli.
+	if receipt.APISHA, err = stageRebaselineFile(filepath.Join(filepath.Dir(layout.Executable), projectapi.Program), filepath.Join(dir, projectapi.Program)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("retain serving API: %w", err)
+	}
+	if receipt.UnitSHA, err = stageRebaselineFile(layout.UnitPath, filepath.Join(dir, layout.UnitName)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", fmt.Errorf("retain supervisor unit: %w", err)
+	}
+	if request.Preview != nil {
+		return "", nil
 	}
 	data, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {
@@ -178,7 +172,14 @@ func (e rebaselineEffects) qualifyAndRetain(ctx context.Context, home string, la
 	return dir, config.WriteOwnedFileDurable(filepath.Join(dir, "receipt.json"), append(data, '\n'), 0o600)
 }
 
-func retainRebaselineFile(source, destination string) (string, error) {
+// stageRebaselineFile writes exclusively owned files. The private work tree is
+// temporary. For retained images, the durable receipt in the same directory
+// commits all of the staged renames together, after syncing each file.
+func stageRebaselineFile(source, destination string) (string, error) {
+	return copyRebaselineFile(source, destination, config.WriteOwnedFileAtomicStreamLocked)
+}
+
+func copyRebaselineFile(source, destination string, write func(string, os.FileMode, func(io.Writer) error) error) (string, error) {
 	const limit = 1 << 30
 	info, err := os.Lstat(source)
 	if err != nil {
@@ -197,7 +198,7 @@ func retainRebaselineFile(source, destination string) (string, error) {
 		return "", fmt.Errorf("%s changed while opening", source)
 	}
 	var digest string
-	err = config.WriteOwnedFileDurableStream(destination, 0o700, func(out io.Writer) error {
+	err = write(destination, 0o700, func(out io.Writer) error {
 		hash := sha256.New()
 		n, err := io.Copy(io.MultiWriter(out, hash), io.LimitReader(in, limit+1))
 		if err != nil {
@@ -212,12 +213,6 @@ func retainRebaselineFile(source, destination string) (string, error) {
 	return digest, err
 }
 
-// pauseInEffect reads only the enrollment owner's atomic intent.
-func (e rebaselineEffects) pauseInEffect(home string) bool {
-	enrollment, exists, err := e.enrollment(home)
-	return err == nil && exists && !enrollment.Enabled && enrollment.RebaselinePaused
-}
-
 // restore re-enables automatic updates when this transition disabled them.
 // Enrollment is the only owner of pause intent, so there is no marker to clear.
 func (e rebaselineEffects) restore(ctx context.Context, home string, progress io.Writer) error {
@@ -225,7 +220,7 @@ func (e rebaselineEffects) restore(ctx context.Context, home string, progress io
 	if err != nil {
 		return err
 	}
-	if !exists || !e.pauseInEffect(home) {
+	if !exists || enrollment.Enabled || !enrollment.RebaselinePaused {
 		return nil
 	}
 	if err := e.compareEnrollment(ctx, home, enrollment, true, false); err != nil {
@@ -264,14 +259,6 @@ func preparedProgressIncomplete(progress *rebaselineprogress.Progress) bool {
 	return progress != nil && !progress.Complete
 }
 
-func preparedProgressAllowsRollbackQualification(progress *rebaselineprogress.Progress) bool {
-	return progress == nil || progress.Complete
-}
-
-func preparedProgressContinuesCandidate(progress *rebaselineprogress.Progress, candidateSHA string) bool {
-	return preparedProgressIncomplete(progress) && progress.Candidate == candidateSHA
-}
-
 func preparedProgressMatchesWatchdog(progress *rebaselineprogress.Progress, watchdogSHA string) bool {
 	return !preparedProgressIncomplete(progress) || progress.Watchdog == watchdogSHA
 }
@@ -301,7 +288,7 @@ func restorePreparedRebaselineWatchdog(
 				return fmt.Errorf("watchdog changed from the prepared snapshot: %w", errors.Join(err, errors.New("qualified digest differs")))
 			}
 		}
-		if _, err := retainRebaselineFile(pending, staged); err != nil {
+		if _, err := stageRebaselineFile(pending, staged); err != nil {
 			return fmt.Errorf("restore pending watchdog: %w", err)
 		}
 		return nil
@@ -309,23 +296,13 @@ func restorePreparedRebaselineWatchdog(
 	if pendingErr != nil && !errors.Is(pendingErr, os.ErrNotExist) {
 		return fmt.Errorf("inspect pending watchdog: %w", pendingErr)
 	}
+	// A missing manifest-bound worker invalidates the bundle. Never rebuild
+	// it from a possibly different source tree into the verified snapshot.
 	if snapshot != "" {
-		if _, err := os.Lstat(snapshot); err == nil {
-			if _, err := retainRebaselineFile(snapshot, staged); err != nil {
-				return fmt.Errorf("restore qualified watchdog snapshot: %w", err)
-			}
-			return nil
-		} else if errors.Is(err, os.ErrNotExist) {
-			if err := e.buildWatchdog(source, staged); err != nil {
-				return fmt.Errorf("build the watchdog for this candidate: %w", err)
-			}
-			if _, err := retainRebaselineFile(staged, snapshot); err != nil {
-				return fmt.Errorf("retain qualified watchdog snapshot: %w", err)
-			}
-			return nil
-		} else {
-			return err
+		if _, err := stageRebaselineFile(snapshot, staged); err != nil {
+			return fmt.Errorf("restore qualified watchdog snapshot: %w", err)
 		}
+		return nil
 	}
 	if err := e.buildWatchdog(source, staged); err != nil {
 		return fmt.Errorf("build the watchdog for this candidate: %w", err)
@@ -380,7 +357,7 @@ func preparePreparedRebaselineRecovery(
 			return prepared, fmt.Errorf("retain prepared recovery bundle: %w", err)
 		}
 	}
-	retainedWatchdogSHA, err := retainRebaselineFile(stagedWatchdog, pendingWatchdog)
+	retainedWatchdogSHA, err := copyRebaselineFile(stagedWatchdog, pendingWatchdog, config.WriteOwnedFileDurableStream)
 	if err != nil || retainedWatchdogSHA != watchdogSHA {
 		return prepared, fmt.Errorf("retain pending watchdog: %w", errors.Join(err, errors.New("qualified watchdog snapshot must match")))
 	}
@@ -419,7 +396,7 @@ type preparedRebaselineTransaction struct {
 	stepMessage    func(string)
 	retirementWarn func(error)
 	refuse         func(error) error
-	fail           func(step string, cause error, recoveryBundle, retained string, recoveryProgressWritten bool) error
+	fail           func(step string, cause error, retained string, recoveryProgressWritten bool) error
 }
 
 type preparedRebaselinePlan struct {

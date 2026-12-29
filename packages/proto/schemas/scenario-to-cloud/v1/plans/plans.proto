@@ -45,6 +45,9 @@ message Target {
   // "bridge" | "ssh"
   string transport = 4;
   string compute_manager_instance_id = 5;
+  // Which computer this plan is bound to, for one that Bridge has not joined:
+  // host:<host>, machine:<id> or compute-manager:<id>. It never changes.
+  string target_key = 6;
 }
 
 // Precondition is one material fact the plan was compiled against.

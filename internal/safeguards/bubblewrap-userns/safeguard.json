@@ -2,6 +2,10 @@
   "$schema": "../../../../.vrooli/schemas/safeguard.schema.json",
   "name": "bubblewrap_userns",
   "description": "Allow distribution bubblewrap to create native sandbox namespaces under restricted AppArmor without disabling host protections",
+  "plain": {
+    "name": "Agents work in safe boxes",
+    "line": "Lets agents work in a closed box without weakening other protections."
+  },
   "platforms": ["linux"],
   "handler": "bubblewrap_userns",
   "risk": "medium",

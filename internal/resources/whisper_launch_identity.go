@@ -3,12 +3,14 @@ package resources
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/artifactlock"
+	"github.com/vrooli/vrooli/internal/capacity"
 )
 
 // ManagedLaunchData identifies bytes checked before the supervisor starts the
@@ -19,6 +21,14 @@ type ManagedLaunchData struct {
 }
 
 func verifyWhisperLaunchData(ctx context.Context, controller *Controller, manifest ResourceManifest, env, args []string) (*ManagedLaunchData, func(), error) {
+	data, release, err := verifiedWhisperFile(ctx, controller, manifest, env, args)
+	if model, ok := ctx.Value(whisperLaunchModelKey{}).(capacity.ModelIdentity); ok && err == nil && (data == nil || data.SHA256 != model.Digest) {
+		return nil, release, fmt.Errorf("Whisper launch file differs from the selected capacity model")
+	}
+	return data, release, err
+}
+
+func verifiedWhisperFile(ctx context.Context, controller *Controller, manifest ResourceManifest, env, args []string) (*ManagedLaunchData, func(), error) {
 	noRelease := func() {}
 	if manifest.Name != "whisper" || manifest.ManagedService == nil {
 		return nil, noRelease, nil
@@ -46,9 +56,14 @@ func verifyWhisperLaunchData(ctx context.Context, controller *Controller, manife
 		if artifact.Acquisition == nil {
 			return nil, noRelease, fmt.Errorf("declared Whisper model %s has no acquisition pin", artifact.Name)
 		}
-		facts, err := controller.collectManagedServiceAcquisitionFacts(ctx)
-		if err != nil {
-			return nil, noRelease, err
+		// An unconditional weight file is identical across hardware backends.
+		var facts binaryfetch.Facts
+		if targets := artifact.Acquisition.Targets; len(targets) != 1 || len(targets[0].When) != 0 {
+			var err error
+			facts, err = controller.collectManagedServiceAcquisitionFacts(ctx)
+			if err != nil {
+				return nil, noRelease, err
+			}
 		}
 		target, err := artifact.Acquisition.Resolve(facts)
 		if err != nil {
@@ -97,20 +112,26 @@ func ensureManagedRestartArtifacts(ctx context.Context, c *Controller, manifest 
 	if err := verifyManagedRestartDataGroups(ctx, c, manifest); err != nil {
 		return err
 	}
-	if manifest.Name != "whisper" || manifest.ManagedService == nil {
+	if manifest.ManagedService == nil || (manifest.Name != "whisper" && managedServiceTempTemplate(manifest) == "") {
 		return nil
 	}
 	path, err := managedServiceArtifactPath(c, manifest)
 	if err != nil {
 		return err
 	}
-	artifact, err := managedServiceArtifactForLaunch(ctx, c, manifest, path)
+	artifact, err := managedServiceRestartArtifact(ctx, c, manifest, path)
 	if err != nil {
 		return err
 	}
 	env, err := managedServiceRuntimeEnvironment(ctx, c, manifest, path, artifact)
 	if err != nil {
 		return err
+	}
+	if err := prepareManagedServiceTemp(manifest, env); err != nil {
+		return err
+	}
+	if manifest.Name != "whisper" {
+		return nil
 	}
 	args, err := managedServiceLaunchArguments(ctx, manifest, env)
 	if err != nil {
@@ -119,4 +140,80 @@ func ensureManagedRestartArtifacts(ctx context.Context, c *Controller, manifest 
 	_, release, err := verifyWhisperLaunchData(ctx, c, manifest, env, args)
 	defer release()
 	return err
+}
+
+// Bind the launch path and reservation to one declared file. The caller owns
+// the lifecycle lock. Admission independently checks the model before writing.
+func selectWhisperWorker(manifest ResourceManifest, choice capacity.FitResourceChoice) (ResourceManifest, error) {
+	decl := manifest.Acceleration
+	if decl == nil || manifest.ManagedService == nil {
+		return manifest, fmt.Errorf("missing managed Whisper configuration")
+	}
+	t, ok := decl.Capacity.Tunable(capacity.WhisperModelTunable)
+	if !ok {
+		return manifest, nil
+	}
+	value, ok := choice.Tunables[t.Name]
+	if !ok {
+		value = t.Default
+	}
+	if err := t.ValidateValue(value); err != nil {
+		return manifest, err
+	}
+	name, ok := value.(string)
+	if !ok || decl.Claim == nil {
+		return manifest, fmt.Errorf("invalid Whisper model selection")
+	}
+	service := *manifest.ManagedService
+	spec, path, err := capacity.WhisperModelSpec(*decl.Claim, service.DataArtifacts, name)
+	if err != nil {
+		return manifest, err
+	}
+	service.Environment = maps.Clone(service.Environment)
+	if service.Environment == nil {
+		return manifest, fmt.Errorf("missing Whisper launch environment")
+	}
+	service.Environment["WHISPER_MODEL_PATH"] = "${RESOURCE_DATA_DIR}/" + path
+	accel := *decl
+	accel.Claim = &spec
+	manifest.Acceleration = &accel
+	manifest.ManagedService = &service
+	return manifest, nil
+}
+
+func (c *Controller) prepareWhisperWorker(ctx context.Context, manifest ResourceManifest, supervisor *ManagedServiceSupervisor, action string) (ResourceManifest, context.Context, error) {
+	if manifest.Acceleration == nil {
+		return manifest, ctx, nil
+	}
+	if _, ok := manifest.Acceleration.Capacity.Tunable(capacity.WhisperModelTunable); !ok {
+		return manifest, ctx, nil
+	}
+	choices, err := c.capacityChoices(ctx)
+	if err != nil {
+		return manifest, ctx, err
+	}
+	selected, err := selectWhisperWorker(manifest, choices[manifest.Name])
+	if err != nil {
+		return manifest, ctx, err
+	}
+	model := selected.Acceleration.Claim.Profile.Model
+	state, running, err := supervisor.Status()
+	if err != nil {
+		return manifest, ctx, err
+	}
+	launchCtx := context.WithValue(ctx, whisperLaunchModelKey{}, model)
+	if running && (state.SelectedData == nil || state.SelectedData.SHA256 != model.Digest) {
+		if action == brokerTransportStart {
+			return manifest, ctx, fmt.Errorf("running Whisper worker differs from selected %s; restart required", model.Name)
+		}
+		// A missing or corrupt replacement must fail before admission can
+		// replace the live worker's claim. Launch rechecks under the data lock.
+		env := renderManagedServiceEnvironment(resourceEnvForResource(c.Root, c.Home, manifest.Name), selected.ManagedService.Environment)
+		_, release, err := verifyWhisperLaunchData(launchCtx, c, selected, env, []string{"-m", managedServiceEnvValues(env)["WHISPER_MODEL_PATH"]})
+		release()
+		if err != nil {
+			return manifest, ctx, fmt.Errorf("verify replacement before Whisper admission: %w", err)
+		}
+	}
+	return selected, launchCtx, nil
 }

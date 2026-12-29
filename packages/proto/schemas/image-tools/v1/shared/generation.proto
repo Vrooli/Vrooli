@@ -1,0 +1,196 @@
+syntax = "proto3";
+
+package vrooli.image_tools.v1.shared;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared;shared_v1";
+
+import "google/protobuf/struct.proto";
+
+// @stability alpha
+//
+// Generation controls and the job receipt used by both submission surfaces.
+
+// AIParams is the typed parameter envelope sent as the `params` multipart part
+// (protojson). Fields are shared across the AI ops; each op reads the subset it
+// supports (e.g. text_to_image ignores `strength`; upscale reads only `scale`).
+// Unset numeric fields fall back to per-op defaults.
+message AIParams {
+  // Prompt is the positive text prompt (generation/edit ops).
+  string prompt = 1;
+  // NegativePrompt steers generation away from unwanted content.
+  string negative_prompt = 2;
+  // An omitted seed is chosen once at admission. Every explicit value, including zero, is reproducible.
+  optional int64 seed = 3;
+  // Width/Height of the generated canvas in px (generation ops); 0 = model default.
+  int32 width = 4;
+  int32 height = 5;
+  // Steps is the sampler iteration count; 0 = model default.
+  int32 steps = 6;
+  // CfgScale is the prompt-adherence strength (generation); 0 = model default.
+  double cfg_scale = 7;
+  // Variations is the number of distinct outputs to produce (1..N); 0/1 = single.
+  int32 variations = 8;
+  // Strength is the img2img denoising strength 0..1 (how far from the input).
+  double strength = 9;
+  // Scale is the upscale factor (2/4); enhancement ops.
+  int32 scale = 10;
+  // ModelOverride forces a specific registry model id instead of the hardware
+  // -fit default (still validated for op-support, enabled-state, runnability).
+  string model_override = 11;
+  // AllowByok permits paid BYOK cloud candidates. FallbackPolicy can still
+  // force local-only execution even when this is true.
+  bool allow_byok = 12;
+  // AutoScanNsfw runs an NSFW classification on the generated output and records
+  // the verdict with the job. Off by default.
+  bool auto_scan_nsfw = 13;
+  // Realism is the naturalize fidelity↔realism knob 0..1: how much micro-texture,
+  // local contrast, and film-grain to reintroduce into an over-smoothed
+  // (restored/upscaled) image. 0/unset = a gentle default; 1 = maximum texture.
+  // Only the naturalize op reads it.
+  double realism = 14;
+  // FaceAware biases naturalize's texture/grain toward midtone regions (where
+  // skin sits) so faces de-plasticize more than flat backgrounds. A deterministic
+  // luminance-band heuristic, not face detection (which lands with the segment /
+  // face_restore ops in a later phase). Only the naturalize op reads it.
+  bool face_aware = 15;
+  // ConsentAffirmed records that the caller affirmed they have the right to edit
+  // the subject of an identity-altering op. On a PUBLIC deployment tier the
+  // Responsible-Use gate (internal/safety) REQUIRES this for high-consent-weight
+  // ops (edit_instruct / inpaint / object_removal / image_to_image) and rejects
+  // the submit without it; the affirmation is recorded to the consent log. On the
+  // local/personal tier it is unenforced (personal use is unrestricted). Naturalize
+  // is low-weight and never requires it. See docs/internal/SECURITY.md.
+  bool consent_affirmed = 16;
+  // Adapters is the ordered conditioning stack (LoRA / ControlNet / IP-Adapter)
+  // to compose with the base model for this generation/edit. Typed (never the
+  // params bag — decision C2): the resolver validates each against the chosen
+  // model's architecture, enabled/installed/Ready state, and elevates the consent
+  // weight to max(op, adapters...). An incompatible / not-yet-proven adapter is
+  // rejected before any job runs (no vaporware). Empty for an unconditioned op.
+  repeated AdapterRef adapters = 17;
+  // QualityPolicy tunes candidate ordering: "fast", "balanced", or "quality".
+  // Empty means the scenario default.
+  string quality_policy = 18;
+  // FallbackPolicy controls provider fallback: "local_only", "cloud_allowed", or
+  // "any". Empty means any policy permitted by allow_byok and deployment config.
+  string fallback_policy = 19;
+  // Priority is the capacity claim tier: "batch", "service", or "interactive".
+  // Empty means service for image generation/editing.
+  string priority = 20;
+  // AllowReclaim permits capacity claims that free idle lower-value resources.
+  // Unset means true for image generation/editing.
+  optional bool allow_reclaim = 21;
+  // OpenRouterRole is an optional logical policy role (for example
+  // "image.generate.logo") that the OpenRouter resource resolves to a concrete
+  // model. Callers should pass roles, never provider-specific model ids.
+  string openrouter_role = 22;
+  // Explicit normalized SAM point/box prompts. Required for model-backed
+  // segment; distinct from automatic heuristic subject selection.
+  // Optional normalized region of interest for fitted support-plane output.
+  // Plane scale and residuals remain monocular estimates, not measurements.
+  // Optional mesh extraction settings for a single-image prop reconstruction.
+  // Explicit additions to a supplied object-removal mask. Empty preserves the
+  // mask exactly; these controls never infer or silently alter removal regions.
+  // Explicit mask-aware contextual crop for native diffusion inpainting.
+  // Require a local GPU provider and reject CPU degradation after capacity
+  // denial. This is an opt-in execution constraint; the default may use CPU.
+  bool require_gpu = 28;
+  // Force CPU-only model selection and execution even when a local GPU is
+  // available. The selected model must declare a CPU execution path.
+  bool force_cpu = 29;
+  // Operation-specific parameters, validated against the operation's
+  // `params_schema` in api/internal/capability/manifests.seed.json and threaded
+  // to the backend as typed request params. This is the forward path: a new
+  // operation's knobs are declared as data (a JSON Schema in its capability
+  // manifest) instead of growing this message with another typed sub-message.
+  //
+  // Shared controls above stay authoritative; op_params is for knobs that only
+  // one operation understands. Example (object_removal):
+  //   {"grow_px": 12, "halo_threshold": 40}
+  google.protobuf.Struct op_params = 30;
+  // AutoAcquire lets the job download the selected model's weights through the
+  // governed installer when they are not installed yet (enabled, rights-
+  // permitted catalog models with a non-manual source). Unset means the service
+  // default (on unless IMAGE_TOOLS_MODEL_AUTO_ACQUIRE=off); false opts out and
+  // keeps the "not installed" refusal.
+  optional bool auto_acquire = 31;
+  // MaxWaitSeconds is the longest the job may wait for local admission (queue
+  // plus capacity) before it re-routes to the cloud, when the cloud tier is
+  // permitted and the spend caps allow it. Unset uses the deployment default
+  // (IMAGE_TOOLS_CLOUD_WAIT_BUDGET, 10 minutes); 0 waits locally without limit.
+  // A job that already started running locally is never re-routed.
+  optional int32 max_wait_seconds = 32;
+  // MaxCostUSD is the per-job spend cap for any cloud route (re-route, GPU-less
+  // preference or an explicit allow_byok job). Unset uses the deployment default
+  // (IMAGE_TOOLS_CLOUD_MAX_JOB_USD, $0.25); 0 forbids cloud spend for this job.
+  // The rolling daily cap is deployment-owned and not settable per request.
+  optional double max_cost_usd = 33;
+  // PreserveIdentity appends an identity-preservation instruction to an
+  // edit_instruct prompt so the subject keeps its pose, face and markings.
+  // Unset means on; false sends the prompt exactly as written. The effective
+  // prompt is always recorded in the job's meta.
+  optional bool preserve_identity = 34;
+  // EditStyle steers cloud role choice for edits: "identity" (keep the subject
+  // recognisable: image.edit.identity) or "stylized" (restyle it, e.g. anime or
+  // illustration: image.edit.default). Empty detects it from the prompt.
+  string edit_style = 35;
+
+  // Intended use can add obligations to a profile. One request cannot
+  // remove an obligation or answer a question on the owner's behalf.
+  bool sell = 36;
+  bool host = 37;
+  bool public = 38;
+  // Explicit one-request answers. allow_byok counts for away and cost only.
+  bool private_ok = 39;
+  bool terms_ok = 40;
+  bool away_ok = 41;
+  bool cost_ok = 42;
+
+  // 25 and 27 were the image_to_object / inpaint typed sub-messages. Those knobs
+  // now travel through op_params. Keep the numbers and names reserved.
+  // 23, 24, 25, 26 and 27 were the segmentation / scene_geometry /
+  // image_to_object / background_repair / inpaint typed sub-messages. Those
+  // knobs now travel through op_params and are validated by each operation's
+  // capability params_schema. Keep the numbers and names reserved.
+  reserved 23, 24, 25, 26, 27;
+  reserved "segmentation", "scene_geometry", "image_to_object", "background_repair", "inpaint";
+}
+
+
+// AdapterRef is one requested conditioning modifier on a generation.
+message AdapterRef {
+  // adapter_id is the catalog adapter id (`image-tools adapters list`).
+  string adapter_id = 1;
+  // scale is the conditioning strength; 0 = the adapter's default (clamped to its
+  // allowed range).
+  double scale = 2;
+  // conditioning_image_key is the blob key of the control / reference image
+  // (ControlNet / IP-Adapter). Empty for a LoRA, or for a ControlNet whose
+  // conditioning map is auto-derived from the generation input via a preprocessor.
+  string conditioning_image_key = 3;
+  // preprocessor_override forces a specific ControlNet preprocessor
+  // (canny|depth|pose|segment|none) instead of the adapter's declared one. Ignored
+  // for non-ControlNet kinds.
+  string preprocessor_override = 4;
+  // license_terms_accepted records that the user saw and accepted the adapter's
+  // model-specific use restrictions and pass-through duties.
+  bool license_terms_accepted = 5;
+}
+
+// SubmitAIResponse is the protojson body returned by the REST submit edge. The
+// op runs asynchronously; this carries the durable job's id + initial ETA plus
+// the selection verdict so the caller can surface the chosen model/tier and any
+// fallback warnings before the work finishes.
+message SubmitAIResponse {
+  // JobId identifies the durable job (resolve via JobsService.GetJob/WaitJob).
+  string job_id = 1;
+  // EstimatedSeconds is the initial ETA; 0 means "unknown".
+  int32 estimated_seconds = 2;
+  // ModelId is the registry model the selector chose.
+  string model_id = 3;
+  // Tier is where the op will run: "local-gpu", "local-cpu", or "byok-cloud".
+  string tier = 4;
+  // Warnings carries non-fatal selection cautions (CPU time warning,
+  // conservative unknown-VRAM fallback, BYOK cost caution, …).
+  repeated string warnings = 5;
+}

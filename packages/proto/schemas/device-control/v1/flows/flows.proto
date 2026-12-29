@@ -65,6 +65,8 @@ message Chapter {
  int32 attempts = 7;
  ArtifactInstallProof artifact_install = 8;
  .vrooli.device_control.v1.shared.OperationOutcome outcome = 9;
+ // Stable typed failure code, for example device-locked or screen-off.
+ string failure_code = 10;
 }
 message ArtifactInstallProof {
  string immutable_ref = 1;

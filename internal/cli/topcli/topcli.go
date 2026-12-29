@@ -47,6 +47,7 @@ const (
 	CommandCapacity               CommandID = "capacity"
 	CommandCapability             CommandID = "capability"
 	CommandTuning                 CommandID = "tuning"
+	CommandJobs                   CommandID = "jobs"
 	CommandCredentials            CommandID = "credentials"
 	CommandReleaseAuthority       CommandID = "release-authority"
 	CommandBreakGlass             CommandID = "break-glass"
@@ -92,6 +93,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 		{Name: string(CommandWorkload), Group: "Maintenance Commands", Summary: "List host workloads and their Vrooli ownership posture", Handler: CommandWorkload, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: false, CanRunWithoutRoot: ListOrHelpWithoutRoot}},
 		{Name: string(CommandCapacity), Group: "Maintenance Commands", Summary: "Arbitrate host resource capacity (GPU VRAM/RAM/CPU) via the claim ledger", Handler: CommandCapacity, Suggestable: true},
 		{Name: string(CommandCapability), Group: "Maintenance Commands", Summary: "Read the manifest-derived cross-platform capability ledger", Handler: CommandCapability, Suggestable: true},
+		{Name: string(CommandJobs), Group: "Configuration Commands", Summary: "Show and run what apps do at a set time", Handler: CommandJobs, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot}},
 		{Name: string(CommandTuning), Group: "Configuration Commands", Summary: "Inspect operator-visible control-plane timing levers", Handler: CommandTuning, Suggestable: true},
 		{Name: string(CommandUninstall), Group: "Maintenance Commands", Summary: "Plan and apply removal of recorded Vrooli installation artifacts", Handler: CommandUninstall, Suggestable: true},
 		{Name: string(CommandCredentials), Group: "Configuration Commands", Summary: "Provision and inspect credentials through the native secure-store authority", Handler: CommandCredentials, Suggestable: true},

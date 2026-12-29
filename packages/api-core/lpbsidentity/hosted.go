@@ -26,6 +26,15 @@ const (
 	HostedScopeConnect = "account:connect"
 )
 
+// ReaderScopeMetricsRead is what an LPBS reader token may do: read metrics.
+const ReaderScopeMetricsRead = "metrics:read"
+
+// GrantScopes lists every scope LPBS itself issues. No CLI manifest declares
+// them, so checks of the scope vocabulary read them here.
+func GrantScopes() []string {
+	return []string{HostedScopeRead, HostedScopeConnect, ReaderScopeMetricsRead}
+}
+
 // hostedConnectClients may request HostedScopeConnect. Only products that run
 // metered work on the customer's behalf belong here; a registration must also
 // list the scope before LPBS accepts it.

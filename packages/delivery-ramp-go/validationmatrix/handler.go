@@ -200,6 +200,10 @@ func PublicRun(run *MatrixRun) *MatrixRun {
 	view.Selection = cloneSelection(run.Selection)
 	view.Selection.ArtifactPath = ""
 	view.Selection.ArtifactPaths = nil
+	if view.Selection.DesktopCandidate != nil {
+		view.Selection.Command = ""
+		view.Selection.CommandArgs = nil
+	}
 	view.Selection.Metadata = redactPathFields(view.Selection.Metadata)
 	if run.Matrix != nil {
 		view.Matrix = proto.Clone(run.Matrix).(*domainv1.ValidationMatrix)
@@ -213,6 +217,7 @@ func PublicRun(run *MatrixRun) *MatrixRun {
 			continue
 		}
 		publicCell := *cell
+		publicCell.Identity = cloneExecution(cell.Identity)
 		if cell.Cell != nil {
 			publicCell.Cell = proto.Clone(cell.Cell).(*domainv1.ValidationCell)
 			redactEvidenceURIs(publicCell.Cell)

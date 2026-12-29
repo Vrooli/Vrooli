@@ -2,6 +2,7 @@ syntax = "proto3";
 package vrooli.device_control.v1.desktop;
 import "common/v1/surface.proto";
 import "device-control/v1/shared/flow.proto";
+import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop;desktopv1";
 // @stability experimental
@@ -12,6 +13,8 @@ service DesktopHelperService {
  rpc SelectFocusedInsertion(SelectFocusedInsertionRequest) returns (FocusedInsertionTarget);
  // Insert one exact transcript only after the owner signs its approval.
  rpc InsertFocusedText(InsertFocusedTextRequest) returns (InsertFocusedTextResponse);
+ // A new selection and independent approval can undo one verified write.
+ rpc UndoFocusedInsertion(UndoFocusedInsertionRequest) returns (UndoFocusedInsertionResponse);
  rpc CaptureCompanionActivation(CompanionActivationRequest) returns (ActivationReference);
  rpc CaptureActivation(StopRequest) returns (ActivationReference);
  rpc ReadActivation(ReadActivationRequest) returns (ActivationReference);
@@ -24,6 +27,12 @@ service DesktopHelperService {
  rpc Open(OpenRequest) returns (OpenResponse);
  rpc Resolve(ResolveRequest) returns (ResolveResponse);
  rpc Applications(ApplicationsRequest) returns (ApplicationsResponse);
+ rpc AppData(AppDataRequest) returns (AppDataResponse);
+ rpc AppDataRead(AppDataReadRequest) returns (AppDataReadResponse);
+ rpc AppDataQuery(AppDataQueryRequest) returns (AppDataQueryResponse);
+ rpc AppDataWrite(AppDataWriteRequest) returns (AppDataWriteResponse);
+ rpc AppDataWriteStream(AppDataWriteRequest) returns (stream AppDataWriteEvent);
+ rpc AppDataExport(AppDataExportRequest) returns (AppDataExportResponse);
  rpc Observe(ObserveRequest) returns (ObserveResponse);
  rpc Act(ActRequest) returns (ActResponse);
  rpc Stop(StopRequest) returns (StopResponse);
@@ -48,6 +57,12 @@ service DesktopOwnerService {
  rpc Open(OwnerOpenRequest) returns (OwnerOpenResponse);
  rpc Resolve(OwnerResolveRequest) returns (ResolveResponse);
  rpc Applications(OwnerApplicationsRequest) returns (ApplicationsResponse);
+ rpc AppData(OwnerAppDataRequest) returns (AppDataResponse);
+ rpc AppDataRead(OwnerAppDataReadRequest) returns (AppDataReadResponse);
+ rpc AppDataQuery(OwnerAppDataQueryRequest) returns (AppDataQueryResponse);
+ rpc AppDataWrite(OwnerAppDataWriteRequest) returns (AppDataWriteResponse);
+ rpc AppDataWriteStream(OwnerAppDataWriteRequest) returns (stream AppDataWriteEvent);
+ rpc AppDataExport(OwnerAppDataExportRequest) returns (AppDataExportResponse);
  rpc Observe(OwnerObserveRequest) returns (ObserveResponse);
  rpc Act(OwnerActRequest) returns (ActResponse);
  rpc Stop(OwnerStopRequest) returns (StopResponse);
@@ -71,6 +86,12 @@ service DesktopAccountService {
  rpc Open(OwnerOpenRequest) returns (OwnerOpenResponse);
  rpc Resolve(OwnerResolveRequest) returns (ResolveResponse);
  rpc Applications(OwnerApplicationsRequest) returns (ApplicationsResponse);
+ rpc AppData(OwnerAppDataRequest) returns (AppDataResponse);
+ rpc AppDataRead(OwnerAppDataReadRequest) returns (AppDataReadResponse);
+ rpc AppDataQuery(OwnerAppDataQueryRequest) returns (AppDataQueryResponse);
+ rpc AppDataWrite(OwnerAppDataWriteRequest) returns (AppDataWriteResponse);
+ rpc AppDataWriteStream(OwnerAppDataWriteRequest) returns (stream AppDataWriteEvent);
+ rpc AppDataExport(OwnerAppDataExportRequest) returns (AppDataExportResponse);
  rpc Observe(OwnerObserveRequest) returns (ObserveResponse);
  rpc Act(OwnerActRequest) returns (ActResponse);
  rpc Stop(OwnerStopRequest) returns (StopResponse);
@@ -102,6 +123,12 @@ message InsertFocusedTextRequest {
  string text = 3;
 }
 message InsertFocusedTextResponse {}
+message UndoFocusedInsertionRequest {
+ Lease lease = 1;
+ string selection_id = 2;
+ string insertion_id = 3;
+}
+message UndoFocusedInsertionResponse {}
 message OpenRequest { Lease lease = 1; uint64 expected_epoch = 2; bool takeover = 3; }
 message OpenResponse { Lease lease = 1; }
 message PointerAction {
@@ -199,10 +226,205 @@ message ObserveResponse {
 }
 
 // Discovery names are presentation only. IDs expire with this catalog and lease.
-message Application { string application_id = 1; string name = 2; uint32 process_id = 3; }
+// The optional fields report what the backend can establish about the app's
+// current window; absence means unknown, never false or empty. The catalog is
+// ordered focused-first so "what is open now" is the first row.
+message Application {
+ string application_id = 1;
+ string name = 2;
+ uint32 process_id = 3;
+ optional bool focused = 4;
+ optional bool minimized = 5;
+ DesktopBounds bounds = 6;
+ // Persistent-storage locations the backend can establish for this app. The
+ // paths are reported, never read; an absent list is unknown, not empty.
+ repeated string data_dirs = 7;
+}
 message ApplicationsRequest { Lease lease = 1; }
 message OwnerApplicationsRequest { common.v1.SessionRef session = 1; }
 message ApplicationsResponse { string revision = 1; google.protobuf.Timestamp expires_at = 2; repeated Application applications = 3; }
+
+// Read-only bounded listing below an application's declared storage roots. A
+// listing reports metadata only (names, sizes, mtimes and a SQLite header flag),
+// never file contents, and the path is relative to the application's roots.
+message AppDataRequest {
+ Lease lease = 1;
+ string application_id = 2;
+ string application_revision = 3;
+ string path = 4;
+ uint32 limit = 5;
+}
+message OwnerAppDataRequest {
+ common.v1.SessionRef session = 1;
+ string application_id = 2;
+ string application_revision = 3;
+ string path = 4;
+ uint32 limit = 5;
+}
+message AppDataEntry {
+ string name = 1;
+ string path = 2;
+ bool directory = 3;
+ uint64 size_bytes = 4;
+ bool sqlite = 5;
+ google.protobuf.Timestamp modified_at = 6;
+}
+message AppDataResponse { repeated AppDataEntry entries = 1; bool truncated = 2; }
+// Read at most max_bytes (default 64 KiB, maximum 256 KiB) of one regular file
+// below an application's declared storage roots. Path must be a clean relative
+// path; directories, traversal and symlinks outside the root are refused.
+message AppDataReadRequest {
+ Lease lease = 1;
+ string application_id = 2;
+ string application_revision = 3;
+ string path = 4;
+ uint32 max_bytes = 5;
+}
+message OwnerAppDataReadRequest {
+ common.v1.SessionRef session = 1;
+ string application_id = 2;
+ string application_revision = 3;
+ string path = 4;
+ uint32 max_bytes = 5;
+}
+message AppDataReadResponse {
+ bytes data = 1;
+ string path = 2;
+ uint64 size_bytes = 3;
+ bool truncated = 4;
+}
+// Run one bounded, read-only SQL query against a SQLite database below the
+// declared roots. Only a single SELECT or WITH statement is accepted; the
+// database is opened read-only with query_only enabled. max_rows defaults to
+// 50 (maximum 200) and max_bytes to 64 KiB (maximum 256 KiB).
+message AppDataQueryRequest {
+ Lease lease = 1;
+ string application_id = 2;
+ string application_revision = 3;
+ string path = 4;
+ string query = 5;
+ uint32 max_rows = 6;
+ uint32 max_bytes = 7;
+}
+message OwnerAppDataQueryRequest {
+ common.v1.SessionRef session = 1;
+ string application_id = 2;
+ string application_revision = 3;
+ string path = 4;
+ string query = 5;
+ uint32 max_rows = 6;
+ uint32 max_bytes = 7;
+}
+message AppDataQueryRow { repeated google.protobuf.Value values = 1; }
+message AppDataQueryResponse {
+ string path = 1;
+ repeated string columns = 2;
+ repeated AppDataQueryRow rows = 3;
+ bool truncated = 4;
+ // Where the read executed. The desktop helper runs SQLite on the target
+ // device rather than returning rows from a host snapshot copy.
+ string query_authority = 5;
+}
+
+// Apply one confirmed SQLite write or bounded migration below the declared
+// roots. Requires a control lease and confirmed=true. Provide exactly one of
+// statement (one INSERT/UPDATE/DELETE/REPLACE) or statements (a bounded atomic
+// migration of DML/DDL statements). expected_changes applies only to a single
+// statement.
+message AppDataWriteRequest {
+ Lease lease = 1;
+ string application_id = 2;
+ string application_revision = 3;
+ string path = 4;
+ string statement = 5;
+ repeated string statements = 6;
+ optional int64 expected_changes = 7;
+ bool confirmed = 8;
+ // Optional pre-write backup bound. Zero keeps the default 32 MiB; the maximum
+ // explicit bound is 512 MiB. The backup is created on the target by SQLite;
+ // oversized images are refused rather than silently truncated.
+ int64 max_snapshot_bytes = 9;
+}
+message OwnerAppDataWriteRequest {
+ common.v1.SessionRef session = 1;
+ string application_id = 2;
+ string application_revision = 3;
+ string path = 4;
+ string statement = 5;
+ repeated string statements = 6;
+ optional int64 expected_changes = 7;
+ bool confirmed = 8;
+ int64 max_snapshot_bytes = 9;
+}
+message AppDataWriteResponse {
+ string path = 1;
+ string backup_path = 2;
+ int64 rows_affected = 3;
+ uint64 bytes_written = 4;
+ uint64 snapshot_bytes = 5;
+ bool verified = 6;
+ Receipt receipt = 7;
+ uint64 backup_bytes = 8;
+ uint64 snapshot_limit_bytes = 9;
+ string snapshot_sha256 = 10;
+ string backup_sha256 = 11;
+ string written_sha256 = 12;
+ uint32 snapshot_chunks = 13;
+ // Where the transaction executed. The desktop helper applies the change in
+ // a live SQLite transaction ("on-device") and reports its pre-write backup in
+ // the snapshot fields.
+ string write_authority = 14;
+}
+// Progress reported while a governed SQLite write creates its pre-write backup,
+// applies the live transaction and verifies the result. BytesDone/BytesTotal
+// are cumulative within one stage and ChunksDone counts completed digest/copy
+// increments. Progress is diagnostic; the final result or RPC error is the
+// authoritative outcome.
+message AppDataWriteProgress {
+ string stage = 1;
+ uint64 bytes_done = 2;
+ uint64 bytes_total = 3;
+ uint32 chunks_done = 4;
+ string detail = 5;
+}
+// One event on a streaming governed write: zero or more progress events then
+// exactly one result. A failed write ends the stream with a Connect error.
+message AppDataWriteEvent {
+ oneof payload {
+  AppDataWriteProgress progress = 1;
+  AppDataWriteResponse result = 2;
+ }
+}
+
+// Read one resumable bounded chunk of a regular file below the application's
+// declared storage roots. Offsets above the inline read/snapshot bounds are
+// supported; next_offset and size_bytes report progress, eof marks the end and
+// sha256 is the hex digest of the returned chunk data only.
+message AppDataExportRequest {
+ Lease lease = 1;
+ string application_id = 2;
+ string application_revision = 3;
+ string path = 4;
+ uint64 offset = 5;
+ uint32 max_bytes = 6;
+}
+message OwnerAppDataExportRequest {
+ common.v1.SessionRef session = 1;
+ string application_id = 2;
+ string application_revision = 3;
+ string path = 4;
+ uint64 offset = 5;
+ uint32 max_bytes = 6;
+}
+message AppDataExportResponse {
+ string path = 1;
+ uint64 offset = 2;
+ uint64 next_offset = 3;
+ uint64 size_bytes = 4;
+ bytes data = 5;
+ bool eof = 6;
+ string sha256 = 7;
+}
 
 // Match policy for a semantic selector. Exact is the backwards-compatible
 // default; broader policies are explicit so a caller never receives a fuzzy

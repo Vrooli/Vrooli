@@ -76,6 +76,10 @@ type RebaselinePlan struct {
 type RebaselineRequest struct {
 	Candidate string
 	Source    string
+	// CheckBuild receives the identity probed from the private candidate.
+	CheckBuild func(build string) error
+	// Preview requests qualification only. It never authorizes a transition.
+	Preview func(RebaselinePlan)
 	// Confirm is the operator decision for a transition that has not yet
 	// replaced the serving image. Finishing an installed candidate does not
 	// cross the contract change again and is not asked.
@@ -105,19 +109,24 @@ type RebaselineRequest struct {
 
 // RebaselineResult identifies the established baseline.
 type RebaselineResult struct {
-	Build       string
-	Contract    string
-	RetainedDir string
-	Enrolled    bool
-	Finished    bool
+	// ActivationStarted is also set on failure. A refusal before this point
+	// must not overwrite live stores with a forced transition's snapshot.
+	ActivationStarted bool
+	Build             string
+	Contract          string
+	RetainedDir       string
+	Enrolled          bool
+	Finished          bool
 }
 
 // RebaselineAdmission is the immutable identity of the images qualified for
 // one transition. Recovery callbacks receive it explicitly instead of relying
 // on another callback having populated shared state first.
 type RebaselineAdmission struct {
-	CandidateSHA string
-	WatchdogSHA  string
+	// PrivateCandidate is valid only during this transition.
+	PrivateCandidate string
+	CandidateSHA     string
+	WatchdogSHA      string
 }
 
 // RebaselineRecovery binds admitted images to the retained bundle used to
@@ -226,16 +235,32 @@ func defaultRebaselineEffects() rebaselineEffects {
 func (e rebaselineEffects) run(ctx context.Context, home string, request RebaselineRequest) (RebaselineResult, error) {
 	var result RebaselineResult
 	originalCandidate := request.Candidate
-	newAttempt := e.newAttempt
-	if newAttempt == nil {
-		newAttempt = beginRootAttempt
-	}
-	attempt := newAttempt(home, "rebaseline")
-	attempt.candidateFallback = originalCandidate
-	attempt.Attempt.Async()
 	outcome := "failed"
-	defer func() { attempt.finish(ctx, outcome) }()
-	if ctx == nil || request.Confirm == nil || !filepath.IsAbs(request.Candidate) || filepath.Clean(request.Candidate) != request.Candidate || !filepath.IsAbs(request.Source) || filepath.Clean(request.Source) != request.Source {
+	// Attribution runs after releasing the locks and may still need the
+	// private candidate on refusal. Keep it alive until the attempt ends.
+	var work string
+	defer func() {
+		if work != "" {
+			_ = os.RemoveAll(work)
+		}
+	}()
+	attempt := &rootAttempt{}
+	acquire := buildinfo.AcquireRootBundleMutationWorkflow
+	if request.Preview != nil {
+		if request.Forced || request.BundleSHA == "" || request.WatchdogSnapshot != "" {
+			return result, fmt.Errorf("dry run requires a fresh prepared bundle without force or recovery")
+		}
+		acquire = buildinfo.AcquireRootBundleCheckWorkflow
+	} else {
+		newAttempt := e.newAttempt
+		if newAttempt == nil {
+			newAttempt = beginRootAttempt
+		}
+		attempt = newAttempt(home, "rebaseline")
+		attempt.Attempt.Async()
+		defer func() { attempt.finish(ctx, outcome) }()
+	}
+	if ctx == nil || (request.Confirm == nil && request.Preview == nil) || !filepath.IsAbs(request.Candidate) || filepath.Clean(request.Candidate) != request.Candidate || !filepath.IsAbs(request.Source) || filepath.Clean(request.Source) != request.Source {
 		outcome = "invalid_request"
 		return result, fmt.Errorf("root rebaseline requires a context, an operator confirmation and canonical candidate/source paths")
 	}
@@ -268,7 +293,7 @@ func (e rebaselineEffects) run(ctx context.Context, home string, request Rebasel
 		return result, err
 	}
 	transitions := statePaths.transitions
-	releaseBundle, err := buildinfo.AcquireRootBundleMutationWorkflow(ctx, home)
+	releaseBundle, err := acquire(ctx, home)
 	if err != nil {
 		return result, fmt.Errorf("lock root bundle workflow: %w", err)
 	}
@@ -298,16 +323,15 @@ func (e rebaselineEffects) run(ctx context.Context, home string, request Rebasel
 	if _, err := config.EnsureOwnedDir(transitions); err != nil {
 		return result, fmt.Errorf("prepare private rebaseline directory: %w", err)
 	}
-	work, err := os.MkdirTemp(transitions, "work-")
+	work, err = os.MkdirTemp(transitions, "work-")
 	if err != nil {
 		return result, err
 	}
-	defer os.RemoveAll(work)
 	if err := config.ChownToInvokingUser(work); err != nil {
 		return result, fmt.Errorf("own private rebaseline directory: %w", err)
 	}
 	stagedCandidate := filepath.Join(work, "vrooli")
-	copiedSHA, err := retainRebaselineFile(request.Candidate, stagedCandidate)
+	copiedSHA, err := stageRebaselineFile(request.Candidate, stagedCandidate)
 	if err != nil {
 		return result, fmt.Errorf("snapshot candidate root CLI: %w", err)
 	}
@@ -322,7 +346,7 @@ func (e rebaselineEffects) run(ctx context.Context, home string, request Rebasel
 	// Every refusal from here on reports the live enrollment state, so no
 	// message promises automatic rollback while enrollment is paused.
 	refuse := func(err error) (RebaselineResult, error) {
-		return result, fmt.Errorf("%w\n%s", err, e.enrollmentState(home))
+		return result, fmt.Errorf("%w\n%s", err, e.enrollmentState(home, statePaths.progress))
 	}
 	if err := e.validateRole(request.Candidate); err != nil {
 		return refuse(fmt.Errorf("candidate is not a governed root CLI image: %w", err))
@@ -337,13 +361,18 @@ func (e rebaselineEffects) run(ctx context.Context, home string, request Rebasel
 	if err := e.verifyPrivateCandidate(ctx, request.Candidate, candidateSHA); err != nil {
 		return refuse(err)
 	}
-	fail := func(step string, cause error, recoveryBundle, retained string, recoveryProgressWritten bool) error {
+	if request.CheckBuild != nil {
+		if err := request.CheckBuild(candidate.GetBuildIdentity()); err != nil {
+			return refuse(fmt.Errorf("check prepared build: %w", err))
+		}
+	}
+	fail := func(step string, cause error, retained string, recoveryProgressWritten bool) error {
 		where := ""
 		if retained != "" {
 			where = fmt.Sprintf("The prior baseline is retained in %s (receipt.json lists its checksums). ", retained)
 		}
-		run := preparedRebaselineResumeCommand(request, originalCandidate, recoveryBundle, recoveryProgressWritten)
-		return fmt.Errorf("root rebaseline stopped at %q: %w\n%s%s Fix the cause and rerun `%s`; it re-qualifies from the installed images", step, cause, where, e.enrollmentState(home), run)
+		run := preparedRebaselineResumeCommand(request.BundleSHA, originalCandidate, recoveryProgressWritten)
+		return fmt.Errorf("root rebaseline stopped at %q: %w\n%s%s Fix the cause and rerun `%s`. It re-qualifies from the installed images", step, cause, where, e.enrollmentState(home, statePaths.progress), run)
 	}
 	result, err = runPreparedRebaseline(preparedRebaselineRunInput{
 		ctx: ctx, effects: e, home: home,
@@ -371,24 +400,31 @@ func (e rebaselineEffects) run(ctx context.Context, home string, request Rebasel
 		return result, err
 	}
 	if result.RetainedDir != "" {
-		// The verified installed candidate is available after private staging
-		// cleanup; manifest identity checks still reject a later replacement.
+		// Successful transitions attribute the verified installed image.
 		attempt.candidate = layout.Executable
 	}
 	outcome = "completed"
 	return result, nil
 }
 
-func preparedRebaselineResumeCommand(request RebaselineRequest, originalCandidate, recoveryBundle string, recoveryProgressWritten bool) string {
-	if request.AfterActivation == nil {
-		return "make rebaseline"
+func preparedRebaselineResumeCommand(bundleSHA, originalCandidate string, progressWritten bool) string {
+	if bundleSHA == "" {
+		// A standalone image has no bundle locator. Give its original path
+		// to the installed coordinator for qualification as data.
+		candidate := "'" + strings.ReplaceAll(originalCandidate, "'", "'\\''") + "'"
+		return "VROOLI_LOCAL_REFRESH=0 vrooli runtime update rebaseline " + candidate
 	}
-	candidatePath := originalCandidate
-	if recoveryBundle != "" && recoveryProgressWritten {
-		candidatePath = filepath.Join(recoveryBundle, "vrooli")
+	// Make verifies retained images before dispatch. Before progress is
+	// durable, only a reviewed selection is guaranteed to exist by digest.
+	if progressWritten || os.Getenv("VROOLI_REVIEWED_BUNDLE") == bundleSHA {
+		if len(bundleSHA) == 64 && strings.Trim(bundleSHA, "0123456789abcdef") == "" {
+			return "make rebaseline VROOLI_REVIEWED_BUNDLE=" + bundleSHA
+		}
 	}
-	candidate := "'" + strings.ReplaceAll(candidatePath, "'", "'\\''") + "'"
-	return fmt.Sprintf("%s runtime update rebaseline %s", candidate, candidate)
+	if receipt, err := buildinfo.NewExecutableFingerprintReceipt("vrooli", os.Getenv("VROOLI_EXPECTED_SOURCE")); err == nil {
+		return "make rebaseline VROOLI_EXPECTED_SOURCE=" + receipt.Fingerprint()
+	}
+	return "make rebaseline"
 }
 
 func (e rebaselineEffects) verifyPrivateCandidate(ctx context.Context, path, expected string) error {
@@ -402,17 +438,24 @@ func (e rebaselineEffects) verifyPrivateCandidate(ctx context.Context, path, exp
 	return nil
 }
 
-// enrollmentState is the live enrollment sentence every stop or refusal ends
-// with.
-func (e rebaselineEffects) enrollmentState(home string) string {
+// Rollback can discard a failed transition while keeping automatic updates
+// paused. Only the progress record tells us whether a transition remains.
+func (e rebaselineEffects) enrollmentState(home, progressPath string) string {
 	enrollment, exists, err := e.enrollment(home)
 	switch {
 	case err != nil:
 		return "Automatic root update enrollment could not be read: " + err.Error() + "."
 	case exists && enrollment.Enabled:
 		return "Automatic root updates are enabled."
-	case e.pauseInEffect(home):
-		return "Automatic root updates are paused by an unfinished rebaseline; resume the prepared rebaseline before installing another bundle."
+	case exists && enrollment.RebaselinePaused:
+		progress, err := readPreparedRebaselineProgress(progressPath)
+		if err != nil {
+			return "Automatic root updates are paused. Rebaseline progress could not be read. " + err.Error()
+		}
+		if preparedProgressIncomplete(progress) {
+			return "Automatic root updates are paused by an unfinished rebaseline."
+		}
+		return "Automatic root updates are paused. No rebaseline is pending."
 	default:
 		return "Automatic root updates are not enrolled."
 	}

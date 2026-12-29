@@ -167,6 +167,36 @@ func (e *Edge) SignIn(ctx context.Context, in, out http.Header, credentials Cred
 	return e.establish(in, out, message.GetTokens())
 }
 
+// registrar is the part of the provider that makes accounts.
+type registrar interface {
+	Register(context.Context, *connect.Request[accountsv1.RegisterRequest]) (*connect.Response[accountsv1.RegisterResponse], error)
+}
+
+// Register makes an account. It starts no session: sign in for that.
+func (e *Edge) Register(ctx context.Context, in http.Header, credentials Credentials) error {
+	accounts, err := e.accounts(ctx)
+	if err != nil {
+		return err
+	}
+	maker, ok := accounts.(registrar)
+	if !ok {
+		return ErrUnavailable
+	}
+	request := connect.NewRequest(&accountsv1.RegisterRequest{Email: strings.TrimSpace(credentials.Email), Password: credentials.Password, Resource: e.Resource})
+	forwardMetadata(request.Header(), in)
+	forwardOwnerProof(request.Header(), in)
+	if _, err := maker.Register(ctx, request); err != nil {
+		if connect.CodeOf(err) == connect.CodeInvalidArgument {
+			var refused *connect.Error
+			if errors.As(err, &refused) {
+				return errors.New(refused.Message())
+			}
+		}
+		return providerError(err)
+	}
+	return nil
+}
+
 // Renew exchanges the refresh cookie for a new session and writes the rotated
 // cookies to out. A refused refresh clears the cookies so the browser stops
 // presenting them; an unreachable provider leaves them for the next attempt.
@@ -338,6 +368,21 @@ func providerError(err error) error {
 
 // forwardMetadata passes the browser's user agent and transport security to
 // the provider, which records them on the session.
+// The proofs of the owner that the provider verifies for itself: the desktop
+// app's session and a Cloudflare Access assertion.
+var ownerProofHeaders = []string{"X-Vrooli-Local-Session", "Cf-Access-Jwt-Assertion"}
+
+// forwardOwnerProof hands on what the browser presented, unread. It counts for
+// nothing here or because it was forwarded: the provider checks the desktop
+// session and the signature on the assertion, so a made-up value gains nothing.
+func forwardOwnerProof(to, from http.Header) {
+	for _, name := range ownerProofHeaders {
+		if value := from.Get(name); value != "" {
+			to.Set(name, value)
+		}
+	}
+}
+
 func forwardMetadata(to, from http.Header) {
 	if agent := from.Get("User-Agent"); agent != "" {
 		to.Set("User-Agent", agent)

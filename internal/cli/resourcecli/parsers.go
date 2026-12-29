@@ -76,11 +76,11 @@ func ParseStatusRequest(args []string) (StatusRequest, error) {
 		return StatusRequest{}, err
 	}
 	// Asking about one resource is a question about that resource, so it runs
-	// its health checks and reads its accelerator placement. Asking about the
-	// whole fleet is a sweep, so it stays fast: placement reads the host once
-	// per resource, which is fine for one and wasteful for twenty-nine.
-	// Either default is overridable.
+	// its health checks and reads its accelerator placement. Asking about all
+	// of them reads what the supervisor last saw, which costs milliseconds.
+	// --live asks every one now; so does any flag that says how to ask.
 	req := StatusRequest{Fast: true, HealthOnly: parsed.HasFlag("--health-only")}
+	req.Live = parsed.HasFlag("--live") || req.HealthOnly || parsed.HasFlag("--fast") || parsed.HasFlag("--no-fast")
 	if len(parsed.Positionals) == 1 {
 		req.Name = parsed.Positionals[0]
 		req.Fast = false

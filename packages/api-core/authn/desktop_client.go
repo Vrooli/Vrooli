@@ -50,6 +50,23 @@ func localClient(client *http.Client, address, header, proof string) (*LocalClie
 
 func (c *LocalClient) BaseURL() string { return c.origin.String() }
 
+// PostBound invokes a bodyless read without accepting a URL from the caller.
+// The loopback origin and exact procedure were fixed during authentication.
+// Like Do, this returns redirects to the caller without following them.
+func (c *LocalClient) PostBound(ctx context.Context) (*http.Response, error) {
+	if c.procedure == "" || !strings.HasPrefix(c.procedure, "/") {
+		return nil, errors.New("no local procedure bound")
+	}
+	endpoint := c.origin
+	endpoint.Path = c.procedure
+	endpoint.RawPath = ""
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	return c.Do(req)
+}
+
 func (c *LocalClient) Do(r *http.Request) (*http.Response, error) {
 	if r.URL.Scheme != c.origin.Scheme || r.URL.Host != c.origin.Host || r.URL.User != nil || (r.Host != "" && r.Host != c.origin.Host) {
 		return nil, errors.New("local session destination changed")
@@ -80,9 +97,18 @@ func (cfg Config) LocalReadClient(r *http.Request, target, procedure string, res
 // proof independently and applies its own domain authorization. Desktop
 // sessions are forwarded as presented; no server credential is substituted.
 func (cfg Config) LocalClientFor(r *http.Request, target, procedure, capability string, resolve func(context.Context, string) (string, error)) (*LocalClient, error) {
+	return cfg.localClientFor(r, target, procedure, capability, false, resolve)
+}
+
+// localClientFor is LocalClientFor. With ownerOnly a granted capability does
+// not count.
+func (cfg Config) localClientFor(r *http.Request, target, procedure, capability string, ownerOnly bool, resolve func(context.Context, string) (string, error)) (*LocalClient, error) {
+	may := func(p identity.Principal) bool {
+		return ProvenOwner(p, capability) || !ownerOnly && scopecatalog.Resolve(p.Scopes, capability)
+	}
 	if r == nil || resolve == nil || target == "" || capability == "" || !strings.HasPrefix(procedure, "/") || len(cfg.Providers) == 0 ||
 		len(r.Header.Values("Authorization")) > 1 || len(r.Header.Values("X-Agent-Identity-Token")) != 0 ||
-		len(r.Header.Values("Cf-Access-Jwt-Assertion")) != 0 || provenance.FromContext(r.Context()).IsAgent() {
+		provenance.FromContext(r.Context()).IsAgent() {
 		return nil, ErrHumanRequired
 	}
 	var header, proof string
@@ -91,7 +117,7 @@ func (cfg Config) LocalClientFor(r *http.Request, target, procedure, capability 
 		if err != nil || !verified.Verified || !verified.IsHuman() {
 			return nil, ErrHumanRequired
 		}
-		if verified.Source != identity.SourcePersonalLocal && !scopecatalog.Resolve(verified.Scopes, capability) {
+		if !may(verified) {
 			return nil, ErrCapability
 		}
 		header, proof = forwardProof(r, verified.Source, cfg.Providers)
@@ -112,12 +138,19 @@ func (cfg Config) LocalClientFor(r *http.Request, target, procedure, capability 
 			p, err := v.verify(r.Context(), raw, func(aud json.RawMessage) bool {
 				return containsAudience(aud, "scenario-authenticator:default") || containsAudience(aud, "scenario-authenticator:"+target)
 			})
-			if err != nil || !p.IsHuman() || !time.Now().Before(p.ExpiresAt) || !scopecatalog.Resolve(p.Scopes, capability) {
+			// A missing or expired sign-in can be put right by signing in; one
+			// that lacks the capability cannot.
+			if err != nil || !p.IsHuman() || !time.Now().Before(p.ExpiresAt) {
+				return nil, ErrHumanRequired
+			}
+			if !may(p) {
 				return nil, ErrCapability
 			}
 			header, proof = "Authorization", "Bearer "+raw
 		default:
-			if len(r.Header.Values("X-Vrooli-Local-Session")) > 1 {
+			// Behind Cloudflare Access every request carries its assertion. It is
+			// for the app it was issued to and is never passed on.
+			if len(r.Header.Values("X-Vrooli-Local-Session")) > 1 || len(r.Header.Values("Cf-Access-Jwt-Assertion")) != 0 {
 				return nil, ErrHumanRequired
 			}
 			header, proof = "X-Vrooli-Local-Session", cfg.VerifiedDesktopSession(r)

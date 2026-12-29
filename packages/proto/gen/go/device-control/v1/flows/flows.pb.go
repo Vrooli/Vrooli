@@ -462,8 +462,10 @@ type Chapter struct {
 	Attempts        int32                    `protobuf:"varint,7,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	ArtifactInstall *ArtifactInstallProof    `protobuf:"bytes,8,opt,name=artifact_install,json=artifactInstall,proto3" json:"artifact_install,omitempty"`
 	Outcome         *shared.OperationOutcome `protobuf:"bytes,9,opt,name=outcome,proto3" json:"outcome,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Stable typed failure code, for example device-locked or screen-off.
+	FailureCode   string `protobuf:"bytes,10,opt,name=failure_code,json=failureCode,proto3" json:"failure_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Chapter) Reset() {
@@ -557,6 +559,13 @@ func (x *Chapter) GetOutcome() *shared.OperationOutcome {
 		return x.Outcome
 	}
 	return nil
+}
+
+func (x *Chapter) GetFailureCode() string {
+	if x != nil {
+		return x.FailureCode
+	}
+	return ""
 }
 
 type ArtifactInstallProof struct {
@@ -1392,7 +1401,7 @@ const file_device_control_v1_flows_flows_proto_rawDesc = "" +
 	"\rsaved_flow_id\x18\a \x01(\tR\vsavedFlowId\x12,\n" +
 	"\x12saved_flow_version\x18\b \x01(\x05R\x10savedFlowVersion\x12\x1f\n" +
 	"\vcontext_key\x18\t \x01(\tR\n" +
-	"contextKey\"\xfd\x02\n" +
+	"contextKey\"\xa0\x03\n" +
 	"\aChapter\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1402,7 +1411,9 @@ const file_device_control_v1_flows_flows_proto_rawDesc = "" +
 	"\rfailure_class\x18\x06 \x01(\tR\ffailureClass\x12\x1a\n" +
 	"\battempts\x18\a \x01(\x05R\battempts\x12_\n" +
 	"\x10artifact_install\x18\b \x01(\v24.vrooli.device_control.v1.flows.ArtifactInstallProofR\x0fartifactInstall\x12K\n" +
-	"\aoutcome\x18\t \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\"\xed\x05\n" +
+	"\aoutcome\x18\t \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\x12!\n" +
+	"\ffailure_code\x18\n" +
+	" \x01(\tR\vfailureCode\"\xed\x05\n" +
 	"\x14ArtifactInstallProof\x12#\n" +
 	"\rimmutable_ref\x18\x01 \x01(\tR\fimmutableRef\x12+\n" +
 	"\x11artifact_checksum\x18\x02 \x01(\tR\x10artifactChecksum\x12!\n" +

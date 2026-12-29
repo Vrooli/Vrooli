@@ -4,9 +4,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/binaryfetch"
 )
 
 // Feature: a digest-correct artifact that cannot start is rejected before it is
@@ -48,13 +51,13 @@ func TestVerifyRuntimeClosureFindsOriginRelativeELFLibrary(t *testing.T) {
 	artifact := manifest.ManagedService.Artifact
 	artifact.Layout = "dir"
 	artifact.EntryPath = "bin/" + filepath.Base(binary)
-	if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, root); verdict.State != ClosureUnresolved {
+	if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, root, nil); verdict.State != ClosureUnresolved {
 		t.Fatalf("missing library: %+v", verdict)
 	}
 	if err := os.WriteFile(filepath.Join(lib, library), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, root); verdict.State != ClosureOK || !slices.Contains(verdict.Searched, lib) {
+	if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, root, nil); verdict.State != ClosureOK || !slices.Contains(verdict.Searched, lib) {
 		t.Fatalf("bundled library: %+v", verdict)
 	}
 }
@@ -256,5 +259,64 @@ func TestDyldSharedCacheProvidesAppleSystemLibraries(t *testing.T) {
 		if providedByDyldSharedCache(library, "darwin") {
 			t.Errorf("providedByDyldSharedCache(%q, darwin) = true, want false", library)
 		}
+	}
+}
+
+// The PostgreSQL OCI tree preloads specific ICU libraries that a clean Linux
+// host may not ship. They satisfy exactly those names, never adjacent files.
+func TestStagedArtifactClosureHonorsSelectedLoaderEnvironment(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux loader declarations")
+	}
+	t.Setenv("VROOLI_RESOURCE_ARTIFACT_DIR", t.TempDir())
+	t.Setenv("VROOLI_RESOURCE_STORAGE_ROOT", t.TempDir())
+	controller := NewController(t.TempDir(), t.TempDir())
+	manifest := managedServiceTestManifest(strings.Repeat("a", 64))
+	service := manifest.ManagedService
+	service.Artifact.Layout = "dir"
+	service.Artifact.EntryPath = "bin/server"
+	target := binaryfetch.AcquisitionTarget{URL: "https://example.invalid/archive", Layout: "dir", SHA256: service.Artifact.SHA256}
+	service.Acquisition = &binaryfetch.Acquisition{Kind: "url", Targets: []binaryfetch.AcquisitionTarget{target}}
+	root, err := managedServiceArtifactPath(controller, manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin, lib := filepath.Join(root, "bin"), filepath.Join(root, "usr", "lib")
+	for _, dir := range []string{bin, lib} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const one, two = "libvrooli_icu_fixture.so.76", "libvrooli_icu_fixture_two.so.76"
+	if err := os.Rename(writeELFWithNeeded(t, bin, one, two), filepath.Join(bin, "server")); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{one, two} {
+		if err := os.Rename(writeELF(t, lib, "", name), filepath.Join(lib, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Rename(writeELF(t, lib, "", one), filepath.Join(lib, "alias.so")); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		env     map[string]string
+		missing []string
+	}{
+		{"undeclared", nil, []string{one, two}},
+		{"only named library", map[string]string{"LD_PRELOAD": "${RESOURCE_ARTIFACT_DIR}/usr/lib/" + one}, []string{two}},
+		{"alias provides SONAME", map[string]string{"LD_PRELOAD": "$RESOURCE_ARTIFACT_DIR/usr/lib/alias.so"}, []string{two}},
+		{"missing preload", map[string]string{"LD_PRELOAD": "${RESOURCE_ARTIFACT_DIR}/absent/" + one}, []string{one, two}},
+		{"both preloaded", map[string]string{"LD_PRELOAD": "${RESOURCE_ARTIFACT_DIR}/usr/lib/" + one + ":$RESOURCE_ARTIFACT_DIR/usr/lib/" + two}, nil},
+		{"library search path", map[string]string{"LD_LIBRARY_PATH": "${RESOURCE_ARTIFACT_DIR}/usr/lib"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service.Acquisition.Targets[0].RuntimeEnv = tc.env
+			v, ok := controller.StagedArtifactClosure(manifest)
+			if !ok || v.State == ClosureUnknown || !slices.Equal(v.Unresolved, tc.missing) {
+				t.Fatalf("got %+v, want unresolved %v", v, tc.missing)
+			}
+		})
 	}
 }

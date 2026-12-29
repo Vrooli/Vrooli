@@ -114,7 +114,7 @@ func validateApp(app *listv1.ListedApp) error {
 	systems := map[string]struct{}{}
 	for _, item := range app.GetPackages() {
 		system := item.GetOs() + "/" + item.GetArch()
-		if _, twice := systems[system]; twice || !knownSystem(item.GetOs(), item.GetArch()) {
+		if _, twice := systems[system]; twice || !KnownSystem(item.GetOs(), item.GetArch()) {
 			return fmt.Errorf("unknown or repeated system %q", system)
 		}
 		systems[system] = struct{}{}
@@ -178,6 +178,7 @@ func webAddress(value string) bool {
 	return parsed.Scheme == "https" || parsed.Scheme == "http" && (host == "127.0.0.1" || host == "localhost" || host == "::1")
 }
 
-func knownSystem(osName, arch string) bool {
+// KnownSystem reports whether a desktop target is accepted by signed app lists.
+func KnownSystem(osName, arch string) bool {
 	return (osName == "linux" || osName == "darwin" || osName == "windows") && (arch == "amd64" || arch == "arm64")
 }

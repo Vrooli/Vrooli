@@ -12,6 +12,7 @@ import (
 
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/operatorstate"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
@@ -36,7 +37,7 @@ func TestDiscardStagedArtifactPreservesActiveOrUncertainResource(t *testing.T) {
 				}
 				return map[string]string{managedServiceOwnershipTokenEnv: "owned"}, nil
 			}, executableAt("/unrelated"))
-			state := ManagedServiceState{InstanceID: "owned-fixture", PID: os.Getpid(), ArtifactPath: path, ArtifactVersion: "1.0.0", ArtifactSHA256: strings.Repeat("a", 64), OwnershipTokenHash: managedServiceTokenHash("owned")}
+			state := ManagedServiceState{InstanceID: "owned-fixture", PID: os.Getpid(), ArtifactPath: path, ArtifactVersion: "1.0.0", ArtifactSHA256: strings.Repeat("a", 64), OwnershipTokenHash: resourceenv.ManagedServiceTokenHash("owned")}
 			if test.state == "older" {
 				state.ArtifactPath = filepath.Join(filepath.Dir(path), "old-version", "server")
 				state.ArtifactVersion = "0.9.0"
@@ -72,7 +73,7 @@ func TestDiscardStagedArtifactAllowsStoppedOrAbsentResource(t *testing.T) {
 		t.Run(map[bool]string{false: "absent", true: "stopped"}[recorded], func(t *testing.T) {
 			controller, path, supervisor := discardArtifactFixture(t)
 			if recorded {
-				if err := supervisor.writeState(ManagedServiceState{InstanceID: "stopped-fixture", PID: 0, ArtifactPath: path, ArtifactSHA256: strings.Repeat("a", 64), OwnershipTokenHash: managedServiceTokenHash("owned"), ArtifactVersion: "0.9.0"}); err != nil {
+				if err := supervisor.writeState(ManagedServiceState{InstanceID: "stopped-fixture", PID: 0, ArtifactPath: path, ArtifactSHA256: strings.Repeat("a", 64), OwnershipTokenHash: resourceenv.ManagedServiceTokenHash("owned"), ArtifactVersion: "0.9.0"}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -139,7 +140,7 @@ func TestDiscardStagedArtifactRechecksAfterConcurrentLifecycle(t *testing.T) {
 		t.Fatalf("discard escaped an active lifecycle transaction: %v", err)
 	case <-time.After(100 * time.Millisecond):
 	}
-	if err := supervisor.writeState(ManagedServiceState{InstanceID: "owned-fixture", PID: os.Getpid(), ArtifactPath: path, ArtifactVersion: "1.0.0", ArtifactSHA256: strings.Repeat("a", 64), OwnershipTokenHash: managedServiceTokenHash("owned")}); err != nil {
+	if err := supervisor.writeState(ManagedServiceState{InstanceID: "owned-fixture", PID: os.Getpid(), ArtifactPath: path, ArtifactVersion: "1.0.0", ArtifactSHA256: strings.Repeat("a", 64), OwnershipTokenHash: resourceenv.ManagedServiceTokenHash("owned")}); err != nil {
 		t.Fatal(err)
 	}
 	release()

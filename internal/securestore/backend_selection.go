@@ -34,7 +34,7 @@ type MigrationReceipt struct {
 }
 
 var (
-	nativeStoreForSelectionFn    = func() Store { return guardValues(nativeDefault()) }
+	nativeStoreForSelectionFn    = func() Store { return guardValues(nativeStore()) }
 	encryptedStoreForSelectionFn = func() Store { return guardValues(defaultEncryptedStore()) }
 )
 

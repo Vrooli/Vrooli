@@ -15,7 +15,7 @@ import (
 func TestCapabilityFactsExcludeLegacyUnifiedMemoryVRAM(t *testing.T) {
 	for _, source := range []string{hostinventory.SourceDarwinUnifiedMemory, hostinventory.SourceNvidiaSMI, hostinventory.SourceROCmSMI, hostinventory.SourceSystemProfiler} {
 		t.Run(source, func(t *testing.T) {
-			snap := hostinventory.Snapshot{GPUs: []hostinventory.GPU{{Name: "GPU", Source: source, VRAMBytes: 16 << 30}}}
+			snap := hostinventory.Snapshot{GPUs: []hostinventory.GPU{{Name: "GPU", Source: source, VRAMBytes: 16 << 30, VRAMTotalStatus: "measured"}}}
 			got := capabilityFactsFromSnapshot(snap)
 			want := float64(16)
 			if source == hostinventory.SourceDarwinUnifiedMemory {

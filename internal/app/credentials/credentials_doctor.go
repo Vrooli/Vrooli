@@ -29,6 +29,12 @@ type credentialDoctorReport struct {
 	Recovery                 recoveryStatus        `json:"recovery"`
 }
 
+// sheetStatus says when a person's recovery sheet was made and what is newer.
+type sheetStatus struct {
+	ExportedAt time.Time `json:"exported_at"`
+	Uncovered  []string  `json:"uncovered"`
+}
+
 type recoveryStatus struct {
 	ReceiptExists bool       `json:"receipt_exists"`
 	ExportedAt    *time.Time `json:"exported_at"`
@@ -42,13 +48,15 @@ type recoveryStatus struct {
 	// RequiredAbsentDetails carries the descriptor's explanation without
 	// changing the stable address-only list consumed by existing callers.
 	RequiredAbsentDetails []recoveryGapDetail `json:"required_absent_details"`
-	Path                  string              `json:"path,omitempty"`
+	Path                  string              `json:"path"`
 	// RootCopy remains present as null when no receipt exists so consumers can
 	// distinguish an absent copy from an omitted field in older output.
 	RootCopy                 *securestore.CopyStatus `json:"root_copy"`
 	RootCopyIssues           []string                `json:"root_copy_issues,omitempty"`
 	Basis                    string                  `json:"basis"`
 	ManagedInstancesIncluded bool                    `json:"managed_instances_included"`
+	// Sheet is the last recovery sheet a person made, when one was.
+	Sheet *sheetStatus `json:"sheet,omitempty"`
 }
 
 type recoveryGapDetail struct {
@@ -142,6 +150,9 @@ func computeRecoveryStatus(entries []credentialEntry) recoveryStatus {
 		status.Uncovered = valuespkg.UniqueStringsOrdered(configured)
 		return status
 	}
+	if sheet, made, err := credentialauthority.ReadSheetReceipt(stateDir); err == nil && made {
+		status.Sheet = &sheetStatus{ExportedAt: sheet.ExportedAt, Uncovered: uncovered(entries, sheet)}
+	}
 	receipt, found, err := credentialauthority.ReadRecoveryReceipt(stateDir)
 	if err != nil || !found {
 		status.Uncovered = valuespkg.UniqueStringsOrdered(configured)
@@ -152,16 +163,7 @@ func computeRecoveryStatus(entries []credentialEntry) recoveryStatus {
 	status.ExportedAt = &exportedAt
 	status.EntryCount = len(receipt.Entries)
 	status.Path = receipt.Path
-	for _, entry := range entries {
-		if !entry.Configured {
-			continue
-		}
-		identity, parseErr := credentialauthority.ParseIdentity(entry.LogicalID)
-		if parseErr != nil || !receipt.Covers(identity, entry.Field) {
-			status.Uncovered = append(status.Uncovered, entry.LogicalID+":"+entry.Field)
-		}
-	}
-	status.Uncovered = valuespkg.UniqueStringsOrdered(status.Uncovered)
+	status.Uncovered = uncovered(entries, receipt)
 	status.RequiredAbsent = valuespkg.UniqueStringsOrdered(status.RequiredAbsent)
 	status.RequiredAbsentDetails = dedupeRecoveryDetails(status.RequiredAbsentDetails)
 	return status
@@ -427,4 +429,19 @@ func writeCredentialRow(out io.Writer, row []string, widths []int) {
 		}
 	}
 	fmt.Fprintln(out, "  "+strings.TrimRight(strings.Join(parts, "  "), " "))
+}
+
+// uncovered names the configured credentials that an export does not hold.
+func uncovered(entries []credentialEntry, receipt credentialauthority.RecoveryReceipt) []string {
+	missing := []string{}
+	for _, entry := range entries {
+		if !entry.Configured {
+			continue
+		}
+		identity, parseErr := credentialauthority.ParseIdentity(entry.LogicalID)
+		if parseErr != nil || !receipt.Covers(identity, entry.Field) {
+			missing = append(missing, entry.LogicalID+":"+entry.Field)
+		}
+	}
+	return valuespkg.UniqueStringsOrdered(missing)
 }

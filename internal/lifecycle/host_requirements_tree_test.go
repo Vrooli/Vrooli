@@ -122,3 +122,51 @@ func TestRestartPreflightsRootBeforeStopping(t *testing.T) {
 		t.Fatalf("failed preflight stopped the running instance: pid %d -> %d", before, after)
 	}
 }
+
+// Only host requirements that could prevent the consumer from starting belong
+// in its preflight. A dependency started later checks any paths left uncovered.
+func TestHostPreflightFollowsStartupPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		dependency scenario.Dependency
+		bestEffort bool
+		blocked    bool
+	}{
+		{"ignored", scenario.Dependency{Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyIgnore}, false, false},
+		{"disabled", scenario.Dependency{Enabled: false, Required: true}, false, false},
+		{"optional", scenario.Dependency{Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyTryStart}, false, false},
+		{"best effort", scenario.Dependency{Enabled: true, Required: true}, true, false},
+		{"required", scenario.Dependency{Enabled: true, Required: true}, false, true},
+		{"explicit must start", scenario.Dependency{Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart}, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, home := hostTreeFixture(t)
+			item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			item.Manifest.Dependencies.Scenarios["beta"] = tc.dependency
+			var seen [][]string
+			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+				deps.enforceHostRequirements = unsupportedOn(root, "beta", &seen)
+			})
+			opts := StartOptions{Context: t.Context(), BestEffort: tc.bestEffort}
+			err = runner.preflightStartTree(item, &opts)
+			if (err != nil) != tc.blocked {
+				t.Fatalf("preflight error = %v, blocked = %t, paths = %v", err, tc.blocked, seen)
+			}
+			if tc.blocked {
+				if !strings.Contains(err.Error(), "webkitgtk") {
+					t.Fatal(err)
+				}
+				return
+			}
+			if len(opts.hostRequirementsPreflighted) != 1 {
+				t.Fatalf("expected only the root to be marked covered, got %v", opts.hostRequirementsPreflighted)
+			}
+			if _, ok := opts.hostRequirementsPreflighted[item.Path]; !ok {
+				t.Fatalf("missing root path %s", item.Path)
+			}
+		})
+	}
+}

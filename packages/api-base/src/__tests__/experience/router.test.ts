@@ -50,7 +50,7 @@ describe('experience telemetry router', () => {
 
   it('accepts JSON and text/plain batches (sendBeacon sends text/plain)', async () => {
     const { base, dataDir } = setup()
-    const body = JSON.stringify({ v: 1, sessionId: 'abcdefgh12345678', events: [event] })
+    const body = JSON.stringify({ v: 1, sessionId: 'abcdefgh12345678', automation: false, events: [event] })
 
     const json = await fetch(`${base}/__vrooli/experience/events`, {
       method: 'POST',
@@ -84,10 +84,10 @@ describe('experience telemetry router', () => {
       body: JSON.stringify(payload),
     })
 
-    expect((await send({ v: 1, sessionId: '../x', events: [event] })).status).toBe(400)
-    expect((await send({ v: 1, sessionId: 'abcdefgh12345678', events: [] })).status).toBe(400)
-    expect((await send({ v: 99, sessionId: 'abcdefgh12345678', events: [event] })).status).toBe(400)
-    expect((await send({ v: 1, sessionId: 'abcdefgh12345678', events: [{ type: 'Action!', ts: 1 }] })).status).toBe(400)
+    expect((await send({ v: 1, sessionId: '../x', automation: false, events: [event] })).status).toBe(400)
+    expect((await send({ v: 1, sessionId: 'abcdefgh12345678', automation: false, events: [] })).status).toBe(400)
+    expect((await send({ v: 99, sessionId: 'abcdefgh12345678', automation: false, events: [event] })).status).toBe(400)
+    expect((await send({ v: 1, sessionId: 'abcdefgh12345678', automation: false, events: [{ type: 'Action!', ts: 1 }] })).status).toBe(400)
   })
 
   it('caps the request body', async () => {
@@ -95,7 +95,7 @@ describe('experience telemetry router', () => {
     const response = await fetch(`${base}/__vrooli/experience/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ v: 1, sessionId: 'abcdefgh12345678', events: [event], padding: 'x'.repeat(2048) }),
+      body: JSON.stringify({ v: 1, sessionId: 'abcdefgh12345678', automation: false, events: [event], padding: 'x'.repeat(2048) }),
     })
     expect(response.status).toBe(413)
   })
@@ -107,7 +107,7 @@ describe('experience telemetry router', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        v: 1, sessionId: 'abcdefgh12345678',
+        v: 1, sessionId: 'abcdefgh12345678', automation: false,
         events: [
           { type: 'signal', ts: 1, seq: 0, name: 'task.start', detail: { ...detail, path: '/private/file' }, text: 'private' },
           { type: 'signal', ts: 2, seq: 1, name: 'task.start', detail: { ...detail, taskId: '/private/file' } },
@@ -122,7 +122,7 @@ describe('experience telemetry router', () => {
   it('normalizes exception telemetry before persistence', () => {
     const parsed = parseBatchRequest({
       v: 1,
-      sessionId: 'abcdefgh12345678',
+      sessionId: 'abcdefgh12345678', automation: false,
       events: [{
         type: 'error', ts: 1, seq: 0, kind: 'error', message: 'TypeError: token=secret-value',
         source: 'https://app.example/main.js?token=secret-value#private', line: 12,
@@ -138,12 +138,23 @@ describe('experience telemetry router', () => {
     expect(JSON.stringify(parsed)).not.toContain('private')
   })
 
+  it.each([['a browser driver', { automation: true }], ['a sender that does not say who acts', {}]])('acknowledges a batch from %s and stores nothing', async (_who, attribution) => {
+    const { base, dataDir } = setup()
+    const response = await fetch(`${base}/__vrooli/experience/events`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ v: 1, sessionId: 'abcdefgh12345678', ...attribution, events: [event] }),
+    })
+    expect(response.status).toBe(204)
+    expect(fs.existsSync(dataDir) ? fs.readdirSync(dataDir) : []).toEqual([])
+  })
+
   it('reports bounded status without event contents', async () => {
     const { base, dataDir } = setup()
     await fetch(`${base}/__vrooli/experience/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ v: 1, sessionId: 'abcdefgh12345678', events: [event] }),
+      body: JSON.stringify({ v: 1, sessionId: 'abcdefgh12345678', automation: false, events: [event] }),
     })
     const response = await fetch(`${base}/__vrooli/experience/status`)
     const status = await response.json()

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "scenario-validation",
-  "input_digest": "sha256:97fd98b76a8a7f8b5bc4ae003166924e93f3cebfd8ac62293ef83bb6960f9625",
+  "input_digest": "sha256:1286800208164a1419647547c4ccddb4b0376b0b3eedfaf633b4d9eed2744d23",
   "input_files": [
     "schemas/common/v1/evidence.proto",
     "schemas/common/v1/maturity.proto",
@@ -12,7 +12,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:219ac60ba6bd351984d966a611027b1358c836ac09f959ac9c37137ba960f50f",
+    "generator_digest": "sha256:d72ae2848bd94ed7228864038b3e173a10b2faa73c4f96c87788d3e309b34080",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",

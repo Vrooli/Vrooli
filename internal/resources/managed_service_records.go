@@ -8,12 +8,13 @@ import (
 	"sort"
 	"time"
 
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	runtimestorage "github.com/vrooli/vrooli/internal/resources/runtime/storage"
 )
 
-const managedServiceStateFile = "managed-service.json"
+const managedServiceStateFile = resourceenv.ManagedServiceStateFile
 
-const managedServiceOwnershipTokenEnv = "VROOLI_MANAGED_SERVICE_INSTANCE_TOKEN"
+const managedServiceOwnershipTokenEnv = resourceenv.ManagedServiceOwnershipTokenEnv
 
 // ManagedServiceState is the durable, credential-free identity record for a
 // locally supervised service. Combined with OwnershipToken verification, it

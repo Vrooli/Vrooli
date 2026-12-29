@@ -251,7 +251,7 @@ class CaptureDeviceRequest(_message.Message):
     def __init__(self, device: _Optional[str] = ..., actor: _Optional[str] = ..., kind: _Optional[str] = ..., seconds: _Optional[int] = ..., package: _Optional[str] = ..., wake: _Optional[bool] = ..., home: _Optional[bool] = ..., require_audio: _Optional[bool] = ...) -> None: ...
 
 class CaptureDeviceResponse(_message.Message):
-    __slots__ = ("disposition", "device_id", "evidence_ids", "message", "failure_class", "next_action", "outcome")
+    __slots__ = ("disposition", "device_id", "evidence_ids", "message", "failure_class", "next_action", "outcome", "failure_code")
     DISPOSITION_FIELD_NUMBER: _ClassVar[int]
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
     EVIDENCE_IDS_FIELD_NUMBER: _ClassVar[int]
@@ -259,6 +259,7 @@ class CaptureDeviceResponse(_message.Message):
     FAILURE_CLASS_FIELD_NUMBER: _ClassVar[int]
     NEXT_ACTION_FIELD_NUMBER: _ClassVar[int]
     OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_CODE_FIELD_NUMBER: _ClassVar[int]
     disposition: str
     device_id: str
     evidence_ids: _containers.RepeatedScalarFieldContainer[str]
@@ -266,7 +267,8 @@ class CaptureDeviceResponse(_message.Message):
     failure_class: str
     next_action: str
     outcome: _operation_outcome_pb2.OperationOutcome
-    def __init__(self, disposition: _Optional[str] = ..., device_id: _Optional[str] = ..., evidence_ids: _Optional[_Iterable[str]] = ..., message: _Optional[str] = ..., failure_class: _Optional[str] = ..., next_action: _Optional[str] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ...) -> None: ...
+    failure_code: str
+    def __init__(self, disposition: _Optional[str] = ..., device_id: _Optional[str] = ..., evidence_ids: _Optional[_Iterable[str]] = ..., message: _Optional[str] = ..., failure_class: _Optional[str] = ..., next_action: _Optional[str] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ..., failure_code: _Optional[str] = ...) -> None: ...
 
 class LaunchAppRequest(_message.Message):
     __slots__ = ("device", "actor", "app", "wake")
@@ -281,7 +283,7 @@ class LaunchAppRequest(_message.Message):
     def __init__(self, device: _Optional[str] = ..., actor: _Optional[str] = ..., app: _Optional[str] = ..., wake: _Optional[bool] = ...) -> None: ...
 
 class LaunchAppResponse(_message.Message):
-    __slots__ = ("status", "device_id", "package", "foreground_package", "detail", "next_action", "outcome")
+    __slots__ = ("status", "device_id", "package", "foreground_package", "detail", "next_action", "outcome", "failure_code")
     STATUS_FIELD_NUMBER: _ClassVar[int]
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
     PACKAGE_FIELD_NUMBER: _ClassVar[int]
@@ -289,6 +291,7 @@ class LaunchAppResponse(_message.Message):
     DETAIL_FIELD_NUMBER: _ClassVar[int]
     NEXT_ACTION_FIELD_NUMBER: _ClassVar[int]
     OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_CODE_FIELD_NUMBER: _ClassVar[int]
     status: str
     device_id: str
     package: str
@@ -296,7 +299,8 @@ class LaunchAppResponse(_message.Message):
     detail: str
     next_action: str
     outcome: _operation_outcome_pb2.OperationOutcome
-    def __init__(self, status: _Optional[str] = ..., device_id: _Optional[str] = ..., package: _Optional[str] = ..., foreground_package: _Optional[str] = ..., detail: _Optional[str] = ..., next_action: _Optional[str] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ...) -> None: ...
+    failure_code: str
+    def __init__(self, status: _Optional[str] = ..., device_id: _Optional[str] = ..., package: _Optional[str] = ..., foreground_package: _Optional[str] = ..., detail: _Optional[str] = ..., next_action: _Optional[str] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ..., failure_code: _Optional[str] = ...) -> None: ...
 
 class InstallAppRequest(_message.Message):
     __slots__ = ("device", "actor", "apk", "open", "screenshot")
@@ -437,3 +441,98 @@ class OnboardingRung(_message.Message):
     status: str
     next_action: str
     def __init__(self, id: _Optional[str] = ..., prerequisite: _Optional[str] = ..., owner: _Optional[str] = ..., status: _Optional[str] = ..., next_action: _Optional[str] = ...) -> None: ...
+
+class PlanDeviceRequest(_message.Message):
+    __slots__ = ("device", "goal", "expect_foreground", "probe")
+    DEVICE_FIELD_NUMBER: _ClassVar[int]
+    GOAL_FIELD_NUMBER: _ClassVar[int]
+    EXPECT_FOREGROUND_FIELD_NUMBER: _ClassVar[int]
+    PROBE_FIELD_NUMBER: _ClassVar[int]
+    device: str
+    goal: str
+    expect_foreground: str
+    probe: bool
+    def __init__(self, device: _Optional[str] = ..., goal: _Optional[str] = ..., expect_foreground: _Optional[str] = ..., probe: _Optional[bool] = ...) -> None: ...
+
+class PlanRoute(_message.Message):
+    __slots__ = ("step_kind", "action", "value", "source")
+    STEP_KIND_FIELD_NUMBER: _ClassVar[int]
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    step_kind: str
+    action: str
+    value: _struct_pb2.Value
+    source: str
+    def __init__(self, step_kind: _Optional[str] = ..., action: _Optional[str] = ..., value: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ..., source: _Optional[str] = ...) -> None: ...
+
+class PlanCost(_message.Message):
+    __slots__ = ("inference_calls",)
+    INFERENCE_CALLS_FIELD_NUMBER: _ClassVar[int]
+    CLASS_FIELD_NUMBER: _ClassVar[int]
+    inference_calls: int
+    def __init__(self, inference_calls: _Optional[int] = ..., **kwargs) -> None: ...
+
+class DevicePlan(_message.Message):
+    __slots__ = ("device_id", "goal", "transport", "deterministic", "route", "needs_observation", "cost", "fallback", "notes")
+    DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
+    GOAL_FIELD_NUMBER: _ClassVar[int]
+    TRANSPORT_FIELD_NUMBER: _ClassVar[int]
+    DETERMINISTIC_FIELD_NUMBER: _ClassVar[int]
+    ROUTE_FIELD_NUMBER: _ClassVar[int]
+    NEEDS_OBSERVATION_FIELD_NUMBER: _ClassVar[int]
+    COST_FIELD_NUMBER: _ClassVar[int]
+    FALLBACK_FIELD_NUMBER: _ClassVar[int]
+    NOTES_FIELD_NUMBER: _ClassVar[int]
+    device_id: str
+    goal: str
+    transport: str
+    deterministic: bool
+    route: PlanRoute
+    needs_observation: _containers.RepeatedScalarFieldContainer[str]
+    cost: PlanCost
+    fallback: PlanCost
+    notes: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, device_id: _Optional[str] = ..., goal: _Optional[str] = ..., transport: _Optional[str] = ..., deterministic: _Optional[bool] = ..., route: _Optional[_Union[PlanRoute, _Mapping]] = ..., needs_observation: _Optional[_Iterable[str]] = ..., cost: _Optional[_Union[PlanCost, _Mapping]] = ..., fallback: _Optional[_Union[PlanCost, _Mapping]] = ..., notes: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class RunDeviceRequest(_message.Message):
+    __slots__ = ("device", "actor", "goal", "expect_foreground", "probe", "dry_run")
+    DEVICE_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    GOAL_FIELD_NUMBER: _ClassVar[int]
+    EXPECT_FOREGROUND_FIELD_NUMBER: _ClassVar[int]
+    PROBE_FIELD_NUMBER: _ClassVar[int]
+    DRY_RUN_FIELD_NUMBER: _ClassVar[int]
+    device: str
+    actor: str
+    goal: str
+    expect_foreground: str
+    probe: bool
+    dry_run: bool
+    def __init__(self, device: _Optional[str] = ..., actor: _Optional[str] = ..., goal: _Optional[str] = ..., expect_foreground: _Optional[str] = ..., probe: _Optional[bool] = ..., dry_run: _Optional[bool] = ...) -> None: ...
+
+class RunDeviceResponse(_message.Message):
+    __slots__ = ("plan", "executed", "reason", "run")
+    PLAN_FIELD_NUMBER: _ClassVar[int]
+    EXECUTED_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    RUN_FIELD_NUMBER: _ClassVar[int]
+    plan: DevicePlan
+    executed: bool
+    reason: str
+    run: _struct_pb2.Struct
+    def __init__(self, plan: _Optional[_Union[DevicePlan, _Mapping]] = ..., executed: _Optional[bool] = ..., reason: _Optional[str] = ..., run: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
+
+class SurfaceDeviceRequest(_message.Message):
+    __slots__ = ("device", "state")
+    DEVICE_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    device: str
+    state: bool
+    def __init__(self, device: _Optional[str] = ..., state: _Optional[bool] = ...) -> None: ...
+
+class SurfaceDeviceResponse(_message.Message):
+    __slots__ = ("surface",)
+    SURFACE_FIELD_NUMBER: _ClassVar[int]
+    surface: _struct_pb2.Struct
+    def __init__(self, surface: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...

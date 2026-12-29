@@ -1,0 +1,437 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.computers;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "vrooli-onboarding/v1/house/house.proto";
+import "vrooli-onboarding/v1/library/library.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers;computersv1";
+
+// ComputersService shows a person's computers. Vrooli Bridge joins them and
+// decides what may be done; Compute Manager rents them. This service is about
+// the whole set, so its requests name no target.
+service ComputersService {
+  rpc ListComputers(ListComputersRequest) returns (ListComputersResponse);
+  rpc CreateInvite(CreateInviteRequest) returns (CreateInviteResponse);
+  // ListKnocks answers with computers that ask to join.
+  rpc ListKnocks(ListKnocksRequest) returns (ListKnocksResponse);
+  rpc AnswerKnock(AnswerKnockRequest) returns (AnswerKnockResponse);
+  // ListWaiting answers with changes that wait for a sleeping computer.
+  rpc ListWaiting(ListWaitingRequest) returns (ListWaitingResponse);
+  rpc QueueChange(QueueChangeRequest) returns (QueueChangeResponse);
+  rpc CancelWaiting(CancelWaitingRequest) returns (CancelWaitingResponse);
+  rpc PlanMove(PlanMoveRequest) returns (PlanMoveResponse);
+  rpc StartMove(StartMoveRequest) returns (StartMoveResponse);
+  rpc GetMove(GetMoveRequest) returns (GetMoveResponse);
+  rpc GiveBack(GiveBackRequest) returns (GiveBackResponse);
+  // The next three are for a computer that wants to join another one.
+  rpc ListNearby(ListNearbyRequest) returns (ListNearbyResponse);
+  rpc AskToJoin(AskToJoinRequest) returns (AskToJoinResponse);
+  rpc GetAsk(GetAskRequest) returns (GetAskResponse);
+  // AskForMore asks a person at the other computer for a higher level.
+  rpc AskForMore(AskForMoreRequest) returns (AskForMoreResponse);
+  // SetLevel limits what may be done there from here, or lifts such a limit, at
+  // once. A limit that was set at that computer itself is refused.
+  rpc SetLevel(SetLevelRequest) returns (SetLevelResponse);
+  // RestartComputer and ForgetComputer need the computer's name as the yes.
+  rpc RestartComputer(RestartComputerRequest) returns (RestartComputerResponse);
+  rpc ForgetComputer(ForgetComputerRequest) returns (ForgetComputerResponse);
+  // Bringing a house moves the apps of one computer to this one, one at a time,
+  // each as a move of its own. Nothing is removed over there, and nothing here
+  // is replaced. PlanBring changes nothing.
+  rpc PlanBring(PlanBringRequest) returns (PlanBringResponse);
+  rpc StartBring(StartBringRequest) returns (StartBringResponse);
+  // GetBring answers about the last one, and with nothing when there was none.
+  rpc GetBring(GetBringRequest) returns (GetBringResponse);
+  // StopBring lets the app under way finish and begins no other. ContinueBring
+  // goes on.
+  rpc StopBring(StopBringRequest) returns (StopBringResponse);
+  rpc ContinueBring(ContinueBringRequest) returns (ContinueBringResponse);
+}
+
+enum BringState {
+  BRING_STATE_UNSPECIFIED = 0;
+  // Comes, and is not there yet.
+  BRING_STATE_WAITING = 1;
+  BRING_STATE_COMING = 2;
+  // Runs here now. The old copy is still over there.
+  BRING_STATE_ARRIVED = 3;
+  // Stays where it is, or went back. why says why.
+  BRING_STATE_STAYS = 4;
+}
+
+message BringApp {
+  string app_id = 1;
+  string name = 2;
+  BringState state = 3;
+  string why = 4;
+  // What it keeps over there. Unset when that could not be read.
+  optional uint64 kept_bytes = 5;
+}
+
+message PlanBringRequest { string from = 1 [(buf.validate.field).string.min_len = 1]; }
+message PlanBringResponse {
+  string plan_id = 1;
+  string plan_digest = 2;
+  string from_name = 3;
+  // Those that come first, then those that stay.
+  repeated BringApp apps = 4;
+  // Keys that the apps need and neither computer has.
+  repeated string missing_keys = 5;
+  repeated string blockers = 6;
+  // Names of keys that come along from the old computer.
+  repeated string keys_along = 7;
+  // Names of keys that are here already. They stay as they are.
+  repeated string keys_here = 8;
+  // Those of keys_along as "logical_id:field", to ask the old computer for with
+  // MovingService.PackKeys.
+  repeated string key_addresses = 9;
+}
+message StartBringRequest {
+  string plan_id = 1 [(buf.validate.field).string.min_len = 1];
+  string plan_digest = 2 [(buf.validate.field).string.min_len = 1];
+  string idempotency_key = 3 [(buf.validate.field).string.min_len = 1];
+  // What PackKeys answered, and the words it was locked with. The keys that are
+  // not here are put in before the first app comes, and neither is kept. Without
+  // them those keys are listed as missing.
+  bytes keys_file = 4 [(buf.validate.field).bytes.max_len = 4194304];
+  string words = 5;
+}
+message StartBringResponse { string bring_id = 1; }
+message GetBringRequest {}
+message GetBringResponse {
+  // Empty: nothing was ever brought here.
+  string bring_id = 1;
+  string from = 2;
+  string from_name = 3;
+  repeated BringApp apps = 4;
+  bool finished = 5;
+  // A person stopped it. ContinueBring goes on.
+  bool stopped = 6;
+  // Not empty: why it waits now.
+  string waiting = 7;
+  repeated string missing_keys = 8;
+  // Names of keys that came along from the old computer. They stay here, also
+  // when the bring is stopped.
+  repeated string keys_along = 9;
+  // Names of keys that are here already. They stay as they are.
+  repeated string keys_here = 10;
+}
+message StopBringRequest { string bring_id = 1 [(buf.validate.field).string.min_len = 1]; }
+message StopBringResponse {}
+message ContinueBringRequest { string bring_id = 1 [(buf.validate.field).string.min_len = 1]; }
+message ContinueBringResponse {}
+
+enum Presence {
+  PRESENCE_UNSPECIFIED = 0;
+  PRESENCE_HERE = 1;
+  PRESENCE_ONLINE = 2;
+  // Not answering. Shown with when it was last heard.
+  PRESENCE_ASLEEP = 3;
+}
+
+// Level describes what the first computer may do on the other. An approval
+// requires an explicit level. The other computer may enforce a lower limit.
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  LEVEL_LOOK_ONLY = 1;
+  LEVEL_RUN_JOBS = 2;
+  LEVEL_ANYTHING = 3;
+}
+
+message Rental {
+  string provider = 1;
+  string rental_id = 2;
+  string cost_per_hour = 3;
+  string cost_so_far = 4;
+  // When it switches off. That alone does not end the bill.
+  google.protobuf.Timestamp switches_off_at = 5;
+  bool still_costs_when_off = 6;
+}
+
+message ComputerCard {
+  string target = 1;
+  string name = 2;
+  string os = 3;
+  Presence presence = 4;
+  google.protobuf.Timestamp last_heard_at = 5;
+  Level level = 6;
+  house.World world = 7;
+  Rental rental = 8;
+  // Alike computers share a group and are shown as one row.
+  string group = 9;
+  int32 waiting_count = 10;
+  // False: joined, but has no Vrooli that can answer these screens.
+  bool has_house = 11;
+  // Absent when it never said.
+  optional int32 app_count = 12;
+  bool can_restart = 13;
+  // The Vrooli over there compared with this one, in words: "Up to date".
+  // Empty: it never said.
+  string vrooli = 14;
+  // A person set the limit at that computer itself, so it is lifted there:
+  // AskForMore. False with a limit: it was set from here, and SetLevel lifts it.
+  bool limited_there = 15;
+}
+
+message ListComputersRequest {}
+message ListComputersResponse {
+  repeated ComputerCard computers = 1;
+  // Not empty: joining and other computers are not available, and why.
+  string unavailable = 2;
+  // Not empty: we cannot see now which computers cost money.
+  string costs_unknown = 3;
+  // Phones and tablets that get this person's alerts. They are no computers:
+  // nothing runs there. Empty also when nobody can say which there are.
+  repeated Phone phones = 4;
+  // The local bridge can find and ask to join nearby computers. The explicit
+  // invitation command is independent of automatic discovery.
+  bool can_discover = 5;
+}
+
+message Phone {
+  // "iPhone", "Android phone"
+  string name = 1;
+  google.protobuf.Timestamp last_used_at = 2;
+}
+
+message CreateInviteRequest {}
+message CreateInviteResponse {
+  string command = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  // The line for Windows, which is another one.
+  string windows_command = 3;
+  // Resolved by Bridge and checked against this installation before display.
+  // These fields let people review the command without parsing shell text.
+  string release_version = 4;
+  string control_plane_url = 5;
+  string profile = 6;
+  string limit = 7;
+  string install_base_url = 8;
+}
+
+message Knock {
+  string id = 1;
+  string name = 2;
+  string os = 3;
+  // Both sides show the same three words. A person compares them.
+  repeated string words = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  // Public identifier shown by the joining computer alongside the words.
+  string key_fingerprint = 6;
+}
+message ListKnocksRequest {}
+message ListKnocksResponse { repeated Knock knocks = 1; }
+
+message AnswerKnockRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  bool yes = 2;
+  // Required for a yes. LOOK_ONLY limits enrollment to host and Bridge reads.
+  Level level = 3;
+}
+message AnswerKnockResponse { string target = 1; }
+
+message Waiting {
+  string id = 1;
+  string target = 2;
+  string sentence = 3;
+  google.protobuf.Timestamp queued_at = 4;
+  google.protobuf.Timestamp dropped_at = 5;
+  // Why it could not be done when the computer woke.
+  string trouble = 6;
+  // It waited too long and will not be done.
+  bool dropped = 7;
+}
+message ListWaitingRequest { string target = 1; }
+message ListWaitingResponse { repeated Waiting waiting = 1; }
+message QueueChangeRequest {
+  string target = 1 [(buf.validate.field).string.min_len = 1];
+  repeated library.Wish wishes = 2 [(buf.validate.field).repeated = {min_items: 1, max_items: 50}];
+  string idempotency_key = 3 [(buf.validate.field).string.min_len = 1];
+}
+message QueueChangeResponse { Waiting waiting = 1; }
+message CancelWaitingRequest { string id = 1 [(buf.validate.field).string.min_len = 1]; }
+message CancelWaitingResponse {}
+
+message PlanMoveRequest {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  string from = 2 [(buf.validate.field).string.min_len = 1];
+  string to = 3 [(buf.validate.field).string.min_len = 1];
+}
+message PlanMoveResponse {
+  string plan_id = 1;
+  string plan_digest = 2;
+  repeated string goes_along = 3;
+  // What the other computer does not have yet, for example a key.
+  repeated string missing_there = 4;
+  repeated string blockers = 5;
+  repeated string warnings = 6;
+  // Names of the keys that go along, encrypted. The yes to the move is the yes to
+  // them.
+  repeated string keys_along = 7;
+}
+message StartMoveRequest {
+  string plan_id = 1 [(buf.validate.field).string.min_len = 1];
+  string plan_digest = 2 [(buf.validate.field).string.min_len = 1];
+  string idempotency_key = 3 [(buf.validate.field).string.min_len = 1];
+}
+message StartMoveResponse { string move_id = 1; }
+message GetMoveRequest { string move_id = 1 [(buf.validate.field).string.min_len = 1]; }
+message GetMoveResponse {
+  repeated library.Step steps = 1;
+  bool finished = 2;
+  // The old copy stays until the new one has answered.
+  bool old_copy_kept = 3;
+  // It did not work there, and it runs here again.
+  bool went_back = 4;
+  string sentence = 5;
+}
+
+message GiveBackRequest {
+  string target = 1 [(buf.validate.field).string.min_len = 1];
+  // The computer's name, typed or pressed by the person.
+  string confirm_name = 2;
+}
+message GiveBackResponse {
+  // True only after the provider confirmed the deletion.
+  bool provider_confirmed = 1;
+  string status = 2;
+  string cost = 3;
+  // When the provider confirmed that it is gone. Empty: the bill may still run.
+  google.protobuf.Timestamp gone_at = 4;
+  string files = 5;
+}
+
+// JoinUse is what a new computer is for. It decides which level is suggested.
+enum JoinUse {
+  JOIN_USE_UNSPECIFIED = 0;
+  // Only opens what the other computer has.
+  JOIN_USE_OPEN_FROM_HERE = 1;
+  JOIN_USE_LEND_POWER = 2;
+  JOIN_USE_SOME_APPS = 3;
+  JOIN_USE_OWN_HOUSE = 4;
+}
+
+message Nearby {
+  string id = 1;
+  string name = 2;
+}
+message ListNearbyRequest {}
+message ListNearbyResponse { repeated Nearby nearby = 1; }
+
+message AskToJoinRequest {
+  string nearby_id = 1 [(buf.validate.field).string.min_len = 1];
+  JoinUse use = 2 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+}
+message AskToJoinResponse {
+  string ask_id = 1;
+  repeated string words = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+enum AskState {
+  ASK_STATE_UNSPECIFIED = 0;
+  ASK_STATE_WAITING = 1;
+  ASK_STATE_YES = 2;
+  ASK_STATE_NO = 3;
+  ASK_STATE_EXPIRED = 4;
+}
+message GetAskRequest { string ask_id = 1 [(buf.validate.field).string.min_len = 1]; }
+message GetAskResponse {
+  AskState state = 1;
+  Level level = 2;
+}
+
+message SetLevelRequest {
+  string target = 1 [(buf.validate.field).string.min_len = 1];
+  Level level = 2 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+}
+message SetLevelResponse {}
+
+message AskForMoreRequest {
+  string target = 1 [(buf.validate.field).string.min_len = 1];
+  Level level = 2 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+}
+message AskForMoreResponse { string ask_id = 1; }
+
+message RestartComputerRequest {
+  string target = 1 [(buf.validate.field).string.min_len = 1];
+  string confirm_name = 2 [(buf.validate.field).string.min_len = 1];
+}
+message RestartComputerResponse {}
+
+// Forgetting ends the connection. It deletes nothing on the other computer.
+message ForgetComputerRequest {
+  string target = 1 [(buf.validate.field).string.min_len = 1];
+  string confirm_name = 2 [(buf.validate.field).string.min_len = 1];
+}
+message ForgetComputerResponse {}
+
+// MovingService is what one computer does for an app that moves. It runs on
+// the computer the request names. The app must not be running.
+service MovingService {
+  // Makes one whole copy of what the app keeps, ready to be carried.
+  rpc HandOver(HandOverRequest) returns (HandOverResponse);
+  // Puts a carried copy in its place. Refused when the app already has things of
+  // its own there.
+  rpc TakeIn(TakeInRequest) returns (TakeInResponse);
+  // Locks some of this computer's keys into a file that only the given words
+  // open, for a computer that brings its apps over. Nothing of it stays here.
+  rpc PackKeys(PackKeysRequest) returns (PackKeysResponse);
+  // How much each of these apps keeps. It changes nothing, and an app that could
+  // not be read is left out.
+  rpc KeptSizes(KeptSizesRequest) returns (KeptSizesResponse);
+}
+
+message PackKeysRequest {
+  string target = 1;
+  // Each as "logical_id:field".
+  repeated string keys = 2 [(buf.validate.field).repeated.min_items = 1];
+  // Six groups of four letters of A-Z and 2-7, joined by "-".
+  string words = 3;
+}
+
+message PackKeysResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  bytes file = 2;
+}
+
+message KeptSizesRequest {
+  string target = 1;
+  repeated string app_ids = 2;
+}
+
+message KeptSizesResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  map<string, uint64> bytes = 2;
+}
+
+message HandOverRequest {
+  string target = 1;
+  string app_id = 2 [(buf.validate.field).string.min_len = 1];
+  string idempotency_key = 3 [(buf.validate.field).string.min_len = 1];
+  // The move is over. The answer has only the digest of what the app keeps now,
+  // and the copy that was made for the move is deleted.
+  bool done = 4;
+}
+
+message HandOverResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  string folder = 2;
+  string digest = 3;
+  uint64 bytes = 4;
+}
+
+message TakeInRequest {
+  string target = 1;
+  string app_id = 2 [(buf.validate.field).string.min_len = 1];
+  string folder = 3 [(buf.validate.field).string.min_len = 1];
+  string digest = 4 [(buf.validate.field).string.min_len = 1];
+  string idempotency_key = 5 [(buf.validate.field).string.min_len = 1];
+}
+
+message TakeInResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+}

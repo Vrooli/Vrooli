@@ -226,14 +226,16 @@ type Swap struct {
 
 type GPU struct {
 	// MetalSupported is true only when native display metadata explicitly reports support.
-	MetalSupported           bool    `json:"metal_supported,omitempty"`
-	Index                    int     `json:"index"`
-	UUID                     string  `json:"uuid,omitempty"`
-	Name                     string  `json:"name"`
-	DriverVersion            string  `json:"driver_version,omitempty"`
-	CUDAComputeCapability    string  `json:"cuda_compute_capability,omitempty"`
-	VRAMBytes                uint64  `json:"vram_bytes"`
-	VRAMUsedBytes            uint64  `json:"vram_used_bytes,omitempty"`
+	MetalSupported        bool   `json:"metal_supported,omitempty"`
+	Index                 int    `json:"index"`
+	UUID                  string `json:"uuid,omitempty"`
+	Name                  string `json:"name"`
+	DriverVersion         string `json:"driver_version,omitempty"`
+	CUDAComputeCapability string `json:"cuda_compute_capability,omitempty"`
+	VRAMBytes             uint64 `json:"vram_bytes"`
+	VRAMUsedBytes         uint64 `json:"vram_used_bytes,omitempty"`
+	// Dedicated memory the driver reports as neither used nor allocatable.
+	VRAMReservedBytes        uint64  `json:"vram_reserved_bytes,omitempty"`
 	UtilizationPercent       float64 `json:"utilization_percent,omitempty"`
 	MemoryUtilizationPercent float64 `json:"memory_utilization_percent,omitempty"`
 	// Signal states separate a valid measured zero from an unavailable or

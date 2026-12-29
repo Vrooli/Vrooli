@@ -154,18 +154,20 @@ class ListModelsResponse(_message.Message):
     def __init__(self, models: _Optional[_Iterable[_Union[ModelRecord, _Mapping]]] = ...) -> None: ...
 
 class ResolveModelRequest(_message.Message):
-    __slots__ = ("capability", "language", "commercial", "platform", "engine_id")
+    __slots__ = ("capability", "language", "commercial", "platform", "engine_id", "require_local_batch")
     CAPABILITY_FIELD_NUMBER: _ClassVar[int]
     LANGUAGE_FIELD_NUMBER: _ClassVar[int]
     COMMERCIAL_FIELD_NUMBER: _ClassVar[int]
     PLATFORM_FIELD_NUMBER: _ClassVar[int]
     ENGINE_ID_FIELD_NUMBER: _ClassVar[int]
+    REQUIRE_LOCAL_BATCH_FIELD_NUMBER: _ClassVar[int]
     capability: str
     language: str
     commercial: bool
     platform: Platform
     engine_id: str
-    def __init__(self, capability: _Optional[str] = ..., language: _Optional[str] = ..., commercial: _Optional[bool] = ..., platform: _Optional[_Union[Platform, _Mapping]] = ..., engine_id: _Optional[str] = ...) -> None: ...
+    require_local_batch: bool
+    def __init__(self, capability: _Optional[str] = ..., language: _Optional[str] = ..., commercial: _Optional[bool] = ..., platform: _Optional[_Union[Platform, _Mapping]] = ..., engine_id: _Optional[str] = ..., require_local_batch: _Optional[bool] = ...) -> None: ...
 
 class ResolveModelResponse(_message.Message):
     __slots__ = ("model", "explanation")

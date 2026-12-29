@@ -50,6 +50,9 @@ enum SessionKind {
   // Checkout processes a supporter contribution/donation.
   // Post-checkout: No credits or subscription; thank-you acknowledgment.
   SESSION_KIND_SUPPORTER_CONTRIBUTION = 3;
+
+  // The settled receipt grants one app to a household.
+  SESSION_KIND_HOUSEHOLD_LICENSE = 4;
 }
 
 // CheckoutSessionStatus mirrors Stripe checkout session states.

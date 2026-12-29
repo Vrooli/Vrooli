@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../.vrooli/schemas/tool.schema.json",
+  "name": "vrooli",
+  "description": "Vrooli control-plane CLI used by autoheal to observe and manage local capabilities.",
+  "commands": [
+    "vrooli"
+  ],
+  "versionArgs": [
+    "version"
+  ],
+  "manual": true,
+  "installHint": "Install the Vrooli control-plane CLI through the repository setup lifecycle.",
+  "bundling": "host-required",
+  "capability": "developer-utility",
+  "capability_role": "primary",
+  "platform_status": {
+    "linux": {
+      "status": "unqualified",
+      "evidence": null
+    },
+    "macos": {
+      "status": "unqualified",
+      "evidence": null
+    },
+    "windows": {
+      "status": "unqualified",
+      "evidence": null
+    }
+  }
+}

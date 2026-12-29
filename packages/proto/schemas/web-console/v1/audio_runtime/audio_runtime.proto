@@ -68,6 +68,10 @@ message TranscribeResponse {
   string provider_id = 5;
   string model_id = 6;
   double latency_ms = 7;
+  // Speaker verification verdict for retained audio recovery.
+  string speaker_policy = 11;
+  // Empty result withheld for possible decoder repetition. Retry with the same policy.
+  bool repetition_suppressed = 12;
 }
 
 // TranscribeStreamRequest / Event mirror audio-tools' STT streaming messages
@@ -117,6 +121,8 @@ message StreamStart {
   string session_id = 8;
   uint64 generation = 9;
   string resume_token = 10;
+  // Dictation can span pauses until the user explicitly stops.
+  bool dictation = 11;
 }
 
 message StreamAudioChunk {
@@ -217,6 +223,8 @@ message StreamVadState {
 }
 
 message StreamDone {
+  // For explicit review only. Never include this phrase in committed text.
+  string review_text = 10;
   string final_text = 1;
   vrooli.web_console.v1.audio_common.ProviderTier provider_tier = 2;
   string provider_id = 3;
@@ -226,6 +234,8 @@ message StreamDone {
   int64 processed_sequence = 7;
   int64 processed_end_sample = 8;
   string terminal_reason = 9;
+  // A complete VAD scan found no speech. Empty text alone cannot establish this.
+  bool no_speech_detected = 11;
 }
 
 // -----------------------------------------------------------------------------

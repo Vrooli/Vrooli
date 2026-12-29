@@ -30,7 +30,8 @@ func run(args []string) int {
 	flags.SetOutput(os.Stderr)
 	goos := flags.String("goos", "", "target operating system")
 	goarch := flags.String("goarch", "", "target architecture")
-	output := flags.String("output", "", "output binary path")
+	output := flags.String("output", "", "output binary or source archive path")
+	sourceArchive := flags.Bool("source-archive", false, "archive the NUL-separated git ls-files selection from stdin for a node release")
 	outDir := flags.String("out-dir", "dist", "output directory used with --all")
 	root := flags.String("root", "", "repository root")
 	version := flags.String("version", "", "release version (normally the git tag)")
@@ -54,6 +55,17 @@ func run(args []string) int {
 	releasePublicKey := flags.String("release-public-key", "", "PEM public key used to verify a production release manifest")
 	if err := flags.Parse(args); err != nil {
 		return invalidInvocationExitCode
+	}
+	if *sourceArchive {
+		if *root == "" || *output == "" {
+			fmt.Fprintln(os.Stderr, "--source-archive requires --root and --output")
+			return invalidInvocationExitCode
+		}
+		if err := writeReleaseSource(*root, *output, os.Stdin); err != nil {
+			fmt.Fprintln(os.Stderr, "package release source:", err)
+			return 1
+		}
+		return 0
 	}
 	if *printNodeTargets {
 		values := make([]string, 0, len(publicbundle.Targets()))
@@ -131,6 +143,12 @@ func run(args []string) int {
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				return 1
+			}
+			if *releaseLayout && publicbundle.RuntimeTarget(target) {
+				if err := nodebundle.WriteRuntimeInfo(*root, *outDir, *version, target); err != nil {
+					fmt.Fprintln(os.Stderr, err)
+					return 1
+				}
 			}
 			fmt.Printf("%s/%s: node bundle %s (fingerprint %s)\n", target.OS, target.Arch, result.Vrooli, result.Fingerprint)
 		}

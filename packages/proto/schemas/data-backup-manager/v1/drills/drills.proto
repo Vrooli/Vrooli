@@ -25,6 +25,9 @@ enum DrillStatus {
   DRILL_STATUS_RUNNING = 2;
   DRILL_STATUS_VERIFIED = 3;
   DRILL_STATUS_FAILED = 4;
+  // Ended without a result: too big to test, or stopped before it was done. It
+  // is neither a proof nor a sign that the backup is broken; error says why.
+  DRILL_STATUS_NOT_TESTED = 5;
 }
 
 message RecoveryDrill {

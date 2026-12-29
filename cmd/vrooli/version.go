@@ -27,6 +27,9 @@ func writeStandaloneVersion(args []string, stdout, stderr io.Writer) (bool, int)
 	if len(args) == 2 && (args[0] == "version" || args[0] == "--version") && args[1] == "--state-format" {
 		return writeStateFormat(stdout, stderr)
 	}
+	if len(args) >= 2 && args[0] == "version" && args[1] == "--check-source" {
+		return true, checkSource(args[2:], stdout, stderr)
+	}
 	query, jsonOut := false, false
 	if len(args) == 1 {
 		query = args[0] == "version" || args[0] == "--version"
@@ -44,6 +47,46 @@ func writeStandaloneVersion(args []string, stdout, stderr io.Writer) (bool, int)
 		return true, 1
 	}
 	return true, 0
+}
+
+// otherSourceExitCode is the answer "no" of version --check-source.
+const otherSourceExitCode = 3
+
+// checkSource says whether this program was built from exactly the files in
+// Vrooli's folder. A rehearsal can additionally pin the CLI source fingerprint.
+// The staged build must then match both the reviewed code and today's checkout.
+func checkSource(pins []string, stdout, stderr io.Writer) int {
+	if len(pins) > 1 {
+		fmt.Fprintln(stderr, "Usage: vrooli version --check-source [SHA256]")
+		return 1
+	}
+	if len(pins) == 1 {
+		expected, err := buildinfo.NewExecutableFingerprintReceipt("vrooli", pins[0])
+		if err != nil {
+			fmt.Fprintln(stderr, "Invalid expected CLI source fingerprint:", err)
+			return 1
+		}
+		if buildinfo.Fingerprint != expected.Fingerprint() {
+			fmt.Fprintf(stderr, "The CLI build differs from the reviewed source. Expected %s, got %s.\n", expected.Fingerprint(), buildinfo.Fingerprint)
+			return otherSourceExitCode
+		}
+	}
+	root, err := resolveSourceRootFn()
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, err)
+		return 1
+	}
+	same, err := buildinfo.BuiltFrom(root)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if !same {
+		_, _ = fmt.Fprintf(stdout, "The checkout at %s differs from CLI source %s.\n", root, buildinfo.Fingerprint)
+		return otherSourceExitCode
+	}
+	_, _ = fmt.Fprintf(stdout, "Verified CLI source %s in %s.\n", buildinfo.Fingerprint, root)
+	return 0
 }
 
 // writeStateFormat prints this executable's versioned compatibility manifest.

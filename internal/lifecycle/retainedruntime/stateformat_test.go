@@ -25,6 +25,7 @@ func TestStateFormatPinsItsShape(t *testing.T) {
 			"retainedRuntimeSchemaDigest",
 			"limitation",
 			"stagedLimitation",
+			"stagePrefix", // Unpublished temporary names, never manifest values.
 		},
 	})
 }

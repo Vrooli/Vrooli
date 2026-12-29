@@ -24,6 +24,14 @@ const resourcesSchemaDigestV2 = "5bbd14a7569a0e0538cc6b76e2f138aa8105b456bf08f9f
 const resourcesSchemaDigestV3 = "3a4b3926367285bdcb189f05defa307fc72931db7aeecab2e9363edeb442fcf9"
 const resourcesSchemaDigestV4 = "ef28b3b3ba18cd4d7a790f5ed3aebd65f7caa57fc7ff84f24a51824f99cbf95a"
 
+// v5 changes only the embedded resource manifest, by the four fields that
+// store's own v5 adds. It is additive from v4 for the reason given there.
+const resourcesSchemaDigestV5 = "852c2ac3c0c9aa5d451d46e2a4601fde734be4f9cbb12c10c34b7217cbada599"
+
+// additiveFromResources follows the manifest's claim, which its v4 reader test
+// earns.
+const additiveFromResources stateformat.Version = 4
+
 // StateFormat describes the resource control plane's durable records.
 //
 // The store is External: it owns authoritative bytes, but they live in project
@@ -74,14 +82,16 @@ func StateFormat() (stateformat.Store, error) {
 		return stateformat.Store{}, err
 	}
 	return stateformat.Store{
-		Name:  "resources",
-		Write: 4,
-		Reads: []stateformat.Version{1, 2, 3, 4},
+		Name:         "resources",
+		Write:        5,
+		Reads:        []stateformat.Version{1, 2, 3, 4, 5},
+		AdditiveFrom: additiveFromResources,
 		Schemas: map[stateformat.Version]string{
 			1: resourcesSchemaDigestV1,
 			2: resourcesSchemaDigestV2,
 			3: resourcesSchemaDigestV3,
-			4: digest,
+			4: resourcesSchemaDigestV4,
+			5: digest,
 		},
 		Vocabulary: stateformat.CanonicalVocabulary(
 			string(ClosureUnknown),

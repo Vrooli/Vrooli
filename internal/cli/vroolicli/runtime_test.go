@@ -3,6 +3,7 @@ package vroolicli
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
+	"github.com/vrooli/vrooli/internal/buildadmission"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/cli/rootcli"
 	"github.com/vrooli/vrooli/internal/cliinstall"
@@ -20,6 +22,8 @@ import (
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/shell/shelltest"
+	"github.com/vrooli/vrooli/packages/capacity"
+	"github.com/vrooli/vrooli/packages/capacity/kernel"
 )
 
 func newRuntimeTestApp(t *testing.T, root string) *App {
@@ -300,6 +304,41 @@ func TestEnsureScenarioCLIResolvesVariantToBareScenario(t *testing.T) {
 	}
 	if gotName != "alpha" {
 		t.Fatalf("scenario CLI ensure used %q; want bare scenario %q (the source tree is variant-independent)", gotName, "alpha")
+	}
+}
+
+func TestAnAppStartsWithoutACommandOnlyWhenTheComputerRefusedTheBuild(t *testing.T) {
+	home := t.TempDir()
+	app := newRuntimeTestApp(t, t.TempDir())
+	app.HomeDirFn = func() (string, error) { return home, nil }
+	app.LookPathFn = func(file string) (string, error) { return filepath.Join(home, file), nil }
+	var answer error
+	asked := 0
+	app.EnsureScenarioCLIFn = func(string, string, string) error { asked++; return answer }
+	start := func() (string, error) {
+		var said bytes.Buffer
+		err := app.ensureScenarioCLI(&AppContext{Root: t.TempDir(), Stdout: io.Discard, Stderr: &said, app: app}, "alpha")
+		return said.String(), err
+	}
+
+	answer = fmt.Errorf("install: %w", &buildadmission.RefusedError{Verdict: capacity.Verdict{Kind: "deny", Refusal: string(kernel.Pressured)}})
+	said, err := start()
+	if err != nil {
+		t.Errorf("the app does not start: %v", err)
+	}
+	for _, want := range []string{"alpha", "a later start", "too little free memory"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("%q does not say %q", said, want)
+		}
+	}
+
+	answer = errors.New("the source does not compile")
+	if _, err := start(); !errors.Is(err, answer) {
+		t.Errorf("a broken command is passed over: %v", err)
+	}
+	answer = nil
+	if said, err := start(); err != nil || said != "" || asked != 3 {
+		t.Errorf("a later start asked %d times in all, said %q, %v", asked, said, err)
 	}
 }
 

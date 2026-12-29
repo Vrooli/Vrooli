@@ -98,8 +98,11 @@ func TestRunSetupUsesNativeRuntimeAndMarksComplete(t *testing.T) {
 		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
 	markCompleteCalled := false
-	svc.deps.markComplete = func(gotHome, gotRoot string) error {
+	svc.deps.markComplete = func(gotHome, gotRoot, environment string) error {
 		markCompleteCalled = true
+		if environment != EnvironmentDevelopment {
+			t.Fatalf("markComplete environment = %q, want development", environment)
+		}
 		if gotHome != home || gotRoot != root {
 			t.Fatalf("markComplete inputs = (%q, %q), want (%q, %q)", gotHome, gotRoot, home, root)
 		}
@@ -122,7 +125,7 @@ func TestRunSetupUsesNativeRuntimeAndMarksComplete(t *testing.T) {
 		t.Fatalf("RunSetupWithOptions: %v", err)
 	}
 	for _, expected := range []string{
-		"[INFO]    Checking bootstrap tools (git, go)...",
+		"[INFO]    Checking bootstrap tools (git, go, node, pnpm)...",
 		"[INFO]    Applying selected host requirements...",
 		"[INFO]    Generating repository packages needed by the control plane...",
 		"[INFO]    Configuring the credential backend...",
@@ -210,9 +213,6 @@ func TestRunSetupWritesConfigurationPendingResultForQueuedInput(t *testing.T) {
 	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
-	svc.deps.discoverCapabilities = func(context.Context, string, string) ([]operatorcapability.Status, error) {
-		return nil, nil
-	}
 	svc.deps.configureCredentialBackend = func(context.Context, io.Writer, io.Writer, string) error {
 		return operatorcapability.Enqueue(operatorcapability.Request{
 			ID:       "credential-store-access:passphrase",
@@ -274,9 +274,6 @@ func TestSetupPassphraseUsesSharedCredentialBackendDependency(t *testing.T) {
 		received = passphrase
 		return nil
 	}
-	service.deps.discoverCapabilities = func(context.Context, string, string) ([]operatorcapability.Status, error) {
-		return nil, nil
-	}
 	flow := setupFlow{
 		service:  service,
 		opts:     Options{Context: context.Background(), CredentialPassphraseStdin: true},
@@ -292,7 +289,7 @@ func TestSetupPassphraseUsesSharedCredentialBackendDependency(t *testing.T) {
 	}
 }
 
-func TestSetupPreparesScenarioAuthenticatorBeforeCapabilityDiscovery(t *testing.T) {
+func TestSetupPreparesScenarioAuthenticatorAfterTheCredentials(t *testing.T) {
 	service := stubSetupDeps(t)
 	var order []string
 	manager := &stubCLIInstallManager{}
@@ -302,10 +299,6 @@ func TestSetupPreparesScenarioAuthenticatorBeforeCapabilityDiscovery(t *testing.
 		return nil
 	}
 	service.deps.newCLIInstallManager = func(string, string) (cliInstallManager, error) { return manager, nil }
-	service.deps.discoverCapabilities = func(context.Context, string, string) ([]operatorcapability.Status, error) {
-		order = append(order, "discover")
-		return nil, nil
-	}
 	flow := setupFlow{
 		service:  service,
 		opts:     Options{Context: context.Background()},
@@ -316,7 +309,7 @@ func TestSetupPreparesScenarioAuthenticatorBeforeCapabilityDiscovery(t *testing.
 	if err := flow.configureCredentialsAndReportBroker(&privilegebroker.SetupStatus{Available: true}); err != nil {
 		t.Fatalf("configureCredentialsAndReportBroker: %v", err)
 	}
-	if got, want := strings.Join(order, ","), "credentials,ensure:scenario-authenticator,discover"; got != want {
+	if got, want := strings.Join(order, ","), "credentials,ensure:scenario-authenticator"; got != want {
 		t.Fatalf("setup order = %q, want %q", got, want)
 	}
 	if got := strings.Join(manager.ensuredScenarios, ","); got != "scenario-authenticator" {
@@ -344,8 +337,11 @@ func TestRunSetupTriggersOnboardingAfterSuccessfulSetup(t *testing.T) {
 	}
 
 	markCompleteCalled := false
-	svc.deps.markComplete = func(gotHome, gotRoot string) error {
+	svc.deps.markComplete = func(gotHome, gotRoot, environment string) error {
 		markCompleteCalled = true
+		if environment != EnvironmentProduction {
+			t.Fatalf("markComplete environment = %q, want production", environment)
+		}
 		if gotHome != home || gotRoot != root {
 			t.Fatalf("markComplete inputs = (%q, %q), want (%q, %q)", gotHome, gotRoot, home, root)
 		}
@@ -363,7 +359,7 @@ func TestRunSetupTriggersOnboardingAfterSuccessfulSetup(t *testing.T) {
 	}
 	writeOnboardingScenarioFixture(t, root)
 
-	if err := svc.RunSetupWithOptions(root, home, Options{Resources: "none", Onboarding: onboardinghandoff.ModeBrowser}, io.Discard, io.Discard); err != nil {
+	if err := svc.RunSetupWithOptions(root, home, Options{Resources: "none", Onboarding: onboardinghandoff.ModeBrowser, Profile: "production"}, io.Discard, io.Discard); err != nil {
 		t.Fatalf("RunSetupWithOptions: %v", err)
 	}
 	if !markCompleteCalled {

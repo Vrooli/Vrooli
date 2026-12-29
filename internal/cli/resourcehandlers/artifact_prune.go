@@ -31,6 +31,11 @@ func resourceArtifactPruneHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Re
 		}
 		opts := resources.ArtifactRetentionOptions{KeepPrevious: resources.DefaultArtifactKeepPrevious, Apply: parsed.HasFlag("--apply")}
 		opts.ApplyComposeDuplicates = parsed.HasFlag("--apply-compose-duplicates")
+		opts.StaleCompose = parsed.HasFlag("--stale-compose")
+		opts.ApplyStaleCompose = parsed.HasFlag("--apply-stale-compose")
+		if (opts.StaleCompose || opts.ApplyStaleCompose) && (len(parsed.Positionals) != 1 || strings.TrimSpace(parsed.Positionals[0]) == "" || opts.Apply || opts.ApplyComposeDuplicates || opts.StaleCompose && opts.ApplyStaleCompose) {
+			return rootcli.UsageErrorf("resource acquisition prune", "select one compose mode and one resource")
+		}
 		if opts.ApplyComposeDuplicates && (opts.Apply || len(parsed.Positionals) != 1) {
 			return rootcli.UsageErrorf("resource acquisition prune", "--apply-compose-duplicates requires one resource name and cannot be combined with --apply")
 		}
@@ -62,7 +67,7 @@ func resourceArtifactPruneHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Re
 			if err != nil {
 				return err
 			}
-			if len(plan.Versions) > 0 || len(plan.ComposeDuplicates) > 0 || plan.ComposeDuplicatesApplied {
+			if opts.StaleCompose || opts.ApplyStaleCompose || len(plan.Versions) > 0 || len(plan.ComposeDuplicates) > 0 || plan.ComposeDuplicatesApplied {
 				plans = append(plans, plan)
 			}
 		}
@@ -77,6 +82,14 @@ func writeArtifactRetentionPlans(w io.Writer, plans []resources.ArtifactRetentio
 	var rows [][]string
 	var total int64
 	for _, plan := range plans {
+		if plan.StaleCompose {
+			verb := "would remove"
+			if plan.Applied {
+				verb = "removed"
+			}
+			_, err := fmt.Fprintf(w, "%s %s %d obsolete compose cache entries (%s)\n", plan.Resource, verb, len(plan.StalePaths), artifactBytes(plan.ReclaimableBytes))
+			return err
+		}
 		if plan.ComposeDuplicatesApplied {
 			_, err := fmt.Fprintf(w, "%s removed %d verified duplicate compose entries (%s reclaimable allocated file bytes)\n", plan.Resource, len(plan.ComposeDuplicates), artifactBytes(plan.ComposeRemovedBytes))
 			return err

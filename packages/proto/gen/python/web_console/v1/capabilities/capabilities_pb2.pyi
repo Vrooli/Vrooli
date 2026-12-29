@@ -22,7 +22,7 @@ class HarnessUsageWindow(_message.Message):
     def __init__(self, id: _Optional[str] = ..., window_minutes: _Optional[int] = ...) -> None: ...
 
 class HarnessDescriptor(_message.Message):
-    __slots__ = ("agent_id", "resource", "display_name", "icon", "usage_windows", "supports_context_limit", "supports_usage_mode", "supports_model_selection", "supports_provider_selection")
+    __slots__ = ("agent_id", "resource", "display_name", "icon", "usage_windows", "supports_context_limit", "supports_usage_mode", "supports_model_selection", "supports_provider_selection", "sign_in_command")
     AGENT_ID_FIELD_NUMBER: _ClassVar[int]
     RESOURCE_FIELD_NUMBER: _ClassVar[int]
     DISPLAY_NAME_FIELD_NUMBER: _ClassVar[int]
@@ -32,6 +32,7 @@ class HarnessDescriptor(_message.Message):
     SUPPORTS_USAGE_MODE_FIELD_NUMBER: _ClassVar[int]
     SUPPORTS_MODEL_SELECTION_FIELD_NUMBER: _ClassVar[int]
     SUPPORTS_PROVIDER_SELECTION_FIELD_NUMBER: _ClassVar[int]
+    SIGN_IN_COMMAND_FIELD_NUMBER: _ClassVar[int]
     agent_id: str
     resource: str
     display_name: str
@@ -41,7 +42,8 @@ class HarnessDescriptor(_message.Message):
     supports_usage_mode: bool
     supports_model_selection: bool
     supports_provider_selection: bool
-    def __init__(self, agent_id: _Optional[str] = ..., resource: _Optional[str] = ..., display_name: _Optional[str] = ..., icon: _Optional[str] = ..., usage_windows: _Optional[_Iterable[_Union[HarnessUsageWindow, _Mapping]]] = ..., supports_context_limit: _Optional[bool] = ..., supports_usage_mode: _Optional[bool] = ..., supports_model_selection: _Optional[bool] = ..., supports_provider_selection: _Optional[bool] = ...) -> None: ...
+    sign_in_command: str
+    def __init__(self, agent_id: _Optional[str] = ..., resource: _Optional[str] = ..., display_name: _Optional[str] = ..., icon: _Optional[str] = ..., usage_windows: _Optional[_Iterable[_Union[HarnessUsageWindow, _Mapping]]] = ..., supports_context_limit: _Optional[bool] = ..., supports_usage_mode: _Optional[bool] = ..., supports_model_selection: _Optional[bool] = ..., supports_provider_selection: _Optional[bool] = ..., sign_in_command: _Optional[str] = ...) -> None: ...
 
 class ListHarnessesResponse(_message.Message):
     __slots__ = ("target_id", "harnesses")

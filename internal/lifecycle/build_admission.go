@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/buildadmission"
 	internalcapacity "github.com/vrooli/vrooli/internal/capacity"
 	publiccapacity "github.com/vrooli/vrooli/packages/capacity"
 )
@@ -110,7 +111,7 @@ func (r *Runner) withBuildAdmissionSession(ctx context.Context, session *buildAd
 		return 0, fmt.Errorf("component %s build admission failed: %w", component, err)
 	}
 	if lease == nil {
-		return 0, fmt.Errorf("component %s build admission %s (%s); retry when capacity is available", component, verdict.Kind, verdict.Reason)
+		return 0, buildadmission.Refused(r.logger(), itemSlug+" "+component, verdict)
 	}
 
 	scope := session.maintain(ctx, lease)

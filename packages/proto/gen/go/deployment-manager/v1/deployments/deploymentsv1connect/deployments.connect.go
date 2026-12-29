@@ -34,23 +34,15 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// DeploymentsServiceDeployProcedure is the fully-qualified name of the DeploymentsService's Deploy
-	// RPC.
-	DeploymentsServiceDeployProcedure = "/vrooli.deployment_manager.v1.deployments.DeploymentsService/Deploy"
 	// DeploymentsServiceDeployDesktopProcedure is the fully-qualified name of the DeploymentsService's
 	// DeployDesktop RPC.
 	DeploymentsServiceDeployDesktopProcedure = "/vrooli.deployment_manager.v1.deployments.DeploymentsService/DeployDesktop"
-	// DeploymentsServiceStatusProcedure is the fully-qualified name of the DeploymentsService's Status
-	// RPC.
-	DeploymentsServiceStatusProcedure = "/vrooli.deployment_manager.v1.deployments.DeploymentsService/Status"
 )
 
 // DeploymentsServiceClient is a client for the
 // vrooli.deployment_manager.v1.deployments.DeploymentsService service.
 type DeploymentsServiceClient interface {
-	Deploy(context.Context, *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error)
 	DeployDesktop(context.Context, *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error)
-	Status(context.Context, *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error)
 }
 
 // NewDeploymentsServiceClient constructs a client for the
@@ -65,22 +57,10 @@ func NewDeploymentsServiceClient(httpClient connect.HTTPClient, baseURL string, 
 	baseURL = strings.TrimRight(baseURL, "/")
 	deploymentsServiceMethods := deployments.File_deployment_manager_v1_deployments_deployments_proto.Services().ByName("DeploymentsService").Methods()
 	return &deploymentsServiceClient{
-		deploy: connect.NewClient[structpb.Value, structpb.Value](
-			httpClient,
-			baseURL+DeploymentsServiceDeployProcedure,
-			connect.WithSchema(deploymentsServiceMethods.ByName("Deploy")),
-			connect.WithClientOptions(opts...),
-		),
 		deployDesktop: connect.NewClient[structpb.Value, structpb.Value](
 			httpClient,
 			baseURL+DeploymentsServiceDeployDesktopProcedure,
 			connect.WithSchema(deploymentsServiceMethods.ByName("DeployDesktop")),
-			connect.WithClientOptions(opts...),
-		),
-		status: connect.NewClient[structpb.Value, structpb.Value](
-			httpClient,
-			baseURL+DeploymentsServiceStatusProcedure,
-			connect.WithSchema(deploymentsServiceMethods.ByName("Status")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -88,14 +68,7 @@ func NewDeploymentsServiceClient(httpClient connect.HTTPClient, baseURL string, 
 
 // deploymentsServiceClient implements DeploymentsServiceClient.
 type deploymentsServiceClient struct {
-	deploy        *connect.Client[structpb.Value, structpb.Value]
 	deployDesktop *connect.Client[structpb.Value, structpb.Value]
-	status        *connect.Client[structpb.Value, structpb.Value]
-}
-
-// Deploy calls vrooli.deployment_manager.v1.deployments.DeploymentsService.Deploy.
-func (c *deploymentsServiceClient) Deploy(ctx context.Context, req *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error) {
-	return c.deploy.CallUnary(ctx, req)
 }
 
 // DeployDesktop calls vrooli.deployment_manager.v1.deployments.DeploymentsService.DeployDesktop.
@@ -103,17 +76,10 @@ func (c *deploymentsServiceClient) DeployDesktop(ctx context.Context, req *conne
 	return c.deployDesktop.CallUnary(ctx, req)
 }
 
-// Status calls vrooli.deployment_manager.v1.deployments.DeploymentsService.Status.
-func (c *deploymentsServiceClient) Status(ctx context.Context, req *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error) {
-	return c.status.CallUnary(ctx, req)
-}
-
 // DeploymentsServiceHandler is an implementation of the
 // vrooli.deployment_manager.v1.deployments.DeploymentsService service.
 type DeploymentsServiceHandler interface {
-	Deploy(context.Context, *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error)
 	DeployDesktop(context.Context, *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error)
-	Status(context.Context, *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error)
 }
 
 // NewDeploymentsServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -123,32 +89,16 @@ type DeploymentsServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewDeploymentsServiceHandler(svc DeploymentsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	deploymentsServiceMethods := deployments.File_deployment_manager_v1_deployments_deployments_proto.Services().ByName("DeploymentsService").Methods()
-	deploymentsServiceDeployHandler := connect.NewUnaryHandler(
-		DeploymentsServiceDeployProcedure,
-		svc.Deploy,
-		connect.WithSchema(deploymentsServiceMethods.ByName("Deploy")),
-		connect.WithHandlerOptions(opts...),
-	)
 	deploymentsServiceDeployDesktopHandler := connect.NewUnaryHandler(
 		DeploymentsServiceDeployDesktopProcedure,
 		svc.DeployDesktop,
 		connect.WithSchema(deploymentsServiceMethods.ByName("DeployDesktop")),
 		connect.WithHandlerOptions(opts...),
 	)
-	deploymentsServiceStatusHandler := connect.NewUnaryHandler(
-		DeploymentsServiceStatusProcedure,
-		svc.Status,
-		connect.WithSchema(deploymentsServiceMethods.ByName("Status")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/vrooli.deployment_manager.v1.deployments.DeploymentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case DeploymentsServiceDeployProcedure:
-			deploymentsServiceDeployHandler.ServeHTTP(w, r)
 		case DeploymentsServiceDeployDesktopProcedure:
 			deploymentsServiceDeployDesktopHandler.ServeHTTP(w, r)
-		case DeploymentsServiceStatusProcedure:
-			deploymentsServiceStatusHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -158,14 +108,6 @@ func NewDeploymentsServiceHandler(svc DeploymentsServiceHandler, opts ...connect
 // UnimplementedDeploymentsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedDeploymentsServiceHandler struct{}
 
-func (UnimplementedDeploymentsServiceHandler) Deploy(context.Context, *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.deployments.DeploymentsService.Deploy is not implemented"))
-}
-
 func (UnimplementedDeploymentsServiceHandler) DeployDesktop(context.Context, *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.deployments.DeploymentsService.DeployDesktop is not implemented"))
-}
-
-func (UnimplementedDeploymentsServiceHandler) Status(context.Context, *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.deployments.DeploymentsService.Status is not implemented"))
 }

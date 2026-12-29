@@ -234,6 +234,18 @@ func acquireManagedServiceDataArtifacts(ctx context.Context, controller *Control
 		return fmt.Errorf("collect host facts for %s data artifacts: %w", manifest.Name, err)
 	}
 	facts := controller.AcquisitionFactsWithOperatorPreference(ctx, snapshot.AcceleratorFacts())
+	if managedResidentDowngrade(manifest) {
+		// A placement callback must be possible with the current model
+		// files. Refuse missing or changed pins before draining the worker.
+		missing, err := planManagedDataArtifactsWithMode(ctx, controller.Root, manifest, dataRoot, declarations, facts, managedDataReusePreview)
+		if err != nil {
+			return err
+		}
+		if len(missing) != 0 {
+			return fmt.Errorf("cannot change %s placement without acquiring data artifact %s", manifest.Name, missing[0].name)
+		}
+		return nil
+	}
 	artifacts, err := planManagedDataArtifacts(ctx, controller.Root, manifest, dataRoot, declarations, facts)
 	if err != nil {
 		return err

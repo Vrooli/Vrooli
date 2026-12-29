@@ -26,7 +26,7 @@ type MaintenanceOperations interface {
 type StatusRequest struct {
 	ResourcesOnly bool
 	ScenariosOnly bool
-	Fast          bool
+	Live          bool
 }
 
 type StopRequest struct {
@@ -81,7 +81,7 @@ func (s Service) Status(req StatusRequest) (project.StatusReport, error) {
 	return s.Project.Status(project.StatusOptions{
 		ResourcesOnly: req.ResourcesOnly,
 		ScenariosOnly: req.ScenariosOnly,
-		Fast:          req.Fast,
+		Live:          req.Live,
 	})
 }
 

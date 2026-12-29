@@ -18,7 +18,7 @@ import (
 
 // CapturedModuleCacheDir is the in-snapshot location used for selected Go
 // module-cache files. Builders compiling from a snapshot must set GOMODCACHE
-// to this directory.
+// to this directory, and compile with SnapshotCompileEnvironment.
 const CapturedModuleCacheDir = ".module-cache"
 
 // CapturedGoRootDir is the in-snapshot Go root containing the selected driver,
@@ -172,6 +172,13 @@ func captureGoCompilerInputClosureSnapshot(ctx context.Context, root string, opt
 		return nil, err
 	}
 	moduleFiles := make([]inputcapture.Input, 0)
+	// Go's own defaults, such as GOTOOLCHAIN, are in this file. Without it the
+	// captured Go answers differently from the one that was asked before.
+	if _, err := os.Stat(filepath.Join(goRoot, "go.env")); err == nil {
+		moduleFiles = append(moduleFiles, inputcapture.Input{SourceRoot: goRoot, RelativePath: "go.env", DestinationPath: filepath.Join(CapturedGoRootDir, "go.env")})
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("read Go's defaults: %w", err)
+	}
 	var nativeIncludeDirs []string
 	addCompilerInput := func(path, logical, module string) error {
 		if strings.TrimSpace(path) == "" {
@@ -355,6 +362,11 @@ func captureGoCompilerInputClosureSnapshot(ctx context.Context, root string, opt
 			}
 		}
 	}
+	archiveSums, err := moduleArchiveSums(moduleCacheRoot, moduleFiles)
+	if err != nil {
+		return nil, err
+	}
+	moduleFiles = append(moduleFiles, archiveSums...)
 	snapshot, err := inputcapture.Capture(ctx, inputcapture.Options{Root: root, Paths: sortedUnique(paths), Files: moduleFiles, ParentDir: parentDir})
 	if err != nil {
 		return nil, err

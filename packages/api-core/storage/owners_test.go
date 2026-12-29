@@ -3,7 +3,10 @@ package storage
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
+
+	"github.com/vrooli/repo-contract-go/repocontracttest"
 )
 
 func TestLoadOwnerInventoryDiscoversAllOwnerKindsDeterministically(t *testing.T) {
@@ -208,5 +211,61 @@ func TestHiddenScenarioWorkCopiesCannotShadowOwner(t *testing.T) {
 	}
 	if len(paths) != 1 || paths[0] != filepath.Join(root, "scenarios", "alpha", ".vrooli", "service.json") {
 		t.Fatalf("expected only canonical scenario, got %v", paths)
+	}
+}
+
+func TestAppsOutsideTheRepositoryAreOwnersWithEveryKeptFolder(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	repocontracttest.WriteRepoContract(t, root, "scenarios")
+	manifest := func(id string) string {
+		return `{"service":{"name":"` + id + `"},"storage":{"entries":{"db":{"rung":"owned","class":"data","kind":"dir"}}}}`
+	}
+	apps := filepath.Join(home, ".vrooli", "apps")
+	writeOwnerFixture(t, filepath.Join(root, "scenarios", "tide-notes", ".vrooli", "service.json"), manifest("tide-notes"))
+	writeOwnerFixture(t, filepath.Join(root, "scenarios", "bundled", ".vrooli", "service.json"), manifest("bundled"))
+	for _, release := range []string{"1.0.0-old", "2.0.0-new"} {
+		writeOwnerFixture(t, filepath.Join(apps, "tide-notes", release, ".vrooli", "service.json"), manifest("tide-notes"))
+	}
+	writeOwnerFixture(t, filepath.Join(apps, "tide-notes", "current.json"), `{"schema_version":1,"app":"tide-notes","current":"2.0.0-new","previous":"1.0.0-old"}`)
+	writeOwnerFixture(t, filepath.Join(apps, "tide-notes", "data-1766600000000", "data", "app.db"), "kept")
+	writeOwnerFixture(t, filepath.Join(apps, "tide-notes", ".incoming-1", "half"), "")
+	writeOwnerFixture(t, filepath.Join(apps, "mine", ".vrooli", "service.json"), manifest("mine"))
+
+	inventory, err := LoadOwnerInventory(InventoryOptions{RepoRoot: root, Platform: HostPlatform(), PlatformSeams: PlatformSeams{UserHomeDir: func() (string, error) { return home, nil }}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(inventory.Findings) != 0 {
+		t.Fatalf("findings %+v", inventory.Findings)
+	}
+	got := map[string]map[string]string{}
+	for _, owner := range inventory.Owners {
+		if owner.Kind != OwnerScenario {
+			continue
+		}
+		if got[owner.ID] != nil {
+			t.Fatalf("%s is there twice", owner.ID)
+		}
+		got[owner.ID] = map[string]string{}
+		for _, entry := range owner.StorageEntries {
+			if entry.Class == "" && (entry.Regenerable || entry.Budget != nil || entry.AgentRemoval != "deny") {
+				t.Errorf("%s/%s may be cleaned up: %+v", owner.ID, entry.Name, entry)
+			}
+			path, err := ResolveOwnerStoragePath(root, owner, entry, HostPlatform(), PlatformSeams{UserHomeDir: func() (string, error) { return home, nil }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got[owner.ID][entry.Name] = path
+		}
+	}
+	data := func(id string) string { return filepath.Join(home, ".vrooli", "data", "vrooli", id) }
+	want := map[string]map[string]string{
+		"bundled": {"db": data("bundled")},
+		"mine":    {"db": data("mine"), "app": filepath.Join(apps, "mine")},
+		"tide-notes": {"db": data("tide-notes"), "app": filepath.Join(apps, "tide-notes", "2.0.0-new"),
+			"kept.1.0.0-old": filepath.Join(apps, "tide-notes", "1.0.0-old"), "kept.data-1766600000000": filepath.Join(apps, "tide-notes", "data-1766600000000")},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("owners\n%v\nwant\n%v", got, want)
 	}
 }

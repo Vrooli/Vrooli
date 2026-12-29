@@ -1213,8 +1213,10 @@ type CaptureDeviceResponse struct {
 	FailureClass string   `protobuf:"bytes,5,opt,name=failure_class,json=failureClass,proto3" json:"failure_class,omitempty"`
 	// Exact commands that resolve a gap or failure, one per line. A single
 	// scalar keeps evidence_ids the response's only repeated (primary) field.
-	NextAction    string                   `protobuf:"bytes,6,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
-	Outcome       *shared.OperationOutcome `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	NextAction string                   `protobuf:"bytes,6,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
+	Outcome    *shared.OperationOutcome `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// Stable typed failure code from the failed chapter, never parsed from message prose.
+	FailureCode   string `protobuf:"bytes,8,opt,name=failure_code,json=failureCode,proto3" json:"failure_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1298,6 +1300,13 @@ func (x *CaptureDeviceResponse) GetOutcome() *shared.OperationOutcome {
 	return nil
 }
 
+func (x *CaptureDeviceResponse) GetFailureCode() string {
+	if x != nil {
+		return x.FailureCode
+	}
+	return ""
+}
+
 type LaunchAppRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Device string                 `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
@@ -1376,8 +1385,10 @@ type LaunchAppResponse struct {
 	ForegroundPackage string `protobuf:"bytes,4,opt,name=foreground_package,json=foregroundPackage,proto3" json:"foreground_package,omitempty"`
 	Detail            string `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
 	// Exact commands that resolve a failure, one per line.
-	NextAction    string                   `protobuf:"bytes,6,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
-	Outcome       *shared.OperationOutcome `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	NextAction string                   `protobuf:"bytes,6,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
+	Outcome    *shared.OperationOutcome `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// Stable typed failure code from the failed chapter, never parsed from message prose.
+	FailureCode   string `protobuf:"bytes,8,opt,name=failure_code,json=failureCode,proto3" json:"failure_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1459,6 +1470,13 @@ func (x *LaunchAppResponse) GetOutcome() *shared.OperationOutcome {
 		return x.Outcome
 	}
 	return nil
+}
+
+func (x *LaunchAppResponse) GetFailureCode() string {
+	if x != nil {
+		return x.FailureCode
+	}
+	return ""
 }
 
 type InstallAppRequest struct {
@@ -2152,6 +2170,564 @@ func (x *OnboardingRung) GetNextAction() string {
 	return ""
 }
 
+// PlanDeviceRequest names one goal on one device. Device is an exact id or a
+// unique display name; expect_foreground scopes a typed launch route; probe
+// permits one bounded semantic read to attempt the semantic-label route.
+type PlanDeviceRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Device           string                 `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
+	Goal             string                 `protobuf:"bytes,2,opt,name=goal,proto3" json:"goal,omitempty"`
+	ExpectForeground string                 `protobuf:"bytes,3,opt,name=expect_foreground,json=expectForeground,proto3" json:"expect_foreground,omitempty"`
+	Probe            bool                   `protobuf:"varint,4,opt,name=probe,proto3" json:"probe,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *PlanDeviceRequest) Reset() {
+	*x = PlanDeviceRequest{}
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlanDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlanDeviceRequest) ProtoMessage() {}
+
+func (x *PlanDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlanDeviceRequest.ProtoReflect.Descriptor instead.
+func (*PlanDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *PlanDeviceRequest) GetDevice() string {
+	if x != nil {
+		return x.Device
+	}
+	return ""
+}
+
+func (x *PlanDeviceRequest) GetGoal() string {
+	if x != nil {
+		return x.Goal
+	}
+	return ""
+}
+
+func (x *PlanDeviceRequest) GetExpectForeground() string {
+	if x != nil {
+		return x.ExpectForeground
+	}
+	return ""
+}
+
+func (x *PlanDeviceRequest) GetProbe() bool {
+	if x != nil {
+		return x.Probe
+	}
+	return false
+}
+
+type PlanRoute struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StepKind      string                 `protobuf:"bytes,1,opt,name=step_kind,json=stepKind,proto3" json:"step_kind,omitempty"`
+	Action        string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	Value         *structpb.Value        `protobuf:"bytes,3,opt,name=value,proto3" json:"value,omitempty"`
+	Source        string                 `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlanRoute) Reset() {
+	*x = PlanRoute{}
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlanRoute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlanRoute) ProtoMessage() {}
+
+func (x *PlanRoute) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlanRoute.ProtoReflect.Descriptor instead.
+func (*PlanRoute) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *PlanRoute) GetStepKind() string {
+	if x != nil {
+		return x.StepKind
+	}
+	return ""
+}
+
+func (x *PlanRoute) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *PlanRoute) GetValue() *structpb.Value {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+func (x *PlanRoute) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+type PlanCost struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	InferenceCalls int32                  `protobuf:"varint,1,opt,name=inference_calls,json=inferenceCalls,proto3" json:"inference_calls,omitempty"`
+	// free or tokens.
+	Class         string `protobuf:"bytes,2,opt,name=class,proto3" json:"class,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlanCost) Reset() {
+	*x = PlanCost{}
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlanCost) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlanCost) ProtoMessage() {}
+
+func (x *PlanCost) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlanCost.ProtoReflect.Descriptor instead.
+func (*PlanCost) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *PlanCost) GetInferenceCalls() int32 {
+	if x != nil {
+		return x.InferenceCalls
+	}
+	return 0
+}
+
+func (x *PlanCost) GetClass() string {
+	if x != nil {
+		return x.Class
+	}
+	return ""
+}
+
+// DevicePlan is the router's answer for one goal before any inference: whether
+// a deterministic route exists, which route the agent would take first, what
+// must be observed when none applies, and the cost of each path.
+type DevicePlan struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId         string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	Goal             string                 `protobuf:"bytes,2,opt,name=goal,proto3" json:"goal,omitempty"`
+	Transport        string                 `protobuf:"bytes,3,opt,name=transport,proto3" json:"transport,omitempty"`
+	Deterministic    bool                   `protobuf:"varint,4,opt,name=deterministic,proto3" json:"deterministic,omitempty"`
+	Route            *PlanRoute             `protobuf:"bytes,5,opt,name=route,proto3" json:"route,omitempty"`
+	NeedsObservation []string               `protobuf:"bytes,6,rep,name=needs_observation,json=needsObservation,proto3" json:"needs_observation,omitempty"`
+	Cost             *PlanCost              `protobuf:"bytes,7,opt,name=cost,proto3" json:"cost,omitempty"`
+	Fallback         *PlanCost              `protobuf:"bytes,8,opt,name=fallback,proto3" json:"fallback,omitempty"`
+	Notes            []string               `protobuf:"bytes,9,rep,name=notes,proto3" json:"notes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *DevicePlan) Reset() {
+	*x = DevicePlan{}
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DevicePlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DevicePlan) ProtoMessage() {}
+
+func (x *DevicePlan) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DevicePlan.ProtoReflect.Descriptor instead.
+func (*DevicePlan) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *DevicePlan) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *DevicePlan) GetGoal() string {
+	if x != nil {
+		return x.Goal
+	}
+	return ""
+}
+
+func (x *DevicePlan) GetTransport() string {
+	if x != nil {
+		return x.Transport
+	}
+	return ""
+}
+
+func (x *DevicePlan) GetDeterministic() bool {
+	if x != nil {
+		return x.Deterministic
+	}
+	return false
+}
+
+func (x *DevicePlan) GetRoute() *PlanRoute {
+	if x != nil {
+		return x.Route
+	}
+	return nil
+}
+
+func (x *DevicePlan) GetNeedsObservation() []string {
+	if x != nil {
+		return x.NeedsObservation
+	}
+	return nil
+}
+
+func (x *DevicePlan) GetCost() *PlanCost {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
+func (x *DevicePlan) GetFallback() *PlanCost {
+	if x != nil {
+		return x.Fallback
+	}
+	return nil
+}
+
+func (x *DevicePlan) GetNotes() []string {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
+type RunDeviceRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Device           string                 `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
+	Actor            string                 `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
+	Goal             string                 `protobuf:"bytes,3,opt,name=goal,proto3" json:"goal,omitempty"`
+	ExpectForeground string                 `protobuf:"bytes,4,opt,name=expect_foreground,json=expectForeground,proto3" json:"expect_foreground,omitempty"`
+	Probe            bool                   `protobuf:"varint,5,opt,name=probe,proto3" json:"probe,omitempty"`
+	DryRun           bool                   `protobuf:"varint,6,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RunDeviceRequest) Reset() {
+	*x = RunDeviceRequest{}
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunDeviceRequest) ProtoMessage() {}
+
+func (x *RunDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunDeviceRequest.ProtoReflect.Descriptor instead.
+func (*RunDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *RunDeviceRequest) GetDevice() string {
+	if x != nil {
+		return x.Device
+	}
+	return ""
+}
+
+func (x *RunDeviceRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *RunDeviceRequest) GetGoal() string {
+	if x != nil {
+		return x.Goal
+	}
+	return ""
+}
+
+func (x *RunDeviceRequest) GetExpectForeground() string {
+	if x != nil {
+		return x.ExpectForeground
+	}
+	return ""
+}
+
+func (x *RunDeviceRequest) GetProbe() bool {
+	if x != nil {
+		return x.Probe
+	}
+	return false
+}
+
+func (x *RunDeviceRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+type RunDeviceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Plan  *DevicePlan            `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	// Whether a deterministic route was dispatched through the flow owner.
+	Executed bool `protobuf:"varint,2,opt,name=executed,proto3" json:"executed,omitempty"`
+	// Explains why nothing executed (usually a required observation).
+	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The flow-owner run result when a route was dispatched; absent otherwise.
+	Run           *structpb.Struct `protobuf:"bytes,4,opt,name=run,proto3" json:"run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunDeviceResponse) Reset() {
+	*x = RunDeviceResponse{}
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunDeviceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunDeviceResponse) ProtoMessage() {}
+
+func (x *RunDeviceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunDeviceResponse.ProtoReflect.Descriptor instead.
+func (*RunDeviceResponse) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *RunDeviceResponse) GetPlan() *DevicePlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+func (x *RunDeviceResponse) GetExecuted() bool {
+	if x != nil {
+		return x.Executed
+	}
+	return false
+}
+
+func (x *RunDeviceResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RunDeviceResponse) GetRun() *structpb.Struct {
+	if x != nil {
+		return x.Run
+	}
+	return nil
+}
+
+type SurfaceDeviceRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Device string                 `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
+	// Also perform one bounded live state read and record it on the surface.
+	State         bool `protobuf:"varint,2,opt,name=state,proto3" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SurfaceDeviceRequest) Reset() {
+	*x = SurfaceDeviceRequest{}
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SurfaceDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SurfaceDeviceRequest) ProtoMessage() {}
+
+func (x *SurfaceDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SurfaceDeviceRequest.ProtoReflect.Descriptor instead.
+func (*SurfaceDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *SurfaceDeviceRequest) GetDevice() string {
+	if x != nil {
+		return x.Device
+	}
+	return ""
+}
+
+func (x *SurfaceDeviceRequest) GetState() bool {
+	if x != nil {
+		return x.State
+	}
+	return false
+}
+
+type SurfaceDeviceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The full DeviceSurface projection: device, per-transport executable steps,
+	// observations with gaps and next actions, an optional live state, and the
+	// live CDP endpoint when a debug-enabled WebView is attached.
+	Surface       *structpb.Struct `protobuf:"bytes,1,opt,name=surface,proto3" json:"surface,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SurfaceDeviceResponse) Reset() {
+	*x = SurfaceDeviceResponse{}
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SurfaceDeviceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SurfaceDeviceResponse) ProtoMessage() {}
+
+func (x *SurfaceDeviceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SurfaceDeviceResponse.ProtoReflect.Descriptor instead.
+func (*SurfaceDeviceResponse) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *SurfaceDeviceResponse) GetSurface() *structpb.Struct {
+	if x != nil {
+		return x.Surface
+	}
+	return nil
+}
+
 var File_device_control_v1_devices_devices_proto protoreflect.FileDescriptor
 
 const file_device_control_v1_devices_devices_proto_rawDesc = "" +
@@ -2286,7 +2862,7 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\apackage\x18\x05 \x01(\tR\apackage\x12\x12\n" +
 	"\x04wake\x18\x06 \x01(\bR\x04wake\x12\x12\n" +
 	"\x04home\x18\a \x01(\bR\x04home\x12#\n" +
-	"\rrequire_audio\x18\b \x01(\bR\frequireAudio\"\xa6\x02\n" +
+	"\rrequire_audio\x18\b \x01(\bR\frequireAudio\"\xc9\x02\n" +
 	"\x15CaptureDeviceResponse\x12 \n" +
 	"\vdisposition\x18\x01 \x01(\tR\vdisposition\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12!\n" +
@@ -2295,12 +2871,13 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\rfailure_class\x18\x05 \x01(\tR\ffailureClass\x12\x1f\n" +
 	"\vnext_action\x18\x06 \x01(\tR\n" +
 	"nextAction\x12K\n" +
-	"\aoutcome\x18\a \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\"f\n" +
+	"\aoutcome\x18\a \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\x12!\n" +
+	"\ffailure_code\x18\b \x01(\tR\vfailureCode\"f\n" +
 	"\x10LaunchAppRequest\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x10\n" +
 	"\x03app\x18\x03 \x01(\tR\x03app\x12\x12\n" +
-	"\x04wake\x18\x04 \x01(\bR\x04wake\"\x97\x02\n" +
+	"\x04wake\x18\x04 \x01(\bR\x04wake\"\xba\x02\n" +
 	"\x11LaunchAppResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x18\n" +
@@ -2309,7 +2886,8 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\x12\x1f\n" +
 	"\vnext_action\x18\x06 \x01(\tR\n" +
 	"nextAction\x12K\n" +
-	"\aoutcome\x18\a \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\"\x87\x01\n" +
+	"\aoutcome\x18\a \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\x12!\n" +
+	"\ffailure_code\x18\b \x01(\tR\vfailureCode\"\x87\x01\n" +
 	"\x11InstallAppRequest\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x10\n" +
@@ -2390,7 +2968,48 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\x05owner\x18\x03 \x01(\tR\x05owner\x12\x16\n" +
 	"\x06status\x18\x04 \x01(\tR\x06status\x12\x1f\n" +
 	"\vnext_action\x18\x05 \x01(\tR\n" +
-	"nextAction2\xad\t\n" +
+	"nextAction\"\x82\x01\n" +
+	"\x11PlanDeviceRequest\x12\x16\n" +
+	"\x06device\x18\x01 \x01(\tR\x06device\x12\x12\n" +
+	"\x04goal\x18\x02 \x01(\tR\x04goal\x12+\n" +
+	"\x11expect_foreground\x18\x03 \x01(\tR\x10expectForeground\x12\x14\n" +
+	"\x05probe\x18\x04 \x01(\bR\x05probe\"\x86\x01\n" +
+	"\tPlanRoute\x12\x1b\n" +
+	"\tstep_kind\x18\x01 \x01(\tR\bstepKind\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12,\n" +
+	"\x05value\x18\x03 \x01(\v2\x16.google.protobuf.ValueR\x05value\x12\x16\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\"I\n" +
+	"\bPlanCost\x12'\n" +
+	"\x0finference_calls\x18\x01 \x01(\x05R\x0einferenceCalls\x12\x14\n" +
+	"\x05class\x18\x02 \x01(\tR\x05class\"\x8f\x03\n" +
+	"\n" +
+	"DevicePlan\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x12\n" +
+	"\x04goal\x18\x02 \x01(\tR\x04goal\x12\x1c\n" +
+	"\ttransport\x18\x03 \x01(\tR\ttransport\x12$\n" +
+	"\rdeterministic\x18\x04 \x01(\bR\rdeterministic\x12A\n" +
+	"\x05route\x18\x05 \x01(\v2+.vrooli.device_control.v1.devices.PlanRouteR\x05route\x12+\n" +
+	"\x11needs_observation\x18\x06 \x03(\tR\x10needsObservation\x12>\n" +
+	"\x04cost\x18\a \x01(\v2*.vrooli.device_control.v1.devices.PlanCostR\x04cost\x12F\n" +
+	"\bfallback\x18\b \x01(\v2*.vrooli.device_control.v1.devices.PlanCostR\bfallback\x12\x14\n" +
+	"\x05notes\x18\t \x03(\tR\x05notes\"\xb0\x01\n" +
+	"\x10RunDeviceRequest\x12\x16\n" +
+	"\x06device\x18\x01 \x01(\tR\x06device\x12\x14\n" +
+	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x12\n" +
+	"\x04goal\x18\x03 \x01(\tR\x04goal\x12+\n" +
+	"\x11expect_foreground\x18\x04 \x01(\tR\x10expectForeground\x12\x14\n" +
+	"\x05probe\x18\x05 \x01(\bR\x05probe\x12\x17\n" +
+	"\adry_run\x18\x06 \x01(\bR\x06dryRun\"\xb4\x01\n" +
+	"\x11RunDeviceResponse\x12@\n" +
+	"\x04plan\x18\x01 \x01(\v2,.vrooli.device_control.v1.devices.DevicePlanR\x04plan\x12\x1a\n" +
+	"\bexecuted\x18\x02 \x01(\bR\bexecuted\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12)\n" +
+	"\x03run\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x03run\"D\n" +
+	"\x14SurfaceDeviceRequest\x12\x16\n" +
+	"\x06device\x18\x01 \x01(\tR\x06device\x12\x14\n" +
+	"\x05state\x18\x02 \x01(\bR\x05state\"J\n" +
+	"\x15SurfaceDeviceResponse\x121\n" +
+	"\asurface\x18\x01 \x01(\v2\x17.google.protobuf.StructR\asurface2\x97\f\n" +
 	"\rDeviceService\x12z\n" +
 	"\vListDevices\x124.vrooli.device_control.v1.devices.ListDevicesRequest\x1a5.vrooli.device_control.v1.devices.ListDevicesResponse\x12\x80\x01\n" +
 	"\rConnectDevice\x126.vrooli.device_control.v1.devices.ConnectDeviceRequest\x1a7.vrooli.device_control.v1.devices.ConnectDeviceResponse\x12\x86\x01\n" +
@@ -2401,7 +3020,11 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\n" +
 	"InstallApp\x123.vrooli.device_control.v1.devices.InstallAppRequest\x1a4.vrooli.device_control.v1.devices.InstallAppResponse\x12\x80\x01\n" +
 	"\rInspectDevice\x126.vrooli.device_control.v1.devices.InspectDeviceRequest\x1a7.vrooli.device_control.v1.devices.InspectDeviceResponse\x12\x9b\x01\n" +
-	"\x16InspectSystemInventory\x12?.vrooli.device_control.v1.devices.InspectSystemInventoryRequest\x1a@.vrooli.device_control.v1.devices.InspectSystemInventoryResponseBUZSgithub.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices;devices_v1b\x06proto3"
+	"\x16InspectSystemInventory\x12?.vrooli.device_control.v1.devices.InspectSystemInventoryRequest\x1a@.vrooli.device_control.v1.devices.InspectSystemInventoryResponse\x12o\n" +
+	"\n" +
+	"PlanDevice\x123.vrooli.device_control.v1.devices.PlanDeviceRequest\x1a,.vrooli.device_control.v1.devices.DevicePlan\x12t\n" +
+	"\tRunDevice\x122.vrooli.device_control.v1.devices.RunDeviceRequest\x1a3.vrooli.device_control.v1.devices.RunDeviceResponse\x12\x80\x01\n" +
+	"\rSurfaceDevice\x126.vrooli.device_control.v1.devices.SurfaceDeviceRequest\x1a7.vrooli.device_control.v1.devices.SurfaceDeviceResponseBUZSgithub.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices;devices_v1b\x06proto3"
 
 var (
 	file_device_control_v1_devices_devices_proto_rawDescOnce sync.Once
@@ -2415,7 +3038,7 @@ func file_device_control_v1_devices_devices_proto_rawDescGZIP() []byte {
 	return file_device_control_v1_devices_devices_proto_rawDescData
 }
 
-var file_device_control_v1_devices_devices_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_device_control_v1_devices_devices_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_device_control_v1_devices_devices_proto_goTypes = []any{
 	(*InspectSystemInventoryRequest)(nil),  // 0: vrooli.device_control.v1.devices.InspectSystemInventoryRequest
 	(*InspectSystemInventoryResponse)(nil), // 1: vrooli.device_control.v1.devices.InspectSystemInventoryResponse
@@ -2441,57 +3064,79 @@ var file_device_control_v1_devices_devices_proto_goTypes = []any{
 	(*CapabilitySnapshot)(nil),             // 21: vrooli.device_control.v1.devices.CapabilitySnapshot
 	(*TransportProfile)(nil),               // 22: vrooli.device_control.v1.devices.TransportProfile
 	(*OnboardingRung)(nil),                 // 23: vrooli.device_control.v1.devices.OnboardingRung
-	nil,                                    // 24: vrooli.device_control.v1.devices.InspectSystemInventoryResponse.UnavailableEntry
-	nil,                                    // 25: vrooli.device_control.v1.devices.InspectDeviceResponse.UnavailableEntry
-	nil,                                    // 26: vrooli.device_control.v1.devices.VoiceInspection.UnavailableEntry
-	(*timestamppb.Timestamp)(nil),          // 27: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                // 28: google.protobuf.Struct
-	(*shared.OperationOutcome)(nil),        // 29: vrooli.device_control.v1.shared.OperationOutcome
+	(*PlanDeviceRequest)(nil),              // 24: vrooli.device_control.v1.devices.PlanDeviceRequest
+	(*PlanRoute)(nil),                      // 25: vrooli.device_control.v1.devices.PlanRoute
+	(*PlanCost)(nil),                       // 26: vrooli.device_control.v1.devices.PlanCost
+	(*DevicePlan)(nil),                     // 27: vrooli.device_control.v1.devices.DevicePlan
+	(*RunDeviceRequest)(nil),               // 28: vrooli.device_control.v1.devices.RunDeviceRequest
+	(*RunDeviceResponse)(nil),              // 29: vrooli.device_control.v1.devices.RunDeviceResponse
+	(*SurfaceDeviceRequest)(nil),           // 30: vrooli.device_control.v1.devices.SurfaceDeviceRequest
+	(*SurfaceDeviceResponse)(nil),          // 31: vrooli.device_control.v1.devices.SurfaceDeviceResponse
+	nil,                                    // 32: vrooli.device_control.v1.devices.InspectSystemInventoryResponse.UnavailableEntry
+	nil,                                    // 33: vrooli.device_control.v1.devices.InspectDeviceResponse.UnavailableEntry
+	nil,                                    // 34: vrooli.device_control.v1.devices.VoiceInspection.UnavailableEntry
+	(*timestamppb.Timestamp)(nil),          // 35: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                // 36: google.protobuf.Struct
+	(*shared.OperationOutcome)(nil),        // 37: vrooli.device_control.v1.shared.OperationOutcome
+	(*structpb.Value)(nil),                 // 38: google.protobuf.Value
 }
 var file_device_control_v1_devices_devices_proto_depIdxs = []int32{
-	27, // 0: vrooli.device_control.v1.devices.InspectSystemInventoryResponse.observed_at:type_name -> google.protobuf.Timestamp
-	24, // 1: vrooli.device_control.v1.devices.InspectSystemInventoryResponse.unavailable:type_name -> vrooli.device_control.v1.devices.InspectSystemInventoryResponse.UnavailableEntry
-	27, // 2: vrooli.device_control.v1.devices.InspectDeviceResponse.observed_at:type_name -> google.protobuf.Timestamp
-	25, // 3: vrooli.device_control.v1.devices.InspectDeviceResponse.unavailable:type_name -> vrooli.device_control.v1.devices.InspectDeviceResponse.UnavailableEntry
+	35, // 0: vrooli.device_control.v1.devices.InspectSystemInventoryResponse.observed_at:type_name -> google.protobuf.Timestamp
+	32, // 1: vrooli.device_control.v1.devices.InspectSystemInventoryResponse.unavailable:type_name -> vrooli.device_control.v1.devices.InspectSystemInventoryResponse.UnavailableEntry
+	35, // 2: vrooli.device_control.v1.devices.InspectDeviceResponse.observed_at:type_name -> google.protobuf.Timestamp
+	33, // 3: vrooli.device_control.v1.devices.InspectDeviceResponse.unavailable:type_name -> vrooli.device_control.v1.devices.InspectDeviceResponse.UnavailableEntry
 	5,  // 4: vrooli.device_control.v1.devices.InspectDeviceResponse.voice:type_name -> vrooli.device_control.v1.devices.VoiceInspection
 	4,  // 5: vrooli.device_control.v1.devices.InspectDeviceResponse.video_encoders:type_name -> vrooli.device_control.v1.devices.VideoEncoder
-	26, // 6: vrooli.device_control.v1.devices.VoiceInspection.unavailable:type_name -> vrooli.device_control.v1.devices.VoiceInspection.UnavailableEntry
+	34, // 6: vrooli.device_control.v1.devices.VoiceInspection.unavailable:type_name -> vrooli.device_control.v1.devices.VoiceInspection.UnavailableEntry
 	20, // 7: vrooli.device_control.v1.devices.ListDevicesResponse.devices:type_name -> vrooli.device_control.v1.devices.Device
 	23, // 8: vrooli.device_control.v1.devices.ConnectDeviceResponse.rungs:type_name -> vrooli.device_control.v1.devices.OnboardingRung
 	20, // 9: vrooli.device_control.v1.devices.ReconnectDeviceResponse.device:type_name -> vrooli.device_control.v1.devices.Device
-	28, // 10: vrooli.device_control.v1.devices.ExecuteVolumeResponse.plan:type_name -> google.protobuf.Struct
-	28, // 11: vrooli.device_control.v1.devices.ExecuteVolumeResponse.before:type_name -> google.protobuf.Struct
-	28, // 12: vrooli.device_control.v1.devices.ExecuteVolumeResponse.after:type_name -> google.protobuf.Struct
-	29, // 13: vrooli.device_control.v1.devices.CaptureDeviceResponse.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
-	29, // 14: vrooli.device_control.v1.devices.LaunchAppResponse.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
-	29, // 15: vrooli.device_control.v1.devices.InstallAppResponse.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
+	36, // 10: vrooli.device_control.v1.devices.ExecuteVolumeResponse.plan:type_name -> google.protobuf.Struct
+	36, // 11: vrooli.device_control.v1.devices.ExecuteVolumeResponse.before:type_name -> google.protobuf.Struct
+	36, // 12: vrooli.device_control.v1.devices.ExecuteVolumeResponse.after:type_name -> google.protobuf.Struct
+	37, // 13: vrooli.device_control.v1.devices.CaptureDeviceResponse.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
+	37, // 14: vrooli.device_control.v1.devices.LaunchAppResponse.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
+	37, // 15: vrooli.device_control.v1.devices.InstallAppResponse.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
 	21, // 16: vrooli.device_control.v1.devices.Device.capabilities:type_name -> vrooli.device_control.v1.devices.CapabilitySnapshot
-	27, // 17: vrooli.device_control.v1.devices.Device.observed_at:type_name -> google.protobuf.Timestamp
+	35, // 17: vrooli.device_control.v1.devices.Device.observed_at:type_name -> google.protobuf.Timestamp
 	22, // 18: vrooli.device_control.v1.devices.Device.transports:type_name -> vrooli.device_control.v1.devices.TransportProfile
 	21, // 19: vrooli.device_control.v1.devices.TransportProfile.capabilities:type_name -> vrooli.device_control.v1.devices.CapabilitySnapshot
-	6,  // 20: vrooli.device_control.v1.devices.DeviceService.ListDevices:input_type -> vrooli.device_control.v1.devices.ListDevicesRequest
-	8,  // 21: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:input_type -> vrooli.device_control.v1.devices.ConnectDeviceRequest
-	10, // 22: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:input_type -> vrooli.device_control.v1.devices.ReconnectDeviceRequest
-	12, // 23: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:input_type -> vrooli.device_control.v1.devices.ExecuteVolumeRequest
-	14, // 24: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:input_type -> vrooli.device_control.v1.devices.CaptureDeviceRequest
-	16, // 25: vrooli.device_control.v1.devices.DeviceService.LaunchApp:input_type -> vrooli.device_control.v1.devices.LaunchAppRequest
-	18, // 26: vrooli.device_control.v1.devices.DeviceService.InstallApp:input_type -> vrooli.device_control.v1.devices.InstallAppRequest
-	2,  // 27: vrooli.device_control.v1.devices.DeviceService.InspectDevice:input_type -> vrooli.device_control.v1.devices.InspectDeviceRequest
-	0,  // 28: vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory:input_type -> vrooli.device_control.v1.devices.InspectSystemInventoryRequest
-	7,  // 29: vrooli.device_control.v1.devices.DeviceService.ListDevices:output_type -> vrooli.device_control.v1.devices.ListDevicesResponse
-	9,  // 30: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:output_type -> vrooli.device_control.v1.devices.ConnectDeviceResponse
-	11, // 31: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:output_type -> vrooli.device_control.v1.devices.ReconnectDeviceResponse
-	13, // 32: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:output_type -> vrooli.device_control.v1.devices.ExecuteVolumeResponse
-	15, // 33: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:output_type -> vrooli.device_control.v1.devices.CaptureDeviceResponse
-	17, // 34: vrooli.device_control.v1.devices.DeviceService.LaunchApp:output_type -> vrooli.device_control.v1.devices.LaunchAppResponse
-	19, // 35: vrooli.device_control.v1.devices.DeviceService.InstallApp:output_type -> vrooli.device_control.v1.devices.InstallAppResponse
-	3,  // 36: vrooli.device_control.v1.devices.DeviceService.InspectDevice:output_type -> vrooli.device_control.v1.devices.InspectDeviceResponse
-	1,  // 37: vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory:output_type -> vrooli.device_control.v1.devices.InspectSystemInventoryResponse
-	29, // [29:38] is the sub-list for method output_type
-	20, // [20:29] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	38, // 20: vrooli.device_control.v1.devices.PlanRoute.value:type_name -> google.protobuf.Value
+	25, // 21: vrooli.device_control.v1.devices.DevicePlan.route:type_name -> vrooli.device_control.v1.devices.PlanRoute
+	26, // 22: vrooli.device_control.v1.devices.DevicePlan.cost:type_name -> vrooli.device_control.v1.devices.PlanCost
+	26, // 23: vrooli.device_control.v1.devices.DevicePlan.fallback:type_name -> vrooli.device_control.v1.devices.PlanCost
+	27, // 24: vrooli.device_control.v1.devices.RunDeviceResponse.plan:type_name -> vrooli.device_control.v1.devices.DevicePlan
+	36, // 25: vrooli.device_control.v1.devices.RunDeviceResponse.run:type_name -> google.protobuf.Struct
+	36, // 26: vrooli.device_control.v1.devices.SurfaceDeviceResponse.surface:type_name -> google.protobuf.Struct
+	6,  // 27: vrooli.device_control.v1.devices.DeviceService.ListDevices:input_type -> vrooli.device_control.v1.devices.ListDevicesRequest
+	8,  // 28: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:input_type -> vrooli.device_control.v1.devices.ConnectDeviceRequest
+	10, // 29: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:input_type -> vrooli.device_control.v1.devices.ReconnectDeviceRequest
+	12, // 30: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:input_type -> vrooli.device_control.v1.devices.ExecuteVolumeRequest
+	14, // 31: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:input_type -> vrooli.device_control.v1.devices.CaptureDeviceRequest
+	16, // 32: vrooli.device_control.v1.devices.DeviceService.LaunchApp:input_type -> vrooli.device_control.v1.devices.LaunchAppRequest
+	18, // 33: vrooli.device_control.v1.devices.DeviceService.InstallApp:input_type -> vrooli.device_control.v1.devices.InstallAppRequest
+	2,  // 34: vrooli.device_control.v1.devices.DeviceService.InspectDevice:input_type -> vrooli.device_control.v1.devices.InspectDeviceRequest
+	0,  // 35: vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory:input_type -> vrooli.device_control.v1.devices.InspectSystemInventoryRequest
+	24, // 36: vrooli.device_control.v1.devices.DeviceService.PlanDevice:input_type -> vrooli.device_control.v1.devices.PlanDeviceRequest
+	28, // 37: vrooli.device_control.v1.devices.DeviceService.RunDevice:input_type -> vrooli.device_control.v1.devices.RunDeviceRequest
+	30, // 38: vrooli.device_control.v1.devices.DeviceService.SurfaceDevice:input_type -> vrooli.device_control.v1.devices.SurfaceDeviceRequest
+	7,  // 39: vrooli.device_control.v1.devices.DeviceService.ListDevices:output_type -> vrooli.device_control.v1.devices.ListDevicesResponse
+	9,  // 40: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:output_type -> vrooli.device_control.v1.devices.ConnectDeviceResponse
+	11, // 41: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:output_type -> vrooli.device_control.v1.devices.ReconnectDeviceResponse
+	13, // 42: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:output_type -> vrooli.device_control.v1.devices.ExecuteVolumeResponse
+	15, // 43: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:output_type -> vrooli.device_control.v1.devices.CaptureDeviceResponse
+	17, // 44: vrooli.device_control.v1.devices.DeviceService.LaunchApp:output_type -> vrooli.device_control.v1.devices.LaunchAppResponse
+	19, // 45: vrooli.device_control.v1.devices.DeviceService.InstallApp:output_type -> vrooli.device_control.v1.devices.InstallAppResponse
+	3,  // 46: vrooli.device_control.v1.devices.DeviceService.InspectDevice:output_type -> vrooli.device_control.v1.devices.InspectDeviceResponse
+	1,  // 47: vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory:output_type -> vrooli.device_control.v1.devices.InspectSystemInventoryResponse
+	27, // 48: vrooli.device_control.v1.devices.DeviceService.PlanDevice:output_type -> vrooli.device_control.v1.devices.DevicePlan
+	29, // 49: vrooli.device_control.v1.devices.DeviceService.RunDevice:output_type -> vrooli.device_control.v1.devices.RunDeviceResponse
+	31, // 50: vrooli.device_control.v1.devices.DeviceService.SurfaceDevice:output_type -> vrooli.device_control.v1.devices.SurfaceDeviceResponse
+	39, // [39:51] is the sub-list for method output_type
+	27, // [27:39] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_device_control_v1_devices_devices_proto_init() }
@@ -2510,7 +3155,7 @@ func file_device_control_v1_devices_devices_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_device_control_v1_devices_devices_proto_rawDesc), len(file_device_control_v1_devices_devices_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   27,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

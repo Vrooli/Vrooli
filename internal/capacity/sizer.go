@@ -76,6 +76,27 @@ func anyScalingTunable(manifests []DeclaredResource) bool {
 }
 
 func (s Sizer) manifest(resource string) (DeclaredResource, bool) {
+	m, ok := s.declaration(resource)
+	if ok && resource == "whisper" && m.Claim != nil {
+		selected, err := s.selectedSpec(resource, *m.Claim)
+		if err != nil {
+			return DeclaredResource{}, false
+		}
+		m.Claim = &selected
+	}
+	return m, ok
+}
+
+// Changing a preference cannot relabel a running process or its samples.
+func (s Sizer) residentManifest(c CapacityClaim) (DeclaredResource, bool) {
+	m, ok := s.manifest(c.OwnerID)
+	if ok && c.OwnerID == "whisper" && m.Claim != nil && m.Claim.Profile != nil && m.Claim.Profile.Model.Complete() && (c.DegradeProfile == nil || c.DegradeProfile.Model != m.Claim.Profile.Model) {
+		return DeclaredResource{}, false
+	}
+	return m, ok
+}
+
+func (s Sizer) declaration(resource string) (DeclaredResource, bool) {
 	for _, m := range s.Manifests {
 		if m.Name == resource {
 			return m, true
@@ -155,6 +176,9 @@ func (s Sizer) Resolver() FootprintResolver {
 		if claim.OwnerKind != OwnerKindResource {
 			return FootprintIdentity{}, fmt.Errorf("owner kind %q has no declared configuration", claim.OwnerKind)
 		}
+		if _, ok := s.residentManifest(claim); !ok && claim.OwnerID == "whisper" {
+			return FootprintIdentity{}, fmt.Errorf("resident Whisper model does not match the selected configuration")
+		}
 		config, err := s.Config(claim.OwnerID, claim.GPUIndex)
 		if err != nil {
 			return FootprintIdentity{}, err
@@ -171,14 +195,25 @@ func (s Sizer) SpecLoader(root string) SpecLoader {
 		if err != nil || !ok {
 			return spec, ok, err
 		}
+		spec, err = s.selectedSpec(name, spec)
+		if err != nil {
+			return ResourceClaimSpec{}, false, err
+		}
 		return s.Ladder(name, nil, spec).Apply(spec), true, nil
 	}
 }
 
-// OperationFootprint is the footprint an operation owner's RAM use is recorded
-// under: its owner family at the operation rung.
+// OperationFootprint keeps lifecycle builds apart from the workload they
+// compile. OwnerIDFor uses scenario:run:build-component. Only the component
+// survives here so a new run can learn from the same build on an earlier run.
 func OperationFootprint(ownerID string) FootprintIdentity {
-	return FootprintIdentity{Resource: ownerFamily(ownerID), Rung: FootprintRungOperation}
+	key := FootprintIdentity{Resource: ownerFamily(ownerID), Rung: FootprintRungOperation}
+	_, rest, _ := strings.Cut(ownerID, ":")
+	run, phase, ok := strings.Cut(rest, ":")
+	if component, build := strings.CutPrefix(phase, "build-"); ok && run != "" && build && component != "" && !strings.Contains(component, ":") {
+		key.TunablesKey = "build=" + component
+	}
+	return key
 }
 
 // OperationSizer loads what sizing an operation reads: the policy and the
@@ -259,13 +294,17 @@ func (s Sizer) Claim(c CapacityClaim) (ClaimSizing, bool) {
 	}
 	rung := s.claimRung(c)
 	owner := ClaimSizing{Rung: rung, DeclaredBytes: c.AmountBytes, SizedBytes: c.AmountBytes, Basis: kernel.Sourced}
-	m, ok := s.manifest(c.OwnerID)
+	m, ok := s.residentManifest(c)
 	if !ok || m.Claim == nil {
 		owner.Note = "no manifest claim declaration"
 		return owner, true
 	}
 	if rung == FootprintRungDynamic {
-		owner.Note = "amount set by the owner, not a declared rung"
+		owner.Note = "owner-managed amount outside the manifest ladder"
+		if c.AmountBytes < c.PreferredBytes && c.YieldWhenIdle && c.ActivityState == ActivityIdle &&
+			(validateResidentBudget(c) == nil || matchesLegacyResident(c, *m.Claim)) {
+			owner.Note = "idle resident holds a smaller grant and must reacquire its full work budget before use"
+		}
 		return owner, true
 	}
 	ladder := s.Ladder(c.OwnerID, c.GPUIndex, *m.Claim)

@@ -2,9 +2,11 @@ package vroolicli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -45,6 +47,7 @@ func (app *App) runAgentIdentityBinding(ctx *AppContext, args []string) error {
 	harnessSessionID := fs.String("harness-session-id", "", "exact host launcher session whose editor lease is checked")
 	webConsoleSessionID := fs.String("web-console-session-id", "", "optional expected Web Console session; otherwise derived from the verified launch owner")
 	harnessKind := fs.String("harness-kind", "", "exact harness kind from the attached run")
+	stream := fs.Bool("stream", false, "recheck the fixed run for each 16-byte challenge on stdin (JSON lines)")
 	jsonOut := fs.Bool("json", false, "emit the versioned proof JSON")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -65,32 +68,70 @@ func (app *App) runAgentIdentityBinding(ctx *AppContext, args []string) error {
 	if err != nil {
 		return errors.New("identity binding proof unavailable: runtime_home")
 	}
-	proofCtx, cancel := context.WithTimeout(ctx.OperationContext(), 2*time.Second)
-	defer cancel()
-	store, err := scenarioruntime.NewSQLiteStore(proofCtx, scenarioruntime.Config{HomeDir: home, ReadOnly: true})
+	check := func() (AgentIdentityBindingProof, error) {
+		proofCtx, cancel := context.WithTimeout(ctx.OperationContext(), 2*time.Second)
+		defer cancel()
+		store, err := scenarioruntime.NewSQLiteStore(proofCtx, scenarioruntime.Config{HomeDir: home, ReadOnly: true})
+		if err != nil {
+			return AgentIdentityBindingProof{}, errors.New("identity binding proof unavailable: runtime_registry")
+		}
+		defer store.Close()
+		host := agentsession.NewHostFacts()
+		probes := agentsession.LiveProbes(home)
+		deps := identityBindingDeps{
+			lease: store, host: host, observe: cliutil.ObserveProcessBinding,
+			webConsole: probes.WebConsoleSession, now: time.Now, scopePath: agentsession.ScopeCgroupPath,
+		}
+		var proof AgentIdentityBindingProof
+		if *runPID != 0 {
+			proof, err = proveAgentRunBinding(proofCtx, deps, strings.TrimSpace(*runID), strings.TrimSpace(*harnessSessionID), strings.TrimSpace(*webConsoleSessionID), strings.TrimSpace(*harnessKind), *runPID)
+		} else {
+			proof, err = proveAgentIdentityBinding(proofCtx, deps, strings.TrimSpace(*runID), strings.TrimSpace(*harnessSessionID), strings.TrimSpace(*webConsoleSessionID), strings.TrimSpace(*harnessKind))
+		}
+		if err != nil {
+			return AgentIdentityBindingProof{}, fmt.Errorf("identity binding proof unavailable: %w", err)
+		}
+		if err := identityBindingContext(proofCtx); err != nil {
+			return AgentIdentityBindingProof{}, fmt.Errorf("identity binding proof unavailable: %w", err)
+		}
+		return proof, nil
+	}
+	if *stream {
+		if *runPID <= 1 || *runID == "" || ctx.Stdin == nil {
+			return errors.New("stream requires a fixed run and input")
+		}
+		return streamBindingProofs(ctx.Stdin, ctx.Stdout, check)
+	}
+	proof, err := check()
 	if err != nil {
-		return errors.New("identity binding proof unavailable: runtime_registry")
-	}
-	defer store.Close()
-	host := agentsession.NewHostFacts()
-	probes := agentsession.LiveProbes(home)
-	deps := identityBindingDeps{
-		lease: store, host: host, observe: cliutil.ObserveProcessBinding,
-		webConsole: probes.WebConsoleSession, now: time.Now, scopePath: agentsession.ScopeCgroupPath,
-	}
-	var proof AgentIdentityBindingProof
-	if *runPID != 0 {
-		proof, err = proveAgentRunBinding(proofCtx, deps, strings.TrimSpace(*runID), strings.TrimSpace(*harnessSessionID), strings.TrimSpace(*webConsoleSessionID), strings.TrimSpace(*harnessKind), *runPID)
-	} else {
-		proof, err = proveAgentIdentityBinding(proofCtx, deps, strings.TrimSpace(*runID), strings.TrimSpace(*harnessSessionID), strings.TrimSpace(*webConsoleSessionID), strings.TrimSpace(*harnessKind))
-	}
-	if err != nil {
-		return fmt.Errorf("identity binding proof unavailable: %w", err)
-	}
-	if err := identityBindingContext(proofCtx); err != nil {
-		return fmt.Errorf("identity binding proof unavailable: %w", err)
+		return err
 	}
 	return cliout.WriteJSON(ctx.Stdout, proof)
+}
+
+// Only the selector survives between reads. Reopen the registry and probe the
+// live process and owner each time, including after a registry replacement.
+func streamBindingProofs(in io.Reader, out io.Writer, check func() (AgentIdentityBindingProof, error)) error {
+	enc := json.NewEncoder(out)
+	for {
+		var challenge [16]byte
+		if _, err := io.ReadFull(in, challenge[:]); err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return err
+		}
+		proof, err := check()
+		if err != nil {
+			return err
+		}
+		if err := enc.Encode(struct {
+			Challenge [16]byte
+			Proof     AgentIdentityBindingProof
+		}{challenge, proof}); err != nil {
+			return err
+		}
+	}
 }
 
 func proveAgentIdentityBinding(ctx context.Context, deps identityBindingDeps, runID, harnessSessionID, expectedWebConsoleSessionID, harnessKind string) (AgentIdentityBindingProof, error) {

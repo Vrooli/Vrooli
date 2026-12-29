@@ -1,6 +1,7 @@
 package resourceapp
 
 import (
+	"context"
 	"io"
 
 	"github.com/vrooli/binaryfetch"
@@ -15,8 +16,8 @@ type ResourceOperations interface {
 	Discover() ([]resources.Resource, error)
 	DiscoverReport() (resources.DiscoveryReport, error)
 	ValidateResources(name string) (resources.ResourceValidationReport, error)
-	ListStatuses(fast bool, includeDisabled bool) ([]resources.Status, error)
-	ListStatusesReport(fast bool, includeDisabled bool) (resources.StatusReport, error)
+	ListStatusesReport(fast bool, onlyEnabled bool) (resources.StatusReport, error)
+	LastKnownStatuses(ctx context.Context) (resources.StatusReport, error)
 	Status(name string, fast bool) (resources.Status, error)
 	Run(name string, args []string, stdout, stderr io.Writer) error
 	SetEnabled(name string, enabled bool) error
@@ -78,8 +79,11 @@ type (
 	NameRequest     struct {
 		Name string
 	}
+	// StatusRequest asks about one resource, or about all of them. One is always
+	// asked now. All are read from the last known states unless Live is set.
 	StatusRequest struct {
 		Name       string
+		Live       bool
 		Fast       bool
 		HealthOnly bool
 	}
@@ -138,9 +142,15 @@ func (s Service) Validate(name string) (resources.ResourceValidationReport, erro
 	return s.Resources.ValidateResources(name)
 }
 
-func (s Service) Status(name string, fast bool) (StatusResponse, error) {
-	if name == "" {
-		report, err := s.Resources.ListStatusesReport(fast, false)
+func (s Service) Status(ctx context.Context, req StatusRequest) (StatusResponse, error) {
+	if req.Name == "" {
+		read := s.Resources.LastKnownStatuses
+		if req.Live {
+			read = func(context.Context) (resources.StatusReport, error) {
+				return s.Resources.ListStatusesReport(req.Fast, false)
+			}
+		}
+		report, err := read(ctx)
 		if err != nil {
 			return StatusResponse{}, err
 		}
@@ -149,7 +159,7 @@ func (s Service) Status(name string, fast bool) (StatusResponse, error) {
 			Failures: append([]scenario.Failure(nil), report.Failures...),
 		}, nil
 	}
-	item, err := s.Resources.Status(name, fast)
+	item, err := s.Resources.Status(req.Name, req.Fast)
 	if err != nil {
 		return StatusResponse{}, err
 	}

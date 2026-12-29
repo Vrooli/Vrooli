@@ -34,6 +34,9 @@ type TemplateValidationCleanupResponse struct {
 
 func RenderStatusReport(w io.Writer, format cliout.Format, resp StatusResponse) error {
 	return cliout.RenderJSONOr(w, format, func(w io.Writer) error { return cliout.WriteProtoJSON(w, ProjectStatusResponseMessage(resp.Report)) }, func(w io.Writer) error {
+		if resp.Report.Notice != "" {
+			_, _ = fmt.Fprintf(w, "%s\n\n", resp.Report.Notice)
+		}
 		if !resp.Options.ScenariosOnly {
 			_, _ = fmt.Fprintln(w, "Resources")
 			rows := make([][]string, 0, len(resp.Report.Resources))

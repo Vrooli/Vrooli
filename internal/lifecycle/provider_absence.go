@@ -31,7 +31,7 @@ func providerKnownAbsent(item scenario.Scenario, instance scenarioruntime.Instan
 		}
 		return apiClaimsKnownUnbound(item, claims, listening)
 	}
-	if instance.Status != scenarioruntime.StatusRunning {
+	if instance.Status != scenarioruntime.StatusRunning && instance.Status != scenarioruntime.StatusStopping {
 		return false
 	}
 	apiSteps := map[string]bool{}

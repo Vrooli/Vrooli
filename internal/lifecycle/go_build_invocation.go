@@ -14,7 +14,9 @@ import (
 	"strings"
 
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/scenario"
+	"github.com/vrooli/vrooli/internal/values"
 )
 
 // goBuildInvocation is the immutable build context shared by Go build execution,
@@ -53,16 +55,34 @@ func sortedEnvironment(env []string) []string {
 	return out
 }
 
-// goDriverForInvocation resolves the driver using the same process PATH as
-// shell.NewCommandContext, which constructs exec.Command before assigning the
-// invocation's child environment. A manifest PATH affects child tools such as
-// CC and pkg-config; it does not replace the Go executable selected by the
-// lifecycle process.
+// Core units and interactive shells can put the same Go installations in
+// opposite orders. Prefer the managed launcher when it is on the host PATH.
+// Use the same driver for go env, version, package selection and snapshotting.
+func lifecycleGoDriver(lookPath func(string) (string, error)) (string, error) {
+	if lookPath == nil {
+		lookPath = exec.LookPath
+	}
+	if home, err := config.HomeDir(); err == nil {
+		bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
+		if err == nil && slices.Contains(filepath.SplitList(os.Getenv("PATH")), bin) {
+			if managed, err := lookPath(filepath.Join(bin, "go")); err == nil {
+				return managed, nil
+			}
+		}
+	}
+	return lookPath("go")
+}
+
+// A manifest PATH affects child tools such as CC and pkg-config. It cannot
+// replace the Go driver selected by the lifecycle process.
 func goDriverForInvocation(invocation goBuildInvocation, lookPath func(string) (string, error)) (string, error) {
 	if len(invocation.BuildArgv) == 0 || strings.TrimSpace(invocation.BuildArgv[0]) == "" {
 		return "", errors.New("Go build invocation has no driver command")
 	}
 	command := invocation.BuildArgv[0]
+	if command == "go" {
+		return lifecycleGoDriver(lookPath)
+	}
 	if filepath.IsAbs(command) || strings.ContainsRune(command, filepath.Separator) {
 		return filepath.Clean(command), nil
 	}
@@ -124,6 +144,13 @@ func (i goBuildInvocation) goCompilerBuildFlags() ([]string, error) {
 	return flags, nil
 }
 
+// The search path determines which inputs must be inspected again. Only the
+// selected tools and their content (in the compiler closure) affect the stamp.
+func (i goBuildInvocation) closureCacheIdentity(driver, fingerprint string) string {
+	key := fingerprint + "\x00" + driver + "\x00" + values.EnvValue(i.Env, "PATH")
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(key)))
+}
+
 func (i goBuildInvocation) cacheIdentity() string {
 	i = i.normalized()
 	h := sha256.New()
@@ -142,7 +169,7 @@ func (i goBuildInvocation) cacheIdentity() string {
 	for _, entry := range i.Env {
 		key, value, ok := strings.Cut(entry, "=")
 		key = strings.ToUpper(key)
-		if ok && goInvocationEnvironmentKey(key) {
+		if ok && key != "PATH" && goInvocationEnvironmentKey(key) {
 			if key == "GOFLAGS" {
 				value = normalizeGoFlags(value)
 			}

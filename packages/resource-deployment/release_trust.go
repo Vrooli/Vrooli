@@ -171,21 +171,31 @@ func VerifyReleaseSignature(canonical []byte, s ReleaseSignature, pemData []byte
 	if e != nil {
 		return fmt.Errorf("decode release signature: %w", e)
 	}
-	block, _ := pem.Decode(pemData)
-	if block == nil {
-		return fmt.Errorf("parse release trust key: invalid PEM")
-	}
-	pub, e := x509.ParsePKIXPublicKey(block.Bytes)
+	key, e := ParseReleasePublicKey(pemData)
 	if e != nil {
 		return e
-	}
-	key, ok := pub.(*rsa.PublicKey)
-	if !ok {
-		return fmt.Errorf("release trust key is not RSA")
 	}
 	digest := sha256.Sum256(canonical)
 	if e = rsa.VerifyPKCS1v15(key, crypto.SHA256, digest[:], sig); e != nil {
 		return fmt.Errorf("production release signature invalid: %w", e)
 	}
 	return nil
+}
+
+// ParseReleasePublicKey checks the public release anchor even when no signed
+// offer has yet been published. It accepts the same keys as package verification.
+func ParseReleasePublicKey(pemData []byte) (*rsa.PublicKey, error) {
+	block, _ := pem.Decode(pemData)
+	if block == nil {
+		return nil, fmt.Errorf("parse release trust key: invalid PEM")
+	}
+	pub, e := x509.ParsePKIXPublicKey(block.Bytes)
+	if e != nil {
+		return nil, e
+	}
+	key, ok := pub.(*rsa.PublicKey)
+	if !ok {
+		return nil, fmt.Errorf("release trust key is not RSA")
+	}
+	return key, nil
 }

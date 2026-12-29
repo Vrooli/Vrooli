@@ -2,10 +2,11 @@ package project
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,18 +28,17 @@ import (
 // AI_CHECK: GO_MIGRATION_TEST_QUALITY=3 | LAST: 2026-04-13
 
 type statusPathResources struct {
-	fullCalled        bool
-	observationCalled bool
+	calls []string
 }
 
-func (r *statusPathResources) ListStatuses(bool, bool) ([]resources.Status, error) {
-	r.fullCalled = true
-	return nil, errors.New("full status path")
+func (r *statusPathResources) ListStatusesReport(fast bool, _ bool) (resources.StatusReport, error) {
+	r.calls = append(r.calls, fmt.Sprintf("ask now, fast=%t", fast))
+	return resources.StatusReport{}, nil
 }
 
-func (r *statusPathResources) ListStatusesForHealthObservation(bool, bool) ([]resources.Status, error) {
-	r.observationCalled = true
-	return nil, errors.New("health observation path")
+func (r *statusPathResources) LastKnownStatuses(context.Context) (resources.StatusReport, error) {
+	r.calls = append(r.calls, "last known")
+	return resources.StatusReport{}, nil
 }
 
 func (*statusPathResources) StopAll(io.Writer, io.Writer) (control.StopReport, error) {
@@ -47,25 +47,19 @@ func (*statusPathResources) StopAll(io.Writer, io.Writer) (control.StopReport, e
 
 func (*statusPathResources) Run(string, []string, io.Writer, io.Writer) error { return nil }
 
-func TestStatusUsesHealthObservationOnlyForFastResourceInventory(t *testing.T) {
+func TestStatusAsksEveryResourceOnlyWhenToldTo(t *testing.T) {
 	resourceController := &statusPathResources{}
 	controller := NewWithDependencies(t.TempDir(), t.TempDir(), io.Discard, io.Discard, Dependencies{
 		Resources: resourceController,
 	})
-
-	if _, err := controller.Status(StatusOptions{Fast: true, ResourcesOnly: true}); err == nil || err.Error() != "health observation path" {
-		t.Fatalf("fast status error = %v, want health observation path", err)
+	controller.MaintenanceSnapshotFn = func() (maintenance.ProcessSnapshot, error) { return maintenance.ProcessSnapshot{}, nil }
+	for _, live := range []bool{false, true} {
+		if _, err := controller.Status(StatusOptions{Live: live, ResourcesOnly: true}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if !resourceController.observationCalled || resourceController.fullCalled {
-		t.Fatalf("fast status paths: observation=%v full=%v", resourceController.observationCalled, resourceController.fullCalled)
-	}
-
-	resourceController.observationCalled = false
-	if _, err := controller.Status(StatusOptions{Fast: false, ResourcesOnly: true}); err == nil || err.Error() != "full status path" {
-		t.Fatalf("full status error = %v, want full status path", err)
-	}
-	if !resourceController.fullCalled || resourceController.observationCalled {
-		t.Fatalf("full status paths: observation=%v full=%v", resourceController.observationCalled, resourceController.fullCalled)
+	if want := []string{"last known", "ask now, fast=false"}; !slices.Equal(resourceController.calls, want) {
+		t.Fatalf("reads = %v, want %v", resourceController.calls, want)
 	}
 }
 
@@ -149,7 +143,7 @@ func TestStatusAggregatesResourcesAndScenarios(t *testing.T) {
 	controller.MaintenanceSnapshotFn = func() (maintenance.ProcessSnapshot, error) {
 		return maintenance.ProcessSnapshot{TrackedProcesses: 1}, nil
 	}
-	report, err := controller.Status(StatusOptions{Fast: true})
+	report, err := controller.Status(StatusOptions{Live: true})
 	if err != nil {
 		t.Fatalf("Status: %v", err)
 	}
@@ -462,7 +456,7 @@ func TestStatusSupportsResourceAndScenarioFilters(t *testing.T) {
 	controller.MaintenanceSnapshotFn = func() (maintenance.ProcessSnapshot, error) {
 		return maintenance.ProcessSnapshot{}, nil
 	}
-	resourcesOnly, err := controller.Status(StatusOptions{Fast: true, ResourcesOnly: true})
+	resourcesOnly, err := controller.Status(StatusOptions{ResourcesOnly: true})
 	if err != nil {
 		t.Fatalf("Status(resources only): %v", err)
 	}
@@ -470,7 +464,7 @@ func TestStatusSupportsResourceAndScenarioFilters(t *testing.T) {
 		t.Fatalf("resourcesOnly = %#v", resourcesOnly)
 	}
 
-	scenariosOnly, err := controller.Status(StatusOptions{Fast: true, ScenariosOnly: true})
+	scenariosOnly, err := controller.Status(StatusOptions{ScenariosOnly: true})
 	if err != nil {
 		t.Fatalf("Status(scenarios only): %v", err)
 	}
@@ -555,4 +549,32 @@ type phaseRunnerFunc func(name, phase string, opts lifecycle.PhaseOptions) error
 
 func (fn phaseRunnerFunc) RunPhase(name, phase string, opts lifecycle.PhaseOptions) error {
 	return fn(name, phase, opts)
+}
+
+func TestDoctorNamesAnAPIThatIsNotTheInstalledOne(t *testing.T) {
+	previous := outdatedAPI
+	t.Cleanup(func() { outdatedAPI = previous })
+	t.Setenv("VROOLI_API_PORT", "18092")
+	for _, running := range []string{"", "/somewhere/.vrooli/build/vrooli-api"} {
+		root, home := t.TempDir(), t.TempDir()
+		testkitgo.WriteRepoContract(t, root, "scenarios")
+		testscenario.WriteProjectService(t, root, scenario.ServiceManifest{Service: scenario.ServiceMetadata{Name: "project-alpha"}})
+		outdatedAPI = func(port int, askedRoot, askedHome string) string {
+			if port != 18092 || askedRoot != root || askedHome != home {
+				t.Errorf("asked about port %d, %s and %s", port, askedRoot, askedHome)
+			}
+			return running
+		}
+		controller := New(root, home, io.Discard, io.Discard)
+		controller.MaintenanceSnapshotFn = func() (maintenance.ProcessSnapshot, error) { return maintenance.ProcessSnapshot{}, nil }
+		controller.HostReqValidateFn = func(string, string) (Report, error) { return Report{}, nil }
+		report, err := controller.Doctor()
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := slices.IndexFunc(report.Checks, func(check DoctorCheck) bool { return check.Name == "api_program" })
+		if (at >= 0) != (running != "") || at >= 0 && (report.Checks[at].Status != "attention" || !strings.Contains(report.Checks[at].Message, running)) {
+			t.Errorf("running %q: %+v", running, report.Checks)
+		}
+	}
 }

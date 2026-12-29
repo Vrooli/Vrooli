@@ -90,13 +90,14 @@ type Store struct {
 	// nothing to preserve.
 	Discardable bool `json:"discardable,omitempty"`
 	// External marks a store that owns authoritative bytes the root transition
-	// does not own: a project tree, a user XDG root, a privileged directory. It
+	// does not own: a project tree, a user XDG root, a privileged directory
+	// or a queue shared with independent writers inside the runtime home. It
 	// still participates in compatibility, because interpreting those bytes is
 	// just as format-sensitive, but a forced transition reports that it cannot
 	// restore them instead of implying it can. It is distinct from ContractOnly
 	// (which owns no bytes) and from Discardable (whose bytes may be thrown
-	// away). An external store may not declare state paths, because those paths
-	// are resolved outside the runtime home.
+	// away). An external store may not declare state paths because doing so
+	// would include it in snapshot restore.
 	External bool `json:"external,omitempty"`
 }
 
@@ -277,7 +278,7 @@ func (s Store) validate() error {
 		return fmt.Errorf("an external store owns bytes, so it is neither contract-only nor discardable")
 	}
 	if s.External && len(s.StatePaths) > 0 {
-		return fmt.Errorf("external stores own bytes outside the runtime home, so they may not declare runtime-home state paths")
+		return fmt.Errorf("external stores are outside the scope of root restore and may not declare state paths")
 	}
 	seenPaths := map[string]bool{}
 	for _, p := range s.StatePaths {

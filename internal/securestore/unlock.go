@@ -29,7 +29,13 @@ import (
 // directory.
 const unlockCacheDirName = "vrooli"
 
-// unlockCacheFileName holds the open data key for the current session.
+// unlockCacheFileName starts the name of each store's own file, which ends in
+// the store's fingerprint. One file for all of them would let opening a second
+// store sign the first one out.
+//
+// The bare name belongs to programs that keep every store's key in one file.
+// It is read, and removed when the store whose key it holds is locked, so those
+// programs and these share an unlock. It is never written.
 const unlockCacheFileName = "credential-unlock"
 
 // unlockCache is the session-scoped home for an open data key. A host with no
@@ -40,11 +46,11 @@ type unlockCache interface {
 	Load(fingerprint string) ([]byte, bool)
 	// Save stores the data key for later invocations in this session.
 	Save(fingerprint string, dataKey []byte) error
-	// Clear discards it immediately.
-	Clear() error
-	// Location describes where the cache lives, for the operator diagnosis. It
-	// is empty when there is no cache on this host.
-	Location() string
+	// Clear discards one store's key immediately, and no other store's.
+	Clear(fingerprint string) error
+	// Location says where one store's key is kept, for the operator diagnosis.
+	// It is empty when there is no cache on this host.
+	Location(fingerprint string) string
 }
 
 // storeFingerprint identifies which store a cached key belongs to, so
@@ -108,24 +114,39 @@ type noUnlockCache struct{}
 
 func (noUnlockCache) Load(string) ([]byte, bool) { return nil, false }
 func (noUnlockCache) Save(string, []byte) error  { return nil }
-func (noUnlockCache) Clear() error               { return nil }
-func (noUnlockCache) Location() string           { return "" }
+func (noUnlockCache) Clear(string) error         { return nil }
+func (noUnlockCache) Location(string) string     { return "" }
 
-// fileUnlockCache keeps the data key in the session runtime directory.
-type fileUnlockCache struct{ path string }
+// fileUnlockCache keeps each store's data key in its own file in the session
+// runtime directory.
+type fileUnlockCache struct{ dir string }
 
-func (cache fileUnlockCache) Location() string { return cache.path }
+func (cache fileUnlockCache) Location(fingerprint string) string {
+	return filepath.Join(cache.dir, unlockCacheFileName+"-"+fingerprint)
+}
+
+// shared is the one file older programs keep for every store.
+func (cache fileUnlockCache) shared() string {
+	return filepath.Join(cache.dir, unlockCacheFileName)
+}
 
 func (cache fileUnlockCache) Load(fingerprint string) ([]byte, bool) {
-	data, err := os.ReadFile(cache.path)
+	if dataKey, found := readUnlock(cache.Location(fingerprint), fingerprint); found {
+		return dataKey, true
+	}
+	return readUnlock(cache.shared(), fingerprint)
+}
+
+// readUnlock returns the key in path when it belongs to this store.
+func readUnlock(path, fingerprint string) ([]byte, bool) {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, false
 	}
 	storedFingerprint, encodedKey, found := strings.Cut(strings.TrimSpace(string(data)), " ")
 	if !found || storedFingerprint != fingerprint {
-		// A cache for a different store is not a failure; it is a store that
-		// was re-initialized. Silently ignoring it is correct, and using it
-		// would hand the wrong key to the new file.
+		// A key for a different store is not a failure. Using it would hand the
+		// wrong key to this one.
 		return nil, false
 	}
 	dataKey, err := base64.StdEncoding.DecodeString(encodedKey)
@@ -136,23 +157,28 @@ func (cache fileUnlockCache) Load(fingerprint string) ([]byte, bool) {
 }
 
 func (cache fileUnlockCache) Save(fingerprint string, dataKey []byte) error {
-	dir := filepath.Dir(cache.path)
-	if err := os.MkdirAll(dir, sealedDirPerm); err != nil {
+	if err := os.MkdirAll(cache.dir, sealedDirPerm); err != nil {
 		return fmt.Errorf("create credential unlock directory: %w", err)
 	}
 	payload := fingerprint + " " + base64.StdEncoding.EncodeToString(dataKey)
 	// Written with O_EXCL-free truncation but owner-only mode, in a directory
 	// only this user can enter. The tmpfs it sits on is the protection that
 	// matters: it is gone at logout.
-	if err := os.WriteFile(cache.path, []byte(payload), sealedFilePerm); err != nil {
+	if err := os.WriteFile(cache.Location(fingerprint), []byte(payload), sealedFilePerm); err != nil {
 		return fmt.Errorf("write credential unlock: %w", err)
 	}
 	return nil
 }
 
-func (cache fileUnlockCache) Clear() error {
-	if err := os.Remove(cache.path); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("discard credential unlock: %w", err)
+func (cache fileUnlockCache) Clear(fingerprint string) error {
+	paths := []string{cache.Location(fingerprint)}
+	if _, ours := readUnlock(cache.shared(), fingerprint); ours {
+		paths = append(paths, cache.shared())
+	}
+	for _, path := range paths {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("discard credential unlock: %w", err)
+		}
 	}
 	return nil
 }
@@ -165,5 +191,5 @@ var sessionUnlockCache = func() unlockCache {
 	if !ok {
 		return noUnlockCache{}
 	}
-	return fileUnlockCache{path: filepath.Join(dir, unlockCacheDirName, unlockCacheFileName)}
+	return fileUnlockCache{dir: filepath.Join(dir, unlockCacheDirName)}
 }

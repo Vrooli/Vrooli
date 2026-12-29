@@ -21,14 +21,14 @@ export const file_tunnel_manager_v1_tunnel_tunnel: GenFile = /*@__PURE__*/
  */
 export type TunnelStatus = Message<"vrooli.tunnel_manager.v1.tunnel.TunnelStatus"> & {
   /**
-   * "healthy", "degraded", or "unhealthy".
+   * "healthy", "degraded", "unhealthy", or "off" for an idle desktop connector.
    *
    * @generated from field: string status = 1;
    */
   status: string;
 
   /**
-   * systemd unit state (e.g., "active").
+   * Managed connector state. The field name is retained for wire compatibility.
    *
    * @generated from field: string systemd = 2;
    */

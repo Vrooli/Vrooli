@@ -55,6 +55,13 @@ func mustInstallRecordPath(home string) string {
 // service-removal path; production uses the shared platform-go lifecycle.
 var uninstallNativeService = platformgo.UninstallNativeService
 
+// removeMacSupervisor takes the supervisor out of both places a Mac can keep it,
+// whichever of them was recorded.
+var removeMacSupervisor = func(options platformgo.ServiceInstallOptions) error {
+	_, err := platformgo.UninstallService(options)
+	return err
+}
+
 func stopRecordedService(entry InstallEntry) error {
 	manager := strings.ToLower(strings.TrimSpace(entry.ServiceManager))
 	name := strings.TrimSpace(entry.ServiceName)
@@ -72,8 +79,11 @@ func stopRecordedService(entry InstallEntry) error {
 		if name == "" {
 			name = strings.TrimSuffix(filepath.Base(entry.Path), filepath.Ext(entry.Path))
 		}
+		if unit, _ := platformgo.CoreUnitByID(platformgo.CoreUnitRuntimeSupervisor); name == unit.Launchd {
+			return removeMacSupervisor(platformgo.ServiceInstallOptions{User: true})
+		}
 		domain := strings.TrimSpace(entry.ServiceDomain)
-		if domain == "" {
+		if domain == "" || domain == platformgo.MacPlaceSession.Scope() {
 			domain = launchdDomainForPath(entry.Path)
 		}
 		return runNativeServiceCommand("launchctl", "bootout", domain+"/"+name)

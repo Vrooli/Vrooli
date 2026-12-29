@@ -139,10 +139,17 @@ type Config struct {
 	// LightingReconcile converges explicitly enabled host lighting independently
 	// of fleet renewal and managed-update work. Nil leaves the worker disabled.
 	LightingReconcile func(context.Context) error
-	// DeferredWork runs the host's deferred-work queue until its context ends.
-	// It has its own goroutine and context, never a per-call timeout, because
-	// one deferred job can run for hours. Nil leaves the worker disabled.
-	DeferredWork func(context.Context) error
+	// LongWorkers run until the supervisor stops, each in its own goroutine
+	// with its own context and no per-call timeout. None of them can hold up
+	// the renewal of the fleet's leases.
+	LongWorkers []LongWorker
+}
+
+// LongWorker is one owner the supervisor hosts. Name is what its failures are
+// logged under.
+type LongWorker struct {
+	Name string
+	Run  func(context.Context) error
 }
 
 type Service struct {
@@ -271,10 +278,15 @@ func Run(ctx context.Context, cfg Config) error {
 	workersCtx, cancelWorkers := context.WithCancel(ctx)
 	stopUpdates := svc.startReconcileWorker(workersCtx, "managed update recovery", cfg.ManagedUpdateReconcile)
 	stopLighting := svc.startReconcileWorker(workersCtx, "headless lighting", cfg.LightingReconcile)
-	stopDeferred := svc.startLongWorker(workersCtx, "deferred work", cfg.DeferredWork)
+	stopLong := make([]func(), 0, len(cfg.LongWorkers))
+	for _, worker := range cfg.LongWorkers {
+		stopLong = append(stopLong, svc.startLongWorker(workersCtx, worker.Name, worker.Run))
+	}
 	defer func() {
 		cancelWorkers()
-		stopDeferred()
+		for _, stop := range stopLong {
+			stop()
+		}
 		stopLighting()
 		stopUpdates()
 	}()

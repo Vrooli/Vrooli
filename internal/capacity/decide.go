@@ -57,20 +57,41 @@ func Decide(req CapacityRequest, snapshot hostinventory.Snapshot, ledger []Capac
 	modelled := modelPolicy(policy)
 	decision := kernel.Decide(modelled, host, leases, now, request)
 
-	free, _ := kernel.Free(host, leases, now, pool)
+	room, known := kernel.Headroom(host, leases, now, pool)
+	if !known {
+		return Verdict{Kind: VerdictDeny, Refusal: string(kernel.Unsensed), Reason: "capacity accounting is outside the supported range"}
+	}
+	free := room.Free
 	reclaimable := kernel.Reclaimable(modelled, leases, now, request)
 	yielding := kernel.Yielding(modelled, leases, now, request)
-	availableNow := free + kernel.Returned(reclaimable, pool)
+	availableNow := room.AvailableAfter(kernel.Returned(reclaimable, pool))
+	afterIdle := room.AvailableAfter(kernel.Returned(yielding, pool))
 	top, floor := candidates[0], candidates[len(candidates)-1]
+	held := kernel.HeldBy(leases, now, pool)
+	overlap := min(kernel.Attributed(leases, now, pool), state.Observed)
+	budgets := []PoolBudget{{Pool: string(pool), Total: state.Total, Observed: state.Observed,
+		Held: held, Attributed: overlap, Unobserved: held - overlap, Reserve: state.Reserve, Free: free, Deficit: room.Deficit,
+		AfterReclaim: availableNow, AfterIdle: afterIdle, Requested: top.amount}}
+	detail := ""
+	if req.ResourceKind == ResourceKindVRAM {
+		detail = fmt.Sprintf(" (%s measured on the GPU, %s reserved beyond measured use", say(state.Observed), say(held-overlap))
+		if state.Reserve > 0 {
+			detail += ", " + say(state.Reserve) + " held by the driver"
+		}
+		if room.Deficit > 0 {
+			detail += ", " + say(room.Deficit) + " over capacity"
+		}
+		detail += ")"
+	}
 
 	switch decision.Kind {
 	case kernel.Grant:
 		granted := candidates[decision.Rung]
-		v := Verdict{Kind: VerdictGrant, GrantedBytes: granted.amount, Step: granted.label}
+		v := Verdict{Kind: VerdictGrant, Budgets: budgets, GrantedBytes: granted.amount, Step: granted.label}
 		if len(decision.Reclaim) > 0 {
 			v.ReclaimTargets = decision.Reclaim
-			v.ReclaimBytes = granted.amount - free
-			v.Warnings = append(v.Warnings, fmt.Sprintf("grant requires reclaiming %d idle lower-priority claim(s)", len(decision.Reclaim)))
+			v.ReclaimBytes = room.RequiredReclaim(granted.amount)
+			v.Warnings = append(v.Warnings, fmt.Sprintf("grant requires reclaiming %d eligible idle claim(s)", len(decision.Reclaim)))
 		}
 		if decision.Rung > 0 {
 			v.Kind = VerdictDegrade
@@ -83,23 +104,24 @@ func Decide(req CapacityRequest, snapshot hostinventory.Snapshot, ledger []Capac
 	case kernel.Queue:
 		return Verdict{
 			Kind:          VerdictQueue,
+			Budgets:       budgets,
 			QueuePosition: aheadOf(leases, yielding, request.Tier, now) + 1,
-			Reason:        fmt.Sprintf("needs %s and %s is available now; waiting for %d reclaimable claim(s) to idle", say(floor.amount), say(availableNow), len(yielding)),
+			Reason:        fmt.Sprintf("needs %s and %s is available now; waiting for %d reclaimable claim(s) to idle", say(floor.amount), say(availableNow), len(yielding)) + detail,
 		}
 	default:
 		refusal := string(decision.Why)
 		switch decision.Why {
 		case kernel.Pressured:
-			return Verdict{Kind: VerdictDeny, Refusal: refusal, Reason: fmt.Sprintf("host is under swap pressure (at or above %d%% of swap in use); "+
+			return Verdict{Kind: VerdictDeny, Budgets: budgets, Refusal: refusal, Reason: fmt.Sprintf("host is under swap pressure (at or above %d%% of swap in use); "+
 				"current memory PSI is unavailable; admission conservatively refuses more RAM", policy.SwapPressureThresholdPct)}
 		case kernel.Insufficient:
 			if req.NoReclaim {
-				return Verdict{Kind: VerdictDeny, Refusal: refusal, Reason: fmt.Sprintf("insufficient %s: needs %s and %s is free (no-reclaim request: other owners' claims were not reclaimed)", req.ResourceKind, say(floor.amount), say(free))}
+				return Verdict{Kind: VerdictDeny, Budgets: budgets, Refusal: refusal, Reason: fmt.Sprintf("insufficient %s: needs %s and %s is free (no-reclaim request: other owners' claims were not reclaimed)", req.ResourceKind, say(floor.amount), say(free)) + detail}
 			}
-			return Verdict{Kind: VerdictDeny, Refusal: refusal, Reason: fmt.Sprintf("insufficient %s: needs %s and %s is available now (%s free + %s held by claims already reclaimable at this priority); if every claim reclaimable at this priority went idle %s would be available",
-				req.ResourceKind, say(floor.amount), say(availableNow), say(free), say(availableNow-free), say(free+kernel.Returned(yielding, pool)))}
+			return Verdict{Kind: VerdictDeny, Budgets: budgets, Refusal: refusal, Reason: fmt.Sprintf("insufficient %s: needs %s and %s is available now (%s free + %s held by claims already reclaimable at this priority); if every claim reclaimable at this priority went idle %s would be available",
+				req.ResourceKind, say(floor.amount), say(availableNow), say(free), say(availableNow-free), say(afterIdle)) + detail}
 		default:
-			return Verdict{Kind: VerdictDeny, Refusal: refusal, Reason: fmt.Sprintf("%s request refused: %s", req.ResourceKind, refusal)}
+			return Verdict{Kind: VerdictDeny, Budgets: budgets, Refusal: refusal, Reason: fmt.Sprintf("%s request refused: %s", req.ResourceKind, refusal)}
 		}
 	}
 }

@@ -17,7 +17,7 @@ import {
   type PreviewSourceContext,
   type PreviewWriteFailureCode,
 } from "../source/types.js";
-import { IDLE_PREVIEW_STATE, type PreviewFrame, type PreviewSearch, type PreviewState } from "./state.js";
+import { IDLE_PREVIEW_STATE, textEditAccess, type PreviewFrame, type PreviewSearch, type PreviewState } from "./state.js";
 import { basename as pathBasename, joinPath } from "../lib/paths.js";
 
 // MAX_STACK_DEPTH bounds the navigation history. A long walk keeps working;
@@ -52,10 +52,6 @@ function writeFailureCode(err: unknown): PreviewWriteFailureCode | "unknown" {
     if (code === "conflict" || code === "permission" || code === "not_found" || code === "too_large" || code === "invalid" || code === "unsupported") return code;
   }
   return "unknown";
-}
-
-function canEditModel(source: PreviewSource, model: PreviewModel | null, text: PreviewState["text"]): boolean {
-  return Boolean(source.capabilities.edit && source.writeText && model?.canEdit && text && !text.truncated && model.kind !== "directory" && model.kind !== "archive" && !model.archiveMember);
 }
 
 // useFilePreviewController owns the file-preview viewer's state machine over a
@@ -345,8 +341,7 @@ export function useFilePreviewController(source: PreviewSource) {
 
   const beginEdit = useCallback(() => {
     const current = stateRef.current;
-    if (current.edit || current.status !== "ready") return;
-    if (!canEditModel(sourceRef.current, current.model, current.text) || !current.text) return;
+    if (current.edit || !current.text || textEditAccess(sourceRef.current, current) !== "editable") return;
     editSaveSeqRef.current++;
     const content = current.text.content;
     apply((s) => ({
@@ -448,7 +443,7 @@ export function useFilePreviewController(source: PreviewSource) {
     apply((s) => ({ ...s, edit: null, discard: null }));
     await load(path, stack, { anchor });
     const after = stateRef.current;
-    if (after.status !== "ready" || !canEditModel(sourceRef.current, after.model, after.text) || !after.model || !after.text) return;
+    if (!after.text || textEditAccess(sourceRef.current, after) !== "editable") return;
     const content = after.text.content;
     editSaveSeqRef.current++;
     apply((s) => ({

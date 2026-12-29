@@ -35,7 +35,7 @@ func TestCredentialJSONContracts(t *testing.T) {
 	assertJSONKeys(t, "ExportRecovery", jsonContractValue(t, credentialRecoveryExportReport{}), "written", "skipped")
 	assertJSONKeys(t, "VerifyRecovery", jsonContractValue(t, credentialauthority.RecoveryManifest{}), "version", "entries")
 	assertJSONKeys(t, "Doctor", jsonContractValue(t, credentialDoctorReport{}), "provider", "credentials", "credential_count", "declaration_site_count", "inventory_basis", "managed_instances_included", "recovery")
-	assertJSONKeys(t, "credentialsDoctor.recovery", jsonContractValue(t, recoveryStatus{}), "receipt_exists", "exported_at", "entry_count", "uncovered", "required_absent", "required_absent_details", "root_copy", "basis", "managed_instances_included")
+	assertJSONKeys(t, "credentialsDoctor.recovery", jsonContractValue(t, recoveryStatus{}), "path", "receipt_exists", "exported_at", "entry_count", "uncovered", "required_absent", "required_absent_details", "root_copy", "basis", "managed_instances_included")
 	assertJSONKeys(t, "StoreCopy", jsonContractValue(t, securestore.CopyStatus{}), "path", "sink", "copied_at", "generation", "verified_at")
 	assertJSONKeys(t, "StoreCopyConfigure", jsonContractValue(t, securestore.CopyConfig{}), "enabled", "sink", "interval")
 	assertJSONKeys(t, "StoreStatus", jsonContractValue(t, securestore.StoreStatus{}), "path", "initialized", "unlocked", "wraps", "entries", "active", "unattended")

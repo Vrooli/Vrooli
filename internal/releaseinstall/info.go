@@ -1,6 +1,7 @@
 package releaseinstall
 
 import (
+	"cmp"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	platformgo "github.com/vrooli/platform-go"
+	repocontract "github.com/vrooli/repo-contract-go"
 	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
 
@@ -20,12 +22,12 @@ const (
 	InfoAsset = "release-info.json"
 	// ReceiptFileName is the durable, non-secret local record of the release
 	// most recently installed into the runtime home.
-	ReceiptFileName = "release-receipt.json"
+	ReceiptFileName = repocontract.ReleaseReceiptFile
 
-	ReceiptSchemaVersion = 1
+	ReceiptSchemaVersion = repocontract.ReleaseReceiptSchemaVersion
 
-	ChannelRelease = "release"
-	ChannelEdge    = "edge"
+	ChannelRelease = repocontract.ChannelRelease
+	ChannelEdge    = repocontract.ChannelEdge
 )
 
 // ReleaseInfo is the authenticated provenance document packaged beside every
@@ -42,32 +44,33 @@ type ReleaseInfo struct {
 	Targets       []string `json:"targets"`
 }
 
-// Receipt records what the installer actually placed in this runtime home. It
-// lets `vrooli node status` report the installed release identity without
-// inferring it from cache paths or sidecars.
-type Receipt struct {
-	SchemaVersion int    `json:"schema_version"`
-	Version       string `json:"version"`
-	Channel       string `json:"channel"`
-	Revision      string `json:"revision"`
-	Dirty         bool   `json:"dirty,omitempty"`
-	BuiltAt       string `json:"built_at,omitempty"`
-	SourceDigest  string `json:"source_digest,omitempty"`
-	InstalledAt   string `json:"installed_at"`
-	InstallDir    string `json:"install_dir"`
-	BinaryPath    string `json:"binary_path"`
-	SourceRoot    string `json:"source_root,omitempty"`
-	SetupProfile  string `json:"setup_profile,omitempty"`
-	CLIOnly       bool   `json:"cli_only,omitempty"`
-}
+// Receipt is the installer's view of the shared release record.
+type Receipt repocontract.ReleaseReceipt
 
 // ReceiptPath returns the canonical durable release receipt path.
 func ReceiptPath(home string) string {
-	home = strings.TrimSpace(home)
-	if home == "" {
-		return ""
+	return repocontract.ReleaseReceiptPath(home)
+}
+
+// follow takes over what only the receipt that is about to be replaced knows:
+// the release folder in use and the one the apps' data was left in.
+func (r *Receipt) follow(home string) error {
+	r.DataOutside, r.RunsFrom = true, r.SourceRoot
+	last, found, err := ReadReceipt(home)
+	if err != nil {
+		return fmt.Errorf("read where the last release kept its data: %w", err)
 	}
-	return filepath.Join(home, ".vrooli", ReceiptFileName)
+	if r.RunsFrom == "" {
+		r.RunsFrom = cmp.Or(last.RunsFrom, last.SourceRoot)
+	}
+	switch {
+	case !found:
+	case last.DataOutside:
+		r.DataLeftIn = last.DataLeftIn
+	default:
+		r.DataLeftIn = last.SourceRoot
+	}
+	return nil
 }
 
 func loadReleaseInfo(data []byte) (ReleaseInfo, error) {
@@ -146,30 +149,8 @@ func writeReceipt(home string, receipt Receipt) (string, error) {
 	return path, nil
 }
 
-// ReadReceipt loads the durable release receipt for home. A missing receipt is
-// not an error; ok is false. Corrupt or unsupported receipts are errors so
-// operators see the fault instead of a silently blank authority.
+// ReadReceipt reads the same versioned record used by other consumers.
 func ReadReceipt(home string) (Receipt, bool, error) {
-	path := ReceiptPath(home)
-	if path == "" {
-		return Receipt{}, false, nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return Receipt{}, false, nil
-		}
-		return Receipt{}, false, fmt.Errorf("read %s: %w", path, err)
-	}
-	var receipt Receipt
-	if err := json.Unmarshal(data, &receipt); err != nil {
-		return Receipt{}, false, fmt.Errorf("decode %s: %w", path, err)
-	}
-	if receipt.SchemaVersion != ReceiptSchemaVersion {
-		return Receipt{}, false, fmt.Errorf("decode %s: unsupported receipt schema %d (expected %d)", path, receipt.SchemaVersion, ReceiptSchemaVersion)
-	}
-	if strings.TrimSpace(receipt.Version) == "" {
-		return Receipt{}, false, fmt.Errorf("decode %s: receipt has no release version", path)
-	}
-	return receipt, true, nil
+	receipt, found, err := repocontract.ReadReleaseReceipt(home)
+	return Receipt(receipt), found, err
 }

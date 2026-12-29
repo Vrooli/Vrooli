@@ -516,3 +516,100 @@ func TestDecideEnforceReclaimNeverSubstitutesOtherGPU(t *testing.T) {
 		t.Fatalf("foreign GPU mutated: %+v", got)
 	}
 }
+
+// A restart can replace a claim during the callback. Its stale downshift
+// must never debit the new owner, even if it is already idle.
+func TestDegradeDoesNotChargeIdleLookalike(t *testing.T) {
+	ctx := context.Background()
+	clk := testenv.NewClock(time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC))
+	store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) { return NewSQLiteStore(ctx, Config{DBPath: path, Clock: clk}) })
+	c := idleLadderClaim(t, store, "holder", PriorityService)
+	clk.Advance(2 * DefaultIdleGrace)
+	plan := PlanEscalation(PriorityInteractive, 4*gib, []CapacityClaim{c}, DefaultPolicy(), clk.Now())
+	var replacement CapacityClaim
+	exec := callbackExecutor(func(context.Context, string, string, []string) error {
+		if _, err := store.ReleaseClaim(ctx, c.ClaimID); err != nil {
+			return err
+		}
+		replacement = idleLadderClaim(t, store, c.OwnerID, c.Priority)
+		return nil
+	})
+	result, err := Actuate(ctx, plan, store, exec, DefaultPolicy(), clk.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := mustGet(t, store, replacement.ClaimID)
+	if current.AmountBytes != c.AmountBytes || current.Generation != replacement.Generation || result.FreedBytes != 0 || len(result.Outcomes) != 1 || result.Outcomes[0].Err == "" {
+		t.Fatalf("stale callback credited a replacement: %+v %+v", current, result)
+	}
+}
+
+func TestUpshiftRecognizesOnlyMatchingNewAdmission(t *testing.T) {
+	for _, tc := range []string{"full", "measured idle", "unmeasured", "other GPU", "other profile", "ambiguous", "reserved", "unrelated generation"} {
+		t.Run(tc, func(t *testing.T) {
+			ctx := context.Background()
+			clk := testenv.NewClock(time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC))
+			store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) { return NewSQLiteStore(ctx, Config{DBPath: path, Clock: clk}) })
+			spec := unloadable(residentClaim("holder"))
+			spec.DegradeProfile.Upshift = true
+			spec.FloorBytes = 0
+			spec.YieldWhenIdle = true
+			c, err := store.CreateClaim(ctx, spec, time.Hour)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err = store.DegradeClaim(ctx, c.ClaimID, c.Generation, "unloaded", 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			clk.Advance(2 * DefaultDegradeDebounce)
+			plan := PlanUpshiftAll([]CapacityClaim{c}, snapshotWith(16, 2), DefaultPolicy(), clk.Now())
+			var next CapacityClaim
+			exec := callbackExecutor(func(context.Context, string, string, []string) error {
+				if tc == "unrelated generation" {
+					if _, err := store.ReportActivity(ctx, c.ClaimID, c.Generation, ActivityActive); err != nil {
+						return err
+					}
+				}
+				if _, err := store.ReleaseClaim(ctx, c.ClaimID); err != nil {
+					return err
+				}
+				switch tc {
+				case "other GPU":
+					spec.GPUIndex = gpu(1)
+				case "other profile":
+					spec.DegradeProfile.Apply.Verb = "other"
+				case "reserved":
+					spec.Status = StatusReserved
+				case "ambiguous":
+					if _, err := store.CreateClaim(ctx, spec, time.Hour); err != nil {
+						return err
+					}
+				}
+				next, err = store.CreateClaim(ctx, spec, time.Hour)
+				if err != nil {
+					return err
+				}
+				if tc == "measured idle" {
+					snap, attr := residentSnapshot(clk.Now(), 16, map[string]int64{"holder": 1})
+					var sized ResidentDemandResult
+					sized, err = SetResidentDemand(ctx, store, "holder", false, AdmitOptions{Source: StaticSource{Inventory: snap}, Attributor: attr, Clock: clk.Now})
+					next = sized.CapacityClaim
+				}
+				if tc == "unmeasured" {
+					next, err = store.ResizeClaim(ctx, next.ClaimID, next.Generation, gib)
+				}
+				return err
+			})
+			res, err := Actuate(ctx, plan, store, exec, DefaultPolicy(), clk.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			after := mustGet(t, store, next.ClaimID)
+			want := tc == "full" || tc == "measured idle"
+			if len(res.Outcomes) != 1 || res.Outcomes[0].Applied != want || (res.Outcomes[0].Err == "") != want || res.FreedBytes != 0 || after.Generation != next.Generation || after.AmountBytes != next.AmountBytes {
+				t.Fatalf("new admission changed or misreported: %+v %+v", after, res)
+			}
+		})
+	}
+}

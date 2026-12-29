@@ -352,7 +352,7 @@ func Apply(opts ApplyOptions) (Receipt, error) {
 			break
 		}
 		before := receipt.FreedBytes
-		done, stop, err := sweep.shard(byte(shard), opts.MaxBytes)
+		done, stop, err := sweep.auditedShard(byte(shard), opts.MaxBytes)
 		cursor.Freed += receipt.FreedBytes - before
 		if err != nil {
 			return receipt, err

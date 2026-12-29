@@ -14,8 +14,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 //              wake-word template, and speaker verification.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain stt
 // @stability stable
 //
 // Provider routing: BYOK -> Vrooli/LPBS -> Local (fixed precedence).
@@ -52,6 +50,9 @@ service STTService {
   // vocabulary) plus whether the local ffmpeg decode backend is present.
   // It is purely informational — it backs `audio-tools stt formats`.
   rpc GetSupportedFormats(GetSupportedFormatsRequest) returns (GetSupportedFormatsResponse);
+
+  // GetRouteEvidence previews automatic dictation selection without recording a fallback.
+  rpc GetRouteEvidence(GetRouteEvidenceRequest) returns (GetRouteEvidenceResponse);
 
   // ListEngines reports the selectable STT engines derived from the
   // engine-capability manifest (internal/sttengine/manifest.json), with each
@@ -140,6 +141,7 @@ message TranscribeResponse {
   // non-user-facing output.
   bool filtered = 8;
   string filter_reason = 9;
+  // speaker_policy_cause uses the same codes as StreamSegment when present.
   map<string, string> policy_details = 10;
 
   // Provider-reported word boundaries relative to the original request audio
@@ -292,6 +294,19 @@ message GetSupportedFormatsResponse {
 // -----------------------------------------------------------------------------
 
 message ListEnginesRequest {}
+
+message GetRouteEvidenceRequest {}
+
+message GetRouteEvidenceResponse {
+  string job = 1;
+  string platform = 2;
+  string condition = 3;
+  string rule_sha256 = 4;
+  string route_id = 5;
+  bool degraded = 6;
+  bool fallback = 7;
+  repeated string eligible_route_ids = 8;
+}
 
 // EngineInfo is one selectable STT engine, projected from the sttengine
 // manifest with runtime availability resolved at call time.
@@ -663,6 +678,12 @@ message StreamStart {
   string session_id = 8;
   uint64 generation = 9;
   string resume_token = 10;
+  // A user-controlled dictation turn may span pauses until explicit stop.
+  bool dictation = 11;
+  // Opt in to separating each complete VAD segment for this local Whisper
+  // turn. Requires configured speaker filtering and extraction. Clients must
+  // wait for confirmation on acceptance before uploading any audio.
+  bool segment_separation = 12;
 }
 
 // StreamAudioChunk carries a monotonic identity and canonical sample range.
@@ -721,6 +742,9 @@ message StreamSessionStatus {
   string provider_id = 7;
   string model_id = 8;
   vrooli.audio_tools.v1.common.ProviderTier provider_tier = 9;
+  // Confirms the requested separation policy on acceptance. A subsequent
+  // extraction failure still marks the affected segment as degraded.
+  bool segment_separation = 10;
 }
 
 message StreamSegment {
@@ -741,6 +765,10 @@ message StreamSegment {
   // when text is emitted so consumers do not mistake fail-open fallback for a
   // verified speaker.
   string speaker_policy = 13;
+  // Optional explanation for degraded policy: insufficient_speech,
+  // verification_unavailable, speaker_mismatch, or separation_unavailable.
+  // Only separation_unavailable indicates a positive speaker match.
+  string speaker_policy_cause = 14;
 }
 
 message StreamPartial {
@@ -765,6 +793,8 @@ message StreamSpeakerRejection {
   // show 0.00/0.00.
   double score = 3;
   double threshold = 4;
+  // Same codes as StreamSegment.speaker_policy_cause. Empty if unknown.
+  string speaker_policy_cause = 5;
 }
 
 message StreamError {
@@ -793,6 +823,9 @@ message StreamVadState {
 }
 
 message StreamDone {
+  // A single ambiguous phrase eligible only for explicit review. Never part
+  // of final_text or a committed segment. Empty on speaker rejection or fallback.
+  string review_text = 10;
   string final_text = 1;
   // Locked tier for the session and trace fields populated by the
   // streaming chain on completion. fell_back_to_unary is true when no
@@ -806,4 +839,8 @@ message StreamDone {
   int64 processed_sequence = 7;
   int64 processed_end_sample = 8;
   string terminal_reason = 9;
+  // A completed VAD scan found no voiced frame and skipped recognition.
+  // False includes older servers and unknown outcomes. Never infer this
+  // from empty text alone. Only meaningful with complete sample coverage.
+  bool no_speech_detected = 11;
 }

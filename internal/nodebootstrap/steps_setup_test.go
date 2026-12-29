@@ -65,6 +65,23 @@ func TestInteractiveLinuxSetupUsesOperatorSudoPrompt(t *testing.T) {
 	}
 }
 
+func TestPasswordlessLinuxJoinLeavesSetupAndPackagesWithTheEnrolledUser(t *testing.T) {
+	home := t.TempDir()
+	fake := &fakeExec{fn: func(ExecSpec) (ExecResult, error) { return ExecResult{}, nil }}
+	rt, _, _, _ := newTestRuntime(t, home, fake, "linux", "amd64", 1000)
+	engine := New(Options{VrooliBin: rt.ExePath, StateDir: filepath.Join(home, "agent"), CheckoutDir: filepath.Join(home, "vrooli")}, rt)
+	if _, err := engine.stepSetup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, wrapped := fake.find("sudo", "setup"); wrapped {
+		t.Fatal("sudo would generate the first package snapshot in the administrator's home")
+	}
+	setup, found := fake.find(rt.ExePath, "setup", "--sudo-mode ask")
+	if !found || envValue(setup.Env, "VROOLI_NONINTERACTIVE") != "1" || envValue(setup.Env, "VROOLI_SOURCE_ROOT") != engine.opts.CheckoutDir {
+		t.Fatalf("expected unattended setup with a scoped privilege session, got %+v", fake.snapshot())
+	}
+}
+
 func TestReadSetupResultUsesStructuredNeedsSudoContract(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "setup-result.json")
 	data := `{"version":"v1","status":"success","category":"success","stage":"complete","needs_sudo_requirements":["kdump-tools","sysctl-hardening"]}`

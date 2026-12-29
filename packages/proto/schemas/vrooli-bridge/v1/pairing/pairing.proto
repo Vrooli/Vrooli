@@ -82,6 +82,8 @@ service PairingService {
 message RegisterEncryptionKeyRequest {
   string node_id = 1;
   string encryption_public_key = 2;
+  // Recorded for nodes that joined before they sent it.
+  string machine_id = 3;
 }
 
 message RegisterEncryptionKeyResponse {
@@ -96,6 +98,7 @@ enum PairingRequestStatus {
   PAIRING_REQUEST_STATUS_PENDING = 1; // awaiting owner decision
   PAIRING_REQUEST_STATUS_APPROVED = 2; // approved; node minted
   PAIRING_REQUEST_STATUS_REJECTED = 3; // owner declined
+  PAIRING_REQUEST_STATUS_EXPIRED = 4; // deadline passed before approval
 }
 
 // IssuePairingCodeRequest carries the owner's intent for the node being paired.
@@ -113,6 +116,10 @@ message IssuePairingCodeRequest {
   // Time-to-live for the code in seconds; clamped server-side to a safe short
   // window. Zero uses the server default.
   int64 ttl_seconds = 3;
+
+  // A six-character code a person can type on a computer that is not on this
+  // network. It burns once, like any code, and guessing it is rate limited.
+  bool short = 4;
 }
 
 message IssuePairingCodeResponse {
@@ -126,6 +133,10 @@ message IssuePairingCodeResponse {
 
   // When the code expires (single-use also burns it earlier on redeem).
   google.protobuf.Timestamp expires_at = 3;
+
+  // The address the other computer connects to. A code carries no address, so
+  // show it with the code when the computer is not on this network.
+  string control_plane_url = 4;
 }
 
 // RedeemPairingCodeRequest is what the node's bootstrap installer sends.
@@ -146,6 +157,9 @@ message RedeemPairingCodeRequest {
   repeated string capabilities = 7;
   string machine_arch = 8;
   string binary_arch = 9;
+  // A digest of the operating system's own machine id. A computer that lost its
+  // key is matched by it to the node it already is.
+  string machine_id = 10;
 }
 
 message RedeemPairingCodeResponse {
@@ -168,6 +182,9 @@ message RequestPairingRequest {
   repeated string capabilities = 6;
   string machine_arch = 7;
   string binary_arch = 8;
+  // A digest of the operating system's own machine id. A computer that lost its
+  // key is matched by it to the node it already is.
+  string machine_id = 9;
 }
 
 message RequestPairingResponse {
@@ -181,15 +198,26 @@ message RequestPairingResponse {
   // Short fingerprint of the node's own public key, shown beside the words so
   // an operator comparing two screens has a second, independent value to read.
   string key_fingerprint = 4;
+  // The controller's deadline for claiming this request.
+  google.protobuf.Timestamp expires_at = 5;
+  // The worker derives the displayed words from this key and its own key,
+  // then checks the same controller identity on every poll.
+  string control_plane_public_key = 6;
 }
 
 message GetPairingRequestRequest {
   string request_id = 1;
+  // Fresh 32-byte challenge chosen by the worker for this join. A worker
+  // must verify the signed response before it persists a node identity.
+  bytes approval_challenge = 2;
 }
 
 message GetPairingRequestResponse {
   PairingRequest request = 1;
   string control_plane_public_key = 2;
+  // Ed25519 proof over the request, node, key, deadline and challenge.
+  // Present only after approval and while the enrollment is active.
+  bytes approval_signature = 3;
 }
 
 // ApprovePairingRequest is the owner's decision on a pending request.
@@ -204,6 +232,10 @@ message ApprovePairingRequest {
 
   // The owner must confirm the key-derived words shown by the joining machine.
   repeated string confirmation_words = 4;
+  // The request is this node again, chosen by a person: its new key replaces
+  // the old one there. Only the node the request looks like, and only while it
+  // is off the line. Empty joins as a new node.
+  string same_computer_as_node_id = 5;
 }
 
 message ApprovePairingResponse {
@@ -232,6 +264,11 @@ message PairingRequest {
   string key_fingerprint = 12;
   string machine_arch = 13;
   string binary_arch = 14;
+  // A node this computer may already be, going by the machine id it states.
+  // It is a hint for a person, never proof.
+  string looks_like_node_id = 15;
+  string looks_like_node_name = 16;
+  google.protobuf.Timestamp expires_at = 17;
 }
 
 message ListPairingRequestsRequest {

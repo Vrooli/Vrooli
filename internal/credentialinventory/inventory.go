@@ -38,6 +38,9 @@ type Result struct {
 	// inventory consumers cannot mistake an absent value for an undeclared
 	// address.
 	Declared []credentialauthority.RecoveryEntry
+	// Unlisted holds addresses a recovery bundle carries although they are no
+	// key of the person's, so no row names them. They are in Entries too.
+	Unlisted []credentialauthority.RecoveryEntry
 	// DeclarationSiteCount counts descriptor occurrences before address
 	// de-duplication. Managed instances are included in both this count and
 	// Declared because they are recovery-bearing credential sources.
@@ -274,6 +277,7 @@ func CollectWithOptions(root string, options CollectionOptions) (Result, error) 
 	}
 	entries := map[string]credentialauthority.RecoveryEntry{}
 	declared := map[string]credentialauthority.RecoveryEntry{}
+	unlisted := []credentialauthority.RecoveryEntry{}
 	absent := map[string]struct{}{}
 	declarationSites := 0
 	rows := make([]Entry, 0)
@@ -418,6 +422,22 @@ func CollectWithOptions(root string, options CollectionOptions) (Result, error) 
 		if err := add(name, manifest.Credentials); err != nil {
 			return Result{}, err
 		}
+		if _, ok := manifestpkg.GeneratedServicePassword(manifest); !ok || providerState != credentialauthority.ProviderAvailable {
+			continue
+		}
+		pending, err := resourceenv.PendingServicePassword(manifest)
+		if err != nil {
+			return Result{}, fmt.Errorf("%s: read the password of an unfinished change: %w", name, err)
+		}
+		if pending == "" {
+			continue
+		}
+		entry, err := resourceenv.PendingServicePasswordEntry(manifest)
+		if err != nil {
+			return Result{}, err
+		}
+		entries[string(entry.Identity)+":"+entry.Field] = entry
+		unlisted = append(unlisted, entry)
 	}
 
 	foundScenarios, err := scenario.Discover(root, scenario.SandboxEnvFromEnv())
@@ -441,6 +461,7 @@ func CollectWithOptions(root string, options CollectionOptions) (Result, error) 
 		ManagedInstancesIncluded: true,
 		RequiredAbsent:           make([]string, 0, len(absent)),
 		Rows:                     rows,
+		Unlisted:                 unlisted,
 	}
 	for _, entry := range entries {
 		result.Entries = append(result.Entries, entry)

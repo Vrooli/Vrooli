@@ -14,7 +14,7 @@ import (
 	"github.com/vrooli/vrooli/internal/safeguards"
 )
 
-// The safeguard's one unit and its four typed settings; see doc.go.
+// The safeguard owns the two slices and their user manager drop-ins.
 const (
 	SliceName   = "vrooli-agents"
 	SliceUnit   = SliceName + ".slice"
@@ -29,8 +29,13 @@ const (
 	ServicesSliceName   = "vrooli-services"
 	ServicesSliceUnit   = ServicesSliceName + ".slice"
 	servicesUnitRelPath = ".config/systemd/user/" + ServicesSliceUnit
-	cgroupMount         = "/sys/fs/cgroup"
-	percent             = 100
+	// Static slices started by setup disappear at the next manager start.
+	// Pull them in with the normal user target, even before the first login
+	// on a computer configured for unattended service.
+	startupRelPath = ".config/systemd/user/default.target.d/50-vrooli-containment.conf"
+	startupContent = "[Unit]\nWants=" + SliceUnit + " " + ServicesSliceUnit + "\n"
+	cgroupMount    = "/sys/fs/cgroup"
+	percent        = 100
 
 	// Defaults are the plan's D3 values; the operator changes them through
 	// the typed config, never here.
@@ -206,6 +211,13 @@ var (
 	validateFn    = platformgo.ValidateSystemd
 	installFileFn = hostreqkit.InstallUserFile
 )
+
+func dropIns(home string) []struct{ path, content string } {
+	return []struct{ path, content string }{
+		{filepath.Join(home, filepath.FromSlash(scopeOOMRelPath)), scopeOOMContent},
+		{filepath.Join(home, filepath.FromSlash(startupRelPath)), startupContent},
+	}
+}
 
 func userSystemctl(args ...string) ([]byte, error) {
 	name, commandArgs := hostreqkit.InvokingUserCommand("systemctl", append([]string{"--user"}, args...)...)
@@ -462,9 +474,10 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 	if !hostreqkit.FileContentMatches(unitPath, content) {
 		pending = append(pending, unitPath+" missing or stale")
 	}
-	scopeOOMPath := filepath.Join(home, filepath.FromSlash(scopeOOMRelPath))
-	if !hostreqkit.FileContentMatches(scopeOOMPath, scopeOOMContent) {
-		pending = append(pending, scopeOOMPath+" missing or stale")
+	for _, file := range dropIns(home) {
+		if !hostreqkit.FileContentMatches(file.path, file.content) {
+			pending = append(pending, file.path+" missing or stale")
+		}
 	}
 	servicesArtifact, err := RenderServices(s)
 	if err != nil {
@@ -539,6 +552,7 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 		status.Notes = append(status.Notes,
 			fmt.Sprintf("dry-run: would install %s (CPUWeight=%d MemoryHigh=%d%% MemoryMax=%d%% TasksMax=%d) and start it", SliceUnit, s.CPUWeight, s.MemoryHighPercent, s.MemoryMaxPercent, s.TasksMax),
 			"dry-run: would install the agent scope oomd exclusion drop-in",
+			"dry-run: would start both slices whenever the user manager starts",
 			fmt.Sprintf("dry-run: would install %s (CPUWeight=%d MemoryHigh=%d%% TasksMax=%d, no hard ceiling and no managed-OOM kill) and start it", ServicesSliceUnit, s.ServicesCPUWeight, s.ServicesMemoryHighPercent, s.ServicesTasksMax))
 		return status, nil
 	}
@@ -583,10 +597,12 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 			return fail("install "+servicesPath, err)
 		}
 	}
-	scopeOOMPath := filepath.Join(home, filepath.FromSlash(scopeOOMRelPath))
-	if !hostreqkit.FileContentMatches(scopeOOMPath, scopeOOMContent) {
-		if err := installFileFn(scopeOOMPath, scopeOOMContent, opts); err != nil {
-			return fail("install "+scopeOOMPath, err)
+	for _, file := range dropIns(home) {
+		if hostreqkit.FileContentMatches(file.path, file.content) {
+			continue
+		}
+		if err := installFileFn(file.path, file.content, opts); err != nil {
+			return fail("install "+file.path, err)
 		}
 	}
 	if out, err := userSystemctl("daemon-reload"); err != nil {

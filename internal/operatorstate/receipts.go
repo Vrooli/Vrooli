@@ -94,6 +94,11 @@ func (s *Service) applyAtRevisionWithReceipt(ctx context.Context, expectedRevisi
 	if err := json.Unmarshal(patch, &patchValue); err != nil || patchValue == nil {
 		return Document{}, MutationReceipt{}, false, errors.New("operator-state merge patch must be a JSON object")
 	}
+	for _, field := range []string{olderCoreField, olderScenariosField, modesMoveField} {
+		if _, named := patchValue[field]; named {
+			return Document{}, MutationReceipt{}, false, fmt.Errorf("operator-state patch names %q, which cannot be set; how an app runs is %s.<app>.mode", field, appsField)
+		}
+	}
 	if binding != nil {
 		if strings.TrimSpace(binding.Owner) == "" || strings.TrimSpace(binding.PermissionID) == "" || strings.TrimSpace(binding.ActorID) == "" || strings.TrimSpace(binding.RequestID) == "" || strings.TrimSpace(binding.ExpectedRevision) == "" || strings.TrimSpace(binding.RequestDigest) == "" {
 			return Document{}, MutationReceipt{}, false, errors.New("operator-state receipt binding is incomplete")
@@ -147,9 +152,7 @@ func (s *Service) applyAtRevisionWithReceipt(ctx context.Context, expectedRevisi
 	if err := unmarshalDocument(merged, &next); err != nil {
 		return Document{}, MutationReceipt{}, false, fmt.Errorf("decode merged operator state: %w", err)
 	}
-	next.Schema = SchemaPath
-	next.Version = documentVersion
-	next.UpdatedAt = nextRevisionTimestamp(current.UpdatedAt, s.cfg.Now()).Format(time.RFC3339Nano)
+	next.stamp(s.cfg.Now())
 	var receipt MutationReceipt
 	if binding != nil {
 		receipt = MutationReceipt{ID: mutationReceiptKey(binding.Owner, binding.PermissionID, binding.RequestID), Owner: binding.Owner, PermissionID: binding.PermissionID, ActorID: binding.ActorID, Target: binding.Target, Subject: binding.Subject, RequestID: binding.RequestID, ExpectedRevision: binding.ExpectedRevision, ResultRevision: Revision(next), RequestDigest: binding.RequestDigest, AuthorityDigest: binding.AuthorityDigest, DecisionRef: binding.DecisionRef, Outcome: permissionReceiptOutcomeUpdated, At: nextRevisionTimestamp(current.UpdatedAt, s.cfg.Now())}
@@ -164,11 +167,7 @@ func (s *Service) applyAtRevisionWithReceipt(ctx context.Context, expectedRevisi
 		trimMutationReceipts(ledger)
 		next.PermissionReceipts = ledger
 	}
-	data, err := marshalDocument(next)
-	if err != nil {
-		return Document{}, MutationReceipt{}, false, err
-	}
-	if err := s.validate(data, next); err != nil {
+	if err := s.validate(next); err != nil {
 		return Document{}, MutationReceipt{}, false, err
 	}
 	if validate != nil {
@@ -176,13 +175,36 @@ func (s *Service) applyAtRevisionWithReceipt(ctx context.Context, expectedRevisi
 			return Document{}, MutationReceipt{}, false, err
 		}
 	}
+	if err := s.refuseOtherVersion(path); err != nil {
+		return Document{}, MutationReceipt{}, false, err
+	}
+	if err := s.writeDocument(ctx, path, next); err != nil {
+		return Document{}, MutationReceipt{}, false, err
+	}
+	return next, receipt, false, nil
+}
+
+// stamp makes a document this version's, with a revision of its own.
+func (d *Document) stamp(now time.Time) {
+	d.Schema, d.Version = SchemaPath, documentVersion
+	d.UpdatedAt = nextRevisionTimestamp(d.UpdatedAt, now).Format(time.RFC3339Nano)
+	if d.Scenarios == nil {
+		d.Scenarios = map[string]ScenarioChoice{}
+	}
+}
+
+func (s *Service) writeDocument(ctx context.Context, path string, document Document) error {
+	data, err := marshalDocument(document)
+	if err != nil {
+		return err
+	}
 	if err := s.writeStateFile(path, append(data, '\n')); err != nil {
-		return Document{}, MutationReceipt{}, false, fmt.Errorf("write operator state: %w", err)
+		return fmt.Errorf("write operator state: %w", err)
 	}
 	if s.cfg.Roots != nil {
 		s.cfg.Roots.RecordWrite(ctx)
 	}
-	return next, receipt, false, nil
+	return nil
 }
 
 func mutationReceiptKey(owner, permissionID, requestID string) string {

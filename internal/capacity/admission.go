@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -83,6 +84,8 @@ type AdmitStore interface {
 // AdmitOptions configures a single resource admission. Seams are injectable for
 // tests; nil values resolve production defaults.
 type AdmitOptions struct {
+	// ExpectedModel binds a managed launch to the same configuration read by admission.
+	ExpectedModel ModelIdentity
 	// NoReclaim makes this startup a required admission from already-free capacity.
 	NoReclaim bool
 	// PreferredBytesOverride replaces the manifest's preferred/floor rung for
@@ -98,6 +101,13 @@ type AdmitOptions struct {
 	// attributed to this exact resource and verifies the observed bytes cover the
 	// final claim before it changes the ledger. It never admits a new placement.
 	ObservedResidentBytes int64
+	// AllowIdleResidentShrink is for a dynamic model owner holding its
+	// model synchronization lock with no pending reservation. The broker
+	// also requires exact current evidence and a mature reservation.
+	AllowIdleResidentShrink bool
+	// ResidentRungDeparted verifies a named model left the locked owner
+	// inventory. It never authorizes loading another model or skipping grace.
+	ResidentRungDeparted func(string) bool
 	// ReuseClaimID lets strict lifecycle startup reuse one exact active claim
 	// already admitted by the resource owner. It does not alter the claim amount.
 	ReuseClaimID string
@@ -161,6 +171,9 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	if opts.AdmissionBytesOverride > 0 && (!opts.NoReclaim || opts.PreferredBytesOverride <= 0) {
 		return AdmissionResult{}, fmt.Errorf("incremental admission override requires a strict final-claim override")
 	}
+	if opts.AllowIdleResidentShrink && opts.ObservedResidentBytes <= 0 {
+		return AdmissionResult{}, fmt.Errorf("idle shrink requires an observed resident correction")
+	}
 	if opts.ObservedResidentBytes > 0 && (!opts.NoReclaim || opts.PreferredBytesOverride <= 0 || opts.AdmissionBytesOverride != 0) {
 		return AdmissionResult{}, fmt.Errorf("observed-resident accounting requires a strict final-claim override without incremental admission")
 	}
@@ -204,7 +217,6 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	admission := AdmissionOptions{
 		Source: opts.Source, MemoryPressure: opts.MemoryPressure, Attributor: opts.Attributor,
 		Exec: opts.Exec, Policy: policy, Enforce: effective, Clock: opts.Clock,
-		RequireGPUProcessOwners: opts.ObservedResidentBytes > 0,
 	}
 	// A strict no-reclaim startup serializes its decision and write against
 	// every other admission, but it senses the host BEFORE taking the lock: it
@@ -222,7 +234,15 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 
 	// The manifest ladder is sized from the measured footprints of exactly this
 	// configuration before anything compares or claims it.
-	ladder := NewSizer(ctx, store, opts.Root, opts.OperatorChoices, policy).Ladder(opts.ResourceName, nil, spec)
+	sizer := NewSizer(ctx, store, opts.Root, opts.OperatorChoices, policy)
+	spec, err = sizer.selectedSpec(opts.ResourceName, spec)
+	if err != nil {
+		return AdmissionResult{}, err
+	}
+	if opts.ExpectedModel.Complete() && (spec.Profile == nil || spec.Profile.Model != opts.ExpectedModel) {
+		return AdmissionResult{}, fmt.Errorf("selected model changed before admission for %s", opts.ResourceName)
+	}
+	ladder := sizer.Ladder(opts.ResourceName, nil, spec)
 	req := ladder.Apply(spec).toRequest(opts.ResourceName)
 	if claimID := strings.TrimSpace(opts.ReuseClaimID); claimID != "" {
 		unlock, err := store.LockAdmission(ctx)
@@ -260,7 +280,7 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	}
 	req.NoReclaim = opts.NoReclaim
 	if opts.ObservedResidentBytes > 0 {
-		return correctObservedResidentClaim(ctx, store, req, admission, sensing, opts)
+		return correctObservedResidentClaim(ctx, store, req, admission, sensing, opts, sizer)
 	}
 	existing, err := store.ListClaims(ctx, ClaimFilter{
 		OwnerKind: OwnerKindResource, OwnerID: opts.ResourceName,
@@ -268,6 +288,19 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	})
 	if err != nil {
 		return AdmissionResult{}, err
+	}
+	// A single-budget restart replaces its own process under the lifecycle
+	// lock. Keeping the live claim in the decision preserves the overlap
+	// with that process. Model handoffs and changed ladders still require
+	// the owner's explicit replacement protocol below.
+	if opts.NoReclaim && opts.PreferredBytesOverride == 0 && len(existing) == 1 {
+		current := existing[0]
+		if current.AmountBytes <= req.PreferredBytes && current.PreferredBytes == req.PreferredBytes &&
+			((claimMatchesResourceRequest(current, req) && validateResidentBudget(current) == nil) || matchesLegacyResident(current, spec)) {
+			result, err := renewResidentBudget(ctx, store, current, admission, sensing, normalizeAdmitTTL(req.TTL))
+			result.Verdict.Warnings = append(result.Verdict.Warnings, sizingWarnings(ladder)...)
+			return result, err
+		}
 	}
 	var reusable *CapacityClaim
 	var replaced []string
@@ -350,7 +383,7 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	return AdmissionResult{Enforce: effective, Verdict: verdict, ClaimID: recorded.ClaimID, ClaimBytes: recorded.AmountBytes, ClaimCreated: reusable == nil, Reason: reason, ttl: normalizeAdmitTTL(req.TTL)}, nil
 }
 
-func correctObservedResidentClaim(ctx context.Context, store ClaimRepository, req CapacityRequest, admission AdmissionOptions, sensing AdmissionSensing, opts AdmitOptions) (AdmissionResult, error) {
+func correctObservedResidentClaim(ctx context.Context, store ClaimRepository, req CapacityRequest, admission AdmissionOptions, sensing AdmissionSensing, opts AdmitOptions, sizer Sizer) (AdmissionResult, error) {
 	if sensing.Unavailable != "" {
 		return AdmissionResult{}, fmt.Errorf("observed-resident capacity sensing unavailable: %s", sensing.Unavailable)
 	}
@@ -363,33 +396,35 @@ func correctObservedResidentClaim(ctx context.Context, store ClaimRepository, re
 		return AdmissionResult{}, fmt.Errorf("observed-resident correction requires a complete GPU process snapshot")
 	}
 	observedAt := snapshot.FieldProvenance["gpu_processes"].ObservedAt
-	if observedAt.IsZero() || observedAt.After(now) || now.Sub(observedAt) > DefaultHeartbeatTTL {
+	if observedAt.IsZero() || observedAt.After(now) || now.Sub(observedAt) > MaxAdmissionSensingAge {
 		return AdmissionResult{}, fmt.Errorf("observed-resident correction requires a fresh GPU process snapshot")
 	}
 	var observed int64
-	for _, process := range snapshot.GPUProcesses {
-		if req.GPUIndex != nil && process.GPUIndex != *req.GPUIndex {
+	for _, evidence := range sensing.swept.evidence {
+		process, owners := evidence.process, evidence.owners
+		if !sameGPU(req.GPUIndex, &process.GPUIndex) {
 			continue
 		}
-		attribution := sensing.gpuOwners[process.PID]
-		owners := ownerCandidates(attribution, process)
-		if len(owners) > 1 {
+		if len(owners) > 1 || (evidence.held && owners[req.OwnerID]) {
 			return AdmissionResult{}, fmt.Errorf("GPU process %d has ambiguous ownership for observed-resident correction", process.PID)
 		}
-		if len(owners) == 1 && owners[req.OwnerID] {
+		if evidence.held {
+			continue
+		}
+		if owners[req.OwnerID] {
+			if process.UsedBytes > uint64(math.MaxInt64-observed) {
+				return AdmissionResult{}, fmt.Errorf("GPU residency for %s is outside the supported range", req.OwnerID)
+			}
 			observed += int64(process.UsedBytes)
 		} else if len(owners) == 0 && processIdentityCouldHideOwner(process) {
 			return AdmissionResult{}, fmt.Errorf("GPU process %d (%q) has unresolved ownership and could hide %s residency", process.PID, process.ProcessName, req.OwnerID)
 		}
 	}
-	minimum := opts.ObservedResidentBytes
+	minimum := max(opts.ObservedResidentBytes, req.PreferredBytes)
 	if observed < minimum {
 		return AdmissionResult{}, fmt.Errorf("GPU-attributed %s residency (%d bytes) does not prove the required resident footprint (%d bytes)", req.OwnerID, observed, minimum)
 	}
 	claimBytes := observed
-	if claimBytes < req.PreferredBytes {
-		claimBytes = req.PreferredBytes
-	}
 	claims, err := store.ListClaims(ctx, ClaimFilter{OwnerKind: OwnerKindResource, OwnerID: req.OwnerID, ResourceKind: req.ResourceKind, Statuses: ActiveClaimStatuses()})
 	if err != nil {
 		return AdmissionResult{}, err
@@ -401,10 +436,23 @@ func correctObservedResidentClaim(ctx context.Context, store ClaimRepository, re
 	var recorded CapacityClaim
 	if len(claims) == 1 {
 		claim := claims[0]
-		if !claimMatchesLifecyclePolicy(claim, req) || claim.Status == StatusReserved {
+		departed := opts.AllowIdleResidentShrink && claim.AmountBytes > claimBytes &&
+			claimBytes >= claim.FloorBytes && placementDeparted(claim, opts.ResidentRungDeparted)
+		if !claimMatchesLifecyclePolicy(claim, req) || (claim.Status != StatusGranted && !(claim.Status == StatusDegraded && departed)) {
 			return AdmissionResult{}, fmt.Errorf("active claim %s does not match %s's current manifest policy", claim.ClaimID, req.OwnerID)
 		}
-		if claim.AmountBytes < claimBytes {
+		obs, found := sensing.swept.observations[claim.ClaimID]
+		if !found || obs.generation != claim.Generation || obs.bytes != observed {
+			return AdmissionResult{}, fmt.Errorf("%w: %s placement changed during sensing", ErrStaleGeneration, req.OwnerID)
+		}
+		// A retained GPU floor is dynamic for measurement only. Its budget
+		// still belongs to the admission gate.
+		dynamic := sizer.claimRung(claim) == FootprintRungDynamic && claim.Status == StatusGranted
+		shrink := opts.AllowIdleResidentShrink && claim.AmountBytes > claimBytes && !legacyResidentFloor(claim) &&
+			!claim.Protected && obs.complete && (dynamic && idlePastGrace(claim, admission.Policy, now) ||
+			departed && departedBudgetExpired(claim, admission.Policy, now))
+
+		if claim.AmountBytes < claimBytes || shrink {
 			recorded, err = store.ResizeClaim(ctx, claim.ClaimID, claim.Generation, claimBytes)
 		} else {
 			recorded, err = store.HeartbeatClaim(ctx, claim.ClaimID, claim.Generation, normalizeAdmitTTL(req.TTL))
@@ -417,7 +465,37 @@ func correctObservedResidentClaim(ctx context.Context, store ClaimRepository, re
 	if err != nil {
 		return AdmissionResult{}, err
 	}
+	verdict.GrantedBytes = recorded.AmountBytes
 	return AdmissionResult{Enforce: admission.Enforce, Verdict: verdict, ClaimID: recorded.ClaimID, ClaimBytes: recorded.AmountBytes, ClaimCreated: len(claims) == 0, Reason: "corrected claim from fresh owner-attributed GPU residency", ttl: normalizeAdmitTTL(req.TTL)}, nil
+}
+
+// A different model serving a request must not renew an absent model's
+// reservation. Protect the placement for a full grace interval from its
+// admission or last change. Only the synchronized, complete absence proof
+// permits this clock. A live or uncertain placement keeps normal idle grace.
+func departedBudgetExpired(claim CapacityClaim, policy Policy, now time.Time) bool {
+	return claim.ActivityState == ActivityIdle && claim.AmountChangedAt != nil && !claim.AmountChangedAt.IsZero() &&
+		!now.Before(claim.AmountChangedAt.Add(effectiveIdleGrace(claim, policy)))
+}
+
+// A model server can keep smaller workers alive after a named placement
+// leaves. Equal-size placements are ambiguous, so every matching label must
+// have left the same locked inventory before the remaining bytes are dynamic.
+func placementDeparted(claim CapacityClaim, absent func(string) bool) bool {
+	if absent == nil || claim.DegradeProfile == nil {
+		return false
+	}
+	matched := false
+	for _, step := range claim.DegradeProfile.Steps {
+		if step.AmountBytes != claim.AmountBytes {
+			continue
+		}
+		if step.Label == "" || !absent(step.Label) {
+			return false
+		}
+		matched = true
+	}
+	return matched
 }
 
 func reusedClaimVerdict(claim CapacityClaim) Verdict {

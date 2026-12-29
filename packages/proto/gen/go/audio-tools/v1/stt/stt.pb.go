@@ -457,8 +457,9 @@ type TranscribeResponse struct {
 	// intentionally empty because the configured STT egress policy suppressed a
 	// known silence hallucination, low-confidence silence/noise, or equivalent
 	// non-user-facing output.
-	Filtered      bool              `protobuf:"varint,8,opt,name=filtered,proto3" json:"filtered,omitempty"`
-	FilterReason  string            `protobuf:"bytes,9,opt,name=filter_reason,json=filterReason,proto3" json:"filter_reason,omitempty"`
+	Filtered     bool   `protobuf:"varint,8,opt,name=filtered,proto3" json:"filtered,omitempty"`
+	FilterReason string `protobuf:"bytes,9,opt,name=filter_reason,json=filterReason,proto3" json:"filter_reason,omitempty"`
+	// speaker_policy_cause uses the same codes as StreamSegment when present.
 	PolicyDetails map[string]string `protobuf:"bytes,10,rep,name=policy_details,json=policyDetails,proto3" json:"policy_details,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Provider-reported word boundaries relative to the original request audio
 	// start. Empty when the provider does not report timings or when an
@@ -1194,6 +1195,142 @@ func (*ListEnginesRequest) Descriptor() ([]byte, []int) {
 	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{9}
 }
 
+type GetRouteEvidenceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRouteEvidenceRequest) Reset() {
+	*x = GetRouteEvidenceRequest{}
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRouteEvidenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRouteEvidenceRequest) ProtoMessage() {}
+
+func (x *GetRouteEvidenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRouteEvidenceRequest.ProtoReflect.Descriptor instead.
+func (*GetRouteEvidenceRequest) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{10}
+}
+
+type GetRouteEvidenceResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Job              string                 `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	Platform         string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
+	Condition        string                 `protobuf:"bytes,3,opt,name=condition,proto3" json:"condition,omitempty"`
+	RuleSha256       string                 `protobuf:"bytes,4,opt,name=rule_sha256,json=ruleSha256,proto3" json:"rule_sha256,omitempty"`
+	RouteId          string                 `protobuf:"bytes,5,opt,name=route_id,json=routeId,proto3" json:"route_id,omitempty"`
+	Degraded         bool                   `protobuf:"varint,6,opt,name=degraded,proto3" json:"degraded,omitempty"`
+	Fallback         bool                   `protobuf:"varint,7,opt,name=fallback,proto3" json:"fallback,omitempty"`
+	EligibleRouteIds []string               `protobuf:"bytes,8,rep,name=eligible_route_ids,json=eligibleRouteIds,proto3" json:"eligible_route_ids,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetRouteEvidenceResponse) Reset() {
+	*x = GetRouteEvidenceResponse{}
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRouteEvidenceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRouteEvidenceResponse) ProtoMessage() {}
+
+func (x *GetRouteEvidenceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRouteEvidenceResponse.ProtoReflect.Descriptor instead.
+func (*GetRouteEvidenceResponse) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetRouteEvidenceResponse) GetJob() string {
+	if x != nil {
+		return x.Job
+	}
+	return ""
+}
+
+func (x *GetRouteEvidenceResponse) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *GetRouteEvidenceResponse) GetCondition() string {
+	if x != nil {
+		return x.Condition
+	}
+	return ""
+}
+
+func (x *GetRouteEvidenceResponse) GetRuleSha256() string {
+	if x != nil {
+		return x.RuleSha256
+	}
+	return ""
+}
+
+func (x *GetRouteEvidenceResponse) GetRouteId() string {
+	if x != nil {
+		return x.RouteId
+	}
+	return ""
+}
+
+func (x *GetRouteEvidenceResponse) GetDegraded() bool {
+	if x != nil {
+		return x.Degraded
+	}
+	return false
+}
+
+func (x *GetRouteEvidenceResponse) GetFallback() bool {
+	if x != nil {
+		return x.Fallback
+	}
+	return false
+}
+
+func (x *GetRouteEvidenceResponse) GetEligibleRouteIds() []string {
+	if x != nil {
+		return x.EligibleRouteIds
+	}
+	return nil
+}
+
 // EngineInfo is one selectable STT engine, projected from the sttengine
 // manifest with runtime availability resolved at call time.
 type EngineInfo struct {
@@ -1222,7 +1359,7 @@ type EngineInfo struct {
 
 func (x *EngineInfo) Reset() {
 	*x = EngineInfo{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[10]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1234,7 +1371,7 @@ func (x *EngineInfo) String() string {
 func (*EngineInfo) ProtoMessage() {}
 
 func (x *EngineInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[10]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1247,7 +1384,7 @@ func (x *EngineInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EngineInfo.ProtoReflect.Descriptor instead.
 func (*EngineInfo) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{10}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *EngineInfo) GetId() string {
@@ -1315,7 +1452,7 @@ type ListEnginesResponse struct {
 
 func (x *ListEnginesResponse) Reset() {
 	*x = ListEnginesResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[11]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1327,7 +1464,7 @@ func (x *ListEnginesResponse) String() string {
 func (*ListEnginesResponse) ProtoMessage() {}
 
 func (x *ListEnginesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[11]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1340,7 +1477,7 @@ func (x *ListEnginesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEnginesResponse.ProtoReflect.Descriptor instead.
 func (*ListEnginesResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{11}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListEnginesResponse) GetEngines() []*EngineInfo {
@@ -1362,7 +1499,7 @@ type GetEngineSwitchImpactRequest struct {
 
 func (x *GetEngineSwitchImpactRequest) Reset() {
 	*x = GetEngineSwitchImpactRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[12]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1374,7 +1511,7 @@ func (x *GetEngineSwitchImpactRequest) String() string {
 func (*GetEngineSwitchImpactRequest) ProtoMessage() {}
 
 func (x *GetEngineSwitchImpactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[12]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1387,7 +1524,7 @@ func (x *GetEngineSwitchImpactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEngineSwitchImpactRequest.ProtoReflect.Descriptor instead.
 func (*GetEngineSwitchImpactRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{12}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetEngineSwitchImpactRequest) GetFromEngineId() string {
@@ -1410,7 +1547,7 @@ type ScenarioResourceConsumer struct {
 
 func (x *ScenarioResourceConsumer) Reset() {
 	*x = ScenarioResourceConsumer{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[13]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1422,7 +1559,7 @@ func (x *ScenarioResourceConsumer) String() string {
 func (*ScenarioResourceConsumer) ProtoMessage() {}
 
 func (x *ScenarioResourceConsumer) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[13]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1435,7 +1572,7 @@ func (x *ScenarioResourceConsumer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioResourceConsumer.ProtoReflect.Descriptor instead.
 func (*ScenarioResourceConsumer) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{13}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ScenarioResourceConsumer) GetScenario() string {
@@ -1483,7 +1620,7 @@ type GetEngineSwitchImpactResponse struct {
 
 func (x *GetEngineSwitchImpactResponse) Reset() {
 	*x = GetEngineSwitchImpactResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[14]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1495,7 +1632,7 @@ func (x *GetEngineSwitchImpactResponse) String() string {
 func (*GetEngineSwitchImpactResponse) ProtoMessage() {}
 
 func (x *GetEngineSwitchImpactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[14]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1508,7 +1645,7 @@ func (x *GetEngineSwitchImpactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEngineSwitchImpactResponse.ProtoReflect.Descriptor instead.
 func (*GetEngineSwitchImpactResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{14}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetEngineSwitchImpactResponse) GetResource() string {
@@ -1560,7 +1697,7 @@ type UpdateStreamConfigRequest struct {
 
 func (x *UpdateStreamConfigRequest) Reset() {
 	*x = UpdateStreamConfigRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[15]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1572,7 +1709,7 @@ func (x *UpdateStreamConfigRequest) String() string {
 func (*UpdateStreamConfigRequest) ProtoMessage() {}
 
 func (x *UpdateStreamConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[15]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1585,7 +1722,7 @@ func (x *UpdateStreamConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateStreamConfigRequest.ProtoReflect.Descriptor instead.
 func (*UpdateStreamConfigRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{15}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateStreamConfigRequest) GetUpdateMask() *fieldmaskpb.FieldMask {
@@ -1611,7 +1748,7 @@ type UpdateStreamConfigResponse struct {
 
 func (x *UpdateStreamConfigResponse) Reset() {
 	*x = UpdateStreamConfigResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[16]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1623,7 +1760,7 @@ func (x *UpdateStreamConfigResponse) String() string {
 func (*UpdateStreamConfigResponse) ProtoMessage() {}
 
 func (x *UpdateStreamConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[16]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1636,7 +1773,7 @@ func (x *UpdateStreamConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateStreamConfigResponse.ProtoReflect.Descriptor instead.
 func (*UpdateStreamConfigResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{16}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpdateStreamConfigResponse) GetConfig() *StreamConfig {
@@ -1659,7 +1796,7 @@ type WakeWordSample struct {
 
 func (x *WakeWordSample) Reset() {
 	*x = WakeWordSample{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[17]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1671,7 +1808,7 @@ func (x *WakeWordSample) String() string {
 func (*WakeWordSample) ProtoMessage() {}
 
 func (x *WakeWordSample) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[17]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1684,7 +1821,7 @@ func (x *WakeWordSample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WakeWordSample.ProtoReflect.Descriptor instead.
 func (*WakeWordSample) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{17}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *WakeWordSample) GetAudio() []byte {
@@ -1723,7 +1860,7 @@ type WakeWordTemplate struct {
 
 func (x *WakeWordTemplate) Reset() {
 	*x = WakeWordTemplate{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[18]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1735,7 +1872,7 @@ func (x *WakeWordTemplate) String() string {
 func (*WakeWordTemplate) ProtoMessage() {}
 
 func (x *WakeWordTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[18]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1748,7 +1885,7 @@ func (x *WakeWordTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WakeWordTemplate.ProtoReflect.Descriptor instead.
 func (*WakeWordTemplate) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{18}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *WakeWordTemplate) GetLabel() string {
@@ -1789,7 +1926,7 @@ type WakeWordConfig struct {
 
 func (x *WakeWordConfig) Reset() {
 	*x = WakeWordConfig{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[19]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1801,7 +1938,7 @@ func (x *WakeWordConfig) String() string {
 func (*WakeWordConfig) ProtoMessage() {}
 
 func (x *WakeWordConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[19]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1814,7 +1951,7 @@ func (x *WakeWordConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WakeWordConfig.ProtoReflect.Descriptor instead.
 func (*WakeWordConfig) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{19}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *WakeWordConfig) GetConfigured() bool {
@@ -1839,7 +1976,7 @@ type GetWakeWordConfigRequest struct {
 
 func (x *GetWakeWordConfigRequest) Reset() {
 	*x = GetWakeWordConfigRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[20]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1851,7 +1988,7 @@ func (x *GetWakeWordConfigRequest) String() string {
 func (*GetWakeWordConfigRequest) ProtoMessage() {}
 
 func (x *GetWakeWordConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[20]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1864,7 +2001,7 @@ func (x *GetWakeWordConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWakeWordConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetWakeWordConfigRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{20}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{22}
 }
 
 type GetWakeWordConfigResponse struct {
@@ -1876,7 +2013,7 @@ type GetWakeWordConfigResponse struct {
 
 func (x *GetWakeWordConfigResponse) Reset() {
 	*x = GetWakeWordConfigResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[21]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1888,7 +2025,7 @@ func (x *GetWakeWordConfigResponse) String() string {
 func (*GetWakeWordConfigResponse) ProtoMessage() {}
 
 func (x *GetWakeWordConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[21]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1901,7 +2038,7 @@ func (x *GetWakeWordConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWakeWordConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetWakeWordConfigResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{21}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetWakeWordConfigResponse) GetConfig() *WakeWordConfig {
@@ -1920,7 +2057,7 @@ type UpdateWakeWordTemplateRequest struct {
 
 func (x *UpdateWakeWordTemplateRequest) Reset() {
 	*x = UpdateWakeWordTemplateRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[22]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1932,7 +2069,7 @@ func (x *UpdateWakeWordTemplateRequest) String() string {
 func (*UpdateWakeWordTemplateRequest) ProtoMessage() {}
 
 func (x *UpdateWakeWordTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[22]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1945,7 +2082,7 @@ func (x *UpdateWakeWordTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWakeWordTemplateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWakeWordTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{22}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UpdateWakeWordTemplateRequest) GetTemplate() *WakeWordTemplate {
@@ -1964,7 +2101,7 @@ type UpdateWakeWordTemplateResponse struct {
 
 func (x *UpdateWakeWordTemplateResponse) Reset() {
 	*x = UpdateWakeWordTemplateResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[23]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1976,7 +2113,7 @@ func (x *UpdateWakeWordTemplateResponse) String() string {
 func (*UpdateWakeWordTemplateResponse) ProtoMessage() {}
 
 func (x *UpdateWakeWordTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[23]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1989,7 +2126,7 @@ func (x *UpdateWakeWordTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWakeWordTemplateResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWakeWordTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{23}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UpdateWakeWordTemplateResponse) GetConfig() *WakeWordConfig {
@@ -2007,7 +2144,7 @@ type DeleteWakeWordTemplateRequest struct {
 
 func (x *DeleteWakeWordTemplateRequest) Reset() {
 	*x = DeleteWakeWordTemplateRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[24]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2019,7 +2156,7 @@ func (x *DeleteWakeWordTemplateRequest) String() string {
 func (*DeleteWakeWordTemplateRequest) ProtoMessage() {}
 
 func (x *DeleteWakeWordTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[24]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2032,7 +2169,7 @@ func (x *DeleteWakeWordTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWakeWordTemplateRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWakeWordTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{24}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{26}
 }
 
 type DeleteWakeWordTemplateResponse struct {
@@ -2044,7 +2181,7 @@ type DeleteWakeWordTemplateResponse struct {
 
 func (x *DeleteWakeWordTemplateResponse) Reset() {
 	*x = DeleteWakeWordTemplateResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[25]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2056,7 +2193,7 @@ func (x *DeleteWakeWordTemplateResponse) String() string {
 func (*DeleteWakeWordTemplateResponse) ProtoMessage() {}
 
 func (x *DeleteWakeWordTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[25]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2069,7 +2206,7 @@ func (x *DeleteWakeWordTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWakeWordTemplateResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWakeWordTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{25}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DeleteWakeWordTemplateResponse) GetConfig() *WakeWordConfig {
@@ -2101,7 +2238,7 @@ type SpeakerConfig struct {
 
 func (x *SpeakerConfig) Reset() {
 	*x = SpeakerConfig{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[26]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2113,7 +2250,7 @@ func (x *SpeakerConfig) String() string {
 func (*SpeakerConfig) ProtoMessage() {}
 
 func (x *SpeakerConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[26]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2126,7 +2263,7 @@ func (x *SpeakerConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpeakerConfig.ProtoReflect.Descriptor instead.
 func (*SpeakerConfig) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{26}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SpeakerConfig) GetEnabled() bool {
@@ -2200,7 +2337,7 @@ type GetSpeakerConfigRequest struct {
 
 func (x *GetSpeakerConfigRequest) Reset() {
 	*x = GetSpeakerConfigRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[27]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2212,7 +2349,7 @@ func (x *GetSpeakerConfigRequest) String() string {
 func (*GetSpeakerConfigRequest) ProtoMessage() {}
 
 func (x *GetSpeakerConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[27]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2225,7 +2362,7 @@ func (x *GetSpeakerConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpeakerConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetSpeakerConfigRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{27}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{29}
 }
 
 type GetSpeakerConfigResponse struct {
@@ -2237,7 +2374,7 @@ type GetSpeakerConfigResponse struct {
 
 func (x *GetSpeakerConfigResponse) Reset() {
 	*x = GetSpeakerConfigResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[28]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2249,7 +2386,7 @@ func (x *GetSpeakerConfigResponse) String() string {
 func (*GetSpeakerConfigResponse) ProtoMessage() {}
 
 func (x *GetSpeakerConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[28]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2262,7 +2399,7 @@ func (x *GetSpeakerConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpeakerConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetSpeakerConfigResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{28}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetSpeakerConfigResponse) GetConfig() *SpeakerConfig {
@@ -2284,7 +2421,7 @@ type UpdateSpeakerConfigRequest struct {
 
 func (x *UpdateSpeakerConfigRequest) Reset() {
 	*x = UpdateSpeakerConfigRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[29]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2296,7 +2433,7 @@ func (x *UpdateSpeakerConfigRequest) String() string {
 func (*UpdateSpeakerConfigRequest) ProtoMessage() {}
 
 func (x *UpdateSpeakerConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[29]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2309,7 +2446,7 @@ func (x *UpdateSpeakerConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSpeakerConfigRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSpeakerConfigRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{29}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *UpdateSpeakerConfigRequest) GetUpdateMask() *fieldmaskpb.FieldMask {
@@ -2335,7 +2472,7 @@ type UpdateSpeakerConfigResponse struct {
 
 func (x *UpdateSpeakerConfigResponse) Reset() {
 	*x = UpdateSpeakerConfigResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[30]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2347,7 +2484,7 @@ func (x *UpdateSpeakerConfigResponse) String() string {
 func (*UpdateSpeakerConfigResponse) ProtoMessage() {}
 
 func (x *UpdateSpeakerConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[30]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2360,7 +2497,7 @@ func (x *UpdateSpeakerConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSpeakerConfigResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSpeakerConfigResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{30}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *UpdateSpeakerConfigResponse) GetConfig() *SpeakerConfig {
@@ -2391,7 +2528,7 @@ type SpeakerProfile struct {
 
 func (x *SpeakerProfile) Reset() {
 	*x = SpeakerProfile{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[31]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2403,7 +2540,7 @@ func (x *SpeakerProfile) String() string {
 func (*SpeakerProfile) ProtoMessage() {}
 
 func (x *SpeakerProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[31]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2416,7 +2553,7 @@ func (x *SpeakerProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpeakerProfile.ProtoReflect.Descriptor instead.
 func (*SpeakerProfile) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{31}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SpeakerProfile) GetId() string {
@@ -2512,7 +2649,7 @@ type SpeakerProfileClip struct {
 
 func (x *SpeakerProfileClip) Reset() {
 	*x = SpeakerProfileClip{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[32]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2524,7 +2661,7 @@ func (x *SpeakerProfileClip) String() string {
 func (*SpeakerProfileClip) ProtoMessage() {}
 
 func (x *SpeakerProfileClip) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[32]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2537,7 +2674,7 @@ func (x *SpeakerProfileClip) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpeakerProfileClip.ProtoReflect.Descriptor instead.
 func (*SpeakerProfileClip) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{32}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SpeakerProfileClip) GetClipId() string {
@@ -2597,7 +2734,7 @@ type SpeakerResourceInfo struct {
 
 func (x *SpeakerResourceInfo) Reset() {
 	*x = SpeakerResourceInfo{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[33]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2609,7 +2746,7 @@ func (x *SpeakerResourceInfo) String() string {
 func (*SpeakerResourceInfo) ProtoMessage() {}
 
 func (x *SpeakerResourceInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[33]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2622,7 +2759,7 @@ func (x *SpeakerResourceInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpeakerResourceInfo.ProtoReflect.Descriptor instead.
 func (*SpeakerResourceInfo) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{33}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SpeakerResourceInfo) GetBackend() string {
@@ -2693,7 +2830,7 @@ type SpeakerStatus struct {
 
 func (x *SpeakerStatus) Reset() {
 	*x = SpeakerStatus{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[34]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2705,7 +2842,7 @@ func (x *SpeakerStatus) String() string {
 func (*SpeakerStatus) ProtoMessage() {}
 
 func (x *SpeakerStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[34]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2718,7 +2855,7 @@ func (x *SpeakerStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpeakerStatus.ProtoReflect.Descriptor instead.
 func (*SpeakerStatus) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{34}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SpeakerStatus) GetConfig() *SpeakerConfig {
@@ -2806,7 +2943,7 @@ type GetSpeakerStatusRequest struct {
 
 func (x *GetSpeakerStatusRequest) Reset() {
 	*x = GetSpeakerStatusRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[35]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2818,7 +2955,7 @@ func (x *GetSpeakerStatusRequest) String() string {
 func (*GetSpeakerStatusRequest) ProtoMessage() {}
 
 func (x *GetSpeakerStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[35]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2831,7 +2968,7 @@ func (x *GetSpeakerStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpeakerStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetSpeakerStatusRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{35}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{37}
 }
 
 type GetSpeakerStatusResponse struct {
@@ -2843,7 +2980,7 @@ type GetSpeakerStatusResponse struct {
 
 func (x *GetSpeakerStatusResponse) Reset() {
 	*x = GetSpeakerStatusResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[36]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2855,7 +2992,7 @@ func (x *GetSpeakerStatusResponse) String() string {
 func (*GetSpeakerStatusResponse) ProtoMessage() {}
 
 func (x *GetSpeakerStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[36]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2868,7 +3005,7 @@ func (x *GetSpeakerStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpeakerStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetSpeakerStatusResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{36}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GetSpeakerStatusResponse) GetStatus() *SpeakerStatus {
@@ -2886,7 +3023,7 @@ type ListSpeakerProfilesRequest struct {
 
 func (x *ListSpeakerProfilesRequest) Reset() {
 	*x = ListSpeakerProfilesRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[37]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2898,7 +3035,7 @@ func (x *ListSpeakerProfilesRequest) String() string {
 func (*ListSpeakerProfilesRequest) ProtoMessage() {}
 
 func (x *ListSpeakerProfilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[37]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2911,7 +3048,7 @@ func (x *ListSpeakerProfilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSpeakerProfilesRequest.ProtoReflect.Descriptor instead.
 func (*ListSpeakerProfilesRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{37}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{39}
 }
 
 type ListSpeakerProfilesResponse struct {
@@ -2924,7 +3061,7 @@ type ListSpeakerProfilesResponse struct {
 
 func (x *ListSpeakerProfilesResponse) Reset() {
 	*x = ListSpeakerProfilesResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[38]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2936,7 +3073,7 @@ func (x *ListSpeakerProfilesResponse) String() string {
 func (*ListSpeakerProfilesResponse) ProtoMessage() {}
 
 func (x *ListSpeakerProfilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[38]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2949,7 +3086,7 @@ func (x *ListSpeakerProfilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSpeakerProfilesResponse.ProtoReflect.Descriptor instead.
 func (*ListSpeakerProfilesResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{38}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListSpeakerProfilesResponse) GetProfiles() []*SpeakerProfile {
@@ -2987,7 +3124,7 @@ type SpeakerEnrollment struct {
 
 func (x *SpeakerEnrollment) Reset() {
 	*x = SpeakerEnrollment{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[39]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2999,7 +3136,7 @@ func (x *SpeakerEnrollment) String() string {
 func (*SpeakerEnrollment) ProtoMessage() {}
 
 func (x *SpeakerEnrollment) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[39]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3012,7 +3149,7 @@ func (x *SpeakerEnrollment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpeakerEnrollment.ProtoReflect.Descriptor instead.
 func (*SpeakerEnrollment) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{39}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *SpeakerEnrollment) GetProfileId() string {
@@ -3120,7 +3257,7 @@ type EnrollSpeakerProfileRequest struct {
 
 func (x *EnrollSpeakerProfileRequest) Reset() {
 	*x = EnrollSpeakerProfileRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[40]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3132,7 +3269,7 @@ func (x *EnrollSpeakerProfileRequest) String() string {
 func (*EnrollSpeakerProfileRequest) ProtoMessage() {}
 
 func (x *EnrollSpeakerProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[40]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3145,7 +3282,7 @@ func (x *EnrollSpeakerProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrollSpeakerProfileRequest.ProtoReflect.Descriptor instead.
 func (*EnrollSpeakerProfileRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{40}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *EnrollSpeakerProfileRequest) GetAudio() []byte {
@@ -3214,7 +3351,7 @@ type EnrollSpeakerProfileResponse struct {
 
 func (x *EnrollSpeakerProfileResponse) Reset() {
 	*x = EnrollSpeakerProfileResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[41]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3226,7 +3363,7 @@ func (x *EnrollSpeakerProfileResponse) String() string {
 func (*EnrollSpeakerProfileResponse) ProtoMessage() {}
 
 func (x *EnrollSpeakerProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[41]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3239,7 +3376,7 @@ func (x *EnrollSpeakerProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrollSpeakerProfileResponse.ProtoReflect.Descriptor instead.
 func (*EnrollSpeakerProfileResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{41}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *EnrollSpeakerProfileResponse) GetEnrollment() *SpeakerEnrollment {
@@ -3268,7 +3405,7 @@ type ClearSpeakerProfileBindingRequest struct {
 
 func (x *ClearSpeakerProfileBindingRequest) Reset() {
 	*x = ClearSpeakerProfileBindingRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[42]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3280,7 +3417,7 @@ func (x *ClearSpeakerProfileBindingRequest) String() string {
 func (*ClearSpeakerProfileBindingRequest) ProtoMessage() {}
 
 func (x *ClearSpeakerProfileBindingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[42]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3293,7 +3430,7 @@ func (x *ClearSpeakerProfileBindingRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ClearSpeakerProfileBindingRequest.ProtoReflect.Descriptor instead.
 func (*ClearSpeakerProfileBindingRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{42}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{44}
 }
 
 type ClearSpeakerProfileBindingResponse struct {
@@ -3305,7 +3442,7 @@ type ClearSpeakerProfileBindingResponse struct {
 
 func (x *ClearSpeakerProfileBindingResponse) Reset() {
 	*x = ClearSpeakerProfileBindingResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[43]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3317,7 +3454,7 @@ func (x *ClearSpeakerProfileBindingResponse) String() string {
 func (*ClearSpeakerProfileBindingResponse) ProtoMessage() {}
 
 func (x *ClearSpeakerProfileBindingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[43]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3330,7 +3467,7 @@ func (x *ClearSpeakerProfileBindingResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ClearSpeakerProfileBindingResponse.ProtoReflect.Descriptor instead.
 func (*ClearSpeakerProfileBindingResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{43}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ClearSpeakerProfileBindingResponse) GetConfig() *SpeakerConfig {
@@ -3353,7 +3490,7 @@ type UnbindSpeakerProfileRequest struct {
 
 func (x *UnbindSpeakerProfileRequest) Reset() {
 	*x = UnbindSpeakerProfileRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[44]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3365,7 +3502,7 @@ func (x *UnbindSpeakerProfileRequest) String() string {
 func (*UnbindSpeakerProfileRequest) ProtoMessage() {}
 
 func (x *UnbindSpeakerProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[44]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3378,7 +3515,7 @@ func (x *UnbindSpeakerProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnbindSpeakerProfileRequest.ProtoReflect.Descriptor instead.
 func (*UnbindSpeakerProfileRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{44}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *UnbindSpeakerProfileRequest) GetProfileId() string {
@@ -3397,7 +3534,7 @@ type UnbindSpeakerProfileResponse struct {
 
 func (x *UnbindSpeakerProfileResponse) Reset() {
 	*x = UnbindSpeakerProfileResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[45]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3409,7 +3546,7 @@ func (x *UnbindSpeakerProfileResponse) String() string {
 func (*UnbindSpeakerProfileResponse) ProtoMessage() {}
 
 func (x *UnbindSpeakerProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[45]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3422,7 +3559,7 @@ func (x *UnbindSpeakerProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnbindSpeakerProfileResponse.ProtoReflect.Descriptor instead.
 func (*UnbindSpeakerProfileResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{45}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *UnbindSpeakerProfileResponse) GetConfig() *SpeakerConfig {
@@ -3446,7 +3583,7 @@ type DeleteSpeakerProfileRequest struct {
 
 func (x *DeleteSpeakerProfileRequest) Reset() {
 	*x = DeleteSpeakerProfileRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[46]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3458,7 +3595,7 @@ func (x *DeleteSpeakerProfileRequest) String() string {
 func (*DeleteSpeakerProfileRequest) ProtoMessage() {}
 
 func (x *DeleteSpeakerProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[46]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3471,7 +3608,7 @@ func (x *DeleteSpeakerProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSpeakerProfileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSpeakerProfileRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{46}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *DeleteSpeakerProfileRequest) GetProfileId() string {
@@ -3490,7 +3627,7 @@ type DeleteSpeakerProfileResponse struct {
 
 func (x *DeleteSpeakerProfileResponse) Reset() {
 	*x = DeleteSpeakerProfileResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[47]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3502,7 +3639,7 @@ func (x *DeleteSpeakerProfileResponse) String() string {
 func (*DeleteSpeakerProfileResponse) ProtoMessage() {}
 
 func (x *DeleteSpeakerProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[47]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3515,7 +3652,7 @@ func (x *DeleteSpeakerProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSpeakerProfileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSpeakerProfileResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{47}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DeleteSpeakerProfileResponse) GetConfig() *SpeakerConfig {
@@ -3535,7 +3672,7 @@ type ListSpeakerProfileClipsRequest struct {
 
 func (x *ListSpeakerProfileClipsRequest) Reset() {
 	*x = ListSpeakerProfileClipsRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[48]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3547,7 +3684,7 @@ func (x *ListSpeakerProfileClipsRequest) String() string {
 func (*ListSpeakerProfileClipsRequest) ProtoMessage() {}
 
 func (x *ListSpeakerProfileClipsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[48]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3560,7 +3697,7 @@ func (x *ListSpeakerProfileClipsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSpeakerProfileClipsRequest.ProtoReflect.Descriptor instead.
 func (*ListSpeakerProfileClipsRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{48}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListSpeakerProfileClipsRequest) GetProfileId() string {
@@ -3581,7 +3718,7 @@ type ListSpeakerProfileClipsResponse struct {
 
 func (x *ListSpeakerProfileClipsResponse) Reset() {
 	*x = ListSpeakerProfileClipsResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[49]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3593,7 +3730,7 @@ func (x *ListSpeakerProfileClipsResponse) String() string {
 func (*ListSpeakerProfileClipsResponse) ProtoMessage() {}
 
 func (x *ListSpeakerProfileClipsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[49]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3606,7 +3743,7 @@ func (x *ListSpeakerProfileClipsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSpeakerProfileClipsResponse.ProtoReflect.Descriptor instead.
 func (*ListSpeakerProfileClipsResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{49}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ListSpeakerProfileClipsResponse) GetProfileId() string {
@@ -3643,7 +3780,7 @@ type DeleteSpeakerProfileClipRequest struct {
 
 func (x *DeleteSpeakerProfileClipRequest) Reset() {
 	*x = DeleteSpeakerProfileClipRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[50]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3655,7 +3792,7 @@ func (x *DeleteSpeakerProfileClipRequest) String() string {
 func (*DeleteSpeakerProfileClipRequest) ProtoMessage() {}
 
 func (x *DeleteSpeakerProfileClipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[50]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3668,7 +3805,7 @@ func (x *DeleteSpeakerProfileClipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSpeakerProfileClipRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSpeakerProfileClipRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{50}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *DeleteSpeakerProfileClipRequest) GetProfileId() string {
@@ -3698,7 +3835,7 @@ type DeleteSpeakerProfileClipResponse struct {
 
 func (x *DeleteSpeakerProfileClipResponse) Reset() {
 	*x = DeleteSpeakerProfileClipResponse{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[51]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3710,7 +3847,7 @@ func (x *DeleteSpeakerProfileClipResponse) String() string {
 func (*DeleteSpeakerProfileClipResponse) ProtoMessage() {}
 
 func (x *DeleteSpeakerProfileClipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[51]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3723,7 +3860,7 @@ func (x *DeleteSpeakerProfileClipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSpeakerProfileClipResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSpeakerProfileClipResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{51}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *DeleteSpeakerProfileClipResponse) GetProfileId() string {
@@ -3775,7 +3912,7 @@ type TranscribeStreamRequest struct {
 
 func (x *TranscribeStreamRequest) Reset() {
 	*x = TranscribeStreamRequest{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[52]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3787,7 +3924,7 @@ func (x *TranscribeStreamRequest) String() string {
 func (*TranscribeStreamRequest) ProtoMessage() {}
 
 func (x *TranscribeStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[52]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3800,7 +3937,7 @@ func (x *TranscribeStreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscribeStreamRequest.ProtoReflect.Descriptor instead.
 func (*TranscribeStreamRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{52}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *TranscribeStreamRequest) GetPayload() isTranscribeStreamRequest_Payload {
@@ -3880,13 +4017,19 @@ type StreamStart struct {
 	SessionId       string `protobuf:"bytes,8,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	Generation      uint64 `protobuf:"varint,9,opt,name=generation,proto3" json:"generation,omitempty"`
 	ResumeToken     string `protobuf:"bytes,10,opt,name=resume_token,json=resumeToken,proto3" json:"resume_token,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// A user-controlled dictation turn may span pauses until explicit stop.
+	Dictation bool `protobuf:"varint,11,opt,name=dictation,proto3" json:"dictation,omitempty"`
+	// Opt in to separating each complete VAD segment for this local Whisper
+	// turn. Requires configured speaker filtering and extraction. Clients must
+	// wait for confirmation on acceptance before uploading any audio.
+	SegmentSeparation bool `protobuf:"varint,12,opt,name=segment_separation,json=segmentSeparation,proto3" json:"segment_separation,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *StreamStart) Reset() {
 	*x = StreamStart{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[53]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3898,7 +4041,7 @@ func (x *StreamStart) String() string {
 func (*StreamStart) ProtoMessage() {}
 
 func (x *StreamStart) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[53]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3911,7 +4054,7 @@ func (x *StreamStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamStart.ProtoReflect.Descriptor instead.
 func (*StreamStart) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{53}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *StreamStart) GetConfig() *StreamConfig {
@@ -3984,6 +4127,20 @@ func (x *StreamStart) GetResumeToken() string {
 	return ""
 }
 
+func (x *StreamStart) GetDictation() bool {
+	if x != nil {
+		return x.Dictation
+	}
+	return false
+}
+
+func (x *StreamStart) GetSegmentSeparation() bool {
+	if x != nil {
+		return x.SegmentSeparation
+	}
+	return false
+}
+
 // StreamAudioChunk carries a monotonic identity and canonical sample range.
 // A retry repeats the same identity and digest; it never creates new audio.
 type StreamAudioChunk struct {
@@ -3999,7 +4156,7 @@ type StreamAudioChunk struct {
 
 func (x *StreamAudioChunk) Reset() {
 	*x = StreamAudioChunk{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[54]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4011,7 +4168,7 @@ func (x *StreamAudioChunk) String() string {
 func (*StreamAudioChunk) ProtoMessage() {}
 
 func (x *StreamAudioChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[54]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4024,7 +4181,7 @@ func (x *StreamAudioChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamAudioChunk.ProtoReflect.Descriptor instead.
 func (*StreamAudioChunk) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{54}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *StreamAudioChunk) GetAudio() []byte {
@@ -4070,7 +4227,7 @@ type StreamEnd struct {
 
 func (x *StreamEnd) Reset() {
 	*x = StreamEnd{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[55]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4082,7 +4239,7 @@ func (x *StreamEnd) String() string {
 func (*StreamEnd) ProtoMessage() {}
 
 func (x *StreamEnd) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[55]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4095,7 +4252,7 @@ func (x *StreamEnd) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamEnd.ProtoReflect.Descriptor instead.
 func (*StreamEnd) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{55}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{57}
 }
 
 type TranscribeStreamEvent struct {
@@ -4118,7 +4275,7 @@ type TranscribeStreamEvent struct {
 
 func (x *TranscribeStreamEvent) Reset() {
 	*x = TranscribeStreamEvent{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[56]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4130,7 +4287,7 @@ func (x *TranscribeStreamEvent) String() string {
 func (*TranscribeStreamEvent) ProtoMessage() {}
 
 func (x *TranscribeStreamEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[56]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4143,7 +4300,7 @@ func (x *TranscribeStreamEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscribeStreamEvent.ProtoReflect.Descriptor instead.
 func (*TranscribeStreamEvent) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{56}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *TranscribeStreamEvent) GetEvent() isTranscribeStreamEvent_Event {
@@ -4307,7 +4464,7 @@ type StreamAcknowledgement struct {
 
 func (x *StreamAcknowledgement) Reset() {
 	*x = StreamAcknowledgement{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[57]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4319,7 +4476,7 @@ func (x *StreamAcknowledgement) String() string {
 func (*StreamAcknowledgement) ProtoMessage() {}
 
 func (x *StreamAcknowledgement) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[57]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4332,7 +4489,7 @@ func (x *StreamAcknowledgement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamAcknowledgement.ProtoReflect.Descriptor instead.
 func (*StreamAcknowledgement) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{57}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *StreamAcknowledgement) GetReceivedSequence() int64 {
@@ -4382,16 +4539,19 @@ type StreamSessionStatus struct {
 	RecoveryGuidance  string                 `protobuf:"bytes,6,opt,name=recovery_guidance,json=recoveryGuidance,proto3" json:"recovery_guidance,omitempty"`
 	// Route identity is populated as soon as the selected provider is ready,
 	// before it emits transcript text. Older clients safely ignore these fields.
-	ProviderId    string              `protobuf:"bytes,7,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
-	ModelId       string              `protobuf:"bytes,8,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
-	ProviderTier  common.ProviderTier `protobuf:"varint,9,opt,name=provider_tier,json=providerTier,proto3,enum=vrooli.audio_tools.v1.common.ProviderTier" json:"provider_tier,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ProviderId   string              `protobuf:"bytes,7,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	ModelId      string              `protobuf:"bytes,8,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	ProviderTier common.ProviderTier `protobuf:"varint,9,opt,name=provider_tier,json=providerTier,proto3,enum=vrooli.audio_tools.v1.common.ProviderTier" json:"provider_tier,omitempty"`
+	// Confirms the requested separation policy on acceptance. A subsequent
+	// extraction failure still marks the affected segment as degraded.
+	SegmentSeparation bool `protobuf:"varint,10,opt,name=segment_separation,json=segmentSeparation,proto3" json:"segment_separation,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *StreamSessionStatus) Reset() {
 	*x = StreamSessionStatus{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[58]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4403,7 +4563,7 @@ func (x *StreamSessionStatus) String() string {
 func (*StreamSessionStatus) ProtoMessage() {}
 
 func (x *StreamSessionStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[58]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4416,7 +4576,7 @@ func (x *StreamSessionStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamSessionStatus.ProtoReflect.Descriptor instead.
 func (*StreamSessionStatus) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{58}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *StreamSessionStatus) GetSessionId() string {
@@ -4482,6 +4642,13 @@ func (x *StreamSessionStatus) GetProviderTier() common.ProviderTier {
 	return common.ProviderTier(0)
 }
 
+func (x *StreamSessionStatus) GetSegmentSeparation() bool {
+	if x != nil {
+		return x.SegmentSeparation
+	}
+	return false
+}
+
 type StreamSegment struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Text             string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
@@ -4501,13 +4668,17 @@ type StreamSegment struct {
 	// when text is emitted so consumers do not mistake fail-open fallback for a
 	// verified speaker.
 	SpeakerPolicy string `protobuf:"bytes,13,opt,name=speaker_policy,json=speakerPolicy,proto3" json:"speaker_policy,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Optional explanation for degraded policy: insufficient_speech,
+	// verification_unavailable, speaker_mismatch, or separation_unavailable.
+	// Only separation_unavailable indicates a positive speaker match.
+	SpeakerPolicyCause string `protobuf:"bytes,14,opt,name=speaker_policy_cause,json=speakerPolicyCause,proto3" json:"speaker_policy_cause,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *StreamSegment) Reset() {
 	*x = StreamSegment{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[59]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4519,7 +4690,7 @@ func (x *StreamSegment) String() string {
 func (*StreamSegment) ProtoMessage() {}
 
 func (x *StreamSegment) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[59]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4532,7 +4703,7 @@ func (x *StreamSegment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamSegment.ProtoReflect.Descriptor instead.
 func (*StreamSegment) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{59}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *StreamSegment) GetText() string {
@@ -4626,6 +4797,13 @@ func (x *StreamSegment) GetSpeakerPolicy() string {
 	return ""
 }
 
+func (x *StreamSegment) GetSpeakerPolicyCause() string {
+	if x != nil {
+		return x.SpeakerPolicyCause
+	}
+	return ""
+}
+
 type StreamPartial struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Text  string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
@@ -4638,7 +4816,7 @@ type StreamPartial struct {
 
 func (x *StreamPartial) Reset() {
 	*x = StreamPartial{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[60]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4650,7 +4828,7 @@ func (x *StreamPartial) String() string {
 func (*StreamPartial) ProtoMessage() {}
 
 func (x *StreamPartial) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[60]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4663,7 +4841,7 @@ func (x *StreamPartial) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamPartial.ProtoReflect.Descriptor instead.
 func (*StreamPartial) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{60}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *StreamPartial) GetText() string {
@@ -4690,7 +4868,7 @@ type StreamWakeWord struct {
 
 func (x *StreamWakeWord) Reset() {
 	*x = StreamWakeWord{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[61]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4702,7 +4880,7 @@ func (x *StreamWakeWord) String() string {
 func (*StreamWakeWord) ProtoMessage() {}
 
 func (x *StreamWakeWord) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[61]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4715,7 +4893,7 @@ func (x *StreamWakeWord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamWakeWord.ProtoReflect.Descriptor instead.
 func (*StreamWakeWord) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{61}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *StreamWakeWord) GetScore() float64 {
@@ -4741,15 +4919,17 @@ type StreamSpeakerRejection struct {
 	// threshold is the configured match cutoff. Clients surface "score X <
 	// threshold Y" on the rejection banner — without these the banner can only
 	// show 0.00/0.00.
-	Score         float64 `protobuf:"fixed64,3,opt,name=score,proto3" json:"score,omitempty"`
-	Threshold     float64 `protobuf:"fixed64,4,opt,name=threshold,proto3" json:"threshold,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Score     float64 `protobuf:"fixed64,3,opt,name=score,proto3" json:"score,omitempty"`
+	Threshold float64 `protobuf:"fixed64,4,opt,name=threshold,proto3" json:"threshold,omitempty"`
+	// Same codes as StreamSegment.speaker_policy_cause. Empty if unknown.
+	SpeakerPolicyCause string `protobuf:"bytes,5,opt,name=speaker_policy_cause,json=speakerPolicyCause,proto3" json:"speaker_policy_cause,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *StreamSpeakerRejection) Reset() {
 	*x = StreamSpeakerRejection{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[62]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4761,7 +4941,7 @@ func (x *StreamSpeakerRejection) String() string {
 func (*StreamSpeakerRejection) ProtoMessage() {}
 
 func (x *StreamSpeakerRejection) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[62]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4774,7 +4954,7 @@ func (x *StreamSpeakerRejection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamSpeakerRejection.ProtoReflect.Descriptor instead.
 func (*StreamSpeakerRejection) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{62}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *StreamSpeakerRejection) GetReason() string {
@@ -4805,6 +4985,13 @@ func (x *StreamSpeakerRejection) GetThreshold() float64 {
 	return 0
 }
 
+func (x *StreamSpeakerRejection) GetSpeakerPolicyCause() string {
+	if x != nil {
+		return x.SpeakerPolicyCause
+	}
+	return ""
+}
+
 type StreamError struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
@@ -4815,7 +5002,7 @@ type StreamError struct {
 
 func (x *StreamError) Reset() {
 	*x = StreamError{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[63]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4827,7 +5014,7 @@ func (x *StreamError) String() string {
 func (*StreamError) ProtoMessage() {}
 
 func (x *StreamError) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[63]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4840,7 +5027,7 @@ func (x *StreamError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamError.ProtoReflect.Descriptor instead.
 func (*StreamError) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{63}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *StreamError) GetCode() string {
@@ -4882,7 +5069,7 @@ type StreamVadState struct {
 
 func (x *StreamVadState) Reset() {
 	*x = StreamVadState{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[64]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4894,7 +5081,7 @@ func (x *StreamVadState) String() string {
 func (*StreamVadState) ProtoMessage() {}
 
 func (x *StreamVadState) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[64]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4907,7 +5094,7 @@ func (x *StreamVadState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamVadState.ProtoReflect.Descriptor instead.
 func (*StreamVadState) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{64}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *StreamVadState) GetVoiced() bool {
@@ -4946,8 +5133,11 @@ func (x *StreamVadState) GetSilenceTimedOut() bool {
 }
 
 type StreamDone struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	FinalText string                 `protobuf:"bytes,1,opt,name=final_text,json=finalText,proto3" json:"final_text,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A single ambiguous phrase eligible only for explicit review. Never part
+	// of final_text or a committed segment. Empty on speaker rejection or fallback.
+	ReviewText string `protobuf:"bytes,10,opt,name=review_text,json=reviewText,proto3" json:"review_text,omitempty"`
+	FinalText  string `protobuf:"bytes,1,opt,name=final_text,json=finalText,proto3" json:"final_text,omitempty"`
 	// Locked tier for the session and trace fields populated by the
 	// streaming chain on completion. fell_back_to_unary is true when no
 	// streaming-capable adapter accepted the stream-start and the chain
@@ -4960,13 +5150,17 @@ type StreamDone struct {
 	ProcessedSequence  int64               `protobuf:"varint,7,opt,name=processed_sequence,json=processedSequence,proto3" json:"processed_sequence,omitempty"`
 	ProcessedEndSample int64               `protobuf:"varint,8,opt,name=processed_end_sample,json=processedEndSample,proto3" json:"processed_end_sample,omitempty"`
 	TerminalReason     string              `protobuf:"bytes,9,opt,name=terminal_reason,json=terminalReason,proto3" json:"terminal_reason,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// A completed VAD scan found no voiced frame and skipped recognition.
+	// False includes older servers and unknown outcomes. Never infer this
+	// from empty text alone. Only meaningful with complete sample coverage.
+	NoSpeechDetected bool `protobuf:"varint,11,opt,name=no_speech_detected,json=noSpeechDetected,proto3" json:"no_speech_detected,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *StreamDone) Reset() {
 	*x = StreamDone{}
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[65]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4978,7 +5172,7 @@ func (x *StreamDone) String() string {
 func (*StreamDone) ProtoMessage() {}
 
 func (x *StreamDone) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[65]
+	mi := &file_audio_tools_v1_stt_stt_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4991,7 +5185,14 @@ func (x *StreamDone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamDone.ProtoReflect.Descriptor instead.
 func (*StreamDone) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{65}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *StreamDone) GetReviewText() string {
+	if x != nil {
+		return x.ReviewText
+	}
+	return ""
 }
 
 func (x *StreamDone) GetFinalText() string {
@@ -5055,6 +5256,13 @@ func (x *StreamDone) GetTerminalReason() string {
 		return x.TerminalReason
 	}
 	return ""
+}
+
+func (x *StreamDone) GetNoSpeechDetected() bool {
+	if x != nil {
+		return x.NoSpeechDetected
+	}
+	return false
 }
 
 var File_audio_tools_v1_stt_stt_proto protoreflect.FileDescriptor
@@ -5138,7 +5346,18 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\x18canonical_sample_rate_hz\x18\x03 \x01(\x05R\x15canonicalSampleRateHz\x12-\n" +
 	"\x12canonical_channels\x18\x04 \x01(\x05R\x11canonicalChannels\x12h\n" +
 	"\x1blocal_whisper_batch_formats\x18\x05 \x03(\x0e2).vrooli.audio_tools.v1.common.AudioFormatR\x18localWhisperBatchFormats\"\x14\n" +
-	"\x12ListEnginesRequest\"\xeb\x01\n" +
+	"\x12ListEnginesRequest\"\x19\n" +
+	"\x17GetRouteEvidenceRequest\"\x88\x02\n" +
+	"\x18GetRouteEvidenceResponse\x12\x10\n" +
+	"\x03job\x18\x01 \x01(\tR\x03job\x12\x1a\n" +
+	"\bplatform\x18\x02 \x01(\tR\bplatform\x12\x1c\n" +
+	"\tcondition\x18\x03 \x01(\tR\tcondition\x12\x1f\n" +
+	"\vrule_sha256\x18\x04 \x01(\tR\n" +
+	"ruleSha256\x12\x19\n" +
+	"\broute_id\x18\x05 \x01(\tR\arouteId\x12\x1a\n" +
+	"\bdegraded\x18\x06 \x01(\bR\bdegraded\x12\x1a\n" +
+	"\bfallback\x18\a \x01(\bR\bfallback\x12,\n" +
+	"\x12eligible_route_ids\x18\b \x03(\tR\x10eligibleRouteIds\"\xeb\x01\n" +
 	"\n" +
 	"EngineInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
@@ -5347,7 +5566,7 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\vaudio_chunk\x18\x02 \x01(\v2+.vrooli.audio_tools.v1.stt.StreamAudioChunkH\x00R\n" +
 	"audioChunk\x128\n" +
 	"\x03end\x18\x03 \x01(\v2$.vrooli.audio_tools.v1.stt.StreamEndH\x00R\x03endB\t\n" +
-	"\apayload\"\xd9\x03\n" +
+	"\apayload\"\xa6\x04\n" +
 	"\vStreamStart\x12?\n" +
 	"\x06config\x18\x01 \x01(\v2'.vrooli.audio_tools.v1.stt.StreamConfigR\x06config\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\x12%\n" +
@@ -5362,7 +5581,9 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"generation\x18\t \x01(\x04R\n" +
 	"generation\x12!\n" +
 	"\fresume_token\x18\n" +
-	" \x01(\tR\vresumeToken\"\xa7\x01\n" +
+	" \x01(\tR\vresumeToken\x12\x1c\n" +
+	"\tdictation\x18\v \x01(\bR\tdictation\x12-\n" +
+	"\x12segment_separation\x18\f \x01(\bR\x11segmentSeparation\"\xa7\x01\n" +
 	"\x10StreamAudioChunk\x12\x1d\n" +
 	"\x05audio\x18\x01 \x01(\fB\a\xbaH\x04z\x02\x10\x01R\x05audio\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x04R\bsequence\x12!\n" +
@@ -5387,7 +5608,7 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\x12processed_sequence\x18\x02 \x01(\x03R\x11processedSequence\x12.\n" +
 	"\x13received_end_sample\x18\x03 \x01(\x03R\x11receivedEndSample\x120\n" +
 	"\x14processed_end_sample\x18\x04 \x01(\x03R\x12processedEndSample\x12U\n" +
-	"\x0edelivery_class\x18\x05 \x01(\x0e2..vrooli.audio_tools.v1.stt.StreamDeliveryClassR\rdeliveryClass\"\xfa\x02\n" +
+	"\x0edelivery_class\x18\x05 \x01(\x0e2..vrooli.audio_tools.v1.stt.StreamDeliveryClassR\rdeliveryClass\"\xa9\x03\n" +
 	"\x13StreamSessionStatus\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1e\n" +
@@ -5401,7 +5622,9 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\vprovider_id\x18\a \x01(\tR\n" +
 	"providerId\x12\x19\n" +
 	"\bmodel_id\x18\b \x01(\tR\amodelId\x12O\n" +
-	"\rprovider_tier\x18\t \x01(\x0e2*.vrooli.audio_tools.v1.common.ProviderTierR\fproviderTier\"\xe2\x03\n" +
+	"\rprovider_tier\x18\t \x01(\x0e2*.vrooli.audio_tools.v1.common.ProviderTierR\fproviderTier\x12-\n" +
+	"\x12segment_separation\x18\n" +
+	" \x01(\bR\x11segmentSeparation\"\x94\x04\n" +
 	"\rStreamSegment\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x19\n" +
 	"\bstart_ms\x18\x02 \x01(\x03R\astartMs\x12\x15\n" +
@@ -5421,18 +5644,20 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\n" +
 	"end_sample\x18\v \x01(\x03R\tendSample\x12+\n" +
 	"\x11alignment_quality\x18\f \x01(\tR\x10alignmentQuality\x12%\n" +
-	"\x0espeaker_policy\x18\r \x01(\tR\rspeakerPolicy\"H\n" +
+	"\x0espeaker_policy\x18\r \x01(\tR\rspeakerPolicy\x120\n" +
+	"\x14speaker_policy_cause\x18\x0e \x01(\tR\x12speakerPolicyCause\"H\n" +
 	"\rStreamPartial\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12#\n" +
 	"\rsegment_local\x18\x02 \x01(\bR\fsegmentLocal\"C\n" +
 	"\x0eStreamWakeWord\x12\x14\n" +
 	"\x05score\x18\x01 \x01(\x01R\x05score\x12\x1b\n" +
-	"\tsample_id\x18\x02 \x01(\tR\bsampleId\"\x89\x01\n" +
+	"\tsample_id\x18\x02 \x01(\tR\bsampleId\"\xbb\x01\n" +
 	"\x16StreamSpeakerRejection\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\x12#\n" +
 	"\rfallback_used\x18\x02 \x01(\bR\ffallbackUsed\x12\x14\n" +
 	"\x05score\x18\x03 \x01(\x01R\x05score\x12\x1c\n" +
-	"\tthreshold\x18\x04 \x01(\x01R\tthreshold\";\n" +
+	"\tthreshold\x18\x04 \x01(\x01R\tthreshold\x120\n" +
+	"\x14speaker_policy_cause\x18\x05 \x01(\tR\x12speakerPolicyCause\";\n" +
 	"\vStreamError\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\xcb\x01\n" +
@@ -5441,9 +5666,12 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\x12silence_elapsed_ms\x18\x02 \x01(\x03R\x10silenceElapsedMs\x12,\n" +
 	"\x12silence_timeout_ms\x18\x03 \x01(\x03R\x10silenceTimeoutMs\x12\x19\n" +
 	"\btick_seq\x18\x04 \x01(\x04R\atickSeq\x12*\n" +
-	"\x11silence_timed_out\x18\x05 \x01(\bR\x0fsilenceTimedOut\"\x8e\x03\n" +
+	"\x11silence_timed_out\x18\x05 \x01(\bR\x0fsilenceTimedOut\"\xdd\x03\n" +
 	"\n" +
-	"StreamDone\x12\x1d\n" +
+	"StreamDone\x12\x1f\n" +
+	"\vreview_text\x18\n" +
+	" \x01(\tR\n" +
+	"reviewText\x12\x1d\n" +
 	"\n" +
 	"final_text\x18\x01 \x01(\tR\tfinalText\x12O\n" +
 	"\rprovider_tier\x18\x02 \x01(\x0e2*.vrooli.audio_tools.v1.common.ProviderTierR\fproviderTier\x12\x1f\n" +
@@ -5455,7 +5683,8 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\x12fell_back_to_unary\x18\x06 \x01(\bR\x0ffellBackToUnary\x12-\n" +
 	"\x12processed_sequence\x18\a \x01(\x03R\x11processedSequence\x120\n" +
 	"\x14processed_end_sample\x18\b \x01(\x03R\x12processedEndSample\x12'\n" +
-	"\x0fterminal_reason\x18\t \x01(\tR\x0eterminalReason*u\n" +
+	"\x0fterminal_reason\x18\t \x01(\tR\x0eterminalReason\x12,\n" +
+	"\x12no_speech_detected\x18\v \x01(\bR\x10noSpeechDetected*u\n" +
 	"\vSpeakerMode\x12\x1c\n" +
 	"\x18SPEAKER_MODE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10SPEAKER_MODE_OFF\x10\x01\x12\x17\n" +
@@ -5483,13 +5712,14 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\x13StreamDeliveryClass\x12%\n" +
 	"!STREAM_DELIVERY_CLASS_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSTREAM_DELIVERY_CLASS_PROGRESS\x10\x01\x12!\n" +
-	"\x1dSTREAM_DELIVERY_CLASS_DURABLE\x10\x022\xea\x03\n" +
+	"\x1dSTREAM_DELIVERY_CLASS_DURABLE\x10\x022\xe7\x04\n" +
 	"\n" +
 	"STTService\x12i\n" +
 	"\n" +
 	"Transcribe\x12,.vrooli.audio_tools.v1.stt.TranscribeRequest\x1a-.vrooli.audio_tools.v1.stt.TranscribeResponse\x12|\n" +
 	"\x10TranscribeStream\x122.vrooli.audio_tools.v1.stt.TranscribeStreamRequest\x1a0.vrooli.audio_tools.v1.stt.TranscribeStreamEvent(\x010\x01\x12\x84\x01\n" +
-	"\x13GetSupportedFormats\x125.vrooli.audio_tools.v1.stt.GetSupportedFormatsRequest\x1a6.vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse\x12l\n" +
+	"\x13GetSupportedFormats\x125.vrooli.audio_tools.v1.stt.GetSupportedFormatsRequest\x1a6.vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse\x12{\n" +
+	"\x10GetRouteEvidence\x122.vrooli.audio_tools.v1.stt.GetRouteEvidenceRequest\x1a3.vrooli.audio_tools.v1.stt.GetRouteEvidenceResponse\x12l\n" +
 	"\vListEngines\x12-.vrooli.audio_tools.v1.stt.ListEnginesRequest\x1a..vrooli.audio_tools.v1.stt.ListEnginesResponseBJZHgithub.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt;stt_v1b\x06proto3"
 
 var (
@@ -5505,7 +5735,7 @@ func file_audio_tools_v1_stt_stt_proto_rawDescGZIP() []byte {
 }
 
 var file_audio_tools_v1_stt_stt_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_audio_tools_v1_stt_stt_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
+var file_audio_tools_v1_stt_stt_proto_msgTypes = make([]protoimpl.MessageInfo, 69)
 var file_audio_tools_v1_stt_stt_proto_goTypes = []any{
 	(SpeakerMode)(0),                           // 0: vrooli.audio_tools.v1.stt.SpeakerMode
 	(RejectBehavior)(0),                        // 1: vrooli.audio_tools.v1.stt.RejectBehavior
@@ -5523,144 +5753,148 @@ var file_audio_tools_v1_stt_stt_proto_goTypes = []any{
 	(*GetSupportedFormatsRequest)(nil),         // 13: vrooli.audio_tools.v1.stt.GetSupportedFormatsRequest
 	(*GetSupportedFormatsResponse)(nil),        // 14: vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse
 	(*ListEnginesRequest)(nil),                 // 15: vrooli.audio_tools.v1.stt.ListEnginesRequest
-	(*EngineInfo)(nil),                         // 16: vrooli.audio_tools.v1.stt.EngineInfo
-	(*ListEnginesResponse)(nil),                // 17: vrooli.audio_tools.v1.stt.ListEnginesResponse
-	(*GetEngineSwitchImpactRequest)(nil),       // 18: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactRequest
-	(*ScenarioResourceConsumer)(nil),           // 19: vrooli.audio_tools.v1.stt.ScenarioResourceConsumer
-	(*GetEngineSwitchImpactResponse)(nil),      // 20: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactResponse
-	(*UpdateStreamConfigRequest)(nil),          // 21: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest
-	(*UpdateStreamConfigResponse)(nil),         // 22: vrooli.audio_tools.v1.stt.UpdateStreamConfigResponse
-	(*WakeWordSample)(nil),                     // 23: vrooli.audio_tools.v1.stt.WakeWordSample
-	(*WakeWordTemplate)(nil),                   // 24: vrooli.audio_tools.v1.stt.WakeWordTemplate
-	(*WakeWordConfig)(nil),                     // 25: vrooli.audio_tools.v1.stt.WakeWordConfig
-	(*GetWakeWordConfigRequest)(nil),           // 26: vrooli.audio_tools.v1.stt.GetWakeWordConfigRequest
-	(*GetWakeWordConfigResponse)(nil),          // 27: vrooli.audio_tools.v1.stt.GetWakeWordConfigResponse
-	(*UpdateWakeWordTemplateRequest)(nil),      // 28: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateRequest
-	(*UpdateWakeWordTemplateResponse)(nil),     // 29: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateResponse
-	(*DeleteWakeWordTemplateRequest)(nil),      // 30: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateRequest
-	(*DeleteWakeWordTemplateResponse)(nil),     // 31: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateResponse
-	(*SpeakerConfig)(nil),                      // 32: vrooli.audio_tools.v1.stt.SpeakerConfig
-	(*GetSpeakerConfigRequest)(nil),            // 33: vrooli.audio_tools.v1.stt.GetSpeakerConfigRequest
-	(*GetSpeakerConfigResponse)(nil),           // 34: vrooli.audio_tools.v1.stt.GetSpeakerConfigResponse
-	(*UpdateSpeakerConfigRequest)(nil),         // 35: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest
-	(*UpdateSpeakerConfigResponse)(nil),        // 36: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigResponse
-	(*SpeakerProfile)(nil),                     // 37: vrooli.audio_tools.v1.stt.SpeakerProfile
-	(*SpeakerProfileClip)(nil),                 // 38: vrooli.audio_tools.v1.stt.SpeakerProfileClip
-	(*SpeakerResourceInfo)(nil),                // 39: vrooli.audio_tools.v1.stt.SpeakerResourceInfo
-	(*SpeakerStatus)(nil),                      // 40: vrooli.audio_tools.v1.stt.SpeakerStatus
-	(*GetSpeakerStatusRequest)(nil),            // 41: vrooli.audio_tools.v1.stt.GetSpeakerStatusRequest
-	(*GetSpeakerStatusResponse)(nil),           // 42: vrooli.audio_tools.v1.stt.GetSpeakerStatusResponse
-	(*ListSpeakerProfilesRequest)(nil),         // 43: vrooli.audio_tools.v1.stt.ListSpeakerProfilesRequest
-	(*ListSpeakerProfilesResponse)(nil),        // 44: vrooli.audio_tools.v1.stt.ListSpeakerProfilesResponse
-	(*SpeakerEnrollment)(nil),                  // 45: vrooli.audio_tools.v1.stt.SpeakerEnrollment
-	(*EnrollSpeakerProfileRequest)(nil),        // 46: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileRequest
-	(*EnrollSpeakerProfileResponse)(nil),       // 47: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse
-	(*ClearSpeakerProfileBindingRequest)(nil),  // 48: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingRequest
-	(*ClearSpeakerProfileBindingResponse)(nil), // 49: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingResponse
-	(*UnbindSpeakerProfileRequest)(nil),        // 50: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileRequest
-	(*UnbindSpeakerProfileResponse)(nil),       // 51: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileResponse
-	(*DeleteSpeakerProfileRequest)(nil),        // 52: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileRequest
-	(*DeleteSpeakerProfileResponse)(nil),       // 53: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileResponse
-	(*ListSpeakerProfileClipsRequest)(nil),     // 54: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsRequest
-	(*ListSpeakerProfileClipsResponse)(nil),    // 55: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsResponse
-	(*DeleteSpeakerProfileClipRequest)(nil),    // 56: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileClipRequest
-	(*DeleteSpeakerProfileClipResponse)(nil),   // 57: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileClipResponse
-	(*TranscribeStreamRequest)(nil),            // 58: vrooli.audio_tools.v1.stt.TranscribeStreamRequest
-	(*StreamStart)(nil),                        // 59: vrooli.audio_tools.v1.stt.StreamStart
-	(*StreamAudioChunk)(nil),                   // 60: vrooli.audio_tools.v1.stt.StreamAudioChunk
-	(*StreamEnd)(nil),                          // 61: vrooli.audio_tools.v1.stt.StreamEnd
-	(*TranscribeStreamEvent)(nil),              // 62: vrooli.audio_tools.v1.stt.TranscribeStreamEvent
-	(*StreamAcknowledgement)(nil),              // 63: vrooli.audio_tools.v1.stt.StreamAcknowledgement
-	(*StreamSessionStatus)(nil),                // 64: vrooli.audio_tools.v1.stt.StreamSessionStatus
-	(*StreamSegment)(nil),                      // 65: vrooli.audio_tools.v1.stt.StreamSegment
-	(*StreamPartial)(nil),                      // 66: vrooli.audio_tools.v1.stt.StreamPartial
-	(*StreamWakeWord)(nil),                     // 67: vrooli.audio_tools.v1.stt.StreamWakeWord
-	(*StreamSpeakerRejection)(nil),             // 68: vrooli.audio_tools.v1.stt.StreamSpeakerRejection
-	(*StreamError)(nil),                        // 69: vrooli.audio_tools.v1.stt.StreamError
-	(*StreamVadState)(nil),                     // 70: vrooli.audio_tools.v1.stt.StreamVadState
-	(*StreamDone)(nil),                         // 71: vrooli.audio_tools.v1.stt.StreamDone
-	nil,                                        // 72: vrooli.audio_tools.v1.stt.TranscribeResponse.PolicyDetailsEntry
-	(common.AudioFormat)(0),                    // 73: vrooli.audio_tools.v1.common.AudioFormat
-	(common.ProviderTier)(0),                   // 74: vrooli.audio_tools.v1.common.ProviderTier
-	(*fieldmaskpb.FieldMask)(nil),              // 75: google.protobuf.FieldMask
-	(*timestamppb.Timestamp)(nil),              // 76: google.protobuf.Timestamp
+	(*GetRouteEvidenceRequest)(nil),            // 16: vrooli.audio_tools.v1.stt.GetRouteEvidenceRequest
+	(*GetRouteEvidenceResponse)(nil),           // 17: vrooli.audio_tools.v1.stt.GetRouteEvidenceResponse
+	(*EngineInfo)(nil),                         // 18: vrooli.audio_tools.v1.stt.EngineInfo
+	(*ListEnginesResponse)(nil),                // 19: vrooli.audio_tools.v1.stt.ListEnginesResponse
+	(*GetEngineSwitchImpactRequest)(nil),       // 20: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactRequest
+	(*ScenarioResourceConsumer)(nil),           // 21: vrooli.audio_tools.v1.stt.ScenarioResourceConsumer
+	(*GetEngineSwitchImpactResponse)(nil),      // 22: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactResponse
+	(*UpdateStreamConfigRequest)(nil),          // 23: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest
+	(*UpdateStreamConfigResponse)(nil),         // 24: vrooli.audio_tools.v1.stt.UpdateStreamConfigResponse
+	(*WakeWordSample)(nil),                     // 25: vrooli.audio_tools.v1.stt.WakeWordSample
+	(*WakeWordTemplate)(nil),                   // 26: vrooli.audio_tools.v1.stt.WakeWordTemplate
+	(*WakeWordConfig)(nil),                     // 27: vrooli.audio_tools.v1.stt.WakeWordConfig
+	(*GetWakeWordConfigRequest)(nil),           // 28: vrooli.audio_tools.v1.stt.GetWakeWordConfigRequest
+	(*GetWakeWordConfigResponse)(nil),          // 29: vrooli.audio_tools.v1.stt.GetWakeWordConfigResponse
+	(*UpdateWakeWordTemplateRequest)(nil),      // 30: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateRequest
+	(*UpdateWakeWordTemplateResponse)(nil),     // 31: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateResponse
+	(*DeleteWakeWordTemplateRequest)(nil),      // 32: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateRequest
+	(*DeleteWakeWordTemplateResponse)(nil),     // 33: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateResponse
+	(*SpeakerConfig)(nil),                      // 34: vrooli.audio_tools.v1.stt.SpeakerConfig
+	(*GetSpeakerConfigRequest)(nil),            // 35: vrooli.audio_tools.v1.stt.GetSpeakerConfigRequest
+	(*GetSpeakerConfigResponse)(nil),           // 36: vrooli.audio_tools.v1.stt.GetSpeakerConfigResponse
+	(*UpdateSpeakerConfigRequest)(nil),         // 37: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest
+	(*UpdateSpeakerConfigResponse)(nil),        // 38: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigResponse
+	(*SpeakerProfile)(nil),                     // 39: vrooli.audio_tools.v1.stt.SpeakerProfile
+	(*SpeakerProfileClip)(nil),                 // 40: vrooli.audio_tools.v1.stt.SpeakerProfileClip
+	(*SpeakerResourceInfo)(nil),                // 41: vrooli.audio_tools.v1.stt.SpeakerResourceInfo
+	(*SpeakerStatus)(nil),                      // 42: vrooli.audio_tools.v1.stt.SpeakerStatus
+	(*GetSpeakerStatusRequest)(nil),            // 43: vrooli.audio_tools.v1.stt.GetSpeakerStatusRequest
+	(*GetSpeakerStatusResponse)(nil),           // 44: vrooli.audio_tools.v1.stt.GetSpeakerStatusResponse
+	(*ListSpeakerProfilesRequest)(nil),         // 45: vrooli.audio_tools.v1.stt.ListSpeakerProfilesRequest
+	(*ListSpeakerProfilesResponse)(nil),        // 46: vrooli.audio_tools.v1.stt.ListSpeakerProfilesResponse
+	(*SpeakerEnrollment)(nil),                  // 47: vrooli.audio_tools.v1.stt.SpeakerEnrollment
+	(*EnrollSpeakerProfileRequest)(nil),        // 48: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileRequest
+	(*EnrollSpeakerProfileResponse)(nil),       // 49: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse
+	(*ClearSpeakerProfileBindingRequest)(nil),  // 50: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingRequest
+	(*ClearSpeakerProfileBindingResponse)(nil), // 51: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingResponse
+	(*UnbindSpeakerProfileRequest)(nil),        // 52: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileRequest
+	(*UnbindSpeakerProfileResponse)(nil),       // 53: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileResponse
+	(*DeleteSpeakerProfileRequest)(nil),        // 54: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileRequest
+	(*DeleteSpeakerProfileResponse)(nil),       // 55: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileResponse
+	(*ListSpeakerProfileClipsRequest)(nil),     // 56: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsRequest
+	(*ListSpeakerProfileClipsResponse)(nil),    // 57: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsResponse
+	(*DeleteSpeakerProfileClipRequest)(nil),    // 58: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileClipRequest
+	(*DeleteSpeakerProfileClipResponse)(nil),   // 59: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileClipResponse
+	(*TranscribeStreamRequest)(nil),            // 60: vrooli.audio_tools.v1.stt.TranscribeStreamRequest
+	(*StreamStart)(nil),                        // 61: vrooli.audio_tools.v1.stt.StreamStart
+	(*StreamAudioChunk)(nil),                   // 62: vrooli.audio_tools.v1.stt.StreamAudioChunk
+	(*StreamEnd)(nil),                          // 63: vrooli.audio_tools.v1.stt.StreamEnd
+	(*TranscribeStreamEvent)(nil),              // 64: vrooli.audio_tools.v1.stt.TranscribeStreamEvent
+	(*StreamAcknowledgement)(nil),              // 65: vrooli.audio_tools.v1.stt.StreamAcknowledgement
+	(*StreamSessionStatus)(nil),                // 66: vrooli.audio_tools.v1.stt.StreamSessionStatus
+	(*StreamSegment)(nil),                      // 67: vrooli.audio_tools.v1.stt.StreamSegment
+	(*StreamPartial)(nil),                      // 68: vrooli.audio_tools.v1.stt.StreamPartial
+	(*StreamWakeWord)(nil),                     // 69: vrooli.audio_tools.v1.stt.StreamWakeWord
+	(*StreamSpeakerRejection)(nil),             // 70: vrooli.audio_tools.v1.stt.StreamSpeakerRejection
+	(*StreamError)(nil),                        // 71: vrooli.audio_tools.v1.stt.StreamError
+	(*StreamVadState)(nil),                     // 72: vrooli.audio_tools.v1.stt.StreamVadState
+	(*StreamDone)(nil),                         // 73: vrooli.audio_tools.v1.stt.StreamDone
+	nil,                                        // 74: vrooli.audio_tools.v1.stt.TranscribeResponse.PolicyDetailsEntry
+	(common.AudioFormat)(0),                    // 75: vrooli.audio_tools.v1.common.AudioFormat
+	(common.ProviderTier)(0),                   // 76: vrooli.audio_tools.v1.common.ProviderTier
+	(*fieldmaskpb.FieldMask)(nil),              // 77: google.protobuf.FieldMask
+	(*timestamppb.Timestamp)(nil),              // 78: google.protobuf.Timestamp
 }
 var file_audio_tools_v1_stt_stt_proto_depIdxs = []int32{
-	73, // 0: vrooli.audio_tools.v1.stt.TranscribeRequest.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	74, // 1: vrooli.audio_tools.v1.stt.TranscribeResponse.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
-	72, // 2: vrooli.audio_tools.v1.stt.TranscribeResponse.policy_details:type_name -> vrooli.audio_tools.v1.stt.TranscribeResponse.PolicyDetailsEntry
+	75, // 0: vrooli.audio_tools.v1.stt.TranscribeRequest.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	76, // 1: vrooli.audio_tools.v1.stt.TranscribeResponse.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
+	74, // 2: vrooli.audio_tools.v1.stt.TranscribeResponse.policy_details:type_name -> vrooli.audio_tools.v1.stt.TranscribeResponse.PolicyDetailsEntry
 	8,  // 3: vrooli.audio_tools.v1.stt.TranscribeResponse.word_timestamps:type_name -> vrooli.audio_tools.v1.stt.WordTimestamp
 	9,  // 4: vrooli.audio_tools.v1.stt.TranscribeResponse.diarization_turns:type_name -> vrooli.audio_tools.v1.stt.DiarizationTurn
 	2,  // 5: vrooli.audio_tools.v1.stt.StreamConfig.streaming_mode:type_name -> vrooli.audio_tools.v1.stt.StreamingMode
 	3,  // 6: vrooli.audio_tools.v1.stt.StreamConfig.strategy_preference:type_name -> vrooli.audio_tools.v1.stt.StrategyPreference
 	10, // 7: vrooli.audio_tools.v1.stt.GetStreamConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
-	73, // 8: vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse.accepted_formats:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	73, // 9: vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse.local_whisper_batch_formats:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	16, // 10: vrooli.audio_tools.v1.stt.ListEnginesResponse.engines:type_name -> vrooli.audio_tools.v1.stt.EngineInfo
-	19, // 11: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactResponse.consumers:type_name -> vrooli.audio_tools.v1.stt.ScenarioResourceConsumer
-	75, // 12: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest.update_mask:type_name -> google.protobuf.FieldMask
+	75, // 8: vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse.accepted_formats:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	75, // 9: vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse.local_whisper_batch_formats:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	18, // 10: vrooli.audio_tools.v1.stt.ListEnginesResponse.engines:type_name -> vrooli.audio_tools.v1.stt.EngineInfo
+	21, // 11: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactResponse.consumers:type_name -> vrooli.audio_tools.v1.stt.ScenarioResourceConsumer
+	77, // 12: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest.update_mask:type_name -> google.protobuf.FieldMask
 	10, // 13: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
 	10, // 14: vrooli.audio_tools.v1.stt.UpdateStreamConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
-	73, // 15: vrooli.audio_tools.v1.stt.WakeWordSample.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	23, // 16: vrooli.audio_tools.v1.stt.WakeWordTemplate.samples:type_name -> vrooli.audio_tools.v1.stt.WakeWordSample
-	76, // 17: vrooli.audio_tools.v1.stt.WakeWordTemplate.updated_at:type_name -> google.protobuf.Timestamp
-	24, // 18: vrooli.audio_tools.v1.stt.WakeWordConfig.template:type_name -> vrooli.audio_tools.v1.stt.WakeWordTemplate
-	25, // 19: vrooli.audio_tools.v1.stt.GetWakeWordConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
-	24, // 20: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateRequest.template:type_name -> vrooli.audio_tools.v1.stt.WakeWordTemplate
-	25, // 21: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
-	25, // 22: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
+	75, // 15: vrooli.audio_tools.v1.stt.WakeWordSample.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	25, // 16: vrooli.audio_tools.v1.stt.WakeWordTemplate.samples:type_name -> vrooli.audio_tools.v1.stt.WakeWordSample
+	78, // 17: vrooli.audio_tools.v1.stt.WakeWordTemplate.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 18: vrooli.audio_tools.v1.stt.WakeWordConfig.template:type_name -> vrooli.audio_tools.v1.stt.WakeWordTemplate
+	27, // 19: vrooli.audio_tools.v1.stt.GetWakeWordConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
+	26, // 20: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateRequest.template:type_name -> vrooli.audio_tools.v1.stt.WakeWordTemplate
+	27, // 21: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
+	27, // 22: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
 	0,  // 23: vrooli.audio_tools.v1.stt.SpeakerConfig.mode:type_name -> vrooli.audio_tools.v1.stt.SpeakerMode
 	1,  // 24: vrooli.audio_tools.v1.stt.SpeakerConfig.reject_behavior:type_name -> vrooli.audio_tools.v1.stt.RejectBehavior
-	32, // 25: vrooli.audio_tools.v1.stt.GetSpeakerConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	75, // 26: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest.update_mask:type_name -> google.protobuf.FieldMask
-	32, // 27: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	32, // 28: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	76, // 29: vrooli.audio_tools.v1.stt.SpeakerProfile.created_at:type_name -> google.protobuf.Timestamp
-	76, // 30: vrooli.audio_tools.v1.stt.SpeakerProfile.updated_at:type_name -> google.protobuf.Timestamp
-	76, // 31: vrooli.audio_tools.v1.stt.SpeakerProfileClip.created_at:type_name -> google.protobuf.Timestamp
-	32, // 32: vrooli.audio_tools.v1.stt.SpeakerStatus.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	37, // 33: vrooli.audio_tools.v1.stt.SpeakerStatus.profiles:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfile
-	39, // 34: vrooli.audio_tools.v1.stt.SpeakerStatus.info:type_name -> vrooli.audio_tools.v1.stt.SpeakerResourceInfo
-	76, // 35: vrooli.audio_tools.v1.stt.SpeakerStatus.checked_at:type_name -> google.protobuf.Timestamp
+	34, // 25: vrooli.audio_tools.v1.stt.GetSpeakerConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	77, // 26: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest.update_mask:type_name -> google.protobuf.FieldMask
+	34, // 27: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	34, // 28: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	78, // 29: vrooli.audio_tools.v1.stt.SpeakerProfile.created_at:type_name -> google.protobuf.Timestamp
+	78, // 30: vrooli.audio_tools.v1.stt.SpeakerProfile.updated_at:type_name -> google.protobuf.Timestamp
+	78, // 31: vrooli.audio_tools.v1.stt.SpeakerProfileClip.created_at:type_name -> google.protobuf.Timestamp
+	34, // 32: vrooli.audio_tools.v1.stt.SpeakerStatus.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	39, // 33: vrooli.audio_tools.v1.stt.SpeakerStatus.profiles:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfile
+	41, // 34: vrooli.audio_tools.v1.stt.SpeakerStatus.info:type_name -> vrooli.audio_tools.v1.stt.SpeakerResourceInfo
+	78, // 35: vrooli.audio_tools.v1.stt.SpeakerStatus.checked_at:type_name -> google.protobuf.Timestamp
 	4,  // 36: vrooli.audio_tools.v1.stt.SpeakerStatus.extraction_availability:type_name -> vrooli.audio_tools.v1.stt.SpeakerExtractionAvailability
-	40, // 37: vrooli.audio_tools.v1.stt.GetSpeakerStatusResponse.status:type_name -> vrooli.audio_tools.v1.stt.SpeakerStatus
-	37, // 38: vrooli.audio_tools.v1.stt.ListSpeakerProfilesResponse.profiles:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfile
-	76, // 39: vrooli.audio_tools.v1.stt.SpeakerEnrollment.created_at:type_name -> google.protobuf.Timestamp
-	73, // 40: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileRequest.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	45, // 41: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse.enrollment:type_name -> vrooli.audio_tools.v1.stt.SpeakerEnrollment
-	32, // 42: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	32, // 43: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	32, // 44: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	32, // 45: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	38, // 46: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsResponse.clips:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfileClip
-	59, // 47: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.start:type_name -> vrooli.audio_tools.v1.stt.StreamStart
-	60, // 48: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.audio_chunk:type_name -> vrooli.audio_tools.v1.stt.StreamAudioChunk
-	61, // 49: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.end:type_name -> vrooli.audio_tools.v1.stt.StreamEnd
+	42, // 37: vrooli.audio_tools.v1.stt.GetSpeakerStatusResponse.status:type_name -> vrooli.audio_tools.v1.stt.SpeakerStatus
+	39, // 38: vrooli.audio_tools.v1.stt.ListSpeakerProfilesResponse.profiles:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfile
+	78, // 39: vrooli.audio_tools.v1.stt.SpeakerEnrollment.created_at:type_name -> google.protobuf.Timestamp
+	75, // 40: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileRequest.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	47, // 41: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse.enrollment:type_name -> vrooli.audio_tools.v1.stt.SpeakerEnrollment
+	34, // 42: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	34, // 43: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	34, // 44: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	34, // 45: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	40, // 46: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsResponse.clips:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfileClip
+	61, // 47: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.start:type_name -> vrooli.audio_tools.v1.stt.StreamStart
+	62, // 48: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.audio_chunk:type_name -> vrooli.audio_tools.v1.stt.StreamAudioChunk
+	63, // 49: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.end:type_name -> vrooli.audio_tools.v1.stt.StreamEnd
 	10, // 50: vrooli.audio_tools.v1.stt.StreamStart.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
-	73, // 51: vrooli.audio_tools.v1.stt.StreamStart.input_format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	65, // 52: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.segment:type_name -> vrooli.audio_tools.v1.stt.StreamSegment
-	66, // 53: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.partial:type_name -> vrooli.audio_tools.v1.stt.StreamPartial
-	67, // 54: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.wake_word:type_name -> vrooli.audio_tools.v1.stt.StreamWakeWord
-	68, // 55: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.speaker_rejection:type_name -> vrooli.audio_tools.v1.stt.StreamSpeakerRejection
-	69, // 56: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.error:type_name -> vrooli.audio_tools.v1.stt.StreamError
-	71, // 57: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.done:type_name -> vrooli.audio_tools.v1.stt.StreamDone
-	70, // 58: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.vad_state:type_name -> vrooli.audio_tools.v1.stt.StreamVadState
-	63, // 59: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.acknowledgement:type_name -> vrooli.audio_tools.v1.stt.StreamAcknowledgement
-	64, // 60: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.session_status:type_name -> vrooli.audio_tools.v1.stt.StreamSessionStatus
+	75, // 51: vrooli.audio_tools.v1.stt.StreamStart.input_format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	67, // 52: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.segment:type_name -> vrooli.audio_tools.v1.stt.StreamSegment
+	68, // 53: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.partial:type_name -> vrooli.audio_tools.v1.stt.StreamPartial
+	69, // 54: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.wake_word:type_name -> vrooli.audio_tools.v1.stt.StreamWakeWord
+	70, // 55: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.speaker_rejection:type_name -> vrooli.audio_tools.v1.stt.StreamSpeakerRejection
+	71, // 56: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.error:type_name -> vrooli.audio_tools.v1.stt.StreamError
+	73, // 57: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.done:type_name -> vrooli.audio_tools.v1.stt.StreamDone
+	72, // 58: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.vad_state:type_name -> vrooli.audio_tools.v1.stt.StreamVadState
+	65, // 59: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.acknowledgement:type_name -> vrooli.audio_tools.v1.stt.StreamAcknowledgement
+	66, // 60: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.session_status:type_name -> vrooli.audio_tools.v1.stt.StreamSessionStatus
 	5,  // 61: vrooli.audio_tools.v1.stt.StreamAcknowledgement.delivery_class:type_name -> vrooli.audio_tools.v1.stt.StreamDeliveryClass
-	74, // 62: vrooli.audio_tools.v1.stt.StreamSessionStatus.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
-	74, // 63: vrooli.audio_tools.v1.stt.StreamSegment.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
-	74, // 64: vrooli.audio_tools.v1.stt.StreamDone.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
+	76, // 62: vrooli.audio_tools.v1.stt.StreamSessionStatus.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
+	76, // 63: vrooli.audio_tools.v1.stt.StreamSegment.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
+	76, // 64: vrooli.audio_tools.v1.stt.StreamDone.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
 	6,  // 65: vrooli.audio_tools.v1.stt.STTService.Transcribe:input_type -> vrooli.audio_tools.v1.stt.TranscribeRequest
-	58, // 66: vrooli.audio_tools.v1.stt.STTService.TranscribeStream:input_type -> vrooli.audio_tools.v1.stt.TranscribeStreamRequest
+	60, // 66: vrooli.audio_tools.v1.stt.STTService.TranscribeStream:input_type -> vrooli.audio_tools.v1.stt.TranscribeStreamRequest
 	13, // 67: vrooli.audio_tools.v1.stt.STTService.GetSupportedFormats:input_type -> vrooli.audio_tools.v1.stt.GetSupportedFormatsRequest
-	15, // 68: vrooli.audio_tools.v1.stt.STTService.ListEngines:input_type -> vrooli.audio_tools.v1.stt.ListEnginesRequest
-	7,  // 69: vrooli.audio_tools.v1.stt.STTService.Transcribe:output_type -> vrooli.audio_tools.v1.stt.TranscribeResponse
-	62, // 70: vrooli.audio_tools.v1.stt.STTService.TranscribeStream:output_type -> vrooli.audio_tools.v1.stt.TranscribeStreamEvent
-	14, // 71: vrooli.audio_tools.v1.stt.STTService.GetSupportedFormats:output_type -> vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse
-	17, // 72: vrooli.audio_tools.v1.stt.STTService.ListEngines:output_type -> vrooli.audio_tools.v1.stt.ListEnginesResponse
-	69, // [69:73] is the sub-list for method output_type
-	65, // [65:69] is the sub-list for method input_type
+	16, // 68: vrooli.audio_tools.v1.stt.STTService.GetRouteEvidence:input_type -> vrooli.audio_tools.v1.stt.GetRouteEvidenceRequest
+	15, // 69: vrooli.audio_tools.v1.stt.STTService.ListEngines:input_type -> vrooli.audio_tools.v1.stt.ListEnginesRequest
+	7,  // 70: vrooli.audio_tools.v1.stt.STTService.Transcribe:output_type -> vrooli.audio_tools.v1.stt.TranscribeResponse
+	64, // 71: vrooli.audio_tools.v1.stt.STTService.TranscribeStream:output_type -> vrooli.audio_tools.v1.stt.TranscribeStreamEvent
+	14, // 72: vrooli.audio_tools.v1.stt.STTService.GetSupportedFormats:output_type -> vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse
+	17, // 73: vrooli.audio_tools.v1.stt.STTService.GetRouteEvidence:output_type -> vrooli.audio_tools.v1.stt.GetRouteEvidenceResponse
+	19, // 74: vrooli.audio_tools.v1.stt.STTService.ListEngines:output_type -> vrooli.audio_tools.v1.stt.ListEnginesResponse
+	70, // [70:75] is the sub-list for method output_type
+	65, // [65:70] is the sub-list for method input_type
 	65, // [65:65] is the sub-list for extension type_name
 	65, // [65:65] is the sub-list for extension extendee
 	0,  // [0:65] is the sub-list for field type_name
@@ -5672,13 +5906,13 @@ func file_audio_tools_v1_stt_stt_proto_init() {
 		return
 	}
 	file_audio_tools_v1_stt_stt_proto_msgTypes[2].OneofWrappers = []any{}
-	file_audio_tools_v1_stt_stt_proto_msgTypes[40].OneofWrappers = []any{}
-	file_audio_tools_v1_stt_stt_proto_msgTypes[52].OneofWrappers = []any{
+	file_audio_tools_v1_stt_stt_proto_msgTypes[42].OneofWrappers = []any{}
+	file_audio_tools_v1_stt_stt_proto_msgTypes[54].OneofWrappers = []any{
 		(*TranscribeStreamRequest_Start)(nil),
 		(*TranscribeStreamRequest_AudioChunk)(nil),
 		(*TranscribeStreamRequest_End)(nil),
 	}
-	file_audio_tools_v1_stt_stt_proto_msgTypes[56].OneofWrappers = []any{
+	file_audio_tools_v1_stt_stt_proto_msgTypes[58].OneofWrappers = []any{
 		(*TranscribeStreamEvent_Segment)(nil),
 		(*TranscribeStreamEvent_Partial)(nil),
 		(*TranscribeStreamEvent_WakeWord)(nil),
@@ -5695,7 +5929,7 @@ func file_audio_tools_v1_stt_stt_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_audio_tools_v1_stt_stt_proto_rawDesc), len(file_audio_tools_v1_stt_stt_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   67,
+			NumMessages:   69,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

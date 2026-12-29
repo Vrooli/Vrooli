@@ -10,7 +10,6 @@ import (
 type rootAttempt struct {
 	*rootmetrics.Attempt
 	serving, candidate string
-	candidateFallback  string
 }
 
 func beginRootAttempt(home, kind string) *rootAttempt {
@@ -20,9 +19,6 @@ func (a *rootAttempt) event(stage, reason string)           { a.Attempt.Event(st
 func (a *rootAttempt) identities(serving, candidate string) { a.Attempt.Identities(serving, candidate) }
 
 func (a *rootAttempt) attributeLater(serving, candidate string) {
-	if a.candidateFallback != "" {
-		candidate = a.candidateFallback
-	}
 	a.serving, a.candidate = serving, candidate
 }
 

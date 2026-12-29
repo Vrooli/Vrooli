@@ -60,6 +60,33 @@ const (
 	// ArtifactsServiceRollbackClosureShipmentProcedure is the fully-qualified name of the
 	// ArtifactsService's RollbackClosureShipment RPC.
 	ArtifactsServiceRollbackClosureShipmentProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/RollbackClosureShipment"
+	// ArtifactsServiceSendFolderProcedure is the fully-qualified name of the ArtifactsService's
+	// SendFolder RPC.
+	ArtifactsServiceSendFolderProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/SendFolder"
+	// ArtifactsServiceReturnFolderProcedure is the fully-qualified name of the ArtifactsService's
+	// ReturnFolder RPC.
+	ArtifactsServiceReturnFolderProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/ReturnFolder"
+	// ArtifactsServiceStartFolderReturnProcedure is the fully-qualified name of the ArtifactsService's
+	// StartFolderReturn RPC.
+	ArtifactsServiceStartFolderReturnProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/StartFolderReturn"
+	// ArtifactsServiceChangeFolderReturnProcedure is the fully-qualified name of the ArtifactsService's
+	// ChangeFolderReturn RPC.
+	ArtifactsServiceChangeFolderReturnProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/ChangeFolderReturn"
+	// ArtifactsServiceGetFolderTransferProcedure is the fully-qualified name of the ArtifactsService's
+	// GetFolderTransfer RPC.
+	ArtifactsServiceGetFolderTransferProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/GetFolderTransfer"
+	// ArtifactsServiceListFolderTransfersProcedure is the fully-qualified name of the
+	// ArtifactsService's ListFolderTransfers RPC.
+	ArtifactsServiceListFolderTransfersProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/ListFolderTransfers"
+	// ArtifactsServiceCancelFolderTransferProcedure is the fully-qualified name of the
+	// ArtifactsService's CancelFolderTransfer RPC.
+	ArtifactsServiceCancelFolderTransferProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/CancelFolderTransfer"
+	// ArtifactsServiceRemoveSentFolderProcedure is the fully-qualified name of the ArtifactsService's
+	// RemoveSentFolder RPC.
+	ArtifactsServiceRemoveSentFolderProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/RemoveSentFolder"
+	// ArtifactsServiceCheckFolderPlacesProcedure is the fully-qualified name of the ArtifactsService's
+	// CheckFolderPlaces RPC.
+	ArtifactsServiceCheckFolderPlacesProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/CheckFolderPlaces"
 )
 
 // ArtifactsServiceClient is a client for the vrooli.vrooli_bridge.v1.artifacts.ArtifactsService
@@ -96,6 +123,28 @@ type ArtifactsServiceClient interface {
 	// of the shipment's prior revision. The caller reads GetClosureShipment for
 	// the authenticated rollback receipt.
 	RollbackClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error)
+	// SendFolder copies a folder on this computer to a node. It answers at once;
+	// read the transfer by id. The same key returns the same transfer.
+	SendFolder(context.Context, *connect.Request[artifacts.SendFolderRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	// ReturnFolder brings a folder back from a node. With leave_at it is only
+	// prepared: StartFolderReturn brings it now, and at leave_at the node sends
+	// it by itself, to the standby node when this computer is off.
+	ReturnFolder(context.Context, *connect.Request[artifacts.ReturnFolderRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	StartFolderReturn(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	ChangeFolderReturn(context.Context, *connect.Request[artifacts.ChangeFolderReturnRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	GetFolderTransfer(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	ListFolderTransfers(context.Context, *connect.Request[artifacts.ListFolderTransfersRequest]) (*connect.Response[artifacts.ListFolderTransfersResponse], error)
+	// CancelFolderTransfer stops it and removes what was staged. A folder that
+	// already arrived stays.
+	CancelFolderTransfer(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	// RemoveSentFolder removes from the node the folder a finished SendFolder
+	// made in its files folder, with everything that was added to it since.
+	// Never one that was there before, was replaced, has a full path, or no
+	// longer carries the transfer's mark. It answers at once; read the transfer.
+	RemoveSentFolder(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	// CheckFolderPlaces says where files of this size could go, before anything
+	// is rented or ended.
+	CheckFolderPlaces(context.Context, *connect.Request[artifacts.CheckFolderPlacesRequest]) (*connect.Response[artifacts.CheckFolderPlacesResponse], error)
 }
 
 // NewArtifactsServiceClient constructs a client for the
@@ -164,6 +213,60 @@ func NewArtifactsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(artifactsServiceMethods.ByName("RollbackClosureShipment")),
 			connect.WithClientOptions(opts...),
 		),
+		sendFolder: connect.NewClient[artifacts.SendFolderRequest, artifacts.FolderTransferResponse](
+			httpClient,
+			baseURL+ArtifactsServiceSendFolderProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("SendFolder")),
+			connect.WithClientOptions(opts...),
+		),
+		returnFolder: connect.NewClient[artifacts.ReturnFolderRequest, artifacts.FolderTransferResponse](
+			httpClient,
+			baseURL+ArtifactsServiceReturnFolderProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("ReturnFolder")),
+			connect.WithClientOptions(opts...),
+		),
+		startFolderReturn: connect.NewClient[artifacts.FolderTransferRequest, artifacts.FolderTransferResponse](
+			httpClient,
+			baseURL+ArtifactsServiceStartFolderReturnProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("StartFolderReturn")),
+			connect.WithClientOptions(opts...),
+		),
+		changeFolderReturn: connect.NewClient[artifacts.ChangeFolderReturnRequest, artifacts.FolderTransferResponse](
+			httpClient,
+			baseURL+ArtifactsServiceChangeFolderReturnProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("ChangeFolderReturn")),
+			connect.WithClientOptions(opts...),
+		),
+		getFolderTransfer: connect.NewClient[artifacts.FolderTransferRequest, artifacts.FolderTransferResponse](
+			httpClient,
+			baseURL+ArtifactsServiceGetFolderTransferProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("GetFolderTransfer")),
+			connect.WithClientOptions(opts...),
+		),
+		listFolderTransfers: connect.NewClient[artifacts.ListFolderTransfersRequest, artifacts.ListFolderTransfersResponse](
+			httpClient,
+			baseURL+ArtifactsServiceListFolderTransfersProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("ListFolderTransfers")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelFolderTransfer: connect.NewClient[artifacts.FolderTransferRequest, artifacts.FolderTransferResponse](
+			httpClient,
+			baseURL+ArtifactsServiceCancelFolderTransferProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("CancelFolderTransfer")),
+			connect.WithClientOptions(opts...),
+		),
+		removeSentFolder: connect.NewClient[artifacts.FolderTransferRequest, artifacts.FolderTransferResponse](
+			httpClient,
+			baseURL+ArtifactsServiceRemoveSentFolderProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("RemoveSentFolder")),
+			connect.WithClientOptions(opts...),
+		),
+		checkFolderPlaces: connect.NewClient[artifacts.CheckFolderPlacesRequest, artifacts.CheckFolderPlacesResponse](
+			httpClient,
+			baseURL+ArtifactsServiceCheckFolderPlacesProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("CheckFolderPlaces")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -178,6 +281,15 @@ type artifactsServiceClient struct {
 	getClosureShipment       *connect.Client[artifacts.GetClosureShipmentRequest, artifacts.GetClosureShipmentResponse]
 	reconcileClosureShipment *connect.Client[artifacts.GetClosureShipmentRequest, artifacts.ClosureShipmentControlResponse]
 	rollbackClosureShipment  *connect.Client[artifacts.GetClosureShipmentRequest, artifacts.ClosureShipmentControlResponse]
+	sendFolder               *connect.Client[artifacts.SendFolderRequest, artifacts.FolderTransferResponse]
+	returnFolder             *connect.Client[artifacts.ReturnFolderRequest, artifacts.FolderTransferResponse]
+	startFolderReturn        *connect.Client[artifacts.FolderTransferRequest, artifacts.FolderTransferResponse]
+	changeFolderReturn       *connect.Client[artifacts.ChangeFolderReturnRequest, artifacts.FolderTransferResponse]
+	getFolderTransfer        *connect.Client[artifacts.FolderTransferRequest, artifacts.FolderTransferResponse]
+	listFolderTransfers      *connect.Client[artifacts.ListFolderTransfersRequest, artifacts.ListFolderTransfersResponse]
+	cancelFolderTransfer     *connect.Client[artifacts.FolderTransferRequest, artifacts.FolderTransferResponse]
+	removeSentFolder         *connect.Client[artifacts.FolderTransferRequest, artifacts.FolderTransferResponse]
+	checkFolderPlaces        *connect.Client[artifacts.CheckFolderPlacesRequest, artifacts.CheckFolderPlacesResponse]
 }
 
 // DistributeArtifact calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.DistributeArtifact.
@@ -228,6 +340,52 @@ func (c *artifactsServiceClient) RollbackClosureShipment(ctx context.Context, re
 	return c.rollbackClosureShipment.CallUnary(ctx, req)
 }
 
+// SendFolder calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.SendFolder.
+func (c *artifactsServiceClient) SendFolder(ctx context.Context, req *connect.Request[artifacts.SendFolderRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return c.sendFolder.CallUnary(ctx, req)
+}
+
+// ReturnFolder calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReturnFolder.
+func (c *artifactsServiceClient) ReturnFolder(ctx context.Context, req *connect.Request[artifacts.ReturnFolderRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return c.returnFolder.CallUnary(ctx, req)
+}
+
+// StartFolderReturn calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartFolderReturn.
+func (c *artifactsServiceClient) StartFolderReturn(ctx context.Context, req *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return c.startFolderReturn.CallUnary(ctx, req)
+}
+
+// ChangeFolderReturn calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ChangeFolderReturn.
+func (c *artifactsServiceClient) ChangeFolderReturn(ctx context.Context, req *connect.Request[artifacts.ChangeFolderReturnRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return c.changeFolderReturn.CallUnary(ctx, req)
+}
+
+// GetFolderTransfer calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetFolderTransfer.
+func (c *artifactsServiceClient) GetFolderTransfer(ctx context.Context, req *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return c.getFolderTransfer.CallUnary(ctx, req)
+}
+
+// ListFolderTransfers calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ListFolderTransfers.
+func (c *artifactsServiceClient) ListFolderTransfers(ctx context.Context, req *connect.Request[artifacts.ListFolderTransfersRequest]) (*connect.Response[artifacts.ListFolderTransfersResponse], error) {
+	return c.listFolderTransfers.CallUnary(ctx, req)
+}
+
+// CancelFolderTransfer calls
+// vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.CancelFolderTransfer.
+func (c *artifactsServiceClient) CancelFolderTransfer(ctx context.Context, req *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return c.cancelFolderTransfer.CallUnary(ctx, req)
+}
+
+// RemoveSentFolder calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RemoveSentFolder.
+func (c *artifactsServiceClient) RemoveSentFolder(ctx context.Context, req *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return c.removeSentFolder.CallUnary(ctx, req)
+}
+
+// CheckFolderPlaces calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.CheckFolderPlaces.
+func (c *artifactsServiceClient) CheckFolderPlaces(ctx context.Context, req *connect.Request[artifacts.CheckFolderPlacesRequest]) (*connect.Response[artifacts.CheckFolderPlacesResponse], error) {
+	return c.checkFolderPlaces.CallUnary(ctx, req)
+}
+
 // ArtifactsServiceHandler is an implementation of the
 // vrooli.vrooli_bridge.v1.artifacts.ArtifactsService service.
 type ArtifactsServiceHandler interface {
@@ -262,6 +420,28 @@ type ArtifactsServiceHandler interface {
 	// of the shipment's prior revision. The caller reads GetClosureShipment for
 	// the authenticated rollback receipt.
 	RollbackClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error)
+	// SendFolder copies a folder on this computer to a node. It answers at once;
+	// read the transfer by id. The same key returns the same transfer.
+	SendFolder(context.Context, *connect.Request[artifacts.SendFolderRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	// ReturnFolder brings a folder back from a node. With leave_at it is only
+	// prepared: StartFolderReturn brings it now, and at leave_at the node sends
+	// it by itself, to the standby node when this computer is off.
+	ReturnFolder(context.Context, *connect.Request[artifacts.ReturnFolderRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	StartFolderReturn(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	ChangeFolderReturn(context.Context, *connect.Request[artifacts.ChangeFolderReturnRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	GetFolderTransfer(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	ListFolderTransfers(context.Context, *connect.Request[artifacts.ListFolderTransfersRequest]) (*connect.Response[artifacts.ListFolderTransfersResponse], error)
+	// CancelFolderTransfer stops it and removes what was staged. A folder that
+	// already arrived stays.
+	CancelFolderTransfer(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	// RemoveSentFolder removes from the node the folder a finished SendFolder
+	// made in its files folder, with everything that was added to it since.
+	// Never one that was there before, was replaced, has a full path, or no
+	// longer carries the transfer's mark. It answers at once; read the transfer.
+	RemoveSentFolder(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error)
+	// CheckFolderPlaces says where files of this size could go, before anything
+	// is rented or ended.
+	CheckFolderPlaces(context.Context, *connect.Request[artifacts.CheckFolderPlacesRequest]) (*connect.Response[artifacts.CheckFolderPlacesResponse], error)
 }
 
 // NewArtifactsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -325,6 +505,60 @@ func NewArtifactsServiceHandler(svc ArtifactsServiceHandler, opts ...connect.Han
 		connect.WithSchema(artifactsServiceMethods.ByName("RollbackClosureShipment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	artifactsServiceSendFolderHandler := connect.NewUnaryHandler(
+		ArtifactsServiceSendFolderProcedure,
+		svc.SendFolder,
+		connect.WithSchema(artifactsServiceMethods.ByName("SendFolder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceReturnFolderHandler := connect.NewUnaryHandler(
+		ArtifactsServiceReturnFolderProcedure,
+		svc.ReturnFolder,
+		connect.WithSchema(artifactsServiceMethods.ByName("ReturnFolder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceStartFolderReturnHandler := connect.NewUnaryHandler(
+		ArtifactsServiceStartFolderReturnProcedure,
+		svc.StartFolderReturn,
+		connect.WithSchema(artifactsServiceMethods.ByName("StartFolderReturn")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceChangeFolderReturnHandler := connect.NewUnaryHandler(
+		ArtifactsServiceChangeFolderReturnProcedure,
+		svc.ChangeFolderReturn,
+		connect.WithSchema(artifactsServiceMethods.ByName("ChangeFolderReturn")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceGetFolderTransferHandler := connect.NewUnaryHandler(
+		ArtifactsServiceGetFolderTransferProcedure,
+		svc.GetFolderTransfer,
+		connect.WithSchema(artifactsServiceMethods.ByName("GetFolderTransfer")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceListFolderTransfersHandler := connect.NewUnaryHandler(
+		ArtifactsServiceListFolderTransfersProcedure,
+		svc.ListFolderTransfers,
+		connect.WithSchema(artifactsServiceMethods.ByName("ListFolderTransfers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceCancelFolderTransferHandler := connect.NewUnaryHandler(
+		ArtifactsServiceCancelFolderTransferProcedure,
+		svc.CancelFolderTransfer,
+		connect.WithSchema(artifactsServiceMethods.ByName("CancelFolderTransfer")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceRemoveSentFolderHandler := connect.NewUnaryHandler(
+		ArtifactsServiceRemoveSentFolderProcedure,
+		svc.RemoveSentFolder,
+		connect.WithSchema(artifactsServiceMethods.ByName("RemoveSentFolder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceCheckFolderPlacesHandler := connect.NewUnaryHandler(
+		ArtifactsServiceCheckFolderPlacesProcedure,
+		svc.CheckFolderPlaces,
+		connect.WithSchema(artifactsServiceMethods.ByName("CheckFolderPlaces")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ArtifactsServiceDistributeArtifactProcedure:
@@ -345,6 +579,24 @@ func NewArtifactsServiceHandler(svc ArtifactsServiceHandler, opts ...connect.Han
 			artifactsServiceReconcileClosureShipmentHandler.ServeHTTP(w, r)
 		case ArtifactsServiceRollbackClosureShipmentProcedure:
 			artifactsServiceRollbackClosureShipmentHandler.ServeHTTP(w, r)
+		case ArtifactsServiceSendFolderProcedure:
+			artifactsServiceSendFolderHandler.ServeHTTP(w, r)
+		case ArtifactsServiceReturnFolderProcedure:
+			artifactsServiceReturnFolderHandler.ServeHTTP(w, r)
+		case ArtifactsServiceStartFolderReturnProcedure:
+			artifactsServiceStartFolderReturnHandler.ServeHTTP(w, r)
+		case ArtifactsServiceChangeFolderReturnProcedure:
+			artifactsServiceChangeFolderReturnHandler.ServeHTTP(w, r)
+		case ArtifactsServiceGetFolderTransferProcedure:
+			artifactsServiceGetFolderTransferHandler.ServeHTTP(w, r)
+		case ArtifactsServiceListFolderTransfersProcedure:
+			artifactsServiceListFolderTransfersHandler.ServeHTTP(w, r)
+		case ArtifactsServiceCancelFolderTransferProcedure:
+			artifactsServiceCancelFolderTransferHandler.ServeHTTP(w, r)
+		case ArtifactsServiceRemoveSentFolderProcedure:
+			artifactsServiceRemoveSentFolderHandler.ServeHTTP(w, r)
+		case ArtifactsServiceCheckFolderPlacesProcedure:
+			artifactsServiceCheckFolderPlacesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -388,4 +640,40 @@ func (UnimplementedArtifactsServiceHandler) ReconcileClosureShipment(context.Con
 
 func (UnimplementedArtifactsServiceHandler) RollbackClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RollbackClosureShipment is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) SendFolder(context.Context, *connect.Request[artifacts.SendFolderRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.SendFolder is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) ReturnFolder(context.Context, *connect.Request[artifacts.ReturnFolderRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReturnFolder is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) StartFolderReturn(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartFolderReturn is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) ChangeFolderReturn(context.Context, *connect.Request[artifacts.ChangeFolderReturnRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ChangeFolderReturn is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) GetFolderTransfer(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetFolderTransfer is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) ListFolderTransfers(context.Context, *connect.Request[artifacts.ListFolderTransfersRequest]) (*connect.Response[artifacts.ListFolderTransfersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ListFolderTransfers is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) CancelFolderTransfer(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.CancelFolderTransfer is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) RemoveSentFolder(context.Context, *connect.Request[artifacts.FolderTransferRequest]) (*connect.Response[artifacts.FolderTransferResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RemoveSentFolder is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) CheckFolderPlaces(context.Context, *connect.Request[artifacts.CheckFolderPlacesRequest]) (*connect.Response[artifacts.CheckFolderPlacesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.CheckFolderPlaces is not implemented"))
 }

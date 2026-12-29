@@ -151,7 +151,7 @@ func defaultGoEnvCached(cache *hostProbeCache, keys ...string) map[string]string
 	defer cache.mu.Unlock()
 	if !cache.goEnvOK {
 		cache.goEnv = map[string]string{}
-		goBin, err := exec.LookPath("go")
+		goBin, err := lifecycleGoDriver(exec.LookPath)
 		if err != nil {
 			cache.goEnvOK = true
 		} else {
@@ -425,7 +425,7 @@ func hostGoToolchain(deps hostProbeDeps) string {
 		return cache.goToolchain
 	}
 	cache.goToolchainOK = true
-	goBin, err := deps.lookPath("go")
+	goBin, err := lifecycleGoDriver(deps.lookPath)
 	if err != nil {
 		return ""
 	}
@@ -461,43 +461,45 @@ func isRunnableArtifact(checkType, path string, info os.FileInfo, recognize func
 	}
 }
 
-// Generated consumers already have an import closure. Fingerprint that closure
-// in both the canonical package and the installed file: copy; a package-wide
-// generator digest would make an unrelated proto or component rebuild every UI.
-// Owner generation and installation still use their full lifecycle contracts.
+// Generated files are installed relative to the exported package, which
+// can be a subtree of its owner (for example proto/gen/typescript). Use the
+// same import closure for installation checks and build fingerprints.
+func generatedConsumerFiles(repoRoot, uiDir, name, root string, deps hostProbeDeps) ([]string, bool) {
+	inputs, ok := generatedPackageFreshnessInputsContext(context.Background(), repoRoot, filepath.Join(uiDir, "src"), name, root, deps)
+	if !ok {
+		return nil, false
+	}
+	files := make([]string, 0, len(inputs)+1)
+	for _, input := range inputs {
+		absolute := resolveCheckPath(repoRoot, input)
+		relative, err := filepath.Rel(root, absolute)
+		if err != nil || !filepath.IsLocal(relative) || !pathUnderRoot(root, absolute) {
+			return nil, false
+		}
+		files = append(files, relative)
+	}
+	return append(files, "package.json"), true
+}
+
+// Fingerprint both copies. Changes to unconsumed generated outputs should
+// not invalidate every application that uses a shared generator.
 func generatedPackageConsumerDigest(repoRoot, uiDir string, dependency sharedPackageDependency, deps hostProbeDeps) (string, bool) {
-	sourceDir := filepath.Join(uiDir, "src")
-	consumerRoot := filepath.Clean(dependency.ConsumerRoot)
 	if strings.TrimSpace(dependency.ConsumerRoot) == "" {
 		return "", false
 	}
-	canonical, ok := generatedPackageFreshnessInputsContext(context.Background(), repoRoot, sourceDir, dependency.Name, consumerRoot, deps)
-	if !ok {
-		return "", false
-	}
 	h := sha256.New()
-	roots := []string{consumerRoot, filepath.Join(uiDir, "node_modules", filepath.FromSlash(dependency.Name))}
+	roots := []string{dependency.ConsumerRoot, filepath.Join(uiDir, freshnessNodeModules, filepath.FromSlash(dependency.Name))}
 	for index, root := range roots {
-		inputs := canonical
-		if index == 1 {
-			var resolved bool
-			inputs, resolved = generatedPackageFreshnessInputsContext(context.Background(), repoRoot, sourceDir, dependency.Name, root, deps)
-			if !resolved {
-				fmt.Fprintln(h, "installed:unresolved")
-				inputs = nil
+		files, ok := generatedConsumerFiles(repoRoot, uiDir, dependency.Name, root, deps)
+		if !ok {
+			if index == 0 {
+				return "", false
 			}
+			fmt.Fprintln(h, "installed:unresolved")
+			files = []string{"package.json"}
 		}
-		inputs = append(append([]string(nil), inputs...), relUnder(repoRoot, filepath.Join(root, "package.json")))
-		for _, input := range inputs {
-			absolute := resolveCheckPath(repoRoot, input)
-			if !pathUnderRoot(root, absolute) {
-				return "", false
-			}
-			relative, err := filepath.Rel(root, absolute)
-			if err != nil {
-				return "", false
-			}
-			data, err := deps.read(absolute)
+		for _, relative := range files {
+			data, err := deps.read(filepath.Join(root, relative))
 			if err != nil {
 				fmt.Fprintf(h, "%d:%s:error:%v\n", index, relative, err)
 				continue

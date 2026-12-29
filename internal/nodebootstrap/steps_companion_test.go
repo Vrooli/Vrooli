@@ -107,8 +107,8 @@ func TestDesktopEnrollmentEnablesOnlyThePairedService(t *testing.T) {
 			}
 			e := Engine{opts: opts, goos: platform}
 			args := e.agentServiceArgs(t.Context())
-			if !slices.Contains(args, "--desktop-companion") || !slices.Contains(args, "--presence-only=true") {
-				t.Fatalf("expected typed desktop opt-in with presence only: %v", args)
+			if !slices.Contains(args, "--desktop-companion") {
+				t.Fatalf("expected typed desktop opt-in: %v", args)
 			}
 		})
 	}

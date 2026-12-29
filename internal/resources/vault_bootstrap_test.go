@@ -24,6 +24,7 @@ func (s *writeOnlySecureStore) Get(service, key string) (string, error) {
 }
 
 func TestStoreVaultBootstrapMaterialRequiresSecureStoreReadback(t *testing.T) {
+	useFakeUnsealKeys(t)
 	store := &writeOnlySecureStore{memorySecureStore: memorySecureStore{values: map[string]string{}}}
 	if err := storeVaultBootstrapMaterial(store, "vault-user", VaultBootstrapMaterial{RootToken: "root", UnsealKey: "unseal"}); err == nil {
 		t.Fatal("storeVaultBootstrapMaterial accepted a write that cannot be read back")

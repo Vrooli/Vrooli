@@ -14,7 +14,9 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	platform "github.com/vrooli/platform-go"
 	activitynetwork "github.com/vrooli/vrooli/internal/resources/activitynetwork"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	"github.com/vrooli/vrooli/internal/values"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
 const activityNetworkJoinedEnv = "VROOLI_ACTIVITY_NETWORK_JOINED"
@@ -223,7 +225,7 @@ func verifiedActivityNetworkOwnerEnvironment(state ManagedServiceState) (map[str
 		return nil, fmt.Errorf("read managed-service owner environment: %w", err)
 	}
 	token := env[managedServiceOwnershipTokenEnv]
-	if token == "" || managedServiceTokenHash(token) != state.OwnershipTokenHash {
+	if token == "" || resourceenv.ManagedServiceTokenHash(token) != state.OwnershipTokenHash {
 		return nil, fmt.Errorf("managed-service owner environment token does not match the supervisor record")
 	}
 	incarnation, err := managedServiceProcessIncarnation(state.PID)
@@ -281,10 +283,6 @@ func ollamaOwnerBaseURL(raw string) (string, error) {
 }
 
 func isActivityNetworkResource(resource string) bool {
-	switch strings.TrimSpace(resource) {
-	case "whisper", "reranker", "ollama", "kyutai-stt":
-		return true
-	default:
-		return false
-	}
+	resource = strings.TrimSpace(resource)
+	return activityedge.RequiresResidentAdmission(resource) || resource == "ollama" || resource == "kyutai-stt"
 }

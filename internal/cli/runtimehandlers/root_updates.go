@@ -23,11 +23,13 @@ import (
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/coreactivation"
+	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/internal/rootauthority"
 	"github.com/vrooli/vrooli/internal/rootmetrics"
+	"github.com/vrooli/vrooli/internal/updatelog"
 )
 
-const rootUpdateUsage = "Usage: vrooli runtime update <status|observations|apply CANDIDATE|retry CANDIDATE|enroll|disable|reconcile|resume|rebaseline CANDIDATE [--force --reason=TEXT]> [--json]\nUpdates retain and qualify the serving image, activate under bounded native ownership, and restore independently on failure. Enrollment controls automatic installer/self-rebuild handoff; apply/retry are explicit one-shot requests.\nrebaseline crosses a persistent-state contract change without automatic rollback. Use `make rebaseline` in an operator terminal; --force is the same transition with explicit compensating controls and may be run by an agent. A forced run requires a non-empty reason and refuses unless it can snapshot state, retain the prior image and write a receipt; a `root-state-transition` grant, when present, records a named human approver."
+const rootUpdateUsage = "Usage: vrooli runtime update <status|observations|preflight|apply CANDIDATE|retry CANDIDATE|enroll|disable|reconcile|resume|go-back [--dry-run|--yes [--tasks-unknown]]|rebaseline CANDIDATE [--dry-run|--force --reason=TEXT]> [--json]\npreflight reads the local registry, mode proposals and task queue without installing. Run from this checkout.\nUpdates retain and qualify the serving image, activate under bounded native ownership, and restore independently on failure. Enrollment controls automatic installer/self-rebuild handoff; apply/retry are explicit one-shot requests.\nrebaseline crosses a persistent-state contract change without automatic rollback. Run `make rebaseline-dry-run` to qualify the bundle and fix blockers first. Use `make rebaseline` in an operator terminal; --force is the same transition with explicit compensating controls and may be run by an agent. A forced run requires a non-empty reason and refuses unless it can snapshot state, retain the prior image and write a receipt; a `root-state-transition` grant, when present, records a named human approver.\ngo-back returns to the vrooli and the runtime registry from before the last registry upgrade. It refuses while a task of the queue is open; --tasks-unknown accepts a queue that can't be read. --dry-run shows what goes back and what is lost."
 
 func rootUpdateCommand(args []string) bool {
 	return len(args) >= 2 && args[0] == "runtime" && args[1] == "update"
@@ -59,7 +61,7 @@ func RunRootUpdateReadCommand(args []string, stdout, stderr io.Writer) (bool, in
 		_, _ = fmt.Fprintln(stdout, rootUpdateUsage)
 		return true, 0
 	}
-	if args[2] != "status" && args[2] != "observations" {
+	if args[2] != "status" && args[2] != "observations" && args[2] != "preflight" {
 		return false, 0
 	}
 	if buildinfo.RuntimeHomeSnapshotBase64 != "" {
@@ -76,6 +78,9 @@ func RunRootUpdateReadCommand(args []string, stdout, stderr io.Writer) (bool, in
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return true, 1
+	}
+	if args[2] == "preflight" {
+		return true, runUpgradePreflight(home, len(args) == 4, stdout, stderr)
 	}
 	if args[2] == "observations" {
 		state, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
@@ -100,7 +105,12 @@ func RunRootUpdateReadCommand(args []string, stdout, stderr io.Writer) (bool, in
 	result := struct {
 		Enrollment *coreactivation.Enrollment `json:"enrollment"`
 		Operation  *coreactivation.Record     `json:"operation"`
+		LastRun    *updatelog.Run             `json:"last_run"`
 	}{}
+	if result.LastRun, err = updatelog.Last(home); err != nil {
+		_, _ = fmt.Fprintln(stderr, err)
+		return true, 1
+	}
 	if enrolled {
 		result.Enrollment = &enrollment
 	}
@@ -131,8 +141,11 @@ func RunRootUpdateEffectCommand(parent context.Context, args []string, stdout, s
 	if args[2] == "rebaseline" {
 		return true, runRootRebaseline(parent, args, os.Stdin, stdout, stderr, resolveSourceRoot)
 	}
+	if args[2] == "go-back" {
+		return true, runRootGoBack(parent, args[3:], os.Stdin, stdout, stderr, resolveSourceRoot)
+	}
 	if args[2] == "resume" {
-		return true, runRootResume(parent, args[3:], stdout, stderr, resolveSourceRoot)
+		return true, runRootResume(parent, args[3:], stdout, stderr)
 	}
 	mode := map[string]string{"apply": "--submit-core-update", "retry": "--retry-core-update", "enroll": "--enroll-core-updates", "disable": "--disable-core-updates", "reconcile": "--reconcile-core-updates"}[args[2]]
 	if mode == "" || (args[2] == "apply" || args[2] == "retry") && len(args) != 4 || args[2] != "apply" && args[2] != "retry" && len(args) != 3 {
@@ -187,12 +200,13 @@ func RunRootUpdateEffectCommand(parent context.Context, args []string, stdout, s
 // installed coordinator may predate the candidate's contract format, so it
 // cannot be the one to cross it. The decision is taken at an interactive
 // terminal and is never implied by flags.
-func runRootRebaseline(parent context.Context, args []string, stdin *os.File, stdout, stderr io.Writer, resolveSourceRoot func() (string, error)) int {
+func runRootRebaseline(parent context.Context, args []string, stdin *os.File, stdout, stderr io.Writer, resolveSourceRoot func() (string, error)) (code int) {
 	// Flags may be combined (`--force --reason=...`), so each one is parsed
 	// independently. A bare `rebaseline CANDIDATE` is the operator's path.
+	dryRun := len(args) == 5 && args[4] == "--dry-run"
 	forced := false
 	forceReason := ""
-	if len(args) > 4 {
+	if len(args) > 4 && !dryRun {
 		for _, argument := range args[4:] {
 			switch {
 			case argument == "--force":
@@ -205,7 +219,7 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 			}
 		}
 	}
-	if len(args) < 4 || (len(args) > 4 && !forced) {
+	if len(args) < 4 || args[3] == "--dry-run" || (len(args) > 4 && !forced && !dryRun) {
 		_, _ = fmt.Fprintln(stderr, rootUpdateUsage)
 		return 2
 	}
@@ -254,6 +268,10 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 	// A prepared bundle carries a SHA256SUMS manifest next to its root image.
 	// The flag that used to say so was removed; detection is the only signal.
 	prepared := preparedBundleCandidate(candidate)
+	if dryRun && !prepared {
+		fmt.Fprintln(stderr, "Dry run requires a prepared bundle. Run make rebaseline-dry-run.")
+		return 1
+	}
 	transitionCaller := func() error {
 		if forced {
 			return nil
@@ -273,11 +291,11 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 		}
 	}
 	source, recovery, err := retainedRebaselineSource(home, candidate)
-	var verifySnapshotSource func() error
+	var checkBuild func(string) error
 	if err == nil && !recovery && prepared {
-		source, verifySnapshotSource, err = pinnedRuntimeSnapshotSource(home, candidate, resolveSourceRoot, func(message string) { _, _ = fmt.Fprintln(stderr, message) })
+		source, checkBuild, err = pinnedRuntimeSnapshotSource(home, candidate, resolveSourceRoot, func(message string) { _, _ = fmt.Fprintln(stderr, message) })
 	}
-	if err == nil && !recovery && verifySnapshotSource == nil {
+	if err == nil && !recovery && checkBuild == nil {
 		source, err = pinnedRebaselineSource(resolveSourceRoot, candidate)
 	}
 	if err != nil {
@@ -297,6 +315,22 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 		}
 		bundleSHA = bundle.manifestSHA
 		expectedCandidateSHA = bundle.rootSHA
+	}
+	if dryRun {
+		return previewRootRebaseline(ctx, home, runtimeapp.RebaselineRequest{
+			Candidate: candidate, Source: source, ExpectedCandidateSHA: expectedCandidateSHA,
+			BundleSHA: bundleSHA, Progress: stdout, CheckBuild: checkBuild,
+		}, stdout, stderr)
+	}
+	// Resolve the API settings before any new transition. Existing recovery
+	// must still work with an incomplete checkout, so it opens the API later.
+	var api ownAPI
+	if !recovery {
+		api, err = apiOf(source, home)
+		if err != nil {
+			fmt.Fprintln(stderr, "Cannot prepare the project API before installation:", err)
+			return 1
+		}
 	}
 	// A forced transition must show its compensating controls before it touches
 	// the serving image: a consistent state snapshot, a retained prior image and
@@ -318,33 +352,68 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 			_, _ = fmt.Fprintf(stdout, "Snapshot skipped %d declared file(s) this user cannot read (for example %s); they are named in the receipt and would not be restored.\n", len(preparedControls.Receipt.UnreadableStateFiles), preparedControls.Receipt.UnreadableStateFiles[0])
 		}
 		if preparedControls.Receipt.StoresWithState < preparedControls.Receipt.StoresTotal {
-			_, _ = fmt.Fprintf(stdout, "Snapshot coverage: %d of %d stores declare state (%d own no bytes by contract, %d hold only derived data, %d own bytes outside the runtime home); the rest are unmigrated, so this transition cannot restore them.\n", preparedControls.Receipt.StoresWithState, preparedControls.Receipt.StoresTotal, preparedControls.Receipt.StoresContractOnly, preparedControls.Receipt.StoresDiscardable, preparedControls.Receipt.StoresExternal)
+			_, _ = fmt.Fprintf(stdout, "The snapshot covers %d of %d stores. %d own no bytes by contract, %d hold only derived data and %d are managed independently. Any unclassified stores remain outside the snapshot.\n", preparedControls.Receipt.StoresWithState, preparedControls.Receipt.StoresTotal, preparedControls.Receipt.StoresContractOnly, preparedControls.Receipt.StoresDiscardable, preparedControls.Receipt.StoresExternal)
 		}
 	}
+	log := updatelog.New(home)
+	defer func() { log.End(code == 0) }()
+	defer outliveTheWindow()()
+	stdout, stderr = log.Both(stdout), log.Both(stderr)
 	recoveryOwner := newPreparedRootRecovery(home, bundleSHA)
 	reader := bufio.NewReader(stdin)
+	tasksUnknown := false
+	goOnAnyway := func(why string) bool {
+		if tasksUnknown || (forced && !operatorSupplied) {
+			return tasksUnknown
+		}
+		_, _ = fmt.Fprint(stdout, why+"Go on all the same? Type yes: ")
+		answer, err := reader.ReadString('\n')
+		tasksUnknown = err == nil && strings.TrimSpace(answer) == "yes"
+		return tasksUnknown
+	}
+	if err := noTaskOpen(ctx, home, goOnAnyway); err != nil {
+		_, _ = fmt.Fprintln(stderr, err)
+		return 1
+	}
 	var afterActivation func(context.Context, runtimeapp.RebaselineRecovery) error
-	var beforeEffects func(context.Context, runtimeapp.RebaselineAdmission) error
 	if prepared {
 		afterActivation = func(ctx context.Context, recovery runtimeapp.RebaselineRecovery) error {
 			return recoveryOwner.afterActivation(ctx, recovery, source)
 		}
 	}
-	if verifySnapshotSource != nil {
-		previous := beforeEffects
-		beforeEffects = func(ctx context.Context, admission runtimeapp.RebaselineAdmission) error {
-			if err := verifySnapshotSource(); err != nil {
+	// Check the actual settings and the old registry before renewing the
+	// administrator helper. The read-only preview and the final review share
+	// one planner. Recovery must still work if newer files are incomplete.
+	helper := helperOf(candidate, source, stderr)
+	lastLook := func() error { return noTaskOpen(ctx, home, goOnAnyway) }
+	beforeEffects := func(ctx context.Context, admission runtimeapp.RebaselineAdmission) error {
+		log.Begin("install")
+		if prepared && !recovery && !forced {
+			if _, err := movesOf(source, home).PlanMove(ctx); err != nil {
+				return fmt.Errorf("cannot prepare the app settings before installation: %w", err)
+			}
+		}
+		// A task may have started while somebody was reading or typing.
+		qualified := helperOf(admission.PrivateCandidate, source, stderr)
+		return renewHelperBefore(ctx, qualified, forced && !operatorSupplied, func() error {
+			if err := lastLook(); err != nil {
 				return err
 			}
-			if previous != nil {
-				return previous(ctx, admission)
+			// The password prompt can outlast the original qualification.
+			actual, err := coreactivation.ImageDigest(ctx, admission.PrivateCandidate)
+			if err != nil {
+				return fmt.Errorf("check candidate before helper renewal: %w", err)
+			}
+			if actual != admission.CandidateSHA {
+				return errors.New("private candidate changed before helper renewal")
 			}
 			return nil
-		}
+		})
 	}
 	result, err := rebaselineRootFn(ctx, home, runtimeapp.RebaselineRequest{
 		Candidate:               candidate,
 		Source:                  source,
+		CheckBuild:              checkBuild,
 		RequireTransitionCaller: transitionCaller,
 		Progress:                stdout,
 		AfterActivation:         afterActivation,
@@ -353,7 +422,7 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 		BundleSHA:               bundleSHA,
 		Forced:                  forced,
 		Confirm: func(plan runtimeapp.RebaselinePlan) (bool, error) {
-			writeRebaselinePlan(stdout, plan)
+			writeRebaselinePlan(stdout, plan, false)
 			// A verified standing grant is the consent. Asking again on a TTY
 			// would make `--force` unusable from an agent and would imply the
 			// verified grant is advisory. An operator acting at their own
@@ -365,6 +434,12 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 				// answers for itself.
 				return true, nil
 			}
+			log.Begin("install")
+			_, _ = fmt.Fprint(stdout, whatInstallEnds)
+			if needed, err := helper.Needed(); err == nil && needed {
+				_, _ = fmt.Fprint(stdout, asksForPassword)
+			}
+			log.SayWhere(stdout)
 			prompt := "Make this build the new baseline? [y/N] "
 			if plan.RuntimeHomeChanged {
 				prompt = "Approve this runtime-home contract change and make this build the new baseline? [y/N] "
@@ -379,12 +454,18 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 		},
 	})
 	if handled, code := installSameContractBundle(err, prepared, home, candidate, bundleSHA, stdout, stderr, func(bundle, bin, manifest string) error {
-		return installPreparedSameContractBundleFn(bundle, bin, manifest, source, verifySnapshotSource)
+		return installPreparedSameContractBundleFn(bundle, bin, manifest, source, lastLook)
 	}); handled {
+		if code == 0 {
+			if renewAPI(ctx, api, source, home, stdout, stderr) != nil {
+				code = 1
+			}
+			writeMoveNotice(ctx, stdout, source, home)
+		}
 		return code
 	}
 	if err != nil {
-		if controls != nil {
+		if controls != nil && result.ActivationStarted {
 			if restoreErr := restoreForceControlsFn(context.Background(), home, *controls); restoreErr != nil {
 				_, _ = fmt.Fprintf(stderr, "State restore from %s failed: %v\nRestore it by hand before serving again.\n", controls.Dir, restoreErr)
 			} else {
@@ -392,6 +473,7 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 			}
 		}
 		_, _ = fmt.Fprintln(stderr, err)
+		afterFailure(ctx, home, helper, stdout)
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Root control plane rebaselined: build %.12s, persistent-state contract %.12s.\n", result.Build, result.Contract)
@@ -406,7 +488,22 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 	if result.RetainedDir != "" {
 		_, _ = fmt.Fprintf(stdout, "Prior baseline retained in %s.\n", result.RetainedDir)
 	}
-	return 0
+	if renewAPI(ctx, api, source, home, stdout, stderr) != nil {
+		writeMoveNotice(ctx, stdout, source, home)
+		return 1
+	}
+	if !forced && operatorstate.New(operatorstate.ConfigForOperator(source, home)).MoveNotice(ctx) != "" {
+		return max(code, finishWithMove(ctx, source, home, reader, stdin, stdout, stderr))
+	}
+	writeMoveNotice(ctx, stdout, source, home)
+	return code
+}
+
+// writeMoveNotice ends an install with what is left to do.
+func writeMoveNotice(ctx context.Context, stdout io.Writer, root, home string) {
+	if notice := operatorstate.New(operatorstate.ConfigForOperator(root, home)).MoveNotice(ctx); notice != "" {
+		_, _ = fmt.Fprintln(stdout, notice)
+	}
 }
 
 // installSameContractBundle routes only a qualified same-contract prepared
@@ -433,6 +530,7 @@ var (
 	callerKindFn                        = cliutil.DetectCallerKind
 	callerCgroupFn                      = agentscope.SelfCgroup
 	rebaselineRootFn                    = runtimeapp.RebaselineRoot
+	checkPreparedSameContractBundleFn   = cliinstall.CheckPreparedBundleSameContractWithSource
 	installPreparedSameContractBundleFn = cliinstall.InstallPreparedBundleSameContractWithSourceChecked
 	// verifyRootTransitionAuthorityFn resolves and verifies the operator's
 	// standing grant for a forced root transition through the canonical

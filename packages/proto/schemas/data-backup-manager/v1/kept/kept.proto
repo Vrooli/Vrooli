@@ -1,0 +1,129 @@
+syntax = "proto3";
+
+package vrooli.data_backup_manager.v1.kept;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/kept;kept_v1";
+
+// =============================================================================
+// KEPT DOMAIN — one folder, kept for a while, then let go
+// =============================================================================
+//
+// @layer 5  (api surface)
+// @domain kept
+// @stability experimental
+//
+// A target is backed up again and again and keeps its newest snapshots. A kept
+// copy is the opposite: one folder, taken once because its original is about
+// to go (a rented computer that ends), with a day on which it goes too.
+//
+// Room is checked before anything starts, for the copy and for reading it
+// back. A copy only counts as kept once it was restored to scratch and every
+// file compared with the original's own hashes. Kept copies live in the same
+// encrypted destinations as every backup.
+// =============================================================================
+
+service KeptService {
+  // CheckKeptRoom says whether a folder of this size could be kept now.
+  rpc CheckKeptRoom(CheckKeptRoomRequest) returns (CheckKeptRoomResponse);
+  // KeepFolder answers at once; read the copy by id. The same key returns the
+  // same copy, also after the folder is gone.
+  rpc KeepFolder(KeepFolderRequest) returns (KeptCopyResponse);
+  rpc GetKeptCopy(KeptCopyRequest) returns (KeptCopyResponse);
+  rpc ListKeptCopies(ListKeptCopiesRequest) returns (ListKeptCopiesResponse);
+  // RestoreKeptCopy puts the files into a folder on this computer and compares
+  // every one. It answers at once; read the restore by id.
+  rpc RestoreKeptCopy(RestoreKeptCopyRequest) returns (KeptRestoreResponse);
+  rpc GetKeptRestore(KeptRestoreRequest) returns (KeptRestoreResponse);
+  // LetGoKeptCopy deletes a copy before its day.
+  rpc LetGoKeptCopy(KeptCopyRequest) returns (KeptCopyResponse);
+}
+
+enum KeptState {
+  KEPT_STATE_UNSPECIFIED = 0;
+  KEPT_STATE_COPYING = 1;
+  // Restored to scratch and being compared, file by file.
+  KEPT_STATE_CHECKING = 2;
+  // Compared and the same. Only now may the original go.
+  KEPT_STATE_KEPT = 3;
+  KEPT_STATE_FAILED = 4;
+  // Its day has come, and it is being deleted.
+  KEPT_STATE_ENDING = 5;
+  KEPT_STATE_GONE = 6;
+}
+
+message KeptCopy {
+  string id = 1;
+  string name = 2;
+  KeptState state = 3;
+  // no_room, no_destination, source_missing, cannot_read,
+  // changed_while_reading, link or name reasons, corrupt or destination.
+  string reason = 4;
+  string reason_detail = 5;
+  int64 files = 6;
+  int64 bytes = 7;
+  string destination_id = 8;
+  string destination_name = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp verified_at = 11;
+  google.protobuf.Timestamp keep_until = 12;
+  // The same names and contents always have the same digest, on every
+  // computer. It is the digest Bridge gives a folder it carried.
+  string digest = 13;
+  // Links that lead out of the folder and special files. They were not copied.
+  int64 left_out_count = 14;
+}
+
+message CheckKeptRoomRequest { int64 bytes = 1; }
+message CheckKeptRoomResponse {
+  bool usable = 1;
+  // no_room or no_destination.
+  string reason = 2;
+  string destination_id = 3;
+  string destination_name = 4;
+  int64 needs_bytes = 5;
+  int64 has_bytes = 6;
+}
+
+message KeepFolderRequest {
+  string idempotency_key = 1;
+  // Full path on this computer.
+  string folder = 2;
+  // What a person calls it.
+  string name = 3;
+  // 30 when zero, at most 365.
+  int32 days = 4;
+}
+message KeptCopyRequest { string id = 1; }
+message KeptCopyResponse { KeptCopy copy = 1; }
+message ListKeptCopiesRequest {
+  // Also those that failed or are gone.
+  bool all = 1;
+}
+message ListKeptCopiesResponse { repeated KeptCopy copies = 1; }
+
+enum KeptRestoreState {
+  KEPT_RESTORE_STATE_UNSPECIFIED = 0;
+  KEPT_RESTORE_STATE_WORKING = 1;
+  KEPT_RESTORE_STATE_RESTORED = 2;
+  KEPT_RESTORE_STATE_FAILED = 3;
+}
+message KeptRestore {
+  string id = 1;
+  string copy_id = 2;
+  // Full path on this computer. It must be empty or not exist.
+  string to = 3;
+  KeptRestoreState state = 4;
+  string reason = 5;
+  string reason_detail = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp finished_at = 8;
+}
+message RestoreKeptCopyRequest {
+  string idempotency_key = 1;
+  string id = 2;
+  string to = 3;
+}
+message KeptRestoreRequest { string id = 1; }
+message KeptRestoreResponse { KeptRestore restore = 1; }

@@ -14,7 +14,9 @@ import (
 // caches: the coding-role and live-model catalogs, the context-window records
 // and the usage-mode file. A deliberate shape change must bump the store's
 // write version and re-pin.
-const agentCatalogSchemaDigest = "9073998c6087fdc91a59078f41309521522ec88d8ead11142be9c7e001cbc12d"
+// `economics` on a role's model was added without a re-pin and went live as
+// version 1 with the install of 24 December 2026, so version 1 includes it.
+const agentCatalogSchemaDigest = "27c4243c76cfb4f324b8116634448d05e25e670ae5c1cec35379838d07b8c826"
 
 // agentCatalogStatePaths are the cli-core caches that live inside the runtime
 // home. A harness's own model cache (".codex/models_cache.json") sits in the

@@ -12,8 +12,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 //                   canonical voice overrides.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain settings
 // @stability stable
 //
 // BYOK credentials are stored locally in audio-tools state scope (single

@@ -303,12 +303,19 @@ const credentialDefaultField = "value"
 // richer CLI row shape. Source discovery lives in credentialinventory so list,
 // doctor, and recovery export cannot drift apart.
 func collectCredentialEntries(root string) ([]credentialEntry, error) {
+	entries, _, err := collectCredentialInventory(root)
+	return entries, err
+}
+
+// collectCredentialInventory is collectCredentialEntries together with the
+// addresses a recovery bundle carries although no row names them.
+func collectCredentialInventory(root string) ([]credentialEntry, []credentialauthority.RecoveryEntry, error) {
 	result, err := credentialinventory.CollectWithOptions(root, credentialinventory.CollectionOptions{
 		LiveVaultUnsealKeyEntries:  liveVaultUnsealKeyEntries,
 		LiveKopiaRepositoryEntries: liveKopiaRepositoryEntries,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries := make([]credentialEntry, 0, len(result.Rows))
 	for _, row := range result.Rows {
@@ -319,7 +326,7 @@ func collectCredentialEntries(root string) ([]credentialEntry, error) {
 			Configured: row.Configured, State: row.State, Remediation: row.Remediation,
 		})
 	}
-	return entries, nil
+	return entries, result.Unlisted, nil
 }
 
 // liveVaultUnsealKeyEntries is replaceable so credential tests can isolate

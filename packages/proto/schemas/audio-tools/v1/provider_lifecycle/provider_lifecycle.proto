@@ -9,8 +9,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 //                              local-tier providers audio-tools owns.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain provider_lifecycle
 // @stability stable
 //
 // Wraps `vrooli resource start|stop|restart|logs <slug>` (and the

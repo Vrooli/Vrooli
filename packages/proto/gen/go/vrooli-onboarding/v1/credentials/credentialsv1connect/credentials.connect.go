@@ -33,9 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// CredentialsServiceListCredentialsProcedure is the fully-qualified name of the
-	// CredentialsService's ListCredentials RPC.
-	CredentialsServiceListCredentialsProcedure = "/vrooli.vrooli_onboarding.v1.credentials.CredentialsService/ListCredentials"
 	// CredentialsServiceProvisionCredentialProcedure is the fully-qualified name of the
 	// CredentialsService's ProvisionCredential RPC.
 	CredentialsServiceProvisionCredentialProcedure = "/vrooli.vrooli_onboarding.v1.credentials.CredentialsService/ProvisionCredential"
@@ -50,7 +47,6 @@ const (
 // CredentialsServiceClient is a client for the
 // vrooli.vrooli_onboarding.v1.credentials.CredentialsService service.
 type CredentialsServiceClient interface {
-	ListCredentials(context.Context, *connect.Request[credentials.ListCredentialsRequest]) (*connect.Response[credentials.ListCredentialsResponse], error)
 	ProvisionCredential(context.Context, *connect.Request[credentials.ProvisionCredentialRequest]) (*connect.Response[credentials.ProvisionCredentialResponse], error)
 	DiagnoseCredentials(context.Context, *connect.Request[credentials.DiagnoseCredentialsRequest]) (*connect.Response[credentials.DiagnoseCredentialsResponse], error)
 	// RevealCredential returns exactly one credential value to a verified human
@@ -72,12 +68,6 @@ func NewCredentialsServiceClient(httpClient connect.HTTPClient, baseURL string, 
 	baseURL = strings.TrimRight(baseURL, "/")
 	credentialsServiceMethods := credentials.File_vrooli_onboarding_v1_credentials_credentials_proto.Services().ByName("CredentialsService").Methods()
 	return &credentialsServiceClient{
-		listCredentials: connect.NewClient[credentials.ListCredentialsRequest, credentials.ListCredentialsResponse](
-			httpClient,
-			baseURL+CredentialsServiceListCredentialsProcedure,
-			connect.WithSchema(credentialsServiceMethods.ByName("ListCredentials")),
-			connect.WithClientOptions(opts...),
-		),
 		provisionCredential: connect.NewClient[credentials.ProvisionCredentialRequest, credentials.ProvisionCredentialResponse](
 			httpClient,
 			baseURL+CredentialsServiceProvisionCredentialProcedure,
@@ -101,15 +91,9 @@ func NewCredentialsServiceClient(httpClient connect.HTTPClient, baseURL string, 
 
 // credentialsServiceClient implements CredentialsServiceClient.
 type credentialsServiceClient struct {
-	listCredentials     *connect.Client[credentials.ListCredentialsRequest, credentials.ListCredentialsResponse]
 	provisionCredential *connect.Client[credentials.ProvisionCredentialRequest, credentials.ProvisionCredentialResponse]
 	diagnoseCredentials *connect.Client[credentials.DiagnoseCredentialsRequest, credentials.DiagnoseCredentialsResponse]
 	revealCredential    *connect.Client[credentials.RevealCredentialRequest, credentials.RevealCredentialResponse]
-}
-
-// ListCredentials calls vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ListCredentials.
-func (c *credentialsServiceClient) ListCredentials(ctx context.Context, req *connect.Request[credentials.ListCredentialsRequest]) (*connect.Response[credentials.ListCredentialsResponse], error) {
-	return c.listCredentials.CallUnary(ctx, req)
 }
 
 // ProvisionCredential calls
@@ -133,7 +117,6 @@ func (c *credentialsServiceClient) RevealCredential(ctx context.Context, req *co
 // CredentialsServiceHandler is an implementation of the
 // vrooli.vrooli_onboarding.v1.credentials.CredentialsService service.
 type CredentialsServiceHandler interface {
-	ListCredentials(context.Context, *connect.Request[credentials.ListCredentialsRequest]) (*connect.Response[credentials.ListCredentialsResponse], error)
 	ProvisionCredential(context.Context, *connect.Request[credentials.ProvisionCredentialRequest]) (*connect.Response[credentials.ProvisionCredentialResponse], error)
 	DiagnoseCredentials(context.Context, *connect.Request[credentials.DiagnoseCredentialsRequest]) (*connect.Response[credentials.DiagnoseCredentialsResponse], error)
 	// RevealCredential returns exactly one credential value to a verified human
@@ -150,12 +133,6 @@ type CredentialsServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewCredentialsServiceHandler(svc CredentialsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	credentialsServiceMethods := credentials.File_vrooli_onboarding_v1_credentials_credentials_proto.Services().ByName("CredentialsService").Methods()
-	credentialsServiceListCredentialsHandler := connect.NewUnaryHandler(
-		CredentialsServiceListCredentialsProcedure,
-		svc.ListCredentials,
-		connect.WithSchema(credentialsServiceMethods.ByName("ListCredentials")),
-		connect.WithHandlerOptions(opts...),
-	)
 	credentialsServiceProvisionCredentialHandler := connect.NewUnaryHandler(
 		CredentialsServiceProvisionCredentialProcedure,
 		svc.ProvisionCredential,
@@ -176,8 +153,6 @@ func NewCredentialsServiceHandler(svc CredentialsServiceHandler, opts ...connect
 	)
 	return "/vrooli.vrooli_onboarding.v1.credentials.CredentialsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case CredentialsServiceListCredentialsProcedure:
-			credentialsServiceListCredentialsHandler.ServeHTTP(w, r)
 		case CredentialsServiceProvisionCredentialProcedure:
 			credentialsServiceProvisionCredentialHandler.ServeHTTP(w, r)
 		case CredentialsServiceDiagnoseCredentialsProcedure:
@@ -192,10 +167,6 @@ func NewCredentialsServiceHandler(svc CredentialsServiceHandler, opts ...connect
 
 // UnimplementedCredentialsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedCredentialsServiceHandler struct{}
-
-func (UnimplementedCredentialsServiceHandler) ListCredentials(context.Context, *connect.Request[credentials.ListCredentialsRequest]) (*connect.Response[credentials.ListCredentialsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ListCredentials is not implemented"))
-}
 
 func (UnimplementedCredentialsServiceHandler) ProvisionCredential(context.Context, *connect.Request[credentials.ProvisionCredentialRequest]) (*connect.Response[credentials.ProvisionCredentialResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ProvisionCredential is not implemented"))

@@ -20,6 +20,10 @@
     "rationale": "Linux-only system configuration is verified by the safeguard file check."
   },
   "description": "Configure kernel parameters for optimal Vrooli operation (inotify file watcher limits)",
+  "plain": {
+    "name": "Room to watch files",
+    "line": "Apps notice changed files, even in very large projects."
+  },
   "handler": "kernel_config",
   "risk": "medium",
   "verificationCheck": {

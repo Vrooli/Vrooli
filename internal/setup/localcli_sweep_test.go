@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func TestLocalCLIBacklog(t *testing.T) {
@@ -20,7 +22,7 @@ func TestLocalCLIBacklog(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := removeStaleLocalCLIStages(build, now); err != nil {
+	if err := pruneLocalCLIStages(build, now, 1, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	var removed []string
@@ -66,5 +68,46 @@ func TestLocalCLISweepKeepsLinksAndOlderLauncherGracePeriod(t *testing.T) {
 	}
 	if err := SweepLocalCLIStages(another, nil); err == nil {
 		t.Fatal("followed redirected scratch root")
+	}
+}
+
+func TestAStageGoesAtOnceWhenItsBuildIsGone(t *testing.T) {
+	build := t.TempDir()
+	stage := func(name string) string {
+		t.Helper()
+		path := filepath.Join(build, ".local-cli-"+name)
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	running, gone, starting := stage("1"), stage("2"), stage("3")
+	for _, path := range []string{running, gone, starting} {
+		release, err := platform.AcquireFileLock(filepath.Join(path, localCLIStageOwner))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if path == running {
+			defer release()
+		} else {
+			release()
+		}
+	}
+	past := time.Now().Add(-2 * localCLIStageStaleAfter)
+	for _, path := range []string{running, gone} {
+		if err := os.Chtimes(filepath.Join(path, localCLIStageOwner), past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chtimes(running, past, past); err != nil { // slow, and still at work
+		t.Fatal(err)
+	}
+	if err := removeStaleLocalCLIStages(build, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{running: true, gone: false, starting: true} {
+		if _, err := os.Stat(path); (err == nil) != want {
+			t.Errorf("%s is there: %v, want %v", filepath.Base(path), err == nil, want)
+		}
 	}
 }

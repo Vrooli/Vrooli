@@ -67,9 +67,21 @@ var (
 )
 
 type ResourceManifest struct {
-	Schema                 string                                 `json:"$schema,omitempty"`
-	Name                   string                                 `json:"name"`
-	DisplayName            string                                 `json:"display_name,omitempty"`
+	Schema      string `json:"$schema,omitempty"`
+	Name        string `json:"name"`
+	DisplayName string `json:"display_name,omitempty"`
+	// PlainName is what a person who has never seen Vrooli reads: "Records",
+	// not "PostgreSQL Database". Required for managed services.
+	PlainName string `json:"plain_name,omitempty"`
+	// Job is the one thing this engine is for. Required for managed services.
+	Job EngineJob `json:"job,omitempty"`
+	// SleepsWhenUnused promises that every use of this service is an open
+	// connection to one of its ports, so quiet ports mean nobody needs it.
+	// Leave it out for anything that works without being connected to.
+	SleepsWhenUnused bool `json:"sleeps_when_unused,omitempty"`
+	// RestoreFirst says this comes back before the others after a failure,
+	// because a person needs it to reach or repair the rest.
+	RestoreFirst           bool                                   `json:"restore_first,omitempty"`
 	Description            string                                 `json:"description,omitempty"`
 	CLI                    *scenario.CLIConfig                    `json:"cli"`
 	LegacyRepoDataAllowed  bool                                   `json:"legacy_repo_data_allowed,omitempty"`

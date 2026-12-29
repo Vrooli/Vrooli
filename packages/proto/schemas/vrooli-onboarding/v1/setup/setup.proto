@@ -1,0 +1,210 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.setup;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "vrooli-onboarding/v1/library/library.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup;setupv1";
+
+// SetupService holds the one paragraph that describes a setup. The first day,
+// the house rules, the terminal and agents all read and change the same one.
+service SetupService {
+  rpc GetSetup(GetSetupRequest) returns (GetSetupResponse);
+  // ListWants answers "What do you want?" from a short list of data.
+  rpc ListWants(ListWantsRequest) returns (ListWantsResponse);
+  // PlanSetup turns a described setup into one plan. LibraryService.ApplyChange
+  // accepts it, so a setup and a single change are the same kind of yes.
+  rpc PlanSetup(PlanSetupRequest) returns (library.PlanChangeResponse);
+  // ExportSetup answers with this computer's setup in the same shape. It never
+  // holds a key.
+  rpc ExportSetup(ExportSetupRequest) returns (ExportSetupResponse);
+  rpc GetRecovery(GetRecoveryRequest) returns (GetRecoveryResponse);
+  rpc StartPracticeRestore(StartPracticeRestoreRequest) returns (StartPracticeRestoreResponse);
+  // MakeRecoverySheet locks the saved keys of the computer into a new file that
+  // only the given words open. The words are made in the person's window and
+  // never come back. The file is in this answer only and is kept nowhere. It
+  // answers a person who may change the computer, never an agent.
+  rpc MakeRecoverySheet(MakeRecoverySheetRequest) returns (MakeRecoverySheetResponse);
+  // GetLeaving lists what goes, what is put back and what stays. It changes nothing.
+  rpc GetLeaving(GetLeavingRequest) returns (GetLeavingResponse);
+}
+
+enum SetupStanding {
+  SETUP_STANDING_UNSPECIFIED = 0;
+  SETUP_STANDING_NEW = 1;
+  SETUP_STANDING_SET_UP = 2;
+  SETUP_STANDING_INTERRUPTED = 3;
+}
+
+// Finding is one thing seen on this computer. Unknown is said, not guessed.
+message Finding {
+  string id = 1;
+  string label = 2;
+  string detail = 3;
+  bool known = 4;
+}
+
+// Helper is a coding agent found here.
+message Helper {
+  string id = 1;
+  string name = 2;
+  // Absent when it could not be checked.
+  optional bool signed_in = 3;
+  string cost = 4;
+  // Why it cannot work yet, in one sentence. Empty: it can.
+  string missing = 5;
+  // Where a person mends that: a page here, or the maker's own page.
+  string mend_url = 6;
+  // A job adds to a bill, or may: nobody can say for an account with its maker.
+  // False for a plan that is paid for and for a model on this computer.
+  bool costs_extra = 7;
+}
+
+message Choice {
+  string value = 1;
+  string label = 2;
+  string detail = 3;
+  bool available = 4;
+}
+
+// Rule is one marked part of the paragraph. A rule exists only when something
+// really follows it.
+message Rule {
+  string id = 1;
+  string question = 2;
+  string value = 3;
+  string label = 4;
+  repeated Choice choices = 5;
+  // Set when the setting is changed in another app. Then choices is empty.
+  string href = 6;
+  // The first day asks about this one. The others wait in House rules.
+  bool first_day = 7;
+}
+
+message Piece {
+  oneof piece {
+    string text = 1;
+    string rule_id = 2;
+  }
+}
+
+message GetSetupRequest { string target = 1; }
+
+message GetSetupResponse {
+  library.Computer computer = 1;
+  string revision = 2;
+  SetupStanding standing = 3;
+  repeated Piece paragraph = 4;
+  repeated Rule rules = 5;
+  repeated Finding findings = 6;
+  repeated Helper helpers = 7;
+  // Settings that are not in the paragraph, for "Find any setting".
+  repeated Rule more_rules = 8;
+  library.SiteStatus site = 9;
+}
+
+message Want {
+  string id = 1;
+  string sentence = 2;
+  string app_id = 3;
+  string app_name = 4;
+  library.Room room = 5;
+  // It works while nobody looks, so Vrooli has to stay on.
+  bool needs_to_stay_on = 6;
+  bool available = 7;
+  string why_not = 8;
+  library.Eligibility eligibility = 9;
+  optional uint64 download_bytes = 10;
+}
+
+message ListWantsRequest {
+  string target = 1;
+  bool refresh = 2;
+}
+message ListWantsResponse {
+  repeated Want wants = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+  library.SiteStatus site = 3;
+}
+
+message AppChoice {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  library.Mode mode = 2;
+}
+
+message Setup {
+  repeated AppChoice apps = 1 [(buf.validate.field).repeated.max_items = 1000];
+  // Rule id to value. A rule that is not named is left as it is.
+  map<string, string> rules = 2;
+  // Ids from ListWants. Each adds its app.
+  repeated string wants = 3;
+}
+
+message PlanSetupRequest {
+  string target = 1;
+  Setup setup = 2 [(buf.validate.field).required = true];
+}
+
+message ExportSetupRequest { string target = 1; }
+message ExportSetupResponse {
+  library.Computer computer = 1;
+  Setup setup = 2;
+}
+
+message GetRecoveryRequest { string target = 1; }
+
+message GetRecoveryResponse {
+  library.Computer computer = 1;
+  // False: the app that keeps copies is not here or does not answer.
+  bool available = 2;
+  string destination = 3;
+  google.protobuf.Timestamp last_copy_at = 4;
+  // Only a practice restore that worked sets this.
+  google.protobuf.Timestamp practiced_at = 5;
+  bool practice_running = 6;
+  string trouble = 7;
+  string manage_href = 8;
+}
+
+message StartPracticeRestoreRequest { string target = 1; }
+message StartPracticeRestoreResponse {
+  bool started = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+}
+
+message MakeRecoverySheetRequest {
+  string target = 1;
+  // Six groups of four letters of A-Z and 2-7, joined by "-": 120 bits.
+  string words = 2;
+}
+
+message MakeRecoverySheetResponse {
+  library.Computer computer = 1;
+  // The saved keys, locked. Among them are those that open the copies.
+  bytes file = 2;
+  string file_name = 3;
+  int32 key_count = 4;
+  google.protobuf.Timestamp made_at = 5;
+}
+
+message LeavingItem {
+  string label = 1;
+  string detail = 2;
+}
+
+message GetLeavingRequest { string target = 1; }
+
+message GetLeavingResponse {
+  library.Computer computer = 1;
+  repeated LeavingItem goes = 2;
+  repeated LeavingItem put_back = 3;
+  repeated LeavingItem stays = 4;
+  // Changes to the computer that cannot be undone from here.
+  repeated LeavingItem cannot_undo = 5;
+  // The one line that does it. A person runs it, with their own yes.
+  string command = 6;
+}

@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/fsx"
@@ -437,7 +438,15 @@ func (s *Store) capture(ctx context.Context, spec CaptureSpec, syncDirectory, sy
 	if e = privateDir(scope); e != nil {
 		return fail(e)
 	}
-	stage, e := os.MkdirTemp(scope, ".capture-")
+	if e = recoverStages(scope); e != nil {
+		return fail(fmt.Errorf("recover interrupted capture: %w", e))
+	}
+	unlock, e := captureLock(scope, false)
+	if e != nil {
+		return fail(e)
+	}
+	defer unlock()
+	stage, e := os.MkdirTemp(scope, stagePrefix)
 	if e != nil {
 		return fail(e)
 	}
@@ -492,6 +501,11 @@ func (s *Store) capture(ctx context.Context, spec CaptureSpec, syncDirectory, sy
 	}
 	if e = os.Rename(stage, filepath.Join(scope, id)); e != nil {
 		if _, v := s.Verify(ctx, spec.Scenario, spec.Variant, id); v != nil {
+			return fail(e)
+		}
+		// Renew the grace period when a duplicate capture returns an old ID.
+		now := time.Now()
+		if e = os.Chtimes(filepath.Join(scope, id), now, now); e != nil {
 			return fail(e)
 		}
 	} else {

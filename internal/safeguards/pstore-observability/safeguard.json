@@ -50,6 +50,10 @@
     "rationale": "Linux-only system configuration and executable files are verified by the safeguard file check."
   },
   "description": "Export privileged pstore crash artifacts into a Vrooli read-only host-observability directory for unprivileged scenarios",
+  "plain": {
+    "name": "Saved crash notes are readable",
+    "line": "Vrooli can read what was saved from a crash and tell you."
+  },
   "handler": "pstore_observability",
   "risk": "medium",
   "verificationCheck": {

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/vrooli/vrooli/internal/artifactlock"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/internal/shell"
 )
 
 // AcquirePublicationLock serializes the recovery image and its scheduler with
@@ -42,7 +42,7 @@ func recoveryNativeProperties(ctx context.Context, unit string) (map[string]stri
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	name, args := hostreqkit.InvokingUserCommand("systemctl", "--user", "show", "--property=LoadState,ActiveState,FragmentPath,DropInPaths,NeedDaemonReload,UnitFileState", "--", unit)
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := shell.NewCommandContext(ctx, name, args...)
 	cmd.WaitDelay = time.Second
 	var output recoveryStateOutput
 	cmd.Stdout = &output

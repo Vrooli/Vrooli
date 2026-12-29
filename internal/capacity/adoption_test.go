@@ -2,9 +2,12 @@ package capacity
 
 import (
 	"context"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -19,18 +22,30 @@ func TestDocumentedSharedCapacityAdoptersExist(t *testing.T) {
 		t.Fatal("runtime.Caller failed")
 	}
 	root := filepath.Clean(filepath.Join(filepath.Dir(current), "..", ".."))
-	adopters := []string{"ollama", "reranker", "whisper", "kokoro", "kyutai-stt", "speaker-verification"}
-	for _, adopter := range adopters {
-		path := filepath.Join(root, "resources", adopter, "cli", "main.go")
-		data, err := os.ReadFile(path)
+	// The four private workers need the admission gate as well as shared
+	// reporting. Checking real imports distinguishes it from a comment or
+	// an unrelated use of the passive companion.
+	checkImport := func(path, pkg string) {
+		t.Helper()
+		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, path), nil, parser.ImportsOnly)
 		if err != nil {
-			t.Errorf("documented adopter %q does not exist: %v", adopter, err)
-			continue
+			t.Error(err)
+			return
 		}
-		if !strings.Contains(string(data), "packages/capacity/companion") {
-			t.Errorf("documented adopter %q does not import the shared companion", adopter)
+		for _, spec := range file.Imports {
+			if imported, err := strconv.Unquote(spec.Path.Value); err == nil && imported == "github.com/vrooli/vrooli/packages/capacity/"+pkg {
+				return
+			}
 		}
+		t.Errorf("%s must import the shared %s package", path, pkg)
 	}
+	for _, name := range []string{"reranker", "whisper", "kokoro", "speaker-verification"} {
+		checkImport(filepath.Join("resources", name, "cli", "main.go"), "residentcli")
+	}
+	for _, name := range []string{"ollama", "kyutai-stt"} {
+		checkImport(filepath.Join("resources", name, "cli", "main.go"), "companion")
+	}
+	checkImport("packages/capacity/residentcli/resident.go", "companion")
 	testGenieRoot := filepath.Join(root, "scenarios", "test-genie", "api")
 	found := false
 	_ = filepath.WalkDir(testGenieRoot, func(path string, entry os.DirEntry, err error) error {

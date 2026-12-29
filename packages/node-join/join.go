@@ -11,9 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
+	"github.com/vrooli/platform-go/nodestate"
 	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
+	"golang.org/x/mod/semver"
 )
 
 // SchemaVersion is the wire schema version of the resolved join-command
@@ -55,11 +58,13 @@ func ParseTarget(raw string) (Target, error) {
 // is optional; when present it is placed only in an environment assignment,
 // never in the join argv.
 type Request struct {
-	ControlPlaneURL string
-	NodeName        string
-	Profile         string
-	InstallBaseURL  string
-	PairingCode     string
+	ControlPlaneURL string `json:"endpoint,omitempty"`
+	NodeName        string `json:"name,omitempty"`
+	Profile         string `json:"profile,omitempty"`
+	Limit           string `json:"limit,omitempty"`
+	ReleaseVersion  string `json:"release_version,omitempty"`
+	InstallBaseURL  string `json:"install_base,omitempty"`
+	PairingCode     string `json:"pairing_code,omitempty"`
 }
 
 // Commands holds both machine-side wrappers for one resolved request. Callers
@@ -75,6 +80,8 @@ type Resolved struct {
 	Version         string   `json:"version"`
 	ControlPlaneURL string   `json:"control_plane_url"`
 	Profile         string   `json:"profile"`
+	Limit           string   `json:"limit,omitempty"`
+	ReleaseVersion  string   `json:"release_version,omitempty"`
 	InstallBaseURL  string   `json:"install_base_url"`
 	Commands        Commands `json:"commands"`
 }
@@ -126,6 +133,11 @@ func NormalizeInstallBaseURL(raw string) string {
 	return strings.TrimRight(base, "/")
 }
 
+// FixedReleaseTag excludes channels, branch names and shorthand versions.
+func FixedReleaseTag(tag string) bool {
+	return tag != "" && semver.Canonical(tag) == tag
+}
+
 // Resolve validates one request against the shared setup-profile registry and
 // renders both copyable machine-side wrappers.
 func Resolve(req Request) (Resolved, error) {
@@ -141,56 +153,119 @@ func Resolve(req Request) (Resolved, error) {
 	if err != nil {
 		return Resolved{}, fmt.Errorf("setup profile: %w", err)
 	}
-	nodeName := strings.TrimSpace(req.NodeName)
+	limit := strings.TrimSpace(req.Limit)
+	if req.Limit != "" && !slices.Contains(nodestate.Levels(), limit) {
+		return Resolved{}, fmt.Errorf("limit must be one of %s", strings.Join(nodestate.Levels(), ", "))
+	}
 	base := NormalizeInstallBaseURL(req.InstallBaseURL)
+	if tag := req.ReleaseVersion; tag != "" {
+		// Both wrappers and the installer come from the requested tag. Never
+		// combine a fixed release with scripts from a moving branch.
+		if !FixedReleaseTag(tag) {
+			return Resolved{}, errors.New("release_version must be a fixed release tag such as v1.2.3")
+		}
+		if _, err := NormalizeControlPlaneURL(base); err != nil || !strings.HasPrefix(base, "https://") {
+			return Resolved{}, errors.New("a fixed release requires an HTTPS installer address without credentials")
+		}
+		if prefix, ok := strings.CutSuffix(base, "/main/install"); ok {
+			base = prefix + "/" + tag + "/install"
+		}
+		if !strings.HasSuffix(base, "/"+tag+"/install") {
+			return Resolved{}, errors.New("install_base must match the requested release tag")
+		}
+	}
+	nodeName := strings.TrimSpace(req.NodeName)
 	code := req.PairingCode
 	if strings.TrimSpace(code) == "" {
 		code = ""
 	}
-	return Resolved{
+	resolved := Resolved{
 		Version:         SchemaVersion,
 		ControlPlaneURL: endpoint,
 		Profile:         profile.Name,
+		Limit:           limit,
+		ReleaseVersion:  req.ReleaseVersion,
 		InstallBaseURL:  base,
-		Commands: Commands{
-			Unix:    unixJoinCommand(endpoint, profile.Name, nodeName, base, code),
-			Windows: windowsJoinCommand(endpoint, profile.Name, nodeName, base, code),
-		},
-	}, nil
+	}
+	resolved.Commands.Unix = resolved.unixJoinCommand(nodeName, code)
+	resolved.Commands.Windows = resolved.windowsJoinCommand(nodeName, code)
+	return resolved, nil
 }
 
-func unixJoinCommand(endpoint, profile, nodeName, base, pairingCode string) string {
+// Matches verifies a readiness response against the requested setup. Bridge
+// supplies its advertised endpoint and script origin when the caller omitted
+// them. The complete command must agree, even if an old server ignores a flag.
+func (r Resolved) Matches(req Request) bool {
+	if req.ControlPlaneURL == "" {
+		req.ControlPlaneURL = r.ControlPlaneURL
+	}
+	if req.InstallBaseURL == "" {
+		req.InstallBaseURL = r.InstallBaseURL
+	}
+	want, err := Resolve(req)
+	return err == nil && r == want
+}
+
+func (r Resolved) unixJoinCommand(nodeName, pairingCode string) string {
+	base := r.InstallBaseURL
 	assignments := []string{"VROOLI_INSTALL_SCRIPT_URL=" + posixQuote(base+"/install.sh")}
+	if r.ReleaseVersion != "" {
+		assignments = append(assignments, "VROOLI_VERSION="+posixQuote(r.ReleaseVersion))
+	}
 	if pairingCode != "" {
 		assignments = append(assignments, "BRIDGE_PAIRING_CODE="+posixQuote(pairingCode))
+	} else if r.Limit != "" {
+		// A previous code in the shell must not bypass the word comparison.
+		assignments = append(assignments, "BRIDGE_PAIRING_CODE=''")
 	}
-	args := []string{"--control-plane-url", posixQuote(endpoint), "--profile", posixQuote(profile)}
+	args := []string{"--control-plane-url", posixQuote(r.ControlPlaneURL), "--profile", posixQuote(r.Profile)}
+	if r.Limit != "" {
+		args = append(args, "--limit", posixQuote(r.Limit))
+	}
 	if nodeName != "" {
 		args = append(args, "--node-name", posixQuote(nodeName))
 	}
 	return "curl -fsSL " + shellToken(base+"/bridge-node.sh") + " | " + strings.Join(assignments, " ") + " sh -s -- " + strings.Join(args, " ")
 }
 
-func windowsJoinCommand(endpoint, profile, nodeName, base, pairingCode string) string {
+func (r Resolved) windowsJoinCommand(nodeName, pairingCode string) string {
+	base := r.InstallBaseURL
 	assignments := []string{"$env:VROOLI_INSTALL_SCRIPT_URL = " + powershellQuote(base+"/install.ps1")}
 	if pairingCode != "" {
 		assignments = append(assignments, "$env:BRIDGE_PAIRING_CODE = "+powershellQuote(pairingCode))
+	} else if r.Limit != "" {
+		assignments = append(assignments, "if ($env:BRIDGE_PAIRING_CODE) { throw 'Open a clean PowerShell window to compare words.' }")
 	}
-	args := []string{"-ControlPlaneUrl", powershellQuote(endpoint), "-Profile", powershellQuote(profile)}
+	args := []string{"-ControlPlaneUrl", powershellQuote(r.ControlPlaneURL), "-Profile", powershellQuote(r.Profile)}
+	if r.ReleaseVersion != "" {
+		args = append(args, "-Version", powershellQuote(r.ReleaseVersion))
+	}
+	if r.Limit != "" {
+		args = append(args, "-Limit", powershellQuote(r.Limit))
+	}
 	if nodeName != "" {
 		args = append(args, "-NodeName", powershellQuote(nodeName))
 	}
-	return strings.Join(assignments, "; ") + "; irm " + powershellToken(base+"/bridge-node.ps1") + ` -OutFile "$env:TEMP\vrooli-bridge-node.ps1"; & "$env:TEMP\vrooli-bridge-node.ps1" ` + strings.Join(args, " ")
+	return strings.Join(assignments, "; ") + "; irm " + powershellToken(base+"/bridge-node.ps1") + ` -ErrorAction Stop -OutFile "$env:TEMP\vrooli-bridge-node.ps1"; & "$env:TEMP\vrooli-bridge-node.ps1" ` + strings.Join(args, " ")
 }
 
-// ApprovalCommand renders the exact owner-side command for a pending pairing
-// request. The three confirmation words come from the joining machine.
+// CompleteConfirmation checks that a person can compare the request and all
+// three words. Bridge remains responsible for verifying the actual words.
+func CompleteConfirmation(requestID string, words []string) bool {
+	return strings.TrimSpace(requestID) != "" && len(words) == 3 && !slices.ContainsFunc(words, func(word string) bool {
+		return strings.TrimSpace(word) == ""
+	})
+}
+
+// ApprovalCommand withholds the command until the joining computer and
+// controller can display all three confirmation words.
 func ApprovalCommand(requestID string, words []string) string {
-	parts := []string{"vrooli-bridge", "pair", "approve", shellToken(strings.TrimSpace(requestID))}
+	if !CompleteConfirmation(requestID, words) {
+		return ""
+	}
+	parts := []string{"vrooli-bridge", "pair", "approve", shellToken(strings.TrimSpace(requestID)), "--preset", InventoryPreset}
 	for _, word := range words {
-		if trimmed := strings.TrimSpace(word); trimmed != "" {
-			parts = append(parts, "--confirm", shellToken(trimmed))
-		}
+		parts = append(parts, "--confirm", shellToken(strings.TrimSpace(word)))
 	}
 	return strings.Join(parts, " ")
 }

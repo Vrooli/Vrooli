@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "portal",
-  "input_digest": "sha256:eee8e1eee5035ade423ed3b1d90394ed8a6adfd9652201726c0ca5dcf7875ad4",
+  "input_digest": "sha256:0d371da94b56cb7909961a9074e91b7493883533e7dc34b93aad5e13f2976e46",
   "input_files": [
     "schemas/common/v1/surface.proto",
     "schemas/device-control/v1/desktop/desktop.proto",
@@ -18,12 +18,13 @@
     "schemas/portal/v1/shared/health.proto",
     "schemas/portal/v1/surfaces/surfaces.proto",
     "schemas/scenario-authenticator/v1/accounts/accounts.proto",
+    "schemas/vrooli-onboarding/v1/library/library.proto",
     "vendor/protovalidate/buf/validate/validate.proto"
   ],
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:219ac60ba6bd351984d966a611027b1358c836ac09f959ac9c37137ba960f50f",
+    "generator_digest": "sha256:d72ae2848bd94ed7228864038b3e173a10b2faa73c4f96c87788d3e309b34080",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -49,8 +50,8 @@
     "gen/go/portal/v1/shared/common.pb.go": "sha256:44b0d60963768613f5bd3650379589b237ea7a96b2e8a09e8f3d61de115c9ea7",
     "gen/go/portal/v1/shared/errors.pb.go": "sha256:2d17e47d80bcf7f701e4930123ac3ce5d4ccee7071bf4e7c79cfbc92d62913b8",
     "gen/go/portal/v1/shared/health.pb.go": "sha256:06459e99f3b8ca23ac7acdf417963405b521cff00e2ab86ef363cc9bde5db868",
-    "gen/go/portal/v1/surfaces/surfaces.pb.go": "sha256:db4e130aa749f50ef37cd811cde978274332e70dc08cc1afdef813e9690cba5e",
-    "gen/go/portal/v1/surfaces/surfacesv1connect/surfaces.connect.go": "sha256:10897de710b0ac1b466b77664f26cd1c4838eda542ed449dd5d56e17fc44e103",
+    "gen/go/portal/v1/surfaces/surfaces.pb.go": "sha256:21202402f03e54b7d2d4cae3e93ceadf82acd5a2477bb65caf5473a510b5e647",
+    "gen/go/portal/v1/surfaces/surfacesv1connect/surfaces.connect.go": "sha256:076400070a268d84e62dbe201afb7ee7549664efcd85f88952d4122ea9e5ee4d",
     "gen/python/portal/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/portal/v1/appreports/appreports_pb2.py": "sha256:051caf71d13c56b477e0469f5c60667fec362549eb32a7d94e5c99dd4826f470",
     "gen/python/portal/v1/appreports/appreports_pb2.pyi": "sha256:0164036dee76413215557db67f37fd63a5650f8faabb9ca5bce27775ffc59a63",
@@ -82,8 +83,8 @@
     "gen/python/portal/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
     "gen/python/portal/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/portal/v1/surfaces/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/portal/v1/surfaces/surfaces_pb2.py": "sha256:708d61e20d92bf55b480728d4942590cdc3aaa788f978ecba1ebd1a2acf65b9d",
-    "gen/python/portal/v1/surfaces/surfaces_pb2.pyi": "sha256:34235eab918b94c9130221c54224d9dd79982b3d3e7ab98e9604a61b1e44d8de",
+    "gen/python/portal/v1/surfaces/surfaces_pb2.py": "sha256:6dfe75bfa2d044d6739376c88149459c98744ede62ad2deb266d46debcff5164",
+    "gen/python/portal/v1/surfaces/surfaces_pb2.pyi": "sha256:fdd577b9ceb4d69a548775359802da2b3531272a695bab5e590ba522c24e10ce",
     "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
     "gen/typescript/portal/v1/appreports/appreports_pb.ts": "sha256:ca2f0d471f52634e06450c78dbe5cb4e98ffe962fb9f78f3cd73f2f702addc9f",
     "gen/typescript/portal/v1/brief/brief_pb.ts": "sha256:e21df7c6ae268a93b7c8439433d3fd221c7fc24a6cddbc26c71fcefcfe8ddf9e",
@@ -95,6 +96,6 @@
     "gen/typescript/portal/v1/shared/common_pb.ts": "sha256:00113e0481eb4761b8d9b58dd3ec99868e9c646ca386601d5000aa6b637db29d",
     "gen/typescript/portal/v1/shared/errors_pb.ts": "sha256:4a9f37f46e88950fda8bb5f8f1c2f30eda9a3cec26fdbff4cc7e1715ed67e6c7",
     "gen/typescript/portal/v1/shared/health_pb.ts": "sha256:af0bee0bbd75e6a180d1207142848e0b54b16a6022b91e618a8bc6bea17056e1",
-    "gen/typescript/portal/v1/surfaces/surfaces_pb.ts": "sha256:96a66d51fad6f921d52ff49017bbda66c864da41a2323936c46bce1c1df76e3b"
+    "gen/typescript/portal/v1/surfaces/surfaces_pb.ts": "sha256:117ab9a2a32e32f757d4fd9344184e59af45a57a5fedc18b97af85e8c3277328"
   }
 }

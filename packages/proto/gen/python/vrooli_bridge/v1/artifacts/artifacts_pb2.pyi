@@ -17,10 +17,27 @@ class DeliveryStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     DELIVERY_STATUS_PENDING: _ClassVar[DeliveryStatus]
     DELIVERY_STATUS_DELIVERED: _ClassVar[DeliveryStatus]
     DELIVERY_STATUS_FAILED: _ClassVar[DeliveryStatus]
+
+class FolderState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    FOLDER_STATE_UNSPECIFIED: _ClassVar[FolderState]
+    FOLDER_STATE_SENDING: _ClassVar[FolderState]
+    FOLDER_STATE_SENT: _ClassVar[FolderState]
+    FOLDER_STATE_RETURNING: _ClassVar[FolderState]
+    FOLDER_STATE_HOME: _ClassVar[FolderState]
+    FOLDER_STATE_WAITING: _ClassVar[FolderState]
+    FOLDER_STATE_FAILED: _ClassVar[FolderState]
 DELIVERY_STATUS_UNSPECIFIED: DeliveryStatus
 DELIVERY_STATUS_PENDING: DeliveryStatus
 DELIVERY_STATUS_DELIVERED: DeliveryStatus
 DELIVERY_STATUS_FAILED: DeliveryStatus
+FOLDER_STATE_UNSPECIFIED: FolderState
+FOLDER_STATE_SENDING: FolderState
+FOLDER_STATE_SENT: FolderState
+FOLDER_STATE_RETURNING: FolderState
+FOLDER_STATE_HOME: FolderState
+FOLDER_STATE_WAITING: FolderState
+FOLDER_STATE_FAILED: FolderState
 
 class Distribution(_message.Message):
     __slots__ = ("id", "node_id", "name", "source_ref", "destination_path", "executable", "status", "delivery_ref", "detail", "created_at", "updated_at")
@@ -47,6 +64,192 @@ class Distribution(_message.Message):
     created_at: _timestamp_pb2.Timestamp
     updated_at: _timestamp_pb2.Timestamp
     def __init__(self, id: _Optional[str] = ..., node_id: _Optional[str] = ..., name: _Optional[str] = ..., source_ref: _Optional[str] = ..., destination_path: _Optional[str] = ..., executable: _Optional[bool] = ..., status: _Optional[_Union[DeliveryStatus, str]] = ..., delivery_ref: _Optional[str] = ..., detail: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class FolderLeftOut(_message.Message):
+    __slots__ = ("path", "why")
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    WHY_FIELD_NUMBER: _ClassVar[int]
+    path: str
+    why: str
+    def __init__(self, path: _Optional[str] = ..., why: _Optional[str] = ...) -> None: ...
+
+class FolderStandby(_message.Message):
+    __slots__ = ("node_id", "node_name", "ready", "reason", "reason_detail")
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    NODE_NAME_FIELD_NUMBER: _ClassVar[int]
+    READY_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    REASON_DETAIL_FIELD_NUMBER: _ClassVar[int]
+    node_id: str
+    node_name: str
+    ready: bool
+    reason: str
+    reason_detail: str
+    def __init__(self, node_id: _Optional[str] = ..., node_name: _Optional[str] = ..., ready: _Optional[bool] = ..., reason: _Optional[str] = ..., reason_detail: _Optional[str] = ...) -> None: ...
+
+class FolderTransfer(_message.Message):
+    __slots__ = ("id", "node_id", "state", "reason", "reason_detail", "here_path", "there_path", "place_node_id", "place_name", "files", "bytes", "done_bytes", "left_out_count", "left_out", "leave_at", "standby", "created_at", "updated_at", "finished_at", "digest", "measured_at", "remove_asked_at", "removed_at", "stays_because")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    REASON_DETAIL_FIELD_NUMBER: _ClassVar[int]
+    HERE_PATH_FIELD_NUMBER: _ClassVar[int]
+    THERE_PATH_FIELD_NUMBER: _ClassVar[int]
+    PLACE_NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    PLACE_NAME_FIELD_NUMBER: _ClassVar[int]
+    FILES_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    DONE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    LEFT_OUT_COUNT_FIELD_NUMBER: _ClassVar[int]
+    LEFT_OUT_FIELD_NUMBER: _ClassVar[int]
+    LEAVE_AT_FIELD_NUMBER: _ClassVar[int]
+    STANDBY_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    FINISHED_AT_FIELD_NUMBER: _ClassVar[int]
+    DIGEST_FIELD_NUMBER: _ClassVar[int]
+    MEASURED_AT_FIELD_NUMBER: _ClassVar[int]
+    REMOVE_ASKED_AT_FIELD_NUMBER: _ClassVar[int]
+    REMOVED_AT_FIELD_NUMBER: _ClassVar[int]
+    STAYS_BECAUSE_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    node_id: str
+    state: FolderState
+    reason: str
+    reason_detail: str
+    here_path: str
+    there_path: str
+    place_node_id: str
+    place_name: str
+    files: int
+    bytes: int
+    done_bytes: int
+    left_out_count: int
+    left_out: _containers.RepeatedCompositeFieldContainer[FolderLeftOut]
+    leave_at: _timestamp_pb2.Timestamp
+    standby: FolderStandby
+    created_at: _timestamp_pb2.Timestamp
+    updated_at: _timestamp_pb2.Timestamp
+    finished_at: _timestamp_pb2.Timestamp
+    digest: str
+    measured_at: _timestamp_pb2.Timestamp
+    remove_asked_at: _timestamp_pb2.Timestamp
+    removed_at: _timestamp_pb2.Timestamp
+    stays_because: str
+    def __init__(self, id: _Optional[str] = ..., node_id: _Optional[str] = ..., state: _Optional[_Union[FolderState, str]] = ..., reason: _Optional[str] = ..., reason_detail: _Optional[str] = ..., here_path: _Optional[str] = ..., there_path: _Optional[str] = ..., place_node_id: _Optional[str] = ..., place_name: _Optional[str] = ..., files: _Optional[int] = ..., bytes: _Optional[int] = ..., done_bytes: _Optional[int] = ..., left_out_count: _Optional[int] = ..., left_out: _Optional[_Iterable[_Union[FolderLeftOut, _Mapping]]] = ..., leave_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., standby: _Optional[_Union[FolderStandby, _Mapping]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., finished_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., digest: _Optional[str] = ..., measured_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., remove_asked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., removed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., stays_because: _Optional[str] = ...) -> None: ...
+
+class SendFolderRequest(_message.Message):
+    __slots__ = ("idempotency_key", "node_id", "here_path", "there_path", "if_there")
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    HERE_PATH_FIELD_NUMBER: _ClassVar[int]
+    THERE_PATH_FIELD_NUMBER: _ClassVar[int]
+    IF_THERE_FIELD_NUMBER: _ClassVar[int]
+    idempotency_key: str
+    node_id: str
+    here_path: str
+    there_path: str
+    if_there: str
+    def __init__(self, idempotency_key: _Optional[str] = ..., node_id: _Optional[str] = ..., here_path: _Optional[str] = ..., there_path: _Optional[str] = ..., if_there: _Optional[str] = ...) -> None: ...
+
+class ReturnFolderRequest(_message.Message):
+    __slots__ = ("idempotency_key", "node_id", "there_path", "here_path", "if_there", "leave_at", "standby_node_id", "expect_bytes", "leave_out_home")
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    THERE_PATH_FIELD_NUMBER: _ClassVar[int]
+    HERE_PATH_FIELD_NUMBER: _ClassVar[int]
+    IF_THERE_FIELD_NUMBER: _ClassVar[int]
+    LEAVE_AT_FIELD_NUMBER: _ClassVar[int]
+    STANDBY_NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    EXPECT_BYTES_FIELD_NUMBER: _ClassVar[int]
+    LEAVE_OUT_HOME_FIELD_NUMBER: _ClassVar[int]
+    idempotency_key: str
+    node_id: str
+    there_path: str
+    here_path: str
+    if_there: str
+    leave_at: _timestamp_pb2.Timestamp
+    standby_node_id: str
+    expect_bytes: int
+    leave_out_home: bool
+    def __init__(self, idempotency_key: _Optional[str] = ..., node_id: _Optional[str] = ..., there_path: _Optional[str] = ..., here_path: _Optional[str] = ..., if_there: _Optional[str] = ..., leave_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., standby_node_id: _Optional[str] = ..., expect_bytes: _Optional[int] = ..., leave_out_home: _Optional[bool] = ...) -> None: ...
+
+class ChangeFolderReturnRequest(_message.Message):
+    __slots__ = ("id", "leave_at", "standby_node_id", "expect_bytes")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    LEAVE_AT_FIELD_NUMBER: _ClassVar[int]
+    STANDBY_NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    EXPECT_BYTES_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    leave_at: _timestamp_pb2.Timestamp
+    standby_node_id: str
+    expect_bytes: int
+    def __init__(self, id: _Optional[str] = ..., leave_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., standby_node_id: _Optional[str] = ..., expect_bytes: _Optional[int] = ...) -> None: ...
+
+class FolderTransferRequest(_message.Message):
+    __slots__ = ("id",)
+    ID_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    def __init__(self, id: _Optional[str] = ...) -> None: ...
+
+class FolderTransferResponse(_message.Message):
+    __slots__ = ("transfer",)
+    TRANSFER_FIELD_NUMBER: _ClassVar[int]
+    transfer: FolderTransfer
+    def __init__(self, transfer: _Optional[_Union[FolderTransfer, _Mapping]] = ...) -> None: ...
+
+class ListFolderTransfersRequest(_message.Message):
+    __slots__ = ("node_id", "unfinished", "limit")
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    UNFINISHED_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    node_id: str
+    unfinished: bool
+    limit: int
+    def __init__(self, node_id: _Optional[str] = ..., unfinished: _Optional[bool] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class ListFolderTransfersResponse(_message.Message):
+    __slots__ = ("transfers",)
+    TRANSFERS_FIELD_NUMBER: _ClassVar[int]
+    transfers: _containers.RepeatedCompositeFieldContainer[FolderTransfer]
+    def __init__(self, transfers: _Optional[_Iterable[_Union[FolderTransfer, _Mapping]]] = ...) -> None: ...
+
+class CheckFolderPlacesRequest(_message.Message):
+    __slots__ = ("bytes", "here_path", "standby_node_id")
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    HERE_PATH_FIELD_NUMBER: _ClassVar[int]
+    STANDBY_NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    bytes: int
+    here_path: str
+    standby_node_id: str
+    def __init__(self, bytes: _Optional[int] = ..., here_path: _Optional[str] = ..., standby_node_id: _Optional[str] = ...) -> None: ...
+
+class FolderPlace(_message.Message):
+    __slots__ = ("kind", "node_id", "name", "usable", "reason", "needs_bytes", "has_bytes", "reason_detail")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    USABLE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    NEEDS_BYTES_FIELD_NUMBER: _ClassVar[int]
+    HAS_BYTES_FIELD_NUMBER: _ClassVar[int]
+    REASON_DETAIL_FIELD_NUMBER: _ClassVar[int]
+    kind: str
+    node_id: str
+    name: str
+    usable: bool
+    reason: str
+    needs_bytes: int
+    has_bytes: int
+    reason_detail: str
+    def __init__(self, kind: _Optional[str] = ..., node_id: _Optional[str] = ..., name: _Optional[str] = ..., usable: _Optional[bool] = ..., reason: _Optional[str] = ..., needs_bytes: _Optional[int] = ..., has_bytes: _Optional[int] = ..., reason_detail: _Optional[str] = ...) -> None: ...
+
+class CheckFolderPlacesResponse(_message.Message):
+    __slots__ = ("places",)
+    PLACES_FIELD_NUMBER: _ClassVar[int]
+    places: _containers.RepeatedCompositeFieldContainer[FolderPlace]
+    def __init__(self, places: _Optional[_Iterable[_Union[FolderPlace, _Mapping]]] = ...) -> None: ...
 
 class StartClosureShipmentRequest(_message.Message):
     __slots__ = ("idempotency_key", "target_id", "source_ref", "destination", "closure", "inventory_digest", "prior_revision", "new_revision", "files", "selection_receipt_ref", "selection_digest", "deployment_id", "machine_id", "node_id", "enrollment_generation", "desired_revision")

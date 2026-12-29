@@ -2,8 +2,6 @@ package runtimehandlers
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -22,7 +20,7 @@ type preparedRootBundleIdentity struct {
 // readPreparedRootBundle verifies the durable bundle manifest and binds the
 // exact root image whose contract will be examined or activated.
 func readPreparedRootBundle(candidate string) (preparedRootBundleIdentity, error) {
-	manifestSHA, err := preparedBundleManifestSHA(filepath.Dir(candidate))
+	manifestSHA, err := cliinstall.PreparedBundleManifestSHA(filepath.Dir(candidate))
 	if err != nil {
 		return preparedRootBundleIdentity{}, fmt.Errorf("prepared bundle manifest unavailable or invalid")
 	}
@@ -34,22 +32,6 @@ func readPreparedRootBundle(candidate string) (preparedRootBundleIdentity, error
 		return preparedRootBundleIdentity{}, err
 	}
 	return preparedRootBundleIdentity{manifestSHA: manifestSHA, rootSHA: rootSHA}, nil
-}
-
-func preparedBundleManifestSHA(bundleDir string) (string, error) {
-	manifest, err := os.ReadFile(filepath.Join(bundleDir, "SHA256SUMS"))
-	if err != nil || len(manifest) == 0 || len(manifest) > 8192 {
-		return "", fmt.Errorf("prepared bundle manifest unavailable or invalid")
-	}
-	sum := sha256.Sum256(manifest)
-	return hex.EncodeToString(sum[:]), nil
-}
-
-// resumePreparedCandidate resolves the prepared bundle a paused transition
-// points at. It is the recovery owner's read; the dispatcher only asks whether
-// there is one and where it is.
-func resumePreparedCandidate(home string) (string, bool, error) {
-	return rebaselineprogress.PendingCandidate(home)
 }
 
 // preparedRootRecovery is the prepared transition's companion publication. It
@@ -78,16 +60,9 @@ func (r *preparedRootRecovery) afterActivation(ctx context.Context, recovery run
 // retainedRebaselineSource resolves only the runtime-owned bundle named by an
 // incomplete transition. Progress is a locator, never human authority.
 func retainedRebaselineSource(home, candidate string) (string, bool, error) {
-	state, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
-	if err != nil {
+	p, err := rebaselineprogress.Pending(home)
+	if err != nil || p == nil || p.Bundle == "" {
 		return "", false, err
-	}
-	p, err := rebaselineprogress.Read(filepath.Join(state, "root-rebaseline", "progress.json"))
-	if err != nil {
-		return "", false, err
-	}
-	if p == nil || p.Complete || p.Bundle == "" {
-		return "", false, nil
 	}
 	retained, err := cliinstall.RebaselineBundlePath(home, p.Bundle)
 	if err != nil {

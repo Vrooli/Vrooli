@@ -74,16 +74,32 @@ class Route(_message.Message):
     def __init__(self, id: _Optional[str] = ..., subdomain: _Optional[str] = ..., scenario: _Optional[str] = ..., domain: _Optional[str] = ..., local_port: _Optional[int] = ..., tier: _Optional[_Union[Tier, str]] = ..., lease_id: _Optional[str] = ..., enabled: _Optional[bool] = ..., health_path: _Optional[str] = ..., public_url: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., source: _Optional[_Union[RouteSource, str]] = ..., service_target: _Optional[str] = ..., public_exposure: _Optional[_Union[PublicExposure, str]] = ...) -> None: ...
 
 class ListRoutesRequest(_message.Message):
-    __slots__ = ("tier",)
+    __slots__ = ("tier", "include_available_apps")
     TIER_FIELD_NUMBER: _ClassVar[int]
+    INCLUDE_AVAILABLE_APPS_FIELD_NUMBER: _ClassVar[int]
     tier: Tier
-    def __init__(self, tier: _Optional[_Union[Tier, str]] = ...) -> None: ...
+    include_available_apps: bool
+    def __init__(self, tier: _Optional[_Union[Tier, str]] = ..., include_available_apps: _Optional[bool] = ...) -> None: ...
 
 class ListRoutesResponse(_message.Message):
-    __slots__ = ("routes",)
+    __slots__ = ("routes", "available_apps")
     ROUTES_FIELD_NUMBER: _ClassVar[int]
+    AVAILABLE_APPS_FIELD_NUMBER: _ClassVar[int]
     routes: _containers.RepeatedCompositeFieldContainer[Route]
-    def __init__(self, routes: _Optional[_Iterable[_Union[Route, _Mapping]]] = ...) -> None: ...
+    available_apps: _containers.RepeatedCompositeFieldContainer[AvailableApp]
+    def __init__(self, routes: _Optional[_Iterable[_Union[Route, _Mapping]]] = ..., available_apps: _Optional[_Iterable[_Union[AvailableApp, _Mapping]]] = ...) -> None: ...
+
+class AvailableApp(_message.Message):
+    __slots__ = ("scenario", "name", "category", "local_port")
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    CATEGORY_FIELD_NUMBER: _ClassVar[int]
+    LOCAL_PORT_FIELD_NUMBER: _ClassVar[int]
+    scenario: str
+    name: str
+    category: str
+    local_port: int
+    def __init__(self, scenario: _Optional[str] = ..., name: _Optional[str] = ..., category: _Optional[str] = ..., local_port: _Optional[int] = ...) -> None: ...
 
 class GetRouteRequest(_message.Message):
     __slots__ = ("id",)
@@ -130,7 +146,7 @@ class CreateRouteResponse(_message.Message):
     def __init__(self, route: _Optional[_Union[Route, _Mapping]] = ...) -> None: ...
 
 class UpdateRouteRequest(_message.Message):
-    __slots__ = ("id", "subdomain", "scenario", "domain", "local_port", "tier", "health_path", "enabled", "source", "service_target", "public_exposure")
+    __slots__ = ("id", "subdomain", "scenario", "domain", "local_port", "tier", "health_path", "enabled", "source", "service_target", "public_exposure", "expected_updated_at")
     ID_FIELD_NUMBER: _ClassVar[int]
     SUBDOMAIN_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
@@ -142,6 +158,7 @@ class UpdateRouteRequest(_message.Message):
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     SERVICE_TARGET_FIELD_NUMBER: _ClassVar[int]
     PUBLIC_EXPOSURE_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
     id: str
     subdomain: str
     scenario: str
@@ -153,7 +170,8 @@ class UpdateRouteRequest(_message.Message):
     source: RouteSource
     service_target: str
     public_exposure: PublicExposure
-    def __init__(self, id: _Optional[str] = ..., subdomain: _Optional[str] = ..., scenario: _Optional[str] = ..., domain: _Optional[str] = ..., local_port: _Optional[int] = ..., tier: _Optional[_Union[Tier, str]] = ..., health_path: _Optional[str] = ..., enabled: _Optional[bool] = ..., source: _Optional[_Union[RouteSource, str]] = ..., service_target: _Optional[str] = ..., public_exposure: _Optional[_Union[PublicExposure, str]] = ...) -> None: ...
+    expected_updated_at: _timestamp_pb2.Timestamp
+    def __init__(self, id: _Optional[str] = ..., subdomain: _Optional[str] = ..., scenario: _Optional[str] = ..., domain: _Optional[str] = ..., local_port: _Optional[int] = ..., tier: _Optional[_Union[Tier, str]] = ..., health_path: _Optional[str] = ..., enabled: _Optional[bool] = ..., source: _Optional[_Union[RouteSource, str]] = ..., service_target: _Optional[str] = ..., public_exposure: _Optional[_Union[PublicExposure, str]] = ..., expected_updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class UpdateRouteResponse(_message.Message):
     __slots__ = ("route",)

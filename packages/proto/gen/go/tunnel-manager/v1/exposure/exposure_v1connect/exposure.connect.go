@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// ExposureServiceCheckLocalAppProcedure is the fully-qualified name of the ExposureService's
+	// CheckLocalApp RPC.
+	ExposureServiceCheckLocalAppProcedure = "/vrooli.tunnel_manager.v1.exposure.ExposureService/CheckLocalApp"
 	// ExposureServiceExposeProcedure is the fully-qualified name of the ExposureService's Expose RPC.
 	ExposureServiceExposeProcedure = "/vrooli.tunnel_manager.v1.exposure.ExposureService/Expose"
 	// ExposureServiceExtendLeaseProcedure is the fully-qualified name of the ExposureService's
@@ -61,6 +64,8 @@ const (
 // ExposureServiceClient is a client for the vrooli.tunnel_manager.v1.exposure.ExposureService
 // service.
 type ExposureServiceClient interface {
+	// CheckLocalApp sends an unauthenticated HTTP HEAD to the loopback port.
+	CheckLocalApp(context.Context, *connect.Request[exposure.CheckLocalAppRequest]) (*connect.Response[exposure.CheckLocalAppResponse], error)
 	// Expose ensures the scenario has a LEASED route, is running, and has live
 	// ingress; returns the lease and the reachable public URL. Idempotent:
 	// calling twice for an already-exposed scenario extends/returns the lease
@@ -84,8 +89,7 @@ type ExposureServiceClient interface {
 	// IsExposed reports whether a scenario is currently reachable and, if so,
 	// its public URL — the read backing app-monitor new-tab.
 	IsExposed(context.Context, *connect.Request[exposure.IsExposedRequest]) (*connect.Response[exposure.IsExposedResponse], error)
-	// Reconcile re-derives CORE routes from the coreset closure and reaps
-	// expired leases. Safe to call repeatedly (idempotent); also run on a timer.
+	// Reconcile ends expired grants and retries interrupted closures.
 	Reconcile(context.Context, *connect.Request[exposure.ReconcileRequest]) (*connect.Response[exposure.ReconcileResponse], error)
 }
 
@@ -101,6 +105,12 @@ func NewExposureServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 	baseURL = strings.TrimRight(baseURL, "/")
 	exposureServiceMethods := exposure.File_tunnel_manager_v1_exposure_exposure_proto.Services().ByName("ExposureService").Methods()
 	return &exposureServiceClient{
+		checkLocalApp: connect.NewClient[exposure.CheckLocalAppRequest, exposure.CheckLocalAppResponse](
+			httpClient,
+			baseURL+ExposureServiceCheckLocalAppProcedure,
+			connect.WithSchema(exposureServiceMethods.ByName("CheckLocalApp")),
+			connect.WithClientOptions(opts...),
+		),
 		expose: connect.NewClient[exposure.ExposeRequest, exposure.ExposeResponse](
 			httpClient,
 			baseURL+ExposureServiceExposeProcedure,
@@ -154,6 +164,7 @@ func NewExposureServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // exposureServiceClient implements ExposureServiceClient.
 type exposureServiceClient struct {
+	checkLocalApp *connect.Client[exposure.CheckLocalAppRequest, exposure.CheckLocalAppResponse]
 	expose        *connect.Client[exposure.ExposeRequest, exposure.ExposeResponse]
 	extendLease   *connect.Client[exposure.ExtendLeaseRequest, exposure.ExtendLeaseResponse]
 	revokeLease   *connect.Client[exposure.RevokeLeaseRequest, exposure.RevokeLeaseResponse]
@@ -162,6 +173,11 @@ type exposureServiceClient struct {
 	listExposures *connect.Client[exposure.ListExposuresRequest, exposure.ListExposuresResponse]
 	isExposed     *connect.Client[exposure.IsExposedRequest, exposure.IsExposedResponse]
 	reconcile     *connect.Client[exposure.ReconcileRequest, exposure.ReconcileResponse]
+}
+
+// CheckLocalApp calls vrooli.tunnel_manager.v1.exposure.ExposureService.CheckLocalApp.
+func (c *exposureServiceClient) CheckLocalApp(ctx context.Context, req *connect.Request[exposure.CheckLocalAppRequest]) (*connect.Response[exposure.CheckLocalAppResponse], error) {
+	return c.checkLocalApp.CallUnary(ctx, req)
 }
 
 // Expose calls vrooli.tunnel_manager.v1.exposure.ExposureService.Expose.
@@ -207,6 +223,8 @@ func (c *exposureServiceClient) Reconcile(ctx context.Context, req *connect.Requ
 // ExposureServiceHandler is an implementation of the
 // vrooli.tunnel_manager.v1.exposure.ExposureService service.
 type ExposureServiceHandler interface {
+	// CheckLocalApp sends an unauthenticated HTTP HEAD to the loopback port.
+	CheckLocalApp(context.Context, *connect.Request[exposure.CheckLocalAppRequest]) (*connect.Response[exposure.CheckLocalAppResponse], error)
 	// Expose ensures the scenario has a LEASED route, is running, and has live
 	// ingress; returns the lease and the reachable public URL. Idempotent:
 	// calling twice for an already-exposed scenario extends/returns the lease
@@ -230,8 +248,7 @@ type ExposureServiceHandler interface {
 	// IsExposed reports whether a scenario is currently reachable and, if so,
 	// its public URL — the read backing app-monitor new-tab.
 	IsExposed(context.Context, *connect.Request[exposure.IsExposedRequest]) (*connect.Response[exposure.IsExposedResponse], error)
-	// Reconcile re-derives CORE routes from the coreset closure and reaps
-	// expired leases. Safe to call repeatedly (idempotent); also run on a timer.
+	// Reconcile ends expired grants and retries interrupted closures.
 	Reconcile(context.Context, *connect.Request[exposure.ReconcileRequest]) (*connect.Response[exposure.ReconcileResponse], error)
 }
 
@@ -242,6 +259,12 @@ type ExposureServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewExposureServiceHandler(svc ExposureServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	exposureServiceMethods := exposure.File_tunnel_manager_v1_exposure_exposure_proto.Services().ByName("ExposureService").Methods()
+	exposureServiceCheckLocalAppHandler := connect.NewUnaryHandler(
+		ExposureServiceCheckLocalAppProcedure,
+		svc.CheckLocalApp,
+		connect.WithSchema(exposureServiceMethods.ByName("CheckLocalApp")),
+		connect.WithHandlerOptions(opts...),
+	)
 	exposureServiceExposeHandler := connect.NewUnaryHandler(
 		ExposureServiceExposeProcedure,
 		svc.Expose,
@@ -292,6 +315,8 @@ func NewExposureServiceHandler(svc ExposureServiceHandler, opts ...connect.Handl
 	)
 	return "/vrooli.tunnel_manager.v1.exposure.ExposureService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ExposureServiceCheckLocalAppProcedure:
+			exposureServiceCheckLocalAppHandler.ServeHTTP(w, r)
 		case ExposureServiceExposeProcedure:
 			exposureServiceExposeHandler.ServeHTTP(w, r)
 		case ExposureServiceExtendLeaseProcedure:
@@ -316,6 +341,10 @@ func NewExposureServiceHandler(svc ExposureServiceHandler, opts ...connect.Handl
 
 // UnimplementedExposureServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedExposureServiceHandler struct{}
+
+func (UnimplementedExposureServiceHandler) CheckLocalApp(context.Context, *connect.Request[exposure.CheckLocalAppRequest]) (*connect.Response[exposure.CheckLocalAppResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.tunnel_manager.v1.exposure.ExposureService.CheckLocalApp is not implemented"))
+}
 
 func (UnimplementedExposureServiceHandler) Expose(context.Context, *connect.Request[exposure.ExposeRequest]) (*connect.Response[exposure.ExposeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.tunnel_manager.v1.exposure.ExposureService.Expose is not implemented"))

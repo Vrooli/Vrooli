@@ -567,3 +567,37 @@ func TestEntryFormatRoundTripsAndRejectsWhatCmdGoRejects(t *testing.T) {
 		}
 	}
 }
+
+type probeThenClear struct {
+	calls       int
+	beforeClear func()
+}
+
+func (a *probeThenClear) run() (AuditReport, error) {
+	a.calls++
+	if a.calls == 1 {
+		return AuditReport{GoCommands: 1, Unmediated: []ProcessFinding{{PID: 99, Reason: uncertainEnvOrder}}}, nil
+	}
+	if a.calls == 2 {
+		a.beforeClear()
+	}
+	return AuditReport{}, nil
+}
+
+func TestReclaimReauditsShortProbeBeforeDeleting(t *testing.T) {
+	useAudit(t, AuditReport{}, nil)
+	program := activate(t)
+	store := Store{Root: newStoreDir(t)}
+	entry := addEntry(t, store, "transient", 4096, time.Now().Add(-40*time.Hour))
+	plan := mustPlan(t, store, program, testPolicy(0))
+	probe := &probeThenClear{beforeClear: func() {
+		if !entry.present(store) {
+			t.Fatal("deleted before receiving a clear audit")
+		}
+	}}
+	newStoreAuditor = func(Store, string, func() time.Time) (storeAuditor, error) { return probe, nil }
+	receipt := mustApply(t, store, program, testPolicy(0), plan.Token, 0)
+	if probe.calls < 2 || receipt.StopReason != StopComplete || receipt.BlockedReason != "" || !entry.gone(store) {
+		t.Fatalf("%+v", receipt)
+	}
+}

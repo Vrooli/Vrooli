@@ -11,13 +11,19 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/credentialauthority"
 	"github.com/vrooli/vrooli/internal/securestore"
 	"github.com/vrooli/vrooli/internal/testenv"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
+	"github.com/vrooli/vrooli/packages/desktop-component/offers"
+	listv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func newTestAuthority(t *testing.T) (*Authority, string) {
@@ -213,6 +219,105 @@ func TestSignComponentVerifiesArchiveBeforeSigningEntry(t *testing.T) {
 	newAnchor, err := os.ReadFile(filepath.Join(root, publicPath))
 	if err != nil || signed.Verify(string(newAnchor)) == nil {
 		t.Fatal("entry signed by rotated key verified against the new trust anchor")
+	}
+}
+
+func TestSignAppListSignsOnlyAValidListAndNothingElse(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	if _, err := authority.Initialize(root, false); err != nil {
+		t.Fatal(err)
+	}
+	stage := func(t *testing.T, list *listv1.AppList) string {
+		t.Helper()
+		dir := t.TempDir()
+		encoded, err := proto.Marshal(list)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, AppListFile), encoded, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	good := &listv1.AppList{Sequence: 4, PublishedAt: timestamppb.New(time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)),
+		Apps: []*listv1.ListedApp{{Id: "tide-notes", Name: "Tide Notes", Publisher: component.VrooliPublisher, Price: listv1.AppPrice_APP_PRICE_INCLUDED}}}
+	dir := stage(t, good)
+	if _, err := authority.SignAppList(root, dir, false); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := os.ReadFile(filepath.Join(dir, AppListSignedFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed := &listv1.SignedAppList{}
+	if err := protojson.Unmarshal(encoded, signed); err != nil {
+		t.Fatal(err)
+	}
+	anchor, err := os.ReadFile(filepath.Join(root, publicPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list, err := offers.Verify(signed, anchor); err != nil || !proto.Equal(list, good) {
+		t.Fatalf("a computer refuses the signed list: %v", err)
+	}
+	if _, err := authority.SignAppList(root, dir, false); err == nil {
+		t.Fatal("an existing signature was replaced without being asked")
+	}
+	if _, err := authority.SignAppList(root, dir, true); err != nil {
+		t.Fatal(err)
+	}
+
+	bad := proto.CloneOf(good)
+	bad.Apps[0].Price = listv1.AppPrice_APP_PRICE_UNSPECIFIED
+	dir = stage(t, bad)
+	if _, err := authority.SignAppList(root, dir, false); err == nil {
+		t.Fatal("a list that computers would refuse was signed")
+	}
+	if _, err := os.Stat(filepath.Join(dir, AppListSignedFile)); !os.IsNotExist(err) {
+		t.Fatal("a signature was written for a list that is not valid")
+	}
+	if err := os.WriteFile(filepath.Join(root, publicPath), []byte("other"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authority.SignAppList(root, stage(t, good), false); err == nil {
+		t.Fatal("signed with a key that computers do not trust")
+	}
+}
+
+func TestSignComponentSignsAWholeApp(t *testing.T) {
+	authority, root := newTestAuthority(t)
+	if _, err := authority.Initialize(root, false); err != nil {
+		t.Fatal(err)
+	}
+	tree, stage := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(tree, ".vrooli"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tree, ".vrooli", "service.json"), []byte(`{"service":{"name":"tide-notes"},"components":{"api":{}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := component.PackApp(tree, filepath.Join(stage, ComponentArchiveFile), component.Entry{Version: "1.2.0", Publisher: component.VrooliPublisher,
+		OS: "linux", Arch: "amd64", License: "MIT", ReleasedAt: "2026-12-24T00:00:00Z", ArtifactURL: "https://example.invalid/tide-notes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stage, ComponentEntryFile), encoded, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	signed, err := authority.SignComponent(root, stage, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	anchor, err := os.ReadFile(filepath.Join(root, publicPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := signed.Verify(string(anchor)); err != nil {
+		t.Fatal(err)
 	}
 }
 

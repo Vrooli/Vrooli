@@ -158,7 +158,7 @@ func Build(manifest modelvariant.DatasetManifest, spec Spec, now time.Time) (eva
 			report.Skipped++
 			continue
 		}
-		if graderKind != "command" && graderKind != "slop" && strings.TrimSpace(expected) == "" {
+		if graderKind != "command" && graderKind != "slop" && graderKind != "rewrite_v1" && strings.TrimSpace(expected) == "" {
 			report.Skipped++
 			continue
 		}
@@ -174,7 +174,7 @@ func Build(manifest modelvariant.DatasetManifest, spec Spec, now time.Time) (eva
 		}
 		seen[key] = true
 		value := strings.TrimSpace(spec.GraderValue)
-		if value == "" && graderKind != "slop" && graderKind != "command" {
+		if value == "" && graderKind != "slop" && graderKind != "rewrite_v1" && graderKind != "command" {
 			value = expected
 		}
 		grader := evalrun.GraderSpec{

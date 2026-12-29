@@ -130,7 +130,7 @@ var (
 	inspectPortListenersFn    = network.InspectPortListeners
 	captureListenerSnapshotFn = network.CaptureTCPListenerSnapshot
 	pidIsRunningFn            = process.IsPIDRunning
-	killProcessFn             = killProcess
+	killProcessFn             = process.Stop
 	looksLikeVrooliProcessFn  = looksLikeVrooliProcess
 	runProtoGenerateFn        = runProtoGenerate
 	openRuntimeRegistryFn     = openRuntimeRegistryIfPresent

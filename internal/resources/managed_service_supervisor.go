@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/vrooli/binaryfetch"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
@@ -76,8 +77,8 @@ func newManagedServiceSupervisor(statePath, logPath string) *ManagedServiceSuper
 		start:     func(cmd *exec.Cmd) error { return cmd.Start() },
 		isRunning: process.IsPIDRunning,
 		terminate: terminateCompanion,
-		forceStop: func(pid int) error { return platform.KillProcess(pid, true) },
-		signal:    platform.SignalPIDWithSignal,
+		forceStop: func(pid int) error { return process.Stop(pid, true) },
+		signal:    process.Signal,
 	}
 }
 
@@ -318,7 +319,7 @@ func (s *ManagedServiceSupervisor) startContextWithLauncher(ctx context.Context,
 	state := ManagedServiceState{
 		SelectedData:            selectedData,
 		InstanceID:              instanceID,
-		OwnershipTokenHash:      managedServiceTokenHash(ownershipToken),
+		OwnershipTokenHash:      resourceenv.ManagedServiceTokenHash(ownershipToken),
 		PID:                     cmd.Process.Pid,
 		Incarnation:             incarnation,
 		ArtifactPath:            artifactPath,
@@ -329,8 +330,7 @@ func (s *ManagedServiceSupervisor) startContextWithLauncher(ctx context.Context,
 		PreviousArtifactVersion: existing.ArtifactVersion,
 		StartedAt:               s.now().UTC(),
 	}
-	// The service intentionally outlives the short-lived control CLI.
-	_ = cmd.Process.Release()
+	process.Collect(cmd)
 	if err := s.writeState(state); err != nil {
 		_ = s.terminate(state.PID)
 		return ManagedServiceState{}, fmt.Errorf("persist managed-service state: %w", err)

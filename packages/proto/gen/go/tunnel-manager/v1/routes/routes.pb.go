@@ -363,9 +363,11 @@ func (x *Route) GetPublicExposure() PublicExposure {
 type ListRoutesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional tier filter; TIER_UNSPECIFIED returns all routes.
-	Tier          Tier `protobuf:"varint,1,opt,name=tier,proto3,enum=vrooli.tunnel_manager.v1.routes.Tier" json:"tier,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Tier Tier `protobuf:"varint,1,opt,name=tier,proto3,enum=vrooli.tunnel_manager.v1.routes.Tier" json:"tier,omitempty"`
+	// Opt in to reading installed app manifests. Route-only consumers do no discovery.
+	IncludeAvailableApps bool `protobuf:"varint,2,opt,name=include_available_apps,json=includeAvailableApps,proto3" json:"include_available_apps,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ListRoutesRequest) Reset() {
@@ -405,10 +407,19 @@ func (x *ListRoutesRequest) GetTier() Tier {
 	return Tier_TIER_UNSPECIFIED
 }
 
+func (x *ListRoutesRequest) GetIncludeAvailableApps() bool {
+	if x != nil {
+		return x.IncludeAvailableApps
+	}
+	return false
+}
+
 type ListRoutesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Routes ordered by subdomain.
-	Routes        []*Route `protobuf:"bytes,1,rep,name=routes,proto3" json:"routes,omitempty"`
+	Routes []*Route `protobuf:"bytes,1,rep,name=routes,proto3" json:"routes,omitempty"`
+	// Installed apps with UI listeners, independent of tier or running state.
+	AvailableApps []*AvailableApp `protobuf:"bytes,2,rep,name=available_apps,json=availableApps,proto3" json:"available_apps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -450,6 +461,83 @@ func (x *ListRoutesResponse) GetRoutes() []*Route {
 	return nil
 }
 
+func (x *ListRoutesResponse) GetAvailableApps() []*AvailableApp {
+	if x != nil {
+		return x.AvailableApps
+	}
+	return nil
+}
+
+// AvailableApp describes an app that can be selected for exposure.
+type AvailableApp struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Scenario string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Name     string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Category string                 `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"`
+	// Zero for ranged listeners. Exposure assigns a fixed port before routing.
+	LocalPort     int32 `protobuf:"varint,4,opt,name=local_port,json=localPort,proto3" json:"local_port,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AvailableApp) Reset() {
+	*x = AvailableApp{}
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AvailableApp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AvailableApp) ProtoMessage() {}
+
+func (x *AvailableApp) ProtoReflect() protoreflect.Message {
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AvailableApp.ProtoReflect.Descriptor instead.
+func (*AvailableApp) Descriptor() ([]byte, []int) {
+	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AvailableApp) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *AvailableApp) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AvailableApp) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *AvailableApp) GetLocalPort() int32 {
+	if x != nil {
+		return x.LocalPort
+	}
+	return 0
+}
+
 type GetRouteRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -459,7 +547,7 @@ type GetRouteRequest struct {
 
 func (x *GetRouteRequest) Reset() {
 	*x = GetRouteRequest{}
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[3]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -471,7 +559,7 @@ func (x *GetRouteRequest) String() string {
 func (*GetRouteRequest) ProtoMessage() {}
 
 func (x *GetRouteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[3]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -484,7 +572,7 @@ func (x *GetRouteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRouteRequest.ProtoReflect.Descriptor instead.
 func (*GetRouteRequest) Descriptor() ([]byte, []int) {
-	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{3}
+	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetRouteRequest) GetId() string {
@@ -503,7 +591,7 @@ type GetRouteResponse struct {
 
 func (x *GetRouteResponse) Reset() {
 	*x = GetRouteResponse{}
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[4]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -515,7 +603,7 @@ func (x *GetRouteResponse) String() string {
 func (*GetRouteResponse) ProtoMessage() {}
 
 func (x *GetRouteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[4]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -528,7 +616,7 @@ func (x *GetRouteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRouteResponse.ProtoReflect.Descriptor instead.
 func (*GetRouteResponse) Descriptor() ([]byte, []int) {
-	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{4}
+	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetRouteResponse) GetRoute() *Route {
@@ -566,7 +654,7 @@ type CreateRouteRequest struct {
 
 func (x *CreateRouteRequest) Reset() {
 	*x = CreateRouteRequest{}
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[5]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -578,7 +666,7 @@ func (x *CreateRouteRequest) String() string {
 func (*CreateRouteRequest) ProtoMessage() {}
 
 func (x *CreateRouteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[5]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -591,7 +679,7 @@ func (x *CreateRouteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRouteRequest.ProtoReflect.Descriptor instead.
 func (*CreateRouteRequest) Descriptor() ([]byte, []int) {
-	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{5}
+	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateRouteRequest) GetSubdomain() string {
@@ -680,7 +768,7 @@ type CreateRouteResponse struct {
 
 func (x *CreateRouteResponse) Reset() {
 	*x = CreateRouteResponse{}
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[6]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -692,7 +780,7 @@ func (x *CreateRouteResponse) String() string {
 func (*CreateRouteResponse) ProtoMessage() {}
 
 func (x *CreateRouteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[6]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -705,7 +793,7 @@ func (x *CreateRouteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRouteResponse.ProtoReflect.Descriptor instead.
 func (*CreateRouteResponse) Descriptor() ([]byte, []int) {
-	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{6}
+	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateRouteResponse) GetRoute() *Route {
@@ -733,13 +821,15 @@ type UpdateRouteRequest struct {
 	// Per-route override for the /public Access-bypass convention
 	// (UNSPECIFIED leaves it unchanged).
 	PublicExposure PublicExposure `protobuf:"varint,11,opt,name=public_exposure,json=publicExposure,proto3,enum=vrooli.tunnel_manager.v1.routes.PublicExposure" json:"public_exposure,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// When supplied, reject changes made since this version was reviewed.
+	ExpectedUpdatedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=expected_updated_at,json=expectedUpdatedAt,proto3" json:"expected_updated_at,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *UpdateRouteRequest) Reset() {
 	*x = UpdateRouteRequest{}
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[7]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -751,7 +841,7 @@ func (x *UpdateRouteRequest) String() string {
 func (*UpdateRouteRequest) ProtoMessage() {}
 
 func (x *UpdateRouteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[7]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -764,7 +854,7 @@ func (x *UpdateRouteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRouteRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRouteRequest) Descriptor() ([]byte, []int) {
-	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{7}
+	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateRouteRequest) GetId() string {
@@ -844,6 +934,13 @@ func (x *UpdateRouteRequest) GetPublicExposure() PublicExposure {
 	return PublicExposure_PUBLIC_EXPOSURE_UNSPECIFIED
 }
 
+func (x *UpdateRouteRequest) GetExpectedUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpectedUpdatedAt
+	}
+	return nil
+}
+
 type UpdateRouteResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Route         *Route                 `protobuf:"bytes,1,opt,name=route,proto3" json:"route,omitempty"`
@@ -853,7 +950,7 @@ type UpdateRouteResponse struct {
 
 func (x *UpdateRouteResponse) Reset() {
 	*x = UpdateRouteResponse{}
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[8]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -865,7 +962,7 @@ func (x *UpdateRouteResponse) String() string {
 func (*UpdateRouteResponse) ProtoMessage() {}
 
 func (x *UpdateRouteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[8]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -878,7 +975,7 @@ func (x *UpdateRouteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRouteResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRouteResponse) Descriptor() ([]byte, []int) {
-	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{8}
+	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateRouteResponse) GetRoute() *Route {
@@ -897,7 +994,7 @@ type DeleteRouteRequest struct {
 
 func (x *DeleteRouteRequest) Reset() {
 	*x = DeleteRouteRequest{}
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[9]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -909,7 +1006,7 @@ func (x *DeleteRouteRequest) String() string {
 func (*DeleteRouteRequest) ProtoMessage() {}
 
 func (x *DeleteRouteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[9]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -922,7 +1019,7 @@ func (x *DeleteRouteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRouteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRouteRequest) Descriptor() ([]byte, []int) {
-	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{9}
+	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteRouteRequest) GetId() string {
@@ -942,7 +1039,7 @@ type DeleteRouteResponse struct {
 
 func (x *DeleteRouteResponse) Reset() {
 	*x = DeleteRouteResponse{}
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[10]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -954,7 +1051,7 @@ func (x *DeleteRouteResponse) String() string {
 func (*DeleteRouteResponse) ProtoMessage() {}
 
 func (x *DeleteRouteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[10]
+	mi := &file_tunnel_manager_v1_routes_routes_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -967,7 +1064,7 @@ func (x *DeleteRouteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRouteResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRouteResponse) Descriptor() ([]byte, []int) {
-	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{10}
+	return file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeleteRouteResponse) GetDeleted() bool {
@@ -1003,11 +1100,19 @@ const file_tunnel_manager_v1_routes_routes_proto_rawDesc = "" +
 	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12D\n" +
 	"\x06source\x18\r \x01(\x0e2,.vrooli.tunnel_manager.v1.routes.RouteSourceR\x06source\x12%\n" +
 	"\x0eservice_target\x18\x0e \x01(\tR\rserviceTarget\x12X\n" +
-	"\x0fpublic_exposure\x18\x0f \x01(\x0e2/.vrooli.tunnel_manager.v1.routes.PublicExposureR\x0epublicExposure\"N\n" +
+	"\x0fpublic_exposure\x18\x0f \x01(\x0e2/.vrooli.tunnel_manager.v1.routes.PublicExposureR\x0epublicExposure\"\x84\x01\n" +
 	"\x11ListRoutesRequest\x129\n" +
-	"\x04tier\x18\x01 \x01(\x0e2%.vrooli.tunnel_manager.v1.routes.TierR\x04tier\"T\n" +
+	"\x04tier\x18\x01 \x01(\x0e2%.vrooli.tunnel_manager.v1.routes.TierR\x04tier\x124\n" +
+	"\x16include_available_apps\x18\x02 \x01(\bR\x14includeAvailableApps\"\xaa\x01\n" +
 	"\x12ListRoutesResponse\x12>\n" +
-	"\x06routes\x18\x01 \x03(\v2&.vrooli.tunnel_manager.v1.routes.RouteR\x06routes\"!\n" +
+	"\x06routes\x18\x01 \x03(\v2&.vrooli.tunnel_manager.v1.routes.RouteR\x06routes\x12T\n" +
+	"\x0eavailable_apps\x18\x02 \x03(\v2-.vrooli.tunnel_manager.v1.routes.AvailableAppR\ravailableApps\"y\n" +
+	"\fAvailableApp\x12\x1a\n" +
+	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
+	"\bcategory\x18\x03 \x01(\tR\bcategory\x12\x1d\n" +
+	"\n" +
+	"local_port\x18\x04 \x01(\x05R\tlocalPort\"!\n" +
 	"\x0fGetRouteRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"P\n" +
 	"\x10GetRouteResponse\x12<\n" +
@@ -1030,7 +1135,7 @@ const file_tunnel_manager_v1_routes_routes_proto_rawDesc = "" +
 	"\n" +
 	"\b_enabled\"S\n" +
 	"\x13CreateRouteResponse\x12<\n" +
-	"\x05route\x18\x01 \x01(\v2&.vrooli.tunnel_manager.v1.routes.RouteR\x05route\"\xe3\x03\n" +
+	"\x05route\x18\x01 \x01(\v2&.vrooli.tunnel_manager.v1.routes.RouteR\x05route\"\xaf\x04\n" +
 	"\x12UpdateRouteRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1c\n" +
 	"\tsubdomain\x18\x02 \x01(\tR\tsubdomain\x12\x1a\n" +
@@ -1045,7 +1150,8 @@ const file_tunnel_manager_v1_routes_routes_proto_rawDesc = "" +
 	"\x06source\x18\t \x01(\x0e2,.vrooli.tunnel_manager.v1.routes.RouteSourceR\x06source\x12%\n" +
 	"\x0eservice_target\x18\n" +
 	" \x01(\tR\rserviceTarget\x12X\n" +
-	"\x0fpublic_exposure\x18\v \x01(\x0e2/.vrooli.tunnel_manager.v1.routes.PublicExposureR\x0epublicExposureB\n" +
+	"\x0fpublic_exposure\x18\v \x01(\x0e2/.vrooli.tunnel_manager.v1.routes.PublicExposureR\x0epublicExposure\x12J\n" +
+	"\x13expected_updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x11expectedUpdatedAtB\n" +
 	"\n" +
 	"\b_enabled\"S\n" +
 	"\x13UpdateRouteResponse\x12<\n" +
@@ -1088,7 +1194,7 @@ func file_tunnel_manager_v1_routes_routes_proto_rawDescGZIP() []byte {
 }
 
 var file_tunnel_manager_v1_routes_routes_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_tunnel_manager_v1_routes_routes_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_tunnel_manager_v1_routes_routes_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_tunnel_manager_v1_routes_routes_proto_goTypes = []any{
 	(Tier)(0),                     // 0: vrooli.tunnel_manager.v1.routes.Tier
 	(RouteSource)(0),              // 1: vrooli.tunnel_manager.v1.routes.RouteSource
@@ -1096,48 +1202,51 @@ var file_tunnel_manager_v1_routes_routes_proto_goTypes = []any{
 	(*Route)(nil),                 // 3: vrooli.tunnel_manager.v1.routes.Route
 	(*ListRoutesRequest)(nil),     // 4: vrooli.tunnel_manager.v1.routes.ListRoutesRequest
 	(*ListRoutesResponse)(nil),    // 5: vrooli.tunnel_manager.v1.routes.ListRoutesResponse
-	(*GetRouteRequest)(nil),       // 6: vrooli.tunnel_manager.v1.routes.GetRouteRequest
-	(*GetRouteResponse)(nil),      // 7: vrooli.tunnel_manager.v1.routes.GetRouteResponse
-	(*CreateRouteRequest)(nil),    // 8: vrooli.tunnel_manager.v1.routes.CreateRouteRequest
-	(*CreateRouteResponse)(nil),   // 9: vrooli.tunnel_manager.v1.routes.CreateRouteResponse
-	(*UpdateRouteRequest)(nil),    // 10: vrooli.tunnel_manager.v1.routes.UpdateRouteRequest
-	(*UpdateRouteResponse)(nil),   // 11: vrooli.tunnel_manager.v1.routes.UpdateRouteResponse
-	(*DeleteRouteRequest)(nil),    // 12: vrooli.tunnel_manager.v1.routes.DeleteRouteRequest
-	(*DeleteRouteResponse)(nil),   // 13: vrooli.tunnel_manager.v1.routes.DeleteRouteResponse
-	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
+	(*AvailableApp)(nil),          // 6: vrooli.tunnel_manager.v1.routes.AvailableApp
+	(*GetRouteRequest)(nil),       // 7: vrooli.tunnel_manager.v1.routes.GetRouteRequest
+	(*GetRouteResponse)(nil),      // 8: vrooli.tunnel_manager.v1.routes.GetRouteResponse
+	(*CreateRouteRequest)(nil),    // 9: vrooli.tunnel_manager.v1.routes.CreateRouteRequest
+	(*CreateRouteResponse)(nil),   // 10: vrooli.tunnel_manager.v1.routes.CreateRouteResponse
+	(*UpdateRouteRequest)(nil),    // 11: vrooli.tunnel_manager.v1.routes.UpdateRouteRequest
+	(*UpdateRouteResponse)(nil),   // 12: vrooli.tunnel_manager.v1.routes.UpdateRouteResponse
+	(*DeleteRouteRequest)(nil),    // 13: vrooli.tunnel_manager.v1.routes.DeleteRouteRequest
+	(*DeleteRouteResponse)(nil),   // 14: vrooli.tunnel_manager.v1.routes.DeleteRouteResponse
+	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
 }
 var file_tunnel_manager_v1_routes_routes_proto_depIdxs = []int32{
 	0,  // 0: vrooli.tunnel_manager.v1.routes.Route.tier:type_name -> vrooli.tunnel_manager.v1.routes.Tier
-	14, // 1: vrooli.tunnel_manager.v1.routes.Route.created_at:type_name -> google.protobuf.Timestamp
-	14, // 2: vrooli.tunnel_manager.v1.routes.Route.updated_at:type_name -> google.protobuf.Timestamp
+	15, // 1: vrooli.tunnel_manager.v1.routes.Route.created_at:type_name -> google.protobuf.Timestamp
+	15, // 2: vrooli.tunnel_manager.v1.routes.Route.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: vrooli.tunnel_manager.v1.routes.Route.source:type_name -> vrooli.tunnel_manager.v1.routes.RouteSource
 	2,  // 4: vrooli.tunnel_manager.v1.routes.Route.public_exposure:type_name -> vrooli.tunnel_manager.v1.routes.PublicExposure
 	0,  // 5: vrooli.tunnel_manager.v1.routes.ListRoutesRequest.tier:type_name -> vrooli.tunnel_manager.v1.routes.Tier
 	3,  // 6: vrooli.tunnel_manager.v1.routes.ListRoutesResponse.routes:type_name -> vrooli.tunnel_manager.v1.routes.Route
-	3,  // 7: vrooli.tunnel_manager.v1.routes.GetRouteResponse.route:type_name -> vrooli.tunnel_manager.v1.routes.Route
-	0,  // 8: vrooli.tunnel_manager.v1.routes.CreateRouteRequest.tier:type_name -> vrooli.tunnel_manager.v1.routes.Tier
-	1,  // 9: vrooli.tunnel_manager.v1.routes.CreateRouteRequest.source:type_name -> vrooli.tunnel_manager.v1.routes.RouteSource
-	2,  // 10: vrooli.tunnel_manager.v1.routes.CreateRouteRequest.public_exposure:type_name -> vrooli.tunnel_manager.v1.routes.PublicExposure
-	3,  // 11: vrooli.tunnel_manager.v1.routes.CreateRouteResponse.route:type_name -> vrooli.tunnel_manager.v1.routes.Route
-	0,  // 12: vrooli.tunnel_manager.v1.routes.UpdateRouteRequest.tier:type_name -> vrooli.tunnel_manager.v1.routes.Tier
-	1,  // 13: vrooli.tunnel_manager.v1.routes.UpdateRouteRequest.source:type_name -> vrooli.tunnel_manager.v1.routes.RouteSource
-	2,  // 14: vrooli.tunnel_manager.v1.routes.UpdateRouteRequest.public_exposure:type_name -> vrooli.tunnel_manager.v1.routes.PublicExposure
-	3,  // 15: vrooli.tunnel_manager.v1.routes.UpdateRouteResponse.route:type_name -> vrooli.tunnel_manager.v1.routes.Route
-	4,  // 16: vrooli.tunnel_manager.v1.routes.RoutesService.ListRoutes:input_type -> vrooli.tunnel_manager.v1.routes.ListRoutesRequest
-	6,  // 17: vrooli.tunnel_manager.v1.routes.RoutesService.GetRoute:input_type -> vrooli.tunnel_manager.v1.routes.GetRouteRequest
-	8,  // 18: vrooli.tunnel_manager.v1.routes.RoutesService.CreateRoute:input_type -> vrooli.tunnel_manager.v1.routes.CreateRouteRequest
-	10, // 19: vrooli.tunnel_manager.v1.routes.RoutesService.UpdateRoute:input_type -> vrooli.tunnel_manager.v1.routes.UpdateRouteRequest
-	12, // 20: vrooli.tunnel_manager.v1.routes.RoutesService.DeleteRoute:input_type -> vrooli.tunnel_manager.v1.routes.DeleteRouteRequest
-	5,  // 21: vrooli.tunnel_manager.v1.routes.RoutesService.ListRoutes:output_type -> vrooli.tunnel_manager.v1.routes.ListRoutesResponse
-	7,  // 22: vrooli.tunnel_manager.v1.routes.RoutesService.GetRoute:output_type -> vrooli.tunnel_manager.v1.routes.GetRouteResponse
-	9,  // 23: vrooli.tunnel_manager.v1.routes.RoutesService.CreateRoute:output_type -> vrooli.tunnel_manager.v1.routes.CreateRouteResponse
-	11, // 24: vrooli.tunnel_manager.v1.routes.RoutesService.UpdateRoute:output_type -> vrooli.tunnel_manager.v1.routes.UpdateRouteResponse
-	13, // 25: vrooli.tunnel_manager.v1.routes.RoutesService.DeleteRoute:output_type -> vrooli.tunnel_manager.v1.routes.DeleteRouteResponse
-	21, // [21:26] is the sub-list for method output_type
-	16, // [16:21] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	6,  // 7: vrooli.tunnel_manager.v1.routes.ListRoutesResponse.available_apps:type_name -> vrooli.tunnel_manager.v1.routes.AvailableApp
+	3,  // 8: vrooli.tunnel_manager.v1.routes.GetRouteResponse.route:type_name -> vrooli.tunnel_manager.v1.routes.Route
+	0,  // 9: vrooli.tunnel_manager.v1.routes.CreateRouteRequest.tier:type_name -> vrooli.tunnel_manager.v1.routes.Tier
+	1,  // 10: vrooli.tunnel_manager.v1.routes.CreateRouteRequest.source:type_name -> vrooli.tunnel_manager.v1.routes.RouteSource
+	2,  // 11: vrooli.tunnel_manager.v1.routes.CreateRouteRequest.public_exposure:type_name -> vrooli.tunnel_manager.v1.routes.PublicExposure
+	3,  // 12: vrooli.tunnel_manager.v1.routes.CreateRouteResponse.route:type_name -> vrooli.tunnel_manager.v1.routes.Route
+	0,  // 13: vrooli.tunnel_manager.v1.routes.UpdateRouteRequest.tier:type_name -> vrooli.tunnel_manager.v1.routes.Tier
+	1,  // 14: vrooli.tunnel_manager.v1.routes.UpdateRouteRequest.source:type_name -> vrooli.tunnel_manager.v1.routes.RouteSource
+	2,  // 15: vrooli.tunnel_manager.v1.routes.UpdateRouteRequest.public_exposure:type_name -> vrooli.tunnel_manager.v1.routes.PublicExposure
+	15, // 16: vrooli.tunnel_manager.v1.routes.UpdateRouteRequest.expected_updated_at:type_name -> google.protobuf.Timestamp
+	3,  // 17: vrooli.tunnel_manager.v1.routes.UpdateRouteResponse.route:type_name -> vrooli.tunnel_manager.v1.routes.Route
+	4,  // 18: vrooli.tunnel_manager.v1.routes.RoutesService.ListRoutes:input_type -> vrooli.tunnel_manager.v1.routes.ListRoutesRequest
+	7,  // 19: vrooli.tunnel_manager.v1.routes.RoutesService.GetRoute:input_type -> vrooli.tunnel_manager.v1.routes.GetRouteRequest
+	9,  // 20: vrooli.tunnel_manager.v1.routes.RoutesService.CreateRoute:input_type -> vrooli.tunnel_manager.v1.routes.CreateRouteRequest
+	11, // 21: vrooli.tunnel_manager.v1.routes.RoutesService.UpdateRoute:input_type -> vrooli.tunnel_manager.v1.routes.UpdateRouteRequest
+	13, // 22: vrooli.tunnel_manager.v1.routes.RoutesService.DeleteRoute:input_type -> vrooli.tunnel_manager.v1.routes.DeleteRouteRequest
+	5,  // 23: vrooli.tunnel_manager.v1.routes.RoutesService.ListRoutes:output_type -> vrooli.tunnel_manager.v1.routes.ListRoutesResponse
+	8,  // 24: vrooli.tunnel_manager.v1.routes.RoutesService.GetRoute:output_type -> vrooli.tunnel_manager.v1.routes.GetRouteResponse
+	10, // 25: vrooli.tunnel_manager.v1.routes.RoutesService.CreateRoute:output_type -> vrooli.tunnel_manager.v1.routes.CreateRouteResponse
+	12, // 26: vrooli.tunnel_manager.v1.routes.RoutesService.UpdateRoute:output_type -> vrooli.tunnel_manager.v1.routes.UpdateRouteResponse
+	14, // 27: vrooli.tunnel_manager.v1.routes.RoutesService.DeleteRoute:output_type -> vrooli.tunnel_manager.v1.routes.DeleteRouteResponse
+	23, // [23:28] is the sub-list for method output_type
+	18, // [18:23] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_tunnel_manager_v1_routes_routes_proto_init() }
@@ -1145,15 +1254,15 @@ func file_tunnel_manager_v1_routes_routes_proto_init() {
 	if File_tunnel_manager_v1_routes_routes_proto != nil {
 		return
 	}
-	file_tunnel_manager_v1_routes_routes_proto_msgTypes[5].OneofWrappers = []any{}
-	file_tunnel_manager_v1_routes_routes_proto_msgTypes[7].OneofWrappers = []any{}
+	file_tunnel_manager_v1_routes_routes_proto_msgTypes[6].OneofWrappers = []any{}
+	file_tunnel_manager_v1_routes_routes_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tunnel_manager_v1_routes_routes_proto_rawDesc), len(file_tunnel_manager_v1_routes_routes_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

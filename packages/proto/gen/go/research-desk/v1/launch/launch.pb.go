@@ -24,6 +24,59 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// PacketResult is packet.py's result (FILE-CONTRACT §2), unchanged.
+type ManagerRoute int32
+
+const (
+	ManagerRoute_MANAGER_ROUTE_UNSPECIFIED      ManagerRoute = 0
+	ManagerRoute_MANAGER_ROUTE_WEB_CONSOLE      ManagerRoute = 1
+	ManagerRoute_MANAGER_ROUTE_MANAGED_CODEX    ManagerRoute = 2
+	ManagerRoute_MANAGER_ROUTE_MANAGED_OPENCODE ManagerRoute = 3
+)
+
+// Enum value maps for ManagerRoute.
+var (
+	ManagerRoute_name = map[int32]string{
+		0: "MANAGER_ROUTE_UNSPECIFIED",
+		1: "MANAGER_ROUTE_WEB_CONSOLE",
+		2: "MANAGER_ROUTE_MANAGED_CODEX",
+		3: "MANAGER_ROUTE_MANAGED_OPENCODE",
+	}
+	ManagerRoute_value = map[string]int32{
+		"MANAGER_ROUTE_UNSPECIFIED":      0,
+		"MANAGER_ROUTE_WEB_CONSOLE":      1,
+		"MANAGER_ROUTE_MANAGED_CODEX":    2,
+		"MANAGER_ROUTE_MANAGED_OPENCODE": 3,
+	}
+)
+
+func (x ManagerRoute) Enum() *ManagerRoute {
+	p := new(ManagerRoute)
+	*p = x
+	return p
+}
+
+func (x ManagerRoute) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ManagerRoute) Descriptor() protoreflect.EnumDescriptor {
+	return file_research_desk_v1_launch_launch_proto_enumTypes[0].Descriptor()
+}
+
+func (ManagerRoute) Type() protoreflect.EnumType {
+	return &file_research_desk_v1_launch_launch_proto_enumTypes[0]
+}
+
+func (x ManagerRoute) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ManagerRoute.Descriptor instead.
+func (ManagerRoute) EnumDescriptor() ([]byte, []int) {
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{0}
+}
+
 // Resolution is what the operator chooses for an earlier commission that
 // blocks a launch.
 type Resolution int32
@@ -63,11 +116,11 @@ func (x Resolution) String() string {
 }
 
 func (Resolution) Descriptor() protoreflect.EnumDescriptor {
-	return file_research_desk_v1_launch_launch_proto_enumTypes[0].Descriptor()
+	return file_research_desk_v1_launch_launch_proto_enumTypes[1].Descriptor()
 }
 
 func (Resolution) Type() protoreflect.EnumType {
-	return &file_research_desk_v1_launch_launch_proto_enumTypes[0]
+	return &file_research_desk_v1_launch_launch_proto_enumTypes[1]
 }
 
 func (x Resolution) Number() protoreflect.EnumNumber {
@@ -76,7 +129,7 @@ func (x Resolution) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Resolution.Descriptor instead.
 func (Resolution) EnumDescriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{0}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{1}
 }
 
 type LaunchAuthorityState int32
@@ -118,11 +171,11 @@ func (x LaunchAuthorityState) String() string {
 }
 
 func (LaunchAuthorityState) Descriptor() protoreflect.EnumDescriptor {
-	return file_research_desk_v1_launch_launch_proto_enumTypes[1].Descriptor()
+	return file_research_desk_v1_launch_launch_proto_enumTypes[2].Descriptor()
 }
 
 func (LaunchAuthorityState) Type() protoreflect.EnumType {
-	return &file_research_desk_v1_launch_launch_proto_enumTypes[1]
+	return &file_research_desk_v1_launch_launch_proto_enumTypes[2]
 }
 
 func (x LaunchAuthorityState) Number() protoreflect.EnumNumber {
@@ -131,7 +184,7 @@ func (x LaunchAuthorityState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LaunchAuthorityState.Descriptor instead.
 func (LaunchAuthorityState) EnumDescriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{1}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{2}
 }
 
 type ControlAction int32
@@ -187,11 +240,11 @@ func (x ControlAction) String() string {
 }
 
 func (ControlAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_research_desk_v1_launch_launch_proto_enumTypes[2].Descriptor()
+	return file_research_desk_v1_launch_launch_proto_enumTypes[3].Descriptor()
 }
 
 func (ControlAction) Type() protoreflect.EnumType {
-	return &file_research_desk_v1_launch_launch_proto_enumTypes[2]
+	return &file_research_desk_v1_launch_launch_proto_enumTypes[3]
 }
 
 func (x ControlAction) Number() protoreflect.EnumNumber {
@@ -200,7 +253,7 @@ func (x ControlAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ControlAction.Descriptor instead.
 func (ControlAction) EnumDescriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{2}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{3}
 }
 
 type GetLaunchOptionsRequest struct {
@@ -646,7 +699,6 @@ func (x *PacketLimits) GetOrderedWorkstreamsMax() int32 {
 	return 0
 }
 
-// PacketResult is packet.py's result (FILE-CONTRACT §2), unchanged.
 type PacketResult struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Ok           bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
@@ -659,7 +711,10 @@ type PacketResult struct {
 	Texts  *Texts         `protobuf:"bytes,7,opt,name=texts,proto3" json:"texts,omitempty"`
 	Errors []*PacketError `protobuf:"bytes,8,rep,name=errors,proto3" json:"errors,omitempty"`
 	// 0 ok, 1 a gate failed, 2 invalid spec, 3 filesystem error or folder exists.
-	ExitCode      int32 `protobuf:"varint,9,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	ExitCode int32 `protobuf:"varint,9,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	// Nonblocking observations retained from preview, build and stored packet checks.
+	Warnings      []*PacketError `protobuf:"bytes,10,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	ManagerRoute  ManagerRoute   `protobuf:"varint,11,opt,name=manager_route,json=managerRoute,proto3,enum=vrooli.research_desk.v1.launch.ManagerRoute" json:"manager_route,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -755,6 +810,20 @@ func (x *PacketResult) GetExitCode() int32 {
 		return x.ExitCode
 	}
 	return 0
+}
+
+func (x *PacketResult) GetWarnings() []*PacketError {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
+func (x *PacketResult) GetManagerRoute() ManagerRoute {
+	if x != nil {
+		return x.ManagerRoute
+	}
+	return ManagerRoute_MANAGER_ROUTE_UNSPECIFIED
 }
 
 type Gate struct {
@@ -2070,8 +2139,9 @@ type GetLaunchMessagesResponse struct {
 	CharterPath string                 `protobuf:"bytes,1,opt,name=charter_path,json=charterPath,proto3" json:"charter_path,omitempty"`
 	// STANCE-MESSAGE.txt, verbatim.
 	Stance string `protobuf:"bytes,2,opt,name=stance,proto3" json:"stance,omitempty"`
-	// KERNEL.txt, trimmed; send it as "/goal <kernel>".
-	Kernel        string `protobuf:"bytes,3,opt,name=kernel,proto3" json:"kernel,omitempty"`
+	// KERNEL.txt, trimmed. Only the Web Console route uses manual /goal.
+	Kernel        string       `protobuf:"bytes,3,opt,name=kernel,proto3" json:"kernel,omitempty"`
+	ManagerRoute  ManagerRoute `protobuf:"varint,4,opt,name=manager_route,json=managerRoute,proto3,enum=vrooli.research_desk.v1.launch.ManagerRoute" json:"manager_route,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2125,6 +2195,13 @@ func (x *GetLaunchMessagesResponse) GetKernel() string {
 		return x.Kernel
 	}
 	return ""
+}
+
+func (x *GetLaunchMessagesResponse) GetManagerRoute() ManagerRoute {
+	if x != nil {
+		return x.ManagerRoute
+	}
+	return ManagerRoute_MANAGER_ROUTE_UNSPECIFIED
 }
 
 type GetLaunchRequest struct {
@@ -2241,9 +2318,13 @@ type LaunchRecord struct {
 	// Set on a commission another launch superseded.
 	SupersededBy string `protobuf:"bytes,16,opt,name=superseded_by,json=supersededBy,proto3" json:"superseded_by,omitempty"`
 	// The exact effect authority retained in LAUNCH.json.
-	Authority     *EffectAuthority `protobuf:"bytes,17,opt,name=authority,proto3" json:"authority,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Authority        *EffectAuthority `protobuf:"bytes,17,opt,name=authority,proto3" json:"authority,omitempty"`
+	ManagerRoute     ManagerRoute     `protobuf:"varint,18,opt,name=manager_route,json=managerRoute,proto3,enum=vrooli.research_desk.v1.launch.ManagerRoute" json:"manager_route,omitempty"`
+	ManagedRunId     string           `protobuf:"bytes,19,opt,name=managed_run_id,json=managedRunId,proto3" json:"managed_run_id,omitempty"`
+	ManagedSessionId string           `protobuf:"bytes,20,opt,name=managed_session_id,json=managedSessionId,proto3" json:"managed_session_id,omitempty"`
+	GoalDelivery     string           `protobuf:"bytes,21,opt,name=goal_delivery,json=goalDelivery,proto3" json:"goal_delivery,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *LaunchRecord) Reset() {
@@ -2393,6 +2474,34 @@ func (x *LaunchRecord) GetAuthority() *EffectAuthority {
 		return x.Authority
 	}
 	return nil
+}
+
+func (x *LaunchRecord) GetManagerRoute() ManagerRoute {
+	if x != nil {
+		return x.ManagerRoute
+	}
+	return ManagerRoute_MANAGER_ROUTE_UNSPECIFIED
+}
+
+func (x *LaunchRecord) GetManagedRunId() string {
+	if x != nil {
+		return x.ManagedRunId
+	}
+	return ""
+}
+
+func (x *LaunchRecord) GetManagedSessionId() string {
+	if x != nil {
+		return x.ManagedSessionId
+	}
+	return ""
+}
+
+func (x *LaunchRecord) GetGoalDelivery() string {
+	if x != nil {
+		return x.GoalDelivery
+	}
+	return ""
 }
 
 type NeverStartedAssertion struct {
@@ -2962,7 +3071,7 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"\x13allowance_hours_min\x18\x02 \x01(\x05R\x11allowanceHoursMin\x12.\n" +
 	"\x13allowance_hours_max\x18\x03 \x01(\x05R\x11allowanceHoursMax\x126\n" +
 	"\x17allowance_hours_default\x18\x04 \x01(\x05R\x15allowanceHoursDefault\x126\n" +
-	"\x17ordered_workstreams_max\x18\x05 \x01(\x05R\x15orderedWorkstreamsMax\"\x8c\x03\n" +
+	"\x17ordered_workstreams_max\x18\x05 \x01(\x05R\x15orderedWorkstreamsMax\"\xa8\x04\n" +
 	"\fPacketResult\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12#\n" +
 	"\rcommission_id\x18\x02 \x01(\tR\fcommissionId\x12\x16\n" +
@@ -2972,7 +3081,10 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"\x05cards\x18\x06 \x03(\v2$.vrooli.research_desk.v1.launch.CardR\x05cards\x12;\n" +
 	"\x05texts\x18\a \x01(\v2%.vrooli.research_desk.v1.launch.TextsR\x05texts\x12C\n" +
 	"\x06errors\x18\b \x03(\v2+.vrooli.research_desk.v1.launch.PacketErrorR\x06errors\x12\x1b\n" +
-	"\texit_code\x18\t \x01(\x05R\bexitCode\"V\n" +
+	"\texit_code\x18\t \x01(\x05R\bexitCode\x12G\n" +
+	"\bwarnings\x18\n" +
+	" \x03(\v2+.vrooli.research_desk.v1.launch.PacketErrorR\bwarnings\x12Q\n" +
+	"\rmanager_route\x18\v \x01(\x0e2,.vrooli.research_desk.v1.launch.ManagerRouteR\fmanagerRoute\"V\n" +
 	"\x04Gate\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12\x14\n" +
@@ -3079,15 +3191,16 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"\x0eLaunchResponse\x12D\n" +
 	"\x06launch\x18\x01 \x01(\v2,.vrooli.research_desk.v1.launch.LaunchRecordR\x06launch\"?\n" +
 	"\x18GetLaunchMessagesRequest\x12#\n" +
-	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\"n\n" +
+	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\"\xc1\x01\n" +
 	"\x19GetLaunchMessagesResponse\x12!\n" +
 	"\fcharter_path\x18\x01 \x01(\tR\vcharterPath\x12\x16\n" +
 	"\x06stance\x18\x02 \x01(\tR\x06stance\x12\x16\n" +
-	"\x06kernel\x18\x03 \x01(\tR\x06kernel\"7\n" +
+	"\x06kernel\x18\x03 \x01(\tR\x06kernel\x12Q\n" +
+	"\rmanager_route\x18\x04 \x01(\x0e2,.vrooli.research_desk.v1.launch.ManagerRouteR\fmanagerRoute\"7\n" +
 	"\x10GetLaunchRequest\x12#\n" +
 	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\"Y\n" +
 	"\x11GetLaunchResponse\x12D\n" +
-	"\x06launch\x18\x01 \x01(\v2,.vrooli.research_desk.v1.launch.LaunchRecordR\x06launch\"\xa6\x06\n" +
+	"\x06launch\x18\x01 \x01(\v2,.vrooli.research_desk.v1.launch.LaunchRecordR\x06launch\"\xf2\a\n" +
 	"\fLaunchRecord\x12#\n" +
 	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1f\n" +
@@ -3110,7 +3223,11 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"\rrun_alongside\x18\x0e \x03(\tR\frunAlongside\x12Z\n" +
 	"\rnever_started\x18\x0f \x01(\v25.vrooli.research_desk.v1.launch.NeverStartedAssertionR\fneverStarted\x12#\n" +
 	"\rsuperseded_by\x18\x10 \x01(\tR\fsupersededBy\x12M\n" +
-	"\tauthority\x18\x11 \x01(\v2/.vrooli.research_desk.v1.launch.EffectAuthorityR\tauthority\"_\n" +
+	"\tauthority\x18\x11 \x01(\v2/.vrooli.research_desk.v1.launch.EffectAuthorityR\tauthority\x12Q\n" +
+	"\rmanager_route\x18\x12 \x01(\x0e2,.vrooli.research_desk.v1.launch.ManagerRouteR\fmanagerRoute\x12$\n" +
+	"\x0emanaged_run_id\x18\x13 \x01(\tR\fmanagedRunId\x12,\n" +
+	"\x12managed_session_id\x18\x14 \x01(\tR\x10managedSessionId\x12#\n" +
+	"\rgoal_delivery\x18\x15 \x01(\tR\fgoalDelivery\"_\n" +
 	"\x15NeverStartedAssertion\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x1a\n" +
 	"\bevidence\x18\x02 \x01(\tR\bevidence\"L\n" +
@@ -3153,7 +3270,12 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"\vreport_path\x18\f \x01(\tR\n" +
 	"reportPath\x12\x18\n" +
 	"\arunning\x18\r \x01(\bR\arunning\x12*\n" +
-	"\x02at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x02at*`\n" +
+	"\x02at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x02at*\x91\x01\n" +
+	"\fManagerRoute\x12\x1d\n" +
+	"\x19MANAGER_ROUTE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19MANAGER_ROUTE_WEB_CONSOLE\x10\x01\x12\x1f\n" +
+	"\x1bMANAGER_ROUTE_MANAGED_CODEX\x10\x02\x12\"\n" +
+	"\x1eMANAGER_ROUTE_MANAGED_OPENCODE\x10\x03*`\n" +
 	"\n" +
 	"Resolution\x12\x1a\n" +
 	"\x16RESOLUTION_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -3198,120 +3320,125 @@ func file_research_desk_v1_launch_launch_proto_rawDescGZIP() []byte {
 	return file_research_desk_v1_launch_launch_proto_rawDescData
 }
 
-var file_research_desk_v1_launch_launch_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_research_desk_v1_launch_launch_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
 var file_research_desk_v1_launch_launch_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_research_desk_v1_launch_launch_proto_goTypes = []any{
-	(Resolution)(0),                           // 0: vrooli.research_desk.v1.launch.Resolution
-	(LaunchAuthorityState)(0),                 // 1: vrooli.research_desk.v1.launch.LaunchAuthorityState
-	(ControlAction)(0),                        // 2: vrooli.research_desk.v1.launch.ControlAction
-	(*GetLaunchOptionsRequest)(nil),           // 3: vrooli.research_desk.v1.launch.GetLaunchOptionsRequest
-	(*SuggestedQuote)(nil),                    // 4: vrooli.research_desk.v1.launch.SuggestedQuote
-	(*TopicWorkstreams)(nil),                  // 5: vrooli.research_desk.v1.launch.TopicWorkstreams
-	(*GetLaunchOptionsResponse)(nil),          // 6: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse
-	(*PacketLimits)(nil),                      // 7: vrooli.research_desk.v1.launch.PacketLimits
-	(*PacketResult)(nil),                      // 8: vrooli.research_desk.v1.launch.PacketResult
-	(*Gate)(nil),                              // 9: vrooli.research_desk.v1.launch.Gate
-	(*Card)(nil),                              // 10: vrooli.research_desk.v1.launch.Card
-	(*Texts)(nil),                             // 11: vrooli.research_desk.v1.launch.Texts
-	(*PacketError)(nil),                       // 12: vrooli.research_desk.v1.launch.PacketError
-	(*TopicVerdict)(nil),                      // 13: vrooli.research_desk.v1.launch.TopicVerdict
-	(*PreflightRequest)(nil),                  // 14: vrooli.research_desk.v1.launch.PreflightRequest
-	(*PreflightResponse)(nil),                 // 15: vrooli.research_desk.v1.launch.PreflightResponse
-	(*LaunchAuthority)(nil),                   // 16: vrooli.research_desk.v1.launch.LaunchAuthority
-	(*EffectAuthority)(nil),                   // 17: vrooli.research_desk.v1.launch.EffectAuthority
-	(*StateExcerpt)(nil),                      // 18: vrooli.research_desk.v1.launch.StateExcerpt
-	(*BuildRequest)(nil),                      // 19: vrooli.research_desk.v1.launch.BuildRequest
-	(*BuildResponse)(nil),                     // 20: vrooli.research_desk.v1.launch.BuildResponse
-	(*RegisterManagedComparisonRequest)(nil),  // 21: vrooli.research_desk.v1.launch.RegisterManagedComparisonRequest
-	(*RegisterManagedComparisonResponse)(nil), // 22: vrooli.research_desk.v1.launch.RegisterManagedComparisonResponse
-	(*LaunchRequest)(nil),                     // 23: vrooli.research_desk.v1.launch.LaunchRequest
-	(*LaunchResponse)(nil),                    // 24: vrooli.research_desk.v1.launch.LaunchResponse
-	(*GetLaunchMessagesRequest)(nil),          // 25: vrooli.research_desk.v1.launch.GetLaunchMessagesRequest
-	(*GetLaunchMessagesResponse)(nil),         // 26: vrooli.research_desk.v1.launch.GetLaunchMessagesResponse
-	(*GetLaunchRequest)(nil),                  // 27: vrooli.research_desk.v1.launch.GetLaunchRequest
-	(*GetLaunchResponse)(nil),                 // 28: vrooli.research_desk.v1.launch.GetLaunchResponse
-	(*LaunchRecord)(nil),                      // 29: vrooli.research_desk.v1.launch.LaunchRecord
-	(*NeverStartedAssertion)(nil),             // 30: vrooli.research_desk.v1.launch.NeverStartedAssertion
-	(*LaunchStep)(nil),                        // 31: vrooli.research_desk.v1.launch.LaunchStep
-	(*ControlRecord)(nil),                     // 32: vrooli.research_desk.v1.launch.ControlRecord
-	(*ControlRequest)(nil),                    // 33: vrooli.research_desk.v1.launch.ControlRequest
-	(*ControlResponse)(nil),                   // 34: vrooli.research_desk.v1.launch.ControlResponse
-	(*TestLaunchRequest)(nil),                 // 35: vrooli.research_desk.v1.launch.TestLaunchRequest
-	(*GetLaunchTestRequest)(nil),              // 36: vrooli.research_desk.v1.launch.GetLaunchTestRequest
-	(*LaunchTestReport)(nil),                  // 37: vrooli.research_desk.v1.launch.LaunchTestReport
-	(*shared.Workstream)(nil),                 // 38: vrooli.research_desk.v1.shared.Workstream
-	(*shared.Evidence)(nil),                   // 39: vrooli.research_desk.v1.shared.Evidence
-	(activity.WebConsoleAccess)(0),            // 40: vrooli.research_desk.v1.activity.WebConsoleAccess
-	(*shared.NeverStarted)(nil),               // 41: vrooli.research_desk.v1.shared.NeverStarted
-	(*shared.ReadSet)(nil),                    // 42: vrooli.research_desk.v1.shared.ReadSet
-	(*timestamppb.Timestamp)(nil),             // 43: google.protobuf.Timestamp
+	(ManagerRoute)(0),                         // 0: vrooli.research_desk.v1.launch.ManagerRoute
+	(Resolution)(0),                           // 1: vrooli.research_desk.v1.launch.Resolution
+	(LaunchAuthorityState)(0),                 // 2: vrooli.research_desk.v1.launch.LaunchAuthorityState
+	(ControlAction)(0),                        // 3: vrooli.research_desk.v1.launch.ControlAction
+	(*GetLaunchOptionsRequest)(nil),           // 4: vrooli.research_desk.v1.launch.GetLaunchOptionsRequest
+	(*SuggestedQuote)(nil),                    // 5: vrooli.research_desk.v1.launch.SuggestedQuote
+	(*TopicWorkstreams)(nil),                  // 6: vrooli.research_desk.v1.launch.TopicWorkstreams
+	(*GetLaunchOptionsResponse)(nil),          // 7: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse
+	(*PacketLimits)(nil),                      // 8: vrooli.research_desk.v1.launch.PacketLimits
+	(*PacketResult)(nil),                      // 9: vrooli.research_desk.v1.launch.PacketResult
+	(*Gate)(nil),                              // 10: vrooli.research_desk.v1.launch.Gate
+	(*Card)(nil),                              // 11: vrooli.research_desk.v1.launch.Card
+	(*Texts)(nil),                             // 12: vrooli.research_desk.v1.launch.Texts
+	(*PacketError)(nil),                       // 13: vrooli.research_desk.v1.launch.PacketError
+	(*TopicVerdict)(nil),                      // 14: vrooli.research_desk.v1.launch.TopicVerdict
+	(*PreflightRequest)(nil),                  // 15: vrooli.research_desk.v1.launch.PreflightRequest
+	(*PreflightResponse)(nil),                 // 16: vrooli.research_desk.v1.launch.PreflightResponse
+	(*LaunchAuthority)(nil),                   // 17: vrooli.research_desk.v1.launch.LaunchAuthority
+	(*EffectAuthority)(nil),                   // 18: vrooli.research_desk.v1.launch.EffectAuthority
+	(*StateExcerpt)(nil),                      // 19: vrooli.research_desk.v1.launch.StateExcerpt
+	(*BuildRequest)(nil),                      // 20: vrooli.research_desk.v1.launch.BuildRequest
+	(*BuildResponse)(nil),                     // 21: vrooli.research_desk.v1.launch.BuildResponse
+	(*RegisterManagedComparisonRequest)(nil),  // 22: vrooli.research_desk.v1.launch.RegisterManagedComparisonRequest
+	(*RegisterManagedComparisonResponse)(nil), // 23: vrooli.research_desk.v1.launch.RegisterManagedComparisonResponse
+	(*LaunchRequest)(nil),                     // 24: vrooli.research_desk.v1.launch.LaunchRequest
+	(*LaunchResponse)(nil),                    // 25: vrooli.research_desk.v1.launch.LaunchResponse
+	(*GetLaunchMessagesRequest)(nil),          // 26: vrooli.research_desk.v1.launch.GetLaunchMessagesRequest
+	(*GetLaunchMessagesResponse)(nil),         // 27: vrooli.research_desk.v1.launch.GetLaunchMessagesResponse
+	(*GetLaunchRequest)(nil),                  // 28: vrooli.research_desk.v1.launch.GetLaunchRequest
+	(*GetLaunchResponse)(nil),                 // 29: vrooli.research_desk.v1.launch.GetLaunchResponse
+	(*LaunchRecord)(nil),                      // 30: vrooli.research_desk.v1.launch.LaunchRecord
+	(*NeverStartedAssertion)(nil),             // 31: vrooli.research_desk.v1.launch.NeverStartedAssertion
+	(*LaunchStep)(nil),                        // 32: vrooli.research_desk.v1.launch.LaunchStep
+	(*ControlRecord)(nil),                     // 33: vrooli.research_desk.v1.launch.ControlRecord
+	(*ControlRequest)(nil),                    // 34: vrooli.research_desk.v1.launch.ControlRequest
+	(*ControlResponse)(nil),                   // 35: vrooli.research_desk.v1.launch.ControlResponse
+	(*TestLaunchRequest)(nil),                 // 36: vrooli.research_desk.v1.launch.TestLaunchRequest
+	(*GetLaunchTestRequest)(nil),              // 37: vrooli.research_desk.v1.launch.GetLaunchTestRequest
+	(*LaunchTestReport)(nil),                  // 38: vrooli.research_desk.v1.launch.LaunchTestReport
+	(*shared.Workstream)(nil),                 // 39: vrooli.research_desk.v1.shared.Workstream
+	(*shared.Evidence)(nil),                   // 40: vrooli.research_desk.v1.shared.Evidence
+	(activity.WebConsoleAccess)(0),            // 41: vrooli.research_desk.v1.activity.WebConsoleAccess
+	(*shared.NeverStarted)(nil),               // 42: vrooli.research_desk.v1.shared.NeverStarted
+	(*shared.ReadSet)(nil),                    // 43: vrooli.research_desk.v1.shared.ReadSet
+	(*timestamppb.Timestamp)(nil),             // 44: google.protobuf.Timestamp
 }
 var file_research_desk_v1_launch_launch_proto_depIdxs = []int32{
-	38, // 0: vrooli.research_desk.v1.launch.TopicWorkstreams.workstreams:type_name -> vrooli.research_desk.v1.shared.Workstream
-	39, // 1: vrooli.research_desk.v1.launch.TopicWorkstreams.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	4,  // 2: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.stance_quotes:type_name -> vrooli.research_desk.v1.launch.SuggestedQuote
-	5,  // 3: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.topic_workstreams:type_name -> vrooli.research_desk.v1.launch.TopicWorkstreams
-	40, // 4: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.web_console_access_kind:type_name -> vrooli.research_desk.v1.activity.WebConsoleAccess
-	7,  // 5: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.packet_limits:type_name -> vrooli.research_desk.v1.launch.PacketLimits
-	9,  // 6: vrooli.research_desk.v1.launch.PacketResult.gates:type_name -> vrooli.research_desk.v1.launch.Gate
-	10, // 7: vrooli.research_desk.v1.launch.PacketResult.cards:type_name -> vrooli.research_desk.v1.launch.Card
-	11, // 8: vrooli.research_desk.v1.launch.PacketResult.texts:type_name -> vrooli.research_desk.v1.launch.Texts
-	12, // 9: vrooli.research_desk.v1.launch.PacketResult.errors:type_name -> vrooli.research_desk.v1.launch.PacketError
-	0,  // 10: vrooli.research_desk.v1.launch.TopicVerdict.choices:type_name -> vrooli.research_desk.v1.launch.Resolution
-	0,  // 11: vrooli.research_desk.v1.launch.TopicVerdict.recommended:type_name -> vrooli.research_desk.v1.launch.Resolution
-	0,  // 12: vrooli.research_desk.v1.launch.TopicVerdict.chosen:type_name -> vrooli.research_desk.v1.launch.Resolution
-	8,  // 13: vrooli.research_desk.v1.launch.PreflightResponse.packet:type_name -> vrooli.research_desk.v1.launch.PacketResult
-	13, // 14: vrooli.research_desk.v1.launch.PreflightResponse.topics:type_name -> vrooli.research_desk.v1.launch.TopicVerdict
-	41, // 15: vrooli.research_desk.v1.launch.PreflightResponse.never_started:type_name -> vrooli.research_desk.v1.shared.NeverStarted
-	18, // 16: vrooli.research_desk.v1.launch.PreflightResponse.packet_state:type_name -> vrooli.research_desk.v1.launch.StateExcerpt
-	42, // 17: vrooli.research_desk.v1.launch.PreflightResponse.owner_reading:type_name -> vrooli.research_desk.v1.shared.ReadSet
-	16, // 18: vrooli.research_desk.v1.launch.PreflightResponse.launch_authority:type_name -> vrooli.research_desk.v1.launch.LaunchAuthority
-	1,  // 19: vrooli.research_desk.v1.launch.LaunchAuthority.state:type_name -> vrooli.research_desk.v1.launch.LaunchAuthorityState
-	43, // 20: vrooli.research_desk.v1.launch.LaunchAuthority.checked_at:type_name -> google.protobuf.Timestamp
-	43, // 21: vrooli.research_desk.v1.launch.EffectAuthority.checked_at:type_name -> google.protobuf.Timestamp
-	8,  // 22: vrooli.research_desk.v1.launch.BuildResponse.packet:type_name -> vrooli.research_desk.v1.launch.PacketResult
-	13, // 23: vrooli.research_desk.v1.launch.BuildResponse.topics:type_name -> vrooli.research_desk.v1.launch.TopicVerdict
-	17, // 24: vrooli.research_desk.v1.launch.RegisterManagedComparisonResponse.authority:type_name -> vrooli.research_desk.v1.launch.EffectAuthority
-	29, // 25: vrooli.research_desk.v1.launch.LaunchResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
-	29, // 26: vrooli.research_desk.v1.launch.GetLaunchResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
-	31, // 27: vrooli.research_desk.v1.launch.LaunchRecord.steps:type_name -> vrooli.research_desk.v1.launch.LaunchStep
-	43, // 28: vrooli.research_desk.v1.launch.LaunchRecord.discarded_at:type_name -> google.protobuf.Timestamp
-	32, // 29: vrooli.research_desk.v1.launch.LaunchRecord.controls:type_name -> vrooli.research_desk.v1.launch.ControlRecord
-	30, // 30: vrooli.research_desk.v1.launch.LaunchRecord.never_started:type_name -> vrooli.research_desk.v1.launch.NeverStartedAssertion
-	17, // 31: vrooli.research_desk.v1.launch.LaunchRecord.authority:type_name -> vrooli.research_desk.v1.launch.EffectAuthority
-	43, // 32: vrooli.research_desk.v1.launch.NeverStartedAssertion.at:type_name -> google.protobuf.Timestamp
-	43, // 33: vrooli.research_desk.v1.launch.LaunchStep.at:type_name -> google.protobuf.Timestamp
-	43, // 34: vrooli.research_desk.v1.launch.ControlRecord.at:type_name -> google.protobuf.Timestamp
-	17, // 35: vrooli.research_desk.v1.launch.ControlRecord.authority:type_name -> vrooli.research_desk.v1.launch.EffectAuthority
-	2,  // 36: vrooli.research_desk.v1.launch.ControlRequest.action:type_name -> vrooli.research_desk.v1.launch.ControlAction
-	29, // 37: vrooli.research_desk.v1.launch.ControlResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
-	31, // 38: vrooli.research_desk.v1.launch.LaunchTestReport.steps:type_name -> vrooli.research_desk.v1.launch.LaunchStep
-	43, // 39: vrooli.research_desk.v1.launch.LaunchTestReport.at:type_name -> google.protobuf.Timestamp
-	3,  // 40: vrooli.research_desk.v1.launch.LaunchService.GetLaunchOptions:input_type -> vrooli.research_desk.v1.launch.GetLaunchOptionsRequest
-	14, // 41: vrooli.research_desk.v1.launch.LaunchService.Preflight:input_type -> vrooli.research_desk.v1.launch.PreflightRequest
-	19, // 42: vrooli.research_desk.v1.launch.LaunchService.Build:input_type -> vrooli.research_desk.v1.launch.BuildRequest
-	21, // 43: vrooli.research_desk.v1.launch.LaunchService.RegisterManagedComparison:input_type -> vrooli.research_desk.v1.launch.RegisterManagedComparisonRequest
-	23, // 44: vrooli.research_desk.v1.launch.LaunchService.Launch:input_type -> vrooli.research_desk.v1.launch.LaunchRequest
-	25, // 45: vrooli.research_desk.v1.launch.LaunchService.GetLaunchMessages:input_type -> vrooli.research_desk.v1.launch.GetLaunchMessagesRequest
-	27, // 46: vrooli.research_desk.v1.launch.LaunchService.GetLaunch:input_type -> vrooli.research_desk.v1.launch.GetLaunchRequest
-	33, // 47: vrooli.research_desk.v1.launch.LaunchService.Control:input_type -> vrooli.research_desk.v1.launch.ControlRequest
-	35, // 48: vrooli.research_desk.v1.launch.LaunchService.TestLaunch:input_type -> vrooli.research_desk.v1.launch.TestLaunchRequest
-	36, // 49: vrooli.research_desk.v1.launch.LaunchService.GetLaunchTest:input_type -> vrooli.research_desk.v1.launch.GetLaunchTestRequest
-	6,  // 50: vrooli.research_desk.v1.launch.LaunchService.GetLaunchOptions:output_type -> vrooli.research_desk.v1.launch.GetLaunchOptionsResponse
-	15, // 51: vrooli.research_desk.v1.launch.LaunchService.Preflight:output_type -> vrooli.research_desk.v1.launch.PreflightResponse
-	20, // 52: vrooli.research_desk.v1.launch.LaunchService.Build:output_type -> vrooli.research_desk.v1.launch.BuildResponse
-	22, // 53: vrooli.research_desk.v1.launch.LaunchService.RegisterManagedComparison:output_type -> vrooli.research_desk.v1.launch.RegisterManagedComparisonResponse
-	24, // 54: vrooli.research_desk.v1.launch.LaunchService.Launch:output_type -> vrooli.research_desk.v1.launch.LaunchResponse
-	26, // 55: vrooli.research_desk.v1.launch.LaunchService.GetLaunchMessages:output_type -> vrooli.research_desk.v1.launch.GetLaunchMessagesResponse
-	28, // 56: vrooli.research_desk.v1.launch.LaunchService.GetLaunch:output_type -> vrooli.research_desk.v1.launch.GetLaunchResponse
-	34, // 57: vrooli.research_desk.v1.launch.LaunchService.Control:output_type -> vrooli.research_desk.v1.launch.ControlResponse
-	37, // 58: vrooli.research_desk.v1.launch.LaunchService.TestLaunch:output_type -> vrooli.research_desk.v1.launch.LaunchTestReport
-	37, // 59: vrooli.research_desk.v1.launch.LaunchService.GetLaunchTest:output_type -> vrooli.research_desk.v1.launch.LaunchTestReport
-	50, // [50:60] is the sub-list for method output_type
-	40, // [40:50] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	39, // 0: vrooli.research_desk.v1.launch.TopicWorkstreams.workstreams:type_name -> vrooli.research_desk.v1.shared.Workstream
+	40, // 1: vrooli.research_desk.v1.launch.TopicWorkstreams.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	5,  // 2: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.stance_quotes:type_name -> vrooli.research_desk.v1.launch.SuggestedQuote
+	6,  // 3: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.topic_workstreams:type_name -> vrooli.research_desk.v1.launch.TopicWorkstreams
+	41, // 4: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.web_console_access_kind:type_name -> vrooli.research_desk.v1.activity.WebConsoleAccess
+	8,  // 5: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.packet_limits:type_name -> vrooli.research_desk.v1.launch.PacketLimits
+	10, // 6: vrooli.research_desk.v1.launch.PacketResult.gates:type_name -> vrooli.research_desk.v1.launch.Gate
+	11, // 7: vrooli.research_desk.v1.launch.PacketResult.cards:type_name -> vrooli.research_desk.v1.launch.Card
+	12, // 8: vrooli.research_desk.v1.launch.PacketResult.texts:type_name -> vrooli.research_desk.v1.launch.Texts
+	13, // 9: vrooli.research_desk.v1.launch.PacketResult.errors:type_name -> vrooli.research_desk.v1.launch.PacketError
+	13, // 10: vrooli.research_desk.v1.launch.PacketResult.warnings:type_name -> vrooli.research_desk.v1.launch.PacketError
+	0,  // 11: vrooli.research_desk.v1.launch.PacketResult.manager_route:type_name -> vrooli.research_desk.v1.launch.ManagerRoute
+	1,  // 12: vrooli.research_desk.v1.launch.TopicVerdict.choices:type_name -> vrooli.research_desk.v1.launch.Resolution
+	1,  // 13: vrooli.research_desk.v1.launch.TopicVerdict.recommended:type_name -> vrooli.research_desk.v1.launch.Resolution
+	1,  // 14: vrooli.research_desk.v1.launch.TopicVerdict.chosen:type_name -> vrooli.research_desk.v1.launch.Resolution
+	9,  // 15: vrooli.research_desk.v1.launch.PreflightResponse.packet:type_name -> vrooli.research_desk.v1.launch.PacketResult
+	14, // 16: vrooli.research_desk.v1.launch.PreflightResponse.topics:type_name -> vrooli.research_desk.v1.launch.TopicVerdict
+	42, // 17: vrooli.research_desk.v1.launch.PreflightResponse.never_started:type_name -> vrooli.research_desk.v1.shared.NeverStarted
+	19, // 18: vrooli.research_desk.v1.launch.PreflightResponse.packet_state:type_name -> vrooli.research_desk.v1.launch.StateExcerpt
+	43, // 19: vrooli.research_desk.v1.launch.PreflightResponse.owner_reading:type_name -> vrooli.research_desk.v1.shared.ReadSet
+	17, // 20: vrooli.research_desk.v1.launch.PreflightResponse.launch_authority:type_name -> vrooli.research_desk.v1.launch.LaunchAuthority
+	2,  // 21: vrooli.research_desk.v1.launch.LaunchAuthority.state:type_name -> vrooli.research_desk.v1.launch.LaunchAuthorityState
+	44, // 22: vrooli.research_desk.v1.launch.LaunchAuthority.checked_at:type_name -> google.protobuf.Timestamp
+	44, // 23: vrooli.research_desk.v1.launch.EffectAuthority.checked_at:type_name -> google.protobuf.Timestamp
+	9,  // 24: vrooli.research_desk.v1.launch.BuildResponse.packet:type_name -> vrooli.research_desk.v1.launch.PacketResult
+	14, // 25: vrooli.research_desk.v1.launch.BuildResponse.topics:type_name -> vrooli.research_desk.v1.launch.TopicVerdict
+	18, // 26: vrooli.research_desk.v1.launch.RegisterManagedComparisonResponse.authority:type_name -> vrooli.research_desk.v1.launch.EffectAuthority
+	30, // 27: vrooli.research_desk.v1.launch.LaunchResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
+	0,  // 28: vrooli.research_desk.v1.launch.GetLaunchMessagesResponse.manager_route:type_name -> vrooli.research_desk.v1.launch.ManagerRoute
+	30, // 29: vrooli.research_desk.v1.launch.GetLaunchResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
+	32, // 30: vrooli.research_desk.v1.launch.LaunchRecord.steps:type_name -> vrooli.research_desk.v1.launch.LaunchStep
+	44, // 31: vrooli.research_desk.v1.launch.LaunchRecord.discarded_at:type_name -> google.protobuf.Timestamp
+	33, // 32: vrooli.research_desk.v1.launch.LaunchRecord.controls:type_name -> vrooli.research_desk.v1.launch.ControlRecord
+	31, // 33: vrooli.research_desk.v1.launch.LaunchRecord.never_started:type_name -> vrooli.research_desk.v1.launch.NeverStartedAssertion
+	18, // 34: vrooli.research_desk.v1.launch.LaunchRecord.authority:type_name -> vrooli.research_desk.v1.launch.EffectAuthority
+	0,  // 35: vrooli.research_desk.v1.launch.LaunchRecord.manager_route:type_name -> vrooli.research_desk.v1.launch.ManagerRoute
+	44, // 36: vrooli.research_desk.v1.launch.NeverStartedAssertion.at:type_name -> google.protobuf.Timestamp
+	44, // 37: vrooli.research_desk.v1.launch.LaunchStep.at:type_name -> google.protobuf.Timestamp
+	44, // 38: vrooli.research_desk.v1.launch.ControlRecord.at:type_name -> google.protobuf.Timestamp
+	18, // 39: vrooli.research_desk.v1.launch.ControlRecord.authority:type_name -> vrooli.research_desk.v1.launch.EffectAuthority
+	3,  // 40: vrooli.research_desk.v1.launch.ControlRequest.action:type_name -> vrooli.research_desk.v1.launch.ControlAction
+	30, // 41: vrooli.research_desk.v1.launch.ControlResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
+	32, // 42: vrooli.research_desk.v1.launch.LaunchTestReport.steps:type_name -> vrooli.research_desk.v1.launch.LaunchStep
+	44, // 43: vrooli.research_desk.v1.launch.LaunchTestReport.at:type_name -> google.protobuf.Timestamp
+	4,  // 44: vrooli.research_desk.v1.launch.LaunchService.GetLaunchOptions:input_type -> vrooli.research_desk.v1.launch.GetLaunchOptionsRequest
+	15, // 45: vrooli.research_desk.v1.launch.LaunchService.Preflight:input_type -> vrooli.research_desk.v1.launch.PreflightRequest
+	20, // 46: vrooli.research_desk.v1.launch.LaunchService.Build:input_type -> vrooli.research_desk.v1.launch.BuildRequest
+	22, // 47: vrooli.research_desk.v1.launch.LaunchService.RegisterManagedComparison:input_type -> vrooli.research_desk.v1.launch.RegisterManagedComparisonRequest
+	24, // 48: vrooli.research_desk.v1.launch.LaunchService.Launch:input_type -> vrooli.research_desk.v1.launch.LaunchRequest
+	26, // 49: vrooli.research_desk.v1.launch.LaunchService.GetLaunchMessages:input_type -> vrooli.research_desk.v1.launch.GetLaunchMessagesRequest
+	28, // 50: vrooli.research_desk.v1.launch.LaunchService.GetLaunch:input_type -> vrooli.research_desk.v1.launch.GetLaunchRequest
+	34, // 51: vrooli.research_desk.v1.launch.LaunchService.Control:input_type -> vrooli.research_desk.v1.launch.ControlRequest
+	36, // 52: vrooli.research_desk.v1.launch.LaunchService.TestLaunch:input_type -> vrooli.research_desk.v1.launch.TestLaunchRequest
+	37, // 53: vrooli.research_desk.v1.launch.LaunchService.GetLaunchTest:input_type -> vrooli.research_desk.v1.launch.GetLaunchTestRequest
+	7,  // 54: vrooli.research_desk.v1.launch.LaunchService.GetLaunchOptions:output_type -> vrooli.research_desk.v1.launch.GetLaunchOptionsResponse
+	16, // 55: vrooli.research_desk.v1.launch.LaunchService.Preflight:output_type -> vrooli.research_desk.v1.launch.PreflightResponse
+	21, // 56: vrooli.research_desk.v1.launch.LaunchService.Build:output_type -> vrooli.research_desk.v1.launch.BuildResponse
+	23, // 57: vrooli.research_desk.v1.launch.LaunchService.RegisterManagedComparison:output_type -> vrooli.research_desk.v1.launch.RegisterManagedComparisonResponse
+	25, // 58: vrooli.research_desk.v1.launch.LaunchService.Launch:output_type -> vrooli.research_desk.v1.launch.LaunchResponse
+	27, // 59: vrooli.research_desk.v1.launch.LaunchService.GetLaunchMessages:output_type -> vrooli.research_desk.v1.launch.GetLaunchMessagesResponse
+	29, // 60: vrooli.research_desk.v1.launch.LaunchService.GetLaunch:output_type -> vrooli.research_desk.v1.launch.GetLaunchResponse
+	35, // 61: vrooli.research_desk.v1.launch.LaunchService.Control:output_type -> vrooli.research_desk.v1.launch.ControlResponse
+	38, // 62: vrooli.research_desk.v1.launch.LaunchService.TestLaunch:output_type -> vrooli.research_desk.v1.launch.LaunchTestReport
+	38, // 63: vrooli.research_desk.v1.launch.LaunchService.GetLaunchTest:output_type -> vrooli.research_desk.v1.launch.LaunchTestReport
+	54, // [54:64] is the sub-list for method output_type
+	44, // [44:54] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_research_desk_v1_launch_launch_proto_init() }
@@ -3332,7 +3459,7 @@ func file_research_desk_v1_launch_launch_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_research_desk_v1_launch_launch_proto_rawDesc), len(file_research_desk_v1_launch_launch_proto_rawDesc)),
-			NumEnums:      3,
+			NumEnums:      4,
 			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,

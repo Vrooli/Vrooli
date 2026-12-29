@@ -20,6 +20,10 @@
     "rationale": "Linux-only system configuration is verified by the safeguard file check."
   },
   "description": "Allow workspace-sandbox to enter the AppArmor profile needed for unprivileged user and mount namespace startup",
+  "plain": {
+    "name": "Safe workspaces can start",
+    "line": "Lets closed-off workspaces open under the computer's security rules."
+  },
   "platforms": ["linux"],
   "handler": "workspace_sandbox_userns",
   "risk": "medium",

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-bridge/v1/pairing/pairing.proto.
  */
 export const file_vrooli_bridge_v1_pairing_pairing: GenFile = /*@__PURE__*/
-  fileDesc("CiZ2cm9vbGktYnJpZGdlL3YxL3BhaXJpbmcvcGFpcmluZy5wcm90bxIfdnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZyJOChxSZWdpc3RlckVuY3J5cHRpb25LZXlSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSHQoVZW5jcnlwdGlvbl9wdWJsaWNfa2V5GAIgASgJIlcKHVJlZ2lzdGVyRW5jcnlwdGlvbktleVJlc3BvbnNlEg8KB25vZGVfaWQYASABKAkSEQoJYWxnb3JpdGhtGAIgASgJEhIKCnJlZ2lzdGVyZWQYAyABKAgiTAoXSXNzdWVQYWlyaW5nQ29kZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIOCgZzY29wZXMYAiADKAkSEwoLdHRsX3NlY29uZHMYAyABKAMiegoYSXNzdWVQYWlyaW5nQ29kZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSIAoYY29udHJvbF9wbGFuZV9wdWJsaWNfa2V5GAIgASgJEi4KCmV4cGlyZXNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIrwBChhSZWRlZW1QYWlyaW5nQ29kZVJlcXVlc3QSDAoEY29kZRgBIAEoCRIXCg9ub2RlX3B1YmxpY19rZXkYAiABKAkSDAoEbmFtZRgDIAEoCRIKCgJvcxgEIAEoCRIMCgRhcmNoGAUgASgJEhAKCGVuZHBvaW50GAYgASgJEhQKDGNhcGFiaWxpdGllcxgHIAMoCRIUCgxtYWNoaW5lX2FyY2gYCCABKAkSEwoLYmluYXJ5X2FyY2gYCSABKAkiTgoZUmVkZWVtUGFpcmluZ0NvZGVSZXNwb25zZRIPCgdub2RlX2lkGAEgASgJEiAKGGNvbnRyb2xfcGxhbmVfcHVibGljX2tleRgCIAEoCSKrAQoVUmVxdWVzdFBhaXJpbmdSZXF1ZXN0EhcKD25vZGVfcHVibGljX2tleRgBIAEoCRIMCgRuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSEAoIZW5kcG9pbnQYBSABKAkSFAoMY2FwYWJpbGl0aWVzGAYgAygJEhQKDG1hY2hpbmVfYXJjaBgHIAEoCRITCgtiaW5hcnlfYXJjaBgIIAEoCSKoAQoWUmVxdWVzdFBhaXJpbmdSZXNwb25zZRISCgpyZXF1ZXN0X2lkGAEgASgJEkUKBnN0YXR1cxgCIAEoDjI1LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuUGFpcmluZ1JlcXVlc3RTdGF0dXMSGgoSY29uZmlybWF0aW9uX3dvcmRzGAMgAygJEhcKD2tleV9maW5nZXJwcmludBgEIAEoCSIuChhHZXRQYWlyaW5nUmVxdWVzdFJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCSJ/ChlHZXRQYWlyaW5nUmVxdWVzdFJlc3BvbnNlEkAKB3JlcXVlc3QYASABKAsyLy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLlBhaXJpbmdSZXF1ZXN0EiAKGGNvbnRyb2xfcGxhbmVfcHVibGljX2tleRgCIAEoCSJoChVBcHByb3ZlUGFpcmluZ1JlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCRIPCgdhcHByb3ZlGAIgASgIEg4KBnNjb3BlcxgDIAMoCRIaChJjb25maXJtYXRpb25fd29yZHMYBCADKAkicAoWQXBwcm92ZVBhaXJpbmdSZXNwb25zZRIPCgdub2RlX2lkGAEgASgJEkUKBnN0YXR1cxgCIAEoDjI1LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuUGFpcmluZ1JlcXVlc3RTdGF0dXMihAMKDlBhaXJpbmdSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSCgoCb3MYAyABKAkSDAoEYXJjaBgEIAEoCRIQCghlbmRwb2ludBgFIAEoCRIUCgxjYXBhYmlsaXRpZXMYBiADKAkSRQoGc3RhdHVzGAcgASgOMjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5QYWlyaW5nUmVxdWVzdFN0YXR1cxIuCgpjcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpkZWNpZGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdub2RlX2lkGAogASgJEhoKEmNvbmZpcm1hdGlvbl93b3JkcxgLIAMoCRIXCg9rZXlfZmluZ2VycHJpbnQYDCABKAkSFAoMbWFjaGluZV9hcmNoGA0gASgJEhMKC2JpbmFyeV9hcmNoGA4gASgJIjUKGkxpc3RQYWlyaW5nUmVxdWVzdHNSZXF1ZXN0EhcKD2luY2x1ZGVfZGVjaWRlZBgBIAEoCCKkAQobTGlzdFBhaXJpbmdSZXF1ZXN0c1Jlc3BvbnNlEkEKCHJlcXVlc3RzGAEgAygLMi8udnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5QYWlyaW5nUmVxdWVzdBJCCgdwcmVzZXRzGAIgAygLMjEudnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5QZXJtaXNzaW9uUHJlc2V0IlgKEFBlcm1pc3Npb25QcmVzZXQSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIOCgZzY29wZXMYAyADKAkSEQoJd2l0aGhvbGRzGAQgAygJKqwBChRQYWlyaW5nUmVxdWVzdFN0YXR1cxImCiJQQUlSSU5HX1JFUVVFU1RfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIgoeUEFJUklOR19SRVFVRVNUX1NUQVRVU19QRU5ESU5HEAESIwofUEFJUklOR19SRVFVRVNUX1NUQVRVU19BUFBST1ZFRBACEiMKH1BBSVJJTkdfUkVRVUVTVF9TVEFUVVNfUkVKRUNURUQQAzLoBwoOUGFpcmluZ1NlcnZpY2UShwEKEElzc3VlUGFpcmluZ0NvZGUSOC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLklzc3VlUGFpcmluZ0NvZGVSZXF1ZXN0GjkudnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5Jc3N1ZVBhaXJpbmdDb2RlUmVzcG9uc2USigEKEVJlZGVlbVBhaXJpbmdDb2RlEjkudnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5SZWRlZW1QYWlyaW5nQ29kZVJlcXVlc3QaOi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLlJlZGVlbVBhaXJpbmdDb2RlUmVzcG9uc2USgQEKDlJlcXVlc3RQYWlyaW5nEjYudnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5SZXF1ZXN0UGFpcmluZ1JlcXVlc3QaNy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLlJlcXVlc3RQYWlyaW5nUmVzcG9uc2USigEKEUdldFBhaXJpbmdSZXF1ZXN0EjkudnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5HZXRQYWlyaW5nUmVxdWVzdFJlcXVlc3QaOi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLkdldFBhaXJpbmdSZXF1ZXN0UmVzcG9uc2USgQEKDkFwcHJvdmVQYWlyaW5nEjYudnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5BcHByb3ZlUGFpcmluZ1JlcXVlc3QaNy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLkFwcHJvdmVQYWlyaW5nUmVzcG9uc2USkAEKE0xpc3RQYWlyaW5nUmVxdWVzdHMSOy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLkxpc3RQYWlyaW5nUmVxdWVzdHNSZXF1ZXN0GjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5MaXN0UGFpcmluZ1JlcXVlc3RzUmVzcG9uc2USlgEKFVJlZ2lzdGVyRW5jcnlwdGlvbktleRI9LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuUmVnaXN0ZXJFbmNyeXB0aW9uS2V5UmVxdWVzdBo+LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuUmVnaXN0ZXJFbmNyeXB0aW9uS2V5UmVzcG9uc2VCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktYnJpZGdlL3YxL3BhaXJpbmc7cGFpcmluZ192MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("CiZ2cm9vbGktYnJpZGdlL3YxL3BhaXJpbmcvcGFpcmluZy5wcm90bxIfdnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZyJiChxSZWdpc3RlckVuY3J5cHRpb25LZXlSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSHQoVZW5jcnlwdGlvbl9wdWJsaWNfa2V5GAIgASgJEhIKCm1hY2hpbmVfaWQYAyABKAkiVwodUmVnaXN0ZXJFbmNyeXB0aW9uS2V5UmVzcG9uc2USDwoHbm9kZV9pZBgBIAEoCRIRCglhbGdvcml0aG0YAiABKAkSEgoKcmVnaXN0ZXJlZBgDIAEoCCJbChdJc3N1ZVBhaXJpbmdDb2RlUmVxdWVzdBIMCgRuYW1lGAEgASgJEg4KBnNjb3BlcxgCIAMoCRITCgt0dGxfc2Vjb25kcxgDIAEoAxINCgVzaG9ydBgEIAEoCCKVAQoYSXNzdWVQYWlyaW5nQ29kZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSIAoYY29udHJvbF9wbGFuZV9wdWJsaWNfa2V5GAIgASgJEi4KCmV4cGlyZXNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKEWNvbnRyb2xfcGxhbmVfdXJsGAQgASgJItABChhSZWRlZW1QYWlyaW5nQ29kZVJlcXVlc3QSDAoEY29kZRgBIAEoCRIXCg9ub2RlX3B1YmxpY19rZXkYAiABKAkSDAoEbmFtZRgDIAEoCRIKCgJvcxgEIAEoCRIMCgRhcmNoGAUgASgJEhAKCGVuZHBvaW50GAYgASgJEhQKDGNhcGFiaWxpdGllcxgHIAMoCRIUCgxtYWNoaW5lX2FyY2gYCCABKAkSEwoLYmluYXJ5X2FyY2gYCSABKAkSEgoKbWFjaGluZV9pZBgKIAEoCSJOChlSZWRlZW1QYWlyaW5nQ29kZVJlc3BvbnNlEg8KB25vZGVfaWQYASABKAkSIAoYY29udHJvbF9wbGFuZV9wdWJsaWNfa2V5GAIgASgJIr8BChVSZXF1ZXN0UGFpcmluZ1JlcXVlc3QSFwoPbm9kZV9wdWJsaWNfa2V5GAEgASgJEgwKBG5hbWUYAiABKAkSCgoCb3MYAyABKAkSDAoEYXJjaBgEIAEoCRIQCghlbmRwb2ludBgFIAEoCRIUCgxjYXBhYmlsaXRpZXMYBiADKAkSFAoMbWFjaGluZV9hcmNoGAcgASgJEhMKC2JpbmFyeV9hcmNoGAggASgJEhIKCm1hY2hpbmVfaWQYCSABKAki+gEKFlJlcXVlc3RQYWlyaW5nUmVzcG9uc2USEgoKcmVxdWVzdF9pZBgBIAEoCRJFCgZzdGF0dXMYAiABKA4yNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLlBhaXJpbmdSZXF1ZXN0U3RhdHVzEhoKEmNvbmZpcm1hdGlvbl93b3JkcxgDIAMoCRIXCg9rZXlfZmluZ2VycHJpbnQYBCABKAkSLgoKZXhwaXJlc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIAoYY29udHJvbF9wbGFuZV9wdWJsaWNfa2V5GAYgASgJIkoKGEdldFBhaXJpbmdSZXF1ZXN0UmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJEhoKEmFwcHJvdmFsX2NoYWxsZW5nZRgCIAEoDCKbAQoZR2V0UGFpcmluZ1JlcXVlc3RSZXNwb25zZRJACgdyZXF1ZXN0GAEgASgLMi8udnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5QYWlyaW5nUmVxdWVzdBIgChhjb250cm9sX3BsYW5lX3B1YmxpY19rZXkYAiABKAkSGgoSYXBwcm92YWxfc2lnbmF0dXJlGAMgASgMIooBChVBcHByb3ZlUGFpcmluZ1JlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCRIPCgdhcHByb3ZlGAIgASgIEg4KBnNjb3BlcxgDIAMoCRIaChJjb25maXJtYXRpb25fd29yZHMYBCADKAkSIAoYc2FtZV9jb21wdXRlcl9hc19ub2RlX2lkGAUgASgJInAKFkFwcHJvdmVQYWlyaW5nUmVzcG9uc2USDwoHbm9kZV9pZBgBIAEoCRJFCgZzdGF0dXMYAiABKA4yNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLlBhaXJpbmdSZXF1ZXN0U3RhdHVzIu4DCg5QYWlyaW5nUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSEAoIZW5kcG9pbnQYBSABKAkSFAoMY2FwYWJpbGl0aWVzGAYgAygJEkUKBnN0YXR1cxgHIAEoDjI1LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuUGFpcmluZ1JlcXVlc3RTdGF0dXMSLgoKY3JlYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZGVjaWRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHbm9kZV9pZBgKIAEoCRIaChJjb25maXJtYXRpb25fd29yZHMYCyADKAkSFwoPa2V5X2ZpbmdlcnByaW50GAwgASgJEhQKDG1hY2hpbmVfYXJjaBgNIAEoCRITCgtiaW5hcnlfYXJjaBgOIAEoCRIaChJsb29rc19saWtlX25vZGVfaWQYDyABKAkSHAoUbG9va3NfbGlrZV9ub2RlX25hbWUYECABKAkSLgoKZXhwaXJlc19hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiNQoaTGlzdFBhaXJpbmdSZXF1ZXN0c1JlcXVlc3QSFwoPaW5jbHVkZV9kZWNpZGVkGAEgASgIIqQBChtMaXN0UGFpcmluZ1JlcXVlc3RzUmVzcG9uc2USQQoIcmVxdWVzdHMYASADKAsyLy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLlBhaXJpbmdSZXF1ZXN0EkIKB3ByZXNldHMYAiADKAsyMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLlBlcm1pc3Npb25QcmVzZXQiWAoQUGVybWlzc2lvblByZXNldBIMCgRuYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEg4KBnNjb3BlcxgDIAMoCRIRCgl3aXRoaG9sZHMYBCADKAkq0AEKFFBhaXJpbmdSZXF1ZXN0U3RhdHVzEiYKIlBBSVJJTkdfUkVRVUVTVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIiCh5QQUlSSU5HX1JFUVVFU1RfU1RBVFVTX1BFTkRJTkcQARIjCh9QQUlSSU5HX1JFUVVFU1RfU1RBVFVTX0FQUFJPVkVEEAISIwofUEFJUklOR19SRVFVRVNUX1NUQVRVU19SRUpFQ1RFRBADEiIKHlBBSVJJTkdfUkVRVUVTVF9TVEFUVVNfRVhQSVJFRBAEMugHCg5QYWlyaW5nU2VydmljZRKHAQoQSXNzdWVQYWlyaW5nQ29kZRI4LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuSXNzdWVQYWlyaW5nQ29kZVJlcXVlc3QaOS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLklzc3VlUGFpcmluZ0NvZGVSZXNwb25zZRKKAQoRUmVkZWVtUGFpcmluZ0NvZGUSOS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLlJlZGVlbVBhaXJpbmdDb2RlUmVxdWVzdBo6LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuUmVkZWVtUGFpcmluZ0NvZGVSZXNwb25zZRKBAQoOUmVxdWVzdFBhaXJpbmcSNi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLlJlcXVlc3RQYWlyaW5nUmVxdWVzdBo3LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuUmVxdWVzdFBhaXJpbmdSZXNwb25zZRKKAQoRR2V0UGFpcmluZ1JlcXVlc3QSOS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLkdldFBhaXJpbmdSZXF1ZXN0UmVxdWVzdBo6LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuR2V0UGFpcmluZ1JlcXVlc3RSZXNwb25zZRKBAQoOQXBwcm92ZVBhaXJpbmcSNi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLkFwcHJvdmVQYWlyaW5nUmVxdWVzdBo3LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuQXBwcm92ZVBhaXJpbmdSZXNwb25zZRKQAQoTTGlzdFBhaXJpbmdSZXF1ZXN0cxI7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnBhaXJpbmcuTGlzdFBhaXJpbmdSZXF1ZXN0c1JlcXVlc3QaPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5wYWlyaW5nLkxpc3RQYWlyaW5nUmVxdWVzdHNSZXNwb25zZRKWAQoVUmVnaXN0ZXJFbmNyeXB0aW9uS2V5Ej0udnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5SZWdpc3RlckVuY3J5cHRpb25LZXlSZXF1ZXN0Gj4udnJvb2xpLnZyb29saV9icmlkZ2UudjEucGFpcmluZy5SZWdpc3RlckVuY3J5cHRpb25LZXlSZXNwb25zZUJUWlJnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1icmlkZ2UvdjEvcGFpcmluZztwYWlyaW5nX3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.pairing.RegisterEncryptionKeyRequest
@@ -27,6 +27,13 @@ export type RegisterEncryptionKeyRequest = Message<"vrooli.vrooli_bridge.v1.pair
    * @generated from field: string encryption_public_key = 2;
    */
   encryptionPublicKey: string;
+
+  /**
+   * Recorded for nodes that joined before they sent it.
+   *
+   * @generated from field: string machine_id = 3;
+   */
+  machineId: string;
 };
 
 /**
@@ -94,6 +101,14 @@ export type IssuePairingCodeRequest = Message<"vrooli.vrooli_bridge.v1.pairing.I
    * @generated from field: int64 ttl_seconds = 3;
    */
   ttlSeconds: bigint;
+
+  /**
+   * A six-character code a person can type on a computer that is not on this
+   * network. It burns once, like any code, and guessing it is rate limited.
+   *
+   * @generated from field: bool short = 4;
+   */
+  short: boolean;
 };
 
 /**
@@ -129,6 +144,14 @@ export type IssuePairingCodeResponse = Message<"vrooli.vrooli_bridge.v1.pairing.
    * @generated from field: google.protobuf.Timestamp expires_at = 3;
    */
   expiresAt?: Timestamp | undefined;
+
+  /**
+   * The address the other computer connects to. A code carries no address, so
+   * show it with the code when the computer is not on this network.
+   *
+   * @generated from field: string control_plane_url = 4;
+   */
+  controlPlaneUrl: string;
 };
 
 /**
@@ -196,6 +219,14 @@ export type RedeemPairingCodeRequest = Message<"vrooli.vrooli_bridge.v1.pairing.
    * @generated from field: string binary_arch = 9;
    */
   binaryArch: string;
+
+  /**
+   * A digest of the operating system's own machine id. A computer that lost its
+   * key is matched by it to the node it already is.
+   *
+   * @generated from field: string machine_id = 10;
+   */
+  machineId: string;
 };
 
 /**
@@ -278,6 +309,14 @@ export type RequestPairingRequest = Message<"vrooli.vrooli_bridge.v1.pairing.Req
    * @generated from field: string binary_arch = 8;
    */
   binaryArch: string;
+
+  /**
+   * A digest of the operating system's own machine id. A computer that lost its
+   * key is matched by it to the node it already is.
+   *
+   * @generated from field: string machine_id = 9;
+   */
+  machineId: string;
 };
 
 /**
@@ -317,6 +356,21 @@ export type RequestPairingResponse = Message<"vrooli.vrooli_bridge.v1.pairing.Re
    * @generated from field: string key_fingerprint = 4;
    */
   keyFingerprint: string;
+
+  /**
+   * The controller's deadline for claiming this request.
+   *
+   * @generated from field: google.protobuf.Timestamp expires_at = 5;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * The worker derives the displayed words from this key and its own key,
+   * then checks the same controller identity on every poll.
+   *
+   * @generated from field: string control_plane_public_key = 6;
+   */
+  controlPlanePublicKey: string;
 };
 
 /**
@@ -334,6 +388,14 @@ export type GetPairingRequestRequest = Message<"vrooli.vrooli_bridge.v1.pairing.
    * @generated from field: string request_id = 1;
    */
   requestId: string;
+
+  /**
+   * Fresh 32-byte challenge chosen by the worker for this join. A worker
+   * must verify the signed response before it persists a node identity.
+   *
+   * @generated from field: bytes approval_challenge = 2;
+   */
+  approvalChallenge: Uint8Array;
 };
 
 /**
@@ -356,6 +418,14 @@ export type GetPairingRequestResponse = Message<"vrooli.vrooli_bridge.v1.pairing
    * @generated from field: string control_plane_public_key = 2;
    */
   controlPlanePublicKey: string;
+
+  /**
+   * Ed25519 proof over the request, node, key, deadline and challenge.
+   * Present only after approval and while the enrollment is active.
+   *
+   * @generated from field: bytes approval_signature = 3;
+   */
+  approvalSignature: Uint8Array;
 };
 
 /**
@@ -396,6 +466,15 @@ export type ApprovePairingRequest = Message<"vrooli.vrooli_bridge.v1.pairing.App
    * @generated from field: repeated string confirmation_words = 4;
    */
   confirmationWords: string[];
+
+  /**
+   * The request is this node again, chosen by a person: its new key replaces
+   * the old one there. Only the node the request looks like, and only while it
+   * is off the line. Empty joins as a new node.
+   *
+   * @generated from field: string same_computer_as_node_id = 5;
+   */
+  sameComputerAsNodeId: string;
 };
 
 /**
@@ -509,6 +588,24 @@ export type PairingRequest = Message<"vrooli.vrooli_bridge.v1.pairing.PairingReq
    * @generated from field: string binary_arch = 14;
    */
   binaryArch: string;
+
+  /**
+   * A node this computer may already be, going by the machine id it states.
+   * It is a hint for a person, never proof.
+   *
+   * @generated from field: string looks_like_node_id = 15;
+   */
+  looksLikeNodeId: string;
+
+  /**
+   * @generated from field: string looks_like_node_name = 16;
+   */
+  looksLikeNodeName: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 17;
+   */
+  expiresAt?: Timestamp | undefined;
 };
 
 /**
@@ -626,6 +723,13 @@ export enum PairingRequestStatus {
    * @generated from enum value: PAIRING_REQUEST_STATUS_REJECTED = 3;
    */
   REJECTED = 3,
+
+  /**
+   * deadline passed before approval
+   *
+   * @generated from enum value: PAIRING_REQUEST_STATUS_EXPIRED = 4;
+   */
+  EXPIRED = 4,
 }
 
 /**

@@ -1121,6 +1121,200 @@ func (x *SemanticSearchResponse) GetCaptureCoverage() string {
 	return ""
 }
 
+// A bounded, recent-mail lookup for sign-in or confirmation codes. This is a
+// separate permission surface from message reading and never returns full MIME.
+type WaitForVerificationCodeRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	AccountId      string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	SenderQuery    string                 `protobuf:"bytes,2,opt,name=sender_query,json=senderQuery,proto3" json:"sender_query,omitempty"`
+	Purpose        string                 `protobuf:"bytes,3,opt,name=purpose,proto3" json:"purpose,omitempty"`
+	SinceUnix      int64                  `protobuf:"varint,4,opt,name=since_unix,json=sinceUnix,proto3" json:"since_unix,omitempty"`
+	TimeoutSeconds int32                  `protobuf:"varint,5,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
+	ExcludeCode    string                 `protobuf:"bytes,6,opt,name=exclude_code,json=excludeCode,proto3" json:"exclude_code,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *WaitForVerificationCodeRequest) Reset() {
+	*x = WaitForVerificationCodeRequest{}
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitForVerificationCodeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitForVerificationCodeRequest) ProtoMessage() {}
+
+func (x *WaitForVerificationCodeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitForVerificationCodeRequest.ProtoReflect.Descriptor instead.
+func (*WaitForVerificationCodeRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_messages_messages_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *WaitForVerificationCodeRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *WaitForVerificationCodeRequest) GetSenderQuery() string {
+	if x != nil {
+		return x.SenderQuery
+	}
+	return ""
+}
+
+func (x *WaitForVerificationCodeRequest) GetPurpose() string {
+	if x != nil {
+		return x.Purpose
+	}
+	return ""
+}
+
+func (x *WaitForVerificationCodeRequest) GetSinceUnix() int64 {
+	if x != nil {
+		return x.SinceUnix
+	}
+	return 0
+}
+
+func (x *WaitForVerificationCodeRequest) GetTimeoutSeconds() int32 {
+	if x != nil {
+		return x.TimeoutSeconds
+	}
+	return 0
+}
+
+func (x *WaitForVerificationCodeRequest) GetExcludeCode() string {
+	if x != nil {
+		return x.ExcludeCode
+	}
+	return ""
+}
+
+type WaitForVerificationCodeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Found         bool                   `protobuf:"varint,1,opt,name=found,proto3" json:"found,omitempty"`
+	AccountId     string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	MessageId     string                 `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	ThreadId      string                 `protobuf:"bytes,4,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	Code          string                 `protobuf:"bytes,5,opt,name=code,proto3" json:"code,omitempty"`
+	Sender        string                 `protobuf:"bytes,6,opt,name=sender,proto3" json:"sender,omitempty"`
+	Subject       string                 `protobuf:"bytes,7,opt,name=subject,proto3" json:"subject,omitempty"`
+	ReceivedUnix  int64                  `protobuf:"varint,8,opt,name=received_unix,json=receivedUnix,proto3" json:"received_unix,omitempty"`
+	SearchScope   string                 `protobuf:"bytes,9,opt,name=search_scope,json=searchScope,proto3" json:"search_scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitForVerificationCodeResponse) Reset() {
+	*x = WaitForVerificationCodeResponse{}
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitForVerificationCodeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitForVerificationCodeResponse) ProtoMessage() {}
+
+func (x *WaitForVerificationCodeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitForVerificationCodeResponse.ProtoReflect.Descriptor instead.
+func (*WaitForVerificationCodeResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_messages_messages_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *WaitForVerificationCodeResponse) GetFound() bool {
+	if x != nil {
+		return x.Found
+	}
+	return false
+}
+
+func (x *WaitForVerificationCodeResponse) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *WaitForVerificationCodeResponse) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *WaitForVerificationCodeResponse) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *WaitForVerificationCodeResponse) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *WaitForVerificationCodeResponse) GetSender() string {
+	if x != nil {
+		return x.Sender
+	}
+	return ""
+}
+
+func (x *WaitForVerificationCodeResponse) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *WaitForVerificationCodeResponse) GetReceivedUnix() int64 {
+	if x != nil {
+		return x.ReceivedUnix
+	}
+	return 0
+}
+
+func (x *WaitForVerificationCodeResponse) GetSearchScope() string {
+	if x != nil {
+		return x.SearchScope
+	}
+	return ""
+}
+
 var File_vrooli_mail_v1_messages_messages_proto protoreflect.FileDescriptor
 
 const file_vrooli_mail_v1_messages_messages_proto_rawDesc = "" +
@@ -1221,14 +1415,36 @@ const file_vrooli_mail_v1_messages_messages_proto_rawDesc = "" +
 	"\x04next\x18\x02 \x01(\v2&.vrooli.vrooli_mail.v1.messages.CursorR\x04next\x12\x1d\n" +
 	"\n" +
 	"rank_scope\x18\x03 \x01(\tR\trankScope\x12)\n" +
-	"\x10capture_coverage\x18\x04 \x01(\tR\x0fcaptureCoverage2\x85\x05\n" +
+	"\x10capture_coverage\x18\x04 \x01(\tR\x0fcaptureCoverage\"\xe7\x01\n" +
+	"\x1eWaitForVerificationCodeRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12!\n" +
+	"\fsender_query\x18\x02 \x01(\tR\vsenderQuery\x12\x18\n" +
+	"\apurpose\x18\x03 \x01(\tR\apurpose\x12\x1d\n" +
+	"\n" +
+	"since_unix\x18\x04 \x01(\x03R\tsinceUnix\x12'\n" +
+	"\x0ftimeout_seconds\x18\x05 \x01(\x05R\x0etimeoutSeconds\x12!\n" +
+	"\fexclude_code\x18\x06 \x01(\tR\vexcludeCode\"\xa0\x02\n" +
+	"\x1fWaitForVerificationCodeResponse\x12\x14\n" +
+	"\x05found\x18\x01 \x01(\bR\x05found\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x03 \x01(\tR\tmessageId\x12\x1b\n" +
+	"\tthread_id\x18\x04 \x01(\tR\bthreadId\x12\x12\n" +
+	"\x04code\x18\x05 \x01(\tR\x04code\x12\x16\n" +
+	"\x06sender\x18\x06 \x01(\tR\x06sender\x12\x18\n" +
+	"\asubject\x18\a \x01(\tR\asubject\x12#\n" +
+	"\rreceived_unix\x18\b \x01(\x03R\freceivedUnix\x12!\n" +
+	"\fsearch_scope\x18\t \x01(\tR\vsearchScope2\xa2\x06\n" +
 	"\x0fMessagesService\x12y\n" +
 	"\fListMessages\x123.vrooli.vrooli_mail.v1.messages.ListMessagesRequest\x1a4.vrooli.vrooli_mail.v1.messages.ListMessagesResponse\x12s\n" +
 	"\n" +
 	"GetMessage\x121.vrooli.vrooli_mail.v1.messages.GetMessageRequest\x1a2.vrooli.vrooli_mail.v1.messages.GetMessageResponse\x12|\n" +
 	"\rGetAttachment\x124.vrooli.vrooli_mail.v1.messages.GetAttachmentRequest\x1a5.vrooli.vrooli_mail.v1.messages.GetAttachmentResponse\x12\x82\x01\n" +
 	"\x0fOrganizeMessage\x126.vrooli.vrooli_mail.v1.messages.OrganizeMessageRequest\x1a7.vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse\x12\x7f\n" +
-	"\x0eSemanticSearch\x125.vrooli.vrooli_mail.v1.messages.SemanticSearchRequest\x1a6.vrooli.vrooli_mail.v1.messages.SemanticSearchResponseBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/messages;messages_v1b\x06proto3"
+	"\x0eSemanticSearch\x125.vrooli.vrooli_mail.v1.messages.SemanticSearchRequest\x1a6.vrooli.vrooli_mail.v1.messages.SemanticSearchResponse\x12\x9a\x01\n" +
+	"\x17WaitForVerificationCode\x12>.vrooli.vrooli_mail.v1.messages.WaitForVerificationCodeRequest\x1a?.vrooli.vrooli_mail.v1.messages.WaitForVerificationCodeResponseBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/messages;messages_v1b\x06proto3"
 
 var (
 	file_vrooli_mail_v1_messages_messages_proto_rawDescOnce sync.Once
@@ -1242,24 +1458,26 @@ func file_vrooli_mail_v1_messages_messages_proto_rawDescGZIP() []byte {
 	return file_vrooli_mail_v1_messages_messages_proto_rawDescData
 }
 
-var file_vrooli_mail_v1_messages_messages_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_vrooli_mail_v1_messages_messages_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_vrooli_mail_v1_messages_messages_proto_goTypes = []any{
-	(*Cursor)(nil),                  // 0: vrooli.vrooli_mail.v1.messages.Cursor
-	(*MessageSummary)(nil),          // 1: vrooli.vrooli_mail.v1.messages.MessageSummary
-	(*Header)(nil),                  // 2: vrooli.vrooli_mail.v1.messages.Header
-	(*MimePart)(nil),                // 3: vrooli.vrooli_mail.v1.messages.MimePart
-	(*Message)(nil),                 // 4: vrooli.vrooli_mail.v1.messages.Message
-	(*ListMessagesRequest)(nil),     // 5: vrooli.vrooli_mail.v1.messages.ListMessagesRequest
-	(*ListMessagesResponse)(nil),    // 6: vrooli.vrooli_mail.v1.messages.ListMessagesResponse
-	(*GetMessageRequest)(nil),       // 7: vrooli.vrooli_mail.v1.messages.GetMessageRequest
-	(*GetMessageResponse)(nil),      // 8: vrooli.vrooli_mail.v1.messages.GetMessageResponse
-	(*GetAttachmentRequest)(nil),    // 9: vrooli.vrooli_mail.v1.messages.GetAttachmentRequest
-	(*GetAttachmentResponse)(nil),   // 10: vrooli.vrooli_mail.v1.messages.GetAttachmentResponse
-	(*OrganizeMessageRequest)(nil),  // 11: vrooli.vrooli_mail.v1.messages.OrganizeMessageRequest
-	(*OrganizeMessageResponse)(nil), // 12: vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse
-	(*SemanticSearchRequest)(nil),   // 13: vrooli.vrooli_mail.v1.messages.SemanticSearchRequest
-	(*SemanticHit)(nil),             // 14: vrooli.vrooli_mail.v1.messages.SemanticHit
-	(*SemanticSearchResponse)(nil),  // 15: vrooli.vrooli_mail.v1.messages.SemanticSearchResponse
+	(*Cursor)(nil),                          // 0: vrooli.vrooli_mail.v1.messages.Cursor
+	(*MessageSummary)(nil),                  // 1: vrooli.vrooli_mail.v1.messages.MessageSummary
+	(*Header)(nil),                          // 2: vrooli.vrooli_mail.v1.messages.Header
+	(*MimePart)(nil),                        // 3: vrooli.vrooli_mail.v1.messages.MimePart
+	(*Message)(nil),                         // 4: vrooli.vrooli_mail.v1.messages.Message
+	(*ListMessagesRequest)(nil),             // 5: vrooli.vrooli_mail.v1.messages.ListMessagesRequest
+	(*ListMessagesResponse)(nil),            // 6: vrooli.vrooli_mail.v1.messages.ListMessagesResponse
+	(*GetMessageRequest)(nil),               // 7: vrooli.vrooli_mail.v1.messages.GetMessageRequest
+	(*GetMessageResponse)(nil),              // 8: vrooli.vrooli_mail.v1.messages.GetMessageResponse
+	(*GetAttachmentRequest)(nil),            // 9: vrooli.vrooli_mail.v1.messages.GetAttachmentRequest
+	(*GetAttachmentResponse)(nil),           // 10: vrooli.vrooli_mail.v1.messages.GetAttachmentResponse
+	(*OrganizeMessageRequest)(nil),          // 11: vrooli.vrooli_mail.v1.messages.OrganizeMessageRequest
+	(*OrganizeMessageResponse)(nil),         // 12: vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse
+	(*SemanticSearchRequest)(nil),           // 13: vrooli.vrooli_mail.v1.messages.SemanticSearchRequest
+	(*SemanticHit)(nil),                     // 14: vrooli.vrooli_mail.v1.messages.SemanticHit
+	(*SemanticSearchResponse)(nil),          // 15: vrooli.vrooli_mail.v1.messages.SemanticSearchResponse
+	(*WaitForVerificationCodeRequest)(nil),  // 16: vrooli.vrooli_mail.v1.messages.WaitForVerificationCodeRequest
+	(*WaitForVerificationCodeResponse)(nil), // 17: vrooli.vrooli_mail.v1.messages.WaitForVerificationCodeResponse
 }
 var file_vrooli_mail_v1_messages_messages_proto_depIdxs = []int32{
 	2,  // 0: vrooli.vrooli_mail.v1.messages.MimePart.headers:type_name -> vrooli.vrooli_mail.v1.messages.Header
@@ -1279,13 +1497,15 @@ var file_vrooli_mail_v1_messages_messages_proto_depIdxs = []int32{
 	9,  // 14: vrooli.vrooli_mail.v1.messages.MessagesService.GetAttachment:input_type -> vrooli.vrooli_mail.v1.messages.GetAttachmentRequest
 	11, // 15: vrooli.vrooli_mail.v1.messages.MessagesService.OrganizeMessage:input_type -> vrooli.vrooli_mail.v1.messages.OrganizeMessageRequest
 	13, // 16: vrooli.vrooli_mail.v1.messages.MessagesService.SemanticSearch:input_type -> vrooli.vrooli_mail.v1.messages.SemanticSearchRequest
-	6,  // 17: vrooli.vrooli_mail.v1.messages.MessagesService.ListMessages:output_type -> vrooli.vrooli_mail.v1.messages.ListMessagesResponse
-	8,  // 18: vrooli.vrooli_mail.v1.messages.MessagesService.GetMessage:output_type -> vrooli.vrooli_mail.v1.messages.GetMessageResponse
-	10, // 19: vrooli.vrooli_mail.v1.messages.MessagesService.GetAttachment:output_type -> vrooli.vrooli_mail.v1.messages.GetAttachmentResponse
-	12, // 20: vrooli.vrooli_mail.v1.messages.MessagesService.OrganizeMessage:output_type -> vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse
-	15, // 21: vrooli.vrooli_mail.v1.messages.MessagesService.SemanticSearch:output_type -> vrooli.vrooli_mail.v1.messages.SemanticSearchResponse
-	17, // [17:22] is the sub-list for method output_type
-	12, // [12:17] is the sub-list for method input_type
+	16, // 17: vrooli.vrooli_mail.v1.messages.MessagesService.WaitForVerificationCode:input_type -> vrooli.vrooli_mail.v1.messages.WaitForVerificationCodeRequest
+	6,  // 18: vrooli.vrooli_mail.v1.messages.MessagesService.ListMessages:output_type -> vrooli.vrooli_mail.v1.messages.ListMessagesResponse
+	8,  // 19: vrooli.vrooli_mail.v1.messages.MessagesService.GetMessage:output_type -> vrooli.vrooli_mail.v1.messages.GetMessageResponse
+	10, // 20: vrooli.vrooli_mail.v1.messages.MessagesService.GetAttachment:output_type -> vrooli.vrooli_mail.v1.messages.GetAttachmentResponse
+	12, // 21: vrooli.vrooli_mail.v1.messages.MessagesService.OrganizeMessage:output_type -> vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse
+	15, // 22: vrooli.vrooli_mail.v1.messages.MessagesService.SemanticSearch:output_type -> vrooli.vrooli_mail.v1.messages.SemanticSearchResponse
+	17, // 23: vrooli.vrooli_mail.v1.messages.MessagesService.WaitForVerificationCode:output_type -> vrooli.vrooli_mail.v1.messages.WaitForVerificationCodeResponse
+	18, // [18:24] is the sub-list for method output_type
+	12, // [12:18] is the sub-list for method input_type
 	12, // [12:12] is the sub-list for extension type_name
 	12, // [12:12] is the sub-list for extension extendee
 	0,  // [0:12] is the sub-list for field type_name
@@ -1302,7 +1522,7 @@ func file_vrooli_mail_v1_messages_messages_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_mail_v1_messages_messages_proto_rawDesc), len(file_vrooli_mail_v1_messages_messages_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

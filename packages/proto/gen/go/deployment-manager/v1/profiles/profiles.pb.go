@@ -473,13 +473,16 @@ func (x *GetProfileResponse) GetProfile() *Profile {
 }
 
 type CreateProfileRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Scenario      string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	Tiers         []int32                `protobuf:"varint,3,rep,packed,name=tiers,proto3" json:"tiers,omitempty"`
-	Swaps         *v1.JsonObject         `protobuf:"bytes,4,opt,name=swaps,proto3" json:"swaps,omitempty"`
-	Secrets       *v1.JsonObject         `protobuf:"bytes,5,opt,name=secrets,proto3" json:"secrets,omitempty"`
-	Settings      *v1.JsonObject         `protobuf:"bytes,6,opt,name=settings,proto3" json:"settings,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Scenario string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Tiers    []int32                `protobuf:"varint,3,rep,packed,name=tiers,proto3" json:"tiers,omitempty"`
+	Swaps    *v1.JsonObject         `protobuf:"bytes,4,opt,name=swaps,proto3" json:"swaps,omitempty"`
+	Secrets  *v1.JsonObject         `protobuf:"bytes,5,opt,name=secrets,proto3" json:"secrets,omitempty"`
+	Settings *v1.JsonObject         `protobuf:"bytes,6,opt,name=settings,proto3" json:"settings,omitempty"`
+	// Optional named starting point. The server chooses the stable ID, tiers
+	// and initial settings. Repeating setup reopens the saved profile.
+	Preset        string `protobuf:"bytes,7,opt,name=preset,proto3" json:"preset,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -556,6 +559,13 @@ func (x *CreateProfileRequest) GetSettings() *v1.JsonObject {
 	return nil
 }
 
+func (x *CreateProfileRequest) GetPreset() string {
+	if x != nil {
+		return x.Preset
+	}
+	return ""
+}
+
 type CreateProfileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Profile       *Profile               `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
@@ -600,22 +610,71 @@ func (x *CreateProfileResponse) GetProfile() *Profile {
 	return nil
 }
 
-type UpdateProfileRequest struct {
+// A plan selects shop IDs for preparation. It never authorizes publication.
+type OpeningPlan struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProfileId     string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
-	Name          *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	Scenario      *string                `protobuf:"bytes,3,opt,name=scenario,proto3,oneof" json:"scenario,omitempty"`
-	Tiers         []int32                `protobuf:"varint,4,rep,packed,name=tiers,proto3" json:"tiers,omitempty"`
-	Swaps         *v1.JsonObject         `protobuf:"bytes,5,opt,name=swaps,proto3" json:"swaps,omitempty"`
-	Secrets       *v1.JsonObject         `protobuf:"bytes,6,opt,name=secrets,proto3" json:"secrets,omitempty"`
-	Settings      *v1.JsonObject         `protobuf:"bytes,7,opt,name=settings,proto3" json:"settings,omitempty"`
+	ShopIds       []string               `protobuf:"bytes,1,rep,name=shop_ids,json=shopIds,proto3" json:"shop_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpeningPlan) Reset() {
+	*x = OpeningPlan{}
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpeningPlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpeningPlan) ProtoMessage() {}
+
+func (x *OpeningPlan) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpeningPlan.ProtoReflect.Descriptor instead.
+func (*OpeningPlan) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *OpeningPlan) GetShopIds() []string {
+	if x != nil {
+		return x.ShopIds
+	}
+	return nil
+}
+
+type UpdateProfileRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProfileId string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	Name      *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Scenario  *string                `protobuf:"bytes,3,opt,name=scenario,proto3,oneof" json:"scenario,omitempty"`
+	Tiers     []int32                `protobuf:"varint,4,rep,packed,name=tiers,proto3" json:"tiers,omitempty"`
+	Swaps     *v1.JsonObject         `protobuf:"bytes,5,opt,name=swaps,proto3" json:"swaps,omitempty"`
+	Secrets   *v1.JsonObject         `protobuf:"bytes,6,opt,name=secrets,proto3" json:"secrets,omitempty"`
+	Settings  *v1.JsonObject         `protobuf:"bytes,7,opt,name=settings,proto3" json:"settings,omitempty"`
+	// The version the editor actually read. Required for opening_plan.
+	ExpectedVersion *int32 `protobuf:"varint,8,opt,name=expected_version,json=expectedVersion,proto3,oneof" json:"expected_version,omitempty"`
+	// Changes only settings.opening_shops. Cannot accompany settings.
+	OpeningPlan   *OpeningPlan `protobuf:"bytes,9,opt,name=opening_plan,json=openingPlan,proto3" json:"opening_plan,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateProfileRequest) Reset() {
 	*x = UpdateProfileRequest{}
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[8]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -627,7 +686,7 @@ func (x *UpdateProfileRequest) String() string {
 func (*UpdateProfileRequest) ProtoMessage() {}
 
 func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[8]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -640,7 +699,7 @@ func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProfileRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProfileRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{8}
+	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateProfileRequest) GetProfileId() string {
@@ -692,6 +751,20 @@ func (x *UpdateProfileRequest) GetSettings() *v1.JsonObject {
 	return nil
 }
 
+func (x *UpdateProfileRequest) GetExpectedVersion() int32 {
+	if x != nil && x.ExpectedVersion != nil {
+		return *x.ExpectedVersion
+	}
+	return 0
+}
+
+func (x *UpdateProfileRequest) GetOpeningPlan() *OpeningPlan {
+	if x != nil {
+		return x.OpeningPlan
+	}
+	return nil
+}
+
 type UpdateProfileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Profile       *Profile               `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
@@ -701,7 +774,7 @@ type UpdateProfileResponse struct {
 
 func (x *UpdateProfileResponse) Reset() {
 	*x = UpdateProfileResponse{}
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[9]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -713,7 +786,7 @@ func (x *UpdateProfileResponse) String() string {
 func (*UpdateProfileResponse) ProtoMessage() {}
 
 func (x *UpdateProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[9]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -726,7 +799,7 @@ func (x *UpdateProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProfileResponse.ProtoReflect.Descriptor instead.
 func (*UpdateProfileResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{9}
+	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateProfileResponse) GetProfile() *Profile {
@@ -745,7 +818,7 @@ type DeleteProfileRequest struct {
 
 func (x *DeleteProfileRequest) Reset() {
 	*x = DeleteProfileRequest{}
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[10]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -757,7 +830,7 @@ func (x *DeleteProfileRequest) String() string {
 func (*DeleteProfileRequest) ProtoMessage() {}
 
 func (x *DeleteProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[10]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -770,7 +843,7 @@ func (x *DeleteProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProfileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProfileRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{10}
+	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeleteProfileRequest) GetProfileId() string {
@@ -789,7 +862,7 @@ type DeleteProfileResponse struct {
 
 func (x *DeleteProfileResponse) Reset() {
 	*x = DeleteProfileResponse{}
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[11]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -801,7 +874,7 @@ func (x *DeleteProfileResponse) String() string {
 func (*DeleteProfileResponse) ProtoMessage() {}
 
 func (x *DeleteProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[11]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -814,7 +887,7 @@ func (x *DeleteProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProfileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProfileResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{11}
+	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteProfileResponse) GetProfileId() string {
@@ -835,7 +908,7 @@ type ListProfileVersionsRequest struct {
 
 func (x *ListProfileVersionsRequest) Reset() {
 	*x = ListProfileVersionsRequest{}
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[12]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -847,7 +920,7 @@ func (x *ListProfileVersionsRequest) String() string {
 func (*ListProfileVersionsRequest) ProtoMessage() {}
 
 func (x *ListProfileVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[12]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -860,7 +933,7 @@ func (x *ListProfileVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProfileVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListProfileVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{12}
+	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListProfileVersionsRequest) GetProfileId() string {
@@ -894,7 +967,7 @@ type ListProfileVersionsResponse struct {
 
 func (x *ListProfileVersionsResponse) Reset() {
 	*x = ListProfileVersionsResponse{}
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[13]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -906,7 +979,7 @@ func (x *ListProfileVersionsResponse) String() string {
 func (*ListProfileVersionsResponse) ProtoMessage() {}
 
 func (x *ListProfileVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[13]
+	mi := &file_deployment_manager_v1_profiles_profiles_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -919,7 +992,7 @@ func (x *ListProfileVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProfileVersionsResponse.ProtoReflect.Descriptor instead.
 func (*ListProfileVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{13}
+	return file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListProfileVersionsResponse) GetVersions() []*ProfileVersion {
@@ -986,16 +1059,20 @@ const file_deployment_manager_v1_profiles_profiles_proto_rawDesc = "" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tprofileId\"^\n" +
 	"\x12GetProfileResponse\x12H\n" +
-	"\aprofile\x18\x01 \x01(\v2..vrooli.deployment_manager.v1.profiles.ProfileR\aprofile\"\xff\x01\n" +
+	"\aprofile\x18\x01 \x01(\v2..vrooli.deployment_manager.v1.profiles.ProfileR\aprofile\"\xcd\x02\n" +
 	"\x14CreateProfileRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12#\n" +
 	"\bscenario\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\bscenario\x12\x14\n" +
 	"\x05tiers\x18\x03 \x03(\x05R\x05tiers\x12+\n" +
 	"\x05swaps\x18\x04 \x01(\v2\x15.common.v1.JsonObjectR\x05swaps\x12/\n" +
 	"\asecrets\x18\x05 \x01(\v2\x15.common.v1.JsonObjectR\asecrets\x121\n" +
-	"\bsettings\x18\x06 \x01(\v2\x15.common.v1.JsonObjectR\bsettings\"a\n" +
+	"\bsettings\x18\x06 \x01(\v2\x15.common.v1.JsonObjectR\bsettings\x12L\n" +
+	"\x06preset\x18\a \x01(\tB4\xbaH1r/R\x00R\x05cloudR\x13web-console/stagingR\adesktopR\x06pluginR\x06preset\"a\n" +
 	"\x15CreateProfileResponse\x12H\n" +
-	"\aprofile\x18\x01 \x01(\v2..vrooli.deployment_manager.v1.profiles.ProfileR\aprofile\"\xb5\x02\n" +
+	"\aprofile\x18\x01 \x01(\v2..vrooli.deployment_manager.v1.profiles.ProfileR\aprofile\":\n" +
+	"\vOpeningPlan\x12+\n" +
+	"\bshop_ids\x18\x01 \x03(\tB\x10\xbaH\r\x92\x01\n" +
+	"\b\x01\x18\x01\"\x04r\x02\x10\x01R\ashopIds\"\xda\x03\n" +
 	"\x14UpdateProfileRequest\x12&\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tprofileId\x12\x17\n" +
@@ -1004,9 +1081,12 @@ const file_deployment_manager_v1_profiles_profiles_proto_rawDesc = "" +
 	"\x05tiers\x18\x04 \x03(\x05R\x05tiers\x12+\n" +
 	"\x05swaps\x18\x05 \x01(\v2\x15.common.v1.JsonObjectR\x05swaps\x12/\n" +
 	"\asecrets\x18\x06 \x01(\v2\x15.common.v1.JsonObjectR\asecrets\x121\n" +
-	"\bsettings\x18\a \x01(\v2\x15.common.v1.JsonObjectR\bsettingsB\a\n" +
+	"\bsettings\x18\a \x01(\v2\x15.common.v1.JsonObjectR\bsettings\x127\n" +
+	"\x10expected_version\x18\b \x01(\x05B\a\xbaH\x04\x1a\x02(\x01H\x02R\x0fexpectedVersion\x88\x01\x01\x12U\n" +
+	"\fopening_plan\x18\t \x01(\v22.vrooli.deployment_manager.v1.profiles.OpeningPlanR\vopeningPlanB\a\n" +
 	"\x05_nameB\v\n" +
-	"\t_scenario\"a\n" +
+	"\t_scenarioB\x13\n" +
+	"\x11_expected_version\"a\n" +
 	"\x15UpdateProfileResponse\x12H\n" +
 	"\aprofile\x18\x01 \x01(\v2..vrooli.deployment_manager.v1.profiles.ProfileR\aprofile\">\n" +
 	"\x14DeleteProfileRequest\x12&\n" +
@@ -1045,7 +1125,7 @@ func file_deployment_manager_v1_profiles_profiles_proto_rawDescGZIP() []byte {
 	return file_deployment_manager_v1_profiles_profiles_proto_rawDescData
 }
 
-var file_deployment_manager_v1_profiles_profiles_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_deployment_manager_v1_profiles_profiles_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_deployment_manager_v1_profiles_profiles_proto_goTypes = []any{
 	(*Profile)(nil),                     // 0: vrooli.deployment_manager.v1.profiles.Profile
 	(*ProfileVersion)(nil),              // 1: vrooli.deployment_manager.v1.profiles.ProfileVersion
@@ -1055,53 +1135,55 @@ var file_deployment_manager_v1_profiles_profiles_proto_goTypes = []any{
 	(*GetProfileResponse)(nil),          // 5: vrooli.deployment_manager.v1.profiles.GetProfileResponse
 	(*CreateProfileRequest)(nil),        // 6: vrooli.deployment_manager.v1.profiles.CreateProfileRequest
 	(*CreateProfileResponse)(nil),       // 7: vrooli.deployment_manager.v1.profiles.CreateProfileResponse
-	(*UpdateProfileRequest)(nil),        // 8: vrooli.deployment_manager.v1.profiles.UpdateProfileRequest
-	(*UpdateProfileResponse)(nil),       // 9: vrooli.deployment_manager.v1.profiles.UpdateProfileResponse
-	(*DeleteProfileRequest)(nil),        // 10: vrooli.deployment_manager.v1.profiles.DeleteProfileRequest
-	(*DeleteProfileResponse)(nil),       // 11: vrooli.deployment_manager.v1.profiles.DeleteProfileResponse
-	(*ListProfileVersionsRequest)(nil),  // 12: vrooli.deployment_manager.v1.profiles.ListProfileVersionsRequest
-	(*ListProfileVersionsResponse)(nil), // 13: vrooli.deployment_manager.v1.profiles.ListProfileVersionsResponse
-	(*v1.JsonObject)(nil),               // 14: common.v1.JsonObject
-	(*timestamppb.Timestamp)(nil),       // 15: google.protobuf.Timestamp
+	(*OpeningPlan)(nil),                 // 8: vrooli.deployment_manager.v1.profiles.OpeningPlan
+	(*UpdateProfileRequest)(nil),        // 9: vrooli.deployment_manager.v1.profiles.UpdateProfileRequest
+	(*UpdateProfileResponse)(nil),       // 10: vrooli.deployment_manager.v1.profiles.UpdateProfileResponse
+	(*DeleteProfileRequest)(nil),        // 11: vrooli.deployment_manager.v1.profiles.DeleteProfileRequest
+	(*DeleteProfileResponse)(nil),       // 12: vrooli.deployment_manager.v1.profiles.DeleteProfileResponse
+	(*ListProfileVersionsRequest)(nil),  // 13: vrooli.deployment_manager.v1.profiles.ListProfileVersionsRequest
+	(*ListProfileVersionsResponse)(nil), // 14: vrooli.deployment_manager.v1.profiles.ListProfileVersionsResponse
+	(*v1.JsonObject)(nil),               // 15: common.v1.JsonObject
+	(*timestamppb.Timestamp)(nil),       // 16: google.protobuf.Timestamp
 }
 var file_deployment_manager_v1_profiles_profiles_proto_depIdxs = []int32{
-	14, // 0: vrooli.deployment_manager.v1.profiles.Profile.swaps:type_name -> common.v1.JsonObject
-	14, // 1: vrooli.deployment_manager.v1.profiles.Profile.secrets:type_name -> common.v1.JsonObject
-	14, // 2: vrooli.deployment_manager.v1.profiles.Profile.settings:type_name -> common.v1.JsonObject
-	15, // 3: vrooli.deployment_manager.v1.profiles.Profile.created_at:type_name -> google.protobuf.Timestamp
-	15, // 4: vrooli.deployment_manager.v1.profiles.Profile.updated_at:type_name -> google.protobuf.Timestamp
-	14, // 5: vrooli.deployment_manager.v1.profiles.ProfileVersion.swaps:type_name -> common.v1.JsonObject
-	14, // 6: vrooli.deployment_manager.v1.profiles.ProfileVersion.secrets:type_name -> common.v1.JsonObject
-	14, // 7: vrooli.deployment_manager.v1.profiles.ProfileVersion.settings:type_name -> common.v1.JsonObject
-	15, // 8: vrooli.deployment_manager.v1.profiles.ProfileVersion.created_at:type_name -> google.protobuf.Timestamp
+	15, // 0: vrooli.deployment_manager.v1.profiles.Profile.swaps:type_name -> common.v1.JsonObject
+	15, // 1: vrooli.deployment_manager.v1.profiles.Profile.secrets:type_name -> common.v1.JsonObject
+	15, // 2: vrooli.deployment_manager.v1.profiles.Profile.settings:type_name -> common.v1.JsonObject
+	16, // 3: vrooli.deployment_manager.v1.profiles.Profile.created_at:type_name -> google.protobuf.Timestamp
+	16, // 4: vrooli.deployment_manager.v1.profiles.Profile.updated_at:type_name -> google.protobuf.Timestamp
+	15, // 5: vrooli.deployment_manager.v1.profiles.ProfileVersion.swaps:type_name -> common.v1.JsonObject
+	15, // 6: vrooli.deployment_manager.v1.profiles.ProfileVersion.secrets:type_name -> common.v1.JsonObject
+	15, // 7: vrooli.deployment_manager.v1.profiles.ProfileVersion.settings:type_name -> common.v1.JsonObject
+	16, // 8: vrooli.deployment_manager.v1.profiles.ProfileVersion.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 9: vrooli.deployment_manager.v1.profiles.ListProfilesResponse.profiles:type_name -> vrooli.deployment_manager.v1.profiles.Profile
 	0,  // 10: vrooli.deployment_manager.v1.profiles.GetProfileResponse.profile:type_name -> vrooli.deployment_manager.v1.profiles.Profile
-	14, // 11: vrooli.deployment_manager.v1.profiles.CreateProfileRequest.swaps:type_name -> common.v1.JsonObject
-	14, // 12: vrooli.deployment_manager.v1.profiles.CreateProfileRequest.secrets:type_name -> common.v1.JsonObject
-	14, // 13: vrooli.deployment_manager.v1.profiles.CreateProfileRequest.settings:type_name -> common.v1.JsonObject
+	15, // 11: vrooli.deployment_manager.v1.profiles.CreateProfileRequest.swaps:type_name -> common.v1.JsonObject
+	15, // 12: vrooli.deployment_manager.v1.profiles.CreateProfileRequest.secrets:type_name -> common.v1.JsonObject
+	15, // 13: vrooli.deployment_manager.v1.profiles.CreateProfileRequest.settings:type_name -> common.v1.JsonObject
 	0,  // 14: vrooli.deployment_manager.v1.profiles.CreateProfileResponse.profile:type_name -> vrooli.deployment_manager.v1.profiles.Profile
-	14, // 15: vrooli.deployment_manager.v1.profiles.UpdateProfileRequest.swaps:type_name -> common.v1.JsonObject
-	14, // 16: vrooli.deployment_manager.v1.profiles.UpdateProfileRequest.secrets:type_name -> common.v1.JsonObject
-	14, // 17: vrooli.deployment_manager.v1.profiles.UpdateProfileRequest.settings:type_name -> common.v1.JsonObject
-	0,  // 18: vrooli.deployment_manager.v1.profiles.UpdateProfileResponse.profile:type_name -> vrooli.deployment_manager.v1.profiles.Profile
-	1,  // 19: vrooli.deployment_manager.v1.profiles.ListProfileVersionsResponse.versions:type_name -> vrooli.deployment_manager.v1.profiles.ProfileVersion
-	2,  // 20: vrooli.deployment_manager.v1.profiles.ProfilesService.ListProfiles:input_type -> vrooli.deployment_manager.v1.profiles.ListProfilesRequest
-	4,  // 21: vrooli.deployment_manager.v1.profiles.ProfilesService.GetProfile:input_type -> vrooli.deployment_manager.v1.profiles.GetProfileRequest
-	6,  // 22: vrooli.deployment_manager.v1.profiles.ProfilesService.CreateProfile:input_type -> vrooli.deployment_manager.v1.profiles.CreateProfileRequest
-	8,  // 23: vrooli.deployment_manager.v1.profiles.ProfilesService.UpdateProfile:input_type -> vrooli.deployment_manager.v1.profiles.UpdateProfileRequest
-	10, // 24: vrooli.deployment_manager.v1.profiles.ProfilesService.DeleteProfile:input_type -> vrooli.deployment_manager.v1.profiles.DeleteProfileRequest
-	12, // 25: vrooli.deployment_manager.v1.profiles.ProfilesService.ListProfileVersions:input_type -> vrooli.deployment_manager.v1.profiles.ListProfileVersionsRequest
-	3,  // 26: vrooli.deployment_manager.v1.profiles.ProfilesService.ListProfiles:output_type -> vrooli.deployment_manager.v1.profiles.ListProfilesResponse
-	5,  // 27: vrooli.deployment_manager.v1.profiles.ProfilesService.GetProfile:output_type -> vrooli.deployment_manager.v1.profiles.GetProfileResponse
-	7,  // 28: vrooli.deployment_manager.v1.profiles.ProfilesService.CreateProfile:output_type -> vrooli.deployment_manager.v1.profiles.CreateProfileResponse
-	9,  // 29: vrooli.deployment_manager.v1.profiles.ProfilesService.UpdateProfile:output_type -> vrooli.deployment_manager.v1.profiles.UpdateProfileResponse
-	11, // 30: vrooli.deployment_manager.v1.profiles.ProfilesService.DeleteProfile:output_type -> vrooli.deployment_manager.v1.profiles.DeleteProfileResponse
-	13, // 31: vrooli.deployment_manager.v1.profiles.ProfilesService.ListProfileVersions:output_type -> vrooli.deployment_manager.v1.profiles.ListProfileVersionsResponse
-	26, // [26:32] is the sub-list for method output_type
-	20, // [20:26] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	15, // 15: vrooli.deployment_manager.v1.profiles.UpdateProfileRequest.swaps:type_name -> common.v1.JsonObject
+	15, // 16: vrooli.deployment_manager.v1.profiles.UpdateProfileRequest.secrets:type_name -> common.v1.JsonObject
+	15, // 17: vrooli.deployment_manager.v1.profiles.UpdateProfileRequest.settings:type_name -> common.v1.JsonObject
+	8,  // 18: vrooli.deployment_manager.v1.profiles.UpdateProfileRequest.opening_plan:type_name -> vrooli.deployment_manager.v1.profiles.OpeningPlan
+	0,  // 19: vrooli.deployment_manager.v1.profiles.UpdateProfileResponse.profile:type_name -> vrooli.deployment_manager.v1.profiles.Profile
+	1,  // 20: vrooli.deployment_manager.v1.profiles.ListProfileVersionsResponse.versions:type_name -> vrooli.deployment_manager.v1.profiles.ProfileVersion
+	2,  // 21: vrooli.deployment_manager.v1.profiles.ProfilesService.ListProfiles:input_type -> vrooli.deployment_manager.v1.profiles.ListProfilesRequest
+	4,  // 22: vrooli.deployment_manager.v1.profiles.ProfilesService.GetProfile:input_type -> vrooli.deployment_manager.v1.profiles.GetProfileRequest
+	6,  // 23: vrooli.deployment_manager.v1.profiles.ProfilesService.CreateProfile:input_type -> vrooli.deployment_manager.v1.profiles.CreateProfileRequest
+	9,  // 24: vrooli.deployment_manager.v1.profiles.ProfilesService.UpdateProfile:input_type -> vrooli.deployment_manager.v1.profiles.UpdateProfileRequest
+	11, // 25: vrooli.deployment_manager.v1.profiles.ProfilesService.DeleteProfile:input_type -> vrooli.deployment_manager.v1.profiles.DeleteProfileRequest
+	13, // 26: vrooli.deployment_manager.v1.profiles.ProfilesService.ListProfileVersions:input_type -> vrooli.deployment_manager.v1.profiles.ListProfileVersionsRequest
+	3,  // 27: vrooli.deployment_manager.v1.profiles.ProfilesService.ListProfiles:output_type -> vrooli.deployment_manager.v1.profiles.ListProfilesResponse
+	5,  // 28: vrooli.deployment_manager.v1.profiles.ProfilesService.GetProfile:output_type -> vrooli.deployment_manager.v1.profiles.GetProfileResponse
+	7,  // 29: vrooli.deployment_manager.v1.profiles.ProfilesService.CreateProfile:output_type -> vrooli.deployment_manager.v1.profiles.CreateProfileResponse
+	10, // 30: vrooli.deployment_manager.v1.profiles.ProfilesService.UpdateProfile:output_type -> vrooli.deployment_manager.v1.profiles.UpdateProfileResponse
+	12, // 31: vrooli.deployment_manager.v1.profiles.ProfilesService.DeleteProfile:output_type -> vrooli.deployment_manager.v1.profiles.DeleteProfileResponse
+	14, // 32: vrooli.deployment_manager.v1.profiles.ProfilesService.ListProfileVersions:output_type -> vrooli.deployment_manager.v1.profiles.ListProfileVersionsResponse
+	27, // [27:33] is the sub-list for method output_type
+	21, // [21:27] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_deployment_manager_v1_profiles_profiles_proto_init() }
@@ -1109,14 +1191,14 @@ func file_deployment_manager_v1_profiles_profiles_proto_init() {
 	if File_deployment_manager_v1_profiles_profiles_proto != nil {
 		return
 	}
-	file_deployment_manager_v1_profiles_profiles_proto_msgTypes[8].OneofWrappers = []any{}
+	file_deployment_manager_v1_profiles_profiles_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_deployment_manager_v1_profiles_profiles_proto_rawDesc), len(file_deployment_manager_v1_profiles_profiles_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

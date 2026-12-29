@@ -35,7 +35,7 @@ func TestRunSetupPassesScenarioSelectionToResolver(t *testing.T) {
 	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
-	svc.deps.markComplete = func(string, string) error { return nil }
+	svc.deps.markComplete = func(string, string, string) error { return nil }
 
 	if err := svc.RunSetupWithOptions(root, home, Options{Scenarios: "alpha,beta", Resources: "none", DryRun: true}, io.Discard, io.Discard); err != nil {
 		t.Fatalf("RunSetupWithOptions: %v", err)
@@ -65,7 +65,7 @@ func TestRunSetupSelectionHandoffSuppliesResolverSelectors(t *testing.T) {
 	svc.deps.ensureRequirements = func(opts hostreqkit.EnsureOptions, resolution hostreq.Resolution) (hostreqkit.Report, error) {
 		return hostreqkit.Report{Environment: opts.Environment}, nil
 	}
-	svc.deps.markComplete = func(string, string) error { return nil }
+	svc.deps.markComplete = func(string, string, string) error { return nil }
 
 	selection := &setupv1.Selection{SchemaVersion: "v1", Scenarios: []string{"alpha", "beta"}, OptionalResources: []string{"redis"}}
 	if err := svc.RunSetupWithOptions(root, home, Options{Selection: selection, DryRun: true}, io.Discard, io.Discard); err != nil {

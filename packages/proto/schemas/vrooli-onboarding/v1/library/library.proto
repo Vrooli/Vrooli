@@ -1,0 +1,781 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.library;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library;libraryv1";
+
+// LibraryService is the one list of every app and engine on a computer, and the
+// one way to change it. The library decides and explains; the control plane does
+// the work. Portal, the terminal and agents use the same calls as the screens.
+//
+// Every request names the computer it is for. Every answer carries the computer
+// it came from, so an answer from the wrong computer can be refused.
+service LibraryService {
+  // GetOverview answers Home: what needs a person, what is on, and memory.
+  rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse);
+  rpc ListApps(ListAppsRequest) returns (ListAppsResponse);
+  rpc GetApp(GetAppRequest) returns (GetAppResponse);
+  // ListParts answers Shared parts: engines, plus counts for what is not one.
+  rpc ListParts(ListPartsRequest) returns (ListPartsResponse);
+  // AwaitChange returns when the library differs from `revision`, or when the
+  // wait ends. It is unary so that it also works through a relay.
+  rpc AwaitChange(AwaitChangeRequest) returns (AwaitChangeResponse);
+  // OpenApp wakes an app when it sleeps and answers with its address.
+  rpc OpenApp(OpenAppRequest) returns (OpenAppResponse);
+  // PlanChange turns wishes into the exact changes they would cause.
+  rpc PlanChange(PlanChangeRequest) returns (PlanChangeResponse);
+  // ApplyChange accepts one exact plan. A plan that no longer matches is refused.
+  rpc ApplyChange(ApplyChangeRequest) returns (ApplyChangeResponse);
+  rpc GetChange(GetChangeRequest) returns (GetChangeResponse);
+  // ListChanges answers "what changed lately".
+  rpc ListChanges(ListChangesRequest) returns (ListChangesResponse);
+}
+
+// Mode is the one setting for how an app runs.
+enum Mode {
+  // Never set up on this computer.
+  MODE_UNSPECIFIED = 0;
+  MODE_ALWAYS_ON = 1;
+  MODE_WHEN_NEEDED = 2;
+  MODE_PUT_AWAY = 3;
+}
+
+enum AppState {
+  APP_STATE_UNSPECIFIED = 0;
+  APP_STATE_ON = 1;
+  APP_STATE_STARTING = 2;
+  // Not running, and that is what its mode asks for.
+  APP_STATE_ASLEEP = 3;
+  // Not running although it should be.
+  APP_STATE_STOPPED = 4;
+  // Running, but its own health check fails.
+  APP_STATE_TROUBLE = 5;
+}
+
+// Shelf is where an app stands in the library. An app is on exactly one.
+enum Shelf {
+  SHELF_UNSPECIFIED = 0;
+  // Chosen by a person.
+  SHELF_YOURS = 1;
+  // Set up only because another app needs it.
+  SHELF_HELPER = 2;
+  SHELF_PUT_AWAY = 3;
+  // Keeps Vrooli itself standing. Locked.
+  SHELF_CORE = 4;
+  // Can be added: on this disk already, or offered by the site.
+  SHELF_AVAILABLE = 5;
+  // On this disk, not offered by the site, never set up. For builders.
+  SHELF_UNFINISHED = 6;
+}
+
+enum Origin {
+  ORIGIN_UNSPECIFIED = 0;
+  // Came with Vrooli's own files.
+  ORIGIN_BUNDLED = 1;
+  // Added as its own signed package.
+  ORIGIN_PACKAGE = 2;
+  // Made on this computer. Never described as checked by Vrooli.
+  ORIGIN_OWN = 3;
+  // Not on this computer. Offered by the site.
+  ORIGIN_SITE = 4;
+}
+
+enum UpdateState {
+  UPDATE_STATE_UNSPECIFIED = 0;
+  UPDATE_STATE_CURRENT = 1;
+  UPDATE_STATE_AVAILABLE = 2;
+  // A newer one exists, and this copy was changed here. Never overwritten.
+  UPDATE_STATE_CHANGED_HERE = 3;
+  // The site no longer offers it. It keeps working.
+  UPDATE_STATE_WITHDRAWN = 4;
+  // The site offers the same id from another publisher. Refused.
+  UPDATE_STATE_OTHER_PUBLISHER = 5;
+}
+
+// Room says what an app's room looks like. It is worked out from the app's own
+// name, tags and description. No app declares it.
+message Room {
+  string kind = 1;
+  // Other kinds that fit, best first. "Another room" offers these.
+  repeated string alternatives = 2;
+  bool chosen_here = 3;
+  // First free place, kept for good. Absent until the app has a room.
+  optional int32 column = 4;
+  optional int32 floor = 5;
+}
+
+message Lock {
+  string reason = 1;
+}
+
+// Availability describes what can be done on the selected computer. A
+// verified offer is a reason to review a plan, never permission to run it.
+enum Availability {
+  AVAILABILITY_UNSPECIFIED = 0;
+  AVAILABILITY_READY = 1;
+  AVAILABILITY_NEEDS_APPROVAL = 2;
+  AVAILABILITY_UNKNOWN = 3;
+  AVAILABILITY_OFFLINE = 4;
+  AVAILABILITY_UNSUPPORTED = 5;
+  AVAILABILITY_INCOMPATIBLE = 6;
+  AVAILABILITY_UNVERIFIED = 7;
+  AVAILABILITY_UNAVAILABLE = 8;
+  AVAILABILITY_MISSING_REQUIREMENT = 9;
+  // The publisher lists this target. Read the signed app description
+  // before deciding whether the customer may review an installation.
+  AVAILABILITY_NEEDS_CHECK = 10;
+}
+
+message Eligibility {
+  Availability state = 1;
+  string reason = 2;
+  // A local archive and a successful native start are separate facts.
+  bool included = 3;
+  bool native_verified = 4;
+  // Absent eligibility follows the original managed installation.
+  // With eligibility, offer only the modes this target can apply.
+  repeated Mode supported_modes = 5;
+  bool can_restart = 6;
+  // A local previous package exists. The plan separately checks that it
+  // can run on this target and read the selected data before allowing it.
+  bool can_go_back = 7;
+  // Opening this app needs the desktop shell. A browser cannot launch it by URL.
+  bool requires_desktop_window = 8;
+}
+
+message App {
+  string id = 1;
+  string name = 2;
+  // One sentence. The site's tagline when there is one, else its own.
+  string line = 3;
+  Shelf shelf = 4;
+  Mode mode = 5;
+  AppState state = 6;
+  Origin origin = 7;
+  Room room = 8;
+  // Measured. Absent when it was not measured, never an estimate.
+  optional uint64 memory_bytes = 9;
+  google.protobuf.Timestamp last_opened_at = 10;
+  Lock lock = 11;
+  // Path on this API that serves the app's own icon. Empty when it has none.
+  string icon_path = 12;
+  UpdateState update = 13;
+  // Absent when the site did not say.
+  optional uint64 download_bytes = 14;
+  // Why it is stopped or in trouble, in one sentence.
+  string trouble = 15;
+  // Id of the part that caused the trouble, when one did.
+  string cause_part = 16;
+  bool has_screen = 17;
+  // Names of the apps that brought it, when it is a helper. At most three.
+  repeated string came_with = 18;
+  Eligibility eligibility = 19;
+}
+
+message Link {
+  string id = 1;
+  string name = 2;
+  // True: cannot work without. False: works better with.
+  bool required = 3;
+}
+
+message AppDetail {
+  App app = 1;
+  repeated Link uses_parts = 2;
+  repeated Link uses_apps = 3;
+  repeated Link needed_by = 4;
+  repeated string keys = 5;
+  // Operating systems the app says it runs on. Empty: it does not say.
+  repeated string platforms = 6;
+  string publisher = 7;
+  string description = 8;
+  string version = 9;
+  repeated string warnings = 10;
+  // Suggested mode, with the evidence. Never applied without a person.
+  Mode suggested_mode = 11;
+  string suggestion_reason = 12;
+  // Files changed on this computer, when the update state is CHANGED_HERE. At
+  // most 50 are named.
+  repeated string changed_files = 13;
+  int32 changed_file_count = 14;
+  // The version the site offers, when it is newer than this one.
+  string new_version = 15;
+  // Where this app's logs can be read. Empty: nothing here shows them.
+  string logs_url = 16;
+  // Copies of what was made with the app, newest first. Also for an app that was
+  // removed: its page stays reachable as long as a copy is kept.
+  repeated KeptData kept_data = 17;
+  // Current app data left by a removal. This is separate from older copies.
+  optional uint64 retained_bytes = 18;
+}
+
+enum PartState {
+  PART_STATE_UNSPECIFIED = 0;
+  PART_STATE_AWAKE = 1;
+  PART_STATE_ASLEEP = 2;
+  // Turned off by a person.
+  PART_STATE_OFF = 3;
+  PART_STATE_TROUBLE = 4;
+  PART_STATE_NOT_INSTALLED = 5;
+  // Runs, but slower than it could, for example without the graphics card.
+  PART_STATE_SLOW = 6;
+}
+
+// Part is an engine: a program that runs in the background for several apps.
+message Part {
+  string id = 1;
+  // What it is for, in words: "Records". The product name is `product`.
+  string name = 2;
+  string product = 3;
+  // One short id from the job list, for example "store" or "speech".
+  string job = 4;
+  PartState state = 5;
+  optional uint64 memory_bytes = 6;
+  // Largest memory its own file asks for. Shown as "up to", never added up.
+  optional uint64 memory_limit_bytes = 7;
+  repeated Link needed_by = 8;
+  string trouble = 9;
+  // When this state was last observed.
+  google.protobuf.Timestamp observed_at = 10;
+}
+
+message JobInfo {
+  string id = 1;
+  string label = 2;
+}
+
+message KindInfo {
+  string id = 1;
+  string label = 2;
+  int32 count = 3;
+}
+
+message Memory {
+  uint64 total_bytes = 1;
+  // Used by everything that is not Vrooli.
+  uint64 yours_bytes = 2;
+  uint64 parts_bytes = 3;
+  uint64 apps_bytes = 4;
+  uint64 free_bytes = 5;
+  google.protobuf.Timestamp measured_at = 6;
+}
+
+message Computer {
+  // "local", or the id the request named.
+  string target = 1;
+  string name = 2;
+  string os = 3;
+  // False: the caller may only look. The screen then switches off every control.
+  bool can_change = 4;
+  // The id Vrooli Bridge gave this computer when it joined. Empty when it never
+  // joined. Every computer calls itself "local" in target, so only this tells an
+  // answer from the wrong computer: without the id that was asked for, an answer
+  // from another computer is refused.
+  string id = 5;
+  // The serving API verified this request through the signed-in remote
+  // address. A display hint only. Access still follows can_change.
+  bool via_tunnel = 6;
+}
+
+// Attention is one thing that needs a person. One cause gives one message.
+message Attention {
+  string id = 1;
+  string title = 2;
+  string detail = 3;
+  // Apps this touches.
+  repeated string app_ids = 4;
+  string part_id = 5;
+  google.protobuf.Timestamp since = 6;
+  repeated AttentionAction actions = 7;
+}
+
+message AttentionAction {
+  string label = 1;
+  string detail = 2;
+  bool recommended = 3;
+  // Exactly one is set: a wish to plan, or a place to go.
+  oneof act {
+    Wish wish = 4;
+    string href = 5;
+  }
+}
+
+message GetOverviewRequest { string target = 1; }
+
+message GetOverviewResponse {
+  Computer computer = 1;
+  string revision = 2;
+  repeated Attention attention = 3;
+  // Most recently used first. At most a dozen.
+  repeated App recent = 4;
+  Memory memory = 5;
+  // Every app that has a room, in the order the rooms were given out.
+  repeated App rooms = 6;
+  repeated Part parts = 7;
+  int32 on_count = 8;
+  int32 asleep_count = 9;
+  // Set only when the computer does not answer now: this is what it said then.
+  google.protobuf.Timestamp seen_at = 10;
+  // Resolved writable location for this computer. Use this instead of
+  // discovering onboarding's private state layout from disk.
+  InstallationRoots installation = 11;
+}
+
+message InstallationRoots {
+  string state_root = 1;
+  // Environment or bundle source used to choose this layout.
+  string source = 2;
+}
+
+message ListAppsRequest {
+  string target = 1;
+  repeated Shelf shelves = 2;
+  string kind = 3;
+  string query = 4 [(buf.validate.field).string.max_len = 200];
+  int32 page_size = 5 [(buf.validate.field).int32 = {gte: 0, lte: 500}];
+  string page_token = 6;
+  // Explicit customer action. Join any in-flight request and wait for it.
+  bool refresh = 7;
+}
+
+message ListAppsResponse {
+  Computer computer = 1;
+  string revision = 2;
+  repeated App apps = 3;
+  // Counts for the whole filter, not for this page.
+  repeated KindInfo kinds = 4;
+  int32 total = 5;
+  string next_page_token = 6;
+  SiteStatus site = 7;
+  // Records that could not be read. Each costs one row, never the list.
+  repeated Unreadable unreadable = 8;
+  // Apps that were removed and whose data is still kept.
+  repeated KeptApp kept_apps = 9;
+}
+
+message Unreadable {
+  string id = 1;
+  string reason = 2;
+}
+
+// SiteStatus says how fresh the offers from the site are.
+message SiteStatus {
+  bool reachable = 1;
+  google.protobuf.Timestamp listed_at = 2;
+  // Set when the last list was refused, for example a bad signature.
+  string refused_reason = 3;
+  bool can_refresh = 4;
+  google.protobuf.Timestamp tried_at = 5;
+  bool refreshing = 6;
+  bool fresh = 7;
+  bool included = 8;
+  uint64 sequence = 9;
+  bool desktop = 10;
+  // No included release has passed startup verification for this target,
+  // and this edition has no way to fetch another list.
+  bool view_only = 11;
+}
+
+message GetAppRequest {
+  string target = 1;
+  string app_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message GetAppResponse {
+  Computer computer = 1;
+  string revision = 2;
+  AppDetail detail = 3;
+}
+
+message ListPartsRequest { string target = 1; }
+
+message ListPartsResponse {
+  Computer computer = 1;
+  string revision = 2;
+  repeated Part parts = 3;
+  repeated JobInfo jobs = 4;
+  // Programs that only run when called.
+  int32 toolbox_count = 5;
+  Memory memory = 6;
+  repeated Tool toolbox = 7;
+}
+
+// Tool is a program that only runs when an app calls it.
+message Tool {
+  string id = 1;
+  string name = 2;
+  string line = 3;
+  bool installed = 4;
+  repeated Link needed_by = 5;
+}
+
+message AwaitChangeRequest {
+  string target = 1;
+  string revision = 2;
+  // At most 10. The page server in between gives up after 15 seconds.
+  int32 wait_seconds = 3 [(buf.validate.field).int32 = {gte: 0, lte: 10}];
+}
+
+message AwaitChangeResponse {
+  Computer computer = 1;
+  string revision = 2;
+  bool changed = 3;
+}
+
+message OpenAppRequest {
+  string target = 1;
+  string app_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message OpenAppResponse {
+  Computer computer = 1;
+  AppState state = 2;
+  string url = 3;
+  // The trusted desktop shell opens this installed app by ID. No URL or
+  // authentication material leaves the supervisor.
+  bool desktop_window = 4;
+}
+
+message Wish {
+  oneof wish {
+    SetMode set_mode = 1;
+    AddApp add_app = 2;
+    RemoveApp remove_app = 3;
+    SetPart set_part = 4;
+    UpdateApp update_app = 5;
+    GoBack go_back = 6;
+    RestartApp restart_app = 7;
+    SetRoom set_room = 8;
+    SetRule set_rule = 9;
+    KeepMine keep_mine = 10;
+    TidyHouse tidy_house = 11;
+    RemovePart remove_part = 12;
+    ClearMode clear_mode = 13;
+  }
+}
+
+message SetMode {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  Mode mode = 2 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+}
+message AddApp {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  // How it runs once it is here. Absent: always on. MODE_UNSPECIFIED: it only
+  // comes back, without being set up. An undo uses this to give back what was.
+  optional Mode mode = 2 [(buf.validate.field).enum.defined_only = true];
+  // Goes on although there is no room to copy the data first. Only a person
+  // adds this. Without it such a plan has a blocker.
+  bool without_copy = 3;
+  // Tries a release again that was used and then failed. It holds for that release
+  // only. Only a person adds this.
+  bool try_again = 4;
+}
+// ClearMode takes the setting away again, as if the app was never set up. Its
+// own wish, so that a forgotten mode in SetMode is refused and never does this.
+message ClearMode { string app_id = 1 [(buf.validate.field).string.min_len = 1]; }
+message RemoveApp {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  bool delete_data = 2;
+  // Delete only this copy that a person changed and kept (KeptRelease.release),
+  // not the app.
+  string release = 3;
+  // For an app that came with Vrooli and was updated: use this copy of what was
+  // made with it (KeptData.id) from now on. Empty: as it is now.
+  string data_copy = 4;
+  // Delete only this kept copy of the data (KeptData.id), not the app. The app
+  // need not be here any more.
+  string delete_copy = 5;
+}
+message SetPart {
+  string part_id = 1 [(buf.validate.field).string.min_len = 1];
+  bool on = 2;
+}
+message UpdateApp {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  // Needed when the app was changed here. The changed copy is kept beside the
+  // new one, and a person can go back to it. Without this the plan is refused.
+  bool set_mine_aside = 2;
+  // Goes on although there is no room to copy the data first. Only a person
+  // adds this. Without it such a plan has a blocker.
+  bool without_copy = 3;
+  // Tries a release again that was used and then failed. It holds for that release
+  // only. Only a person adds this.
+  bool try_again = 4;
+}
+message GoBack {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  // KeptRelease.release. Empty: the release before this one.
+  string release = 2;
+  // KeptData.id, to use instead of the data as it is now. Empty: as it is now.
+  string data_copy = 3;
+  // Goes on although there is no room to copy the data first. Only a person
+  // adds this. Without it such a plan has a blocker.
+  bool without_copy = 4;
+}
+message RestartApp { string app_id = 1 [(buf.validate.field).string.min_len = 1]; }
+message SetRoom {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  // Empty returns to the kind that was worked out.
+  string kind = 2;
+}
+
+// KeepMine stops asking about one newer version of an app that was changed here.
+// It asks again when there is another one.
+message KeepMine {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  string version = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+// TidyHouse gives every room a new place, without the gaps.
+message TidyHouse {}
+
+// RemovePart takes away an engine that no app needs, and never its data unless
+// that is asked for.
+message RemovePart {
+  string part_id = 1 [(buf.validate.field).string.min_len = 1];
+  bool delete_data = 2;
+}
+
+// SetRule changes one house rule. Rule ids come from SetupService.
+message SetRule {
+  string rule_id = 1 [(buf.validate.field).string.min_len = 1];
+  string value = 2;
+}
+
+enum ChangeKind {
+  CHANGE_KIND_UNSPECIFIED = 0;
+  CHANGE_KIND_ADD_APP = 1;
+  CHANGE_KIND_REMOVE_APP = 2;
+  CHANGE_KIND_START_APP = 3;
+  CHANGE_KIND_STOP_APP = 4;
+  CHANGE_KIND_RESTART_APP = 5;
+  CHANGE_KIND_SET_MODE = 6;
+  CHANGE_KIND_INSTALL_PART = 7;
+  CHANGE_KIND_START_PART = 8;
+  CHANGE_KIND_STOP_PART = 9;
+  CHANGE_KIND_UPDATE_APP = 10;
+  CHANGE_KIND_GO_BACK = 11;
+  CHANGE_KIND_CHANGE_COMPUTER = 12;
+  CHANGE_KIND_SET_ROOM = 13;
+  CHANGE_KIND_SET_RULE = 14;
+  CHANGE_KIND_REMOVE_PART = 15;
+  CHANGE_KIND_KEEP_MINE = 16;
+  CHANGE_KIND_TIDY_HOUSE = 17;
+}
+
+message Change {
+  string id = 1;
+  ChangeKind kind = 2;
+  string subject_id = 3;
+  string subject_name = 4;
+  // One sentence: what will be different.
+  string sentence = 5;
+  // Comes along because another change needs it.
+  bool brought_along = 6;
+  optional uint64 download_bytes = 7;
+  // True: Vrooli cannot take this back by itself. Said before the yes.
+  bool lasting = 8;
+  // Set when another release will use what was made with the app.
+  AppData data = 9;
+  // Copies of the app that a person changed and kept, the newest first.
+  repeated KeptRelease kept_releases = 10;
+  // Additional installation work by drive, from the package installer.
+  repeated VolumeCost space = 11;
+  bool included = 12;
+  bool reused = 13;
+  string version = 14;
+}
+
+// The join key is opaque within this target. Peak includes download,
+// retained, recovery and allocation allowance.
+// Reserve is space the installation leaves free. Later user data is unknown.
+message VolumeCost {
+  string id = 1;
+  repeated string uses = 2;
+  uint64 free_bytes = 3;
+  uint64 download_bytes = 4;
+  uint64 reuse_bytes = 5;
+  uint64 retained_bytes = 6;
+  uint64 recovery_bytes = 7;
+  uint64 allowance_bytes = 8;
+  uint64 peak_bytes = 9;
+  uint64 reserve_bytes = 10;
+  bool estimated = 11;
+  // A drive letter when available, never a path, share name or serial number.
+  string drive = 12;
+}
+
+// AppData is what a person made with an app.
+message AppData {
+  uint64 bytes = 1;
+  // A copy of it is made first. False: there is not enough room for one.
+  bool copy_first = 2;
+  // Earlier copies that can be used instead, the newest first.
+  repeated KeptData copies = 3;
+}
+
+message KeptData {
+  string id = 1;
+  // The release that left it and can read it. Empty: the one from Vrooli.
+  string release = 2;
+  google.protobuf.Timestamp kept_at = 3;
+  uint64 bytes = 4;
+  KeptWhy why = 5;
+  // Where it lies on that computer. Only GetApp fills it, and only for a person
+  // who may change that computer.
+  string folder = 6;
+}
+
+// KeptWhy is why a copy was kept.
+enum KeptWhy {
+  // For another reason, or one that this contract does not know.
+  KEPT_WHY_UNSPECIFIED = 0;
+  // A new version was used, and then failed.
+  KEPT_WHY_TRIED = 1;
+  // A change was cut off halfway.
+  KEPT_WHY_CUT_OFF = 2;
+  // Somebody made it after a change was cut off halfway.
+  KEPT_WHY_MADE_MEANWHILE = 3;
+  // An older copy was put in its place.
+  KEPT_WHY_REPLACED = 4;
+  // It was on this computer until what another one sent took its place. It is not
+  // what the other one sent.
+  KEPT_WHY_BEFORE_ARRIVAL = 5;
+}
+
+// KeptApp is an app that is gone, with what it left behind.
+message KeptApp {
+  string id = 1;
+  string name = 2;
+  uint32 copies = 3;
+  // Bytes in the separate saved copies, excluding current app data.
+  uint64 bytes = 4;
+  // Present when the current app data was kept after removal.
+  optional uint64 retained_bytes = 5;
+}
+
+message KeptRelease {
+  string release = 1;
+  string version = 2;
+  google.protobuf.Timestamp kept_at = 3;
+  uint32 changed_files = 4;
+}
+
+message PlanChangeRequest {
+  string target = 1;
+  repeated Wish wishes = 2 [(buf.validate.field).repeated = {min_items: 1, max_items: 200}];
+}
+
+message PlanChangeResponse {
+  Computer computer = 1;
+  string plan_id = 2;
+  string plan_digest = 3;
+  string revision = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  repeated Change changes = 6;
+  // Not empty: the plan cannot be applied. Each names what is in the way.
+  repeated string blockers = 7;
+  // What a person loses by saying yes.
+  repeated string warnings = 8;
+  // The path in this app where a person reads this plan and says yes. For an
+  // app or an agent that asks but may not say yes itself.
+  string page = 9;
+  // Blockers that a person can lift, by planning again with that part of the
+  // wish. Whatever updates many apps, or by itself, leaves these apps out.
+  repeated Lift lifts = 10;
+  // On-demand desktop packages are private to the current OS account.
+  bool desktop = 11;
+  // Measurements returned for refused packages. These costs are not
+  // executable steps and are never included in changes.
+  repeated VolumeCost blocked_space = 12;
+}
+
+enum LiftKind {
+  LIFT_KIND_UNSPECIFIED = 0;
+  // The files of the app were changed here: UpdateApp.set_mine_aside.
+  LIFT_KIND_SET_MINE_ASIDE = 1;
+  // No room to copy the data first: without_copy.
+  LIFT_KIND_WITHOUT_COPY = 2;
+  // This release was used here and then failed: try_again.
+  LIFT_KIND_TRY_AGAIN = 3;
+}
+
+// Lift is what a person may allow for one app, and what it means for them.
+message Lift {
+  string app_id = 1;
+  LiftKind kind = 2;
+  string sentence = 3;
+}
+
+message ApplyChangeRequest {
+  string target = 1;
+  string plan_id = 2 [(buf.validate.field).string.min_len = 1];
+  string plan_digest = 3 [(buf.validate.field).string.min_len = 1];
+  string idempotency_key = 4 [(buf.validate.field).string.min_len = 1];
+}
+
+message ApplyChangeResponse {
+  Computer computer = 1;
+  string change_id = 2;
+}
+
+enum StepState {
+  STEP_STATE_UNSPECIFIED = 0;
+  STEP_STATE_WAITING = 1;
+  STEP_STATE_WORKING = 2;
+  STEP_STATE_DONE = 3;
+  STEP_STATE_FAILED = 4;
+  // Not tried, because something it needs failed.
+  STEP_STATE_BLOCKED = 5;
+}
+
+message Step {
+  Change change = 1;
+  StepState state = 2;
+  string error = 3;
+  string next_action = 4;
+}
+
+message GetChangeRequest {
+  string target = 1;
+  string change_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message GetChangeResponse {
+  Computer computer = 1;
+  string change_id = 2;
+  bool finished = 3;
+  repeated Step steps = 4;
+  google.protobuf.Timestamp started_at = 5;
+  google.protobuf.Timestamp finished_at = 6;
+  // Wishes that would put everything back. Empty when it cannot be undone.
+  repeated Wish undo = 7;
+  // Completed desktop additions open through the trusted application window.
+  bool desktop = 8;
+}
+
+message ListChangesRequest {
+  string target = 1;
+  int32 page_size = 2 [(buf.validate.field).int32 = {gte: 0, lte: 100}];
+  string page_token = 3;
+}
+
+// Past is one change that was carried out, newest first.
+message Past {
+  string change_id = 1;
+  // One sentence for the whole change.
+  string sentence = 2;
+  google.protobuf.Timestamp at = 3;
+  bool finished = 4;
+  int32 failed_count = 5;
+  bool can_undo = 6;
+}
+
+message ListChangesResponse {
+  Computer computer = 1;
+  repeated Past changes = 2;
+  string next_page_token = 3;
+}

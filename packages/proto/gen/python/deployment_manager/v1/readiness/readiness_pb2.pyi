@@ -95,7 +95,14 @@ class ExistingCloudUpdatePreviewInput(_message.Message):
     def __init__(self, deployment_id: _Optional[str] = ..., target_id: _Optional[str] = ..., manifest_json: _Optional[str] = ..., candidate_bundle_sha256: _Optional[str] = ..., candidate_bundle_size_bytes: _Optional[int] = ..., candidate_bundle_path: _Optional[str] = ..., data_compatibility: _Optional[str] = ..., candidate_release_digest: _Optional[str] = ...) -> None: ...
 
 class ReviewResponse(_message.Message):
-    __slots__ = ("review_key", "status", "identity", "comparison_mode", "predecessor_release_id", "predecessor_commit", "predecessor_artifact_digest", "goal_ref", "goal_closed_at", "approved_at", "approved_by", "findings", "evidence", "next_actions", "deduped")
+    __slots__ = ("review_key", "status", "identity", "comparison_mode", "predecessor_release_id", "predecessor_commit", "predecessor_artifact_digest", "goal_ref", "goal_closed_at", "approved_at", "approved_by", "findings", "evidence", "next_actions", "deduped", "created_at", "updated_at", "approval_ready", "facts")
+    class FactsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
     REVIEW_KEY_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     IDENTITY_FIELD_NUMBER: _ClassVar[int]
@@ -111,6 +118,10 @@ class ReviewResponse(_message.Message):
     EVIDENCE_FIELD_NUMBER: _ClassVar[int]
     NEXT_ACTIONS_FIELD_NUMBER: _ClassVar[int]
     DEDUPED_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    APPROVAL_READY_FIELD_NUMBER: _ClassVar[int]
+    FACTS_FIELD_NUMBER: _ClassVar[int]
     review_key: str
     status: str
     identity: ReviewIdentity
@@ -126,7 +137,39 @@ class ReviewResponse(_message.Message):
     evidence: _containers.RepeatedCompositeFieldContainer[_struct_pb2.Struct]
     next_actions: _containers.RepeatedScalarFieldContainer[str]
     deduped: bool
-    def __init__(self, review_key: _Optional[str] = ..., status: _Optional[str] = ..., identity: _Optional[_Union[ReviewIdentity, _Mapping]] = ..., comparison_mode: _Optional[str] = ..., predecessor_release_id: _Optional[str] = ..., predecessor_commit: _Optional[str] = ..., predecessor_artifact_digest: _Optional[str] = ..., goal_ref: _Optional[str] = ..., goal_closed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., approved_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., approved_by: _Optional[str] = ..., findings: _Optional[_Iterable[_Union[_struct_pb2.Struct, _Mapping]]] = ..., evidence: _Optional[_Iterable[_Union[_struct_pb2.Struct, _Mapping]]] = ..., next_actions: _Optional[_Iterable[str]] = ..., deduped: _Optional[bool] = ...) -> None: ...
+    created_at: _timestamp_pb2.Timestamp
+    updated_at: _timestamp_pb2.Timestamp
+    approval_ready: bool
+    facts: _containers.ScalarMap[str, str]
+    def __init__(self, review_key: _Optional[str] = ..., status: _Optional[str] = ..., identity: _Optional[_Union[ReviewIdentity, _Mapping]] = ..., comparison_mode: _Optional[str] = ..., predecessor_release_id: _Optional[str] = ..., predecessor_commit: _Optional[str] = ..., predecessor_artifact_digest: _Optional[str] = ..., goal_ref: _Optional[str] = ..., goal_closed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., approved_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., approved_by: _Optional[str] = ..., findings: _Optional[_Iterable[_Union[_struct_pb2.Struct, _Mapping]]] = ..., evidence: _Optional[_Iterable[_Union[_struct_pb2.Struct, _Mapping]]] = ..., next_actions: _Optional[_Iterable[str]] = ..., deduped: _Optional[bool] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., approval_ready: _Optional[bool] = ..., facts: _Optional[_Mapping[str, str]] = ...) -> None: ...
+
+class GetReviewScopeRequest(_message.Message):
+    __slots__ = ("identity",)
+    IDENTITY_FIELD_NUMBER: _ClassVar[int]
+    identity: ReviewIdentity
+    def __init__(self, identity: _Optional[_Union[ReviewIdentity, _Mapping]] = ...) -> None: ...
+
+class GetReviewScopeResponse(_message.Message):
+    __slots__ = ("facts", "declarations")
+    class FactsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+    class DeclarationsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+    FACTS_FIELD_NUMBER: _ClassVar[int]
+    DECLARATIONS_FIELD_NUMBER: _ClassVar[int]
+    facts: _containers.ScalarMap[str, str]
+    declarations: _containers.ScalarMap[str, str]
+    def __init__(self, facts: _Optional[_Mapping[str, str]] = ..., declarations: _Optional[_Mapping[str, str]] = ...) -> None: ...
 
 class GetReviewRequest(_message.Message):
     __slots__ = ("review_key",)
@@ -135,20 +178,30 @@ class GetReviewRequest(_message.Message):
     def __init__(self, review_key: _Optional[str] = ...) -> None: ...
 
 class ListReviewsRequest(_message.Message):
-    __slots__ = ("status", "page_size")
+    __slots__ = ("status", "page_size", "scenario", "profile_id", "page_token", "summary_only")
     STATUS_FIELD_NUMBER: _ClassVar[int]
     PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    SUMMARY_ONLY_FIELD_NUMBER: _ClassVar[int]
     status: str
     page_size: int
-    def __init__(self, status: _Optional[str] = ..., page_size: _Optional[int] = ...) -> None: ...
+    scenario: str
+    profile_id: str
+    page_token: str
+    summary_only: bool
+    def __init__(self, status: _Optional[str] = ..., page_size: _Optional[int] = ..., scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., page_token: _Optional[str] = ..., summary_only: _Optional[bool] = ...) -> None: ...
 
 class ListReviewsResponse(_message.Message):
-    __slots__ = ("reviews", "count")
+    __slots__ = ("reviews", "count", "next_page_token")
     REVIEWS_FIELD_NUMBER: _ClassVar[int]
     COUNT_FIELD_NUMBER: _ClassVar[int]
+    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
     reviews: _containers.RepeatedCompositeFieldContainer[ReviewResponse]
     count: int
-    def __init__(self, reviews: _Optional[_Iterable[_Union[ReviewResponse, _Mapping]]] = ..., count: _Optional[int] = ...) -> None: ...
+    next_page_token: str
+    def __init__(self, reviews: _Optional[_Iterable[_Union[ReviewResponse, _Mapping]]] = ..., count: _Optional[int] = ..., next_page_token: _Optional[str] = ...) -> None: ...
 
 class ListReviewWaiversRequest(_message.Message):
     __slots__ = ("review_key", "page_size")

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	resourceapp "github.com/vrooli/vrooli/internal/app/resource"
 	"github.com/vrooli/vrooli/internal/cliout"
@@ -77,10 +78,11 @@ func WriteStatuses(w io.Writer, format cliout.Format, items []resources.Status, 
 				item.Resource.ControlMode,
 				cliout.BoolLabel(item.Running),
 				healthy,
+				seenLabel(item.ObservedAt, time.Now()),
 				item.Message,
 			})
 		}
-		if err := cliout.RenderTable(w, []string{"Name", "Enabled", "Control", "Running", "Health", "Status"}, rows); err != nil {
+		if err := cliout.RenderTable(w, []string{"Name", "Enabled", "Control", "Running", "Health", "Seen", "Status"}, rows); err != nil {
 			return err
 		}
 		if len(failures) > 0 {
@@ -91,6 +93,22 @@ func WriteStatuses(w io.Writer, format cliout.Format, items []resources.Status, 
 		}
 		return nil
 	})
+}
+
+// seenLabel says how old an observation is. An old one is marked, because it
+// means the supervisor is not looking any more.
+func seenLabel(at, now time.Time) string {
+	if at.IsZero() {
+		return "never"
+	}
+	age := now.Sub(at).Round(time.Second)
+	if age < 5*time.Second {
+		return "now"
+	}
+	if age > resources.StatusStaleAfter {
+		return age.String() + " ago, old"
+	}
+	return age.String() + " ago"
 }
 
 func WriteStatus(w io.Writer, format cliout.Format, item resources.Status) error {

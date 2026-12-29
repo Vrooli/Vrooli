@@ -96,7 +96,7 @@ func TestDecideIdleYieldGrantNamesReclaim(t *testing.T) {
 	now := time.Date(2026, 6, 22, 12, 0, 0, 0, time.UTC)
 	pol := DefaultPolicy()
 	// 8 GiB GPU fully held by an idle, yield-opted whisper claim.
-	whisper := whisperYieldClaim(8*gib, 10*time.Minute, now)
+	whisper := seenLoaded(whisperYieldClaim(8*gib, 10*time.Minute, now), now)
 	whisper.ClaimID = "clm-whisper"
 	snap := snapshotWith(8, 8)
 
@@ -119,7 +119,7 @@ func TestDecideIdleYieldGrantNamesReclaim(t *testing.T) {
 func TestDecideNonYieldInteractiveDeniesBatch(t *testing.T) {
 	now := time.Date(2026, 6, 22, 12, 0, 0, 0, time.UTC)
 	pol := DefaultPolicy()
-	whisper := whisperYieldClaim(8*gib, 10*time.Minute, now)
+	whisper := seenLoaded(whisperYieldClaim(8*gib, 10*time.Minute, now), now)
 	whisper.YieldWhenIdle = false
 	snap := snapshotWith(8, 8)
 

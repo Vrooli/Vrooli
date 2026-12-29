@@ -1,0 +1,403 @@
+syntax = "proto3";
+
+package vrooli.system_monitor.v1.tasks;
+
+import "compute-manager/v1/rental/rental.proto";
+import "compute-manager/v1/shared/money.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/tasks;tasks_v1";
+
+// One record for each task, on any computer. System Monitor keeps what was
+// asked for. Each computer's own queue decides when it starts and is the only
+// source of what is happening to it.
+
+enum TaskState {
+  TASK_STATE_UNSPECIFIED = 0;
+  // No computer can take it yet. It needs one.
+  TASK_STATE_NEEDS_COMPUTER = 1;
+  // The chosen computer is not answering. It is sent once, when it returns.
+  TASK_STATE_WAITING_FOR_COMPUTER = 2;
+  // On its computer, waiting for its time or for room. hold says which.
+  TASK_STATE_PLANNED = 3;
+  TASK_STATE_RUNNING = 4;
+  TASK_STATE_DONE = 5;
+  TASK_STATE_FAILED = 6;
+  TASK_STATE_STOPPED = 7;
+  // An agent asked and a person has not answered.
+  TASK_STATE_WAITING_FOR_ANSWER = 8;
+  // A website or service that runs all the time.
+  TASK_STATE_ALWAYS_ON = 9;
+}
+
+message Who {
+  // person or agent.
+  string kind = 1;
+  string id = 2;
+  string name = 3;
+}
+
+message Need {
+  double cores = 1;
+  int64 memory_bytes = 2;
+  int64 gpu_memory_bytes = 3;
+  google.protobuf.Duration expected = 4;
+  NeedBasis basis = 5;
+  // How many past runs it comes from.
+  int32 runs = 6;
+}
+enum NeedBasis {
+  NEED_BASIS_UNSPECIFIED = 0;
+  NEED_BASIS_GUESS = 1;
+  NEED_BASIS_TYPED = 2;
+  NEED_BASIS_LAST_RUNS = 3;
+  NEED_BASIS_MODEL_SIZE = 4;
+  // From a five-minute trial.
+  NEED_BASIS_MEASURED = 5;
+}
+
+message When {
+  oneof start {
+    // Skips the wait for a quiet spell, never the check for room.
+    bool now = 1;
+    // When its computer is quiet.
+    bool quiet = 2;
+    google.protobuf.Timestamp at = 3;
+  }
+}
+
+enum RepeatRule {
+  REPEAT_RULE_UNSPECIFIED = 0;
+  REPEAT_RULE_DAILY = 1;
+  REPEAT_RULE_WEEKDAYS = 2;
+  REPEAT_RULE_WEEKLY = 3;
+}
+message Repeat {
+  RepeatRule rule = 1;
+  // IANA name, so a task keeps its hour when the clocks change.
+  string time_zone = 2;
+  // Rounds left out, by their start.
+  repeated google.protobuf.Timestamp skipped = 3;
+}
+
+message Command {
+  repeated string argv = 1;
+  string dir = 2;
+}
+
+message Files {
+  // A folder sent before it starts, and one returned after.
+  string send_path = 1;
+  string return_path = 2;
+  int64 send_bytes = 3;
+  // none, sending, sent, returning, home, waiting or failed.
+  string state = 4;
+  // Where they wait, when they are not home.
+  string place = 5;
+  // When the folder made for the task on the other computer is removed.
+  // Absent while it stays: its files are not home and checked yet, the task
+  // repeats, or it ran in a folder a person chose.
+  google.protobuf.Timestamp copy_goes_at = 6;
+}
+
+// What a task is, before anything is said about where it runs.
+message TaskSpec {
+  string title = 1;
+  // An id from ListKinds. Empty for a typed command.
+  string kind_id = 2;
+  // Values for that kind, for example the model.
+  map<string, string> inputs = 3;
+  Command command = 4;
+  Need need = 5;
+  When when = 6;
+  Repeat repeat = 7;
+  // Never ends by itself.
+  bool always_on = 8;
+  Files files = 9;
+  // It is stopped after this long, with its work saved.
+  google.protobuf.Duration time_limit = 10;
+}
+
+message Failure {
+  // out_of_memory, out_of_gpu_memory, time_limit, command_failed,
+  // computer_lost, refused.
+  string kind = 1;
+  string detail = 2;
+  int32 exit_code = 3;
+  // What it reached, for the kinds that ran out.
+  int64 peak_bytes = 4;
+  // What was saved before it stopped.
+  string saved = 5;
+}
+
+message Task {
+  string id = 1;
+  TaskSpec spec = 2;
+  Who who = 3;
+  // Compute Manager's computer id. Empty when it needs a computer.
+  string computer_id = 4;
+  string computer_name = 5;
+  TaskState state = 6;
+  // Why a planned task has not started: not_due, quiet, busy_ahead, no_room,
+  // downtime, permission, error, needs_yes (nobody agreed yet to renting for
+  // its next round).
+  string hold = 7;
+  string hold_detail = 8;
+  // When its computer last said so. Old when that computer is away.
+  google.protobuf.Timestamp observed_at = 9;
+  // The answer is not current: the computer did not answer.
+  bool stale = 10;
+  google.protobuf.Timestamp starts_at = 11;
+  google.protobuf.Timestamp started_at = 12;
+  google.protobuf.Timestamp ends_at = 13;
+  google.protobuf.Timestamp finished_at = 14;
+  optional double progress = 15;
+  // It has passed its expected time and has this long before it is stopped.
+  google.protobuf.Duration time_left = 16;
+  Failure failure = 17;
+  // Set for work another app owns. It is shown, and opened there.
+  string owner_app = 18;
+  string owner_url = 19;
+  // The rental made for it, in Compute Manager.
+  string operation_id = 20;
+  // The next few rounds of a repeating task.
+  repeated google.protobuf.Timestamp next_rounds = 21;
+  // Finished rounds of it, or runs of the same kind.
+  int32 past_runs = 22;
+  // What it used at most, once it ran.
+  Need measured = 23;
+  google.protobuf.Timestamp created_at = 24;
+  // What to look for next, when it ran out of memory.
+  Need suggested = 25;
+  // The computer its last round is over on, files included. A computer rented
+  // for that round is not needed any more.
+  string done_on_computer_id = 26;
+}
+
+// Something people run, as data: what it needs, takes and gives back.
+message TaskKind {
+  string id = 1;
+  string name = 2;
+  string icon = 3;
+  Need need = 4;
+  string takes = 5;
+  string gives = 6;
+  bool always_on = 7;
+  repeated KindInput inputs = 8;
+  // What to install before this computer can run it. Empty when it is ready.
+  string install = 9;
+  // The person types the command. There is one such kind at most, and it has
+  // no inputs.
+  bool typed = 10;
+}
+message KindInput {
+  string id = 1;
+  string label = 2;
+  // text, file, folder or choice. Files and folders are on the computer the
+  // task runs on.
+  string type = 3;
+  repeated KindChoice choices = 4;
+  bool required = 5;
+  string default_value = 6;
+}
+message KindChoice {
+  string id = 1;
+  string name = 2;
+  // What this choice needs, for example a model's own size.
+  Need need = 3;
+}
+
+message Shortage {
+  // cores, memory, gpu_memory, graphics_card, time, permission, joined,
+  // answering, leaving, agents, set_to_never, ends_first, ends_and_repeats,
+  // program (what the kind runs is not installed there), choice (the chosen
+  // model or job is not there), memory_pressure (enough is free, but programs
+  // there are held up waiting for memory), unknown (it could not be checked,
+  // and is not taken for free).
+  string kind = 1;
+  double needs = 2;
+  double has = 3;
+  google.protobuf.Timestamp at = 4;
+  // For program: what to install. For permission: the level it needs.
+  string detail = 5;
+}
+// One place it could run, or the reason it cannot.
+message Placement {
+  // A computer id, or an offer id when offer is set.
+  string id = 1;
+  string computer_name = 2;
+  vrooli.compute_manager.v1.rental.Offer offer = 3;
+  bool fits = 4;
+  repeated Shortage short = 5;
+  google.protobuf.Timestamp starts_at = 6;
+  google.protobuf.Timestamp ends_at = 7;
+  // For the whole job. Zero on a computer already paid for.
+  vrooli.compute_manager.v1.shared.Money about = 8;
+  vrooli.compute_manager.v1.shared.Money at_most = 9;
+  bool cheapest = 10;
+  bool soonest = 11;
+  // The one to choose if nothing is said. Never paid while a free one fits.
+  bool suggested = 12;
+  // Review this first and pass its digest, when choosing this place rents a
+  // computer or keeps one longer. Absent when it costs nothing more.
+  vrooli.compute_manager.v1.rental.Change rental_change = 13;
+}
+
+message ListTasksRequest {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+  string computer_id = 3;
+}
+message ListTasksResponse {
+  repeated Task tasks = 1;
+  // Computers whose queue could not be read just now.
+  repeated string unread_computer_ids = 2;
+  google.protobuf.Timestamp observed_at = 3;
+  // Other apps whose work could not be read just now, by scenario name. One that
+  // is not installed has no work and is left out.
+  repeated string unread_apps = 4;
+  // Computers whose queue answered this time, so System Monitor runs there.
+  repeated string read_computer_ids = 5;
+}
+message GetTaskRequest { string id = 1; }
+message GetTaskResponse { Task task = 1; }
+
+message ListKindsRequest {}
+message ListKindsResponse { repeated TaskKind kinds = 1; }
+// Fills in what a task needs, from the best evidence there is.
+message EstimateRequest {
+  string kind_id = 1;
+  map<string, string> inputs = 2;
+  Command command = 3;
+}
+message EstimateResponse { Need need = 1; }
+
+message FindPlacesRequest {
+  TaskSpec spec = 1;
+  // Set when moving an existing task, so it does not count against itself.
+  string task_id = 2;
+  bool include_offers = 3;
+  // A computer about to end or park. It is left out, so that the suggested place
+  // is one that will still be there.
+  string leaving_computer_id = 4;
+}
+message FindPlacesResponse { repeated Placement placements = 1; }
+
+message PlanTaskRequest {
+  // Stable for one press. A second send returns the first task.
+  string idempotency_key = 1;
+  TaskSpec spec = 2;
+  // Empty keeps it without a computer.
+  string computer_id = 3;
+  // A reviewed rental for it. System Monitor applies it, so the task and its
+  // computer are made together or not at all.
+  string rental_digest = 4;
+}
+message PlanTaskResponse { Task task = 1; }
+
+message UpdateTaskRequest {
+  string id = 1;
+  string idempotency_key = 2;
+  oneof action {
+    When reschedule = 3;
+    MoveTo move = 4;
+    bool start_now = 5;
+    // Running work is asked to stop, then stopped.
+    bool stop = 6;
+    bool cancel = 7;
+    bool skip_next = 8;
+    bool stop_repeating = 9;
+    // Undoes skip_next for that round.
+    google.protobuf.Timestamp restore_round = 10;
+    // Let it run this much longer.
+    google.protobuf.Duration keep_going = 11;
+    bool retry = 12;
+  }
+  // The reviewed rental change this needs. Applied first, so a task is never
+  // promised time its computer does not have. Refused when one is needed and
+  // missing.
+  string rental_digest = 13;
+}
+// Another place, and with it another time or need when the person changed
+// those too. All of it happens, or none.
+message MoveTo {
+  // Empty with a rental_digest means the computer that review rents.
+  string computer_id = 1;
+  // Absent means unchanged.
+  When when = 2;
+  Need need = 3;
+}
+// The rental change a wish would need, to review first. Skipping a round,
+// stopping and removing never cost anything, so UpdateTask makes that change
+// itself, with the same person's proof.
+message FindRentalChangeRequest {
+  string task_id = 1;
+  oneof wish {
+    google.protobuf.Duration keep_going = 2;
+    When reschedule = 3;
+    google.protobuf.Timestamp restore_round = 4;
+    bool start_now = 5;
+    // Go on next month, for a task that rents a computer each round. Applying
+    // that review in Compute Manager is all it takes.
+    bool go_on = 6;
+  }
+}
+message FindRentalChangeResponse {
+  // Absent when its computer already has the time.
+  vrooli.compute_manager.v1.rental.Change rental_change = 1;
+}
+message UpdateTaskResponse { Task task = 1; }
+
+// Runs it for up to five minutes on a computer and measures the most it used.
+message StartTrialRequest {
+  string idempotency_key = 1;
+  TaskSpec spec = 2;
+  string computer_id = 3;
+}
+message StartTrialResponse { Trial trial = 1; }
+message GetTrialRequest { string id = 1; }
+message GetTrialResponse { Trial trial = 1; }
+message Trial {
+  string id = 1;
+  // waiting, running, measured or failed.
+  string state = 2;
+  google.protobuf.Timestamp ends_at = 3;
+  Need measured = 4;
+  Failure failure = 5;
+}
+
+// Takes the tasks sent from here out of the queue of a rented computer that is
+// being parked, before its image is saved. They stay with that computer and
+// wait here until it is back, or until it is not parked after all. Calling it
+// again changes nothing more. A computer that does not answer is UNAVAILABLE.
+message RestTasksRequest { string computer_id = 1; }
+message RestTasksResponse {
+  // Its queue confirmed that it has none of them. Only now may the image be saved.
+  bool resting = 1;
+  // Not out of its queue yet, or still saving their work.
+  repeated RestingTask ending = 2;
+  // They ran and were ended. They start over, in the same folder.
+  repeated RestingTask starts_over = 3;
+  // Planned on that computer itself. They are in the image, and can run on until
+  // the server ends and once more after the return.
+  repeated RestingTask staying = 4;
+}
+message RestingTask {
+  string id = 1;
+  string title = 2;
+}
+
+service TaskService {
+  rpc ListTasks(ListTasksRequest) returns (ListTasksResponse);
+  rpc GetTask(GetTaskRequest) returns (GetTaskResponse);
+  rpc ListKinds(ListKindsRequest) returns (ListKindsResponse);
+  rpc Estimate(EstimateRequest) returns (EstimateResponse);
+  rpc FindPlaces(FindPlacesRequest) returns (FindPlacesResponse);
+  rpc PlanTask(PlanTaskRequest) returns (PlanTaskResponse);
+  rpc FindRentalChange(FindRentalChangeRequest) returns (FindRentalChangeResponse);
+  rpc UpdateTask(UpdateTaskRequest) returns (UpdateTaskResponse);
+  rpc StartTrial(StartTrialRequest) returns (StartTrialResponse);
+  rpc GetTrial(GetTrialRequest) returns (GetTrialResponse);
+  rpc RestTasks(RestTasksRequest) returns (RestTasksResponse);
+}

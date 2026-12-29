@@ -419,6 +419,18 @@ message AwaitHandle {
 
   // When the run was parked (for observability / ETA display).
   google.protobuf.Timestamp registered_at = 4;
+
+  // Observed registration for this exact park at read time. Absent when
+  // the serving process cannot attest to watcher ownership.
+  optional bool watcher_active = 5;
+
+  // A producer result is already saved and awaiting delivery. The result
+  // itself stays private to the wake owner.
+  bool delivery_pending = 6;
+
+  // Only meaningful for a pending delivery. The wait expired without
+  // establishing that the producer had completed.
+  bool wait_timed_out = 7;
 }
 
 // RunActions captures which operations are currently allowed for a run.

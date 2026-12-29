@@ -9,6 +9,8 @@ import (
 	"sort"
 	"time"
 
+	apicoreset "github.com/vrooli/api-core/coreset"
+	"github.com/vrooli/vrooli/internal/app/supervision"
 	"github.com/vrooli/vrooli/internal/control"
 	"github.com/vrooli/vrooli/internal/hostsession"
 	"github.com/vrooli/vrooli/internal/lifecycle"
@@ -33,6 +35,8 @@ type Service struct {
 	newRunner       lifecycleRunnerFactory
 	runtimeRegistry runtimeRegistryFactory
 	hostSession     func(context.Context, string) (hostsession.Snapshot, error)
+	// keptUp says what is kept up on this computer.
+	keptUp func(root string) (apicoreset.Report, error)
 	// clock is the injectable now/sleep pair for the sandbox start wait
 	// (startResultFromLiveDetail). Zero fields mean real time.
 	clock lifecycle.AwaitClock
@@ -208,26 +212,38 @@ func (s *Service) Restart(name string, opts lifecycle.StartOptions) (ScenarioVie
 	return result.View, err
 }
 
+// StartAll starts every app that is kept up on this computer, and nothing else:
+// an app that runs when it is needed wakes when it is needed.
 func (s *Service) StartAll() (control.StartReport, error) {
-	items, err := scenario.Discover(s.Root, scenario.SandboxEnvFromEnv())
+	keptUp := s.keptUp
+	if keptUp == nil {
+		keptUp = supervision.Service{}.Read
+	}
+	set, err := keptUp(s.Root)
 	if err != nil {
 		return control.StartReport{}, err
+	}
+	names := make([]string, 0, len(set.Members))
+	for _, member := range set.Members {
+		if member.Kind == apicoreset.MemberKindScenario {
+			names = append(names, member.Name)
+		}
 	}
 	runner, err := s.runner()
 	if err != nil {
 		return control.StartReport{}, err
 	}
 
-	started := make([]control.ResultItem, 0, len(items))
+	started := make([]control.ResultItem, 0, len(names))
 	failed := make([]control.ResultItem, 0)
-	for _, item := range items {
-		if _, err := runner.Start(item.Slug, lifecycle.StartOptions{}); err != nil {
-			args := append([]any{logx.AttrScenario, item.Slug}, logx.ErrorArgs(err)...)
+	for _, name := range names {
+		if _, err := runner.Start(name, lifecycle.StartOptions{}); err != nil {
+			args := append([]any{logx.AttrScenario, name}, logx.ErrorArgs(err)...)
 			s.logger().Warn("Scenario start-all item failed", args...)
-			failed = append(failed, control.Failed(item.Slug, err))
+			failed = append(failed, control.Failed(name, err))
 			continue
 		}
-		started = append(started, control.Started(item.Slug, "Started successfully"))
+		started = append(started, control.Started(name, "Started successfully"))
 	}
 	s.logger().Info("Scenario start-all completed", "started", len(started), "failed", len(failed))
 	return control.StartReport{

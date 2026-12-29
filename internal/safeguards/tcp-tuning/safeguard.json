@@ -20,6 +20,10 @@
     "rationale": "Linux-only system configuration is verified by the safeguard file check."
   },
   "description": "Optimize TCP stack parameters for reliable connectivity (PMTU probing, ECN, base MSS)",
+  "plain": {
+    "name": "Steadier network connections",
+    "line": "Connections are less likely to stall on awkward networks."
+  },
   "handler": "tcp_tuning",
   "risk": "medium",
   "verificationCheck": {

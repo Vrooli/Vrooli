@@ -57,9 +57,10 @@ same things, or `null`. Nothing inside a `closed` house can be picked.
 
 ## Falling back
 
-Without WebGL 2 the flat drawing shows the same places with the same things to press, and it takes over
-while a lost context is away. A slow graphics chip gets a softer picture. A software renderer and reduced
-motion get stills. Drawing stops while the page is hidden or the canvas is off screen. On a phone a
+Without accelerated WebGL 2 the flat drawing shows the same places with the same things to press. It also
+takes over while a lost context is away. Set `allowSoftware3D` only for offline capture, since those frames
+can block the page for seconds. A slow graphics chip gets a softer picture. Reduced motion gets stills.
+Drawing stops while the page is hidden or the canvas is off screen. On a phone a
 vertical swipe still scrolls the page; sideways drag turns the house and two fingers zoom.
 
 The canvas is never opaque to the page: before the first picture, and whenever one is late or lost on its

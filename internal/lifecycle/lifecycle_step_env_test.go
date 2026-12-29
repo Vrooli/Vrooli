@@ -98,3 +98,26 @@ func TestSetupPnpmInstallFollowsTheStoreNodeModulesIsLinkedAgainst(t *testing.T)
 		t.Fatalf("the step log must say which store was reused: %q", out.String())
 	}
 }
+
+// A step gets the PATH with Vrooli's own tools and the app's chosen Node. Its
+// own program comes from there too, however bare the PATH of vrooli itself is.
+func TestAStepsProgramComesFromTheStepsOwnPath(t *testing.T) {
+	bin, root := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "app-tool"), []byte("#!/bin/sh\necho \"mine $1\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", "/usr/bin"+string(os.PathListSeparator)+"/bin")
+	step := scenario.PhaseStep{Name: "run", Exec: []string{"app-tool", "now"}}
+	item := scenario.Scenario{Slug: "demo", Path: root}
+	var out strings.Builder
+	if err := (&Runner{}).runForegroundStep(t.Context(), item, phasesSetup, step, map[string]string{nodeRuntimePathEnv: bin}, &out); err != nil {
+		t.Fatalf("the step didn't find its program: %v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), "mine now") {
+		t.Fatalf("another program ran: %q", out.String())
+	}
+	command := declaredStepCommand{Argv: []string{"app-tool", "now"}, Env: []string{"PATH=" + bin}}.command(t.Context())
+	if command.Path != filepath.Join(bin, "app-tool") || command.Args[0] != "app-tool" {
+		t.Fatalf("path %q, name %q", command.Path, command.Args[0])
+	}
+}

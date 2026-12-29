@@ -22,7 +22,7 @@ var (
 	credentialStatusCommand = "status"
 	credentialRootNames     = []string{"doctor", "list", "delete", "provision", credentialStatusCommand}
 	credentialGroupNames    = map[string][]string{
-		"store":      {credentialStatusCommand, "init", "unlock", "lock", "rewrap", "change-passphrase", "add-passphrase", "verify-passphrase", "copy", "copy-configure", "copy-scheduled"},
+		"store":      {credentialStatusCommand, "init", "unlock", "lock", "rewrap", "change-passphrase", "passphrase-only", "add-passphrase", "verify-passphrase", "copy", "copy-configure", "copy-scheduled"},
 		"keyring":    {credentialStatusCommand, "inspect", "repair", "unlock"},
 		"recovery":   {"export", "verify", "restore"},
 		"extensions": {"install", "uninstall", credentialStatusCommand},
@@ -171,7 +171,7 @@ func writeCredentialsHelp(out io.Writer) error {
 		"  vrooli credentials delete --identity <id> [--field <field>] --yes\n"+
 		"  vrooli credentials provision --identity <id> [--field <field>]\n"+
 		"  vrooli credentials status --identity <id> [--field <field>]\n"+
-		"  vrooli credentials store <status|init|unlock|lock|rewrap|change-passphrase|add-passphrase|verify-passphrase|copy|copy-configure|copy-scheduled>\n"+
+		"  vrooli credentials store <status|init|unlock|lock|rewrap|change-passphrase|passphrase-only|add-passphrase|verify-passphrase|copy|copy-configure|copy-scheduled>\n"+
 		"  vrooli credentials keyring <status|inspect|repair|unlock>\n"+
 		"  vrooli credentials recovery <export|verify|restore>\n"+
 		"  vrooli credentials extensions <install|uninstall|status>\n")
@@ -255,6 +255,8 @@ func dispatchCredentialGroup(app *credentialsapp.Service, ctx *rootcli.CommandCo
 			return app.StoreRewrap(ctx.OperationContext(), ctx.Stdout, ctx.Stderr, format, ctx.Input())
 		case "change-passphrase":
 			return app.StoreChangePassphrase(ctx.OperationContext(), ctx.Stdout, ctx.Stderr, ctx.Input())
+		case "passphrase-only":
+			return app.StorePassphraseOnly(ctx.OperationContext(), ctx.Stdout, ctx.Stderr, ctx.Input())
 		case "add-passphrase":
 			return app.StoreAddPassphrase(ctx.OperationContext(), ctx.Stdout, format, ctx.Input())
 		case "verify-passphrase":
@@ -320,11 +322,11 @@ func dispatchCredentialGroup(app *credentialsapp.Service, ctx *rootcli.CommandCo
 	case "recovery":
 		switch path[1] {
 		case "export":
-			return app.ExportRecovery(ctx.OperationContext(), ctx.Root, ctx.Stdout, ctx.Stderr, credentialsapp.RecoveryExportOptions{Entries: flagValues(runCtx, "entry"), Output: flagValue(runCtx, "output"), All: boolFlag(runCtx, "all"), Format: format}, ctx.Input())
+			return app.ExportRecovery(ctx.OperationContext(), ctx.Root, ctx.Stdout, ctx.Stderr, credentialsapp.RecoveryExportOptions{Entries: flagValues(runCtx, "entry"), Output: flagValue(runCtx, "output"), All: boolFlag(runCtx, "all"), Format: format, Record: flagValue(runCtx, "record")}, ctx.Input())
 		case "verify":
 			return app.VerifyRecovery(ctx.OperationContext(), ctx.Stdout, ctx.Stderr, credentialsapp.RecoveryBundleOptions{Input: flagValue(runCtx, "input"), Format: format}, ctx.Input())
 		case "restore":
-			return app.RestoreRecovery(ctx.OperationContext(), ctx.Stdout, ctx.Stderr, credentialsapp.RecoveryBundleOptions{Input: flagValue(runCtx, "input")}, ctx.Input())
+			return app.RestoreRecovery(ctx.OperationContext(), ctx.Stdout, ctx.Stderr, credentialsapp.RecoveryBundleOptions{Input: flagValue(runCtx, "input"), Format: format, OnlyMissing: boolFlag(runCtx, "only-missing")}, ctx.Input())
 		}
 	case "extensions":
 		return app.Extensions(ctx.OperationContext(), ctx.Stdout, credentialsapp.ExtensionOptions{

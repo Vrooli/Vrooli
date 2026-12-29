@@ -22,53 +22,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ListCredentialsRequest resolves the scoped credential metadata projection.
-// Individual status checks belong to ReadinessService so this request can
-// render declared inputs without waiting for a credential authority probe.
-type ListCredentialsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListCredentialsRequest) Reset() {
-	*x = ListCredentialsRequest{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListCredentialsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListCredentialsRequest) ProtoMessage() {}
-
-func (x *ListCredentialsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListCredentialsRequest.ProtoReflect.Descriptor instead.
-func (*ListCredentialsRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *ListCredentialsRequest) GetTarget() string {
-	if x != nil {
-		return x.Target
-	}
-	return ""
-}
-
 type ProvisionCredentialRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Target    string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
@@ -83,7 +36,7 @@ type ProvisionCredentialRequest struct {
 
 func (x *ProvisionCredentialRequest) Reset() {
 	*x = ProvisionCredentialRequest{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[1]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -95,7 +48,7 @@ func (x *ProvisionCredentialRequest) String() string {
 func (*ProvisionCredentialRequest) ProtoMessage() {}
 
 func (x *ProvisionCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[1]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -108,7 +61,7 @@ func (x *ProvisionCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProvisionCredentialRequest.ProtoReflect.Descriptor instead.
 func (*ProvisionCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{1}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *ProvisionCredentialRequest) GetTarget() string {
@@ -148,7 +101,7 @@ type DiagnoseCredentialsRequest struct {
 
 func (x *DiagnoseCredentialsRequest) Reset() {
 	*x = DiagnoseCredentialsRequest{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[2]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -160,7 +113,7 @@ func (x *DiagnoseCredentialsRequest) String() string {
 func (*DiagnoseCredentialsRequest) ProtoMessage() {}
 
 func (x *DiagnoseCredentialsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[2]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -173,7 +126,7 @@ func (x *DiagnoseCredentialsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiagnoseCredentialsRequest.ProtoReflect.Descriptor instead.
 func (*DiagnoseCredentialsRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{2}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *DiagnoseCredentialsRequest) GetTarget() string {
@@ -197,7 +150,7 @@ type RevealCredentialRequest struct {
 
 func (x *RevealCredentialRequest) Reset() {
 	*x = RevealCredentialRequest{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[3]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -209,7 +162,7 @@ func (x *RevealCredentialRequest) String() string {
 func (*RevealCredentialRequest) ProtoMessage() {}
 
 func (x *RevealCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[3]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -222,7 +175,7 @@ func (x *RevealCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealCredentialRequest.ProtoReflect.Descriptor instead.
 func (*RevealCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{3}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *RevealCredentialRequest) GetTarget() string {
@@ -266,7 +219,7 @@ type RevealCredentialResponse struct {
 
 func (x *RevealCredentialResponse) Reset() {
 	*x = RevealCredentialResponse{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[4]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -278,7 +231,7 @@ func (x *RevealCredentialResponse) String() string {
 func (*RevealCredentialResponse) ProtoMessage() {}
 
 func (x *RevealCredentialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[4]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -291,7 +244,7 @@ func (x *RevealCredentialResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealCredentialResponse.ProtoReflect.Descriptor instead.
 func (*RevealCredentialResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RevealCredentialResponse) GetLogicalId() string {
@@ -332,7 +285,7 @@ type CredentialConsumerProvenance struct {
 
 func (x *CredentialConsumerProvenance) Reset() {
 	*x = CredentialConsumerProvenance{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[5]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -344,7 +297,7 @@ func (x *CredentialConsumerProvenance) String() string {
 func (*CredentialConsumerProvenance) ProtoMessage() {}
 
 func (x *CredentialConsumerProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[5]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -357,7 +310,7 @@ func (x *CredentialConsumerProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialConsumerProvenance.ProtoReflect.Descriptor instead.
 func (*CredentialConsumerProvenance) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{5}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CredentialConsumerProvenance) GetLogicalId() string {
@@ -440,7 +393,7 @@ type CredentialApplicabilityMatch struct {
 
 func (x *CredentialApplicabilityMatch) Reset() {
 	*x = CredentialApplicabilityMatch{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[6]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -452,7 +405,7 @@ func (x *CredentialApplicabilityMatch) String() string {
 func (*CredentialApplicabilityMatch) ProtoMessage() {}
 
 func (x *CredentialApplicabilityMatch) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[6]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -465,7 +418,7 @@ func (x *CredentialApplicabilityMatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialApplicabilityMatch.ProtoReflect.Descriptor instead.
 func (*CredentialApplicabilityMatch) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{6}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CredentialApplicabilityMatch) GetContext() string {
@@ -544,7 +497,7 @@ type CredentialApplicabilityRule struct {
 
 func (x *CredentialApplicabilityRule) Reset() {
 	*x = CredentialApplicabilityRule{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[7]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -556,7 +509,7 @@ func (x *CredentialApplicabilityRule) String() string {
 func (*CredentialApplicabilityRule) ProtoMessage() {}
 
 func (x *CredentialApplicabilityRule) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[7]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -569,7 +522,7 @@ func (x *CredentialApplicabilityRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialApplicabilityRule.ProtoReflect.Descriptor instead.
 func (*CredentialApplicabilityRule) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{7}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CredentialApplicabilityRule) GetComparison() isCredentialApplicabilityRule_Comparison {
@@ -624,7 +577,7 @@ type CredentialApplicability struct {
 
 func (x *CredentialApplicability) Reset() {
 	*x = CredentialApplicability{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[8]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -636,7 +589,7 @@ func (x *CredentialApplicability) String() string {
 func (*CredentialApplicability) ProtoMessage() {}
 
 func (x *CredentialApplicability) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[8]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -649,7 +602,7 @@ func (x *CredentialApplicability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialApplicability.ProtoReflect.Descriptor instead.
 func (*CredentialApplicability) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CredentialApplicability) GetAll() []*CredentialApplicabilityRule {
@@ -685,7 +638,7 @@ type CredentialMigrationDiagnostic struct {
 
 func (x *CredentialMigrationDiagnostic) Reset() {
 	*x = CredentialMigrationDiagnostic{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[9]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +650,7 @@ func (x *CredentialMigrationDiagnostic) String() string {
 func (*CredentialMigrationDiagnostic) ProtoMessage() {}
 
 func (x *CredentialMigrationDiagnostic) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[9]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +663,7 @@ func (x *CredentialMigrationDiagnostic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialMigrationDiagnostic.ProtoReflect.Descriptor instead.
 func (*CredentialMigrationDiagnostic) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{9}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CredentialMigrationDiagnostic) GetAddress() string {
@@ -776,7 +729,7 @@ type CredentialProvenance struct {
 
 func (x *CredentialProvenance) Reset() {
 	*x = CredentialProvenance{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[10]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -788,7 +741,7 @@ func (x *CredentialProvenance) String() string {
 func (*CredentialProvenance) ProtoMessage() {}
 
 func (x *CredentialProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[10]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -801,7 +754,7 @@ func (x *CredentialProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialProvenance.ProtoReflect.Descriptor instead.
 func (*CredentialProvenance) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CredentialProvenance) GetOwner() string {
@@ -1026,7 +979,7 @@ type Credential struct {
 
 func (x *Credential) Reset() {
 	*x = Credential{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[11]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1038,7 +991,7 @@ func (x *Credential) String() string {
 func (*Credential) ProtoMessage() {}
 
 func (x *Credential) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[11]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1051,7 +1004,7 @@ func (x *Credential) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Credential.ProtoReflect.Descriptor instead.
 func (*Credential) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Credential) GetResource() string {
@@ -1271,58 +1224,6 @@ func (x *Credential) GetTiers() []string {
 	return nil
 }
 
-type ListCredentialsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Credentials   []*Credential          `protobuf:"bytes,1,rep,name=credentials,proto3" json:"credentials,omitempty"`
-	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListCredentialsResponse) Reset() {
-	*x = ListCredentialsResponse{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListCredentialsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListCredentialsResponse) ProtoMessage() {}
-
-func (x *ListCredentialsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListCredentialsResponse.ProtoReflect.Descriptor instead.
-func (*ListCredentialsResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *ListCredentialsResponse) GetCredentials() []*Credential {
-	if x != nil {
-		return x.Credentials
-	}
-	return nil
-}
-
-func (x *ListCredentialsResponse) GetCount() int32 {
-	if x != nil {
-		return x.Count
-	}
-	return 0
-}
-
 type ProvisionCredentialResponse struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Status    string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -1336,7 +1237,7 @@ type ProvisionCredentialResponse struct {
 
 func (x *ProvisionCredentialResponse) Reset() {
 	*x = ProvisionCredentialResponse{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[13]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1348,7 +1249,7 @@ func (x *ProvisionCredentialResponse) String() string {
 func (*ProvisionCredentialResponse) ProtoMessage() {}
 
 func (x *ProvisionCredentialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[13]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1361,7 +1262,7 @@ func (x *ProvisionCredentialResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProvisionCredentialResponse.ProtoReflect.Descriptor instead.
 func (*ProvisionCredentialResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{13}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ProvisionCredentialResponse) GetStatus() string {
@@ -1413,7 +1314,7 @@ type ProviderDiagnosis struct {
 
 func (x *ProviderDiagnosis) Reset() {
 	*x = ProviderDiagnosis{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[14]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1425,7 +1326,7 @@ func (x *ProviderDiagnosis) String() string {
 func (*ProviderDiagnosis) ProtoMessage() {}
 
 func (x *ProviderDiagnosis) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[14]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1438,7 +1339,7 @@ func (x *ProviderDiagnosis) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderDiagnosis.ProtoReflect.Descriptor instead.
 func (*ProviderDiagnosis) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{14}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ProviderDiagnosis) GetPlatform() string {
@@ -1532,6 +1433,59 @@ func (x *ProviderDiagnosis) GetSessionRepair() string {
 	return ""
 }
 
+type RecoverySheet struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ExportedAt string                 `protobuf:"bytes,1,opt,name=exported_at,json=exportedAt,proto3" json:"exported_at,omitempty"`
+	// Keys that are newer than it, each as "logical_id:field".
+	Uncovered     []string `protobuf:"bytes,2,rep,name=uncovered,proto3" json:"uncovered,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecoverySheet) Reset() {
+	*x = RecoverySheet{}
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecoverySheet) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecoverySheet) ProtoMessage() {}
+
+func (x *RecoverySheet) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecoverySheet.ProtoReflect.Descriptor instead.
+func (*RecoverySheet) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RecoverySheet) GetExportedAt() string {
+	if x != nil {
+		return x.ExportedAt
+	}
+	return ""
+}
+
+func (x *RecoverySheet) GetUncovered() []string {
+	if x != nil {
+		return x.Uncovered
+	}
+	return nil
+}
+
 type RecoveryStatus struct {
 	state                    protoimpl.MessageState `protogen:"open.v1"`
 	ReceiptExists            bool                   `protobuf:"varint,1,opt,name=receipt_exists,json=receiptExists,proto3" json:"receipt_exists,omitempty"`
@@ -1544,13 +1498,15 @@ type RecoveryStatus struct {
 	Status                   string                 `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
 	AgeSeconds               int64                  `protobuf:"varint,9,opt,name=age_seconds,json=ageSeconds,proto3" json:"age_seconds,omitempty"`
 	FreshnessReason          string                 `protobuf:"bytes,10,opt,name=freshness_reason,json=freshnessReason,proto3" json:"freshness_reason,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// The last recovery sheet a person made, when one was.
+	Sheet         *RecoverySheet `protobuf:"bytes,11,opt,name=sheet,proto3" json:"sheet,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecoveryStatus) Reset() {
 	*x = RecoveryStatus{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[15]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1562,7 +1518,7 @@ func (x *RecoveryStatus) String() string {
 func (*RecoveryStatus) ProtoMessage() {}
 
 func (x *RecoveryStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[15]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1575,7 +1531,7 @@ func (x *RecoveryStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoveryStatus.ProtoReflect.Descriptor instead.
 func (*RecoveryStatus) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{15}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RecoveryStatus) GetReceiptExists() bool {
@@ -1648,6 +1604,13 @@ func (x *RecoveryStatus) GetFreshnessReason() string {
 	return ""
 }
 
+func (x *RecoveryStatus) GetSheet() *RecoverySheet {
+	if x != nil {
+		return x.Sheet
+	}
+	return nil
+}
+
 type DiagnoseCredentialsResponse struct {
 	state                    protoimpl.MessageState `protogen:"open.v1"`
 	Provider                 *ProviderDiagnosis     `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
@@ -1663,7 +1626,7 @@ type DiagnoseCredentialsResponse struct {
 
 func (x *DiagnoseCredentialsResponse) Reset() {
 	*x = DiagnoseCredentialsResponse{}
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[16]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1675,7 +1638,7 @@ func (x *DiagnoseCredentialsResponse) String() string {
 func (*DiagnoseCredentialsResponse) ProtoMessage() {}
 
 func (x *DiagnoseCredentialsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[16]
+	mi := &file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1688,7 +1651,7 @@ func (x *DiagnoseCredentialsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiagnoseCredentialsResponse.ProtoReflect.Descriptor instead.
 func (*DiagnoseCredentialsResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{16}
+	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DiagnoseCredentialsResponse) GetProvider() *ProviderDiagnosis {
@@ -1744,9 +1707,7 @@ var File_vrooli_onboarding_v1_credentials_credentials_proto protoreflect.FileDes
 
 const file_vrooli_onboarding_v1_credentials_credentials_proto_rawDesc = "" +
 	"\n" +
-	"2vrooli-onboarding/v1/credentials/credentials.proto\x12'vrooli.vrooli_onboarding.v1.credentials\x1a\x1bbuf/validate/validate.proto\"0\n" +
-	"\x16ListCredentialsRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\"\x91\x01\n" +
+	"2vrooli-onboarding/v1/credentials/credentials.proto\x12'vrooli.vrooli_onboarding.v1.credentials\x1a\x1bbuf/validate/validate.proto\"\x91\x01\n" +
 	"\x1aProvisionCredentialRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12&\n" +
 	"\n" +
@@ -1872,10 +1833,7 @@ const file_vrooli_onboarding_v1_credentials_credentials_proto_rawDesc = "" +
 	"\x0fevidence_policy\x18\x1c \x01(\tR\x0eevidencePolicy\x12)\n" +
 	"\x10provider_version\x18\x1d \x01(\tR\x0fproviderVersion\x12{\n" +
 	"\x15migration_diagnostics\x18\x1e \x03(\v2F.vrooli.vrooli_onboarding.v1.credentials.CredentialMigrationDiagnosticR\x14migrationDiagnostics\x12\x14\n" +
-	"\x05tiers\x18\x1f \x03(\tR\x05tiers\"\x86\x01\n" +
-	"\x17ListCredentialsResponse\x12U\n" +
-	"\vcredentials\x18\x01 \x03(\v23.vrooli.vrooli_onboarding.v1.credentials.CredentialR\vcredentials\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"\x84\x01\n" +
+	"\x05tiers\x18\x1f \x03(\tR\x05tiers\"\x84\x01\n" +
 	"\x1bProvisionCredentialResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1d\n" +
 	"\n" +
@@ -1896,7 +1854,11 @@ const file_vrooli_onboarding_v1_credentials_credentials_proto_rawDesc = "" +
 	" \x01(\tR\x0ewriteCondition\x12+\n" +
 	"\x11write_explanation\x18\v \x01(\tR\x10writeExplanation\x12\x1b\n" +
 	"\twrite_fix\x18\f \x01(\tR\bwriteFix\x12%\n" +
-	"\x0esession_repair\x18\r \x01(\tR\rsessionRepair\"\xf8\x02\n" +
+	"\x0esession_repair\x18\r \x01(\tR\rsessionRepair\"N\n" +
+	"\rRecoverySheet\x12\x1f\n" +
+	"\vexported_at\x18\x01 \x01(\tR\n" +
+	"exportedAt\x12\x1c\n" +
+	"\tuncovered\x18\x02 \x03(\tR\tuncovered\"\xc6\x03\n" +
 	"\x0eRecoveryStatus\x12%\n" +
 	"\x0ereceipt_exists\x18\x01 \x01(\bR\rreceiptExists\x12\x1f\n" +
 	"\vexported_at\x18\x02 \x01(\tR\n" +
@@ -1911,7 +1873,8 @@ const file_vrooli_onboarding_v1_credentials_credentials_proto_rawDesc = "" +
 	"\vage_seconds\x18\t \x01(\x03R\n" +
 	"ageSeconds\x12)\n" +
 	"\x10freshness_reason\x18\n" +
-	" \x01(\tR\x0ffreshnessReason\"\xe9\x03\n" +
+	" \x01(\tR\x0ffreshnessReason\x12L\n" +
+	"\x05sheet\x18\v \x01(\v26.vrooli.vrooli_onboarding.v1.credentials.RecoverySheetR\x05sheet\"\xe9\x03\n" +
 	"\x1bDiagnoseCredentialsResponse\x12V\n" +
 	"\bprovider\x18\x01 \x01(\v2:.vrooli.vrooli_onboarding.v1.credentials.ProviderDiagnosisR\bprovider\x12U\n" +
 	"\vcredentials\x18\x02 \x03(\v23.vrooli.vrooli_onboarding.v1.credentials.CredentialR\vcredentials\x12)\n" +
@@ -1919,9 +1882,8 @@ const file_vrooli_onboarding_v1_credentials_credentials_proto_rawDesc = "" +
 	"\x16declaration_site_count\x18\x04 \x01(\x05R\x14declarationSiteCount\x12'\n" +
 	"\x0finventory_basis\x18\x05 \x01(\tR\x0einventoryBasis\x12<\n" +
 	"\x1amanaged_instances_included\x18\x06 \x01(\bR\x18managedInstancesIncluded\x12S\n" +
-	"\brecovery\x18\a \x01(\v27.vrooli.vrooli_onboarding.v1.credentials.RecoveryStatusR\brecovery2\x8b\x05\n" +
-	"\x12CredentialsService\x12\x94\x01\n" +
-	"\x0fListCredentials\x12?.vrooli.vrooli_onboarding.v1.credentials.ListCredentialsRequest\x1a@.vrooli.vrooli_onboarding.v1.credentials.ListCredentialsResponse\x12\xa0\x01\n" +
+	"\brecovery\x18\a \x01(\v27.vrooli.vrooli_onboarding.v1.credentials.RecoveryStatusR\brecovery2\xf4\x03\n" +
+	"\x12CredentialsService\x12\xa0\x01\n" +
 	"\x13ProvisionCredential\x12C.vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialRequest\x1aD.vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialResponse\x12\xa0\x01\n" +
 	"\x13DiagnoseCredentials\x12C.vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsRequest\x1aD.vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse\x12\x97\x01\n" +
 	"\x10RevealCredential\x12@.vrooli.vrooli_onboarding.v1.credentials.RevealCredentialRequest\x1aA.vrooli.vrooli_onboarding.v1.credentials.RevealCredentialResponseB_Z]github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials;credentialsv1b\x06proto3"
@@ -1938,51 +1900,48 @@ func file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescGZIP() []byt
 	return file_vrooli_onboarding_v1_credentials_credentials_proto_rawDescData
 }
 
-var file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_vrooli_onboarding_v1_credentials_credentials_proto_goTypes = []any{
-	(*ListCredentialsRequest)(nil),        // 0: vrooli.vrooli_onboarding.v1.credentials.ListCredentialsRequest
-	(*ProvisionCredentialRequest)(nil),    // 1: vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialRequest
-	(*DiagnoseCredentialsRequest)(nil),    // 2: vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsRequest
-	(*RevealCredentialRequest)(nil),       // 3: vrooli.vrooli_onboarding.v1.credentials.RevealCredentialRequest
-	(*RevealCredentialResponse)(nil),      // 4: vrooli.vrooli_onboarding.v1.credentials.RevealCredentialResponse
-	(*CredentialConsumerProvenance)(nil),  // 5: vrooli.vrooli_onboarding.v1.credentials.CredentialConsumerProvenance
-	(*CredentialApplicabilityMatch)(nil),  // 6: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityMatch
-	(*CredentialApplicabilityRule)(nil),   // 7: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule
-	(*CredentialApplicability)(nil),       // 8: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability
-	(*CredentialMigrationDiagnostic)(nil), // 9: vrooli.vrooli_onboarding.v1.credentials.CredentialMigrationDiagnostic
-	(*CredentialProvenance)(nil),          // 10: vrooli.vrooli_onboarding.v1.credentials.CredentialProvenance
-	(*Credential)(nil),                    // 11: vrooli.vrooli_onboarding.v1.credentials.Credential
-	(*ListCredentialsResponse)(nil),       // 12: vrooli.vrooli_onboarding.v1.credentials.ListCredentialsResponse
-	(*ProvisionCredentialResponse)(nil),   // 13: vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialResponse
-	(*ProviderDiagnosis)(nil),             // 14: vrooli.vrooli_onboarding.v1.credentials.ProviderDiagnosis
-	(*RecoveryStatus)(nil),                // 15: vrooli.vrooli_onboarding.v1.credentials.RecoveryStatus
-	(*DiagnoseCredentialsResponse)(nil),   // 16: vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse
+	(*ProvisionCredentialRequest)(nil),    // 0: vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialRequest
+	(*DiagnoseCredentialsRequest)(nil),    // 1: vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsRequest
+	(*RevealCredentialRequest)(nil),       // 2: vrooli.vrooli_onboarding.v1.credentials.RevealCredentialRequest
+	(*RevealCredentialResponse)(nil),      // 3: vrooli.vrooli_onboarding.v1.credentials.RevealCredentialResponse
+	(*CredentialConsumerProvenance)(nil),  // 4: vrooli.vrooli_onboarding.v1.credentials.CredentialConsumerProvenance
+	(*CredentialApplicabilityMatch)(nil),  // 5: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityMatch
+	(*CredentialApplicabilityRule)(nil),   // 6: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule
+	(*CredentialApplicability)(nil),       // 7: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability
+	(*CredentialMigrationDiagnostic)(nil), // 8: vrooli.vrooli_onboarding.v1.credentials.CredentialMigrationDiagnostic
+	(*CredentialProvenance)(nil),          // 9: vrooli.vrooli_onboarding.v1.credentials.CredentialProvenance
+	(*Credential)(nil),                    // 10: vrooli.vrooli_onboarding.v1.credentials.Credential
+	(*ProvisionCredentialResponse)(nil),   // 11: vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialResponse
+	(*ProviderDiagnosis)(nil),             // 12: vrooli.vrooli_onboarding.v1.credentials.ProviderDiagnosis
+	(*RecoverySheet)(nil),                 // 13: vrooli.vrooli_onboarding.v1.credentials.RecoverySheet
+	(*RecoveryStatus)(nil),                // 14: vrooli.vrooli_onboarding.v1.credentials.RecoveryStatus
+	(*DiagnoseCredentialsResponse)(nil),   // 15: vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse
 }
 var file_vrooli_onboarding_v1_credentials_credentials_proto_depIdxs = []int32{
-	6,  // 0: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule.eq:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityMatch
-	6,  // 1: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule.neq:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityMatch
-	7,  // 2: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability.all:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule
-	7,  // 3: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability.any:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule
-	7,  // 4: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability.not:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule
-	5,  // 5: vrooli.vrooli_onboarding.v1.credentials.CredentialProvenance.consumers:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialConsumerProvenance
-	8,  // 6: vrooli.vrooli_onboarding.v1.credentials.CredentialProvenance.applies_when:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability
-	10, // 7: vrooli.vrooli_onboarding.v1.credentials.Credential.provenance:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialProvenance
-	8,  // 8: vrooli.vrooli_onboarding.v1.credentials.Credential.applies_when:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability
-	9,  // 9: vrooli.vrooli_onboarding.v1.credentials.Credential.migration_diagnostics:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialMigrationDiagnostic
-	11, // 10: vrooli.vrooli_onboarding.v1.credentials.ListCredentialsResponse.credentials:type_name -> vrooli.vrooli_onboarding.v1.credentials.Credential
-	14, // 11: vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse.provider:type_name -> vrooli.vrooli_onboarding.v1.credentials.ProviderDiagnosis
-	11, // 12: vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse.credentials:type_name -> vrooli.vrooli_onboarding.v1.credentials.Credential
-	15, // 13: vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.credentials.RecoveryStatus
-	0,  // 14: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ListCredentials:input_type -> vrooli.vrooli_onboarding.v1.credentials.ListCredentialsRequest
-	1,  // 15: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ProvisionCredential:input_type -> vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialRequest
-	2,  // 16: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.DiagnoseCredentials:input_type -> vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsRequest
-	3,  // 17: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.RevealCredential:input_type -> vrooli.vrooli_onboarding.v1.credentials.RevealCredentialRequest
-	12, // 18: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ListCredentials:output_type -> vrooli.vrooli_onboarding.v1.credentials.ListCredentialsResponse
-	13, // 19: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ProvisionCredential:output_type -> vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialResponse
-	16, // 20: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.DiagnoseCredentials:output_type -> vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse
-	4,  // 21: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.RevealCredential:output_type -> vrooli.vrooli_onboarding.v1.credentials.RevealCredentialResponse
-	18, // [18:22] is the sub-list for method output_type
-	14, // [14:18] is the sub-list for method input_type
+	5,  // 0: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule.eq:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityMatch
+	5,  // 1: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule.neq:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityMatch
+	6,  // 2: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability.all:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule
+	6,  // 3: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability.any:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule
+	6,  // 4: vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability.not:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule
+	4,  // 5: vrooli.vrooli_onboarding.v1.credentials.CredentialProvenance.consumers:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialConsumerProvenance
+	7,  // 6: vrooli.vrooli_onboarding.v1.credentials.CredentialProvenance.applies_when:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability
+	9,  // 7: vrooli.vrooli_onboarding.v1.credentials.Credential.provenance:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialProvenance
+	7,  // 8: vrooli.vrooli_onboarding.v1.credentials.Credential.applies_when:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability
+	8,  // 9: vrooli.vrooli_onboarding.v1.credentials.Credential.migration_diagnostics:type_name -> vrooli.vrooli_onboarding.v1.credentials.CredentialMigrationDiagnostic
+	13, // 10: vrooli.vrooli_onboarding.v1.credentials.RecoveryStatus.sheet:type_name -> vrooli.vrooli_onboarding.v1.credentials.RecoverySheet
+	12, // 11: vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse.provider:type_name -> vrooli.vrooli_onboarding.v1.credentials.ProviderDiagnosis
+	10, // 12: vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse.credentials:type_name -> vrooli.vrooli_onboarding.v1.credentials.Credential
+	14, // 13: vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.credentials.RecoveryStatus
+	0,  // 14: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ProvisionCredential:input_type -> vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialRequest
+	1,  // 15: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.DiagnoseCredentials:input_type -> vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsRequest
+	2,  // 16: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.RevealCredential:input_type -> vrooli.vrooli_onboarding.v1.credentials.RevealCredentialRequest
+	11, // 17: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ProvisionCredential:output_type -> vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialResponse
+	15, // 18: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.DiagnoseCredentials:output_type -> vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse
+	3,  // 19: vrooli.vrooli_onboarding.v1.credentials.CredentialsService.RevealCredential:output_type -> vrooli.vrooli_onboarding.v1.credentials.RevealCredentialResponse
+	17, // [17:20] is the sub-list for method output_type
+	14, // [14:17] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name
 	14, // [14:14] is the sub-list for extension extendee
 	0,  // [0:14] is the sub-list for field type_name
@@ -1993,7 +1952,7 @@ func file_vrooli_onboarding_v1_credentials_credentials_proto_init() {
 	if File_vrooli_onboarding_v1_credentials_credentials_proto != nil {
 		return
 	}
-	file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[7].OneofWrappers = []any{
+	file_vrooli_onboarding_v1_credentials_credentials_proto_msgTypes[6].OneofWrappers = []any{
 		(*CredentialApplicabilityRule_Eq)(nil),
 		(*CredentialApplicabilityRule_Neq)(nil),
 	}
@@ -2003,7 +1962,7 @@ func file_vrooli_onboarding_v1_credentials_credentials_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_onboarding_v1_credentials_credentials_proto_rawDesc), len(file_vrooli_onboarding_v1_credentials_credentials_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

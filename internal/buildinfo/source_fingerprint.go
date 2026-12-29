@@ -32,6 +32,48 @@ func ComputeSourceFingerprintReport(rootDir string, options FingerprintOptions, 
 	if err != nil {
 		return FingerprintReport{}, err
 	}
+	return finishFingerprintReport(report, entries, options)
+}
+
+// ComputeSnapshotFingerprints hashes each shared source tree once per immutable
+// snapshot. Each command's canonical roots are disjoint, and Go embed patterns
+// cannot escape their package, so their entries can be merged before sorting.
+func ComputeSnapshotFingerprints(root string, commands []string) (map[string]string, error) {
+	if strings.TrimSpace(root) == "" {
+		return nil, errors.New("root directory is required")
+	}
+	absoluteRoot, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	byTarget := make(map[string][]fingerprintEntry)
+	result := make(map[string]string, len(commands))
+	for _, command := range commands {
+		targets := FingerprintTargetsForExecutable(command)
+		if len(targets) == 0 {
+			return nil, fmt.Errorf("missing fingerprint targets for %s", command)
+		}
+		var entries []fingerprintEntry
+		for _, target := range targets {
+			if _, ok := byTarget[target]; !ok {
+				_, files, err := collectFingerprintReport(absoluteRoot, FingerprintOptions{}, target)
+				if err != nil {
+					return nil, fmt.Errorf("fingerprint %s: %w", target, err)
+				}
+				byTarget[target] = files
+			}
+			entries = append(entries, byTarget[target]...)
+		}
+		report, err := finishFingerprintReport(FingerprintReport{Root: absoluteRoot, Targets: targets}, entries, FingerprintOptions{})
+		if err != nil {
+			return nil, err
+		}
+		result[command] = report.Fingerprint
+	}
+	return result, nil
+}
+
+func finishFingerprintReport(report FingerprintReport, entries []fingerprintEntry, options FingerprintOptions) (FingerprintReport, error) {
 	absoluteRoot := report.Root
 
 	sort.Slice(entries, func(i, j int) bool {
@@ -224,7 +266,7 @@ func collectFingerprintPaths(rootDir, start string) ([]string, error) {
 		}
 
 		if d.IsDir() {
-			if shouldSkipDir(rel) || protogen.IsDefaultStagingOrBackupPath(rootDir, path) {
+			if shouldSkipDir(rel) || unusedVendorDir(rootDir, path) || protogen.IsDefaultStagingOrBackupPath(rootDir, path) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -312,6 +354,13 @@ func resolveTargetPath(rootDir, target string) (string, error) {
 	}
 
 	return absoluteBase, nil
+}
+
+// unusedVendorDir says that Go doesn't read this vendor folder when it builds the
+// module in rootDir: it reads only the one beside that module's go.mod. Those of
+// other modules are ignored by Git, so a copy of the source doesn't have them.
+func unusedVendorDir(rootDir, path string) bool {
+	return filepath.Base(path) == "vendor" && filepath.Dir(path) != filepath.Clean(rootDir)
 }
 
 func shouldSkipDir(rel string) bool {

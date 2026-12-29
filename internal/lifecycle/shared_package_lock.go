@@ -29,7 +29,9 @@ var sharedPackageLockPollInterval = tuning.FastHealthPollInterval()
 var (
 	sharedPackageLockWaitTimeout     = tuning.SharedPackageLockWaitTimeout()
 	sharedPackageLockWaitLogInterval = tuning.SharedPackageLockWaitLogInterval()
-	sharedPackageLockBackoffCap      = 15 * time.Second
+	// A long backoff lets a stream of newcomers repeatedly win short gaps
+	// between builds. Contended attempts only try the lock once per tick.
+	sharedPackageLockBackoffCap = time.Second
 )
 
 var inProcessSharedPackageLocks sync.Map // map[home\x00canonical-root]*sync.Mutex
@@ -69,7 +71,8 @@ func acquireSharedPackageLockContext(ctx context.Context, home, packageName, pac
 	lastWaitLog := waitStarted
 	muLocked := false
 	lockErr := error(nil)
-	if err := AwaitContext(ctx, AwaitClock{Now: time.Now, Sleep: time.Sleep}, AwaitPolicy{Timeout: sharedPackageLockWaitTimeout, Interval: sharedPackageLockPollInterval, MaxInterval: sharedPackageLockBackoffCap}, func() (bool, error) {
+	clock, policy := AwaitClock{Now: time.Now, Sleep: time.Sleep}, AwaitPolicy{Timeout: sharedPackageLockWaitTimeout, Interval: sharedPackageLockPollInterval, MaxInterval: sharedPackageLockBackoffCap}
+	if err := AwaitContext(ctx, clock, policy, func() (bool, error) {
 		if mu.TryLock() {
 			muLocked = true
 			return true, nil
@@ -114,7 +117,7 @@ func acquireSharedPackageLockContext(ctx context.Context, home, packageName, pac
 	}
 
 	var release func()
-	if err := AwaitContext(ctx, AwaitClock{Now: time.Now, Sleep: time.Sleep}, AwaitPolicy{Timeout: sharedPackageLockWaitTimeout, Interval: sharedPackageLockPollInterval, MaxInterval: sharedPackageLockBackoffCap}, func() (bool, error) {
+	if err := AwaitContext(ctx, clock, policy, func() (bool, error) {
 		releaseFile, err := lockFileFn(file, true)
 		if err == nil {
 			if _, err := file.Seek(0, 0); err == nil {

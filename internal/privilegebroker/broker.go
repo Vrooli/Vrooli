@@ -14,6 +14,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/hostreboot"
+	"github.com/vrooli/vrooli/internal/scenarioruntime"
 	"github.com/vrooli/vrooli/internal/storageactivity"
 	"github.com/vrooli/vrooli/internal/tuning"
 )
@@ -201,7 +202,7 @@ func (b *Broker) dispatch(ctx context.Context, req Request) Result {
 		defer cancel()
 		return b.config.LocalAdmission.Execute(operation, req.Action, req.LocalAdmission.Binding)
 	case ActionCapabilitiesInspect:
-		return Result{Version: ProtocolVersion, RequestID: req.RequestID, Action: req.Action, Status: "completed", Capabilities: capabilities()}
+		return Result{Version: ProtocolVersion, RequestID: req.RequestID, Action: req.Action, Status: "completed", Capabilities: capabilities(), AppRecord: scenarioruntime.SchemaVersion}
 	case ActionTemporaryActivityObserve:
 		ctx, cancel := context.WithTimeout(ctx, temporaryObservationTimeout)
 		defer cancel()

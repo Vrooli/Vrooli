@@ -26,12 +26,18 @@ type RecoveryExportOptions struct {
 	Output  string
 	All     bool
 	Format  string
+	// Record names what the export is noted as: "" or "recovery" for the
+	// receipt that escrow reads, "sheet" for a person's recovery sheet, "none"
+	// for a bundle that is deleted right after use.
+	Record string
 }
 
 // RecoveryBundleOptions identifies an existing recovery bundle.
 type RecoveryBundleOptions struct {
 	Input  string
 	Format string
+	// OnlyMissing restores the values that are not here and leaves the rest.
+	OnlyMissing bool
 }
 
 // KeyringOptions identifies a keyring and output format.

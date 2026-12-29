@@ -31,6 +31,9 @@ const (
 	DrillStatus_DRILL_STATUS_RUNNING     DrillStatus = 2
 	DrillStatus_DRILL_STATUS_VERIFIED    DrillStatus = 3
 	DrillStatus_DRILL_STATUS_FAILED      DrillStatus = 4
+	// Ended without a result: too big to test, or stopped before it was done. It
+	// is neither a proof nor a sign that the backup is broken; error says why.
+	DrillStatus_DRILL_STATUS_NOT_TESTED DrillStatus = 5
 )
 
 // Enum value maps for DrillStatus.
@@ -41,6 +44,7 @@ var (
 		2: "DRILL_STATUS_RUNNING",
 		3: "DRILL_STATUS_VERIFIED",
 		4: "DRILL_STATUS_FAILED",
+		5: "DRILL_STATUS_NOT_TESTED",
 	}
 	DrillStatus_value = map[string]int32{
 		"DRILL_STATUS_UNSPECIFIED": 0,
@@ -48,6 +52,7 @@ var (
 		"DRILL_STATUS_RUNNING":     2,
 		"DRILL_STATUS_VERIFIED":    3,
 		"DRILL_STATUS_FAILED":      4,
+		"DRILL_STATUS_NOT_TESTED":  5,
 	}
 )
 
@@ -900,13 +905,14 @@ const file_data_backup_manager_v1_drills_drills_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12\x1f\n" +
 	"\x06reason\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06reason\"`\n" +
 	"\x13RetireDrillResponse\x12I\n" +
-	"\x05drill\x18\x01 \x01(\v23.vrooli.data_backup_manager.v1.drills.RecoveryDrillR\x05drill*\x95\x01\n" +
+	"\x05drill\x18\x01 \x01(\v23.vrooli.data_backup_manager.v1.drills.RecoveryDrillR\x05drill*\xb2\x01\n" +
 	"\vDrillStatus\x12\x1c\n" +
 	"\x18DRILL_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16DRILL_STATUS_REQUESTED\x10\x01\x12\x18\n" +
 	"\x14DRILL_STATUS_RUNNING\x10\x02\x12\x19\n" +
 	"\x15DRILL_STATUS_VERIFIED\x10\x03\x12\x17\n" +
-	"\x13DRILL_STATUS_FAILED\x10\x042\x9b\x05\n" +
+	"\x13DRILL_STATUS_FAILED\x10\x04\x12\x1b\n" +
+	"\x17DRILL_STATUS_NOT_TESTED\x10\x052\x9b\x05\n" +
 	"\x15RecoveryDrillsService\x12\x85\x01\n" +
 	"\fPreviewDrill\x129.vrooli.data_backup_manager.v1.drills.PreviewDrillRequest\x1a:.vrooli.data_backup_manager.v1.drills.PreviewDrillResponse\x12y\n" +
 	"\bRunDrill\x125.vrooli.data_backup_manager.v1.drills.RunDrillRequest\x1a6.vrooli.data_backup_manager.v1.drills.RunDrillResponse\x12y\n" +

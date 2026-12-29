@@ -13,6 +13,13 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class ManagerRoute(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MANAGER_ROUTE_UNSPECIFIED: _ClassVar[ManagerRoute]
+    MANAGER_ROUTE_WEB_CONSOLE: _ClassVar[ManagerRoute]
+    MANAGER_ROUTE_MANAGED_CODEX: _ClassVar[ManagerRoute]
+    MANAGER_ROUTE_MANAGED_OPENCODE: _ClassVar[ManagerRoute]
+
 class Resolution(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     RESOLUTION_UNSPECIFIED: _ClassVar[Resolution]
@@ -36,6 +43,10 @@ class ControlAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CONTROL_ACTION_DISCARD: _ClassVar[ControlAction]
     CONTROL_ACTION_RESEND_STANCE: _ClassVar[ControlAction]
     CONTROL_ACTION_RETRY_GOAL: _ClassVar[ControlAction]
+MANAGER_ROUTE_UNSPECIFIED: ManagerRoute
+MANAGER_ROUTE_WEB_CONSOLE: ManagerRoute
+MANAGER_ROUTE_MANAGED_CODEX: ManagerRoute
+MANAGER_ROUTE_MANAGED_OPENCODE: ManagerRoute
 RESOLUTION_UNSPECIFIED: Resolution
 RESOLUTION_SUPERSEDE: Resolution
 RESOLUTION_RUN_ALONGSIDE: Resolution
@@ -133,7 +144,7 @@ class PacketLimits(_message.Message):
     def __init__(self, topics_max: _Optional[int] = ..., allowance_hours_min: _Optional[int] = ..., allowance_hours_max: _Optional[int] = ..., allowance_hours_default: _Optional[int] = ..., ordered_workstreams_max: _Optional[int] = ...) -> None: ...
 
 class PacketResult(_message.Message):
-    __slots__ = ("ok", "commission_id", "folder", "written", "gates", "cards", "texts", "errors", "exit_code")
+    __slots__ = ("ok", "commission_id", "folder", "written", "gates", "cards", "texts", "errors", "exit_code", "warnings", "manager_route")
     OK_FIELD_NUMBER: _ClassVar[int]
     COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
     FOLDER_FIELD_NUMBER: _ClassVar[int]
@@ -143,6 +154,8 @@ class PacketResult(_message.Message):
     TEXTS_FIELD_NUMBER: _ClassVar[int]
     ERRORS_FIELD_NUMBER: _ClassVar[int]
     EXIT_CODE_FIELD_NUMBER: _ClassVar[int]
+    WARNINGS_FIELD_NUMBER: _ClassVar[int]
+    MANAGER_ROUTE_FIELD_NUMBER: _ClassVar[int]
     ok: bool
     commission_id: str
     folder: str
@@ -152,7 +165,9 @@ class PacketResult(_message.Message):
     texts: Texts
     errors: _containers.RepeatedCompositeFieldContainer[PacketError]
     exit_code: int
-    def __init__(self, ok: _Optional[bool] = ..., commission_id: _Optional[str] = ..., folder: _Optional[str] = ..., written: _Optional[bool] = ..., gates: _Optional[_Iterable[_Union[Gate, _Mapping]]] = ..., cards: _Optional[_Iterable[_Union[Card, _Mapping]]] = ..., texts: _Optional[_Union[Texts, _Mapping]] = ..., errors: _Optional[_Iterable[_Union[PacketError, _Mapping]]] = ..., exit_code: _Optional[int] = ...) -> None: ...
+    warnings: _containers.RepeatedCompositeFieldContainer[PacketError]
+    manager_route: ManagerRoute
+    def __init__(self, ok: _Optional[bool] = ..., commission_id: _Optional[str] = ..., folder: _Optional[str] = ..., written: _Optional[bool] = ..., gates: _Optional[_Iterable[_Union[Gate, _Mapping]]] = ..., cards: _Optional[_Iterable[_Union[Card, _Mapping]]] = ..., texts: _Optional[_Union[Texts, _Mapping]] = ..., errors: _Optional[_Iterable[_Union[PacketError, _Mapping]]] = ..., exit_code: _Optional[int] = ..., warnings: _Optional[_Iterable[_Union[PacketError, _Mapping]]] = ..., manager_route: _Optional[_Union[ManagerRoute, str]] = ...) -> None: ...
 
 class Gate(_message.Message):
     __slots__ = ("name", "value", "limit", "ok")
@@ -369,14 +384,16 @@ class GetLaunchMessagesRequest(_message.Message):
     def __init__(self, commission_id: _Optional[str] = ...) -> None: ...
 
 class GetLaunchMessagesResponse(_message.Message):
-    __slots__ = ("charter_path", "stance", "kernel")
+    __slots__ = ("charter_path", "stance", "kernel", "manager_route")
     CHARTER_PATH_FIELD_NUMBER: _ClassVar[int]
     STANCE_FIELD_NUMBER: _ClassVar[int]
     KERNEL_FIELD_NUMBER: _ClassVar[int]
+    MANAGER_ROUTE_FIELD_NUMBER: _ClassVar[int]
     charter_path: str
     stance: str
     kernel: str
-    def __init__(self, charter_path: _Optional[str] = ..., stance: _Optional[str] = ..., kernel: _Optional[str] = ...) -> None: ...
+    manager_route: ManagerRoute
+    def __init__(self, charter_path: _Optional[str] = ..., stance: _Optional[str] = ..., kernel: _Optional[str] = ..., manager_route: _Optional[_Union[ManagerRoute, str]] = ...) -> None: ...
 
 class GetLaunchRequest(_message.Message):
     __slots__ = ("commission_id",)
@@ -391,7 +408,7 @@ class GetLaunchResponse(_message.Message):
     def __init__(self, launch: _Optional[_Union[LaunchRecord, _Mapping]] = ...) -> None: ...
 
 class LaunchRecord(_message.Message):
-    __slots__ = ("commission_id", "path", "launched_by", "web_console_session_id", "thread_id", "steps", "failed_step", "failed_reason", "discarded_at", "discarded_reason", "controls", "running", "supersedes", "run_alongside", "never_started", "superseded_by", "authority")
+    __slots__ = ("commission_id", "path", "launched_by", "web_console_session_id", "thread_id", "steps", "failed_step", "failed_reason", "discarded_at", "discarded_reason", "controls", "running", "supersedes", "run_alongside", "never_started", "superseded_by", "authority", "manager_route", "managed_run_id", "managed_session_id", "goal_delivery")
     COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
     PATH_FIELD_NUMBER: _ClassVar[int]
     LAUNCHED_BY_FIELD_NUMBER: _ClassVar[int]
@@ -409,6 +426,10 @@ class LaunchRecord(_message.Message):
     NEVER_STARTED_FIELD_NUMBER: _ClassVar[int]
     SUPERSEDED_BY_FIELD_NUMBER: _ClassVar[int]
     AUTHORITY_FIELD_NUMBER: _ClassVar[int]
+    MANAGER_ROUTE_FIELD_NUMBER: _ClassVar[int]
+    MANAGED_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    MANAGED_SESSION_ID_FIELD_NUMBER: _ClassVar[int]
+    GOAL_DELIVERY_FIELD_NUMBER: _ClassVar[int]
     commission_id: str
     path: str
     launched_by: str
@@ -426,7 +447,11 @@ class LaunchRecord(_message.Message):
     never_started: NeverStartedAssertion
     superseded_by: str
     authority: EffectAuthority
-    def __init__(self, commission_id: _Optional[str] = ..., path: _Optional[str] = ..., launched_by: _Optional[str] = ..., web_console_session_id: _Optional[str] = ..., thread_id: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[LaunchStep, _Mapping]]] = ..., failed_step: _Optional[str] = ..., failed_reason: _Optional[str] = ..., discarded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., discarded_reason: _Optional[str] = ..., controls: _Optional[_Iterable[_Union[ControlRecord, _Mapping]]] = ..., running: _Optional[bool] = ..., supersedes: _Optional[_Iterable[str]] = ..., run_alongside: _Optional[_Iterable[str]] = ..., never_started: _Optional[_Union[NeverStartedAssertion, _Mapping]] = ..., superseded_by: _Optional[str] = ..., authority: _Optional[_Union[EffectAuthority, _Mapping]] = ...) -> None: ...
+    manager_route: ManagerRoute
+    managed_run_id: str
+    managed_session_id: str
+    goal_delivery: str
+    def __init__(self, commission_id: _Optional[str] = ..., path: _Optional[str] = ..., launched_by: _Optional[str] = ..., web_console_session_id: _Optional[str] = ..., thread_id: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[LaunchStep, _Mapping]]] = ..., failed_step: _Optional[str] = ..., failed_reason: _Optional[str] = ..., discarded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., discarded_reason: _Optional[str] = ..., controls: _Optional[_Iterable[_Union[ControlRecord, _Mapping]]] = ..., running: _Optional[bool] = ..., supersedes: _Optional[_Iterable[str]] = ..., run_alongside: _Optional[_Iterable[str]] = ..., never_started: _Optional[_Union[NeverStartedAssertion, _Mapping]] = ..., superseded_by: _Optional[str] = ..., authority: _Optional[_Union[EffectAuthority, _Mapping]] = ..., manager_route: _Optional[_Union[ManagerRoute, str]] = ..., managed_run_id: _Optional[str] = ..., managed_session_id: _Optional[str] = ..., goal_delivery: _Optional[str] = ...) -> None: ...
 
 class NeverStartedAssertion(_message.Message):
     __slots__ = ("at", "evidence")

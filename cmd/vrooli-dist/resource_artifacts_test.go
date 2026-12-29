@@ -713,3 +713,36 @@ func TestStageDocParseWASIStagesAndChecksumsArtifact(t *testing.T) {
 		t.Fatalf("checksums = %s, err = %v", checksums, err)
 	}
 }
+
+func TestInstalledServiceBinaryRequiresBothPinsAndRegularFile(t *testing.T) {
+	store := t.TempDir()
+	t.Setenv("VROOLI_RESOURCE_ARTIFACT_DIR", store)
+	body := []byte("pinned bytes")
+	manifest := resourceArtifactManifest{Name: "fixture", ManagedService: &resourcedeployment.ManagedService{
+		Acquisition: &binaryfetch.Acquisition{Kind: "url"},
+	}}
+	target := binaryfetch.AcquisitionTarget{Layout: "file", Archive: "none", Mode: "0755", SHA256: fmt.Sprintf("%x", sha256.Sum256(body))}
+	artifact := resourcedeployment.ServiceArtifact{Path: "server/app", Version: "1", SHA256: target.SHA256}
+	path := filepath.Join(store, "fixture", artifact.Version, "app")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, body, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	find := func() string { return installedServiceBinary(t.Context(), manifest, artifact, target, "app") }
+	if find() != path {
+		t.Fatal("verified local file not reused")
+	}
+	target.SHA256 = strings.Repeat("0", 64)
+	if find() != "" {
+		t.Fatal("acquisition mismatch accepted")
+	}
+	target.SHA256 = artifact.SHA256
+	if err := os.WriteFile(path, []byte("changed"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if find() != "" {
+		t.Fatal("altered file accepted")
+	}
+}

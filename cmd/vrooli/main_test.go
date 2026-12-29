@@ -7,13 +7,19 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/cli-core/guardmodes"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/agentscope"
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/clifreshness"
 )
 
@@ -35,6 +41,63 @@ func TestBlockedRefreshStopsBeforeCommandDispatch(t *testing.T) {
 	}
 	if !shouldDispatchAfterRefresh(clifreshness.RefreshResult{Disposition: clifreshness.RefreshContinue}) {
 		t.Fatal("a continue refresh result unexpectedly stopped normal dispatch")
+	}
+}
+
+// A non-login SSH shell has neither the checkout's working directory nor its
+// PATH. Exercise the compiled layout in a child because pinning is permanent.
+func TestTheFreshnessGateLooksWhereSetupInstallsGo(t *testing.T) {
+	const child = "VROOLI_TEST_INSTALLED_TOOL_PATH"
+	if os.Getenv(child) != "1" {
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestTheFreshnessGateLooksWhereSetupInstallsGo$")
+		cmd.Env = append(os.Environ(), child+"=1")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("login shell: %v\n%s", err, output)
+		}
+		return
+	}
+	root, err := repocontract.FindRepoRootFromCWD()
+	if err != nil {
+		t.Fatal(err)
+	}
+	flag, err := buildinfo.RuntimeHomeBuildFlag(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, buildinfo.RuntimeHomeSnapshotBase64, _ = strings.Cut(flag, "=")
+	home := t.TempDir()
+	bin, err := buildinfo.CompiledRuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tool := "go"
+	if runtime.GOOS == "windows" {
+		tool += ".exe"
+	}
+	if err := os.WriteFile(filepath.Join(bin, tool), nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(home)
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("VROOLI_HOME", "")
+	t.Setenv(buildinfo.SourceRootEnvVar, "")
+	t.Setenv(buildinfo.SourceRootFallbackEnvVar, "")
+	t.Setenv("SUDO_USER", "")
+	t.Setenv("PATH", t.TempDir())
+	// A read-only invocation runs initialization without building anything.
+	os.Args = []string{"vrooli", "status"}
+	if result := refreshCommand(); result.Disposition != clifreshness.RefreshContinue {
+		t.Fatalf("refresh %v", result)
+	}
+	if !slices.Contains(filepath.SplitList(os.Getenv("PATH")), bin) {
+		t.Fatalf("the gate ran without %s on its search path", bin)
+	}
+	if _, err := exec.LookPath(tool); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -116,6 +179,45 @@ func TestGuardModeMutationRunsOnlyAfterFreshnessGate(t *testing.T) {
 	})
 	if !handled || code != 0 || result.Failure != clifreshness.FailureBuildFailed {
 		t.Fatalf("stale guard read handled=%t code=%d result=%+v stderr=%q", handled, code, result, stderr.String())
+	}
+}
+
+func TestGuardModeSetIsAnOperatorChoiceWithoutAnEnd(t *testing.T) {
+	previousEvidence, previousActor := guardModeCallerEvidence, guardModeCallerActor
+	t.Cleanup(func() { guardModeCallerEvidence, guardModeCallerActor = previousEvidence, previousActor })
+	guardModeCallerActor = func() string { return "local user operator" }
+	dir := t.TempDir()
+	run := func(args ...string) (string, int) {
+		var stdout, stderr strings.Builder
+		_, code := runGuardModeCommand(append([]string{"guard-mode", args[0], "--snapshot-dir", dir}, args[1:]...), &stdout, &stderr)
+		return stdout.String() + stderr.String(), code
+	}
+	set := func(state string) (string, int) {
+		return run("set", "--check", "agent-guard:money", "--state", state, "--reason", "test")
+	}
+
+	guardModeCallerEvidence = func() string { return "agent session" }
+	if out, code := set("on"); code != 1 || !strings.Contains(out, "operator") {
+		t.Fatalf("an agent changed a guard: code=%d %s", code, out)
+	}
+	guardModeCallerEvidence = func() string { return "" }
+	if out, code := set("maybe"); code != 2 {
+		t.Fatalf("an unknown state was accepted: %s", out)
+	}
+	if out, code := set("on"); code != 0 {
+		t.Fatalf("set on: %s", out)
+	}
+	if out, _ := run("list"); !strings.Contains(out, "agent-guard:money\ton\tno end") {
+		t.Fatalf("list = %q", out)
+	}
+	if out, code := set("default"); code != 0 {
+		t.Fatalf("set default: %s", out)
+	}
+	if out, _ := run("list"); strings.Contains(out, "money") {
+		t.Fatalf("list still names the guard: %q", out)
+	}
+	if out, _ := run("audit"); !strings.Contains(out, "turned_on") || !strings.Contains(out, "returned_to_default") {
+		t.Fatalf("audit = %q", out)
 	}
 }
 

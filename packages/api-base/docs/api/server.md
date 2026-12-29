@@ -71,11 +71,13 @@ function createScenarioServer(options: ServerTemplateOptions): Express.Applicati
 | `serviceName` | `string` | ❌ | Service name for logging |
 | `version` | `string` | ❌ | Service version |
 | `allowedOrigins` | `readonly string[]` | ❌ | Exact origins (`scheme://host[:port]`) that may call the server cross-origin with credentials. Default: none (same-origin only). Wildcards, `null`, paths and comma-joined strings are refused at startup. See [SECURITY.md](../../SECURITY.md) |
+| `framedBy` | `readonly string[]` | ❌ | Scenario names or exact origins whose pages may show this scenario's pages in a frame. Its own pages and Portal need no entry. Patterns are refused at startup. See [Framing](../../SECURITY.md#framing) |
 | `publicPaths` | `ReadonlyArray<string \| RegExp>` | ❌ | Path prefixes or patterns whose GET/HEAD responses any origin may read without credentials (`Access-Control-Allow-Origin: *`), e.g. runtime modules imported by opaque-origin sandbox frames |
 | `corsOrigins` | — | — | **Removed and refused.** It accepted `'*'`, which let any visited page read and change scenario data. Delete it, or move exact origins to `allowedOrigins` |
 | `verbose` | `boolean` | ❌ | Enable verbose logging (default: `false`) |
 | `configBuilder` | `(env: NodeJS.ProcessEnv) => ScenarioConfig` | ❌ | Custom config builder |
-| `setupRoutes` | `(app: Express.Application) => void` | ❌ | Custom route setup |
+| `setupBeforeProxy` | `(app: Express.Application) => void` | ❌ | Register ingress checks and raw relays after browser policy, before Connect, `/api` and the UI body parser |
+| `setupRoutes` | `(app: Express.Application) => void` | ❌ | Register UI routes after the built-in API proxies and UI body parser |
 | `proxyMetadata` | `ProxyInfo` | ❌ | Proxy metadata to inject |
 | `scenarioConfig` | `ScenarioConfig` | ❌ | Scenario config to inject |
 | `experienceTelemetry` | `boolean \| ExperienceTelemetryOptions` | ❌ | Local-only interaction telemetry. Defaults to on for loopback requests outside tests/CI. See [Local Experience Telemetry](../guides/experience-telemetry.md) |
@@ -83,7 +85,7 @@ function createScenarioServer(options: ServerTemplateOptions): Express.Applicati
 **Returns:** `Express.Application` - Configured Express app
 
 **Features:**
-- ✅ JSON body parsing (10MB limit)
+- ✅ JSON body parsing for UI-owned routes (10 MB limit by default)
 - ✅ Browser origin policy: Fetch Metadata + CORS, same-origin by default ([Browser Origin Policy](#browser-origin-policy))
 - ✅ API request proxying (`/api/*` → API server)
 - ✅ `/config` endpoint (runtime configuration)
@@ -338,7 +340,7 @@ function createScenarioProxyHost(options: ScenarioProxyHostOptions): ScenarioPro
 | `metadataStaleIfErrorMs` | `number` | No | Optional additional metadata age allowed after transient lookup failure; disabled by default |
 | `metadataFailureRetryIntervalMs` | `number` | No | Minimum retry interval during stale recovery (default: `1000`) |
 | `upstreamHost` | `string` | No | Host running scenarios (default: `'127.0.0.1'`) |
-| `timeoutMs` | `number` | No | Upstream request timeout (default: `30000`) |
+| `timeoutMs` | `number` | No | Upstream request timeout (default: `15000`) |
 | `verbose` | `boolean` | No | Enable logging (default: `false`) |
 | `patchFetch` | `boolean` | No | Patch fetch/XHR in injected scripts (default: `false`) |
 | `childBaseTagAttribute` | `string` | No | Data attribute on injected `<base>` tag (default: `'data-proxy-host'`) |
@@ -409,6 +411,9 @@ const proxyHost = createScenarioProxyHost({
 const app = createScenarioServer({
   uiPort: PORT,
   apiPort: API_PORT,
+  setupBeforeProxy: (expressApp) => {
+    expressApp.use(proxyHost.router)
+  },
   setupRoutes: (expressApp) => {
     // Cache invalidation endpoint (called by Go API)
     expressApp.post('/__cache/invalidate', (req, res) => {
@@ -416,9 +421,6 @@ const app = createScenarioServer({
       appId ? proxyHost.invalidate(appId) : proxyHost.clearCache()
       res.status(204).end()
     })
-
-    // Mount proxy router last
-    expressApp.use(proxyHost.router)
   },
 })
 
@@ -718,7 +720,7 @@ function createProxyMiddleware(options: ProxyOptions): RequestHandler
 |------|------|----------|-------------|
 | `apiPort` | `number` | ✅ | API server port |
 | `apiHost` | `string` | ❌ | API server host (default: `127.0.0.1`) |
-| `timeout` | `number` | ❌ | Request timeout in ms (default: `30000`) |
+| `timeout` | `number` | ❌ | Upstream idle timeout in ms (default: `15000`) |
 | `verbose` | `boolean` | ❌ | Enable verbose logging (default: `false`) |
 
 **Returns:** `RequestHandler` - Express middleware function
@@ -740,20 +742,21 @@ app.use('/api', createProxyMiddleware({
 }))
 
 // Client request:   GET /api/v1/health
-// Proxied to:       GET http://127.0.0.1:8080/v1/health
+// Proxied to:       GET http://127.0.0.1:8080/api/v1/health
 ```
 
 **Features:**
 - ✅ Streams request/response bodies (no buffering)
 - ✅ Preserves headers (except hop-by-hop)
 - ✅ Handles timeouts gracefully
-- ✅ Proper error responses (502/504)
+- ✅ Error responses for unavailable request bodies (400), upstream failures (502) and timeouts (504)
 - ✅ Optional verbose logging
 
 **Error Responses:**
 
 | Status | Condition |
 |--------|-----------|
+| `400` | A parser consumed the request without retaining a supported body |
 | `502` | API connection failed |
 | `504` | API request timeout |
 
@@ -800,7 +803,32 @@ async function proxyToApi(
 | `agent` | `http.Agent` | - | Custom HTTP agent |
 | `crossOriginRelay` | `boolean` | `false` | The upstream is a different browser origin (another scenario UI, a loopback service). Drops `Origin`, `Referer` and `Sec-Fetch-*` after this server's own policy admitted the request. Leave `false` for the scenario's own API, which may run its own Fetch Metadata checks |
 
-**Streams.** A request that opens a stream (`Content-Type: application/connect+*` or `application/grpc*`, `Accept: text/event-stream`), or an upstream response marked as one (`text/event-stream`, `application/connect+*`, `application/grpc*`, `application/x-ndjson`, `application/jsonl`), has no idle timeout: a job watch is silent between frames for as long as its work runs. Unary calls keep `timeout`. If the upstream fails after the response has started, the proxy destroys the client response so the client sees a closed stream, never a hang; a client that disconnects stops the upstream request. Tests: `src/__tests__/server/proxy-streaming.test.ts`.
+**Uploads and request bodies**
+
+Register relays in `setupBeforeProxy` to preserve every byte, including JSON
+whitespace, compressed data and multipart boundaries. The built-in Connect and
+`/api` routes already run before the UI parser. A readable request streams
+directly to the owner even if Express initialized `req.body` to an empty object.
+Only the owner should parse an upload or verify a signature over the original bytes.
+
+When called after a parser, the HTTP and embedded proxies can send a retained
+Buffer, text or JSON value. They measure the outgoing bytes, mark converted
+text and JSON as UTF-8 and remove the previous compression and transfer
+framing. A request with zero length stays empty. A consumed body without a
+usable representation gets a 400 before the upstream receives a request.
+See [the HTTP tests](../../src/__tests__/server/proxy-body.test.ts) and
+[embedded tests](../../src/__tests__/server/embedded.test.ts).
+
+**Streams**
+
+A stream can stay quiet between frames. The proxy removes the idle timeout
+for requests that accept `text/event-stream` or carry a streaming media type.
+It also removes the timeout when the response declares a stream. Streaming
+types include `text/event-stream`, `application/connect+*`, `application/grpc*`,
+`application/x-ndjson` and `application/jsonl`. Unary calls keep `timeout`.
+If the upstream fails after the response starts, the proxy closes the client
+stream. A client disconnect stops the upstream request. See the
+[streaming tests](../../src/__tests__/server/proxy-streaming.test.ts).
 
 Every proxy failure is logged as one `api_failure` record with the request ID,
 stable error code/category, transport, and HTTP outcome. Successful requests are
@@ -811,6 +839,11 @@ caller. Before response headers are sent, proxy failures use the structured
 the response is closed and the failure record carries the outcome. Ordinary
 client disconnects do not create proxy failure records. The retry signal stays
 false because a proxy cannot know whether an action is safe to repeat.
+
+`X-Forwarded-For` states the caller's address: the socket's for a connection from
+another device, or the address a relay on this computer supplied. The same holds for
+`proxyWebSocketUpgrade`. An `x-forwarded-for` in `headers` wins. `X-Forwarded-Host` states the name the browser
+used; `headers` cannot set it. See [Who is asking](../../SECURITY.md#who-is-asking).
 
 Upstream `Access-Control-*` response headers are always dropped: the browser-facing
 server's origin policy owns CORS. Upstream `Vary` is merged with the policy's.

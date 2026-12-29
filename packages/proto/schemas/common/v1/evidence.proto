@@ -33,6 +33,12 @@ message EvidenceTarget {
   DeviceKind device_kind = 4;
   optional string bridge_node_id = 5;
   optional string bridge_job_id = 6;
+  // The delivery target is a release coordinate, independent of the
+  // particular machine selected to exercise it.
+  string delivery_target_id = 7;
+  string architecture = 8;
+  string format = 9;
+  string installation_scope = 10;
 }
 
 // EvidenceRef points to bytes held by the producer. Consumers store this
@@ -58,4 +64,11 @@ message TargetVerdict {
   // free-form detail text because advisory strategies are not promotable to
   // release evidence.
   string evidence_class = 6;
+  // A commit can produce multiple candidates. The named immutable bytes are
+  // also retained as an EvidenceRef of the selected target's format.
+  string candidate_id = 7;
+  string artifact_manifest_digest = 8;
+  // Observation time is fixed by the producer and survives retries. It is
+  // distinct from the consumer's ledger insertion time.
+  google.protobuf.Timestamp completed_at = 9;
 }

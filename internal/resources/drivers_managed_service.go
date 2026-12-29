@@ -60,6 +60,9 @@ func (l ManagedServiceOwnerLifecycle) Manage(ctx context.Context, instance Manag
 			}
 			var err error
 			result, err = driver.Status(ctx, l.Controller, item, l.Manifest, false)
+			if err == nil {
+				settleCutOffPasswordChange(ctx, l.Controller, l.Manifest, io.Discard)
+			}
 			return err
 		})
 		return result, err
@@ -398,6 +401,11 @@ func (d managedServiceDriver) Run(ctx context.Context, controller *Controller, i
 			if err := recoverWhisperOpenResidency(ctx, controller, manifest, supervisor); err != nil {
 				return fmt.Errorf("reconcile interrupted Whisper residency before new admission: %w", err)
 			}
+			selected, launchCtx, err := controller.prepareWhisperWorker(ctx, manifest, supervisor, action)
+			if err != nil {
+				return err
+			}
+			manifest, ctx = selected, launchCtx
 		}
 		// Admission is serialized with stop/restart. A lease created while
 		// queued outside this lock can be released by the preceding stop.
@@ -428,6 +436,10 @@ func (d managedServiceDriver) Run(ctx context.Context, controller *Controller, i
 			runErr = controller.withManagedServiceCapacity(ctx, manifest, action, run)
 		} else {
 			runErr = controller.withResourceCapacity(ctx, manifest.Name, action, run)
+		}
+		// Every start and restart, whichever provider ran it.
+		if runErr == nil && (action == brokerTransportStart || action == brokerTransportRestart) {
+			settleCutOffPasswordChange(ctx, controller, manifest, stderr)
 		}
 		if runErr == nil && mode == resourcedeployment.ProviderManagedPrivate && (action == brokerTransportStart || action == brokerTransportRestart || action == brokerTransportStop) {
 			event := modelCacheEventStarted

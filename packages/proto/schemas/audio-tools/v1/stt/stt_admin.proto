@@ -12,8 +12,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 //                    stays minimal.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain stt
 // @stability stable
 //
 // Messages (StreamConfig, WakeWordTemplate, SpeakerConfig, SpeakerProfile,

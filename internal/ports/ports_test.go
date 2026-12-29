@@ -14,6 +14,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/network"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/resources"
@@ -137,6 +138,31 @@ func TestBuildEnvironmentAllocatesPortsAndExpandsScenarioEnv(t *testing.T) {
 	}
 	if env2.AllocatedPorts["api"] != env.AllocatedPorts["api"] || env2.AllocatedPorts["ui"] != env.AllocatedPorts["ui"] {
 		t.Fatalf("retry allocations differ: %v vs %v", env2.AllocatedPorts, env.AllocatedPorts)
+	}
+}
+
+// An update replaces an added app's folder, so its data cannot be in there.
+func TestAddedAppKeepsItsDataOutsideItsRelease(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	writePortRegistry(t, root, nil)
+	manager, err := NewManager(root, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := scenario.Scenario{Slug: "alpha", Path: filepath.Join(home, ".vrooli", "apps", "alpha", "1.0.0-aaaaaaaaaaaa"), Packaged: true}
+	marker := filepath.Join(item.Path, filepath.FromSlash(repocontract.AppPackageMarker))
+	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(marker, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	env, err := manager.BuildEnvironment(item, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := env.EnvVars["SCENARIO_DATA_DIR"], filepath.Join(home, ".vrooli", "data", "vrooli", "alpha"); got != want {
+		t.Fatalf("data is kept in %s, want %s", got, want)
 	}
 }
 

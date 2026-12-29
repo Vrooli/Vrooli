@@ -31,7 +31,7 @@ const (
 	remoteSessionLogindContent = "[Login]\nKillUserProcesses=no\n"
 	// A fully protected 16 GiB host: memory inventory is required, and swap
 	// already meets the handler's RAM-sized target.
-	remoteSessionProtectedMeminfo = "MemTotal:       16777216 kB\nMemFree:         8388608 kB\nSwapTotal:      16777216 kB\n"
+	remoteSessionProtectedMeminfo = "MemTotal:       16777216 kB\nMemFree:         8388608 kB\nMemAvailable:    8388608 kB\nSwapTotal:      16777216 kB\nSwapFree:       16777216 kB\n"
 )
 
 func TestCurrentMatchesRuntimeGOOS(t *testing.T) {
@@ -618,7 +618,7 @@ func TestRegistryContainsUniqueToolAndSafeguardHandlers(t *testing.T) {
 	}
 	toolNames := reg.names(hostreqspec.KindTool)
 	expectedTools := []string{
-		"Xvfb", "agy", "akt", "apt-cache", "apt-get", "ast-grep", "bats", "blender-renderer", "buf", "claude", "cloud-localds", "cloudflared", "codex", "curl", "dnf", "docker", "dpkg-query", "ffmpeg", "ffmpeg-video", "git", "go", "google-chrome-stable", "grok", "helm", "hyperframes", "iopaint", "java", "journalctl", "jq", "k6", "kdump-tools", "kopia", "kubo", "launchctl", "llama-cpp", "log", "lychee", "mcelog", "node", "openbox", "opencode", "pacman", "pnpm", "powershell-test-runner", "powershell.exe", "protoc", "protoc-gen-connect-go", "protoc-gen-es", "protoc-gen-go", "python", "qemu", "qemu-arm", "quint", "rasdaemon", "realesrgan-ncnn-vulkan", "rembg", "resolvectl", "rpm", "schtasks", "sd", "sd-gpu", "secret-tool", "smartctl", "stripe", "systemctl", "tesseract", "timedatectl", "tmux", "triposr-source", "uv", "vault", "vrooli", "webkit2gtk-driver", "webkitgtk", "websockify", "windows-terminal", "x11vnc", "xdotool", "yq",
+		"Xvfb", "agy", "apt-cache", "apt-get", "ast-grep", "bats", "blender-renderer", "buf", "claude", "cloud-localds", "cloudflared", "codex", "curl", "dnf", "docker", "dpkg-query", "ffmpeg", "ffmpeg-video", "git", "go", "google-chrome-stable", "grok", "helm", "hyperframes", "iopaint", "java", "journalctl", "jq", "k6", "kdump-tools", "kopia", "kubo", "launchctl", "llama-cpp", "log", "lychee", "mcelog", "node", "openbox", "opencode", "pacman", "pnpm", "powershell-test-runner", "powershell.exe", "protoc", "protoc-gen-connect-go", "protoc-gen-es", "protoc-gen-go", "python", "qemu", "qemu-arm", "quint", "rasdaemon", "realesrgan-ncnn-vulkan", "rembg", "resolvectl", "rpm", "schtasks", "sd", "sd-gpu", "secret-tool", "smartctl", "stripe", "systemctl", "tesseract", "timedatectl", "tmux", "triposr-source", "uv", "vault", "vrooli", "webkit2gtk-driver", "webkitgtk", "websockify", "windows-terminal", "x11vnc", "xdotool", "yq",
 	}
 	if !sort.StringsAreSorted(toolNames) {
 		t.Fatalf("tool names not sorted: %v", toolNames)

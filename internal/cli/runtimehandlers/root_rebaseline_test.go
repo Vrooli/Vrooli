@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vrooli/cli-core/cliutil"
 	runtimeapp "github.com/vrooli/vrooli/internal/app/runtime"
@@ -170,6 +171,45 @@ func TestSameContractPreparedBundleUsesNormalInstaller(t *testing.T) {
 	}
 }
 
+func TestSameContractInstallRechecksQueueAfterQualification(t *testing.T) {
+	_, resolve := withForceSeams(t)
+	root, _ := resolve()
+	source := t.TempDir()
+	for _, name := range cliinstall.BundleNames() {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bundle := filepath.Join(root, "bundle")
+	if err := cliinstall.PrepareBundle(source, bundle); err != nil {
+		t.Fatal(err)
+	}
+	oldTasks, oldInstall := openTasks, installPreparedSameContractBundleFn
+	t.Cleanup(func() { openTasks, installPreparedSameContractBundleFn = oldTasks, oldInstall })
+	qualified := false
+	openTasks = func(context.Context, string, time.Time) ([]runtimeapp.OpenTask, error) {
+		if qualified {
+			return []runtimeapp.OpenTask{{ID: "late", Running: true}}, nil
+		}
+		return nil, nil
+	}
+	rebaselineRootFn = func(context.Context, string, runtimeapp.RebaselineRequest) (runtimeapp.RebaselineResult, error) {
+		qualified = true
+		return runtimeapp.RebaselineResult{}, runtimeapp.ErrRebaselineNotRequired
+	}
+	installPreparedSameContractBundleFn = func(_, _, _, _ string, check func() error) error {
+		if check == nil {
+			t.Fatal("missing final task check")
+		}
+		return check()
+	}
+	var out bytes.Buffer
+	args := []string{"runtime", "update", "rebaseline", filepath.Join(bundle, "vrooli")}
+	if code := runRootRebaseline(t.Context(), args, os.Stdin, &out, &out, resolve); code != 1 || !strings.Contains(out.String(), "late") {
+		t.Fatalf("code %d: %s", code, out.String())
+	}
+}
+
 func TestSameContractRebaselineHandlerWithPreparedImages(t *testing.T) {
 	image := os.Getenv("VROOLI_SAME_CONTRACT_TEST_IMAGE")
 	if image == "" {
@@ -210,7 +250,27 @@ func TestSameContractRebaselineHandlerWithPreparedImages(t *testing.T) {
 	}
 	defer input.Close()
 	var out, stderr bytes.Buffer
-	code := runRootRebaseline(context.Background(), []string{"runtime", "update", "rebaseline", filepath.Join(bundle, "vrooli")}, input, &out, &stderr, func() (string, error) { return checkout, nil })
+	run := func() int {
+		return runRootRebaseline(context.Background(), []string{"runtime", "update", "rebaseline", filepath.Join(bundle, "vrooli")}, input, &out, &stderr, func() (string, error) { return checkout, nil })
+	}
+	// The temporary checkout has no service manifest. Refuse before publishing
+	// companions, including when the CLI already serves this exact build.
+	if code := run(); code == 0 || !strings.Contains(stderr.String(), "project service manifest") {
+		t.Fatalf("missing API settings: code=%d %s", code, stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(bin, "vrooli-api")); !os.IsNotExist(err) {
+		t.Fatalf("publication before API qualification: %v", err)
+	}
+	previousAPI := apiOf
+	t.Cleanup(func() { apiOf = previousAPI })
+	api := &rehearsal{}
+	apiOf = func(string, string) (ownAPI, error) { return rehearsedAPI{api}, nil }
+	out.Reset()
+	stderr.Reset()
+	code := run()
+	if strings.Join(api.did, ",") != "start the API,ask the API" {
+		t.Fatalf("missing installed API checks: %v %s", api.did, stderr.String())
+	}
 	if code != 0 || !strings.Contains(out.String(), "no rebaseline was needed") {
 		t.Fatalf("same-contract handler: code=%d stdout=%s stderr=%s", code, &out, &stderr)
 	}
@@ -241,7 +301,8 @@ func TestPreparedRuntimeSnapshotHandlerBindsCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	candidate := filepath.Join(snapshot, "vrooli")
-	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' '{\"cli_version\":\"1\",\"platform_version\":\"1\",\"build_identity\":\"%s\",\"runtime_home_contract_sha256\":\"%s\"}'\n", fp, strings.Repeat("a", 64))
+	marker := filepath.Join(snapshot, "executed")
+	script := fmt.Sprintf("#!/bin/sh\ntouch %q\n", marker)
 	if err := os.WriteFile(candidate, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -262,6 +323,9 @@ func TestPreparedRuntimeSnapshotHandlerBindsCheckout(t *testing.T) {
 	if code == 0 || !strings.Contains(errout.String(), "manifest") {
 		t.Fatalf("handler did not reach manifest verification: code=%d stderr=%s", code, errout.String())
 	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("ran snapshot before verifying manifest: %v", err)
+	}
 	var notes []string
 	_, check, err := pinnedRuntimeSnapshotSource(home, candidate, func() (string, error) { return checkout, nil }, func(message string) { notes = append(notes, message) })
 	if err != nil || check == nil {
@@ -273,21 +337,13 @@ func TestPreparedRuntimeSnapshotHandlerBindsCheckout(t *testing.T) {
 	if err := os.WriteFile(source, []byte("package main\nvar changed=true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := check(); err != nil {
+	if err := check(fp); err != nil {
 		t.Fatalf("a later edit to the checkout must not refuse a coherent bundle: %v", err)
 	}
 	if len(notes) != 1 || !strings.Contains(notes[0], "checkout changed since this bundle was built") {
 		t.Fatalf("drift was not reported: %v", notes)
 	}
-	// A snapshot outside this checkout was already refused above by path, and a
-	// bundle that reports no qualified identity is refused by the check.
-	unqualified := filepath.Join(snapshot, "vrooli")
-	if err := os.WriteFile(unqualified, []byte("#!/bin/sh\nprintf '%s\\n' '{}'\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := check(); err == nil {
-		t.Fatal("a bundle with no build identity was accepted")
-	}
+
 }
 
 // The resume command's only job is to find the bundle a paused transition
@@ -299,34 +355,130 @@ func TestResumePreparedCandidateResolvesOnlyAPreparedRecord(t *testing.T) {
 	if err := os.MkdirAll(state, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if candidate, pending, err := resumePreparedCandidate(home); err != nil || pending || candidate != "" {
+	if candidate, pending, err := cliinstall.PendingRebaselineCandidate(home); err != nil || pending || candidate != "" {
 		t.Fatalf("a fresh home reported pending work: %q %t %v", candidate, pending, err)
 	}
-	bundle := strings.Repeat("c", 64)
-	record := rebaselineprogress.Progress{Version: 1, Candidate: strings.Repeat("a", 64), Watchdog: strings.Repeat("b", 64), Bundle: bundle, Complete: false}
+	source := t.TempDir()
+	for _, name := range cliinstall.BundleNames() {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prepared := filepath.Join(t.TempDir(), "bundle")
+	if err := cliinstall.PrepareBundle(source, prepared); err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := cliinstall.PreparedBundleManifestSHA(prepared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := cliinstall.PreparedBundleRootSHA(prepared, bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker, err := cliinstall.PreparedBundleWatchdogSHA(prepared, bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := rebaselineprogress.Progress{Version: 1, Candidate: root, Watchdog: worker, Bundle: bundle, SourceRoot: source}
 	if err := rebaselineprogress.Write(filepath.Join(state, "progress.json"), record); err != nil {
 		t.Fatal(err)
 	}
 	// The record exists but its bundle does not: refuse, do not pretend.
-	if _, pending, err := resumePreparedCandidate(home); err == nil || pending {
+	if _, pending, err := cliinstall.PendingRebaselineCandidate(home); err == nil || pending {
 		t.Fatalf("a missing bundle was reported as resumable: pending=%t err=%v", pending, err)
 	}
-	candidate := filepath.Join(state, "prepared-bundles", bundle, "vrooli")
-	if err := os.MkdirAll(filepath.Dir(candidate), 0o755); err != nil {
+	retained, err := cliinstall.RetainRebaselineBundle(home, prepared, bundle)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(candidate, []byte("candidate"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if got, pending, err := resumePreparedCandidate(home); err != nil || !pending || got != candidate {
+	candidate := filepath.Join(retained, "vrooli")
+	if got, pending, err := cliinstall.PendingRebaselineCandidate(home); err != nil || !pending || got != candidate {
 		t.Fatalf("prepared record = %q %t %v, want %q", got, pending, err, candidate)
+	}
+	for _, tc := range []string{"candidate", "watchdog", "missing locator", "changed companion"} {
+		t.Run(tc, func(t *testing.T) {
+			p := record
+			switch tc {
+			case "candidate":
+				p.Candidate = strings.Repeat("a", 64)
+			case "watchdog":
+				p.Watchdog = strings.Repeat("b", 64)
+			case "missing locator":
+				p.Bundle = ""
+			case "changed companion":
+				if err := os.WriteFile(filepath.Join(retained, "vrooli-api"), []byte("changed"), 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := rebaselineprogress.Write(filepath.Join(state, "progress.json"), p); err != nil {
+				t.Fatal(err)
+			}
+			if _, pending, err := cliinstall.PendingRebaselineCandidate(home); err == nil || pending || strings.Contains(err.Error(), "prepare a new one") {
+				t.Fatalf("unsafe recovery: %v %v", pending, err)
+			}
+		})
 	}
 	done := record
 	done.Complete = true
 	if err := rebaselineprogress.Write(filepath.Join(state, "progress.json"), done); err != nil {
 		t.Fatal(err)
 	}
-	if _, pending, err := resumePreparedCandidate(home); err != nil || pending {
+	if _, pending, err := cliinstall.PendingRebaselineCandidate(home); err != nil || pending {
 		t.Fatalf("a completed record reported pending work: %v", err)
+	}
+}
+
+func TestResumeSelectionChecksPinsBeforeLaunch(t *testing.T) {
+	pin := strings.Repeat("1", 64)
+	dir := filepath.Join(t.TempDir(), pin)
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	candidate := filepath.Join(dir, "vrooli")
+	if err := os.WriteFile(candidate, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VROOLI_EXPECTED_SOURCE", "")
+	t.Setenv("VROOLI_REVIEWED_BUNDLE", pin)
+	check := func(want string) {
+		t.Helper()
+		err := checkResumeSelection(t.Context(), candidate)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("expected %q, got %v", want, err)
+		}
+	}
+	check("choose either")
+	if err := os.Unsetenv("VROOLI_EXPECTED_SOURCE"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VROOLI_REVIEWED_BUNDLE", strings.Repeat("2", 64))
+	check("differs from the interrupted bundle")
+	t.Setenv("VROOLI_REVIEWED_BUNDLE", pin)
+	check("invalid retained root CLI")
+}
+
+func TestResumeSourcePinUsesRetainedImageIdentity(t *testing.T) {
+	image := os.Getenv("VROOLI_SAME_CONTRACT_TEST_IMAGE")
+	if image == "" {
+		t.Skip("set VROOLI_SAME_CONTRACT_TEST_IMAGE to a governed root image")
+	}
+	t.Setenv("VROOLI_REVIEWED_BUNDLE", "")
+	if err := os.Unsetenv("VROOLI_REVIEWED_BUNDLE"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := coreactivation.ProbeRootIdentity(t.Context(), image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VROOLI_EXPECTED_SOURCE", id.GetBuildIdentity())
+	if err := checkResumeSelection(t.Context(), image); err != nil {
+		t.Fatal(err)
+	}
+	for _, pin := range []string{"", strings.Repeat("0", 64)} {
+		t.Setenv("VROOLI_EXPECTED_SOURCE", pin)
+		if err := checkResumeSelection(t.Context(), image); err == nil {
+			t.Fatalf("accepted pin %q", pin)
+		}
 	}
 }

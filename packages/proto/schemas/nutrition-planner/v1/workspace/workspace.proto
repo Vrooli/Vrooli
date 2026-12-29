@@ -19,6 +19,9 @@ message Workspace {
   int64 revision = 4;
   google.protobuf.Timestamp created_at = 5;
   google.protobuf.Timestamp updated_at = 6;
+  // On list, whether this workspace has a saved profile or setup draft.
+  // An older service may leave this unknown. Reading it never starts setup.
+  optional bool has_profile = 7;
 }
 message ListWorkspacesRequest {}
 message ListWorkspacesResponse { repeated Workspace workspaces = 1; }

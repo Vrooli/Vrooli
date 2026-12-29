@@ -51,7 +51,6 @@ import (
 	vroolilauncher "github.com/vrooli/vrooli/internal/safeguards/vrooli-launcher"
 	workspacesandboxuserns "github.com/vrooli/vrooli/internal/safeguards/workspace-sandbox-userns"
 	"github.com/vrooli/vrooli/internal/tools"
-	"github.com/vrooli/vrooli/internal/tools/akt"
 	"github.com/vrooli/vrooli/internal/tools/cloudflared"
 	"github.com/vrooli/vrooli/internal/tools/docker"
 	"github.com/vrooli/vrooli/internal/tools/hyperframes"
@@ -80,7 +79,6 @@ const (
 // under internal/tools/. The invariant is enforced by
 // TestToolManifestsReferenceRegisteredHandlers.
 var customToolHandlers = map[string]func(hostreqkit.ToolManifest) hostreqkit.Handler{
-	"akt": akt.NewHandler,
 	"kubo": func(m hostreqkit.ToolManifest) hostreqkit.Handler {
 		return kubo.NewHandler(m, newGenericToolHandler(m))
 	},

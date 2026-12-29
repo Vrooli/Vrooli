@@ -51,6 +51,8 @@ func TestMissionResidencyManifestsHaveDistinctEdgeAndNativePorts(t *testing.T) {
 		upstream int
 	}{
 		{resource: "whisper", edge: 8090, upstream: 18090},
+		{resource: "kokoro", edge: 8880, upstream: 18880},
+		{resource: "speaker-verification", edge: 11452, upstream: 21452},
 		{resource: "reranker", edge: 11453, upstream: 21453},
 		{resource: "ollama", edge: 11434, upstream: 21434},
 		{resource: "kyutai-stt", edge: 8094, upstream: 18094},

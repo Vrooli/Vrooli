@@ -27,6 +27,9 @@ func TestDetachedResourceEnvironmentDropsTheOneShotGPUSelection(t *testing.T) {
 	got := detachedResourceEnvironment([]string{
 		"PATH=/bin",
 		"VROOLI_GPU=off",
+		"VROOLI_CAPACITY_DEGRADE=1",
+		"VROOLI_CAPACITY_UNLOAD=1",
+		"VROOLI_ACTIVITY_EDGE_RESIDENT=whisper",
 		"VROOLI_RUN_ID=run-1",
 		"AGENT_TAG=codex",
 		"SOME_AGENT_TAG=other",
@@ -37,7 +40,7 @@ func TestDetachedResourceEnvironmentDropsTheOneShotGPUSelection(t *testing.T) {
 		key, value, _ := strings.Cut(entry, "=")
 		values[key] = value
 	}
-	for _, key := range []string{"VROOLI_GPU", "VROOLI_RUN_ID", "AGENT_TAG", "SOME_AGENT_TAG"} {
+	for _, key := range []string{"VROOLI_GPU", "VROOLI_CAPACITY_DEGRADE", "VROOLI_CAPACITY_UNLOAD", "VROOLI_ACTIVITY_EDGE_RESIDENT", "VROOLI_RUN_ID", "AGENT_TAG", "SOME_AGENT_TAG"} {
 		if _, ok := values[key]; ok {
 			t.Errorf("detached companion kept %s", key)
 		}
@@ -48,7 +51,7 @@ func TestDetachedResourceEnvironmentDropsTheOneShotGPUSelection(t *testing.T) {
 }
 
 func TestMissionResidencyActivityEdgesHaveStablePrivateControlOwners(t *testing.T) {
-	for _, resource := range []string{"whisper", "reranker", "ollama", "kyutai-stt"} {
+	for _, resource := range []string{"whisper", "reranker", "kokoro", "speaker-verification", "ollama", "kyutai-stt"} {
 		t.Run(resource, func(t *testing.T) {
 			companion := ResourceCompanion{Name: "activity-edge", Args: []string{"activity-edge"}}
 			if resource == "whisper" {
@@ -66,12 +69,12 @@ func TestMissionResidencyActivityEdgesHaveStablePrivateControlOwners(t *testing.
 			}
 		})
 	}
-	other := companionLaunchArgs("kokoro", ResourceCompanion{Name: "activity-edge", Args: []string{"activity-edge"}}, "/tmp", 4321)
+	other := companionLaunchArgs("ollaya", ResourceCompanion{Name: "activity-edge", Args: []string{"activity-edge"}}, "/tmp", 4321)
 	if !reflect.DeepEqual(other, []string{"activity-edge", "--parent-pid", "4321"}) {
 		t.Fatalf("non-residency companion args=%v", other)
 	}
-	if hasStableActivityEdge("kokoro") {
-		t.Fatal("kokoro unexpectedly has the residency control owner")
+	if hasStableActivityEdge("ollaya") {
+		t.Fatal("ollaya unexpectedly has the residency control owner")
 	}
 }
 

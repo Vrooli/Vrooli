@@ -108,8 +108,10 @@ type TranscribeResponse struct {
 	ProviderId       string                    `protobuf:"bytes,5,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
 	ModelId          string                    `protobuf:"bytes,6,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
 	LatencyMs        float64                   `protobuf:"fixed64,7,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Speaker verification verdict for retained audio recovery.
+	SpeakerPolicy string `protobuf:"bytes,11,opt,name=speaker_policy,json=speakerPolicy,proto3" json:"speaker_policy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TranscribeResponse) Reset() {
@@ -189,6 +191,13 @@ func (x *TranscribeResponse) GetLatencyMs() float64 {
 		return x.LatencyMs
 	}
 	return 0
+}
+
+func (x *TranscribeResponse) GetSpeakerPolicy() string {
+	if x != nil {
+		return x.SpeakerPolicy
+	}
+	return ""
 }
 
 // AdapterMapping pins a canonical voice id to a concrete backend voice
@@ -1087,7 +1096,7 @@ const file_swarm_manager_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"\x06format\x18\x02 \x01(\x0e21.vrooli.swarm_manager.v1.audio_common.AudioFormatB\b\xbaH\x05\x82\x01\x02 \x00R\x06format\x12\x1a\n" +
 	"\blanguage\x18\x03 \x01(\tR\blanguage\x12:\n" +
 	"\x19skip_speaker_verification\x18\x04 \x01(\bR\x17skipSpeakerVerification\x12%\n" +
-	"\x0einitial_prompt\x18\x05 \x01(\tR\rinitialPrompt\"\xb4\x02\n" +
+	"\x0einitial_prompt\x18\x05 \x01(\tR\rinitialPrompt\"\xdb\x02\n" +
 	"\x12TranscribeResponse\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12+\n" +
 	"\x11detected_language\x18\x02 \x01(\tR\x10detectedLanguage\x12)\n" +
@@ -1097,7 +1106,8 @@ const file_swarm_manager_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"providerId\x12\x19\n" +
 	"\bmodel_id\x18\x06 \x01(\tR\amodelId\x12\x1d\n" +
 	"\n" +
-	"latency_ms\x18\a \x01(\x01R\tlatencyMs\"\xa3\x01\n" +
+	"latency_ms\x18\a \x01(\x01R\tlatencyMs\x12%\n" +
+	"\x0espeaker_policy\x18\v \x01(\tR\rspeakerPolicy\"\xa3\x01\n" +
 	"\x0eAdapterMapping\x12F\n" +
 	"\x04tier\x18\x01 \x01(\x0e22.vrooli.swarm_manager.v1.audio_common.ProviderTierR\x04tier\x12\x1f\n" +
 	"\vprovider_id\x18\x02 \x01(\tR\n" +

@@ -105,7 +105,8 @@ func sampleClaimUsage(ctx context.Context, store ClaimRepository, claims []Capac
 		// measurement, so sizing could never lower a rung. A claim that only just
 		// changed rung is still unloading or loading the previous one, so its
 		// use is not yet the new rung's footprint.
-		if footprints, ok := store.(FootprintRepository); ok && resolve != nil && !shared && observed > 0 && heldRung(updated, policy, now) {
+		if footprints, ok := store.(FootprintRepository); ok && resolve != nil && !shared && observed > 0 &&
+			claim.Generation == updated.Generation && heldRung(updated, policy, now) {
 			if identity, err := resolve(claim); err == nil {
 				_, _ = footprints.RecordFootprint(ctx, FootprintObservation{
 					Resource: identity.Resource, Rung: identity.Rung, TunablesKey: identity.TunablesKey,

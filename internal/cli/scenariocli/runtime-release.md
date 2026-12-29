@@ -44,6 +44,38 @@ This does not restart it inside the failed operation or prove recovery after a
 controller crash between the failure and pointer write. It adds no destructive
 retention or public setup-skip flag.
 
+## Capture storage
+
+The next capture for the same scenario and variant recovers interrupted
+`.capture-v2-*` stages when no writer holds the capture lock. Keep the lock
+file in place. Older `.capture-<number>` stages lack writer locks and require
+separate review. External staging directories remain the caller's responsibility.
+
+A published release may be the only copy backing a qualification receipt.
+Expiration is off until you declare all external references for that variant.
+To enable it, create a private regular file (mode `0600`) named
+`retention.json` in the variant directory beside `selection.json`, normally
+`~/.vrooli/state/scenario-releases/<scenario>/<variant>/`. For example, when
+no external references exist, use
+
+```json
+{"version":1,"keep_latest":3,"external_pins":[]}
+```
+
+List every externally needed 64-character release ID in `external_pins`,
+including pending deployments, independent rollbacks and direct process
+launches outside lifecycle management. Update the file while captures are
+idle. Remove it to disable expiration. Leave expiration off if the references
+are unknown or older capture clients are still in use.
+
+After a successful publication or recapture, the lifecycle owner can permanently
+remove up to two verified releases older than seven days. It keeps the latest
+`keep_latest` releases (minimum three), the returned release, current and prior
+selections, external pins and releases referenced by the runtime registry,
+including health, process and start-operation records. Recapture renews the
+seven-day grace period. Concurrent captures defer expiration. Protected or
+recent copies can exceed the configured count. No archive is created.
+
 ## Qualification and limits
 
 The owner must author `.vrooli/runtime-release.json` before capture. Example:

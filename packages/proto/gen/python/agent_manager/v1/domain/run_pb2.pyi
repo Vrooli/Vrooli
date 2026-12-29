@@ -352,16 +352,22 @@ class ObservedReceipt(_message.Message):
     def __init__(self, event_id: _Optional[str] = ..., target_scenario: _Optional[str] = ..., operation: _Optional[str] = ..., agent_run_id: _Optional[str] = ..., workflow_execution_id: _Optional[str] = ..., workflow_node_id: _Optional[str] = ..., attempt: _Optional[int] = ..., attribution_verified: _Optional[bool] = ..., outcome: _Optional[str] = ..., status_code: _Optional[int] = ..., projection: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
 
 class AwaitHandle(_message.Message):
-    __slots__ = ("producer", "key", "deadline", "registered_at")
+    __slots__ = ("producer", "key", "deadline", "registered_at", "watcher_active", "delivery_pending", "wait_timed_out")
     PRODUCER_FIELD_NUMBER: _ClassVar[int]
     KEY_FIELD_NUMBER: _ClassVar[int]
     DEADLINE_FIELD_NUMBER: _ClassVar[int]
     REGISTERED_AT_FIELD_NUMBER: _ClassVar[int]
+    WATCHER_ACTIVE_FIELD_NUMBER: _ClassVar[int]
+    DELIVERY_PENDING_FIELD_NUMBER: _ClassVar[int]
+    WAIT_TIMED_OUT_FIELD_NUMBER: _ClassVar[int]
     producer: str
     key: str
     deadline: _timestamp_pb2.Timestamp
     registered_at: _timestamp_pb2.Timestamp
-    def __init__(self, producer: _Optional[str] = ..., key: _Optional[str] = ..., deadline: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., registered_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    watcher_active: bool
+    delivery_pending: bool
+    wait_timed_out: bool
+    def __init__(self, producer: _Optional[str] = ..., key: _Optional[str] = ..., deadline: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., registered_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., watcher_active: _Optional[bool] = ..., delivery_pending: _Optional[bool] = ..., wait_timed_out: _Optional[bool] = ...) -> None: ...
 
 class RunActions(_message.Message):
     __slots__ = ("can_investigate", "can_apply_investigation", "can_delete", "can_stop", "can_retry", "can_continue", "can_approve", "can_reject", "can_review", "can_continue_reason", "can_resume_from_failure", "can_resume_from_failure_reason", "finalization_warning", "can_retry_finalization", "review_unavailable_reason")

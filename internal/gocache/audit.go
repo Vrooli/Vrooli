@@ -8,6 +8,7 @@ import (
 // Main package paths that identify processes by their embedded build
 // information rather than by name.
 const (
+	uncertainEnvOrder = "started before its go env file last changed"
 	goCommandMainPath = "cmd/go"
 	ProgramMainPath   = "github.com/vrooli/vrooli/cmd/vrooli-gocacheprog"
 	// ProgramName is the installed helper's file name.

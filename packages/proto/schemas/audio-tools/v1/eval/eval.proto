@@ -8,8 +8,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 // EVAL REPORT TYPES — shared STT strategy comparison report contract.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain eval
 // @stability stable
 //
 // Shared report messages used by the persisted async ExperimentService. The

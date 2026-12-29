@@ -8,8 +8,7 @@ import "vrooli-bridge/v1/channel/channel.proto";
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/artifacts;artifacts_v1";
 
 // =============================================================================
-// ARTIFACTS DOMAIN — non-git artifact distribution via device-sync-hub
-// (OT-P1-003)
+// ARTIFACTS DOMAIN — files that travel between computers (OT-P1-003)
 // =============================================================================
 //
 // @stability beta
@@ -19,7 +18,11 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridg
 // through device-sync-hub's directed delivery rather than reinventing file
 // transport. "Bridge orchestrates, device-sync-hub moves the bytes."
 //
-// Bridge implements NO byte transport of its own and stores NO large blobs:
+// Whole folders are different: they are large, have many files and must be
+// resumable, so the node moves them over its own outbound connection to
+// Bridge. Bridge reads and writes the folders at both ends and keeps no copy.
+//
+// For single artifacts Bridge implements no byte transport and stores no blobs:
 // DistributeArtifact records a durable Distribution, delegates the actual move
 // to the device-sync-hub directed-delivery seam (which returns a delivery
 // reference the node fetches), and tracks the delivery's terminal status. The
@@ -123,7 +126,171 @@ service ArtifactsService {
   // of the shipment's prior revision. The caller reads GetClosureShipment for
   // the authenticated rollback receipt.
   rpc RollbackClosureShipment(GetClosureShipmentRequest) returns (ClosureShipmentControlResponse);
+
+  // SendFolder copies a folder on this computer to a node. It answers at once;
+  // read the transfer by id. The same key returns the same transfer.
+  rpc SendFolder(SendFolderRequest) returns (FolderTransferResponse);
+  // ReturnFolder brings a folder back from a node. With leave_at it is only
+  // prepared: StartFolderReturn brings it now, and at leave_at the node sends
+  // it by itself, to the standby node when this computer is off.
+  rpc ReturnFolder(ReturnFolderRequest) returns (FolderTransferResponse);
+  rpc StartFolderReturn(FolderTransferRequest) returns (FolderTransferResponse);
+  rpc ChangeFolderReturn(ChangeFolderReturnRequest) returns (FolderTransferResponse);
+  rpc GetFolderTransfer(FolderTransferRequest) returns (FolderTransferResponse);
+  rpc ListFolderTransfers(ListFolderTransfersRequest) returns (ListFolderTransfersResponse);
+  // CancelFolderTransfer stops it and removes what was staged. A folder that
+  // already arrived stays.
+  rpc CancelFolderTransfer(FolderTransferRequest) returns (FolderTransferResponse);
+  // RemoveSentFolder removes from the node the folder a finished SendFolder
+  // made in its files folder, with everything that was added to it since.
+  // Never one that was there before, was replaced, has a full path, or no
+  // longer carries the transfer's mark. It answers at once; read the transfer.
+  rpc RemoveSentFolder(FolderTransferRequest) returns (FolderTransferResponse);
+  // CheckFolderPlaces says where files of this size could go, before anything
+  // is rented or ended.
+  rpc CheckFolderPlaces(CheckFolderPlacesRequest) returns (CheckFolderPlacesResponse);
 }
+
+enum FolderState {
+  FOLDER_STATE_UNSPECIFIED = 0;
+  FOLDER_STATE_SENDING = 1;
+  // Read back and in place on the node.
+  FOLDER_STATE_SENT = 2;
+  FOLDER_STATE_RETURNING = 3;
+  // Read back and in place on this computer.
+  FOLDER_STATE_HOME = 4;
+  // Nothing is moving. reason says why, and place says where the files are
+  // when another computer holds them.
+  FOLDER_STATE_WAITING = 5;
+  FOLDER_STATE_FAILED = 6;
+}
+
+message FolderLeftOut {
+  string path = 1;
+  // link_leaves_folder, not_a_file or already_home.
+  string why = 2;
+}
+
+message FolderStandby {
+  string node_id = 1;
+  string node_name = 2;
+  // The two computers have reached each other and there is room.
+  bool ready = 3;
+  // Why not: not_answering, no_room, cannot_reach, not_allowed or preparing.
+  string reason = 4;
+  string reason_detail = 5;
+}
+
+message FolderTransfer {
+  string id = 1;
+  string node_id = 2;
+  FolderState state = 3;
+  // prepared, not_answering, held, no_room, already_there, path_refused,
+  // link_refused, name_refused, names_collide, links_not_supported,
+  // changed_while_reading, source_missing, cannot_read, cannot_write,
+  // not_allowed, cancelled or lost.
+  string reason = 5;
+  string reason_detail = 6;
+  // Folder on this computer, and on the node. Once it has arrived, the path it
+  // really has.
+  string here_path = 7;
+  string there_path = 8;
+  // The node the files wait on, when they are not home.
+  string place_node_id = 9;
+  string place_name = 10;
+  int64 files = 11;
+  // For a return that is only prepared: how large the folder was there at
+  // measured_at.
+  int64 bytes = 12;
+  // How far it has come. For one that failed, how far it had come: none of it
+  // was kept.
+  int64 done_bytes = 13;
+  // Things with no meaning on another computer. They were not copied.
+  int64 left_out_count = 14;
+  repeated FolderLeftOut left_out = 15;
+  google.protobuf.Timestamp leave_at = 16;
+  FolderStandby standby = 17;
+  google.protobuf.Timestamp created_at = 18;
+  google.protobuf.Timestamp updated_at = 19;
+  google.protobuf.Timestamp finished_at = 20;
+  // Identifies the names and contents. The same files have the same digest on
+  // every computer, also where a disk keeps no permissions.
+  string digest = 21;
+  // Unset until the other computer has measured a prepared return.
+  google.protobuf.Timestamp measured_at = 22;
+  // For a sent folder that is removed from the node again: when that was asked
+  // and when it was gone. stays_because says why it was left there instead:
+  // not_ours, not_known (the agent needs an update) or cannot_write.
+  google.protobuf.Timestamp remove_asked_at = 23;
+  google.protobuf.Timestamp removed_at = 24;
+  string stays_because = 25;
+}
+
+message SendFolderRequest {
+  string idempotency_key = 1;
+  string node_id = 2;
+  // Full path on this computer.
+  string here_path = 3;
+  // A name in the node's files folder, or a full path when the node grants
+  // full control. "." fills the whole files folder, while it is empty.
+  string there_path = 4;
+  // refuse (default), replace or keep_both.
+  string if_there = 5;
+}
+message ReturnFolderRequest {
+  string idempotency_key = 1;
+  string node_id = 2;
+  // As for SendFolder, or "." for everything in the node's files folder.
+  string there_path = 3;
+  string here_path = 4;
+  string if_there = 5;
+  google.protobuf.Timestamp leave_at = 6;
+  string standby_node_id = 7;
+  // The most the folder is expected to hold. The standby node keeps room for
+  // it and refuses much more.
+  int64 expect_bytes = 8;
+  // Only for "." as there_path: leaves out each folder a SendFolder made that
+  // a return has brought home since and that has not changed after that. The
+  // node decides, and copies whatever it is not sure of.
+  bool leave_out_home = 9;
+}
+message ChangeFolderReturnRequest {
+  string id = 1;
+  google.protobuf.Timestamp leave_at = 2;
+  // Empty means no other computer holds the files.
+  string standby_node_id = 3;
+  int64 expect_bytes = 4;
+}
+message FolderTransferRequest { string id = 1; }
+message FolderTransferResponse { FolderTransfer transfer = 1; }
+message ListFolderTransfersRequest {
+  string node_id = 1;
+  // Only those not yet sent, home or failed.
+  bool unfinished = 2;
+  int32 limit = 3;
+}
+message ListFolderTransfersResponse { repeated FolderTransfer transfers = 1; }
+
+message CheckFolderPlacesRequest {
+  int64 bytes = 1;
+  // Folder on this computer they would come to.
+  string here_path = 2;
+  string standby_node_id = 3;
+}
+message FolderPlace {
+  // here or standby.
+  string kind = 1;
+  string node_id = 2;
+  string name = 3;
+  bool usable = 4;
+  // no_room, not_answering, not_allowed or none_chosen.
+  string reason = 5;
+  int64 needs_bytes = 6;
+  int64 has_bytes = 7;
+  // What would change it, for not_allowed.
+  string reason_detail = 8;
+}
+message CheckFolderPlacesResponse { repeated FolderPlace places = 1; }
 
 message StartClosureShipmentRequest {
   string idempotency_key = 1;

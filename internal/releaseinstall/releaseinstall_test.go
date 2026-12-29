@@ -820,3 +820,33 @@ func TestReadReceiptRejectsCorruptAndUnsupportedRecords(t *testing.T) {
 		t.Fatalf("unsupported receipt error = %v", err)
 	}
 }
+
+func TestReceiptRemembersWhereEarlierReleasesLeftData(t *testing.T) {
+	home := t.TempDir()
+	install := func(root string) Receipt {
+		t.Helper()
+		receipt := Receipt{Version: "1.0.0", SourceRoot: root}
+		if err := receipt.follow(home); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := writeReceipt(home, receipt); err != nil {
+			t.Fatal(err)
+		}
+		return receipt
+	}
+	if _, err := writeReceipt(home, Receipt{Version: "0.9.0", SourceRoot: "/one"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct{ root, runsFrom string }{{"/two", "/two"}, {"/three", "/three"}, {"", "/three"}, {"/four", "/four"}} {
+		if got := install(step.root); got.DataLeftIn != "/one" || got.RunsFrom != step.runsFrom || !got.DataOutside {
+			t.Errorf("after installing %q: %+v", step.root, got)
+		}
+	}
+	home = t.TempDir()
+	if first := install("/one"); first.DataLeftIn != "" {
+		t.Errorf("first install: %+v", first)
+	}
+	if second := install("/two"); second.DataLeftIn != "" {
+		t.Errorf("nothing was left in a release folder, but the receipt says %+v", second)
+	}
+}

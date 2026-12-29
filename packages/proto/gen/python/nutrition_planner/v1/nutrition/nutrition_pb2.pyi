@@ -79,6 +79,36 @@ class CreateTargetResponse(_message.Message):
     target: Target
     def __init__(self, target: _Optional[_Union[Target, _Mapping]] = ...) -> None: ...
 
+class PlannedTargetDefault(_message.Message):
+    __slots__ = ("nutrient_id", "lower", "upper", "enforcement", "provenance")
+    NUTRIENT_ID_FIELD_NUMBER: _ClassVar[int]
+    LOWER_FIELD_NUMBER: _ClassVar[int]
+    UPPER_FIELD_NUMBER: _ClassVar[int]
+    ENFORCEMENT_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    nutrient_id: str
+    lower: str
+    upper: str
+    enforcement: str
+    provenance: str
+    def __init__(self, nutrient_id: _Optional[str] = ..., lower: _Optional[str] = ..., upper: _Optional[str] = ..., enforcement: _Optional[str] = ..., provenance: _Optional[str] = ...) -> None: ...
+
+class EnsurePlannedTargetsRequest(_message.Message):
+    __slots__ = ("workspace_id", "effective_from", "defaults")
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    EFFECTIVE_FROM_FIELD_NUMBER: _ClassVar[int]
+    DEFAULTS_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    effective_from: str
+    defaults: _containers.RepeatedCompositeFieldContainer[PlannedTargetDefault]
+    def __init__(self, workspace_id: _Optional[str] = ..., effective_from: _Optional[str] = ..., defaults: _Optional[_Iterable[_Union[PlannedTargetDefault, _Mapping]]] = ...) -> None: ...
+
+class EnsurePlannedTargetsResponse(_message.Message):
+    __slots__ = ("created",)
+    CREATED_FIELD_NUMBER: _ClassVar[int]
+    created: int
+    def __init__(self, created: _Optional[int] = ...) -> None: ...
+
 class GetTargetRequest(_message.Message):
     __slots__ = ("workspace_id", "id", "revision")
     WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]

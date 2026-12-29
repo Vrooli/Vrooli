@@ -9,8 +9,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 //                          deterministic selection policy.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain models
 // @stability stable
 //
 // The registry is the single source of model facts (runtime, licence,
@@ -189,6 +187,10 @@ message ResolveModelRequest {
   // engine_id scopes STT resolution to the explicitly selected streaming
   // engine. Empty retains the generic capability default.
   string engine_id = 5;
+  // Require a local batch binding for this STT engine. Returns NOT_FOUND
+  // when no compatible binding exists. Does not promote a catalog default
+  // or guarantee availability when the subsequent request is dispatched.
+  bool require_local_batch = 6;
 }
 
 message ResolveModelResponse {

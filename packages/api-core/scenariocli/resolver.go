@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/vrooli/cli-core/cliutil"
@@ -64,11 +65,27 @@ func ResolveExecutableContext(ctx context.Context, root, home, name string) (str
 		return "", errors.New("scenario name is required")
 	}
 
-	item, err := discoverScenarioCLI(root, name)
+	home = strings.TrimSpace(home)
+	location, err := repocontract.LocateApp(root, home, name)
+	if err != nil {
+		return "", fmt.Errorf("discover scenario CLI %q: %w", name, err)
+	}
+	item, err := discoverScenarioCLI(location)
 	if err != nil {
 		return "", err
 	}
-	if err := ensureScenarioCLI(ctx, root, strings.TrimSpace(home), item); err != nil {
+	if repocontract.IsAppPackage(location.Path) {
+		// A package brings its command, built and checked. Run that one.
+		path := filepath.Join(item.modulePath, item.binaryName)
+		if runtime.GOOS == "windows" {
+			path += ".exe"
+		}
+		if err := requireFile(path); err != nil {
+			return "", fmt.Errorf("discover scenario CLI %q: %w", name, err)
+		}
+		return path, nil
+	}
+	if err := ensureScenarioCLI(ctx, root, home, item); err != nil {
 		return "", err
 	}
 	return installedBinaryPath(home, item.binaryName)
@@ -87,22 +104,8 @@ func ResolveExecutableFromRepoRootContext(ctx context.Context, name string) (str
 	return ResolveExecutableContext(ctx, root, home, name)
 }
 
-func discoverScenarioCLI(root, name string) (scenarioCLI, error) {
-	contract, err := repocontract.LoadDefault(root)
-	if err != nil {
-		return scenarioCLI{}, err
-	}
-	scenarioRoot, err := contract.ScenarioRoot(root, name)
-	if err != nil {
-		return scenarioCLI{}, err
-	}
-	servicePath, err := contract.ScenarioFile(root, name, "service")
-	if err != nil {
-		return scenarioCLI{}, err
-	}
-	if err := requireFile(servicePath); err != nil {
-		return scenarioCLI{}, fmt.Errorf("discover scenario CLI %q: %w", name, err)
-	}
+func discoverScenarioCLI(location repocontract.AppLocation) (scenarioCLI, error) {
+	name, scenarioRoot, servicePath := location.ID, location.Path, location.ServicePath()
 	manifest, err := readServiceManifest(servicePath)
 	if err != nil {
 		return scenarioCLI{}, fmt.Errorf("discover scenario CLI %q: %w", name, err)
@@ -121,6 +124,9 @@ func discoverScenarioCLI(root, name string) (scenarioCLI, error) {
 	switch item.config.Adapter.Kind {
 	case "go_module":
 		item.modulePath = filepath.Join(scenarioRoot, filepath.FromSlash(item.config.Adapter.ModuleDir))
+		if repocontract.IsAppPackage(scenarioRoot) {
+			return item, nil
+		}
 		if err := requireFile(filepath.Join(item.modulePath, "go.mod")); err != nil {
 			return scenarioCLI{}, fmt.Errorf("discover scenario CLI %q: %w", name, err)
 		}

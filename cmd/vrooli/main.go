@@ -22,6 +22,7 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
+	"github.com/vrooli/vrooli/internal/releaseinstall"
 	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	clocksafeguard "github.com/vrooli/vrooli/internal/safeguards/clock"
 	codingagentshims "github.com/vrooli/vrooli/internal/safeguards/coding-agent-shims"
@@ -54,6 +55,23 @@ var (
 type globalOptions = rootcli.GlobalOptions
 
 func main() {
+	// A managed Windows connection uses the same CLI with a smaller command
+	// surface. Verify before all developer shortcuts, internal services and
+	// setup. Leave tool search paths, agent shims and the checkout alone.
+	if exe, err := releaseinstall.RuntimeExecutable(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	} else if exe != "" {
+		refresh := clifreshness.MaybeReexec(context.Background(), "", os.Args[1:], os.Stderr)
+		if !shouldDispatchAfterRefresh(refresh) {
+			os.Exit(refresh.ExitCode)
+		}
+		if err := guardRootActivationEntrypoint(false); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(configuredApp().RunManaged(os.Args[1:], os.Stdout, os.Stderr))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "__setup-privilege-session" {
 		if len(os.Args) != 2 {
 			fmt.Fprintln(os.Stderr, "setup privilege session takes no arguments")
@@ -146,12 +164,14 @@ func main() {
 	if handled, code := runNativeSupervisorCommand(os.Args[1:], os.Stderr); handled {
 		os.Exit(code)
 	}
+	if leadsItself(os.Args[1:]) {
+		_ = os.Setenv(clifreshness.EnvDisable, "0")
+	}
+
 	// Every remaining path is a real command, including the root-update reads
 	// below. Serving one from a build older than the checkout is the friction
 	// this guard removes; internal capability probes above stay untouched.
-	guardHandled, guardCode, refresh := runGuardModeCommandAfterRefresh(os.Args[1:], os.Stdout, os.Stderr, func() clifreshness.RefreshResult {
-		return clifreshness.MaybeReexec(context.Background(), refreshRoot(), os.Args[1:], os.Stderr)
-	})
+	guardHandled, guardCode, refresh := runGuardModeCommandAfterRefresh(os.Args[1:], os.Stdout, os.Stderr, refreshCommand)
 	if !shouldDispatchAfterRefresh(refresh) {
 		os.Exit(refresh.ExitCode)
 	}
@@ -180,7 +200,6 @@ func main() {
 	sessioncontain.Register()
 	sessionlease.Register()
 	ensureUsableWorkingDirectory(os.Stderr)
-	recoverUserToolPath()
 	reassertCodingAgentShims()
 	installEngagementResolver(os.Stderr)
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -223,6 +242,17 @@ func refreshRoot() string {
 		return ""
 	}
 	return strings.TrimSpace(root)
+}
+
+// refreshCommand is the freshness gate for the commands a person runs. The
+// helpers above that work as root don't use it: they must not find programs in a
+// folder the person's own programs can write to.
+//
+// The person's own tools are found first: over SSH and under sudo the search
+// path lacks the folder where setup puts Go, and without Go the gate would
+// refuse the very setup run that has to finish what an interrupted one began.
+func refreshCommand() clifreshness.RefreshResult {
+	return clifreshness.MaybeReexecUserCommand(context.Background(), refreshRoot(), os.Args[1:], os.Stderr, recoverUserToolPath)
 }
 
 // recoverUserToolPath makes managed per-user tool installs visible to every

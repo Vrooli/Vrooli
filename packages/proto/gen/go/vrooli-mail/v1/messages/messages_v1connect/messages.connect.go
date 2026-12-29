@@ -48,6 +48,9 @@ const (
 	// MessagesServiceSemanticSearchProcedure is the fully-qualified name of the MessagesService's
 	// SemanticSearch RPC.
 	MessagesServiceSemanticSearchProcedure = "/vrooli.vrooli_mail.v1.messages.MessagesService/SemanticSearch"
+	// MessagesServiceWaitForVerificationCodeProcedure is the fully-qualified name of the
+	// MessagesService's WaitForVerificationCode RPC.
+	MessagesServiceWaitForVerificationCodeProcedure = "/vrooli.vrooli_mail.v1.messages.MessagesService/WaitForVerificationCode"
 )
 
 // MessagesServiceClient is a client for the vrooli.vrooli_mail.v1.messages.MessagesService service.
@@ -57,6 +60,7 @@ type MessagesServiceClient interface {
 	GetAttachment(context.Context, *connect.Request[messages.GetAttachmentRequest]) (*connect.Response[messages.GetAttachmentResponse], error)
 	OrganizeMessage(context.Context, *connect.Request[messages.OrganizeMessageRequest]) (*connect.Response[messages.OrganizeMessageResponse], error)
 	SemanticSearch(context.Context, *connect.Request[messages.SemanticSearchRequest]) (*connect.Response[messages.SemanticSearchResponse], error)
+	WaitForVerificationCode(context.Context, *connect.Request[messages.WaitForVerificationCodeRequest]) (*connect.Response[messages.WaitForVerificationCodeResponse], error)
 }
 
 // NewMessagesServiceClient constructs a client for the
@@ -101,16 +105,23 @@ func NewMessagesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(messagesServiceMethods.ByName("SemanticSearch")),
 			connect.WithClientOptions(opts...),
 		),
+		waitForVerificationCode: connect.NewClient[messages.WaitForVerificationCodeRequest, messages.WaitForVerificationCodeResponse](
+			httpClient,
+			baseURL+MessagesServiceWaitForVerificationCodeProcedure,
+			connect.WithSchema(messagesServiceMethods.ByName("WaitForVerificationCode")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // messagesServiceClient implements MessagesServiceClient.
 type messagesServiceClient struct {
-	listMessages    *connect.Client[messages.ListMessagesRequest, messages.ListMessagesResponse]
-	getMessage      *connect.Client[messages.GetMessageRequest, messages.GetMessageResponse]
-	getAttachment   *connect.Client[messages.GetAttachmentRequest, messages.GetAttachmentResponse]
-	organizeMessage *connect.Client[messages.OrganizeMessageRequest, messages.OrganizeMessageResponse]
-	semanticSearch  *connect.Client[messages.SemanticSearchRequest, messages.SemanticSearchResponse]
+	listMessages            *connect.Client[messages.ListMessagesRequest, messages.ListMessagesResponse]
+	getMessage              *connect.Client[messages.GetMessageRequest, messages.GetMessageResponse]
+	getAttachment           *connect.Client[messages.GetAttachmentRequest, messages.GetAttachmentResponse]
+	organizeMessage         *connect.Client[messages.OrganizeMessageRequest, messages.OrganizeMessageResponse]
+	semanticSearch          *connect.Client[messages.SemanticSearchRequest, messages.SemanticSearchResponse]
+	waitForVerificationCode *connect.Client[messages.WaitForVerificationCodeRequest, messages.WaitForVerificationCodeResponse]
 }
 
 // ListMessages calls vrooli.vrooli_mail.v1.messages.MessagesService.ListMessages.
@@ -138,6 +149,12 @@ func (c *messagesServiceClient) SemanticSearch(ctx context.Context, req *connect
 	return c.semanticSearch.CallUnary(ctx, req)
 }
 
+// WaitForVerificationCode calls
+// vrooli.vrooli_mail.v1.messages.MessagesService.WaitForVerificationCode.
+func (c *messagesServiceClient) WaitForVerificationCode(ctx context.Context, req *connect.Request[messages.WaitForVerificationCodeRequest]) (*connect.Response[messages.WaitForVerificationCodeResponse], error) {
+	return c.waitForVerificationCode.CallUnary(ctx, req)
+}
+
 // MessagesServiceHandler is an implementation of the vrooli.vrooli_mail.v1.messages.MessagesService
 // service.
 type MessagesServiceHandler interface {
@@ -146,6 +163,7 @@ type MessagesServiceHandler interface {
 	GetAttachment(context.Context, *connect.Request[messages.GetAttachmentRequest]) (*connect.Response[messages.GetAttachmentResponse], error)
 	OrganizeMessage(context.Context, *connect.Request[messages.OrganizeMessageRequest]) (*connect.Response[messages.OrganizeMessageResponse], error)
 	SemanticSearch(context.Context, *connect.Request[messages.SemanticSearchRequest]) (*connect.Response[messages.SemanticSearchResponse], error)
+	WaitForVerificationCode(context.Context, *connect.Request[messages.WaitForVerificationCodeRequest]) (*connect.Response[messages.WaitForVerificationCodeResponse], error)
 }
 
 // NewMessagesServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -185,6 +203,12 @@ func NewMessagesServiceHandler(svc MessagesServiceHandler, opts ...connect.Handl
 		connect.WithSchema(messagesServiceMethods.ByName("SemanticSearch")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagesServiceWaitForVerificationCodeHandler := connect.NewUnaryHandler(
+		MessagesServiceWaitForVerificationCodeProcedure,
+		svc.WaitForVerificationCode,
+		connect.WithSchema(messagesServiceMethods.ByName("WaitForVerificationCode")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_mail.v1.messages.MessagesService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagesServiceListMessagesProcedure:
@@ -197,6 +221,8 @@ func NewMessagesServiceHandler(svc MessagesServiceHandler, opts ...connect.Handl
 			messagesServiceOrganizeMessageHandler.ServeHTTP(w, r)
 		case MessagesServiceSemanticSearchProcedure:
 			messagesServiceSemanticSearchHandler.ServeHTTP(w, r)
+		case MessagesServiceWaitForVerificationCodeProcedure:
+			messagesServiceWaitForVerificationCodeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -224,4 +250,8 @@ func (UnimplementedMessagesServiceHandler) OrganizeMessage(context.Context, *con
 
 func (UnimplementedMessagesServiceHandler) SemanticSearch(context.Context, *connect.Request[messages.SemanticSearchRequest]) (*connect.Response[messages.SemanticSearchResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.messages.MessagesService.SemanticSearch is not implemented"))
+}
+
+func (UnimplementedMessagesServiceHandler) WaitForVerificationCode(context.Context, *connect.Request[messages.WaitForVerificationCodeRequest]) (*connect.Response[messages.WaitForVerificationCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.messages.MessagesService.WaitForVerificationCode is not implemented"))
 }

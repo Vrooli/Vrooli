@@ -129,20 +129,29 @@ func EnsureTool(name string, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStat
 	}
 	status := inspectRequirement(host, requirement)
 	if status.ExecutionState == hostreqkit.ExecutionAlreadyPresent {
-		if reconciler, ok := lookupHandler(requirement.Kind, requirement.Name); ok == nil && reconciler != nil {
-			if present, supported := reconciler.(interface {
-				ReconcilePresent(host hostreqkit.Host, status hostreqkit.ItemStatus, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error)
-			}); supported {
-				updated, reconcileErr := present.ReconcilePresent(host, status, opts)
-				if reconcileErr != nil {
-					return status, reconcileErr
-				}
-				return annotateBlockingReason(updated), nil
-			}
-		}
-		return status, nil
+		return reconcilePresent(host, status, opts)
 	}
 	updated, err := applyRequirement(host, status, opts)
+	if err != nil {
+		return status, err
+	}
+	return annotateBlockingReason(updated), nil
+}
+
+// reconcilePresent lets the handler of something that is there already do what is
+// left for it with the options of this run.
+func reconcilePresent(host hostreqkit.Host, status hostreqkit.ItemStatus, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
+	handler, err := lookupHandler(status.Kind, status.Name)
+	if err != nil {
+		return status, nil
+	}
+	present, supported := handler.(interface {
+		ReconcilePresent(host hostreqkit.Host, status hostreqkit.ItemStatus, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error)
+	})
+	if !supported {
+		return status, nil
+	}
+	updated, err := present.ReconcilePresent(host, status, opts)
 	if err != nil {
 		return status, err
 	}
@@ -167,7 +176,7 @@ func EnsureSafeguard(name string, opts hostreqkit.EnsureOptions) (hostreqkit.Ite
 	}
 	status := inspectRequirement(host, requirement)
 	if requirementSatisfied(status) {
-		return status, nil
+		return reconcilePresent(host, status, opts)
 	}
 	updated, err := applyRequirement(host, status, opts)
 	if err != nil {
@@ -358,6 +367,11 @@ func ensureResolution(opts hostreqkit.EnsureOptions, resolution hostreq.Resoluti
 			opts.OnOperation("Applying safeguard " + status.Name)
 		}
 		if requirementSatisfied(status) {
+			updated, reconcileErr := reconcilePresent(report.Host, status, opts)
+			if reconcileErr != nil {
+				return hostreqkit.Report{}, reconcileErr
+			}
+			report.Safeguards[index] = updated
 			continue
 		}
 		if updated, skip := skipOptional(status, opts.IncludeOptional); skip {

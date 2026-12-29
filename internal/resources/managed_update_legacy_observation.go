@@ -126,7 +126,7 @@ func (c *Controller) observeManagedServiceLegacyLaunchLocked(ctx context.Context
 		env = append(env, resourcedeployment.ServicePortEnvironmentName(port.Name)+"="+strconv.Itoa(port.Host))
 	}
 	values := managedServiceEnvValues(env)
-	expand, err := managedUpdateTemplateResolver(values, m.ManagedService.Environment)
+	expand, err := managedUpdateTemplateResolver(values, manifestpkg.ServiceEnvironment(m))
 	if err != nil {
 		return ManagedUpdateLegacyObservation{}, err
 	}
@@ -149,7 +149,7 @@ func (c *Controller) observeManagedServiceLegacyLaunchLocked(ctx context.Context
 	if err != nil {
 		return ManagedUpdateLegacyObservation{}, err
 	}
-	for key := range m.ManagedService.Environment {
+	for key := range manifestpkg.ServiceEnvironment(m) {
 		if actualEnv[key] != values[key] {
 			return ManagedUpdateLegacyObservation{}, fmt.Errorf("legacy declared environment differs from the verified declaration")
 		}

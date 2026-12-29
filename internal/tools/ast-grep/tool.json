@@ -7,8 +7,7 @@
   },
   "description": "Structural code search and lint tool using AST patterns",
   "commands": [
-    "ast-grep",
-    "sg"
+    "ast-grep"
   ],
   "versionArgs": [
     "--version"

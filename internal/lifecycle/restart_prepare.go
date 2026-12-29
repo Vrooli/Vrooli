@@ -18,7 +18,7 @@ import (
 // unless an operator opts in, so a restart whose tree declares only optional
 // requirements does not pay the host-catalog cost.
 func (r *Runner) preflightStartTree(item scenario.Scenario, opts *StartOptions) error {
-	treePaths, err := r.startTreeScenarioPaths(opts.Context, item)
+	treePaths, err := r.startTreeScenarioPaths(opts.Context, item, opts.BestEffort)
 	if err != nil {
 		return err
 	}

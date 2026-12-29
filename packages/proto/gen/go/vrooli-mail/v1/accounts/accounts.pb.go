@@ -113,8 +113,17 @@ type AccessSettings struct {
 	Revision              int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
 	AllowOwnerAgentsRead  bool                   `protobuf:"varint,2,opt,name=allow_owner_agents_read,json=allowOwnerAgentsRead,proto3" json:"allow_owner_agents_read,omitempty"`
 	AllowOwnerAgentsDraft bool                   `protobuf:"varint,3,opt,name=allow_owner_agents_draft,json=allowOwnerAgentsDraft,proto3" json:"allow_owner_agents_draft,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Unix-seconds deadline for installation-wide agent access. 0 means no
+	// time bound. A non-zero deadline in the past leaves the boolean set in the
+	// record but denies agent access, so access can be restored without a full
+	// re-enable by moving the deadline forward. Send authority is never implied.
+	ReadExpiresAtUnix  int64 `protobuf:"varint,4,opt,name=read_expires_at_unix,json=readExpiresAtUnix,proto3" json:"read_expires_at_unix,omitempty"`
+	DraftExpiresAtUnix int64 `protobuf:"varint,5,opt,name=draft_expires_at_unix,json=draftExpiresAtUnix,proto3" json:"draft_expires_at_unix,omitempty"`
+	// Separate permission for verification/sign-in codes extracted from mail.
+	AllowOwnerAgentsReadCodes bool  `protobuf:"varint,6,opt,name=allow_owner_agents_read_codes,json=allowOwnerAgentsReadCodes,proto3" json:"allow_owner_agents_read_codes,omitempty"`
+	ReadCodesExpiresAtUnix    int64 `protobuf:"varint,7,opt,name=read_codes_expires_at_unix,json=readCodesExpiresAtUnix,proto3" json:"read_codes_expires_at_unix,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *AccessSettings) Reset() {
@@ -168,6 +177,34 @@ func (x *AccessSettings) GetAllowOwnerAgentsDraft() bool {
 	return false
 }
 
+func (x *AccessSettings) GetReadExpiresAtUnix() int64 {
+	if x != nil {
+		return x.ReadExpiresAtUnix
+	}
+	return 0
+}
+
+func (x *AccessSettings) GetDraftExpiresAtUnix() int64 {
+	if x != nil {
+		return x.DraftExpiresAtUnix
+	}
+	return 0
+}
+
+func (x *AccessSettings) GetAllowOwnerAgentsReadCodes() bool {
+	if x != nil {
+		return x.AllowOwnerAgentsReadCodes
+	}
+	return false
+}
+
+func (x *AccessSettings) GetReadCodesExpiresAtUnix() int64 {
+	if x != nil {
+		return x.ReadCodesExpiresAtUnix
+	}
+	return 0
+}
+
 type GetAccessSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -209,8 +246,16 @@ type UpdateAccessSettingsRequest struct {
 	ExpectedRevision      int64                  `protobuf:"varint,1,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
 	AllowOwnerAgentsRead  bool                   `protobuf:"varint,2,opt,name=allow_owner_agents_read,json=allowOwnerAgentsRead,proto3" json:"allow_owner_agents_read,omitempty"`
 	AllowOwnerAgentsDraft bool                   `protobuf:"varint,3,opt,name=allow_owner_agents_draft,json=allowOwnerAgentsDraft,proto3" json:"allow_owner_agents_draft,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Optional presence distinguishes "leave the deadline unchanged" from an
+	// explicit 0 ("clear the time bound"). An absent field preserves the stored
+	// deadline so a client that only toggles the boolean cannot silently extend
+	// agent access.
+	ReadExpiresAtUnix         *int64 `protobuf:"varint,4,opt,name=read_expires_at_unix,json=readExpiresAtUnix,proto3,oneof" json:"read_expires_at_unix,omitempty"`
+	DraftExpiresAtUnix        *int64 `protobuf:"varint,5,opt,name=draft_expires_at_unix,json=draftExpiresAtUnix,proto3,oneof" json:"draft_expires_at_unix,omitempty"`
+	AllowOwnerAgentsReadCodes bool   `protobuf:"varint,6,opt,name=allow_owner_agents_read_codes,json=allowOwnerAgentsReadCodes,proto3" json:"allow_owner_agents_read_codes,omitempty"`
+	ReadCodesExpiresAtUnix    *int64 `protobuf:"varint,7,opt,name=read_codes_expires_at_unix,json=readCodesExpiresAtUnix,proto3,oneof" json:"read_codes_expires_at_unix,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *UpdateAccessSettingsRequest) Reset() {
@@ -262,6 +307,34 @@ func (x *UpdateAccessSettingsRequest) GetAllowOwnerAgentsDraft() bool {
 		return x.AllowOwnerAgentsDraft
 	}
 	return false
+}
+
+func (x *UpdateAccessSettingsRequest) GetReadExpiresAtUnix() int64 {
+	if x != nil && x.ReadExpiresAtUnix != nil {
+		return *x.ReadExpiresAtUnix
+	}
+	return 0
+}
+
+func (x *UpdateAccessSettingsRequest) GetDraftExpiresAtUnix() int64 {
+	if x != nil && x.DraftExpiresAtUnix != nil {
+		return *x.DraftExpiresAtUnix
+	}
+	return 0
+}
+
+func (x *UpdateAccessSettingsRequest) GetAllowOwnerAgentsReadCodes() bool {
+	if x != nil {
+		return x.AllowOwnerAgentsReadCodes
+	}
+	return false
+}
+
+func (x *UpdateAccessSettingsRequest) GetReadCodesExpiresAtUnix() int64 {
+	if x != nil && x.ReadCodesExpiresAtUnix != nil {
+		return *x.ReadCodesExpiresAtUnix
+	}
+	return 0
 }
 
 type ListAccountsRequest struct {
@@ -1700,16 +1773,27 @@ const file_vrooli_mail_v1_accounts_accounts_proto_rawDesc = "" +
 	"\n" +
 	"binding_id\x18\x04 \x01(\tR\tbindingId\x12!\n" +
 	"\fdisplay_name\x18\x05 \x01(\tR\vdisplayName\x12\x18\n" +
-	"\aaddress\x18\x06 \x01(\tR\aaddress\"\x9c\x01\n" +
+	"\aaddress\x18\x06 \x01(\tR\aaddress\"\xfe\x02\n" +
 	"\x0eAccessSettings\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x125\n" +
 	"\x17allow_owner_agents_read\x18\x02 \x01(\bR\x14allowOwnerAgentsRead\x127\n" +
-	"\x18allow_owner_agents_draft\x18\x03 \x01(\bR\x15allowOwnerAgentsDraft\"\x1a\n" +
-	"\x18GetAccessSettingsRequest\"\xba\x01\n" +
+	"\x18allow_owner_agents_draft\x18\x03 \x01(\bR\x15allowOwnerAgentsDraft\x12/\n" +
+	"\x14read_expires_at_unix\x18\x04 \x01(\x03R\x11readExpiresAtUnix\x121\n" +
+	"\x15draft_expires_at_unix\x18\x05 \x01(\x03R\x12draftExpiresAtUnix\x12@\n" +
+	"\x1dallow_owner_agents_read_codes\x18\x06 \x01(\bR\x19allowOwnerAgentsReadCodes\x12:\n" +
+	"\x1aread_codes_expires_at_unix\x18\a \x01(\x03R\x16readCodesExpiresAtUnix\"\x1a\n" +
+	"\x18GetAccessSettingsRequest\"\xfd\x03\n" +
 	"\x1bUpdateAccessSettingsRequest\x12+\n" +
 	"\x11expected_revision\x18\x01 \x01(\x03R\x10expectedRevision\x125\n" +
 	"\x17allow_owner_agents_read\x18\x02 \x01(\bR\x14allowOwnerAgentsRead\x127\n" +
-	"\x18allow_owner_agents_draft\x18\x03 \x01(\bR\x15allowOwnerAgentsDraft\"\x15\n" +
+	"\x18allow_owner_agents_draft\x18\x03 \x01(\bR\x15allowOwnerAgentsDraft\x124\n" +
+	"\x14read_expires_at_unix\x18\x04 \x01(\x03H\x00R\x11readExpiresAtUnix\x88\x01\x01\x126\n" +
+	"\x15draft_expires_at_unix\x18\x05 \x01(\x03H\x01R\x12draftExpiresAtUnix\x88\x01\x01\x12@\n" +
+	"\x1dallow_owner_agents_read_codes\x18\x06 \x01(\bR\x19allowOwnerAgentsReadCodes\x12?\n" +
+	"\x1aread_codes_expires_at_unix\x18\a \x01(\x03H\x02R\x16readCodesExpiresAtUnix\x88\x01\x01B\x17\n" +
+	"\x15_read_expires_at_unixB\x18\n" +
+	"\x16_draft_expires_at_unixB\x1d\n" +
+	"\x1b_read_codes_expires_at_unix\"\x15\n" +
 	"\x13ListAccountsRequest\"{\n" +
 	"\x14ListAccountsResponse\x12C\n" +
 	"\baccounts\x18\x01 \x03(\v2'.vrooli.vrooli_mail.v1.accounts.AccountR\baccounts\x12\x1e\n" +
@@ -1924,6 +2008,7 @@ func file_vrooli_mail_v1_accounts_accounts_proto_init() {
 	if File_vrooli_mail_v1_accounts_accounts_proto != nil {
 		return
 	}
+	file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[3].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

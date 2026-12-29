@@ -9,20 +9,18 @@ import "vrooli-onboarding/v1/shared/shared.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/readiness;readinessv1";
 
-// ReadinessService is the typed, metadata safe completion verdict for one
-// onboarding node. The readiness digest identifies the exact degraded set:
-// accepting one degraded set must not authorise completion over a different
-// one later.
+// ReadinessService says whether one computer is set up. Something required that
+// is missing blocks. Something optional that is missing is only told. It never
+// carries a secret's value.
 service ReadinessService {
   rpc GetReadiness(GetReadinessRequest) returns (GetReadinessResponse);
-  rpc AcknowledgeDegradedReadiness(AcknowledgeDegradedReadinessRequest) returns (AcknowledgeDegradedReadinessResponse);
 }
 
-message GetReadinessRequest { string target = 1; }
-
-message AcknowledgeDegradedReadinessRequest {
+message GetReadinessRequest {
   string target = 1;
-  string readiness_digest = 2 [(buf.validate.field).string.min_len = 1];
+  // Interactive screens can show a pending check. A single command or
+  // handoff can wait up to ten seconds for pending checks to finish.
+  bool wait_for_checks = 2;
 }
 
 enum ReadinessState {
@@ -33,6 +31,8 @@ enum ReadinessState {
   READINESS_STATE_UNSUPPORTED = 4;
   READINESS_STATE_DEFERRED = 5;
   READINESS_STATE_NOT_APPLICABLE = 6;
+  // It could not be checked, for example because its file is missing.
+  READINESS_STATE_NOT_KNOWN = 7;
 }
 
 message CredentialConsumerProvenance {
@@ -202,14 +202,8 @@ message GetReadinessResponse {
   Recovery recovery = 9;
   repeated shared.CompletionBlocker blockers = 10;
   repeated shared.CompletionBlocker degraded = 11;
-  string degraded_digest = 12;
-  bool degraded_acknowledged = 13;
+  reserved 12, 13;
+  reserved "degraded_digest", "degraded_acknowledged";
   bool managed_key_configured = 14;
   bool trust_anchor_match = 15;
-}
-
-message AcknowledgeDegradedReadinessResponse {
-  string status = 1;
-  string readiness_digest = 2;
-  repeated shared.CompletionBlocker degraded = 3;
 }

@@ -263,6 +263,17 @@ func OpenFile(path string, flags int, perm os.FileMode) (*os.File, error) {
 	return file, nil
 }
 
+// CreateTempFile reserves a private scratch file. As with os.CreateTemp,
+// an empty parent uses the system temporary directory. The caller must close
+// the handle and remove the file when the operation ends.
+func CreateTempFile(parent, pattern string) (*os.File, error) {
+	file, err := createTempFn(parent, pattern)
+	if err != nil {
+		return nil, &Error{Kind: ErrIO, Message: "create temporary file", Details: parent, Err: err}
+	}
+	return file, nil
+}
+
 // CreateTempDir creates a uniquely named managed scratch directory.
 func CreateTempDir(parent, pattern string) (string, error) {
 	path, err := os.MkdirTemp(parent, pattern)

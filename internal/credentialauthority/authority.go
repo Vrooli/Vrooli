@@ -173,6 +173,9 @@ type LegacyActiveMigrationReceipt struct {
 // intentionally absent from both.
 type Authority struct {
 	store securestore.Store
+	// choosesStore marks the authority over this host's own store choice, the
+	// one a generated credential has to make permanent.
+	choosesStore bool
 
 	mu sync.Mutex
 	// availability caches the lazy read probe for the process lifetime, so
@@ -209,6 +212,9 @@ var (
 var DefaultAuthority = func() (*Authority, error) {
 	defaultAuthorityOnce.Do(func() {
 		defaultAuthority, defaultAuthorityErr = NewAuthority(securestore.Default())
+		if defaultAuthority != nil {
+			defaultAuthority.choosesStore = true
+		}
 	})
 	return defaultAuthority, defaultAuthorityErr
 }
@@ -237,7 +243,7 @@ func (a *Authority) Availability() error {
 // Caching for the process lifetime is right for a short CLI invocation and
 // wrong for a long-lived server. The onboarding API is started by the control
 // plane and can outlive several store state changes, so without this it would
-// keep reporting the store state it observed at start — a wizard opened hours
+// keep reporting the store state it observed at start — a page opened hours
 // later would call every credential unsupported because of a lock that has
 // since been opened. Callers invoke this once per request, never once per
 // credential.
@@ -278,13 +284,37 @@ func (a *Authority) Put(identity Identity, field, value string) error {
 		return fmt.Errorf("lock credential write: %w", err)
 	}
 	defer release()
+	_, err = a.writeNewVersion(identity, field, value)
+	return err
+}
+
+// writeNewVersion is the write of Put. The caller holds the store lock.
+func (a *Authority) writeNewVersion(identity Identity, field, value string) (string, error) {
 	version, err := newCredentialVersion()
 	if err != nil {
-		return fmt.Errorf("generate credential version: %w", err)
+		return "", fmt.Errorf("generate credential version: %w", err)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return classifyStoreError(a.writeActive(identity, field, version, value))
+	return version, classifyStoreError(a.writeActive(identity, field, version, value))
+}
+
+// putMissing writes a value only where there is none, looked at again under the
+// same lock that writes it. It returns the version it wrote, or nothing when a
+// value was there.
+func (a *Authority) putMissing(identity Identity, field, value string) (string, error) {
+	release, err := acquireCredentialStoreLock()
+	if err != nil {
+		return "", fmt.Errorf("lock credential write: %w", err)
+	}
+	defer release()
+	switch _, err := a.get(identity, field); {
+	case err == nil:
+		return "", nil
+	case !errors.Is(err, ErrUnconfigured):
+		return "", err
+	}
+	return a.writeNewVersion(identity, field, value)
 }
 
 // MigrateAmbiguousLegacyActive requires an explicit interpretation for values

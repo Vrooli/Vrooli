@@ -863,6 +863,10 @@ func stageManagedServiceArtifact(ctx context.Context, manifest resourceArtifactM
 		if err := composeAcquisitionTarget(ctx, target, resourceRoot, path, platform); err != nil {
 			return stagedManagedServiceArtifact{}, fmt.Errorf("compose managed service %s: %w", manifest.Name, err)
 		}
+	} else if source := installedServiceBinary(ctx, manifest, artifact, target, name); source != "" {
+		if err := copyFile(source, path, mndResourceArtifactsNumberOctal755); err != nil {
+			return stagedManagedServiceArtifact{}, err
+		}
 	} else if err := stageAcquisitionTarget(ctx, manifest.ManagedService.Acquisition.Kind, target, platform, name, path, outDir); err != nil {
 		return stagedManagedServiceArtifact{}, err
 	}
@@ -870,6 +874,31 @@ func stageManagedServiceArtifact(ctx context.Context, manifest resourceArtifactM
 		return stagedManagedServiceArtifact{}, fmt.Errorf("verify staged %s: %w", manifest.Name, err)
 	}
 	return stagedManagedServiceArtifact{Version: artifact.Version, File: name}, nil
+}
+
+// A pinned, uncompressed binary can already exist in the managed store.
+// Both the acquisition and the executable must declare those exact bytes.
+// The caller repeats verification on the copy, just as for a download.
+func installedServiceBinary(ctx context.Context, manifest resourceArtifactManifest, artifact resourcedeployment.ServiceArtifact, target binaryfetch.AcquisitionTarget, name string) string {
+	if manifest.ManagedService.Acquisition.Kind != "url" || target.Archive != "none" || target.Auth != nil ||
+		(target.Kind != "" && target.Kind != "url") ||
+		target.Layout != "file" || target.Mode != "0755" || target.SHA256 == "" ||
+		!strings.EqualFold(target.SHA256, artifact.SHA256) || strings.EqualFold(strings.TrimSpace(artifact.Verification), "host-tool") {
+		return ""
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	path, err := resourceacquisition.BundledServiceArtifactPath(home, manifest.Name, artifact.Version, name)
+	if err != nil {
+		return ""
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || (target.DownloadBytes > 0 && info.Size() != target.DownloadBytes) || artifact.VerifyFileContext(ctx, path) != nil {
+		return ""
+	}
+	return path
 }
 
 func deferredResourceTargets(manifest resourceArtifactManifest, platform resourcedeployment.Platform) []deferredResourceTargetRecord {

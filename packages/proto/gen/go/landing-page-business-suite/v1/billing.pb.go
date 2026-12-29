@@ -44,6 +44,8 @@ const (
 	// Checkout processes a supporter contribution/donation.
 	// Post-checkout: No credits or subscription; thank-you acknowledgment.
 	SessionKind_SESSION_KIND_SUPPORTER_CONTRIBUTION SessionKind = 3
+	// The settled receipt grants one app to a household.
+	SessionKind_SESSION_KIND_HOUSEHOLD_LICENSE SessionKind = 4
 )
 
 // Enum value maps for SessionKind.
@@ -53,12 +55,14 @@ var (
 		1: "SESSION_KIND_SUBSCRIPTION",
 		2: "SESSION_KIND_CREDITS_TOPUP",
 		3: "SESSION_KIND_SUPPORTER_CONTRIBUTION",
+		4: "SESSION_KIND_HOUSEHOLD_LICENSE",
 	}
 	SessionKind_value = map[string]int32{
 		"SESSION_KIND_UNSPECIFIED":            0,
 		"SESSION_KIND_SUBSCRIPTION":           1,
 		"SESSION_KIND_CREDITS_TOPUP":          2,
 		"SESSION_KIND_SUPPORTER_CONTRIBUTION": 3,
+		"SESSION_KIND_HOUSEHOLD_LICENSE":      4,
 	}
 )
 
@@ -1218,12 +1222,13 @@ const file_landing_page_business_suite_v1_billing_proto_rawDesc = "" +
 	"\x03url\x18\x01 \x01(\tR\x03url\"8\n" +
 	"\x17GetBillingPortalRequest\x12\x1d\n" +
 	"\n" +
-	"return_url\x18\x01 \x01(\tR\treturnUrl*\x93\x01\n" +
+	"return_url\x18\x01 \x01(\tR\treturnUrl*\xb7\x01\n" +
 	"\vSessionKind\x12\x1c\n" +
 	"\x18SESSION_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SESSION_KIND_SUBSCRIPTION\x10\x01\x12\x1e\n" +
 	"\x1aSESSION_KIND_CREDITS_TOPUP\x10\x02\x12'\n" +
-	"#SESSION_KIND_SUPPORTER_CONTRIBUTION\x10\x03*\xd3\x01\n" +
+	"#SESSION_KIND_SUPPORTER_CONTRIBUTION\x10\x03\x12\"\n" +
+	"\x1eSESSION_KIND_HOUSEHOLD_LICENSE\x10\x04*\xd3\x01\n" +
 	"\x15CheckoutSessionStatus\x12'\n" +
 	"#CHECKOUT_SESSION_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCHECKOUT_SESSION_STATUS_OPEN\x10\x01\x12$\n" +

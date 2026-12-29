@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	apicoreset "github.com/vrooli/api-core/coreset"
 	"io"
 	"log/slog"
 	"net"
@@ -12,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -390,6 +392,39 @@ func TestDetailedStartAndRestartPreserveRunnerErrors(t *testing.T) {
 	}
 	if _, err := service.RestartDetailed("alpha", lifecycle.StartOptions{}); err != restartErr {
 		t.Fatalf("RestartDetailed error = %v, want identical error %v", err, restartErr)
+	}
+}
+
+func TestStartAllStartsOnlyWhatIsKeptUp(t *testing.T) {
+	t.Setenv("VROOLI_SANDBOX_MERGED", "")
+	root := t.TempDir()
+	for _, name := range []string{"kept", "sleeper", "broken"} {
+		testscenario.WriteScenarioService(t, root, name, testscenario.ScenarioServiceManifest(name))
+	}
+	service := New(root, t.TempDir(), io.Discard, io.Discard)
+	service.keptUp = func(string) (apicoreset.Report, error) {
+		return apicoreset.Report{Members: []apicoreset.Member{
+			{Name: "kept", Kind: apicoreset.MemberKindScenario},
+			{Name: "store", Kind: apicoreset.MemberKindResource},
+			{Name: "broken", Kind: apicoreset.MemberKindScenario},
+		}}, nil
+	}
+	var asked []string
+	service.newRunner = func(string, string, io.Writer, io.Writer, ...*slog.Logger) (lifecycleRunner, error) {
+		return fakeLifecycleRunner{startFn: func(name string, _ lifecycle.StartOptions) (lifecycle.Result, error) {
+			asked = append(asked, name)
+			if name == "broken" {
+				return lifecycle.Result{}, errors.New("no")
+			}
+			return lifecycle.Result{}, nil
+		}}, nil
+	}
+	report, err := service.StartAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(asked, []string{"kept", "broken"}) || len(report.Started) != 1 || len(report.Failed) != 1 {
+		t.Fatalf("asked %v, report %+v", asked, report)
 	}
 }
 

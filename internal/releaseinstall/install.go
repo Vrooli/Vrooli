@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	repocontract "github.com/vrooli/repo-contract-go"
+	installtrust "github.com/vrooli/vrooli/install"
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
@@ -43,6 +44,9 @@ type Options struct {
 	NoResources         bool
 	ResourceArtifactDir string
 	NoPathUpdate        bool
+	// Runtime selects a fixed, source-independent connection. A nil selection
+	// keeps the ordinary source or CLI installation contract.
+	Runtime *RuntimeSelection
 
 	Stdout io.Writer
 	Stderr io.Writer
@@ -62,6 +66,7 @@ type Result struct {
 	SourceRoot  string
 	ReceiptPath string
 	Release     *ReleaseInfo
+	Plan        *RuntimePlan
 }
 
 // SetupExitError preserves the setup process exit code without reprinting its
@@ -88,9 +93,19 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if opts.Runtime != nil {
+		return installRuntime(ctx, opts, installtrust.ReleasePublicKey())
+	}
 	skipResources := opts.NoResources || resolvedProfile.SkipResourceArtifacts
 	if err := VerifyManifestSignature(opts.ManifestPath, opts.SignaturePath, opts.PublicKeyPath); err != nil {
 		return Result{}, err
+	}
+	// A source or CLI install cannot replace the activation record of
+	// a managed installation.
+	if receipt, found, err := ReadReceipt(opts.Home); err != nil {
+		return Result{}, err
+	} else if found && receipt.Runtime != nil {
+		return Result{}, errors.New("this account has a managed connection. Use its release or recovery path")
 	}
 	manifest, err := LoadManifest(opts.ManifestPath)
 	if err != nil {
@@ -218,6 +233,9 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 			SetupProfile: opts.Profile,
 			CLIOnly:      opts.CLIOnly,
 		}
+		if err := receipt.follow(opts.Home); err != nil {
+			return result, err
+		}
 		receiptPath, receiptErr := writeReceipt(opts.Home, receipt)
 		if receiptErr != nil {
 			return result, receiptErr
@@ -280,7 +298,7 @@ func (o *Options) resolveProfile() (setupcontract.Profile, error) {
 }
 
 func (o *Options) applyDefaults() error {
-	if strings.TrimSpace(o.ReleaseBaseURL) == "" {
+	if strings.TrimSpace(o.ReleaseBaseURL) == "" && (o.Runtime == nil || o.Runtime.Files == "") {
 		return errors.New("release base URL is required")
 	}
 	if strings.TrimSpace(o.ManifestPath) == "" || strings.TrimSpace(o.SignaturePath) == "" || strings.TrimSpace(o.PublicKeyPath) == "" {
@@ -305,7 +323,7 @@ func (o *Options) applyDefaults() error {
 	if o.GOARCH == "" {
 		o.GOARCH = runtime.GOARCH
 	}
-	if o.Download == nil {
+	if o.Download == nil && o.Runtime == nil {
 		o.Download = defaultDownload
 	}
 	if o.Stdout == nil {

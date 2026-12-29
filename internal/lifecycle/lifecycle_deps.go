@@ -44,6 +44,9 @@ func (r *Runner) hostProbeDeps() hostProbeDeps {
 func (r *Runner) runtimeDeps() lifecycleDeps {
 	deps := r.deps
 	defaults := defaultLifecycleDeps()
+	if deps.appMode == nil {
+		deps.appMode = r.storedAppMode
+	}
 	if deps.adoptIntoScope == nil {
 		deps.adoptIntoScope = defaults.adoptIntoScope
 	}

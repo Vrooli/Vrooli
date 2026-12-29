@@ -15,10 +15,9 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"time"
 
+	"github.com/vrooli/vrooli/internal/fsx"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
-	"github.com/vrooli/vrooli/internal/repocontractmeta"
 	"github.com/vrooli/vrooli/internal/rootmetrics"
 	"github.com/vrooli/vrooli/internal/tuning"
 
@@ -29,7 +28,6 @@ import (
 	"github.com/vrooli/vrooli/internal/artifactledger"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/config"
-	"github.com/vrooli/vrooli/internal/coreactivation"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
@@ -65,6 +63,9 @@ type InstallableCLI struct {
 	ResourcePath string
 	ServicePath  string
 	CLI          *scenario.CLIConfig
+	// Prebuilt is the command's binary inside an app package. Such a command is
+	// copied into place; there is no source here to build it from.
+	Prebuilt string
 }
 
 type Installer interface {
@@ -413,14 +414,8 @@ func atomicInstall(src, dst, expectedCurrentSHA string, options atomicInstallOpt
 		}
 		if current == source {
 			if rootImage {
-				if err := coreactivation.ValidateRootExecutableRole(src); err != nil {
-					return err
-				}
-				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				defer cancel()
-				if _, err := probeRootCLIIdentity(ctx, src); err != nil {
-					return err
-				}
+				_, err := probeRootCLIIdentity(context.Background(), src)
+				return err
 			}
 			return nil
 		}
@@ -436,22 +431,11 @@ func atomicInstall(src, dst, expectedCurrentSHA string, options atomicInstallOpt
 }
 
 func installedImageSHA(path string) (string, error) {
-	before, err := os.Lstat(path)
-	if err != nil {
-		return "", err
-	}
-	if !before.Mode().IsRegular() || before.Size() <= 0 || before.Size() > rootCLIImageLimit {
-		return "", fmt.Errorf("installed/retained image is not a bounded nonempty regular file")
-	}
-	f, err := os.Open(path)
+	f, err := fsx.OpenBoundedRegular(path, rootCLIImageLimit)
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
-	after, err := f.Stat()
-	if err != nil || !os.SameFile(before, after) {
-		return "", fmt.Errorf("image changed while opening")
-	}
 	h := sha256.New()
 	n, err := io.Copy(h, io.LimitReader(f, rootCLIImageLimit+1))
 	if err != nil || n <= 0 || n > rootCLIImageLimit {
@@ -629,17 +613,12 @@ func (m *Manager) DiscoverScenarioCLI(name string) (InstallableCLI, error) {
 	if err != nil {
 		return InstallableCLI{}, err
 	}
-	scenarioRoot, err := contract.ScenarioRoot(m.Root, name)
+	location, err := contract.LocateApp(m.Root, m.Home, name)
 	if err != nil {
-		return InstallableCLI{}, err
-	}
-	servicePath, err := contract.ScenarioFile(m.Root, name, "service")
-	if err != nil {
-		return InstallableCLI{}, err
-	}
-	if err := requireFile(servicePath); err != nil {
 		return InstallableCLI{}, fmt.Errorf("discover scenario CLI %q: %w", name, err)
 	}
+	scenarioRoot := location.Path
+	servicePath := location.ServicePath()
 	manifest, err := scenario.ReadService(servicePath)
 	if err != nil {
 		return InstallableCLI{}, fmt.Errorf("discover scenario CLI %q: %w", name, err)
@@ -659,6 +638,13 @@ func (m *Manager) DiscoverScenarioCLI(name string) (InstallableCLI, error) {
 	switch manifest.CLI.Adapter.Kind {
 	case managerGoModule:
 		item.ModulePath = filepath.Join(scenarioRoot, filepath.FromSlash(manifest.CLI.Adapter.ModuleDir))
+		if repocontract.IsAppPackage(scenarioRoot) {
+			item.Prebuilt = filepath.Join(item.ModulePath, filepath.Base(m.InstalledBinaryPath(item)))
+			if err := requireFile(item.Prebuilt); err != nil {
+				return InstallableCLI{}, fmt.Errorf("discover scenario CLI %q: %w", name, err)
+			}
+			return item, nil
+		}
 		if err := requireFile(filepath.Join(item.ModulePath, "go.mod")); err != nil {
 			return InstallableCLI{}, fmt.Errorf("discover scenario CLI %q: %w", name, err)
 		}
@@ -740,15 +726,7 @@ func (m *Manager) DiscoverScenarioCLIs() ([]InstallableCLI, error) {
 }
 
 func (m *Manager) DiscoverScenarioCLIReport() (DiscoveryReport, error) {
-	contract, err := repocontract.LoadDefault(m.Root)
-	if err != nil {
-		return DiscoveryReport{}, err
-	}
-	scenarioDir, err := contract.TopLevelDir(m.Root, repocontractmeta.ScenarioDir)
-	if err != nil {
-		return DiscoveryReport{}, err
-	}
-	names, err := childDirNames(scenarioDir)
+	names, err := scenario.Names(m.Root, m.Home, scenario.SandboxEnv{})
 	if err != nil {
 		return DiscoveryReport{}, err
 	}

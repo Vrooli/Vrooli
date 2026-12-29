@@ -58,6 +58,8 @@ message OperatorStateMutationReceipt {
 // keyed by manifest name; safeguard configuration remains a typed map of
 // protobuf values because each safeguard owns its declared config schema.
 message OperatorState {
+  reserved 14;
+  reserved "core", "scenarios";
   optional string schema = 1 [json_name = "$schema"];
   optional string version = 2;
   optional string updated_at = 3;
@@ -71,10 +73,9 @@ message OperatorState {
   optional string session_mode = 11;
   optional string enrollment_reference = 12;
   optional string enrolled_at = 13;
-  CoreSet core = 14;
   google.protobuf.Value active_profile = 15;
   CapacitySettings capacity = 16;
-  map<string, ScenarioChoice> scenarios = 17;
+  map<string, AppChoice> apps = 17;
   map<string, EnabledChoice> resources = 18;
   map<string, OptInChoice> host_tools = 19;
   map<string, OptInChoice> host_safeguards = 20;
@@ -83,14 +84,11 @@ message OperatorState {
   Notifications notifications = 23;
 }
 
-message CoreSet {
-  repeated string seed = 1;
-  repeated string trusted_base = 2;
-}
-
-message ScenarioChoice {
-  optional bool enabled = 1;
-  optional bool auto_restart = 2;
+message AppChoice {
+  reserved 1, 2;
+  reserved "enabled", "auto_restart";
+  // always_on, when_needed or put_away. Absent: never set up here.
+  optional string mode = 3;
 }
 
 message EnabledChoice {

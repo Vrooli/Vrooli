@@ -91,7 +91,7 @@ class RunBinding(_message.Message):
     def __init__(self, device_id: _Optional[str] = ..., transport: _Optional[str] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., saved_flow_id: _Optional[str] = ..., saved_flow_version: _Optional[int] = ..., context_key: _Optional[str] = ...) -> None: ...
 
 class Chapter(_message.Message):
-    __slots__ = ("id", "title", "disposition", "message", "evidence_ids", "failure_class", "attempts", "artifact_install", "outcome")
+    __slots__ = ("id", "title", "disposition", "message", "evidence_ids", "failure_class", "attempts", "artifact_install", "outcome", "failure_code")
     ID_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     DISPOSITION_FIELD_NUMBER: _ClassVar[int]
@@ -101,6 +101,7 @@ class Chapter(_message.Message):
     ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
     ARTIFACT_INSTALL_FIELD_NUMBER: _ClassVar[int]
     OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_CODE_FIELD_NUMBER: _ClassVar[int]
     id: str
     title: str
     disposition: str
@@ -110,7 +111,8 @@ class Chapter(_message.Message):
     attempts: int
     artifact_install: ArtifactInstallProof
     outcome: _operation_outcome_pb2.OperationOutcome
-    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., disposition: _Optional[str] = ..., message: _Optional[str] = ..., evidence_ids: _Optional[_Iterable[str]] = ..., failure_class: _Optional[str] = ..., attempts: _Optional[int] = ..., artifact_install: _Optional[_Union[ArtifactInstallProof, _Mapping]] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ...) -> None: ...
+    failure_code: str
+    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., disposition: _Optional[str] = ..., message: _Optional[str] = ..., evidence_ids: _Optional[_Iterable[str]] = ..., failure_class: _Optional[str] = ..., attempts: _Optional[int] = ..., artifact_install: _Optional[_Union[ArtifactInstallProof, _Mapping]] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ..., failure_code: _Optional[str] = ...) -> None: ...
 
 class ArtifactInstallProof(_message.Message):
     __slots__ = ("immutable_ref", "artifact_checksum", "apk_checksum", "package_name", "version_name", "version_code", "install_accepted", "installed", "installed_version", "post_install_verified", "signing_certificate_sha256", "installed_signing_certificate_sha256", "installed_version_code", "post_error_readback_status", "outcome")

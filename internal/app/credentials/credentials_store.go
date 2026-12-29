@@ -383,6 +383,9 @@ func storePassphrase(input io.Reader, prompt io.Writer) (string, error) {
 		return "", nil
 	}
 	if file, ok := input.(*os.File); ok {
+		if nobodyThere(file) {
+			return "", nil
+		}
 		if info, err := file.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
 			return readInteractivePassphrase(file, prompt)
 		}
@@ -396,6 +399,17 @@ func storePassphrase(input io.Reader, prompt io.Writer) (string, error) {
 		return "", fmt.Errorf("read credential store passphrase: %w", err)
 	}
 	return strings.TrimSpace(string(value)), nil
+}
+
+// nobodyThere reports the null device, which services and scripts hand over as
+// input. It is a character device like a terminal, but there is nobody to ask.
+func nobodyThere(input *os.File) bool {
+	given, err := input.Stat()
+	if err != nil {
+		return false
+	}
+	null, err := os.Stat(os.DevNull)
+	return err == nil && os.SameFile(given, null)
 }
 
 // optionalStorePassphrase reads a passphrase when one was piped in, and reports
@@ -500,12 +514,10 @@ func writeStoreStatus(out io.Writer, status securestore.StoreStatus) {
 	fmt.Fprintf(out, "  Path:        %s\n", status.Path)
 	if !status.Initialized {
 		fmt.Fprintf(out, "  State:       not initialized\n")
+		fmt.Fprintf(out, "\nRun `vrooli credentials store init` to create it. Leave the passphrase\nempty and this computer protects the store itself, with its TPM or a key of its own.\n")
 		if status.HostBoundBlocked != "" {
-			fmt.Fprintf(out, "\nRun `vrooli credentials store init` and enter the passphrase at its secure prompt.\n")
-			fmt.Fprintf(out, "The unattended host-bound wrap will not open on this host as it stands:\n  %s\n", status.HostBoundBlocked)
-			return
+			fmt.Fprintf(out, "The TPM can't be used as it stands:\n  %s\n", status.HostBoundBlocked)
 		}
-		fmt.Fprintf(out, "\nRun `vrooli credentials store init` to create it. A host with a reachable TPM\nneeds no passphrase; otherwise enter one at its secure prompt.\n")
 		return
 	}
 	fmt.Fprintf(out, "  State:       initialized, %d credential(s)\n", status.Entries)
@@ -520,6 +532,8 @@ func writeStoreStatus(out io.Writer, status securestore.StoreStatus) {
 		fmt.Fprintf(out, "  Unlock kept: not needed — the host-bound wrap opens this store with no human action\n")
 	case status.ActiveWrap == "native-wrap":
 		fmt.Fprintf(out, "  Unlock kept: not needed — the native platform wrap opens this store with no human action\n")
+	case status.ActiveWrap == "local-key":
+		fmt.Fprintf(out, "  Unlock kept: not needed — this computer's own key opens this store with no human action\n")
 	case status.UnlockCache != "":
 		fmt.Fprintf(out, "  Unlock kept: %s (session tmpfs; gone at logout)\n", status.UnlockCache)
 	default:
@@ -555,6 +569,8 @@ func keyStoreCaveat(keyStore string) string {
 		return " — bound to this host's TPM; disk theft alone does not open it"
 	case "host-key":
 		return " — bound to a root-owned key on this same disk; possession of the disk opens it"
+	case "key-file":
+		return " — opens with a key kept on this computer; whoever has the whole disk can open it"
 	case "operator-passphrase":
 		return " — opens only with the passphrase you supply"
 	case "unencrypted-keyring":
@@ -620,13 +636,21 @@ func (app *Service) StoreUnlock(ctx context.Context, out, errOut io.Writer, inpu
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(out,
-		"Credential store unlocked with the %s wrap. Later commands in this login session will not prompt; run `vrooli credentials store lock` to end that.\n",
-		status.ActiveWrap); err != nil {
+	if _, err := fmt.Fprintln(out, unlockedSentence(status)); err != nil {
 		return err
 	}
 	convergeUnattended(out, passphrase)
 	return nil
+}
+
+// unlockedSentence promises later commands an open store only when the unlock is
+// really remembered.
+func unlockedSentence(status securestore.StoreStatus) string {
+	opened := fmt.Sprintf("Credential store unlocked with the %s wrap.", status.ActiveWrap)
+	if status.UnlockCache == "" {
+		return opened + " It is remembered nowhere here, so this holds for this command only."
+	}
+	return opened + " Later commands in this login session will not prompt; run `vrooli credentials store lock` to end that."
 }
 
 func (app *Service) StoreLock(ctx context.Context, out io.Writer) error {
@@ -762,7 +786,48 @@ func pipedStorePassphrase(input io.Reader, verb string) (string, error) {
 	return passphrase, nil
 }
 
+// StorePassphraseOnly takes this computer's own key away from the store, so that
+// only the passphrase opens it.
+func (app *Service) StorePassphraseOnly(ctx context.Context, out, errOut io.Writer, input io.Reader) error {
+	own, err := securestore.HasOwnKey()
+	if err != nil {
+		return err
+	}
+	if !own {
+		_, err := fmt.Fprintln(out, "Nothing to undo: this computer has no key of its own for your saved keys.")
+		return err
+	}
+	passphrase, err := storePassphrase(input, errOut)
+	if err != nil {
+		return err
+	}
+	if err := securestore.OnlyPassphraseStore(passphrase); errors.Is(err, securestore.ErrNoPassphraseWrap) {
+		return errors.New("your saved keys have no passphrase yet. Choose one with: vrooli credentials store change-passphrase")
+	} else if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, "Your keys now open with your passphrase only. This computer asks for it after every restart.")
+	return err
+}
+
+// StoreChangePassphrase changes the passphrase. A store that this computer
+// protects with its own key has none yet, so there only the new one is asked.
 func (app *Service) StoreChangePassphrase(ctx context.Context, out, errOut io.Writer, input io.Reader) error {
+	own, err := securestore.ProtectedByThisComputer()
+	if err != nil {
+		return err
+	}
+	if own {
+		passphrase, err := storePassphrase(input, errOut)
+		if err != nil {
+			return err
+		}
+		if err := securestore.ChoosePassphraseStore(passphrase); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(out, "Your keys now open with your passphrase only. This computer asks for it after every restart.")
+		return err
+	}
 	if file, ok := input.(*os.File); ok {
 		if info, err := file.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
 			current, err := readInteractivePassphraseWithLabel(file, errOut, "Current credential store passphrase: ")

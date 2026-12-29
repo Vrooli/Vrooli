@@ -6,7 +6,7 @@ from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
-from collections.abc import Iterable as _Iterable, Mapping as _Mapping
+from collections.abc import Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
@@ -76,14 +76,14 @@ class OperatorStateMutationReceipt(_message.Message):
     def __init__(self, id: _Optional[str] = ..., owner: _Optional[str] = ..., permission_id: _Optional[str] = ..., actor_id: _Optional[str] = ..., target: _Optional[str] = ..., subject: _Optional[str] = ..., request_id: _Optional[str] = ..., expected_revision: _Optional[str] = ..., result_revision: _Optional[str] = ..., request_digest: _Optional[str] = ..., decision_ref: _Optional[str] = ..., outcome: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class OperatorState(_message.Message):
-    __slots__ = ("schema", "version", "updated_at", "trust_posture", "host_workload_posture", "capacity_posture", "accel_preference", "update_control", "operator_id", "identity_provider", "session_mode", "enrollment_reference", "enrolled_at", "core", "active_profile", "capacity", "scenarios", "resources", "host_tools", "host_safeguards", "completion", "session", "notifications")
-    class ScenariosEntry(_message.Message):
+    __slots__ = ("schema", "version", "updated_at", "trust_posture", "host_workload_posture", "capacity_posture", "accel_preference", "update_control", "operator_id", "identity_provider", "session_mode", "enrollment_reference", "enrolled_at", "active_profile", "capacity", "apps", "resources", "host_tools", "host_safeguards", "completion", "session", "notifications")
+    class AppsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
         VALUE_FIELD_NUMBER: _ClassVar[int]
         key: str
-        value: ScenarioChoice
-        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[ScenarioChoice, _Mapping]] = ...) -> None: ...
+        value: AppChoice
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[AppChoice, _Mapping]] = ...) -> None: ...
     class ResourcesEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -118,10 +118,9 @@ class OperatorState(_message.Message):
     SESSION_MODE_FIELD_NUMBER: _ClassVar[int]
     ENROLLMENT_REFERENCE_FIELD_NUMBER: _ClassVar[int]
     ENROLLED_AT_FIELD_NUMBER: _ClassVar[int]
-    CORE_FIELD_NUMBER: _ClassVar[int]
     ACTIVE_PROFILE_FIELD_NUMBER: _ClassVar[int]
     CAPACITY_FIELD_NUMBER: _ClassVar[int]
-    SCENARIOS_FIELD_NUMBER: _ClassVar[int]
+    APPS_FIELD_NUMBER: _ClassVar[int]
     RESOURCES_FIELD_NUMBER: _ClassVar[int]
     HOST_TOOLS_FIELD_NUMBER: _ClassVar[int]
     HOST_SAFEGUARDS_FIELD_NUMBER: _ClassVar[int]
@@ -141,33 +140,22 @@ class OperatorState(_message.Message):
     session_mode: str
     enrollment_reference: str
     enrolled_at: str
-    core: CoreSet
     active_profile: _struct_pb2.Value
     capacity: CapacitySettings
-    scenarios: _containers.MessageMap[str, ScenarioChoice]
+    apps: _containers.MessageMap[str, AppChoice]
     resources: _containers.MessageMap[str, EnabledChoice]
     host_tools: _containers.MessageMap[str, OptInChoice]
     host_safeguards: _containers.MessageMap[str, OptInChoice]
     completion: Completion
     session: Session
     notifications: Notifications
-    def __init__(self, schema: _Optional[str] = ..., version: _Optional[str] = ..., updated_at: _Optional[str] = ..., trust_posture: _Optional[str] = ..., host_workload_posture: _Optional[str] = ..., capacity_posture: _Optional[str] = ..., accel_preference: _Optional[str] = ..., update_control: _Optional[str] = ..., operator_id: _Optional[str] = ..., identity_provider: _Optional[str] = ..., session_mode: _Optional[str] = ..., enrollment_reference: _Optional[str] = ..., enrolled_at: _Optional[str] = ..., core: _Optional[_Union[CoreSet, _Mapping]] = ..., active_profile: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ..., capacity: _Optional[_Union[CapacitySettings, _Mapping]] = ..., scenarios: _Optional[_Mapping[str, ScenarioChoice]] = ..., resources: _Optional[_Mapping[str, EnabledChoice]] = ..., host_tools: _Optional[_Mapping[str, OptInChoice]] = ..., host_safeguards: _Optional[_Mapping[str, OptInChoice]] = ..., completion: _Optional[_Union[Completion, _Mapping]] = ..., session: _Optional[_Union[Session, _Mapping]] = ..., notifications: _Optional[_Union[Notifications, _Mapping]] = ...) -> None: ...
+    def __init__(self, schema: _Optional[str] = ..., version: _Optional[str] = ..., updated_at: _Optional[str] = ..., trust_posture: _Optional[str] = ..., host_workload_posture: _Optional[str] = ..., capacity_posture: _Optional[str] = ..., accel_preference: _Optional[str] = ..., update_control: _Optional[str] = ..., operator_id: _Optional[str] = ..., identity_provider: _Optional[str] = ..., session_mode: _Optional[str] = ..., enrollment_reference: _Optional[str] = ..., enrolled_at: _Optional[str] = ..., active_profile: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ..., capacity: _Optional[_Union[CapacitySettings, _Mapping]] = ..., apps: _Optional[_Mapping[str, AppChoice]] = ..., resources: _Optional[_Mapping[str, EnabledChoice]] = ..., host_tools: _Optional[_Mapping[str, OptInChoice]] = ..., host_safeguards: _Optional[_Mapping[str, OptInChoice]] = ..., completion: _Optional[_Union[Completion, _Mapping]] = ..., session: _Optional[_Union[Session, _Mapping]] = ..., notifications: _Optional[_Union[Notifications, _Mapping]] = ...) -> None: ...
 
-class CoreSet(_message.Message):
-    __slots__ = ("seed", "trusted_base")
-    SEED_FIELD_NUMBER: _ClassVar[int]
-    TRUSTED_BASE_FIELD_NUMBER: _ClassVar[int]
-    seed: _containers.RepeatedScalarFieldContainer[str]
-    trusted_base: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, seed: _Optional[_Iterable[str]] = ..., trusted_base: _Optional[_Iterable[str]] = ...) -> None: ...
-
-class ScenarioChoice(_message.Message):
-    __slots__ = ("enabled", "auto_restart")
-    ENABLED_FIELD_NUMBER: _ClassVar[int]
-    AUTO_RESTART_FIELD_NUMBER: _ClassVar[int]
-    enabled: bool
-    auto_restart: bool
-    def __init__(self, enabled: _Optional[bool] = ..., auto_restart: _Optional[bool] = ...) -> None: ...
+class AppChoice(_message.Message):
+    __slots__ = ("mode",)
+    MODE_FIELD_NUMBER: _ClassVar[int]
+    mode: str
+    def __init__(self, mode: _Optional[str] = ...) -> None: ...
 
 class EnabledChoice(_message.Message):
     __slots__ = ("enabled", "capacity")

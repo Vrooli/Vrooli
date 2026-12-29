@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -189,8 +190,7 @@ func buildCommandTable[C any](deps rootcli.HandlerDeps[C]) []commandtree.Spec[ro
 		capacitycli.CommandDiskSample:    diskSampleHandler(deps),
 	}
 	handlerMap[capacitycli.CommandResidency] = residencyHandler(deps)
-	handlerMap[capacitycli.CommandDefer] = deferHandler(deps)
-	handlerMap[capacitycli.CommandQueue] = queueHandler(deps)
+	maps.Copy(handlerMap, queueHandlers(deps))
 	handlerMap[capacitycli.CommandRun] = runHandler(deps)
 	handlerMap[capacitycli.CommandUsage] = rootcli.BindService(deps.Stdout, deps.OutputFormat, serviceFactory,
 		func(_ C, args []string) (capacityapp.UsageRequest, error) { return capacitycli.ParseUsageRequest(args) },

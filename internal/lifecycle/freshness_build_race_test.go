@@ -102,6 +102,9 @@ func TestGoBuildDiscardsStagedOutputWhenCompilerInputsChangeDuringBuild(t *testi
 	if got, err := os.ReadFile(manifestPath); err != nil || string(got) != string(priorManifest) {
 		t.Fatalf("freshness receipt changed after rejected build: content=%q err=%v", got, err)
 	}
+	if pathUnderRoot(root, snapshotDir) {
+		t.Fatalf("compiler snapshot leaked into source discovery: %s", snapshotDir)
+	}
 	if _, err := os.Stat(snapshotDir); !os.IsNotExist(err) {
 		t.Fatalf("failed build snapshot was not removed: dir=%s err=%v", snapshotDir, err)
 	}
@@ -456,6 +459,9 @@ func TestGoBuildCompilesFromImmutableSnapshotAcrossSourceAndPackageABA(t *testin
 	if _, err := os.Stat(manifestPath); err != nil {
 		t.Fatalf("immutable build did not publish freshness receipt: %v", err)
 	}
+	if pathUnderRoot(root, snapshotDir) {
+		t.Fatalf("compiler snapshot leaked into source discovery: %s", snapshotDir)
+	}
 	if _, err := os.Stat(snapshotDir); !os.IsNotExist(err) {
 		t.Fatalf("successful build snapshot was not removed: dir=%s err=%v", snapshotDir, err)
 	}
@@ -505,6 +511,9 @@ func TestGoBuildCancellationRemovesImmutableCompilerSnapshot(t *testing.T) {
 	}
 	if snapshotDir == "" {
 		t.Fatal("canceled build never created its immutable snapshot")
+	}
+	if pathUnderRoot(root, snapshotDir) {
+		t.Fatalf("compiler snapshot leaked into source discovery: %s", snapshotDir)
 	}
 	if _, err := os.Stat(snapshotDir); !os.IsNotExist(err) {
 		t.Fatalf("canceled build snapshot was not removed: dir=%s err=%v", snapshotDir, err)

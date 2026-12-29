@@ -33,6 +33,10 @@
     "rationale": "Linux-only module configuration is verified by the handler's module seam."
   },
   "description": "Stream kernel oops/panic output to a remote log collector via the netconsole module",
+  "plain": {
+    "name": "Crash messages go elsewhere",
+    "line": "Sends the last words before a crash to another computer you choose."
+  },
   "handler": "netconsole",
   "risk": "high",
   "privilege": "elevated",

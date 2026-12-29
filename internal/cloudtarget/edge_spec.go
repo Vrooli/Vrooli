@@ -31,6 +31,8 @@ type EdgeRouteSpec struct {
 	DeploymentID  string      `json:"deployment_id"`
 	Domain        string      `json:"domain"`
 	Routes        []EdgeRoute `json:"routes"`
+	// RedirectHosts are alias hosts that permanently redirect to Domain.
+	RedirectHosts []string `json:"redirect_hosts,omitempty"`
 	// Snippet is the rendered Caddy configuration for this deployment only:
 	// site blocks for the route hosts, nothing global, no imports.
 	Snippet string `json:"snippet"`
@@ -123,7 +125,21 @@ func (spec EdgeRouteSpec) Validate() error {
 	if strings.TrimSpace(spec.Domain) != "" && !hosts[strings.ToLower(strings.TrimSpace(spec.Domain))] {
 		return refuse(CodeEdgeSpecInvalid, "domain %q has no route", spec.Domain)
 	}
-	return checkSnippetScope(spec.Snippet, spec.Routes)
+	redirectHosts := map[string]bool{}
+	for _, host := range spec.RedirectHosts {
+		host = strings.ToLower(strings.TrimSpace(host))
+		if !hostPattern.MatchString(host) {
+			return refuse(CodeEdgeSpecInvalid, "redirect host %q is not a valid public host name", host)
+		}
+		if hosts[host] {
+			return refuse(CodeEdgeSpecInvalid, "redirect host %q is also a route host", host)
+		}
+		if redirectHosts[host] {
+			return refuse(CodeEdgeSpecInvalid, "redirect host %q is declared twice", host)
+		}
+		redirectHosts[host] = true
+	}
+	return checkSnippetScope(spec.Snippet, spec.Routes, spec.RedirectHosts, spec.Domain)
 }
 
 // SpecDigest is the sha256 of the canonical spec (routes and snippet), so a
@@ -141,6 +157,7 @@ func (spec EdgeRouteSpec) SpecDigest() (string, error) {
 		"deployment_id":        spec.DeploymentID,
 		"domain":               spec.Domain,
 		"routes":               routes,
+		"redirect_hosts":       spec.RedirectHosts,
 		"snippet":              spec.Snippet,
 		"acme_environment":     spec.ACMEEnvironment,
 		"public_release":       spec.PublicRelease,
@@ -169,7 +186,7 @@ var (
 // routes: every site address is a declared host, every reverse_proxy target
 // is 127.0.0.1:<declared port>, and no import or global option block appears
 // (either could reach configuration this deployment does not own).
-func checkSnippetScope(snippet string, routes []EdgeRoute) error {
+func checkSnippetScope(snippet string, routes []EdgeRoute, redirectHosts []string, domain string) error {
 	if strings.TrimSpace(snippet) == "" {
 		return refuse(CodeEdgeSpecInvalid, "edge spec snippet is empty")
 	}
@@ -181,7 +198,13 @@ func checkSnippetScope(snippet string, routes []EdgeRoute) error {
 		}
 		declared[host][route.UpstreamPort] = true
 	}
+	redirects := map[string]bool{}
+	for _, host := range redirectHosts {
+		redirects[strings.ToLower(strings.TrimSpace(host))] = true
+	}
+	canonical := strings.TrimSpace(domain)
 	seen := map[string]bool{}
+	redirectSeen := map[string]bool{}
 	depth := 0
 	currentHosts := []string{}
 	for lineNo, line := range strings.Split(snippet, "\n") {
@@ -200,7 +223,7 @@ func checkSnippetScope(snippet string, routes []EdgeRoute) error {
 			currentHosts = currentHosts[:0]
 			for _, host := range strings.Split(match[1], ",") {
 				host = strings.ToLower(strings.TrimSpace(host))
-				if _, ok := declared[host]; !ok {
+				if _, ok := declared[host]; !ok && !redirects[host] {
 					return refuse(CodeEdgeSnippetOutOfScope, "snippet routes undeclared host %q", host)
 				}
 				seen[host] = true
@@ -212,6 +235,18 @@ func checkSnippetScope(snippet string, routes []EdgeRoute) error {
 		fields := strings.Fields(trimmed)
 		if fields[0] == "import" {
 			return refuse(CodeEdgeSnippetOutOfScope, "snippet line %d imports external configuration", lineNo+1)
+		}
+		if fields[0] == "redir" {
+			for _, host := range currentHosts {
+				if !redirects[host] {
+					return refuse(CodeEdgeSnippetOutOfScope, "snippet line %d redirects non-redirect host %q", lineNo+1, host)
+				}
+				redirectSeen[host] = true
+			}
+			expected := "https://" + canonical + "{uri}"
+			if len(fields) != 3 || fields[1] != expected || fields[2] != "permanent" || canonical == "" {
+				return refuse(CodeEdgeSnippetOutOfScope, "snippet line %d redirects outside the canonical domain %q", lineNo+1, canonical)
+			}
 		}
 		if match := reverseProxyLine.FindStringSubmatch(line); match != nil {
 			target := match[1]
@@ -243,6 +278,11 @@ func checkSnippetScope(snippet string, routes []EdgeRoute) error {
 	for host := range declared {
 		if !seen[host] {
 			return refuse(CodeEdgeSpecInvalid, "declared route %s has no site block in the snippet", host)
+		}
+	}
+	for host := range redirects {
+		if !redirectSeen[host] {
+			return refuse(CodeEdgeSpecInvalid, "declared redirect host %s has no redirect block in the snippet", host)
 		}
 	}
 	return nil

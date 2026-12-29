@@ -10,16 +10,21 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/folders"
 	"github.com/vrooli/binaryfetch"
 	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 const (
-	maxPackageEntries   = 50_000
+	MaxPackageEntries   = 50_000
 	maxPackageFileBytes = 512 << 20
 	unpackTime          = 5 * time.Minute
 )
@@ -38,7 +43,8 @@ func Pack(tree, archivePath string, entry Entry) (Entry, error) {
 	}
 	hash := sha256.New()
 	size := &countingWriter{}
-	err = writeTree(tree, io.MultiWriter(archive, hash, size))
+	var footprint binaryfetch.ArchiveSummary
+	err = writeTree(tree, io.MultiWriter(archive, hash, size), &footprint, &entry)
 	if syncErr := archive.Sync(); err == nil {
 		err = syncErr
 	}
@@ -50,6 +56,9 @@ func Pack(tree, archivePath string, entry Entry) (Entry, error) {
 		return entry, err
 	}
 	entry.TreeSHA256, entry.SHA256, entry.Size = treeSHA256, hex.EncodeToString(hash.Sum(nil)), size.n
+	if entry.Kind == KindApp {
+		entry.ExpandedBytes, entry.Entries = footprint.ExpandedBytes, footprint.Entries
+	}
 	return entry, nil
 }
 
@@ -95,7 +104,42 @@ type countingWriter struct{ n int64 }
 
 func (w *countingWriter) Write(p []byte) (int, error) { w.n += int64(len(p)); return len(p), nil }
 
-func writeTree(tree string, out io.Writer) error {
+// Both walks visit each parent before its children. As soon as any child
+// appears the parent is no longer an empty leaf.
+type emptyDirectories map[string]struct{}
+
+func (empty emptyDirectories) visit(name string, dir bool) {
+	delete(empty, path.Dir(name))
+	if dir {
+		empty[name] = struct{}{}
+	}
+}
+
+func (e Entry) verifyDirectories(tree string) error {
+	empty := make(emptyDirectories)
+	var count int64
+	if err := fs.WalkDir(os.DirFS(tree), ".", func(name string, item fs.DirEntry, err error) error {
+		if err != nil || name == "." {
+			return err
+		}
+		count++
+		if count > MaxPackageEntries {
+			return fmt.Errorf("too many entries in the app folder")
+		}
+		empty.visit(name, item.IsDir())
+		return nil
+	}); err != nil {
+		return err
+	}
+	if e.Desktop != nil && count != e.Entries || !slices.Equal(slices.Sorted(maps.Keys(empty)), e.EmptyDirectories) {
+		return fmt.Errorf("unpacked folders differ from the package description")
+	}
+	return nil
+}
+
+func writeTree(tree string, out io.Writer, footprint *binaryfetch.ArchiveSummary, pkg *Entry) error {
+	check := pkg.packagePaths()
+	empty := make(emptyDirectories)
 	gzipWriter := gzip.NewWriter(out)
 	tarWriter := tar.NewWriter(gzipWriter)
 	err := filepath.WalkDir(tree, func(path string, entry fs.DirEntry, walkErr error) error {
@@ -120,6 +164,17 @@ func writeTree(tree string, out io.Writer) error {
 		} else if info.Mode()&0o111 != 0 {
 			header.Mode = 0o755
 		}
+		if err := check(header.Name, entry.IsDir()); err != nil {
+			return err
+		}
+		if pkg.Kind == KindApp {
+			empty.visit(filepath.ToSlash(relative), entry.IsDir())
+		}
+		if footprint.Entries >= MaxPackageEntries || header.Size > maxPackageFileBytes || header.Size > MaxPackageBytes-footprint.ExpandedBytes {
+			return fmt.Errorf("package exceeds the extraction limits")
+		}
+		footprint.Entries++
+		footprint.ExpandedBytes += header.Size
 		if err := tarWriter.WriteHeader(header); err != nil || entry.IsDir() {
 			return err
 		}
@@ -131,6 +186,9 @@ func writeTree(tree string, out io.Writer) error {
 		_, err = io.Copy(tarWriter, in)
 		return err
 	})
+	if pkg.Kind == KindApp {
+		pkg.EmptyDirectories = slices.Sorted(maps.Keys(empty))
+	}
 	if closeErr := tarWriter.Close(); err == nil {
 		err = closeErr
 	}
@@ -152,22 +210,27 @@ func (e Entry) Unpack(ctx context.Context, archivePath, dest string) error {
 		return err
 	}
 	if !info.Mode().IsRegular() || info.Size() != e.Size || e.Size > MaxPackageBytes {
-		return fmt.Errorf("package size differs from the signed entry")
+		return fmt.Errorf("package size differs from the package description")
 	}
 	got, err := binaryfetch.FileDigestContext(ctx, archivePath)
 	if err != nil {
 		return err
 	}
 	if got != e.SHA256 {
-		return fmt.Errorf("package fingerprint differs from the signed entry")
+		return fmt.Errorf("package fingerprint differs from the package description")
 	}
-	limits := binaryfetch.ExtractOptions{MaxEntries: maxPackageEntries, MaxExpandedBytes: MaxPackageBytes, MaxEntryBytes: maxPackageFileBytes, Deadline: time.Now().Add(unpackTime), RejectLinks: true}
-	if _, err := binaryfetch.InspectArchiveBounded(archivePath, "tar.gz", limits); err != nil {
+	limits := binaryfetch.ExtractOptions{MaxEntries: MaxPackageEntries, MaxExpandedBytes: MaxPackageBytes, MaxEntryBytes: maxPackageFileBytes, Deadline: time.Now().Add(unpackTime), RejectLinks: true, Context: ctx, ExclusiveFiles: true, CheckPath: e.packagePaths()}
+	summary, err := binaryfetch.InspectArchiveBounded(archivePath, "tar.gz", limits)
+	if err != nil {
 		return fmt.Errorf("package refused: %w", err)
+	}
+	if e.ExpandedBytes != 0 && (summary.ExpandedBytes != e.ExpandedBytes || summary.Entries != e.Entries) {
+		return fmt.Errorf("package footprint differs from the package description")
 	}
 	if err := os.Mkdir(dest, 0o755); err != nil {
 		return err
 	}
+	limits.CheckPath = e.packagePaths()
 	if _, err := binaryfetch.ExtractArchiveBounded(archivePath, "tar.gz", dest, limits); err != nil {
 		return fmt.Errorf("package refused: %w", err)
 	}
@@ -182,4 +245,32 @@ func (e Entry) Unpack(ctx context.Context, archivePath, dest string) error {
 		return e.VerifyAppTree(dest)
 	}
 	return nil
+}
+
+// packagePaths applies the destination rules on the build host as well as
+// the installing host. Preserve the exact Unicode spelling that is covered by
+// the tree digest. In particular, Windows stores composed and decomposed
+// names separately. Never normalize two distinct files into one.
+func (e Entry) packagePaths() func(string, bool) error {
+	seen := make(map[string]bool)
+	return func(name string, dir bool) error {
+		if dir {
+			name = strings.TrimSuffix(name, "/")
+		}
+		if err := folders.CheckPath(e.OS, name); err != nil {
+			return err
+		}
+		key := name
+		if e.OS == "windows" {
+			key = strings.ToUpper(name)
+		}
+		if _, exists := seen[key]; exists {
+			return fmt.Errorf("duplicate package path %q", name)
+		}
+		if parent := path.Dir(key); e.Desktop != nil && parent != "." && !seen[parent] {
+			return fmt.Errorf("unlisted parent for desktop package path %q", name)
+		}
+		seen[key] = dir
+		return nil
+	}
 }

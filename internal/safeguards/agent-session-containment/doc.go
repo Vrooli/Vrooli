@@ -26,8 +26,12 @@
 // for pressure monitoring at a same-owner ancestor such as user@1000.service.
 // The kernel still enforces MemoryMax, MemorySwapMax and TasksMax, and can
 // kill processes during a kernel OOM.
-// Inspect renders the unit,
-// compares the file, runs it through systemd-analyze, then reads the LIVE slice
+//
+// A default.target drop-in starts both static slices on every user manager
+// startup. Otherwise the agent slice can remain inactive until the first
+// session, even though setup started it successfully in the previous boot.
+// Inspect checks both drop-ins, compares the units, runs the agent slice
+// through systemd-analyze, then reads the live slice
 // (ActiveState, ControlGroup and the cgroup's memory.max, pids.max, cpu.weight):
 // a file that is written but not loaded, or loaded with other values, is
 // not-applied. A probe that cannot run is undetermined, never ok.

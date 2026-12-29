@@ -15,11 +15,21 @@ import (
 	"github.com/vrooli/vrooli/packages/capacity/schedule"
 )
 
-// The host queue for heavy work: defer, queue and run.
+// The host queue for heavy work. Each verb has one effect, because Bridge
+// grants verbs by effect: what reads the queue, what changes a job, and what
+// runs a command the caller typed are three different permissions.
 const (
-	CommandDefer CommandID = "defer"
-	CommandQueue CommandID = "queue"
-	CommandRun   CommandID = "run"
+	CommandDefer         CommandID = "defer"
+	CommandDeferKind     CommandID = "defer-kind"
+	CommandKinds         CommandID = "kinds"
+	CommandQueue         CommandID = "queue"
+	CommandQueueRun      CommandID = "queue-run"
+	CommandJobShow       CommandID = "job-show"
+	CommandJobCancel     CommandID = "job-cancel"
+	CommandJobReschedule CommandID = "job-reschedule"
+	CommandJobNow        CommandID = "job-now"
+	CommandJobExtend     CommandID = "job-extend"
+	CommandRun           CommandID = "run"
 )
 
 const groupRun = "Run heavy work"
@@ -35,36 +45,82 @@ func demandOptions() []commandtree.OptionArg {
 	}
 }
 
+// queueOptions are what every queued piece of work can say about itself.
+func queueOptions() []commandtree.OptionArg {
+	return append(demandOptions(),
+		commandtree.OptionArg{Name: "--id", ValueName: "id", Description: "Job id, remembered for good: a second submit returns the first record (default generated)"},
+		commandtree.OptionArg{Name: "--next-round", Description: "Queue the --id's work again under its next round (id#2, id#3) once its last round finished"},
+		commandtree.OptionArg{Name: "--run", ValueName: "duration", Description: "Expected run time (45m); needed unless a kind or completed runs of its --series say"},
+		commandtree.OptionArg{Name: "--series", ValueName: "name", Description: "Names repeated runs of the same work; what they measured replaces --run and raises the demand"},
+		commandtree.OptionArg{Name: "--now", Description: "Do not wait for a quiet spell; it still waits for room"},
+		commandtree.OptionArg{Name: "--at", ValueName: "time", Description: "Start at a time, quiet or not: RFC3339 or a delay from now (2h); it still waits for room"},
+		commandtree.OptionArg{Name: "--after", ValueName: "time", Description: "Start in the first quiet spell after a time: RFC3339 or a delay from now (2h)"},
+		commandtree.OptionArg{Name: "--by", ValueName: "time", Description: "Deadline: RFC3339 or a delay from now; near it the forecast no longer holds the job back"},
+		commandtree.OptionArg{Name: "--limit", ValueName: "duration", Description: "Longest run: it is then asked to stop, stopped after a minute, and fails with time_limit"},
+		commandtree.OptionArg{Name: "--attempts", ValueName: "n", Description: "How often it may be tried (default 5)"},
+		commandtree.OptionArg{Name: "--asked-by", ValueName: "kind:name", Description: "Who asked: person:<name> or agent:<name>. Agents need the agent_tasks policy on"},
+		commandtree.JSONOption(),
+	)
+}
+
 func deferSpec() commandtree.Spec[CommandID] {
 	return commandtree.Spec[CommandID]{
 		Name: string(CommandDefer), Summary: "Queue a heavy command to start by itself when the host has room (off-hours by default): defer [options] -- <command...>", Group: groupRun,
-		Args: commandtree.ArgSchema{Options: append(demandOptions(),
-			commandtree.OptionArg{Name: "--id", ValueName: "id", Description: "Job id (idempotency key; default generated)"},
-			commandtree.OptionArg{Name: "--run", ValueName: "duration", Description: "Expected run time (45m); required unless completed runs of its --series measure it"},
-			commandtree.OptionArg{Name: "--series", ValueName: "name", Description: "Names repeated runs of the same work; their measured run times replace --run"},
-			commandtree.OptionArg{Name: "--after", ValueName: "time", Description: "Earliest start: RFC3339 or a delay from now (2h)"},
-			commandtree.OptionArg{Name: "--by", ValueName: "time", Description: "Deadline: RFC3339 or a delay from now; near it the forecast no longer holds the job back"},
+		Args: commandtree.ArgSchema{Options: append(queueOptions(),
 			commandtree.OptionArg{Name: "--self-admits", Description: "The command takes its own capacity claims; the queue only decides when it starts (its demand is still the size the start rule plans with)"},
 			commandtree.OptionArg{Name: "--dir", ValueName: "path", Description: "Working directory"},
 			commandtree.OptionArg{Name: "--env", ValueName: "K=V", Repeatable: true, Description: "Extra environment variable (repeatable)"},
-			commandtree.JSONOption(),
 		)},
 		Handler: CommandDefer,
 	}
 }
 
-func queueSpec() commandtree.Spec[CommandID] {
+func deferKindSpec() commandtree.Spec[CommandID] {
 	return commandtree.Spec[CommandID]{
-		Name: string(CommandQueue), Summary: "Show deferred work (waiting and why, running, finished), or: queue show|cancel <id>, queue reschedule <id> --after <time>, queue run [--once]", Group: groupRun,
+		Name: string(CommandDeferKind), Summary: "Queue a ready-made kind of work: defer-kind <kind> --input folder=/path (see vrooli capacity kinds)", Group: groupRun,
 		Args: commandtree.ArgSchema{
-			Positionals: []commandtree.PositionalArg{{Name: "action", Description: "show|cancel|reschedule|run (default: list)"}, {Name: "id", Description: "Job id for show, cancel and reschedule"}},
-			Options: []commandtree.OptionArg{
-				{Name: "--after", ValueName: "time", Description: "With reschedule: new earliest start (RFC3339 or delay such as 2h)"},
-				{Name: "--once", Description: "With run: one pass, then exit"},
-				commandtree.JSONOption(),
-			},
+			Positionals: []commandtree.PositionalArg{{Name: "kind", Description: "Kind id, from vrooli capacity kinds"}},
+			Options: append(queueOptions(),
+				commandtree.OptionArg{Name: "--input", ValueName: "K=V", Repeatable: true, Description: "One of the kind's inputs (repeatable)"},
+			),
 		},
-		Handler: CommandQueue,
+		Handler: CommandDeferKind,
+	}
+}
+
+func jobSpec(id CommandID, summary string, options ...commandtree.OptionArg) commandtree.Spec[CommandID] {
+	return commandtree.Spec[CommandID]{
+		Name: string(id), Summary: summary, Group: groupRun,
+		Args: commandtree.ArgSchema{
+			Positionals: []commandtree.PositionalArg{{Name: "id", Description: "Job id"}},
+			Options:     append(options, commandtree.JSONOption()),
+		},
+		Handler: id,
+	}
+}
+
+// queueSpecs are the verbs of the host queue.
+func queueSpecs() []commandtree.Spec[CommandID] {
+	plain := func(id CommandID, summary string, options ...commandtree.OptionArg) commandtree.Spec[CommandID] {
+		return commandtree.Spec[CommandID]{Name: string(id), Summary: summary, Group: groupRun,
+			Args: commandtree.ArgSchema{Options: append(options, commandtree.JSONOption())}, Handler: id}
+	}
+	return []commandtree.Spec[CommandID]{
+		deferSpec(), deferKindSpec(),
+		plain(CommandKinds, "List the ready-made kinds of work, what each needs, and the models and jobs this computer has for them"),
+		plain(CommandQueue, "Show queued work: what waits and why, what runs, what finished"),
+		plain(CommandQueueRun, "Run the queue in the foreground (the runtime supervisor normally does)",
+			commandtree.OptionArg{Name: "--once", Description: "One pass, then exit when what it started has ended"}),
+		jobSpec(CommandJobShow, "Show one job, its runs, what it used and its log"),
+		jobSpec(CommandJobCancel, "Withdraw a job; running work is asked to stop, then stopped"),
+		jobSpec(CommandJobNow, "Start a waiting job as soon as there is room, without waiting for a quiet spell"),
+		jobSpec(CommandJobReschedule, "Change when a waiting job starts",
+			commandtree.OptionArg{Name: "--at", ValueName: "time", Description: "At a time, quiet or not (RFC3339 or a delay such as 2h)"},
+			commandtree.OptionArg{Name: "--after", ValueName: "time", Description: "In the first quiet spell after a time"},
+			commandtree.OptionArg{Name: "--quiet", Description: "In the next quiet spell"}),
+		jobSpec(CommandJobExtend, "Let a job with a time limit run longer, also while it runs",
+			commandtree.OptionArg{Name: "--limit", ValueName: "duration", Description: "The new limit counted from its start (repeating the call changes nothing)"}),
+		runSpec(),
 	}
 }
 
@@ -154,95 +210,182 @@ func ParseDeferRequest(args []string, now time.Time) (capacityapp.DeferRequest, 
 	if err != nil {
 		return capacityapp.DeferRequest{}, err
 	}
-	demand, err := parseDemand(command, parsed)
+	req, err := parseQueued(command, parsed, now)
 	if err != nil {
 		return capacityapp.DeferRequest{}, err
 	}
-	selfAdmits := parsed.HasFlag("--self-admits")
-	if demand.RAMBytes == 0 && demand.VRAMBytes == 0 && demand.CPUMilli == 0 {
+	if req.Demand == (sharedcapacity.Demand{}) {
 		return capacityapp.DeferRequest{}, clipolicy.UsageErrorf(command, "an unknown size is not zero; name at least one pool (ram, vram or cpu)")
+	}
+	req.Argv, req.SelfAdmits, req.Dir = argv, parsed.HasFlag("--self-admits"), parsed.FlagValue("--dir")
+	req.Env, err = parsePairs(command, "--env", parsed)
+	return req, err
+}
+
+// ParseDeferKindRequest parses `vrooli capacity defer-kind <kind> [options]`.
+func ParseDeferKindRequest(args []string, now time.Time) (capacityapp.DeferRequest, error) {
+	const command = "capacity defer-kind"
+	parsed, err := parse(CommandDeferKind, command, args)
+	if err != nil {
+		return capacityapp.DeferRequest{}, err
+	}
+	if len(parsed.Positionals) != 1 {
+		return capacityapp.DeferRequest{}, clipolicy.UsageErrorf(command, "name one kind; vrooli capacity kinds lists them")
+	}
+	req, err := parseQueued(command, parsed, now)
+	if err != nil {
+		return capacityapp.DeferRequest{}, err
+	}
+	if req.AskedByKind == "" {
+		// This verb is also reachable from another computer, which passes on
+		// nothing else about who is asking.
+		return capacityapp.DeferRequest{}, clipolicy.UsageErrorf(command, "say who asked with --asked-by person:<name> or --asked-by agent:<name>")
+	}
+	req.Kind = parsed.Positionals[0]
+	req.Inputs, err = parsePairs(command, "--input", parsed)
+	return req, err
+}
+
+func parseQueued(command string, parsed commandtree.ParsedArgs, now time.Time) (capacityapp.DeferRequest, error) {
+	demand, err := parseDemand(command, parsed)
+	if err != nil {
+		return capacityapp.DeferRequest{}, err
 	}
 	tier, err := parseTier(command, parsed.FlagValue("--tier"))
 	if err != nil {
 		return capacityapp.DeferRequest{}, err
 	}
 	req := capacityapp.DeferRequest{
-		ID: parsed.FlagValue("--id"), Owner: parsed.FlagValue("--owner"), Series: parsed.FlagValue("--series"), Tier: tier, Demand: demand,
-		NoReclaim: parsed.HasFlag("--no-reclaim"), SelfAdmits: selfAdmits, Dir: parsed.FlagValue("--dir"), Argv: argv,
+		ID: parsed.FlagValue("--id"), NextRound: parsed.HasFlag("--next-round"), Owner: parsed.FlagValue("--owner"),
+		Series: parsed.FlagValue("--series"), Tier: tier, Demand: demand, NoReclaim: parsed.HasFlag("--no-reclaim"),
 	}
-	if raw := strings.TrimSpace(parsed.FlagValue("--run")); raw != "" {
-		if req.Run, err = time.ParseDuration(raw); err != nil || req.Run <= 0 {
-			return capacityapp.DeferRequest{}, clipolicy.UsageErrorf(command, "--run takes a positive duration (45m), got %q", raw)
-		}
+	if req.NextRound && strings.TrimSpace(req.ID) == "" {
+		return capacityapp.DeferRequest{}, clipolicy.UsageErrorf(command, "--next-round needs the --id whose work it repeats")
 	}
-	if req.After, err = parseWhen(command, "--after", parsed.FlagValue("--after"), now); err != nil {
+	if req.Run, err = parseDuration(command, "--run", parsed); err != nil {
+		return capacityapp.DeferRequest{}, err
+	}
+	if req.Limit, err = parseDuration(command, "--limit", parsed); err != nil {
+		return capacityapp.DeferRequest{}, err
+	}
+	if req.Start, req.After, err = parseStart(command, parsed, now); err != nil {
 		return capacityapp.DeferRequest{}, err
 	}
 	if req.By, err = parseWhen(command, "--by", parsed.FlagValue("--by"), now); err != nil {
 		return capacityapp.DeferRequest{}, err
 	}
-	for _, pair := range parsed.FlagValues("--env") {
-		key, value, ok := strings.Cut(pair, "=")
-		if !ok || strings.TrimSpace(key) == "" {
-			return capacityapp.DeferRequest{}, clipolicy.UsageErrorf(command, "--env takes K=V, got %q", pair)
+	if raw := strings.TrimSpace(parsed.FlagValue("--attempts")); raw != "" {
+		if req.Attempts, err = strconv.Atoi(raw); err != nil || req.Attempts < 1 {
+			return capacityapp.DeferRequest{}, clipolicy.UsageErrorf(command, "--attempts takes a positive number, got %q", raw)
 		}
-		if req.Env == nil {
-			req.Env = map[string]string{}
+	}
+	if raw := strings.TrimSpace(parsed.FlagValue("--asked-by")); raw != "" {
+		kind, name, ok := strings.Cut(raw, ":")
+		if !ok || name == "" || (kind != "person" && kind != schedule.AskedByAgent) {
+			return capacityapp.DeferRequest{}, clipolicy.UsageErrorf(command, "--asked-by takes person:<name> or agent:<name>, got %q", raw)
 		}
-		req.Env[key] = value
+		req.AskedByKind, req.AskedBy = kind, name
 	}
 	return req, nil
 }
 
-// QueueArgs is a parsed `vrooli capacity queue`.
-type QueueArgs struct {
-	Action string
-	ID     string
-	Once   bool
-	After  time.Time
+// parseStart reads the one choice of when: --now, --at, or a quiet spell with
+// an optional --after.
+func parseStart(command string, parsed commandtree.ParsedArgs, now time.Time) (schedule.StartMode, time.Time, error) {
+	at, err := parseWhen(command, "--at", parsed.FlagValue("--at"), now)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	after, err := parseWhen(command, "--after", parsed.FlagValue("--after"), now)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	switch {
+	case parsed.HasFlag("--now") && at.IsZero() && after.IsZero():
+		return schedule.StartNow, time.Time{}, nil
+	case !parsed.HasFlag("--now") && !at.IsZero() && after.IsZero():
+		return schedule.StartAt, at, nil
+	case !parsed.HasFlag("--now") && at.IsZero():
+		return schedule.StartQuiet, after, nil
+	}
+	return "", time.Time{}, clipolicy.UsageErrorf(command, "choose one of --now, --at and --after")
 }
 
-// ParseQueueRequest parses `vrooli capacity queue [show|cancel <id> | reschedule <id> --after <time> | run [--once]]`.
-func ParseQueueRequest(args []string) (QueueArgs, error) {
-	const command = "capacity queue"
-	parsed, err := parse(CommandQueue, command, args)
-	if err != nil {
-		return QueueArgs{}, err
+func parseDuration(command, flag string, parsed commandtree.ParsedArgs) (time.Duration, error) {
+	raw := strings.TrimSpace(parsed.FlagValue(flag))
+	if raw == "" {
+		return 0, nil
 	}
-	out := QueueArgs{Action: "list", Once: parsed.HasFlag("--once")}
-	if len(parsed.Positionals) > 0 {
-		out.Action = parsed.Positionals[0]
+	value, err := time.ParseDuration(raw)
+	if err != nil || value <= 0 {
+		return 0, clipolicy.UsageErrorf(command, "%s takes a positive duration (45m), got %q", flag, raw)
 	}
-	if len(parsed.Positionals) > 1 {
-		out.ID = parsed.Positionals[1]
-	}
-	switch out.Action {
-	case "list", "run":
-		if out.ID != "" {
-			return QueueArgs{}, clipolicy.UsageErrorf(command, "queue %s takes no id", out.Action)
+	return value, nil
+}
+
+func parsePairs(command, flag string, parsed commandtree.ParsedArgs) (map[string]string, error) {
+	var out map[string]string
+	for _, pair := range parsed.FlagValues(flag) {
+		key, value, ok := strings.Cut(pair, "=")
+		if !ok || strings.TrimSpace(key) == "" {
+			return nil, clipolicy.UsageErrorf(command, "%s takes K=V, got %q", flag, pair)
 		}
-	case "show", "cancel", "reschedule":
-		if out.ID == "" {
-			return QueueArgs{}, clipolicy.UsageErrorf(command, "queue %s needs a job id", out.Action)
+		if out == nil {
+			out = map[string]string{}
 		}
-	default:
-		return QueueArgs{}, clipolicy.UsageErrorf(command, "unknown queue action %q (want show, cancel, reschedule or run)", out.Action)
-	}
-	if out.Action == "reschedule" {
-		out.After, err = parseWhen(command, "--after", parsed.FlagValue("--after"), time.Now())
-		if err != nil {
-			return QueueArgs{}, err
-		}
-		if out.After.IsZero() {
-			return QueueArgs{}, clipolicy.UsageErrorf(command, "queue reschedule needs --after")
-		}
-	} else if parsed.HasFlag("--after") {
-		return QueueArgs{}, clipolicy.UsageErrorf(command, "--after goes with queue reschedule")
-	}
-	if out.Once && out.Action != "run" {
-		return QueueArgs{}, clipolicy.UsageErrorf(command, "--once goes with queue run")
+		out[key] = value
 	}
 	return out, nil
+}
+
+// JobRequest is a parsed `vrooli capacity job-...`.
+type JobRequest struct {
+	ID    string
+	Start schedule.StartMode
+	After time.Time
+	Limit time.Duration
+}
+
+// ParseJobRequest parses the verbs that act on one job.
+func ParseJobRequest(id CommandID, args []string, now time.Time) (JobRequest, error) {
+	command := "capacity " + string(id)
+	parsed, err := parse(id, command, args)
+	if err != nil {
+		return JobRequest{}, err
+	}
+	if len(parsed.Positionals) != 1 {
+		return JobRequest{}, clipolicy.UsageErrorf(command, "name one job; vrooli capacity queue lists them")
+	}
+	req := JobRequest{ID: parsed.Positionals[0]}
+	switch id {
+	case CommandJobReschedule:
+		if req.Start, req.After, err = parseStart(command, parsed, now); err != nil {
+			return JobRequest{}, err
+		}
+		if parsed.HasFlag("--quiet") != (req.Start == schedule.StartQuiet && req.After.IsZero()) {
+			return JobRequest{}, clipolicy.UsageErrorf(command, "choose one of --at, --after and --quiet")
+		}
+	case CommandJobExtend:
+		if req.Limit, err = parseDuration(command, "--limit", parsed); err != nil {
+			return JobRequest{}, err
+		}
+		if req.Limit == 0 {
+			return JobRequest{}, clipolicy.UsageErrorf(command, "say the new limit with --limit, for example --limit 3h")
+		}
+	}
+	return req, nil
+}
+
+// ParseQueueRun parses `vrooli capacity queue-run [--once]`.
+func ParseQueueRun(args []string) (once bool, err error) {
+	parsed, err := parse(CommandQueueRun, "capacity queue-run", args)
+	return parsed.HasFlag("--once"), err
+}
+
+// ParseNone parses a verb that takes no arguments of its own.
+func ParseNone(id CommandID, args []string) error {
+	_, err := parse(id, "capacity "+string(id), args)
+	return err
 }
 
 // ParseRunRequest parses `vrooli capacity run [options] -- <command...>`.
@@ -284,6 +427,11 @@ func receiptJob(job schedule.Job) schedule.Job {
 func RenderDefer(w io.Writer, format cliout.Format, out capacityapp.DeferOutput) error {
 	out.Job = receiptJob(out.Job)
 	return cliout.RenderJSONOr(w, format, func(w io.Writer) error { return cliout.WriteJSON(w, out) }, func(w io.Writer) error {
+		if !out.Created {
+			fmt.Fprintf(w, "%s is already known: it is %s, and nothing was queued\n", out.Job.ID, out.Job.State)
+			_, err := fmt.Fprintf(w, "see it with: vrooli capacity job-show %s\n", out.Job.ID)
+			return err
+		}
 		fmt.Fprintf(w, "queued %s (%s)\n", out.Job.ID, strings.Join(out.Job.Command.Argv, " "))
 		fmt.Fprintln(w, "it starts by itself when all of these hold:")
 		for _, wait := range out.Waits {
@@ -338,6 +486,9 @@ func RenderQueue(w io.Writer, format cliout.Format, out capacityapp.QueueOutput)
 			if job.State != "completed" && job.Reason != "" {
 				line += "  (" + job.Reason + ")"
 			}
+			if job.FailureKind != "" {
+				line += "  " + job.FailureKind
+			}
 			fmt.Fprintln(w, line)
 		}
 		return nil
@@ -348,6 +499,9 @@ func runLabel(job capacityapp.QueueJob) string {
 	label := fmt.Sprintf("run %s", (time.Duration(job.RunSeconds) * time.Second).String())
 	if job.Measured {
 		label += " (measured, series " + job.Series + ")"
+	}
+	if job.LimitSeconds > 0 {
+		label += ", stopped after " + (time.Duration(job.LimitSeconds) * time.Second).String()
 	}
 	return label
 }
@@ -372,7 +526,19 @@ func RenderQueueJob(w io.Writer, format cliout.Format, out capacityapp.QueueJobD
 		if job.Command != nil {
 			fmt.Fprintf(w, "command: %s\n", strings.Join(job.Command.Argv, " "))
 		}
-		fmt.Fprintf(w, "due %s  attempts %d/%d  estimate %.0fs\n", job.NotBefore.Local().Format(time.RFC3339), job.Attempts, job.MaxAttempts, job.Estimate.Seconds)
+		fmt.Fprintf(w, "starts %s, from %s  attempts %d/%d  estimate %.0fs\n", job.Start, job.NotBefore.Local().Format(time.RFC3339), job.Attempts, job.MaxAttempts, job.Estimate.Seconds)
+		if job.LimitSeconds > 0 {
+			fmt.Fprintf(w, "stopped after %s\n", time.Duration(job.LimitSeconds*float64(time.Second)))
+		}
+		if job.AskedByKind != "" {
+			fmt.Fprintf(w, "asked by %s %s\n", job.AskedByKind, job.AskedBy)
+		}
+		if job.FailureKind != "" {
+			fmt.Fprintf(w, "failure: %s\n", job.FailureKind)
+		}
+		if job.Peak != (sharedcapacity.Demand{}) {
+			fmt.Fprintf(w, "used at most %s\n", capacityapp.DescribeDemand(job.Peak))
+		}
 		switch {
 		case job.State.Terminal():
 			if job.LastReason != "" {
@@ -402,6 +568,26 @@ func RenderTick(w io.Writer, format cliout.Format, result schedule.TickResult) e
 		}
 		for _, warning := range result.Warnings {
 			fmt.Fprintf(w, "note: %s\n", warning)
+		}
+		return nil
+	})
+}
+
+// RenderKinds renders the ready-made kinds of work.
+func RenderKinds(w io.Writer, format cliout.Format, out []capacityapp.KindView) error {
+	return cliout.RenderJSONOr(w, format, func(w io.Writer) error { return cliout.WriteJSON(w, map[string]any{"kinds": out}) }, func(w io.Writer) error {
+		for _, kind := range out {
+			state := ""
+			if kind.Missing != "" {
+				state = "  (install " + kind.Missing + ")"
+			}
+			fmt.Fprintf(w, "%s  %s%s\n    takes %s\n    gives %s\n    needs about %s\n", kind.ID, kind.Name, state, kind.Takes, kind.Gives, capacityapp.DescribeDemand(kind.Need))
+			for _, input := range kind.Inputs {
+				fmt.Fprintf(w, "    --input %s=...  %s\n", input.ID, input.Label)
+				for _, choice := range input.Choices {
+					fmt.Fprintf(w, "      %s  %s\n", choice.ID, capacityapp.DescribeDemand(choice.Need))
+				}
+			}
 		}
 		return nil
 	})

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/vrooli/cli-core/cliutil"
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/buildadmission"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/scenario"
@@ -59,6 +61,9 @@ func (m *Manager) install(ctx context.Context, item InstallableCLI, intent insta
 		return "", err
 	}
 	path := m.InstalledBinaryPath(item)
+	if item.Prebuilt != "" {
+		return m.installPrebuilt(ctx, item, path)
+	}
 	var digest string
 	if intent != reinstall {
 		digest, err = m.currentReceipt(item, intent)
@@ -69,6 +74,9 @@ func (m *Manager) install(ctx context.Context, item InstallableCLI, intent insta
 	replaced := digest == ""
 	if replaced {
 		digest, err = m.buildAndRecordMetadata(ctx, item)
+		if refused := (*buildadmission.RefusedError)(nil); errors.As(err, &refused) && intent != reinstall {
+			return m.olderCommand(item, intent, refused)
+		}
 		if err != nil {
 			return "", err
 		}
@@ -78,6 +86,71 @@ func (m *Manager) install(ctx context.Context, item InstallableCLI, intent insta
 	defer cancelInventory()
 	if err := m.recordInstalledCLI(inventory, item); err != nil {
 		return "", installLockError("inventory", item, started, err)
+	}
+	m.noteOwnership(item, path, replaced)
+	return digest, nil
+}
+
+// olderCommand is the one rule for a command that is not up to date while the
+// computer refuses to build: the one that is there goes on working, and the next
+// call asks again. Without one the refusal stands.
+//
+// A running command that asked to be renewed starts again only with a receipt,
+// so it needs proof of what is installed.
+func (m *Manager) olderCommand(item InstallableCLI, intent installIntent, refused *buildadmission.RefusedError) (string, error) {
+	path := m.InstalledBinaryPath(item)
+	runnable, err := installedBinaryLooksRunnable(path, item)
+	if err != nil || !runnable {
+		return "", errors.Join(refused, err)
+	}
+	var digest string
+	if manifest, found, err := cliutil.ReadFreshnessManifest(cliutil.FreshnessManifestPath(path)); err == nil && found && manifest.ImageSHA256 != "" {
+		if image, err := cliutil.ImageSHA256(path); err == nil && image == manifest.ImageSHA256 {
+			digest = manifest.Digest
+		}
+	}
+	if intent == refreshRunning && digest == "" {
+		return "", refused
+	}
+	slog.Default().Warn("an older command is used until it can be built again", "kind", item.Kind, "name", item.Name, "reason", refused.Error())
+	return digest, nil
+}
+
+// installPrebuilt puts a package's own command in place when it is not there yet.
+// The package was checked when it was added, so its bytes are the authority.
+func (m *Manager) installPrebuilt(ctx context.Context, item InstallableCLI, path string) (string, error) {
+	digest, err := cliutil.ImageSHA256(item.Prebuilt)
+	if err != nil {
+		return "", fmt.Errorf("read packaged CLI %q: %w", item.Name, err)
+	}
+	installed, err := cliutil.ImageSHA256(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	if _, reserved := rootBinaryNames[item.BinaryName]; reserved || strings.HasPrefix(item.BinaryName, "resource-") {
+		return "", fmt.Errorf("packaged CLI %q may not take the name %q", item.Name, item.BinaryName)
+	}
+	replaced := installed != digest
+	if replaced {
+		if _, err := config.EnsureOwnedDir(m.InstallDir()); err != nil {
+			return "", err
+		}
+		if err := config.InstallExecutableAtomic(item.Prebuilt, path); err != nil {
+			return "", fmt.Errorf("install packaged CLI %q: %w", item.Name, err)
+		}
+		// Both describe a build from source that is no longer what is there.
+		for kind, stale := range map[string]string{"freshness-manifest": cliutil.FreshnessManifestPath(path), "build-metadata": m.InstallMetadataPath(item)} {
+			err := m.ledger.Guard(artifactledger.Removal{Path: stale, Subject: path, Kind: kind, Component: "cliinstall.installPrebuilt",
+				Predicate: "a packaged command replaced the one built from source"}, func() error { return os.Remove(stale) })
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return "", err
+			}
+		}
+	}
+	inventory, cancel := context.WithTimeout(ctx, cliLockWaitLimit)
+	defer cancel()
+	if err := m.recordInstalledCLI(inventory, item); err != nil {
+		return "", err
 	}
 	m.noteOwnership(item, path, replaced)
 	return digest, nil

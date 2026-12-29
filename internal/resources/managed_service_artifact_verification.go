@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -57,38 +58,47 @@ func managedServiceArtifactForTarget(manifest ResourceManifest, target binaryfet
 // against; an empty path skips the fact-drift check, which is correct for a
 // caller that has no staged artifact to compare.
 func managedServiceArtifactForLaunch(ctx context.Context, controller *Controller, manifest ResourceManifest, artifactPath string) (resourcedeployment.ServiceArtifact, error) {
+	artifact, _, err := managedServiceLaunchInputs(ctx, controller, manifest, artifactPath)
+	return artifact, err
+}
+
+// Keep the artifact and its loader declarations bound to one observation of
+// the host. A host-selected executable has no bundled loader environment.
+func managedServiceLaunchInputs(ctx context.Context, controller *Controller, manifest ResourceManifest, artifactPath string) (resourcedeployment.ServiceArtifact, map[string]string, error) {
 	if manifest.ManagedService.Acquisition != nil {
 		choice, selected, err := controller.ManagedServiceSource(ctx, manifest.Name)
 		if err != nil {
-			return resourcedeployment.ServiceArtifact{}, err
+			return resourcedeployment.ServiceArtifact{}, nil, err
 		}
 		if selected && choice.Mode == "host" {
 			artifact := manifest.ManagedService.Artifact
 			artifact.Verification = "host-tool"
 			artifact.SHA256 = choice.SHA256
 			artifact.SHA256ByPlatform = nil
-			return artifact, nil
+			return artifact, nil, nil
 		}
 	}
 	if manifest.ManagedService.Acquisition == nil {
-		return managedServiceArtifactForTarget(manifest, binaryfetch.AcquisitionTarget{})
+		artifact, err := managedServiceArtifactForTarget(manifest, binaryfetch.AcquisitionTarget{})
+		return artifact, nil, err
 	}
 	target, facts, err := controller.managedServiceAcquisitionTargetWithFacts(ctx, manifest)
 	if err != nil {
-		return resourcedeployment.ServiceArtifact{}, err
+		return resourcedeployment.ServiceArtifact{}, nil, err
 	}
 	if target.Unsupported != "" {
-		return resourcedeployment.ServiceArtifact{}, fmt.Errorf("resource %s is unsupported: %s", manifest.Name, target.Unsupported)
+		return resourcedeployment.ServiceArtifact{}, nil, fmt.Errorf("resource %s is unsupported: %s", manifest.Name, target.Unsupported)
 	}
 	// Ask whether the host moved before letting a digest comparison speak for
 	// it. "The bytes are corrupt" and "the host changed" have different cures,
 	// and only one of them is a re-download of the same artifact.
 	if strings.TrimSpace(artifactPath) != "" {
 		if driftErr := checkFactDrift(ctx, artifactPath, manifest.Name, *manifest.ManagedService.Acquisition, facts, target); driftErr != nil {
-			return resourcedeployment.ServiceArtifact{}, driftErr
+			return resourcedeployment.ServiceArtifact{}, nil, driftErr
 		}
 	}
-	return managedServiceArtifactForTarget(manifest, target)
+	artifact, err := managedServiceArtifactForTarget(manifest, target)
+	return artifact, target.RuntimeEnv, err
 }
 
 // verifiedStageDigest is minted only after verification matches the pinned
@@ -170,8 +180,12 @@ func acquisitionTargetRuntimeEnv(ctx context.Context, controller *Controller, ma
 	if err != nil {
 		return nil, err
 	}
-	values := make(map[string]string, len(target.RuntimeEnv))
-	for key, value := range target.RuntimeEnv {
+	return renderAcquisitionRuntimeEnv(target.RuntimeEnv, artifactRoot)
+}
+
+func renderAcquisitionRuntimeEnv(env map[string]string, artifactRoot string) (map[string]string, error) {
+	values := make(map[string]string, len(env))
+	for key, value := range env {
 		if strings.TrimSpace(key) == "" {
 			return nil, fmt.Errorf("acquisition runtime_env contains an empty key")
 		}
@@ -186,7 +200,7 @@ func acquisitionTargetRuntimeEnv(ctx context.Context, controller *Controller, ma
 // library paths its selected backend declares. A resource that declares no
 // accelerator still gets the check: an unsatisfiable closure is a broken
 // artifact whatever the reason for its selection.
-func verifyManagedServiceRuntimeClosure(manifest ResourceManifest, artifact resourcedeployment.ServiceArtifact, path string) ClosureVerdict {
+func verifyManagedServiceRuntimeClosure(manifest ResourceManifest, artifact resourcedeployment.ServiceArtifact, path string, runtimeEnv map[string]string) ClosureVerdict {
 	entry, err := artifact.LaunchPath(path)
 	if err != nil {
 		return ClosureVerdict{State: ClosureUnknown, Reason: err.Error()}
@@ -199,5 +213,36 @@ func verifyManagedServiceRuntimeClosure(manifest ResourceManifest, artifact reso
 			}
 		}
 	}
-	return VerifyRuntimeClosure(entry, libraryPaths)
+	root := filepath.Dir(path)
+	if entry != path {
+		root = path
+	}
+	env, err := renderAcquisitionRuntimeEnv(runtimeEnv, root)
+	if err != nil {
+		return ClosureVerdict{State: ClosureUnknown, Reason: err.Error()}
+	}
+	return verifyRuntimeClosure(entry, libraryPaths, env)
+}
+
+// Restart preflight runs after acquisition and before the serving worker drains.
+// A changed host can select a different target for the same version. In that
+// case the install receipt still belongs to the running tree. Only the pending
+// sibling can prove readiness for the new target. Start verifies it again.
+func managedServiceRestartArtifact(ctx context.Context, c *Controller, manifest ResourceManifest, path string) (resourcedeployment.ServiceArtifact, error) {
+	artifact, err := managedServiceArtifactForLaunch(ctx, c, manifest, path)
+	var drift *FactDriftError
+	if !errors.As(err, &drift) || managedResidentDowngrade(manifest) {
+		return artifact, err
+	}
+	candidate, resolveErr := managedServiceArtifactForLaunch(ctx, c, manifest, "")
+	if resolveErr != nil {
+		return artifact, resolveErr
+	}
+	if candidate.SHA256 != drift.ResolvedSHA || candidate.Verification == "host-tool" {
+		return artifact, err
+	}
+	if verifyErr := candidate.VerifyFileContext(ctx, managedServiceArtifactPendingPath(path)); verifyErr != nil {
+		return artifact, errors.Join(err, fmt.Errorf("verify pending %s replacement: %w", manifest.Name, verifyErr))
+	}
+	return candidate, nil
 }

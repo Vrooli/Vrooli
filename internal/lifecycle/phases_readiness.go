@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -189,7 +190,8 @@ func (r *Runner) runForegroundStepProcess(ctx context.Context, item scenario.Sce
 	// A pnpm step follows the store node_modules is already linked against.
 	// Setup runs with CI=true, under which a different store makes pnpm
 	// silently recreate the whole node_modules.
-	guardedEnv, storeNote, err := packagegov.GuardPnpmStore(ctx, declared.Argv, declared.Dir, declared.Env)
+	argv := append([]string{declared.program()}, declared.Argv[1:]...)
+	guardedEnv, storeNote, err := packagegov.GuardPnpmStore(ctx, argv, declared.Dir, declared.Env)
 	var mismatch *packagegov.PnpmStoreMismatchError
 	if errors.As(err, &mismatch) {
 		settle, repairErr := r.setAsideStaleModules(ctx, item, phase, mismatch, logWriter)
@@ -197,7 +199,7 @@ func (r *Runner) runForegroundStepProcess(ctx context.Context, item scenario.Sce
 			return errors.Join(err, repairErr)
 		}
 		defer func() { settle(runErr == nil) }()
-		guardedEnv, storeNote, err = packagegov.GuardPnpmStore(ctx, declared.Argv, declared.Dir, declared.Env)
+		guardedEnv, storeNote, err = packagegov.GuardPnpmStore(ctx, argv, declared.Dir, declared.Env)
 	}
 	if err != nil {
 		runErr = err
@@ -207,10 +209,7 @@ func (r *Runner) runForegroundStepProcess(ctx context.Context, item scenario.Sce
 	if storeNote != "" {
 		fmt.Fprintf(logWriter, "lifecycle: %s\n", storeNote)
 	}
-	cmd := shell.NewCommandContext(ctx, declared.Argv[0], declared.Argv[1:]...)
-	cmd.Dir = declared.Dir
-	cmd.Env = declared.Env
-	cmd.Stdin = strings.NewReader("")
+	cmd := declared.command(ctx)
 	cmd.Stdout = logWriter
 	cmd.Stderr = logWriter
 	if err := platform.ConfigureCommand(cmd, platform.ProcessOptions{Detached: retainedHook}); err != nil {
@@ -234,6 +233,31 @@ type declaredStepCommand struct {
 	Env     []string
 	Port    int
 	PortKey string
+}
+
+// program is where the step's program is on the PATH the step is given:
+// Vrooli's own tool folders and the app's chosen Node come first there. The
+// PATH of whoever started vrooli knows nothing of that Node, and in a bare
+// shell it lacks the folders too. A program that isn't found keeps its name,
+// and starting it says so.
+func (c declaredStepCommand) program() string {
+	name := c.Argv[0]
+	if filepath.Base(name) == name {
+		if found, err := shell.LookPathIn(name, c.Env); err == nil {
+			return found
+		}
+	}
+	return name
+}
+
+// command prepares the step's process. Its own name stays the declared one.
+func (c declaredStepCommand) command(ctx context.Context) *exec.Cmd {
+	cmd := shell.NewCommandContext(ctx, c.program(), c.Argv[1:]...)
+	cmd.Args[0] = c.Argv[0]
+	cmd.Dir = c.Dir
+	cmd.Env = c.Env
+	cmd.Stdin = strings.NewReader("")
+	return cmd
 }
 
 func componentForStep(manifest scenario.ServiceManifest, stepName string) (string, scenario.Component, bool) {

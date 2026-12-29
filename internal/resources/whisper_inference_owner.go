@@ -6,11 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
-	"strings"
 	"time"
-
-	platform "github.com/vrooli/platform-go"
 
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/vrooli/internal/resources/activitynetwork"
@@ -108,70 +104,85 @@ func prepareWhisperInferenceOwner(manifest ResourceManifest, supervisor *Managed
 }
 
 func publishWhisperInferenceOwner(ctx context.Context, d *Controller, manifest ResourceManifest, supervisor *ManagedServiceSupervisor) error {
+	proof, err := proveWhisperInferenceOwner(ctx, d, manifest, supervisor)
+	if err != nil || proof == nil {
+		return err
+	}
+	return activityedge.WriteWhisperInferenceOwner(proof.path, proof.owner)
+}
+
+type whisperInferenceProof struct {
+	path  string
+	owner activityedge.WhisperInferenceOwner
+}
+
+// Verify before a companion upgrade that the current worker has an eligible
+// launch. Publication repeats the proof for the replacement bridge and edge.
+func proveWhisperInferenceOwner(ctx context.Context, d *Controller, manifest ResourceManifest, supervisor *ManagedServiceSupervisor) (*whisperInferenceProof, error) {
 	if !hasManagedWhisperInference(manifest) {
-		return nil
+		return nil, nil
 	}
 	state, running, err := supervisor.Status()
 	if err != nil || !running {
-		return fmt.Errorf("verify managed Whisper owner before inference publication: running=%t, err=%v", running, err)
+		return nil, fmt.Errorf("verify managed Whisper owner before inference publication: running=%t, err=%v", running, err)
 	}
 	generation := managedLaunchDataGeneration(state)
 	if generation == "" {
-		return nil
+		return nil, nil
 	}
-	network, err := activityEdgeNamespaceForManifest(manifest)
+	network, err := readActivityEdgeNamespace(manifest)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	dir, err := resolveCompanionDir(manifest.Name)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	bridgePID, available := readCompanionPID(filepath.Join(dir, "upstream-bridge.pid"))
 	edgePID, edgeAvailable := readCompanionPID(filepath.Join(dir, "activity-edge.pid"))
-	if !available || !edgeAvailable || !whisperBridgeMatches(bridgePID, edgePID, network) {
-		return fmt.Errorf("private Whisper bridge lacks current edge ownership")
+	if !available || !edgeAvailable || !activityBridgeMatches(bridgePID, edgePID, network) {
+		return nil, fmt.Errorf("private Whisper bridge lacks current edge ownership")
 	}
 	kind, err := managedServiceActivityNetworkLaunch(ctx, d, manifest, state)
 	if err != nil || kind != activityNetworkLaunchRootlessKit {
-		return fmt.Errorf("private Whisper worker launch is unverified: %v", err)
+		return nil, fmt.Errorf("private Whisper worker launch is unverified: %v", err)
 	}
 	artifact, err := managedServiceArtifactForLaunch(ctx, d, manifest, state.ArtifactPath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	launch, err := artifact.LaunchPath(state.ArtifactPath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	workerPID, err := activitynetwork.ResolveChildPID(filepath.Join(os.TempDir(), "vra-"+manifest.Name), launch, 4)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !sameNetworkNamespace(bridgePID, workerPID) || !sameNetworkNamespace(bridgePID, network.ChildPID) {
-		return fmt.Errorf("private Whisper bridge and native worker do not share the owned namespace")
+		return nil, fmt.Errorf("private Whisper bridge and native worker do not share the owned namespace")
 	}
 	owner, err := cliutil.ObserveProcessBinding(state.PID)
 	if err != nil || !cliutil.ProcessDescendsFrom(workerPID, owner) {
-		return fmt.Errorf("native Whisper worker is outside supervisor ownership")
+		return nil, fmt.Errorf("native Whisper worker is outside supervisor ownership")
 	}
 	worker, err := cliutil.ObserveProcessBinding(workerPID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	bridge, err := cliutil.ObserveProcessBinding(bridgePID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	edge, err := cliutil.ObserveProcessBinding(edgePID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	privateASR, err := activityedge.ControlSocketSupportsWhisperInference(probeCtx, filepath.Join(dir, "activity-edge.control.sock"), edge)
 	if err != nil {
-		return fmt.Errorf("read managed Whisper edge readiness: %w", err)
+		return nil, fmt.Errorf("read managed Whisper edge readiness: %w", err)
 	}
 	if !privateASR {
 		edge = cliutil.ProcessBinding{} // compatible retained edge from before this route
@@ -182,44 +193,11 @@ func publishWhisperInferenceOwner(ctx context.Context, d *Controller, manifest R
 		Owner:         owner, Worker: worker, Bridge: bridge, Edge: edge, Port: network.UpstreamPort,
 	}
 	if err := record.VerifyListener(); err != nil {
-		return fmt.Errorf("verify owned Whisper listener: %w", err)
+		return nil, fmt.Errorf("verify owned Whisper listener: %w", err)
 	}
 	current, stillRunning, err := supervisor.Status()
 	if err != nil || !stillRunning || managedLaunchDataGeneration(current) != generation {
-		return fmt.Errorf("managed Whisper generation changed before publication")
+		return nil, fmt.Errorf("managed Whisper generation changed before publication")
 	}
-	return activityedge.WriteWhisperInferenceOwner(filepath.Join(dir, activityedge.WhisperInferenceOwnerFile), record)
-}
-
-func whisperBridgeMatches(pid, edgePID int, network *activityEdgeNamespace) bool {
-	if edgePID <= 1 {
-		return false
-	}
-	command, err := platform.ProcessCommandLine(pid)
-	if err != nil {
-		return false
-	}
-	return whisperBridgeArgumentsMatch(strings.Fields(command), edgePID, network)
-}
-
-func whisperBridgeArgumentsMatch(args []string, edgePID int, network *activityEdgeNamespace) bool {
-	if len(args) < 2 || args[1] != "upstream-bridge" {
-		return false
-	}
-	expected := map[string]string{
-		"--socket":   network.SocketPath,
-		"--upstream": fmt.Sprintf("127.0.0.1:%d", network.UpstreamPort),
-		"--peer-pid": strconv.Itoa(edgePID),
-	}
-	for i := 2; i < len(args); i++ {
-		if value, required := expected[args[i]]; required && i+1 < len(args) && args[i+1] == value {
-			delete(expected, args[i])
-			i++
-		} else if args[i] == "--parent-pid" && i+1 < len(args) {
-			i++
-		} else {
-			return false
-		}
-	}
-	return len(expected) == 0
+	return &whisperInferenceProof{path: filepath.Join(dir, activityedge.WhisperInferenceOwnerFile), owner: record}, nil
 }

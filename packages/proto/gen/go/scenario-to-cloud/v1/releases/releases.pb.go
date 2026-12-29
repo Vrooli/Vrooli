@@ -319,8 +319,10 @@ type ReleaseInputs struct {
 	Provenance        *ReleaseProvenance         `protobuf:"bytes,13,opt,name=provenance,proto3" json:"provenance,omitempty"`
 	Reproducibility   *ReleaseReproducibility    `protobuf:"bytes,14,opt,name=reproducibility,proto3" json:"reproducibility,omitempty"`
 	Limitations       []string                   `protobuf:"bytes,15,rep,name=limitations,proto3" json:"limitations,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Root app from the cloud manifest, distinct from its dependency closure.
+	ScenarioId    string `protobuf:"bytes,16,opt,name=scenario_id,json=scenarioId,proto3" json:"scenario_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReleaseInputs) Reset() {
@@ -456,6 +458,13 @@ func (x *ReleaseInputs) GetLimitations() []string {
 		return x.Limitations
 	}
 	return nil
+}
+
+func (x *ReleaseInputs) GetScenarioId() string {
+	if x != nil {
+		return x.ScenarioId
+	}
+	return ""
 }
 
 type ReleaseBuilder struct {
@@ -1740,10 +1749,13 @@ type ReleaseCandidate struct {
 	Goarch              string                 `protobuf:"bytes,8,opt,name=goarch,proto3" json:"goarch,omitempty"`
 	Policy              string                 `protobuf:"bytes,9,opt,name=policy,proto3" json:"policy,omitempty"`
 	// Source identity lets callers match a candidate without fetching each item.
-	SourceCommit  string `protobuf:"bytes,10,opt,name=source_commit,json=sourceCommit,proto3" json:"source_commit,omitempty"`
-	SourceDirty   bool   `protobuf:"varint,11,opt,name=source_dirty,json=sourceDirty,proto3" json:"source_dirty,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SourceCommit string `protobuf:"bytes,10,opt,name=source_commit,json=sourceCommit,proto3" json:"source_commit,omitempty"`
+	SourceDirty  bool   `protobuf:"varint,11,opt,name=source_dirty,json=sourceDirty,proto3" json:"source_dirty,omitempty"`
+	// Empty on legacy records whose app has not been resolved.
+	ScenarioId     string `protobuf:"bytes,12,opt,name=scenario_id,json=scenarioId,proto3" json:"scenario_id,omitempty"`
+	SourceSnapshot string `protobuf:"bytes,13,opt,name=source_snapshot,json=sourceSnapshot,proto3" json:"source_snapshot,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ReleaseCandidate) Reset() {
@@ -1851,6 +1863,20 @@ func (x *ReleaseCandidate) GetSourceDirty() bool {
 		return x.SourceDirty
 	}
 	return false
+}
+
+func (x *ReleaseCandidate) GetScenarioId() string {
+	if x != nil {
+		return x.ScenarioId
+	}
+	return ""
+}
+
+func (x *ReleaseCandidate) GetSourceSnapshot() string {
+	if x != nil {
+		return x.SourceSnapshot
+	}
+	return ""
 }
 
 type ListReleasesResponse struct {
@@ -2166,7 +2192,7 @@ const file_scenario_to_cloud_v1_releases_releases_proto_rawDesc = "" +
 	"\n" +
 	"provenance\x18\a \x01(\v20.vrooli.scenario_to_cloud.v1.releases.ProvenanceR\n" +
 	"provenance\x12D\n" +
-	"\x06limits\x18\b \x01(\v2,.vrooli.scenario_to_cloud.v1.releases.LimitsR\x06limits\"\x84\t\n" +
+	"\x06limits\x18\b \x01(\v2,.vrooli.scenario_to_cloud.v1.releases.LimitsR\x06limits\"\xa5\t\n" +
 	"\rReleaseInputs\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\x05R\rschemaVersion\x12%\n" +
 	"\x0erelease_digest\x18\x02 \x01(\tR\rreleaseDigest\x12\x19\n" +
@@ -2186,7 +2212,9 @@ const file_scenario_to_cloud_v1_releases_releases_proto_rawDesc = "" +
 	"provenance\x18\r \x01(\v27.vrooli.scenario_to_cloud.v1.releases.ReleaseProvenanceR\n" +
 	"provenance\x12f\n" +
 	"\x0freproducibility\x18\x0e \x01(\v2<.vrooli.scenario_to_cloud.v1.releases.ReleaseReproducibilityR\x0freproducibility\x12 \n" +
-	"\vlimitations\x18\x0f \x03(\tR\vlimitations\"T\n" +
+	"\vlimitations\x18\x0f \x03(\tR\vlimitations\x12\x1f\n" +
+	"\vscenario_id\x18\x10 \x01(\tR\n" +
+	"scenarioId\"T\n" +
 	"\x0eReleaseBuilder\x12\x1a\n" +
 	"\bidentity\x18\x01 \x01(\tR\bidentity\x12\x12\n" +
 	"\x04node\x18\x02 \x01(\tR\x04node\x12\x12\n" +
@@ -2300,7 +2328,7 @@ const file_scenario_to_cloud_v1_releases_releases_proto_rawDesc = "" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\x12#\n" +
 	"\rsource_commit\x18\x03 \x01(\tR\fsourceCommit\x120\n" +
-	"\x14require_clean_source\x18\x04 \x01(\bR\x12requireCleanSource\"\xfb\x02\n" +
+	"\x14require_clean_source\x18\x04 \x01(\bR\x12requireCleanSource\"\xc5\x03\n" +
 	"\x10ReleaseCandidate\x12%\n" +
 	"\x0erelease_digest\x18\x01 \x01(\tR\rreleaseDigest\x12\x1a\n" +
 	"\bcomplete\x18\x02 \x01(\bR\bcomplete\x12\x19\n" +
@@ -2313,7 +2341,10 @@ const file_scenario_to_cloud_v1_releases_releases_proto_rawDesc = "" +
 	"\x06policy\x18\t \x01(\tR\x06policy\x12#\n" +
 	"\rsource_commit\x18\n" +
 	" \x01(\tR\fsourceCommit\x12!\n" +
-	"\fsource_dirty\x18\v \x01(\bR\vsourceDirty\"\xb9\x01\n" +
+	"\fsource_dirty\x18\v \x01(\bR\vsourceDirty\x12\x1f\n" +
+	"\vscenario_id\x18\f \x01(\tR\n" +
+	"scenarioId\x12'\n" +
+	"\x0fsource_snapshot\x18\r \x01(\tR\x0esourceSnapshot\"\xb9\x01\n" +
 	"\x14ListReleasesResponse\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12R\n" +
 	"\breleases\x18\x02 \x03(\v26.vrooli.scenario_to_cloud.v1.releases.ReleaseCandidateR\breleases\x12&\n" +

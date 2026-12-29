@@ -32,7 +32,7 @@ CREATE INDEX IF NOT EXISTS idx_runtime_agent_session_reaps_created ON runtime_ag
 // addEditorLeaseOwner is schema 13 -> 14: the owner columns on the lease and
 // the reap audit table. Columns are added one at a time and a column that is
 // already present is treated as done, so the step is safe to re-run.
-func addEditorLeaseOwner(ctx context.Context, db *sql.DB) error {
+func addEditorLeaseOwner(ctx context.Context, db statements) error {
 	for _, statement := range []string{
 		`ALTER TABLE runtime_editor_leases ADD COLUMN owner_kind TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE runtime_editor_leases ADD COLUMN owner_ref TEXT NOT NULL DEFAULT ''`,
@@ -94,7 +94,9 @@ CREATE INDEX IF NOT EXISTS idx_runtime_recovery_decisions_instance
   ON runtime_recovery_decisions(scenario, variant, created_at DESC);
 `
 
-func readSchemaVersion(ctx context.Context, db *sql.DB) (int, error) {
+func readSchemaVersion(ctx context.Context, db interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}) (int, error) {
 	var v int
 	if err := db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&v); err != nil {
 		return 0, err

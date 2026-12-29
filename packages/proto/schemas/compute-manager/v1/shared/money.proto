@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package vrooli.compute_manager.v1.shared;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared;shared_v1";
+
+// Money is one amount in one currency. Micros are millionths of the currency
+// unit, because an hourly price is often under a cent.
+message Money {
+  string currency = 1;
+  int64 micros = 2;
+}
+
+// Payer says whose account the provider charges. It is a fact of each rental
+// and never follows from the provider's name.
+enum Payer {
+  PAYER_UNSPECIFIED = 0;
+  // The person's own provider account. Needs no Vrooli credit.
+  PAYER_OWN_ACCOUNT = 1;
+  // Vrooli credit. Needs a credit reservation before anything is created.
+  PAYER_VROOLI_CREDIT = 2;
+}
+
+// Basis says where a cost figure comes from.
+enum Basis {
+  BASIS_UNSPECIFIED = 0;
+  // Price times running time, counted here.
+  BASIS_OUR_COUNT = 1;
+  // The provider's own usage figures.
+  BASIS_PROVIDER_USAGE = 2;
+  // The provider's invoice.
+  BASIS_INVOICE = 3;
+}

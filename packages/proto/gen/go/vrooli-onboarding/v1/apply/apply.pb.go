@@ -994,7 +994,6 @@ type GetApplyRunResponse struct {
 	Steps           []*ApplyStep                `protobuf:"bytes,8,rep,name=steps,proto3" json:"steps,omitempty"`
 	Blockers        []*shared.CompletionBlocker `protobuf:"bytes,9,rep,name=blockers,proto3" json:"blockers,omitempty"`
 	Degraded        []*shared.CompletionBlocker `protobuf:"bytes,10,rep,name=degraded,proto3" json:"degraded,omitempty"`
-	DegradedDigest  string                      `protobuf:"bytes,11,opt,name=degraded_digest,json=degradedDigest,proto3" json:"degraded_digest,omitempty"`
 	RunnerPid       int64                       `protobuf:"varint,12,opt,name=runner_pid,json=runnerPid,proto3" json:"runner_pid,omitempty"`
 	Heartbeat       *timestamppb.Timestamp      `protobuf:"bytes,13,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -1101,13 +1100,6 @@ func (x *GetApplyRunResponse) GetDegraded() []*shared.CompletionBlocker {
 	return nil
 }
 
-func (x *GetApplyRunResponse) GetDegradedDigest() string {
-	if x != nil {
-		return x.DegradedDigest
-	}
-	return ""
-}
-
 func (x *GetApplyRunResponse) GetRunnerPid() int64 {
 	if x != nil {
 		return x.RunnerPid
@@ -1203,7 +1195,7 @@ const file_vrooli_onboarding_v1_apply_apply_proto_rawDesc = "" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x1e\n" +
 	"\x06run_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x05runId\"_\n" +
 	"\x13CancelApplyResponse\x12H\n" +
-	"\x03run\x18\x01 \x01(\v26.vrooli.vrooli_onboarding.v1.apply.GetApplyRunResponseR\x03run\"\xc2\x05\n" +
+	"\x03run\x18\x01 \x01(\v26.vrooli.vrooli_onboarding.v1.apply.GetApplyRunResponseR\x03run\"\xb0\x05\n" +
 	"\x13GetApplyRunResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12H\n" +
 	"\x06status\x18\x02 \x01(\x0e20.vrooli.vrooli_onboarding.v1.apply.ApplyRunStateR\x06status\x12#\n" +
@@ -1216,11 +1208,10 @@ const file_vrooli_onboarding_v1_apply_apply_proto_rawDesc = "" +
 	"\x05steps\x18\b \x03(\v2,.vrooli.vrooli_onboarding.v1.apply.ApplyStepR\x05steps\x12Q\n" +
 	"\bblockers\x18\t \x03(\v25.vrooli.vrooli_onboarding.v1.shared.CompletionBlockerR\bblockers\x12Q\n" +
 	"\bdegraded\x18\n" +
-	" \x03(\v25.vrooli.vrooli_onboarding.v1.shared.CompletionBlockerR\bdegraded\x12'\n" +
-	"\x0fdegraded_digest\x18\v \x01(\tR\x0edegradedDigest\x12\x1d\n" +
+	" \x03(\v25.vrooli.vrooli_onboarding.v1.shared.CompletionBlockerR\bdegraded\x12\x1d\n" +
 	"\n" +
 	"runner_pid\x18\f \x01(\x03R\trunnerPid\x128\n" +
-	"\theartbeat\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\theartbeat*\xe2\x02\n" +
+	"\theartbeat\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\theartbeatJ\x04\b\v\x10\fR\x0fdegraded_digest*\xe2\x02\n" +
 	"\rApplyRunState\x12\x1f\n" +
 	"\x1bAPPLY_RUN_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17APPLY_RUN_STATE_PENDING\x10\x01\x12\x1c\n" +

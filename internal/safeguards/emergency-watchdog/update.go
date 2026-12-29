@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -25,6 +24,7 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
 	"github.com/vrooli/vrooli/packages/proto/protogen"
 )
@@ -577,7 +577,7 @@ func probeWatchdogVersion(binary string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	name, args := hostreqkit.InvokingUserCommand(binary, "--version")
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := shell.NewCommandContext(ctx, name, args...)
 	cmd.WaitDelay = time.Second
 	var capture watchdogVersionCapture
 	cmd.Stdout = &capture
@@ -862,7 +862,7 @@ var (
 	baselineNativeProperties = recoveryNativeProperties
 	baselineNativeCommand    = func(ctx context.Context, args []string) error {
 		name, argv := hostreqkit.InvokingUserCommand("systemctl", args...)
-		cmd := exec.CommandContext(ctx, name, argv...)
+		cmd := shell.NewCommandContext(ctx, name, argv...)
 		cmd.WaitDelay = time.Second
 		out, err := cmd.CombinedOutput()
 		if err != nil {

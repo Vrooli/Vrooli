@@ -117,11 +117,24 @@ message Route {
 message ListRoutesRequest {
   // Optional tier filter; TIER_UNSPECIFIED returns all routes.
   Tier tier = 1;
+  // Opt in to reading installed app manifests. Route-only consumers do no discovery.
+  bool include_available_apps = 2;
 }
 
 message ListRoutesResponse {
   // Routes ordered by subdomain.
   repeated Route routes = 1;
+  // Installed apps with UI listeners, independent of tier or running state.
+  repeated AvailableApp available_apps = 2;
+}
+
+// AvailableApp describes an app that can be selected for exposure.
+message AvailableApp {
+  string scenario = 1;
+  string name = 2;
+  string category = 3;
+  // Zero for ranged listeners. Exposure assigns a fixed port before routing.
+  int32 local_port = 4;
 }
 
 message GetRouteRequest {
@@ -176,6 +189,8 @@ message UpdateRouteRequest {
   // Per-route override for the /public Access-bypass convention
   // (UNSPECIFIED leaves it unchanged).
   PublicExposure public_exposure = 11;
+  // When supplied, reject changes made since this version was reviewed.
+  google.protobuf.Timestamp expected_updated_at = 12;
 }
 
 message UpdateRouteResponse {

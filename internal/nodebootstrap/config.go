@@ -32,7 +32,6 @@ type JoinConfig struct {
 	ProvisionSocket      string `json:"provision_socket,omitempty"`
 	ProvisionHelper      string `json:"provision_helper,omitempty"`
 	Capabilities         string `json:"capabilities,omitempty"`
-	PresenceOnly         string `json:"presence_only,omitempty"`
 	SetupProfile         string `json:"setup_profile,omitempty"`
 	SetupEnvironment     string `json:"setup_environment,omitempty"`
 	SetupResources       string `json:"setup_resources,omitempty"`
@@ -87,7 +86,6 @@ func (cfg JoinConfig) normalize() JoinConfig {
 	cfg.ProvisionSocket = strings.TrimSpace(cfg.ProvisionSocket)
 	cfg.ProvisionHelper = strings.TrimSpace(cfg.ProvisionHelper)
 	cfg.Capabilities = strings.TrimSpace(cfg.Capabilities)
-	cfg.PresenceOnly = strings.TrimSpace(cfg.PresenceOnly)
 	cfg.SetupProfile = strings.TrimSpace(cfg.SetupProfile)
 	cfg.SetupEnvironment = strings.TrimSpace(cfg.SetupEnvironment)
 	cfg.SetupResources = strings.TrimSpace(cfg.SetupResources)
@@ -114,7 +112,6 @@ func applyJoinConfig(opts *Options, cfg JoinConfig) {
 	setIfUnspecified("provision_socket", &opts.ProvisionSocket, cfg.ProvisionSocket)
 	setIfUnspecified("provision_helper", &opts.ProvisionHelper, cfg.ProvisionHelper)
 	setIfUnspecified("capabilities", &opts.Capabilities, cfg.Capabilities)
-	setIfUnspecified("presence_only", &opts.PresenceOnly, cfg.PresenceOnly)
 	setIfUnspecified("setup_profile", &opts.SetupProfile, cfg.SetupProfile)
 	// A profile is a complete posture, not a base for stale per-field overrides.
 	// When the operator names a profile for this run, saved selectors from an
@@ -144,7 +141,6 @@ func (opts Options) joinConfig() JoinConfig {
 		ProvisionSocket:      strings.TrimSpace(opts.ProvisionSocket),
 		ProvisionHelper:      strings.TrimSpace(opts.ProvisionHelper),
 		Capabilities:         strings.TrimSpace(opts.Capabilities),
-		PresenceOnly:         strings.TrimSpace(opts.PresenceOnly),
 		SetupProfile:         strings.TrimSpace(opts.SetupProfile),
 		SetupEnvironment:     strings.TrimSpace(opts.SetupEnvironment),
 		SetupResources:       strings.TrimSpace(opts.SetupResources),
@@ -173,7 +169,12 @@ func (e *Engine) persistJoinConfig() {
 			}
 		}
 	}
-	encoded, err := json.MarshalIndent(e.opts.joinConfig(), "", "  ")
+	cfg := e.opts.joinConfig()
+	if e.managed != nil {
+		// Resolve the selected generation on the next invocation.
+		cfg.WorkDir = ""
+	}
+	encoded, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		e.logf("    warning: could not encode saved join config: %v", err)
 		return

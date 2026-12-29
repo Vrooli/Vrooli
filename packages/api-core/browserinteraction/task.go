@@ -4,7 +4,9 @@ package browserinteraction
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -106,4 +108,24 @@ func (t Task) Validate() error {
 
 func ValidScroll(x, y, dx, dy int32) bool {
 	return x >= 0 && x <= 10000 && y >= 0 && y <= 10000 && dx >= -10000 && dx <= 10000 && dy >= -10000 && dy <= 10000 && (dx != 0 || dy != 0)
+}
+
+// Sequence runs a bounded list of known actions with no intervening model calls.
+type Sequence struct {
+	Steps []Task `json:"steps"`
+}
+
+func (s Sequence) Validate() error {
+	if len(s.Steps) < 1 || len(s.Steps) > 25 {
+		return errors.New("supply 1 to 25 browser actions")
+	}
+	for i, t := range s.Steps {
+		if !slices.Contains(Actions(), t.Operation) {
+			return fmt.Errorf("step %d requires a browser action", i+1)
+		}
+		if err := t.Validate(); err != nil {
+			return fmt.Errorf("step %d: %w", i+1, err)
+		}
+	}
+	return nil
 }

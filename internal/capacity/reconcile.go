@@ -51,12 +51,15 @@ func Reconcile(ctx context.Context, snapshot hostinventory.Snapshot, ledger []Ca
 			f.PID = workers[0].PID
 			f.ProcessName = workers[0].ProcessName
 		}
-		if observed > c.AmountBytes+policy.ReconcileWarnThreshold {
+		if c.AmountBytes == 0 && observed > 0 {
+			f.Class, f.Severity = FindingOverClaim, ActionWarn
+			f.Message = fmt.Sprintf("owner %q workers %v use %s on gpu %d while the claim requires zero GPU memory%s", c.OwnerID, pids, humanBytes(observed), idx, describeSizing(sizing, c))
+		} else if observed > c.AmountBytes && observed-c.AmountBytes > policy.ReconcileWarnThreshold {
 			f.Class = FindingOverClaim
 			f.Severity = ActionWarn
 			f.Message = fmt.Sprintf("owner %q workers %v use %s on gpu %d but reserve %s (aggregate drift > %s)%s", c.OwnerID, pids, humanBytes(observed), idx, humanBytes(c.AmountBytes), humanBytes(policy.ReconcileWarnThreshold), describeSizing(sizing, c))
 		} else {
-			f.Message = fmt.Sprintf("owner %q claim %s covers workers %v using %s on gpu %d", c.OwnerID, c.ClaimID, pids, humanBytes(observed), idx)
+			f.Message = fmt.Sprintf("owner %q workers %v use %s on gpu %d against a %s claim", c.OwnerID, pids, humanBytes(observed), idx, humanBytes(c.AmountBytes))
 		}
 		findings = append(findings, f)
 	}
@@ -125,7 +128,16 @@ type (
 		procs  []hostinventory.GPUProcess
 		total  int64
 	}
+	// Keep the sweep's identity and lineage decision for a resident
+	// correction. Sampling PID names a second time under the lock could
+	// assign another holder's worker to the wrong resource.
+	processEvidence struct {
+		process hostinventory.GPUProcess
+		owners  map[string]bool
+		held    bool
+	}
 	claimUsage struct {
+		evidence []processEvidence
 		assigned map[string][]hostinventory.GPUProcess
 		// shares are the apportioned bytes of claims in a holderGroup. Only the
 		// sum over a group matters to accounting; a share is not a per-claim
@@ -231,7 +243,9 @@ func observeClaimUsage(ctx context.Context, claims []CapacityClaim, snapshot hos
 		a := attr.Attribute(ctx, proc.PID)
 		ids := ownerCandidates(a, proc)
 		binding := bindByIdentity(proc, ids, claims)
-		if key, ok := holders.nearest(ctx, lineage, proc); ok {
+		key, heldByClaim := holders.nearest(ctx, lineage, proc)
+		result.evidence = append(result.evidence, processEvidence{process: proc, owners: ids, held: heldByClaim})
+		if heldByClaim {
 			owned := map[string]bool{}
 			for _, c := range holders.byKey[key] {
 				owned[c.ClaimID] = true

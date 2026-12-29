@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package landing_page_business_suite.v1;
 
+import "google/protobuf/timestamp.proto";
 import "landing-page-business-suite/v1/shared/commerce.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1";
@@ -63,6 +64,9 @@ message GetEntitlementsResponse {
   repeated AccountAppAccess app_access = 8;
   // Distinct billing providers for current plans, for display only.
   repeated string billing_sources = 9;
+  // One-time purchases are distinct from recurring subscription grants.
+  // A buyer requests the signed file separately, only on download.
+  repeated AccountAppAccess household_licenses = 10;
 }
 
 message AccountAppAccess {
@@ -110,6 +114,20 @@ message CommercialContextResponse {
   string source = 5;
 }
 
+// The shop authenticates the buyer. No address or payment id is accepted
+// from the caller as proof of purchase.
+message GetHouseholdLicenseRequest {
+  string app_key = 1;
+}
+
+// The original signed lease is the portable file. The other fields describe
+// it for display. They confer no access on their own.
+message GetHouseholdLicenseResponse {
+  string signed_lease = 1;
+  string status = 2;
+  google.protobuf.Timestamp updates_through = 3;
+}
+
 // AccountService exposes per-user subscription, credit, and entitlement views.
 service AccountService {
   // Returns the caller's cached subscription status.
@@ -118,5 +136,7 @@ service AccountService {
   rpc GetMyCredits(GetMyCreditsRequest) returns (GetMyCreditsResponse);
   // Returns the caller's computed entitlements (status, tier, features, credits).
   rpc GetEntitlements(GetEntitlementsRequest) returns (GetEntitlementsResponse);
+  // Export a purchase or its subsequent refund for offline use.
+  rpc GetHouseholdLicense(GetHouseholdLicenseRequest) returns (GetHouseholdLicenseResponse);
   rpc GetCommercialContext(CommercialContextRequest) returns (CommercialContextResponse);
 }

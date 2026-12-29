@@ -386,6 +386,8 @@ func ManagedWatchdogVersion(fingerprint string) string { return "managed:" + fin
 func FingerprintTargetsForExecutable(executableName string) []string {
 	executableName = strings.TrimSuffix(filepath.Base(strings.TrimSpace(executableName)), ".exe")
 	switch executableName {
+	case "vrooli-agent-launcher":
+		return []string{"cmd/vrooli-agent-launcher", "packages/cli-core", "packages/opencode-version"}
 	case "vrooli-api":
 		return []string{"cmd/vrooli-api", "internal", "packages", "go.mod", "go.sum"}
 	case "vrooli":

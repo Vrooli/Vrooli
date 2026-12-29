@@ -187,7 +187,10 @@ func firstValidManifest(t *testing.T, schema *jsonschema.Schema, fsys fs.FS, fil
 	t.Helper()
 	var found map[string]any
 	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil || found != nil {
+		if found != nil {
+			return fs.SkipAll
+		}
+		if walkErr != nil {
 			return nil
 		}
 		if d.IsDir() {

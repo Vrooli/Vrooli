@@ -18,7 +18,7 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 )
 
-const HostName = "com.vrooli.secrets-manager"
+const HostName = "com.vrooli.secrets_manager"
 
 var extensionIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 

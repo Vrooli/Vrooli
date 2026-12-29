@@ -3,22 +3,82 @@ package securestore
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
-// InitializeStore creates the encrypted store on this host. The passphrase may
-// be empty on a host whose host-bound wrap works, which is the case that lets a
-// server reboot into a working state with no human at all.
+// InitializeStore creates the encrypted store on this host. Without a passphrase
+// it uses what this computer has: its key store, its TPM, or else a key of its
+// own that is made here. So a server comes back after a restart, and is set up,
+// with nobody there.
 func InitializeStore(passphrase string) (StoreStatus, error) {
 	encrypted, _, err := encryptedStoreForAdmin()
 	if err != nil {
 		return StoreStatus{}, err
 	}
 	SetPassphrase(passphrase)
-	if _, err := encrypted.initialize(); err != nil {
+	if passphrase != "" && !encrypted.initialized() {
+		// Left by an attempt that stopped halfway. The person's passphrase is
+		// not to have an easier way in beside it.
+		if err := newLocalKeyProvider().forgetLocalKey(); err != nil {
+			return StoreStatus{}, err
+		}
+	}
+	_, err = encrypted.initialize()
+	if passphrase == "" && errors.Is(err, errNothingProtects) {
+		if err := newLocalKeyProvider().makeLocalKey(); err != nil {
+			return StoreStatus{}, fmt.Errorf("make a key for this computer: %w", err)
+		}
+		_, err = encrypted.initialize()
+	}
+	if err != nil {
 		return StoreStatus{}, err
 	}
 	return DescribeStore()
+}
+
+// lockedStoresFolder is where a store that nothing opens is kept. The repo
+// contract names it "backups".
+const lockedStoresFolder = "backups"
+
+// StartOver puts a store that is out of reach aside and makes an empty one, so
+// that its keys can be typed in again. The locked one is kept: on the computer
+// that has its key it still opens. It returns where that file is now.
+func StartOver() (string, error) {
+	encrypted, _, err := encryptedStoreForAdmin()
+	if err != nil {
+		return "", err
+	}
+	status, err := DescribeStore()
+	if err != nil {
+		return "", err
+	}
+	if !status.OutOfReach {
+		return "", errors.New("the saved keys on this computer are not out of reach, so nothing was changed")
+	}
+	// Found out before anything moves: a damaged key file is never replaced.
+	local := newLocalKeyProvider()
+	if _, err := os.Lstat(local.path); err == nil {
+		if _, err := local.key(); err != nil {
+			return "", fmt.Errorf("%s is there but holds no key; move it away and try again", local.path)
+		}
+	}
+	folder := filepath.Join(filepath.Dir(encrypted.path), lockedStoresFolder)
+	if err := os.MkdirAll(folder, tuning.PermPrivateDir); err != nil {
+		return "", fmt.Errorf("make a place for the locked keys: %w", err)
+	}
+	kept := filepath.Join(folder, "locked-keys-"+time.Now().UTC().Format("20060102T150405.000000000Z")+".json")
+	if err := os.Rename(encrypted.path, kept); err != nil {
+		return "", fmt.Errorf("put the locked keys aside: %w", err)
+	}
+	if _, err := InitializeStore(""); err != nil {
+		return "", errors.Join(fmt.Errorf("start with no keys: %w", err), os.Rename(kept, encrypted.path))
+	}
+	return kept, nil
 }
 
 // UnlockStore opens the encrypted store with an operator passphrase and keeps
@@ -37,8 +97,15 @@ func UnlockStore(passphrase string) (StoreStatus, error) {
 		return StoreStatus{}, fmt.Errorf("%w: no credential store on this host; run `vrooli credentials store init`", ErrAbsent)
 	}
 	SetPassphrase(passphrase)
-	encrypted.lock()
+	if err := encrypted.lock(); err != nil {
+		return StoreStatus{}, err
+	}
 	if _, _, err := encrypted.open(); err != nil {
+		// A passphrase that opened nothing must not be tried again later.
+		SetPassphrase("")
+		if check, checkErr := verifyPassphrase(encrypted, passphrase); checkErr == nil && !check.Valid {
+			return StoreStatus{}, ErrWrongPassphrase
+		}
 		return StoreStatus{}, err
 	}
 	return DescribeStore()
@@ -51,9 +118,8 @@ func LockStore() error {
 	if err != nil {
 		return err
 	}
-	encrypted.lock()
 	SetPassphrase("")
-	return nil
+	return encrypted.lock()
 }
 
 // ChangePassphraseStore replaces the passphrase wrap around the existing data
@@ -182,7 +248,7 @@ func verifyPassphrase(encrypted *encryptedStore, passphrase string) (PassphraseC
 	for index := range dataKey {
 		dataKey[index] = 0
 	}
-	if errors.Is(err, errWrongPassphrase) {
+	if errors.Is(err, ErrWrongPassphrase) {
 		return PassphraseCheck{Valid: false, Generation: generation}, nil
 	}
 	if err != nil {
@@ -199,10 +265,10 @@ func changePassphraseStore(encrypted *encryptedStore, current, next string) erro
 	currentStore := newEncryptedStore(encrypted.path, passphraseProvider{passphrase: current})
 	currentStore.cache = noUnlockCache{}
 	if _, _, err := currentStore.open(); err != nil {
-		currentStore.lock()
+		currentStore.forgetDataKey()
 		return err
 	}
-	currentStore.lock()
+	currentStore.forgetDataKey()
 	file, err := readSealedFile(encrypted.path)
 	if err != nil {
 		return err
@@ -217,13 +283,15 @@ func changePassphraseStore(encrypted *encryptedStore, current, next string) erro
 	}
 	SetPassphrase(current)
 	if _, err := encrypted.addWrap(passphraseProvider{passphrase: next, generation: currentGeneration + 1}); err != nil {
-		encrypted.lock()
+		_ = encrypted.lock()
 		SetPassphrase("")
 		return err
 	}
-	// The old cache fingerprint must not survive the wrap replacement. Locking
-	// also zeroes the in-process data key before the command returns.
-	encrypted.lock()
 	SetPassphrase("")
+	// Nothing stays unlocked across a change of passphrase. The change gives the
+	// store a new fingerprint, and the key kept under the old one still opens it.
+	if err := errors.Join(encrypted.lock(), encrypted.clearUnlocks(unlockIdentities(file))); err != nil {
+		return fmt.Errorf("the passphrase is changed, but this login session may still open the store: %w", err)
+	}
 	return nil
 }

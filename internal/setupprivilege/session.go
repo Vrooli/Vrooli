@@ -344,6 +344,43 @@ func (s *Session) exchangeLocked(req request) (response, error) {
 	return result, nil
 }
 
+// AsItIs makes a vrooli run without looking whether its source has changed.
+const AsItIs = "VROOLI_LOCAL_REFRESH=0"
+
+// workerCommand is the administrator's side of a session. It is the program the
+// caller chose and no other: one that looked for a newer source here would make
+// the administrator build it, in a folder that belongs to a person. sudo drops
+// the caller's environment, so it is said again behind it.
+func workerCommand(program string) []string {
+	return sudoArguments("--", "env", AsItIs, program, "__setup-privilege-session")
+}
+
+// An unattended join can reach setup with passwordless sudo. A changed policy
+// or expired ticket must fail the operation without opening a hidden prompt.
+func sudoArguments(args ...string) []string {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("VROOLI_NONINTERACTIVE"))) {
+	case "1", "true", "yes":
+		return append([]string{"-n"}, args...)
+	}
+	return args
+}
+
+// AskPassword lets sudo ask for the password, unless it needs none or still
+// knows it, and changes nothing. It runs a command, because "sudo -v" asks for
+// a password also where commands need none. The administrator is not asked.
+func AskPassword(ctx context.Context, stderr io.Writer) error {
+	return askPassword(ctx, os.Geteuid(), stderr)
+}
+
+func askPassword(ctx context.Context, user int, stderr io.Writer) error {
+	if user == 0 {
+		return nil
+	}
+	command := exec.CommandContext(ctx, "sudo", sudoArguments("--", "env", "true")...)
+	command.Stdin, command.Stderr = os.Stdin, stderr
+	return command.Run()
+}
+
 func (s *Session) startLocked() error {
 	if s.started {
 		return nil
@@ -355,7 +392,7 @@ func (s *Session) startLocked() error {
 	if s.commandFactory != nil {
 		cmd = s.commandFactory(s.ctx, s.bin)
 	} else {
-		cmd = exec.CommandContext(s.ctx, "sudo", "--", s.bin, "__setup-privilege-session")
+		cmd = exec.CommandContext(s.ctx, "sudo", workerCommand(s.bin)...)
 	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

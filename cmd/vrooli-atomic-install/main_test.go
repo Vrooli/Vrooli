@@ -60,6 +60,7 @@ func TestParseInvocationAcceptedShapesSelectOneMode(t *testing.T) {
 		{"resume bundle", []string{"installer", "--resume-bundle", "bin"}, modeResumeBundle},
 		{"companions", []string{"installer", "--companions", "src", "bin", "hash"}, modeCompanions},
 		{"prepare bundle", []string{"installer", "--prepare-bundle", "src", "out"}, modePrepareBundle},
+		{"retain reviewed bundle", []string{"installer", "--retain-reviewed-bundle", "src", "reviewed"}, modeRetainReviewedBundle},
 		{"prepare hub bundle", []string{"installer", "--prepare-hub-bundle", "src", "out", "pointer"}, modePrepareHubBundle},
 		{"verify bundle", []string{"installer", "--verify-bundle", "src", "hash"}, modeVerifyBundle},
 		{"prepared companions", []string{"installer", "--prepared-companions", "src", "bin", "root-hash", "manifest-hash"}, modePreparedCompanions},
@@ -68,6 +69,7 @@ func TestParseInvocationAcceptedShapesSelectOneMode(t *testing.T) {
 		{"publish source", []string{"installer", "--publish-source", "bundle", "bin", "manifest", "source", "pointer"}, modePublishSource},
 		{"verify runtime paths", []string{"installer", "--verify-runtime-paths", "bin", "pointer"}, modeVerifyRuntimePaths},
 		{"install project bundle", []string{"installer", "--install-project-bundle", "source", "bin", "pointer", "checkout"}, modeInstallProjectBundle},
+		{"check project bundle", []string{"installer", "--check-project-bundle", "source", "bin", "pointer", "checkout"}, modeCheckProjectBundle},
 		{"owned bundle", []string{"installer", "--install-bundle-owned", "bundle", "manifest", "source"}, modeInstallBundleOwned},
 		{"owned publication", []string{"installer", "--publish-source-owned", "bundle", "manifest", "source"}, modePublishSourceOwned},
 		{"snapshot lock exec", []string{"installer", "--snapshot-lock-exec", "root", "--", "cmd"}, modeSnapshotLockExec},
@@ -81,7 +83,6 @@ func TestParseInvocationAcceptedShapesSelectOneMode(t *testing.T) {
 		{"positional install with current hash", []string{"installer", "source", "dest", "hash"}, modeAtomicInstallExpected},
 		{"legacy three argument fallback", []string{"installer", "--unknown", "dest"}, modeAtomicInstall},
 		{"legacy four argument fallback", []string{"installer", "--unknown", "dest", "hash"}, modeAtomicInstallExpected},
-		{"legacy snapshot root fallback", []string{"installer", "--snapshot-root", "extra"}, modeAtomicInstall},
 	}
 
 	for _, tt := range tests {
@@ -105,6 +106,12 @@ func TestParseInvocationRejectsUnsupportedShapes(t *testing.T) {
 		name string
 		args []string
 	}{
+		{"extra snapshot argument", []string{"installer", "--snapshot-root", "extra"}},
+		{"short project install", []string{"installer", "--install-project-bundle", "source", "bin"}},
+		{"short runtime verification", []string{"installer", "--verify-runtime-paths", "bin"}},
+		{"short project check", []string{"installer", "--check-project-bundle", "source"}},
+		{"partial project check", []string{"installer", "--check-project-bundle", "source", "bin"}},
+		{"missing reviewed directory", []string{"installer", "--retain-reviewed-bundle", "source"}},
 		{"no mode", []string{"installer"}},
 		{"unknown two argument form", []string{"installer", "--unknown"}},
 		{"unmatched five argument form", []string{"installer", "--unknown", "a", "b", "c"}},

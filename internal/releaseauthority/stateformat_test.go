@@ -26,6 +26,12 @@ func TestStateFormatPinsItsShape(t *testing.T) {
 			"identityName",
 			"privateField",
 			"publicPath",
+			// Names in a release stage, which is not kept state.
+			"ComponentEntryFile",
+			"ComponentArchiveFile",
+			"ComponentSignedFile",
+			"AppListFile",
+			"AppListSignedFile",
 		},
 	})
 }

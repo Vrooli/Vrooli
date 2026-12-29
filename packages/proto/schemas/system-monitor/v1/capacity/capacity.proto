@@ -382,7 +382,7 @@ message DeferredJob {
   string state = 6;
 
   // What holds the job back: "notDue" | "downtime" | "busyAhead" | "noRoom" |
-  // "error". Empty when the start rule has not been asked yet.
+  // "permission" | "error". Empty when the start rule has not been asked yet.
   string hold = 7;
 
   // The start rule's last answer in words; empty when not asked yet.
@@ -508,8 +508,9 @@ message ReconcileCapacityResponse {
   string error = 3;
 }
 
-// CheckJobFitRequest describes a new batch job. GPU memory and device index
-// must be supplied together. All demands are incremental, never replacement.
+// CheckJobFitRequest describes a new batch job. All demands are incremental,
+// never replacement. GPU memory without a device index is asked of the
+// largest GPU.
 message CheckJobFitRequest {
   int32 cpu_millis = 1;
   int32 memory_mib = 2;
@@ -546,6 +547,13 @@ message JobPoolDecision {
   string refusal = 3;
   string reason = 4;
   repeated string warnings = 5;
+  // What was asked, what admission counts as free, and all there is, in the
+  // pool's unit (bytes or millicores). Free and total are absent when the pool
+  // could not be read, so a reader can say what is short and by how much
+  // without taking an unknown for a zero.
+  int64 needs = 6;
+  optional int64 free = 7;
+  optional int64 total = 8;
 }
 
 // CheckJobFitResponse is a point-in-time assessment. It grants no lease.
@@ -608,8 +616,92 @@ message GetCapacityUsageResponse {
   int32 utc_offset_seconds = 9;
 }
 
-// GetCapacityQueueRequest is empty - no parameters needed.
-message GetCapacityQueueRequest {}
+// QueuedJob is one job as this host's own queue knows it. Its id is remembered
+// for good: a second submit returns this record, also after it finished.
+message QueuedJob {
+  string id = 1;
+  string owner = 2;
+  string series = 3;
+  // queued, deferred, running, completed, failed or canceled.
+  string state = 4;
+  // notDue, downtime, busyAhead (a quiet spell has not come), noRoom,
+  // permission or error.
+  string hold = 5;
+  string reason = 6;
+  DeferredDemand demand = 7;
+  double run_seconds = 8;
+  bool measured = 9;
+  // RFC3339, empty when unknown.
+  string due = 10;
+  string started_at = 11;
+  string completed_at = 12;
+  // Stopped this long after it started. Zero means no limit.
+  double limit_seconds = 13;
+  // out_of_memory, out_of_gpu_memory, time_limit, command_failed or lease_lost.
+  string failure_kind = 14;
+  int32 exit_code = 15;
+  // The most it used while it ran. Absent pools were not measured.
+  DeferredDemand peak = 16;
+  // True when this call added it, false when it was already known.
+  bool created = 17;
+  // The end of what it printed. Only on a single job that ended badly.
+  string output_tail = 18;
+}
+
+// QueueJobRequest queues a command its caller wrote, so it needs full control
+// of the host.
+message QueueJobRequest {
+  string id = 1;
+  string owner = 2;
+  string series = 3;
+  repeated string command = 4;
+  string dir = 5;
+  DeferredDemand demand = 6;
+  double run_seconds = 7;
+  // now, quiet or at. "now" skips the wait for a quiet spell, never the check
+  // for room.
+  string start = 8;
+  // RFC3339, for "at".
+  string not_before = 9;
+  double limit_seconds = 10;
+  // Who asked: person or agent, with a name. The host refuses agents where
+  // its person has not allowed them, when it is sent and when it starts.
+  string asked_by_kind = 11;
+  string asked_by = 12;
+}
+message QueueJobResponse { QueuedJob job = 1; }
+
+// QueueKindJobRequest queues a ready-made kind. The host makes the command from
+// its own list of kinds, so the caller chooses inputs and never a command.
+message QueueKindJobRequest {
+  // As for QueueJob, without command and dir. A zero demand or run time takes
+  // the kind's own.
+  QueueJobRequest job = 1;
+  string kind_id = 2;
+  map<string, string> inputs = 3;
+}
+message QueueKindJobResponse { QueuedJob job = 1; }
+
+message ControlJobRequest {
+  string id = 1;
+  // get, cancel, withdraw (cancel, but only before it starts), reschedule,
+  // start_now or extend.
+  string action = 2;
+  // For reschedule: RFC3339. With "quiet" it is optional.
+  string not_before = 3;
+  // For extend: the whole limit counted from the start, so a repeated call
+  // changes nothing.
+  double limit_seconds = 4;
+  // For reschedule: quiet or at.
+  string start = 5;
+}
+message ControlJobResponse { QueuedJob job = 1; }
+
+// GetCapacityQueueRequest reads the queue, and in the same call the records
+// of jobs a caller already knows by id.
+message GetCapacityQueueRequest {
+  repeated string ids = 1;
+}
 
 // GetCapacityQueueResponse is the host queue for deferred work.
 message GetCapacityQueueResponse {
@@ -630,6 +722,10 @@ message GetCapacityQueueResponse {
 
   // Error message (if failed).
   string error = 6;
+
+  // The records of the asked ids, running, waiting or finished. An id this
+  // host never had is missing.
+  repeated QueuedJob jobs = 7;
 }
 
 // GetCapacityPolicyRequest is empty - no parameters needed.
@@ -856,6 +952,31 @@ service CapacityService {
   // recently finished jobs.
   rpc GetCapacityQueue(GetCapacityQueueRequest) returns (GetCapacityQueueResponse) {
     option (google.api.http) = {get: "/api/v1/capacity/queue"};
+  }
+
+  // QueueJob adds one job to this host's queue. Safe to send twice.
+  rpc QueueJob(QueueJobRequest) returns (QueueJobResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/capacity/queue/jobs"
+      body: "*"
+    };
+  }
+
+  // QueueKindJob adds a ready-made kind to this host's queue. Safe to send
+  // twice.
+  rpc QueueKindJob(QueueKindJobRequest) returns (QueueKindJobResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/capacity/queue/kinds"
+      body: "*"
+    };
+  }
+
+  // ControlJob reads or changes one job in this host's queue.
+  rpc ControlJob(ControlJobRequest) returns (ControlJobResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/capacity/queue/control"
+      body: "*"
+    };
   }
 
   // GetCapacityFootprints returns the measured footprints sizing reads.

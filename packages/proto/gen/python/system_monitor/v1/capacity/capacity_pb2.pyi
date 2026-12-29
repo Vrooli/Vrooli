@@ -396,18 +396,24 @@ class JobWindow(_message.Message):
     def __init__(self, start: _Optional[str] = ..., end: _Optional[str] = ..., outlook: _Optional[str] = ..., limiting_pools: _Optional[_Iterable[str]] = ..., missing_pools: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class JobPoolDecision(_message.Message):
-    __slots__ = ("resource_kind", "verdict", "refusal", "reason", "warnings")
+    __slots__ = ("resource_kind", "verdict", "refusal", "reason", "warnings", "needs", "free", "total")
     RESOURCE_KIND_FIELD_NUMBER: _ClassVar[int]
     VERDICT_FIELD_NUMBER: _ClassVar[int]
     REFUSAL_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     WARNINGS_FIELD_NUMBER: _ClassVar[int]
+    NEEDS_FIELD_NUMBER: _ClassVar[int]
+    FREE_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_FIELD_NUMBER: _ClassVar[int]
     resource_kind: str
     verdict: str
     refusal: str
     reason: str
     warnings: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, resource_kind: _Optional[str] = ..., verdict: _Optional[str] = ..., refusal: _Optional[str] = ..., reason: _Optional[str] = ..., warnings: _Optional[_Iterable[str]] = ...) -> None: ...
+    needs: int
+    free: int
+    total: int
+    def __init__(self, resource_kind: _Optional[str] = ..., verdict: _Optional[str] = ..., refusal: _Optional[str] = ..., reason: _Optional[str] = ..., warnings: _Optional[_Iterable[str]] = ..., needs: _Optional[int] = ..., free: _Optional[int] = ..., total: _Optional[int] = ...) -> None: ...
 
 class CheckJobFitResponse(_message.Message):
     __slots__ = ("observed_at", "fits", "decisions", "demand", "windows", "forecast_warning", "node_id")
@@ -459,25 +465,146 @@ class GetCapacityUsageResponse(_message.Message):
     utc_offset_seconds: int
     def __init__(self, success: _Optional[bool] = ..., observed_at: _Optional[str] = ..., since: _Optional[str] = ..., quiet_hours: _Optional[str] = ..., pools: _Optional[_Iterable[_Union[PoolUsage, _Mapping]]] = ..., admissions: _Optional[_Iterable[_Union[AdmissionUsage, _Mapping]]] = ..., error: _Optional[str] = ..., zone: _Optional[str] = ..., utc_offset_seconds: _Optional[int] = ...) -> None: ...
 
+class QueuedJob(_message.Message):
+    __slots__ = ("id", "owner", "series", "state", "hold", "reason", "demand", "run_seconds", "measured", "due", "started_at", "completed_at", "limit_seconds", "failure_kind", "exit_code", "peak", "created", "output_tail")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    SERIES_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    HOLD_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    DEMAND_FIELD_NUMBER: _ClassVar[int]
+    RUN_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    MEASURED_FIELD_NUMBER: _ClassVar[int]
+    DUE_FIELD_NUMBER: _ClassVar[int]
+    STARTED_AT_FIELD_NUMBER: _ClassVar[int]
+    COMPLETED_AT_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_KIND_FIELD_NUMBER: _ClassVar[int]
+    EXIT_CODE_FIELD_NUMBER: _ClassVar[int]
+    PEAK_FIELD_NUMBER: _ClassVar[int]
+    CREATED_FIELD_NUMBER: _ClassVar[int]
+    OUTPUT_TAIL_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    owner: str
+    series: str
+    state: str
+    hold: str
+    reason: str
+    demand: DeferredDemand
+    run_seconds: float
+    measured: bool
+    due: str
+    started_at: str
+    completed_at: str
+    limit_seconds: float
+    failure_kind: str
+    exit_code: int
+    peak: DeferredDemand
+    created: bool
+    output_tail: str
+    def __init__(self, id: _Optional[str] = ..., owner: _Optional[str] = ..., series: _Optional[str] = ..., state: _Optional[str] = ..., hold: _Optional[str] = ..., reason: _Optional[str] = ..., demand: _Optional[_Union[DeferredDemand, _Mapping]] = ..., run_seconds: _Optional[float] = ..., measured: _Optional[bool] = ..., due: _Optional[str] = ..., started_at: _Optional[str] = ..., completed_at: _Optional[str] = ..., limit_seconds: _Optional[float] = ..., failure_kind: _Optional[str] = ..., exit_code: _Optional[int] = ..., peak: _Optional[_Union[DeferredDemand, _Mapping]] = ..., created: _Optional[bool] = ..., output_tail: _Optional[str] = ...) -> None: ...
+
+class QueueJobRequest(_message.Message):
+    __slots__ = ("id", "owner", "series", "command", "dir", "demand", "run_seconds", "start", "not_before", "limit_seconds", "asked_by_kind", "asked_by")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    SERIES_FIELD_NUMBER: _ClassVar[int]
+    COMMAND_FIELD_NUMBER: _ClassVar[int]
+    DIR_FIELD_NUMBER: _ClassVar[int]
+    DEMAND_FIELD_NUMBER: _ClassVar[int]
+    RUN_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    START_FIELD_NUMBER: _ClassVar[int]
+    NOT_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    ASKED_BY_KIND_FIELD_NUMBER: _ClassVar[int]
+    ASKED_BY_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    owner: str
+    series: str
+    command: _containers.RepeatedScalarFieldContainer[str]
+    dir: str
+    demand: DeferredDemand
+    run_seconds: float
+    start: str
+    not_before: str
+    limit_seconds: float
+    asked_by_kind: str
+    asked_by: str
+    def __init__(self, id: _Optional[str] = ..., owner: _Optional[str] = ..., series: _Optional[str] = ..., command: _Optional[_Iterable[str]] = ..., dir: _Optional[str] = ..., demand: _Optional[_Union[DeferredDemand, _Mapping]] = ..., run_seconds: _Optional[float] = ..., start: _Optional[str] = ..., not_before: _Optional[str] = ..., limit_seconds: _Optional[float] = ..., asked_by_kind: _Optional[str] = ..., asked_by: _Optional[str] = ...) -> None: ...
+
+class QueueJobResponse(_message.Message):
+    __slots__ = ("job",)
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    job: QueuedJob
+    def __init__(self, job: _Optional[_Union[QueuedJob, _Mapping]] = ...) -> None: ...
+
+class QueueKindJobRequest(_message.Message):
+    __slots__ = ("job", "kind_id", "inputs")
+    class InputsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    KIND_ID_FIELD_NUMBER: _ClassVar[int]
+    INPUTS_FIELD_NUMBER: _ClassVar[int]
+    job: QueueJobRequest
+    kind_id: str
+    inputs: _containers.ScalarMap[str, str]
+    def __init__(self, job: _Optional[_Union[QueueJobRequest, _Mapping]] = ..., kind_id: _Optional[str] = ..., inputs: _Optional[_Mapping[str, str]] = ...) -> None: ...
+
+class QueueKindJobResponse(_message.Message):
+    __slots__ = ("job",)
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    job: QueuedJob
+    def __init__(self, job: _Optional[_Union[QueuedJob, _Mapping]] = ...) -> None: ...
+
+class ControlJobRequest(_message.Message):
+    __slots__ = ("id", "action", "not_before", "limit_seconds", "start")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    NOT_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    START_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    action: str
+    not_before: str
+    limit_seconds: float
+    start: str
+    def __init__(self, id: _Optional[str] = ..., action: _Optional[str] = ..., not_before: _Optional[str] = ..., limit_seconds: _Optional[float] = ..., start: _Optional[str] = ...) -> None: ...
+
+class ControlJobResponse(_message.Message):
+    __slots__ = ("job",)
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    job: QueuedJob
+    def __init__(self, job: _Optional[_Union[QueuedJob, _Mapping]] = ...) -> None: ...
+
 class GetCapacityQueueRequest(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
+    __slots__ = ("ids",)
+    IDS_FIELD_NUMBER: _ClassVar[int]
+    ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, ids: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class GetCapacityQueueResponse(_message.Message):
-    __slots__ = ("success", "observed_at", "waiting", "running", "finished", "error")
+    __slots__ = ("success", "observed_at", "waiting", "running", "finished", "error", "jobs")
     SUCCESS_FIELD_NUMBER: _ClassVar[int]
     OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     WAITING_FIELD_NUMBER: _ClassVar[int]
     RUNNING_FIELD_NUMBER: _ClassVar[int]
     FINISHED_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
+    JOBS_FIELD_NUMBER: _ClassVar[int]
     success: bool
     observed_at: str
     waiting: _containers.RepeatedCompositeFieldContainer[DeferredJob]
     running: _containers.RepeatedCompositeFieldContainer[DeferredJob]
     finished: _containers.RepeatedCompositeFieldContainer[FinishedJob]
     error: str
-    def __init__(self, success: _Optional[bool] = ..., observed_at: _Optional[str] = ..., waiting: _Optional[_Iterable[_Union[DeferredJob, _Mapping]]] = ..., running: _Optional[_Iterable[_Union[DeferredJob, _Mapping]]] = ..., finished: _Optional[_Iterable[_Union[FinishedJob, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
+    jobs: _containers.RepeatedCompositeFieldContainer[QueuedJob]
+    def __init__(self, success: _Optional[bool] = ..., observed_at: _Optional[str] = ..., waiting: _Optional[_Iterable[_Union[DeferredJob, _Mapping]]] = ..., running: _Optional[_Iterable[_Union[DeferredJob, _Mapping]]] = ..., finished: _Optional[_Iterable[_Union[FinishedJob, _Mapping]]] = ..., error: _Optional[str] = ..., jobs: _Optional[_Iterable[_Union[QueuedJob, _Mapping]]] = ...) -> None: ...
 
 class GetCapacityPolicyRequest(_message.Message):
     __slots__ = ()

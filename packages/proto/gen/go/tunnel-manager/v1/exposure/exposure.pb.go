@@ -30,6 +30,8 @@ const (
 	LeaseStatus_LEASE_STATUS_ACTIVE      LeaseStatus = 1
 	LeaseStatus_LEASE_STATUS_EXPIRED     LeaseStatus = 2
 	LeaseStatus_LEASE_STATUS_REVOKED     LeaseStatus = 3
+	// Remote removal is pending. Never treat this as verified off.
+	LeaseStatus_LEASE_STATUS_CLOSING LeaseStatus = 4
 )
 
 // Enum value maps for LeaseStatus.
@@ -39,12 +41,14 @@ var (
 		1: "LEASE_STATUS_ACTIVE",
 		2: "LEASE_STATUS_EXPIRED",
 		3: "LEASE_STATUS_REVOKED",
+		4: "LEASE_STATUS_CLOSING",
 	}
 	LeaseStatus_value = map[string]int32{
 		"LEASE_STATUS_UNSPECIFIED": 0,
 		"LEASE_STATUS_ACTIVE":      1,
 		"LEASE_STATUS_EXPIRED":     2,
 		"LEASE_STATUS_REVOKED":     3,
+		"LEASE_STATUS_CLOSING":     4,
 	}
 )
 
@@ -87,6 +91,8 @@ type Lease struct {
 	// How many times the lease has been extended.
 	ExtendedCount int32       `protobuf:"varint,6,opt,name=extended_count,json=extendedCount,proto3" json:"extended_count,omitempty"`
 	Status        LeaseStatus `protobuf:"varint,7,opt,name=status,proto3,enum=vrooli.tunnel_manager.v1.exposure.LeaseStatus" json:"status,omitempty"`
+	// True when there is no automatic deadline. In that case expires_at is absent.
+	UntilStopped  bool `protobuf:"varint,8,opt,name=until_stopped,json=untilStopped,proto3" json:"until_stopped,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -168,6 +174,13 @@ func (x *Lease) GetStatus() LeaseStatus {
 		return x.Status
 	}
 	return LeaseStatus_LEASE_STATUS_UNSPECIFIED
+}
+
+func (x *Lease) GetUntilStopped() bool {
+	if x != nil {
+		return x.UntilStopped
+	}
+	return false
 }
 
 // Exposure is the reconciled view of one scenario's exposure state.
@@ -271,7 +284,12 @@ type ExposeRequest struct {
 	// Requested lease duration in seconds; 0 uses the default (~1 week).
 	TtlSeconds int64 `protobuf:"varint,2,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
 	// Optional caller identity recorded on the lease.
-	RequestedBy   string `protobuf:"bytes,3,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
+	RequestedBy string `protobuf:"bytes,3,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
+	// Choose at most one of ttl_seconds, until_stopped and expires_at.
+	UntilStopped bool                   `protobuf:"varint,4,opt,name=until_stopped,json=untilStopped,proto3" json:"until_stopped,omitempty"`
+	ExpiresAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Required for loopback apps. Repeat CheckLocalApp when the process changes.
+	LocalOwnerId  string `protobuf:"bytes,6,opt,name=local_owner_id,json=localOwnerId,proto3" json:"local_owner_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -323,6 +341,27 @@ func (x *ExposeRequest) GetTtlSeconds() int64 {
 func (x *ExposeRequest) GetRequestedBy() string {
 	if x != nil {
 		return x.RequestedBy
+	}
+	return ""
+}
+
+func (x *ExposeRequest) GetUntilStopped() bool {
+	if x != nil {
+		return x.UntilStopped
+	}
+	return false
+}
+
+func (x *ExposeRequest) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *ExposeRequest) GetLocalOwnerId() string {
+	if x != nil {
+		return x.LocalOwnerId
 	}
 	return ""
 }
@@ -404,7 +443,10 @@ type ExtendLeaseRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	LeaseId string                 `protobuf:"bytes,1,opt,name=lease_id,json=leaseId,proto3" json:"lease_id,omitempty"`
 	// New duration from now in seconds; 0 uses the default.
-	TtlSeconds    int64 `protobuf:"varint,2,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	TtlSeconds int64 `protobuf:"varint,2,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	// Choose at most one of ttl_seconds, until_stopped and expires_at.
+	UntilStopped  bool                   `protobuf:"varint,3,opt,name=until_stopped,json=untilStopped,proto3" json:"until_stopped,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -451,6 +493,20 @@ func (x *ExtendLeaseRequest) GetTtlSeconds() int64 {
 		return x.TtlSeconds
 	}
 	return 0
+}
+
+func (x *ExtendLeaseRequest) GetUntilStopped() bool {
+	if x != nil {
+		return x.UntilStopped
+	}
+	return false
+}
+
+func (x *ExtendLeaseRequest) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
 }
 
 type ExtendLeaseResponse struct {
@@ -990,8 +1046,6 @@ func (*ReconcileRequest) Descriptor() ([]byte, []int) {
 
 type ReconcileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Number of CORE routes ensured during reconciliation.
-	CoreEnsured int32 `protobuf:"varint,1,opt,name=core_ensured,json=coreEnsured,proto3" json:"core_ensured,omitempty"`
 	// Number of expired leases reaped.
 	LeasesReaped  int32 `protobuf:"varint,2,opt,name=leases_reaped,json=leasesReaped,proto3" json:"leases_reaped,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1028,13 +1082,6 @@ func (*ReconcileResponse) Descriptor() ([]byte, []int) {
 	return file_tunnel_manager_v1_exposure_exposure_proto_rawDescGZIP(), []int{17}
 }
 
-func (x *ReconcileResponse) GetCoreEnsured() int32 {
-	if x != nil {
-		return x.CoreEnsured
-	}
-	return 0
-}
-
 func (x *ReconcileResponse) GetLeasesReaped() int32 {
 	if x != nil {
 		return x.LeasesReaped
@@ -1042,11 +1089,108 @@ func (x *ReconcileResponse) GetLeasesReaped() int32 {
 	return 0
 }
 
+type CheckLocalAppRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Port          int32                  `protobuf:"varint,1,opt,name=port,proto3" json:"port,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckLocalAppRequest) Reset() {
+	*x = CheckLocalAppRequest{}
+	mi := &file_tunnel_manager_v1_exposure_exposure_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckLocalAppRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckLocalAppRequest) ProtoMessage() {}
+
+func (x *CheckLocalAppRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tunnel_manager_v1_exposure_exposure_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckLocalAppRequest.ProtoReflect.Descriptor instead.
+func (*CheckLocalAppRequest) Descriptor() ([]byte, []int) {
+	return file_tunnel_manager_v1_exposure_exposure_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CheckLocalAppRequest) GetPort() int32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+type CheckLocalAppResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Status int32                  `protobuf:"varint,1,opt,name=status,proto3" json:"status,omitempty"`
+	// Opaque identity of the listener that answered this check.
+	OwnerId       string `protobuf:"bytes,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckLocalAppResponse) Reset() {
+	*x = CheckLocalAppResponse{}
+	mi := &file_tunnel_manager_v1_exposure_exposure_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckLocalAppResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckLocalAppResponse) ProtoMessage() {}
+
+func (x *CheckLocalAppResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tunnel_manager_v1_exposure_exposure_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckLocalAppResponse.ProtoReflect.Descriptor instead.
+func (*CheckLocalAppResponse) Descriptor() ([]byte, []int) {
+	return file_tunnel_manager_v1_exposure_exposure_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *CheckLocalAppResponse) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *CheckLocalAppResponse) GetOwnerId() string {
+	if x != nil {
+		return x.OwnerId
+	}
+	return ""
+}
+
 var File_tunnel_manager_v1_exposure_exposure_proto protoreflect.FileDescriptor
 
 const file_tunnel_manager_v1_exposure_exposure_proto_rawDesc = "" +
 	"\n" +
-	")tunnel-manager/v1/exposure/exposure.proto\x12!vrooli.tunnel_manager.v1.exposure\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x02\n" +
+	")tunnel-manager/v1/exposure/exposure.proto\x12!vrooli.tunnel_manager.v1.exposure\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe0\x02\n" +
 	"\x05Lease\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12!\n" +
@@ -1056,7 +1200,8 @@ const file_tunnel_manager_v1_exposure_exposure_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12%\n" +
 	"\x0eextended_count\x18\x06 \x01(\x05R\rextendedCount\x12F\n" +
-	"\x06status\x18\a \x01(\x0e2..vrooli.tunnel_manager.v1.exposure.LeaseStatusR\x06status\"\xf0\x01\n" +
+	"\x06status\x18\a \x01(\x0e2..vrooli.tunnel_manager.v1.exposure.LeaseStatusR\x06status\x12#\n" +
+	"\runtil_stopped\x18\b \x01(\bR\funtilStopped\"\xf0\x01\n" +
 	"\bExposure\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1c\n" +
 	"\tsubdomain\x18\x02 \x01(\tR\tsubdomain\x12\x1d\n" +
@@ -1066,23 +1211,30 @@ const file_tunnel_manager_v1_exposure_exposure_proto_rawDesc = "" +
 	"local_port\x18\x04 \x01(\x05R\tlocalPort\x12\x12\n" +
 	"\x04tier\x18\x05 \x01(\tR\x04tier\x12\x18\n" +
 	"\aenabled\x18\x06 \x01(\bR\aenabled\x12>\n" +
-	"\x05lease\x18\a \x01(\v2(.vrooli.tunnel_manager.v1.exposure.LeaseR\x05lease\"o\n" +
+	"\x05lease\x18\a \x01(\v2(.vrooli.tunnel_manager.v1.exposure.LeaseR\x05lease\"\xf5\x01\n" +
 	"\rExposeRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1f\n" +
 	"\vttl_seconds\x18\x02 \x01(\x03R\n" +
 	"ttlSeconds\x12!\n" +
-	"\frequested_by\x18\x03 \x01(\tR\vrequestedBy\"\xb3\x01\n" +
+	"\frequested_by\x18\x03 \x01(\tR\vrequestedBy\x12#\n" +
+	"\runtil_stopped\x18\x04 \x01(\bR\funtilStopped\x129\n" +
+	"\n" +
+	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12$\n" +
+	"\x0elocal_owner_id\x18\x06 \x01(\tR\flocalOwnerId\"\xb3\x01\n" +
 	"\x0eExposeResponse\x12>\n" +
 	"\x05lease\x18\x01 \x01(\v2(.vrooli.tunnel_manager.v1.exposure.LeaseR\x05lease\x12\x1d\n" +
 	"\n" +
 	"public_url\x18\x02 \x01(\tR\tpublicUrl\x12\x1d\n" +
 	"\n" +
 	"local_port\x18\x03 \x01(\x05R\tlocalPort\x12#\n" +
-	"\rport_assigned\x18\x04 \x01(\bR\fportAssigned\"P\n" +
+	"\rport_assigned\x18\x04 \x01(\bR\fportAssigned\"\xb0\x01\n" +
 	"\x12ExtendLeaseRequest\x12\x19\n" +
 	"\blease_id\x18\x01 \x01(\tR\aleaseId\x12\x1f\n" +
 	"\vttl_seconds\x18\x02 \x01(\x03R\n" +
-	"ttlSeconds\"U\n" +
+	"ttlSeconds\x12#\n" +
+	"\runtil_stopped\x18\x03 \x01(\bR\funtilStopped\x129\n" +
+	"\n" +
+	"expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"U\n" +
 	"\x13ExtendLeaseResponse\x12>\n" +
 	"\x05lease\x18\x01 \x01(\v2(.vrooli.tunnel_manager.v1.exposure.LeaseR\x05lease\"/\n" +
 	"\x12RevokeLeaseRequest\x12\x19\n" +
@@ -1107,16 +1259,22 @@ const file_tunnel_manager_v1_exposure_exposure_proto_rawDesc = "" +
 	"\aexposed\x18\x01 \x01(\bR\aexposed\x12\x1d\n" +
 	"\n" +
 	"public_url\x18\x02 \x01(\tR\tpublicUrl\"\x12\n" +
-	"\x10ReconcileRequest\"[\n" +
-	"\x11ReconcileResponse\x12!\n" +
-	"\fcore_ensured\x18\x01 \x01(\x05R\vcoreEnsured\x12#\n" +
-	"\rleases_reaped\x18\x02 \x01(\x05R\fleasesReaped*x\n" +
+	"\x10ReconcileRequest\"L\n" +
+	"\x11ReconcileResponse\x12#\n" +
+	"\rleases_reaped\x18\x02 \x01(\x05R\fleasesReapedJ\x04\b\x01\x10\x02R\fcore_ensured\"*\n" +
+	"\x14CheckLocalAppRequest\x12\x12\n" +
+	"\x04port\x18\x01 \x01(\x05R\x04port\"J\n" +
+	"\x15CheckLocalAppResponse\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\x05R\x06status\x12\x19\n" +
+	"\bowner_id\x18\x02 \x01(\tR\aownerId*\x92\x01\n" +
 	"\vLeaseStatus\x12\x1c\n" +
 	"\x18LEASE_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13LEASE_STATUS_ACTIVE\x10\x01\x12\x18\n" +
 	"\x14LEASE_STATUS_EXPIRED\x10\x02\x12\x18\n" +
-	"\x14LEASE_STATUS_REVOKED\x10\x032\xe1\a\n" +
-	"\x0fExposureService\x12m\n" +
+	"\x14LEASE_STATUS_REVOKED\x10\x03\x12\x18\n" +
+	"\x14LEASE_STATUS_CLOSING\x10\x042\xe6\b\n" +
+	"\x0fExposureService\x12\x82\x01\n" +
+	"\rCheckLocalApp\x127.vrooli.tunnel_manager.v1.exposure.CheckLocalAppRequest\x1a8.vrooli.tunnel_manager.v1.exposure.CheckLocalAppResponse\x12m\n" +
 	"\x06Expose\x120.vrooli.tunnel_manager.v1.exposure.ExposeRequest\x1a1.vrooli.tunnel_manager.v1.exposure.ExposeResponse\x12|\n" +
 	"\vExtendLease\x125.vrooli.tunnel_manager.v1.exposure.ExtendLeaseRequest\x1a6.vrooli.tunnel_manager.v1.exposure.ExtendLeaseResponse\x12|\n" +
 	"\vRevokeLease\x125.vrooli.tunnel_manager.v1.exposure.RevokeLeaseRequest\x1a6.vrooli.tunnel_manager.v1.exposure.RevokeLeaseResponse\x12s\n" +
@@ -1140,7 +1298,7 @@ func file_tunnel_manager_v1_exposure_exposure_proto_rawDescGZIP() []byte {
 }
 
 var file_tunnel_manager_v1_exposure_exposure_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_tunnel_manager_v1_exposure_exposure_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_tunnel_manager_v1_exposure_exposure_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_tunnel_manager_v1_exposure_exposure_proto_goTypes = []any{
 	(LeaseStatus)(0),              // 0: vrooli.tunnel_manager.v1.exposure.LeaseStatus
 	(*Lease)(nil),                 // 1: vrooli.tunnel_manager.v1.exposure.Lease
@@ -1161,39 +1319,45 @@ var file_tunnel_manager_v1_exposure_exposure_proto_goTypes = []any{
 	(*IsExposedResponse)(nil),     // 16: vrooli.tunnel_manager.v1.exposure.IsExposedResponse
 	(*ReconcileRequest)(nil),      // 17: vrooli.tunnel_manager.v1.exposure.ReconcileRequest
 	(*ReconcileResponse)(nil),     // 18: vrooli.tunnel_manager.v1.exposure.ReconcileResponse
-	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
+	(*CheckLocalAppRequest)(nil),  // 19: vrooli.tunnel_manager.v1.exposure.CheckLocalAppRequest
+	(*CheckLocalAppResponse)(nil), // 20: vrooli.tunnel_manager.v1.exposure.CheckLocalAppResponse
+	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
 }
 var file_tunnel_manager_v1_exposure_exposure_proto_depIdxs = []int32{
-	19, // 0: vrooli.tunnel_manager.v1.exposure.Lease.created_at:type_name -> google.protobuf.Timestamp
-	19, // 1: vrooli.tunnel_manager.v1.exposure.Lease.expires_at:type_name -> google.protobuf.Timestamp
+	21, // 0: vrooli.tunnel_manager.v1.exposure.Lease.created_at:type_name -> google.protobuf.Timestamp
+	21, // 1: vrooli.tunnel_manager.v1.exposure.Lease.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: vrooli.tunnel_manager.v1.exposure.Lease.status:type_name -> vrooli.tunnel_manager.v1.exposure.LeaseStatus
 	1,  // 3: vrooli.tunnel_manager.v1.exposure.Exposure.lease:type_name -> vrooli.tunnel_manager.v1.exposure.Lease
-	1,  // 4: vrooli.tunnel_manager.v1.exposure.ExposeResponse.lease:type_name -> vrooli.tunnel_manager.v1.exposure.Lease
-	1,  // 5: vrooli.tunnel_manager.v1.exposure.ExtendLeaseResponse.lease:type_name -> vrooli.tunnel_manager.v1.exposure.Lease
-	0,  // 6: vrooli.tunnel_manager.v1.exposure.ListLeasesRequest.status:type_name -> vrooli.tunnel_manager.v1.exposure.LeaseStatus
-	1,  // 7: vrooli.tunnel_manager.v1.exposure.ListLeasesResponse.leases:type_name -> vrooli.tunnel_manager.v1.exposure.Lease
-	2,  // 8: vrooli.tunnel_manager.v1.exposure.ListExposuresResponse.exposures:type_name -> vrooli.tunnel_manager.v1.exposure.Exposure
-	3,  // 9: vrooli.tunnel_manager.v1.exposure.ExposureService.Expose:input_type -> vrooli.tunnel_manager.v1.exposure.ExposeRequest
-	5,  // 10: vrooli.tunnel_manager.v1.exposure.ExposureService.ExtendLease:input_type -> vrooli.tunnel_manager.v1.exposure.ExtendLeaseRequest
-	7,  // 11: vrooli.tunnel_manager.v1.exposure.ExposureService.RevokeLease:input_type -> vrooli.tunnel_manager.v1.exposure.RevokeLeaseRequest
-	9,  // 12: vrooli.tunnel_manager.v1.exposure.ExposureService.Unexpose:input_type -> vrooli.tunnel_manager.v1.exposure.UnexposeRequest
-	11, // 13: vrooli.tunnel_manager.v1.exposure.ExposureService.ListLeases:input_type -> vrooli.tunnel_manager.v1.exposure.ListLeasesRequest
-	13, // 14: vrooli.tunnel_manager.v1.exposure.ExposureService.ListExposures:input_type -> vrooli.tunnel_manager.v1.exposure.ListExposuresRequest
-	15, // 15: vrooli.tunnel_manager.v1.exposure.ExposureService.IsExposed:input_type -> vrooli.tunnel_manager.v1.exposure.IsExposedRequest
-	17, // 16: vrooli.tunnel_manager.v1.exposure.ExposureService.Reconcile:input_type -> vrooli.tunnel_manager.v1.exposure.ReconcileRequest
-	4,  // 17: vrooli.tunnel_manager.v1.exposure.ExposureService.Expose:output_type -> vrooli.tunnel_manager.v1.exposure.ExposeResponse
-	6,  // 18: vrooli.tunnel_manager.v1.exposure.ExposureService.ExtendLease:output_type -> vrooli.tunnel_manager.v1.exposure.ExtendLeaseResponse
-	8,  // 19: vrooli.tunnel_manager.v1.exposure.ExposureService.RevokeLease:output_type -> vrooli.tunnel_manager.v1.exposure.RevokeLeaseResponse
-	10, // 20: vrooli.tunnel_manager.v1.exposure.ExposureService.Unexpose:output_type -> vrooli.tunnel_manager.v1.exposure.UnexposeResponse
-	12, // 21: vrooli.tunnel_manager.v1.exposure.ExposureService.ListLeases:output_type -> vrooli.tunnel_manager.v1.exposure.ListLeasesResponse
-	14, // 22: vrooli.tunnel_manager.v1.exposure.ExposureService.ListExposures:output_type -> vrooli.tunnel_manager.v1.exposure.ListExposuresResponse
-	16, // 23: vrooli.tunnel_manager.v1.exposure.ExposureService.IsExposed:output_type -> vrooli.tunnel_manager.v1.exposure.IsExposedResponse
-	18, // 24: vrooli.tunnel_manager.v1.exposure.ExposureService.Reconcile:output_type -> vrooli.tunnel_manager.v1.exposure.ReconcileResponse
-	17, // [17:25] is the sub-list for method output_type
-	9,  // [9:17] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	21, // 4: vrooli.tunnel_manager.v1.exposure.ExposeRequest.expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 5: vrooli.tunnel_manager.v1.exposure.ExposeResponse.lease:type_name -> vrooli.tunnel_manager.v1.exposure.Lease
+	21, // 6: vrooli.tunnel_manager.v1.exposure.ExtendLeaseRequest.expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 7: vrooli.tunnel_manager.v1.exposure.ExtendLeaseResponse.lease:type_name -> vrooli.tunnel_manager.v1.exposure.Lease
+	0,  // 8: vrooli.tunnel_manager.v1.exposure.ListLeasesRequest.status:type_name -> vrooli.tunnel_manager.v1.exposure.LeaseStatus
+	1,  // 9: vrooli.tunnel_manager.v1.exposure.ListLeasesResponse.leases:type_name -> vrooli.tunnel_manager.v1.exposure.Lease
+	2,  // 10: vrooli.tunnel_manager.v1.exposure.ListExposuresResponse.exposures:type_name -> vrooli.tunnel_manager.v1.exposure.Exposure
+	19, // 11: vrooli.tunnel_manager.v1.exposure.ExposureService.CheckLocalApp:input_type -> vrooli.tunnel_manager.v1.exposure.CheckLocalAppRequest
+	3,  // 12: vrooli.tunnel_manager.v1.exposure.ExposureService.Expose:input_type -> vrooli.tunnel_manager.v1.exposure.ExposeRequest
+	5,  // 13: vrooli.tunnel_manager.v1.exposure.ExposureService.ExtendLease:input_type -> vrooli.tunnel_manager.v1.exposure.ExtendLeaseRequest
+	7,  // 14: vrooli.tunnel_manager.v1.exposure.ExposureService.RevokeLease:input_type -> vrooli.tunnel_manager.v1.exposure.RevokeLeaseRequest
+	9,  // 15: vrooli.tunnel_manager.v1.exposure.ExposureService.Unexpose:input_type -> vrooli.tunnel_manager.v1.exposure.UnexposeRequest
+	11, // 16: vrooli.tunnel_manager.v1.exposure.ExposureService.ListLeases:input_type -> vrooli.tunnel_manager.v1.exposure.ListLeasesRequest
+	13, // 17: vrooli.tunnel_manager.v1.exposure.ExposureService.ListExposures:input_type -> vrooli.tunnel_manager.v1.exposure.ListExposuresRequest
+	15, // 18: vrooli.tunnel_manager.v1.exposure.ExposureService.IsExposed:input_type -> vrooli.tunnel_manager.v1.exposure.IsExposedRequest
+	17, // 19: vrooli.tunnel_manager.v1.exposure.ExposureService.Reconcile:input_type -> vrooli.tunnel_manager.v1.exposure.ReconcileRequest
+	20, // 20: vrooli.tunnel_manager.v1.exposure.ExposureService.CheckLocalApp:output_type -> vrooli.tunnel_manager.v1.exposure.CheckLocalAppResponse
+	4,  // 21: vrooli.tunnel_manager.v1.exposure.ExposureService.Expose:output_type -> vrooli.tunnel_manager.v1.exposure.ExposeResponse
+	6,  // 22: vrooli.tunnel_manager.v1.exposure.ExposureService.ExtendLease:output_type -> vrooli.tunnel_manager.v1.exposure.ExtendLeaseResponse
+	8,  // 23: vrooli.tunnel_manager.v1.exposure.ExposureService.RevokeLease:output_type -> vrooli.tunnel_manager.v1.exposure.RevokeLeaseResponse
+	10, // 24: vrooli.tunnel_manager.v1.exposure.ExposureService.Unexpose:output_type -> vrooli.tunnel_manager.v1.exposure.UnexposeResponse
+	12, // 25: vrooli.tunnel_manager.v1.exposure.ExposureService.ListLeases:output_type -> vrooli.tunnel_manager.v1.exposure.ListLeasesResponse
+	14, // 26: vrooli.tunnel_manager.v1.exposure.ExposureService.ListExposures:output_type -> vrooli.tunnel_manager.v1.exposure.ListExposuresResponse
+	16, // 27: vrooli.tunnel_manager.v1.exposure.ExposureService.IsExposed:output_type -> vrooli.tunnel_manager.v1.exposure.IsExposedResponse
+	18, // 28: vrooli.tunnel_manager.v1.exposure.ExposureService.Reconcile:output_type -> vrooli.tunnel_manager.v1.exposure.ReconcileResponse
+	20, // [20:29] is the sub-list for method output_type
+	11, // [11:20] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_tunnel_manager_v1_exposure_exposure_proto_init() }
@@ -1207,7 +1371,7 @@ func file_tunnel_manager_v1_exposure_exposure_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tunnel_manager_v1_exposure_exposure_proto_rawDesc), len(file_tunnel_manager_v1_exposure_exposure_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   18,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

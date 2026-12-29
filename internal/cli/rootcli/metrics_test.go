@@ -103,6 +103,18 @@ func TestDispatchRecordsHelp(t *testing.T) {
 	}
 }
 
+func TestPreviewAndInstallRefusalLeaveNewAccountAlone(t *testing.T) {
+	runner := newMetricsHarness(t, nil)
+	home := runner.config.NewContext(GlobalOptions{}, nil, nil, nil).home
+	for _, command := range []string{"plan", "install-release", "recover-runtime"} {
+		// Even failed dispatch must not create an account's runtime home.
+		runner.Run([]string{"node", command}, io.Discard, io.Discard)
+		if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
+			t.Fatalf("%s wrote %v (%v)", command, entries, err)
+		}
+	}
+}
+
 func TestDispatchRecordsHandlerError(t *testing.T) {
 	boom := errors.New("boom")
 	runner := newMetricsHarness(t, map[topcli.CommandID]Handler[*metricsTestHarness]{

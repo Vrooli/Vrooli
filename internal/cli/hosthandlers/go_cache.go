@@ -37,6 +37,23 @@ func runHostGoCacheWith(runCtx cliapp.RunContext, parent *rootcli.CommandContext
 		targetBytes = &value
 	}
 	switch action {
+	case "enforce":
+		for _, flag := range []string{"cache", "fresh", "token", "max-bytes", "time-budget"} {
+			if runCtx.FlagProvided(flag) {
+				return rootcli.UsageErrorf(command, "enforce uses the default cache and owner policy, without --%s", flag)
+			}
+		}
+		report, err := service.Enforce()
+		if jsonOutput {
+			if writeErr := cliout.WriteJSONValue(out, report); writeErr != nil {
+				return writeErr
+			}
+		} else {
+			if _, writeErr := fmt.Fprintf(out, "Go cache budget verified=%t, freed %d bytes in %d attempts, last observed %d bytes, budget %d bytes\n", report.Verified, report.FreedBytes, report.Attempts, report.StoreBytes, report.BudgetBytes); writeErr != nil {
+				return writeErr
+			}
+		}
+		return err
 	case "status":
 		status, err := service.Status(cache)
 		if err != nil {
@@ -100,7 +117,7 @@ func runHostGoCacheWith(runCtx cliapp.RunContext, parent *rootcli.CommandContext
 		}
 		return renderGoCacheActivation(out, activation)
 	default:
-		return rootcli.UsageErrorf(command, "the action must be status, plan, reclaim, activate, or deactivate")
+		return rootcli.UsageErrorf(command, "the action must be status, plan, reclaim, enforce, activate, or deactivate")
 	}
 }
 

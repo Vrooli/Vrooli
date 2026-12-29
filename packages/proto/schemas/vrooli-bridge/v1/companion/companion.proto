@@ -5,9 +5,12 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/companion;companionv1";
 
-// Bridge owns the lifecycle request and audit-safe state; Device Control owns
-// the companion binary and native desktop semantics. Credentials and binary
-// contents never appear in this contract.
+// A companion is a background program another app keeps on a computer. Each
+// one is a row in packages/platform-go/managedservice. Bridge owns the
+// lifecycle request and audit-safe state; the app owns the program and what it
+// does. Credentials and program contents never appear in this contract.
+//
+// service_id names the row. Empty is Device Control's desktop companion.
 service CompanionService {
   rpc Install(InstallRequest) returns (CompanionOperation);
   rpc Inspect(InspectRequest) returns (CompanionOperation);
@@ -36,17 +39,19 @@ message InstallRequest {
   string artifact_source_ref = 4;
   string artifact_name = 5;
   string artifact_destination_path = 6;
+  string service_id = 7;
 }
-message InspectRequest { string node_id = 1; }
+message InspectRequest { string node_id = 1; string service_id = 2; }
 message UpgradeRequest {
   string node_id = 1;
   string version = 2;
   string artifact_source_ref = 3;
   string artifact_name = 4;
   string artifact_destination_path = 5;
+  string service_id = 6;
 }
-message RevokeRequest { string node_id = 1; string reason = 2; }
-message RemoveRequest { string node_id = 1; }
+message RevokeRequest { string node_id = 1; string reason = 2; string service_id = 3; }
+message RemoveRequest { string node_id = 1; string service_id = 2; }
 
 message CompanionOperation {
   string operation_id = 1;
@@ -58,12 +63,13 @@ message CompanionOperation {
   bool user_launch_agent = 7;
   google.protobuf.Timestamp observed_at = 8;
   string artifact_distribution_id = 9;
+  string service_id = 10;
 }
 
 // CompanionCommand is carried only on the authenticated Bridge node channel.
 // It contains operation metadata, never binary contents, credentials, or a
-// shell command. The node-local Device Control lifecycle adapter owns the
-// user LaunchAgent and reports the observed result.
+// shell command. The node agent owns the native service and reports the
+// observed result.
 enum CompanionOperationKind {
   COMPANION_OPERATION_KIND_UNSPECIFIED = 0;
   COMPANION_OPERATION_KIND_INSTALL = 1;
@@ -80,6 +86,11 @@ message CompanionCommand {
   string version = 4;
   string display_id = 5;
   string artifact_distribution_id = 6;
+  string service_id = 7;
+  // The exact program to run, as hex. The node fetches it from Bridge over its
+  // own signed connection, and refuses anything that differs.
+  string binary_sha256 = 8;
+  int64 binary_bytes = 9;
 }
 
 message CompanionResponse {
@@ -91,4 +102,5 @@ message CompanionResponse {
   string recovery = 6;
   bool user_launch_agent = 7;
   google.protobuf.Timestamp observed_at = 8;
+  string service_id = 9;
 }

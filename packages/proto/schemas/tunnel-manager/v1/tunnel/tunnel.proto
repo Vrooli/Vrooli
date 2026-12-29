@@ -34,9 +34,9 @@ service TunnelService {
 
 // TunnelStatus is the composite health snapshot.
 message TunnelStatus {
-  // "healthy", "degraded", or "unhealthy".
+  // "healthy", "degraded", "unhealthy", or "off" for an idle desktop connector.
   string status = 1;
-  // systemd unit state (e.g., "active").
+  // Managed connector state. The field name is retained for wire compatibility.
   string systemd = 2;
   // cloudflared /ready probe result (e.g., "ok").
   string ready = 3;

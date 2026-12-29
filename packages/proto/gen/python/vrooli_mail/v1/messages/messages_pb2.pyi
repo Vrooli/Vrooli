@@ -195,3 +195,41 @@ class SemanticSearchResponse(_message.Message):
     rank_scope: str
     capture_coverage: str
     def __init__(self, hits: _Optional[_Iterable[_Union[SemanticHit, _Mapping]]] = ..., next: _Optional[_Union[Cursor, _Mapping]] = ..., rank_scope: _Optional[str] = ..., capture_coverage: _Optional[str] = ...) -> None: ...
+
+class WaitForVerificationCodeRequest(_message.Message):
+    __slots__ = ("account_id", "sender_query", "purpose", "since_unix", "timeout_seconds", "exclude_code")
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    SENDER_QUERY_FIELD_NUMBER: _ClassVar[int]
+    PURPOSE_FIELD_NUMBER: _ClassVar[int]
+    SINCE_UNIX_FIELD_NUMBER: _ClassVar[int]
+    TIMEOUT_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    EXCLUDE_CODE_FIELD_NUMBER: _ClassVar[int]
+    account_id: str
+    sender_query: str
+    purpose: str
+    since_unix: int
+    timeout_seconds: int
+    exclude_code: str
+    def __init__(self, account_id: _Optional[str] = ..., sender_query: _Optional[str] = ..., purpose: _Optional[str] = ..., since_unix: _Optional[int] = ..., timeout_seconds: _Optional[int] = ..., exclude_code: _Optional[str] = ...) -> None: ...
+
+class WaitForVerificationCodeResponse(_message.Message):
+    __slots__ = ("found", "account_id", "message_id", "thread_id", "code", "sender", "subject", "received_unix", "search_scope")
+    FOUND_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    THREAD_ID_FIELD_NUMBER: _ClassVar[int]
+    CODE_FIELD_NUMBER: _ClassVar[int]
+    SENDER_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_FIELD_NUMBER: _ClassVar[int]
+    RECEIVED_UNIX_FIELD_NUMBER: _ClassVar[int]
+    SEARCH_SCOPE_FIELD_NUMBER: _ClassVar[int]
+    found: bool
+    account_id: str
+    message_id: str
+    thread_id: str
+    code: str
+    sender: str
+    subject: str
+    received_unix: int
+    search_scope: str
+    def __init__(self, found: _Optional[bool] = ..., account_id: _Optional[str] = ..., message_id: _Optional[str] = ..., thread_id: _Optional[str] = ..., code: _Optional[str] = ..., sender: _Optional[str] = ..., subject: _Optional[str] = ..., received_unix: _Optional[int] = ..., search_scope: _Optional[str] = ...) -> None: ...

@@ -1,0 +1,100 @@
+syntax = "proto3";
+
+package vrooli.scenario_to_desktop.v1.domain;
+
+import "buf/validate/validate.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain;domain";
+
+// AppReleaseService puts packaged apps, and the list of apps, on the website.
+//
+// Planning changes nothing. Publishing does exactly one plan, named by its
+// digest, and only for a signed-in person who may publish.
+service AppReleaseService {
+  rpc PlanApp(PlanAppRequest) returns (PlanAppResponse);
+  rpc PublishApp(PublishAppRequest) returns (PublishAppResponse);
+  rpc PlanAppList(PlanAppListRequest) returns (PlanAppListResponse);
+  rpc PublishAppList(PublishAppListRequest) returns (PublishAppListResponse);
+}
+
+// AppReleasePlan is what publishing would do.
+message AppReleasePlan {
+  // Names this exact plan.
+  string digest = 1;
+  // What will be different, for a person.
+  repeated string sentences = 2;
+  // Why it cannot be done, in one sentence. Empty: it can.
+  string blocked = 3;
+}
+
+message PlanAppRequest {
+  // A saved deploy target.
+  string target = 1 [(buf.validate.field).string.min_len = 1];
+  // The folder that `vrooli scenario package` filled.
+  string stage_dir = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message PlanAppResponse {
+  AppReleasePlan plan = 1;
+  string app_id = 2;
+  // The release's folder name on people's computers.
+  string release = 3;
+  // Where the package will be.
+  string address = 4;
+}
+
+message PublishAppRequest {
+  string target = 1 [(buf.validate.field).string.min_len = 1];
+  string stage_dir = 2 [(buf.validate.field).string.min_len = 1];
+  string plan_digest = 3 [(buf.validate.field).string.min_len = 1];
+}
+
+message PublishAppResponse {
+  string app_id = 1;
+  string release = 2;
+  string address = 3;
+}
+
+message PlanAppListRequest {
+  string target = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// LeftOutApp was uploaded but cannot be offered yet.
+message LeftOutApp {
+  string id = 1;
+  string reason = 2;
+}
+
+message PlanAppListResponse {
+  AppReleasePlan plan = 1;
+  // False when people already see this list.
+  bool changed = 2;
+  int32 apps = 3;
+  repeated LeftOutApp left_out = 4;
+  // Set only when the plan changes one app and nothing else.
+  AppListChange single_change = 5;
+}
+
+message AppListChange {
+  string app_id = 1;
+  bool withdrawn = 2;
+  // A withdrawal names the packages that will leave the list.
+  repeated AppListPackage packages = 3;
+}
+
+message AppListPackage {
+  string version = 1;
+  string sha256 = 2;
+  string entry_url = 3;
+}
+
+message PublishAppListRequest {
+  string target = 1 [(buf.validate.field).string.min_len = 1];
+  string plan_digest = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message PublishAppListResponse {
+  uint64 sequence = 1;
+  int32 apps = 2;
+  repeated LeftOutApp left_out = 3;
+}

@@ -61,12 +61,23 @@ message CreateDraftResponse {
   Draft draft = 1;
 }
 
+// A conditional return carries the destination inside the guard. Omitting the
+// legacy id makes the call fail closed on older servers that ignore new fields.
+message DraftRevisionGuard {
+  string draft_id = 1;
+  string revision_id = 2;
+  string body_sha256 = 3;
+  string idempotency_key = 4;
+}
+
 message UpdateDraftBodyRequest {
   string id = 1;
   string body = 2;
+  DraftRevisionGuard guard = 3;
 }
 message UpdateDraftBodyResponse {
   Draft draft = 1;
+  string revision_id = 2;
 }
 
 // DraftAttachment carries Asset Studio metadata only. Artifact bytes remain

@@ -110,6 +110,10 @@ type Policy struct {
 	// deferred work may start when the usage record has no history for the
 	// hours ahead. Once history exists the forecast decides instead.
 	QuietHours string `json:"quiet_hours"`
+	// AgentTasks says whether this computer runs queued work an agent asked
+	// for: off or on. It is asked when the work is sent and when it starts, so
+	// turning it off also holds what already waits.
+	AgentTasks string `json:"agent_tasks"`
 	// DiskFloorBytes is the free space every ordinary disk job must leave after
 	// its peak and every other active reservation. Owners name no floor; the
 	// ledger applies this one. It stays above the metadata-class floor.
@@ -118,6 +122,13 @@ type Policy struct {
 
 // DefaultUsageRetention keeps five weeks of the hourly usage record.
 const DefaultUsageRetention = 5 * 7 * 24 * time.Hour
+
+// Values of the agent_tasks lever.
+const (
+	policyKeyAgentTasks = "agent_tasks"
+	AgentTasksOff       = "off"
+	AgentTasksOn        = "on"
+)
 
 // DefaultQuietHours is 23:00 to 07:00 local time.
 var DefaultQuietHours = QuietHours{Start: 23 * time.Hour, End: 7 * time.Hour}
@@ -149,6 +160,7 @@ func DefaultPolicy() Policy {
 		AccelReprobe:             AccelReprobeReport,
 		UsageRetention:           DefaultUsageRetention,
 		QuietHours:               DefaultQuietHours.String(),
+		AgentTasks:               AgentTasksOff,
 		DiskFloorBytes:           DiskJobFloorBytes,
 	}
 }

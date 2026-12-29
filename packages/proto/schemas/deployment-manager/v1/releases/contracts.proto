@@ -78,7 +78,16 @@ message CandidateIntent {
   string destination_revision_id = 12 [(buf.validate.field).string.min_len = 1];
   uint64 authorization_epoch = 13 [(buf.validate.field).uint64.gt = 0];
   string source_release_digest = 14 [(buf.validate.field).string.min_len = 1];
-  string expected_linux_signer_ref = 15 [(buf.validate.field).string.min_len = 1];
+  // Retained for existing immutable Linux intents. New intents set expected_signer_ref.
+  string expected_linux_signer_ref = 15;
+  string expected_signer_ref = 16;
+  // Scopes qualify independently, even for a single installer.
+  repeated string installation_scopes = 17;
+  option (buf.validate.message).cel = {
+    id: "candidate_intent.signer"
+    message: "specify exactly one signer reference"
+    expression: "(this.expected_signer_ref != '') != (this.expected_linux_signer_ref != '')"
+  };
 }
 
 message CandidateIntentRecord {
@@ -97,6 +106,9 @@ message CandidatePreparationContext {
   int32 policy_version = 5;
   string policy_digest = 6;
   string linux_signer_ref = 7;
+  string signer_ref = 8;
+  TargetIdentity target = 9;
+  repeated string installation_scopes = 10;
 }
 
 // Immutable non-secret coordinates for one publication destination revision.
@@ -147,11 +159,34 @@ message ClientUpdateReceipt {
   string producer = 7 [(buf.validate.field).string.min_len = 1];
   string external_receipt = 8 [(buf.validate.field).string.min_len = 1];
   google.protobuf.Timestamp observed_at = 9 [(buf.validate.field).required = true];
+  WindowsClientReadback windows = 10;
+}
+
+// Measured by the trusted updater after checking the installer, installed
+// files and restored work. Witnesses are opaque SHA-256 hashes. The release
+// owner independently checks these fields against its approved transition.
+message WindowsClientReadback {
+  string installer = 1;
+  string download = 2;
+  int64 installer_bytes = 3;
+  string executable = 4;
+  string uninstaller = 5;
+  string payload = 6;
+  int64 files = 7;
+  int64 bytes = 8;
+  string from_version = 9;
+  string saved_task = 10;
+  string reopened_task = 11;
 }
 
 // Result proving that an owner applied a bound recovery action to one
 // deployment. A dry-run preview is deliberately not an effect receipt.
 message RecoveryReceipt {
+  option (buf.validate.message).cel = {
+    id: "recovery_receipt.effect"
+    message: "executed recovery requires an owner receipt and observation time"
+    expression: "this.dry_run || (this.external_receipt != '' && has(this.observed_at))"
+  };
   string release_id = 1 [(buf.validate.field).string.min_len = 1];
   string candidate_id = 2 [(buf.validate.field).string.min_len = 1];
   string destination_revision_id = 3 [(buf.validate.field).string.min_len = 1];
@@ -159,11 +194,13 @@ message RecoveryReceipt {
   string action = 5 [(buf.validate.field).string.min_len = 1];
   string outcome = 6 [(buf.validate.field).string.min_len = 1];
   string health = 7 [(buf.validate.field).string.min_len = 1];
-  string external_receipt = 8 [(buf.validate.field).string.min_len = 1];
-  google.protobuf.Timestamp observed_at = 9 [(buf.validate.field).required = true];
+  string external_receipt = 8;
+  google.protobuf.Timestamp observed_at = 9;
   bool dry_run = 10;
   string bundle_sha256 = 11;
   string release_digest = 12;
+  // Opaque cloud owner reference issued by the dry run.
+  string preview_ref = 13;
 }
 
 // Semantic outcome of a release receipt. Unknown and unavailable outcomes
@@ -177,6 +214,11 @@ enum ReceiptOutcome {
   RECEIPT_OUTCOME_FAILED = 5;
   RECEIPT_OUTCOME_AMBIGUOUS = 6;
   RECEIPT_OUTCOME_UNAVAILABLE = 7;
+  RECEIPT_OUTCOME_IN_REVIEW = 8;
+  RECEIPT_OUTCOME_REFUSED = 9;
+  RECEIPT_OUTCOME_HALTED = 10;
+  RECEIPT_OUTCOME_WITHDRAWN = 11;
+  RECEIPT_OUTCOME_NEEDS_PERSON = 12;
 }
 
 // Durable standing for one server-owned release operation.
@@ -324,6 +366,21 @@ message ReleaseCloudStep {
   string recovery_target_verification_request_digest = 33;
   string recovery_target_verification_state = 34;
   google.protobuf.Timestamp recovery_target_verification_attempted_at = 35;
+  CloudPublicationClosure publication_closure = 36;
+}
+
+// Decision provenance and fresh owner observation, separate from the
+// original service check and immutable Test Genie result.
+message CloudPublicationClosure {
+  string review_key = 1;
+  string original_evidence_digest = 2;
+  string current_evidence_digest = 3;
+  string deployment_id = 4;
+  string observed_bundle_sha256 = 5;
+  google.protobuf.Timestamp observed_at = 6;
+  string closed_by = 7;
+  google.protobuf.Timestamp closed_at = 8;
+  bool observed_healthy = 9;
 }
 
 message ReconcileCloudRecoveryOperationRequest {
@@ -348,6 +405,19 @@ message ReleasePlatformView {
   string platform = 1 [(buf.validate.field).string.min_len = 1];
   string status = 2 [(buf.validate.field).string.min_len = 1];
   string error = 3;
+}
+
+// A recorded check of the published update, separate from an installed
+// client's relaunch receipt.
+message ReleaseVerificationView {
+  string platform = 1;
+  string channel = 2;
+  string expected_version = 3;
+  string observed_version = 4;
+  bool sha512_match = 5;
+  bool match = 6;
+  string error = 7;
+  google.protobuf.Timestamp checked_at = 8;
 }
 
 message ReleaseView {
@@ -375,6 +445,9 @@ message ReleaseView {
   repeated ClientUpdateReceipt client_update_receipts = 22;
   string deployment_id = 23;
   repeated RecoveryReceipt recovery_receipts = 24;
+  // Only set for an operation owned by this release and profile.
+  string operation_id = 25;
+  repeated ReleaseVerificationView verification_evidence = 26;
 }
 
 message ListReleasesRequest {
@@ -415,6 +488,24 @@ message ListReleaseOperationsByProfileResponse {
   string next_page_token = 2;
 }
 
+// Scenario to Cloud derives these bindings from the actual create request.
+// Deployment Manager checks them against the active release before looking up
+// its own reservation. No server locator or authorization comes from the caller.
+message ResolveStagingTargetRequest {
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
+  string instance_id = 2 [(buf.validate.field).string.min_len = 1];
+  string target_id = 3 [(buf.validate.field).string.min_len = 1];
+  string manifest_sha256 = 4 [(buf.validate.field).string.min_len = 1];
+  string candidate_release_digest = 5 [(buf.validate.field).string.min_len = 1];
+  string candidate_source_revision = 6 [(buf.validate.field).string.min_len = 1];
+  string bundle_sha256 = 7 [(buf.validate.field).string.min_len = 1];
+}
+
+message ResolveStagingTargetResponse {
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
+  vrooli.compute_manager.v1.instance.Instance instance = 2 [(buf.validate.field).required = true];
+}
+
 message ResumeCloudOperationRequest {
   string operation_id = 1 [(buf.validate.field).string.min_len = 1];
 }
@@ -423,8 +514,22 @@ message ResumeCloudVerificationRequest {
   string operation_id = 1 [(buf.validate.field).string.min_len = 1];
 }
 
+enum CloudTeardownIntent {
+  // Retire a completed release, or read an existing retirement receipt.
+  CLOUD_TEARDOWN_INTENT_UNSPECIFIED = 0;
+  // Read the exact owner receipt only. Never initiate retirement.
+  CLOUD_TEARDOWN_INTENT_CHECK = 1;
+  // Cancel a stopped staging reservation before deployment and retire its server.
+  CLOUD_TEARDOWN_INTENT_CANCEL_RESERVATION = 2;
+  // Fresh authorization to retry the original retirement if no owner receipt exists.
+  CLOUD_TEARDOWN_INTENT_RETRY = 3;
+  // Verify and record a retirement that already occurred at Compute Manager.
+  CLOUD_TEARDOWN_INTENT_IMPORT_RETIREMENT = 4;
+}
+
 message RequestCloudTeardownRequest {
   string operation_id = 1 [(buf.validate.field).string.min_len = 1];
+  CloudTeardownIntent intent = 2 [(buf.validate.field).enum = {defined_only: true}];
 }
 
 message RequestCloudLeaseRenewalRequest {
@@ -524,6 +629,8 @@ message RecoverReleaseRequest {
   string idempotency_key = 10;
   string confirmation = 11;
   bool dry_run = 12;
+  // Present the matching dry-run reference when executing cloud recovery.
+  string preview_ref = 13;
 }
 
 message RecoverReleaseResponse {
@@ -566,6 +673,8 @@ message StartReleaseRequest {
   string cloud_existing_deployment_id = 24;
   string cloud_target_id = 25;
   string cloud_data_compatibility = 26;
+  // Exact Test Genie journey receipt for this candidate and destination.
+  string cloud_qualification_receipt_id = 27;
 }
 
 message StartReleaseResponse {

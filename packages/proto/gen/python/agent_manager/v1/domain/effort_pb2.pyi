@@ -440,7 +440,7 @@ class EffortActiveUnit(_message.Message):
     def __init__(self, unit_id: _Optional[str] = ..., status: _Optional[str] = ..., workers: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class EffortGoalHome(_message.Message):
-    __slots__ = ("path", "state", "limitations", "destination_metric", "destination_op", "destination_target", "current_value", "current_as_of", "active_unit", "active_status", "active_workers", "last_accepted_unit", "last_accepted_at", "last_yield", "needs_operator", "open_workarounds", "open_feedback_ids", "open_decisions", "weighted_tokens_per_accepted_unit", "accepted_units_measured", "cap_usage", "canary_status", "lint_findings", "read_at", "budget_seconds", "surface_scoreboard", "active_units", "handoff")
+    __slots__ = ("path", "state", "limitations", "destination_metric", "destination_op", "destination_target", "current_value", "current_as_of", "active_unit", "active_status", "active_workers", "last_accepted_unit", "last_accepted_at", "last_yield", "needs_operator", "open_workarounds", "open_feedback_ids", "open_decisions", "weighted_tokens_per_accepted_unit", "accepted_units_measured", "cap_usage", "canary_status", "lint_findings", "read_at", "budget_seconds", "surface_scoreboard", "active_units", "handoff", "research_dimensions")
     PATH_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     LIMITATIONS_FIELD_NUMBER: _ClassVar[int]
@@ -469,6 +469,7 @@ class EffortGoalHome(_message.Message):
     SURFACE_SCOREBOARD_FIELD_NUMBER: _ClassVar[int]
     ACTIVE_UNITS_FIELD_NUMBER: _ClassVar[int]
     HANDOFF_FIELD_NUMBER: _ClassVar[int]
+    RESEARCH_DIMENSIONS_FIELD_NUMBER: _ClassVar[int]
     path: str
     state: str
     limitations: _containers.RepeatedScalarFieldContainer[str]
@@ -497,10 +498,47 @@ class EffortGoalHome(_message.Message):
     surface_scoreboard: _containers.RepeatedCompositeFieldContainer[SurfaceProgress]
     active_units: _containers.RepeatedCompositeFieldContainer[EffortActiveUnit]
     handoff: str
-    def __init__(self, path: _Optional[str] = ..., state: _Optional[str] = ..., limitations: _Optional[_Iterable[str]] = ..., destination_metric: _Optional[str] = ..., destination_op: _Optional[str] = ..., destination_target: _Optional[float] = ..., current_value: _Optional[float] = ..., current_as_of: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., active_unit: _Optional[str] = ..., active_status: _Optional[str] = ..., active_workers: _Optional[_Iterable[str]] = ..., last_accepted_unit: _Optional[str] = ..., last_accepted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_yield: _Optional[str] = ..., needs_operator: _Optional[_Iterable[str]] = ..., open_workarounds: _Optional[int] = ..., open_feedback_ids: _Optional[_Iterable[str]] = ..., open_decisions: _Optional[_Iterable[_Union[EffortDecision, _Mapping]]] = ..., weighted_tokens_per_accepted_unit: _Optional[float] = ..., accepted_units_measured: _Optional[int] = ..., cap_usage: _Optional[_Iterable[_Union[EffortCapUsage, _Mapping]]] = ..., canary_status: _Optional[str] = ..., lint_findings: _Optional[_Iterable[str]] = ..., read_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., budget_seconds: _Optional[int] = ..., surface_scoreboard: _Optional[_Iterable[_Union[SurfaceProgress, _Mapping]]] = ..., active_units: _Optional[_Iterable[_Union[EffortActiveUnit, _Mapping]]] = ..., handoff: _Optional[str] = ...) -> None: ...
+    research_dimensions: _containers.RepeatedCompositeFieldContainer[ResearchDimensionProjection]
+    def __init__(self, path: _Optional[str] = ..., state: _Optional[str] = ..., limitations: _Optional[_Iterable[str]] = ..., destination_metric: _Optional[str] = ..., destination_op: _Optional[str] = ..., destination_target: _Optional[float] = ..., current_value: _Optional[float] = ..., current_as_of: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., active_unit: _Optional[str] = ..., active_status: _Optional[str] = ..., active_workers: _Optional[_Iterable[str]] = ..., last_accepted_unit: _Optional[str] = ..., last_accepted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_yield: _Optional[str] = ..., needs_operator: _Optional[_Iterable[str]] = ..., open_workarounds: _Optional[int] = ..., open_feedback_ids: _Optional[_Iterable[str]] = ..., open_decisions: _Optional[_Iterable[_Union[EffortDecision, _Mapping]]] = ..., weighted_tokens_per_accepted_unit: _Optional[float] = ..., accepted_units_measured: _Optional[int] = ..., cap_usage: _Optional[_Iterable[_Union[EffortCapUsage, _Mapping]]] = ..., canary_status: _Optional[str] = ..., lint_findings: _Optional[_Iterable[str]] = ..., read_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., budget_seconds: _Optional[int] = ..., surface_scoreboard: _Optional[_Iterable[_Union[SurfaceProgress, _Mapping]]] = ..., active_units: _Optional[_Iterable[_Union[EffortActiveUnit, _Mapping]]] = ..., handoff: _Optional[str] = ..., research_dimensions: _Optional[_Iterable[_Union[ResearchDimensionProjection, _Mapping]]] = ...) -> None: ...
+
+class ResearchDimensionProjection(_message.Message):
+    __slots__ = ("topic_id", "workstream_ids", "dimension_id", "current", "unit", "target_op", "target", "observed_at", "producer_id", "producer_revision", "source_locator", "source_sha256", "trend", "trend_delta", "trigger_state", "trigger_detail")
+    TOPIC_ID_FIELD_NUMBER: _ClassVar[int]
+    WORKSTREAM_IDS_FIELD_NUMBER: _ClassVar[int]
+    DIMENSION_ID_FIELD_NUMBER: _ClassVar[int]
+    CURRENT_FIELD_NUMBER: _ClassVar[int]
+    UNIT_FIELD_NUMBER: _ClassVar[int]
+    TARGET_OP_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    PRODUCER_ID_FIELD_NUMBER: _ClassVar[int]
+    PRODUCER_REVISION_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_LOCATOR_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    TREND_FIELD_NUMBER: _ClassVar[int]
+    TREND_DELTA_FIELD_NUMBER: _ClassVar[int]
+    TRIGGER_STATE_FIELD_NUMBER: _ClassVar[int]
+    TRIGGER_DETAIL_FIELD_NUMBER: _ClassVar[int]
+    topic_id: str
+    workstream_ids: _containers.RepeatedScalarFieldContainer[str]
+    dimension_id: str
+    current: float
+    unit: str
+    target_op: str
+    target: float
+    observed_at: _timestamp_pb2.Timestamp
+    producer_id: str
+    producer_revision: str
+    source_locator: str
+    source_sha256: str
+    trend: str
+    trend_delta: float
+    trigger_state: str
+    trigger_detail: str
+    def __init__(self, topic_id: _Optional[str] = ..., workstream_ids: _Optional[_Iterable[str]] = ..., dimension_id: _Optional[str] = ..., current: _Optional[float] = ..., unit: _Optional[str] = ..., target_op: _Optional[str] = ..., target: _Optional[float] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., producer_id: _Optional[str] = ..., producer_revision: _Optional[str] = ..., source_locator: _Optional[str] = ..., source_sha256: _Optional[str] = ..., trend: _Optional[str] = ..., trend_delta: _Optional[float] = ..., trigger_state: _Optional[str] = ..., trigger_detail: _Optional[str] = ...) -> None: ...
 
 class EffortSignal(_message.Message):
-    __slots__ = ("seq", "effort_ref", "kind", "run_id", "detail", "created_at", "newly_recorded")
+    __slots__ = ("seq", "effort_ref", "kind", "run_id", "detail", "created_at", "newly_recorded", "measurement")
     SEQ_FIELD_NUMBER: _ClassVar[int]
     EFFORT_REF_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
@@ -508,6 +546,7 @@ class EffortSignal(_message.Message):
     DETAIL_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
     NEWLY_RECORDED_FIELD_NUMBER: _ClassVar[int]
+    MEASUREMENT_FIELD_NUMBER: _ClassVar[int]
     seq: int
     effort_ref: str
     kind: str
@@ -515,7 +554,38 @@ class EffortSignal(_message.Message):
     detail: str
     created_at: _timestamp_pb2.Timestamp
     newly_recorded: bool
-    def __init__(self, seq: _Optional[int] = ..., effort_ref: _Optional[str] = ..., kind: _Optional[str] = ..., run_id: _Optional[str] = ..., detail: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., newly_recorded: _Optional[bool] = ...) -> None: ...
+    measurement: ResearchMeasurement
+    def __init__(self, seq: _Optional[int] = ..., effort_ref: _Optional[str] = ..., kind: _Optional[str] = ..., run_id: _Optional[str] = ..., detail: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., newly_recorded: _Optional[bool] = ..., measurement: _Optional[_Union[ResearchMeasurement, _Mapping]] = ...) -> None: ...
+
+class ResearchMeasurement(_message.Message):
+    __slots__ = ("topic_id", "workstream_ids", "dimension_id", "value", "unit", "target_op", "target_value", "observed_at", "producer_id", "producer_revision", "source_locator", "source_sha256", "idempotency_key")
+    TOPIC_ID_FIELD_NUMBER: _ClassVar[int]
+    WORKSTREAM_IDS_FIELD_NUMBER: _ClassVar[int]
+    DIMENSION_ID_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    UNIT_FIELD_NUMBER: _ClassVar[int]
+    TARGET_OP_FIELD_NUMBER: _ClassVar[int]
+    TARGET_VALUE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    PRODUCER_ID_FIELD_NUMBER: _ClassVar[int]
+    PRODUCER_REVISION_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_LOCATOR_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    topic_id: str
+    workstream_ids: _containers.RepeatedScalarFieldContainer[str]
+    dimension_id: str
+    value: float
+    unit: str
+    target_op: str
+    target_value: float
+    observed_at: _timestamp_pb2.Timestamp
+    producer_id: str
+    producer_revision: str
+    source_locator: str
+    source_sha256: str
+    idempotency_key: str
+    def __init__(self, topic_id: _Optional[str] = ..., workstream_ids: _Optional[_Iterable[str]] = ..., dimension_id: _Optional[str] = ..., value: _Optional[float] = ..., unit: _Optional[str] = ..., target_op: _Optional[str] = ..., target_value: _Optional[float] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., producer_id: _Optional[str] = ..., producer_revision: _Optional[str] = ..., source_locator: _Optional[str] = ..., source_sha256: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class ListEffortSignalsRequest(_message.Message):
     __slots__ = ("effort_ref", "after_seq", "limit")
@@ -536,18 +606,20 @@ class ListEffortSignalsResponse(_message.Message):
     def __init__(self, signals: _Optional[_Iterable[_Union[EffortSignal, _Mapping]]] = ..., latest_seq: _Optional[int] = ...) -> None: ...
 
 class RecordEffortSignalRequest(_message.Message):
-    __slots__ = ("effort_ref", "kind", "run_id", "detail", "dedupe_key")
+    __slots__ = ("effort_ref", "kind", "run_id", "detail", "dedupe_key", "measurement")
     EFFORT_REF_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     DETAIL_FIELD_NUMBER: _ClassVar[int]
     DEDUPE_KEY_FIELD_NUMBER: _ClassVar[int]
+    MEASUREMENT_FIELD_NUMBER: _ClassVar[int]
     effort_ref: str
     kind: str
     run_id: str
     detail: str
     dedupe_key: str
-    def __init__(self, effort_ref: _Optional[str] = ..., kind: _Optional[str] = ..., run_id: _Optional[str] = ..., detail: _Optional[str] = ..., dedupe_key: _Optional[str] = ...) -> None: ...
+    measurement: ResearchMeasurement
+    def __init__(self, effort_ref: _Optional[str] = ..., kind: _Optional[str] = ..., run_id: _Optional[str] = ..., detail: _Optional[str] = ..., dedupe_key: _Optional[str] = ..., measurement: _Optional[_Union[ResearchMeasurement, _Mapping]] = ...) -> None: ...
 
 class EffortDecisionOption(_message.Message):
     __slots__ = ("key", "label")

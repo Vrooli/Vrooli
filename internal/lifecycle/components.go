@@ -122,17 +122,27 @@ var builderRegistry = map[string]BuilderSpec{
 		ProfileBuild:             []string{"pnpm", "run", "build:profile"},
 		FollowsWorkspaceFileDeps: true,
 	},
-	"pnpm_vite_dev": {
-		Kind:                     "pnpm_vite_dev",
-		Inputs:                   []string{"{src}/**", "public/**", "scripts/**", "package.json", "vite.config.*", "tsconfig.json", "index.html"},
-		KeyResolver:              "node",
-		DigestKeys:               []string{"NODE_ENV", "node_major"},
-		DefaultOutput:            "{dir}/node_modules/.cache/rcl-authoring-preview-{variant}.json",
-		Install:                  []string{"pnpm", "install", "--ignore-workspace"},
-		InstallInputs:            []string{"package.json", "pnpm-lock.yaml"},
-		InstallStateFile:         "node_modules/.modules.yaml",
-		Build:                    []string{"node", "scripts/write-authoring-preview-stamp.mjs", "{output}"},
+	// The authoring profile builds a separate static snapshot from current
+	// library sources. It never replaces the certified production output.
+	"pnpm_vite_preview": {
+		Kind: "pnpm_vite_preview",
+		Inputs: []string{
+			"{src}/**", "public/**", "scripts/**", "../library/**", "../api/handlers/preview/assets/**",
+			"package.json", "vite.config.*", "tsconfig.json", "postcss.config.*", "tailwind.config.*", "index.html",
+		},
+		KeyResolver:      "node",
+		DigestKeys:       []string{"NODE_ENV", "node_major"},
+		DefaultOutput:    "{dir}/node_modules/.cache/vrooli-preview-{variant}/index.html",
+		Install:          []string{"pnpm", "install", "--ignore-workspace"},
+		InstallInputs:    []string{"package.json", "pnpm-lock.yaml"},
+		InstallStateFile: "node_modules/.modules.yaml",
+		// A cold authoring build compiles the library sources with the UI
+		// and reaches 1.5 GiB in Vite alone, before esbuild and pnpm.
+		MemoryReservationBytes:   2 << 30,
 		StagedOutput:             true,
+		StageDirectory:           true,
+		StageArgs:                []string{"--outDir", "{stage_output_dir}"},
+		Build:                    []string{"pnpm", "exec", "vite", "build", "--mode", "authoring-preview"},
 		FollowsWorkspaceFileDeps: true,
 	},
 	"node_bundle": {
@@ -499,6 +509,9 @@ func componentFreshnessArtifactsForItem(ctx context.Context, repoRoot string, it
 }
 
 func componentFreshnessArtifactsForItemWithBuildEnv(ctx context.Context, repoRoot string, item scenario.Scenario, componentName string, component scenario.Component, deps hostProbeDeps, buildEnv map[string]string) ([]artifactFreshness, error) {
+	if item.Packaged {
+		return nil, nil // Nothing here was built here, so nothing can be stale.
+	}
 	spec, ok := builderRegistry[strings.TrimSpace(component.Build.Kind)]
 	if !ok || spec.Reserved {
 		return nil, fmt.Errorf("build kind %q has no freshness implementation", component.Build.Kind)

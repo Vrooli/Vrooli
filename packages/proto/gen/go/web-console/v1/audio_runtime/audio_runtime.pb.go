@@ -157,8 +157,12 @@ type TranscribeResponse struct {
 	ProviderId       string                    `protobuf:"bytes,5,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
 	ModelId          string                    `protobuf:"bytes,6,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
 	LatencyMs        float64                   `protobuf:"fixed64,7,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Speaker verification verdict for retained audio recovery.
+	SpeakerPolicy string `protobuf:"bytes,11,opt,name=speaker_policy,json=speakerPolicy,proto3" json:"speaker_policy,omitempty"`
+	// Empty result withheld for possible decoder repetition. Retry with the same policy.
+	RepetitionSuppressed bool `protobuf:"varint,12,opt,name=repetition_suppressed,json=repetitionSuppressed,proto3" json:"repetition_suppressed,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *TranscribeResponse) Reset() {
@@ -238,6 +242,20 @@ func (x *TranscribeResponse) GetLatencyMs() float64 {
 		return x.LatencyMs
 	}
 	return 0
+}
+
+func (x *TranscribeResponse) GetSpeakerPolicy() string {
+	if x != nil {
+		return x.SpeakerPolicy
+	}
+	return ""
+}
+
+func (x *TranscribeResponse) GetRepetitionSuppressed() bool {
+	if x != nil {
+		return x.RepetitionSuppressed
+	}
+	return false
 }
 
 // TranscribeStreamRequest / Event mirror audio-tools' STT streaming messages
@@ -544,8 +562,10 @@ type StreamStart struct {
 	SessionId               string                   `protobuf:"bytes,8,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	Generation              uint64                   `protobuf:"varint,9,opt,name=generation,proto3" json:"generation,omitempty"`
 	ResumeToken             string                   `protobuf:"bytes,10,opt,name=resume_token,json=resumeToken,proto3" json:"resume_token,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Dictation can span pauses until the user explicitly stops.
+	Dictation     bool `protobuf:"varint,11,opt,name=dictation,proto3" json:"dictation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StreamStart) Reset() {
@@ -646,6 +666,13 @@ func (x *StreamStart) GetResumeToken() string {
 		return x.ResumeToken
 	}
 	return ""
+}
+
+func (x *StreamStart) GetDictation() bool {
+	if x != nil {
+		return x.Dictation
+	}
+	return false
 }
 
 type StreamAudioChunk struct {
@@ -1580,7 +1607,9 @@ func (x *StreamVadState) GetSilenceTimedOut() bool {
 }
 
 type StreamDone struct {
-	state              protoimpl.MessageState    `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// For explicit review only. Never include this phrase in committed text.
+	ReviewText         string                    `protobuf:"bytes,10,opt,name=review_text,json=reviewText,proto3" json:"review_text,omitempty"`
 	FinalText          string                    `protobuf:"bytes,1,opt,name=final_text,json=finalText,proto3" json:"final_text,omitempty"`
 	ProviderTier       audio_common.ProviderTier `protobuf:"varint,2,opt,name=provider_tier,json=providerTier,proto3,enum=vrooli.web_console.v1.audio_common.ProviderTier" json:"provider_tier,omitempty"`
 	ProviderId         string                    `protobuf:"bytes,3,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
@@ -1590,8 +1619,10 @@ type StreamDone struct {
 	ProcessedSequence  int64                     `protobuf:"varint,7,opt,name=processed_sequence,json=processedSequence,proto3" json:"processed_sequence,omitempty"`
 	ProcessedEndSample int64                     `protobuf:"varint,8,opt,name=processed_end_sample,json=processedEndSample,proto3" json:"processed_end_sample,omitempty"`
 	TerminalReason     string                    `protobuf:"bytes,9,opt,name=terminal_reason,json=terminalReason,proto3" json:"terminal_reason,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// A complete VAD scan found no speech. Empty text alone cannot establish this.
+	NoSpeechDetected bool `protobuf:"varint,11,opt,name=no_speech_detected,json=noSpeechDetected,proto3" json:"no_speech_detected,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *StreamDone) Reset() {
@@ -1622,6 +1653,13 @@ func (x *StreamDone) ProtoReflect() protoreflect.Message {
 // Deprecated: Use StreamDone.ProtoReflect.Descriptor instead.
 func (*StreamDone) Descriptor() ([]byte, []int) {
 	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *StreamDone) GetReviewText() string {
+	if x != nil {
+		return x.ReviewText
+	}
+	return ""
 }
 
 func (x *StreamDone) GetFinalText() string {
@@ -1685,6 +1723,13 @@ func (x *StreamDone) GetTerminalReason() string {
 		return x.TerminalReason
 	}
 	return ""
+}
+
+func (x *StreamDone) GetNoSpeechDetected() bool {
+	if x != nil {
+		return x.NoSpeechDetected
+	}
+	return false
 }
 
 // AdapterMapping pins a canonical voice id to a concrete backend voice
@@ -2605,7 +2650,7 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"\x06format\x18\x02 \x01(\x0e2/.vrooli.web_console.v1.audio_common.AudioFormatB\b\xbaH\x05\x82\x01\x02 \x00R\x06format\x12\x1a\n" +
 	"\blanguage\x18\x03 \x01(\tR\blanguage\x12:\n" +
 	"\x19skip_speaker_verification\x18\x04 \x01(\bR\x17skipSpeakerVerification\x12%\n" +
-	"\x0einitial_prompt\x18\x05 \x01(\tR\rinitialPrompt\"\xb2\x02\n" +
+	"\x0einitial_prompt\x18\x05 \x01(\tR\rinitialPrompt\"\x8e\x03\n" +
 	"\x12TranscribeResponse\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12+\n" +
 	"\x11detected_language\x18\x02 \x01(\tR\x10detectedLanguage\x12)\n" +
@@ -2615,7 +2660,9 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"providerId\x12\x19\n" +
 	"\bmodel_id\x18\x06 \x01(\tR\amodelId\x12\x1d\n" +
 	"\n" +
-	"latency_ms\x18\a \x01(\x01R\tlatencyMs\"\x8c\x02\n" +
+	"latency_ms\x18\a \x01(\x01R\tlatencyMs\x12%\n" +
+	"\x0espeaker_policy\x18\v \x01(\tR\rspeakerPolicy\x123\n" +
+	"\x15repetition_suppressed\x18\f \x01(\bR\x14repetitionSuppressed\"\x8c\x02\n" +
 	"\x17TranscribeStreamRequest\x12H\n" +
 	"\x05start\x18\x01 \x01(\v20.vrooli.web_console.v1.audio_runtime.StreamStartH\x00R\x05start\x12X\n" +
 	"\vaudio_chunk\x18\x02 \x01(\v25.vrooli.web_console.v1.audio_runtime.StreamAudioChunkH\x00R\n" +
@@ -2645,7 +2692,7 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"\tengine_id\x18\x11 \x01(\tR\bengineId\x12'\n" +
 	"\x0fdenoise_enabled\x18\x12 \x01(\bR\x0edenoiseEnabled\x12D\n" +
 	"\x19overlap_max_stall_rejects\x18\x13 \x01(\x05B\t\xbaH\x06\x1a\x04\x18\n" +
-	"(\x00R\x16overlapMaxStallRejects\"\xe9\x03\n" +
+	"(\x00R\x16overlapMaxStallRejects\"\x87\x04\n" +
 	"\vStreamStart\x12I\n" +
 	"\x06config\x18\x01 \x01(\v21.vrooli.web_console.v1.audio_runtime.StreamConfigR\x06config\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\x12%\n" +
@@ -2660,7 +2707,8 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"generation\x18\t \x01(\x04R\n" +
 	"generation\x12!\n" +
 	"\fresume_token\x18\n" +
-	" \x01(\tR\vresumeToken\"\xa7\x01\n" +
+	" \x01(\tR\vresumeToken\x12\x1c\n" +
+	"\tdictation\x18\v \x01(\bR\tdictation\"\xa7\x01\n" +
 	"\x10StreamAudioChunk\x12\x1d\n" +
 	"\x05audio\x18\x01 \x01(\fB\a\xbaH\x04z\x02\x10\x01R\x05audio\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x04R\bsequence\x12!\n" +
@@ -2739,9 +2787,12 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"\x12silence_elapsed_ms\x18\x02 \x01(\x03R\x10silenceElapsedMs\x12,\n" +
 	"\x12silence_timeout_ms\x18\x03 \x01(\x03R\x10silenceTimeoutMs\x12\x19\n" +
 	"\btick_seq\x18\x04 \x01(\x04R\atickSeq\x12*\n" +
-	"\x11silence_timed_out\x18\x05 \x01(\bR\x0fsilenceTimedOut\"\x94\x03\n" +
+	"\x11silence_timed_out\x18\x05 \x01(\bR\x0fsilenceTimedOut\"\xe3\x03\n" +
 	"\n" +
-	"StreamDone\x12\x1d\n" +
+	"StreamDone\x12\x1f\n" +
+	"\vreview_text\x18\n" +
+	" \x01(\tR\n" +
+	"reviewText\x12\x1d\n" +
 	"\n" +
 	"final_text\x18\x01 \x01(\tR\tfinalText\x12U\n" +
 	"\rprovider_tier\x18\x02 \x01(\x0e20.vrooli.web_console.v1.audio_common.ProviderTierR\fproviderTier\x12\x1f\n" +
@@ -2753,7 +2804,8 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"\x12fell_back_to_unary\x18\x06 \x01(\bR\x0ffellBackToUnary\x12-\n" +
 	"\x12processed_sequence\x18\a \x01(\x03R\x11processedSequence\x120\n" +
 	"\x14processed_end_sample\x18\b \x01(\x03R\x12processedEndSample\x12'\n" +
-	"\x0fterminal_reason\x18\t \x01(\tR\x0eterminalReason\"\xa1\x01\n" +
+	"\x0fterminal_reason\x18\t \x01(\tR\x0eterminalReason\x12,\n" +
+	"\x12no_speech_detected\x18\v \x01(\bR\x10noSpeechDetected\"\xa1\x01\n" +
 	"\x0eAdapterMapping\x12D\n" +
 	"\x04tier\x18\x01 \x01(\x0e20.vrooli.web_console.v1.audio_common.ProviderTierR\x04tier\x12\x1f\n" +
 	"\vprovider_id\x18\x02 \x01(\tR\n" +

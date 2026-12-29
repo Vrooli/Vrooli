@@ -48,6 +48,7 @@ import (
 	"errors"
 	"os"
 	osuser "os/user"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -118,17 +119,25 @@ func InvokingUserIDs() (uid int, gid int, ok bool) {
 	return u, g, true
 }
 
-// InvokingUserHomeDir returns the home directory of InvokingUser. Reads
-// /etc/passwd directly because sudo sets HOME=/root by default — calling
-// os.UserHomeDir from a sudo'd process returns /root, not the operator's
-// home. A macOS sudo account missing from passwd is resolved by authoritative
-// SUDO_UID through the native account directory; root's HOME is never a
-// cross-user fallback. Non-escalated and other platform behavior is unchanged.
+// InvokingUserHomeDir returns the home directory of InvokingUser. For a root
+// process it reads /etc/passwd, because sudo sets HOME=/root by default:
+// os.UserHomeDir would return /root there, not the operator's home. A macOS sudo
+// account missing from passwd is resolved by authoritative SUDO_UID through the
+// native account directory; root's HOME is never a cross-user fallback.
+//
+// A process that is not root says with HOME which home it works for, as
+// config.HomeDir reads it. Asking the account instead would lead a Vrooli with a
+// home of its own to the data of the person's.
 func InvokingUserHomeDir() (string, error) {
 	if runtime.GOOS == "windows" {
 		// Windows has no sudo identity split, no /etc/passwd, and the ambient
 		// profile path is the authoritative user home.
 		if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+			return home, nil
+		}
+	}
+	if !RunningAsRootFn() {
+		if home := strings.TrimSpace(os.Getenv("HOME")); filepath.IsAbs(home) {
 			return home, nil
 		}
 	}
@@ -215,7 +224,7 @@ var lookupHomeFromPasswdFn = func(user string) string {
 // need root (apt-get install, writes to /usr/local/bin) — those should
 // continue to use RunPrivilegedCommand.
 //
-// When wrapping, we prepend `sudo -u <user> -H --` so:
+// When wrapping, we prepend `sudo -u <user> -H -- env PATH=...` so:
 //   - -u: target user is $SUDO_USER (the operator).
 //   - -H: HOME is set to the target user's home (otherwise go/npm
 //     write to /root).
@@ -225,22 +234,30 @@ var lookupHomeFromPasswdFn = func(user string) string {
 // We're already root in this branch, so sudo does not prompt for a
 // password; the elevation is silent and synchronous.
 func RunAsInvokingUser(name string, args []string, opts EnsureOptions) error {
+	name, args = InvokingUserArgv(nil, name, args...)
+	return RunCommandFn(name, args, opts)
+}
+
+// InvokingUserArgv is the command line that runs a command as the invoking
+// user. sudo starts with an empty environment and looks for the command in a
+// path of its own, which has neither the person's tool folders nor Vrooli's. So
+// the search path, and every value in env, goes along by name. A process that
+// isn't elevated gets its command back as it was and sets env itself.
+func InvokingUserArgv(env []string, name string, args ...string) (string, []string) {
 	user := InvokingUser()
 	if !RunningAsRootFn() || user == "" || user == sudoUserRoot {
-		return RunCommandFn(name, args, opts)
+		return name, args
 	}
-	wrapped := append([]string{"-u", user, "-H", "--", name}, args...)
-	return RunCommandFn(helpersSudo, wrapped, opts)
+	home, _ := InvokingUserHomeDir()
+	wrapped := []string{"-u", user, "-H", "--", "env", "PATH=" + AugmentUserToolPath(home, os.Getenv("PATH"), "")}
+	wrapped = append(append(wrapped, env...), name)
+	return helpersSudo, append(wrapped, args...)
 }
 
 // RunAsInvokingUserWithInput is the secret-safe form of RunAsInvokingUser.
 // The input is connected directly to the child process and is never placed in
 // an argument, environment variable, or temporary file.
 func RunAsInvokingUserWithInput(name string, args []string, input string, opts EnsureOptions) error {
-	user := InvokingUser()
-	if !RunningAsRootFn() || user == "" || user == sudoUserRoot {
-		return RunCommandInputFn(name, args, input, opts)
-	}
-	wrapped := append([]string{"-u", user, "-H", "--", name}, args...)
-	return RunCommandInputFn(helpersSudo, wrapped, input, opts)
+	name, args = InvokingUserArgv(nil, name, args...)
+	return RunCommandInputFn(name, args, input, opts)
 }

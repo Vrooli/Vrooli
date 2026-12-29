@@ -14,6 +14,7 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/fsx"
 	"github.com/vrooli/vrooli/internal/rootmetrics"
 )
 
@@ -21,6 +22,9 @@ var (
 	companionNames = []string{"vrooli-api", "vrooli-agent-launcher", "vrooli-policy-runner", "vrooli-gocacheprog"}
 	bundleNames    = append(append([]string{"vrooli", "vrooli-atomic-install"}, companionNames...), "vrooli-watchdog")
 )
+
+// BundleNames returns the executable names required for a complete installation.
+func BundleNames() []string { return append([]string(nil), bundleNames...) }
 
 // PrepareBundle creates a private, immutable-by-convention copy of a complete
 // build. A source changing during the copy causes the whole preparation to fail.
@@ -97,21 +101,9 @@ func prepareBundleWithProgress(sourceDir, outputDir string, syncPath func(string
 // still has those bytes. This avoids buffering large executables and removes
 // the separate pre-copy source hash pass.
 func copyPreparedImage(source, destination string) (string, int64, error) {
-	before, err := os.Lstat(source)
+	in, err := fsx.OpenBoundedRegular(source, rootCLIImageLimit)
 	if err != nil {
 		return "", 0, err
-	}
-	if !before.Mode().IsRegular() || before.Size() <= 0 || before.Size() > rootCLIImageLimit {
-		return "", 0, fmt.Errorf("image must be a bounded nonempty regular file")
-	}
-	in, err := os.Open(source)
-	if err != nil {
-		return "", 0, err
-	}
-	opened, err := in.Stat()
-	if err != nil || !os.SameFile(before, opened) {
-		_ = in.Close()
-		return "", 0, fmt.Errorf("image changed while opening")
 	}
 	out, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700)
 	if err != nil {
@@ -253,20 +245,25 @@ func PublishPreparedBundleSourceLocked(sourceDir, binDir, manifestSHA, sourceRoo
 // VerifyPreparedBundle checks every image before any root activation. The
 // manifest digest must be retained by the caller through publication.
 func VerifyPreparedBundle(sourceDir, manifestSHA string) error {
+	_, err := verifyPreparedImages(sourceDir, manifestSHA)
+	return err
+}
+
+func verifyPreparedImages(sourceDir, manifestSHA string) (map[string]string, error) {
 	expected, err := readPreparedManifest(sourceDir, manifestSHA)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, name := range bundleNames {
 		actual, err := installedImageSHA(filepath.Join(sourceDir, name))
 		if err != nil {
-			return fmt.Errorf("inspect prepared %s: %w", name, err)
+			return nil, fmt.Errorf("inspect prepared %s: %w", name, err)
 		}
 		if actual != expected[name] {
-			return fmt.Errorf("prepared image %s changed", name)
+			return nil, fmt.Errorf("prepared image %s changed", name)
 		}
 	}
-	return nil
+	return expected, nil
 }
 
 // PreparedBundleRootSHA returns the root identity bound by the verified manifest.
@@ -370,16 +367,28 @@ func installPreparedCompanionsOwned(sourceDir, binDir, rootSHA, manifestSHA stri
 	return InstallPreparedCompanionsLocked(sourceDir, binDir, manifestSHA)
 }
 
+func readBundleManifest(dir string) ([]byte, error) {
+	return fsx.ReadBoundedRegular(filepath.Join(dir, "SHA256SUMS"), 8192)
+}
+
+// PreparedBundleManifestSHA fingerprints a snapshot created by PrepareBundle.
+// Callers still verify the executable bytes against this digest before use.
+func PreparedBundleManifestSHA(dir string) (string, error) {
+	data, err := readBundleManifest(dir)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), nil
+}
+
 func readPreparedManifest(sourceDir, manifestSHA string) (map[string]string, error) {
 	if !rootCLIBuildIdentity.MatchString(manifestSHA) {
 		return nil, fmt.Errorf("exact approved bundle SHA-256 required")
 	}
-	data, err := os.ReadFile(filepath.Join(sourceDir, "SHA256SUMS"))
+	data, err := readBundleManifest(sourceDir)
 	if err != nil {
 		return nil, err
-	}
-	if len(data) == 0 || len(data) > 8192 {
-		return nil, fmt.Errorf("invalid bundle manifest")
 	}
 	sum := sha256.Sum256(data)
 	if hex.EncodeToString(sum[:]) != manifestSHA {

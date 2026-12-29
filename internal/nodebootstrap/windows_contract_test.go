@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/api-core/storage"
 	nodestate "github.com/vrooli/platform-go/nodestate"
 )
 
@@ -52,7 +53,6 @@ func TestWindowsDetectOSRequiresElevationThenSetsNamedPipe(t *testing.T) {
 		NodeName:        "win-box",
 		StateDir:        `C:\Users\alice\AppData\Local\Vrooli\Bridge\agent`,
 		SetupProfile:    "minimal",
-		PresenceOnly:    "true",
 		VerifyTimeout:   120,
 	}
 	rt, _, _, _ := newTestRuntime(t, `C:\Users\alice`, &fakeExec{}, "windows", "amd64", 0)
@@ -78,12 +78,21 @@ func TestWindowsDetectOSRequiresElevationThenSetsNamedPipe(t *testing.T) {
 }
 
 func TestWindowsStatusAndSupportPathsUseWindowsContracts(t *testing.T) {
-	check := checkStateDirPermissions(`C:\Users\alice\AppData\Local\Vrooli\Bridge\agent`, NodeInspectOptions{GOOS: "windows"})
-	if check.Status != NodeCheckOK {
-		t.Fatalf("Windows state-dir check = %+v, want ok", check)
+	state := filepath.Join(t.TempDir(), "Bridge", "agent")
+	options := NodeInspectOptions{GOOS: platformWindows}
+	if check := checkStateDirPermissions(state, options); check.Status != NodeCheckWarn {
+		t.Fatalf("nonexistent state reported as %+v", check)
 	}
-	watchdog, loop, manifest := prebuiltSupportPathsFor("windows", `C:\Users\alice\.vrooli\bin`)
-	if watchdog != "vrooli-watchdog.exe" || loop != "vrooli-autoheal-loop.exe" || manifest != "vrooli-autoheal-loop.exe.freshness.json" {
+	if err := storage.EnsurePrivateDirectory(state); err != nil {
+		t.Fatal(err)
+	}
+	if check := checkStateDirPermissions(state, options); check.Status != NodeCheckOK {
+		t.Fatalf("private state reported as %+v", check)
+	}
+	const bin = `C:\Users\alice\.vrooli\bin`
+	watchdog, loop, manifest := prebuiltSupportPathsFor("windows", bin)
+	if watchdog != filepath.Join(bin, "vrooli-watchdog.exe") || loop != filepath.Join(bin, "vrooli-autoheal-loop.exe") ||
+		manifest != filepath.Join(bin, "vrooli-autoheal-loop.exe.freshness.json") {
 		t.Fatalf("support paths = %q %q %q", watchdog, loop, manifest)
 	}
 }

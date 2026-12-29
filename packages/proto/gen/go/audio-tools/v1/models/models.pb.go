@@ -799,9 +799,13 @@ type ResolveModelRequest struct {
 	Platform *Platform `protobuf:"bytes,4,opt,name=platform,proto3" json:"platform,omitempty"`
 	// engine_id scopes STT resolution to the explicitly selected streaming
 	// engine. Empty retains the generic capability default.
-	EngineId      string `protobuf:"bytes,5,opt,name=engine_id,json=engineId,proto3" json:"engine_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	EngineId string `protobuf:"bytes,5,opt,name=engine_id,json=engineId,proto3" json:"engine_id,omitempty"`
+	// Require a local batch binding for this STT engine. Returns NOT_FOUND
+	// when no compatible binding exists. Does not promote a catalog default
+	// or guarantee availability when the subsequent request is dispatched.
+	RequireLocalBatch bool `protobuf:"varint,6,opt,name=require_local_batch,json=requireLocalBatch,proto3" json:"require_local_batch,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ResolveModelRequest) Reset() {
@@ -867,6 +871,13 @@ func (x *ResolveModelRequest) GetEngineId() string {
 		return x.EngineId
 	}
 	return ""
+}
+
+func (x *ResolveModelRequest) GetRequireLocalBatch() bool {
+	if x != nil {
+		return x.RequireLocalBatch
+	}
+	return false
 }
 
 type ResolveModelResponse struct {
@@ -998,7 +1009,7 @@ const file_audio_tools_v1_models_models_proto_rawDesc = "" +
 	"only_ready\x18\x04 \x01(\bR\tonlyReady\x12B\n" +
 	"\bplatform\x18\x05 \x01(\v2&.vrooli.audio_tools.v1.models.PlatformR\bplatform\"W\n" +
 	"\x12ListModelsResponse\x12A\n" +
-	"\x06models\x18\x01 \x03(\v2).vrooli.audio_tools.v1.models.ModelRecordR\x06models\"\xd2\x01\n" +
+	"\x06models\x18\x01 \x03(\v2).vrooli.audio_tools.v1.models.ModelRecordR\x06models\"\x82\x02\n" +
 	"\x13ResolveModelRequest\x12\x1e\n" +
 	"\n" +
 	"capability\x18\x01 \x01(\tR\n" +
@@ -1008,7 +1019,8 @@ const file_audio_tools_v1_models_models_proto_rawDesc = "" +
 	"commercial\x18\x03 \x01(\bR\n" +
 	"commercial\x12B\n" +
 	"\bplatform\x18\x04 \x01(\v2&.vrooli.audio_tools.v1.models.PlatformR\bplatform\x12\x1b\n" +
-	"\tengine_id\x18\x05 \x01(\tR\bengineId\"y\n" +
+	"\tengine_id\x18\x05 \x01(\tR\bengineId\x12.\n" +
+	"\x13require_local_batch\x18\x06 \x01(\bR\x11requireLocalBatch\"y\n" +
 	"\x14ResolveModelResponse\x12?\n" +
 	"\x05model\x18\x01 \x01(\v2).vrooli.audio_tools.v1.models.ModelRecordR\x05model\x12 \n" +
 	"\vexplanation\x18\x02 \x01(\tR\vexplanation*\x89\x01\n" +

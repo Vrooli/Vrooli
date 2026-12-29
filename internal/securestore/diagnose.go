@@ -146,7 +146,7 @@ func DiagnoseWritable() Diagnosis {
 // once; normal credential operations must use DiagnoseWritable so they honor
 // that choice and never drift between backends.
 func DiagnoseNativeWritable() Diagnosis {
-	return diagnoseStore(nativeDefault(), true)
+	return diagnoseStore(nativeStore(), true)
 }
 
 func diagnoseStore(store Store, checkWrites bool) Diagnosis {
@@ -252,6 +252,17 @@ func backendName(store Store) string {
 	default:
 		return AdapterName(store)
 	}
+}
+
+// BackendOf says which of the two recordable backends a store belongs to:
+// BackendEncryptedFile, or BackendNative for every desktop key store. Compare
+// this, never AdapterName: that is a label for people, and it changes once a
+// store has been opened.
+func BackendOf(store Store) string {
+	if backendName(store) == adapterEncryptedFile {
+		return BackendEncryptedFile
+	}
+	return BackendNative
 }
 
 // lockedStoreFix names the action for the condition an encrypted store reports

@@ -2,11 +2,13 @@ package nodebundle
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/vrooli/cli-core/cliutil"
@@ -24,6 +26,7 @@ func TestBuildProducesSharedSidecarsAndExpectedModuleBuilds(t *testing.T) {
 		env  []string
 	}
 	var calls []call
+	var callsMu sync.Mutex
 	target := Target{OS: "darwin", Arch: "arm64"}
 	options := BuildOptions{
 		Root:                       root,
@@ -52,7 +55,9 @@ func TestBuildProducesSharedSidecarsAndExpectedModuleBuilds(t *testing.T) {
 			return cliutil.FreshnessManifest{Version: cliutil.FreshnessManifestVersion(), CheckType: "go_module", KeyInputs: map[string]string{"cgo_enabled": "0"}, Files: []cliutil.FileManifestEntry{}}, nil
 		},
 		RunCommand: func(_ context.Context, dir, name string, args, env []string) error {
+			callsMu.Lock()
 			calls = append(calls, call{dir: dir, name: name, args: append([]string(nil), args...), env: append([]string(nil), env...)})
+			callsMu.Unlock()
 			output := ""
 			for i, arg := range args {
 				if arg == "-o" && i+1 < len(args) {
@@ -97,6 +102,30 @@ func TestBuildProducesSharedSidecarsAndExpectedModuleBuilds(t *testing.T) {
 		if readErr != nil || strings.TrimSpace(string(raw)) != "tree-fingerprint" {
 			t.Fatalf("sidecar %s = %q, %v", sidecar, raw, readErr)
 		}
+	}
+}
+
+func TestBuildReportsTheFailureThatCanceledTheOtherCompilers(t *testing.T) {
+	root := t.TempDir()
+	reason := errors.New("agent compiler failed")
+	_, err := Build(t.Context(), BuildOptions{
+		Root: root, OutDir: t.TempDir(), Target: Target{OS: "linux", Arch: "amd64"},
+		BuildDistribution: func(ctx context.Context, _ buildinfo.DistributionBuildOptions) (buildinfo.DistributionArtifact, error) {
+			<-ctx.Done()
+			return buildinfo.DistributionArtifact{}, ctx.Err()
+		},
+		WatchdogFingerprint: func(string) (string, error) { return strings.Repeat("a", 64), nil },
+		RuntimeHomeFlag:     func(string) (string, error) { return "runtime-home", nil },
+		RunCommand: func(ctx context.Context, dir, name string, args, env []string) error {
+			if dir == filepath.Join(root, "scenarios", "vrooli-bridge", "agent") {
+				return reason
+			}
+			<-ctx.Done()
+			return ctx.Err()
+		},
+	})
+	if !errors.Is(err, reason) || !strings.Contains(err.Error(), "node agent") {
+		t.Fatalf("expected the agent compiler diagnostic, got %v", err)
 	}
 }
 

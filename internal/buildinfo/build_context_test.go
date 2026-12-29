@@ -435,3 +435,40 @@ func slicesContain(values []string, expected string) bool {
 	}
 	return false
 }
+
+func TestPinnedGoCacheProgramVisibleToLiveAudit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Linux process audit fixture uses a shell launcher")
+	}
+	command := filepath.Join(t.TempDir(), "go")
+	if err := os.WriteFile(command, []byte(`#!/bin/sh
+if [ "$2" = GOENV ]; then echo "$GOENV"; exit 0; fi
+[ "$GOCACHEPROG" = "$EXPECTED_HELPER" ] || exit 1
+echo '{}'
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct{ name, file, override, want string }{
+		{"copied", "/fixture/helper", "", "/fixture/helper"},
+		{"override", "/fixture/helper", "/process/helper", "/process/helper"},
+		{"unmanaged", "", "", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			config := filepath.Join(root, "env")
+			if err := os.WriteFile(config, []byte("GOCACHEPROG="+tt.file+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("GOENV", config)
+			t.Setenv("GOCACHEPROG", tt.override)
+			t.Setenv("EXPECTED_HELPER", tt.want)
+			env, err := PinGoEnvironmentConfig(context.Background(), root, command, t.TempDir(), os.Environ())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := explicitEnvironmentValue(env, true, "GOCACHEPROG"); got != tt.want {
+				t.Fatalf("audit sees %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

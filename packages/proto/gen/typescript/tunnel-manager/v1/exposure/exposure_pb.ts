@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tunnel-manager/v1/exposure/exposure.proto.
  */
 export const file_tunnel_manager_v1_exposure_exposure: GenFile = /*@__PURE__*/
-  fileDesc("Cil0dW5uZWwtbWFuYWdlci92MS9leHBvc3VyZS9leHBvc3VyZS5wcm90bxIhdnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlIvMBCgVMZWFzZRIKCgJpZBgBIAEoCRIQCghzY2VuYXJpbxgCIAEoCRIUCgxyZXF1ZXN0ZWRfYnkYAyABKAkSLgoKY3JlYXRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOZXh0ZW5kZWRfY291bnQYBiABKAUSPgoGc3RhdHVzGAcgASgOMi4udnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkxlYXNlU3RhdHVzIq8BCghFeHBvc3VyZRIQCghzY2VuYXJpbxgBIAEoCRIRCglzdWJkb21haW4YAiABKAkSEgoKcHVibGljX3VybBgDIAEoCRISCgpsb2NhbF9wb3J0GAQgASgFEgwKBHRpZXIYBSABKAkSDwoHZW5hYmxlZBgGIAEoCBI3CgVsZWFzZRgHIAEoCzIoLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5MZWFzZSJMCg1FeHBvc2VSZXF1ZXN0EhAKCHNjZW5hcmlvGAEgASgJEhMKC3R0bF9zZWNvbmRzGAIgASgDEhQKDHJlcXVlc3RlZF9ieRgDIAEoCSKIAQoORXhwb3NlUmVzcG9uc2USNwoFbGVhc2UYASABKAsyKC52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuTGVhc2USEgoKcHVibGljX3VybBgCIAEoCRISCgpsb2NhbF9wb3J0GAMgASgFEhUKDXBvcnRfYXNzaWduZWQYBCABKAgiOwoSRXh0ZW5kTGVhc2VSZXF1ZXN0EhAKCGxlYXNlX2lkGAEgASgJEhMKC3R0bF9zZWNvbmRzGAIgASgDIk4KE0V4dGVuZExlYXNlUmVzcG9uc2USNwoFbGVhc2UYASABKAsyKC52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuTGVhc2UiJgoSUmV2b2tlTGVhc2VSZXF1ZXN0EhAKCGxlYXNlX2lkGAEgASgJIigKE1Jldm9rZUxlYXNlUmVzcG9uc2USEQoJcmV0cmFjdGVkGAEgASgIIiMKD1VuZXhwb3NlUmVxdWVzdBIQCghzY2VuYXJpbxgBIAEoCSI3ChBVbmV4cG9zZVJlc3BvbnNlEhEKCXJldHJhY3RlZBgBIAEoCBIQCghsZWFzZV9pZBgCIAEoCSJTChFMaXN0TGVhc2VzUmVxdWVzdBI+CgZzdGF0dXMYASABKA4yLi52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuTGVhc2VTdGF0dXMiTgoSTGlzdExlYXNlc1Jlc3BvbnNlEjgKBmxlYXNlcxgBIAMoCzIoLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5MZWFzZSIWChRMaXN0RXhwb3N1cmVzUmVxdWVzdCJXChVMaXN0RXhwb3N1cmVzUmVzcG9uc2USPgoJZXhwb3N1cmVzGAEgAygLMisudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkV4cG9zdXJlIiQKEElzRXhwb3NlZFJlcXVlc3QSEAoIc2NlbmFyaW8YASABKAkiOAoRSXNFeHBvc2VkUmVzcG9uc2USDwoHZXhwb3NlZBgBIAEoCBISCgpwdWJsaWNfdXJsGAIgASgJIhIKEFJlY29uY2lsZVJlcXVlc3QiQAoRUmVjb25jaWxlUmVzcG9uc2USFAoMY29yZV9lbnN1cmVkGAEgASgFEhUKDWxlYXNlc19yZWFwZWQYAiABKAUqeAoLTGVhc2VTdGF0dXMSHAoYTEVBU0VfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFwoTTEVBU0VfU1RBVFVTX0FDVElWRRABEhgKFExFQVNFX1NUQVRVU19FWFBJUkVEEAISGAoUTEVBU0VfU1RBVFVTX1JFVk9LRUQQAzLhBwoPRXhwb3N1cmVTZXJ2aWNlEm0KBkV4cG9zZRIwLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5FeHBvc2VSZXF1ZXN0GjEudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkV4cG9zZVJlc3BvbnNlEnwKC0V4dGVuZExlYXNlEjUudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkV4dGVuZExlYXNlUmVxdWVzdBo2LnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5FeHRlbmRMZWFzZVJlc3BvbnNlEnwKC1Jldm9rZUxlYXNlEjUudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLlJldm9rZUxlYXNlUmVxdWVzdBo2LnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5SZXZva2VMZWFzZVJlc3BvbnNlEnMKCFVuZXhwb3NlEjIudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLlVuZXhwb3NlUmVxdWVzdBozLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5VbmV4cG9zZVJlc3BvbnNlEnkKCkxpc3RMZWFzZXMSNC52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuTGlzdExlYXNlc1JlcXVlc3QaNS52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuTGlzdExlYXNlc1Jlc3BvbnNlEoIBCg1MaXN0RXhwb3N1cmVzEjcudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkxpc3RFeHBvc3VyZXNSZXF1ZXN0GjgudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkxpc3RFeHBvc3VyZXNSZXNwb25zZRJ2CglJc0V4cG9zZWQSMy52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuSXNFeHBvc2VkUmVxdWVzdBo0LnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5Jc0V4cG9zZWRSZXNwb25zZRJ2CglSZWNvbmNpbGUSMy52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuUmVjb25jaWxlUmVxdWVzdBo0LnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5SZWNvbmNpbGVSZXNwb25zZUJXWlVnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3R1bm5lbC1tYW5hZ2VyL3YxL2V4cG9zdXJlO2V4cG9zdXJlX3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Cil0dW5uZWwtbWFuYWdlci92MS9leHBvc3VyZS9leHBvc3VyZS5wcm90bxIhdnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlIooCCgVMZWFzZRIKCgJpZBgBIAEoCRIQCghzY2VuYXJpbxgCIAEoCRIUCgxyZXF1ZXN0ZWRfYnkYAyABKAkSLgoKY3JlYXRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOZXh0ZW5kZWRfY291bnQYBiABKAUSPgoGc3RhdHVzGAcgASgOMi4udnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkxlYXNlU3RhdHVzEhUKDXVudGlsX3N0b3BwZWQYCCABKAgirwEKCEV4cG9zdXJlEhAKCHNjZW5hcmlvGAEgASgJEhEKCXN1YmRvbWFpbhgCIAEoCRISCgpwdWJsaWNfdXJsGAMgASgJEhIKCmxvY2FsX3BvcnQYBCABKAUSDAoEdGllchgFIAEoCRIPCgdlbmFibGVkGAYgASgIEjcKBWxlYXNlGAcgASgLMigudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkxlYXNlIqsBCg1FeHBvc2VSZXF1ZXN0EhAKCHNjZW5hcmlvGAEgASgJEhMKC3R0bF9zZWNvbmRzGAIgASgDEhQKDHJlcXVlc3RlZF9ieRgDIAEoCRIVCg11bnRpbF9zdG9wcGVkGAQgASgIEi4KCmV4cGlyZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmxvY2FsX293bmVyX2lkGAYgASgJIogBCg5FeHBvc2VSZXNwb25zZRI3CgVsZWFzZRgBIAEoCzIoLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5MZWFzZRISCgpwdWJsaWNfdXJsGAIgASgJEhIKCmxvY2FsX3BvcnQYAyABKAUSFQoNcG9ydF9hc3NpZ25lZBgEIAEoCCKCAQoSRXh0ZW5kTGVhc2VSZXF1ZXN0EhAKCGxlYXNlX2lkGAEgASgJEhMKC3R0bF9zZWNvbmRzGAIgASgDEhUKDXVudGlsX3N0b3BwZWQYAyABKAgSLgoKZXhwaXJlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiTgoTRXh0ZW5kTGVhc2VSZXNwb25zZRI3CgVsZWFzZRgBIAEoCzIoLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5MZWFzZSImChJSZXZva2VMZWFzZVJlcXVlc3QSEAoIbGVhc2VfaWQYASABKAkiKAoTUmV2b2tlTGVhc2VSZXNwb25zZRIRCglyZXRyYWN0ZWQYASABKAgiIwoPVW5leHBvc2VSZXF1ZXN0EhAKCHNjZW5hcmlvGAEgASgJIjcKEFVuZXhwb3NlUmVzcG9uc2USEQoJcmV0cmFjdGVkGAEgASgIEhAKCGxlYXNlX2lkGAIgASgJIlMKEUxpc3RMZWFzZXNSZXF1ZXN0Ej4KBnN0YXR1cxgBIAEoDjIuLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5MZWFzZVN0YXR1cyJOChJMaXN0TGVhc2VzUmVzcG9uc2USOAoGbGVhc2VzGAEgAygLMigudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkxlYXNlIhYKFExpc3RFeHBvc3VyZXNSZXF1ZXN0IlcKFUxpc3RFeHBvc3VyZXNSZXNwb25zZRI+CglleHBvc3VyZXMYASADKAsyKy52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuRXhwb3N1cmUiJAoQSXNFeHBvc2VkUmVxdWVzdBIQCghzY2VuYXJpbxgBIAEoCSI4ChFJc0V4cG9zZWRSZXNwb25zZRIPCgdleHBvc2VkGAEgASgIEhIKCnB1YmxpY191cmwYAiABKAkiEgoQUmVjb25jaWxlUmVxdWVzdCI+ChFSZWNvbmNpbGVSZXNwb25zZRIVCg1sZWFzZXNfcmVhcGVkGAIgASgFSgQIARACUgxjb3JlX2Vuc3VyZWQiJAoUQ2hlY2tMb2NhbEFwcFJlcXVlc3QSDAoEcG9ydBgBIAEoBSI5ChVDaGVja0xvY2FsQXBwUmVzcG9uc2USDgoGc3RhdHVzGAEgASgFEhAKCG93bmVyX2lkGAIgASgJKpIBCgtMZWFzZVN0YXR1cxIcChhMRUFTRV9TVEFUVVNfVU5TUEVDSUZJRUQQABIXChNMRUFTRV9TVEFUVVNfQUNUSVZFEAESGAoUTEVBU0VfU1RBVFVTX0VYUElSRUQQAhIYChRMRUFTRV9TVEFUVVNfUkVWT0tFRBADEhgKFExFQVNFX1NUQVRVU19DTE9TSU5HEAQy5ggKD0V4cG9zdXJlU2VydmljZRKCAQoNQ2hlY2tMb2NhbEFwcBI3LnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5DaGVja0xvY2FsQXBwUmVxdWVzdBo4LnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5DaGVja0xvY2FsQXBwUmVzcG9uc2USbQoGRXhwb3NlEjAudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkV4cG9zZVJlcXVlc3QaMS52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuRXhwb3NlUmVzcG9uc2USfAoLRXh0ZW5kTGVhc2USNS52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuRXh0ZW5kTGVhc2VSZXF1ZXN0GjYudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLkV4dGVuZExlYXNlUmVzcG9uc2USfAoLUmV2b2tlTGVhc2USNS52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuUmV2b2tlTGVhc2VSZXF1ZXN0GjYudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLlJldm9rZUxlYXNlUmVzcG9uc2UScwoIVW5leHBvc2USMi52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuVW5leHBvc2VSZXF1ZXN0GjMudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLlVuZXhwb3NlUmVzcG9uc2USeQoKTGlzdExlYXNlcxI0LnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5MaXN0TGVhc2VzUmVxdWVzdBo1LnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5MaXN0TGVhc2VzUmVzcG9uc2USggEKDUxpc3RFeHBvc3VyZXMSNy52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuTGlzdEV4cG9zdXJlc1JlcXVlc3QaOC52cm9vbGkudHVubmVsX21hbmFnZXIudjEuZXhwb3N1cmUuTGlzdEV4cG9zdXJlc1Jlc3BvbnNlEnYKCUlzRXhwb3NlZBIzLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5Jc0V4cG9zZWRSZXF1ZXN0GjQudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLklzRXhwb3NlZFJlc3BvbnNlEnYKCVJlY29uY2lsZRIzLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5leHBvc3VyZS5SZWNvbmNpbGVSZXF1ZXN0GjQudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLmV4cG9zdXJlLlJlY29uY2lsZVJlc3BvbnNlQldaVWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdHVubmVsLW1hbmFnZXIvdjEvZXhwb3N1cmU7ZXhwb3N1cmVfdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * Lease records an on-demand exposure grant for a scenario.
@@ -58,6 +58,13 @@ export type Lease = Message<"vrooli.tunnel_manager.v1.exposure.Lease"> & {
    * @generated from field: vrooli.tunnel_manager.v1.exposure.LeaseStatus status = 7;
    */
   status: LeaseStatus;
+
+  /**
+   * True when there is no automatic deadline. In that case expires_at is absent.
+   *
+   * @generated from field: bool until_stopped = 8;
+   */
+  untilStopped: boolean;
 };
 
 /**
@@ -142,6 +149,25 @@ export type ExposeRequest = Message<"vrooli.tunnel_manager.v1.exposure.ExposeReq
    * @generated from field: string requested_by = 3;
    */
   requestedBy: string;
+
+  /**
+   * Choose at most one of ttl_seconds, until_stopped and expires_at.
+   *
+   * @generated from field: bool until_stopped = 4;
+   */
+  untilStopped: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 5;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * Required for loopback apps. Repeat CheckLocalApp when the process changes.
+   *
+   * @generated from field: string local_owner_id = 6;
+   */
+  localOwnerId: string;
 };
 
 /**
@@ -206,6 +232,18 @@ export type ExtendLeaseRequest = Message<"vrooli.tunnel_manager.v1.exposure.Exte
    * @generated from field: int64 ttl_seconds = 2;
    */
   ttlSeconds: bigint;
+
+  /**
+   * Choose at most one of ttl_seconds, until_stopped and expires_at.
+   *
+   * @generated from field: bool until_stopped = 3;
+   */
+  untilStopped: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 4;
+   */
+  expiresAt?: Timestamp | undefined;
 };
 
 /**
@@ -438,13 +476,6 @@ export const ReconcileRequestSchema: GenMessage<ReconcileRequest> = /*@__PURE__*
  */
 export type ReconcileResponse = Message<"vrooli.tunnel_manager.v1.exposure.ReconcileResponse"> & {
   /**
-   * Number of CORE routes ensured during reconciliation.
-   *
-   * @generated from field: int32 core_ensured = 1;
-   */
-  coreEnsured: number;
-
-  /**
    * Number of expired leases reaped.
    *
    * @generated from field: int32 leases_reaped = 2;
@@ -458,6 +489,47 @@ export type ReconcileResponse = Message<"vrooli.tunnel_manager.v1.exposure.Recon
  */
 export const ReconcileResponseSchema: GenMessage<ReconcileResponse> = /*@__PURE__*/
   messageDesc(file_tunnel_manager_v1_exposure_exposure, 17);
+
+/**
+ * @generated from message vrooli.tunnel_manager.v1.exposure.CheckLocalAppRequest
+ */
+export type CheckLocalAppRequest = Message<"vrooli.tunnel_manager.v1.exposure.CheckLocalAppRequest"> & {
+  /**
+   * @generated from field: int32 port = 1;
+   */
+  port: number;
+};
+
+/**
+ * Describes the message vrooli.tunnel_manager.v1.exposure.CheckLocalAppRequest.
+ * Use `create(CheckLocalAppRequestSchema)` to create a new message.
+ */
+export const CheckLocalAppRequestSchema: GenMessage<CheckLocalAppRequest> = /*@__PURE__*/
+  messageDesc(file_tunnel_manager_v1_exposure_exposure, 18);
+
+/**
+ * @generated from message vrooli.tunnel_manager.v1.exposure.CheckLocalAppResponse
+ */
+export type CheckLocalAppResponse = Message<"vrooli.tunnel_manager.v1.exposure.CheckLocalAppResponse"> & {
+  /**
+   * @generated from field: int32 status = 1;
+   */
+  status: number;
+
+  /**
+   * Opaque identity of the listener that answered this check.
+   *
+   * @generated from field: string owner_id = 2;
+   */
+  ownerId: string;
+};
+
+/**
+ * Describes the message vrooli.tunnel_manager.v1.exposure.CheckLocalAppResponse.
+ * Use `create(CheckLocalAppResponseSchema)` to create a new message.
+ */
+export const CheckLocalAppResponseSchema: GenMessage<CheckLocalAppResponse> = /*@__PURE__*/
+  messageDesc(file_tunnel_manager_v1_exposure_exposure, 19);
 
 /**
  * LeaseStatus is the lifecycle state of a lease.
@@ -484,6 +556,13 @@ export enum LeaseStatus {
    * @generated from enum value: LEASE_STATUS_REVOKED = 3;
    */
   REVOKED = 3,
+
+  /**
+   * Remote removal is pending. Never treat this as verified off.
+   *
+   * @generated from enum value: LEASE_STATUS_CLOSING = 4;
+   */
+  CLOSING = 4,
 }
 
 /**
@@ -493,9 +572,23 @@ export const LeaseStatusSchema: GenEnum<LeaseStatus> = /*@__PURE__*/
   enumDesc(file_tunnel_manager_v1_exposure_exposure, 0);
 
 /**
+ * A saved address can be switched on for a time or until explicitly
+ * stopped. Running an app never publishes it. Legacy CORE routes are
+ * independent of these grants and must be managed through RoutesService.
+ *
  * @generated from service vrooli.tunnel_manager.v1.exposure.ExposureService
  */
 export const ExposureService: GenService<{
+  /**
+   * CheckLocalApp sends an unauthenticated HTTP HEAD to the loopback port.
+   *
+   * @generated from rpc vrooli.tunnel_manager.v1.exposure.ExposureService.CheckLocalApp
+   */
+  checkLocalApp: {
+    methodKind: "unary";
+    input: typeof CheckLocalAppRequestSchema;
+    output: typeof CheckLocalAppResponseSchema;
+  },
   /**
    * Expose ensures the scenario has a LEASED route, is running, and has live
    * ingress; returns the lease and the reachable public URL. Idempotent:
@@ -576,8 +669,7 @@ export const ExposureService: GenService<{
     output: typeof IsExposedResponseSchema;
   },
   /**
-   * Reconcile re-derives CORE routes from the coreset closure and reaps
-   * expired leases. Safe to call repeatedly (idempotent); also run on a timer.
+   * Reconcile ends expired grants and retries interrupted closures.
    *
    * @generated from rpc vrooli.tunnel_manager.v1.exposure.ExposureService.Reconcile
    */

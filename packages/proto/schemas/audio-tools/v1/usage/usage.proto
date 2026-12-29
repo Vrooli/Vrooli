@@ -11,8 +11,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 // USAGE DOMAIN — per-operation accounting and provider distribution.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain usage
 // @stability stable
 //
 // Records every operation that flowed through a provider chain. Usage rows

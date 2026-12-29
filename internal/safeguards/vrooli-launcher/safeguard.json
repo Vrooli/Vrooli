@@ -24,6 +24,10 @@
     "rationale": "The launcher is an explicitly verified host installation artifact."
   },
   "description": "Install an optional POSIX shim for elevated `vrooli` commands.",
+  "plain": {
+    "name": "Administrator commands find Vrooli",
+    "line": "The vrooli command also works when you run it as administrator."
+  },
   "handler": "vrooli_launcher",
   "risk": "low",
   "verificationCheck": {

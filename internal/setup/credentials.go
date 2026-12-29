@@ -9,6 +9,7 @@ import (
 	"os"
 
 	platform "github.com/vrooli/platform-go"
+	"github.com/vrooli/vrooli/internal/credentialescrow"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
 	"github.com/vrooli/vrooli/internal/securestore"
@@ -57,7 +58,12 @@ func ensureUnattendedCredentialAccess(ctx context.Context, executable, passphras
 		}
 		return nil
 	}
+	if err := credentialescrow.ForgetStoreQuestions(); err != nil {
+		return fmt.Errorf("take back the question about the saved keys: %w", err)
+	}
 	switch {
+	case status.Enabled && status.KeyStore == securestore.KeyStoreKeyFile:
+		_, _ = fmt.Fprintln(stdout, "[INFO]    Your keys are encrypted with a key kept on this computer: other users can't read them, but somebody who has the whole disk can. For a passphrase of your own, asked after every restart, run: vrooli credentials store change-passphrase")
 	case status.Enabled && status.Added:
 		_, _ = fmt.Fprintf(stdout, "[INFO]    Unattended credential access: enabled via the %s wrap (%s); this host no longer needs a passphrase after a reboot\n",
 			status.Provider, status.KeyStore)
@@ -97,10 +103,9 @@ func configureCredentialBackend(ctx context.Context, stdout, stderr io.Writer, p
 	}
 
 	// The encrypted backend is Vrooli's authority on hosts without a usable
-	// native store. Initialize it after setup has applied host safeguards: on a
-	// TPM host this is fully unattended, while a host without an unattended
-	// wrap gets one Vrooli-owned passphrase prompt instead of a second manual
-	// repair workflow outside setup.
+	// native store. Initialize it after setup has applied host safeguards, so
+	// that a TPM can be used. A computer that has nothing to protect a key with
+	// makes one of its own: nobody may be there to choose a passphrase.
 	if status.SelectedBackend == securestore.BackendEncryptedFile {
 		if passphrase != "" {
 			description, describeErr := securestore.DescribeStore()
@@ -188,69 +193,59 @@ func initializeEncryptedBackend(ctx context.Context, stdout, stderr io.Writer) e
 	}
 
 	if !description.Initialized {
-		// Try the unattended host-bound provider first, but do so as the
-		// operator. Under sudo, root can use a TPM that the operator cannot yet
-		// use, which would create a store that only root can open.
-		if initErr := runCredentialStoreFn(executable,
+		// As the operator, never as root. Under sudo, root can use a TPM that
+		// the operator cannot yet use, which would create a store that only
+		// root can open.
+		if err := runCredentialStoreFn(executable,
 			[]string{"credentials", "store", "init", "--format", "json"}, "",
-			commandOptions(ctx, io.Discard, io.Discard)); initErr == nil {
-			return ensureUnattendedCredentialAccess(ctx, executable, "", stdout)
-		} else if ctx.Err() != nil {
-			return ctx.Err()
-		}
-	} else {
-		// A store can already exist but still need an unlock. Ask the actual
-		// operator session first; a host-bound wrap may make this completely
-		// unattended.
-		var current securestore.StoreStatus
-		var output bytes.Buffer
-		if statusErr := runCredentialStoreFn(executable,
-			[]string{"credentials", "store", "status", "--format", "json"}, "",
-			commandOptions(ctx, &output, io.Discard)); statusErr == nil {
-			if decodeErr := json.Unmarshal(output.Bytes(), &current); decodeErr == nil && current.Unlocked {
-				return ensureUnattendedCredentialAccess(ctx, executable, "", stdout)
+			commandOptions(ctx, io.Discard, stderr)); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
 			}
-		} else if ctx.Err() != nil {
-			return ctx.Err()
+			return fmt.Errorf("create the encrypted credential store: %w", err)
+		}
+		return ensureUnattendedCredentialAccess(ctx, executable, "", stdout)
+	}
+
+	// Ask the operator's own session whether the store opens by itself.
+	var current securestore.StoreStatus
+	var output bytes.Buffer
+	if statusErr := runCredentialStoreFn(executable,
+		[]string{"credentials", "store", "status", "--format", "json"}, "",
+		commandOptions(ctx, &output, io.Discard)); statusErr == nil {
+		if decodeErr := json.Unmarshal(output.Bytes(), &current); decodeErr == nil && current.Unlocked {
+			return ensureUnattendedCredentialAccess(ctx, executable, "", stdout)
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 
-	// Setup is Phase A and is deliberately non-interactive. The request is
-	// resolved by vrooli-onboarding, which can render the same typed input in
-	// its browser, CLI, or API surface. Keeping this producer here means a
-	// headless `sudo vrooli setup` exits with an actionable pending state rather
-	// than opening a hidden terminal prompt.
-	if err := enqueueCredentialStoreInput(description.Initialized, stdout); err != nil {
-		return err
-	}
-	return nil
+	// Only a person can go on from here: with the passphrase somebody chose, or
+	// with a yes to start over. Setup never opens a prompt: the question waits
+	// for vrooli-onboarding, and setup goes on.
+	return askAboutStore(current.OutOfReach, stdout)
 }
 
-func enqueueCredentialStoreInput(initialized bool, stdout io.Writer) error {
-	request := operatorcapability.Request{
-		ID:              "credential-store-access:passphrase",
-		Kind:            operatorcapability.KindSecret,
-		ContractVersion: operatorcapability.ContractVersion,
-		Owner:           "vrooli.control-plane",
-		CapabilityID:    "credential-store-access",
-		ActionID:        "apply",
-		InputID:         "passphrase",
-		Title:           "Protect the encrypted credential store",
-		Description:     "Choose one passphrase in vrooli-onboarding; it is never printed or placed in a command argument.",
-		Unblocks:        []string{"credential-store-initialization", "unattended-credential-access"},
-		Validation:      "non-empty",
-		Required:        true,
+// askAboutStore leaves the question that fits for vrooli-onboarding.
+func askAboutStore(outOfReach bool, stdout io.Writer) error {
+	questions, err := credentialescrow.StoreQuestions(outOfReach)
+	if err != nil {
+		return fmt.Errorf("prepare the question about the saved keys: %w", err)
 	}
-	if initialized {
-		request.Description = "Enter the existing encrypted-store passphrase in vrooli-onboarding; it is never printed or placed in a command argument."
+	if err := credentialescrow.ForgetStoreQuestions(); err != nil {
+		return fmt.Errorf("take back the last question about the saved keys: %w", err)
 	}
-	if err := operatorcapability.Enqueue(request); err != nil {
-		return fmt.Errorf("credential store needs operator input and queueing it failed: %w", err)
+	for _, question := range questions {
+		if err := operatorcapability.Enqueue(question); err != nil {
+			return fmt.Errorf("credential store needs operator input and queueing it failed: %w", err)
+		}
 	}
-	_, _ = fmt.Fprintln(stdout, "[PENDING] Credential-store protection will be completed by vrooli-onboarding (credential-store-access:passphrase).")
+	if outOfReach {
+		_, _ = fmt.Fprintln(stdout, "[PENDING] This computer can't open its saved keys: they were locked on another one. Vrooli Onboarding asks whether to start with none and type them in again.")
+		return nil
+	}
+	_, _ = fmt.Fprintln(stdout, "[PENDING] Your keys are locked with a passphrase you chose. Vrooli Onboarding asks for it.")
 	return nil
 }
 

@@ -49,6 +49,9 @@ message ProjectStatusReport {
 
   // Aggregate counts keyed by metric name (e.g. "resources_total"); always present.
   map<string, int32> summary = 4;
+
+  // Something the person still has to do, in one sentence. Empty: nothing.
+  string notice = 5;
 }
 
 // ProjectResourceStatus is one resource's runtime status (resources.Status).

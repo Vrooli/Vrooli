@@ -21,39 +21,18 @@ type goBuildEnvironment struct {
 	goCommand              string
 	goCommandAuthorityPath string
 	goRoot                 string
-	persistentEnvironment  []string
-	goEnvConfig            goEnvironmentConfigSnapshot
-	root, nested           []string
+	pinned                 *buildinfo.PinnedGoEnvironment
+	root                   []string
 	workspaces             map[string][32]byte
 	vendorDirs             []string
-}
-
-type goEnvironmentConfigSnapshot struct {
-	path   string
-	digest [32]byte
-	exists bool
-}
-
-func (s goEnvironmentConfigSnapshot) equal(other goEnvironmentConfigSnapshot) bool {
-	return s.path == other.path && s.exists == other.exists && s.digest == other.digest
-}
-
-func (s goEnvironmentConfigSnapshot) String() string {
-	if s.path == "" || s.path == "off" {
-		return "disabled"
-	}
-	if !s.exists {
-		return s.path + " (missing)"
-	}
-	return fmt.Sprintf("%s (%x)", s.path, s.digest)
 }
 
 var lookPathGoCommand = exec.LookPath
 
 // Freeze process variables and the persistent go env file once for a cohort.
-// Preserve workspace discovery separately for the nested module, then pin the
-// discovered paths and reject workspace edits observed during compilation.
-func freezeGoBuildEnvironment(root, stage string) (*goBuildEnvironment, error) {
+// A local CLI refresh only needs the root module. The full build also pins
+// the policy runner before starting any compiler.
+func freezeGoBuildEnvironment(ctx context.Context, root, stage string) (*goBuildEnvironment, error) {
 	goCommand, err := lookPathGoCommand("go")
 	if err != nil {
 		return nil, err
@@ -69,127 +48,76 @@ func freezeGoBuildEnvironment(root, stage string) (*goBuildEnvironment, error) {
 		return nil, err
 	}
 	goCommand, env = invocation.Command, envkit.Env(invocation.Environment)
-	persistentEnvironment := append([]string(nil), env...)
-	goEnvConfig, err := captureGoEnvironmentConfig(root, goCommand, persistentEnvironment)
-	if err != nil {
-		return nil, fmt.Errorf("capture persistent Go configuration identity: %w", err)
-	}
-	get := func(dir string, env []string, name string) (string, error) {
-		out, err := shell.Output(shell.Spec{Name: goCommand, Args: []string{"env", name}, Dir: dir, Env: env})
-		if err != nil {
-			return "", fmt.Errorf("go env %s: %w", name, err)
-		}
-		return strings.TrimSpace(string(out)), nil
-	}
-	env, err = buildinfo.PinGoEnvironmentConfig(context.Background(), root, goCommand, stage, env)
+	pinned, err := buildinfo.PinGoEnvironment(ctx, root, goCommand, stage, env)
 	if err != nil {
 		return nil, err
 	}
-	afterPinConfig, err := captureGoEnvironmentConfig(root, goCommand, persistentEnvironment)
-	if err != nil {
+	if err := pinned.VerifyConfig(ctx); err != nil {
 		return nil, fmt.Errorf("verify persistent Go configuration after capture: %w", err)
 	}
-	if !goEnvConfig.equal(afterPinConfig) {
-		return nil, fmt.Errorf("persistent Go configuration changed while the compiler environment was frozen (%s -> %s)", goEnvConfig, afterPinConfig)
-	}
-	flags, err := get(root, env, "GOFLAGS")
-	if err != nil {
-		return nil, err
-	}
-	if err := rejectUnsupportedGoFlags(strings.Fields(flags)); err != nil {
+	if err := rejectUnsupportedGoFlags(strings.Fields(pinned.Settings["GOFLAGS"])); err != nil {
 		return nil, err
 	}
 	result := &goBuildEnvironment{
-		goCommand: goCommand, goCommandAuthorityPath: invocation.AuthorityPath, goRoot: invocation.GOROOT,
-		persistentEnvironment: persistentEnvironment, goEnvConfig: goEnvConfig,
-		workspaces: make(map[string][32]byte), vendorDirs: []string{filepath.Join(root, "vendor"), filepath.Join(root, "cmd", "vrooli-policy-runner", "vendor")},
+		goCommand:              goCommand,
+		goCommandAuthorityPath: invocation.AuthorityPath,
+		goRoot:                 invocation.GOROOT,
+		pinned:                 pinned,
+		workspaces:             make(map[string][32]byte),
 	}
 	if result.goRoot == "" {
-		result.goRoot, err = get(root, env, "GOROOT")
-		if err != nil {
-			return nil, err
-		}
+		result.goRoot = pinned.Settings["GOROOT"]
 	}
-	for _, dir := range []string{root, filepath.Join(root, "cmd", "vrooli-policy-runner")} {
-		if err := validateModuleReplacements(root, dir); err != nil {
-			return nil, err
-		}
-	}
-	pin := func(dir string) ([]string, error) {
-		workspace, err := get(dir, env, "GOWORK")
-		if err != nil {
-			return nil, err
-		}
-		if workspace == "" {
-			workspace = "off"
-		}
-		if workspace != "off" {
-			result.vendorDirs = append(result.vendorDirs, filepath.Join(filepath.Dir(workspace), "vendor"))
-			if err := validateWorkspace(root, workspace); err != nil {
-				return nil, err
-			}
-			for _, path := range []string{workspace, workspace + ".sum"} {
-				digest, err := workspaceDigest(path)
-				if err != nil {
-					return nil, err
-				}
-				result.workspaces[path] = digest
-			}
-		}
-		return envkit.WithOverlay(env, envkit.SameScenario, envkit.Env{"GOWORK=" + workspace}), nil
-	}
-	result.root, err = pin(root)
+	result.root, err = result.pinModule(root, root, pinned.Settings["GOWORK"])
 	if err != nil {
-		return nil, err
-	}
-	result.nested, err = pin(filepath.Join(root, "cmd", "vrooli-policy-runner"))
-	if err != nil {
-		return nil, err
-	}
-	if err := result.verifyNoVendor(); err != nil {
 		return nil, err
 	}
 	return result, nil
 }
 
-func (e *goBuildEnvironment) verifyPersistentGoEnvironment(root string) error {
-	if e == nil {
-		return errors.New("Go build environment is required")
-	}
-	current, err := captureGoEnvironmentConfig(root, e.goCommand, e.persistentEnvironment)
+func (e *goBuildEnvironment) pinPolicyRunner(ctx context.Context, root, dir string) ([]string, error) {
+	out, err := shell.Output(shell.Spec{Context: ctx, Name: e.goCommand, Args: []string{"env", "GOWORK"}, Dir: dir, Env: e.pinned.Environment})
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("resolve policy runner workspace: %w", err)
 	}
-	if !e.goEnvConfig.equal(current) {
-		return fmt.Errorf("persistent Go configuration changed during compilation (%s -> %s)", e.goEnvConfig, current)
-	}
-	return nil
+	return e.pinModule(root, dir, strings.TrimSpace(string(out)))
 }
 
-func captureGoEnvironmentConfig(root, command string, environment []string) (goEnvironmentConfigSnapshot, error) {
-	output, err := shell.Output(shell.Spec{Name: command, Args: []string{"env", "GOENV"}, Dir: root, Env: environment})
-	if err != nil {
-		return goEnvironmentConfigSnapshot{}, fmt.Errorf("resolve Go configuration path: %w", err)
+func (e *goBuildEnvironment) pinModule(root, dir, workspace string) ([]string, error) {
+	if err := validateModuleReplacements(root, dir); err != nil {
+		return nil, err
 	}
-	path := strings.TrimSpace(string(output))
-	snapshot := goEnvironmentConfigSnapshot{path: path}
-	if path == "" || path == "off" {
-		return snapshot, nil
+	e.vendorDirs = append(e.vendorDirs, filepath.Join(dir, "vendor"))
+	if workspace == "" {
+		workspace = "off"
 	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(root, path)
+	if _, known := e.workspaces[workspace]; workspace != "off" && !known {
+		e.vendorDirs = append(e.vendorDirs, filepath.Join(filepath.Dir(workspace), "vendor"))
+		if err := validateWorkspace(root, workspace); err != nil {
+			return nil, err
+		}
+		for _, path := range []string{workspace, workspace + ".sum"} {
+			digest, err := workspaceDigest(path)
+			if err != nil {
+				return nil, err
+			}
+			e.workspaces[path] = digest
+		}
 	}
-	snapshot.path = filepath.Clean(path)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return snapshot, nil
+	if err := e.verifyNoVendor(); err != nil {
+		return nil, err
 	}
-	if err != nil {
-		return goEnvironmentConfigSnapshot{}, fmt.Errorf("read Go configuration %s: %w", path, err)
+	return envkit.WithOverlay(e.pinned.Environment, envkit.SameScenario, envkit.Env{"GOWORK=" + workspace}), nil
+}
+
+func (e *goBuildEnvironment) verifyAfterBuild(ctx context.Context) error {
+	if err := e.pinned.VerifyConfig(ctx); err != nil {
+		return err
 	}
-	snapshot.digest = sha256.Sum256(data)
-	snapshot.exists = true
-	return snapshot, nil
+	if err := e.verifyWorkspaces(); err != nil {
+		return err
+	}
+	return e.verifyNoVendor()
 }
 
 func rejectUnsupportedGoFlags(flags []string) error {
@@ -235,7 +163,7 @@ func coveredModule(root, base, path string) (string, error) {
 	// are excluded at any depth even when an ancestor is a covered root.
 	for _, part := range strings.Split(relative, string(filepath.Separator)) {
 		switch part {
-		case ".git", ".vrooli", "build", "dist", "node_modules", "tmp":
+		case ".git", ".vrooli", "build", "dist", "node_modules", "tmp", "vendor":
 			return "", fmt.Errorf("local Go module %s is in a directory excluded from cohort input coverage", resolved)
 		}
 	}

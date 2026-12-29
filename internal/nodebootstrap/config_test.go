@@ -56,7 +56,6 @@ func TestParseOptionsLoadsSavedJoinConfigAndExplicitFlagsWin(t *testing.T) {
 		NodeName:        "saved-node",
 		SetupProfile:    "minimal",
 		Capabilities:    "scenario",
-		PresenceOnly:    "false",
 		IncludeOptional: true,
 		VerifyTimeout:   45,
 		WorkDir:         "~/saved-work",
@@ -68,7 +67,7 @@ func TestParseOptionsLoadsSavedJoinConfigAndExplicitFlagsWin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseOptions from saved config: %v", err)
 	}
-	if opts.ControlPlaneURL != "http://saved-cp:18767" || opts.NodeName != "saved-node" || opts.SetupProfile != "minimal" || opts.Capabilities != "scenario" || opts.PresenceOnly != "false" || !opts.IncludeOptional || opts.VerifyTimeout != 45 || opts.WorkDir != filepath.Join(home, "saved-work") || opts.ServiceUser != "saved-user" || opts.ProvisionHelper != "off" {
+	if opts.ControlPlaneURL != "http://saved-cp:18767" || opts.NodeName != "saved-node" || opts.SetupProfile != "minimal" || opts.Capabilities != "scenario" || !opts.IncludeOptional || opts.VerifyTimeout != 45 || opts.WorkDir != filepath.Join(home, "saved-work") || opts.ServiceUser != "saved-user" || opts.ProvisionHelper != "off" {
 		t.Fatalf("saved config not applied: %+v", opts)
 	}
 
@@ -76,13 +75,12 @@ func TestParseOptionsLoadsSavedJoinConfigAndExplicitFlagsWin(t *testing.T) {
 		"--control-plane-url", "http://flag-cp:18767",
 		"--node-name", "flag-node",
 		"--setup-profile", "development",
-		"--presence-only", "true",
 		"--verify-timeout", "90",
 	}, env)
 	if err != nil {
 		t.Fatalf("ParseOptions overrides: %v", err)
 	}
-	if opts.ControlPlaneURL != "http://flag-cp:18767" || opts.NodeName != "flag-node" || opts.SetupProfile != "development" || opts.PresenceOnly != "true" || opts.VerifyTimeout != 90 {
+	if opts.ControlPlaneURL != "http://flag-cp:18767" || opts.NodeName != "flag-node" || opts.SetupProfile != "development" || opts.VerifyTimeout != 90 {
 		t.Fatalf("explicit flags did not win: %+v", opts)
 	}
 	if opts.Capabilities != "scenario" || opts.ServiceUser != "saved-user" || opts.ProvisionHelper != "off" {
@@ -148,7 +146,6 @@ func TestPersistJoinConfigIsOwnerOnlyAndSecretFree(t *testing.T) {
 		NodeName:        "node-a",
 		RepoURL:         DefaultRepoURL,
 		SetupProfile:    "minimal",
-		PresenceOnly:    "true",
 		Capabilities:    "scenario",
 		VerifyTimeout:   120,
 	}
@@ -472,11 +469,36 @@ func TestJoinConfigNeverPersistsSourceIdentity(t *testing.T) {
 	}
 }
 
-func TestParseOptionsRejectsInvalidNodeBooleans(t *testing.T) {
+// A limit is not part of the saved join: a repair must not bring back one that a
+// person lifted, and an older file's "presence_only" says nothing any more.
+func TestARepairBringsNoLimitBack(t *testing.T) {
 	home := t.TempDir()
 	env := ParseEnv{Getenv: func(string) string { return "" }, Home: home, Hostname: "host", GOOS: "linux"}
-	if _, err := ParseOptions([]string{"--control-plane-url", "http://cp:18767", "--presence-only", "sometimes"}, env); err == nil {
-		t.Fatal("invalid --presence-only was accepted")
+	opts, err := ParseOptions([]string{"--control-plane-url", "http://cp:18767", "--limit", "look-only"}, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(opts.StateDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := `{"version":1,"control_plane_url":"http://cp:18767","presence_only":"true"}`
+	if err := os.WriteFile(JoinConfigPath(opts.StateDir), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	again, err := ParseOptions(nil, env)
+	if err != nil || again.Limit != "" || again.ControlPlaneURL != "http://cp:18767" {
+		t.Fatalf("the repair has %+v, %v", again, err)
+	}
+	if said := allowedAfterJoining(again); !strings.Contains(said, "full control") {
+		t.Fatalf("it says %q", said)
+	}
+}
+
+func TestParseOptionsRejectsAnUnknownLimitAndHelper(t *testing.T) {
+	home := t.TempDir()
+	env := ParseEnv{Getenv: func(string) string { return "" }, Home: home, Hostname: "host", GOOS: "linux"}
+	if _, err := ParseOptions([]string{"--control-plane-url", "http://cp:18767", "--limit", "sometimes"}, env); err == nil {
+		t.Fatal("an unknown --limit was accepted")
 	}
 	env.Getenv = func(key string) string {
 		if key == "BRIDGE_PROVISION_HELPER" {
@@ -488,16 +510,12 @@ func TestParseOptionsRejectsInvalidNodeBooleans(t *testing.T) {
 		t.Fatal("invalid BRIDGE_PROVISION_HELPER was accepted")
 	}
 	env.Getenv = func(string) string { return "" }
-	opts, err := ParseOptions([]string{"--control-plane-url", "http://cp:18767", "--presence-only", "FALSE"}, env)
+	opts, err := ParseOptions([]string{"--control-plane-url", "http://cp:18767", "--limit", "operate"}, env)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opts.PresenceOnly != "false" || opts.ProvisionHelper != provisionHelperAuto {
+	if opts.Limit != "operate" || opts.ProvisionHelper != provisionHelperAuto {
 		t.Fatalf("normalized options = %+v", opts)
-	}
-	opts, err = ParseOptions([]string{"--control-plane-url", "http://cp:18767", "--presence-only", "1"}, env)
-	if err != nil || opts.PresenceOnly != "true" {
-		t.Fatalf("ParseBool-compatible presence option = %+v, %v", opts, err)
 	}
 }
 

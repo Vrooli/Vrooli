@@ -78,7 +78,8 @@ func TestSystemdUnitPinsBrokerInvocationAndWritePaths(t *testing.T) {
 		"PrivateTmp=false",
 		"ReadOnlyPaths=/tmp /var/tmp",
 		"LogsDirectory=vrooli",
-		"\nReadWritePaths=/run/vrooli /run/ufw.lock /etc/ufw /var/log/vrooli /var/lib/vrooli/local-service-admission\n",
+		// "-" lets the broker start on a server whose firewall was never used.
+		"\nReadWritePaths=/run/vrooli -/run/ufw.lock -/etc/ufw /var/log/vrooli /var/lib/vrooli/local-service-admission\n",
 	} {
 		if !strings.Contains(unit, want) {
 			t.Fatalf("unit missing %q:\n%s", want, unit)

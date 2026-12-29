@@ -62,9 +62,9 @@ var (
 	// errKeyProviderUnavailable means this host cannot use the provider right
 	// now — no systemd-creds binary, no TPM access, no passphrase supplied.
 	errKeyProviderUnavailable = errors.New("credential key provider is unavailable on this host")
-	// errWrongPassphrase is separated from corruption on purpose: the operator
+	// ErrWrongPassphrase is separated from corruption on purpose: the operator
 	// action is to try again, not to conclude the store is destroyed.
-	errWrongPassphrase = errors.New("credential store passphrase did not open the data key")
+	ErrWrongPassphrase = errors.New("that passphrase doesn't open the saved keys")
 )
 
 // keyProvider wraps and unwraps the data key. Availability is a probe, not a
@@ -332,7 +332,7 @@ func (provider passphraseProvider) Unwrap(wrap wrappedKey) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return openDataKey(kek, wrap.Ciphertext, providerPassphrase, errWrongPassphrase)
+	return openDataKey(kek, wrap.Ciphertext, providerPassphrase, ErrWrongPassphrase)
 }
 
 // hostBoundProvider wraps the data key through systemd-creds, which uses the

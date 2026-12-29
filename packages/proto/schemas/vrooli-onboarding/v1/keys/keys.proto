@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.keys;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "vrooli-onboarding/v1/library/library.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/keys;keysv1";
+
+// KeysService lists the keys a person has to bring. Keys that Vrooli makes for
+// itself are only counted. Storing one goes through CredentialsService. No
+// message here can carry a value.
+service KeysService {
+  rpc ListKeys(ListKeysRequest) returns (ListKeysResponse);
+  // CheckKey uses a stored key once against its provider, without spending.
+  rpc CheckKey(CheckKeyRequest) returns (CheckKeyResponse);
+}
+
+enum KeyState {
+  KEY_STATE_UNSPECIFIED = 0;
+  // Stored. Not a claim that the provider accepts it.
+  KEY_STATE_STORED = 1;
+  KEY_STATE_MISSING = 2;
+  // The provider refused it when it was last checked.
+  KEY_STATE_REFUSED = 3;
+  // The store did not answer, so nobody knows.
+  KEY_STATE_NOT_KNOWN = 4;
+}
+
+message Key {
+  // The credential's logical id and field, as CredentialsService takes them.
+  string logical_id = 1;
+  string field = 2;
+  string name = 3;
+  // What it is for, in one sentence.
+  string line = 4;
+  KeyState state = 5;
+  // Apps that want it. `required` is false when an app also works without it.
+  repeated library.Link wanted_by = 6;
+  // The provider's own page for making one.
+  string obtain_url = 7;
+  // How such a key starts, for example "ghp_". The screen compares in the
+  // browser, so a pasted key is not sent anywhere before the person says yes.
+  repeated string starts_with = 8;
+  google.protobuf.Timestamp checked_at = 9;
+  bool can_check = 10;
+}
+
+message ListKeysRequest {
+  string target = 1;
+  // Only this key, also when no app in use asks for it. Both or neither. Empty:
+  // the usual list.
+  string logical_id = 2;
+  string field = 3;
+}
+
+message ListKeysResponse {
+  library.Computer computer = 1;
+  // Missing and wanted first, then by name.
+  repeated Key keys = 2;
+  // Keys Vrooli made for itself.
+  int32 own_count = 3;
+  // Not empty: the key store does not answer, and what to do.
+  string trouble = 4;
+}
+
+message CheckKeyRequest {
+  string target = 1;
+  string logical_id = 2 [(buf.validate.field).string.min_len = 1];
+  string field = 3;
+}
+message CheckKeyResponse {
+  Key key = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+}

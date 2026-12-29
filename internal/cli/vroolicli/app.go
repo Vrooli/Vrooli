@@ -21,6 +21,7 @@ import (
 	scenarioapp "github.com/vrooli/vrooli/internal/app/scenario"
 	"github.com/vrooli/vrooli/internal/app/supervision"
 	"github.com/vrooli/vrooli/internal/bootstrap"
+	"github.com/vrooli/vrooli/internal/buildadmission"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/cli/authcli"
 	"github.com/vrooli/vrooli/internal/cli/authhandlers"
@@ -29,6 +30,7 @@ import (
 	"github.com/vrooli/vrooli/internal/cli/capacitycli"
 	"github.com/vrooli/vrooli/internal/cli/capacityhandlers"
 	"github.com/vrooli/vrooli/internal/cli/clipolicy"
+	"github.com/vrooli/vrooli/internal/cli/clockhandlers"
 	"github.com/vrooli/vrooli/internal/cli/cloudtargethandlers"
 	"github.com/vrooli/vrooli/internal/cli/commandtree"
 	"github.com/vrooli/vrooli/internal/cli/contractcli"
@@ -52,6 +54,7 @@ import (
 	"github.com/vrooli/vrooli/internal/cli/supervisioncli"
 	"github.com/vrooli/vrooli/internal/cli/topcli"
 	"github.com/vrooli/vrooli/internal/cli/tuninghandlers"
+	"github.com/vrooli/vrooli/internal/clifreshness"
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/cliout"
 	configpkg "github.com/vrooli/vrooli/internal/config"
@@ -126,6 +129,7 @@ type AppContext struct {
 	Stderr       io.Writer
 	Logger       *slog.Logger
 	app          *App
+	managed      bool
 	home         string
 	homeErr      error
 	homeSeen     bool
@@ -218,7 +222,7 @@ func RegisteredLeafPaths() ([]string, error) {
 		"cleanup orphans", "cleanup locks", "cleanup template-validation",
 		"orphans list", "orphans kill", "locks list", "locks clean",
 		"release-authority init", "release-authority status", "release-authority add-evidence",
-		"release-authority sign", "release-authority sign-component", "release-authority regenerate",
+		"release-authority sign", "release-authority sign-component", "release-authority sign-app-list", "release-authority regenerate",
 	)
 	for _, spec := range topcli.CommandSpecs() {
 		if spec.Group == "Lifecycle Commands" {
@@ -242,6 +246,7 @@ func RegisteredLeafPaths() ([]string, error) {
 	appendSpecs("resource acceleration", commandSpecNames(resourcecli.AccelerationCommandSpecs()))
 	paths = append(paths, credentialshandlers.RegisteredCommandPaths()...)
 	paths = append(paths, "host-watchdog")
+	paths = append(paths, clockhandlers.RegisteredCommandPaths()...)
 	paths = append(paths, tuninghandlers.RegisteredCommandPaths()...)
 	paths = append(paths, hosthandlers.RegisteredCommandPaths()...)
 	paths = append(paths, runtimehandlers.RegisteredCommandPaths()...)
@@ -259,6 +264,14 @@ func commandSpecNames[ID any](specs []commandtree.Spec[ID]) []string {
 }
 
 func (app *App) Runner() *rootcli.Runner[*AppContext] {
+	return app.runner(false)
+}
+
+func (app *App) runner(managed bool) *rootcli.Runner[*AppContext] {
+	var recorder *metrics.Recorder
+	if !managed {
+		recorder = app.newMetricsRecorder()
+	}
 	return rootcli.NewRunner(rootcli.RunnerConfig[*AppContext]{
 		Registry:     app.Registry(),
 		NewLogger:    app.NewLoggerFn,
@@ -272,22 +285,32 @@ func (app *App) Runner() *rootcli.Runner[*AppContext] {
 				Stderr:  stderr,
 				Logger:  logger,
 				app:     app,
+				managed: managed,
 			}
 		},
 		SetRoot: func(ctx *AppContext, root string) {
 			ctx.Root = root
 		},
 		ShowMainHelp: func(ctx *AppContext) {
+			if managed {
+				_, _ = fmt.Fprint(ctx.Stdout, managedHelp)
+				return
+			}
 			topcli.RenderMainHelp(ctx.Stdout, topcli.CommandSpecs(), rootcli.RetiredFlagsHelpNote())
 		},
 		ShowVersion: func(ctx *AppContext) error {
 			return WriteVersion(ctx.Stdout, ctx.Root, ctx.Globals, app.VersionInfo)
 		},
 		BeforeDispatch: func(_ *AppContext, parsed rootcli.ParsedArgs) error {
+			if managed {
+				if err := managedCommand(parsed); err != nil {
+					return err
+				}
+			}
 			return enforceAgentCommandPolicy(parsed.Command, parsed.Args)
 		},
 		DebugLog:          app.DebugLogFn,
-		MetricsRecorder:   app.newMetricsRecorder(),
+		MetricsRecorder:   recorder,
 		CLIVersion:        app.VersionInfo.CLIVersion,
 		PlatformVersion:   app.VersionInfo.PlatformVersion,
 		ScenarioCLILister: app.installedScenarioCLINames,
@@ -542,14 +565,19 @@ func (app *App) ensureScenarioCLI(ctx *AppContext, name string) error {
 		return err
 	}
 	preStatus, _ := manager.InspectScenarioCLIInstallLocation(name, app.LookPathFn)
-	if app.EnsureScenarioCLIFn != nil {
-		if err := app.EnsureScenarioCLIFn(ctx.Root, home, name); err != nil {
-			return err
-		}
-	} else {
-		if err := manager.EnsureScenarioCLI(name); err != nil {
-			return err
-		}
+	ensure := app.EnsureScenarioCLIFn
+	if ensure == nil {
+		ensure = func(_, _, name string) error { return manager.EnsureScenarioCLI(name) }
+	}
+	err = ensure(ctx.Root, home, name)
+	// There is no older command either, and the app does not need one to run.
+	// Every start looks again.
+	if refused := (*buildadmission.RefusedError)(nil); errors.As(err, &refused) {
+		_, _ = fmt.Fprintf(ctx.Stderr, "%s has no terminal command yet, a later start makes it. %s\n", name, refused)
+		return nil
+	}
+	if err != nil {
+		return err
 	}
 	postStatus, inspectErr := manager.InspectScenarioCLIInstallLocation(name, app.LookPathFn)
 	if inspectErr == nil {
@@ -733,6 +761,9 @@ func topLevelHandlerDefinitions() map[topcli.CommandID]rootcli.Handler[*AppConte
 			if err != nil {
 				return project.StatusReport{}, err
 			}
+			if clifreshness.GivenApart(ctx.Root) {
+				_, _ = fmt.Fprintf(ctx.Stderr, "This vrooli and the files in %s are of two versions. Send both again from the computer that manages this one.\n", ctx.Root)
+			}
 			return command.Status(req)
 		}),
 		topcli.CommandStop: projectcli.StopHandler(commandStdout, projectOutputFormat, func(ctx *AppContext, req projectcli.StopRequest) (control.StopReport, error) {
@@ -898,6 +929,14 @@ func topLevelHandlerDefinitions() map[topcli.CommandID]rootcli.Handler[*AppConte
 			Globals:          func(ctx *AppContext) rootcli.GlobalOptions { return ctx.Globals },
 			OperationContext: func(ctx *AppContext) context.Context { return ctx.OperationContext() },
 			Stdin:            func(ctx *AppContext) io.Reader { return ctx.Stdin },
+			Stdout:           commandStdout,
+			Stderr:           func(ctx *AppContext) io.Writer { return ctx.Stderr },
+		}),
+		topcli.CommandJobs: clockhandlers.RootHandler(rootcli.HandlerDeps[*AppContext]{
+			Root:             func(ctx *AppContext) string { return ctx.Root },
+			Globals:          func(ctx *AppContext) rootcli.GlobalOptions { return ctx.Globals },
+			HomeDir:          func(ctx *AppContext) (string, error) { return ctx.HomeDir() },
+			OperationContext: func(ctx *AppContext) context.Context { return ctx.OperationContext() },
 			Stdout:           commandStdout,
 			Stderr:           func(ctx *AppContext) io.Writer { return ctx.Stderr },
 		}),

@@ -144,6 +144,8 @@ message LayeredEvidence {
     KIND_DESKTOP_RUNTIME = 2;
     KIND_TARGET = 3;
     KIND_MACHINE_ASSERTION = 4;
+    // Observed directly by a registered packaged fixture, without a BAS run.
+    KIND_APPLICATION_ASSERTION = 5;
   }
 
   Kind kind = 1;
@@ -152,6 +154,56 @@ message LayeredEvidence {
   string sha256 = 4 [(buf.validate.field).string.min_len = 1];
   optional string media_type = 5;
   bool redacted = 6;
+  // A workflow observation is produced from a completed provider run.
+  // Launch checks and recordings do not carry this field.
+  WorkflowObservation workflow = 7;
+}
+
+// Cross-check a provider observation against the selected cell after reload.
+// Keep raw user input, local paths and browser endpoints out of evidence.
+message WorkflowObservation {
+  string run_id = 1;
+  string cell_id = 2;
+  string provider_run_id = 3;
+  string execution_id = 4;
+  ValidationContext context = 5;
+  uint32 passed_assertions = 6;
+}
+
+// The target command records a platform launch only. The linked machine
+// assertion binds that trace to the actual runtime without collecting process
+// output, command lines, user identifiers or local paths.
+message DesktopLaunchTrace {
+  string run_id = 1;
+  string matrix_id = 2;
+  string cell_id = 3;
+  string target_id = 4;
+  string scenario = 5;
+  string journey = 6;
+  string profile = 7;
+  string digest = 8;
+  string status = 9;
+  optional int32 exit_code = 10;
+  optional int64 duration_ms = 11;
+}
+
+message DesktopMachineAssertion {
+  string os = 1;
+  string architecture = 2;
+  google.protobuf.Timestamp observed_at = 3;
+  string trace_digest = 4;
+  string status = 5;
+  bool target_owned = 6;
+}
+
+// Retained for the reviewed Bridge launch case. Steps are limited to launch
+// and cannot satisfy a semantic workflow.
+message DesktopLaunchSidecar {
+  string scenario = 1;
+  string journey = 2;
+  string profile = 3;
+  string status = 4;
+  repeated string steps = 5;
 }
 
 // JourneyCatalogItem is discovered from the authoritative workflow/platform
@@ -172,6 +224,8 @@ message ValidationTargetDescriptor {
   repeated ValidationTargetCapability capabilities = 3;
   bool available = 4;
   optional string reason = 5;
+  string os = 6;
+  string architecture = 7;
 }
 
 message ValidationMatrix {
@@ -183,6 +237,7 @@ message ValidationMatrix {
   repeated ValidationEnvironmentProfile environment_profiles = 6;
   repeated ValidationCell cells = 7;
   google.protobuf.Timestamp created_at = 8;
+  string run_id = 9;
 }
 
 // ReleaseGate is computed from the immutable matrix snapshot. A gate is pass

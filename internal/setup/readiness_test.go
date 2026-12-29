@@ -247,7 +247,7 @@ func TestFinalizeStillReportsPendingWhenTheMarkerIsAbsent(t *testing.T) {
 func markerHome(t *testing.T, root string) string {
 	t.Helper()
 	home := t.TempDir()
-	if err := markComplete(home, root); err != nil {
+	if err := projectstate.MarkBootstrapComplete(home, root, EnvironmentDevelopment); err != nil {
 		t.Fatalf("markComplete: %v", err)
 	}
 	if err := projectstate.MarkConfigurationComplete(home, root, "fixture-digest"); err != nil {
@@ -268,7 +268,7 @@ func TestRenderSetupReadinessVerdictNeverPrintsAnUnconditionalSuccess(t *testing
 		{"degraded", SetupReadiness{Status: ReadinessStatusDegraded, Source: ReadinessSourceInProcess}, true, "optional items unresolved", ""},
 		{"missing", SetupReadiness{Status: ReadinessStatusMissing, Blockers: []string{"vrooli/x:y"}, Source: ReadinessSourceInProcess}, true, "configuration is not verified", ""},
 		{"unavailable", SetupReadiness{Status: ReadinessStatusUnsupported, Source: ReadinessSourceUnavailable, Reason: "inventory unreachable"}, true, "could not be verified", ""},
-		{"no marker", SetupReadiness{Status: ReadinessStatusReady, Source: ReadinessSourceInProcess}, false, "configuration remains pending", "[ACTION]  Finish configuration in onboarding: `vrooli-onboarding wizard run --interactive`"},
+		{"no marker", SetupReadiness{Status: ReadinessStatusReady, Source: ReadinessSourceInProcess}, false, "configuration remains pending", "[ACTION]  Finish configuration in onboarding: `vrooli-onboarding setup start`"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -312,7 +312,7 @@ func TestPendingConfigurationNeverClaimsCompletion(t *testing.T) {
 			if strings.Contains(rendered, "configuration are complete") {
 				t.Fatalf("pending configuration claimed completion: %q", rendered)
 			}
-			wantAction := "[ACTION]  Unresolved: onboarding_apply_privileges. Finish configuration in onboarding: `vrooli-onboarding wizard run --interactive`"
+			wantAction := "[ACTION]  Unresolved: onboarding_apply_privileges. Finish configuration in onboarding: `vrooli-onboarding setup start`"
 			if !strings.Contains(rendered, wantAction) {
 				t.Fatalf("pending configuration action = %q, want %q", rendered, wantAction)
 			}

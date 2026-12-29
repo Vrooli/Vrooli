@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/vrooli/api-core/browserinteraction"
 	"github.com/vrooli/cli-core/browserclient"
 	"github.com/vrooli/cli-core/mcpstdio"
@@ -83,18 +84,21 @@ var catalog = func() []tool {
 		props["session_id"] = text
 		return tool{"browser_" + name, description, method, path, props, append([]string{"session_id"}, required...)}
 	}
+	actionFields := object{
+		"operation": object{"type": "string", "enum": operations}, "ref": object{"type": "string", "pattern": "^e[0-9]+$"},
+		"selector": text, "value": object{"type": "string"}, "url": text, "key": text,
+		"modifiers": object{"type": "array", "maxItems": 1, "items": object{"type": "string", "enum": []string{"ctrl", "meta"}}},
+		"x":         coord, "y": coord, "delta_x": delta, "delta_y": delta,
+	}
 	return []tool{
 		{"browser_capabilities", "Find available browsers and allowed operations before opening a session.", "GET", "/browser/capabilities/profile", object{"required": object{"type": "array", "items": text}}, nil},
+		{"browser_attach_shared", "Connect to the exact Chrome tab offered by Web Console Share. Never opens another tab.", "", "", object{"shared_tab": text}, []string{"shared_tab"}},
 		{"browser_open", "Prefer the user's connected Chrome tab when available; otherwise start an isolated browser. Personal tabs require explicit sharing.", "POST", "/browser/sessions", object{"start_url": text, "backend": text, "reuse_mode": text}, []string{"start_url"}},
 		{"browser_screenshot", "Return a screenshot of one HTTP(S) page in a fresh isolated browser and close it.", "", "", object{"url": text, "width": object{"type": "integer", "minimum": 240, "maximum": 4096}, "height": object{"type": "integer", "minimum": 180, "maximum": 4096}}, []string{"url"}},
 		session("elements", "Read accessible roles, names, states and element references. Refresh after a page change.", "GET", "accessibility-tree", nil),
 		session("observe", "Get the current browser image and page information.", "POST", "observe", nil),
-		session("act", "Use one operation. Click, hover, focus, type or fill by ref from browser_elements or by selector. Use url for navigation, key for keyboard or deltas for scroll.", "POST", "task", object{
-			"operation": object{"type": "string", "enum": operations}, "ref": object{"type": "string", "pattern": "^e[0-9]+$"},
-			"selector": text, "value": object{"type": "string"}, "url": text, "key": text,
-			"modifiers": object{"type": "array", "maxItems": 1, "items": object{"type": "string", "enum": []string{"ctrl", "meta"}}},
-			"x":         coord, "y": coord, "delta_x": delta, "delta_y": delta,
-		}, "operation"),
+		session("act", "Use one operation. Click, hover, focus, type or fill by ref from browser_elements or by selector. Use url for navigation, key for keyboard or deltas for scroll.", "POST", "task", maps.Clone(actionFields), "operation"),
+		session("sequence", "Run 1–25 known actions in order in one call. Stops at the first failure. Check completed and observe after navigation before using new references.", "POST", "sequence", object{"steps": object{"type": "array", "minItems": 1, "maxItems": 25, "items": object{"type": "object", "properties": actionFields, "required": []string{"operation"}, "additionalProperties": false}}}, "steps"),
 		session("lighthouse", "Measure one anonymous cold load of the exact local page open in this fresh managed session. The scenario must declare this route in .vrooli/lighthouse.json. No session cookies or live state are used.", "POST", "lighthouse", object{"scenario": text}, "scenario"),
 		session("trace", "Read redacted interaction history.", "GET", "trace", nil),
 		session("draft_trace", "Preview without saving. Use stable selectors in a fresh managed session, observe after every action (including open) and provide one typed check per action, e.g. {\"type\":\"ACTION_TYPE_ASSERT\",\"assert\":{\"selector\":\"#done\",\"mode\":\"ASSERTION_MODE_VISIBLE\"}}.", "POST", "trace/draft", object{"name": text, "description": object{"type": "string"}, "assertions": assertions}, "name", "assertions"),
@@ -136,9 +140,9 @@ func (b *brokerClient) call(ctx context.Context, name string, args object) (obje
 		if key == "workflow_version" {
 			continue
 		}
-		if key == "assertions" {
+		if key == "assertions" || key == "steps" {
 			if list, _ := args[key].([]any); len(list) == 0 {
-				return nil, errors.New("assertions must be a non-empty typed assertion array")
+				return nil, fmt.Errorf("%s must be a non-empty array", key)
 			}
 		} else if value, _ := args[key].(string); strings.TrimSpace(value) == "" {
 			return nil, fmt.Errorf("%s is required", key)
@@ -203,6 +207,27 @@ func (b *brokerClient) call(ctx context.Context, name string, args object) (obje
 			}
 		}
 		path += "?required=" + url.QueryEscape(strings.Join(required, ","))
+	case "browser_attach_shared":
+		value := args["shared_tab"].(string)
+		id, err := uuid.Parse(value)
+		if err != nil || len(value) != 36 || id == uuid.Nil {
+			return nil, errors.New("expected a shared tab UUID")
+		}
+		if b.resolveConsole == nil {
+			return nil, errors.New("Web Console unavailable")
+		}
+		client := *b.client
+		client.Jar = nil
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		session, err := connectChrome(ctx, &client, b.resolveConsole, b.token, "", id.String())
+		if err != nil {
+			return nil, err
+		}
+		encoded, err := json.Marshal(session)
+		if err != nil {
+			return nil, err
+		}
+		return browserclient.MCPResult(encoded)
 	case "browser_open":
 		backend, _ := body["backend"].(string)
 		if backend == "auto" {
@@ -212,7 +237,7 @@ func (b *brokerClient) call(ctx context.Context, name string, args object) (obje
 		if backend == "" && b.resolveConsole != nil {
 			startURL, _ := args["start_url"].(string)
 			if availability, probeErr := probeChrome(ctx, b.client, b.resolveConsole, b.token); probeErr == nil && availability.Available {
-				session, connectErr := connectChrome(ctx, b.client, b.resolveConsole, b.token, startURL)
+				session, connectErr := connectChrome(ctx, b.client, b.resolveConsole, b.token, startURL, "")
 				if connectErr != nil {
 					return nil, connectErr
 				}

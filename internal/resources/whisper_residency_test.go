@@ -89,6 +89,15 @@ func TestWhisperCPUInvocationRequiresExactDeclaredArgumentSequence(t *testing.T)
 }
 
 func TestBeginWhisperCPUTransitionPersistsAgainstExactResourceClaim(t *testing.T) {
+	testWhisperTransition(t, capacityengine.ResidencyBackendCPU)
+}
+
+func TestWhisperUnloadUsesResidentModelAfterDefaultChanges(t *testing.T) {
+	testWhisperTransition(t, capacityengine.ResidencyBackendUnloaded)
+}
+
+func testWhisperTransition(t *testing.T, backend string) {
+	t.Helper()
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "capacity.db")
 	zeroFloor := int64(0)
@@ -121,12 +130,21 @@ func TestBeginWhisperCPUTransitionPersistsAgainstExactResourceClaim(t *testing.T
 		}}},
 		Attributor: residencyTestAttributor{},
 	}
-	manifest := ResourceManifest{Name: "whisper", Acceleration: &AccelerationSpec{Claim: &capacityengine.ResourceClaimSpec{Profile: &capacityengine.DegradeProfile{Model: model}}}}
-	transition, err := beginWhisperCPUTransitionWithService(ctx, &Controller{Root: t.TempDir()}, manifest, service)
-	if err != nil {
-		t.Fatalf("begin Whisper CPU transition: %v", err)
+	manifest := ResourceManifest{Name: "whisper", Acceleration: &AccelerationSpec{Claim: &capacityengine.ResourceClaimSpec{Profile: &capacityengine.DegradeProfile{Model: capacityengine.ModelIdentity{Name: "ggml-small.bin", Digest: "sha256:small"}}}}}
+	var transition *whisperResidencyTransition
+	if backend == capacityengine.ResidencyBackendCPU {
+		if _, err := beginWhisperCPUTransitionWithService(ctx, &Controller{Root: t.TempDir()}, manifest, service); err == nil {
+			t.Fatal("CPU migration accepted a different destination model")
+		}
+		manifest.Acceleration.Claim.Profile.Model = model
+		transition, err = beginWhisperCPUTransitionWithService(ctx, &Controller{Root: t.TempDir()}, manifest, service)
+	} else {
+		transition, err = beginWhisperResidencyTransition(ctx, &Controller{Root: t.TempDir()}, manifest, service, backend, "idle_unload")
 	}
-	if transition.request.ClaimID != claim.ClaimID || transition.request.ClaimGeneration != claim.Generation || transition.started.Transition.Desired.Backend != capacityengine.ResidencyBackendCPU || transition.started.Transition.Model != model {
+	if err != nil {
+		t.Fatalf("begin Whisper transition: %v", err)
+	}
+	if transition.request.ClaimID != claim.ClaimID || transition.request.ClaimGeneration != claim.Generation || transition.started.Transition.Desired.Backend != backend || transition.started.Transition.Model != model {
 		t.Fatalf("started transition lost exact claim/model/placement binding: %+v", transition)
 	}
 	got, err := service.ResidencyGet(ctx, transition.started.Transition.ID)

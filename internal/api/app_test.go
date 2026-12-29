@@ -3,8 +3,11 @@ package api
 
 import (
 	"bytes"
+	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +27,7 @@ import (
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
 	"github.com/vrooli/vrooli/internal/scenario"
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
+	"github.com/vrooli/vrooli/internal/scenarioruntime"
 	"github.com/vrooli/vrooli/internal/shell/shelltest"
 )
 
@@ -372,6 +376,15 @@ func TestListResourcesReturnsTypedStatusPayload(t *testing.T) {
 	testscenario.WriteProjectResourceConfig(t, root, "redis", true)
 	testresource.WriteExternalCLIResourceFixture(t, root, "redis", shelltest.BashShebang()+"exit 0\n")
 
+	store, err := scenarioruntime.NewSQLiteStore(t.Context(), scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	if err := store.RecordEngineState(t.Context(), scenarioruntime.EngineState{Engine: "redis", Installed: true, Running: true, Health: "healthy", StatusCode: "ok", Message: "available"}); err != nil {
+		t.Fatal(err)
+	}
+
 	app := New(root, home)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/resources", nil)
@@ -454,12 +467,8 @@ func TestGetEnhancedProcessMetricsUsesMaintenanceSnapshot(t *testing.T) {
 	}
 }
 
-// TestHealthCheckWarningStaysReachable pins the health-semantics contract: a
-// warning-level condition (elevated zombie/orphan counts) is advisory, so the
-// endpoint answers HTTP 200 with status:"degraded" in the body — never 503,
-// which the shared CLI client reads as an unreachable control plane. Only a
-// critical condition returns 503/"unhealthy".
-func TestHealthCheckWarningStaysReachable(t *testing.T) {
+// What other programs leave behind is never a reason to call the API gone.
+func TestHealthCheckAnswersWhateverElseRunsBadly(t *testing.T) {
 	cases := []struct {
 		name        string
 		snapshot    maintenance.ProcessSnapshot
@@ -475,6 +484,13 @@ func TestHealthCheckWarningStaysReachable(t *testing.T) {
 			wantZombies: 18,
 		},
 		{
+			name:        "a few zombies are ordinary",
+			snapshot:    maintenance.ProcessSnapshot{ZombieProcesses: 2},
+			wantHTTP:    http.StatusOK,
+			wantStatus:  "healthy",
+			wantZombies: 2,
+		},
+		{
 			name:        "healthy returns 200 healthy",
 			snapshot:    maintenance.ProcessSnapshot{},
 			wantHTTP:    http.StatusOK,
@@ -482,10 +498,10 @@ func TestHealthCheckWarningStaysReachable(t *testing.T) {
 			wantZombies: 0,
 		},
 		{
-			name:        "critical zombies return 503 unhealthy",
+			name:        "many zombies return 200 degraded",
 			snapshot:    maintenance.ProcessSnapshot{ZombieProcesses: 50},
-			wantHTTP:    http.StatusServiceUnavailable,
-			wantStatus:  "unhealthy",
+			wantHTTP:    http.StatusOK,
+			wantStatus:  "degraded",
 			wantZombies: 50,
 		},
 	}
@@ -514,6 +530,57 @@ func TestHealthCheckWarningStaysReachable(t *testing.T) {
 				t.Fatalf("zombie_processes = %d, want %d", got, tc.wantZombies)
 			}
 		})
+	}
+}
+
+func TestHealthCheckSaysWhenTheAPICannotServe(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "gone")
+	app := New(root, t.TempDir())
+	app.ProcessSnapshotFn = func() (maintenance.ProcessSnapshot, error) { return maintenance.ProcessSnapshot{}, nil }
+	rec := httptest.NewRecorder()
+	app.HealthCheck(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if payload := decodeJSONMap(t, rec); rec.Code != http.StatusServiceUnavailable || payload["status"] != "unhealthy" {
+		t.Fatalf("its folder is gone, and it says %d %v", rec.Code, payload["status"])
+	}
+}
+
+// An API from before an install can't read the newer record, and every list it
+// gives is a failure. "Healthy" would hide that.
+func TestHealthCheckSaysWhenTheRecordsCannotBeRead(t *testing.T) {
+	home := t.TempDir()
+	store, err := scenarioruntime.NewSQLiteStore(t.Context(), scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	gone, leave := context.WithCancel(t.Context())
+	leave() // who asks may hang up; that says nothing about the records
+	ask := func() (int, map[string]any) {
+		app := New(t.TempDir(), home)
+		app.ProcessSnapshotFn = func() (maintenance.ProcessSnapshot, error) { return maintenance.ProcessSnapshot{}, nil }
+		rec := httptest.NewRecorder()
+		app.HealthCheck(rec, httptest.NewRequest(http.MethodGet, "/health", nil).WithContext(gone))
+		return rec.Code, decodeJSONMap(t, rec)
+	}
+	if code, said := ask(); code != http.StatusOK || said["status"] != "healthy" || said["records"] != "ok" {
+		t.Fatalf("a readable record: %d %v", code, said)
+	}
+	path, err := scenarioruntime.DefaultDBPath(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version = %d", scenarioruntime.SchemaVersion+1)); err != nil {
+		t.Fatal(err)
+	}
+	if code, said := ask(); code != http.StatusOK || said["status"] != "degraded" || said["records"] == "ok" {
+		t.Fatalf("a newer record: %d %v", code, said)
 	}
 }
 

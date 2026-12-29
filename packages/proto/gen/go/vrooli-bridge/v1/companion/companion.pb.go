@@ -88,8 +88,8 @@ func (CompanionState) EnumDescriptor() ([]byte, []int) {
 
 // CompanionCommand is carried only on the authenticated Bridge node channel.
 // It contains operation metadata, never binary contents, credentials, or a
-// shell command. The node-local Device Control lifecycle adapter owns the
-// user LaunchAgent and reports the observed result.
+// shell command. The node agent owns the native service and reports the
+// observed result.
 type CompanionOperationKind int32
 
 const (
@@ -158,6 +158,7 @@ type InstallRequest struct {
 	ArtifactSourceRef       string `protobuf:"bytes,4,opt,name=artifact_source_ref,json=artifactSourceRef,proto3" json:"artifact_source_ref,omitempty"`
 	ArtifactName            string `protobuf:"bytes,5,opt,name=artifact_name,json=artifactName,proto3" json:"artifact_name,omitempty"`
 	ArtifactDestinationPath string `protobuf:"bytes,6,opt,name=artifact_destination_path,json=artifactDestinationPath,proto3" json:"artifact_destination_path,omitempty"`
+	ServiceId               string `protobuf:"bytes,7,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -234,9 +235,17 @@ func (x *InstallRequest) GetArtifactDestinationPath() string {
 	return ""
 }
 
+func (x *InstallRequest) GetServiceId() string {
+	if x != nil {
+		return x.ServiceId
+	}
+	return ""
+}
+
 type InspectRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	ServiceId     string                 `protobuf:"bytes,2,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -278,6 +287,13 @@ func (x *InspectRequest) GetNodeId() string {
 	return ""
 }
 
+func (x *InspectRequest) GetServiceId() string {
+	if x != nil {
+		return x.ServiceId
+	}
+	return ""
+}
+
 type UpgradeRequest struct {
 	state                   protoimpl.MessageState `protogen:"open.v1"`
 	NodeId                  string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
@@ -285,6 +301,7 @@ type UpgradeRequest struct {
 	ArtifactSourceRef       string                 `protobuf:"bytes,3,opt,name=artifact_source_ref,json=artifactSourceRef,proto3" json:"artifact_source_ref,omitempty"`
 	ArtifactName            string                 `protobuf:"bytes,4,opt,name=artifact_name,json=artifactName,proto3" json:"artifact_name,omitempty"`
 	ArtifactDestinationPath string                 `protobuf:"bytes,5,opt,name=artifact_destination_path,json=artifactDestinationPath,proto3" json:"artifact_destination_path,omitempty"`
+	ServiceId               string                 `protobuf:"bytes,6,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -354,10 +371,18 @@ func (x *UpgradeRequest) GetArtifactDestinationPath() string {
 	return ""
 }
 
+func (x *UpgradeRequest) GetServiceId() string {
+	if x != nil {
+		return x.ServiceId
+	}
+	return ""
+}
+
 type RevokeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	ServiceId     string                 `protobuf:"bytes,3,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -406,9 +431,17 @@ func (x *RevokeRequest) GetReason() string {
 	return ""
 }
 
+func (x *RevokeRequest) GetServiceId() string {
+	if x != nil {
+		return x.ServiceId
+	}
+	return ""
+}
+
 type RemoveRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	ServiceId     string                 `protobuf:"bytes,2,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -450,6 +483,13 @@ func (x *RemoveRequest) GetNodeId() string {
 	return ""
 }
 
+func (x *RemoveRequest) GetServiceId() string {
+	if x != nil {
+		return x.ServiceId
+	}
+	return ""
+}
+
 type CompanionOperation struct {
 	state                  protoimpl.MessageState `protogen:"open.v1"`
 	OperationId            string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
@@ -461,6 +501,7 @@ type CompanionOperation struct {
 	UserLaunchAgent        bool                   `protobuf:"varint,7,opt,name=user_launch_agent,json=userLaunchAgent,proto3" json:"user_launch_agent,omitempty"`
 	ObservedAt             *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
 	ArtifactDistributionId string                 `protobuf:"bytes,9,opt,name=artifact_distribution_id,json=artifactDistributionId,proto3" json:"artifact_distribution_id,omitempty"`
+	ServiceId              string                 `protobuf:"bytes,10,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -558,6 +599,13 @@ func (x *CompanionOperation) GetArtifactDistributionId() string {
 	return ""
 }
 
+func (x *CompanionOperation) GetServiceId() string {
+	if x != nil {
+		return x.ServiceId
+	}
+	return ""
+}
+
 type CompanionCommand struct {
 	state                  protoimpl.MessageState `protogen:"open.v1"`
 	OperationId            string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
@@ -566,8 +614,13 @@ type CompanionCommand struct {
 	Version                string                 `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`
 	DisplayId              string                 `protobuf:"bytes,5,opt,name=display_id,json=displayId,proto3" json:"display_id,omitempty"`
 	ArtifactDistributionId string                 `protobuf:"bytes,6,opt,name=artifact_distribution_id,json=artifactDistributionId,proto3" json:"artifact_distribution_id,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	ServiceId              string                 `protobuf:"bytes,7,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
+	// The exact program to run, as hex. The node fetches it from Bridge over its
+	// own signed connection, and refuses anything that differs.
+	BinarySha256  string `protobuf:"bytes,8,opt,name=binary_sha256,json=binarySha256,proto3" json:"binary_sha256,omitempty"`
+	BinaryBytes   int64  `protobuf:"varint,9,opt,name=binary_bytes,json=binaryBytes,proto3" json:"binary_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CompanionCommand) Reset() {
@@ -642,6 +695,27 @@ func (x *CompanionCommand) GetArtifactDistributionId() string {
 	return ""
 }
 
+func (x *CompanionCommand) GetServiceId() string {
+	if x != nil {
+		return x.ServiceId
+	}
+	return ""
+}
+
+func (x *CompanionCommand) GetBinarySha256() string {
+	if x != nil {
+		return x.BinarySha256
+	}
+	return ""
+}
+
+func (x *CompanionCommand) GetBinaryBytes() int64 {
+	if x != nil {
+		return x.BinaryBytes
+	}
+	return 0
+}
+
 type CompanionResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	OperationId     string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
@@ -652,6 +726,7 @@ type CompanionResponse struct {
 	Recovery        string                 `protobuf:"bytes,6,opt,name=recovery,proto3" json:"recovery,omitempty"`
 	UserLaunchAgent bool                   `protobuf:"varint,7,opt,name=user_launch_agent,json=userLaunchAgent,proto3" json:"user_launch_agent,omitempty"`
 	ObservedAt      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	ServiceId       string                 `protobuf:"bytes,9,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -742,11 +817,18 @@ func (x *CompanionResponse) GetObservedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *CompanionResponse) GetServiceId() string {
+	if x != nil {
+		return x.ServiceId
+	}
+	return ""
+}
+
 var File_vrooli_bridge_v1_companion_companion_proto protoreflect.FileDescriptor
 
 const file_vrooli_bridge_v1_companion_companion_proto_rawDesc = "" +
 	"\n" +
-	"*vrooli-bridge/v1/companion/companion.proto\x12!vrooli.vrooli_bridge.v1.companion\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf3\x01\n" +
+	"*vrooli-bridge/v1/companion/companion.proto\x12!vrooli.vrooli_bridge.v1.companion\x1a\x1fgoogle/protobuf/timestamp.proto\"\x92\x02\n" +
 	"\x0eInstallRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1d\n" +
@@ -754,20 +836,30 @@ const file_vrooli_bridge_v1_companion_companion_proto_rawDesc = "" +
 	"display_id\x18\x03 \x01(\tR\tdisplayId\x12.\n" +
 	"\x13artifact_source_ref\x18\x04 \x01(\tR\x11artifactSourceRef\x12#\n" +
 	"\rartifact_name\x18\x05 \x01(\tR\fartifactName\x12:\n" +
-	"\x19artifact_destination_path\x18\x06 \x01(\tR\x17artifactDestinationPath\")\n" +
+	"\x19artifact_destination_path\x18\x06 \x01(\tR\x17artifactDestinationPath\x12\x1d\n" +
+	"\n" +
+	"service_id\x18\a \x01(\tR\tserviceId\"H\n" +
 	"\x0eInspectRequest\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"\xd4\x01\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1d\n" +
+	"\n" +
+	"service_id\x18\x02 \x01(\tR\tserviceId\"\xf3\x01\n" +
 	"\x0eUpgradeRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12.\n" +
 	"\x13artifact_source_ref\x18\x03 \x01(\tR\x11artifactSourceRef\x12#\n" +
 	"\rartifact_name\x18\x04 \x01(\tR\fartifactName\x12:\n" +
-	"\x19artifact_destination_path\x18\x05 \x01(\tR\x17artifactDestinationPath\"@\n" +
+	"\x19artifact_destination_path\x18\x05 \x01(\tR\x17artifactDestinationPath\x12\x1d\n" +
+	"\n" +
+	"service_id\x18\x06 \x01(\tR\tserviceId\"_\n" +
 	"\rRevokeRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"(\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x1d\n" +
+	"\n" +
+	"service_id\x18\x03 \x01(\tR\tserviceId\"G\n" +
 	"\rRemoveRequest\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"\x93\x03\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1d\n" +
+	"\n" +
+	"service_id\x18\x02 \x01(\tR\tserviceId\"\xb2\x03\n" +
 	"\x12CompanionOperation\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x18\n" +
@@ -779,7 +871,10 @@ const file_vrooli_bridge_v1_companion_companion_proto_rawDesc = "" +
 	"\x11user_launch_agent\x18\a \x01(\bR\x0fuserLaunchAgent\x12;\n" +
 	"\vobserved_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"observedAt\x128\n" +
-	"\x18artifact_distribution_id\x18\t \x01(\tR\x16artifactDistributionId\"\x90\x02\n" +
+	"\x18artifact_distribution_id\x18\t \x01(\tR\x16artifactDistributionId\x12\x1d\n" +
+	"\n" +
+	"service_id\x18\n" +
+	" \x01(\tR\tserviceId\"\xf7\x02\n" +
 	"\x10CompanionCommand\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12M\n" +
@@ -787,7 +882,11 @@ const file_vrooli_bridge_v1_companion_companion_proto_rawDesc = "" +
 	"\aversion\x18\x04 \x01(\tR\aversion\x12\x1d\n" +
 	"\n" +
 	"display_id\x18\x05 \x01(\tR\tdisplayId\x128\n" +
-	"\x18artifact_distribution_id\x18\x06 \x01(\tR\x16artifactDistributionId\"\xd8\x02\n" +
+	"\x18artifact_distribution_id\x18\x06 \x01(\tR\x16artifactDistributionId\x12\x1d\n" +
+	"\n" +
+	"service_id\x18\a \x01(\tR\tserviceId\x12#\n" +
+	"\rbinary_sha256\x18\b \x01(\tR\fbinarySha256\x12!\n" +
+	"\fbinary_bytes\x18\t \x01(\x03R\vbinaryBytes\"\xf7\x02\n" +
 	"\x11CompanionResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x18\n" +
@@ -798,7 +897,9 @@ const file_vrooli_bridge_v1_companion_companion_proto_rawDesc = "" +
 	"\brecovery\x18\x06 \x01(\tR\brecovery\x12*\n" +
 	"\x11user_launch_agent\x18\a \x01(\bR\x0fuserLaunchAgent\x12;\n" +
 	"\vobserved_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"observedAt*\xfc\x01\n" +
+	"observedAt\x12\x1d\n" +
+	"\n" +
+	"service_id\x18\t \x01(\tR\tserviceId*\xfc\x01\n" +
 	"\x0eCompanionState\x12\x1f\n" +
 	"\x1bCOMPANION_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16COMPANION_STATE_ABSENT\x10\x01\x12\x1e\n" +

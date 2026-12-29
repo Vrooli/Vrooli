@@ -1,6 +1,7 @@
 package gocache
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -28,6 +29,7 @@ type session struct {
 	journal *pinJournal
 	now     func() time.Time
 	stderr  io.Writer
+	output  *bufio.Writer
 
 	// degraded explains why this session stopped sharing the store. A
 	// degraded session serves only misses and keeps its own outputs in a
@@ -162,6 +164,23 @@ func (s *session) markUsed(path string, info os.FileInfo) {
 	_ = os.Chtimes(path, now, now)
 }
 
+// The base64 decoder returns at most 768 bytes per read. Batch those
+// writes for both the staged file and its digest. The protocol serves
+// one request at a time, so a session needs just one buffer.
+func (s *session) copyOutput(dst io.Writer, body io.Reader) (int64, error) {
+	if s.output == nil {
+		s.output = bufio.NewWriterSize(dst, 64<<10)
+	} else {
+		s.output.Reset(dst)
+	}
+	defer s.output.Reset(nil)
+	n, err := io.Copy(s.output, body)
+	if err != nil {
+		return n, err
+	}
+	return n, s.output.Flush()
+}
+
 // put stores a body under its output ID and records the action entry. The
 // IDs are pinned before either file becomes visible.
 func (s *session) put(action, output ID, size int64, body io.Reader) (string, error) {
@@ -179,7 +198,7 @@ func (s *session) put(action, output ID, size int64, body io.Reader) (string, er
 	}
 	staged := temp.Name()
 	hash := sha256.New()
-	written, copyErr := io.Copy(io.MultiWriter(temp, hash), body)
+	written, copyErr := s.copyOutput(io.MultiWriter(temp, hash), body)
 	modeErr := temp.Chmod(cacheFileMode)
 	closeErr := temp.Close()
 	if err := errors.Join(copyErr, modeErr, closeErr); err != nil {

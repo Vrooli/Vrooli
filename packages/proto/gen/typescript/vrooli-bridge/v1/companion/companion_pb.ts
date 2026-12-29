@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-bridge/v1/companion/companion.proto.
  */
 export const file_vrooli_bridge_v1_companion_companion: GenFile = /*@__PURE__*/
-  fileDesc("Cip2cm9vbGktYnJpZGdlL3YxL2NvbXBhbmlvbi9jb21wYW5pb24ucHJvdG8SIXZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNvbXBhbmlvbiKdAQoOSW5zdGFsbFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEhIKCmRpc3BsYXlfaWQYAyABKAkSGwoTYXJ0aWZhY3Rfc291cmNlX3JlZhgEIAEoCRIVCg1hcnRpZmFjdF9uYW1lGAUgASgJEiEKGWFydGlmYWN0X2Rlc3RpbmF0aW9uX3BhdGgYBiABKAkiIQoOSW5zcGVjdFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCSKJAQoOVXBncmFkZVJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEhsKE2FydGlmYWN0X3NvdXJjZV9yZWYYAyABKAkSFQoNYXJ0aWZhY3RfbmFtZRgEIAEoCRIhChlhcnRpZmFjdF9kZXN0aW5hdGlvbl9wYXRoGAUgASgJIjAKDVJldm9rZVJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiIAoNUmVtb3ZlUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIqMCChJDb21wYW5pb25PcGVyYXRpb24SFAoMb3BlcmF0aW9uX2lkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRJACgVzdGF0ZRgEIAEoDjIxLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNvbXBhbmlvbi5Db21wYW5pb25TdGF0ZRITCgtyZWFzb25fY29kZRgFIAEoCRIQCghyZWNvdmVyeRgGIAEoCRIZChF1c2VyX2xhdW5jaF9hZ2VudBgHIAEoCBIvCgtvYnNlcnZlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIAoYYXJ0aWZhY3RfZGlzdHJpYnV0aW9uX2lkGAkgASgJIskBChBDb21wYW5pb25Db21tYW5kEhQKDG9wZXJhdGlvbl9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEkcKBGtpbmQYAyABKA4yOS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uQ29tcGFuaW9uT3BlcmF0aW9uS2luZBIPCgd2ZXJzaW9uGAQgASgJEhIKCmRpc3BsYXlfaWQYBSABKAkSIAoYYXJ0aWZhY3RfZGlzdHJpYnV0aW9uX2lkGAYgASgJIoACChFDb21wYW5pb25SZXNwb25zZRIUCgxvcGVyYXRpb25faWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEkAKBXN0YXRlGAQgASgOMjEudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLkNvbXBhbmlvblN0YXRlEhMKC3JlYXNvbl9jb2RlGAUgASgJEhAKCHJlY292ZXJ5GAYgASgJEhkKEXVzZXJfbGF1bmNoX2FnZW50GAcgASgIEi8KC29ic2VydmVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCr8AQoOQ29tcGFuaW9uU3RhdGUSHwobQ09NUEFOSU9OX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWQ09NUEFOSU9OX1NUQVRFX0FCU0VOVBABEh4KGkNPTVBBTklPTl9TVEFURV9JTlNUQUxMSU5HEAISGQoVQ09NUEFOSU9OX1NUQVRFX1JFQURZEAMSHAoYQ09NUEFOSU9OX1NUQVRFX0RFR1JBREVEEAQSGwoXQ09NUEFOSU9OX1NUQVRFX1JFVk9LRUQQBRIbChdDT01QQU5JT05fU1RBVEVfUkVNT1ZFRBAGEhoKFkNPTVBBTklPTl9TVEFURV9GQUlMRUQQByr+AQoWQ29tcGFuaW9uT3BlcmF0aW9uS2luZBIoCiRDT01QQU5JT05fT1BFUkFUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIkCiBDT01QQU5JT05fT1BFUkFUSU9OX0tJTkRfSU5TVEFMTBABEiQKIENPTVBBTklPTl9PUEVSQVRJT05fS0lORF9JTlNQRUNUEAISJAogQ09NUEFOSU9OX09QRVJBVElPTl9LSU5EX1VQR1JBREUQAxIjCh9DT01QQU5JT05fT1BFUkFUSU9OX0tJTkRfUkVWT0tFEAQSIwofQ09NUEFOSU9OX09QRVJBVElPTl9LSU5EX1JFTU9WRRAFMtcEChBDb21wYW5pb25TZXJ2aWNlEnMKB0luc3RhbGwSMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uSW5zdGFsbFJlcXVlc3QaNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uQ29tcGFuaW9uT3BlcmF0aW9uEnMKB0luc3BlY3QSMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uSW5zcGVjdFJlcXVlc3QaNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uQ29tcGFuaW9uT3BlcmF0aW9uEnMKB1VwZ3JhZGUSMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uVXBncmFkZVJlcXVlc3QaNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uQ29tcGFuaW9uT3BlcmF0aW9uEnEKBlJldm9rZRIwLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNvbXBhbmlvbi5SZXZva2VSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLkNvbXBhbmlvbk9wZXJhdGlvbhJxCgZSZW1vdmUSMC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uUmVtb3ZlUmVxdWVzdBo1LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNvbXBhbmlvbi5Db21wYW5pb25PcGVyYXRpb25CV1pVZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktYnJpZGdlL3YxL2NvbXBhbmlvbjtjb21wYW5pb252MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Cip2cm9vbGktYnJpZGdlL3YxL2NvbXBhbmlvbi9jb21wYW5pb24ucHJvdG8SIXZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNvbXBhbmlvbiKxAQoOSW5zdGFsbFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEhIKCmRpc3BsYXlfaWQYAyABKAkSGwoTYXJ0aWZhY3Rfc291cmNlX3JlZhgEIAEoCRIVCg1hcnRpZmFjdF9uYW1lGAUgASgJEiEKGWFydGlmYWN0X2Rlc3RpbmF0aW9uX3BhdGgYBiABKAkSEgoKc2VydmljZV9pZBgHIAEoCSI1Cg5JbnNwZWN0UmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEhIKCnNlcnZpY2VfaWQYAiABKAkinQEKDlVwZ3JhZGVSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoCRIbChNhcnRpZmFjdF9zb3VyY2VfcmVmGAMgASgJEhUKDWFydGlmYWN0X25hbWUYBCABKAkSIQoZYXJ0aWZhY3RfZGVzdGluYXRpb25fcGF0aBgFIAEoCRISCgpzZXJ2aWNlX2lkGAYgASgJIkQKDVJldm9rZVJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRIOCgZyZWFzb24YAiABKAkSEgoKc2VydmljZV9pZBgDIAEoCSI0Cg1SZW1vdmVSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSEgoKc2VydmljZV9pZBgCIAEoCSK3AgoSQ29tcGFuaW9uT3BlcmF0aW9uEhQKDG9wZXJhdGlvbl9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSQAoFc3RhdGUYBCABKA4yMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uQ29tcGFuaW9uU3RhdGUSEwoLcmVhc29uX2NvZGUYBSABKAkSEAoIcmVjb3ZlcnkYBiABKAkSGQoRdXNlcl9sYXVuY2hfYWdlbnQYByABKAgSLwoLb2JzZXJ2ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiAKGGFydGlmYWN0X2Rpc3RyaWJ1dGlvbl9pZBgJIAEoCRISCgpzZXJ2aWNlX2lkGAogASgJIooCChBDb21wYW5pb25Db21tYW5kEhQKDG9wZXJhdGlvbl9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEkcKBGtpbmQYAyABKA4yOS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uQ29tcGFuaW9uT3BlcmF0aW9uS2luZBIPCgd2ZXJzaW9uGAQgASgJEhIKCmRpc3BsYXlfaWQYBSABKAkSIAoYYXJ0aWZhY3RfZGlzdHJpYnV0aW9uX2lkGAYgASgJEhIKCnNlcnZpY2VfaWQYByABKAkSFQoNYmluYXJ5X3NoYTI1NhgIIAEoCRIUCgxiaW5hcnlfYnl0ZXMYCSABKAMilAIKEUNvbXBhbmlvblJlc3BvbnNlEhQKDG9wZXJhdGlvbl9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSQAoFc3RhdGUYBCABKA4yMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uQ29tcGFuaW9uU3RhdGUSEwoLcmVhc29uX2NvZGUYBSABKAkSEAoIcmVjb3ZlcnkYBiABKAkSGQoRdXNlcl9sYXVuY2hfYWdlbnQYByABKAgSLwoLb2JzZXJ2ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNlcnZpY2VfaWQYCSABKAkq/AEKDkNvbXBhbmlvblN0YXRlEh8KG0NPTVBBTklPTl9TVEFURV9VTlNQRUNJRklFRBAAEhoKFkNPTVBBTklPTl9TVEFURV9BQlNFTlQQARIeChpDT01QQU5JT05fU1RBVEVfSU5TVEFMTElORxACEhkKFUNPTVBBTklPTl9TVEFURV9SRUFEWRADEhwKGENPTVBBTklPTl9TVEFURV9ERUdSQURFRBAEEhsKF0NPTVBBTklPTl9TVEFURV9SRVZPS0VEEAUSGwoXQ09NUEFOSU9OX1NUQVRFX1JFTU9WRUQQBhIaChZDT01QQU5JT05fU1RBVEVfRkFJTEVEEAcq/gEKFkNvbXBhbmlvbk9wZXJhdGlvbktpbmQSKAokQ09NUEFOSU9OX09QRVJBVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASJAogQ09NUEFOSU9OX09QRVJBVElPTl9LSU5EX0lOU1RBTEwQARIkCiBDT01QQU5JT05fT1BFUkFUSU9OX0tJTkRfSU5TUEVDVBACEiQKIENPTVBBTklPTl9PUEVSQVRJT05fS0lORF9VUEdSQURFEAMSIwofQ09NUEFOSU9OX09QRVJBVElPTl9LSU5EX1JFVk9LRRAEEiMKH0NPTVBBTklPTl9PUEVSQVRJT05fS0lORF9SRU1PVkUQBTLXBAoQQ29tcGFuaW9uU2VydmljZRJzCgdJbnN0YWxsEjEudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLkluc3RhbGxSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLkNvbXBhbmlvbk9wZXJhdGlvbhJzCgdJbnNwZWN0EjEudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLkluc3BlY3RSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLkNvbXBhbmlvbk9wZXJhdGlvbhJzCgdVcGdyYWRlEjEudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLlVwZ3JhZGVSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLkNvbXBhbmlvbk9wZXJhdGlvbhJxCgZSZXZva2USMC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uUmV2b2tlUmVxdWVzdBo1LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNvbXBhbmlvbi5Db21wYW5pb25PcGVyYXRpb24ScQoGUmVtb3ZlEjAudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLlJlbW92ZVJlcXVlc3QaNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uQ29tcGFuaW9uT3BlcmF0aW9uQldaVWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLWJyaWRnZS92MS9jb21wYW5pb247Y29tcGFuaW9udjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.companion.InstallRequest
@@ -50,6 +50,11 @@ export type InstallRequest = Message<"vrooli.vrooli_bridge.v1.companion.InstallR
    * @generated from field: string artifact_destination_path = 6;
    */
   artifactDestinationPath: string;
+
+  /**
+   * @generated from field: string service_id = 7;
+   */
+  serviceId: string;
 };
 
 /**
@@ -67,6 +72,11 @@ export type InspectRequest = Message<"vrooli.vrooli_bridge.v1.companion.InspectR
    * @generated from field: string node_id = 1;
    */
   nodeId: string;
+
+  /**
+   * @generated from field: string service_id = 2;
+   */
+  serviceId: string;
 };
 
 /**
@@ -104,6 +114,11 @@ export type UpgradeRequest = Message<"vrooli.vrooli_bridge.v1.companion.UpgradeR
    * @generated from field: string artifact_destination_path = 5;
    */
   artifactDestinationPath: string;
+
+  /**
+   * @generated from field: string service_id = 6;
+   */
+  serviceId: string;
 };
 
 /**
@@ -126,6 +141,11 @@ export type RevokeRequest = Message<"vrooli.vrooli_bridge.v1.companion.RevokeReq
    * @generated from field: string reason = 2;
    */
   reason: string;
+
+  /**
+   * @generated from field: string service_id = 3;
+   */
+  serviceId: string;
 };
 
 /**
@@ -143,6 +163,11 @@ export type RemoveRequest = Message<"vrooli.vrooli_bridge.v1.companion.RemoveReq
    * @generated from field: string node_id = 1;
    */
   nodeId: string;
+
+  /**
+   * @generated from field: string service_id = 2;
+   */
+  serviceId: string;
 };
 
 /**
@@ -200,6 +225,11 @@ export type CompanionOperation = Message<"vrooli.vrooli_bridge.v1.companion.Comp
    * @generated from field: string artifact_distribution_id = 9;
    */
   artifactDistributionId: string;
+
+  /**
+   * @generated from field: string service_id = 10;
+   */
+  serviceId: string;
 };
 
 /**
@@ -242,6 +272,24 @@ export type CompanionCommand = Message<"vrooli.vrooli_bridge.v1.companion.Compan
    * @generated from field: string artifact_distribution_id = 6;
    */
   artifactDistributionId: string;
+
+  /**
+   * @generated from field: string service_id = 7;
+   */
+  serviceId: string;
+
+  /**
+   * The exact program to run, as hex. The node fetches it from Bridge over its
+   * own signed connection, and refuses anything that differs.
+   *
+   * @generated from field: string binary_sha256 = 8;
+   */
+  binarySha256: string;
+
+  /**
+   * @generated from field: int64 binary_bytes = 9;
+   */
+  binaryBytes: bigint;
 };
 
 /**
@@ -294,6 +342,11 @@ export type CompanionResponse = Message<"vrooli.vrooli_bridge.v1.companion.Compa
    * @generated from field: google.protobuf.Timestamp observed_at = 8;
    */
   observedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string service_id = 9;
+   */
+  serviceId: string;
 };
 
 /**
@@ -357,8 +410,8 @@ export const CompanionStateSchema: GenEnum<CompanionState> = /*@__PURE__*/
 /**
  * CompanionCommand is carried only on the authenticated Bridge node channel.
  * It contains operation metadata, never binary contents, credentials, or a
- * shell command. The node-local Device Control lifecycle adapter owns the
- * user LaunchAgent and reports the observed result.
+ * shell command. The node agent owns the native service and reports the
+ * observed result.
  *
  * @generated from enum vrooli.vrooli_bridge.v1.companion.CompanionOperationKind
  */
@@ -401,9 +454,12 @@ export const CompanionOperationKindSchema: GenEnum<CompanionOperationKind> = /*@
   enumDesc(file_vrooli_bridge_v1_companion_companion, 1);
 
 /**
- * Bridge owns the lifecycle request and audit-safe state; Device Control owns
- * the companion binary and native desktop semantics. Credentials and binary
- * contents never appear in this contract.
+ * A companion is a background program another app keeps on a computer. Each
+ * one is a row in packages/platform-go/managedservice. Bridge owns the
+ * lifecycle request and audit-safe state; the app owns the program and what it
+ * does. Credentials and program contents never appear in this contract.
+ *
+ * service_id names the row. Empty is Device Control's desktop companion.
  *
  * @generated from service vrooli.vrooli_bridge.v1.companion.CompanionService
  */

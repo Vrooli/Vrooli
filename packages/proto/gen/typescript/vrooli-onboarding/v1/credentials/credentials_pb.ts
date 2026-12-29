@@ -11,28 +11,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-onboarding/v1/credentials/credentials.proto.
  */
 export const file_vrooli_onboarding_v1_credentials_credentials: GenFile = /*@__PURE__*/
-  fileDesc("CjJ2cm9vbGktb25ib2FyZGluZy92MS9jcmVkZW50aWFscy9jcmVkZW50aWFscy5wcm90bxIndnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzIigKFkxpc3RDcmVkZW50aWFsc1JlcXVlc3QSDgoGdGFyZ2V0GAEgASgJInAKGlByb3Zpc2lvbkNyZWRlbnRpYWxSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCRIbCgpsb2dpY2FsX2lkGAIgASgJQge6SARyAhABEg0KBWZpZWxkGAMgASgJEhYKBXZhbHVlGAQgASgJQge6SARyAhABIiwKGkRpYWdub3NlQ3JlZGVudGlhbHNSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCSJtChdSZXZlYWxDcmVkZW50aWFsUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSGwoKbG9naWNhbF9pZBgCIAEoCUIHukgEcgIQARINCgVmaWVsZBgDIAEoCRIWCg5jb25maXJtX3JldmVhbBgEIAEoCCJMChhSZXZlYWxDcmVkZW50aWFsUmVzcG9uc2USEgoKbG9naWNhbF9pZBgBIAEoCRINCgVmaWVsZBgCIAEoCRINCgV2YWx1ZRgDIAEoCSK/AQocQ3JlZGVudGlhbENvbnN1bWVyUHJvdmVuYW5jZRISCgpsb2dpY2FsX2lkGAEgASgJEhcKD2FkZHJlc3NfcGF0dGVybhgCIAEoCRINCgVmaWVsZBgDIAEoCRIMCgRraW5kGAQgASgJEhAKCGNvbnN1bWVyGAUgASgJEhIKCnNvdXJjZV9yZWYYBiABKAkSEAoIcmVxdWlyZWQYByABKAgSDgoGcmVhc29uGAggASgJEg0KBXRpZXJzGAkgAygJIrsBChxDcmVkZW50aWFsQXBwbGljYWJpbGl0eU1hdGNoEg8KB2NvbnRleHQYASABKAkSDwoHc2V0dGluZxgCIAEoCRIRCglvcGVyYXRpb24YAyABKAkSDAoEcm9sZRgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSEwoLZW52aXJvbm1lbnQYBiABKAkSEgoKY2FwYWJpbGl0eRgHIAEoCRIQCghwcm92aWRlchgIIAEoCRINCgV2YWx1ZRgJIAEoCSLWAQobQ3JlZGVudGlhbEFwcGxpY2FiaWxpdHlSdWxlElMKAmVxGAEgASgLMkUudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLkNyZWRlbnRpYWxBcHBsaWNhYmlsaXR5TWF0Y2hIABJUCgNuZXEYAiABKAsyRS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbEFwcGxpY2FiaWxpdHlNYXRjaEgAQgwKCmNvbXBhcmlzb24ikgIKF0NyZWRlbnRpYWxBcHBsaWNhYmlsaXR5ElEKA2FsbBgBIAMoCzJELnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5DcmVkZW50aWFsQXBwbGljYWJpbGl0eVJ1bGUSUQoDYW55GAIgAygLMkQudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLkNyZWRlbnRpYWxBcHBsaWNhYmlsaXR5UnVsZRJRCgNub3QYAyABKAsyRC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbEFwcGxpY2FiaWxpdHlSdWxlImEKHUNyZWRlbnRpYWxNaWdyYXRpb25EaWFnbm9zdGljEg8KB2FkZHJlc3MYASABKAkSDAoEY29kZRgCIAEoCRIQCghzZXZlcml0eRgDIAEoCRIPCgdtZXNzYWdlGAQgASgJIr4FChRDcmVkZW50aWFsUHJvdmVuYW5jZRINCgVvd25lchgBIAEoCRISCgpzb3VyY2VfcmVmGAIgASgJEgwKBGtpbmQYAyABKAkSCwoDZW52GAQgASgJEg0KBWxhYmVsGAUgASgJEhMKC2Rlc2NyaXB0aW9uGAYgASgJEhIKCm9idGFpbl91cmwYByABKAkSFAoMcHJvdmlzaW9uaW5nGAggASgJEhQKDGRlcml2ZWRfZnJvbRgJIAEoCRIQCghyZXF1aXJlZBgKIAEoCBJYCgljb25zdW1lcnMYCyADKAsyRS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbENvbnN1bWVyUHJvdmVuYW5jZRIPCgd2ZXJzaW9uGAwgASgJEhAKCHByb3ZpZGVyGA0gASgJElYKDGFwcGxpZXNfd2hlbhgOIAEoCzJALnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5DcmVkZW50aWFsQXBwbGljYWJpbGl0eRIZChFyZXF1aXJlbWVudF9ncm91cBgPIAEoCRIVCg1jb25zdW1lcl9yZWZzGBAgAygJEhoKEmNvbXBhbmlvbl9zZXR0aW5ncxgRIAMoCRIdChVjb21wYW5pb25fY3JlZGVudGlhbHMYEiADKAkSFwoPYWNxdWlzaXRpb25fcmVmGBMgASgJEhgKEHZlcmlmaWNhdGlvbl9yZWYYFCABKAkSFAoMcmVjb3ZlcnlfcmVmGBUgASgJEhAKCGhlbHBfcmVmGBYgASgJEhcKD2V2aWRlbmNlX3BvbGljeRgXIAEoCRIYChBwcm92aWRlcl92ZXJzaW9uGBggASgJEg0KBXRpZXJzGBkgAygJEhMKC3BsYWNlaG9sZGVyGBogASgJItwGCgpDcmVkZW50aWFsEhAKCHJlc291cmNlGAEgASgJEhIKCmxvZ2ljYWxfaWQYAiABKAkSDQoFZmllbGQYAyABKAkSDQoFbGFiZWwYBCABKAkSEwoLZGVzY3JpcHRpb24YBSABKAkSEgoKb2J0YWluX3VybBgGIAEoCRITCgtwbGFjZWhvbGRlchggIAEoCRIUCgxwcm92aXNpb25pbmcYByABKAkSFAoMZGVyaXZlZF9mcm9tGAggASgJEhAKCHJlcXVpcmVkGAkgASgIEg4KBnN0YXR1cxgKIAEoCRIOCgZkZXRhaWwYCyABKAkSUQoKcHJvdmVuYW5jZRgMIAMoCzI9LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5DcmVkZW50aWFsUHJvdmVuYW5jZRINCgVvd25lchgNIAEoCRISCgpzb3VyY2VfcmVmGA4gASgJEgwKBGtpbmQYDyABKAkSFQoNY29uc3VtZXJfcmVmcxgQIAMoCRIPCgd2ZXJzaW9uGBIgASgJEhAKCHByb3ZpZGVyGBMgASgJElYKDGFwcGxpZXNfd2hlbhgUIAEoCzJALnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5DcmVkZW50aWFsQXBwbGljYWJpbGl0eRIZChFyZXF1aXJlbWVudF9ncm91cBgVIAEoCRIaChJjb21wYW5pb25fc2V0dGluZ3MYFiADKAkSHQoVY29tcGFuaW9uX2NyZWRlbnRpYWxzGBcgAygJEhcKD2FjcXVpc2l0aW9uX3JlZhgYIAEoCRIYChB2ZXJpZmljYXRpb25fcmVmGBkgASgJEhQKDHJlY292ZXJ5X3JlZhgaIAEoCRIQCghoZWxwX3JlZhgbIAEoCRIXCg9ldmlkZW5jZV9wb2xpY3kYHCABKAkSGAoQcHJvdmlkZXJfdmVyc2lvbhgdIAEoCRJlChVtaWdyYXRpb25fZGlhZ25vc3RpY3MYHiADKAsyRi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbE1pZ3JhdGlvbkRpYWdub3N0aWMSDQoFdGllcnMYHyADKAkicgoXTGlzdENyZWRlbnRpYWxzUmVzcG9uc2USSAoLY3JlZGVudGlhbHMYASADKAsyMy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbBINCgVjb3VudBgCIAEoBSJhChtQcm92aXNpb25DcmVkZW50aWFsUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJEhIKCmxvZ2ljYWxfaWQYAiABKAkSDQoFZmllbGQYAyABKAkSDwoHdmVyc2lvbhgEIAEoCSKfAgoRUHJvdmlkZXJEaWFnbm9zaXMSEAoIcGxhdGZvcm0YASABKAkSDwoHYWRhcHRlchgCIAEoCRIPCgdiYWNrZW5kGAMgASgJEhEKCWNvbmRpdGlvbhgEIAEoCRIRCglhdmFpbGFibGUYBSABKAgSEAoId3JpdGFibGUYBiABKAgSEwoLZXhwbGFuYXRpb24YByABKAkSCwoDZml4GAggASgJEh0KFW5hdGl2ZV9zdG9yYWdlX2NhdmVhdBgJIAEoCRIXCg93cml0ZV9jb25kaXRpb24YCiABKAkSGQoRd3JpdGVfZXhwbGFuYXRpb24YCyABKAkSEQoJd3JpdGVfZml4GAwgASgJEhYKDnNlc3Npb25fcmVwYWlyGA0gASgJIvABCg5SZWNvdmVyeVN0YXR1cxIWCg5yZWNlaXB0X2V4aXN0cxgBIAEoCBITCgtleHBvcnRlZF9hdBgCIAEoCRITCgtlbnRyeV9jb3VudBgDIAEoBRIRCgl1bmNvdmVyZWQYBCADKAkSFwoPcmVxdWlyZWRfYWJzZW50GAUgAygJEg0KBWJhc2lzGAYgASgJEiIKGm1hbmFnZWRfaW5zdGFuY2VzX2luY2x1ZGVkGAcgASgIEg4KBnN0YXR1cxgIIAEoCRITCgthZ2Vfc2Vjb25kcxgJIAEoAxIYChBmcmVzaG5lc3NfcmVhc29uGAogASgJIvcCChtEaWFnbm9zZUNyZWRlbnRpYWxzUmVzcG9uc2USTAoIcHJvdmlkZXIYASABKAsyOi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuUHJvdmlkZXJEaWFnbm9zaXMSSAoLY3JlZGVudGlhbHMYAiADKAsyMy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbBIYChBjcmVkZW50aWFsX2NvdW50GAMgASgFEh4KFmRlY2xhcmF0aW9uX3NpdGVfY291bnQYBCABKAUSFwoPaW52ZW50b3J5X2Jhc2lzGAUgASgJEiIKGm1hbmFnZWRfaW5zdGFuY2VzX2luY2x1ZGVkGAYgASgIEkkKCHJlY292ZXJ5GAcgASgLMjcudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLlJlY292ZXJ5U3RhdHVzMosFChJDcmVkZW50aWFsc1NlcnZpY2USlAEKD0xpc3RDcmVkZW50aWFscxI/LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5MaXN0Q3JlZGVudGlhbHNSZXF1ZXN0GkAudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLkxpc3RDcmVkZW50aWFsc1Jlc3BvbnNlEqABChNQcm92aXNpb25DcmVkZW50aWFsEkMudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLlByb3Zpc2lvbkNyZWRlbnRpYWxSZXF1ZXN0GkQudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLlByb3Zpc2lvbkNyZWRlbnRpYWxSZXNwb25zZRKgAQoTRGlhZ25vc2VDcmVkZW50aWFscxJDLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5EaWFnbm9zZUNyZWRlbnRpYWxzUmVxdWVzdBpELnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5EaWFnbm9zZUNyZWRlbnRpYWxzUmVzcG9uc2USlwEKEFJldmVhbENyZWRlbnRpYWwSQC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuUmV2ZWFsQ3JlZGVudGlhbFJlcXVlc3QaQS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuUmV2ZWFsQ3JlZGVudGlhbFJlc3BvbnNlQl9aXWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLW9uYm9hcmRpbmcvdjEvY3JlZGVudGlhbHM7Y3JlZGVudGlhbHN2MWIGcHJvdG8z", [file_buf_validate_validate]);
-
-/**
- * ListCredentialsRequest resolves the scoped credential metadata projection.
- * Individual status checks belong to ReadinessService so this request can
- * render declared inputs without waiting for a credential authority probe.
- *
- * @generated from message vrooli.vrooli_onboarding.v1.credentials.ListCredentialsRequest
- */
-export type ListCredentialsRequest = Message<"vrooli.vrooli_onboarding.v1.credentials.ListCredentialsRequest"> & {
-  /**
-   * @generated from field: string target = 1;
-   */
-  target: string;
-};
-
-/**
- * Describes the message vrooli.vrooli_onboarding.v1.credentials.ListCredentialsRequest.
- * Use `create(ListCredentialsRequestSchema)` to create a new message.
- */
-export const ListCredentialsRequestSchema: GenMessage<ListCredentialsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 0);
+  fileDesc("CjJ2cm9vbGktb25ib2FyZGluZy92MS9jcmVkZW50aWFscy9jcmVkZW50aWFscy5wcm90bxIndnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzInAKGlByb3Zpc2lvbkNyZWRlbnRpYWxSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCRIbCgpsb2dpY2FsX2lkGAIgASgJQge6SARyAhABEg0KBWZpZWxkGAMgASgJEhYKBXZhbHVlGAQgASgJQge6SARyAhABIiwKGkRpYWdub3NlQ3JlZGVudGlhbHNSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCSJtChdSZXZlYWxDcmVkZW50aWFsUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSGwoKbG9naWNhbF9pZBgCIAEoCUIHukgEcgIQARINCgVmaWVsZBgDIAEoCRIWCg5jb25maXJtX3JldmVhbBgEIAEoCCJMChhSZXZlYWxDcmVkZW50aWFsUmVzcG9uc2USEgoKbG9naWNhbF9pZBgBIAEoCRINCgVmaWVsZBgCIAEoCRINCgV2YWx1ZRgDIAEoCSK/AQocQ3JlZGVudGlhbENvbnN1bWVyUHJvdmVuYW5jZRISCgpsb2dpY2FsX2lkGAEgASgJEhcKD2FkZHJlc3NfcGF0dGVybhgCIAEoCRINCgVmaWVsZBgDIAEoCRIMCgRraW5kGAQgASgJEhAKCGNvbnN1bWVyGAUgASgJEhIKCnNvdXJjZV9yZWYYBiABKAkSEAoIcmVxdWlyZWQYByABKAgSDgoGcmVhc29uGAggASgJEg0KBXRpZXJzGAkgAygJIrsBChxDcmVkZW50aWFsQXBwbGljYWJpbGl0eU1hdGNoEg8KB2NvbnRleHQYASABKAkSDwoHc2V0dGluZxgCIAEoCRIRCglvcGVyYXRpb24YAyABKAkSDAoEcm9sZRgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSEwoLZW52aXJvbm1lbnQYBiABKAkSEgoKY2FwYWJpbGl0eRgHIAEoCRIQCghwcm92aWRlchgIIAEoCRINCgV2YWx1ZRgJIAEoCSLWAQobQ3JlZGVudGlhbEFwcGxpY2FiaWxpdHlSdWxlElMKAmVxGAEgASgLMkUudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLkNyZWRlbnRpYWxBcHBsaWNhYmlsaXR5TWF0Y2hIABJUCgNuZXEYAiABKAsyRS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbEFwcGxpY2FiaWxpdHlNYXRjaEgAQgwKCmNvbXBhcmlzb24ikgIKF0NyZWRlbnRpYWxBcHBsaWNhYmlsaXR5ElEKA2FsbBgBIAMoCzJELnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5DcmVkZW50aWFsQXBwbGljYWJpbGl0eVJ1bGUSUQoDYW55GAIgAygLMkQudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLkNyZWRlbnRpYWxBcHBsaWNhYmlsaXR5UnVsZRJRCgNub3QYAyABKAsyRC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbEFwcGxpY2FiaWxpdHlSdWxlImEKHUNyZWRlbnRpYWxNaWdyYXRpb25EaWFnbm9zdGljEg8KB2FkZHJlc3MYASABKAkSDAoEY29kZRgCIAEoCRIQCghzZXZlcml0eRgDIAEoCRIPCgdtZXNzYWdlGAQgASgJIr4FChRDcmVkZW50aWFsUHJvdmVuYW5jZRINCgVvd25lchgBIAEoCRISCgpzb3VyY2VfcmVmGAIgASgJEgwKBGtpbmQYAyABKAkSCwoDZW52GAQgASgJEg0KBWxhYmVsGAUgASgJEhMKC2Rlc2NyaXB0aW9uGAYgASgJEhIKCm9idGFpbl91cmwYByABKAkSFAoMcHJvdmlzaW9uaW5nGAggASgJEhQKDGRlcml2ZWRfZnJvbRgJIAEoCRIQCghyZXF1aXJlZBgKIAEoCBJYCgljb25zdW1lcnMYCyADKAsyRS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbENvbnN1bWVyUHJvdmVuYW5jZRIPCgd2ZXJzaW9uGAwgASgJEhAKCHByb3ZpZGVyGA0gASgJElYKDGFwcGxpZXNfd2hlbhgOIAEoCzJALnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5DcmVkZW50aWFsQXBwbGljYWJpbGl0eRIZChFyZXF1aXJlbWVudF9ncm91cBgPIAEoCRIVCg1jb25zdW1lcl9yZWZzGBAgAygJEhoKEmNvbXBhbmlvbl9zZXR0aW5ncxgRIAMoCRIdChVjb21wYW5pb25fY3JlZGVudGlhbHMYEiADKAkSFwoPYWNxdWlzaXRpb25fcmVmGBMgASgJEhgKEHZlcmlmaWNhdGlvbl9yZWYYFCABKAkSFAoMcmVjb3ZlcnlfcmVmGBUgASgJEhAKCGhlbHBfcmVmGBYgASgJEhcKD2V2aWRlbmNlX3BvbGljeRgXIAEoCRIYChBwcm92aWRlcl92ZXJzaW9uGBggASgJEg0KBXRpZXJzGBkgAygJEhMKC3BsYWNlaG9sZGVyGBogASgJItwGCgpDcmVkZW50aWFsEhAKCHJlc291cmNlGAEgASgJEhIKCmxvZ2ljYWxfaWQYAiABKAkSDQoFZmllbGQYAyABKAkSDQoFbGFiZWwYBCABKAkSEwoLZGVzY3JpcHRpb24YBSABKAkSEgoKb2J0YWluX3VybBgGIAEoCRITCgtwbGFjZWhvbGRlchggIAEoCRIUCgxwcm92aXNpb25pbmcYByABKAkSFAoMZGVyaXZlZF9mcm9tGAggASgJEhAKCHJlcXVpcmVkGAkgASgIEg4KBnN0YXR1cxgKIAEoCRIOCgZkZXRhaWwYCyABKAkSUQoKcHJvdmVuYW5jZRgMIAMoCzI9LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5DcmVkZW50aWFsUHJvdmVuYW5jZRINCgVvd25lchgNIAEoCRISCgpzb3VyY2VfcmVmGA4gASgJEgwKBGtpbmQYDyABKAkSFQoNY29uc3VtZXJfcmVmcxgQIAMoCRIPCgd2ZXJzaW9uGBIgASgJEhAKCHByb3ZpZGVyGBMgASgJElYKDGFwcGxpZXNfd2hlbhgUIAEoCzJALnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5DcmVkZW50aWFsQXBwbGljYWJpbGl0eRIZChFyZXF1aXJlbWVudF9ncm91cBgVIAEoCRIaChJjb21wYW5pb25fc2V0dGluZ3MYFiADKAkSHQoVY29tcGFuaW9uX2NyZWRlbnRpYWxzGBcgAygJEhcKD2FjcXVpc2l0aW9uX3JlZhgYIAEoCRIYChB2ZXJpZmljYXRpb25fcmVmGBkgASgJEhQKDHJlY292ZXJ5X3JlZhgaIAEoCRIQCghoZWxwX3JlZhgbIAEoCRIXCg9ldmlkZW5jZV9wb2xpY3kYHCABKAkSGAoQcHJvdmlkZXJfdmVyc2lvbhgdIAEoCRJlChVtaWdyYXRpb25fZGlhZ25vc3RpY3MYHiADKAsyRi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbE1pZ3JhdGlvbkRpYWdub3N0aWMSDQoFdGllcnMYHyADKAkiYQobUHJvdmlzaW9uQ3JlZGVudGlhbFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRISCgpsb2dpY2FsX2lkGAIgASgJEg0KBWZpZWxkGAMgASgJEg8KB3ZlcnNpb24YBCABKAkinwIKEVByb3ZpZGVyRGlhZ25vc2lzEhAKCHBsYXRmb3JtGAEgASgJEg8KB2FkYXB0ZXIYAiABKAkSDwoHYmFja2VuZBgDIAEoCRIRCgljb25kaXRpb24YBCABKAkSEQoJYXZhaWxhYmxlGAUgASgIEhAKCHdyaXRhYmxlGAYgASgIEhMKC2V4cGxhbmF0aW9uGAcgASgJEgsKA2ZpeBgIIAEoCRIdChVuYXRpdmVfc3RvcmFnZV9jYXZlYXQYCSABKAkSFwoPd3JpdGVfY29uZGl0aW9uGAogASgJEhkKEXdyaXRlX2V4cGxhbmF0aW9uGAsgASgJEhEKCXdyaXRlX2ZpeBgMIAEoCRIWCg5zZXNzaW9uX3JlcGFpchgNIAEoCSI3Cg1SZWNvdmVyeVNoZWV0EhMKC2V4cG9ydGVkX2F0GAEgASgJEhEKCXVuY292ZXJlZBgCIAMoCSK3AgoOUmVjb3ZlcnlTdGF0dXMSFgoOcmVjZWlwdF9leGlzdHMYASABKAgSEwoLZXhwb3J0ZWRfYXQYAiABKAkSEwoLZW50cnlfY291bnQYAyABKAUSEQoJdW5jb3ZlcmVkGAQgAygJEhcKD3JlcXVpcmVkX2Fic2VudBgFIAMoCRINCgViYXNpcxgGIAEoCRIiChptYW5hZ2VkX2luc3RhbmNlc19pbmNsdWRlZBgHIAEoCBIOCgZzdGF0dXMYCCABKAkSEwoLYWdlX3NlY29uZHMYCSABKAMSGAoQZnJlc2huZXNzX3JlYXNvbhgKIAEoCRJFCgVzaGVldBgLIAEoCzI2LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5SZWNvdmVyeVNoZWV0IvcCChtEaWFnbm9zZUNyZWRlbnRpYWxzUmVzcG9uc2USTAoIcHJvdmlkZXIYASABKAsyOi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuUHJvdmlkZXJEaWFnbm9zaXMSSAoLY3JlZGVudGlhbHMYAiADKAsyMy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuQ3JlZGVudGlhbBIYChBjcmVkZW50aWFsX2NvdW50GAMgASgFEh4KFmRlY2xhcmF0aW9uX3NpdGVfY291bnQYBCABKAUSFwoPaW52ZW50b3J5X2Jhc2lzGAUgASgJEiIKGm1hbmFnZWRfaW5zdGFuY2VzX2luY2x1ZGVkGAYgASgIEkkKCHJlY292ZXJ5GAcgASgLMjcudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLlJlY292ZXJ5U3RhdHVzMvQDChJDcmVkZW50aWFsc1NlcnZpY2USoAEKE1Byb3Zpc2lvbkNyZWRlbnRpYWwSQy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuUHJvdmlzaW9uQ3JlZGVudGlhbFJlcXVlc3QaRC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuY3JlZGVudGlhbHMuUHJvdmlzaW9uQ3JlZGVudGlhbFJlc3BvbnNlEqABChNEaWFnbm9zZUNyZWRlbnRpYWxzEkMudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLkRpYWdub3NlQ3JlZGVudGlhbHNSZXF1ZXN0GkQudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmNyZWRlbnRpYWxzLkRpYWdub3NlQ3JlZGVudGlhbHNSZXNwb25zZRKXAQoQUmV2ZWFsQ3JlZGVudGlhbBJALnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5SZXZlYWxDcmVkZW50aWFsUmVxdWVzdBpBLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5jcmVkZW50aWFscy5SZXZlYWxDcmVkZW50aWFsUmVzcG9uc2VCX1pdZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktb25ib2FyZGluZy92MS9jcmVkZW50aWFscztjcmVkZW50aWFsc3YxYgZwcm90bzM", [file_buf_validate_validate]);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialRequest
@@ -67,7 +46,7 @@ export type ProvisionCredentialRequest = Message<"vrooli.vrooli_onboarding.v1.cr
  * Use `create(ProvisionCredentialRequestSchema)` to create a new message.
  */
 export const ProvisionCredentialRequestSchema: GenMessage<ProvisionCredentialRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 1);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 0);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsRequest
@@ -84,7 +63,7 @@ export type DiagnoseCredentialsRequest = Message<"vrooli.vrooli_onboarding.v1.cr
  * Use `create(DiagnoseCredentialsRequestSchema)` to create a new message.
  */
 export const DiagnoseCredentialsRequestSchema: GenMessage<DiagnoseCredentialsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 2);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 1);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.RevealCredentialRequest
@@ -119,7 +98,7 @@ export type RevealCredentialRequest = Message<"vrooli.vrooli_onboarding.v1.crede
  * Use `create(RevealCredentialRequestSchema)` to create a new message.
  */
 export const RevealCredentialRequestSchema: GenMessage<RevealCredentialRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 3);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 2);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.RevealCredentialResponse
@@ -149,7 +128,7 @@ export type RevealCredentialResponse = Message<"vrooli.vrooli_onboarding.v1.cred
  * Use `create(RevealCredentialResponseSchema)` to create a new message.
  */
 export const RevealCredentialResponseSchema: GenMessage<RevealCredentialResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 4);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 3);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.CredentialConsumerProvenance
@@ -206,7 +185,7 @@ export type CredentialConsumerProvenance = Message<"vrooli.vrooli_onboarding.v1.
  * Use `create(CredentialConsumerProvenanceSchema)` to create a new message.
  */
 export const CredentialConsumerProvenanceSchema: GenMessage<CredentialConsumerProvenance> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 5);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 4);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityMatch
@@ -263,7 +242,7 @@ export type CredentialApplicabilityMatch = Message<"vrooli.vrooli_onboarding.v1.
  * Use `create(CredentialApplicabilityMatchSchema)` to create a new message.
  */
 export const CredentialApplicabilityMatchSchema: GenMessage<CredentialApplicabilityMatch> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 6);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 5);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.CredentialApplicabilityRule
@@ -292,7 +271,7 @@ export type CredentialApplicabilityRule = Message<"vrooli.vrooli_onboarding.v1.c
  * Use `create(CredentialApplicabilityRuleSchema)` to create a new message.
  */
 export const CredentialApplicabilityRuleSchema: GenMessage<CredentialApplicabilityRule> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 7);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 6);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.CredentialApplicability
@@ -319,7 +298,7 @@ export type CredentialApplicability = Message<"vrooli.vrooli_onboarding.v1.crede
  * Use `create(CredentialApplicabilitySchema)` to create a new message.
  */
 export const CredentialApplicabilitySchema: GenMessage<CredentialApplicability> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 8);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 7);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.CredentialMigrationDiagnostic
@@ -351,7 +330,7 @@ export type CredentialMigrationDiagnostic = Message<"vrooli.vrooli_onboarding.v1
  * Use `create(CredentialMigrationDiagnosticSchema)` to create a new message.
  */
 export const CredentialMigrationDiagnosticSchema: GenMessage<CredentialMigrationDiagnostic> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 9);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 8);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.CredentialProvenance
@@ -495,7 +474,7 @@ export type CredentialProvenance = Message<"vrooli.vrooli_onboarding.v1.credenti
  * Use `create(CredentialProvenanceSchema)` to create a new message.
  */
 export const CredentialProvenanceSchema: GenMessage<CredentialProvenance> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 10);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 9);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.Credential
@@ -664,29 +643,7 @@ export type Credential = Message<"vrooli.vrooli_onboarding.v1.credentials.Creden
  * Use `create(CredentialSchema)` to create a new message.
  */
 export const CredentialSchema: GenMessage<Credential> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 11);
-
-/**
- * @generated from message vrooli.vrooli_onboarding.v1.credentials.ListCredentialsResponse
- */
-export type ListCredentialsResponse = Message<"vrooli.vrooli_onboarding.v1.credentials.ListCredentialsResponse"> & {
-  /**
-   * @generated from field: repeated vrooli.vrooli_onboarding.v1.credentials.Credential credentials = 1;
-   */
-  credentials: Credential[];
-
-  /**
-   * @generated from field: int32 count = 2;
-   */
-  count: number;
-};
-
-/**
- * Describes the message vrooli.vrooli_onboarding.v1.credentials.ListCredentialsResponse.
- * Use `create(ListCredentialsResponseSchema)` to create a new message.
- */
-export const ListCredentialsResponseSchema: GenMessage<ListCredentialsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 12);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 10);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.ProvisionCredentialResponse
@@ -720,7 +677,7 @@ export type ProvisionCredentialResponse = Message<"vrooli.vrooli_onboarding.v1.c
  * Use `create(ProvisionCredentialResponseSchema)` to create a new message.
  */
 export const ProvisionCredentialResponseSchema: GenMessage<ProvisionCredentialResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 13);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 11);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.ProviderDiagnosis
@@ -797,7 +754,31 @@ export type ProviderDiagnosis = Message<"vrooli.vrooli_onboarding.v1.credentials
  * Use `create(ProviderDiagnosisSchema)` to create a new message.
  */
 export const ProviderDiagnosisSchema: GenMessage<ProviderDiagnosis> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 14);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 12);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.credentials.RecoverySheet
+ */
+export type RecoverySheet = Message<"vrooli.vrooli_onboarding.v1.credentials.RecoverySheet"> & {
+  /**
+   * @generated from field: string exported_at = 1;
+   */
+  exportedAt: string;
+
+  /**
+   * Keys that are newer than it, each as "logical_id:field".
+   *
+   * @generated from field: repeated string uncovered = 2;
+   */
+  uncovered: string[];
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.credentials.RecoverySheet.
+ * Use `create(RecoverySheetSchema)` to create a new message.
+ */
+export const RecoverySheetSchema: GenMessage<RecoverySheet> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 13);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.RecoveryStatus
@@ -852,6 +833,13 @@ export type RecoveryStatus = Message<"vrooli.vrooli_onboarding.v1.credentials.Re
    * @generated from field: string freshness_reason = 10;
    */
   freshnessReason: string;
+
+  /**
+   * The last recovery sheet a person made, when one was.
+   *
+   * @generated from field: vrooli.vrooli_onboarding.v1.credentials.RecoverySheet sheet = 11;
+   */
+  sheet?: RecoverySheet | undefined;
 };
 
 /**
@@ -859,7 +847,7 @@ export type RecoveryStatus = Message<"vrooli.vrooli_onboarding.v1.credentials.Re
  * Use `create(RecoveryStatusSchema)` to create a new message.
  */
 export const RecoveryStatusSchema: GenMessage<RecoveryStatus> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 15);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 14);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.credentials.DiagnoseCredentialsResponse
@@ -906,25 +894,18 @@ export type DiagnoseCredentialsResponse = Message<"vrooli.vrooli_onboarding.v1.c
  * Use `create(DiagnoseCredentialsResponseSchema)` to create a new message.
  */
 export const DiagnoseCredentialsResponseSchema: GenMessage<DiagnoseCredentialsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 16);
+  messageDesc(file_vrooli_onboarding_v1_credentials_credentials, 15);
 
 /**
- * CredentialsService exposes metadata and diagnosis for onboarding credentials.
+ * CredentialsService stores and diagnoses onboarding credentials. What is wanted
+ * and whether it is there is in KeysService and ReadinessService.
  * Credential values are write-only except for RevealCredential, the single
  * explicit, authorized, and confirmed operator action that returns one value.
- * List, provision responses, diagnoses, and descriptors never carry a value.
+ * Provision responses and diagnoses never carry a value.
  *
  * @generated from service vrooli.vrooli_onboarding.v1.credentials.CredentialsService
  */
 export const CredentialsService: GenService<{
-  /**
-   * @generated from rpc vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ListCredentials
-   */
-  listCredentials: {
-    methodKind: "unary";
-    input: typeof ListCredentialsRequestSchema;
-    output: typeof ListCredentialsResponseSchema;
-  },
   /**
    * @generated from rpc vrooli.vrooli_onboarding.v1.credentials.CredentialsService.ProvisionCredential
    */

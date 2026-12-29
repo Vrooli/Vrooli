@@ -10,7 +10,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-type processHandle struct{ fd int }
+type processHandle struct{ pid, fd int }
 
 func openHandle(pid int) (Handle, error) {
 	if pid <= 0 {
@@ -20,7 +20,7 @@ func openHandle(pid int) (Handle, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open stable handle for pid %d: %w", pid, err)
 	}
-	return &processHandle{fd: fd}, nil
+	return &processHandle{pid: pid, fd: fd}, nil
 }
 
 func (h *processHandle) Alive() (bool, error) {
@@ -46,6 +46,9 @@ func (h *processHandle) Alive() (bool, error) {
 func (h *processHandle) Signal(force bool) error {
 	if h.fd < 0 {
 		return os.ErrClosed
+	}
+	if err := MayStop(h.pid); err != nil {
+		return err
 	}
 	sig := unix.SIGTERM
 	if force {

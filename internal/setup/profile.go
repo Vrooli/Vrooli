@@ -85,7 +85,7 @@ func (o Options) bootstrapTools() []string {
 	if o.profile != nil {
 		return append([]string(nil), o.profile.BootstrapTools...)
 	}
-	return []string{"git", "go"}
+	return setupcontract.FullToolFloor()
 }
 
 func (o Options) skipGeneratedPackages() bool {

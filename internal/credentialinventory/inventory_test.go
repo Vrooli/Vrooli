@@ -362,6 +362,48 @@ func TestGeneratedCredentialIsInventoriedAndRecoverable(t *testing.T) {
 	}
 }
 
+// The password of a change that was cut off is no key of the person's: no row
+// names it, and a recovery bundle carries it while it is there.
+func TestUnfinishedPasswordChangeIsCarriedAndNotListed(t *testing.T) {
+	authority, err := credentialauthority.NewAuthority(testenv.NewCredentialStore(securestore.ErrNotFound))
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := credentialauthority.DefaultAuthority
+	credentialauthority.DefaultAuthority = func() (*credentialauthority.Authority, error) { return authority, nil }
+	t.Cleanup(func() { credentialauthority.DefaultAuthority = previous })
+
+	manifest, err := os.ReadFile(filepath.Join("..", "..", "resources", "postgres", "resource.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	writeFixtureFile(t, filepath.Join(root, "resources", "postgres", "resource.json"), json.RawMessage(manifest))
+	const address = "vrooli/postgres:password-next"
+	for _, pending := range []string{"", "on-its-way"} {
+		if pending != "" {
+			if err := authority.Put("vrooli/postgres", "password-next", pending); err != nil {
+				t.Fatal(err)
+			}
+		}
+		result, err := Collect(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Rows) == 0 {
+			t.Fatal("the manifest was not read")
+		}
+		for _, row := range result.Rows {
+			if row.Field == "password-next" {
+				t.Fatal("it is listed as a key")
+			}
+		}
+		if containsRecoveryAddress(result.Entries, address) != (pending != "") || containsRecoveryAddress(result.Unlisted, address) != (pending != "") {
+			t.Fatalf("pending %t: entries=%v unlisted=%v", pending != "", result.Entries, result.Unlisted)
+		}
+	}
+}
+
 func writeFixtureFile(t *testing.T, path string, value any) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

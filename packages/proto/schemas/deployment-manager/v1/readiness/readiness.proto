@@ -76,6 +76,23 @@ message ReviewResponse {
   repeated google.protobuf.Struct evidence = 13;
   repeated string next_actions = 14;
   bool deduped = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+  // Current owner checks on a detailed read. Approval still revalidates.
+  bool approval_ready = 18;
+  // Release scope that was actually evaluated, including operator choices.
+  map<string, string> facts = 19;
+}
+
+message GetReviewScopeRequest {
+  ReviewIdentity identity = 1 [(buf.validate.field).required = true];
+}
+
+message GetReviewScopeResponse {
+  // Derived from the exact signed target and product declarations at its commit.
+  map<string, string> facts = 1;
+  // Previously evaluated choices for this exact identity only.
+  map<string, string> declarations = 2;
 }
 
 message GetReviewRequest {
@@ -85,11 +102,18 @@ message GetReviewRequest {
 message ListReviewsRequest {
   string status = 1;
   int32 page_size = 2 [(buf.validate.field).int32 = {gte: 0, lte: 500}];
+  string scenario = 3;
+  string profile_id = 4;
+  // Continue after a review returned by the same query.
+  string page_token = 5;
+  // Omit findings, evidence and next actions until a review is opened.
+  bool summary_only = 6;
 }
 
 message ListReviewsResponse {
   repeated ReviewResponse reviews = 1;
   int32 count = 2;
+  string next_page_token = 3;
 }
 
 message ListReviewWaiversRequest {
@@ -181,6 +205,7 @@ message ReportEvidenceResponse {
 }
 
 service ReadinessService {
+  rpc GetReviewScope(GetReviewScopeRequest) returns (GetReviewScopeResponse);
   rpc ReportEvidence(ReportEvidenceRequest) returns (ReportEvidenceResponse);
   rpc PrepareReview(PrepareReviewRequest) returns (ReviewResponse);
   rpc GetReview(GetReviewRequest) returns (ReviewResponse);

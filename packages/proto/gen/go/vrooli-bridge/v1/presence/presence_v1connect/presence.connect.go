@@ -63,6 +63,9 @@ const (
 	// PresenceServiceReportCompanionResponseProcedure is the fully-qualified name of the
 	// PresenceService's ReportCompanionResponse RPC.
 	PresenceServiceReportCompanionResponseProcedure = "/vrooli.vrooli_bridge.v1.presence.PresenceService/ReportCompanionResponse"
+	// PresenceServiceReadServiceBinaryProcedure is the fully-qualified name of the PresenceService's
+	// ReadServiceBinary RPC.
+	PresenceServiceReadServiceBinaryProcedure = "/vrooli.vrooli_bridge.v1.presence.PresenceService/ReadServiceBinary"
 )
 
 // PresenceServiceClient is a client for the vrooli.vrooli_bridge.v1.presence.PresenceService
@@ -102,6 +105,9 @@ type PresenceServiceClient interface {
 	// ReportCompanionResponse returns the node-local lifecycle observation for a
 	// Bridge-managed Device Control companion operation.
 	ReportCompanionResponse(context.Context, *connect.Request[presence.ReportCompanionResponseRequest]) (*connect.Response[presence.ReportCompanionResponseResponse], error)
+	// ReadServiceBinary returns one part of the program a pending service
+	// command named, only to the node that command was sent to.
+	ReadServiceBinary(context.Context, *connect.Request[presence.ReadServiceBinaryRequest]) (*connect.Response[presence.ReadServiceBinaryResponse], error)
 }
 
 // NewPresenceServiceClient constructs a client for the
@@ -176,6 +182,12 @@ func NewPresenceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(presenceServiceMethods.ByName("ReportCompanionResponse")),
 			connect.WithClientOptions(opts...),
 		),
+		readServiceBinary: connect.NewClient[presence.ReadServiceBinaryRequest, presence.ReadServiceBinaryResponse](
+			httpClient,
+			baseURL+PresenceServiceReadServiceBinaryProcedure,
+			connect.WithSchema(presenceServiceMethods.ByName("ReadServiceBinary")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -191,6 +203,7 @@ type presenceServiceClient struct {
 	reportScenarioResponse          *connect.Client[presence.ReportScenarioResponseRequest, presence.ReportScenarioResponseResponse]
 	reportInteractiveSignalResponse *connect.Client[presence.ReportInteractiveSignalResponseRequest, presence.ReportInteractiveSignalResponseResponse]
 	reportCompanionResponse         *connect.Client[presence.ReportCompanionResponseRequest, presence.ReportCompanionResponseResponse]
+	readServiceBinary               *connect.Client[presence.ReadServiceBinaryRequest, presence.ReadServiceBinaryResponse]
 }
 
 // ReportHeartbeat calls vrooli.vrooli_bridge.v1.presence.PresenceService.ReportHeartbeat.
@@ -249,6 +262,11 @@ func (c *presenceServiceClient) ReportCompanionResponse(ctx context.Context, req
 	return c.reportCompanionResponse.CallUnary(ctx, req)
 }
 
+// ReadServiceBinary calls vrooli.vrooli_bridge.v1.presence.PresenceService.ReadServiceBinary.
+func (c *presenceServiceClient) ReadServiceBinary(ctx context.Context, req *connect.Request[presence.ReadServiceBinaryRequest]) (*connect.Response[presence.ReadServiceBinaryResponse], error) {
+	return c.readServiceBinary.CallUnary(ctx, req)
+}
+
 // PresenceServiceHandler is an implementation of the
 // vrooli.vrooli_bridge.v1.presence.PresenceService service.
 type PresenceServiceHandler interface {
@@ -286,6 +304,9 @@ type PresenceServiceHandler interface {
 	// ReportCompanionResponse returns the node-local lifecycle observation for a
 	// Bridge-managed Device Control companion operation.
 	ReportCompanionResponse(context.Context, *connect.Request[presence.ReportCompanionResponseRequest]) (*connect.Response[presence.ReportCompanionResponseResponse], error)
+	// ReadServiceBinary returns one part of the program a pending service
+	// command named, only to the node that command was sent to.
+	ReadServiceBinary(context.Context, *connect.Request[presence.ReadServiceBinaryRequest]) (*connect.Response[presence.ReadServiceBinaryResponse], error)
 }
 
 // NewPresenceServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -355,6 +376,12 @@ func NewPresenceServiceHandler(svc PresenceServiceHandler, opts ...connect.Handl
 		connect.WithSchema(presenceServiceMethods.ByName("ReportCompanionResponse")),
 		connect.WithHandlerOptions(opts...),
 	)
+	presenceServiceReadServiceBinaryHandler := connect.NewUnaryHandler(
+		PresenceServiceReadServiceBinaryProcedure,
+		svc.ReadServiceBinary,
+		connect.WithSchema(presenceServiceMethods.ByName("ReadServiceBinary")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_bridge.v1.presence.PresenceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PresenceServiceReportHeartbeatProcedure:
@@ -377,6 +404,8 @@ func NewPresenceServiceHandler(svc PresenceServiceHandler, opts ...connect.Handl
 			presenceServiceReportInteractiveSignalResponseHandler.ServeHTTP(w, r)
 		case PresenceServiceReportCompanionResponseProcedure:
 			presenceServiceReportCompanionResponseHandler.ServeHTTP(w, r)
+		case PresenceServiceReadServiceBinaryProcedure:
+			presenceServiceReadServiceBinaryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -424,4 +453,8 @@ func (UnimplementedPresenceServiceHandler) ReportInteractiveSignalResponse(conte
 
 func (UnimplementedPresenceServiceHandler) ReportCompanionResponse(context.Context, *connect.Request[presence.ReportCompanionResponseRequest]) (*connect.Response[presence.ReportCompanionResponseResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.presence.PresenceService.ReportCompanionResponse is not implemented"))
+}
+
+func (UnimplementedPresenceServiceHandler) ReadServiceBinary(context.Context, *connect.Request[presence.ReadServiceBinaryRequest]) (*connect.Response[presence.ReadServiceBinaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.presence.PresenceService.ReadServiceBinary is not implemented"))
 }

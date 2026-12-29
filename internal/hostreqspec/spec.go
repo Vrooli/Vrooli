@@ -64,6 +64,29 @@ const (
 	KindSafeguard Kind = "safeguard"
 )
 
+// PlainWords is a host requirement described for the person who reads it on
+// screen: what they get, never how it is done.
+type PlainWords struct {
+	Name string `json:"name"`
+	Line string `json:"line"`
+}
+
+const (
+	plainNameMaxWords = 5
+	plainLineMaxWords = 14
+)
+
+// Validate reports words that are missing or too long to read at a glance.
+func (w PlainWords) Validate() error {
+	if count := len(strings.Fields(w.Name)); count == 0 || count > plainNameMaxWords {
+		return fmt.Errorf("plain name %q has %d words; want 1 to %d", w.Name, count, plainNameMaxWords)
+	}
+	if count := len(strings.Fields(w.Line)); count == 0 || count > plainLineMaxWords {
+		return fmt.Errorf("plain line %q has %d words; want 1 to %d", w.Line, count, plainLineMaxWords)
+	}
+	return nil
+}
+
 type Declaration struct {
 	Name         string    `json:"name"`
 	Required     bool      `json:"required"`

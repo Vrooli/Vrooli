@@ -12,6 +12,9 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 )
 
+// lchown is a seam: only root can really give a file away.
+var lchown = os.Lchown
+
 // reconcileHomeOwnership walks home and Lchowns every entry currently owned by
 // root (uid 0) to uid:gid. Entries owned by any non-root user are left
 // untouched (CD-7). WalkDir does not descend into symlinked directories and
@@ -43,7 +46,7 @@ func reconcileHomeOwnership(home string, uid, gid int) (int, error) {
 }
 
 // chownCreatedToInvokingUser chowns each freshly-created component back to the
-// invoking (sudo) user, bounded to within the resolved runtime home. It is a
+// invoking (sudo) user, bounded by belongsToInvokingUser. It is a
 // no-op when the process is not running root-via-sudo. Lchown is used so a
 // symlink is never followed.
 func chownCreatedToInvokingUser(created []string) error {
@@ -51,15 +54,15 @@ func chownCreatedToInvokingUser(created []string) error {
 	if !ok || len(created) == 0 {
 		return nil
 	}
-	boundary, err := VrooliHome()
-	if err != nil {
-		return err
-	}
 	for _, path := range created {
-		if !withinHome(path, boundary) {
+		mine, err := belongsToInvokingUser(path)
+		if err != nil {
+			return err
+		}
+		if !mine {
 			continue
 		}
-		if err := os.Lchown(path, uid, gid); err != nil {
+		if err := lchown(path, uid, gid); err != nil {
 			return err
 		}
 	}
@@ -73,14 +76,10 @@ func chownPathToInvokingUser(path string) error {
 	if !ok {
 		return nil
 	}
-	boundary, err := VrooliHome()
-	if err != nil {
+	if mine, err := belongsToInvokingUser(path); err != nil || !mine {
 		return err
 	}
-	if !withinHome(path, boundary) {
-		return nil
-	}
-	return os.Lchown(path, uid, gid)
+	return lchown(path, uid, gid)
 }
 
 func chownFileToInvokingUser(file *os.File) error {
@@ -88,18 +87,28 @@ func chownFileToInvokingUser(file *os.File) error {
 	if !ok {
 		return nil
 	}
-	boundary, err := VrooliHome()
-	if err != nil {
+	if mine, err := belongsToInvokingUser(file.Name()); err != nil || !mine {
 		return err
-	}
-	if !withinHome(file.Name(), boundary) {
-		return nil
 	}
 	return file.Chown(uid, gid)
 }
 
-// withinHome reports whether path is the home root or sits beneath it. The
-// chown boundary: ownership operations never escape the resolved runtime home.
+// belongsToInvokingUser is the chown boundary: Vrooli's own folder, wherever it
+// is, and the person's home. Setup also writes there outside Vrooli's folder:
+// the shell's startup files, user services, the checkout.
+func belongsToInvokingUser(path string) (bool, error) {
+	vrooli, err := VrooliHome()
+	if err != nil {
+		return false, err
+	}
+	home, err := HomeDir()
+	if err != nil {
+		return false, err
+	}
+	return withinHome(path, vrooli) || withinHome(path, home), nil
+}
+
+// withinHome reports whether path is the home root or sits beneath it.
 func withinHome(path, home string) bool {
 	path = filepath.Clean(path)
 	home = filepath.Clean(home)

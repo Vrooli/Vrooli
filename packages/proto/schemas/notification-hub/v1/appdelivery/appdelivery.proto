@@ -122,11 +122,20 @@ message ListDeviceAppsResponse {
   repeated DeviceApps devices = 1;
 }
 
+// DeviceKind is what the browser said the device is. Unspecified: it did not say.
+enum DeviceKind {
+  DEVICE_KIND_UNSPECIFIED = 0;
+  DEVICE_KIND_PHONE = 1;
+  DEVICE_KIND_TABLET = 2;
+  DEVICE_KIND_COMPUTER = 3;
+}
+
 message DeviceApps {
   string group = 1;
   string label = 2;
   string last_used = 3;
   repeated DeviceAppEntry apps = 4;
+  DeviceKind kind = 5;
 }
 
 message DeviceAppEntry {

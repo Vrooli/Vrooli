@@ -1,8 +1,10 @@
 package cliinstall
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,8 +16,11 @@ import (
 	"time"
 
 	platform "github.com/vrooli/platform-go"
+	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
+	"github.com/vrooli/vrooli/internal/buildadmission"
 	internalcapacity "github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/internal/hostinventory"
+	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 	publiccapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
@@ -75,11 +80,98 @@ func TestCLIInstallAdmissionDenialDoesNotStartInstaller(t *testing.T) {
 		started = true
 		return nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "fixture capacity denial") {
+	var refused *buildadmission.RefusedError
+	if !errors.As(err, &refused) || refused.Verdict.Reason != "fixture capacity denial" {
 		t.Fatalf("withCLIInstallAdmission() error = %v, want capacity denial", err)
 	}
 	if started {
 		t.Fatal("denied CLI install started compiler work")
+	}
+}
+
+// admittedInstaller builds nothing, and asks for room as the real one does.
+type admittedInstaller struct{ refreshTestInstaller }
+
+func (i *admittedInstaller) Install(ctx context.Context, item InstallableCLI, dir string) error {
+	return withCLIInstallAdmission(ctx, item.Name, func(ctx context.Context) error { return i.refreshTestInstaller.Install(ctx, item, dir) })
+}
+
+func TestARefusedBuildLeavesTheOlderCommandAtWork(t *testing.T) {
+	refuse := true
+	withAdmissionFactory(t, func(context.Context) (cliAdmissionBroker, error) {
+		if refuse {
+			return admissionTestBroker{verdict: publiccapacity.Verdict{Kind: internalcapacity.VerdictDeny}}, nil
+		}
+		return admissionTestBroker{lease: &admissionTestLease{}, verdict: publiccapacity.Verdict{Kind: internalcapacity.VerdictGrant}}, nil
+	}, time.Hour)
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	fixture := testkitgo.NewRepoFixture(t)
+	fixture.WriteRepoContract(t)
+	fixture.WriteScenarioStub(t, "alpha")
+	writeGoScenarioCLIManifest(t, fixture.Root, "alpha")
+	testscenario.WriteScenarioCLIGoMod(t, fixture.Root, "alpha", "alpha/cli")
+	manager := mustManager(t, fixture.Root, fixture.Home)
+	installer := &admittedInstaller{}
+	manager.Installer = installer
+	item, err := manager.DiscoverScenarioCLI("alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := manager.InstalledBinaryPath(item)
+	refused := func(err error) bool { return errors.As(err, new(*buildadmission.RefusedError)) }
+	edit := func(name string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(item.ModulePath, name), []byte("package main"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := manager.EnsureScenarioCLI("alpha"); !refused(err) {
+		t.Errorf("without any command: %v", err)
+	}
+	refuse = false
+	first, err := manager.RefreshCLIReceipt(t.Context(), item.Kind, item.Name, path)
+	if err != nil || first == "" || installer.calls != 1 {
+		t.Fatalf("%q, %v, %d built", first, err, installer.calls)
+	}
+
+	refuse = true
+	edit("one.go")
+	if err := manager.EnsureScenarioCLI("alpha"); err != nil {
+		t.Errorf("with an older command: %v", err)
+	}
+	if !strings.Contains(log.String(), "an older command is used") || !strings.Contains(log.String(), "name=alpha") {
+		t.Errorf("the log does not say it: %s", log.String())
+	}
+	if digest, err := manager.RefreshCLIReceipt(t.Context(), item.Kind, item.Name, path); err != nil || digest != first {
+		t.Errorf("a running command gets %q, %v, want the receipt of what is installed, %q", digest, err, first)
+	}
+	if err := manager.InstallScenarioCLI("alpha"); !refused(err) {
+		t.Errorf("somebody who asks for a new one is told %v", err)
+	}
+
+	// Later there is room.
+	refuse = false
+	if err := manager.EnsureScenarioCLI("alpha"); err != nil || installer.calls != 2 {
+		t.Errorf("a later call: %v, %d built", err, installer.calls)
+	}
+	later, err := manager.RefreshCLIReceipt(t.Context(), item.Kind, item.Name, path)
+	if err != nil || later == first || installer.calls != 2 {
+		t.Errorf("a later receipt: %q, %v, %d built", later, err, installer.calls)
+	}
+
+	// Nobody can say what these bytes are, so no command starts again as them.
+	refuse = true
+	edit("two.go")
+	if err := os.WriteFile(path, append(validNativeExecutableHeader(), 9), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if digest, err := manager.RefreshCLIReceipt(t.Context(), item.Kind, item.Name, path); !refused(err) || digest != "" {
+		t.Errorf("an unknown command gets %q, %v", digest, err)
 	}
 }
 
@@ -299,7 +391,8 @@ func TestCLIInstallAdmissionsShareLedgerBudget(t *testing.T) {
 		secondStarted = true
 		return nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "deny") {
+	var refused *buildadmission.RefusedError
+	if !errors.As(err, &refused) || refused.Verdict.Kind != internalcapacity.VerdictDeny {
 		t.Fatalf("second shared-ledger admission error = %v, want capacity denial", err)
 	}
 	if secondStarted {

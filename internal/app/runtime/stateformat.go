@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"github.com/vrooli/vrooli/internal/agentsession"
+	"github.com/vrooli/vrooli/internal/appinstall"
+	"github.com/vrooli/vrooli/internal/applist"
 	"github.com/vrooli/vrooli/internal/artifactlease"
 	"github.com/vrooli/vrooli/internal/baselinefloor"
 	"github.com/vrooli/vrooli/internal/capacity"
@@ -37,6 +39,7 @@ import (
 	"github.com/vrooli/vrooli/internal/stateformat"
 	"github.com/vrooli/vrooli/internal/templatevalidation"
 	"github.com/vrooli/vrooli/internal/tools/triposr-source"
+	"github.com/vrooli/vrooli/packages/capacity/schedule"
 	"github.com/vrooli/vrooli/packages/kopiaregistry-go"
 	"github.com/vrooli/vrooli/packages/recoverypoint"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
@@ -55,6 +58,7 @@ var versionedStateStores = map[string]func() (stateformat.Store, error){
 	"runtime-registry":     func() (stateformat.Store, error) { return scenarioruntime.StateFormat(), nil },
 	"core-activation":      coreactivation.StateFormat,
 	"capacity":             capacity.StateFormat,
+	"capacity-schedule":    schedule.StateFormat,
 	"host-session":         hostsession.StateFormat,
 	"process-records":      process.StateFormat,
 	"operator-capability":  operatorcapability.StateFormat,
@@ -82,6 +86,8 @@ var versionedStateStores = map[string]func() (stateformat.Store, error){
 	"template-validation-markers": templatevalidation.StateFormat,
 	"scenario-cli-install":        scenarioCLIInstallStateFormat,
 	"release-authority":           releaseauthority.StateFormat,
+	"added-apps":                  appinstall.StateFormat,
+	"app-list":                    applist.StateFormat,
 	"baseline-floor":              baselinefloor.StateFormat,
 	"retained-runtime":            retainedruntime.StateFormat,
 	"kopia-registry":              kopiaregistry.StateFormat,

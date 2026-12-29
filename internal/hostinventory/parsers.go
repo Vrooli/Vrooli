@@ -368,17 +368,6 @@ func ParseNvidiaPmonMemory(input string) ([]GPUProcess, []string, error) {
 	return processes, warnings, nil
 }
 
-func ParseWindowsTotalPhysicalMemory(input string) (uint64, error) {
-	for _, line := range strings.Split(input, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "TotalPhysicalMemory=") {
-			continue
-		}
-		return ParseUintBytes(strings.TrimPrefix(line, "TotalPhysicalMemory="))
-	}
-	return 0, fmt.Errorf("parse wmic output: TotalPhysicalMemory not found")
-}
-
 func ParseSystemProfilerGPUs(input string) []GPU {
 	var gpus []GPU
 	for _, line := range strings.Split(input, "\n") {

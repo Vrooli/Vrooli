@@ -81,7 +81,7 @@ class ReadNativeThreadStateRequest(_message.Message):
     def __init__(self, session_id: _Optional[str] = ..., thread_ids: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class NativeThreadState(_message.Message):
-    __slots__ = ("thread_id", "status", "active_flags", "goal_available", "has_goal", "goal_status", "tokens_used", "time_used_seconds", "token_budget", "active_turn_id")
+    __slots__ = ("thread_id", "status", "active_flags", "goal_available", "has_goal", "goal_status", "tokens_used", "time_used_seconds", "token_budget", "active_turn_id", "goal_objective")
     THREAD_ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     ACTIVE_FLAGS_FIELD_NUMBER: _ClassVar[int]
@@ -92,6 +92,7 @@ class NativeThreadState(_message.Message):
     TIME_USED_SECONDS_FIELD_NUMBER: _ClassVar[int]
     TOKEN_BUDGET_FIELD_NUMBER: _ClassVar[int]
     ACTIVE_TURN_ID_FIELD_NUMBER: _ClassVar[int]
+    GOAL_OBJECTIVE_FIELD_NUMBER: _ClassVar[int]
     thread_id: str
     status: str
     active_flags: _containers.RepeatedScalarFieldContainer[str]
@@ -102,7 +103,8 @@ class NativeThreadState(_message.Message):
     time_used_seconds: int
     token_budget: int
     active_turn_id: str
-    def __init__(self, thread_id: _Optional[str] = ..., status: _Optional[str] = ..., active_flags: _Optional[_Iterable[str]] = ..., goal_available: _Optional[bool] = ..., has_goal: _Optional[bool] = ..., goal_status: _Optional[str] = ..., tokens_used: _Optional[int] = ..., time_used_seconds: _Optional[int] = ..., token_budget: _Optional[int] = ..., active_turn_id: _Optional[str] = ...) -> None: ...
+    goal_objective: str
+    def __init__(self, thread_id: _Optional[str] = ..., status: _Optional[str] = ..., active_flags: _Optional[_Iterable[str]] = ..., goal_available: _Optional[bool] = ..., has_goal: _Optional[bool] = ..., goal_status: _Optional[str] = ..., tokens_used: _Optional[int] = ..., time_used_seconds: _Optional[int] = ..., token_budget: _Optional[int] = ..., active_turn_id: _Optional[str] = ..., goal_objective: _Optional[str] = ...) -> None: ...
 
 class ReadNativeThreadStateResponse(_message.Message):
     __slots__ = ("threads",)
@@ -173,7 +175,7 @@ class ExpirationPolicy(_message.Message):
     def __init__(self, mode: _Optional[str] = ..., duration: _Optional[str] = ...) -> None: ...
 
 class Session(_message.Message):
-    __slots__ = ("id", "shell", "created_at", "cols", "rows", "backend", "survives_restart", "policy", "recovered", "origin", "owner", "display_label", "tracking_degraded", "target", "activity", "launch_mode", "control_mode", "native_owner", "native_transport", "provider_version", "native_thread_id", "last_verified_turn_id", "forked_from_native_session", "create_fingerprint")
+    __slots__ = ("id", "shell", "created_at", "cols", "rows", "backend", "survives_restart", "policy", "recovered", "origin", "owner", "display_label", "tracking_degraded", "target", "activity", "launch_mode", "control_mode", "native_owner", "native_transport", "provider_version", "native_thread_id", "last_verified_turn_id", "forked_from_native_session", "create_fingerprint", "recovered_from")
     ID_FIELD_NUMBER: _ClassVar[int]
     SHELL_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
@@ -198,6 +200,7 @@ class Session(_message.Message):
     LAST_VERIFIED_TURN_ID_FIELD_NUMBER: _ClassVar[int]
     FORKED_FROM_NATIVE_SESSION_FIELD_NUMBER: _ClassVar[int]
     CREATE_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    RECOVERED_FROM_FIELD_NUMBER: _ClassVar[int]
     id: str
     shell: str
     created_at: str
@@ -222,7 +225,8 @@ class Session(_message.Message):
     last_verified_turn_id: str
     forked_from_native_session: str
     create_fingerprint: str
-    def __init__(self, id: _Optional[str] = ..., shell: _Optional[str] = ..., created_at: _Optional[str] = ..., cols: _Optional[int] = ..., rows: _Optional[int] = ..., backend: _Optional[str] = ..., survives_restart: _Optional[bool] = ..., policy: _Optional[_Union[ExpirationPolicy, _Mapping]] = ..., recovered: _Optional[bool] = ..., origin: _Optional[_Union[SessionOrigin, str]] = ..., owner: _Optional[str] = ..., display_label: _Optional[str] = ..., tracking_degraded: _Optional[bool] = ..., target: _Optional[_Union[_target_pb2.Target, _Mapping]] = ..., activity: _Optional[_Union[SessionActivity, _Mapping]] = ..., launch_mode: _Optional[str] = ..., control_mode: _Optional[str] = ..., native_owner: _Optional[str] = ..., native_transport: _Optional[str] = ..., provider_version: _Optional[str] = ..., native_thread_id: _Optional[str] = ..., last_verified_turn_id: _Optional[str] = ..., forked_from_native_session: _Optional[str] = ..., create_fingerprint: _Optional[str] = ...) -> None: ...
+    recovered_from: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, id: _Optional[str] = ..., shell: _Optional[str] = ..., created_at: _Optional[str] = ..., cols: _Optional[int] = ..., rows: _Optional[int] = ..., backend: _Optional[str] = ..., survives_restart: _Optional[bool] = ..., policy: _Optional[_Union[ExpirationPolicy, _Mapping]] = ..., recovered: _Optional[bool] = ..., origin: _Optional[_Union[SessionOrigin, str]] = ..., owner: _Optional[str] = ..., display_label: _Optional[str] = ..., tracking_degraded: _Optional[bool] = ..., target: _Optional[_Union[_target_pb2.Target, _Mapping]] = ..., activity: _Optional[_Union[SessionActivity, _Mapping]] = ..., launch_mode: _Optional[str] = ..., control_mode: _Optional[str] = ..., native_owner: _Optional[str] = ..., native_transport: _Optional[str] = ..., provider_version: _Optional[str] = ..., native_thread_id: _Optional[str] = ..., last_verified_turn_id: _Optional[str] = ..., forked_from_native_session: _Optional[str] = ..., create_fingerprint: _Optional[str] = ..., recovered_from: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class PromptOption(_message.Message):
     __slots__ = ("key", "label", "selected")

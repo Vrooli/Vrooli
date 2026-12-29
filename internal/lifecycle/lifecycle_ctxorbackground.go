@@ -60,6 +60,9 @@ func (r *Runner) executeStart(item scenario.Scenario, opts StartOptions, forceSe
 		}
 	}()
 
+	if err := r.settleAppData(ctx, item, opts); err != nil {
+		return Result{}, err
+	}
 	runtimeSession, err = r.beginRuntimeRegistryStart(ctx, item, opts.DemandManaged, opts.lifecycleOperationID)
 	if err != nil {
 		return Result{}, err
@@ -81,7 +84,8 @@ func (r *Runner) executeStart(item scenario.Scenario, opts StartOptions, forceSe
 		}
 	}
 
-	env, err := r.prepareScenarioEnvironmentWithCleanup(ctx, item, runtimeSession, opts.recoveryOf == "")
+	bound := r.environmentBindings(ctx, item, failedResources)
+	env, err := r.prepareScenarioEnvironmentWithCleanup(ctx, bound, runtimeSession, opts.recoveryOf == "")
 	cleanupOnError = true
 	if err != nil {
 		return Result{}, err

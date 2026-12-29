@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/coreactivation"
 )
 
 func TestMain(m *testing.M) {
@@ -225,7 +227,7 @@ func TestRootCLIIdentityProbeRejectsUnstampedDuplicateAndUnboundedResponses(t *t
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), deadline)
 			defer cancel()
-			identity, err := probeRootCLIIdentity(ctx, fixtureImage)
+			identity, err := coreactivation.ProbeRootIdentity(ctx, fixtureImage)
 			if mode != "timeout" && ctx.Err() != nil {
 				t.Fatalf("response-shape case was not exercised before deadline: %v", ctx.Err())
 			}

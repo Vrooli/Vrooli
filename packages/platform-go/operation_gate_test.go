@@ -191,6 +191,11 @@ func TestOperationGateRevocationRefusesForeignMarkerAliasesAndModes(t *testing.T
 				if err := os.WriteFile(marker, nil, 0644); err != nil {
 					t.Fatal(err)
 				}
+				// A private build's umask can otherwise turn this foreign marker
+				// into a valid 0600 marker before the test reaches Revoke.
+				if err := os.Chmod(marker, 0644); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if err := gate.Revoke(); err == nil {
 				t.Fatal("unknown marker authority was silently replaced")

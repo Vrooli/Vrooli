@@ -295,6 +295,36 @@ func TestResolveCarriesCapabilityRequires(t *testing.T) {
 	}
 }
 
+func TestAutohealAndTunnelManagerRequirements(t *testing.T) {
+	root := testkitgo.ProjectRoot(t)
+	managed, err := scenario.ReadService(filepath.Join(root, "scenarios", "tunnel-manager", ".vrooli", "service.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	connector := managed.Dependencies.Resources["cloudflared"]
+	if !connector.Enabled || !connector.Required || connector.NormalizedStartupPolicy() != scenario.DependencyStartupPolicyMustStart {
+		t.Fatal("an explicitly requested tunnel must start its connector")
+	}
+	// A production boot from a source checkout uses the develop phase.
+	for _, platform := range []string{"linux", "macos", "windows"} {
+		t.Run(platform, func(t *testing.T) {
+			resolution, err := Resolve(root, t.TempDir(), ResolveOptions{
+				Environment:   "production",
+				When:          "develop",
+				Resources:     "none",
+				Platform:      platform,
+				ScenarioPaths: []string{filepath.Join(root, "scenarios", "vrooli-autoheal")},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if findRequirement(t, resolution.Tools, "cloudflared").Required {
+				t.Fatal("a local boot without a tunnel must be able to run Autoheal")
+			}
+		})
+	}
+}
+
 func TestResolvePromotesRegisteredResourceTargetRequirements(t *testing.T) {
 	root := testkitgo.ProjectRoot(t)
 	resolution, err := Resolve(root, t.TempDir(), ResolveOptions{Resources: "vault", Platform: "linux"})

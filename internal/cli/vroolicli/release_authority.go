@@ -15,7 +15,7 @@ import (
 // inside Go and retained by the existing native credential authority.
 func (app *App) runReleaseAuthorityCommand(ctx *AppContext, args []string) error {
 	if len(args) == 0 || commandtree.WantsHelp(args) {
-		fmt.Fprintln(ctx.Stdout, "Usage:\n  vrooli release-authority init [--replace-trust-anchor]\n  vrooli release-authority status [--format text|json]\n  vrooli release-authority add-evidence --stage <release-directory> --source <file> --name <safe-file-name> --role <role> --provenance <source> [--os <os>] [--arch <arch>]\n  vrooli release-authority sign --stage <release-directory> [--overwrite]\n  vrooli release-authority sign-component --stage <component-stage> [--overwrite]\n  vrooli release-authority regenerate --replace-trust-anchor\n\nThe private key is generated and retained in the native secure store. It is never written to a project file or printed. Component stages contain entry.json and component.tar.gz; signing verifies archive size, SHA-256, and extracted tree SHA-256 first. Adding release evidence invalidates a prior signature; sign the completed stage explicitly. Regenerating replaces the release trust root and makes artifacts signed by the prior key unverifiable unless that prior public key remains trusted.")
+		fmt.Fprintln(ctx.Stdout, "Usage:\n  vrooli release-authority init [--replace-trust-anchor]\n  vrooli release-authority status [--format text|json]\n  vrooli release-authority add-evidence --stage <release-directory> --source <file> --name <safe-file-name> --role <role> --provenance <source> [--os <os>] [--arch <arch>]\n  vrooli release-authority sign --stage <release-directory> [--overwrite]\n  vrooli release-authority sign-component --stage <component-stage> [--overwrite]\n  vrooli release-authority sign-app-list --stage <list-stage> [--overwrite]\n  vrooli release-authority regenerate --replace-trust-anchor\n\nThe private key is generated and retained in the native secure store. It is never written to a project file or printed. Component stages contain entry.json and component.tar.gz; signing verifies archive size, SHA-256, and extracted tree SHA-256 first. A list stage contains app-list.bin, the list of apps as the website prepared it. Adding release evidence invalidates a prior signature; sign the completed stage explicitly. Regenerating replaces the release trust root and makes artifacts signed by the prior key unverifiable unless that prior public key remains trusted.")
 		return nil
 	}
 	authority, err := app.releaseAuthority()
@@ -31,6 +31,8 @@ func (app *App) runReleaseAuthorityCommand(ctx *AppContext, args []string) error
 		return releaseAuthoritySign(ctx, authority, args[1:])
 	case "sign-component":
 		return releaseAuthoritySignComponent(ctx, authority, args[1:])
+	case "sign-app-list":
+		return releaseAuthoritySignAppList(ctx, authority, args[1:])
 	case "add-evidence":
 		return releaseAuthorityAddEvidence(ctx, authority, args[1:])
 	case "regenerate":
@@ -60,6 +62,29 @@ func releaseAuthoritySignComponent(ctx *AppContext, authority *releaseauthority.
 		return cliout.WriteJSONValue(ctx.Stdout, signed)
 	}
 	_, err = fmt.Fprintf(ctx.Stdout, "Signed component %s %s with managed authority key %s.\n", signed.Entry.ID, signed.Entry.Version, signed.Signature.KeyID)
+	return err
+}
+
+func releaseAuthoritySignAppList(ctx *AppContext, authority *releaseauthority.Authority, args []string) error {
+	fs := commandtree.NewFlagSet("release-authority sign-app-list")
+	stage := ""
+	overwrite := false
+	fs.StringVar(&stage, "stage", "", "directory containing app-list.bin")
+	fs.BoolVar(&overwrite, "overwrite", false, "replace an existing app-list.signed.json")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if len(fs.Args()) != 0 || strings.TrimSpace(stage) == "" {
+		return fmt.Errorf("release-authority sign-app-list requires --stage")
+	}
+	list, err := authority.SignAppList(ctx.Root, stage, overwrite)
+	if err != nil {
+		return err
+	}
+	if ctx.Globals.JSON {
+		return cliout.WriteJSONValue(ctx.Stdout, map[string]any{"sequence": list.GetSequence(), "apps": len(list.GetApps()), "withdrawn": len(list.GetWithdrawn())})
+	}
+	_, err = fmt.Fprintf(ctx.Stdout, "Signed list %d: %d apps on offer, %d withdrawn.\n", list.GetSequence(), len(list.GetApps()), len(list.GetWithdrawn()))
 	return err
 }
 

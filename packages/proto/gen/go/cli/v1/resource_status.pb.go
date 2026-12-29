@@ -78,8 +78,12 @@ type ResourceStatus struct {
 	// --health-only reports not_evaluated and does not populate a newly verified
 	// staged version. Acquisition and launch always retain checksum verification.
 	ArtifactVerification string `protobuf:"bytes,20,opt,name=artifact_verification,json=artifactVerification,proto3" json:"artifact_verification,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// RFC 3339 time of the observation this status describes. Empty when nobody
+	// has looked yet. A fleet read returns the last known state; --live asks
+	// every resource now.
+	ObservedAt    string `protobuf:"bytes,21,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ResourceStatus) Reset() {
@@ -248,6 +252,13 @@ func (x *ResourceStatus) GetArtifactStagingError() string {
 func (x *ResourceStatus) GetArtifactVerification() string {
 	if x != nil {
 		return x.ArtifactVerification
+	}
+	return ""
+}
+
+func (x *ResourceStatus) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
 	}
 	return ""
 }
@@ -500,7 +511,7 @@ var File_cli_v1_resource_status_proto protoreflect.FileDescriptor
 
 const file_cli_v1_resource_status_proto_rawDesc = "" +
 	"\n" +
-	"\x1ccli/v1/resource_status.proto\x12\rvrooli.cli.v1\x1a\x13cli/v1/common.proto\x1a\x1acli/v1/resource_list.proto\x1a\x1cgoogle/protobuf/struct.proto\"\xde\x06\n" +
+	"\x1ccli/v1/resource_status.proto\x12\rvrooli.cli.v1\x1a\x13cli/v1/common.proto\x1a\x1acli/v1/resource_list.proto\x1a\x1cgoogle/protobuf/struct.proto\"\xff\x06\n" +
 	"\x0eResourceStatus\x123\n" +
 	"\bresource\x18\x01 \x01(\v2\x17.vrooli.cli.v1.ResourceR\bresource\x12\x1c\n" +
 	"\tinstalled\x18\x02 \x01(\bR\tinstalled\x12\x18\n" +
@@ -526,7 +537,9 @@ const file_cli_v1_resource_status_proto_rawDesc = "" +
 	"\x18running_artifact_version\x18\x11 \x01(\tR\x16runningArtifactVersion\x12:\n" +
 	"\x19artifact_update_available\x18\x12 \x01(\bR\x17artifactUpdateAvailable\x124\n" +
 	"\x16artifact_staging_error\x18\x13 \x01(\tR\x14artifactStagingError\x123\n" +
-	"\x15artifact_verification\x18\x14 \x01(\tR\x14artifactVerification\"\xc1\x01\n" +
+	"\x15artifact_verification\x18\x14 \x01(\tR\x14artifactVerification\x12\x1f\n" +
+	"\vobserved_at\x18\x15 \x01(\tR\n" +
+	"observedAt\"\xc1\x01\n" +
 	"\x18ResourceStatusesResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12;\n" +
 	"\tresources\x18\x02 \x03(\v2\x1d.vrooli.cli.v1.ResourceStatusR\tresources\x12N\n" +

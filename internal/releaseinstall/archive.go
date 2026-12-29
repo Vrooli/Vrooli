@@ -16,9 +16,16 @@ import (
 // createSymlink is a seam so tests can prove the unprivileged fallback.
 var createSymlink = os.Symlink
 
+var errMissingSourceLinkTarget = errors.New("source link target is absent")
+
+type sourceLink struct {
+	name   string
+	target string
+}
+
 // extractSourceArchive extracts the authenticated Vrooli source tar.gz into
-// stage and returns the archive's top-level Vrooli directory. Entry names and
-// symlink targets are confined to stage.
+// stage and returns the archive's top-level Vrooli directory. Only that
+// directory is published, so links must stay within it after the move.
 func extractSourceArchive(archivePath, stage string) (string, error) {
 	file, err := os.Open(archivePath)
 	if err != nil {
@@ -31,7 +38,8 @@ func extractSourceArchive(archivePath, stage string) (string, error) {
 	}
 	defer gz.Close()
 	reader := tar.NewReader(gz)
-	var absoluteSymlinks []*tar.Header
+	root := filepath.Join(stage, "Vrooli")
+	var links []sourceLink
 	for {
 		header, err := reader.Next()
 		if errors.Is(err, io.EOF) {
@@ -43,36 +51,34 @@ func extractSourceArchive(archivePath, stage string) (string, error) {
 		if header.Typeflag == tar.TypeXGlobalHeader {
 			continue
 		}
-		if header.Typeflag == tar.TypeSymlink && isAbsoluteLink(header.Linkname) {
-			copied := *header
-			absoluteSymlinks = append(absoluteSymlinks, &copied)
+		clean := path.Clean(header.Name)
+		target := filepath.Join(stage, filepath.FromSlash(clean))
+		if !filepath.IsLocal(filepath.FromSlash(clean)) || !pathWithin(target, root) {
+			return "", fmt.Errorf("source archive entry %q escapes the extraction root", header.Name)
+		}
+		if header.Typeflag == tar.TypeSymlink {
+			// Reserve every parent as a real directory before creating any
+			// links. A later entry must never write through an earlier link.
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return "", err
+			}
+			links = append(links, sourceLink{target, header.Linkname})
 			continue
 		}
-		if err := extractTarEntry(reader, header, stage); err != nil {
+		if err := extractTarEntry(reader, header, target); err != nil {
 			return "", err
 		}
 	}
-	for _, header := range absoluteSymlinks {
-		if err := extractAbsoluteSymlink(header, stage); err != nil {
-			return "", err
-		}
+	if err := extractSourceLinks(root, links); err != nil {
+		return "", err
 	}
-	root := filepath.Join(stage, "Vrooli")
 	if info, err := os.Stat(filepath.Join(root, "go.mod")); err != nil || info.IsDir() {
 		return "", errors.New("authenticated Vrooli source archive has no Vrooli/go.mod root")
 	}
 	return root, nil
 }
 
-func extractTarEntry(reader io.Reader, header *tar.Header, stage string) error {
-	clean := path.Clean(header.Name)
-	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || strings.HasPrefix(clean, "/") {
-		return fmt.Errorf("source archive entry %q escapes the extraction root", header.Name)
-	}
-	target := filepath.Join(stage, filepath.FromSlash(clean))
-	if !pathWithin(target, stage) {
-		return fmt.Errorf("source archive entry %q escapes the extraction root", header.Name)
-	}
+func extractTarEntry(reader io.Reader, header *tar.Header, target string) error {
 	switch header.Typeflag {
 	case tar.TypeDir:
 		if err := os.MkdirAll(target, 0o755); err != nil {
@@ -99,26 +105,47 @@ func extractTarEntry(reader io.Reader, header *tar.Header, stage string) error {
 			return fmt.Errorf("close source file %s: %w", header.Name, err)
 		}
 		return nil
-	case tar.TypeSymlink:
-		resolved := filepath.Clean(filepath.Join(filepath.Dir(target), filepath.FromSlash(header.Linkname)))
-		if !pathWithin(resolved, stage) {
-			return fmt.Errorf("source symlink %s escapes the extraction root", header.Name)
-		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return fmt.Errorf("create source parent for symlink %s: %w", header.Name, err)
-		}
-		_ = os.Remove(target)
-		if err := createSourceSymlink(target, filepath.FromSlash(header.Linkname)); err != nil {
-			return fmt.Errorf("create source symlink %s: %w", header.Name, err)
-		}
-		return nil
 	default:
 		return fmt.Errorf("source archive entry %q has unsupported type %d", header.Name, header.Typeflag)
 	}
 }
 
+// Windows must distinguish file and directory links. Without symlink
+// privilege the target also has to be available for copying, even when
+// it is itself a link appearing later in the archive.
+func extractSourceLinks(root string, links []sourceLink) error {
+	for len(links) > 0 {
+		pending := links[:0]
+		for _, link := range links {
+			value := filepath.Clean(filepath.FromSlash(link.target))
+			if isAbsoluteLink(link.target) {
+				value = remapAbsoluteLink(root, link)
+				if value == "" {
+					continue
+				}
+			}
+			if filepath.VolumeName(value) != "" || !pathWithin(filepath.Join(filepath.Dir(link.name), value), root) {
+				return fmt.Errorf("source symlink %s escapes the extraction root", link.name)
+			}
+			err := createSourceSymlink(link.name, value)
+			if errors.Is(err, errMissingSourceLinkTarget) {
+				pending = append(pending, link)
+			} else if err != nil {
+				return fmt.Errorf("create source symlink %s: %w", link.name, err)
+			}
+		}
+		if len(pending) == len(links) {
+			// Only dangling links remain, e.g. to a generated CLI. Preserve
+			// them on systems with symlinks, never invent a substitute file.
+			break
+		}
+		links = pending
+	}
+	return nil
+}
+
 func isAbsoluteLink(linkname string) bool {
-	if filepath.IsAbs(linkname) || strings.HasPrefix(linkname, "/") {
+	if filepath.IsAbs(linkname) || strings.HasPrefix(linkname, "/") || strings.HasPrefix(linkname, "\\") {
 		return true
 	}
 	// Windows drive-qualified targets (C:/ or C:\) can appear in a release
@@ -126,52 +153,36 @@ func isAbsoluteLink(linkname string) bool {
 	return len(linkname) >= 3 && ((linkname[0] >= 'a' && linkname[0] <= 'z') || (linkname[0] >= 'A' && linkname[0] <= 'Z')) && linkname[1] == ':' && (linkname[2] == '/' || linkname[2] == '\\')
 }
 
-// extractAbsoluteSymlink never creates a symlink to an arbitrary host absolute
+// remapAbsoluteLink never creates a symlink to an arbitrary host absolute
 // path. Some repository symlinks historically encode absolute workspace targets
 // (for example /home/<user>/Vrooli/AGENTS.md); when a suffix of that target names
 // a real path inside the extracted tree, the link is rewritten as a safe
 // relative link. Targets outside the tree are skipped.
-func extractAbsoluteSymlink(header *tar.Header, stage string) error {
-	cleanName := path.Clean(header.Name)
-	if cleanName == "." || cleanName == ".." || strings.HasPrefix(cleanName, "../") || strings.HasPrefix(cleanName, "/") {
-		return fmt.Errorf("source archive entry %q escapes the extraction root", header.Name)
-	}
-	target := filepath.Join(stage, filepath.FromSlash(cleanName))
-	if !pathWithin(target, stage) {
-		return fmt.Errorf("source archive entry %q escapes the extraction root", header.Name)
-	}
-	normalized := strings.ReplaceAll(header.Linkname, "\\", "/")
-	normalized = strings.TrimPrefix(normalized, "/")
+func remapAbsoluteLink(root string, link sourceLink) string {
+	normalized := strings.ReplaceAll(link.target, "\\", "/")
 	parts := strings.Split(normalized, "/")
-	for index := 0; index < len(parts); index++ {
-		if parts[index] == "" || parts[index] == "." {
+	for index, part := range parts {
+		if part != "Vrooli" {
 			continue
 		}
-		suffix := strings.Join(parts[index:], "/")
-		candidate := filepath.Join(stage, filepath.FromSlash(suffix))
-		if !pathWithin(candidate, stage) {
+		candidate := filepath.Join(root, filepath.FromSlash(strings.Join(parts[index+1:], "/")))
+		if !pathWithin(candidate, root) {
 			continue
 		}
 		if _, err := os.Lstat(candidate); err != nil {
 			continue
 		}
-		relative, err := filepath.Rel(filepath.Dir(target), candidate)
-		if err != nil {
-			continue
+		if relative, err := filepath.Rel(filepath.Dir(link.name), candidate); err == nil {
+			return relative
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return fmt.Errorf("create source parent for symlink %s: %w", header.Name, err)
-		}
-		_ = os.Remove(target)
-		if err := createSourceSymlink(target, relative); err != nil {
-			return fmt.Errorf("create source symlink %s: %w", header.Name, err)
-		}
-		return nil
 	}
-	return nil
+	return ""
 }
 
 func createSourceSymlink(target, linkValue string) error {
+	if _, err := os.Lstat(target); !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("refusing to replace source entry %s", target)
+	}
 	if err := createSymlink(linkValue, target); err == nil {
 		return nil
 	} else {
@@ -180,10 +191,16 @@ func createSourceSymlink(target, linkValue string) error {
 		// installation remains portable for an ordinary user.
 		resolved := filepath.Clean(filepath.Join(filepath.Dir(target), linkValue))
 		info, statErr := os.Stat(resolved)
+		if errors.Is(statErr, fs.ErrNotExist) {
+			return errMissingSourceLinkTarget
+		}
 		if statErr != nil {
-			return err
+			return statErr
 		}
 		if info.IsDir() {
+			if pathWithin(target, resolved) {
+				return fmt.Errorf("cannot copy %s into itself", resolved)
+			}
 			return copySourceTree(resolved, target)
 		}
 		return copySourceFile(resolved, target, info.Mode().Perm())
@@ -208,7 +225,12 @@ func copySourceTree(source, destination string) error {
 			if linkErr != nil {
 				return linkErr
 			}
-			return createSourceSymlink(target, link)
+			// The directory copy may have moved the link to a different depth.
+			value, err := filepath.Rel(filepath.Dir(target), filepath.Join(filepath.Dir(current), link))
+			if err != nil {
+				return err
+			}
+			return createSourceSymlink(target, value)
 		}
 		info, infoErr := entry.Info()
 		if infoErr != nil {

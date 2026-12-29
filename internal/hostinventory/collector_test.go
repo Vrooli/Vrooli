@@ -214,13 +214,9 @@ func (f platformFiles) IsDir(path string) bool {
 }
 
 func (f platformFiles) Glob(pattern string) []string {
-	const prefix = "/sys/class/drm/"
-	if pattern != prefix+"*/status" {
-		return nil
-	}
 	var paths []string
 	for path := range f {
-		if strings.HasPrefix(path, prefix) && strings.HasSuffix(path, "/status") {
+		if ok, _ := filepath.Match(pattern, path); ok {
 			paths = append(paths, path)
 		}
 	}
@@ -341,18 +337,60 @@ func TestDarwinAutoLoginStatusUnknownRetainsRedactedDiagnosticLine(t *testing.T)
 	}
 }
 
+func TestWindowsMemoryFromNativeCounters(t *testing.T) {
+	now := time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
+	commands := &shelltest.Fake{}
+	c := Collector{
+		GOOS:     "windows",
+		Clock:    testenv.NewClock(now),
+		Commands: commands,
+		NativeMemory: func() (HostMemory, error) {
+			return HostMemory{TotalBytes: 1 << 30, AvailableBytes: 1 << 29, Trustworthy: true}, nil
+		},
+	}
+	snap := c.CollectLoadAndMemory()
+	if snap.ProbeStatuses["memory"] != "ok" || snap.Memory.TotalBytes != 1<<30 || snap.Memory.AvailableBytes != 1<<29 {
+		t.Fatalf("memory = %+v, status = %q, warnings = %v", snap.Memory, snap.ProbeStatuses["memory"], snap.Warnings)
+	}
+	for _, field := range []string{"memory.total_bytes", "memory.available_bytes"} {
+		p := snap.FieldProvenance[field]
+		if p.SourceKind != SourceKindRuntime || p.Source != "GlobalMemoryStatusEx" || !p.ObservedAt.Equal(now) {
+			t.Errorf("provenance for %s = %+v", field, p)
+		}
+	}
+	if calls := commands.Calls(); len(calls) != 0 {
+		t.Errorf("unexpected external commands: %v", calls)
+	}
+}
+
+func TestWindowsMemoryFailureIsUnknown(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"untrusted", nil},
+		{"unavailable", errors.New("native read failed")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Collector{
+				GOOS:     "windows",
+				Commands: &shelltest.Fake{},
+				NativeMemory: func() (HostMemory, error) {
+					return HostMemory{TotalBytes: 1 << 30}, tc.err
+				},
+			}
+			snap := c.CollectLoadAndMemory()
+			if snap.ProbeStatuses["memory"] != "failed" || len(snap.Warnings) == 0 || snap.Memory != (Memory{}) {
+				t.Fatalf("memory = %+v, status = %q, warnings = %v", snap.Memory, snap.ProbeStatuses["memory"], snap.Warnings)
+			}
+		})
+	}
+}
+
 func TestCollectWindowsGPUFromNativeInventory(t *testing.T) {
 	now := time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
 	c := Collector{
-		Commands: &shelltest.Fake{
-			Paths: map[string]string{
-				"wmic": "C:\\Windows\\System32\\wbem\\wmic.exe",
-			},
-			Outputs: map[string][]byte{
-				"wmic ComputerSystem get TotalPhysicalMemory /Value": []byte("TotalPhysicalMemory=17179869184\n"),
-				"wmic path win32_VideoController get name":           []byte("Name\nNVIDIA GeForce RTX 3080\nMicrosoft Basic Display Adapter\n"),
-			},
-		},
+		Commands: &shelltest.Fake{},
 		NativeDevices: func(context.Context, CommandRunner) NativeDeviceObservation {
 			return NativeDeviceObservation{Mechanism: "SetupAPI", Devices: []DeviceInfo{{ID: "pnp:PCI\\VEN_10DE&DEV_2206\\fixture", Class: "display controller", DeviceName: "NVIDIA GeForce RTX 3080"}}, ProbeStatus: map[string]IntegrityProbeState{"devices": IntegrityProbeOK}}
 		},

@@ -16,6 +16,22 @@ import (
 
 func gpu(i int) *int { return &i }
 
+func TestDesktopLedgerStaysInRuntimeStorage(t *testing.T) {
+	t.Setenv("VROOLI_DESKTOP_MODE", "true")
+	t.Setenv("APP_DATA_DIR", "relative")
+	if _, err := DefaultDBPath(""); err == nil {
+		t.Error("desktop with no private state root must not fall back to the host ledger")
+	}
+	root := t.TempDir()
+	t.Setenv("APP_DATA_DIR", root)
+	if path, err := DefaultDBPath(""); err != nil || path != filepath.Join(root, "state", "capacity.db") {
+		t.Fatalf("desktop path %q (%v)", path, err)
+	}
+	if _, err := ResolveConfiguredDBPath(Config{}); err == nil {
+		t.Fatal("desktop mode disabled the explicit test path requirement")
+	}
+}
+
 func sampleClaim() CapacityClaim {
 	return CapacityClaim{
 		OwnerKind:      OwnerKindResource,

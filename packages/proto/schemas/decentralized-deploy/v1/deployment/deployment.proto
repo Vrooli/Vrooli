@@ -15,6 +15,9 @@ message CapabilitiesDescription {
 // Compute Manager and enter this flow only through a compute reference.
 service DeploymentService {
   rpc Deploy(DeployRequest) returns (DeployResponse);
+  rpc Update(UpdateRequest) returns (UpdateResponse);
+  rpc Export(ExportRequest) returns (ExportResponse);
+  rpc Restore(RestoreRequest) returns (RestoreResponse);
   rpc Get(GetRequest) returns (GetResponse);
   rpc Resolve(ResolveRequest) returns (ResolveResponse);
   rpc Renew(RenewRequest) returns (RenewResponse);
@@ -29,6 +32,8 @@ message DeploymentReceipt {
   string state = 5;
   repeated NamedContent names = 6;
   string compute_reference = 7;
+  string entry_path = 8;
+  string pending_content_id = 9;
 }
 
 message NamedContent {
@@ -42,9 +47,61 @@ message DeployRequest {
   string name = 2;
   string compute_reference = 3;
   string storage_provider = 4;
+  // Relative entry file within the scenario's bundled reference artifact.
+  // Empty selects the scenario default.
+  string entry_path = 5;
 }
 
 message DeployResponse {
+  DeploymentReceipt deployment = 1;
+}
+
+message UpdateRequest {
+  string id = 1;
+  string update_id = 2;
+  string expected_content_id = 3;
+  string entry_path = 4;
+  // Immutable CAR bundle produced by the publisher. The API stages it in the
+  // existing task-owned Kubo repository before moving the local IPNS name.
+  bytes artifact_car = 5;
+}
+
+message UpdateResponse {
+  DeploymentReceipt deployment = 1;
+}
+
+// PortableDeployment carries one local Kubo release and its task-owned IPNS
+// signing material between operators. The authority bytes are sensitive and
+// are returned only by the local export operation.
+message PortableNameAuthority {
+  string provider = 1;
+  string name = 2;
+  string target = 3;
+  bytes authority_bytes = 4;
+  string authority_sha256 = 5;
+}
+
+message PortableDeployment {
+  uint32 schema_version = 1;
+  DeploymentReceipt deployment = 2;
+  bytes artifact_car = 3;
+  string artifact_car_sha256 = 4;
+  repeated PortableNameAuthority name_authorities = 5;
+}
+
+message ExportRequest {
+  string id = 1;
+}
+
+message ExportResponse {
+  PortableDeployment portable = 1;
+}
+
+message RestoreRequest {
+  PortableDeployment portable = 1;
+}
+
+message RestoreResponse {
   DeploymentReceipt deployment = 1;
 }
 

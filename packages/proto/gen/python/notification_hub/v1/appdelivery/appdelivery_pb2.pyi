@@ -1,10 +1,22 @@
 from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
 from collections.abc import Iterable as _Iterable, Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
+
+class DeviceKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    DEVICE_KIND_UNSPECIFIED: _ClassVar[DeviceKind]
+    DEVICE_KIND_PHONE: _ClassVar[DeviceKind]
+    DEVICE_KIND_TABLET: _ClassVar[DeviceKind]
+    DEVICE_KIND_COMPUTER: _ClassVar[DeviceKind]
+DEVICE_KIND_UNSPECIFIED: DeviceKind
+DEVICE_KIND_PHONE: DeviceKind
+DEVICE_KIND_TABLET: DeviceKind
+DEVICE_KIND_COMPUTER: DeviceKind
 
 class GetAppStateRequest(_message.Message):
     __slots__ = ("endpoint", "user_agent")
@@ -127,16 +139,18 @@ class ListDeviceAppsResponse(_message.Message):
     def __init__(self, devices: _Optional[_Iterable[_Union[DeviceApps, _Mapping]]] = ...) -> None: ...
 
 class DeviceApps(_message.Message):
-    __slots__ = ("group", "label", "last_used", "apps")
+    __slots__ = ("group", "label", "last_used", "apps", "kind")
     GROUP_FIELD_NUMBER: _ClassVar[int]
     LABEL_FIELD_NUMBER: _ClassVar[int]
     LAST_USED_FIELD_NUMBER: _ClassVar[int]
     APPS_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
     group: str
     label: str
     last_used: str
     apps: _containers.RepeatedCompositeFieldContainer[DeviceAppEntry]
-    def __init__(self, group: _Optional[str] = ..., label: _Optional[str] = ..., last_used: _Optional[str] = ..., apps: _Optional[_Iterable[_Union[DeviceAppEntry, _Mapping]]] = ...) -> None: ...
+    kind: DeviceKind
+    def __init__(self, group: _Optional[str] = ..., label: _Optional[str] = ..., last_used: _Optional[str] = ..., apps: _Optional[_Iterable[_Union[DeviceAppEntry, _Mapping]]] = ..., kind: _Optional[_Union[DeviceKind, str]] = ...) -> None: ...
 
 class DeviceAppEntry(_message.Message):
     __slots__ = ("subscription_id", "scenario", "display_name", "healthy", "status", "confirmed_at")

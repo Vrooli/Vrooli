@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/scenario"
+	deployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
 // declaredResourceManifest is intentionally smaller than the full resource
@@ -23,6 +24,9 @@ import (
 // speaker-verification raised findings permanently, including while stopped.
 // One declaration ends that.
 type declaredResourceManifest struct {
+	ManagedService struct {
+		DataArtifacts []deployment.ManagedServiceDataArtifact `json:"data_artifacts"`
+	} `json:"managed_service"`
 	Acceleration *struct {
 		Backends []string           `json:"backends"`
 		Require  string             `json:"require"`
@@ -151,6 +155,7 @@ func (t DeclaredCapacityTunable) scalesFootprint() bool {
 // DeclaredResource is the capacity projection of one resource manifest plus
 // its repository-level enabled default.
 type DeclaredResource struct {
+	DataArtifacts  []deployment.ManagedServiceDataArtifact
 	Name           string
 	Enabled        bool
 	Backends       []string
@@ -207,7 +212,7 @@ func LoadDeclaredResources(root string) ([]DeclaredResource, error) {
 			continue
 		}
 		resources = append(resources, DeclaredResource{
-			Name: entry.Name(), Enabled: enabled[entry.Name()],
+			DataArtifacts: manifest.ManagedService.DataArtifacts, Name: entry.Name(), Enabled: enabled[entry.Name()],
 			Backends: append([]string(nil), manifest.Acceleration.Backends...),
 			Require:  manifest.Acceleration.Require, CUDAMinCompute: manifest.Acceleration.CUDA.MinCompute,
 			Claim:    manifest.Acceleration.Claim,

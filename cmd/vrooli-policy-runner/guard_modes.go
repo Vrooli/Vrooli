@@ -43,7 +43,11 @@ func runGuardMode(args []string, stdout, stderr io.Writer) error {
 		if err != nil {
 			return err
 		}
-		return writeJSON(stdout, map[string]any{"active": active})
+		guards, err := store.Guards(time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		return writeJSON(stdout, map[string]any{"active": active, "guards": guards})
 	case "audit":
 		entries, err := store.Audit()
 		if err != nil {

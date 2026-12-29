@@ -13,6 +13,7 @@ import (
 )
 
 type chromeSession struct {
+	SharedTab string `json:"shared_tab,omitempty"`
 	SessionID string `json:"session_id"`
 	Mode      string `json:"mode"`
 	Reused    bool   `json:"reused"`
@@ -62,7 +63,7 @@ func probeChrome(ctx context.Context, client *http.Client, resolve func(context.
 
 var chromeSessionID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
 
-func connectChrome(ctx context.Context, client *http.Client, resolve func(context.Context) (string, error), token, startURL string) (*chromeSession, error) {
+func connectChrome(ctx context.Context, client *http.Client, resolve func(context.Context) (string, error), token, startURL, sharedTab string) (*chromeSession, error) {
 	if startURL != "" {
 		target, err := url.Parse(startURL)
 		if err != nil || target.Hostname() == "" || target.User != nil || (target.Scheme != "https" && target.Scheme != "http") {
@@ -73,7 +74,11 @@ func connectChrome(ctx context.Context, client *http.Client, resolve func(contex
 	if err != nil {
 		return nil, errors.New("cannot locate Web Console for Chrome")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/api/v1/browser/hosts/agent", strings.NewReader("{}"))
+	body := "{}"
+	if sharedTab != "" {
+		body = fmt.Sprintf(`{"shared_tab":%q}`, sharedTab)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/api/v1/browser/hosts/agent", strings.NewReader(body))
 	if err != nil || req.URL.User != nil || req.URL.Hostname() == "" || (req.URL.Scheme != "http" && req.URL.Scheme != "https") || req.URL.RawQuery != "" || req.URL.Fragment != "" {
 		return nil, errors.New("invalid Web Console endpoint")
 	}
@@ -107,6 +112,9 @@ func connectChrome(ctx context.Context, client *http.Client, resolve func(contex
 	var session chromeSession
 	if json.Unmarshal(data, &session) != nil || !chromeSessionID.MatchString(session.SessionID) || session.Mode != "user_attached" || session.SessionID == token {
 		return nil, errors.New("Web Console did not confirm a Chrome session")
+	}
+	if sharedTab != "" && session.SharedTab != sharedTab {
+		return nil, errors.New("Web Console did not confirm the requested shared tab")
 	}
 	return &session, nil
 }

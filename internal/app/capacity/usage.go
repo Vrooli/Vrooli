@@ -72,8 +72,9 @@ type PoolNow struct {
 	// Firm is Used without what gives way to deferred work.
 	Firm int64 `json:"firm"`
 	// Held is the sum of live grants.
-	Held int64 `json:"held"`
-	Free int64 `json:"free"`
+	Held    int64 `json:"held"`
+	Free    int64 `json:"free"`
+	Reserve int64 `json:"reserve"`
 }
 
 // HourUsage is one recorded hour.
@@ -150,7 +151,11 @@ func (s Service) Usage(ctx context.Context, req UsageRequest) (UsageOutput, erro
 	// host that cannot be sensed leaves it out; the history still stands.
 	if snapshot, err := s.source().Snapshot(ctx); err == nil {
 		if ledger, err := store.ListClaims(ctx, engine.ClaimFilter{Statuses: engine.ActiveClaimStatuses()}); err == nil {
-			out.Pools = withPresent(out.Pools, engine.SampleUsage(snapshot, ledger, policy, now), req.Pool)
+			at := s.now()
+			if req.Pool == "" || req.Pool == engine.ResourceKindVRAM {
+				ledger = engine.ProjectGPUUsage(ctx, ledger, snapshot, s.attributor(), at)
+			}
+			out.Pools = withPresent(out.Pools, engine.SampleUsage(snapshot, ledger, policy, at), req.Pool)
 		}
 	}
 	return out, nil
@@ -239,7 +244,7 @@ func withPresent(pools []PoolUsage, samples []engine.UsageSample, prefix string)
 		if !poolMatches(sample.Pool, prefix) {
 			continue
 		}
-		present := &PoolNow{Measured: sample.Measured, Used: sample.Used, Firm: sample.Firm, Held: sample.Held, Free: max(sample.Total-sample.Used, 0)}
+		present := &PoolNow{Measured: sample.Measured, Used: sample.Used, Firm: sample.Firm, Held: sample.Held, Reserve: sample.Reserve, Free: max(sample.Total-sample.Reserve-sample.Used, 0)}
 		found := false
 		for i := range pools {
 			if pools[i].Pool == string(sample.Pool) {

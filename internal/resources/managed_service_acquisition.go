@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/vrooli/binaryfetch"
-	"github.com/vrooli/vrooli/internal/accel"
 	_ "github.com/vrooli/vrooli/internal/artifactcodecs" // register the caller-owned tar.zst archive decoder
 	"github.com/vrooli/vrooli/internal/artifactlock"
 	"github.com/vrooli/vrooli/internal/hostinventory"
@@ -42,13 +41,7 @@ func (c *Controller) managedServiceAcquisitionTarget(ctx context.Context, manife
 // comparing a target against a different observation than the one that produced
 // it.
 func (c *Controller) managedServiceAcquisitionTargetWithFacts(ctx context.Context, manifest ResourceManifest) (binaryfetch.AcquisitionTarget, binaryfetch.Facts, error) {
-	return managedServiceAcquisitionTargetWithFactSource(ctx, manifest, runtime.GOOS, runtime.GOARCH, func(ctx context.Context) (binaryfetch.Facts, error) {
-		facts, err := c.collectManagedServiceAcquisitionFacts(ctx)
-		if selection, ok := ctx.Value(managedServiceBackendKey{}).(managedServiceBackend); err == nil && ok && selection.resource == manifest.Name && selection.backend == accel.BackendCPU {
-			facts[binaryfetch.FactOperatorAccelPreference] = operatorstate.AccelPreferenceForceCPU
-		}
-		return facts, err
-	})
+	return managedServiceAcquisitionTargetWithFactSource(ctx, manifest, runtime.GOOS, runtime.GOARCH, c.collectManagedServiceAcquisitionFacts)
 }
 
 func managedServiceAcquisitionTargetWithFactSource(ctx context.Context, manifest ResourceManifest, hostOS, hostArch string, genericFacts func(context.Context) (binaryfetch.Facts, error)) (binaryfetch.AcquisitionTarget, binaryfetch.Facts, error) {
@@ -92,10 +85,12 @@ func (c *Controller) collectManagedServiceAcquisitionFacts(ctx context.Context) 
 	return c.AcquisitionFactsWithOperatorPreference(ctx, snapshot.AcceleratorFacts()), nil
 }
 
-// AcquisitionFactsWithOperatorPreference adds the effective control-plane
-// preference to observed facts. Acquisition and its explanation share it.
+// Acquisition, its explanation and status must agree on the durable install.
+// One-shot placement (including an admission fallback) only changes the
+// worker's arguments and environment. Recording it as an install fact makes
+// the next status call request another acquisition on an unchanged host.
 func (c *Controller) AcquisitionFactsWithOperatorPreference(ctx context.Context, facts binaryfetch.Facts) binaryfetch.Facts {
-	return withOperatorAccelPreference(facts, c.managedServiceAccelPreference(ctx))
+	return withOperatorAccelPreference(facts, c.storedAccelPreference(ctx))
 }
 
 func (c *Controller) managedServiceAccelPreference(ctx context.Context) string {
@@ -105,6 +100,10 @@ func (c *Controller) managedServiceAccelPreference(ctx context.Context) string {
 	case "on":
 		return operatorstate.AccelPreferencePreferGPU
 	}
+	return c.storedAccelPreference(ctx)
+}
+
+func (c *Controller) storedAccelPreference(ctx context.Context) string {
 	if state, err := c.operatorStateService().Effective(ctx); err == nil {
 		return state.EffectiveAccelPreference()
 	}
@@ -239,6 +238,16 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 		return ensureManagedServiceDataArtifacts(ctx, controller, manifest)
 	}
 	pending := managedServiceArtifactPendingPath(path)
+	if managedResidentDowngrade(manifest) {
+		// A broker callback may change placement only. Verify the running
+		// installation before drain and again at launch. A changed target
+		// must not stage or replace bytes, discard pending work or overwrite
+		// the operator's install record.
+		if _, err := verifyManagedServiceTargetArtifact(ctx, path, artifact, target); err != nil {
+			return fmt.Errorf("cannot change %s placement without replacing its installed artifact: %w", manifest.Name, err)
+		}
+		return ensureManagedServiceDataArtifacts(ctx, controller, manifest)
+	}
 	if verified, err := verifyManagedServiceTargetArtifact(ctx, path, artifact, target); err == nil {
 		_ = os.RemoveAll(pending) // a staged copy of the installed bytes is redundant
 		_ = writeInstallFacts(path, manifest.Name, facts, target, artifact, verified, time.Now())
@@ -257,7 +266,7 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 		return err
 	}
 	if verified, err := verifyManagedServiceTargetArtifact(ctx, pending, artifact, target); err == nil {
-		if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, pending); verdict.State == ClosureUnresolved {
+		if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, pending, target.RuntimeEnv); verdict.State == ClosureUnresolved {
 			return &RuntimeClosureError{Resource: manifest.Name, Artifact: pending, Verdict: verdict}
 		}
 		if running {
@@ -346,7 +355,7 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 		// host can start them. An artifact that passes the first and fails the
 		// second is worse than a missing one: it installs clean and then refuses
 		// to run, with no signal until someone reads the service log.
-		if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, candidate); verdict.State == ClosureUnresolved {
+		if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, candidate, target.RuntimeEnv); verdict.State == ClosureUnresolved {
 			return &RuntimeClosureError{Resource: manifest.Name, Artifact: path, Verdict: verdict}
 		}
 		return nil

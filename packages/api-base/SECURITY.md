@@ -74,6 +74,53 @@ documents send `Origin: null` by design, and its capability policy, which
 A scenario's own `/api` proxy keeps the browser context, so an API can run its
 own Fetch Metadata checks as a second layer (money-ledger does).
 
+## Who is asking
+
+Every hop reaches its upstream over loopback, so the page server states the
+caller's address in `X-Forwarded-For`, for requests and WebSocket upgrades. APIs
+rely on it to tell this computer from the network (`authn.FromThisComputer` in
+`packages/api-core`).
+
+- A connection from another device is described by its socket. Whatever it sent
+  in `X-Forwarded-For`, `X-Real-IP` or `Forwarded` is dropped.
+- A connection from this computer keeps an `X-Forwarded-For` it supplies: it may
+  be cloudflared or another scenario's page server naming the outside caller.
+  Without one, the loopback address is sent.
+- `X-Forwarded-Host` is the one name the browser used, stated by the page server,
+  the host and embedded proxies and the local-port proxy alike. A name that is
+  not this computer's stays through every hop, because each hop reaches the next
+  as `127.0.0.1`: otherwise a website whose name points at this computer would
+  look local after the second hop, and `Origin`, which a relay drops, could no
+  longer show it. A supplied name counts only from a connection of this computer,
+  and one that claims to be local is never taken over from a request that arrived
+  under another name, since a website can write the header itself. `headers` and
+  `proxyHeaders` cannot set it.
+- `Cf-Connecting-IP` and the Access headers pass through unchanged.
+- An `X-Forwarded-For` set through `headers` or `proxyHeaders` wins.
+
+The API decides which addresses and verified callers may see its data.
+An unrelated website can point its own name at a loopback address. The
+browser still sees a same-origin request and may leave out `Origin` on a
+read. Preserve the original name on each hop and check it at the API.
+For example, [Onboarding](../../scenarios/vrooli-onboarding/docs/internal/SECURITY.md#who-can-see-the-lists)
+allows home devices to read and requires proof at other names.
+
+## Framing
+
+A page of another origin cannot show a scenario's page in a frame and lay its
+own content over the buttons. HTML responses carry
+`Content-Security-Policy: frame-ancestors 'self'` and
+`X-Frame-Options: SAMEORIGIN`, plus Portal's address while Portal runs, because
+Portal opens every scenario in its window. The address follows the one the
+browser used: localhost, the network address, or the tunnel's subdomain.
+
+- A scenario framed by another one names it: `framedBy: ['device-control']`.
+  Exact origins work too. Patterns are refused at startup.
+- A response that states its own `frame-ancestors` or `X-Frame-Options` keeps
+  it. To refuse every frame, send `frame-ancestors 'none'`.
+- A relay drops the hosted page's rule, which names who may frame the hosted
+  address, and answers with its own. A page that refuses every frame keeps that.
+
 ## Declaring access
 
 Most scenarios declare nothing. The scenario's own pages, the tunnel, Web
@@ -109,6 +156,8 @@ Current declarations:
 |---|---|---|
 | web-console | `publicPaths` for session file-preview `runtime/` resources | HTML previews render in opaque sandbox frames; the preview id is the capability |
 | react-component-library | `publicPaths: ['/preview/runtime/']` | Design compositions in opaque sandbox frames import the versioned React runtime |
+| web-console | `framedBy: ['device-control']` | Device Control shows `/desktops` |
+| notification-hub | `framedBy: ['web-console']` | Web Console shows a question's packet |
 
 ## Diagnosing a refusal
 
@@ -126,8 +175,5 @@ origin in `allowedOrigins`.
   requests reach any of them. Those APIs need their own Fetch Metadata check.
   `money-ledger`, `landing-page-business-suite`, `lighting-control`, and
   `scenario-to-cloud` already have one.
-- **Framing.** Cross-site frame navigations are served, as navigations.
-  Defending against clickjacking is the job of `frame-ancestors` and
-  `X-Frame-Options` on the documents themselves.
 - **Legacy UI servers that do not use `createScenarioServer`.** These set their
   own CORS and are not covered by this policy.

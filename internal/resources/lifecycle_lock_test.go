@@ -164,7 +164,8 @@ func TestCancelledLifecycleReadinessReleasesForNormalNextOwner(t *testing.T) {
 }
 
 func TestManagedCapacityAdmissionWaitsForPrecedingVerifiedStop(t *testing.T) {
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
 	root := t.TempDir()
 	name := fmt.Sprintf("capacity-order-%d", time.Now().UnixNano())
 	dir := filepath.Join(root, "resources", name)
@@ -197,7 +198,7 @@ func TestManagedCapacityAdmissionWaitsForPrecedingVerifiedStop(t *testing.T) {
 	c.admitCapacity = func(ctx context.Context, actual capacity.AdmitOptions, _ func(context.Context) error) error {
 		close(entered)
 		if actual.ResourceName != name || !actual.NoReclaim {
-			t.Error("wrong admission owner or lost no-reclaim policy")
+			return errors.New("wrong admission owner or lost no-reclaim policy")
 		}
 		return capacity.WithResourceAdmission(ctx, opts, func(ctx context.Context) error {
 			s, e := open(ctx)
@@ -207,7 +208,7 @@ func TestManagedCapacityAdmissionWaitsForPrecedingVerifiedStop(t *testing.T) {
 			defer s.Close()
 			claims, e := s.ListClaims(ctx, capacity.ClaimFilter{OwnerID: name, Statuses: capacity.ActiveClaimStatuses()})
 			if e != nil || len(claims) != 1 || claims[0].ClaimID == initial.ClaimID {
-				t.Errorf("queued start lacked a fresh live claim after stop: %+v %v", claims, e)
+				return fmt.Errorf("queued start lacked a fresh live claim after stop: %+v %v", claims, e)
 			}
 			return outcome
 		})
@@ -227,12 +228,14 @@ func TestManagedCapacityAdmissionWaitsForPrecedingVerifiedStop(t *testing.T) {
 		t.Fatal(e)
 	}
 	held()
+	// Bound the lock handoff separately. A completed SQLite transaction
+	// also includes disk sync and is not a measure of lock queue latency.
 	select {
-	case e := <-done:
-		if !errors.Is(e, outcome) {
-			t.Fatalf("driver did not reach admission after stop: %v", e)
-		}
+	case <-entered:
 	case <-time.After(time.Second):
 		t.Fatal("start remained queued")
+	}
+	if e := <-done; !errors.Is(e, outcome) {
+		t.Fatalf("driver did not reach admission after stop: %v", e)
 	}
 }

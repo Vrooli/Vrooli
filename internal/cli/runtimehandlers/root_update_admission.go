@@ -1,7 +1,6 @@
 package runtimehandlers
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,7 +8,6 @@ import (
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/buildinfo"
-	"github.com/vrooli/vrooli/internal/coreactivation"
 )
 
 // These helpers qualify source/checkouts for admission. They do not define or
@@ -25,7 +23,7 @@ type driftNote func(message string)
 
 // pinnedRuntimeSnapshotSource binds a prepared bundle to the checkout that
 // produced it.
-func pinnedRuntimeSnapshotSource(home, candidate string, resolve func() (string, error), note driftNote) (string, func() error, error) {
+func pinnedRuntimeSnapshotSource(home, candidate string, resolve func() (string, error), note driftNote) (string, func(string) error, error) {
 	state, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
 	if err != nil {
 		return "", nil, err
@@ -40,38 +38,26 @@ func pinnedRuntimeSnapshotSource(home, candidate string, resolve func() (string,
 	if len(parts) != 2 || parts[1] != "vrooli" || !(strings.HasPrefix(parts[0], "rebaseline-bundle.") || strings.HasPrefix(parts[0], "rebaseline-hub.")) {
 		return "", nil, fmt.Errorf("invalid runtime rebaseline snapshot path")
 	}
-	cwd, err := repoRootFromWorkingDirectory()
+	source, err := pinnedCheckout(resolve)
 	if err != nil {
 		return "", nil, err
 	}
-	source, err := pinnedRebaselineSource(resolve, filepath.Join(cwd, ".snapshot-source-binding"))
-	if err != nil {
-		return "", nil, err
-	}
-	check := func() error {
-		id, err := coreactivation.ProbeRootIdentity(context.Background(), clean)
-		if err != nil {
-			return fmt.Errorf("probe prepared snapshot: %w", err)
-		}
-		if id.GetBuildIdentity() == "" {
-			return fmt.Errorf("prepared snapshot reports no qualified build identity; prepare a new bundle")
-		}
+	// Only the runtime probes the private, manifest-verified image. Never
+	// execute the replaceable snapshot to collect an advisory drift note.
+	check := func(build string) error {
 		fp, err := buildinfo.ComputeSourceFingerprintForPaths(source, buildinfo.FingerprintTargetsForExecutable("vrooli")...)
 		if err != nil {
 			return err
 		}
-		if id.GetBuildIdentity() != fp && note != nil {
-			note(fmt.Sprintf("the checkout changed since this bundle was built; installing the bundle as built (%s)", shortDigest(id.GetBuildIdentity())))
+		if build != fp && note != nil {
+			note(fmt.Sprintf("the checkout changed since this bundle was built; using the bundle as built (%s)", shortDigest(build)))
 		}
 		return nil
-	}
-	if err := check(); err != nil {
-		return "", nil, err
 	}
 	return source, check, nil
 }
 
-func pinnedRebaselineSource(resolveSourceRoot func() (string, error), candidate string) (string, error) {
+func pinnedCheckout(resolveSourceRoot func() (string, error)) (string, error) {
 	cwdRoot, err := repoRootFromWorkingDirectory()
 	if err != nil {
 		return "", fmt.Errorf("run root rebaseline from the source checkout that built the candidate: %w", err)
@@ -79,6 +65,14 @@ func pinnedRebaselineSource(resolveSourceRoot func() (string, error), candidate 
 	cwdRoot = canonicalPath(cwdRoot)
 	if resolved, err := resolveSourceRoot(); err == nil && canonicalPath(resolved) != cwdRoot {
 		return "", fmt.Errorf("the source root override (VROOLI_SOURCE_ROOT or VROOLI_ROOT) names %s, but this command runs from %s; unset it or run from that checkout", resolved, cwdRoot)
+	}
+	return cwdRoot, nil
+}
+
+func pinnedRebaselineSource(resolveSourceRoot func() (string, error), candidate string) (string, error) {
+	cwdRoot, err := pinnedCheckout(resolveSourceRoot)
+	if err != nil {
+		return "", err
 	}
 	if rel, err := filepath.Rel(cwdRoot, canonicalPath(candidate)); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("the candidate %s was not built in the checkout this command runs from (%s)", candidate, cwdRoot)

@@ -10,6 +10,7 @@ import (
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktop "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	accounts "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-authenticator/v1/accounts"
+	library "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -24,6 +25,73 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+type ApplicationState int32
+
+const (
+	ApplicationState_APPLICATION_STATE_UNSPECIFIED ApplicationState = 0
+	ApplicationState_APPLICATION_STATE_ON          ApplicationState = 1
+	ApplicationState_APPLICATION_STATE_STARTING    ApplicationState = 2
+	// Not running; opening it wakes it.
+	ApplicationState_APPLICATION_STATE_ASLEEP ApplicationState = 3
+	// Not running although it should be. Opening it wakes it.
+	ApplicationState_APPLICATION_STATE_STOPPED ApplicationState = 4
+	// Running, but something is wrong.
+	ApplicationState_APPLICATION_STATE_TROUBLE  ApplicationState = 5
+	ApplicationState_APPLICATION_STATE_PUT_AWAY ApplicationState = 6
+	ApplicationState_APPLICATION_STATE_NOT_HERE ApplicationState = 7
+)
+
+// Enum value maps for ApplicationState.
+var (
+	ApplicationState_name = map[int32]string{
+		0: "APPLICATION_STATE_UNSPECIFIED",
+		1: "APPLICATION_STATE_ON",
+		2: "APPLICATION_STATE_STARTING",
+		3: "APPLICATION_STATE_ASLEEP",
+		4: "APPLICATION_STATE_STOPPED",
+		5: "APPLICATION_STATE_TROUBLE",
+		6: "APPLICATION_STATE_PUT_AWAY",
+		7: "APPLICATION_STATE_NOT_HERE",
+	}
+	ApplicationState_value = map[string]int32{
+		"APPLICATION_STATE_UNSPECIFIED": 0,
+		"APPLICATION_STATE_ON":          1,
+		"APPLICATION_STATE_STARTING":    2,
+		"APPLICATION_STATE_ASLEEP":      3,
+		"APPLICATION_STATE_STOPPED":     4,
+		"APPLICATION_STATE_TROUBLE":     5,
+		"APPLICATION_STATE_PUT_AWAY":    6,
+		"APPLICATION_STATE_NOT_HERE":    7,
+	}
+)
+
+func (x ApplicationState) Enum() *ApplicationState {
+	p := new(ApplicationState)
+	*p = x
+	return p
+}
+
+func (x ApplicationState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ApplicationState) Descriptor() protoreflect.EnumDescriptor {
+	return file_portal_v1_surfaces_surfaces_proto_enumTypes[0].Descriptor()
+}
+
+func (ApplicationState) Type() protoreflect.EnumType {
+	return &file_portal_v1_surfaces_surfaces_proto_enumTypes[0]
+}
+
+func (x ApplicationState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ApplicationState.Descriptor instead.
+func (ApplicationState) EnumDescriptor() ([]byte, []int) {
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{0}
+}
 
 type ApplicationLifecycleAction int32
 
@@ -61,11 +129,11 @@ func (x ApplicationLifecycleAction) String() string {
 }
 
 func (ApplicationLifecycleAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_portal_v1_surfaces_surfaces_proto_enumTypes[0].Descriptor()
+	return file_portal_v1_surfaces_surfaces_proto_enumTypes[1].Descriptor()
 }
 
 func (ApplicationLifecycleAction) Type() protoreflect.EnumType {
-	return &file_portal_v1_surfaces_surfaces_proto_enumTypes[0]
+	return &file_portal_v1_surfaces_surfaces_proto_enumTypes[1]
 }
 
 func (x ApplicationLifecycleAction) Number() protoreflect.EnumNumber {
@@ -74,7 +142,7 @@ func (x ApplicationLifecycleAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ApplicationLifecycleAction.Descriptor instead.
 func (ApplicationLifecycleAction) EnumDescriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{0}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{1}
 }
 
 type ListPinnedApplicationsRequest struct {
@@ -334,14 +402,25 @@ func (*ListApplicationsRequest) Descriptor() ([]byte, []int) {
 }
 
 type Application struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Scenario        string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	Label           string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Description     string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	RuntimeState    string                 `protobuf:"bytes,4,opt,name=runtime_state,json=runtimeState,proto3" json:"runtime_state,omitempty"`
-	TvQualification string                 `protobuf:"bytes,5,opt,name=tv_qualification,json=tvQualification,proto3" json:"tv_qualification,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Scenario    string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Label       string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Description string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	// "running" or "stopped", for clients that only need to know whether it runs.
+	RuntimeState    string `protobuf:"bytes,4,opt,name=runtime_state,json=runtimeState,proto3" json:"runtime_state,omitempty"`
+	TvQualification string `protobuf:"bytes,5,opt,name=tv_qualification,json=tvQualification,proto3" json:"tv_qualification,omitempty"`
 	// Origin-relative Portal artwork endpoint. Empty when no applied PNG exists.
-	IconPath      string `protobuf:"bytes,6,opt,name=icon_path,json=iconPath,proto3" json:"icon_path,omitempty"`
+	IconPath string           `protobuf:"bytes,6,opt,name=icon_path,json=iconPath,proto3" json:"icon_path,omitempty"`
+	State    ApplicationState `protobuf:"varint,7,opt,name=state,proto3,enum=vrooli.portal.v1.surfaces.ApplicationState" json:"state,omitempty"`
+	// One sentence saying what a person has to do. Empty when nothing.
+	NeedsYou string `protobuf:"bytes,8,opt,name=needs_you,json=needsYou,proto3" json:"needs_you,omitempty"`
+	// Measured by the library. Absent when it was not measured.
+	MemoryBytes *uint64 `protobuf:"varint,9,opt,name=memory_bytes,json=memoryBytes,proto3,oneof" json:"memory_bytes,omitempty"`
+	// The app is not on this computer and the site offers it.
+	FromSite bool `protobuf:"varint,10,opt,name=from_site,json=fromSite,proto3" json:"from_site,omitempty"`
+	// Preserve the library's decision, including reasons and measured support.
+	Eligibility   *library.Eligibility `protobuf:"bytes,11,opt,name=eligibility,proto3" json:"eligibility,omitempty"`
+	Mode          library.Mode         `protobuf:"varint,12,opt,name=mode,proto3,enum=vrooli.vrooli_onboarding.v1.library.Mode" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -418,10 +497,57 @@ func (x *Application) GetIconPath() string {
 	return ""
 }
 
+func (x *Application) GetState() ApplicationState {
+	if x != nil {
+		return x.State
+	}
+	return ApplicationState_APPLICATION_STATE_UNSPECIFIED
+}
+
+func (x *Application) GetNeedsYou() string {
+	if x != nil {
+		return x.NeedsYou
+	}
+	return ""
+}
+
+func (x *Application) GetMemoryBytes() uint64 {
+	if x != nil && x.MemoryBytes != nil {
+		return *x.MemoryBytes
+	}
+	return 0
+}
+
+func (x *Application) GetFromSite() bool {
+	if x != nil {
+		return x.FromSite
+	}
+	return false
+}
+
+func (x *Application) GetEligibility() *library.Eligibility {
+	if x != nil {
+		return x.Eligibility
+	}
+	return nil
+}
+
+func (x *Application) GetMode() library.Mode {
+	if x != nil {
+		return x.Mode
+	}
+	return library.Mode(0)
+}
+
 type ListApplicationsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Applications  []*Application         `protobuf:"bytes,1,rep,name=applications,proto3" json:"applications,omitempty"`
-	ObservedAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Applications []*Application         `protobuf:"bytes,1,rep,name=applications,proto3" json:"applications,omitempty"`
+	ObservedAt   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	// Empty on control-plane fallback. A library answer is one complete revision.
+	Revision      string              `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	Site          *library.SiteStatus `protobuf:"bytes,4,opt,name=site,proto3" json:"site,omitempty"`
+	Total         int32               `protobuf:"varint,5,opt,name=total,proto3" json:"total,omitempty"`
+	Unreadable    int32               `protobuf:"varint,6,opt,name=unreadable,proto3" json:"unreadable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -470,6 +596,149 @@ func (x *ListApplicationsResponse) GetObservedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ListApplicationsResponse) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *ListApplicationsResponse) GetSite() *library.SiteStatus {
+	if x != nil {
+		return x.Site
+	}
+	return nil
+}
+
+func (x *ListApplicationsResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListApplicationsResponse) GetUnreadable() int32 {
+	if x != nil {
+		return x.Unreadable
+	}
+	return 0
+}
+
+type PlanApplicationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlanApplicationRequest) Reset() {
+	*x = PlanApplicationRequest{}
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlanApplicationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlanApplicationRequest) ProtoMessage() {}
+
+func (x *PlanApplicationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlanApplicationRequest.ProtoReflect.Descriptor instead.
+func (*PlanApplicationRequest) Descriptor() ([]byte, []int) {
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *PlanApplicationRequest) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+// One of the two is set: the path and query on the Vrooli Onboarding address, as
+// the library gave it, or the sentence that says what stands in the way.
+type PlanApplicationResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Page    string                 `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	Blocker string                 `protobuf:"bytes,2,opt,name=blocker,proto3" json:"blocker,omitempty"`
+	// Compare plans without passing an approval or credentials to Portal.
+	Revision      string `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	PlanDigest    string `protobuf:"bytes,4,opt,name=plan_digest,json=planDigest,proto3" json:"plan_digest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlanApplicationResponse) Reset() {
+	*x = PlanApplicationResponse{}
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlanApplicationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlanApplicationResponse) ProtoMessage() {}
+
+func (x *PlanApplicationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlanApplicationResponse.ProtoReflect.Descriptor instead.
+func (*PlanApplicationResponse) Descriptor() ([]byte, []int) {
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *PlanApplicationResponse) GetPage() string {
+	if x != nil {
+		return x.Page
+	}
+	return ""
+}
+
+func (x *PlanApplicationResponse) GetBlocker() string {
+	if x != nil {
+		return x.Blocker
+	}
+	return ""
+}
+
+func (x *PlanApplicationResponse) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *PlanApplicationResponse) GetPlanDigest() string {
+	if x != nil {
+		return x.PlanDigest
+	}
+	return ""
+}
+
 type ResolveApplicationRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Scenario string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
@@ -483,7 +752,7 @@ type ResolveApplicationRequest struct {
 
 func (x *ResolveApplicationRequest) Reset() {
 	*x = ResolveApplicationRequest{}
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[8]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -495,7 +764,7 @@ func (x *ResolveApplicationRequest) String() string {
 func (*ResolveApplicationRequest) ProtoMessage() {}
 
 func (x *ResolveApplicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[8]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -508,7 +777,7 @@ func (x *ResolveApplicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveApplicationRequest.ProtoReflect.Descriptor instead.
 func (*ResolveApplicationRequest) Descriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{8}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ResolveApplicationRequest) GetScenario() string {
@@ -545,7 +814,7 @@ type ResolveApplicationResponse struct {
 
 func (x *ResolveApplicationResponse) Reset() {
 	*x = ResolveApplicationResponse{}
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[9]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -557,7 +826,7 @@ func (x *ResolveApplicationResponse) String() string {
 func (*ResolveApplicationResponse) ProtoMessage() {}
 
 func (x *ResolveApplicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[9]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -570,7 +839,7 @@ func (x *ResolveApplicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveApplicationResponse.ProtoReflect.Descriptor instead.
 func (*ResolveApplicationResponse) Descriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{9}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ResolveApplicationResponse) GetApplication() *Application {
@@ -618,7 +887,7 @@ type ApplicationLifecycleRequest struct {
 
 func (x *ApplicationLifecycleRequest) Reset() {
 	*x = ApplicationLifecycleRequest{}
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[10]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -630,7 +899,7 @@ func (x *ApplicationLifecycleRequest) String() string {
 func (*ApplicationLifecycleRequest) ProtoMessage() {}
 
 func (x *ApplicationLifecycleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[10]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -643,7 +912,7 @@ func (x *ApplicationLifecycleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationLifecycleRequest.ProtoReflect.Descriptor instead.
 func (*ApplicationLifecycleRequest) Descriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{10}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ApplicationLifecycleRequest) GetScenario() string {
@@ -671,7 +940,7 @@ type ApplicationLifecycleResponse struct {
 
 func (x *ApplicationLifecycleResponse) Reset() {
 	*x = ApplicationLifecycleResponse{}
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[11]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -683,7 +952,7 @@ func (x *ApplicationLifecycleResponse) String() string {
 func (*ApplicationLifecycleResponse) ProtoMessage() {}
 
 func (x *ApplicationLifecycleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[11]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -696,7 +965,7 @@ func (x *ApplicationLifecycleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationLifecycleResponse.ProtoReflect.Descriptor instead.
 func (*ApplicationLifecycleResponse) Descriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{11}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ApplicationLifecycleResponse) GetApplication() *Application {
@@ -732,7 +1001,7 @@ type EnableDeviceControlRequest struct {
 
 func (x *EnableDeviceControlRequest) Reset() {
 	*x = EnableDeviceControlRequest{}
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[12]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -744,7 +1013,7 @@ func (x *EnableDeviceControlRequest) String() string {
 func (*EnableDeviceControlRequest) ProtoMessage() {}
 
 func (x *EnableDeviceControlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[12]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -757,7 +1026,7 @@ func (x *EnableDeviceControlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnableDeviceControlRequest.ProtoReflect.Descriptor instead.
 func (*EnableDeviceControlRequest) Descriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{12}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *EnableDeviceControlRequest) GetAccessToken() string {
@@ -779,7 +1048,7 @@ type SourceStatus struct {
 
 func (x *SourceStatus) Reset() {
 	*x = SourceStatus{}
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[13]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -791,7 +1060,7 @@ func (x *SourceStatus) String() string {
 func (*SourceStatus) ProtoMessage() {}
 
 func (x *SourceStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[13]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -804,7 +1073,7 @@ func (x *SourceStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SourceStatus.ProtoReflect.Descriptor instead.
 func (*SourceStatus) Descriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{13}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SourceStatus) GetOwnerScenario() string {
@@ -836,7 +1105,7 @@ type ListRequest struct {
 
 func (x *ListRequest) Reset() {
 	*x = ListRequest{}
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[14]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -848,7 +1117,7 @@ func (x *ListRequest) String() string {
 func (*ListRequest) ProtoMessage() {}
 
 func (x *ListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[14]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -861,7 +1130,7 @@ func (x *ListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequest.ProtoReflect.Descriptor instead.
 func (*ListRequest) Descriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{14}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{16}
 }
 
 type ListResponse struct {
@@ -875,7 +1144,7 @@ type ListResponse struct {
 
 func (x *ListResponse) Reset() {
 	*x = ListResponse{}
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[15]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -887,7 +1156,7 @@ func (x *ListResponse) String() string {
 func (*ListResponse) ProtoMessage() {}
 
 func (x *ListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[15]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -900,7 +1169,7 @@ func (x *ListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResponse.ProtoReflect.Descriptor instead.
 func (*ListResponse) Descriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{15}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListResponse) GetSurfaces() []*v1.SurfaceDescriptor {
@@ -934,7 +1203,7 @@ type ResolveRequest struct {
 
 func (x *ResolveRequest) Reset() {
 	*x = ResolveRequest{}
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[16]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +1215,7 @@ func (x *ResolveRequest) String() string {
 func (*ResolveRequest) ProtoMessage() {}
 
 func (x *ResolveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[16]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1228,7 @@ func (x *ResolveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveRequest.ProtoReflect.Descriptor instead.
 func (*ResolveRequest) Descriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{16}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ResolveRequest) GetDisplayLabel() string {
@@ -988,7 +1257,7 @@ type ResolveResponse struct {
 
 func (x *ResolveResponse) Reset() {
 	*x = ResolveResponse{}
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[17]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1000,7 +1269,7 @@ func (x *ResolveResponse) String() string {
 func (*ResolveResponse) ProtoMessage() {}
 
 func (x *ResolveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[17]
+	mi := &file_portal_v1_surfaces_surfaces_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1013,7 +1282,7 @@ func (x *ResolveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveResponse.ProtoReflect.Descriptor instead.
 func (*ResolveResponse) Descriptor() ([]byte, []int) {
-	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{17}
+	return file_portal_v1_surfaces_surfaces_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ResolveResponse) GetMatches() []*v1.SurfaceDescriptor {
@@ -1041,7 +1310,7 @@ var File_portal_v1_surfaces_surfaces_proto protoreflect.FileDescriptor
 
 const file_portal_v1_surfaces_surfaces_proto_rawDesc = "" +
 	"\n" +
-	"!portal/v1/surfaces/surfaces.proto\x12\x19vrooli.portal.v1.surfaces\x1a\x17common/v1/surface.proto\x1a'device-control/v1/desktop/desktop.proto\x1a1scenario-authenticator/v1/accounts/accounts.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x1f\n" +
+	"!portal/v1/surfaces/surfaces.proto\x12\x19vrooli.portal.v1.surfaces\x1a\x17common/v1/surface.proto\x1a*vrooli-onboarding/v1/library/library.proto\x1a'device-control/v1/desktop/desktop.proto\x1a1scenario-authenticator/v1/accounts/accounts.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x1f\n" +
 	"\x1dListPinnedApplicationsRequest\"/\n" +
 	"\x11PinnedApplication\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\"r\n" +
@@ -1052,18 +1321,40 @@ const file_portal_v1_surfaces_surfaces_proto_rawDesc = "" +
 	"\x06pinned\x18\x02 \x01(\bR\x06pinned\"p\n" +
 	"\x1cSetPinnedApplicationResponse\x12P\n" +
 	"\fapplications\x18\x01 \x03(\v2,.vrooli.portal.v1.surfaces.PinnedApplicationR\fapplications\"\x19\n" +
-	"\x17ListApplicationsRequest\"\xce\x01\n" +
+	"\x17ListApplicationsRequest\"\x97\x04\n" +
 	"\vApplication\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12#\n" +
 	"\rruntime_state\x18\x04 \x01(\tR\fruntimeState\x12)\n" +
 	"\x10tv_qualification\x18\x05 \x01(\tR\x0ftvQualification\x12\x1b\n" +
-	"\ticon_path\x18\x06 \x01(\tR\biconPath\"\xa3\x01\n" +
+	"\ticon_path\x18\x06 \x01(\tR\biconPath\x12A\n" +
+	"\x05state\x18\a \x01(\x0e2+.vrooli.portal.v1.surfaces.ApplicationStateR\x05state\x12\x1b\n" +
+	"\tneeds_you\x18\b \x01(\tR\bneedsYou\x12&\n" +
+	"\fmemory_bytes\x18\t \x01(\x04H\x00R\vmemoryBytes\x88\x01\x01\x12\x1b\n" +
+	"\tfrom_site\x18\n" +
+	" \x01(\bR\bfromSite\x12R\n" +
+	"\veligibility\x18\v \x01(\v20.vrooli.vrooli_onboarding.v1.library.EligibilityR\veligibility\x12=\n" +
+	"\x04mode\x18\f \x01(\x0e2).vrooli.vrooli_onboarding.v1.library.ModeR\x04modeB\x0f\n" +
+	"\r_memory_bytes\"\xba\x02\n" +
 	"\x18ListApplicationsResponse\x12J\n" +
 	"\fapplications\x18\x01 \x03(\v2&.vrooli.portal.v1.surfaces.ApplicationR\fapplications\x12;\n" +
 	"\vobserved_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"observedAt\"\x83\x01\n" +
+	"observedAt\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\x12C\n" +
+	"\x04site\x18\x04 \x01(\v2/.vrooli.vrooli_onboarding.v1.library.SiteStatusR\x04site\x12\x14\n" +
+	"\x05total\x18\x05 \x01(\x05R\x05total\x12\x1e\n" +
+	"\n" +
+	"unreadable\x18\x06 \x01(\x05R\n" +
+	"unreadable\"4\n" +
+	"\x16PlanApplicationRequest\x12\x1a\n" +
+	"\bscenario\x18\x01 \x01(\tR\bscenario\"\x84\x01\n" +
+	"\x17PlanApplicationResponse\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\tR\x04page\x12\x18\n" +
+	"\ablocker\x18\x02 \x01(\tR\ablocker\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\x12\x1f\n" +
+	"\vplan_digest\x18\x04 \x01(\tR\n" +
+	"planDigest\"\x83\x01\n" +
 	"\x19ResolveApplicationRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1f\n" +
 	"\vuse_gateway\x18\x02 \x01(\bR\n" +
@@ -1104,7 +1395,16 @@ const file_portal_v1_surfaces_surfaces_proto_rawDesc = "" +
 	"\amatches\x18\x01 \x03(\v2\x1c.common.v1.SurfaceDescriptorR\amatches\x12A\n" +
 	"\asources\x18\x02 \x03(\v2'.vrooli.portal.v1.surfaces.SourceStatusR\asources\x12;\n" +
 	"\vobserved_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"observedAt*\xc3\x01\n" +
+	"observedAt*\x8b\x02\n" +
+	"\x10ApplicationState\x12!\n" +
+	"\x1dAPPLICATION_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14APPLICATION_STATE_ON\x10\x01\x12\x1e\n" +
+	"\x1aAPPLICATION_STATE_STARTING\x10\x02\x12\x1c\n" +
+	"\x18APPLICATION_STATE_ASLEEP\x10\x03\x12\x1d\n" +
+	"\x19APPLICATION_STATE_STOPPED\x10\x04\x12\x1d\n" +
+	"\x19APPLICATION_STATE_TROUBLE\x10\x05\x12\x1e\n" +
+	"\x1aAPPLICATION_STATE_PUT_AWAY\x10\x06\x12\x1e\n" +
+	"\x1aAPPLICATION_STATE_NOT_HERE\x10\a*\xc3\x01\n" +
 	"\x1aApplicationLifecycleAction\x12,\n" +
 	"(APPLICATION_LIFECYCLE_ACTION_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"APPLICATION_LIFECYCLE_ACTION_START\x10\x01\x12(\n" +
@@ -1112,10 +1412,11 @@ const file_portal_v1_surfaces_surfaces_proto_rawDesc = "" +
 	"!APPLICATION_LIFECYCLE_ACTION_STOP\x10\x032\xd2\x01\n" +
 	"\x15SurfaceCatalogService\x12W\n" +
 	"\x04List\x12&.vrooli.portal.v1.surfaces.ListRequest\x1a'.vrooli.portal.v1.surfaces.ListResponse\x12`\n" +
-	"\aResolve\x12).vrooli.portal.v1.surfaces.ResolveRequest\x1a*.vrooli.portal.v1.surfaces.ResolveResponse2\x9c\x02\n" +
+	"\aResolve\x12).vrooli.portal.v1.surfaces.ResolveRequest\x1a*.vrooli.portal.v1.surfaces.ResolveResponse2\x96\x03\n" +
 	"\x19ApplicationCatalogService\x12{\n" +
 	"\x10ListApplications\x122.vrooli.portal.v1.surfaces.ListApplicationsRequest\x1a3.vrooli.portal.v1.surfaces.ListApplicationsResponse\x12\x81\x01\n" +
-	"\x12ResolveApplication\x124.vrooli.portal.v1.surfaces.ResolveApplicationRequest\x1a5.vrooli.portal.v1.surfaces.ResolveApplicationResponse2\xb1\x02\n" +
+	"\x12ResolveApplication\x124.vrooli.portal.v1.surfaces.ResolveApplicationRequest\x1a5.vrooli.portal.v1.surfaces.ResolveApplicationResponse\x12x\n" +
+	"\x0fPlanApplication\x121.vrooli.portal.v1.surfaces.PlanApplicationRequest\x1a2.vrooli.portal.v1.surfaces.PlanApplicationResponse2\xb1\x02\n" +
 	"\x15ApplicationPinService\x12\x8d\x01\n" +
 	"\x16ListPinnedApplications\x128.vrooli.portal.v1.surfaces.ListPinnedApplicationsRequest\x1a9.vrooli.portal.v1.surfaces.ListPinnedApplicationsResponse\x12\x87\x01\n" +
 	"\x14SetPinnedApplication\x126.vrooli.portal.v1.surfaces.SetPinnedApplicationRequest\x1a7.vrooli.portal.v1.surfaces.SetPinnedApplicationResponse2\x95\x01\n" +
@@ -1154,135 +1455,147 @@ func file_portal_v1_surfaces_surfaces_proto_rawDescGZIP() []byte {
 	return file_portal_v1_surfaces_surfaces_proto_rawDescData
 }
 
-var file_portal_v1_surfaces_surfaces_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_portal_v1_surfaces_surfaces_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_portal_v1_surfaces_surfaces_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_portal_v1_surfaces_surfaces_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_portal_v1_surfaces_surfaces_proto_goTypes = []any{
-	(ApplicationLifecycleAction)(0),             // 0: vrooli.portal.v1.surfaces.ApplicationLifecycleAction
-	(*ListPinnedApplicationsRequest)(nil),       // 1: vrooli.portal.v1.surfaces.ListPinnedApplicationsRequest
-	(*PinnedApplication)(nil),                   // 2: vrooli.portal.v1.surfaces.PinnedApplication
-	(*ListPinnedApplicationsResponse)(nil),      // 3: vrooli.portal.v1.surfaces.ListPinnedApplicationsResponse
-	(*SetPinnedApplicationRequest)(nil),         // 4: vrooli.portal.v1.surfaces.SetPinnedApplicationRequest
-	(*SetPinnedApplicationResponse)(nil),        // 5: vrooli.portal.v1.surfaces.SetPinnedApplicationResponse
-	(*ListApplicationsRequest)(nil),             // 6: vrooli.portal.v1.surfaces.ListApplicationsRequest
-	(*Application)(nil),                         // 7: vrooli.portal.v1.surfaces.Application
-	(*ListApplicationsResponse)(nil),            // 8: vrooli.portal.v1.surfaces.ListApplicationsResponse
-	(*ResolveApplicationRequest)(nil),           // 9: vrooli.portal.v1.surfaces.ResolveApplicationRequest
-	(*ResolveApplicationResponse)(nil),          // 10: vrooli.portal.v1.surfaces.ResolveApplicationResponse
-	(*ApplicationLifecycleRequest)(nil),         // 11: vrooli.portal.v1.surfaces.ApplicationLifecycleRequest
-	(*ApplicationLifecycleResponse)(nil),        // 12: vrooli.portal.v1.surfaces.ApplicationLifecycleResponse
-	(*EnableDeviceControlRequest)(nil),          // 13: vrooli.portal.v1.surfaces.EnableDeviceControlRequest
-	(*SourceStatus)(nil),                        // 14: vrooli.portal.v1.surfaces.SourceStatus
-	(*ListRequest)(nil),                         // 15: vrooli.portal.v1.surfaces.ListRequest
-	(*ListResponse)(nil),                        // 16: vrooli.portal.v1.surfaces.ListResponse
-	(*ResolveRequest)(nil),                      // 17: vrooli.portal.v1.surfaces.ResolveRequest
-	(*ResolveResponse)(nil),                     // 18: vrooli.portal.v1.surfaces.ResolveResponse
-	(*timestamppb.Timestamp)(nil),               // 19: google.protobuf.Timestamp
-	(*v1.SurfaceDescriptor)(nil),                // 20: common.v1.SurfaceDescriptor
-	(*v1.SurfaceRef)(nil),                       // 21: common.v1.SurfaceRef
-	(*desktop.OwnerOpenRequest)(nil),            // 22: vrooli.device_control.v1.desktop.OwnerOpenRequest
-	(*desktop.OwnerListAdmissionsRequest)(nil),  // 23: vrooli.device_control.v1.desktop.OwnerListAdmissionsRequest
-	(*desktop.OwnerStopRequest)(nil),            // 24: vrooli.device_control.v1.desktop.OwnerStopRequest
-	(*desktop.OwnerRunFlowRequest)(nil),         // 25: vrooli.device_control.v1.desktop.OwnerRunFlowRequest
-	(*desktop.OwnerPromoteFlowRequest)(nil),     // 26: vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest
-	(*desktop.OwnerGetSavedFlowRequest)(nil),    // 27: vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest
-	(*desktop.OwnerRunSavedFlowRequest)(nil),    // 28: vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest
-	(*desktop.OwnerResolveRequest)(nil),         // 29: vrooli.device_control.v1.desktop.OwnerResolveRequest
-	(*desktop.OwnerApplicationsRequest)(nil),    // 30: vrooli.device_control.v1.desktop.OwnerApplicationsRequest
-	(*desktop.OwnerObserveRequest)(nil),         // 31: vrooli.device_control.v1.desktop.OwnerObserveRequest
-	(*desktop.OwnerActRequest)(nil),             // 32: vrooli.device_control.v1.desktop.OwnerActRequest
-	(*accounts.LoginRequest)(nil),               // 33: vrooli.scenario_authenticator.v1.accounts.LoginRequest
-	(*accounts.RegisterRequest)(nil),            // 34: vrooli.scenario_authenticator.v1.accounts.RegisterRequest
-	(*accounts.RefreshRequest)(nil),             // 35: vrooli.scenario_authenticator.v1.accounts.RefreshRequest
-	(*accounts.LogoutRequest)(nil),              // 36: vrooli.scenario_authenticator.v1.accounts.LogoutRequest
-	(*desktop.OwnerOpenDisposition)(nil),        // 37: vrooli.device_control.v1.desktop.OwnerOpenDisposition
-	(*desktop.OwnerListAdmissionsResponse)(nil), // 38: vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse
-	(*desktop.OwnerCleanupResponse)(nil),        // 39: vrooli.device_control.v1.desktop.OwnerCleanupResponse
-	(*desktop.FlowRecord)(nil),                  // 40: vrooli.device_control.v1.desktop.FlowRecord
-	(*desktop.SavedDesktopFlow)(nil),            // 41: vrooli.device_control.v1.desktop.SavedDesktopFlow
-	(*desktop.ResolveResponse)(nil),             // 42: vrooli.device_control.v1.desktop.ResolveResponse
-	(*desktop.ApplicationsResponse)(nil),        // 43: vrooli.device_control.v1.desktop.ApplicationsResponse
-	(*desktop.OwnerOpenResponse)(nil),           // 44: vrooli.device_control.v1.desktop.OwnerOpenResponse
-	(*desktop.ObserveResponse)(nil),             // 45: vrooli.device_control.v1.desktop.ObserveResponse
-	(*desktop.ActResponse)(nil),                 // 46: vrooli.device_control.v1.desktop.ActResponse
-	(*desktop.StopResponse)(nil),                // 47: vrooli.device_control.v1.desktop.StopResponse
-	(*accounts.ScopeResponse)(nil),              // 48: vrooli.scenario_authenticator.v1.accounts.ScopeResponse
-	(*accounts.LoginResponse)(nil),              // 49: vrooli.scenario_authenticator.v1.accounts.LoginResponse
-	(*accounts.RegisterResponse)(nil),           // 50: vrooli.scenario_authenticator.v1.accounts.RegisterResponse
-	(*accounts.RefreshResponse)(nil),            // 51: vrooli.scenario_authenticator.v1.accounts.RefreshResponse
-	(*accounts.LogoutResponse)(nil),             // 52: vrooli.scenario_authenticator.v1.accounts.LogoutResponse
+	(ApplicationState)(0),                       // 0: vrooli.portal.v1.surfaces.ApplicationState
+	(ApplicationLifecycleAction)(0),             // 1: vrooli.portal.v1.surfaces.ApplicationLifecycleAction
+	(*ListPinnedApplicationsRequest)(nil),       // 2: vrooli.portal.v1.surfaces.ListPinnedApplicationsRequest
+	(*PinnedApplication)(nil),                   // 3: vrooli.portal.v1.surfaces.PinnedApplication
+	(*ListPinnedApplicationsResponse)(nil),      // 4: vrooli.portal.v1.surfaces.ListPinnedApplicationsResponse
+	(*SetPinnedApplicationRequest)(nil),         // 5: vrooli.portal.v1.surfaces.SetPinnedApplicationRequest
+	(*SetPinnedApplicationResponse)(nil),        // 6: vrooli.portal.v1.surfaces.SetPinnedApplicationResponse
+	(*ListApplicationsRequest)(nil),             // 7: vrooli.portal.v1.surfaces.ListApplicationsRequest
+	(*Application)(nil),                         // 8: vrooli.portal.v1.surfaces.Application
+	(*ListApplicationsResponse)(nil),            // 9: vrooli.portal.v1.surfaces.ListApplicationsResponse
+	(*PlanApplicationRequest)(nil),              // 10: vrooli.portal.v1.surfaces.PlanApplicationRequest
+	(*PlanApplicationResponse)(nil),             // 11: vrooli.portal.v1.surfaces.PlanApplicationResponse
+	(*ResolveApplicationRequest)(nil),           // 12: vrooli.portal.v1.surfaces.ResolveApplicationRequest
+	(*ResolveApplicationResponse)(nil),          // 13: vrooli.portal.v1.surfaces.ResolveApplicationResponse
+	(*ApplicationLifecycleRequest)(nil),         // 14: vrooli.portal.v1.surfaces.ApplicationLifecycleRequest
+	(*ApplicationLifecycleResponse)(nil),        // 15: vrooli.portal.v1.surfaces.ApplicationLifecycleResponse
+	(*EnableDeviceControlRequest)(nil),          // 16: vrooli.portal.v1.surfaces.EnableDeviceControlRequest
+	(*SourceStatus)(nil),                        // 17: vrooli.portal.v1.surfaces.SourceStatus
+	(*ListRequest)(nil),                         // 18: vrooli.portal.v1.surfaces.ListRequest
+	(*ListResponse)(nil),                        // 19: vrooli.portal.v1.surfaces.ListResponse
+	(*ResolveRequest)(nil),                      // 20: vrooli.portal.v1.surfaces.ResolveRequest
+	(*ResolveResponse)(nil),                     // 21: vrooli.portal.v1.surfaces.ResolveResponse
+	(*library.Eligibility)(nil),                 // 22: vrooli.vrooli_onboarding.v1.library.Eligibility
+	(library.Mode)(0),                           // 23: vrooli.vrooli_onboarding.v1.library.Mode
+	(*timestamppb.Timestamp)(nil),               // 24: google.protobuf.Timestamp
+	(*library.SiteStatus)(nil),                  // 25: vrooli.vrooli_onboarding.v1.library.SiteStatus
+	(*v1.SurfaceDescriptor)(nil),                // 26: common.v1.SurfaceDescriptor
+	(*v1.SurfaceRef)(nil),                       // 27: common.v1.SurfaceRef
+	(*desktop.OwnerOpenRequest)(nil),            // 28: vrooli.device_control.v1.desktop.OwnerOpenRequest
+	(*desktop.OwnerListAdmissionsRequest)(nil),  // 29: vrooli.device_control.v1.desktop.OwnerListAdmissionsRequest
+	(*desktop.OwnerStopRequest)(nil),            // 30: vrooli.device_control.v1.desktop.OwnerStopRequest
+	(*desktop.OwnerRunFlowRequest)(nil),         // 31: vrooli.device_control.v1.desktop.OwnerRunFlowRequest
+	(*desktop.OwnerPromoteFlowRequest)(nil),     // 32: vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest
+	(*desktop.OwnerGetSavedFlowRequest)(nil),    // 33: vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest
+	(*desktop.OwnerRunSavedFlowRequest)(nil),    // 34: vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest
+	(*desktop.OwnerResolveRequest)(nil),         // 35: vrooli.device_control.v1.desktop.OwnerResolveRequest
+	(*desktop.OwnerApplicationsRequest)(nil),    // 36: vrooli.device_control.v1.desktop.OwnerApplicationsRequest
+	(*desktop.OwnerObserveRequest)(nil),         // 37: vrooli.device_control.v1.desktop.OwnerObserveRequest
+	(*desktop.OwnerActRequest)(nil),             // 38: vrooli.device_control.v1.desktop.OwnerActRequest
+	(*accounts.LoginRequest)(nil),               // 39: vrooli.scenario_authenticator.v1.accounts.LoginRequest
+	(*accounts.RegisterRequest)(nil),            // 40: vrooli.scenario_authenticator.v1.accounts.RegisterRequest
+	(*accounts.RefreshRequest)(nil),             // 41: vrooli.scenario_authenticator.v1.accounts.RefreshRequest
+	(*accounts.LogoutRequest)(nil),              // 42: vrooli.scenario_authenticator.v1.accounts.LogoutRequest
+	(*desktop.OwnerOpenDisposition)(nil),        // 43: vrooli.device_control.v1.desktop.OwnerOpenDisposition
+	(*desktop.OwnerListAdmissionsResponse)(nil), // 44: vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse
+	(*desktop.OwnerCleanupResponse)(nil),        // 45: vrooli.device_control.v1.desktop.OwnerCleanupResponse
+	(*desktop.FlowRecord)(nil),                  // 46: vrooli.device_control.v1.desktop.FlowRecord
+	(*desktop.SavedDesktopFlow)(nil),            // 47: vrooli.device_control.v1.desktop.SavedDesktopFlow
+	(*desktop.ResolveResponse)(nil),             // 48: vrooli.device_control.v1.desktop.ResolveResponse
+	(*desktop.ApplicationsResponse)(nil),        // 49: vrooli.device_control.v1.desktop.ApplicationsResponse
+	(*desktop.OwnerOpenResponse)(nil),           // 50: vrooli.device_control.v1.desktop.OwnerOpenResponse
+	(*desktop.ObserveResponse)(nil),             // 51: vrooli.device_control.v1.desktop.ObserveResponse
+	(*desktop.ActResponse)(nil),                 // 52: vrooli.device_control.v1.desktop.ActResponse
+	(*desktop.StopResponse)(nil),                // 53: vrooli.device_control.v1.desktop.StopResponse
+	(*accounts.ScopeResponse)(nil),              // 54: vrooli.scenario_authenticator.v1.accounts.ScopeResponse
+	(*accounts.LoginResponse)(nil),              // 55: vrooli.scenario_authenticator.v1.accounts.LoginResponse
+	(*accounts.RegisterResponse)(nil),           // 56: vrooli.scenario_authenticator.v1.accounts.RegisterResponse
+	(*accounts.RefreshResponse)(nil),            // 57: vrooli.scenario_authenticator.v1.accounts.RefreshResponse
+	(*accounts.LogoutResponse)(nil),             // 58: vrooli.scenario_authenticator.v1.accounts.LogoutResponse
 }
 var file_portal_v1_surfaces_surfaces_proto_depIdxs = []int32{
-	2,  // 0: vrooli.portal.v1.surfaces.ListPinnedApplicationsResponse.applications:type_name -> vrooli.portal.v1.surfaces.PinnedApplication
-	2,  // 1: vrooli.portal.v1.surfaces.SetPinnedApplicationResponse.applications:type_name -> vrooli.portal.v1.surfaces.PinnedApplication
-	7,  // 2: vrooli.portal.v1.surfaces.ListApplicationsResponse.applications:type_name -> vrooli.portal.v1.surfaces.Application
-	19, // 3: vrooli.portal.v1.surfaces.ListApplicationsResponse.observed_at:type_name -> google.protobuf.Timestamp
-	7,  // 4: vrooli.portal.v1.surfaces.ResolveApplicationResponse.application:type_name -> vrooli.portal.v1.surfaces.Application
-	19, // 5: vrooli.portal.v1.surfaces.ResolveApplicationResponse.observed_at:type_name -> google.protobuf.Timestamp
-	0,  // 6: vrooli.portal.v1.surfaces.ApplicationLifecycleRequest.action:type_name -> vrooli.portal.v1.surfaces.ApplicationLifecycleAction
-	7,  // 7: vrooli.portal.v1.surfaces.ApplicationLifecycleResponse.application:type_name -> vrooli.portal.v1.surfaces.Application
-	19, // 8: vrooli.portal.v1.surfaces.ApplicationLifecycleResponse.observed_at:type_name -> google.protobuf.Timestamp
-	20, // 9: vrooli.portal.v1.surfaces.ListResponse.surfaces:type_name -> common.v1.SurfaceDescriptor
-	14, // 10: vrooli.portal.v1.surfaces.ListResponse.sources:type_name -> vrooli.portal.v1.surfaces.SourceStatus
-	19, // 11: vrooli.portal.v1.surfaces.ListResponse.observed_at:type_name -> google.protobuf.Timestamp
-	21, // 12: vrooli.portal.v1.surfaces.ResolveRequest.exact_ref:type_name -> common.v1.SurfaceRef
-	20, // 13: vrooli.portal.v1.surfaces.ResolveResponse.matches:type_name -> common.v1.SurfaceDescriptor
-	14, // 14: vrooli.portal.v1.surfaces.ResolveResponse.sources:type_name -> vrooli.portal.v1.surfaces.SourceStatus
-	19, // 15: vrooli.portal.v1.surfaces.ResolveResponse.observed_at:type_name -> google.protobuf.Timestamp
-	15, // 16: vrooli.portal.v1.surfaces.SurfaceCatalogService.List:input_type -> vrooli.portal.v1.surfaces.ListRequest
-	17, // 17: vrooli.portal.v1.surfaces.SurfaceCatalogService.Resolve:input_type -> vrooli.portal.v1.surfaces.ResolveRequest
-	6,  // 18: vrooli.portal.v1.surfaces.ApplicationCatalogService.ListApplications:input_type -> vrooli.portal.v1.surfaces.ListApplicationsRequest
-	9,  // 19: vrooli.portal.v1.surfaces.ApplicationCatalogService.ResolveApplication:input_type -> vrooli.portal.v1.surfaces.ResolveApplicationRequest
-	1,  // 20: vrooli.portal.v1.surfaces.ApplicationPinService.ListPinnedApplications:input_type -> vrooli.portal.v1.surfaces.ListPinnedApplicationsRequest
-	4,  // 21: vrooli.portal.v1.surfaces.ApplicationPinService.SetPinnedApplication:input_type -> vrooli.portal.v1.surfaces.SetPinnedApplicationRequest
-	11, // 22: vrooli.portal.v1.surfaces.ApplicationLifecycleService.Act:input_type -> vrooli.portal.v1.surfaces.ApplicationLifecycleRequest
-	22, // 23: vrooli.portal.v1.surfaces.DesktopSessionService.ReconcileOpen:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
-	23, // 24: vrooli.portal.v1.surfaces.DesktopSessionService.ListAdmissions:input_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsRequest
-	24, // 25: vrooli.portal.v1.surfaces.DesktopSessionService.ReadCleanup:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
-	25, // 26: vrooli.portal.v1.surfaces.DesktopSessionService.RunFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunFlowRequest
-	26, // 27: vrooli.portal.v1.surfaces.DesktopSessionService.PromoteFlow:input_type -> vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest
-	27, // 28: vrooli.portal.v1.surfaces.DesktopSessionService.GetSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest
-	28, // 29: vrooli.portal.v1.surfaces.DesktopSessionService.RunSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest
-	29, // 30: vrooli.portal.v1.surfaces.DesktopSessionService.Resolve:input_type -> vrooli.device_control.v1.desktop.OwnerResolveRequest
-	30, // 31: vrooli.portal.v1.surfaces.DesktopSessionService.Applications:input_type -> vrooli.device_control.v1.desktop.OwnerApplicationsRequest
-	22, // 32: vrooli.portal.v1.surfaces.DesktopSessionService.Open:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
-	31, // 33: vrooli.portal.v1.surfaces.DesktopSessionService.Observe:input_type -> vrooli.device_control.v1.desktop.OwnerObserveRequest
-	32, // 34: vrooli.portal.v1.surfaces.DesktopSessionService.Act:input_type -> vrooli.device_control.v1.desktop.OwnerActRequest
-	24, // 35: vrooli.portal.v1.surfaces.DesktopSessionService.Stop:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
-	13, // 36: vrooli.portal.v1.surfaces.OperatorSessionService.EnableDeviceControl:input_type -> vrooli.portal.v1.surfaces.EnableDeviceControlRequest
-	33, // 37: vrooli.portal.v1.surfaces.OperatorSessionService.Login:input_type -> vrooli.scenario_authenticator.v1.accounts.LoginRequest
-	34, // 38: vrooli.portal.v1.surfaces.OperatorSessionService.Register:input_type -> vrooli.scenario_authenticator.v1.accounts.RegisterRequest
-	35, // 39: vrooli.portal.v1.surfaces.OperatorSessionService.Refresh:input_type -> vrooli.scenario_authenticator.v1.accounts.RefreshRequest
-	36, // 40: vrooli.portal.v1.surfaces.OperatorSessionService.Logout:input_type -> vrooli.scenario_authenticator.v1.accounts.LogoutRequest
-	16, // 41: vrooli.portal.v1.surfaces.SurfaceCatalogService.List:output_type -> vrooli.portal.v1.surfaces.ListResponse
-	18, // 42: vrooli.portal.v1.surfaces.SurfaceCatalogService.Resolve:output_type -> vrooli.portal.v1.surfaces.ResolveResponse
-	8,  // 43: vrooli.portal.v1.surfaces.ApplicationCatalogService.ListApplications:output_type -> vrooli.portal.v1.surfaces.ListApplicationsResponse
-	10, // 44: vrooli.portal.v1.surfaces.ApplicationCatalogService.ResolveApplication:output_type -> vrooli.portal.v1.surfaces.ResolveApplicationResponse
-	3,  // 45: vrooli.portal.v1.surfaces.ApplicationPinService.ListPinnedApplications:output_type -> vrooli.portal.v1.surfaces.ListPinnedApplicationsResponse
-	5,  // 46: vrooli.portal.v1.surfaces.ApplicationPinService.SetPinnedApplication:output_type -> vrooli.portal.v1.surfaces.SetPinnedApplicationResponse
-	12, // 47: vrooli.portal.v1.surfaces.ApplicationLifecycleService.Act:output_type -> vrooli.portal.v1.surfaces.ApplicationLifecycleResponse
-	37, // 48: vrooli.portal.v1.surfaces.DesktopSessionService.ReconcileOpen:output_type -> vrooli.device_control.v1.desktop.OwnerOpenDisposition
-	38, // 49: vrooli.portal.v1.surfaces.DesktopSessionService.ListAdmissions:output_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse
-	39, // 50: vrooli.portal.v1.surfaces.DesktopSessionService.ReadCleanup:output_type -> vrooli.device_control.v1.desktop.OwnerCleanupResponse
-	40, // 51: vrooli.portal.v1.surfaces.DesktopSessionService.RunFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
-	41, // 52: vrooli.portal.v1.surfaces.DesktopSessionService.PromoteFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
-	41, // 53: vrooli.portal.v1.surfaces.DesktopSessionService.GetSavedFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
-	40, // 54: vrooli.portal.v1.surfaces.DesktopSessionService.RunSavedFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
-	42, // 55: vrooli.portal.v1.surfaces.DesktopSessionService.Resolve:output_type -> vrooli.device_control.v1.desktop.ResolveResponse
-	43, // 56: vrooli.portal.v1.surfaces.DesktopSessionService.Applications:output_type -> vrooli.device_control.v1.desktop.ApplicationsResponse
-	44, // 57: vrooli.portal.v1.surfaces.DesktopSessionService.Open:output_type -> vrooli.device_control.v1.desktop.OwnerOpenResponse
-	45, // 58: vrooli.portal.v1.surfaces.DesktopSessionService.Observe:output_type -> vrooli.device_control.v1.desktop.ObserveResponse
-	46, // 59: vrooli.portal.v1.surfaces.DesktopSessionService.Act:output_type -> vrooli.device_control.v1.desktop.ActResponse
-	47, // 60: vrooli.portal.v1.surfaces.DesktopSessionService.Stop:output_type -> vrooli.device_control.v1.desktop.StopResponse
-	48, // 61: vrooli.portal.v1.surfaces.OperatorSessionService.EnableDeviceControl:output_type -> vrooli.scenario_authenticator.v1.accounts.ScopeResponse
-	49, // 62: vrooli.portal.v1.surfaces.OperatorSessionService.Login:output_type -> vrooli.scenario_authenticator.v1.accounts.LoginResponse
-	50, // 63: vrooli.portal.v1.surfaces.OperatorSessionService.Register:output_type -> vrooli.scenario_authenticator.v1.accounts.RegisterResponse
-	51, // 64: vrooli.portal.v1.surfaces.OperatorSessionService.Refresh:output_type -> vrooli.scenario_authenticator.v1.accounts.RefreshResponse
-	52, // 65: vrooli.portal.v1.surfaces.OperatorSessionService.Logout:output_type -> vrooli.scenario_authenticator.v1.accounts.LogoutResponse
-	41, // [41:66] is the sub-list for method output_type
-	16, // [16:41] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	3,  // 0: vrooli.portal.v1.surfaces.ListPinnedApplicationsResponse.applications:type_name -> vrooli.portal.v1.surfaces.PinnedApplication
+	3,  // 1: vrooli.portal.v1.surfaces.SetPinnedApplicationResponse.applications:type_name -> vrooli.portal.v1.surfaces.PinnedApplication
+	0,  // 2: vrooli.portal.v1.surfaces.Application.state:type_name -> vrooli.portal.v1.surfaces.ApplicationState
+	22, // 3: vrooli.portal.v1.surfaces.Application.eligibility:type_name -> vrooli.vrooli_onboarding.v1.library.Eligibility
+	23, // 4: vrooli.portal.v1.surfaces.Application.mode:type_name -> vrooli.vrooli_onboarding.v1.library.Mode
+	8,  // 5: vrooli.portal.v1.surfaces.ListApplicationsResponse.applications:type_name -> vrooli.portal.v1.surfaces.Application
+	24, // 6: vrooli.portal.v1.surfaces.ListApplicationsResponse.observed_at:type_name -> google.protobuf.Timestamp
+	25, // 7: vrooli.portal.v1.surfaces.ListApplicationsResponse.site:type_name -> vrooli.vrooli_onboarding.v1.library.SiteStatus
+	8,  // 8: vrooli.portal.v1.surfaces.ResolveApplicationResponse.application:type_name -> vrooli.portal.v1.surfaces.Application
+	24, // 9: vrooli.portal.v1.surfaces.ResolveApplicationResponse.observed_at:type_name -> google.protobuf.Timestamp
+	1,  // 10: vrooli.portal.v1.surfaces.ApplicationLifecycleRequest.action:type_name -> vrooli.portal.v1.surfaces.ApplicationLifecycleAction
+	8,  // 11: vrooli.portal.v1.surfaces.ApplicationLifecycleResponse.application:type_name -> vrooli.portal.v1.surfaces.Application
+	24, // 12: vrooli.portal.v1.surfaces.ApplicationLifecycleResponse.observed_at:type_name -> google.protobuf.Timestamp
+	26, // 13: vrooli.portal.v1.surfaces.ListResponse.surfaces:type_name -> common.v1.SurfaceDescriptor
+	17, // 14: vrooli.portal.v1.surfaces.ListResponse.sources:type_name -> vrooli.portal.v1.surfaces.SourceStatus
+	24, // 15: vrooli.portal.v1.surfaces.ListResponse.observed_at:type_name -> google.protobuf.Timestamp
+	27, // 16: vrooli.portal.v1.surfaces.ResolveRequest.exact_ref:type_name -> common.v1.SurfaceRef
+	26, // 17: vrooli.portal.v1.surfaces.ResolveResponse.matches:type_name -> common.v1.SurfaceDescriptor
+	17, // 18: vrooli.portal.v1.surfaces.ResolveResponse.sources:type_name -> vrooli.portal.v1.surfaces.SourceStatus
+	24, // 19: vrooli.portal.v1.surfaces.ResolveResponse.observed_at:type_name -> google.protobuf.Timestamp
+	18, // 20: vrooli.portal.v1.surfaces.SurfaceCatalogService.List:input_type -> vrooli.portal.v1.surfaces.ListRequest
+	20, // 21: vrooli.portal.v1.surfaces.SurfaceCatalogService.Resolve:input_type -> vrooli.portal.v1.surfaces.ResolveRequest
+	7,  // 22: vrooli.portal.v1.surfaces.ApplicationCatalogService.ListApplications:input_type -> vrooli.portal.v1.surfaces.ListApplicationsRequest
+	12, // 23: vrooli.portal.v1.surfaces.ApplicationCatalogService.ResolveApplication:input_type -> vrooli.portal.v1.surfaces.ResolveApplicationRequest
+	10, // 24: vrooli.portal.v1.surfaces.ApplicationCatalogService.PlanApplication:input_type -> vrooli.portal.v1.surfaces.PlanApplicationRequest
+	2,  // 25: vrooli.portal.v1.surfaces.ApplicationPinService.ListPinnedApplications:input_type -> vrooli.portal.v1.surfaces.ListPinnedApplicationsRequest
+	5,  // 26: vrooli.portal.v1.surfaces.ApplicationPinService.SetPinnedApplication:input_type -> vrooli.portal.v1.surfaces.SetPinnedApplicationRequest
+	14, // 27: vrooli.portal.v1.surfaces.ApplicationLifecycleService.Act:input_type -> vrooli.portal.v1.surfaces.ApplicationLifecycleRequest
+	28, // 28: vrooli.portal.v1.surfaces.DesktopSessionService.ReconcileOpen:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
+	29, // 29: vrooli.portal.v1.surfaces.DesktopSessionService.ListAdmissions:input_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsRequest
+	30, // 30: vrooli.portal.v1.surfaces.DesktopSessionService.ReadCleanup:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
+	31, // 31: vrooli.portal.v1.surfaces.DesktopSessionService.RunFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunFlowRequest
+	32, // 32: vrooli.portal.v1.surfaces.DesktopSessionService.PromoteFlow:input_type -> vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest
+	33, // 33: vrooli.portal.v1.surfaces.DesktopSessionService.GetSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest
+	34, // 34: vrooli.portal.v1.surfaces.DesktopSessionService.RunSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest
+	35, // 35: vrooli.portal.v1.surfaces.DesktopSessionService.Resolve:input_type -> vrooli.device_control.v1.desktop.OwnerResolveRequest
+	36, // 36: vrooli.portal.v1.surfaces.DesktopSessionService.Applications:input_type -> vrooli.device_control.v1.desktop.OwnerApplicationsRequest
+	28, // 37: vrooli.portal.v1.surfaces.DesktopSessionService.Open:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
+	37, // 38: vrooli.portal.v1.surfaces.DesktopSessionService.Observe:input_type -> vrooli.device_control.v1.desktop.OwnerObserveRequest
+	38, // 39: vrooli.portal.v1.surfaces.DesktopSessionService.Act:input_type -> vrooli.device_control.v1.desktop.OwnerActRequest
+	30, // 40: vrooli.portal.v1.surfaces.DesktopSessionService.Stop:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
+	16, // 41: vrooli.portal.v1.surfaces.OperatorSessionService.EnableDeviceControl:input_type -> vrooli.portal.v1.surfaces.EnableDeviceControlRequest
+	39, // 42: vrooli.portal.v1.surfaces.OperatorSessionService.Login:input_type -> vrooli.scenario_authenticator.v1.accounts.LoginRequest
+	40, // 43: vrooli.portal.v1.surfaces.OperatorSessionService.Register:input_type -> vrooli.scenario_authenticator.v1.accounts.RegisterRequest
+	41, // 44: vrooli.portal.v1.surfaces.OperatorSessionService.Refresh:input_type -> vrooli.scenario_authenticator.v1.accounts.RefreshRequest
+	42, // 45: vrooli.portal.v1.surfaces.OperatorSessionService.Logout:input_type -> vrooli.scenario_authenticator.v1.accounts.LogoutRequest
+	19, // 46: vrooli.portal.v1.surfaces.SurfaceCatalogService.List:output_type -> vrooli.portal.v1.surfaces.ListResponse
+	21, // 47: vrooli.portal.v1.surfaces.SurfaceCatalogService.Resolve:output_type -> vrooli.portal.v1.surfaces.ResolveResponse
+	9,  // 48: vrooli.portal.v1.surfaces.ApplicationCatalogService.ListApplications:output_type -> vrooli.portal.v1.surfaces.ListApplicationsResponse
+	13, // 49: vrooli.portal.v1.surfaces.ApplicationCatalogService.ResolveApplication:output_type -> vrooli.portal.v1.surfaces.ResolveApplicationResponse
+	11, // 50: vrooli.portal.v1.surfaces.ApplicationCatalogService.PlanApplication:output_type -> vrooli.portal.v1.surfaces.PlanApplicationResponse
+	4,  // 51: vrooli.portal.v1.surfaces.ApplicationPinService.ListPinnedApplications:output_type -> vrooli.portal.v1.surfaces.ListPinnedApplicationsResponse
+	6,  // 52: vrooli.portal.v1.surfaces.ApplicationPinService.SetPinnedApplication:output_type -> vrooli.portal.v1.surfaces.SetPinnedApplicationResponse
+	15, // 53: vrooli.portal.v1.surfaces.ApplicationLifecycleService.Act:output_type -> vrooli.portal.v1.surfaces.ApplicationLifecycleResponse
+	43, // 54: vrooli.portal.v1.surfaces.DesktopSessionService.ReconcileOpen:output_type -> vrooli.device_control.v1.desktop.OwnerOpenDisposition
+	44, // 55: vrooli.portal.v1.surfaces.DesktopSessionService.ListAdmissions:output_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse
+	45, // 56: vrooli.portal.v1.surfaces.DesktopSessionService.ReadCleanup:output_type -> vrooli.device_control.v1.desktop.OwnerCleanupResponse
+	46, // 57: vrooli.portal.v1.surfaces.DesktopSessionService.RunFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
+	47, // 58: vrooli.portal.v1.surfaces.DesktopSessionService.PromoteFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
+	47, // 59: vrooli.portal.v1.surfaces.DesktopSessionService.GetSavedFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
+	46, // 60: vrooli.portal.v1.surfaces.DesktopSessionService.RunSavedFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
+	48, // 61: vrooli.portal.v1.surfaces.DesktopSessionService.Resolve:output_type -> vrooli.device_control.v1.desktop.ResolveResponse
+	49, // 62: vrooli.portal.v1.surfaces.DesktopSessionService.Applications:output_type -> vrooli.device_control.v1.desktop.ApplicationsResponse
+	50, // 63: vrooli.portal.v1.surfaces.DesktopSessionService.Open:output_type -> vrooli.device_control.v1.desktop.OwnerOpenResponse
+	51, // 64: vrooli.portal.v1.surfaces.DesktopSessionService.Observe:output_type -> vrooli.device_control.v1.desktop.ObserveResponse
+	52, // 65: vrooli.portal.v1.surfaces.DesktopSessionService.Act:output_type -> vrooli.device_control.v1.desktop.ActResponse
+	53, // 66: vrooli.portal.v1.surfaces.DesktopSessionService.Stop:output_type -> vrooli.device_control.v1.desktop.StopResponse
+	54, // 67: vrooli.portal.v1.surfaces.OperatorSessionService.EnableDeviceControl:output_type -> vrooli.scenario_authenticator.v1.accounts.ScopeResponse
+	55, // 68: vrooli.portal.v1.surfaces.OperatorSessionService.Login:output_type -> vrooli.scenario_authenticator.v1.accounts.LoginResponse
+	56, // 69: vrooli.portal.v1.surfaces.OperatorSessionService.Register:output_type -> vrooli.scenario_authenticator.v1.accounts.RegisterResponse
+	57, // 70: vrooli.portal.v1.surfaces.OperatorSessionService.Refresh:output_type -> vrooli.scenario_authenticator.v1.accounts.RefreshResponse
+	58, // 71: vrooli.portal.v1.surfaces.OperatorSessionService.Logout:output_type -> vrooli.scenario_authenticator.v1.accounts.LogoutResponse
+	46, // [46:72] is the sub-list for method output_type
+	20, // [20:46] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_portal_v1_surfaces_surfaces_proto_init() }
@@ -1290,13 +1603,14 @@ func file_portal_v1_surfaces_surfaces_proto_init() {
 	if File_portal_v1_surfaces_surfaces_proto != nil {
 		return
 	}
+	file_portal_v1_surfaces_surfaces_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_portal_v1_surfaces_surfaces_proto_rawDesc), len(file_portal_v1_surfaces_surfaces_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   18,
+			NumEnums:      2,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   6,
 		},

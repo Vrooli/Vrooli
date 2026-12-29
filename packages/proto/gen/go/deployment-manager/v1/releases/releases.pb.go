@@ -12,6 +12,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -583,8 +584,10 @@ func (x *GetCandidateIntentRequest) GetCandidateIntentId() string {
 type GetCandidateIntentResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	CandidateIntent *CandidateIntentRecord `protobuf:"bytes,1,opt,name=candidate_intent,json=candidateIntent,proto3" json:"candidate_intent,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Present only after successful immutable finalization.
+	Candidate     *CandidateRecord `protobuf:"bytes,2,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetCandidateIntentResponse) Reset() {
@@ -620,6 +623,13 @@ func (*GetCandidateIntentResponse) Descriptor() ([]byte, []int) {
 func (x *GetCandidateIntentResponse) GetCandidateIntent() *CandidateIntentRecord {
 	if x != nil {
 		return x.CandidateIntent
+	}
+	return nil
+}
+
+func (x *GetCandidateIntentResponse) GetCandidate() *CandidateRecord {
+	if x != nil {
+		return x.Candidate
 	}
 	return nil
 }
@@ -904,11 +914,406 @@ func (x *RecordClientUpdateReceiptResponse) GetAccepted() bool {
 	return false
 }
 
+type PrepareCloudDestinationRequest struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	ProfileId              string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	ExpectedProfileVersion uint32                 `protobuf:"varint,2,opt,name=expected_profile_version,json=expectedProfileVersion,proto3" json:"expected_profile_version,omitempty"`
+	Environment            string                 `protobuf:"bytes,3,opt,name=environment,proto3" json:"environment,omitempty"`
+	// Supply both existing identities or a permitted acquisition region.
+	DeploymentId  string `protobuf:"bytes,4,opt,name=deployment_id,json=deploymentId,proto3" json:"deployment_id,omitempty"`
+	TargetId      string `protobuf:"bytes,5,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	AcquireRegion string `protobuf:"bytes,6,opt,name=acquire_region,json=acquireRegion,proto3" json:"acquire_region,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrepareCloudDestinationRequest) Reset() {
+	*x = PrepareCloudDestinationRequest{}
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrepareCloudDestinationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrepareCloudDestinationRequest) ProtoMessage() {}
+
+func (x *PrepareCloudDestinationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrepareCloudDestinationRequest.ProtoReflect.Descriptor instead.
+func (*PrepareCloudDestinationRequest) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_releases_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *PrepareCloudDestinationRequest) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+func (x *PrepareCloudDestinationRequest) GetExpectedProfileVersion() uint32 {
+	if x != nil {
+		return x.ExpectedProfileVersion
+	}
+	return 0
+}
+
+func (x *PrepareCloudDestinationRequest) GetEnvironment() string {
+	if x != nil {
+		return x.Environment
+	}
+	return ""
+}
+
+func (x *PrepareCloudDestinationRequest) GetDeploymentId() string {
+	if x != nil {
+		return x.DeploymentId
+	}
+	return ""
+}
+
+func (x *PrepareCloudDestinationRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *PrepareCloudDestinationRequest) GetAcquireRegion() string {
+	if x != nil {
+		return x.AcquireRegion
+	}
+	return ""
+}
+
+type PrepareCloudDestinationResponse struct {
+	state             protoimpl.MessageState     `protogen:"open.v1"`
+	Destination       *DestinationRevisionRecord `protobuf:"bytes,1,opt,name=destination,proto3" json:"destination,omitempty"`
+	CloudManifestJson string                     `protobuf:"bytes,2,opt,name=cloud_manifest_json,json=cloudManifestJson,proto3" json:"cloud_manifest_json,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *PrepareCloudDestinationResponse) Reset() {
+	*x = PrepareCloudDestinationResponse{}
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrepareCloudDestinationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrepareCloudDestinationResponse) ProtoMessage() {}
+
+func (x *PrepareCloudDestinationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrepareCloudDestinationResponse.ProtoReflect.Descriptor instead.
+func (*PrepareCloudDestinationResponse) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_releases_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *PrepareCloudDestinationResponse) GetDestination() *DestinationRevisionRecord {
+	if x != nil {
+		return x.Destination
+	}
+	return nil
+}
+
+func (x *PrepareCloudDestinationResponse) GetCloudManifestJson() string {
+	if x != nil {
+		return x.CloudManifestJson
+	}
+	return ""
+}
+
+type CheckStagingOrderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckStagingOrderRequest) Reset() {
+	*x = CheckStagingOrderRequest{}
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckStagingOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckStagingOrderRequest) ProtoMessage() {}
+
+func (x *CheckStagingOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckStagingOrderRequest.ProtoReflect.Descriptor instead.
+func (*CheckStagingOrderRequest) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_releases_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *CheckStagingOrderRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+type CloseUnapprovedCloudReleaseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseUnapprovedCloudReleaseRequest) Reset() {
+	*x = CloseUnapprovedCloudReleaseRequest{}
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseUnapprovedCloudReleaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseUnapprovedCloudReleaseRequest) ProtoMessage() {}
+
+func (x *CloseUnapprovedCloudReleaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseUnapprovedCloudReleaseRequest.ProtoReflect.Descriptor instead.
+func (*CloseUnapprovedCloudReleaseRequest) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_releases_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *CloseUnapprovedCloudReleaseRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+type ObserveCloudHealthRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ObserveCloudHealthRequest) Reset() {
+	*x = ObserveCloudHealthRequest{}
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ObserveCloudHealthRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ObserveCloudHealthRequest) ProtoMessage() {}
+
+func (x *ObserveCloudHealthRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ObserveCloudHealthRequest.ProtoReflect.Descriptor instead.
+func (*ObserveCloudHealthRequest) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_releases_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ObserveCloudHealthRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+// One fresh Scenario-to-Cloud sample compared with the original deployment
+// receipt. The observed and expected digests identify the serving bundle.
+type ObserveCloudHealthResponse struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	OperationId           string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	ReleaseId             string                 `protobuf:"bytes,2,opt,name=release_id,json=releaseId,proto3" json:"release_id,omitempty"`
+	ProfileId             string                 `protobuf:"bytes,3,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	DeploymentId          string                 `protobuf:"bytes,4,opt,name=deployment_id,json=deploymentId,proto3" json:"deployment_id,omitempty"`
+	Healthy               bool                   `protobuf:"varint,5,opt,name=healthy,proto3" json:"healthy,omitempty"`
+	ObservedAt            *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	ObservedReleaseDigest string                 `protobuf:"bytes,7,opt,name=observed_release_digest,json=observedReleaseDigest,proto3" json:"observed_release_digest,omitempty"`
+	TlsStatus             string                 `protobuf:"bytes,8,opt,name=tls_status,json=tlsStatus,proto3" json:"tls_status,omitempty"`
+	ReasonCode            string                 `protobuf:"bytes,9,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	Details               string                 `protobuf:"bytes,10,opt,name=details,proto3" json:"details,omitempty"`
+	ExpectedReleaseDigest string                 `protobuf:"bytes,11,opt,name=expected_release_digest,json=expectedReleaseDigest,proto3" json:"expected_release_digest,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ObserveCloudHealthResponse) Reset() {
+	*x = ObserveCloudHealthResponse{}
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ObserveCloudHealthResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ObserveCloudHealthResponse) ProtoMessage() {}
+
+func (x *ObserveCloudHealthResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_releases_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ObserveCloudHealthResponse.ProtoReflect.Descriptor instead.
+func (*ObserveCloudHealthResponse) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_releases_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ObserveCloudHealthResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *ObserveCloudHealthResponse) GetReleaseId() string {
+	if x != nil {
+		return x.ReleaseId
+	}
+	return ""
+}
+
+func (x *ObserveCloudHealthResponse) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+func (x *ObserveCloudHealthResponse) GetDeploymentId() string {
+	if x != nil {
+		return x.DeploymentId
+	}
+	return ""
+}
+
+func (x *ObserveCloudHealthResponse) GetHealthy() bool {
+	if x != nil {
+		return x.Healthy
+	}
+	return false
+}
+
+func (x *ObserveCloudHealthResponse) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *ObserveCloudHealthResponse) GetObservedReleaseDigest() string {
+	if x != nil {
+		return x.ObservedReleaseDigest
+	}
+	return ""
+}
+
+func (x *ObserveCloudHealthResponse) GetTlsStatus() string {
+	if x != nil {
+		return x.TlsStatus
+	}
+	return ""
+}
+
+func (x *ObserveCloudHealthResponse) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *ObserveCloudHealthResponse) GetDetails() string {
+	if x != nil {
+		return x.Details
+	}
+	return ""
+}
+
+func (x *ObserveCloudHealthResponse) GetExpectedReleaseDigest() string {
+	if x != nil {
+		return x.ExpectedReleaseDigest
+	}
+	return ""
+}
+
 var File_deployment_manager_v1_releases_releases_proto protoreflect.FileDescriptor
 
 const file_deployment_manager_v1_releases_releases_proto_rawDesc = "" +
 	"\n" +
-	"-deployment-manager/v1/releases/releases.proto\x12%vrooli.deployment_manager.v1.releases\x1a.deployment-manager/v1/releases/contracts.proto\x1a)test-genie/v1/validation/validation.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1bbuf/validate/validate.proto\"\x89\x01\n" +
+	"-deployment-manager/v1/releases/releases.proto\x12%vrooli.deployment_manager.v1.releases\x1a.deployment-manager/v1/releases/contracts.proto\x1a)test-genie/v1/validation/validation.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bbuf/validate/validate.proto\"\x89\x01\n" +
 	"\"StartCandidateQualificationRequest\x12*\n" +
 	"\fcandidate_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vcandidateId\x127\n" +
 	"\x13candidate_intent_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x11candidateIntentId\"\xce\x01\n" +
@@ -941,9 +1346,10 @@ const file_deployment_manager_v1_releases_releases_proto_rawDesc = "" +
 	"\x10candidate_intent\x18\x01 \x01(\v2<.vrooli.deployment_manager.v1.releases.CandidateIntentRecordB\x06\xbaH\x03\xc8\x01\x01R\x0fcandidateIntent\x12\\\n" +
 	"\tcandidate\x18\x02 \x01(\v26.vrooli.deployment_manager.v1.releases.CandidateRecordB\x06\xbaH\x03\xc8\x01\x01R\tcandidate\"T\n" +
 	"\x19GetCandidateIntentRequest\x127\n" +
-	"\x13candidate_intent_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x11candidateIntentId\"\x8d\x01\n" +
+	"\x13candidate_intent_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x11candidateIntentId\"\xe3\x01\n" +
 	"\x1aGetCandidateIntentResponse\x12o\n" +
-	"\x10candidate_intent\x18\x01 \x01(\v2<.vrooli.deployment_manager.v1.releases.CandidateIntentRecordB\x06\xbaH\x03\xc8\x01\x01R\x0fcandidateIntent\"O\n" +
+	"\x10candidate_intent\x18\x01 \x01(\v2<.vrooli.deployment_manager.v1.releases.CandidateIntentRecordB\x06\xbaH\x03\xc8\x01\x01R\x0fcandidateIntent\x12T\n" +
+	"\tcandidate\x18\x02 \x01(\v26.vrooli.deployment_manager.v1.releases.CandidateRecordR\tcandidate\"O\n" +
 	"%GetCandidatePreparationContextRequest\x12&\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tprofileId\"\x8e\x01\n" +
@@ -960,14 +1366,53 @@ const file_deployment_manager_v1_releases_releases_proto_rawDesc = "" +
 	"!RecordClientUpdateReceiptResponse\x12&\n" +
 	"\n" +
 	"release_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\treleaseId\x12\x1a\n" +
-	"\baccepted\x18\x02 \x01(\bR\baccepted2\xfc\x1c\n" +
+	"\baccepted\x18\x02 \x01(\bR\baccepted\"\x9f\x02\n" +
+	"\x1ePrepareCloudDestinationRequest\x12&\n" +
+	"\n" +
+	"profile_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tprofileId\x12A\n" +
+	"\x18expected_profile_version\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\x16expectedProfileVersion\x12)\n" +
+	"\venvironment\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\venvironment\x12#\n" +
+	"\rdeployment_id\x18\x04 \x01(\tR\fdeploymentId\x12\x1b\n" +
+	"\ttarget_id\x18\x05 \x01(\tR\btargetId\x12%\n" +
+	"\x0eacquire_region\x18\x06 \x01(\tR\racquireRegion\"\xbd\x01\n" +
+	"\x1fPrepareCloudDestinationResponse\x12j\n" +
+	"\vdestination\x18\x01 \x01(\v2@.vrooli.deployment_manager.v1.releases.DestinationRevisionRecordB\x06\xbaH\x03\xc8\x01\x01R\vdestination\x12.\n" +
+	"\x13cloud_manifest_json\x18\x02 \x01(\tR\x11cloudManifestJson\"F\n" +
+	"\x18CheckStagingOrderRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\"P\n" +
+	"\"CloseUnapprovedCloudReleaseRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\"G\n" +
+	"\x19ObserveCloudHealthRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\"\xcb\x03\n" +
+	"\x1aObserveCloudHealthResponse\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x1d\n" +
+	"\n" +
+	"release_id\x18\x02 \x01(\tR\treleaseId\x12\x1d\n" +
+	"\n" +
+	"profile_id\x18\x03 \x01(\tR\tprofileId\x12#\n" +
+	"\rdeployment_id\x18\x04 \x01(\tR\fdeploymentId\x12\x18\n" +
+	"\ahealthy\x18\x05 \x01(\bR\ahealthy\x12C\n" +
+	"\vobserved_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\n" +
+	"observedAt\x126\n" +
+	"\x17observed_release_digest\x18\a \x01(\tR\x15observedReleaseDigest\x12\x1d\n" +
+	"\n" +
+	"tls_status\x18\b \x01(\tR\ttlsStatus\x12\x1f\n" +
+	"\vreason_code\x18\t \x01(\tR\n" +
+	"reasonCode\x12\x18\n" +
+	"\adetails\x18\n" +
+	" \x01(\tR\adetails\x126\n" +
+	"\x17expected_release_digest\x18\v \x01(\tR\x15expectedReleaseDigest2\xd2$\n" +
 	"\x0fReleasesService\x12\x7f\n" +
 	"\x04List\x12:.vrooli.deployment_manager.v1.releases.ListReleasesRequest\x1a;.vrooli.deployment_manager.v1.releases.ListReleasesResponse\x12z\n" +
 	"\x03Get\x128.vrooli.deployment_manager.v1.releases.GetReleaseRequest\x1a9.vrooli.deployment_manager.v1.releases.GetReleaseResponse\x12\x95\x01\n" +
 	"\fGetOperation\x12A.vrooli.deployment_manager.v1.releases.GetReleaseOperationRequest\x1aB.vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse\x12\xb6\x01\n" +
 	"\x17ListOperationsByProfile\x12L.vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileRequest\x1aM.vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileResponse\x12\x9e\x01\n" +
-	"\x14ResumeCloudOperation\x12B.vrooli.deployment_manager.v1.releases.ResumeCloudOperationRequest\x1aB.vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse\x12\xa4\x01\n" +
-	"\x17ResumeCloudVerification\x12E.vrooli.deployment_manager.v1.releases.ResumeCloudVerificationRequest\x1aB.vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse\x12\x9e\x01\n" +
+	"\x14ResumeCloudOperation\x12B.vrooli.deployment_manager.v1.releases.ResumeCloudOperationRequest\x1aB.vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse\x12\x98\x01\n" +
+	"\x11CheckStagingOrder\x12?.vrooli.deployment_manager.v1.releases.CheckStagingOrderRequest\x1aB.vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse\x12\x9f\x01\n" +
+	"\x14ResolveStagingTarget\x12B.vrooli.deployment_manager.v1.releases.ResolveStagingTargetRequest\x1aC.vrooli.deployment_manager.v1.releases.ResolveStagingTargetResponse\x12\xa4\x01\n" +
+	"\x17ResumeCloudVerification\x12E.vrooli.deployment_manager.v1.releases.ResumeCloudVerificationRequest\x1aB.vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse\x12\xac\x01\n" +
+	"\x1bCloseUnapprovedCloudRelease\x12I.vrooli.deployment_manager.v1.releases.CloseUnapprovedCloudReleaseRequest\x1aB.vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse\x12\x99\x01\n" +
+	"\x12ObserveCloudHealth\x12@.vrooli.deployment_manager.v1.releases.ObserveCloudHealthRequest\x1aA.vrooli.deployment_manager.v1.releases.ObserveCloudHealthResponse\x12\x9e\x01\n" +
 	"\x14RequestCloudTeardown\x12B.vrooli.deployment_manager.v1.releases.RequestCloudTeardownRequest\x1aB.vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse\x12\xa6\x01\n" +
 	"\x18RequestCloudLeaseRenewal\x12F.vrooli.deployment_manager.v1.releases.RequestCloudLeaseRenewalRequest\x1aB.vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse\x12\xb4\x01\n" +
 	"\x1fReconcileCloudRecoveryOperation\x12M.vrooli.deployment_manager.v1.releases.ReconcileCloudRecoveryOperationRequest\x1aB.vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse\x12\x8c\x01\n" +
@@ -976,13 +1421,15 @@ const file_deployment_manager_v1_releases_releases_proto_rawDesc = "" +
 	"\tReconcile\x12>.vrooli.deployment_manager.v1.releases.ReconcileReleaseRequest\x1a?.vrooli.deployment_manager.v1.releases.ReconcileReleaseResponse\x12\x86\x01\n" +
 	"\aRecover\x12<.vrooli.deployment_manager.v1.releases.RecoverReleaseRequest\x1a=.vrooli.deployment_manager.v1.releases.RecoverReleaseResponse\x12\x80\x01\n" +
 	"\x05Start\x12:.vrooli.deployment_manager.v1.releases.StartReleaseRequest\x1a;.vrooli.deployment_manager.v1.releases.StartReleaseResponse\x12\x96\x01\n" +
-	"\x11RegisterCandidate\x12?.vrooli.deployment_manager.v1.releases.RegisterCandidateRequest\x1a@.vrooli.deployment_manager.v1.releases.RegisterCandidateResponse\x12\xa2\x01\n" +
+	"\x11RegisterCandidate\x12?.vrooli.deployment_manager.v1.releases.RegisterCandidateRequest\x1a@.vrooli.deployment_manager.v1.releases.RegisterCandidateResponse\x12\xa0\x01\n" +
+	"\x16ReserveCandidateIntent\x12C.vrooli.deployment_manager.v1.releases.CreateCandidateIntentRequest\x1aA.vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse\x12\xa2\x01\n" +
 	"\x15CreateCandidateIntent\x12C.vrooli.deployment_manager.v1.releases.CreateCandidateIntentRequest\x1aD.vrooli.deployment_manager.v1.releases.CreateCandidateIntentResponse\x12\x99\x01\n" +
 	"\x12GetCandidateIntent\x12@.vrooli.deployment_manager.v1.releases.GetCandidateIntentRequest\x1aA.vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse\x12\xbd\x01\n" +
 	"\x1eGetCandidatePreparationContext\x12L.vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextRequest\x1aM.vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextResponse\x12\xb4\x01\n" +
 	"\x1bStartCandidateQualification\x12I.vrooli.deployment_manager.v1.releases.StartCandidateQualificationRequest\x1aJ.vrooli.deployment_manager.v1.releases.StartCandidateQualificationResponse\x12\xae\x01\n" +
 	"\x19GetCandidateQualification\x12G.vrooli.deployment_manager.v1.releases.GetCandidateQualificationRequest\x1aH.vrooli.deployment_manager.v1.releases.GetCandidateQualificationResponse\x12\xb1\x01\n" +
-	"\x1aWaitCandidateQualification\x12H.vrooli.deployment_manager.v1.releases.WaitCandidateQualificationRequest\x1aI.vrooli.deployment_manager.v1.releases.WaitCandidateQualificationResponse\x12\xb4\x01\n" +
+	"\x1aWaitCandidateQualification\x12H.vrooli.deployment_manager.v1.releases.WaitCandidateQualificationRequest\x1aI.vrooli.deployment_manager.v1.releases.WaitCandidateQualificationResponse\x12\xa8\x01\n" +
+	"\x17PrepareCloudDestination\x12E.vrooli.deployment_manager.v1.releases.PrepareCloudDestinationRequest\x1aF.vrooli.deployment_manager.v1.releases.PrepareCloudDestinationResponse\x12\xb4\x01\n" +
 	"\x1bRegisterDestinationRevision\x12I.vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionRequest\x1aJ.vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionResponse\x12\xae\x01\n" +
 	"\x19RecordClientUpdateReceipt\x12G.vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptRequest\x1aH.vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptResponseBZZXgithub.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases;releasesv1b\x06proto3"
 
@@ -998,7 +1445,7 @@ func file_deployment_manager_v1_releases_releases_proto_rawDescGZIP() []byte {
 	return file_deployment_manager_v1_releases_releases_proto_rawDescData
 }
 
-var file_deployment_manager_v1_releases_releases_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_deployment_manager_v1_releases_releases_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_deployment_manager_v1_releases_releases_proto_goTypes = []any{
 	(*StartCandidateQualificationRequest)(nil),     // 0: vrooli.deployment_manager.v1.releases.StartCandidateQualificationRequest
 	(*StartCandidateQualificationResponse)(nil),    // 1: vrooli.deployment_manager.v1.releases.StartCandidateQualificationResponse
@@ -1018,106 +1465,130 @@ var file_deployment_manager_v1_releases_releases_proto_goTypes = []any{
 	(*RegisterDestinationRevisionResponse)(nil),    // 15: vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionResponse
 	(*RecordClientUpdateReceiptRequest)(nil),       // 16: vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptRequest
 	(*RecordClientUpdateReceiptResponse)(nil),      // 17: vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptResponse
-	(*validation.ValidationReceipt)(nil),           // 18: vrooli.test_genie.v1.validation.ValidationReceipt
-	(*durationpb.Duration)(nil),                    // 19: google.protobuf.Duration
-	(*Candidate)(nil),                              // 20: vrooli.deployment_manager.v1.releases.Candidate
-	(*CandidateRecord)(nil),                        // 21: vrooli.deployment_manager.v1.releases.CandidateRecord
-	(*CandidateIntent)(nil),                        // 22: vrooli.deployment_manager.v1.releases.CandidateIntent
-	(*CandidateIntentRecord)(nil),                  // 23: vrooli.deployment_manager.v1.releases.CandidateIntentRecord
-	(*CandidatePreparationContext)(nil),            // 24: vrooli.deployment_manager.v1.releases.CandidatePreparationContext
-	(*DestinationRevision)(nil),                    // 25: vrooli.deployment_manager.v1.releases.DestinationRevision
-	(*DestinationRevisionRecord)(nil),              // 26: vrooli.deployment_manager.v1.releases.DestinationRevisionRecord
-	(*ClientUpdateReceipt)(nil),                    // 27: vrooli.deployment_manager.v1.releases.ClientUpdateReceipt
-	(*ListReleasesRequest)(nil),                    // 28: vrooli.deployment_manager.v1.releases.ListReleasesRequest
-	(*GetReleaseRequest)(nil),                      // 29: vrooli.deployment_manager.v1.releases.GetReleaseRequest
-	(*GetReleaseOperationRequest)(nil),             // 30: vrooli.deployment_manager.v1.releases.GetReleaseOperationRequest
-	(*ListReleaseOperationsByProfileRequest)(nil),  // 31: vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileRequest
-	(*ResumeCloudOperationRequest)(nil),            // 32: vrooli.deployment_manager.v1.releases.ResumeCloudOperationRequest
-	(*ResumeCloudVerificationRequest)(nil),         // 33: vrooli.deployment_manager.v1.releases.ResumeCloudVerificationRequest
-	(*RequestCloudTeardownRequest)(nil),            // 34: vrooli.deployment_manager.v1.releases.RequestCloudTeardownRequest
-	(*RequestCloudLeaseRenewalRequest)(nil),        // 35: vrooli.deployment_manager.v1.releases.RequestCloudLeaseRenewalRequest
-	(*ReconcileCloudRecoveryOperationRequest)(nil), // 36: vrooli.deployment_manager.v1.releases.ReconcileCloudRecoveryOperationRequest
-	(*GetReleaseDossierRequest)(nil),               // 37: vrooli.deployment_manager.v1.releases.GetReleaseDossierRequest
-	(*ReverifyReleaseRequest)(nil),                 // 38: vrooli.deployment_manager.v1.releases.ReverifyReleaseRequest
-	(*ReconcileReleaseRequest)(nil),                // 39: vrooli.deployment_manager.v1.releases.ReconcileReleaseRequest
-	(*RecoverReleaseRequest)(nil),                  // 40: vrooli.deployment_manager.v1.releases.RecoverReleaseRequest
-	(*StartReleaseRequest)(nil),                    // 41: vrooli.deployment_manager.v1.releases.StartReleaseRequest
-	(*ListReleasesResponse)(nil),                   // 42: vrooli.deployment_manager.v1.releases.ListReleasesResponse
-	(*GetReleaseResponse)(nil),                     // 43: vrooli.deployment_manager.v1.releases.GetReleaseResponse
-	(*GetReleaseOperationResponse)(nil),            // 44: vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
-	(*ListReleaseOperationsByProfileResponse)(nil), // 45: vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileResponse
-	(*GetReleaseDossierResponse)(nil),              // 46: vrooli.deployment_manager.v1.releases.GetReleaseDossierResponse
-	(*ReverifyReleaseResponse)(nil),                // 47: vrooli.deployment_manager.v1.releases.ReverifyReleaseResponse
-	(*ReconcileReleaseResponse)(nil),               // 48: vrooli.deployment_manager.v1.releases.ReconcileReleaseResponse
-	(*RecoverReleaseResponse)(nil),                 // 49: vrooli.deployment_manager.v1.releases.RecoverReleaseResponse
-	(*StartReleaseResponse)(nil),                   // 50: vrooli.deployment_manager.v1.releases.StartReleaseResponse
+	(*PrepareCloudDestinationRequest)(nil),         // 18: vrooli.deployment_manager.v1.releases.PrepareCloudDestinationRequest
+	(*PrepareCloudDestinationResponse)(nil),        // 19: vrooli.deployment_manager.v1.releases.PrepareCloudDestinationResponse
+	(*CheckStagingOrderRequest)(nil),               // 20: vrooli.deployment_manager.v1.releases.CheckStagingOrderRequest
+	(*CloseUnapprovedCloudReleaseRequest)(nil),     // 21: vrooli.deployment_manager.v1.releases.CloseUnapprovedCloudReleaseRequest
+	(*ObserveCloudHealthRequest)(nil),              // 22: vrooli.deployment_manager.v1.releases.ObserveCloudHealthRequest
+	(*ObserveCloudHealthResponse)(nil),             // 23: vrooli.deployment_manager.v1.releases.ObserveCloudHealthResponse
+	(*validation.ValidationReceipt)(nil),           // 24: vrooli.test_genie.v1.validation.ValidationReceipt
+	(*durationpb.Duration)(nil),                    // 25: google.protobuf.Duration
+	(*Candidate)(nil),                              // 26: vrooli.deployment_manager.v1.releases.Candidate
+	(*CandidateRecord)(nil),                        // 27: vrooli.deployment_manager.v1.releases.CandidateRecord
+	(*CandidateIntent)(nil),                        // 28: vrooli.deployment_manager.v1.releases.CandidateIntent
+	(*CandidateIntentRecord)(nil),                  // 29: vrooli.deployment_manager.v1.releases.CandidateIntentRecord
+	(*CandidatePreparationContext)(nil),            // 30: vrooli.deployment_manager.v1.releases.CandidatePreparationContext
+	(*DestinationRevision)(nil),                    // 31: vrooli.deployment_manager.v1.releases.DestinationRevision
+	(*DestinationRevisionRecord)(nil),              // 32: vrooli.deployment_manager.v1.releases.DestinationRevisionRecord
+	(*ClientUpdateReceipt)(nil),                    // 33: vrooli.deployment_manager.v1.releases.ClientUpdateReceipt
+	(*timestamppb.Timestamp)(nil),                  // 34: google.protobuf.Timestamp
+	(*ListReleasesRequest)(nil),                    // 35: vrooli.deployment_manager.v1.releases.ListReleasesRequest
+	(*GetReleaseRequest)(nil),                      // 36: vrooli.deployment_manager.v1.releases.GetReleaseRequest
+	(*GetReleaseOperationRequest)(nil),             // 37: vrooli.deployment_manager.v1.releases.GetReleaseOperationRequest
+	(*ListReleaseOperationsByProfileRequest)(nil),  // 38: vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileRequest
+	(*ResumeCloudOperationRequest)(nil),            // 39: vrooli.deployment_manager.v1.releases.ResumeCloudOperationRequest
+	(*ResolveStagingTargetRequest)(nil),            // 40: vrooli.deployment_manager.v1.releases.ResolveStagingTargetRequest
+	(*ResumeCloudVerificationRequest)(nil),         // 41: vrooli.deployment_manager.v1.releases.ResumeCloudVerificationRequest
+	(*RequestCloudTeardownRequest)(nil),            // 42: vrooli.deployment_manager.v1.releases.RequestCloudTeardownRequest
+	(*RequestCloudLeaseRenewalRequest)(nil),        // 43: vrooli.deployment_manager.v1.releases.RequestCloudLeaseRenewalRequest
+	(*ReconcileCloudRecoveryOperationRequest)(nil), // 44: vrooli.deployment_manager.v1.releases.ReconcileCloudRecoveryOperationRequest
+	(*GetReleaseDossierRequest)(nil),               // 45: vrooli.deployment_manager.v1.releases.GetReleaseDossierRequest
+	(*ReverifyReleaseRequest)(nil),                 // 46: vrooli.deployment_manager.v1.releases.ReverifyReleaseRequest
+	(*ReconcileReleaseRequest)(nil),                // 47: vrooli.deployment_manager.v1.releases.ReconcileReleaseRequest
+	(*RecoverReleaseRequest)(nil),                  // 48: vrooli.deployment_manager.v1.releases.RecoverReleaseRequest
+	(*StartReleaseRequest)(nil),                    // 49: vrooli.deployment_manager.v1.releases.StartReleaseRequest
+	(*ListReleasesResponse)(nil),                   // 50: vrooli.deployment_manager.v1.releases.ListReleasesResponse
+	(*GetReleaseResponse)(nil),                     // 51: vrooli.deployment_manager.v1.releases.GetReleaseResponse
+	(*GetReleaseOperationResponse)(nil),            // 52: vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
+	(*ListReleaseOperationsByProfileResponse)(nil), // 53: vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileResponse
+	(*ResolveStagingTargetResponse)(nil),           // 54: vrooli.deployment_manager.v1.releases.ResolveStagingTargetResponse
+	(*GetReleaseDossierResponse)(nil),              // 55: vrooli.deployment_manager.v1.releases.GetReleaseDossierResponse
+	(*ReverifyReleaseResponse)(nil),                // 56: vrooli.deployment_manager.v1.releases.ReverifyReleaseResponse
+	(*ReconcileReleaseResponse)(nil),               // 57: vrooli.deployment_manager.v1.releases.ReconcileReleaseResponse
+	(*RecoverReleaseResponse)(nil),                 // 58: vrooli.deployment_manager.v1.releases.RecoverReleaseResponse
+	(*StartReleaseResponse)(nil),                   // 59: vrooli.deployment_manager.v1.releases.StartReleaseResponse
 }
 var file_deployment_manager_v1_releases_releases_proto_depIdxs = []int32{
-	18, // 0: vrooli.deployment_manager.v1.releases.StartCandidateQualificationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	18, // 1: vrooli.deployment_manager.v1.releases.GetCandidateQualificationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	19, // 2: vrooli.deployment_manager.v1.releases.WaitCandidateQualificationRequest.timeout:type_name -> google.protobuf.Duration
-	18, // 3: vrooli.deployment_manager.v1.releases.WaitCandidateQualificationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	20, // 4: vrooli.deployment_manager.v1.releases.RegisterCandidateRequest.candidate:type_name -> vrooli.deployment_manager.v1.releases.Candidate
-	21, // 5: vrooli.deployment_manager.v1.releases.RegisterCandidateResponse.candidate:type_name -> vrooli.deployment_manager.v1.releases.CandidateRecord
-	22, // 6: vrooli.deployment_manager.v1.releases.CreateCandidateIntentRequest.intent:type_name -> vrooli.deployment_manager.v1.releases.CandidateIntent
-	23, // 7: vrooli.deployment_manager.v1.releases.CreateCandidateIntentResponse.candidate_intent:type_name -> vrooli.deployment_manager.v1.releases.CandidateIntentRecord
-	21, // 8: vrooli.deployment_manager.v1.releases.CreateCandidateIntentResponse.candidate:type_name -> vrooli.deployment_manager.v1.releases.CandidateRecord
-	23, // 9: vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse.candidate_intent:type_name -> vrooli.deployment_manager.v1.releases.CandidateIntentRecord
-	24, // 10: vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextResponse.context:type_name -> vrooli.deployment_manager.v1.releases.CandidatePreparationContext
-	25, // 11: vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionRequest.revision:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevision
-	26, // 12: vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionResponse.destination:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevisionRecord
-	27, // 13: vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptRequest.receipt:type_name -> vrooli.deployment_manager.v1.releases.ClientUpdateReceipt
-	28, // 14: vrooli.deployment_manager.v1.releases.ReleasesService.List:input_type -> vrooli.deployment_manager.v1.releases.ListReleasesRequest
-	29, // 15: vrooli.deployment_manager.v1.releases.ReleasesService.Get:input_type -> vrooli.deployment_manager.v1.releases.GetReleaseRequest
-	30, // 16: vrooli.deployment_manager.v1.releases.ReleasesService.GetOperation:input_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationRequest
-	31, // 17: vrooli.deployment_manager.v1.releases.ReleasesService.ListOperationsByProfile:input_type -> vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileRequest
-	32, // 18: vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudOperation:input_type -> vrooli.deployment_manager.v1.releases.ResumeCloudOperationRequest
-	33, // 19: vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudVerification:input_type -> vrooli.deployment_manager.v1.releases.ResumeCloudVerificationRequest
-	34, // 20: vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudTeardown:input_type -> vrooli.deployment_manager.v1.releases.RequestCloudTeardownRequest
-	35, // 21: vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudLeaseRenewal:input_type -> vrooli.deployment_manager.v1.releases.RequestCloudLeaseRenewalRequest
-	36, // 22: vrooli.deployment_manager.v1.releases.ReleasesService.ReconcileCloudRecoveryOperation:input_type -> vrooli.deployment_manager.v1.releases.ReconcileCloudRecoveryOperationRequest
-	37, // 23: vrooli.deployment_manager.v1.releases.ReleasesService.Dossier:input_type -> vrooli.deployment_manager.v1.releases.GetReleaseDossierRequest
-	38, // 24: vrooli.deployment_manager.v1.releases.ReleasesService.Reverify:input_type -> vrooli.deployment_manager.v1.releases.ReverifyReleaseRequest
-	39, // 25: vrooli.deployment_manager.v1.releases.ReleasesService.Reconcile:input_type -> vrooli.deployment_manager.v1.releases.ReconcileReleaseRequest
-	40, // 26: vrooli.deployment_manager.v1.releases.ReleasesService.Recover:input_type -> vrooli.deployment_manager.v1.releases.RecoverReleaseRequest
-	41, // 27: vrooli.deployment_manager.v1.releases.ReleasesService.Start:input_type -> vrooli.deployment_manager.v1.releases.StartReleaseRequest
-	6,  // 28: vrooli.deployment_manager.v1.releases.ReleasesService.RegisterCandidate:input_type -> vrooli.deployment_manager.v1.releases.RegisterCandidateRequest
-	8,  // 29: vrooli.deployment_manager.v1.releases.ReleasesService.CreateCandidateIntent:input_type -> vrooli.deployment_manager.v1.releases.CreateCandidateIntentRequest
-	10, // 30: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateIntent:input_type -> vrooli.deployment_manager.v1.releases.GetCandidateIntentRequest
-	12, // 31: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidatePreparationContext:input_type -> vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextRequest
-	0,  // 32: vrooli.deployment_manager.v1.releases.ReleasesService.StartCandidateQualification:input_type -> vrooli.deployment_manager.v1.releases.StartCandidateQualificationRequest
-	2,  // 33: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateQualification:input_type -> vrooli.deployment_manager.v1.releases.GetCandidateQualificationRequest
-	4,  // 34: vrooli.deployment_manager.v1.releases.ReleasesService.WaitCandidateQualification:input_type -> vrooli.deployment_manager.v1.releases.WaitCandidateQualificationRequest
-	14, // 35: vrooli.deployment_manager.v1.releases.ReleasesService.RegisterDestinationRevision:input_type -> vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionRequest
-	16, // 36: vrooli.deployment_manager.v1.releases.ReleasesService.RecordClientUpdateReceipt:input_type -> vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptRequest
-	42, // 37: vrooli.deployment_manager.v1.releases.ReleasesService.List:output_type -> vrooli.deployment_manager.v1.releases.ListReleasesResponse
-	43, // 38: vrooli.deployment_manager.v1.releases.ReleasesService.Get:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseResponse
-	44, // 39: vrooli.deployment_manager.v1.releases.ReleasesService.GetOperation:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
-	45, // 40: vrooli.deployment_manager.v1.releases.ReleasesService.ListOperationsByProfile:output_type -> vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileResponse
-	44, // 41: vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudOperation:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
-	44, // 42: vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudVerification:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
-	44, // 43: vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudTeardown:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
-	44, // 44: vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudLeaseRenewal:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
-	44, // 45: vrooli.deployment_manager.v1.releases.ReleasesService.ReconcileCloudRecoveryOperation:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
-	46, // 46: vrooli.deployment_manager.v1.releases.ReleasesService.Dossier:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseDossierResponse
-	47, // 47: vrooli.deployment_manager.v1.releases.ReleasesService.Reverify:output_type -> vrooli.deployment_manager.v1.releases.ReverifyReleaseResponse
-	48, // 48: vrooli.deployment_manager.v1.releases.ReleasesService.Reconcile:output_type -> vrooli.deployment_manager.v1.releases.ReconcileReleaseResponse
-	49, // 49: vrooli.deployment_manager.v1.releases.ReleasesService.Recover:output_type -> vrooli.deployment_manager.v1.releases.RecoverReleaseResponse
-	50, // 50: vrooli.deployment_manager.v1.releases.ReleasesService.Start:output_type -> vrooli.deployment_manager.v1.releases.StartReleaseResponse
-	7,  // 51: vrooli.deployment_manager.v1.releases.ReleasesService.RegisterCandidate:output_type -> vrooli.deployment_manager.v1.releases.RegisterCandidateResponse
-	9,  // 52: vrooli.deployment_manager.v1.releases.ReleasesService.CreateCandidateIntent:output_type -> vrooli.deployment_manager.v1.releases.CreateCandidateIntentResponse
-	11, // 53: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateIntent:output_type -> vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse
-	13, // 54: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidatePreparationContext:output_type -> vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextResponse
-	1,  // 55: vrooli.deployment_manager.v1.releases.ReleasesService.StartCandidateQualification:output_type -> vrooli.deployment_manager.v1.releases.StartCandidateQualificationResponse
-	3,  // 56: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateQualification:output_type -> vrooli.deployment_manager.v1.releases.GetCandidateQualificationResponse
-	5,  // 57: vrooli.deployment_manager.v1.releases.ReleasesService.WaitCandidateQualification:output_type -> vrooli.deployment_manager.v1.releases.WaitCandidateQualificationResponse
-	15, // 58: vrooli.deployment_manager.v1.releases.ReleasesService.RegisterDestinationRevision:output_type -> vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionResponse
-	17, // 59: vrooli.deployment_manager.v1.releases.ReleasesService.RecordClientUpdateReceipt:output_type -> vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptResponse
-	37, // [37:60] is the sub-list for method output_type
-	14, // [14:37] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	24, // 0: vrooli.deployment_manager.v1.releases.StartCandidateQualificationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	24, // 1: vrooli.deployment_manager.v1.releases.GetCandidateQualificationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	25, // 2: vrooli.deployment_manager.v1.releases.WaitCandidateQualificationRequest.timeout:type_name -> google.protobuf.Duration
+	24, // 3: vrooli.deployment_manager.v1.releases.WaitCandidateQualificationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	26, // 4: vrooli.deployment_manager.v1.releases.RegisterCandidateRequest.candidate:type_name -> vrooli.deployment_manager.v1.releases.Candidate
+	27, // 5: vrooli.deployment_manager.v1.releases.RegisterCandidateResponse.candidate:type_name -> vrooli.deployment_manager.v1.releases.CandidateRecord
+	28, // 6: vrooli.deployment_manager.v1.releases.CreateCandidateIntentRequest.intent:type_name -> vrooli.deployment_manager.v1.releases.CandidateIntent
+	29, // 7: vrooli.deployment_manager.v1.releases.CreateCandidateIntentResponse.candidate_intent:type_name -> vrooli.deployment_manager.v1.releases.CandidateIntentRecord
+	27, // 8: vrooli.deployment_manager.v1.releases.CreateCandidateIntentResponse.candidate:type_name -> vrooli.deployment_manager.v1.releases.CandidateRecord
+	29, // 9: vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse.candidate_intent:type_name -> vrooli.deployment_manager.v1.releases.CandidateIntentRecord
+	27, // 10: vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse.candidate:type_name -> vrooli.deployment_manager.v1.releases.CandidateRecord
+	30, // 11: vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextResponse.context:type_name -> vrooli.deployment_manager.v1.releases.CandidatePreparationContext
+	31, // 12: vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionRequest.revision:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevision
+	32, // 13: vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionResponse.destination:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevisionRecord
+	33, // 14: vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptRequest.receipt:type_name -> vrooli.deployment_manager.v1.releases.ClientUpdateReceipt
+	32, // 15: vrooli.deployment_manager.v1.releases.PrepareCloudDestinationResponse.destination:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevisionRecord
+	34, // 16: vrooli.deployment_manager.v1.releases.ObserveCloudHealthResponse.observed_at:type_name -> google.protobuf.Timestamp
+	35, // 17: vrooli.deployment_manager.v1.releases.ReleasesService.List:input_type -> vrooli.deployment_manager.v1.releases.ListReleasesRequest
+	36, // 18: vrooli.deployment_manager.v1.releases.ReleasesService.Get:input_type -> vrooli.deployment_manager.v1.releases.GetReleaseRequest
+	37, // 19: vrooli.deployment_manager.v1.releases.ReleasesService.GetOperation:input_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationRequest
+	38, // 20: vrooli.deployment_manager.v1.releases.ReleasesService.ListOperationsByProfile:input_type -> vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileRequest
+	39, // 21: vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudOperation:input_type -> vrooli.deployment_manager.v1.releases.ResumeCloudOperationRequest
+	20, // 22: vrooli.deployment_manager.v1.releases.ReleasesService.CheckStagingOrder:input_type -> vrooli.deployment_manager.v1.releases.CheckStagingOrderRequest
+	40, // 23: vrooli.deployment_manager.v1.releases.ReleasesService.ResolveStagingTarget:input_type -> vrooli.deployment_manager.v1.releases.ResolveStagingTargetRequest
+	41, // 24: vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudVerification:input_type -> vrooli.deployment_manager.v1.releases.ResumeCloudVerificationRequest
+	21, // 25: vrooli.deployment_manager.v1.releases.ReleasesService.CloseUnapprovedCloudRelease:input_type -> vrooli.deployment_manager.v1.releases.CloseUnapprovedCloudReleaseRequest
+	22, // 26: vrooli.deployment_manager.v1.releases.ReleasesService.ObserveCloudHealth:input_type -> vrooli.deployment_manager.v1.releases.ObserveCloudHealthRequest
+	42, // 27: vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudTeardown:input_type -> vrooli.deployment_manager.v1.releases.RequestCloudTeardownRequest
+	43, // 28: vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudLeaseRenewal:input_type -> vrooli.deployment_manager.v1.releases.RequestCloudLeaseRenewalRequest
+	44, // 29: vrooli.deployment_manager.v1.releases.ReleasesService.ReconcileCloudRecoveryOperation:input_type -> vrooli.deployment_manager.v1.releases.ReconcileCloudRecoveryOperationRequest
+	45, // 30: vrooli.deployment_manager.v1.releases.ReleasesService.Dossier:input_type -> vrooli.deployment_manager.v1.releases.GetReleaseDossierRequest
+	46, // 31: vrooli.deployment_manager.v1.releases.ReleasesService.Reverify:input_type -> vrooli.deployment_manager.v1.releases.ReverifyReleaseRequest
+	47, // 32: vrooli.deployment_manager.v1.releases.ReleasesService.Reconcile:input_type -> vrooli.deployment_manager.v1.releases.ReconcileReleaseRequest
+	48, // 33: vrooli.deployment_manager.v1.releases.ReleasesService.Recover:input_type -> vrooli.deployment_manager.v1.releases.RecoverReleaseRequest
+	49, // 34: vrooli.deployment_manager.v1.releases.ReleasesService.Start:input_type -> vrooli.deployment_manager.v1.releases.StartReleaseRequest
+	6,  // 35: vrooli.deployment_manager.v1.releases.ReleasesService.RegisterCandidate:input_type -> vrooli.deployment_manager.v1.releases.RegisterCandidateRequest
+	8,  // 36: vrooli.deployment_manager.v1.releases.ReleasesService.ReserveCandidateIntent:input_type -> vrooli.deployment_manager.v1.releases.CreateCandidateIntentRequest
+	8,  // 37: vrooli.deployment_manager.v1.releases.ReleasesService.CreateCandidateIntent:input_type -> vrooli.deployment_manager.v1.releases.CreateCandidateIntentRequest
+	10, // 38: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateIntent:input_type -> vrooli.deployment_manager.v1.releases.GetCandidateIntentRequest
+	12, // 39: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidatePreparationContext:input_type -> vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextRequest
+	0,  // 40: vrooli.deployment_manager.v1.releases.ReleasesService.StartCandidateQualification:input_type -> vrooli.deployment_manager.v1.releases.StartCandidateQualificationRequest
+	2,  // 41: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateQualification:input_type -> vrooli.deployment_manager.v1.releases.GetCandidateQualificationRequest
+	4,  // 42: vrooli.deployment_manager.v1.releases.ReleasesService.WaitCandidateQualification:input_type -> vrooli.deployment_manager.v1.releases.WaitCandidateQualificationRequest
+	18, // 43: vrooli.deployment_manager.v1.releases.ReleasesService.PrepareCloudDestination:input_type -> vrooli.deployment_manager.v1.releases.PrepareCloudDestinationRequest
+	14, // 44: vrooli.deployment_manager.v1.releases.ReleasesService.RegisterDestinationRevision:input_type -> vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionRequest
+	16, // 45: vrooli.deployment_manager.v1.releases.ReleasesService.RecordClientUpdateReceipt:input_type -> vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptRequest
+	50, // 46: vrooli.deployment_manager.v1.releases.ReleasesService.List:output_type -> vrooli.deployment_manager.v1.releases.ListReleasesResponse
+	51, // 47: vrooli.deployment_manager.v1.releases.ReleasesService.Get:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseResponse
+	52, // 48: vrooli.deployment_manager.v1.releases.ReleasesService.GetOperation:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
+	53, // 49: vrooli.deployment_manager.v1.releases.ReleasesService.ListOperationsByProfile:output_type -> vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileResponse
+	52, // 50: vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudOperation:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
+	52, // 51: vrooli.deployment_manager.v1.releases.ReleasesService.CheckStagingOrder:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
+	54, // 52: vrooli.deployment_manager.v1.releases.ReleasesService.ResolveStagingTarget:output_type -> vrooli.deployment_manager.v1.releases.ResolveStagingTargetResponse
+	52, // 53: vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudVerification:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
+	52, // 54: vrooli.deployment_manager.v1.releases.ReleasesService.CloseUnapprovedCloudRelease:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
+	23, // 55: vrooli.deployment_manager.v1.releases.ReleasesService.ObserveCloudHealth:output_type -> vrooli.deployment_manager.v1.releases.ObserveCloudHealthResponse
+	52, // 56: vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudTeardown:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
+	52, // 57: vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudLeaseRenewal:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
+	52, // 58: vrooli.deployment_manager.v1.releases.ReleasesService.ReconcileCloudRecoveryOperation:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
+	55, // 59: vrooli.deployment_manager.v1.releases.ReleasesService.Dossier:output_type -> vrooli.deployment_manager.v1.releases.GetReleaseDossierResponse
+	56, // 60: vrooli.deployment_manager.v1.releases.ReleasesService.Reverify:output_type -> vrooli.deployment_manager.v1.releases.ReverifyReleaseResponse
+	57, // 61: vrooli.deployment_manager.v1.releases.ReleasesService.Reconcile:output_type -> vrooli.deployment_manager.v1.releases.ReconcileReleaseResponse
+	58, // 62: vrooli.deployment_manager.v1.releases.ReleasesService.Recover:output_type -> vrooli.deployment_manager.v1.releases.RecoverReleaseResponse
+	59, // 63: vrooli.deployment_manager.v1.releases.ReleasesService.Start:output_type -> vrooli.deployment_manager.v1.releases.StartReleaseResponse
+	7,  // 64: vrooli.deployment_manager.v1.releases.ReleasesService.RegisterCandidate:output_type -> vrooli.deployment_manager.v1.releases.RegisterCandidateResponse
+	11, // 65: vrooli.deployment_manager.v1.releases.ReleasesService.ReserveCandidateIntent:output_type -> vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse
+	9,  // 66: vrooli.deployment_manager.v1.releases.ReleasesService.CreateCandidateIntent:output_type -> vrooli.deployment_manager.v1.releases.CreateCandidateIntentResponse
+	11, // 67: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateIntent:output_type -> vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse
+	13, // 68: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidatePreparationContext:output_type -> vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextResponse
+	1,  // 69: vrooli.deployment_manager.v1.releases.ReleasesService.StartCandidateQualification:output_type -> vrooli.deployment_manager.v1.releases.StartCandidateQualificationResponse
+	3,  // 70: vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateQualification:output_type -> vrooli.deployment_manager.v1.releases.GetCandidateQualificationResponse
+	5,  // 71: vrooli.deployment_manager.v1.releases.ReleasesService.WaitCandidateQualification:output_type -> vrooli.deployment_manager.v1.releases.WaitCandidateQualificationResponse
+	19, // 72: vrooli.deployment_manager.v1.releases.ReleasesService.PrepareCloudDestination:output_type -> vrooli.deployment_manager.v1.releases.PrepareCloudDestinationResponse
+	15, // 73: vrooli.deployment_manager.v1.releases.ReleasesService.RegisterDestinationRevision:output_type -> vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionResponse
+	17, // 74: vrooli.deployment_manager.v1.releases.ReleasesService.RecordClientUpdateReceipt:output_type -> vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptResponse
+	46, // [46:75] is the sub-list for method output_type
+	17, // [17:46] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_deployment_manager_v1_releases_releases_proto_init() }
@@ -1132,7 +1603,7 @@ func file_deployment_manager_v1_releases_releases_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_deployment_manager_v1_releases_releases_proto_rawDesc), len(file_deployment_manager_v1_releases_releases_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

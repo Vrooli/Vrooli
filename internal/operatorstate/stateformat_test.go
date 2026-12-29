@@ -25,6 +25,7 @@ func TestStateFormatPinsItsShape(t *testing.T) {
 			"operatorStateSchemaDigest",
 			"operatorStateSchemaDigestV1",
 			"operatorStateSchemaDigestV2",
+			"operatorStateSchemaDigestV3",
 		},
 	})
 }

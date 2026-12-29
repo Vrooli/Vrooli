@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-bridge/v1/artifacts/artifacts.proto.
  */
 export const file_vrooli_bridge_v1_artifacts_artifacts: GenFile = /*@__PURE__*/
-  fileDesc("Cip2cm9vbGktYnJpZGdlL3YxL2FydGlmYWN0cy9hcnRpZmFjdHMucHJvdG8SIXZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cyLEAgoMRGlzdHJpYnV0aW9uEgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRISCgpzb3VyY2VfcmVmGAQgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBSABKAkSEgoKZXhlY3V0YWJsZRgLIAEoCBJBCgZzdGF0dXMYBiABKA4yMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGVsaXZlcnlTdGF0dXMSFAoMZGVsaXZlcnlfcmVmGAcgASgJEg4KBmRldGFpbBgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLqAwobU3RhcnRDbG9zdXJlU2hpcG1lbnRSZXF1ZXN0EhcKD2lkZW1wb3RlbmN5X2tleRgBIAEoCRIRCgl0YXJnZXRfaWQYAiABKAkSEgoKc291cmNlX3JlZhgDIAEoCRITCgtkZXN0aW5hdGlvbhgEIAEoCRJDCgdjbG9zdXJlGAUgASgLMjIudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5EZXBlbmRlbmN5Q2xvc3VyZRIYChBpbnZlbnRvcnlfZGlnZXN0GAYgASgJEhYKDnByaW9yX3JldmlzaW9uGAcgASgJEhQKDG5ld19yZXZpc2lvbhgIIAEoCRI7CgVmaWxlcxgJIAMoCzIsLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ2xvc3VyZUZpbGUSHQoVc2VsZWN0aW9uX3JlY2VpcHRfcmVmGAogASgJEhgKEHNlbGVjdGlvbl9kaWdlc3QYCyABKAkSFQoNZGVwbG95bWVudF9pZBgMIAEoCRISCgptYWNoaW5lX2lkGA0gASgJEg8KB25vZGVfaWQYDiABKAkSHQoVZW5yb2xsbWVudF9nZW5lcmF0aW9uGA8gASgEEhgKEGRlc2lyZWRfcmV2aXNpb24YECABKAQidAocU3RhcnRDbG9zdXJlU2hpcG1lbnRSZXNwb25zZRITCgtzaGlwbWVudF9pZBgBIAEoCRINCgVzdGF0ZRgCIAEoCRIWCg5jbG9zdXJlX2RpZ2VzdBgDIAEoCRIYChBpbnZlbnRvcnlfZGlnZXN0GAQgASgJIicKGUdldENsb3N1cmVTaGlwbWVudFJlcXVlc3QSCgoCaWQYASABKAkiZgoaR2V0Q2xvc3VyZVNoaXBtZW50UmVzcG9uc2USSAoHcmVjZWlwdBgBIAEoCzI3LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ2xvc3VyZVNoaXBtZW50UmVjZWlwdCJtCh5DbG9zdXJlU2hpcG1lbnRDb250cm9sUmVzcG9uc2USEwoLc2hpcG1lbnRfaWQYASABKAkSDgoGYWN0aW9uGAIgASgJEg4KBnF1ZXVlZBgDIAEoCBIWCg5vYnNlcnZlZF9zdGF0ZRgEIAEoCSJoChlEaXN0cmlidXRlQXJ0aWZhY3RSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpzb3VyY2VfcmVmGAMgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBCABKAkinwEKGkRpc3RyaWJ1dGVBcnRpZmFjdFJlc3BvbnNlEhcKD2Rpc3RyaWJ1dGlvbl9pZBgBIAEoCRIPCgdkcnlfcnVuGAIgASgIEkEKBnN0YXR1cxgDIAEoDjIxLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5EZWxpdmVyeVN0YXR1cxIUCgxkZWxpdmVyeV9yZWYYBCABKAkiJAoWR2V0RGlzdHJpYnV0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJgChdHZXREaXN0cmlidXRpb25SZXNwb25zZRJFCgxkaXN0cmlidXRpb24YASABKAsyLy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGlzdHJpYnV0aW9uIjoKGExpc3REaXN0cmlidXRpb25zUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEg0KBWxpbWl0GAIgASgFImMKGUxpc3REaXN0cmlidXRpb25zUmVzcG9uc2USRgoNZGlzdHJpYnV0aW9ucxgBIAMoCzIvLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5EaXN0cmlidXRpb24iWgoYVXBsb2FkUnVuQXJ0aWZhY3RSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCm1lZGlhX3R5cGUYAyABKAkSDAoEZGF0YRgEIAEoDCJFChlVcGxvYWRSdW5BcnRpZmFjdFJlc3BvbnNlEhQKDGFydGlmYWN0X3JlZhgBIAEoCRISCgpzaXplX2J5dGVzGAIgASgDIjUKFUdldFJ1bkFydGlmYWN0UmVxdWVzdBIOCgZydW5faWQYASABKAkSDAoEbmFtZRgCIAEoCSJuChZHZXRSdW5BcnRpZmFjdFJlc3BvbnNlEg4KBnJ1bl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCm1lZGlhX3R5cGUYAyABKAkSDAoEZGF0YRgEIAEoDBIUCgxhcnRpZmFjdF9yZWYYBSABKAkqiQEKDkRlbGl2ZXJ5U3RhdHVzEh8KG0RFTElWRVJZX1NUQVRVU19VTlNQRUNJRklFRBAAEhsKF0RFTElWRVJZX1NUQVRVU19QRU5ESU5HEAESHQoZREVMSVZFUllfU1RBVFVTX0RFTElWRVJFRBACEhoKFkRFTElWRVJZX1NUQVRVU19GQUlMRUQQAzLECgoQQXJ0aWZhY3RzU2VydmljZRKRAQoSRGlzdHJpYnV0ZUFydGlmYWN0EjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkRpc3RyaWJ1dGVBcnRpZmFjdFJlcXVlc3QaPS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGlzdHJpYnV0ZUFydGlmYWN0UmVzcG9uc2USiAEKD0dldERpc3RyaWJ1dGlvbhI5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5HZXREaXN0cmlidXRpb25SZXF1ZXN0GjoudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldERpc3RyaWJ1dGlvblJlc3BvbnNlEo4BChFMaXN0RGlzdHJpYnV0aW9ucxI7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5MaXN0RGlzdHJpYnV0aW9uc1JlcXVlc3QaPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuTGlzdERpc3RyaWJ1dGlvbnNSZXNwb25zZRKOAQoRVXBsb2FkUnVuQXJ0aWZhY3QSOy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuVXBsb2FkUnVuQXJ0aWZhY3RSZXF1ZXN0GjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLlVwbG9hZFJ1bkFydGlmYWN0UmVzcG9uc2UShQEKDkdldFJ1bkFydGlmYWN0EjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldFJ1bkFydGlmYWN0UmVxdWVzdBo5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5HZXRSdW5BcnRpZmFjdFJlc3BvbnNlEpcBChRTdGFydENsb3N1cmVTaGlwbWVudBI+LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5TdGFydENsb3N1cmVTaGlwbWVudFJlcXVlc3QaPy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuU3RhcnRDbG9zdXJlU2hpcG1lbnRSZXNwb25zZRKRAQoSR2V0Q2xvc3VyZVNoaXBtZW50EjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldENsb3N1cmVTaGlwbWVudFJlcXVlc3QaPS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuR2V0Q2xvc3VyZVNoaXBtZW50UmVzcG9uc2USmwEKGFJlY29uY2lsZUNsb3N1cmVTaGlwbWVudBI8LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5HZXRDbG9zdXJlU2hpcG1lbnRSZXF1ZXN0GkEudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkNsb3N1cmVTaGlwbWVudENvbnRyb2xSZXNwb25zZRKaAQoXUm9sbGJhY2tDbG9zdXJlU2hpcG1lbnQSPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuR2V0Q2xvc3VyZVNoaXBtZW50UmVxdWVzdBpBLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5DbG9zdXJlU2hpcG1lbnRDb250cm9sUmVzcG9uc2VCWFpWZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktYnJpZGdlL3YxL2FydGlmYWN0czthcnRpZmFjdHNfdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_vrooli_bridge_v1_channel_channel]);
+  fileDesc("Cip2cm9vbGktYnJpZGdlL3YxL2FydGlmYWN0cy9hcnRpZmFjdHMucHJvdG8SIXZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cyLEAgoMRGlzdHJpYnV0aW9uEgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRISCgpzb3VyY2VfcmVmGAQgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBSABKAkSEgoKZXhlY3V0YWJsZRgLIAEoCBJBCgZzdGF0dXMYBiABKA4yMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGVsaXZlcnlTdGF0dXMSFAoMZGVsaXZlcnlfcmVmGAcgASgJEg4KBmRldGFpbBgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIqCg1Gb2xkZXJMZWZ0T3V0EgwKBHBhdGgYASABKAkSCwoDd2h5GAIgASgJImkKDUZvbGRlclN0YW5kYnkSDwoHbm9kZV9pZBgBIAEoCRIRCglub2RlX25hbWUYAiABKAkSDQoFcmVhZHkYAyABKAgSDgoGcmVhc29uGAQgASgJEhUKDXJlYXNvbl9kZXRhaWwYBSABKAkisgYKDkZvbGRlclRyYW5zZmVyEgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSPQoFc3RhdGUYAyABKA4yLi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRm9sZGVyU3RhdGUSDgoGcmVhc29uGAUgASgJEhUKDXJlYXNvbl9kZXRhaWwYBiABKAkSEQoJaGVyZV9wYXRoGAcgASgJEhIKCnRoZXJlX3BhdGgYCCABKAkSFQoNcGxhY2Vfbm9kZV9pZBgJIAEoCRISCgpwbGFjZV9uYW1lGAogASgJEg0KBWZpbGVzGAsgASgDEg0KBWJ5dGVzGAwgASgDEhIKCmRvbmVfYnl0ZXMYDSABKAMSFgoObGVmdF9vdXRfY291bnQYDiABKAMSQgoIbGVmdF9vdXQYDyADKAsyMC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRm9sZGVyTGVmdE91dBIsCghsZWF2ZV9hdBgQIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQQoHc3RhbmRieRgRIAEoCzIwLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5Gb2xkZXJTdGFuZGJ5Ei4KCmNyZWF0ZWRfYXQYEiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYEyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2ZpbmlzaGVkX2F0GBQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZkaWdlc3QYFSABKAkSLwoLbWVhc3VyZWRfYXQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjMKD3JlbW92ZV9hc2tlZF9hdBgXIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcmVtb3ZlZF9hdBgYIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNc3RheXNfYmVjYXVzZRgZIAEoCSJ2ChFTZW5kRm9sZGVyUmVxdWVzdBIXCg9pZGVtcG90ZW5jeV9rZXkYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIRCgloZXJlX3BhdGgYAyABKAkSEgoKdGhlcmVfcGF0aBgEIAEoCRIQCghpZl90aGVyZRgFIAEoCSLtAQoTUmV0dXJuRm9sZGVyUmVxdWVzdBIXCg9pZGVtcG90ZW5jeV9rZXkYASABKAkSDwoHbm9kZV9pZBgCIAEoCRISCgp0aGVyZV9wYXRoGAMgASgJEhEKCWhlcmVfcGF0aBgEIAEoCRIQCghpZl90aGVyZRgFIAEoCRIsCghsZWF2ZV9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoPc3RhbmRieV9ub2RlX2lkGAcgASgJEhQKDGV4cGVjdF9ieXRlcxgIIAEoAxIWCg5sZWF2ZV9vdXRfaG9tZRgJIAEoCCKEAQoZQ2hhbmdlRm9sZGVyUmV0dXJuUmVxdWVzdBIKCgJpZBgBIAEoCRIsCghsZWF2ZV9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoPc3RhbmRieV9ub2RlX2lkGAMgASgJEhQKDGV4cGVjdF9ieXRlcxgEIAEoAyIjChVGb2xkZXJUcmFuc2ZlclJlcXVlc3QSCgoCaWQYASABKAkiXQoWRm9sZGVyVHJhbnNmZXJSZXNwb25zZRJDCgh0cmFuc2ZlchgBIAEoCzIxLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5Gb2xkZXJUcmFuc2ZlciJQChpMaXN0Rm9sZGVyVHJhbnNmZXJzUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEhIKCnVuZmluaXNoZWQYAiABKAgSDQoFbGltaXQYAyABKAUiYwobTGlzdEZvbGRlclRyYW5zZmVyc1Jlc3BvbnNlEkQKCXRyYW5zZmVycxgBIAMoCzIxLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5Gb2xkZXJUcmFuc2ZlciJVChhDaGVja0ZvbGRlclBsYWNlc1JlcXVlc3QSDQoFYnl0ZXMYASABKAMSEQoJaGVyZV9wYXRoGAIgASgJEhcKD3N0YW5kYnlfbm9kZV9pZBgDIAEoCSKZAQoLRm9sZGVyUGxhY2USDAoEa2luZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSDgoGdXNhYmxlGAQgASgIEg4KBnJlYXNvbhgFIAEoCRITCgtuZWVkc19ieXRlcxgGIAEoAxIRCgloYXNfYnl0ZXMYByABKAMSFQoNcmVhc29uX2RldGFpbBgIIAEoCSJbChlDaGVja0ZvbGRlclBsYWNlc1Jlc3BvbnNlEj4KBnBsYWNlcxgBIAMoCzIuLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5Gb2xkZXJQbGFjZSLqAwobU3RhcnRDbG9zdXJlU2hpcG1lbnRSZXF1ZXN0EhcKD2lkZW1wb3RlbmN5X2tleRgBIAEoCRIRCgl0YXJnZXRfaWQYAiABKAkSEgoKc291cmNlX3JlZhgDIAEoCRITCgtkZXN0aW5hdGlvbhgEIAEoCRJDCgdjbG9zdXJlGAUgASgLMjIudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5EZXBlbmRlbmN5Q2xvc3VyZRIYChBpbnZlbnRvcnlfZGlnZXN0GAYgASgJEhYKDnByaW9yX3JldmlzaW9uGAcgASgJEhQKDG5ld19yZXZpc2lvbhgIIAEoCRI7CgVmaWxlcxgJIAMoCzIsLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ2xvc3VyZUZpbGUSHQoVc2VsZWN0aW9uX3JlY2VpcHRfcmVmGAogASgJEhgKEHNlbGVjdGlvbl9kaWdlc3QYCyABKAkSFQoNZGVwbG95bWVudF9pZBgMIAEoCRISCgptYWNoaW5lX2lkGA0gASgJEg8KB25vZGVfaWQYDiABKAkSHQoVZW5yb2xsbWVudF9nZW5lcmF0aW9uGA8gASgEEhgKEGRlc2lyZWRfcmV2aXNpb24YECABKAQidAocU3RhcnRDbG9zdXJlU2hpcG1lbnRSZXNwb25zZRITCgtzaGlwbWVudF9pZBgBIAEoCRINCgVzdGF0ZRgCIAEoCRIWCg5jbG9zdXJlX2RpZ2VzdBgDIAEoCRIYChBpbnZlbnRvcnlfZGlnZXN0GAQgASgJIicKGUdldENsb3N1cmVTaGlwbWVudFJlcXVlc3QSCgoCaWQYASABKAkiZgoaR2V0Q2xvc3VyZVNoaXBtZW50UmVzcG9uc2USSAoHcmVjZWlwdBgBIAEoCzI3LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ2xvc3VyZVNoaXBtZW50UmVjZWlwdCJtCh5DbG9zdXJlU2hpcG1lbnRDb250cm9sUmVzcG9uc2USEwoLc2hpcG1lbnRfaWQYASABKAkSDgoGYWN0aW9uGAIgASgJEg4KBnF1ZXVlZBgDIAEoCBIWCg5vYnNlcnZlZF9zdGF0ZRgEIAEoCSJoChlEaXN0cmlidXRlQXJ0aWZhY3RSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpzb3VyY2VfcmVmGAMgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBCABKAkinwEKGkRpc3RyaWJ1dGVBcnRpZmFjdFJlc3BvbnNlEhcKD2Rpc3RyaWJ1dGlvbl9pZBgBIAEoCRIPCgdkcnlfcnVuGAIgASgIEkEKBnN0YXR1cxgDIAEoDjIxLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5EZWxpdmVyeVN0YXR1cxIUCgxkZWxpdmVyeV9yZWYYBCABKAkiJAoWR2V0RGlzdHJpYnV0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJgChdHZXREaXN0cmlidXRpb25SZXNwb25zZRJFCgxkaXN0cmlidXRpb24YASABKAsyLy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGlzdHJpYnV0aW9uIjoKGExpc3REaXN0cmlidXRpb25zUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEg0KBWxpbWl0GAIgASgFImMKGUxpc3REaXN0cmlidXRpb25zUmVzcG9uc2USRgoNZGlzdHJpYnV0aW9ucxgBIAMoCzIvLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5EaXN0cmlidXRpb24iWgoYVXBsb2FkUnVuQXJ0aWZhY3RSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCm1lZGlhX3R5cGUYAyABKAkSDAoEZGF0YRgEIAEoDCJFChlVcGxvYWRSdW5BcnRpZmFjdFJlc3BvbnNlEhQKDGFydGlmYWN0X3JlZhgBIAEoCRISCgpzaXplX2J5dGVzGAIgASgDIjUKFUdldFJ1bkFydGlmYWN0UmVxdWVzdBIOCgZydW5faWQYASABKAkSDAoEbmFtZRgCIAEoCSJuChZHZXRSdW5BcnRpZmFjdFJlc3BvbnNlEg4KBnJ1bl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCm1lZGlhX3R5cGUYAyABKAkSDAoEZGF0YRgEIAEoDBIUCgxhcnRpZmFjdF9yZWYYBSABKAkqiQEKDkRlbGl2ZXJ5U3RhdHVzEh8KG0RFTElWRVJZX1NUQVRVU19VTlNQRUNJRklFRBAAEhsKF0RFTElWRVJZX1NUQVRVU19QRU5ESU5HEAESHQoZREVMSVZFUllfU1RBVFVTX0RFTElWRVJFRBACEhoKFkRFTElWRVJZX1NUQVRVU19GQUlMRUQQAyrCAQoLRm9sZGVyU3RhdGUSHAoYRk9MREVSX1NUQVRFX1VOU1BFQ0lGSUVEEAASGAoURk9MREVSX1NUQVRFX1NFTkRJTkcQARIVChFGT0xERVJfU1RBVEVfU0VOVBACEhoKFkZPTERFUl9TVEFURV9SRVRVUk5JTkcQAxIVChFGT0xERVJfU1RBVEVfSE9NRRAEEhgKFEZPTERFUl9TVEFURV9XQUlUSU5HEAUSFwoTRk9MREVSX1NUQVRFX0ZBSUxFRBAGMq0UChBBcnRpZmFjdHNTZXJ2aWNlEpEBChJEaXN0cmlidXRlQXJ0aWZhY3QSPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGlzdHJpYnV0ZUFydGlmYWN0UmVxdWVzdBo9LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5EaXN0cmlidXRlQXJ0aWZhY3RSZXNwb25zZRKIAQoPR2V0RGlzdHJpYnV0aW9uEjkudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldERpc3RyaWJ1dGlvblJlcXVlc3QaOi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuR2V0RGlzdHJpYnV0aW9uUmVzcG9uc2USjgEKEUxpc3REaXN0cmlidXRpb25zEjsudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkxpc3REaXN0cmlidXRpb25zUmVxdWVzdBo8LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5MaXN0RGlzdHJpYnV0aW9uc1Jlc3BvbnNlEo4BChFVcGxvYWRSdW5BcnRpZmFjdBI7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5VcGxvYWRSdW5BcnRpZmFjdFJlcXVlc3QaPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuVXBsb2FkUnVuQXJ0aWZhY3RSZXNwb25zZRKFAQoOR2V0UnVuQXJ0aWZhY3QSOC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuR2V0UnVuQXJ0aWZhY3RSZXF1ZXN0GjkudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldFJ1bkFydGlmYWN0UmVzcG9uc2USlwEKFFN0YXJ0Q2xvc3VyZVNoaXBtZW50Ej4udnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLlN0YXJ0Q2xvc3VyZVNoaXBtZW50UmVxdWVzdBo/LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5TdGFydENsb3N1cmVTaGlwbWVudFJlc3BvbnNlEpEBChJHZXRDbG9zdXJlU2hpcG1lbnQSPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuR2V0Q2xvc3VyZVNoaXBtZW50UmVxdWVzdBo9LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5HZXRDbG9zdXJlU2hpcG1lbnRSZXNwb25zZRKbAQoYUmVjb25jaWxlQ2xvc3VyZVNoaXBtZW50EjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldENsb3N1cmVTaGlwbWVudFJlcXVlc3QaQS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuQ2xvc3VyZVNoaXBtZW50Q29udHJvbFJlc3BvbnNlEpoBChdSb2xsYmFja0Nsb3N1cmVTaGlwbWVudBI8LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5HZXRDbG9zdXJlU2hpcG1lbnRSZXF1ZXN0GkEudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkNsb3N1cmVTaGlwbWVudENvbnRyb2xSZXNwb25zZRJ9CgpTZW5kRm9sZGVyEjQudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLlNlbmRGb2xkZXJSZXF1ZXN0GjkudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkZvbGRlclRyYW5zZmVyUmVzcG9uc2USgQEKDFJldHVybkZvbGRlchI2LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5SZXR1cm5Gb2xkZXJSZXF1ZXN0GjkudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkZvbGRlclRyYW5zZmVyUmVzcG9uc2USiAEKEVN0YXJ0Rm9sZGVyUmV0dXJuEjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkZvbGRlclRyYW5zZmVyUmVxdWVzdBo5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5Gb2xkZXJUcmFuc2ZlclJlc3BvbnNlEo0BChJDaGFuZ2VGb2xkZXJSZXR1cm4SPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuQ2hhbmdlRm9sZGVyUmV0dXJuUmVxdWVzdBo5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5Gb2xkZXJUcmFuc2ZlclJlc3BvbnNlEogBChFHZXRGb2xkZXJUcmFuc2ZlchI4LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5Gb2xkZXJUcmFuc2ZlclJlcXVlc3QaOS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRm9sZGVyVHJhbnNmZXJSZXNwb25zZRKUAQoTTGlzdEZvbGRlclRyYW5zZmVycxI9LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5MaXN0Rm9sZGVyVHJhbnNmZXJzUmVxdWVzdBo+LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5MaXN0Rm9sZGVyVHJhbnNmZXJzUmVzcG9uc2USiwEKFENhbmNlbEZvbGRlclRyYW5zZmVyEjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkZvbGRlclRyYW5zZmVyUmVxdWVzdBo5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5Gb2xkZXJUcmFuc2ZlclJlc3BvbnNlEocBChBSZW1vdmVTZW50Rm9sZGVyEjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkZvbGRlclRyYW5zZmVyUmVxdWVzdBo5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5Gb2xkZXJUcmFuc2ZlclJlc3BvbnNlEo4BChFDaGVja0ZvbGRlclBsYWNlcxI7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5DaGVja0ZvbGRlclBsYWNlc1JlcXVlc3QaPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuQ2hlY2tGb2xkZXJQbGFjZXNSZXNwb25zZUJYWlZnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1icmlkZ2UvdjEvYXJ0aWZhY3RzO2FydGlmYWN0c192MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_vrooli_bridge_v1_channel_channel]);
 
 /**
  * Distribution is the durable, server-owned record of one artifact delivery. It
@@ -103,6 +103,558 @@ export type Distribution = Message<"vrooli.vrooli_bridge.v1.artifacts.Distributi
  */
 export const DistributionSchema: GenMessage<Distribution> = /*@__PURE__*/
   messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 0);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.FolderLeftOut
+ */
+export type FolderLeftOut = Message<"vrooli.vrooli_bridge.v1.artifacts.FolderLeftOut"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * link_leaves_folder, not_a_file or already_home.
+   *
+   * @generated from field: string why = 2;
+   */
+  why: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.FolderLeftOut.
+ * Use `create(FolderLeftOutSchema)` to create a new message.
+ */
+export const FolderLeftOutSchema: GenMessage<FolderLeftOut> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 1);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.FolderStandby
+ */
+export type FolderStandby = Message<"vrooli.vrooli_bridge.v1.artifacts.FolderStandby"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: string node_name = 2;
+   */
+  nodeName: string;
+
+  /**
+   * The two computers have reached each other and there is room.
+   *
+   * @generated from field: bool ready = 3;
+   */
+  ready: boolean;
+
+  /**
+   * Why not: not_answering, no_room, cannot_reach, not_allowed or preparing.
+   *
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string reason_detail = 5;
+   */
+  reasonDetail: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.FolderStandby.
+ * Use `create(FolderStandbySchema)` to create a new message.
+ */
+export const FolderStandbySchema: GenMessage<FolderStandby> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 2);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.FolderTransfer
+ */
+export type FolderTransfer = Message<"vrooli.vrooli_bridge.v1.artifacts.FolderTransfer"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.artifacts.FolderState state = 3;
+   */
+  state: FolderState;
+
+  /**
+   * prepared, not_answering, held, no_room, already_there, path_refused,
+   * link_refused, name_refused, names_collide, links_not_supported,
+   * changed_while_reading, source_missing, cannot_read, cannot_write,
+   * not_allowed, cancelled or lost.
+   *
+   * @generated from field: string reason = 5;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string reason_detail = 6;
+   */
+  reasonDetail: string;
+
+  /**
+   * Folder on this computer, and on the node. Once it has arrived, the path it
+   * really has.
+   *
+   * @generated from field: string here_path = 7;
+   */
+  herePath: string;
+
+  /**
+   * @generated from field: string there_path = 8;
+   */
+  therePath: string;
+
+  /**
+   * The node the files wait on, when they are not home.
+   *
+   * @generated from field: string place_node_id = 9;
+   */
+  placeNodeId: string;
+
+  /**
+   * @generated from field: string place_name = 10;
+   */
+  placeName: string;
+
+  /**
+   * @generated from field: int64 files = 11;
+   */
+  files: bigint;
+
+  /**
+   * For a return that is only prepared: how large the folder was there at
+   * measured_at.
+   *
+   * @generated from field: int64 bytes = 12;
+   */
+  bytes: bigint;
+
+  /**
+   * How far it has come. For one that failed, how far it had come: none of it
+   * was kept.
+   *
+   * @generated from field: int64 done_bytes = 13;
+   */
+  doneBytes: bigint;
+
+  /**
+   * Things with no meaning on another computer. They were not copied.
+   *
+   * @generated from field: int64 left_out_count = 14;
+   */
+  leftOutCount: bigint;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_bridge.v1.artifacts.FolderLeftOut left_out = 15;
+   */
+  leftOut: FolderLeftOut[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp leave_at = 16;
+   */
+  leaveAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.artifacts.FolderStandby standby = 17;
+   */
+  standby?: FolderStandby | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 18;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 19;
+   */
+  updatedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp finished_at = 20;
+   */
+  finishedAt?: Timestamp | undefined;
+
+  /**
+   * Identifies the names and contents. The same files have the same digest on
+   * every computer, also where a disk keeps no permissions.
+   *
+   * @generated from field: string digest = 21;
+   */
+  digest: string;
+
+  /**
+   * Unset until the other computer has measured a prepared return.
+   *
+   * @generated from field: google.protobuf.Timestamp measured_at = 22;
+   */
+  measuredAt?: Timestamp | undefined;
+
+  /**
+   * For a sent folder that is removed from the node again: when that was asked
+   * and when it was gone. stays_because says why it was left there instead:
+   * not_ours, not_known (the agent needs an update) or cannot_write.
+   *
+   * @generated from field: google.protobuf.Timestamp remove_asked_at = 23;
+   */
+  removeAskedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp removed_at = 24;
+   */
+  removedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string stays_because = 25;
+   */
+  staysBecause: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.
+ * Use `create(FolderTransferSchema)` to create a new message.
+ */
+export const FolderTransferSchema: GenMessage<FolderTransfer> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 3);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.SendFolderRequest
+ */
+export type SendFolderRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.SendFolderRequest"> & {
+  /**
+   * @generated from field: string idempotency_key = 1;
+   */
+  idempotencyKey: string;
+
+  /**
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * Full path on this computer.
+   *
+   * @generated from field: string here_path = 3;
+   */
+  herePath: string;
+
+  /**
+   * A name in the node's files folder, or a full path when the node grants
+   * full control. "." fills the whole files folder, while it is empty.
+   *
+   * @generated from field: string there_path = 4;
+   */
+  therePath: string;
+
+  /**
+   * refuse (default), replace or keep_both.
+   *
+   * @generated from field: string if_there = 5;
+   */
+  ifThere: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.SendFolderRequest.
+ * Use `create(SendFolderRequestSchema)` to create a new message.
+ */
+export const SendFolderRequestSchema: GenMessage<SendFolderRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 4);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.ReturnFolderRequest
+ */
+export type ReturnFolderRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.ReturnFolderRequest"> & {
+  /**
+   * @generated from field: string idempotency_key = 1;
+   */
+  idempotencyKey: string;
+
+  /**
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * As for SendFolder, or "." for everything in the node's files folder.
+   *
+   * @generated from field: string there_path = 3;
+   */
+  therePath: string;
+
+  /**
+   * @generated from field: string here_path = 4;
+   */
+  herePath: string;
+
+  /**
+   * @generated from field: string if_there = 5;
+   */
+  ifThere: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp leave_at = 6;
+   */
+  leaveAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string standby_node_id = 7;
+   */
+  standbyNodeId: string;
+
+  /**
+   * The most the folder is expected to hold. The standby node keeps room for
+   * it and refuses much more.
+   *
+   * @generated from field: int64 expect_bytes = 8;
+   */
+  expectBytes: bigint;
+
+  /**
+   * Only for "." as there_path: leaves out each folder a SendFolder made that
+   * a return has brought home since and that has not changed after that. The
+   * node decides, and copies whatever it is not sure of.
+   *
+   * @generated from field: bool leave_out_home = 9;
+   */
+  leaveOutHome: boolean;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.ReturnFolderRequest.
+ * Use `create(ReturnFolderRequestSchema)` to create a new message.
+ */
+export const ReturnFolderRequestSchema: GenMessage<ReturnFolderRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 5);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.ChangeFolderReturnRequest
+ */
+export type ChangeFolderReturnRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.ChangeFolderReturnRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp leave_at = 2;
+   */
+  leaveAt?: Timestamp | undefined;
+
+  /**
+   * Empty means no other computer holds the files.
+   *
+   * @generated from field: string standby_node_id = 3;
+   */
+  standbyNodeId: string;
+
+  /**
+   * @generated from field: int64 expect_bytes = 4;
+   */
+  expectBytes: bigint;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.ChangeFolderReturnRequest.
+ * Use `create(ChangeFolderReturnRequestSchema)` to create a new message.
+ */
+export const ChangeFolderReturnRequestSchema: GenMessage<ChangeFolderReturnRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 6);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest
+ */
+export type FolderTransferRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest.
+ * Use `create(FolderTransferRequestSchema)` to create a new message.
+ */
+export const FolderTransferRequestSchema: GenMessage<FolderTransferRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 7);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse
+ */
+export type FolderTransferResponse = Message<"vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse"> & {
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer transfer = 1;
+   */
+  transfer?: FolderTransfer | undefined;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse.
+ * Use `create(FolderTransferResponseSchema)` to create a new message.
+ */
+export const FolderTransferResponseSchema: GenMessage<FolderTransferResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 8);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersRequest
+ */
+export type ListFolderTransfersRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersRequest"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * Only those not yet sent, home or failed.
+   *
+   * @generated from field: bool unfinished = 2;
+   */
+  unfinished: boolean;
+
+  /**
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersRequest.
+ * Use `create(ListFolderTransfersRequestSchema)` to create a new message.
+ */
+export const ListFolderTransfersRequestSchema: GenMessage<ListFolderTransfersRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 9);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersResponse
+ */
+export type ListFolderTransfersResponse = Message<"vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.vrooli_bridge.v1.artifacts.FolderTransfer transfers = 1;
+   */
+  transfers: FolderTransfer[];
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersResponse.
+ * Use `create(ListFolderTransfersResponseSchema)` to create a new message.
+ */
+export const ListFolderTransfersResponseSchema: GenMessage<ListFolderTransfersResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 10);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesRequest
+ */
+export type CheckFolderPlacesRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesRequest"> & {
+  /**
+   * @generated from field: int64 bytes = 1;
+   */
+  bytes: bigint;
+
+  /**
+   * Folder on this computer they would come to.
+   *
+   * @generated from field: string here_path = 2;
+   */
+  herePath: string;
+
+  /**
+   * @generated from field: string standby_node_id = 3;
+   */
+  standbyNodeId: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesRequest.
+ * Use `create(CheckFolderPlacesRequestSchema)` to create a new message.
+ */
+export const CheckFolderPlacesRequestSchema: GenMessage<CheckFolderPlacesRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 11);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.FolderPlace
+ */
+export type FolderPlace = Message<"vrooli.vrooli_bridge.v1.artifacts.FolderPlace"> & {
+  /**
+   * here or standby.
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * @generated from field: bool usable = 4;
+   */
+  usable: boolean;
+
+  /**
+   * no_room, not_answering, not_allowed or none_chosen.
+   *
+   * @generated from field: string reason = 5;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: int64 needs_bytes = 6;
+   */
+  needsBytes: bigint;
+
+  /**
+   * @generated from field: int64 has_bytes = 7;
+   */
+  hasBytes: bigint;
+
+  /**
+   * What would change it, for not_allowed.
+   *
+   * @generated from field: string reason_detail = 8;
+   */
+  reasonDetail: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.FolderPlace.
+ * Use `create(FolderPlaceSchema)` to create a new message.
+ */
+export const FolderPlaceSchema: GenMessage<FolderPlace> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 12);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesResponse
+ */
+export type CheckFolderPlacesResponse = Message<"vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.vrooli_bridge.v1.artifacts.FolderPlace places = 1;
+   */
+  places: FolderPlace[];
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesResponse.
+ * Use `create(CheckFolderPlacesResponseSchema)` to create a new message.
+ */
+export const CheckFolderPlacesResponseSchema: GenMessage<CheckFolderPlacesResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 13);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest
@@ -194,7 +746,7 @@ export type StartClosureShipmentRequest = Message<"vrooli.vrooli_bridge.v1.artif
  * Use `create(StartClosureShipmentRequestSchema)` to create a new message.
  */
 export const StartClosureShipmentRequestSchema: GenMessage<StartClosureShipmentRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 1);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 14);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentResponse
@@ -226,7 +778,7 @@ export type StartClosureShipmentResponse = Message<"vrooli.vrooli_bridge.v1.arti
  * Use `create(StartClosureShipmentResponseSchema)` to create a new message.
  */
 export const StartClosureShipmentResponseSchema: GenMessage<StartClosureShipmentResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 2);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 15);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest
@@ -243,7 +795,7 @@ export type GetClosureShipmentRequest = Message<"vrooli.vrooli_bridge.v1.artifac
  * Use `create(GetClosureShipmentRequestSchema)` to create a new message.
  */
 export const GetClosureShipmentRequestSchema: GenMessage<GetClosureShipmentRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 3);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 16);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse
@@ -260,7 +812,7 @@ export type GetClosureShipmentResponse = Message<"vrooli.vrooli_bridge.v1.artifa
  * Use `create(GetClosureShipmentResponseSchema)` to create a new message.
  */
 export const GetClosureShipmentResponseSchema: GenMessage<GetClosureShipmentResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 4);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 17);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse
@@ -292,7 +844,7 @@ export type ClosureShipmentControlResponse = Message<"vrooli.vrooli_bridge.v1.ar
  * Use `create(ClosureShipmentControlResponseSchema)` to create a new message.
  */
 export const ClosureShipmentControlResponseSchema: GenMessage<ClosureShipmentControlResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 5);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 18);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactRequest
@@ -332,7 +884,7 @@ export type DistributeArtifactRequest = Message<"vrooli.vrooli_bridge.v1.artifac
  * Use `create(DistributeArtifactRequestSchema)` to create a new message.
  */
 export const DistributeArtifactRequestSchema: GenMessage<DistributeArtifactRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 6);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 19);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactResponse
@@ -370,7 +922,7 @@ export type DistributeArtifactResponse = Message<"vrooli.vrooli_bridge.v1.artifa
  * Use `create(DistributeArtifactResponseSchema)` to create a new message.
  */
 export const DistributeArtifactResponseSchema: GenMessage<DistributeArtifactResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 7);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 20);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetDistributionRequest
@@ -387,7 +939,7 @@ export type GetDistributionRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.
  * Use `create(GetDistributionRequestSchema)` to create a new message.
  */
 export const GetDistributionRequestSchema: GenMessage<GetDistributionRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 8);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 21);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetDistributionResponse
@@ -404,7 +956,7 @@ export type GetDistributionResponse = Message<"vrooli.vrooli_bridge.v1.artifacts
  * Use `create(GetDistributionResponseSchema)` to create a new message.
  */
 export const GetDistributionResponseSchema: GenMessage<GetDistributionResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 9);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 22);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.ListDistributionsRequest
@@ -430,7 +982,7 @@ export type ListDistributionsRequest = Message<"vrooli.vrooli_bridge.v1.artifact
  * Use `create(ListDistributionsRequestSchema)` to create a new message.
  */
 export const ListDistributionsRequestSchema: GenMessage<ListDistributionsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 10);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 23);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.ListDistributionsResponse
@@ -447,7 +999,7 @@ export type ListDistributionsResponse = Message<"vrooli.vrooli_bridge.v1.artifac
  * Use `create(ListDistributionsResponseSchema)` to create a new message.
  */
 export const ListDistributionsResponseSchema: GenMessage<ListDistributionsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 11);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 24);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactRequest
@@ -479,7 +1031,7 @@ export type UploadRunArtifactRequest = Message<"vrooli.vrooli_bridge.v1.artifact
  * Use `create(UploadRunArtifactRequestSchema)` to create a new message.
  */
 export const UploadRunArtifactRequestSchema: GenMessage<UploadRunArtifactRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 12);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 25);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactResponse
@@ -501,7 +1053,7 @@ export type UploadRunArtifactResponse = Message<"vrooli.vrooli_bridge.v1.artifac
  * Use `create(UploadRunArtifactResponseSchema)` to create a new message.
  */
 export const UploadRunArtifactResponseSchema: GenMessage<UploadRunArtifactResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 13);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 26);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactRequest
@@ -523,7 +1075,7 @@ export type GetRunArtifactRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.G
  * Use `create(GetRunArtifactRequestSchema)` to create a new message.
  */
 export const GetRunArtifactRequestSchema: GenMessage<GetRunArtifactRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 14);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 27);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactResponse
@@ -560,7 +1112,7 @@ export type GetRunArtifactResponse = Message<"vrooli.vrooli_bridge.v1.artifacts.
  * Use `create(GetRunArtifactResponseSchema)` to create a new message.
  */
 export const GetRunArtifactResponseSchema: GenMessage<GetRunArtifactResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 15);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 28);
 
 /**
  * DeliveryStatus is a distribution's lifecycle state.
@@ -602,6 +1154,59 @@ export enum DeliveryStatus {
  */
 export const DeliveryStatusSchema: GenEnum<DeliveryStatus> = /*@__PURE__*/
   enumDesc(file_vrooli_bridge_v1_artifacts_artifacts, 0);
+
+/**
+ * @generated from enum vrooli.vrooli_bridge.v1.artifacts.FolderState
+ */
+export enum FolderState {
+  /**
+   * @generated from enum value: FOLDER_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: FOLDER_STATE_SENDING = 1;
+   */
+  SENDING = 1,
+
+  /**
+   * Read back and in place on the node.
+   *
+   * @generated from enum value: FOLDER_STATE_SENT = 2;
+   */
+  SENT = 2,
+
+  /**
+   * @generated from enum value: FOLDER_STATE_RETURNING = 3;
+   */
+  RETURNING = 3,
+
+  /**
+   * Read back and in place on this computer.
+   *
+   * @generated from enum value: FOLDER_STATE_HOME = 4;
+   */
+  HOME = 4,
+
+  /**
+   * Nothing is moving. reason says why, and place says where the files are
+   * when another computer holds them.
+   *
+   * @generated from enum value: FOLDER_STATE_WAITING = 5;
+   */
+  WAITING = 5,
+
+  /**
+   * @generated from enum value: FOLDER_STATE_FAILED = 6;
+   */
+  FAILED = 6,
+}
+
+/**
+ * Describes the enum vrooli.vrooli_bridge.v1.artifacts.FolderState.
+ */
+export const FolderStateSchema: GenEnum<FolderState> = /*@__PURE__*/
+  enumDesc(file_vrooli_bridge_v1_artifacts_artifacts, 1);
 
 /**
  * @generated from service vrooli.vrooli_bridge.v1.artifacts.ArtifactsService
@@ -709,6 +1314,96 @@ export const ArtifactsService: GenService<{
     methodKind: "unary";
     input: typeof GetClosureShipmentRequestSchema;
     output: typeof ClosureShipmentControlResponseSchema;
+  },
+  /**
+   * SendFolder copies a folder on this computer to a node. It answers at once;
+   * read the transfer by id. The same key returns the same transfer.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.SendFolder
+   */
+  sendFolder: {
+    methodKind: "unary";
+    input: typeof SendFolderRequestSchema;
+    output: typeof FolderTransferResponseSchema;
+  },
+  /**
+   * ReturnFolder brings a folder back from a node. With leave_at it is only
+   * prepared: StartFolderReturn brings it now, and at leave_at the node sends
+   * it by itself, to the standby node when this computer is off.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReturnFolder
+   */
+  returnFolder: {
+    methodKind: "unary";
+    input: typeof ReturnFolderRequestSchema;
+    output: typeof FolderTransferResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartFolderReturn
+   */
+  startFolderReturn: {
+    methodKind: "unary";
+    input: typeof FolderTransferRequestSchema;
+    output: typeof FolderTransferResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ChangeFolderReturn
+   */
+  changeFolderReturn: {
+    methodKind: "unary";
+    input: typeof ChangeFolderReturnRequestSchema;
+    output: typeof FolderTransferResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetFolderTransfer
+   */
+  getFolderTransfer: {
+    methodKind: "unary";
+    input: typeof FolderTransferRequestSchema;
+    output: typeof FolderTransferResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ListFolderTransfers
+   */
+  listFolderTransfers: {
+    methodKind: "unary";
+    input: typeof ListFolderTransfersRequestSchema;
+    output: typeof ListFolderTransfersResponseSchema;
+  },
+  /**
+   * CancelFolderTransfer stops it and removes what was staged. A folder that
+   * already arrived stays.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.CancelFolderTransfer
+   */
+  cancelFolderTransfer: {
+    methodKind: "unary";
+    input: typeof FolderTransferRequestSchema;
+    output: typeof FolderTransferResponseSchema;
+  },
+  /**
+   * RemoveSentFolder removes from the node the folder a finished SendFolder
+   * made in its files folder, with everything that was added to it since.
+   * Never one that was there before, was replaced, has a full path, or no
+   * longer carries the transfer's mark. It answers at once; read the transfer.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RemoveSentFolder
+   */
+  removeSentFolder: {
+    methodKind: "unary";
+    input: typeof FolderTransferRequestSchema;
+    output: typeof FolderTransferResponseSchema;
+  },
+  /**
+   * CheckFolderPlaces says where files of this size could go, before anything
+   * is rented or ended.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.CheckFolderPlaces
+   */
+  checkFolderPlaces: {
+    methodKind: "unary";
+    input: typeof CheckFolderPlacesRequestSchema;
+    output: typeof CheckFolderPlacesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_vrooli_bridge_v1_artifacts_artifacts, 0);

@@ -15,6 +15,7 @@ import (
 
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/process"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
@@ -259,7 +260,7 @@ func TestManagedServiceSupervisorRejectsLivePIDWithoutOwnershipToken(t *testing.
 	supervisor := newManagedServiceSupervisor(filepath.Join(dir, "state.json"), filepath.Join(dir, "service.log"))
 	if err := supervisor.writeState(ManagedServiceState{
 		InstanceID:         "ms-test",
-		OwnershipTokenHash: managedServiceTokenHash("wrong-token"),
+		OwnershipTokenHash: resourceenv.ManagedServiceTokenHash("wrong-token"),
 		PID:                os.Getpid(),
 		ArtifactSHA256:     strings.Repeat("a", 64),
 		ArtifactVersion:    "1.0.0",
@@ -317,7 +318,7 @@ func TestManagedServiceSupervisorEscalatesAfterShutdownDeadline(t *testing.T) {
 	}
 	if err := supervisor.writeState(ManagedServiceState{
 		InstanceID:         "escalation",
-		OwnershipTokenHash: managedServiceTokenHash(token),
+		OwnershipTokenHash: resourceenv.ManagedServiceTokenHash(token),
 		PID:                os.Getpid(),
 		ArtifactPath:       os.Args[0],
 		ArtifactSHA256:     strings.Repeat("a", 64),

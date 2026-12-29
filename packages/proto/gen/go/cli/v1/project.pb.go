@@ -87,7 +87,9 @@ type ProjectStatusReport struct {
 	// Host process-table snapshot; absent (null) when not collected.
 	Maintenance *ProjectProcessSnapshot `protobuf:"bytes,3,opt,name=maintenance,proto3" json:"maintenance,omitempty"`
 	// Aggregate counts keyed by metric name (e.g. "resources_total"); always present.
-	Summary       map[string]int32 `protobuf:"bytes,4,rep,name=summary,proto3" json:"summary,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	Summary map[string]int32 `protobuf:"bytes,4,rep,name=summary,proto3" json:"summary,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	// Something the person still has to do, in one sentence. Empty: nothing.
+	Notice        string `protobuf:"bytes,5,opt,name=notice,proto3" json:"notice,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -148,6 +150,13 @@ func (x *ProjectStatusReport) GetSummary() map[string]int32 {
 		return x.Summary
 	}
 	return nil
+}
+
+func (x *ProjectStatusReport) GetNotice() string {
+	if x != nil {
+		return x.Notice
+	}
+	return ""
 }
 
 // ProjectResourceStatus is one resource's runtime status (resources.Status).
@@ -2538,12 +2547,13 @@ const file_cli_v1_project_proto_rawDesc = "" +
 	"\x14cli/v1/project.proto\x12\rvrooli.cli.v1\x1a\x1acli/v1/resource_list.proto\x1a\x1cgoogle/protobuf/struct.proto\"m\n" +
 	"\x15ProjectStatusResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12:\n" +
-	"\x06status\x18\x02 \x01(\v2\".vrooli.cli.v1.ProjectStatusReportR\x06status\"\xed\x02\n" +
+	"\x06status\x18\x02 \x01(\v2\".vrooli.cli.v1.ProjectStatusReportR\x06status\"\x85\x03\n" +
 	"\x13ProjectStatusReport\x12B\n" +
 	"\tresources\x18\x01 \x03(\v2$.vrooli.cli.v1.ProjectResourceStatusR\tresources\x12B\n" +
 	"\tscenarios\x18\x02 \x03(\v2$.vrooli.cli.v1.ProjectScenarioStatusR\tscenarios\x12G\n" +
 	"\vmaintenance\x18\x03 \x01(\v2%.vrooli.cli.v1.ProjectProcessSnapshotR\vmaintenance\x12I\n" +
-	"\asummary\x18\x04 \x03(\v2/.vrooli.cli.v1.ProjectStatusReport.SummaryEntryR\asummary\x1a:\n" +
+	"\asummary\x18\x04 \x03(\v2/.vrooli.cli.v1.ProjectStatusReport.SummaryEntryR\asummary\x12\x16\n" +
+	"\x06notice\x18\x05 \x01(\tR\x06notice\x1a:\n" +
 	"\fSummaryEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\x89\x03\n" +

@@ -3901,163 +3901,6 @@ func (x *IconContainerParams) GetSizes() []int32 {
 	return nil
 }
 
-// OpResult is the proto-typed result metadata of a run. ref is the managed blob
-// key (or the caller-supplied local path) holding the output bytes.
-type OpResult struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Ref       string                 `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
-	Format    string                 `protobuf:"bytes,2,opt,name=format,proto3" json:"format,omitempty"`
-	Mime      string                 `protobuf:"bytes,3,opt,name=mime,proto3" json:"mime,omitempty"`
-	Width     int32                  `protobuf:"varint,4,opt,name=width,proto3" json:"width,omitempty"`
-	Height    int32                  `protobuf:"varint,5,opt,name=height,proto3" json:"height,omitempty"`
-	SizeBytes int64                  `protobuf:"varint,6,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
-	// resolved_params reports the pixel value every relative spatial parameter
-	// resolved to for this image, keyed by the absolute field's name ("spacing",
-	// "radius", "distance", "block_size"). It is empty when the request sent no
-	// relative parameter. Without it a caller sending `spacing_rel` has no way to
-	// learn what actually ran, which is how a mistuned screen stays invisible.
-	ResolvedParams map[string]float64 `protobuf:"bytes,7,rep,name=resolved_params,json=resolvedParams,proto3" json:"resolved_params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"fixed64,2,opt,name=value"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *OpResult) Reset() {
-	*x = OpResult{}
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[45]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *OpResult) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*OpResult) ProtoMessage() {}
-
-func (x *OpResult) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[45]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use OpResult.ProtoReflect.Descriptor instead.
-func (*OpResult) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{45}
-}
-
-func (x *OpResult) GetRef() string {
-	if x != nil {
-		return x.Ref
-	}
-	return ""
-}
-
-func (x *OpResult) GetFormat() string {
-	if x != nil {
-		return x.Format
-	}
-	return ""
-}
-
-func (x *OpResult) GetMime() string {
-	if x != nil {
-		return x.Mime
-	}
-	return ""
-}
-
-func (x *OpResult) GetWidth() int32 {
-	if x != nil {
-		return x.Width
-	}
-	return 0
-}
-
-func (x *OpResult) GetHeight() int32 {
-	if x != nil {
-		return x.Height
-	}
-	return 0
-}
-
-func (x *OpResult) GetSizeBytes() int64 {
-	if x != nil {
-		return x.SizeBytes
-	}
-	return 0
-}
-
-func (x *OpResult) GetResolvedParams() map[string]float64 {
-	if x != nil {
-		return x.ResolvedParams
-	}
-	return nil
-}
-
-// RunOpResponse is the JSON (protojson) body returned by the REST run edge: a
-// reference to the durable job the op was recorded as, plus the typed result
-// metadata. Deterministic ops run synchronously and the response always
-// reflects a succeeded job, so a job id (resolvable via JobsService.GetJob) is
-// sufficient — the full Job is not duplicated here (it lives in the jobs
-// domain, the single owner of that type).
-type RunOpResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
-	Result        *OpResult              `protobuf:"bytes,2,opt,name=result,proto3" json:"result,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RunOpResponse) Reset() {
-	*x = RunOpResponse{}
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[46]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RunOpResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RunOpResponse) ProtoMessage() {}
-
-func (x *RunOpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[46]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RunOpResponse.ProtoReflect.Descriptor instead.
-func (*RunOpResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{46}
-}
-
-func (x *RunOpResponse) GetJobId() string {
-	if x != nil {
-		return x.JobId
-	}
-	return ""
-}
-
-func (x *RunOpResponse) GetResult() *OpResult {
-	if x != nil {
-		return x.Result
-	}
-	return nil
-}
-
 var File_image_tools_v1_ops_ops_proto protoreflect.FileDescriptor
 
 const file_image_tools_v1_ops_ops_proto_rawDesc = "" +
@@ -4360,22 +4203,7 @@ const file_image_tools_v1_ops_ops_proto_rawDesc = "" +
 	"\vmin_area_px\x18\b \x01(\x01R\tminAreaPx\"C\n" +
 	"\x13IconContainerParams\x12\x16\n" +
 	"\x06format\x18\x01 \x01(\tR\x06format\x12\x14\n" +
-	"\x05sizes\x18\x02 \x03(\x05R\x05sizes\"\xba\x02\n" +
-	"\bOpResult\x12\x10\n" +
-	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x16\n" +
-	"\x06format\x18\x02 \x01(\tR\x06format\x12\x12\n" +
-	"\x04mime\x18\x03 \x01(\tR\x04mime\x12\x14\n" +
-	"\x05width\x18\x04 \x01(\x05R\x05width\x12\x16\n" +
-	"\x06height\x18\x05 \x01(\x05R\x06height\x12\x1d\n" +
-	"\n" +
-	"size_bytes\x18\x06 \x01(\x03R\tsizeBytes\x12`\n" +
-	"\x0fresolved_params\x18\a \x03(\v27.vrooli.image_tools.v1.ops.OpResult.ResolvedParamsEntryR\x0eresolvedParams\x1aA\n" +
-	"\x13ResolvedParamsEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"c\n" +
-	"\rRunOpResponse\x12\x15\n" +
-	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12;\n" +
-	"\x06result\x18\x02 \x01(\v2#.vrooli.image_tools.v1.ops.OpResultR\x06result2\x83\x01\n" +
+	"\x05sizes\x18\x02 \x03(\x05R\x05sizes2\x83\x01\n" +
 	"\n" +
 	"OpsService\x12u\n" +
 	"\x0eListOperations\x120.vrooli.image_tools.v1.ops.ListOperationsRequest\x1a1.vrooli.image_tools.v1.ops.ListOperationsResponseBJZHgithub.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops;ops_v1b\x06proto3"
@@ -4392,7 +4220,7 @@ func file_image_tools_v1_ops_ops_proto_rawDescGZIP() []byte {
 	return file_image_tools_v1_ops_ops_proto_rawDescData
 }
 
-var file_image_tools_v1_ops_ops_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
+var file_image_tools_v1_ops_ops_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_image_tools_v1_ops_ops_proto_goTypes = []any{
 	(*OperationInfo)(nil),           // 0: vrooli.image_tools.v1.ops.OperationInfo
 	(*ListOperationsRequest)(nil),   // 1: vrooli.image_tools.v1.ops.ListOperationsRequest
@@ -4439,9 +4267,6 @@ var file_image_tools_v1_ops_ops_proto_goTypes = []any{
 	(*RasterizeParams)(nil),         // 42: vrooli.image_tools.v1.ops.RasterizeParams
 	(*VectorizeParams)(nil),         // 43: vrooli.image_tools.v1.ops.VectorizeParams
 	(*IconContainerParams)(nil),     // 44: vrooli.image_tools.v1.ops.IconContainerParams
-	(*OpResult)(nil),                // 45: vrooli.image_tools.v1.ops.OpResult
-	(*RunOpResponse)(nil),           // 46: vrooli.image_tools.v1.ops.RunOpResponse
-	nil,                             // 47: vrooli.image_tools.v1.ops.OpResult.ResolvedParamsEntry
 }
 var file_image_tools_v1_ops_ops_proto_depIdxs = []int32{
 	0,  // 0: vrooli.image_tools.v1.ops.ListOperationsResponse.operations:type_name -> vrooli.image_tools.v1.ops.OperationInfo
@@ -4490,15 +4315,13 @@ var file_image_tools_v1_ops_ops_proto_depIdxs = []int32{
 	5,  // 43: vrooli.image_tools.v1.ops.ParallaxParams.scene:type_name -> vrooli.image_tools.v1.ops.CompositeParams
 	6,  // 44: vrooli.image_tools.v1.ops.ParallaxParams.start_camera:type_name -> vrooli.image_tools.v1.ops.LayeredCamera
 	6,  // 45: vrooli.image_tools.v1.ops.ParallaxParams.end_camera:type_name -> vrooli.image_tools.v1.ops.LayeredCamera
-	47, // 46: vrooli.image_tools.v1.ops.OpResult.resolved_params:type_name -> vrooli.image_tools.v1.ops.OpResult.ResolvedParamsEntry
-	45, // 47: vrooli.image_tools.v1.ops.RunOpResponse.result:type_name -> vrooli.image_tools.v1.ops.OpResult
-	1,  // 48: vrooli.image_tools.v1.ops.OpsService.ListOperations:input_type -> vrooli.image_tools.v1.ops.ListOperationsRequest
-	2,  // 49: vrooli.image_tools.v1.ops.OpsService.ListOperations:output_type -> vrooli.image_tools.v1.ops.ListOperationsResponse
-	49, // [49:50] is the sub-list for method output_type
-	48, // [48:49] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	1,  // 46: vrooli.image_tools.v1.ops.OpsService.ListOperations:input_type -> vrooli.image_tools.v1.ops.ListOperationsRequest
+	2,  // 47: vrooli.image_tools.v1.ops.OpsService.ListOperations:output_type -> vrooli.image_tools.v1.ops.ListOperationsResponse
+	47, // [47:48] is the sub-list for method output_type
+	46, // [46:47] is the sub-list for method input_type
+	46, // [46:46] is the sub-list for extension type_name
+	46, // [46:46] is the sub-list for extension extendee
+	0,  // [0:46] is the sub-list for field type_name
 }
 
 func init() { file_image_tools_v1_ops_ops_proto_init() }
@@ -4554,7 +4377,7 @@ func file_image_tools_v1_ops_ops_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_image_tools_v1_ops_ops_proto_rawDesc), len(file_image_tools_v1_ops_ops_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   48,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

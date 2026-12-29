@@ -199,6 +199,10 @@ func GuardRootBundleRestoreWorkflow(ctx context.Context, destination string) err
 // GuardRootBundleRestoreWorkflowForCandidate admits only the exact candidate
 // named by an unbound pre-handoff intent. All other mutations remain blocked.
 func GuardRootBundleRestoreWorkflowForCandidate(ctx context.Context, destination, candidateSHA string) error {
+	return guardRootBundleRestore(ctx, destination, candidateSHA, true)
+}
+
+func guardRootBundleRestore(ctx context.Context, destination, candidateSHA string, retire bool) error {
 	if ctx == nil {
 		return errors.New("root bundle restore guard context is required")
 	}
@@ -232,6 +236,9 @@ func GuardRootBundleRestoreWorkflowForCandidate(ctx context.Context, destination
 		return err
 	}
 	if journal.Phase == "committed" || journal.Phase == "abandoned" {
+		if !retire {
+			return nil
+		}
 		return cleanupEnrolledBundleRestoreJournal(path, journal)
 	}
 	if journal.Phase == "awaiting_coordinator" && journal.CoordinatorID == "" && isSHA256(candidateSHA) && candidateSHA == journal.CandidateSHA {

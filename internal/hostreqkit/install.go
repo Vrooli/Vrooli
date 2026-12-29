@@ -210,39 +210,53 @@ func PackageRemovalCommand(manager, packageName string) (string, []string, error
 	}
 }
 
-func WithSudo(mode, command string, args []string) (string, []string, error) {
+// AllowsElevation reports whether this setup invocation may run an optional
+// administrator action. It neither prompts nor executes a probe. WithSudo
+// checks the same policy again when a command is actually requested.
+func AllowsElevation(mode string) bool {
+	_, err := elevationPrefix(mode)
+	return err == nil
+}
+
+func elevationPrefix(mode string) (string, error) {
 	facts := ElevationFactsFn()
-	// If we're already elevated, skip the wrap regardless of mode — `sudo
-	// vrooli setup` shouldn't recursively re-prompt for sudo. This must come
-	// first: with mode=skip, we'd otherwise return ErrSudoSkipped even though
-	// the privileged command would succeed natively.
+	// An already elevated process never wraps a command or asks a second time.
 	if facts.Elevated {
-		return command, args, nil
+		return "", nil
 	}
 	if hostreqspec.PlatformFromGOOS(facts.Platform) == hostreqspec.PlatformWindows {
-		return "", nil, fmt.Errorf("%w: run `%s %s` from an elevated Windows prompt", ErrElevationRequired, command, strings.Join(args, " "))
+		return "", ErrElevationRequired
 	}
-	if facts.CanElevate {
-		// Empty mode now defaults to "skip": `vrooli setup` is non-interactive
-		// by default and should not produce a sudo password prompt out of the
-		// box. Operators opt in via `sudo vrooli setup` (becomes root, which
-		// the RunningAsRootFn branch above handles) or `--sudo-mode=ask`.
-		normalized := strings.ToLower(strings.TrimSpace(mode))
-		if normalized == "" {
-			normalized = "skip"
-		}
-		switch normalized {
-		case "ask":
-			return helpersSudo, append([]string{command}, args...), nil
-		case "skip":
-			return "", nil, fmt.Errorf("%w: re-run with `vrooli setup --sudo-mode=ask`", ErrSudoSkipped)
-		case "error":
-			return "", nil, fmt.Errorf("%w: automatic install requires sudo but --sudo-mode=error", ErrSudoUnavailable)
-		default:
-			return "", nil, fmt.Errorf("invalid sudo mode: %s", mode)
-		}
+	if !facts.CanElevate {
+		return "", ErrElevationUnavailable
 	}
-	return "", nil, fmt.Errorf("%w: sudo unavailable for `%s %s`", ErrElevationUnavailable, command, strings.Join(args, " "))
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "ask":
+		return helpersSudo, nil
+	case "", "skip":
+		return "", fmt.Errorf("%w: re-run with `vrooli setup --sudo-mode=ask`", ErrSudoSkipped)
+	case "error":
+		return "", fmt.Errorf("%w: automatic install requires sudo but --sudo-mode=error", ErrSudoUnavailable)
+	default:
+		return "", fmt.Errorf("invalid sudo mode: %s", mode)
+	}
+}
+
+func WithSudo(mode, command string, args []string) (string, []string, error) {
+	prefix, err := elevationPrefix(mode)
+	switch err {
+	case nil:
+		if prefix == "" {
+			return command, args, nil
+		}
+		return prefix, append([]string{command}, args...), nil
+	case ErrElevationRequired:
+		return "", nil, fmt.Errorf("%w: run `%s %s` from an elevated Windows prompt", err, command, strings.Join(args, " "))
+	case ErrElevationUnavailable:
+		return "", nil, fmt.Errorf("%w: sudo unavailable for `%s %s`", err, command, strings.Join(args, " "))
+	default:
+		return "", nil, err
+	}
 }
 
 func SudoAvailable() bool {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os/exec"
 	"reflect"
 	"runtime"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
+	"github.com/vrooli/vrooli/internal/shell"
 )
 
 // ActivationEffects is the production native adapter for a frozen root update.
@@ -67,7 +67,7 @@ func activationCommand(ctx context.Context, args ...string) error {
 		return coreactivation.ErrConflict
 	}
 	name, wrapped := hostreqkit.InvokingUserCommand("systemctl", append([]string{"--user"}, args...)...)
-	cmd := exec.CommandContext(ctx, name, wrapped...)
+	cmd := shell.NewCommandContext(ctx, name, wrapped...)
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
 	cmd.WaitDelay = time.Second

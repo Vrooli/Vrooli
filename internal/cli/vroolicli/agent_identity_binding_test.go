@@ -533,3 +533,19 @@ func TestAttachedRunProofRevalidatesCanonicalSelectionAfterProcessProof(t *testi
 		})
 	}
 }
+
+func TestStreamBindingProofRechecksOwner(t *testing.T) {
+	var out strings.Builder
+	calls := 0
+	revoked := errors.New("lease changed")
+	err := streamBindingProofs(strings.NewReader(strings.Repeat("a", 48)), &out, func() (AgentIdentityBindingProof, error) {
+		calls++
+		if calls == 2 {
+			return AgentIdentityBindingProof{}, revoked
+		}
+		return AgentIdentityBindingProof{}, nil
+	})
+	if !errors.Is(err, revoked) || calls != 2 || strings.Count(out.String(), "\n") != 1 {
+		t.Fatalf("checks=%d error=%v output=%s", calls, err, out.String())
+	}
+}

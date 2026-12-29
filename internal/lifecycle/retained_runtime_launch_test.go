@@ -79,6 +79,9 @@ func TestRetainedRuntimeLaunchSurvivesPoisonedSource(t *testing.T) {
 	})
 	writeLifecycleFixtureManifest(t, root, manifest)
 	repocontracttest.WriteRepoContract(t, root, "scenarios")
+	// The full repo contract replaces the fixture build flags. This temporary
+	// source tree has no VCS metadata to stamp.
+	t.Setenv("GOFLAGS", strings.TrimSpace(os.Getenv("GOFLAGS")+" -buildvcs=false"))
 	source := filepath.Join(root, "scenarios", "alpha")
 	hookSource := filepath.Join(t.TempDir(), "hook.go")
 	hookPath := filepath.Join(source, "bin", hookCommand)

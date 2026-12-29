@@ -348,10 +348,13 @@ func (s *DegradeStep) UnmarshalJSON(data []byte) error {
 	if wire.AmountBytes != nil && wire.DefaultAmountBytes != nil {
 		return fmt.Errorf("degrade step cannot declare both amount_bytes and default_amount_bytes")
 	}
+	if wire.AmountBytes == nil && wire.DefaultAmountBytes == nil {
+		return fmt.Errorf("degrade step %q needs an explicit byte amount", wire.Label)
+	}
 	s.Label = wire.Label
 	if wire.DefaultAmountBytes != nil {
 		s.AmountBytes = *wire.DefaultAmountBytes
-	} else if wire.AmountBytes != nil {
+	} else {
 		s.AmountBytes = *wire.AmountBytes
 	}
 	return nil

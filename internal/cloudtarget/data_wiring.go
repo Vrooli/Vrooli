@@ -75,17 +75,10 @@ func (d DataDeps) providers() recoverypoint.Registry {
 	postgres := recoverypoint.Postgres{Runner: d.runner(), CredentialEnv: env}
 	if toolDir := postgresToolDir(); toolDir != "" {
 		postgres.ToolDir = toolDir
-		// The bundled client is dynamically linked against libpq shipped by
-		// the same resource. The provider gives the child an explicit
-		// environment, so include that library directory instead of relying on
-		// a host-wide linker configuration.
-		postgres.CredentialEnv = func(ctx context.Context, b recoverypoint.Binding) ([]string, error) {
-			values, err := env(ctx, b)
-			if err != nil {
-				return nil, err
-			}
-			return append(values, "LD_LIBRARY_PATH="+filepath.Dir(filepath.Dir(filepath.Dir(toolDir)))+"/x86_64-linux-gnu"), nil
-		}
+		// The bundled Postgres clients already resolve their libraries from
+		// the resource's own layout. Do not prepend a broad system library
+		// directory: the packaged client can load a mismatched libc/libpq pair
+		// and abort with stack smashing before running pg_dump.
 	}
 	return recoverypoint.Registry{
 		recoverypoint.ProviderObjectStore: recoverypoint.ObjectStore{},
@@ -177,5 +170,17 @@ func AuthorityPostgresEnv(_ context.Context, _ recoverypoint.Binding) ([]string,
 	if err != nil {
 		return nil, err
 	}
-	return []string{"PGPASSWORD=" + password}, nil
+	host := strings.TrimSpace(os.Getenv("POSTGRES_HOST"))
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	port := strings.TrimSpace(os.Getenv("POSTGRES_PORT"))
+	if port == "" {
+		port = "5433"
+	}
+	user := strings.TrimSpace(os.Getenv("POSTGRES_USER"))
+	if user == "" {
+		user = "vrooli"
+	}
+	return []string{"PGPASSWORD=" + password, "PGHOST=" + host, "PGPORT=" + port, "PGUSER=" + user}, nil
 }

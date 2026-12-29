@@ -1,13 +1,15 @@
 package retention
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 )
 
 // BuildSnapshotTemporaryPrefix and BuildSnapshotTemporaryMarker declare the
 // immutable compiler-input snapshots that opt in to tighter pressure retention.
-// The producer holds the marker open until the build is done.
+// The producer holds the marker open and locked until the build is done; its
+// next capture in the same folder collects a copy that a stopped build left.
 const (
 	BuildSnapshotTemporaryPrefix = "vrooli-build-"
 	BuildSnapshotTemporaryMarker = ".vrooli-build-snapshot-v1"
@@ -31,4 +33,15 @@ func IsBuildSnapshotTemporaryName(path string) bool {
 		}
 	}
 	return true
+}
+
+// IsBuildSnapshotDirectory identifies compiler input copies during source
+// discovery. It is not authorization to delete them. The owner also checks
+// locks and retention eligibility before removing temporary workspaces.
+func IsBuildSnapshotDirectory(path string) bool {
+	if !IsBuildSnapshotTemporaryName(path) {
+		return false
+	}
+	marker, err := os.Lstat(filepath.Join(path, BuildSnapshotTemporaryMarker))
+	return err == nil && marker.Mode().IsRegular()
 }

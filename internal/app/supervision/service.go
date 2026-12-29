@@ -1,89 +1,98 @@
-// Package supervision computes the database-free supervision set from the
-// operator-granted core/important roots and canonical scenario manifests.
+// Package supervision computes everything that is kept up on this computer: the
+// apps that are kept up for their own sake, and what they need.
 package supervision
 
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	apicoreset "github.com/vrooli/api-core/coreset"
+	"github.com/vrooli/vrooli/internal/config"
 	scenariomodel "github.com/vrooli/vrooli/internal/scenario"
 )
 
 // Service is the in-process API used by the control plane and scenarios. It
-// deliberately has no database dependency and introduces no stored authority.
+// has no database and stores nothing.
 type Service struct{}
 
-// Read computes the supervision set rooted at repoRoot.
+// Read computes what is kept up, for the installation at repoRoot.
 func (Service) Read(repoRoot string) (apicoreset.Report, error) {
 	repoRoot = strings.TrimSpace(repoRoot)
 	if repoRoot == "" {
 		return apicoreset.Report{}, fmt.Errorf("repository root is required")
 	}
-	authority, err := apicoreset.Load(repoRoot)
+	locked, err := apicoreset.LockedScenarios(repoRoot)
 	if err != nil {
-		return apicoreset.Report{}, fmt.Errorf("load operator core authority: %w", err)
+		return apicoreset.Report{}, fmt.Errorf("read which apps are locked: %w", err)
 	}
-	return Compute(filepath.Join(repoRoot, "scenarios"), authority), nil
+	choices, err := apicoreset.LoadChoices()
+	if err != nil {
+		return apicoreset.Report{}, fmt.Errorf("read which apps are always on: %w", err)
+	}
+	home, err := config.HomeDir()
+	if err != nil {
+		return apicoreset.Report{}, err
+	}
+	return Compute(Input{
+		Authority: apicoreset.AuthorityFor(locked, choices),
+		Refuses:   choices.Refuses,
+		Sleeps:    choices.Sleeps,
+		Load: func(name string) (scenariomodel.ServiceManifest, error) {
+			item, err := scenariomodel.LoadFrom(repoRoot, home, name, scenariomodel.SandboxEnv{})
+			return item.Manifest, err
+		},
+	}), nil
 }
 
-// Compute walks canonical manifests under scenariosDir. It always retains the
-// seed, including when a seed manifest is absent or invalid.
-func Compute(scenariosDir string, authority apicoreset.Authority) apicoreset.Report {
-	// The recovery plane is a control-plane invariant. Normalize here as well
-	// as at onboarding so stale or hand-authored operator state cannot remove
-	// the supervisors required to repair the system that performs recovery.
-	authority = apicoreset.NormalizeOperationalAuthority(authority)
-	seed := normalized(authority.Seed)
-	important := normalizeImportant(authority.Important)
-	coreSeed := stringSet(seed)
-	coreMembers := normalizeImportant(authority.CoreMembers)
-	coreMemberSet := make(map[apicoreset.ComponentID]struct{}, len(coreMembers))
-	for _, member := range coreMembers {
-		coreMemberSet[member] = struct{}{}
+// FromFolder loads apps from one folder of apps.
+func FromFolder(scenariosDir string) func(string) (scenariomodel.ServiceManifest, error) {
+	return func(name string) (scenariomodel.ServiceManifest, error) {
+		return scenariomodel.ReadService(filepath.Join(scenariosDir, name, ".vrooli", "service.json"))
 	}
-	for _, name := range seed {
-		coreMemberSet[apicoreset.ComponentID{Kind: apicoreset.MemberKindScenario, Name: name}] = struct{}{}
-	}
-	importantRoots := make(map[apicoreset.ComponentID]struct{}, len(important))
-	trusted := normalized(authority.TrustedBase)
+}
+
+// Input is what the computation depends on.
+type Input struct {
+	Authority apicoreset.Authority
+	// Load reads one app's own file.
+	Load func(name string) (scenariomodel.ServiceManifest, error)
+	// Refuses reports what a person decided must not run. It is never kept up,
+	// even when something that is kept up asks for it. Nil refuses nothing.
+	Refuses func(apicoreset.ComponentID) bool
+	// Sleeps reports what runs only while something needs it. An optional wish
+	// does not keep it up. Nil means nothing sleeps.
+	Sleeps func(apicoreset.ComponentID) bool
+}
+
+// Compute walks from the kept-up apps through what they declare they need. An
+// app whose file is missing or broken stays in the set, with the reason.
+func Compute(in Input) apicoreset.Report {
+	seed, trusted := normalized(in.Authority.Seed), normalized(in.Authority.TrustedBase)
 	loadErrors := map[string]string{}
 	trustedViolations := map[string][]string{}
-	trustedSet := stringSet(trusted)
 
-	roots := make([]apicoreset.ComponentID, 0, len(seed)+len(coreMembers)+len(important))
+	roots := make([]apicoreset.ComponentID, 0, len(seed))
 	for _, name := range seed {
 		roots = append(roots, apicoreset.ComponentID{Kind: apicoreset.MemberKindScenario, Name: name})
 	}
-	for _, member := range coreMembers {
-		roots = append(roots, member)
-	}
-	for _, member := range important {
-		if _, isCore := coreMemberSet[member]; isCore {
-			continue // core is the stronger tier and already supplies this root
-		}
-		importantRoots[member] = struct{}{}
-		roots = append(roots, member)
-	}
 	dependencySource := apicoreset.DependencySourceFunc(func(id apicoreset.ComponentID) ([]apicoreset.DependencyEdge, error) {
-		if strings.TrimSpace(scenariosDir) == "" || id.Kind != apicoreset.MemberKindScenario {
+		if id.Kind != apicoreset.MemberKindScenario {
 			return nil, nil
 		}
 		name := normalize(id.Name)
-		manifest, err := scenariomodel.ReadService(filepath.Join(scenariosDir, name, ".vrooli", "service.json"))
+		manifest, err := in.Load(name)
 		if err != nil {
 			loadErrors[name] = err.Error()
-			return nil, nil // preserve the seed/node and report the owner load failure
+			return nil, nil // keep the app itself and report why its needs are unknown
 		}
-		if _, isTrusted := trustedSet[name]; isTrusted {
+		if slices.Contains(trusted, name) {
 			for dependencyName, dependency := range manifest.Dependencies.Scenarios {
 				dependencyName = normalize(dependencyName)
-				if dependency.SupervisionIntent() == apicoreset.IntentMustStart {
-					if _, remainsTrusted := trustedSet[dependencyName]; !remainsTrusted {
-						trustedViolations[name] = append(trustedViolations[name], dependencyName)
-					}
+				if dependency.SupervisionIntent() == apicoreset.IntentMustStart && !slices.Contains(trusted, dependencyName) {
+					trustedViolations[name] = append(trustedViolations[name], dependencyName)
 				}
 			}
 			sort.Strings(trustedViolations[name])
@@ -94,12 +103,15 @@ func Compute(scenariosDir string, authority apicoreset.Authority) apicoreset.Rep
 			if intent != apicoreset.IntentMustStart && intent != apicoreset.IntentTryStart {
 				continue
 			}
-			dependencyName := normalize(declared.name)
-			if dependencyName == "" {
+			target := apicoreset.ComponentID{Kind: declared.kind, Name: normalize(declared.name)}
+			if target.Name == "" || (in.Refuses != nil && in.Refuses(target)) {
+				continue
+			}
+			if intent == apicoreset.IntentTryStart && in.Sleeps != nil && in.Sleeps(target) {
 				continue
 			}
 			edges = append(edges, apicoreset.DependencyEdge{
-				From: id, To: apicoreset.ComponentID{Kind: declared.kind, Name: dependencyName},
+				From: id, To: target,
 				Relation: declared.kind, DeclaredBy: name,
 				Required: intent == apicoreset.IntentMustStart, Policy: intent,
 			})
@@ -110,99 +122,48 @@ func Compute(scenariosDir string, authority apicoreset.Authority) apicoreset.Rep
 	// Rejecting it collapsed the set from 62 members to the 4-member fallback on 2026-11-20 (agent-manager <-> program-runtime).
 	closure, err := apicoreset.ResolveFromSource(dependencySource, roots, apicoreset.ResolveOptions{AllowCyclesWithOptionalEdges: true})
 	if err != nil {
-		// The adapter constructs a closed graph from the manifests it can read;
-		// an error here indicates an internal contract failure. Keep the seed
-		// visible and report it as a catalog error rather than returning a false
-		// empty closure.
+		// Two apps that each require the other cannot be ordered. Keep the apps
+		// themselves visible and say so, rather than return a false empty set.
 		loadErrors["closure"] = err.Error()
-		members := seedMembers(seed)
-		coreSet := append([]string(nil), seed...)
-		scenarioCount, resourceCount := len(seed), 0
-		for _, member := range coreMembers {
-			intent := apicoreset.IntentMustStart
-			members = append(members, apicoreset.Member{Name: member.Name, Kind: member.Kind, SupervisionIntent: intent, AttributionChain: []apicoreset.AttributionStep{{Name: member.Name, Kind: member.Kind, SupervisionIntent: intent, Source: "core.members"}}})
-			if member.Kind == apicoreset.MemberKindScenario {
-				coreSet = append(coreSet, member.Name)
-				scenarioCount++
-			} else {
-				resourceCount++
-			}
-		}
-		for _, member := range important {
-			if _, isCore := coreMemberSet[member]; isCore {
-				continue
-			}
-			members = append(members, apicoreset.Member{Name: member.Name, Kind: member.Kind, SupervisionIntent: apicoreset.IntentTryStart, AttributionChain: []apicoreset.AttributionStep{{Name: member.Name, Kind: member.Kind, SupervisionIntent: apicoreset.IntentTryStart, Source: "core.important"}}})
-			if member.Kind == apicoreset.MemberKindScenario {
-				scenarioCount++
-			} else {
-				resourceCount++
-			}
+		members := make([]apicoreset.Member, 0, len(roots))
+		for _, root := range roots {
+			members = append(members, apicoreset.Member{
+				Name: root.Name, Kind: root.Kind, SupervisionIntent: apicoreset.IntentMustStart,
+				AttributionChain: attributionFor(apicoreset.ClosureMember{Component: root, Root: root}, trusted),
+			})
 		}
 		return apicoreset.Report{
-			Source: "fallback", CoreSet: coreSet, Seed: seed, TrustedBase: trustedBaseSubset(coreSet, trusted),
-			Members: members, MemberCounts: map[string]int{apicoreset.MemberKindScenario: scenarioCount, apicoreset.MemberKindResource: resourceCount},
-			LoadErrors: loadErrors,
+			Source: "fallback", CoreSet: seed, Seed: seed, TrustedBase: trusted, Members: members,
+			MemberCounts: map[string]int{apicoreset.MemberKindScenario: len(seed), apicoreset.MemberKindResource: 0},
+			LoadErrors:   loadErrors,
 		}
 	}
 
 	members := make([]apicoreset.Member, 0, len(closure.Members))
 	added := make([]string, 0)
 	coreSet := make([]string, 0)
-	resourceCount := 0
-	scenarioCount := 0
+	counts := map[string]int{apicoreset.MemberKindScenario: 0, apicoreset.MemberKindResource: 0}
 	for _, resolved := range closure.Members {
 		component := resolved.Component
-		member := apicoreset.Member{Name: component.Name, Kind: component.Kind}
-		if component.Kind == apicoreset.MemberKindScenario {
-			scenarioCount++
+		counts[component.Kind]++
+		member := apicoreset.Member{Name: component.Name, Kind: component.Kind, SupervisionIntent: apicoreset.IntentTryStart}
+		if component.Kind == apicoreset.MemberKindScenario || slices.ContainsFunc(resolved.Reasons, func(reason apicoreset.ClosureReason) bool { return reason.Required }) {
 			member.SupervisionIntent = apicoreset.IntentMustStart
-		} else {
-			resourceCount++
-			member.SupervisionIntent = apicoreset.IntentTryStart
 		}
-		for _, reason := range resolved.Reasons {
-			if reason.Required {
-				member.SupervisionIntent = apicoreset.IntentMustStart
-			}
-		}
-		if resolved.Selected {
-			if _, importantOnly := importantRoots[component]; importantOnly {
-				member.SupervisionIntent = apicoreset.IntentTryStart
-			} else {
-				member.SupervisionIntent = apicoreset.IntentMustStart
-			}
-		}
-		if component.Kind == apicoreset.MemberKindScenario && member.SupervisionIntent == apicoreset.IntentMustStart {
+		if component.Kind == apicoreset.MemberKindScenario {
 			coreSet = append(coreSet, component.Name)
 			if !resolved.Selected {
-				if _, fromImportant := importantRoots[resolved.Root]; !fromImportant {
-					added = append(added, component.Name)
-				}
+				added = append(added, component.Name)
 			}
 		}
-		rootSource := "core.seed"
-		rootIntent := apicoreset.IntentMustStart
-		if _, ok := coreMemberSet[resolved.Root]; ok && !(resolved.Root.Kind == apicoreset.MemberKindScenario && has(coreSeed, resolved.Root.Name)) {
-			rootSource = "core.members"
-		}
-		if _, ok := importantRoots[resolved.Root]; ok {
-			rootSource = "core.important"
-			rootIntent = apicoreset.IntentTryStart
-		}
-		member.AttributionChain = attributionFor(resolved, rootSource, rootIntent)
+		member.AttributionChain = attributionFor(resolved, trusted)
 		members = append(members, member)
 	}
 	sort.Strings(coreSet)
 	sort.Strings(added)
-	source := "computed"
-	if strings.TrimSpace(scenariosDir) == "" {
-		source = "fallback"
-	}
 	report := apicoreset.Report{
-		Source: source, ClosureDigest: closure.Digest, CoreSet: coreSet, Seed: seed,
-		AddedByClosure: added, TrustedBase: trustedBaseSubset(coreSet, trusted), Members: members,
-		MemberCounts: map[string]int{apicoreset.MemberKindScenario: scenarioCount, apicoreset.MemberKindResource: resourceCount},
+		Source: "computed", ClosureDigest: closure.Digest, CoreSet: coreSet, Seed: seed,
+		AddedByClosure: added, TrustedBase: trusted, Members: members, MemberCounts: counts,
 	}
 	if len(loadErrors) > 0 {
 		report.LoadErrors = loadErrors
@@ -213,7 +174,7 @@ func Compute(scenariosDir string, authority apicoreset.Authority) apicoreset.Rep
 	return report
 }
 
-func attributionFor(member apicoreset.ClosureMember, rootSource, rootIntent string) []apicoreset.AttributionStep {
+func attributionFor(member apicoreset.ClosureMember, locked []string) []apicoreset.AttributionStep {
 	steps := make([]apicoreset.AttributionStep, 0, len(member.Path)+1)
 	for i := len(member.Path) - 1; i >= 0; i-- {
 		edge := member.Path[i]
@@ -230,35 +191,15 @@ func attributionFor(member apicoreset.ClosureMember, rootSource, rootIntent stri
 			SupervisionIntent: intent, Source: "manifest.dependencies." + kind + "s",
 		})
 	}
-	root := member.Root
+	root, source := member.Root, apicoreset.SourceAlwaysOn
+	if slices.Contains(locked, root.Name) {
+		source = apicoreset.SourceLocked
+	}
 	steps = append(steps, apicoreset.AttributionStep{
-		Name: root.Name, Kind: root.Kind, SupervisionIntent: rootIntent, Source: rootSource,
+		Name: root.Name, Kind: root.Kind, SupervisionIntent: apicoreset.IntentMustStart, Source: source,
 	})
 	return steps
 }
-
-func normalizeImportant(values []apicoreset.ComponentID) []apicoreset.ComponentID {
-	set := make(map[apicoreset.ComponentID]struct{}, len(values))
-	for _, value := range values {
-		value.Kind, value.Name = normalize(value.Kind), normalize(value.Name)
-		if value.Name != "" && (value.Kind == apicoreset.MemberKindScenario || value.Kind == apicoreset.MemberKindResource) {
-			set[value] = struct{}{}
-		}
-	}
-	out := make([]apicoreset.ComponentID, 0, len(set))
-	for value := range set {
-		out = append(out, value)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Kind == out[j].Kind {
-			return out[i].Name < out[j].Name
-		}
-		return out[i].Kind < out[j].Kind
-	})
-	return out
-}
-
-func has(values map[string]struct{}, value string) bool { _, ok := values[value]; return ok }
 
 type dependencyEdge struct {
 	name       string
@@ -283,74 +224,15 @@ func sortedEdges(manifest scenariomodel.ServiceManifest) []dependencyEdge {
 	return edges
 }
 
-func seedMember(name string) apicoreset.Member {
-	return apicoreset.Member{
-		Name:              name,
-		Kind:              apicoreset.MemberKindScenario,
-		SupervisionIntent: apicoreset.IntentMustStart,
-		AttributionChain: []apicoreset.AttributionStep{{
-			Name: name, Kind: apicoreset.MemberKindScenario,
-			SupervisionIntent: apicoreset.IntentMustStart, Source: "core.seed",
-		}},
-	}
-}
-
-func seedMembers(seed []string) []apicoreset.Member {
-	index := make(map[string]apicoreset.Member, len(seed))
-	for _, name := range seed {
-		index[memberKey(apicoreset.MemberKindScenario, name)] = seedMember(name)
-	}
-	return sortedMembers(index)
-}
-
-func sortedMembers(index map[string]apicoreset.Member) []apicoreset.Member {
-	members := make([]apicoreset.Member, 0, len(index))
-	for _, member := range index {
-		members = append(members, member)
-	}
-	sort.Slice(members, func(i, j int) bool {
-		if members[i].Kind == members[j].Kind {
-			return members[i].Name < members[j].Name
-		}
-		return members[i].Kind < members[j].Kind
-	})
-	return members
-}
-
-func trustedBaseSubset(values, trusted []string) []string {
-	present := stringSet(values)
-	out := make([]string, 0, len(trusted))
-	for _, name := range trusted {
-		if _, ok := present[name]; ok {
-			out = append(out, name)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
 func normalized(values []string) []string {
-	return sortedKeys(stringSet(values))
-}
-
-func stringSet(values []string) map[string]struct{} {
-	set := make(map[string]struct{}, len(values))
+	out := make([]string, 0, len(values))
 	for _, value := range values {
 		if value = normalize(value); value != "" {
-			set[value] = struct{}{}
+			out = append(out, value)
 		}
 	}
-	return set
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
-func normalize(value string) string      { return strings.ToLower(strings.TrimSpace(value)) }
-func memberKey(kind, name string) string { return kind + ":" + name }
-
-func sortedKeys(set map[string]struct{}) []string {
-	values := make([]string, 0, len(set))
-	for value := range set {
-		values = append(values, value)
-	}
-	sort.Strings(values)
-	return values
-}
+func normalize(value string) string { return strings.ToLower(strings.TrimSpace(value)) }

@@ -60,7 +60,7 @@ func generationOption() commandtree.OptionArg {
 
 // CommandSpecs declares the `vrooli capacity` verb surface.
 func CommandSpecs() []commandtree.Spec[CommandID] {
-	return []commandtree.Spec[CommandID]{
+	return append([]commandtree.Spec[CommandID]{
 		{
 			Name:    string(CommandClaim),
 			Summary: "Claim host capacity (vram/ram/cpu); returns the admission verdict",
@@ -281,8 +281,8 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 			Name: string(CommandResidency), Summary: "Persist or replay owner-measured model residency transitions", Group: groupObserve,
 			Args: commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "action", Description: "begin|complete|reconcile|recover|get|history|open|release"}}, Options: []commandtree.OptionArg{{Name: "--request-file", ValueName: "path", Description: "Owner-authored transition JSON for begin/complete/reconcile/recover; exact owner/claim/model release JSON for release"}, {Name: "--transition-id", ValueName: "id", Description: "Exact transition identity for get/history"}, {Name: "--owner", ValueName: "id", Description: "Resource owner for read-only open transition lookup"}, commandtree.JSONOption()}}, Handler: CommandResidency,
 		},
-		deferSpec(), queueSpec(), runSpec(), usageSpec(), consumersSpec(),
-	}
+		usageSpec(), consumersSpec(),
+	}, queueSpecs()...)
 }
 
 func ParseFitRequest(args []string) (capacityapp.FitRequest, error) {

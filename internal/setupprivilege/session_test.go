@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -815,6 +816,20 @@ func TestSetupPrivilegeSessionHelperProcess(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// An older vrooli builds itself anew at every start, also as administrator, and
+// sudo passes no environment on.
+func TestTheAdministratorsSideIsTheChosenProgramAsItIs(t *testing.T) {
+	t.Setenv("VROOLI_NONINTERACTIVE", "")
+	want := []string{"--", "env", AsItIs, "/kept/vrooli", "__setup-privilege-session"}
+	if got := workerCommand("/kept/vrooli"); !slices.Equal(got, want) {
+		t.Errorf("sudo %q, want %q", got, want)
+	}
+	t.Setenv("VROOLI_NONINTERACTIVE", "1")
+	if got := workerCommand("/kept/vrooli"); !slices.Equal(got, append([]string{"-n"}, want...)) {
+		t.Errorf("unattended setup could prompt for a password: %q", got)
 	}
 }
 

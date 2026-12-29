@@ -7,6 +7,7 @@ import (
 	"time"
 
 	platform "github.com/vrooli/platform-go"
+	"github.com/vrooli/vrooli/internal/process"
 )
 
 type managedUpdateOriginalStopReceipt struct {
@@ -164,6 +165,9 @@ func stopManagedUpdateOriginalNativeWithBoot(ctx context.Context, u ManagedServi
 		if err := verifyManagedUpdateOriginalImage(ctx, u); err != nil {
 			return managedUpdateOriginalStopReceipt{}, err
 		}
+	}
+	if err := process.MayStop(u.OriginalScope.RootPID); err != nil {
+		return managedUpdateOriginalStopReceipt{}, err
 	}
 	receipt, err := platform.StopServiceScope(ctx, *u.OriginalScope)
 	return managedUpdateOriginalStopReceipt{Legacy: u.OriginalScope, RootGone: receipt.RootGone, TreeQuiescent: receipt.TreeQuiescent}, err

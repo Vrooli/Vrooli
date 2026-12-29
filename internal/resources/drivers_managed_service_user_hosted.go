@@ -224,6 +224,9 @@ func (d managedServiceDriver) runPrivate(ctx context.Context, controller *Contro
 		if err := publishWhisperInferenceOwner(ctx, controller, manifest, supervisor); err != nil {
 			return err
 		}
+		if err := bindManagedResident(ctx, manifest, supervisor); err != nil {
+			return err
+		}
 		if hasStableActivityEdge(manifest.Name) {
 			if err := controlResourceActivityEdge(ctx, manifest.Name, "reconcile"); err != nil {
 				return fmt.Errorf("reconcile %s activity edge after verified start: %w", manifest.Name, err)
@@ -306,6 +309,9 @@ func (d managedServiceDriver) runPrivate(ctx context.Context, controller *Contro
 				return fmt.Errorf("complete durable Whisper CPU placement transition: %w", err)
 			}
 		}
+		if err := bindManagedResident(ctx, manifest, supervisor); err != nil {
+			return err
+		}
 		if stableActivityEdge {
 			if err := controlResourceActivityEdge(ctx, manifest.Name, "reconcile"); err != nil {
 				return fmt.Errorf("reconcile %s activity edge after verified restart: %w", manifest.Name, err)
@@ -324,6 +330,12 @@ func (d managedServiceDriver) runPrivate(ctx context.Context, controller *Contro
 				return fmt.Errorf("capacity-driven Whisper unload accepts no launch or process overrides")
 			}
 			return stopWhisperForCapacityUnload(ctx, controller, manifest, supervisor)
+		}
+		if manifest.Name == "reranker" && action == brokerTransportStop && hasManagedResident(manifest) && os.Getenv("VROOLI_CAPACITY_UNLOAD") == "1" {
+			if len(args) != 0 {
+				return fmt.Errorf("capacity-driven reranker unload accepts no process overrides")
+			}
+			return unloadManagedResident(ctx, manifest, supervisor)
 		}
 		if hasStableActivityEdge(manifest.Name) {
 			if err := drainActivityEdgeForRestart(ctx, manifest, managedServiceParentPID(supervisor)); err != nil {

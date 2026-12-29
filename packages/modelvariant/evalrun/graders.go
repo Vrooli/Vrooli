@@ -145,6 +145,8 @@ func (g *graderSet) grade(ctx context.Context, evalCase Case, output string) (bo
 			return false, "command grader rejected: " + strings.TrimSpace(stderr.String()), nil
 		}
 		return false, "", fmt.Errorf("case %q command grader: %w", evalCase.ID, err)
+	case "rewrite_v1":
+		return rewriteGrade(evalCase.Input, output)
 	case "slop":
 		if matched, phrase := slopMatch(output, evalCase.Grader.Value); matched {
 			return false, "output contains slop phrase: " + phrase, nil

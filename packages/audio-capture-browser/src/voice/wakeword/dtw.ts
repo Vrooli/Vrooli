@@ -33,15 +33,18 @@ function euclidean(a: number[], b: number[], startCoeff: number = FEATURE_START_
 }
 
 /** One byte per possible step, reused across the entire prefix search. */
-export interface AlignmentEdges {
-  fraction: number;
-  fullWeight: number;
+interface Trace {
   steps: Uint8Array;
   /** For growing prefixes of the same utterance against one fixed take. */
   prefix?: {
     tail: number;
     saved?: { bandWidth: number; count: number; row: Float64Array };
   };
+}
+
+export interface AlignmentEdges extends Trace {
+  fraction: number;
+  fullWeight: number;
 }
 
 /**
@@ -72,6 +75,27 @@ export function dtwDistance(
   startCoeff: number = FEATURE_START_COEFF,
   edges?: AlignmentEdges,
 ): number {
+  if (edges && !(edges.fraction > 0 && edges.fraction <= 0.5)) return Infinity;
+  const whole = align(seq1, seq2, bandRatio, startCoeff, edges);
+  if (!edges || !Number.isFinite(whole)) return whole;
+  const edge = Math.ceil((seq1.length + seq2.length) * edges.fraction);
+  const [opening, closing] = endCosts(seq1, seq2, edges.steps, startCoeff, edge, 0);
+  return Math.max(whole * edges.fullWeight, opening, closing);
+}
+
+/** Compare the two halves of one alignment. Trimming the outer tenth on
+ * each side keeps onset and endpoint uncertainty out of the comparison. */
+export function halfDifference(a: number[][], b: number[][], steps: Uint8Array): number {
+  const total = a.length + b.length;
+  const distance = align(a, b, DTW_BAND_RATIO, FEATURE_START_COEFF, { steps });
+  if (!Number.isFinite(distance)) return Infinity;
+  const [first, second] = endCosts(a, b, steps, FEATURE_START_COEFF, Math.floor(total / 2), Math.floor(total / 10));
+  return Math.abs(first - second);
+}
+
+function align(
+  seq1: number[][], seq2: number[][], bandRatio: number, startCoeff: number, trace?: Trace,
+): number {
   const n = seq1.length;
   const m = seq2.length;
   if (n === 0 || m === 0) return Infinity;
@@ -86,13 +110,12 @@ export function dtwDistance(
   const seq2Zero = seq2[0];
   if (!seq1Zero || !seq2Zero) return Infinity;
 
-  // Only the bounded wake prefix search needs the winning path.
-  const steps = edges?.steps;
-  if (edges && (edges.steps.length < n * m || !(edges.fraction > 0 && edges.fraction <= 0.5))) return Infinity;
+  const steps = trace?.steps;
+  if (steps && steps.length < n * m) return Infinity;
 
   // The path to any cell depends only on earlier rows and columns inside
   // this exact band. A width change requires starting from the origin.
-  const prefix = edges?.prefix;
+  const prefix = trace?.prefix;
   const resume = prefix?.saved?.bandWidth === bandWidth ? prefix.saved : undefined;
   const row = resume?.row ?? new Float64Array(m).fill(Infinity);
   if (!resume) {
@@ -138,12 +161,16 @@ export function dtwDistance(
 
   // Normalize by total step weight (n + m), which the symmetric pattern above
   // makes exact regardless of how many diagonal vs. straight moves the path took.
-  const whole = row[m - 1] / (n + m);
-  if (!edges || !steps || !Number.isFinite(whole)) return whole;
+  return row[m - 1] / (n + m);
+}
 
+function endCosts(
+  seq1: number[][], seq2: number[][], steps: Uint8Array, startCoeff: number, edge: number, margin: number,
+): [number, number] {
+  const n = seq1.length;
+  const m = seq2.length;
   // Position along a symmetric path is the number of consumed frames
   // across both takes. A diagonal step can straddle an edge by one frame.
-  const edge = Math.ceil((n + m) * edges.fraction);
   let opening = 0;
   let closing = 0;
   let i = n - 1;
@@ -153,12 +180,12 @@ export function dtwDistance(
     const weight = step === 2 ? 2 : 1;
     const cost = euclidean(seq1[i]!, seq2[j]!, startCoeff);
     const position = i + j + 2;
-    opening += cost * Math.max(0, Math.min(weight, edge - position + weight));
-    closing += cost * Math.max(0, Math.min(weight, position - (n + m - edge)));
+    opening += cost * Math.max(0, Math.min(position, edge) - Math.max(position - weight, margin));
+    closing += cost * Math.max(0, Math.min(position, n + m - margin) - Math.max(position - weight, n + m - edge));
     if (step !== 0) i--;
     if (step !== 1) j--;
   }
-  return Math.max(whole * edges.fullWeight, opening / edge, closing / edge);
+  return [opening / (edge - margin), closing / (edge - margin)];
 }
 
 /** Use enrollment consistency as a bounded adjustment to absolute acoustic similarity. */

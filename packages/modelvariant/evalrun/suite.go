@@ -151,6 +151,10 @@ func ValidateSuite(suite Suite) error {
 			if len(evalCase.Grader.Command) == 0 {
 				return fmt.Errorf("eval case %q command grader needs an argv", evalCase.ID)
 			}
+		case "rewrite_v1":
+			if strings.TrimSpace(evalCase.Input) == "" || evalCase.Grader.Value != "" || len(evalCase.Messages) > 0 {
+				return fmt.Errorf("eval case %q requires a source passage only", evalCase.ID)
+			}
 		case "slop":
 			// The default phrase rubric is built in; an optional value adds
 			// comma-separated phrases for this case.

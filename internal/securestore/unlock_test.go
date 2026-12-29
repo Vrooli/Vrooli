@@ -28,11 +28,120 @@ func TestMain(m *testing.M) {
 // afterwards.
 func useTestUnlockCache(t *testing.T) fileUnlockCache {
 	t.Helper()
-	cache := fileUnlockCache{path: filepath.Join(t.TempDir(), unlockCacheDirName, unlockCacheFileName)}
+	cache := fileUnlockCache{dir: filepath.Join(t.TempDir(), unlockCacheDirName)}
 	previous := sessionUnlockCache
 	sessionUnlockCache = func() unlockCache { return cache }
 	t.Cleanup(func() { sessionUnlockCache = previous })
 	return cache
+}
+
+// unlockFile is where the session keeps the key of the store at path.
+func unlockFile(t *testing.T, cache fileUnlockCache, path string) string {
+	t.Helper()
+	file, err := readSealedFile(path)
+	if err != nil {
+		t.Fatalf("readSealedFile: %v", err)
+	}
+	return cache.Location(storeFingerprint(file))
+}
+
+// opens reports whether a new command, given no passphrase, can open the store.
+func opens(path string) bool {
+	_, _, err := newEncryptedStore(path, passphraseProvider{}).open()
+	return err == nil
+}
+
+func newUnlockedStore(t *testing.T, name string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	if _, err := newEncryptedStore(path, passphraseProvider{passphrase: name}).initialize(); err != nil {
+		t.Fatalf("initialize %s: %v", name, err)
+	}
+	return path
+}
+
+func TestTwoStoresStayUnlockedSideBySide(t *testing.T) {
+	useTestUnlockCache(t)
+	mine, scratch := newUnlockedStore(t, "mine"), newUnlockedStore(t, "scratch")
+	if !opens(mine) || !opens(scratch) {
+		t.Fatalf("unlocking a second store signed one out: mine=%t scratch=%t", opens(mine), opens(scratch))
+	}
+	if err := newEncryptedStore(scratch, passphraseProvider{}).lock(); err != nil {
+		t.Fatalf("lock: %v", err)
+	}
+	if !opens(mine) || opens(scratch) {
+		t.Fatalf("a lock reached the wrong store: mine=%t scratch=%t", opens(mine), opens(scratch))
+	}
+}
+
+// rememberTheOldWay leaves the session as a program that keeps one file for
+// every store does.
+func rememberTheOldWay(t *testing.T, cache fileUnlockCache, path string) {
+	t.Helper()
+	if err := os.Rename(unlockFile(t, cache, path), cache.shared()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAnUnlockUnderTheOldNameIsStillAccepted(t *testing.T) {
+	cache := useTestUnlockCache(t)
+	mine := newUnlockedStore(t, "mine")
+	rememberTheOldWay(t, cache, mine)
+	if !opens(mine) {
+		t.Fatal("the update signed the person out")
+	}
+	if err := newEncryptedStore(mine, passphraseProvider{}).lock(); err != nil {
+		t.Fatalf("lock: %v", err)
+	}
+	if opens(mine) {
+		t.Fatal("the key under the old name outlived a lock")
+	}
+}
+
+func TestAScratchStoreLeavesAnotherStoresOldNameAlone(t *testing.T) {
+	cache := useTestUnlockCache(t)
+	mine := newUnlockedStore(t, "mine")
+	rememberTheOldWay(t, cache, mine)
+	before, err := os.ReadFile(cache.shared())
+	if err != nil {
+		t.Fatal(err)
+	}
+	scratch := newUnlockedStore(t, "scratch")
+	if err := newEncryptedStore(scratch, passphraseProvider{}).lock(); err != nil {
+		t.Fatalf("lock: %v", err)
+	}
+	after, err := os.ReadFile(cache.shared())
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("a scratch store changed another store's unlock: %v", err)
+	}
+	if !opens(mine) {
+		t.Fatal("a scratch store signed another one out")
+	}
+}
+
+func TestChangingThePassphraseLeavesNoKeyInTheSession(t *testing.T) {
+	cache := useTestUnlockCache(t)
+	mine := newUnlockedStore(t, "mine")
+	if err := changePassphraseStore(newEncryptedStore(mine, passphraseProvider{passphrase: "mine"}), "mine", "next"); err != nil {
+		t.Fatalf("changePassphraseStore: %v", err)
+	}
+	left, err := os.ReadDir(cache.dir)
+	if err != nil || len(left) != 0 {
+		t.Fatalf("keys left behind: %v, %v", left, err)
+	}
+}
+
+// With an unreadable store nothing says which key is its own, and "locked"
+// would be a guess.
+func TestALockThatCannotFindItsKeySaysSo(t *testing.T) {
+	useTestUnlockCache(t)
+	mine := newUnlockedStore(t, "mine")
+	if err := os.WriteFile(mine, []byte("not a store"), sealedFilePerm); err != nil {
+		t.Fatal(err)
+	}
+	if err := newEncryptedStore(mine, passphraseProvider{}).lock(); err == nil {
+		t.Fatal("the lock claimed success")
+	}
 }
 
 // TestOneUnlockServesLaterInvocations is the property the whole phase exists
@@ -51,7 +160,7 @@ func TestOneUnlockServesLaterInvocations(t *testing.T) {
 	if err := unlocking.Put("svc", "key", "value"); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	if _, err := os.Stat(cache.path); err != nil {
+	if _, err := os.Stat(unlockFile(t, cache, path)); err != nil {
 		t.Fatalf("the passphrase unlock was not remembered: %v", err)
 	}
 
@@ -83,9 +192,11 @@ func TestLockTakesEffectImmediately(t *testing.T) {
 		t.Fatalf("Put: %v", err)
 	}
 
-	newEncryptedStore(path, passphraseProvider{passphrase: ""}).lock()
+	if err := newEncryptedStore(path, passphraseProvider{passphrase: ""}).lock(); err != nil {
+		t.Fatalf("lock: %v", err)
+	}
 
-	if _, err := os.Stat(cache.path); !os.IsNotExist(err) {
+	if _, err := os.Stat(unlockFile(t, cache, path)); !os.IsNotExist(err) {
 		t.Fatalf("lock left the remembered key behind: %v", err)
 	}
 	locked := newEncryptedStore(path, passphraseProvider{passphrase: ""})
@@ -143,7 +254,7 @@ func TestNoCachedKeyReachesTheStateDirectory(t *testing.T) {
 	}
 
 	// And the remembered key itself is owner-only.
-	info, err := os.Stat(cache.path)
+	info, err := os.Stat(unlockFile(t, cache, path))
 	if err != nil {
 		t.Fatalf("stat remembered key: %v", err)
 	}
@@ -171,8 +282,8 @@ func TestAHostBoundStoreNeverCaches(t *testing.T) {
 		t.Fatalf("host-bound read: %q, %v", value, err)
 	}
 
-	if _, err := os.Stat(cache.path); !os.IsNotExist(err) {
-		t.Fatalf("a host-bound store created an unlock cache entry at %s", cache.path)
+	if left, _ := os.ReadDir(cache.dir); len(left) != 0 {
+		t.Fatalf("a host-bound store created an unlock cache entry: %v", left)
 	}
 }
 
@@ -189,7 +300,7 @@ func TestARememberedKeyFromAnotherStoreIsIgnored(t *testing.T) {
 	if err := first.Put("svc", "key", "first-value"); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	if _, err := os.Stat(cache.path); err != nil {
+	if _, err := os.Stat(unlockFile(t, cache, filepath.Join(dir, "first.enc.json"))); err != nil {
 		t.Fatalf("first store did not remember its unlock: %v", err)
 	}
 
@@ -204,7 +315,7 @@ func TestARememberedKeyFromAnotherStoreIsIgnored(t *testing.T) {
 	if _, err := newEncryptedStore(secondPath, passphraseProvider{passphrase: ""}).Get("svc", "key"); err == nil {
 		t.Fatalf("a remembered key from another store opened this one")
 	}
-	// With the right passphrase it opens, and the stale entry is replaced.
+	// With the right passphrase it opens, and is remembered beside the first one.
 	if _, err := newEncryptedStore(secondPath, passphraseProvider{passphrase: "second"}).Get("svc", "key"); err == nil {
 		t.Fatalf("the second store answered for a key it never held")
 	}
@@ -233,7 +344,7 @@ func TestNoSessionMeansNoCacheRatherThanADiskWrite(t *testing.T) {
 	if err := store.Put("svc", "key", "value"); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	if location := store.cache.Location(); location != "" {
+	if location := store.cache.Location("any"); location != "" {
 		t.Fatalf("a host with no session reported an unlock location %q", location)
 	}
 	if _, err := newEncryptedStore(path, passphraseProvider{passphrase: ""}).Get("svc", "key"); err == nil {

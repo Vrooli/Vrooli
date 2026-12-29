@@ -91,6 +91,11 @@ message ResourceStatus {
   // --health-only reports not_evaluated and does not populate a newly verified
   // staged version. Acquisition and launch always retain checksum verification.
   string artifact_verification = 20;
+
+  // RFC 3339 time of the observation this status describes. Empty when nobody
+  // has looked yet. A fleet read returns the last known state; --live asks
+  // every resource now.
+  string observed_at = 21;
 }
 
 // ResourceStatusesResponse is the fleet form of `resource status --json`

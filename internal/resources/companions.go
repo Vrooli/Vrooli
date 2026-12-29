@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/vrooli/cli-core/cliutil"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
 
@@ -39,10 +41,13 @@ func startCompanions(resourceName string, companions []ResourceCompanion, recove
 }
 
 type activityEdgeNamespace struct {
-	ChildPID     int
-	EdgePort     int
-	UpstreamPort int
-	SocketPath   string
+	// A resource CLI can replace its request boundary on an already running
+	// worker. Only a controller that will publish placement may advertise it.
+	ownerReconciles bool
+	ChildPID        int
+	EdgePort        int
+	UpstreamPort    int
+	SocketPath      string
 }
 
 func startCompanionsWithNetwork(resourceName string, companions []ResourceCompanion, recoveryAttempts int, stderr io.Writer, network *activityEdgeNamespace, replaceStaleEdge bool, parentPIDs ...int) {
@@ -57,18 +62,49 @@ func startCompanionsWithNetwork(resourceName string, companions []ResourceCompan
 	}
 }
 
+// Only launch waits for the namespace and prepares its socket directory.
+// An observer must neither create a missing directory nor change permissions.
 func activityEdgeNamespaceForManifest(manifest ResourceManifest) (*activityEdgeNamespace, error) {
+	network, err := resolveActivityEdgeNamespace(manifest, true)
+	if err != nil || network == nil {
+		return network, err
+	}
+	socketDir := filepath.Dir(network.SocketPath)
+	if err := os.MkdirAll(socketDir, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(socketDir, 0o700); err != nil {
+		return nil, err
+	}
+	return network, nil
+}
+
+func readActivityEdgeNamespace(manifest ResourceManifest) (*activityEdgeNamespace, error) {
+	return resolveActivityEdgeNamespace(manifest, false)
+}
+
+func resolveActivityEdgeNamespace(manifest ResourceManifest, launching bool) (*activityEdgeNamespace, error) {
 	if manifest.ActivityNetwork == nil {
 		return nil, nil
 	}
 	stateDir := filepath.Join(os.TempDir(), "vra-"+manifest.Name)
-	childPID, err := activitynetwork.WaitForChildPID(stateDir, 30*time.Second, 100*time.Millisecond)
+	var childPID int
+	var err error
+	if launching {
+		childPID, err = activitynetwork.WaitForChildPID(stateDir, 30*time.Second, 100*time.Millisecond)
+	} else {
+		childPID, err = activitynetwork.ReadChildPID(stateDir)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("%s has no verified private network, leaving its reservation unchanged", manifest.Name)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
 	if !process.IsPIDRunning(childPID) {
 		return nil, fmt.Errorf("RootlessKit network child %d is not running", childPID)
 	}
+	manifest = resourceenv.WithRunningPorts("", manifest)
 	var upstreamPort int
 	for _, port := range manifest.Ports {
 		if port.Name == manifest.ActivityNetwork.UpstreamPortName {
@@ -87,12 +123,6 @@ func activityEdgeNamespaceForManifest(manifest ResourceManifest) (*activityEdgeN
 		return nil, fmt.Errorf("%s activity edge private ports are incomplete", manifest.Name)
 	}
 	socketDir := filepath.Join(os.TempDir(), "vru-"+manifest.Name)
-	if err := os.MkdirAll(socketDir, 0o700); err != nil {
-		return nil, err
-	}
-	if err := os.Chmod(socketDir, 0o700); err != nil {
-		return nil, err
-	}
 	return &activityEdgeNamespace{ChildPID: childPID, EdgePort: edgePort, UpstreamPort: upstreamPort, SocketPath: filepath.Join(socketDir, "upstream.sock")}, nil
 }
 
@@ -252,12 +282,13 @@ func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recover
 						if stopErr := stopCompanion(resourceName, c); stopErr != nil {
 							return fmt.Errorf("retire %s activity edge without lifecycle control: %w", resourceName, stopErr)
 						}
-					} else if bin, binErr := exec.LookPath(c.Command); replaceStaleEdge && binErr == nil && companionExecutableReplaced(pid, bin) {
+					} else if bin, binErr := exec.LookPath(c.Command); replaceStaleEdge && binErr == nil &&
+						(companionExecutableReplaced(pid, bin) || (network != nil && needsResidentEdgeUpgrade(resourceName, dir, pid))) {
 						if !activityEdgeProcessOwned(pid, bin, filepath.Join(dir, "activity-edge.control.sock"), c.Args) {
-							return fmt.Errorf("%s activity edge PID %d runs a replaced executable but lacks exact argv ownership proof", resourceName, pid)
+							return fmt.Errorf("%s activity edge PID %d needs an upgrade but lacks exact argv ownership proof", resourceName, pid)
 						}
 						if stopErr := stopCompanion(resourceName, c); stopErr != nil {
-							return fmt.Errorf("replace %s activity edge running a superseded executable: %w", resourceName, stopErr)
+							return fmt.Errorf("replace outdated %s activity edge: %w", resourceName, stopErr)
 						}
 					} else {
 						clearCompanionCrashState(dir, c.Name)
@@ -336,6 +367,9 @@ func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recover
 		}
 		cmd = shell.NewCommand(companionBin, companionArgs...)
 		cmd.Env = detachedResourceEnvironment(companionEnv)
+		if activityedge.RequiresResidentAdmission(resourceName) && !network.ownerReconciles {
+			cmd.Env = valuehelpers.SetEnv(cmd.Env, activityedge.ResidentAdmissionEnv, resourceName)
+		}
 	} else if network != nil && c.Name == manifestpkg.UpstreamBridgeCompanionName {
 		companionEnv := os.Environ()
 		edgePID, ok := readCompanionPID(filepath.Join(dir, "activity-edge.pid"))
@@ -377,8 +411,7 @@ func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recover
 		_ = cmd.Wait()
 		return err
 	}
-	// Detach: the companion outlives this short-lived control process.
-	_ = cmd.Process.Release()
+	process.Collect(cmd)
 	clearCompanionFailure(dir, c.Name)
 	if err := os.WriteFile(pidPath, []byte(strconv.Itoa(pid)), tuning.PermFile); err != nil {
 		return err
@@ -387,7 +420,7 @@ func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recover
 }
 
 func terminateCompanion(pid int) error {
-	return platform.KillProcess(pid, false)
+	return process.Stop(pid, false)
 }
 
 // companionStopTimeout bounds the wait for a signalled companion to exit. It
@@ -408,7 +441,7 @@ func detachedResourceEnvironment(env []string) []string {
 	out := make([]string, 0, len(env))
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
-		if key == cliutil.EnvIdentityToken || key == "VROOLI_GPU" || key == "VROOLI_RUN_ID" || strings.HasSuffix(key, "AGENT_TAG") {
+		if key == cliutil.EnvIdentityToken || key == activityedge.ResidentAdmissionEnv || key == "VROOLI_GPU" || key == "VROOLI_CAPACITY_DEGRADE" || key == "VROOLI_CAPACITY_UNLOAD" || key == "VROOLI_RUN_ID" || strings.HasSuffix(key, "AGENT_TAG") {
 			continue
 		}
 		out = append(out, entry)
@@ -435,4 +468,37 @@ func bridgeAuthorizesCurrentEdge(dir string, bridgePID int) bool {
 		}
 	}
 	return true
+}
+
+func activityBridgeMatches(pid, edgePID int, network *activityEdgeNamespace) bool {
+	if edgePID <= 1 {
+		return false
+	}
+	command, err := platform.ProcessCommandLine(pid)
+	if err != nil {
+		return false
+	}
+	return activityBridgeArgumentsMatch(strings.Fields(command), edgePID, network)
+}
+
+func activityBridgeArgumentsMatch(args []string, edgePID int, network *activityEdgeNamespace) bool {
+	if len(args) < 2 || args[1] != "upstream-bridge" {
+		return false
+	}
+	expected := map[string]string{
+		"--socket":   network.SocketPath,
+		"--upstream": fmt.Sprintf("127.0.0.1:%d", network.UpstreamPort),
+		"--peer-pid": strconv.Itoa(edgePID),
+	}
+	for i := 2; i < len(args); i++ {
+		if value, required := expected[args[i]]; required && i+1 < len(args) && args[i+1] == value {
+			delete(expected, args[i])
+			i++
+		} else if args[i] == "--parent-pid" && i+1 < len(args) {
+			i++
+		} else {
+			return false
+		}
+	}
+	return len(expected) == 0
 }

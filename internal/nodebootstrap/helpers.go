@@ -286,7 +286,7 @@ func lookupUserID(name string) (int, bool) {
 	return -1, false
 }
 
-func currentUserName() string {
+func CurrentUserName() string {
 	if current, err := user.Current(); err == nil {
 		if current.Username != "" {
 			return current.Username

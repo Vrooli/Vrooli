@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calibratedScore, dtwDistance, uncalibratedScore } from "./dtw";
+import { calibratedScore, dtwDistance, halfDifference, uncalibratedScore } from "./dtw";
 import { DEFAULT_WAKE_WORD_THRESHOLD, type EngineCalibration } from "./types";
 
 function frame(seed: number): number[] {
@@ -10,6 +10,16 @@ function frame(seed: number): number[] {
 function sequence(length: number, offset = 0): number[][] {
   return Array.from({ length }, (_, index) => frame(index + offset));
 }
+
+it("measures the aligned interior without counting the trimmed onset or tail", () => {
+  const input = Array.from({ length: 10 }, (_, i) => [0, i * 10, 0]);
+  const other = input.map(([_, x], i) => [1, x!, i === 0 || i === 9 ? 3 : i < 5 ? 1 : 0]);
+  const steps = new Uint8Array(110);
+  expect(halfDifference(input, other, steps)).toBe(1);
+  expect(halfDifference(other, input, steps)).toBe(1);
+  expect(halfDifference(input, [...input, input[9]!], steps)).toBe(0);
+  expect(halfDifference(input, other, new Uint8Array(99))).toBe(Infinity);
+});
 
 function matrixDistance(a: number[][], b: number[][], ratio: number, startCoeff: number): number {
   const band = Math.max(10, Math.abs(a.length - b.length), Math.ceil(Math.max(a.length, b.length) * ratio));

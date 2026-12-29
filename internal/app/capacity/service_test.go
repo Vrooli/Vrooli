@@ -818,8 +818,9 @@ func TestCheckJobFitRequiresEveryPoolAndNeverClaims(t *testing.T) {
 		t.Fatal(got)
 	}
 	job.GPUIndex = nil
-	if _, err := svc.CheckJobFit(ctx, job); err == nil {
-		t.Fatal("accepted unspecified GPU")
+	job.GPUMemoryMiB = 12289
+	if got := check(false).Decisions[2]; got.Verdict.Refusal != "insufficient" || got.Free == nil || *got.Free != 12<<30 || *got.Total != 16<<30 || got.Needs != 12289<<20 {
+		t.Fatalf("no GPU named = %+v; want this host's own GPU asked, and what is free of it", got)
 	}
 	list, err := svc.List(ctx, ListRequest{AllHistory: true})
 	if err != nil || len(list.Claims) != 0 {

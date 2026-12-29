@@ -63,6 +63,15 @@ type SQLiteStore struct {
 // bare os.UserHomeDir, which would point a sudo'd process at /root).
 func DefaultDBPath(homeDir string) (string, error) {
 	if strings.TrimSpace(homeDir) == "" {
+		// A bundled desktop has no source checkout or host control plane.
+		// Its services share a supervisor-owned, installation-local ledger.
+		if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+			root := os.Getenv("APP_DATA_DIR")
+			if !filepath.IsAbs(root) {
+				return "", fmt.Errorf("desktop capacity ledger requires an absolute APP_DATA_DIR")
+			}
+			return filepath.Join(root, "state", "capacity.db"), nil
+		}
 		dir, err := config.HomeDir()
 		if err != nil {
 			return "", fmt.Errorf("resolve home directory: %w", err)
@@ -315,6 +324,12 @@ WHERE claim_id = ? AND generation = ? AND status IN (?, ?, ?)
 // (so the broker can't degrade a claim that just went active). For
 // interactive-tier claims, active auto-sets protected and idle clears it.
 func (s *SQLiteStore) ReportActivity(ctx context.Context, claimID string, generation int64, state string) (CapacityClaim, error) {
+	return s.reportActivity(ctx, claimID, generation, state, nil)
+}
+
+// A non-nil budget is private to SetResidentDemand. A public activity
+// report can never increase the amount held by a lease.
+func (s *SQLiteStore) reportActivity(ctx context.Context, claimID string, generation int64, state string, budget *int64) (CapacityClaim, error) {
 	if strings.TrimSpace(claimID) == "" {
 		return CapacityClaim{}, fmt.Errorf("%w: claim_id is required", ErrInvalidClaim)
 	}
@@ -348,6 +363,14 @@ func (s *SQLiteStore) ReportActivity(ctx context.Context, claimID string, genera
 		if !IsActiveClaimStatus(prior.Status) {
 			return fmt.Errorf("%w: claim %s is %s, not active", ErrInvalidClaim, claimID, prior.Status)
 		}
+		amount := prior.AmountBytes
+		if budget != nil {
+			if prior.OwnerKind != OwnerKindResource || prior.ResourceKind != ResourceKindVRAM || prior.Status != StatusGranted ||
+				*budget <= 0 || (state == ActivityIdle && *budget > amount) || (state == ActivityActive && *budget != prior.PreferredBytes) {
+				return fmt.Errorf("%w: invalid resident demand transition", ErrInvalidClaim)
+			}
+			amount = *budget
+		}
 		lastActive := formatOptionalTime(prior.LastActiveAt)
 		protected := prior.Protected
 		if state == ActivityActive || prior.ActivityState == ActivityActive {
@@ -362,9 +385,10 @@ func (s *SQLiteStore) ReportActivity(ctx context.Context, claimID string, genera
 		}
 		result, execErr := tx.ExecContext(ctx, `
 UPDATE capacity_claims
-SET activity_state = ?, protected = ?, last_active_at = ?, generation = generation + 1, updated_at = ?
+SET activity_state = ?, protected = ?, last_active_at = ?, generation = generation + 1, updated_at = ?,
+    amount_changed_at = CASE WHEN amount_bytes = ? THEN amount_changed_at ELSE ? END, amount_bytes = ?
 WHERE claim_id = ? AND generation = ?`,
-			state, boolToInt(protected), lastActive, formatTime(now), claimID, generation)
+			state, boolToInt(protected), lastActive, formatTime(now), amount, formatTime(now), amount, claimID, generation)
 		if execErr != nil {
 			return fmt.Errorf("report capacity activity: %w", execErr)
 		}

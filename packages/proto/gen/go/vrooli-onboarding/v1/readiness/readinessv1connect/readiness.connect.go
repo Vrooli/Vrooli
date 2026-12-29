@@ -36,16 +36,12 @@ const (
 	// ReadinessServiceGetReadinessProcedure is the fully-qualified name of the ReadinessService's
 	// GetReadiness RPC.
 	ReadinessServiceGetReadinessProcedure = "/vrooli.vrooli_onboarding.v1.readiness.ReadinessService/GetReadiness"
-	// ReadinessServiceAcknowledgeDegradedReadinessProcedure is the fully-qualified name of the
-	// ReadinessService's AcknowledgeDegradedReadiness RPC.
-	ReadinessServiceAcknowledgeDegradedReadinessProcedure = "/vrooli.vrooli_onboarding.v1.readiness.ReadinessService/AcknowledgeDegradedReadiness"
 )
 
 // ReadinessServiceClient is a client for the vrooli.vrooli_onboarding.v1.readiness.ReadinessService
 // service.
 type ReadinessServiceClient interface {
 	GetReadiness(context.Context, *connect.Request[readiness.GetReadinessRequest]) (*connect.Response[readiness.GetReadinessResponse], error)
-	AcknowledgeDegradedReadiness(context.Context, *connect.Request[readiness.AcknowledgeDegradedReadinessRequest]) (*connect.Response[readiness.AcknowledgeDegradedReadinessResponse], error)
 }
 
 // NewReadinessServiceClient constructs a client for the
@@ -66,19 +62,12 @@ func NewReadinessServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(readinessServiceMethods.ByName("GetReadiness")),
 			connect.WithClientOptions(opts...),
 		),
-		acknowledgeDegradedReadiness: connect.NewClient[readiness.AcknowledgeDegradedReadinessRequest, readiness.AcknowledgeDegradedReadinessResponse](
-			httpClient,
-			baseURL+ReadinessServiceAcknowledgeDegradedReadinessProcedure,
-			connect.WithSchema(readinessServiceMethods.ByName("AcknowledgeDegradedReadiness")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // readinessServiceClient implements ReadinessServiceClient.
 type readinessServiceClient struct {
-	getReadiness                 *connect.Client[readiness.GetReadinessRequest, readiness.GetReadinessResponse]
-	acknowledgeDegradedReadiness *connect.Client[readiness.AcknowledgeDegradedReadinessRequest, readiness.AcknowledgeDegradedReadinessResponse]
+	getReadiness *connect.Client[readiness.GetReadinessRequest, readiness.GetReadinessResponse]
 }
 
 // GetReadiness calls vrooli.vrooli_onboarding.v1.readiness.ReadinessService.GetReadiness.
@@ -86,17 +75,10 @@ func (c *readinessServiceClient) GetReadiness(ctx context.Context, req *connect.
 	return c.getReadiness.CallUnary(ctx, req)
 }
 
-// AcknowledgeDegradedReadiness calls
-// vrooli.vrooli_onboarding.v1.readiness.ReadinessService.AcknowledgeDegradedReadiness.
-func (c *readinessServiceClient) AcknowledgeDegradedReadiness(ctx context.Context, req *connect.Request[readiness.AcknowledgeDegradedReadinessRequest]) (*connect.Response[readiness.AcknowledgeDegradedReadinessResponse], error) {
-	return c.acknowledgeDegradedReadiness.CallUnary(ctx, req)
-}
-
 // ReadinessServiceHandler is an implementation of the
 // vrooli.vrooli_onboarding.v1.readiness.ReadinessService service.
 type ReadinessServiceHandler interface {
 	GetReadiness(context.Context, *connect.Request[readiness.GetReadinessRequest]) (*connect.Response[readiness.GetReadinessResponse], error)
-	AcknowledgeDegradedReadiness(context.Context, *connect.Request[readiness.AcknowledgeDegradedReadinessRequest]) (*connect.Response[readiness.AcknowledgeDegradedReadinessResponse], error)
 }
 
 // NewReadinessServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -112,18 +94,10 @@ func NewReadinessServiceHandler(svc ReadinessServiceHandler, opts ...connect.Han
 		connect.WithSchema(readinessServiceMethods.ByName("GetReadiness")),
 		connect.WithHandlerOptions(opts...),
 	)
-	readinessServiceAcknowledgeDegradedReadinessHandler := connect.NewUnaryHandler(
-		ReadinessServiceAcknowledgeDegradedReadinessProcedure,
-		svc.AcknowledgeDegradedReadiness,
-		connect.WithSchema(readinessServiceMethods.ByName("AcknowledgeDegradedReadiness")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/vrooli.vrooli_onboarding.v1.readiness.ReadinessService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ReadinessServiceGetReadinessProcedure:
 			readinessServiceGetReadinessHandler.ServeHTTP(w, r)
-		case ReadinessServiceAcknowledgeDegradedReadinessProcedure:
-			readinessServiceAcknowledgeDegradedReadinessHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -135,8 +109,4 @@ type UnimplementedReadinessServiceHandler struct{}
 
 func (UnimplementedReadinessServiceHandler) GetReadiness(context.Context, *connect.Request[readiness.GetReadinessRequest]) (*connect.Response[readiness.GetReadinessResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.readiness.ReadinessService.GetReadiness is not implemented"))
-}
-
-func (UnimplementedReadinessServiceHandler) AcknowledgeDegradedReadiness(context.Context, *connect.Request[readiness.AcknowledgeDegradedReadinessRequest]) (*connect.Response[readiness.AcknowledgeDegradedReadinessResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.readiness.ReadinessService.AcknowledgeDegradedReadiness is not implemented"))
 }

@@ -23,7 +23,7 @@ func TestRenderJSONUsesTypedContract(t *testing.T) {
 	if err := json.Unmarshal(output.Bytes(), &decoded); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	if len(decoded.Members) != 1 || decoded.Members[0].AttributionChain[0].Source != "core.seed" || decoded.ClosureDigest != report.ClosureDigest {
+	if len(decoded.Members) != 1 || decoded.Members[0].AttributionChain[0].Source != apicoreset.SourceAlwaysOn || decoded.ClosureDigest != report.ClosureDigest {
 		t.Fatalf("decoded response = %+v", decoded)
 	}
 }
@@ -54,7 +54,7 @@ func sampleReport() apicoreset.Report {
 		Source: "computed", ClosureDigest: "sha256:fixture",
 		Members: []apicoreset.Member{{
 			Name: "seed", Kind: "scenario", SupervisionIntent: "must_start",
-			AttributionChain: []apicoreset.AttributionStep{{Name: "seed", Kind: "scenario", SupervisionIntent: "must_start", Source: "core.seed"}},
+			AttributionChain: []apicoreset.AttributionStep{{Name: "seed", Kind: "scenario", SupervisionIntent: "must_start", Source: apicoreset.SourceAlwaysOn}},
 		}},
 		MemberCounts: map[string]int{"scenario": 1},
 	}

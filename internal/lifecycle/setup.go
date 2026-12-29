@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
 
@@ -69,7 +68,7 @@ func (r *Runner) setupNeededCached(item scenario.Scenario, force bool, session *
 	}
 	// Release bundles contain their published component artifacts. Starting a
 	// release must never turn into a source build on a target host.
-	if os.Getenv(buildinfo.ArtifactModeEnvVar) == "1" && !force {
+	if item.Packaged || carriesBuilds(item) && !force {
 		return false, nil, nil
 	}
 	ctx := context.Background()
@@ -90,7 +89,7 @@ func (r *Runner) setupNeededCachedWithBuildEnv(item scenario.Scenario, force boo
 		}
 		return false, nil, nil
 	}
-	if os.Getenv(buildinfo.ArtifactModeEnvVar) == "1" && !force {
+	if item.Packaged || carriesBuilds(item) && !force {
 		return false, nil, nil
 	}
 	ctx := context.Background()
@@ -132,7 +131,7 @@ func (r *Runner) evaluateSetupChecksWithBuildEnvContext(ctx context.Context, ite
 	if err != nil {
 		return false, nil, err
 	}
-	if force {
+	if force && !item.Packaged {
 		return true, []string{"Forced rebuild (restart)"}, nil
 	}
 	reasons := []string{}
@@ -154,6 +153,13 @@ func (r *Runner) evaluateSetupVerdictsContext(ctx context.Context, item scenario
 }
 
 func (r *Runner) evaluateSetupVerdictsWithBuildEnvContext(ctx context.Context, item scenario.Scenario, force bool, buildEnv map[string]string) (setupVerdicts, error) {
+	// Release bundles carry their published component artifacts. Never resolve
+	// compiler or host toolchain freshness inputs on a release target: the
+	// artifact is the build, and a minimal host need not provide pkg-config or
+	// other builders.
+	if item.Packaged || carriesBuilds(item) && !force {
+		return setupVerdicts{ByComponent: map[string]artifactVerdict{}}, nil
+	}
 	verdicts := setupVerdicts{Stale: force, ByComponent: map[string]artifactVerdict{}}
 	componentNames := make([]string, 0, len(item.Manifest.Components))
 	for name := range item.Manifest.Components {

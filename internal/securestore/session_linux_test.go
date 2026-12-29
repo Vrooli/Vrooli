@@ -4,6 +4,8 @@ package securestore
 
 import (
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -300,5 +302,39 @@ func TestSessionDiagnosisStaysSilentWhenTheSessionWasRepaired(t *testing.T) {
 	}
 	if diagnosis := sessionDiagnosis(); diagnosis != "" {
 		t.Fatalf("sessionDiagnosis() = %q, want silence: the repaired session is not the fault", diagnosis)
+	}
+}
+
+func TestATestRemembersNoKeyInThePersonsSession(t *testing.T) {
+	if dir, ok := sessionRuntimeDir(); ok {
+		t.Fatalf("a test may keep open keys in %s", dir)
+	}
+}
+
+// A private home once left its open key in the session folder of the person.
+func TestARememberedUnlockBelongsToItsHome(t *testing.T) {
+	uid := os.Getuid()
+	persons := filepath.Join(runtimeRoot, strconv.Itoa(uid))
+	private := pathFact{exists: true, mode: os.ModeDir | 0o700, uid: uid}
+	open := pathFact{exists: true, mode: os.ModeDir | 0o755, uid: uid}
+	facts := map[string]pathFact{persons: private, "/private/run": private, "/shared/run": open}
+	stat := func(path string) pathFact { return facts[path] }
+	for _, tc := range []struct {
+		name    string
+		persons bool
+		given   string
+		want    string
+	}{
+		{"the person's home, nothing given", true, "", persons},
+		{"the person's home, another folder given", true, "/private/run", persons},
+		{"another home, nothing given", false, "", ""},
+		{"another home, the person's folder given", false, persons, ""},
+		{"another home, a folder in the person's", false, persons + "/mine", ""},
+		{"another home, a folder of its own", false, "/private/run", "/private/run"},
+		{"another home, a folder others can read", false, "/shared/run", ""},
+	} {
+		if got, ok := unlockFolder(tc.persons, tc.given, uid, stat); got != tc.want || ok != (tc.want != "") {
+			t.Errorf("%s: %q, %v; want %q", tc.name, got, ok, tc.want)
+		}
 	}
 }

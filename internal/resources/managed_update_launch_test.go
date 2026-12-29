@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	platform "github.com/vrooli/platform-go"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
@@ -91,7 +92,7 @@ func updateExecTestFixture(t *testing.T) (ManagedServiceUpdate, managedUpdateExe
 	if err != nil {
 		t.Fatal(err)
 	}
-	i := ManagedUpdateLaunchIntent{InstanceID: "candidate", OwnershipTokenHash: managedServiceTokenHash("private-token"), ContractDigest: u.Target.Digest, Runtime: r}
+	i := ManagedUpdateLaunchIntent{InstanceID: "candidate", OwnershipTokenHash: resourceenv.ManagedServiceTokenHash("private-token"), ContractDigest: u.Target.Digest, Runtime: r}
 	i.NativeIntent, err = platform.NewServiceIntent("resource-update", i.InstanceID, managedUpdateWrapperSpec(u, i))
 	if err != nil {
 		t.Fatal(err)

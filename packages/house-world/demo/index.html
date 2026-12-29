@@ -47,7 +47,7 @@ window.show = (scene) => {
   world.highlight(scene.highlight ?? [], { dimOthers: scene.dimOthers });
 };
 window.fixture = fixture;
-window.start();
+window.start({ allowSoftware3D: new URLSearchParams(location.search).has('capture') });
 
 const $ = (id) => document.getElementById(id);
 for (const h of houses) $('h').add(new Option(h.name, h.id));

@@ -350,3 +350,13 @@ func TestParseConsumersRequest(t *testing.T) {
 		}
 	}
 }
+
+func TestDynamicClaimDistinguishesGrantFromPreferredBudget(t *testing.T) {
+	held := int64(1 << 30)
+	claim := capacityapp.ClaimView{AmountBytes: held, PreferredBytes: 4 * held, ResourceKind: engine.ResourceKindVRAM,
+		Rung: engine.FootprintRungDynamic, Basis: "sourced", DeclaredBytes: &held}
+	cols := strings.Join(sizingColumns(claim), " ")
+	if strings.Contains(cols, "declared=") || !strings.Contains(cols, "preferred="+humanAmount(claim.ResourceKind, 4*held)) {
+		t.Fatal(cols)
+	}
+}

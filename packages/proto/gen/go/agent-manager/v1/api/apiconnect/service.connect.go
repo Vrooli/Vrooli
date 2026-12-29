@@ -253,9 +253,15 @@ const (
 	// AgentManagerServiceApproveRunProcedure is the fully-qualified name of the AgentManagerService's
 	// ApproveRun RPC.
 	AgentManagerServiceApproveRunProcedure = "/agent_manager.v1.AgentManagerService/ApproveRun"
+	// AgentManagerServiceApproveReviewedRunProcedure is the fully-qualified name of the
+	// AgentManagerService's ApproveReviewedRun RPC.
+	AgentManagerServiceApproveReviewedRunProcedure = "/agent_manager.v1.AgentManagerService/ApproveReviewedRun"
 	// AgentManagerServiceRejectRunProcedure is the fully-qualified name of the AgentManagerService's
 	// RejectRun RPC.
 	AgentManagerServiceRejectRunProcedure = "/agent_manager.v1.AgentManagerService/RejectRun"
+	// AgentManagerServiceRejectReviewedRunProcedure is the fully-qualified name of the
+	// AgentManagerService's RejectReviewedRun RPC.
+	AgentManagerServiceRejectReviewedRunProcedure = "/agent_manager.v1.AgentManagerService/RejectReviewedRun"
 	// AgentManagerServiceGetRunByTagProcedure is the fully-qualified name of the AgentManagerService's
 	// GetRunByTag RPC.
 	AgentManagerServiceGetRunByTagProcedure = "/agent_manager.v1.AgentManagerService/GetRunByTag"
@@ -471,8 +477,15 @@ type AgentManagerServiceClient interface {
 	GetRunDiff(context.Context, *connect.Request[api.GetRunDiffRequest]) (*connect.Response[api.GetRunDiffResponse], error)
 	// ApproveRun applies the existing owner approval policy to one run.
 	ApproveRun(context.Context, *connect.Request[api.ApproveRunRequest]) (*connect.Response[api.ApproveRunResponse], error)
+	// ApproveReviewedRun applies the usual approval policy to exactly the
+	// reviewed patch. A caller requiring this condition must never fall back
+	// to ApproveRun when the server does not implement this method.
+	ApproveReviewedRun(context.Context, *connect.Request[api.ApproveReviewedRunRequest]) (*connect.Response[api.ApproveRunResponse], error)
 	// RejectRun applies the existing owner rejection policy to one run.
 	RejectRun(context.Context, *connect.Request[api.RejectRunRequest]) (*connect.Response[api.RejectRunResponse], error)
+	// RejectReviewedRun rejects the exact patch from GetRunDiff. Older
+	// managers cannot honor this condition. Do not fall back to RejectRun.
+	RejectReviewedRun(context.Context, *connect.Request[api.RejectReviewedRunRequest]) (*connect.Response[api.RejectRunResponse], error)
 	// GetRunByTag retrieves the run identified by its caller-assigned tag.
 	GetRunByTag(context.Context, *connect.Request[api.GetRunByTagRequest]) (*connect.Response[api.GetRunByTagResponse], error)
 	// StopRun applies the existing owner authorization policy to one run.
@@ -1002,10 +1015,22 @@ func NewAgentManagerServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(agentManagerServiceMethods.ByName("ApproveRun")),
 			connect.WithClientOptions(opts...),
 		),
+		approveReviewedRun: connect.NewClient[api.ApproveReviewedRunRequest, api.ApproveRunResponse](
+			httpClient,
+			baseURL+AgentManagerServiceApproveReviewedRunProcedure,
+			connect.WithSchema(agentManagerServiceMethods.ByName("ApproveReviewedRun")),
+			connect.WithClientOptions(opts...),
+		),
 		rejectRun: connect.NewClient[api.RejectRunRequest, api.RejectRunResponse](
 			httpClient,
 			baseURL+AgentManagerServiceRejectRunProcedure,
 			connect.WithSchema(agentManagerServiceMethods.ByName("RejectRun")),
+			connect.WithClientOptions(opts...),
+		),
+		rejectReviewedRun: connect.NewClient[api.RejectReviewedRunRequest, api.RejectRunResponse](
+			httpClient,
+			baseURL+AgentManagerServiceRejectReviewedRunProcedure,
+			connect.WithSchema(agentManagerServiceMethods.ByName("RejectReviewedRun")),
 			connect.WithClientOptions(opts...),
 		),
 		getRunByTag: connect.NewClient[api.GetRunByTagRequest, api.GetRunByTagResponse](
@@ -1266,7 +1291,9 @@ type agentManagerServiceClient struct {
 	storeRunArtifact                 *connect.Client[api.StoreRunArtifactRequest, api.StoreRunArtifactResponse]
 	getRunDiff                       *connect.Client[api.GetRunDiffRequest, api.GetRunDiffResponse]
 	approveRun                       *connect.Client[api.ApproveRunRequest, api.ApproveRunResponse]
+	approveReviewedRun               *connect.Client[api.ApproveReviewedRunRequest, api.ApproveRunResponse]
 	rejectRun                        *connect.Client[api.RejectRunRequest, api.RejectRunResponse]
+	rejectReviewedRun                *connect.Client[api.RejectReviewedRunRequest, api.RejectRunResponse]
 	getRunByTag                      *connect.Client[api.GetRunByTagRequest, api.GetRunByTagResponse]
 	stopRun                          *connect.Client[api.StopRunRequest, api.StopRunResponse]
 	stopRunByTag                     *connect.Client[api.StopRunByTagRequest, api.StopRunByTagResponse]
@@ -1667,9 +1694,19 @@ func (c *agentManagerServiceClient) ApproveRun(ctx context.Context, req *connect
 	return c.approveRun.CallUnary(ctx, req)
 }
 
+// ApproveReviewedRun calls agent_manager.v1.AgentManagerService.ApproveReviewedRun.
+func (c *agentManagerServiceClient) ApproveReviewedRun(ctx context.Context, req *connect.Request[api.ApproveReviewedRunRequest]) (*connect.Response[api.ApproveRunResponse], error) {
+	return c.approveReviewedRun.CallUnary(ctx, req)
+}
+
 // RejectRun calls agent_manager.v1.AgentManagerService.RejectRun.
 func (c *agentManagerServiceClient) RejectRun(ctx context.Context, req *connect.Request[api.RejectRunRequest]) (*connect.Response[api.RejectRunResponse], error) {
 	return c.rejectRun.CallUnary(ctx, req)
+}
+
+// RejectReviewedRun calls agent_manager.v1.AgentManagerService.RejectReviewedRun.
+func (c *agentManagerServiceClient) RejectReviewedRun(ctx context.Context, req *connect.Request[api.RejectReviewedRunRequest]) (*connect.Response[api.RejectRunResponse], error) {
+	return c.rejectReviewedRun.CallUnary(ctx, req)
 }
 
 // GetRunByTag calls agent_manager.v1.AgentManagerService.GetRunByTag.
@@ -1949,8 +1986,15 @@ type AgentManagerServiceHandler interface {
 	GetRunDiff(context.Context, *connect.Request[api.GetRunDiffRequest]) (*connect.Response[api.GetRunDiffResponse], error)
 	// ApproveRun applies the existing owner approval policy to one run.
 	ApproveRun(context.Context, *connect.Request[api.ApproveRunRequest]) (*connect.Response[api.ApproveRunResponse], error)
+	// ApproveReviewedRun applies the usual approval policy to exactly the
+	// reviewed patch. A caller requiring this condition must never fall back
+	// to ApproveRun when the server does not implement this method.
+	ApproveReviewedRun(context.Context, *connect.Request[api.ApproveReviewedRunRequest]) (*connect.Response[api.ApproveRunResponse], error)
 	// RejectRun applies the existing owner rejection policy to one run.
 	RejectRun(context.Context, *connect.Request[api.RejectRunRequest]) (*connect.Response[api.RejectRunResponse], error)
+	// RejectReviewedRun rejects the exact patch from GetRunDiff. Older
+	// managers cannot honor this condition. Do not fall back to RejectRun.
+	RejectReviewedRun(context.Context, *connect.Request[api.RejectReviewedRunRequest]) (*connect.Response[api.RejectRunResponse], error)
 	// GetRunByTag retrieves the run identified by its caller-assigned tag.
 	GetRunByTag(context.Context, *connect.Request[api.GetRunByTagRequest]) (*connect.Response[api.GetRunByTagResponse], error)
 	// StopRun applies the existing owner authorization policy to one run.
@@ -2476,10 +2520,22 @@ func NewAgentManagerServiceHandler(svc AgentManagerServiceHandler, opts ...conne
 		connect.WithSchema(agentManagerServiceMethods.ByName("ApproveRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentManagerServiceApproveReviewedRunHandler := connect.NewUnaryHandler(
+		AgentManagerServiceApproveReviewedRunProcedure,
+		svc.ApproveReviewedRun,
+		connect.WithSchema(agentManagerServiceMethods.ByName("ApproveReviewedRun")),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentManagerServiceRejectRunHandler := connect.NewUnaryHandler(
 		AgentManagerServiceRejectRunProcedure,
 		svc.RejectRun,
 		connect.WithSchema(agentManagerServiceMethods.ByName("RejectRun")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentManagerServiceRejectReviewedRunHandler := connect.NewUnaryHandler(
+		AgentManagerServiceRejectReviewedRunProcedure,
+		svc.RejectReviewedRun,
+		connect.WithSchema(agentManagerServiceMethods.ByName("RejectReviewedRun")),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentManagerServiceGetRunByTagHandler := connect.NewUnaryHandler(
@@ -2810,8 +2866,12 @@ func NewAgentManagerServiceHandler(svc AgentManagerServiceHandler, opts ...conne
 			agentManagerServiceGetRunDiffHandler.ServeHTTP(w, r)
 		case AgentManagerServiceApproveRunProcedure:
 			agentManagerServiceApproveRunHandler.ServeHTTP(w, r)
+		case AgentManagerServiceApproveReviewedRunProcedure:
+			agentManagerServiceApproveReviewedRunHandler.ServeHTTP(w, r)
 		case AgentManagerServiceRejectRunProcedure:
 			agentManagerServiceRejectRunHandler.ServeHTTP(w, r)
+		case AgentManagerServiceRejectReviewedRunProcedure:
+			agentManagerServiceRejectReviewedRunHandler.ServeHTTP(w, r)
 		case AgentManagerServiceGetRunByTagProcedure:
 			agentManagerServiceGetRunByTagHandler.ServeHTTP(w, r)
 		case AgentManagerServiceStopRunProcedure:
@@ -3173,8 +3233,16 @@ func (UnimplementedAgentManagerServiceHandler) ApproveRun(context.Context, *conn
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.ApproveRun is not implemented"))
 }
 
+func (UnimplementedAgentManagerServiceHandler) ApproveReviewedRun(context.Context, *connect.Request[api.ApproveReviewedRunRequest]) (*connect.Response[api.ApproveRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.ApproveReviewedRun is not implemented"))
+}
+
 func (UnimplementedAgentManagerServiceHandler) RejectRun(context.Context, *connect.Request[api.RejectRunRequest]) (*connect.Response[api.RejectRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.RejectRun is not implemented"))
+}
+
+func (UnimplementedAgentManagerServiceHandler) RejectReviewedRun(context.Context, *connect.Request[api.RejectReviewedRunRequest]) (*connect.Response[api.RejectRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.RejectReviewedRun is not implemented"))
 }
 
 func (UnimplementedAgentManagerServiceHandler) GetRunByTag(context.Context, *connect.Request[api.GetRunByTagRequest]) (*connect.Response[api.GetRunByTagResponse], error) {

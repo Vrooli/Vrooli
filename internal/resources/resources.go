@@ -16,6 +16,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/internal/operatorstate"
+	"github.com/vrooli/vrooli/internal/projectstate"
 	catalogpkg "github.com/vrooli/vrooli/internal/resources/catalog"
 	resourcecontrol "github.com/vrooli/vrooli/internal/resources/control"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
@@ -99,7 +100,7 @@ func NewController(root, home string) *Controller {
 	return &Controller{
 		Root:        filepath.Clean(root),
 		Home:        filepath.Clean(home),
-		Environment: normalizeEnvironment(""),
+		Environment: projectstate.SetupEnvironment(home, root, os.Getenv(projectstate.SetupEnvironmentVariable)),
 	}
 }
 
@@ -113,14 +114,6 @@ func (c *Controller) ForHealthObservation() *Controller {
 		openRGBPayloadEffects: c.openRGBPayloadEffects, updateEffects: c.updateEffects,
 		openRGBUpdateEffects: c.openRGBUpdateEffects,
 	}
-}
-
-func normalizeEnvironment(value string) string {
-	value = strings.ToLower(strings.TrimSpace(value))
-	if value == "" {
-		return "development"
-	}
-	return value
 }
 
 func (c *Controller) LoadManifest(path string) (ResourceManifest, error) {
@@ -233,6 +226,19 @@ func (c *Controller) RunResourceCLIContext(ctx context.Context, name string, arg
 		return fmt.Errorf("run resource CLI %s: args must include the operation name", name)
 	}
 	return c.runResourceCommand(ctx, name, args[0], args[1:], stdout, stderr)
+}
+
+// SettingsCanChange says beforehand why SetEnabled would be refused, for a
+// caller that stops or removes something first.
+func (c *Controller) SettingsCanChange(ctx context.Context) error {
+	needsMove, err := c.operatorStateService().NeedsMove(ctx)
+	if err != nil {
+		return err
+	}
+	if needsMove {
+		return operatorstate.ErrOlderSettings
+	}
+	return nil
 }
 
 func (c *Controller) SetEnabled(name string, enabled bool) error {

@@ -173,7 +173,7 @@ async function openBrowser(flags: string[], temp: string, port: number) {
   const size = (width: number, height: number) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await size(...PHONE);
   const load = async (query = 'bare') => {
-    await send('Page.navigate', { url: `http://127.0.0.1:${port}/demo/index.html?${query}` });
+    await send('Page.navigate', { url: `http://127.0.0.1:${port}/demo/index.html?${query}&capture` });
     await run(`new Promise((done) => { const look = () => location.pathname === "/demo/index.html" && document.documentElement?.dataset.ready ? done() : setTimeout(look, 50); look(); })`);
   };
   const screenshot = async () => decode(Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));

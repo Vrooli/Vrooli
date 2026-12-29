@@ -6,6 +6,10 @@
     "rationale": "This safeguard does not persist a host file or directory; the explicit empty declaration records that its effect is runtime-only or externally owned."
   },
   "description": "Verify and synchronize system clock accuracy for TLS and authentication",
+  "plain": {
+    "name": "The clock stays right",
+    "line": "Sign-ins and secure connections don't fail because of a wrong time."
+  },
   "handler": "clock",
   "risk": "medium",
   "privilege": "elevated",

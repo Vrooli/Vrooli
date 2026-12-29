@@ -111,16 +111,22 @@ func PlanCleanup(opts CleanupOptions) (CleanupPlan, error) {
 		}
 	}
 
-	staleOwners, manifestActions := orphanManifestActions(opts.ProtoRoot, activeSet)
+	removed, err := genmanifest.RemovedOwners(filepath.Join(opts.ProtoRoot, "gen"), active)
+	if err != nil {
+		return CleanupPlan{}, err
+	}
+	staleOwners := make(map[string]bool, len(removed))
+	for _, owner := range removed {
+		staleOwners[owner] = true
+		add(CleanupAction{Kind: "orphan_manifest", Owner: owner, Path: genmanifest.ManifestPath(opts.ProtoRoot, owner),
+			Reason: "generation manifest has no active schema owner", Safe: true})
+	}
 	for _, action := range orphanGeneratedOwnerActions(opts.ProtoRoot, activeSet, staleOwners) {
 		if action.Safe {
 			add(action)
 		} else if action.Reason != "" {
 			plan.Notes = append(plan.Notes, action.Reason)
 		}
-	}
-	for _, action := range manifestActions {
-		add(action)
 	}
 
 	if len(plan.Actions) > 0 {
@@ -343,30 +349,6 @@ func orphanGeneratedOwnerActions(protoRoot string, active, stale map[string]bool
 		}
 	}
 	return actions
-}
-
-func orphanManifestActions(protoRoot string, active map[string]bool) (map[string]bool, []CleanupAction) {
-	root := filepath.Join(protoRoot, "gen", "manifests")
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return nil, nil
-	}
-	staleOwners := make(map[string]bool)
-	var actions []CleanupAction
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".lock.json") {
-			continue
-		}
-		owner := strings.TrimSuffix(entry.Name(), ".lock.json")
-		if !active[owner] {
-			staleOwners[owner] = true
-			actions = append(actions, CleanupAction{
-				Kind: "orphan_manifest", Owner: owner, Path: filepath.Join(root, entry.Name()),
-				Reason: "generation manifest has no active schema owner", Safe: true,
-			})
-		}
-	}
-	return staleOwners, actions
 }
 
 func normalizeCleanupScenarios(values []string) ([]string, error) {

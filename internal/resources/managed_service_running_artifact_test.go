@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/vrooli/binaryfetch"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
 )
 
@@ -61,7 +62,7 @@ func runningArtifactFixture(t *testing.T) (*Controller, ResourceManifest, string
 	if err := supervisor.writeState(ManagedServiceState{
 		InstanceID: "owned-fixture", PID: os.Getpid(), Incarnation: "boot:original",
 		ArtifactPath: path, ArtifactVersion: loaded.ManagedService.Artifact.Version,
-		ArtifactSHA256: hex.EncodeToString(launched[:]), OwnershipTokenHash: managedServiceTokenHash("owned"),
+		ArtifactSHA256: hex.EncodeToString(launched[:]), OwnershipTokenHash: resourceenv.ManagedServiceTokenHash("owned"),
 	}); err != nil {
 		t.Fatal(err)
 	}

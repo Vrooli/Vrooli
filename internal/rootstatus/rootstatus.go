@@ -19,8 +19,10 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/coreactivation"
+	"github.com/vrooli/vrooli/internal/privilegebroker"
 	"github.com/vrooli/vrooli/internal/rebaselineprogress"
 	runtimesupervisorsafeguard "github.com/vrooli/vrooli/internal/safeguards/runtime-supervisor"
+	"github.com/vrooli/vrooli/internal/updatelog"
 )
 
 // Check is one finding. Status is "ok", "attention" or "unknown"; Message says
@@ -53,7 +55,39 @@ func Checks(ctx context.Context, home string) []Check {
 		checks = append(checks, check)
 	}
 	checks = append(checks, supervisorCheck(ctx, home), stateCoverageCheck(ctx, home))
+	if check, present := lastRunCheck(home); present {
+		checks = append(checks, check)
+	}
+	if check, present := helperCheck(); present {
+		checks = append(checks, check)
+	}
 	return checks
+}
+
+// lastRunCheck speaks only when the last install or way back didn't work.
+func lastRunCheck(home string) (Check, bool) {
+	run, err := updatelog.Last(home)
+	if err != nil || run == nil || run.Result == updatelog.Done {
+		return Check{}, false
+	}
+	message := "the last " + run.What + ", ended with a problem"
+	if run.Result == updatelog.NotEnded {
+		message = "the last " + run.What + ", has not ended: it still runs or was broken off"
+	}
+	return Check{Name: "last_update", Status: "attention", Message: message + ". What it said: vrooli runtime update status"}, true
+}
+
+// inspectHelper is a variable for tests.
+var inspectHelper = privilegebroker.Inspect
+
+// helperCheck speaks only when the administrator helper runs and is too old.
+// Whether a computer has one at all is a matter for setup.
+func helperCheck() (Check, bool) {
+	helper := inspectHelper()
+	if !helper.Available || !helper.UpgradeRequired {
+		return Check{}, false
+	}
+	return Check{Name: "administrator_helper", Status: "attention", Message: helper.Reason + ". To renew it: " + privilegebroker.SetupBrokerRecoveryCommand}, true
 }
 
 // ordinaryBundleCheck reports a retained ordinary-bundle transaction that never
@@ -61,27 +95,14 @@ func Checks(ctx context.Context, home string) []Check {
 // install, and the refusal has to be translated into a bundle path by hand.
 func ordinaryBundleCheck(home string) (Check, bool) {
 	const name = "root_bundle_recovery"
-	_, bundle, err := buildinfo.PreparedBundlePaths(home)
-	if err != nil {
-		return Check{Name: name, Status: "unknown", Message: "cannot resolve the ordinary bundle transaction: " + err.Error()}, true
-	}
 	intent, err := buildinfo.ReadPreparedBundleIntent(home)
 	if err != nil {
-		return Check{Name: name, Status: "attention", Message: "the ordinary bundle recovery intent is unreadable: " + err.Error() + "; resume or discard it from " + bundle}, true
+		return Check{Name: name, Status: "attention", Message: "the ordinary bundle recovery intent is unreadable: " + err.Error()}, true
 	}
 	if intent == nil {
 		return Check{}, false
 	}
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		return Check{Name: name, Status: "unknown", Message: "cannot resolve the runtime bin directory: " + err.Error()}, true
-	}
-	installer := filepath.Join(bundle, "vrooli-atomic-install")
-	return Check{
-		Name:    name,
-		Status:  "attention",
-		Message: fmt.Sprintf("an ordinary bundle install did not finish; finish it with %q --resume-bundle %q, or discard it with %q --abort-bundle %q when the installed images still match the recorded prior state", installer, bin, installer, bin),
-	}, true
+	return Check{Name: name, Status: "attention", Message: intent.RecoveryMessage()}, true
 }
 
 // updatesCheck answers the one question an operator asks first: will a new
@@ -154,15 +175,15 @@ func stateCoverageCheck(ctx context.Context, home string) Check {
 	}
 	coverage := manifest.Coverage()
 	declared, contractOnly, discardable, external, unmigrated, total := coverage.Declared, coverage.ContractOnly, coverage.Discardable, coverage.External, coverage.Unmigrated, coverage.Total
-	message := fmt.Sprintf("a forced transition restores %d of %d stores; %d own no state by contract, %d hold only derived data and %d own bytes outside the runtime home", declared, total, contractOnly, discardable, external)
+	message := fmt.Sprintf("a forced transition can restore %d of %d stores. %d own no state by contract, %d hold only derived data and %d are managed independently", declared, total, contractOnly, discardable, external)
 	if unmigrated > 0 {
 		return Check{
 			Name:    name,
 			Status:  "attention",
-			Message: message + fmt.Sprintf("; %d declare no paths yet, so their state is not snapshotted", unmigrated),
+			Message: message + fmt.Sprintf(". %d declare no paths yet, so their state is not snapshotted.", unmigrated),
 		}
 	}
-	return Check{Name: name, Status: "ok", Message: message + "; every store declares what it owns"}
+	return Check{Name: name, Status: "ok", Message: message + ". Every store declares what it owns."}
 }
 
 // newestRetainedBaseline finds the newest retained prior image that still

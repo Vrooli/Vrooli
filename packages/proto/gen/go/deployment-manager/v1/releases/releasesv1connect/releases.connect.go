@@ -46,9 +46,21 @@ const (
 	// ReleasesServiceResumeCloudOperationProcedure is the fully-qualified name of the ReleasesService's
 	// ResumeCloudOperation RPC.
 	ReleasesServiceResumeCloudOperationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/ResumeCloudOperation"
+	// ReleasesServiceCheckStagingOrderProcedure is the fully-qualified name of the ReleasesService's
+	// CheckStagingOrder RPC.
+	ReleasesServiceCheckStagingOrderProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/CheckStagingOrder"
+	// ReleasesServiceResolveStagingTargetProcedure is the fully-qualified name of the ReleasesService's
+	// ResolveStagingTarget RPC.
+	ReleasesServiceResolveStagingTargetProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/ResolveStagingTarget"
 	// ReleasesServiceResumeCloudVerificationProcedure is the fully-qualified name of the
 	// ReleasesService's ResumeCloudVerification RPC.
 	ReleasesServiceResumeCloudVerificationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/ResumeCloudVerification"
+	// ReleasesServiceCloseUnapprovedCloudReleaseProcedure is the fully-qualified name of the
+	// ReleasesService's CloseUnapprovedCloudRelease RPC.
+	ReleasesServiceCloseUnapprovedCloudReleaseProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/CloseUnapprovedCloudRelease"
+	// ReleasesServiceObserveCloudHealthProcedure is the fully-qualified name of the ReleasesService's
+	// ObserveCloudHealth RPC.
+	ReleasesServiceObserveCloudHealthProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/ObserveCloudHealth"
 	// ReleasesServiceRequestCloudTeardownProcedure is the fully-qualified name of the ReleasesService's
 	// RequestCloudTeardown RPC.
 	ReleasesServiceRequestCloudTeardownProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/RequestCloudTeardown"
@@ -73,6 +85,9 @@ const (
 	// ReleasesServiceRegisterCandidateProcedure is the fully-qualified name of the ReleasesService's
 	// RegisterCandidate RPC.
 	ReleasesServiceRegisterCandidateProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/RegisterCandidate"
+	// ReleasesServiceReserveCandidateIntentProcedure is the fully-qualified name of the
+	// ReleasesService's ReserveCandidateIntent RPC.
+	ReleasesServiceReserveCandidateIntentProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/ReserveCandidateIntent"
 	// ReleasesServiceCreateCandidateIntentProcedure is the fully-qualified name of the
 	// ReleasesService's CreateCandidateIntent RPC.
 	ReleasesServiceCreateCandidateIntentProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/CreateCandidateIntent"
@@ -91,6 +106,9 @@ const (
 	// ReleasesServiceWaitCandidateQualificationProcedure is the fully-qualified name of the
 	// ReleasesService's WaitCandidateQualification RPC.
 	ReleasesServiceWaitCandidateQualificationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/WaitCandidateQualification"
+	// ReleasesServicePrepareCloudDestinationProcedure is the fully-qualified name of the
+	// ReleasesService's PrepareCloudDestination RPC.
+	ReleasesServicePrepareCloudDestinationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/PrepareCloudDestination"
 	// ReleasesServiceRegisterDestinationRevisionProcedure is the fully-qualified name of the
 	// ReleasesService's RegisterDestinationRevision RPC.
 	ReleasesServiceRegisterDestinationRevisionProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/RegisterDestinationRevision"
@@ -109,7 +127,19 @@ type ReleasesServiceClient interface {
 	// returned ID is read through GetOperation for the canonical standing.
 	ListOperationsByProfile(context.Context, *connect.Request[releases.ListReleaseOperationsByProfileRequest]) (*connect.Response[releases.ListReleaseOperationsByProfileResponse], error)
 	ResumeCloudOperation(context.Context, *connect.Request[releases.ResumeCloudOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// Read the original order after a lost reply. This may save a verified
+	// refusal or reservation but cannot order, enroll, deploy or retire.
+	CheckStagingOrder(context.Context, *connect.Request[releases.CheckStagingOrderRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// Resolve one enrolled server during an authorized staging handoff.
+	// This read cannot allocate, enroll, renew, release or change credentials.
+	ResolveStagingTarget(context.Context, *connect.Request[releases.ResolveStagingTargetRequest]) (*connect.Response[releases.ResolveStagingTargetResponse], error)
 	ResumeCloudVerification(context.Context, *connect.Request[releases.ResumeCloudVerificationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// An operator closes a verified deployment whose immutable readiness proof
+	// has changed. This never promotes a review or changes the deployed server.
+	CloseUnapprovedCloudRelease(context.Context, *connect.Request[releases.CloseUnapprovedCloudReleaseRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// Read current service health for a settled deployment. This cannot resume
+	// verification, change the release verdict or start recovery.
+	ObserveCloudHealth(context.Context, *connect.Request[releases.ObserveCloudHealthRequest]) (*connect.Response[releases.ObserveCloudHealthResponse], error)
 	// Records the exact operation-bound teardown decision without implying an
 	// external effect absent typed Compute Manager readback.
 	RequestCloudTeardown(context.Context, *connect.Request[releases.RequestCloudTeardownRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
@@ -125,6 +155,8 @@ type ReleasesServiceClient interface {
 	Recover(context.Context, *connect.Request[releases.RecoverReleaseRequest]) (*connect.Response[releases.RecoverReleaseResponse], error)
 	Start(context.Context, *connect.Request[releases.StartReleaseRequest]) (*connect.Response[releases.StartReleaseResponse], error)
 	RegisterCandidate(context.Context, *connect.Request[releases.RegisterCandidateRequest]) (*connect.Response[releases.RegisterCandidateResponse], error)
+	// Save a validated intent before the long, independently resumable signing call.
+	ReserveCandidateIntent(context.Context, *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.GetCandidateIntentResponse], error)
 	CreateCandidateIntent(context.Context, *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.CreateCandidateIntentResponse], error)
 	GetCandidateIntent(context.Context, *connect.Request[releases.GetCandidateIntentRequest]) (*connect.Response[releases.GetCandidateIntentResponse], error)
 	GetCandidatePreparationContext(context.Context, *connect.Request[releases.GetCandidatePreparationContextRequest]) (*connect.Response[releases.GetCandidatePreparationContextResponse], error)
@@ -133,6 +165,9 @@ type ReleasesServiceClient interface {
 	// Reads the canonical durable Test Genie receipt by its owner-issued ID.
 	GetCandidateQualification(context.Context, *connect.Request[releases.GetCandidateQualificationRequest]) (*connect.Response[releases.GetCandidateQualificationResponse], error)
 	WaitCandidateQualification(context.Context, *connect.Request[releases.WaitCandidateQualificationRequest]) (*connect.Response[releases.WaitCandidateQualificationResponse], error)
+	// Registers an immutable destination for a reviewed cloud release. This
+	// only writes release metadata. It cannot spend, deploy or change DNS.
+	PrepareCloudDestination(context.Context, *connect.Request[releases.PrepareCloudDestinationRequest]) (*connect.Response[releases.PrepareCloudDestinationResponse], error)
 	RegisterDestinationRevision(context.Context, *connect.Request[releases.RegisterDestinationRevisionRequest]) (*connect.Response[releases.RegisterDestinationRevisionResponse], error)
 	RecordClientUpdateReceipt(context.Context, *connect.Request[releases.RecordClientUpdateReceiptRequest]) (*connect.Response[releases.RecordClientUpdateReceiptResponse], error)
 }
@@ -179,10 +214,34 @@ func NewReleasesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(releasesServiceMethods.ByName("ResumeCloudOperation")),
 			connect.WithClientOptions(opts...),
 		),
+		checkStagingOrder: connect.NewClient[releases.CheckStagingOrderRequest, releases.GetReleaseOperationResponse](
+			httpClient,
+			baseURL+ReleasesServiceCheckStagingOrderProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("CheckStagingOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveStagingTarget: connect.NewClient[releases.ResolveStagingTargetRequest, releases.ResolveStagingTargetResponse](
+			httpClient,
+			baseURL+ReleasesServiceResolveStagingTargetProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("ResolveStagingTarget")),
+			connect.WithClientOptions(opts...),
+		),
 		resumeCloudVerification: connect.NewClient[releases.ResumeCloudVerificationRequest, releases.GetReleaseOperationResponse](
 			httpClient,
 			baseURL+ReleasesServiceResumeCloudVerificationProcedure,
 			connect.WithSchema(releasesServiceMethods.ByName("ResumeCloudVerification")),
+			connect.WithClientOptions(opts...),
+		),
+		closeUnapprovedCloudRelease: connect.NewClient[releases.CloseUnapprovedCloudReleaseRequest, releases.GetReleaseOperationResponse](
+			httpClient,
+			baseURL+ReleasesServiceCloseUnapprovedCloudReleaseProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("CloseUnapprovedCloudRelease")),
+			connect.WithClientOptions(opts...),
+		),
+		observeCloudHealth: connect.NewClient[releases.ObserveCloudHealthRequest, releases.ObserveCloudHealthResponse](
+			httpClient,
+			baseURL+ReleasesServiceObserveCloudHealthProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("ObserveCloudHealth")),
 			connect.WithClientOptions(opts...),
 		),
 		requestCloudTeardown: connect.NewClient[releases.RequestCloudTeardownRequest, releases.GetReleaseOperationResponse](
@@ -239,6 +298,12 @@ func NewReleasesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(releasesServiceMethods.ByName("RegisterCandidate")),
 			connect.WithClientOptions(opts...),
 		),
+		reserveCandidateIntent: connect.NewClient[releases.CreateCandidateIntentRequest, releases.GetCandidateIntentResponse](
+			httpClient,
+			baseURL+ReleasesServiceReserveCandidateIntentProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("ReserveCandidateIntent")),
+			connect.WithClientOptions(opts...),
+		),
 		createCandidateIntent: connect.NewClient[releases.CreateCandidateIntentRequest, releases.CreateCandidateIntentResponse](
 			httpClient,
 			baseURL+ReleasesServiceCreateCandidateIntentProcedure,
@@ -275,6 +340,12 @@ func NewReleasesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(releasesServiceMethods.ByName("WaitCandidateQualification")),
 			connect.WithClientOptions(opts...),
 		),
+		prepareCloudDestination: connect.NewClient[releases.PrepareCloudDestinationRequest, releases.PrepareCloudDestinationResponse](
+			httpClient,
+			baseURL+ReleasesServicePrepareCloudDestinationProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("PrepareCloudDestination")),
+			connect.WithClientOptions(opts...),
+		),
 		registerDestinationRevision: connect.NewClient[releases.RegisterDestinationRevisionRequest, releases.RegisterDestinationRevisionResponse](
 			httpClient,
 			baseURL+ReleasesServiceRegisterDestinationRevisionProcedure,
@@ -297,7 +368,11 @@ type releasesServiceClient struct {
 	getOperation                    *connect.Client[releases.GetReleaseOperationRequest, releases.GetReleaseOperationResponse]
 	listOperationsByProfile         *connect.Client[releases.ListReleaseOperationsByProfileRequest, releases.ListReleaseOperationsByProfileResponse]
 	resumeCloudOperation            *connect.Client[releases.ResumeCloudOperationRequest, releases.GetReleaseOperationResponse]
+	checkStagingOrder               *connect.Client[releases.CheckStagingOrderRequest, releases.GetReleaseOperationResponse]
+	resolveStagingTarget            *connect.Client[releases.ResolveStagingTargetRequest, releases.ResolveStagingTargetResponse]
 	resumeCloudVerification         *connect.Client[releases.ResumeCloudVerificationRequest, releases.GetReleaseOperationResponse]
+	closeUnapprovedCloudRelease     *connect.Client[releases.CloseUnapprovedCloudReleaseRequest, releases.GetReleaseOperationResponse]
+	observeCloudHealth              *connect.Client[releases.ObserveCloudHealthRequest, releases.ObserveCloudHealthResponse]
 	requestCloudTeardown            *connect.Client[releases.RequestCloudTeardownRequest, releases.GetReleaseOperationResponse]
 	requestCloudLeaseRenewal        *connect.Client[releases.RequestCloudLeaseRenewalRequest, releases.GetReleaseOperationResponse]
 	reconcileCloudRecoveryOperation *connect.Client[releases.ReconcileCloudRecoveryOperationRequest, releases.GetReleaseOperationResponse]
@@ -307,12 +382,14 @@ type releasesServiceClient struct {
 	recover                         *connect.Client[releases.RecoverReleaseRequest, releases.RecoverReleaseResponse]
 	start                           *connect.Client[releases.StartReleaseRequest, releases.StartReleaseResponse]
 	registerCandidate               *connect.Client[releases.RegisterCandidateRequest, releases.RegisterCandidateResponse]
+	reserveCandidateIntent          *connect.Client[releases.CreateCandidateIntentRequest, releases.GetCandidateIntentResponse]
 	createCandidateIntent           *connect.Client[releases.CreateCandidateIntentRequest, releases.CreateCandidateIntentResponse]
 	getCandidateIntent              *connect.Client[releases.GetCandidateIntentRequest, releases.GetCandidateIntentResponse]
 	getCandidatePreparationContext  *connect.Client[releases.GetCandidatePreparationContextRequest, releases.GetCandidatePreparationContextResponse]
 	startCandidateQualification     *connect.Client[releases.StartCandidateQualificationRequest, releases.StartCandidateQualificationResponse]
 	getCandidateQualification       *connect.Client[releases.GetCandidateQualificationRequest, releases.GetCandidateQualificationResponse]
 	waitCandidateQualification      *connect.Client[releases.WaitCandidateQualificationRequest, releases.WaitCandidateQualificationResponse]
+	prepareCloudDestination         *connect.Client[releases.PrepareCloudDestinationRequest, releases.PrepareCloudDestinationResponse]
 	registerDestinationRevision     *connect.Client[releases.RegisterDestinationRevisionRequest, releases.RegisterDestinationRevisionResponse]
 	recordClientUpdateReceipt       *connect.Client[releases.RecordClientUpdateReceiptRequest, releases.RecordClientUpdateReceiptResponse]
 }
@@ -344,10 +421,33 @@ func (c *releasesServiceClient) ResumeCloudOperation(ctx context.Context, req *c
 	return c.resumeCloudOperation.CallUnary(ctx, req)
 }
 
+// CheckStagingOrder calls vrooli.deployment_manager.v1.releases.ReleasesService.CheckStagingOrder.
+func (c *releasesServiceClient) CheckStagingOrder(ctx context.Context, req *connect.Request[releases.CheckStagingOrderRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return c.checkStagingOrder.CallUnary(ctx, req)
+}
+
+// ResolveStagingTarget calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.ResolveStagingTarget.
+func (c *releasesServiceClient) ResolveStagingTarget(ctx context.Context, req *connect.Request[releases.ResolveStagingTargetRequest]) (*connect.Response[releases.ResolveStagingTargetResponse], error) {
+	return c.resolveStagingTarget.CallUnary(ctx, req)
+}
+
 // ResumeCloudVerification calls
 // vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudVerification.
 func (c *releasesServiceClient) ResumeCloudVerification(ctx context.Context, req *connect.Request[releases.ResumeCloudVerificationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
 	return c.resumeCloudVerification.CallUnary(ctx, req)
+}
+
+// CloseUnapprovedCloudRelease calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.CloseUnapprovedCloudRelease.
+func (c *releasesServiceClient) CloseUnapprovedCloudRelease(ctx context.Context, req *connect.Request[releases.CloseUnapprovedCloudReleaseRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return c.closeUnapprovedCloudRelease.CallUnary(ctx, req)
+}
+
+// ObserveCloudHealth calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.ObserveCloudHealth.
+func (c *releasesServiceClient) ObserveCloudHealth(ctx context.Context, req *connect.Request[releases.ObserveCloudHealthRequest]) (*connect.Response[releases.ObserveCloudHealthResponse], error) {
+	return c.observeCloudHealth.CallUnary(ctx, req)
 }
 
 // RequestCloudTeardown calls
@@ -398,6 +498,12 @@ func (c *releasesServiceClient) RegisterCandidate(ctx context.Context, req *conn
 	return c.registerCandidate.CallUnary(ctx, req)
 }
 
+// ReserveCandidateIntent calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.ReserveCandidateIntent.
+func (c *releasesServiceClient) ReserveCandidateIntent(ctx context.Context, req *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.GetCandidateIntentResponse], error) {
+	return c.reserveCandidateIntent.CallUnary(ctx, req)
+}
+
 // CreateCandidateIntent calls
 // vrooli.deployment_manager.v1.releases.ReleasesService.CreateCandidateIntent.
 func (c *releasesServiceClient) CreateCandidateIntent(ctx context.Context, req *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.CreateCandidateIntentResponse], error) {
@@ -434,6 +540,12 @@ func (c *releasesServiceClient) WaitCandidateQualification(ctx context.Context, 
 	return c.waitCandidateQualification.CallUnary(ctx, req)
 }
 
+// PrepareCloudDestination calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.PrepareCloudDestination.
+func (c *releasesServiceClient) PrepareCloudDestination(ctx context.Context, req *connect.Request[releases.PrepareCloudDestinationRequest]) (*connect.Response[releases.PrepareCloudDestinationResponse], error) {
+	return c.prepareCloudDestination.CallUnary(ctx, req)
+}
+
 // RegisterDestinationRevision calls
 // vrooli.deployment_manager.v1.releases.ReleasesService.RegisterDestinationRevision.
 func (c *releasesServiceClient) RegisterDestinationRevision(ctx context.Context, req *connect.Request[releases.RegisterDestinationRevisionRequest]) (*connect.Response[releases.RegisterDestinationRevisionResponse], error) {
@@ -456,7 +568,19 @@ type ReleasesServiceHandler interface {
 	// returned ID is read through GetOperation for the canonical standing.
 	ListOperationsByProfile(context.Context, *connect.Request[releases.ListReleaseOperationsByProfileRequest]) (*connect.Response[releases.ListReleaseOperationsByProfileResponse], error)
 	ResumeCloudOperation(context.Context, *connect.Request[releases.ResumeCloudOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// Read the original order after a lost reply. This may save a verified
+	// refusal or reservation but cannot order, enroll, deploy or retire.
+	CheckStagingOrder(context.Context, *connect.Request[releases.CheckStagingOrderRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// Resolve one enrolled server during an authorized staging handoff.
+	// This read cannot allocate, enroll, renew, release or change credentials.
+	ResolveStagingTarget(context.Context, *connect.Request[releases.ResolveStagingTargetRequest]) (*connect.Response[releases.ResolveStagingTargetResponse], error)
 	ResumeCloudVerification(context.Context, *connect.Request[releases.ResumeCloudVerificationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// An operator closes a verified deployment whose immutable readiness proof
+	// has changed. This never promotes a review or changes the deployed server.
+	CloseUnapprovedCloudRelease(context.Context, *connect.Request[releases.CloseUnapprovedCloudReleaseRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// Read current service health for a settled deployment. This cannot resume
+	// verification, change the release verdict or start recovery.
+	ObserveCloudHealth(context.Context, *connect.Request[releases.ObserveCloudHealthRequest]) (*connect.Response[releases.ObserveCloudHealthResponse], error)
 	// Records the exact operation-bound teardown decision without implying an
 	// external effect absent typed Compute Manager readback.
 	RequestCloudTeardown(context.Context, *connect.Request[releases.RequestCloudTeardownRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
@@ -472,6 +596,8 @@ type ReleasesServiceHandler interface {
 	Recover(context.Context, *connect.Request[releases.RecoverReleaseRequest]) (*connect.Response[releases.RecoverReleaseResponse], error)
 	Start(context.Context, *connect.Request[releases.StartReleaseRequest]) (*connect.Response[releases.StartReleaseResponse], error)
 	RegisterCandidate(context.Context, *connect.Request[releases.RegisterCandidateRequest]) (*connect.Response[releases.RegisterCandidateResponse], error)
+	// Save a validated intent before the long, independently resumable signing call.
+	ReserveCandidateIntent(context.Context, *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.GetCandidateIntentResponse], error)
 	CreateCandidateIntent(context.Context, *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.CreateCandidateIntentResponse], error)
 	GetCandidateIntent(context.Context, *connect.Request[releases.GetCandidateIntentRequest]) (*connect.Response[releases.GetCandidateIntentResponse], error)
 	GetCandidatePreparationContext(context.Context, *connect.Request[releases.GetCandidatePreparationContextRequest]) (*connect.Response[releases.GetCandidatePreparationContextResponse], error)
@@ -480,6 +606,9 @@ type ReleasesServiceHandler interface {
 	// Reads the canonical durable Test Genie receipt by its owner-issued ID.
 	GetCandidateQualification(context.Context, *connect.Request[releases.GetCandidateQualificationRequest]) (*connect.Response[releases.GetCandidateQualificationResponse], error)
 	WaitCandidateQualification(context.Context, *connect.Request[releases.WaitCandidateQualificationRequest]) (*connect.Response[releases.WaitCandidateQualificationResponse], error)
+	// Registers an immutable destination for a reviewed cloud release. This
+	// only writes release metadata. It cannot spend, deploy or change DNS.
+	PrepareCloudDestination(context.Context, *connect.Request[releases.PrepareCloudDestinationRequest]) (*connect.Response[releases.PrepareCloudDestinationResponse], error)
 	RegisterDestinationRevision(context.Context, *connect.Request[releases.RegisterDestinationRevisionRequest]) (*connect.Response[releases.RegisterDestinationRevisionResponse], error)
 	RecordClientUpdateReceipt(context.Context, *connect.Request[releases.RecordClientUpdateReceiptRequest]) (*connect.Response[releases.RecordClientUpdateReceiptResponse], error)
 }
@@ -521,10 +650,34 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 		connect.WithSchema(releasesServiceMethods.ByName("ResumeCloudOperation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	releasesServiceCheckStagingOrderHandler := connect.NewUnaryHandler(
+		ReleasesServiceCheckStagingOrderProcedure,
+		svc.CheckStagingOrder,
+		connect.WithSchema(releasesServiceMethods.ByName("CheckStagingOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceResolveStagingTargetHandler := connect.NewUnaryHandler(
+		ReleasesServiceResolveStagingTargetProcedure,
+		svc.ResolveStagingTarget,
+		connect.WithSchema(releasesServiceMethods.ByName("ResolveStagingTarget")),
+		connect.WithHandlerOptions(opts...),
+	)
 	releasesServiceResumeCloudVerificationHandler := connect.NewUnaryHandler(
 		ReleasesServiceResumeCloudVerificationProcedure,
 		svc.ResumeCloudVerification,
 		connect.WithSchema(releasesServiceMethods.ByName("ResumeCloudVerification")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceCloseUnapprovedCloudReleaseHandler := connect.NewUnaryHandler(
+		ReleasesServiceCloseUnapprovedCloudReleaseProcedure,
+		svc.CloseUnapprovedCloudRelease,
+		connect.WithSchema(releasesServiceMethods.ByName("CloseUnapprovedCloudRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceObserveCloudHealthHandler := connect.NewUnaryHandler(
+		ReleasesServiceObserveCloudHealthProcedure,
+		svc.ObserveCloudHealth,
+		connect.WithSchema(releasesServiceMethods.ByName("ObserveCloudHealth")),
 		connect.WithHandlerOptions(opts...),
 	)
 	releasesServiceRequestCloudTeardownHandler := connect.NewUnaryHandler(
@@ -581,6 +734,12 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 		connect.WithSchema(releasesServiceMethods.ByName("RegisterCandidate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	releasesServiceReserveCandidateIntentHandler := connect.NewUnaryHandler(
+		ReleasesServiceReserveCandidateIntentProcedure,
+		svc.ReserveCandidateIntent,
+		connect.WithSchema(releasesServiceMethods.ByName("ReserveCandidateIntent")),
+		connect.WithHandlerOptions(opts...),
+	)
 	releasesServiceCreateCandidateIntentHandler := connect.NewUnaryHandler(
 		ReleasesServiceCreateCandidateIntentProcedure,
 		svc.CreateCandidateIntent,
@@ -617,6 +776,12 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 		connect.WithSchema(releasesServiceMethods.ByName("WaitCandidateQualification")),
 		connect.WithHandlerOptions(opts...),
 	)
+	releasesServicePrepareCloudDestinationHandler := connect.NewUnaryHandler(
+		ReleasesServicePrepareCloudDestinationProcedure,
+		svc.PrepareCloudDestination,
+		connect.WithSchema(releasesServiceMethods.ByName("PrepareCloudDestination")),
+		connect.WithHandlerOptions(opts...),
+	)
 	releasesServiceRegisterDestinationRevisionHandler := connect.NewUnaryHandler(
 		ReleasesServiceRegisterDestinationRevisionProcedure,
 		svc.RegisterDestinationRevision,
@@ -641,8 +806,16 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 			releasesServiceListOperationsByProfileHandler.ServeHTTP(w, r)
 		case ReleasesServiceResumeCloudOperationProcedure:
 			releasesServiceResumeCloudOperationHandler.ServeHTTP(w, r)
+		case ReleasesServiceCheckStagingOrderProcedure:
+			releasesServiceCheckStagingOrderHandler.ServeHTTP(w, r)
+		case ReleasesServiceResolveStagingTargetProcedure:
+			releasesServiceResolveStagingTargetHandler.ServeHTTP(w, r)
 		case ReleasesServiceResumeCloudVerificationProcedure:
 			releasesServiceResumeCloudVerificationHandler.ServeHTTP(w, r)
+		case ReleasesServiceCloseUnapprovedCloudReleaseProcedure:
+			releasesServiceCloseUnapprovedCloudReleaseHandler.ServeHTTP(w, r)
+		case ReleasesServiceObserveCloudHealthProcedure:
+			releasesServiceObserveCloudHealthHandler.ServeHTTP(w, r)
 		case ReleasesServiceRequestCloudTeardownProcedure:
 			releasesServiceRequestCloudTeardownHandler.ServeHTTP(w, r)
 		case ReleasesServiceRequestCloudLeaseRenewalProcedure:
@@ -661,6 +834,8 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 			releasesServiceStartHandler.ServeHTTP(w, r)
 		case ReleasesServiceRegisterCandidateProcedure:
 			releasesServiceRegisterCandidateHandler.ServeHTTP(w, r)
+		case ReleasesServiceReserveCandidateIntentProcedure:
+			releasesServiceReserveCandidateIntentHandler.ServeHTTP(w, r)
 		case ReleasesServiceCreateCandidateIntentProcedure:
 			releasesServiceCreateCandidateIntentHandler.ServeHTTP(w, r)
 		case ReleasesServiceGetCandidateIntentProcedure:
@@ -673,6 +848,8 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 			releasesServiceGetCandidateQualificationHandler.ServeHTTP(w, r)
 		case ReleasesServiceWaitCandidateQualificationProcedure:
 			releasesServiceWaitCandidateQualificationHandler.ServeHTTP(w, r)
+		case ReleasesServicePrepareCloudDestinationProcedure:
+			releasesServicePrepareCloudDestinationHandler.ServeHTTP(w, r)
 		case ReleasesServiceRegisterDestinationRevisionProcedure:
 			releasesServiceRegisterDestinationRevisionHandler.ServeHTTP(w, r)
 		case ReleasesServiceRecordClientUpdateReceiptProcedure:
@@ -706,8 +883,24 @@ func (UnimplementedReleasesServiceHandler) ResumeCloudOperation(context.Context,
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudOperation is not implemented"))
 }
 
+func (UnimplementedReleasesServiceHandler) CheckStagingOrder(context.Context, *connect.Request[releases.CheckStagingOrderRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.CheckStagingOrder is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) ResolveStagingTarget(context.Context, *connect.Request[releases.ResolveStagingTargetRequest]) (*connect.Response[releases.ResolveStagingTargetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.ResolveStagingTarget is not implemented"))
+}
+
 func (UnimplementedReleasesServiceHandler) ResumeCloudVerification(context.Context, *connect.Request[releases.ResumeCloudVerificationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudVerification is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) CloseUnapprovedCloudRelease(context.Context, *connect.Request[releases.CloseUnapprovedCloudReleaseRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.CloseUnapprovedCloudRelease is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) ObserveCloudHealth(context.Context, *connect.Request[releases.ObserveCloudHealthRequest]) (*connect.Response[releases.ObserveCloudHealthResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.ObserveCloudHealth is not implemented"))
 }
 
 func (UnimplementedReleasesServiceHandler) RequestCloudTeardown(context.Context, *connect.Request[releases.RequestCloudTeardownRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
@@ -746,6 +939,10 @@ func (UnimplementedReleasesServiceHandler) RegisterCandidate(context.Context, *c
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.RegisterCandidate is not implemented"))
 }
 
+func (UnimplementedReleasesServiceHandler) ReserveCandidateIntent(context.Context, *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.GetCandidateIntentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.ReserveCandidateIntent is not implemented"))
+}
+
 func (UnimplementedReleasesServiceHandler) CreateCandidateIntent(context.Context, *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.CreateCandidateIntentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.CreateCandidateIntent is not implemented"))
 }
@@ -768,6 +965,10 @@ func (UnimplementedReleasesServiceHandler) GetCandidateQualification(context.Con
 
 func (UnimplementedReleasesServiceHandler) WaitCandidateQualification(context.Context, *connect.Request[releases.WaitCandidateQualificationRequest]) (*connect.Response[releases.WaitCandidateQualificationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.WaitCandidateQualification is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) PrepareCloudDestination(context.Context, *connect.Request[releases.PrepareCloudDestinationRequest]) (*connect.Response[releases.PrepareCloudDestinationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.PrepareCloudDestination is not implemented"))
 }
 
 func (UnimplementedReleasesServiceHandler) RegisterDestinationRevision(context.Context, *connect.Request[releases.RegisterDestinationRevisionRequest]) (*connect.Response[releases.RegisterDestinationRevisionResponse], error) {

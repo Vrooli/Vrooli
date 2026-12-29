@@ -6,8 +6,6 @@ import (
 	"github.com/vrooli/vrooli/internal/credentialescrow"
 	"github.com/vrooli/vrooli/internal/durablebackup"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
-	"github.com/vrooli/vrooli/internal/setup/adoptionfirsttouch"
-	"github.com/vrooli/vrooli/internal/setup/adoptionfirsttouchgrant"
 	"github.com/vrooli/vrooli/internal/setup/moneyledgerinvoicegrant"
 	"github.com/vrooli/vrooli/internal/setup/serviceprincipalgrant"
 	"github.com/vrooli/vrooli/internal/storageapproval"
@@ -21,18 +19,8 @@ func NewCapabilityRegistry(root, home string) (*operatorcapability.Registry, err
 	providers = append(providers, durablebackup.NewProvider())
 	providers = append(providers, storageapproval.New())
 	providers = append(providers, serviceprincipalgrant.New(root))
-	providers = append(providers, adoptionfirsttouch.New())
 	providers = append(providers, moneyledgerinvoicegrant.New(root))
-	providers = append(providers, adoptionfirsttouchgrant.New(root))
 	return operatorcapability.NewRegistry(providers...)
-}
-
-func DiscoverCapabilities(ctx context.Context, root, home string) ([]operatorcapability.Status, error) {
-	registry, err := NewCapabilityRegistry(root, home)
-	if err != nil {
-		return nil, err
-	}
-	return registry.Discover(ctx)
 }
 
 // DiscoverCapabilityInventory produces the deterministic descriptor inventory

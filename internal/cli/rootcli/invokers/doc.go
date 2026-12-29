@@ -95,6 +95,9 @@ func DeferredCallers() ([]DeferredCaller, error) {
 				return nil
 			}
 			if d.IsDir() {
+				if repocontract.IsScenarioBuildDir(dir, path) {
+					return filepath.SkipDir
+				}
 				switch d.Name() {
 				// docs/ holds retained evidence snapshots of source files,
 				// which are records of past code, not callers.

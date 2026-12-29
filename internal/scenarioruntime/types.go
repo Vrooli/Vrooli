@@ -30,7 +30,7 @@ const (
 	// shape and schemaMigrations carries additive upgrades for local registries.
 	// A version bump must update both the greenfield schema and its migration
 	// rung; destructive conversions remain operator-owned.
-	SchemaVersion = 17
+	SchemaVersion = 18
 
 	StatusStarting = "starting"
 	StatusRunning  = "running"
@@ -112,7 +112,7 @@ func (e *SchemaCompatibilityError) Error() string {
 		return "runtime registry schema is newer than the control-plane binary"
 	}
 	return fmt.Sprintf(
-		"runtime registry schema_version %d > supported %d: control-plane binary is older than database",
+		"runtime registry schema_version %d > supported %d: control-plane binary is older than database. Install the newer Vrooli again; a copy from before its upgrade is kept beside the database",
 		e.DatabaseVersion,
 		e.BinaryVersion,
 	)

@@ -1,0 +1,131 @@
+syntax = "proto3";
+
+package vrooli.device_control.v1.wire;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/wire;wire_v1";
+
+// PairingMessage mirrors the Android TV Remote v2 pairing envelope. Fields
+// keep the upstream protocol's numbers; presence matters because older TV
+// firmware may omit optional fields.
+message PairingMessage {
+  optional int32 protocol_version = 1;
+  optional int32 status = 2;
+  PairingRequest pairing_request = 10;
+  PairingRequestAck pairing_request_ack = 11;
+  PairingOption pairing_option = 20;
+  PairingConfiguration pairing_configuration = 30;
+  PairingConfigurationAck pairing_configuration_ack = 31;
+  PairingSecret pairing_secret = 40;
+  PairingSecretAck pairing_secret_ack = 41;
+}
+
+message PairingRequest {
+  optional string package_name = 1;
+  optional string service_name = 2;
+}
+
+message PairingRequestAck {}
+
+message Encoding {
+  optional int32 type = 1;
+  optional int32 symbol_length = 2;
+}
+
+message PairingOption {
+  Encoding encoding = 1;
+  repeated Encoding input_encodings = 2;
+  optional int32 preferred_role = 3;
+}
+
+message PairingConfiguration {
+  Encoding encoding = 1;
+  optional int32 device_role = 2;
+}
+
+message PairingConfigurationAck {}
+
+message PairingSecret {
+  optional bytes secret = 1;
+}
+
+message PairingSecretAck {}
+
+// RemoteMessage mirrors the Android TV Remote v2 control envelope. Each field
+// is one upstream oneof-like envelope variant; field numbers and scalar types
+// match the television protocol exactly.
+message RemoteMessage {
+  RemoteConfigure remote_configure = 1;
+  RemoteSetActive remote_set_active = 2;
+  RemoteError remote_error = 3;
+  RemotePingRequest remote_ping_request = 8;
+  RemotePingResponse remote_ping_response = 9;
+  RemoteKeyInject remote_key_inject = 10;
+  RemoteText remote_text = 21;
+  RemoteStart remote_start = 40;
+  RemoteSetVolumeLevel remote_set_volume_level = 50;
+}
+
+message DeviceInfo {
+  optional string package_name = 1;
+  optional string app_name = 2;
+  optional uint64 app_version = 3;
+  optional string system_version = 4;
+  optional string device_model = 5;
+  optional string device_version = 6;
+}
+
+message RemoteConfigure {
+  optional uint64 active_features = 1;
+  DeviceInfo device_info = 2;
+}
+
+message RemoteSetActive {
+  optional uint64 active = 1;
+}
+
+message RemoteStart {
+  optional uint64 started = 1;
+}
+
+message RemoteError {
+  optional uint64 rejected = 1;
+}
+
+message RemotePingRequest {
+  optional uint64 val1 = 1;
+}
+
+message RemotePingResponse {
+  optional uint64 val1 = 1;
+}
+
+message RemoteKeyInject {
+  optional uint64 key_code = 1;
+  optional uint64 direction = 2;
+}
+
+message RemoteText {
+  optional uint64 unknown_1 = 1;
+  optional uint64 unknown_2 = 2;
+  RemoteTextField field = 3;
+}
+
+message RemoteTextField {
+  optional uint64 unknown_1 = 1;
+  RemoteTextFieldValue value = 2;
+}
+
+message RemoteTextFieldValue {
+  optional uint64 unknown_1 = 1;
+  optional uint64 unknown_2 = 2;
+  optional string text = 3;
+}
+
+message RemoteSetVolumeLevel {
+  optional uint64 native_max = 1;
+  optional uint64 native_level = 2;
+  optional uint64 ext_flag = 4;
+  optional uint64 amp_max = 6;
+  optional uint64 amp_level = 7;
+  optional uint64 muted = 8;
+}

@@ -69,7 +69,19 @@ func RenderAdmit(w io.Writer, format cliout.Format, resp capacityapp.AdmitOutput
 		if v.Step != "" {
 			_, _ = fmt.Fprintf(w, " (step %s)", v.Step)
 		}
-		_, _ = fmt.Fprintf(w, "  granted: %s\n", humanBytes(v.GrantedBytes))
+		unit := "ram"
+		if len(v.Budgets) == 1 {
+			unit = v.Budgets[0].Pool
+		}
+		_, _ = fmt.Fprintf(w, "  granted: %s\n", poolAmount(unit, v.GrantedBytes))
+		for _, b := range v.Budgets {
+			say := func(n int64) string { return poolAmount(b.Pool, n) }
+			fmt.Fprintf(w, "  %s  measured %s, promised beyond measured use %s, reserve %s, free %s of %s\n",
+				b.Pool, say(b.Observed), say(b.Unobserved), say(b.Reserve), say(b.Free), say(b.Total))
+			if b.Deficit > 0 {
+				fmt.Fprintf(w, "  over capacity by %s before this request\n", say(b.Deficit))
+			}
+		}
 		if v.Reason != "" {
 			_, _ = fmt.Fprintf(w, "  reason: %s\n", v.Reason)
 		}
@@ -113,7 +125,10 @@ func sizingColumns(c capacityapp.ClaimView) []string {
 		basis += "; measured (partial): raises only"
 	}
 	columns := []string{basis, "rung=" + c.Rung}
-	if c.DeclaredBytes != nil {
+	if c.PreferredBytes != 0 && c.PreferredBytes != c.AmountBytes {
+		columns = append(columns, "preferred="+humanAmount(c.ResourceKind, c.PreferredBytes))
+	}
+	if c.DeclaredBytes != nil && c.Rung != engine.FootprintRungDynamic {
 		columns = append(columns, "declared="+humanAmount(c.ResourceKind, *c.DeclaredBytes))
 	}
 	if c.SizedBytes != nil && *c.SizedBytes != c.AmountBytes {

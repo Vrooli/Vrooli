@@ -7,8 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 // skippedInventoryDirs are directory names manifest discovery never descends
@@ -194,7 +197,8 @@ type InventoryOptions struct {
 
 // LoadOwnerInventory discovers every native storage owner manifest. It does
 // not require an owner to have storage entries; an empty declaration is an
-// explicit adoption gap rather than an invisible owner.
+// explicit adoption gap rather than an invisible owner. Apps that a person added
+// or made outside the repository are scenario owners like any other.
 func LoadOwnerInventory(opts InventoryOptions) (OwnerInventory, error) {
 	root := strings.TrimSpace(opts.RepoRoot)
 	if root == "" {
@@ -283,6 +287,21 @@ func LoadOwnerInventory(opts InventoryOptions) (OwnerInventory, error) {
 	if err := addTree(OwnerScenario, "scenarios", "service.json"); err != nil {
 		return OwnerInventory{}, err
 	}
+	// An app a person added runs in place of the one that came with Vrooli.
+	apps, err := appFolders(root, opts.PlatformSeams)
+	if err != nil {
+		return OwnerInventory{}, err
+	}
+	outside := make(map[string]repocontract.AppLocation, len(apps))
+	for _, app := range apps {
+		if app.Shadowed != "" {
+			candidates = slices.DeleteFunc(candidates, func(c candidate) bool {
+				return filepath.Dir(filepath.Dir(c.path)) == filepath.Clean(app.Shadowed)
+			})
+		}
+		candidates = append(candidates, candidate{kind: OwnerScenario, path: app.ServicePath()})
+		outside[app.ServicePath()] = app
+	}
 	if err := addTree(OwnerResource, "resources", "resource.json"); err != nil {
 		return OwnerInventory{}, err
 	}
@@ -316,6 +335,14 @@ func LoadOwnerInventory(opts InventoryOptions) (OwnerInventory, error) {
 	seen := make(map[string]string, len(candidates))
 	for _, c := range candidates {
 		owner, findings := parseOwnerManifest(c.kind, c.path, platform, opts.PlatformSeams)
+		if app, ok := outside[c.path]; ok {
+			entries, entriesErr := appFolderEntries(app)
+			if entriesErr != nil {
+				return OwnerInventory{}, entriesErr
+			}
+			owner.ID, owner.StorageDeclared = app.ID, true
+			owner.StorageEntries = append(owner.StorageEntries, entries...)
+		}
 		if owner.ID != "" {
 			key := string(owner.Kind) + "/" + owner.ID
 			if prior, exists := seen[key]; exists {

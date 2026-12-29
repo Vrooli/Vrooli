@@ -54,6 +54,15 @@ const (
 	// CapacityServiceGetCapacityQueueProcedure is the fully-qualified name of the CapacityService's
 	// GetCapacityQueue RPC.
 	CapacityServiceGetCapacityQueueProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/GetCapacityQueue"
+	// CapacityServiceQueueJobProcedure is the fully-qualified name of the CapacityService's QueueJob
+	// RPC.
+	CapacityServiceQueueJobProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/QueueJob"
+	// CapacityServiceQueueKindJobProcedure is the fully-qualified name of the CapacityService's
+	// QueueKindJob RPC.
+	CapacityServiceQueueKindJobProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/QueueKindJob"
+	// CapacityServiceControlJobProcedure is the fully-qualified name of the CapacityService's
+	// ControlJob RPC.
+	CapacityServiceControlJobProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/ControlJob"
 	// CapacityServiceGetCapacityFootprintsProcedure is the fully-qualified name of the
 	// CapacityService's GetCapacityFootprints RPC.
 	CapacityServiceGetCapacityFootprintsProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/GetCapacityFootprints"
@@ -87,6 +96,13 @@ type CapacityServiceClient interface {
 	// GetCapacityQueue returns the deferred-work queue: waiting, running and
 	// recently finished jobs.
 	GetCapacityQueue(context.Context, *connect.Request[capacity.GetCapacityQueueRequest]) (*connect.Response[capacity.GetCapacityQueueResponse], error)
+	// QueueJob adds one job to this host's queue. Safe to send twice.
+	QueueJob(context.Context, *connect.Request[capacity.QueueJobRequest]) (*connect.Response[capacity.QueueJobResponse], error)
+	// QueueKindJob adds a ready-made kind to this host's queue. Safe to send
+	// twice.
+	QueueKindJob(context.Context, *connect.Request[capacity.QueueKindJobRequest]) (*connect.Response[capacity.QueueKindJobResponse], error)
+	// ControlJob reads or changes one job in this host's queue.
+	ControlJob(context.Context, *connect.Request[capacity.ControlJobRequest]) (*connect.Response[capacity.ControlJobResponse], error)
 	// GetCapacityFootprints returns the measured footprints sizing reads.
 	GetCapacityFootprints(context.Context, *connect.Request[capacity.GetCapacityFootprintsRequest]) (*connect.Response[capacity.GetCapacityFootprintsResponse], error)
 	// GetCapacityConsumers returns who is using the machine right now: each
@@ -152,6 +168,24 @@ func NewCapacityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(capacityServiceMethods.ByName("GetCapacityQueue")),
 			connect.WithClientOptions(opts...),
 		),
+		queueJob: connect.NewClient[capacity.QueueJobRequest, capacity.QueueJobResponse](
+			httpClient,
+			baseURL+CapacityServiceQueueJobProcedure,
+			connect.WithSchema(capacityServiceMethods.ByName("QueueJob")),
+			connect.WithClientOptions(opts...),
+		),
+		queueKindJob: connect.NewClient[capacity.QueueKindJobRequest, capacity.QueueKindJobResponse](
+			httpClient,
+			baseURL+CapacityServiceQueueKindJobProcedure,
+			connect.WithSchema(capacityServiceMethods.ByName("QueueKindJob")),
+			connect.WithClientOptions(opts...),
+		),
+		controlJob: connect.NewClient[capacity.ControlJobRequest, capacity.ControlJobResponse](
+			httpClient,
+			baseURL+CapacityServiceControlJobProcedure,
+			connect.WithSchema(capacityServiceMethods.ByName("ControlJob")),
+			connect.WithClientOptions(opts...),
+		),
 		getCapacityFootprints: connect.NewClient[capacity.GetCapacityFootprintsRequest, capacity.GetCapacityFootprintsResponse](
 			httpClient,
 			baseURL+CapacityServiceGetCapacityFootprintsProcedure,
@@ -188,6 +222,9 @@ type capacityServiceClient struct {
 	checkJobFit           *connect.Client[capacity.CheckJobFitRequest, capacity.CheckJobFitResponse]
 	getCapacityUsage      *connect.Client[capacity.GetCapacityUsageRequest, capacity.GetCapacityUsageResponse]
 	getCapacityQueue      *connect.Client[capacity.GetCapacityQueueRequest, capacity.GetCapacityQueueResponse]
+	queueJob              *connect.Client[capacity.QueueJobRequest, capacity.QueueJobResponse]
+	queueKindJob          *connect.Client[capacity.QueueKindJobRequest, capacity.QueueKindJobResponse]
+	controlJob            *connect.Client[capacity.ControlJobRequest, capacity.ControlJobResponse]
 	getCapacityFootprints *connect.Client[capacity.GetCapacityFootprintsRequest, capacity.GetCapacityFootprintsResponse]
 	getCapacityConsumers  *connect.Client[capacity.GetCapacityConsumersRequest, capacity.GetCapacityConsumersResponse]
 	getCapacityPolicy     *connect.Client[capacity.GetCapacityPolicyRequest, capacity.GetCapacityPolicyResponse]
@@ -227,6 +264,21 @@ func (c *capacityServiceClient) GetCapacityUsage(ctx context.Context, req *conne
 // GetCapacityQueue calls vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityQueue.
 func (c *capacityServiceClient) GetCapacityQueue(ctx context.Context, req *connect.Request[capacity.GetCapacityQueueRequest]) (*connect.Response[capacity.GetCapacityQueueResponse], error) {
 	return c.getCapacityQueue.CallUnary(ctx, req)
+}
+
+// QueueJob calls vrooli.system_monitor.v1.capacity.CapacityService.QueueJob.
+func (c *capacityServiceClient) QueueJob(ctx context.Context, req *connect.Request[capacity.QueueJobRequest]) (*connect.Response[capacity.QueueJobResponse], error) {
+	return c.queueJob.CallUnary(ctx, req)
+}
+
+// QueueKindJob calls vrooli.system_monitor.v1.capacity.CapacityService.QueueKindJob.
+func (c *capacityServiceClient) QueueKindJob(ctx context.Context, req *connect.Request[capacity.QueueKindJobRequest]) (*connect.Response[capacity.QueueKindJobResponse], error) {
+	return c.queueKindJob.CallUnary(ctx, req)
+}
+
+// ControlJob calls vrooli.system_monitor.v1.capacity.CapacityService.ControlJob.
+func (c *capacityServiceClient) ControlJob(ctx context.Context, req *connect.Request[capacity.ControlJobRequest]) (*connect.Response[capacity.ControlJobResponse], error) {
+	return c.controlJob.CallUnary(ctx, req)
 }
 
 // GetCapacityFootprints calls
@@ -270,6 +322,13 @@ type CapacityServiceHandler interface {
 	// GetCapacityQueue returns the deferred-work queue: waiting, running and
 	// recently finished jobs.
 	GetCapacityQueue(context.Context, *connect.Request[capacity.GetCapacityQueueRequest]) (*connect.Response[capacity.GetCapacityQueueResponse], error)
+	// QueueJob adds one job to this host's queue. Safe to send twice.
+	QueueJob(context.Context, *connect.Request[capacity.QueueJobRequest]) (*connect.Response[capacity.QueueJobResponse], error)
+	// QueueKindJob adds a ready-made kind to this host's queue. Safe to send
+	// twice.
+	QueueKindJob(context.Context, *connect.Request[capacity.QueueKindJobRequest]) (*connect.Response[capacity.QueueKindJobResponse], error)
+	// ControlJob reads or changes one job in this host's queue.
+	ControlJob(context.Context, *connect.Request[capacity.ControlJobRequest]) (*connect.Response[capacity.ControlJobResponse], error)
 	// GetCapacityFootprints returns the measured footprints sizing reads.
 	GetCapacityFootprints(context.Context, *connect.Request[capacity.GetCapacityFootprintsRequest]) (*connect.Response[capacity.GetCapacityFootprintsResponse], error)
 	// GetCapacityConsumers returns who is using the machine right now: each
@@ -330,6 +389,24 @@ func NewCapacityServiceHandler(svc CapacityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(capacityServiceMethods.ByName("GetCapacityQueue")),
 		connect.WithHandlerOptions(opts...),
 	)
+	capacityServiceQueueJobHandler := connect.NewUnaryHandler(
+		CapacityServiceQueueJobProcedure,
+		svc.QueueJob,
+		connect.WithSchema(capacityServiceMethods.ByName("QueueJob")),
+		connect.WithHandlerOptions(opts...),
+	)
+	capacityServiceQueueKindJobHandler := connect.NewUnaryHandler(
+		CapacityServiceQueueKindJobProcedure,
+		svc.QueueKindJob,
+		connect.WithSchema(capacityServiceMethods.ByName("QueueKindJob")),
+		connect.WithHandlerOptions(opts...),
+	)
+	capacityServiceControlJobHandler := connect.NewUnaryHandler(
+		CapacityServiceControlJobProcedure,
+		svc.ControlJob,
+		connect.WithSchema(capacityServiceMethods.ByName("ControlJob")),
+		connect.WithHandlerOptions(opts...),
+	)
 	capacityServiceGetCapacityFootprintsHandler := connect.NewUnaryHandler(
 		CapacityServiceGetCapacityFootprintsProcedure,
 		svc.GetCapacityFootprints,
@@ -370,6 +447,12 @@ func NewCapacityServiceHandler(svc CapacityServiceHandler, opts ...connect.Handl
 			capacityServiceGetCapacityUsageHandler.ServeHTTP(w, r)
 		case CapacityServiceGetCapacityQueueProcedure:
 			capacityServiceGetCapacityQueueHandler.ServeHTTP(w, r)
+		case CapacityServiceQueueJobProcedure:
+			capacityServiceQueueJobHandler.ServeHTTP(w, r)
+		case CapacityServiceQueueKindJobProcedure:
+			capacityServiceQueueKindJobHandler.ServeHTTP(w, r)
+		case CapacityServiceControlJobProcedure:
+			capacityServiceControlJobHandler.ServeHTTP(w, r)
 		case CapacityServiceGetCapacityFootprintsProcedure:
 			capacityServiceGetCapacityFootprintsHandler.ServeHTTP(w, r)
 		case CapacityServiceGetCapacityConsumersProcedure:
@@ -413,6 +496,18 @@ func (UnimplementedCapacityServiceHandler) GetCapacityUsage(context.Context, *co
 
 func (UnimplementedCapacityServiceHandler) GetCapacityQueue(context.Context, *connect.Request[capacity.GetCapacityQueueRequest]) (*connect.Response[capacity.GetCapacityQueueResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityQueue is not implemented"))
+}
+
+func (UnimplementedCapacityServiceHandler) QueueJob(context.Context, *connect.Request[capacity.QueueJobRequest]) (*connect.Response[capacity.QueueJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.QueueJob is not implemented"))
+}
+
+func (UnimplementedCapacityServiceHandler) QueueKindJob(context.Context, *connect.Request[capacity.QueueKindJobRequest]) (*connect.Response[capacity.QueueKindJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.QueueKindJob is not implemented"))
+}
+
+func (UnimplementedCapacityServiceHandler) ControlJob(context.Context, *connect.Request[capacity.ControlJobRequest]) (*connect.Response[capacity.ControlJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.ControlJob is not implemented"))
 }
 
 func (UnimplementedCapacityServiceHandler) GetCapacityFootprints(context.Context, *connect.Request[capacity.GetCapacityFootprintsRequest]) (*connect.Response[capacity.GetCapacityFootprintsResponse], error) {

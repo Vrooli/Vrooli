@@ -25,7 +25,7 @@ const defaultRecoveryInspectLimit = 50
 var (
 	supervisorCommandNames = []string{"run", "status", "install", "uninstall"}
 	recoveryPolicyNames    = []string{"set", "list"}
-	rootUpdateNames        = []string{"status", "observations", "apply", "retry", "enroll", "disable", "reconcile"}
+	rootUpdateNames        = []string{"status", "observations", "preflight", "apply", "retry", "enroll", "disable", "reconcile"}
 )
 
 const runtimeHelpText = `vrooli runtime - Manage Vrooli runtime control-plane services
@@ -38,7 +38,7 @@ Usage:
   vrooli runtime supervisor status [--json]
   vrooli runtime supervisor install [--user]
   vrooli runtime supervisor uninstall [--user]
-  vrooli runtime update <status|apply CANDIDATE|retry CANDIDATE|enroll|disable|reconcile> [--json]
+  vrooli runtime update <status|observations|preflight|apply CANDIDATE|retry CANDIDATE|enroll|disable|reconcile> [--json]
   vrooli runtime recovery policy set <scenario> [options]
   vrooli runtime recovery policy list
 

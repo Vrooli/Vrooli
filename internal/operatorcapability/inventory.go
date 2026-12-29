@@ -45,7 +45,7 @@ func BuildInventory(statuses []Status) (Inventory, error) {
 }
 
 // Inventory returns the same provider-owned statuses as Discover, but in the
-// stable catalog shape used by non-wizard consumers.
+// stable catalog shape used by consumers without a screen.
 func (r *Registry) Inventory(ctx context.Context) (Inventory, error) {
 	if r == nil {
 		return Inventory{}, fmt.Errorf("capability registry is nil")

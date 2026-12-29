@@ -36,6 +36,8 @@ type ServiceInstallResult struct {
 	Scope     string `json:"scope"`
 	Active    bool   `json:"active"`
 	LogPath   string `json:"log_path,omitempty"`
+	// Missing says in one sentence what an administrator could still improve.
+	Missing string `json:"missing,omitempty"`
 	// Executable is the absolute path the installed unit will run, and
 	// ExecutableIsCanonical reports whether that is the installed CLI rather
 	// than a build output or other transient binary. Surfaced so an operator

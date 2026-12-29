@@ -13,6 +13,9 @@ import { HOP_BY_HOP_HEADERS, DEFAULT_PROXY_TIMEOUT, LOOPBACK_HOST } from '../sha
 import type { ProxyOptions, WebSocketProxyOptions } from '../shared/types.js'
 import { parsePort } from '../shared/utils.js'
 import { resolveProxyAgent } from './agent.js'
+import { closeSocket } from './close-socket.js'
+import { setClientAddress, setForwardedHost, socketAddress } from './client-address.js'
+import { withoutAddressFrameRule } from './frame-rule.js'
 import { BROWSER_CONTEXT_HEADERS, isCorsResponseHeader, SAME_ORIGIN_POLICY } from './origin-policy.js'
 
 function mergeVary(res: Response, upstream: string | string[]): void {
@@ -33,6 +36,12 @@ function mergeVary(res: Response, upstream: string | string[]): void {
  */
 const STREAMING_CONTENT_TYPE = /^(application\/connect\+|application\/grpc|text\/event-stream|application\/(x-)?ndjson|application\/jsonl)/i
 const PROXY_FAILURES = {
+  invalid_request: {
+    status: 400,
+    category: 'validation',
+    message: 'Cannot forward consumed request body',
+    recovery: 'Send the request through a route that preserves its body',
+  },
   upstream_failed: {
     status: 502,
     category: 'dependency',
@@ -97,6 +106,47 @@ function writeProxyFailure(
   })
 }
 
+/**
+ * Express can set req.body to {} even if the parser skipped the media type.
+ * The stream is authoritative while it is readable. Only reconstruct bytes
+ * when a parser consumed a framed body, before http.request commits headers.
+ */
+function prepareRequestBody(req: Request, headers: http.OutgoingHttpHeaders): Buffer | undefined {
+  const length = req.headers['content-length']
+  const chunked = req.headers['transfer-encoding'] !== undefined
+  delete headers['transfer-encoding']
+  if (length === undefined) delete headers['content-length']
+  else headers['content-length'] = length
+  if (req.readable) {
+    // Node does not choose chunked framing by default for every method.
+    if (chunked) headers['transfer-encoding'] = 'chunked'
+    return
+  }
+  if (!chunked && !Number(length)) return
+
+  let body: Buffer
+  if (Buffer.isBuffer(req.body)) {
+    body = req.body
+  } else {
+    const mediaType = req.headers['content-type']?.split(';')[0]?.trim() || 'text/plain'
+    const text = req.is(['json', 'application/*+json']) ? JSON.stringify(req.body) : req.body
+    if (typeof text !== 'string') throw new Error('Consumed body has no supported representation')
+    body = Buffer.from(text, 'utf8')
+    headers['content-type'] = `${mediaType}; charset=utf-8`
+  }
+
+  headers['content-length'] = body.byteLength
+  delete headers['content-encoding']
+  return body
+}
+
+/** Close a client response whose upstream failed after its headers were sent. */
+function endClientResponse(res: Response, err: Error): void {
+  if (!res.destroyed && typeof res.destroy === 'function') {
+    res.destroy(err)
+  }
+}
+
 /** True when the request itself says it opens a stream (Connect streaming body, or Accept: text/event-stream). */
 export function isStreamingRequest(headers: http.IncomingHttpHeaders): boolean {
   return STREAMING_CONTENT_TYPE.test(firstValue(headers['content-type']).trim()) ||
@@ -132,19 +182,23 @@ export function isStreamingResponse(headers: http.IncomingHttpHeaders): boolean 
  * })
  * ```
  */
-/** Close a client response whose upstream failed after its headers were sent. */
-function endClientResponse(res: Response, err: Error): void {
-  if (!res.destroyed && typeof res.destroy === 'function') {
-    res.destroy(err)
-  }
-}
-
 // DOC: docs/api/server.md#proxytoapi
-export async function proxyToApi(
+export function proxyToApi(
   req: Request,
   res: Response,
   targetPath: string,
   options: ProxyOptions
+): Promise<void> {
+  return proxyHttpRequest(req, res, targetPath, options, writeProxyFailure)
+}
+
+/** Embedded routes keep their established error responses over the same HTTP transport. */
+export async function proxyHttpRequest(
+  req: Request,
+  res: Response,
+  targetPath: string,
+  options: ProxyOptions,
+  respondToFailure: typeof writeProxyFailure,
 ): Promise<void> {
   const {
     apiPort,
@@ -164,7 +218,7 @@ export async function proxyToApi(
     const code = 'upstream_failed'
     const cause = new Error('Invalid API_PORT configuration')
     logProxyFailure(requestID, `proxy.${req.method.toLowerCase()}`, code, PROXY_FAILURES[code].status, cause)
-    writeProxyFailure(res, requestID, code, cause.message)
+    respondToFailure(res, requestID, code, cause.message)
     return
   }
 
@@ -184,19 +238,31 @@ export async function proxyToApi(
     proxyHeaders[key] = value
   }
 
-  // Set host header to target
-  proxyHeaders.host = `${apiHost}:${portNumber}`
+  setClientAddress(proxyHeaders, req)
 
-  // Add any additional headers
-  Object.assign(proxyHeaders, additionalHeaders)
+  // Normalize before setting the routed authority, request ID and framing.
+  // Node folds field names, so a second spelling must not override them.
+  const extra = typeof additionalHeaders === 'function' ? additionalHeaders(req) : additionalHeaders
+  for (const [name, value] of Object.entries(extra)) {
+    const key = name.toLowerCase()
+    if (HOP_BY_HOP_HEADERS.has(key) || (crossOriginRelay && BROWSER_CONTEXT_HEADERS.has(key))) continue
+    proxyHeaders[key] = value
+  }
+  proxyHeaders.host = `${net.isIPv6(apiHost) ? `[${apiHost}]` : apiHost}:${portNumber}`
   proxyHeaders['x-request-id'] = requestID
 
-  // Retain the routed browser authority before Host becomes the loopback
-  // upstream. Derive it here, rather than trusting a caller's forwarding hint.
-  if (req.headers.host) {
-    proxyHeaders['x-forwarded-host'] = req.headers.host
-  } else {
-    delete proxyHeaders['x-forwarded-host']
+  // After the additional headers: a scenario cannot state this name itself.
+  setForwardedHost(proxyHeaders, req)
+
+  let body: Buffer | undefined
+  try {
+    body = prepareRequestBody(req, proxyHeaders)
+  } catch {
+    const code = 'invalid_request'
+    // Parser exceptions can contain payload data. Only record the fixed reason.
+    logProxyFailure(requestID, `proxy.${req.method.toLowerCase()}`, code, 400, new Error(PROXY_FAILURES[code].message))
+    respondToFailure(res, requestID, code)
+    return
   }
 
   // Ensure accept header
@@ -242,7 +308,8 @@ export async function proxyToApi(
         // belong to the browser-facing server's origin policy, which has
         // already written them; an upstream's own CORS answer (often `*`)
         // must not widen it. Vary is merged so the policy's Origin survives.
-        for (const [key, value] of Object.entries(proxyRes.headers)) {
+        const upstreamHeaders = crossOriginRelay ? withoutAddressFrameRule(proxyRes.headers) : proxyRes.headers
+        for (const [key, value] of Object.entries(upstreamHeaders)) {
           const lowerKey = key.toLowerCase()
           if (HOP_BY_HOP_HEADERS.has(lowerKey) || isCorsResponseHeader(lowerKey) || lowerKey === 'x-request-id') {
             continue
@@ -292,7 +359,7 @@ export async function proxyToApi(
 
       if (!res.headersSent) {
         res.setHeader('X-Vrooli-Error-Hop', 'ui-proxy')
-        writeProxyFailure(res, requestID, code)
+        respondToFailure(res, requestID, code)
       } else {
         // The status line is already out, so a 502 is impossible: close the stream.
         endClientResponse(res, err)
@@ -318,20 +385,8 @@ export async function proxyToApi(
       proxyReq.destroy(timeoutError)
     })
 
-    // Handle request body for POST/PUT/PATCH
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      // If body has been parsed by express.json(), use the parsed body
-      if (req.body !== undefined) {
-        const bodyString = typeof req.body === 'string' ? req.body : JSON.stringify(req.body)
-        proxyReq.write(bodyString)
-        proxyReq.end()
-      } else {
-        // Otherwise pipe the raw request stream
-        req.pipe(proxyReq)
-      }
-    } else {
-      proxyReq.end()
-    }
+    if (body === undefined && req.readable) req.pipe(proxyReq)
+    else proxyReq.end(body)
   })
 }
 
@@ -362,16 +417,7 @@ export function createProxyMiddleware(options: ProxyOptions): RequestHandler {
       // Construct full path (preserves query params, etc.)
       const fullPath = req.url.startsWith('/api') ? req.url : `/api${req.url}`
 
-      // Build headers (support both static and dynamic)
-      let headers = options.headers || {}
-      if (typeof headers === 'function') {
-        headers = headers(req)
-      }
-
-      await proxyToApi(req, res, fullPath, {
-        ...options,
-        headers
-      })
+      await proxyToApi(req, res, fullPath, options)
     } catch (error) {
       const cause = error instanceof Error ? error : new Error('Unknown proxy error')
       const requestID = ensureRequestID(req, res)
@@ -425,6 +471,8 @@ export function proxyWebSocketUpgrade(
     originPolicy = SAME_ORIGIN_POLICY,
   } = options
 
+  // Read now: a socket that closes while the upstream connects forgets its address.
+  const peer = socketAddress(req)
   const requestID = (() => {
     const headerID = firstValue(req.headers['x-request-id']).trim()
     let queryID = ''
@@ -457,7 +505,8 @@ export function proxyWebSocketUpgrade(
     failureResponseSent = true
     logWebSocketFailure(code, status, cause)
     const body = `${cause.message}\r\n`
-    clientSocket.end(
+    closeSocket(
+      clientSocket,
       `HTTP/1.1 ${status} ${statusText}\r\n` +
       'Content-Type: text/plain; charset=utf-8\r\n' +
       `Content-Length: ${Buffer.byteLength(body)}\r\n` +
@@ -510,10 +559,10 @@ export function proxyWebSocketUpgrade(
 
     // Build upgrade request headers
     // For WebSocket upgrades, we must preserve ALL headers including WebSocket-specific ones
-    const headers: Record<string, string | string[]> = {}
+    const headers: http.OutgoingHttpHeaders = {}
     for (const [key, value] of Object.entries(req.headers)) {
       if (value !== undefined && !(crossOriginRelay && BROWSER_CONTEXT_HEADERS.has(key.toLowerCase()))) {
-        headers[key] = value as string | string[]
+        headers[key] = value
       }
     }
 
@@ -536,19 +585,15 @@ export function proxyWebSocketUpgrade(
       }
     }
 
+    setClientAddress(headers, req, peer)
+
     // Add additional headers from options
     Object.assign(headers, additionalHeaders)
     headers['x-request-id'] = requestID
 
     // Override critical headers for proxying
-    // Preserve the browser-facing authority before replacing Host. Consumers
-    // validate WebSocket Origin against this value behind the local gateway;
-    // derive it from the routed request, never a client-supplied forwarding hint.
-    if (req.headers.host) {
-      headers['x-forwarded-host'] = req.headers.host
-    } else {
-      delete headers['x-forwarded-host']
-    }
+    // Consumers validate the WebSocket Origin against this name.
+    setForwardedHost(headers, req, peer)
     headers.host = `${net.isIPv6(apiHost) ? `[${apiHost}]` : apiHost}:${portNumber}`
     if (!headers.connection) {
       headers.connection = 'Upgrade'
@@ -661,7 +706,7 @@ export function proxyWebSocketUpgrade(
     if (verbose) {
       console.log(`[ws-proxy] Client closed (error: ${hadError})`)
     }
-    upstream.end()
+    closeSocket(upstream)
   })
 
   upstream.on('close', (hadError: boolean) => {
@@ -672,6 +717,6 @@ export function proxyWebSocketUpgrade(
     if (verbose) {
       console.log(`[ws-proxy] Upstream closed (error: ${hadError})`)
     }
-    clientSocket.end()
+    closeSocket(clientSocket)
   })
 }

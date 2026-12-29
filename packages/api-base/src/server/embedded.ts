@@ -6,14 +6,13 @@
  * option in ServerTemplateOptions.
  */
 
-import * as http from 'node:http'
 import * as net from 'node:net'
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { Router, type Request, type Response } from 'express'
-import { isCorsResponseHeader, withoutBrowserContext } from './origin-policy.js'
+import { proxyHttpRequest } from './proxy.js'
 
 /**
  * Options for the embedded scenario proxy
@@ -317,112 +316,30 @@ export function createEmbeddedProxyRouter(options: EmbeddedProxyOptions = {}): R
   })
 
   // Proxy all other requests: /:scenario/*
-  router.use('/:scenario', (req: Request, res: Response) => {
+  router.use('/:scenario', (req, res, next) => {
     const gate = gateScenario(req, res)
     if (!gate) return
 
+    // Express has already stripped both mount paths. Pass the remainder only
+    // as the request path, so the selected peer always owns the destination.
     const { scenarioName, port } = gate
-    const target = `http://${upstreamHost}:${port}`
-    // Strip /embedded/{scenario} prefix from the original URL
-    const rewrittenPath = req.originalUrl.replace(new RegExp(`^/embedded/${scenarioName}`), '') || '/'
-
-    let url: URL
-    try {
-      url = new URL(rewrittenPath, target)
-    } catch (e) {
-      res.status(400).json({
-        error: 'Invalid URL',
-        detail: e instanceof Error ? e.message : String(e),
-      })
-      return
-    }
-
-    // The embedded scenario is a different origin; this server's origin
-    // policy already admitted the request, so the browser context is dropped.
-    const headers: http.OutgoingHttpHeaders = {
-      ...withoutBrowserContext(req.headers),
-      host: `${upstreamHost}:${port}`,
-    }
-    let parsedBody: Buffer | undefined
-    const hasBody = Number(req.headers['content-length']) > 0 || req.headers['transfer-encoding'] !== undefined
-    if (!req.readable && hasBody) {
-      // A preceding Express parser consumed the stream. Reframe its retained
-      // representation before opening the upstream request: the original length
-      // and compression describe bytes that are no longer available.
-      try {
-        const mediaType = req.headers['content-type']?.split(';')[0]?.trim()
-        if (Buffer.isBuffer(req.body)) {
-          parsedBody = req.body
-        } else if (req.body !== undefined && req.is(['json', 'application/*+json'])) {
-          const json = JSON.stringify(req.body)
-          if (json === undefined) throw new Error('JSON body is unavailable')
-          parsedBody = Buffer.from(json, 'utf8')
-          headers['content-type'] = `${mediaType}; charset=utf-8`
-        } else if (typeof req.body === 'string') {
-          parsedBody = Buffer.from(req.body, 'utf8')
-          headers['content-type'] = `${mediaType || 'text/plain'}; charset=utf-8`
-        } else {
-          throw new Error('Consumed body has no supported representation')
-        }
-      } catch {
-        res.status(400).json({ error: 'Cannot forward consumed request body', scenario: scenarioName })
-        return
-      }
-      headers['content-length'] = parsedBody.length
-      delete headers['transfer-encoding']
-      delete headers['content-encoding']
-    }
-
-    const proxyReq = http.request(
-      url,
-      {
-        method: req.method,
-        headers,
-      },
-      (proxyRes) => {
-        // CORS headers already written by this server's origin policy win;
-        // the embedded scenario's answer describes its own origin.
-        const responseHeaders: http.OutgoingHttpHeaders = {}
-        for (const [key, value] of Object.entries(proxyRes.headers)) {
-          if (value !== undefined && !isCorsResponseHeader(key)) responseHeaders[key] = value
-        }
-        res.writeHead(proxyRes.statusCode || 502, responseHeaders)
-        proxyRes.pipe(res, { end: true })
-      },
-    )
-
-    proxyReq.on('error', (error) => {
-      console.error(`[embedded-proxy] Error proxying to ${scenarioName}:`, error.message)
-      if (!res.headersSent) {
-        res.status(502).json({
-          error: 'Failed to proxy to scenario UI',
-          scenario: scenarioName,
-          detail: error.message,
-          target,
+    proxyHttpRequest(req, res, req.url, {
+      apiHost: upstreamHost,
+      apiPort: port,
+      timeout: timeoutMs,
+      crossOriginRelay: true,
+    }, (response, _requestID, code) => {
+      response.setHeader('Cache-Control', 'no-store')
+      if (code === 'invalid_request') {
+        response.status(400).json({ error: 'Cannot forward consumed request body', scenario: scenarioName })
+      } else if (code === 'dependency_timeout') {
+        response.status(504).json({
+          error: 'Proxy timeout', scenario: scenarioName, detail: 'Request to scenario UI timed out',
         })
       } else {
-        res.end()
+        response.status(502).json({ error: 'Failed to proxy to scenario UI', scenario: scenarioName })
       }
-    })
-
-    proxyReq.setTimeout(timeoutMs, () => {
-      proxyReq.destroy()
-      if (!res.headersSent) {
-        res.status(504).json({
-          error: 'Proxy timeout',
-          scenario: scenarioName,
-          detail: 'Request to scenario UI timed out',
-        })
-      }
-    })
-
-    if (parsedBody !== undefined) {
-      proxyReq.end(parsedBody)
-    } else if (req.readable) {
-      req.pipe(proxyReq, { end: true })
-    } else {
-      proxyReq.end()
-    }
+    }).catch(next)
   })
 
   return router

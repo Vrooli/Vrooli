@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	platformgo "github.com/vrooli/platform-go"
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/buildinfo"
+	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
@@ -69,6 +69,15 @@ var (
 		return nil
 	}
 )
+
+// recordInstallFn lets uninstall find what setup installed.
+var recordInstallFn = func(home string, result ConvergeResult) error {
+	manager, domain := "systemd", platformgo.MacPlaceSession.Scope()
+	if result.Rendered.Target == targetDarwin {
+		manager, domain = "launchd", result.Place.Scope()
+	}
+	return cliinstall.RecordServiceInstall(home, cliinstall.ScopeRuntime, result.Rendered.Path, manager, result.Rendered.UnitName, domain)
+}
 
 // Compiled native authority survives source loss. Invalid compiled metadata is
 // an error, never permission to change authority through source fallback.
@@ -130,6 +139,8 @@ type Rendered struct {
 	Canonical  bool
 	LogPath    string
 	Target     string
+	// Definition is what Artifact was rendered from.
+	Definition platformgo.ServiceDefinition
 }
 
 // Render builds the supervisor's unit for a host. requestedExecutable is the
@@ -165,12 +176,15 @@ func Render(osName, home, root, requestedExecutable string) (Rendered, error) {
 		Canonical:  canonical,
 		LogPath:    logPath,
 		Target:     target,
+		Definition: definition,
 	}, nil
 }
 
+const targetDarwin = "darwin"
+
 func renderTarget(osName string) string {
 	if isMacOS(osName) {
-		return "darwin"
+		return targetDarwin
 	}
 	return osName
 }
@@ -197,12 +211,6 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 		status.Notes = append(status.Notes, "the runtime supervisor has no setup-converged native unit on "+host.OS+"; Windows installs through the Service Control Manager path in packages/platform-go/service_windows.go")
 		return status
 	}
-	if isMacOS(host.OS) && !guiLaunchdAvailable() {
-		status.SupportClass = hostreqkit.SupportNotApplicable
-		status.ExecutionState = hostreqkit.ExecutionNotApplicable
-		status.Notes = append(status.Notes, "the invoking user's GUI launchd domain is unavailable; this user LaunchAgent is not applicable to the current SSH/headless session")
-		return status
-	}
 	home, root, err := homeAndRoot()
 	if err != nil {
 		status.ExecutionState = hostreqkit.ExecutionFailed
@@ -219,15 +227,18 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 	recordVerdict(&status, verdict)
 	status.Evidence["executable"] = rendered.Executable
 	status.Evidence["executable_is_canonical"] = rendered.Canonical
+	if rendered.Target == targetDarwin {
+		return inspectMac(status, home, rendered, verdict)
+	}
 	pending := false
 	if !hostreqkit.FileContentMatches(rendered.Path, rendered.Artifact.Primary().Content) {
 		pending = true
 		status.Notes = append(status.Notes, driftNote(rendered))
 	}
-	state := unitState(host.OS, rendered.UnitName)
+	state := unitState(rendered.UnitName)
 	if state.probeErr != nil {
 		status.ExecutionState = hostreqkit.ExecutionFailed
-		status.Notes = append(status.Notes, "native scheduler bus unavailable: "+state.probeErr.Error(), recoveryNote())
+		status.Notes = append(status.Notes, recoveryNote("native scheduler bus unavailable: "+state.probeErr.Error()))
 		return status
 	}
 	if len(state.properties) > 0 {
@@ -237,7 +248,7 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 		pending = true
 		status.Notes = append(status.Notes, fmt.Sprintf("runtime supervisor unit pending: enabled=%t active=%t", state.enabled, state.active))
 	}
-	if state.active && hostreqspec.PlatformFromGOOS(host.OS) == hostreqspec.PlatformLinux {
+	if state.active {
 		pid, current, imageErr := inspectUnitProcessImage(state, rendered.Executable)
 		status.Evidence["process_image_current"] = current && imageErr == nil
 		status.Evidence["process_image_pid"] = pid
@@ -320,17 +331,24 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 	recordVerdict(&status, result.Verdict)
 	if err != nil {
 		status.ExecutionState = hostreqkit.ExecutionFailed
-		status.Notes = append(status.Notes, err.Error(), recoveryNote())
+		status.Notes = append(status.Notes, recoveryNote(err.Error()))
 		return status, nil
 	}
 	if result.Restarted {
 		status.Notes = append(status.Notes, "restarted the runtime supervisor unit onto its new definition")
 	}
+	if err := recordInstallFn(home, result); err != nil {
+		return hostreqkit.FailureStatus(status, fmt.Errorf("record the runtime supervisor for uninstall: %w", err)), nil
+	}
 	verified := h.Inspect(host, hostreqspec.ResolvedRequirement{Name: status.Name, Kind: status.Kind, Required: status.Required, Config: status.Config})
 	verified.Notes = append(status.Notes, verified.Notes...)
 	if !verified.Applied {
 		verified.ExecutionState = hostreqkit.ExecutionFailed
-		verified.Notes = append(verified.Notes, "unit converged but verification did not prove it active", recoveryNote())
+		cause := "unit converged but verification did not prove it active"
+		if len(verified.Notes) > len(status.Notes) {
+			cause = verified.Notes[len(verified.Notes)-1]
+		}
+		verified.Notes = append(verified.Notes, recoveryNote(cause))
 		return verified, nil
 	}
 	verified.ExecutionState = hostreqkit.ExecutionApplied
@@ -360,6 +378,10 @@ type ConvergeResult struct {
 	Changed   bool
 	Restarted bool
 	Active    bool
+	// Place is where a Mac keeps the service, and Missing what an administrator
+	// could still improve there, in one sentence. Both are empty elsewhere.
+	Place   platformgo.MacPlace
+	Missing string
 	// ProcessImageVerified is established only by the Linux live-image probe.
 	ProcessImageVerified bool
 }
@@ -368,7 +390,8 @@ type ConvergeResult struct {
 // (a rejected render never replaces a working unit), install as the invoking
 // user, reload and enable. It restarts for changed unit content or when an
 // explicit reinstall requests a fresh executable. The setup safeguard remains
-// idempotent when the unit definition is already current.
+// idempotent when the unit definition is already current. On a Mac the platform
+// package does this, for either place a Mac has; see mac.go.
 func Converge(ctx context.Context, options ConvergeOptions) (ConvergeResult, error) {
 	return converge(ctx, options, false, false)
 }
@@ -447,6 +470,9 @@ func converge(ctx context.Context, options ConvergeOptions, rebaseline, installL
 	if result.Verdict.Rejected() {
 		return result, fmt.Errorf("the native validator rejected the rendered %s; nothing was installed: %s", rendered.UnitName, result.Verdict.Output)
 	}
+	if rendered.Target == targetDarwin {
+		return convergeMac(ctx, options, result)
+	}
 	content := rendered.Artifact.Primary().Content
 	result.Changed = !hostreqkit.FileContentMatches(rendered.Path, content)
 	if rendered.LogPath != "" {
@@ -475,7 +501,7 @@ func converge(ctx context.Context, options ConvergeOptions, rebaseline, installL
 		}
 		result.Restarted = true
 	}
-	state := unitState(options.OS, rendered.UnitName)
+	state := unitState(rendered.UnitName)
 	if state.probeErr != nil {
 		return result, fmt.Errorf("probe %s after install: %w", rendered.UnitName, state.probeErr)
 	}
@@ -483,16 +509,14 @@ func converge(ctx context.Context, options ConvergeOptions, rebaseline, installL
 	if !state.active {
 		return result, fmt.Errorf("installed %s but it is not active (Result=%s); see %s", rendered.UnitName, state.properties["Result"], rendered.LogPath)
 	}
-	if hostreqspec.PlatformFromGOOS(options.OS) == hostreqspec.PlatformLinux {
-		_, current, err := inspectUnitProcessImage(state, rendered.Executable)
-		if err != nil {
-			return result, fmt.Errorf("verify %s running image after install: %w", rendered.UnitName, err)
-		}
-		if !current {
-			return result, fmt.Errorf("installed %s is active but has not adopted the intended executable", rendered.UnitName)
-		}
-		result.ProcessImageVerified = true
+	_, current, err := inspectUnitProcessImage(state, rendered.Executable)
+	if err != nil {
+		return result, fmt.Errorf("verify %s running image after install: %w", rendered.UnitName, err)
 	}
+	if !current {
+		return result, fmt.Errorf("installed %s is active but has not adopted the intended executable", rendered.UnitName)
+	}
+	result.ProcessImageVerified = true
 	return result, nil
 }
 
@@ -510,16 +534,6 @@ func asUserArgs(name string, args ...string) (string, []string) {
 }
 
 func enableUnit(rendered Rendered, opts hostreqkit.EnsureOptions) error {
-	if rendered.Target == "darwin" {
-		cmd, args := asUserArgs("launchctl", "bootstrap", "gui/"+currentUID(), rendered.Path)
-		if err := runCommandFn(cmd, args, opts); err != nil {
-			// bootstrap of an already-loaded agent fails; kickstart below
-			// covers the reload.
-			cmd, args = asUserArgs("launchctl", "kickstart", "gui/"+currentUID()+"/"+rendered.UnitName)
-			return runCommandFn(cmd, args, opts)
-		}
-		return nil
-	}
 	for _, args := range [][]string{{"--user", "daemon-reload"}, {"--user", "enable", "--now", rendered.UnitName}} {
 		cmd, wrapped := asUserArgs("systemctl", args...)
 		if err := runCommandFn(cmd, wrapped, opts); err != nil {
@@ -530,10 +544,6 @@ func enableUnit(rendered Rendered, opts hostreqkit.EnsureOptions) error {
 }
 
 func restartUnit(rendered Rendered, opts hostreqkit.EnsureOptions) error {
-	if rendered.Target == "darwin" {
-		cmd, args := asUserArgs("launchctl", "kickstart", "-k", "gui/"+currentUID()+"/"+rendered.UnitName)
-		return runCommandFn(cmd, args, opts)
-	}
 	// reset-failed first: a unit that exhausted StartLimitBurst refuses a
 	// plain restart until its failure counter is cleared.
 	for _, args := range [][]string{{"--user", "reset-failed", rendered.UnitName}, {"--user", "restart", rendered.UnitName}} {
@@ -555,13 +565,7 @@ type unitProbe struct {
 // unitState reads the properties that distinguish an active unit from one
 // that is active but crash-looping. It is evidence; the readiness check
 // decides what "zero restarts since boot" means.
-func unitState(osName, name string) unitProbe {
-	if isMacOS(osName) {
-		cmd, args := asUserArgs("launchctl", "print", "gui/"+currentUID()+"/"+name)
-		out, err := commandOutputFn(cmd, args...)
-		loaded := err == nil
-		return unitProbe{enabled: loaded, active: loaded && strings.Contains(string(out), "state = running"), properties: map[string]string{"launchctl": strings.TrimSpace(string(out))}}
-	}
+func unitState(name string) unitProbe {
 	cmd, args := asUserArgs("systemctl", "--user", "show", name, "-p", "ActiveState", "-p", "UnitFileState", "-p", "NRestarts", "-p", "Result", "-p", "MainPID")
 	out, err := commandOutputFn(cmd, args...)
 	if err != nil {
@@ -592,18 +596,6 @@ func homeAndRoot() (string, string, error) {
 	return home, root, nil
 }
 
-func guiLaunchdAvailable() bool {
-	_, err := commandOutputFn("launchctl", "print", "gui/"+currentUID())
-	return err == nil
-}
-
-func currentUID() string {
-	if current, err := user.Current(); err == nil && current.Uid != "" {
-		return current.Uid
-	}
-	return "0"
-}
-
 func recordVerdict(status *hostreqkit.ItemStatus, verdict platformgo.Verdict) {
 	if status.Evidence == nil {
 		status.Evidence = map[string]any{}
@@ -617,8 +609,9 @@ func recordVerdict(status *hostreqkit.ItemStatus, verdict platformgo.Verdict) {
 	}
 }
 
-func recoveryNote() string {
-	return "recovery: rerun `vrooli setup` (or `vrooli runtime supervisor install --user`) and read " + runtimesupervisor.LogFileName + " under the Vrooli logs directory"
+// Setup includes the last note in its compact error. Keep the reason first.
+func recoveryNote(cause string) string {
+	return cause + ". Check " + runtimesupervisor.LogFileName + " in the Vrooli logs and retry `vrooli setup` or `vrooli runtime supervisor install --user`."
 }
 
 func boundedDefinitionDigest(path string) (string, error) {

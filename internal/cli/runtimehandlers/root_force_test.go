@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,6 +33,10 @@ func withForceSeams(t *testing.T) (candidate string, source func() (string, erro
 		verifyRootTransitionAuthorityFn, prepareForceControlsFn, restoreForceControlsFn, rebaselineRootFn = oldVerify, oldPrepare, oldRestore, oldRebaseline
 		repoRootFromWorkingDirectory = oldRepoRoot
 	})
+	oldRun, oldAPI := runInstalled, apiOf
+	t.Cleanup(func() { runInstalled, apiOf = oldRun, oldAPI })
+	apiOf = func(string, string) (ownAPI, error) { return rehearsedAPI{&rehearsal{}}, nil }
+	runInstalled = func(context.Context, string, string, io.Reader, io.Writer, io.Writer, ...string) error { return nil }
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("SUDO_USER", "")
 	checkout := t.TempDir()
@@ -121,7 +126,7 @@ func TestForceRebaselineRestoresStateOnFailure(t *testing.T) {
 		if request.RequireTransitionCaller == nil || request.RequireTransitionCaller() != nil {
 			t.Fatal("a forced transition must not re-run the operator terminal gate")
 		}
-		return runtimeapp.RebaselineResult{}, errors.New("verification failed")
+		return runtimeapp.RebaselineResult{ActivationStarted: true}, errors.New("verification failed")
 	}
 	var stdout, stderr bytes.Buffer
 	code := runRootRebaseline(context.Background(), forceArgs(candidate), os.Stdin, &stdout, &stderr, source)
@@ -133,6 +138,27 @@ func TestForceRebaselineRestoresStateOnFailure(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "verification failed") || !strings.Contains(stdout.String(), "/snapshot") {
 		t.Fatalf("failure was not reported with its snapshot: stdout=%q stderr=%q", stdout.String(), stderr.String())
+	}
+}
+
+func TestForceRefusalDoesNotOverwriteLiveStores(t *testing.T) {
+	candidate, source := withForceSeams(t)
+	verifyRootTransitionAuthorityFn = func(context.Context, string) (rootauthority.Decision, error) {
+		return forceTestDecision(), nil
+	}
+	prepareForceControlsFn = func(context.Context, string, runtimeapp.ForceRequest) (runtimeapp.ForceControls, error) {
+		return runtimeapp.ForceControls{Dir: "/snapshot"}, nil
+	}
+	restoreForceControlsFn = func(context.Context, string, runtimeapp.ForceControls) error {
+		t.Fatal("restored potentially stale stores after a refusal")
+		return nil
+	}
+	rebaselineRootFn = func(context.Context, string, runtimeapp.RebaselineRequest) (runtimeapp.RebaselineResult, error) {
+		return runtimeapp.RebaselineResult{}, errors.New("candidate rejected")
+	}
+	var out bytes.Buffer
+	if code := runRootRebaseline(t.Context(), forceArgs(candidate), os.Stdin, &out, &out, source); code != 1 || !strings.Contains(out.String(), "candidate rejected") {
+		t.Fatalf("code %d: %s", code, out.String())
 	}
 }
 

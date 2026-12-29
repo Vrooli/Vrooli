@@ -16,7 +16,6 @@ import (
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	"github.com/vrooli/cli-core/cliutil"
-	"github.com/vrooli/vrooli/internal/packagegov"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
 
@@ -76,13 +75,8 @@ func installNeeded(repoRoot, root string, component scenario.Component, spec Bui
 	return false, "install inputs unchanged", nil
 }
 
-// incompleteSharedPackageInstall verifies that each governed file: dependency
-// installed under node_modules carries every build output the package now
-// has. pnpm hardlinks a file: package's files into the consumer, so a rebuild
-// that rewrites existing files shows through while a file added afterwards
-// never appears; the recorded install digest alone cannot see that. Only
-// output directories the installed copy ships are compared, so outputs a
-// package deliberately does not publish never read as missing.
+// A pnpm file dependency is a snapshot. Matching install inputs alone
+// cannot establish that the snapshot contains the outputs this UI needs.
 func incompleteSharedPackageInstall(repoRoot, uiDir string) (string, bool) {
 	dependencies, err := sharedPackageDependencies(repoRoot, filepath.Join(uiDir, "package.json"))
 	if err != nil {
@@ -90,41 +84,57 @@ func incompleteSharedPackageInstall(repoRoot, uiDir string) (string, bool) {
 	}
 	for _, dependency := range dependencies {
 		installed := filepath.Join(uiDir, freshnessNodeModules, filepath.FromSlash(dependency.Name))
-		if _, err := os.Stat(installed); err != nil {
-			continue
-		}
-		if missing := missingRuntimeDependency(dependency.Root, installed); missing != "" {
+		if missing := missingRuntimeDependency(dependency.ConsumerRoot, installed); missing != "" {
 			return fmt.Sprintf("installed %s cannot resolve %s", dependency.Name, missing), true
 		}
-		for _, command := range append(append([]packagegov.CommandSpec{}, dependency.Generation...), dependency.Build...) {
-			files, err := declaredOutputFiles(dependency.Root, command.Outputs)
-			if err != nil {
-				continue
-			}
-			for _, file := range files {
-				rel, err := filepath.Rel(dependency.Root, file)
-				if err != nil {
-					continue
-				}
-				// pnpm's install marker belongs to the package's build tree.
-				// A file dependency can have a local node_modules/.bin for
-				// its peer commands without shipping that build marker.
-				if rel == filepath.Join(freshnessNodeModules, ".modules.yaml") {
-					continue
-				}
-				target := filepath.Join(installed, rel)
-				if _, err := os.Stat(filepath.Dir(target)); err != nil {
-					continue
-				}
-				canonical, canonicalErr := os.Stat(file)
-				copied, copiedErr := os.Stat(target)
-				if canonicalErr == nil && (copiedErr != nil || installedCopyDiffers(file, target, canonical, copied)) {
-					return fmt.Sprintf("installed %s is missing or stale %s", dependency.Name, filepath.ToSlash(rel)), true
-				}
-			}
+		if gap := missingInstalledOutput(repoRoot, uiDir, dependency, installed); gap != "" {
+			return fmt.Sprintf("installed %s is missing or stale %s", dependency.Name, filepath.ToSlash(gap)), true
 		}
 	}
 	return "", false
+}
+
+func missingInstalledOutput(repoRoot, uiDir string, dependency sharedPackageDependency, installed string) string {
+	source := dependency.ConsumerRoot
+	if len(dependency.Package.Manifest.Package.GeneratedOutputs) > 0 {
+		// A new import can introduce a whole directory. Follow the canonical
+		// imports even if the installed copy does not contain the directory.
+		if files, ok := generatedConsumerFiles(repoRoot, uiDir, dependency.Name, source, defaultHostProbeDeps()); ok {
+			for _, file := range files {
+				if installedOutputDiffers(source, installed, file) {
+					return file
+				}
+			}
+			return ""
+		}
+	}
+	if _, err := os.Stat(installed); err != nil {
+		return ""
+	}
+	for _, command := range slices.Concat(dependency.Generation, dependency.Build) {
+		files, err := declaredOutputFiles(dependency.Root, command.Outputs)
+		if err != nil {
+			continue
+		}
+		for _, file := range files {
+			rel, err := filepath.Rel(source, file)
+			if err != nil || !filepath.IsLocal(rel) {
+				continue
+			}
+			// pnpm's install marker belongs to the package's build tree.
+			if rel == filepath.Join(freshnessNodeModules, ".modules.yaml") {
+				continue
+			}
+			// Build-only directories need not ship with the package.
+			if _, err := os.Stat(filepath.Dir(filepath.Join(installed, rel))); err != nil {
+				continue
+			}
+			if installedOutputDiffers(source, installed, rel) {
+				return rel
+			}
+		}
+	}
+	return ""
 }
 
 // A file: package can have current hardlinked outputs but an old pnpm
@@ -160,11 +170,18 @@ func missingRuntimeDependency(root, installed string) string {
 	return ""
 }
 
-// installedCopyDiffers reports whether an installed copy no longer matches the
+// installedOutputDiffers reports whether an installed copy no longer matches the
 // package's output. A hard-linked copy (the same inode) always matches; once a
 // package build detaches its outputs (packagegov.DetachShippedFiles) the copy
 // keeps the old inode and is compared by size, then content.
-func installedCopyDiffers(canonicalPath, copiedPath string, canonical, copied os.FileInfo) bool {
+func installedOutputDiffers(source, installed, relative string) bool {
+	canonicalPath := filepath.Join(source, relative)
+	copiedPath := filepath.Join(installed, relative)
+	canonical, canonicalErr := os.Stat(canonicalPath)
+	copied, copiedErr := os.Stat(copiedPath)
+	if canonicalErr != nil || copiedErr != nil {
+		return true
+	}
 	if os.SameFile(canonical, copied) {
 		return false
 	}
@@ -173,7 +190,7 @@ func installedCopyDiffers(canonicalPath, copiedPath string, canonical, copied os
 	}
 	want, err := os.ReadFile(canonicalPath)
 	if err != nil {
-		return false
+		return true
 	}
 	got, err := os.ReadFile(copiedPath)
 	if err != nil {
@@ -185,6 +202,11 @@ func installedCopyDiffers(canonicalPath, copiedPath string, canonical, copied os
 func recordInstallDigest(repoRoot, root string, component scenario.Component, spec BuilderSpec, probeDeps ...*hostProbeDeps) error {
 	if len(spec.InstallInputs) == 0 {
 		return nil
+	}
+	if spec.FollowsWorkspaceFileDeps {
+		if gap, incomplete := incompleteSharedPackageInstall(repoRoot, filepath.Join(root, component.Build.Dir)); incomplete {
+			return fmt.Errorf("dependency install incomplete: %s", gap)
+		}
 	}
 	digest, err := installInputsDigest(repoRoot, root, component, spec, probeDeps...)
 	if err != nil {

@@ -23,6 +23,11 @@ func (s Sizer) claimRung(c CapacityClaim) string {
 	}
 	for _, step := range claimSteps(m.Claim) {
 		if step.Label == rung {
+			// A granted GPU worker can retain exactly its old CPU/unloaded
+			// floor. Only a placement change can put it on that zero rung.
+			if step.AmountBytes == 0 && legacyResidentFloor(c) {
+				return FootprintRungDynamic
+			}
 			return rung
 		}
 	}
@@ -67,7 +72,7 @@ func (s Sizer) Converge(c CapacityClaim, policy Policy, now time.Time) (Converge
 		return Convergence{}, false
 	}
 	rung := s.claimRung(c)
-	m, ok := s.manifest(c.OwnerID)
+	m, ok := s.residentManifest(c)
 	if rung == FootprintRungDynamic || !ok || m.Claim == nil {
 		return Convergence{}, false
 	}

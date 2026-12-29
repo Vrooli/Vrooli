@@ -37,7 +37,7 @@ func TestMCPProbeIsRegisteredOnBothManagementPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]bool{"mcp probe": false, "resource mcp probe": false, "mcp remove": false, "resource mcp remove": false, "release-authority sign-component": false}
+	want := map[string]bool{"mcp probe": false, "resource mcp probe": false, "mcp remove": false, "resource mcp remove": false, "release-authority sign-component": false, "release-authority sign-app-list": false}
 	for _, path := range paths {
 		if _, ok := want[path]; ok {
 			want[path] = true

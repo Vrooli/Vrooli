@@ -21,11 +21,10 @@ import (
 //go:embed schema_history/*.sql
 var schemaHistoryFS embed.FS
 
-// additiveFromRuntimeRegistry is the oldest format whose reader can consume
-// everything this binary writes. It is pinned, never derived: the claim is
-// earned by TestRuntimeRegistryAdditiveFromFixture, and a bump to a new
-// SchemaVersion must re-earn it or reset it to zero.
-const additiveFromRuntimeRegistry = 16
+// additiveFromRuntimeRegistry stays zero: whatever an upgrade adds, a program
+// refuses every registry that is newer than itself. So a new format always needs
+// the operator's rebaseline, never an install that promises to go back.
+const additiveFromRuntimeRegistry = 0
 
 var (
 	schemaHistoryOnce sync.Once

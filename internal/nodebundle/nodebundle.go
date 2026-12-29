@@ -33,13 +33,13 @@ func VerifyReleaseLayout(outDir string) error {
 		return errors.New("node bundle output directory is required")
 	}
 	for _, target := range publicbundle.Targets() {
-		cli, bridge, agent := publicbundle.Paths(target, true)
-		watchdog, loop, loopManifest := publicbundle.SupportPaths(target, true)
-		files := []string{
-			cli, cli + publicbundle.SidecarSuffix,
-			bridge, bridge + publicbundle.SidecarSuffix,
-			agent, agent + publicbundle.SidecarSuffix,
-			watchdog, loop, loopManifest,
+		cli := publicbundle.CLIAssetName(target)
+		var files []string
+		for _, f := range publicbundle.RuntimeFiles(target) {
+			files = append(files, f.Asset)
+		}
+		if publicbundle.RuntimeTarget(target) {
+			files = append(files, publicbundle.RuntimeAssetName(target))
 		}
 		for _, name := range files {
 			path := filepath.Join(outDir, name)
@@ -248,26 +248,23 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 		companion = filepath.Join(outDir, publicbundle.WindowsCompanion)
 		jobs = append(jobs, job{label: "Windows desktop companion", fn: moduleJob("desktop companion", filepath.Join("scenarios", "device-control", "api", "cmd", "desktop-companion"), companion)})
 	}
-	buildCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	errs := make([]error, len(jobs))
+	// Report the failure that stopped the bundle. Returning errors in job
+	// order could hide it behind a sibling compiler's cancellation.
+	buildCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 	var wg sync.WaitGroup
-	for index, item := range jobs {
-		index, item := index, item
+	for _, item := range jobs {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			if jobErr := item.fn(buildCtx); jobErr != nil {
-				errs[index] = jobErr
-				cancel()
+				cancel(jobErr)
 			}
 		}()
 	}
 	wg.Wait()
-	for _, jobErr := range errs {
-		if jobErr != nil {
-			return BuildResult{}, jobErr
-		}
+	if cause := context.Cause(buildCtx); cause != nil {
+		return BuildResult{}, cause
 	}
 	for _, path := range []string{cliPath, bridgePath, agentPath, watchdogPath, loopPath, loopManifestPath} {
 		if !fileNonEmpty(path) {

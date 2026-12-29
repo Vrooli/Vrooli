@@ -1,9 +1,11 @@
 package validationmatrix
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -15,14 +17,19 @@ import (
 )
 
 type Service struct {
-	store     Store
-	executors Executors
-	reporter  ReleaseReporter
-	catalog   CatalogResolver
-	now       func() time.Time
-	mu        sync.Mutex
-	active    map[string]context.CancelFunc
-	waiters   map[string]chan struct{}
+	store       Store
+	executors   Executors
+	reporter    ReleaseReporter
+	catalog     CatalogResolver
+	now         func() time.Time
+	mu          sync.Mutex
+	active      map[string]*activeRun
+	writeErrors map[string]error
+}
+
+type activeRun struct {
+	cancel context.CancelFunc
+	done   chan struct{}
 }
 
 type ServiceOption func(*Service)
@@ -40,7 +47,7 @@ func WithClock(now func() time.Time) ServiceOption {
 }
 
 func NewService(store Store, executors Executors, options ...ServiceOption) *Service {
-	s := &Service{store: store, executors: executors, now: time.Now, active: make(map[string]context.CancelFunc), waiters: make(map[string]chan struct{})}
+	s := &Service{store: store, executors: executors, now: time.Now, active: make(map[string]*activeRun), writeErrors: make(map[string]error)}
 	for _, option := range options {
 		option(s)
 	}
@@ -84,6 +91,13 @@ func (s *Service) CreateForPipeline(pipelineID string, selection MatrixSelection
 	if s == nil || s.store == nil {
 		return nil, fmt.Errorf("validation matrix store is unavailable")
 	}
+	if selection.DesktopCandidate != nil && s.catalog == nil {
+		return nil, fmt.Errorf("desktop candidate requires an authoritative validation catalog")
+	}
+	if identity, ok := s.reporter.(interface{ DefaultIdentity() (string, string) }); ok &&
+		selection.DeploymentProfileID == "" && selection.DeploymentGitCommit == "" {
+		selection.DeploymentProfileID, selection.DeploymentGitCommit = identity.DefaultIdentity()
+	}
 	if s.catalog != nil {
 		resolved, err := selection.WithCatalog(context.Background(), s.catalog)
 		if err != nil {
@@ -100,13 +114,20 @@ func (s *Service) CreateForPipeline(pipelineID string, selection MatrixSelection
 		if existing.PipelineID != pipelineID {
 			return nil, fmt.Errorf("matrix key is bound to another pipeline")
 		}
+		// Compare the same JSON contract used on disk, including the resolved
+		// catalog snapshot. A key cannot silently select a previous build.
+		before, err := json.Marshal(existing.Selection)
+		after, otherErr := json.Marshal(selection)
+		if err != nil || otherErr != nil || !bytes.Equal(before, after) {
+			return nil, fmt.Errorf("matrix key is bound to another selection")
+		}
 		return existing, nil
 	}
 	now := s.now()
 	runID := newID("run")
 	matrixID := newID("matrix")
 	matrix := &domainv1.ValidationMatrix{
-		MatrixId: matrixID, ScenarioName: selection.ScenarioName, ArtifactDigest: selection.ArtifactDigest,
+		MatrixId: matrixID, RunId: runID, ScenarioName: selection.ScenarioName, ArtifactDigest: selection.ArtifactDigest,
 		CreatedAt:           timestamppb.New(now),
 		EnvironmentProfiles: append([]domainv1.ValidationEnvironmentProfile(nil), selection.EnvironmentProfiles...),
 	}
@@ -145,46 +166,55 @@ func (s *Service) CreateForPipeline(pipelineID string, selection MatrixSelection
 }
 
 func (s *Service) Start(runID string) (*MatrixRun, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	run, ok := s.store.Get(runID)
 	if !ok {
 		return nil, fmt.Errorf("matrix run %q not found", runID)
 	}
-	s.mu.Lock()
-	if _, running := s.active[runID]; running {
-		s.mu.Unlock()
+	if s.active[runID] != nil || (run.State.Terminal() && !run.ReleaseReport.Pending) {
 		return run, nil
 	}
-	if run.State.Terminal() {
-		s.mu.Unlock()
-		return run, nil
+	if run.State == RunRunning {
+		return nil, fmt.Errorf("matrix run %q has lost its previous owner", runID)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s.active[runID] = cancel
-	s.waiters[runID] = make(chan struct{})
-	s.mu.Unlock()
-	go s.execute(ctx, runID)
+	delete(s.writeErrors, runID)
+	s.active[runID] = &activeRun{cancel: cancel, done: make(chan struct{})}
+	go func() {
+		defer cancel()
+		var err error
+		if run.ReleaseReport.Pending {
+			// Retry the original immutable observation without running a cell.
+			err = s.deliver(run)
+		} else {
+			err = s.execute(ctx, runID)
+		}
+		s.finishActive(runID, err)
+	}()
 	return run, nil
 }
 
 func (s *Service) Wait(ctx context.Context, runID string) (*MatrixRun, error) {
 	for {
-		run, ok := s.store.Get(runID)
-		if !ok {
-			return nil, fmt.Errorf("matrix run %q not found", runID)
-		}
-		if run.State.Terminal() {
-			return run, nil
-		}
 		s.mu.Lock()
-		waiter := s.waiters[runID]
+		active := s.active[runID]
+		err := s.writeErrors[runID]
 		s.mu.Unlock()
-		if waiter == nil {
+		if err != nil {
+			return nil, err
+		}
+		if active == nil {
+			run, ok := s.store.Get(runID)
+			if !ok {
+				return nil, fmt.Errorf("matrix run %q not found", runID)
+			}
 			return run, nil
 		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-waiter:
+		case <-active.done:
 		}
 	}
 }
@@ -250,36 +280,9 @@ func (s *Service) Compare(currentID, priorID string) (*MatrixComparison, error) 
 }
 
 func (s *Service) Abort(runID string) error {
-	run, ok := s.store.Get(runID)
-	if !ok {
-		return fmt.Errorf("matrix run %q not found", runID)
-	}
-	s.mu.Lock()
-	cancel := s.active[runID]
-	s.mu.Unlock()
-	if cancel != nil {
-		cancel()
-		return nil
-	}
-	if run.State.Terminal() {
-		return nil
-	}
-	now := s.now()
-	for _, cell := range run.Cells {
-		if cell.State == CellQueued || cell.State == CellRetrying || cell.State == CellRunning {
-			cell.State = CellCancelled
-			cell.Cell.Disposition = domainv1.ValidationDisposition_VALIDATION_DISPOSITION_NOT_RUN
-			cell.Cell.Reason = stringPtr("matrix run aborted before cell completion")
-			cell.TerminalAt = now
-		}
-	}
-	run.State, run.UpdatedAt, run.CompletedAt = RunCancelled, now, now
-	return s.finish(run)
+	return s.stop(runID, RunCancelled)
 }
 
-// AbortAndWait requests cancellation and waits for the server-owned worker to
-// persist its terminal state. This keeps callers from treating the immediate
-// running snapshot returned by Abort as proof that cancellation has drained.
 func (s *Service) AbortAndWait(ctx context.Context, runID string) (*MatrixRun, error) {
 	if err := s.Abort(runID); err != nil {
 		return nil, err
@@ -288,29 +291,57 @@ func (s *Service) AbortAndWait(ctx context.Context, runID string) (*MatrixRun, e
 }
 
 func (s *Service) MarkStale(runID string) error {
-	run, ok := s.store.Get(runID)
-	if !ok {
-		return fmt.Errorf("matrix run %q not found", runID)
-	}
-	if run.State.Terminal() {
+	return s.stop(runID, RunFailed)
+}
+
+func (s *Service) stop(runID string, state RunState) error {
+	s.mu.Lock()
+	if active := s.active[runID]; active != nil {
+		defer s.mu.Unlock()
+		if state == RunFailed {
+			return fmt.Errorf("matrix owner is still active")
+		}
+		if active.cancel != nil {
+			active.cancel()
+		}
 		return nil
 	}
+	run, ok := s.store.Get(runID)
+	if !ok || run.State.Terminal() {
+		s.mu.Unlock()
+		if !ok {
+			return fmt.Errorf("matrix run %q not found", runID)
+		}
+		return nil
+	}
+	s.active[runID] = &activeRun{done: make(chan struct{})}
+	s.mu.Unlock()
+	s.stopCells(run, state)
+	err := s.finish(run)
+	s.finishActive(runID, err)
+	return err
+}
+
+func (s *Service) stopCells(run *MatrixRun, state RunState) {
 	now := s.now()
 	for _, cell := range run.Cells {
-		if cell.State == CellRunning || cell.State == CellRetrying || cell.State == CellQueued {
+		if cell.State != CellRunning && cell.State != CellRetrying && cell.State != CellQueued {
+			continue
+		}
+		cell.Cell.Disposition = domainv1.ValidationDisposition_VALIDATION_DISPOSITION_NOT_RUN
+		cell.State = CellCancelled
+		cell.Cell.Reason = stringPtr("matrix run aborted before cell completion")
+		if state == RunFailed {
 			cell.State = CellFailed
-			cell.Cell.Disposition = domainv1.ValidationDisposition_VALIDATION_DISPOSITION_FAILED
-			if cell.Attempts == 0 {
-				cell.Cell.Disposition = domainv1.ValidationDisposition_VALIDATION_DISPOSITION_NOT_RUN
+			if cell.Attempts > 0 {
+				cell.Cell.Disposition = domainv1.ValidationDisposition_VALIDATION_DISPOSITION_FAILED
 			}
 			cell.Cell.Reason = stringPtr("cell owner became stale before completion")
-			cell.TerminalAt = now
 		}
+		cell.TerminalAt, cell.UpdatedAt = now, now
+		cell.Cell.CompletedAt = timestamppb.New(now)
 	}
-	run.State, run.UpdatedAt, run.CompletedAt = RunFailed, now, now
-	syncMatrixCells(run)
-	run.Gate = EvaluateReleaseGate(run.Matrix)
-	return s.finish(run)
+	run.State = state
 }
 
 func (s *Service) Rerun(runID string, selector RerunSelector) (*MatrixRun, error) {
@@ -320,6 +351,9 @@ func (s *Service) Rerun(runID string, selector RerunSelector) (*MatrixRun, error
 	source, ok := s.store.Get(runID)
 	if !ok {
 		return nil, fmt.Errorf("matrix run %q not found", runID)
+	}
+	if source.Selection.DeploymentProfileID != "" && strings.ToLower(strings.TrimSpace(selector.Kind)) != RerunAll {
+		return nil, fmt.Errorf("deployment-bound rerun requires a fresh execution of every selected cell")
 	}
 	selection := cloneSelection(source.Selection)
 	// A rerun is a new durable execution, even when the original request used
@@ -347,15 +381,16 @@ func (s *Service) Rerun(runID string, selector RerunSelector) (*MatrixRun, error
 	return run, nil
 }
 
-func (s *Service) execute(ctx context.Context, runID string) {
+func (s *Service) execute(ctx context.Context, runID string) error {
 	run, ok := s.store.Get(runID)
 	if !ok {
-		s.finishActive(runID)
-		return
+		return fmt.Errorf("matrix run %q disappeared", runID)
 	}
 	now := s.now()
 	run.State, run.UpdatedAt = RunRunning, now
-	_ = s.store.Save(run)
+	if err := s.store.Save(run); err != nil {
+		return err
+	}
 	max := run.Selection.MaxConcurrency
 	if max <= 0 {
 		max = 1
@@ -375,7 +410,11 @@ func (s *Service) execute(ctx context.Context, runID string) {
 			semaphore = make(chan struct{}, max)
 			semaphores[targetID] = semaphore
 		}
-		semaphore <- struct{}{}
+		select {
+		case semaphore <- struct{}{}:
+		case <-ctx.Done():
+			continue
+		}
 		wg.Add(1)
 		go func(record *CellRecord, semaphore chan struct{}) {
 			defer wg.Done()
@@ -386,33 +425,20 @@ func (s *Service) execute(ctx context.Context, runID string) {
 	wg.Wait()
 	run, ok = s.store.Get(runID)
 	if !ok {
-		s.finishActive(runID)
-		return
+		return fmt.Errorf("matrix run %q disappeared", runID)
 	}
-	if ctx.Err() != nil {
-		now = s.now()
-		for _, record := range run.Cells {
-			if record.State == CellQueued || record.State == CellRetrying || record.State == CellRunning {
-				record.State = CellCancelled
-				record.Cell.Disposition = domainv1.ValidationDisposition_VALIDATION_DISPOSITION_NOT_RUN
-				record.Cell.Reason = stringPtr("matrix run aborted")
-				record.TerminalAt = now
-			}
-		}
-		run.State = RunCancelled
-		syncMatrixCells(run)
-		run.Gate = EvaluateReleaseGate(run.Matrix)
+	// Seal the observation under the same lock used by Abort. Once sealed,
+	// cancellation cannot change a verdict already being delivered.
+	s.mu.Lock()
+	s.active[runID].cancel = nil
+	cancelled := ctx.Err() != nil
+	s.mu.Unlock()
+	if cancelled {
+		s.stopCells(run, RunCancelled)
 	} else {
-		syncMatrixCells(run)
-		run.Gate = EvaluateReleaseGate(run.Matrix)
-		if run.Gate.GetPassed() {
-			run.State = RunCompleted
-		} else {
-			run.State = RunFailed
-		}
+		run.State = RunCompleted
 	}
-	run.UpdatedAt, run.CompletedAt = s.now(), s.now()
-	_ = s.finish(run)
+	return s.finish(run)
 }
 
 func (s *Service) executeCell(ctx context.Context, runID string, record *CellRecord) {
@@ -421,6 +447,7 @@ func (s *Service) executeCell(ctx context.Context, runID string, record *CellRec
 		return
 	}
 	request := CellRequest{
+		DesktopCandidate:               run.Selection.DesktopCandidate,
 		PipelineID:                     run.PipelineID,
 		RunID:                          run.RunID,
 		MatrixID:                       run.Matrix.GetMatrixId(),
@@ -430,12 +457,15 @@ func (s *Service) executeCell(ctx context.Context, runID string, record *CellRec
 		ArtifactPath:                   artifactPathForTarget(run.Selection, record.Cell.GetTargetId()),
 		DeploymentMode:                 run.Selection.DeploymentMode,
 		BrowserAutomationStudioVariant: run.Selection.BrowserAutomationStudioVariant,
-		Cell:                           record.Cell,
+		Cell:                           proto.Clone(record.Cell).(*domainv1.ValidationCell),
 		Journey:                        journeySelection(run.Selection.Journeys, record.Cell.GetJourneyId()),
 		Target:                         targetSelection(run.Selection.Targets, record.Cell.GetTargetId()),
 		Metadata:                       cloneStringMap(run.Selection.Metadata),
 	}
 	for {
+		if ctx.Err() != nil {
+			return
+		}
 		record.Attempts++
 		if !s.updateCell(runID, record, func(current *CellRecord) {
 			current.State, current.Attempts, current.StartedAt = CellRunning, record.Attempts, s.now()
@@ -457,6 +487,7 @@ func (s *Service) executeCell(ctx context.Context, runID string, record *CellRec
 				current.Cell.Disposition = domainv1.ValidationDisposition_VALIDATION_DISPOSITION_NOT_RUN
 				current.Cell.Reason = stringPtr("cell cancelled with matrix run")
 				current.TerminalAt = s.now()
+				current.Cell.CompletedAt = timestamppb.New(current.TerminalAt)
 			})
 			return
 		}
@@ -468,16 +499,27 @@ func (s *Service) executeCell(ctx context.Context, runID string, record *CellRec
 			continue
 		}
 		s.updateCell(runID, record, func(current *CellRecord) {
+			current.TerminalAt = s.now()
+			if w := result.Identity.Windows; w != nil {
+				if err := w.check(current.StartedAt, current.TerminalAt); err != nil {
+					// Never persist malformed measurements, including raw task text,
+					// while retaining the failing job and scope for diagnosis.
+					result.Identity.Windows = nil
+					result.Disposition = domainv1.ValidationDisposition_VALIDATION_DISPOSITION_FAILED
+					result.Reason = err.Error()
+				}
+			}
 			current.Cell.Disposition = result.Disposition
 			current.Cell.Reason = stringPtr(strings.TrimSpace(result.Reason))
 			current.Cell.Evidence = append([]*domainv1.LayeredEvidence(nil), result.Evidence...)
+			current.Identity = cloneExecution(result.Identity)
 			current.Report = cloneReport(result.Report)
 			if result.Disposition == domainv1.ValidationDisposition_VALIDATION_DISPOSITION_PASS {
 				current.State = CellCompleted
 			} else {
 				current.State = CellFailed
 			}
-			current.TerminalAt = s.now()
+			current.Cell.CompletedAt = timestamppb.New(current.TerminalAt)
 		})
 		return
 	}
@@ -514,48 +556,16 @@ func (s *Service) updateCell(runID string, record *CellRecord, mutate func(*Cell
 	})
 }
 
-func (s *Service) finish(run *MatrixRun) error {
-	if err := s.store.Save(run); err != nil {
-		return err
-	}
-	shouldReport := run.Selection.DeploymentProfileID != "" || run.Selection.DeploymentGitCommit != ""
-	if dynamic, ok := s.reporter.(interface {
-		SupportsRunIdentity() bool
-		HasConfiguredIdentity() bool
-	}); ok && dynamic.SupportsRunIdentity() {
-		shouldReport = shouldReport || dynamic.HasConfiguredIdentity()
-	} else if s.reporter != nil {
-		shouldReport = true
-	}
-	if run.Gate != nil && s.reporter != nil && shouldReport {
-		var evidence []*domainv1.LayeredEvidence
-		for _, cell := range run.Matrix.GetCells() {
-			evidence = append(evidence, cell.GetEvidence()...)
-		}
-		err := s.reporter.ReportValidationGate(context.Background(), ReleaseVerdict{
-			RunID: run.RunID, MatrixID: run.Matrix.GetMatrixId(), ScenarioName: run.Matrix.GetScenarioName(),
-			ArtifactDigest: run.Matrix.GetArtifactDigest(), ArtifactRef: run.Selection.Metadata["immutable_ref"],
-			ProfileID: run.Selection.DeploymentProfileID, GitCommit: run.Selection.DeploymentGitCommit,
-			Targets: append([]TargetSelection(nil), run.Selection.Targets...), Gate: run.Gate, Evidence: evidence,
-		})
-		run.ReleaseReport.ReportedAt = s.now()
-		if err != nil {
-			run.ReleaseReport.Error = err.Error()
-		}
-		_ = s.store.Save(run)
-	}
-	s.finishActive(run.RunID)
-	return nil
-}
-
-func (s *Service) finishActive(runID string) {
+func (s *Service) finishActive(runID string, err error) {
 	s.mu.Lock()
-	delete(s.active, runID)
-	if waiter := s.waiters[runID]; waiter != nil {
-		close(waiter)
-		delete(s.waiters, runID)
+	defer s.mu.Unlock()
+	if err != nil {
+		s.writeErrors[runID] = err
+	} else {
+		delete(s.writeErrors, runID)
 	}
-	s.mu.Unlock()
+	close(s.active[runID].done)
+	delete(s.active, runID)
 }
 
 func newCell(scenarioName, digest string, journey JourneySelection, target *domainv1.ValidationTargetDescriptor, profile domainv1.ValidationEnvironmentProfile, now time.Time) *domainv1.ValidationCell {
@@ -652,10 +662,19 @@ func (s RerunSelector) valid() bool {
 
 func cloneSelection(selection MatrixSelection) MatrixSelection {
 	copy := selection
+	copy.Metadata = cloneStringMap(selection.Metadata)
+	if selection.DesktopCandidate != nil {
+		candidate := *selection.DesktopCandidate
+		copy.DesktopCandidate = &candidate
+	}
 	copy.CommandArgs = append([]string(nil), selection.CommandArgs...)
 	copy.ArtifactPaths = cloneStringMap(selection.ArtifactPaths)
 	copy.ArtifactDigests = cloneStringMap(selection.ArtifactDigests)
 	copy.Journeys = append([]JourneySelection(nil), selection.Journeys...)
+	for i, journey := range copy.Journeys {
+		copy.Journeys[i].RequiredCapabilities = append([]domainv1.ValidationTargetCapability(nil), journey.RequiredCapabilities...)
+		copy.Journeys[i].Requirements = append([]string(nil), journey.Requirements...)
+	}
 	copy.Targets = make([]TargetSelection, len(selection.Targets))
 	for i, target := range selection.Targets {
 		copy.Targets[i] = TargetSelection{Kind: target.Kind}
@@ -676,6 +695,7 @@ func artifactPathForTarget(selection MatrixSelection, targetID string) string {
 
 func cloneCellRecord(record *CellRecord) *CellRecord {
 	copy := *record
+	copy.Identity = cloneExecution(record.Identity)
 	copy.Cell = proto.Clone(record.Cell).(*domainv1.ValidationCell)
 	copy.Report = cloneReport(record.Report)
 	return &copy

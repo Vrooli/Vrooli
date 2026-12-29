@@ -41,6 +41,9 @@ const (
 	// STTServiceGetSupportedFormatsProcedure is the fully-qualified name of the STTService's
 	// GetSupportedFormats RPC.
 	STTServiceGetSupportedFormatsProcedure = "/vrooli.audio_tools.v1.stt.STTService/GetSupportedFormats"
+	// STTServiceGetRouteEvidenceProcedure is the fully-qualified name of the STTService's
+	// GetRouteEvidence RPC.
+	STTServiceGetRouteEvidenceProcedure = "/vrooli.audio_tools.v1.stt.STTService/GetRouteEvidence"
 	// STTServiceListEnginesProcedure is the fully-qualified name of the STTService's ListEngines RPC.
 	STTServiceListEnginesProcedure = "/vrooli.audio_tools.v1.stt.STTService/ListEngines"
 )
@@ -58,6 +61,8 @@ type STTServiceClient interface {
 	// vocabulary) plus whether the local ffmpeg decode backend is present.
 	// It is purely informational — it backs `audio-tools stt formats`.
 	GetSupportedFormats(context.Context, *connect.Request[stt.GetSupportedFormatsRequest]) (*connect.Response[stt.GetSupportedFormatsResponse], error)
+	// GetRouteEvidence previews automatic dictation selection without recording a fallback.
+	GetRouteEvidence(context.Context, *connect.Request[stt.GetRouteEvidenceRequest]) (*connect.Response[stt.GetRouteEvidenceResponse], error)
 	// ListEngines reports the selectable STT engines derived from the
 	// engine-capability manifest (internal/sttengine/manifest.json), with each
 	// engine's runtime availability. It backs the admin engine picker and
@@ -95,6 +100,12 @@ func NewSTTServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(sTTServiceMethods.ByName("GetSupportedFormats")),
 			connect.WithClientOptions(opts...),
 		),
+		getRouteEvidence: connect.NewClient[stt.GetRouteEvidenceRequest, stt.GetRouteEvidenceResponse](
+			httpClient,
+			baseURL+STTServiceGetRouteEvidenceProcedure,
+			connect.WithSchema(sTTServiceMethods.ByName("GetRouteEvidence")),
+			connect.WithClientOptions(opts...),
+		),
 		listEngines: connect.NewClient[stt.ListEnginesRequest, stt.ListEnginesResponse](
 			httpClient,
 			baseURL+STTServiceListEnginesProcedure,
@@ -109,6 +120,7 @@ type sTTServiceClient struct {
 	transcribe          *connect.Client[stt.TranscribeRequest, stt.TranscribeResponse]
 	transcribeStream    *connect.Client[stt.TranscribeStreamRequest, stt.TranscribeStreamEvent]
 	getSupportedFormats *connect.Client[stt.GetSupportedFormatsRequest, stt.GetSupportedFormatsResponse]
+	getRouteEvidence    *connect.Client[stt.GetRouteEvidenceRequest, stt.GetRouteEvidenceResponse]
 	listEngines         *connect.Client[stt.ListEnginesRequest, stt.ListEnginesResponse]
 }
 
@@ -125,6 +137,11 @@ func (c *sTTServiceClient) TranscribeStream(ctx context.Context) *connect.BidiSt
 // GetSupportedFormats calls vrooli.audio_tools.v1.stt.STTService.GetSupportedFormats.
 func (c *sTTServiceClient) GetSupportedFormats(ctx context.Context, req *connect.Request[stt.GetSupportedFormatsRequest]) (*connect.Response[stt.GetSupportedFormatsResponse], error) {
 	return c.getSupportedFormats.CallUnary(ctx, req)
+}
+
+// GetRouteEvidence calls vrooli.audio_tools.v1.stt.STTService.GetRouteEvidence.
+func (c *sTTServiceClient) GetRouteEvidence(ctx context.Context, req *connect.Request[stt.GetRouteEvidenceRequest]) (*connect.Response[stt.GetRouteEvidenceResponse], error) {
+	return c.getRouteEvidence.CallUnary(ctx, req)
 }
 
 // ListEngines calls vrooli.audio_tools.v1.stt.STTService.ListEngines.
@@ -145,6 +162,8 @@ type STTServiceHandler interface {
 	// vocabulary) plus whether the local ffmpeg decode backend is present.
 	// It is purely informational — it backs `audio-tools stt formats`.
 	GetSupportedFormats(context.Context, *connect.Request[stt.GetSupportedFormatsRequest]) (*connect.Response[stt.GetSupportedFormatsResponse], error)
+	// GetRouteEvidence previews automatic dictation selection without recording a fallback.
+	GetRouteEvidence(context.Context, *connect.Request[stt.GetRouteEvidenceRequest]) (*connect.Response[stt.GetRouteEvidenceResponse], error)
 	// ListEngines reports the selectable STT engines derived from the
 	// engine-capability manifest (internal/sttengine/manifest.json), with each
 	// engine's runtime availability. It backs the admin engine picker and
@@ -178,6 +197,12 @@ func NewSTTServiceHandler(svc STTServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(sTTServiceMethods.ByName("GetSupportedFormats")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sTTServiceGetRouteEvidenceHandler := connect.NewUnaryHandler(
+		STTServiceGetRouteEvidenceProcedure,
+		svc.GetRouteEvidence,
+		connect.WithSchema(sTTServiceMethods.ByName("GetRouteEvidence")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sTTServiceListEnginesHandler := connect.NewUnaryHandler(
 		STTServiceListEnginesProcedure,
 		svc.ListEngines,
@@ -192,6 +217,8 @@ func NewSTTServiceHandler(svc STTServiceHandler, opts ...connect.HandlerOption) 
 			sTTServiceTranscribeStreamHandler.ServeHTTP(w, r)
 		case STTServiceGetSupportedFormatsProcedure:
 			sTTServiceGetSupportedFormatsHandler.ServeHTTP(w, r)
+		case STTServiceGetRouteEvidenceProcedure:
+			sTTServiceGetRouteEvidenceHandler.ServeHTTP(w, r)
 		case STTServiceListEnginesProcedure:
 			sTTServiceListEnginesHandler.ServeHTTP(w, r)
 		default:
@@ -213,6 +240,10 @@ func (UnimplementedSTTServiceHandler) TranscribeStream(context.Context, *connect
 
 func (UnimplementedSTTServiceHandler) GetSupportedFormats(context.Context, *connect.Request[stt.GetSupportedFormatsRequest]) (*connect.Response[stt.GetSupportedFormatsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.audio_tools.v1.stt.STTService.GetSupportedFormats is not implemented"))
+}
+
+func (UnimplementedSTTServiceHandler) GetRouteEvidence(context.Context, *connect.Request[stt.GetRouteEvidenceRequest]) (*connect.Response[stt.GetRouteEvidenceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.audio_tools.v1.stt.STTService.GetRouteEvidence is not implemented"))
 }
 
 func (UnimplementedSTTServiceHandler) ListEngines(context.Context, *connect.Request[stt.ListEnginesRequest]) (*connect.Response[stt.ListEnginesResponse], error) {

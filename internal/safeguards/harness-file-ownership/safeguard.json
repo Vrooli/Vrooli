@@ -2,6 +2,10 @@
   "$schema": "../../../.vrooli/schemas/safeguard.schema.json",
   "name": "harness_file_ownership",
   "description": "Hand root-owned coding-agent files under the operator's home back to the operator, so `vrooli resource update` can replace them without elevating",
+  "plain": {
+    "name": "Agents can be updated",
+    "line": "Agent files locked by the administrator become yours again."
+  },
   "handler": "harness_file_ownership",
   "risk": "low",
   "privilege": "elevated",

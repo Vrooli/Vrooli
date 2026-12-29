@@ -29,7 +29,7 @@ func NewFileStore(dataDir string) (*FileStore, error) {
 	if dataDir == "" {
 		return nil, fmt.Errorf("validation matrix data directory is required")
 	}
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create validation matrix data directory: %w", err)
 	}
 	s := &FileStore{dataDir: dataDir, runs: make(map[string]*MatrixRun)}
@@ -45,17 +45,34 @@ func (s *FileStore) Save(run *MatrixRun) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.saveLocked(run)
+}
+
+func (s *FileStore) saveLocked(run *MatrixRun) error {
+	if filepath.Base(run.RunID) != run.RunID || !filepath.IsLocal(run.RunID) {
+		return fmt.Errorf("invalid matrix run identity")
+	}
 	data, err := json.MarshalIndent(run, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal matrix run: %w", err)
 	}
 	path := filepath.Join(s.dataDir, run.RunID+".json")
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	tmp, err := os.CreateTemp(s.dataDir, ".matrix-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create matrix run: %w", err)
+	}
+	defer os.Remove(tmp.Name())
+	if _, err = tmp.Write(data); err == nil {
+		err = tmp.Sync()
+	}
+	closeErr := tmp.Close()
+	if err != nil {
 		return fmt.Errorf("write matrix run: %w", err)
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+	if closeErr != nil {
+		return fmt.Errorf("close matrix run: %w", closeErr)
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
 		return fmt.Errorf("persist matrix run: %w", err)
 	}
 	s.runs[run.RunID] = cloneRun(run)
@@ -96,21 +113,9 @@ func (s *FileStore) Update(runID string, mutate func(*MatrixRun)) bool {
 	if !ok {
 		return false
 	}
-	mutate(run)
-	data, err := json.MarshalIndent(run, "", "  ")
-	if err != nil {
-		return false
-	}
-	path := filepath.Join(s.dataDir, run.RunID+".json")
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return false
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return false
-	}
-	return true
+	updated := cloneRun(run)
+	mutate(updated)
+	return updated.RunID == runID && s.saveLocked(updated) == nil
 }
 
 func (s *FileStore) List() []*MatrixRun {
@@ -140,8 +145,20 @@ func (s *FileStore) load() error {
 		if err := json.Unmarshal(data, &run); err != nil {
 			return fmt.Errorf("decode matrix run %q: %w", entry.Name(), err)
 		}
-		if run.RunID == "" || run.Matrix == nil {
+		if run.RunID == "" || run.RunID+".json" != entry.Name() || run.Matrix == nil {
 			return fmt.Errorf("matrix run %q is missing immutable identity", entry.Name())
+		}
+		// Keep historical cells intact. A stale cached pass cannot override the
+		// current evidence contract or an unacknowledged deployment report.
+		if run.State.Terminal() && run.Gate.GetPassed() {
+			run.Gate = observedGate(&run, run.State)
+			if run.ReleaseReport.Error != "" || run.ReleaseReport.Pending ||
+				(run.Selection.DeploymentProfileID != "" && run.ReleaseReport.ReportedAt.IsZero()) {
+				blockGate(run.Gate, "deployment evidence report is unacknowledged")
+			}
+			if !run.Gate.GetPassed() && run.State == RunCompleted {
+				run.State = RunFailed
+			}
 		}
 		s.runs[run.RunID] = cloneRun(&run)
 	}
@@ -153,6 +170,9 @@ func cloneRun(run *MatrixRun) *MatrixRun {
 		return nil
 	}
 	copy := *run
+	copy.Rows = append([]MatrixRow(nil), run.Rows...)
+	copy.Columns = append([]MatrixColumn(nil), run.Columns...)
+	copy.Profiles = append([]MatrixProfile(nil), run.Profiles...)
 	copy.Selection = cloneSelection(run.Selection)
 	if run.Matrix != nil {
 		copy.Matrix = proto.Clone(run.Matrix).(*domainv1.ValidationMatrix)

@@ -72,6 +72,10 @@
     "rationale": "Linux-only host configuration verified by file content; the evidence directory holds at most one megabyte per truncation event."
   },
   "description": "Bound the flat-file system log store (rsyslog + logrotate) so no runaway writer can fill the disk: maxsize rotation, hourly logrotate, per-process rate limit, emergency truncation of logs already far past the bound",
+  "plain": {
+    "name": "Logs can't fill the disk",
+    "line": "Old records are trimmed, so a runaway program can't use up space."
+  },
   "handler": "log_volume_bounds",
   "risk": "medium",
   "config": {

@@ -5,7 +5,10 @@ import (
 	"io"
 	"strings"
 
+	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/lifecycle"
+	"github.com/vrooli/vrooli/internal/onboardinghandoff"
+	"github.com/vrooli/vrooli/internal/operatorcapability"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
 	"github.com/vrooli/vrooli/internal/projectstate"
 	setupassets "github.com/vrooli/vrooli/internal/setup/assets"
@@ -31,7 +34,7 @@ func (f setupFlow) completeSetup(resolved resolvedSetup) (setupCompletion, error
 	} else {
 		f.progress.Operation("Generating repository packages")
 		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Generating repository packages needed by the control plane...")
-		if err := lifecycle.ProvisionGeneratedPackages(f.root, f.home, f.stdout, f.stdout); err != nil {
+		if err := f.provisionSetupPackages(); err != nil {
 			return completion, fmt.Errorf("provision generated packages: %w", err)
 		}
 	}
@@ -61,6 +64,17 @@ func (f setupFlow) completeSetup(resolved resolvedSetup) (setupCompletion, error
 	return completion, nil
 }
 
+func (f setupFlow) provisionSetupPackages() error {
+	// A joined server can run the control plane without building any UI.
+	// Keep the full project preflight for development and selected workloads.
+	scenarios := strings.TrimSpace(f.opts.Scenarios)
+	if f.opts.Environment == EnvironmentProduction && f.opts.Onboarding == onboardinghandoff.ModeNone &&
+		(scenarios == "" || scenarios == setupNone) {
+		return lifecycle.ProvisionControlPlanePackages(f.root, f.home, f.stdout, f.stdout)
+	}
+	return lifecycle.ProvisionGeneratedPackages(f.root, f.home, f.stdout, f.stdout)
+}
+
 func (f setupFlow) applyAssetPlans(resolved resolvedSetup) error {
 	for _, plan := range resolved.assetPlans {
 		apply := f.service.deps.applySetupAssetPlan
@@ -87,13 +101,20 @@ func (f setupFlow) configureCredentialsAndReportBroker(brokerStatus *privilegebr
 			return err
 		}
 	}
+	// Setup is the only one who asks, and nobody has to be there while it runs.
+	// So it takes back what an earlier setup asked, and then leaves only
+	// questions it can't go on without. Everything else keeps its careful
+	// default and is set with `vrooli capability`.
+	if err := operatorcapability.Replace(nil); err != nil {
+		return fmt.Errorf("take back the questions of an earlier setup: %w", err)
+	}
 	if err := f.service.deps.configureCredentialBackend(f.opts.Context, f.stdout, f.stderr, passphrase); err != nil {
 		return err
 	}
 	f.progress.CompletePhase()
 	f.progress.StartPhase(PhaseCredentialCapabilities)
 	if f.opts.skipScenarioCLIs() {
-		f.progress.Operation("Skipping scenario CLI and operator-capability setup for this profile")
+		f.progress.Operation("Skipping scenario CLI setup for this profile")
 		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Skipping scenario CLI preparation for this profile")
 	} else {
 		f.progress.Operation("Preparing the Scenario Authenticator setup owner")
@@ -104,10 +125,6 @@ func (f setupFlow) configureCredentialsAndReportBroker(brokerStatus *privilegebr
 		}
 		if err := manager.EnsureScenarioCLI("scenario-authenticator"); err != nil {
 			return fmt.Errorf("prepare Scenario Authenticator CLI for operator-consented principal setup: %w", err)
-		}
-		f.progress.Operation("Discovering operator capabilities")
-		if err := discoverAndQueueCapabilities(f.opts.Context, f.service.deps.discoverCapabilities, f.root, f.home, f.stdout); err != nil {
-			return err
 		}
 	}
 	f.progress.CompletePhase()
@@ -177,7 +194,7 @@ func (f setupFlow) finalizeInstall(resolved resolvedSetup) (*OnboardingResult, e
 	if err := f.service.deps.recordProjectInstall(f.root, f.home); err != nil {
 		return nil, fmt.Errorf("record project install inventory: %w", err)
 	}
-	if err := f.service.deps.markComplete(f.home, f.root); err != nil {
+	if err := f.service.deps.markComplete(f.home, f.root, hostreqspec.NormalizeEnvironment(f.opts.Environment)); err != nil {
 		return nil, err
 	}
 	result, handoffErr := f.service.runOnboardingHandoff(f.root, f.home, f.opts, f.stdout, f.stderr)
@@ -199,7 +216,7 @@ func renderSetupReadinessVerdict(stdout io.Writer, verdict SetupReadiness, marke
 		if len(verdict.Blockers) > 0 {
 			action = fmt.Sprintf("Unresolved: %s. %s", strings.Join(verdict.Blockers, ", "), action)
 		}
-		_, _ = fmt.Fprintf(stdout, "[ACTION]  %s: `%s wizard run --interactive`\n", action, onboardingSlug)
+		_, _ = fmt.Fprintf(stdout, "[ACTION]  %s: `%s %s`\n", action, onboardingSlug, strings.Join(onboardinghandoff.TerminalCommand, " "))
 		return
 	case verdict.Status == ReadinessStatusReady:
 		_, _ = fmt.Fprintln(stdout, "[INFO]    Setup completed; configuration verified ready.")

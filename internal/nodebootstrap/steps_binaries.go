@@ -90,7 +90,7 @@ func (e *Engine) stepNodeKey(ctx context.Context) (stepResult, error) {
 	if e.agentBin == "" {
 		return stepResult{}, failf(1, "no node-agent binary is available")
 	}
-	result, err := e.runCapture(ctx, e.agentBin, []string{"--print-public-key", "--state-dir", e.stateDir})
+	result, err := e.runCapture(ctx, e.agentBin, e.agentArguments([]string{"--print-public-key", "--state-dir", e.stateDir}))
 	if err != nil {
 		return stepResult{}, failf(1, "start node agent for pairing: %v", err)
 	}
@@ -126,7 +126,7 @@ func (e *Engine) stepPairRedeem(ctx context.Context) (stepResult, error) {
 		if e.opts.Capabilities != "" {
 			args = append(args, "--capabilities", e.opts.Capabilities)
 		}
-		result, err := e.streamCommand(ctx, e.agentBin, args)
+		result, err := e.streamCommand(ctx, e.agentBin, e.agentArguments(args))
 		if err != nil || result.ExitCode != 0 {
 			code := result.ExitCode
 			if code == 0 {

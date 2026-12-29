@@ -226,6 +226,30 @@ class ListEnginesRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
+class GetRouteEvidenceRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class GetRouteEvidenceResponse(_message.Message):
+    __slots__ = ("job", "platform", "condition", "rule_sha256", "route_id", "degraded", "fallback", "eligible_route_ids")
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    PLATFORM_FIELD_NUMBER: _ClassVar[int]
+    CONDITION_FIELD_NUMBER: _ClassVar[int]
+    RULE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    ROUTE_ID_FIELD_NUMBER: _ClassVar[int]
+    DEGRADED_FIELD_NUMBER: _ClassVar[int]
+    FALLBACK_FIELD_NUMBER: _ClassVar[int]
+    ELIGIBLE_ROUTE_IDS_FIELD_NUMBER: _ClassVar[int]
+    job: str
+    platform: str
+    condition: str
+    rule_sha256: str
+    route_id: str
+    degraded: bool
+    fallback: bool
+    eligible_route_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, job: _Optional[str] = ..., platform: _Optional[str] = ..., condition: _Optional[str] = ..., rule_sha256: _Optional[str] = ..., route_id: _Optional[str] = ..., degraded: _Optional[bool] = ..., fallback: _Optional[bool] = ..., eligible_route_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
 class EngineInfo(_message.Message):
     __slots__ = ("id", "display_name", "kind", "available", "native_streaming", "is_active", "verdict", "reason")
     ID_FIELD_NUMBER: _ClassVar[int]
@@ -651,7 +675,7 @@ class TranscribeStreamRequest(_message.Message):
     def __init__(self, start: _Optional[_Union[StreamStart, _Mapping]] = ..., audio_chunk: _Optional[_Union[StreamAudioChunk, _Mapping]] = ..., end: _Optional[_Union[StreamEnd, _Mapping]] = ...) -> None: ...
 
 class StreamStart(_message.Message):
-    __slots__ = ("config", "language", "initial_prompt", "skip_speaker_verification", "input_format", "input_sample_rate_hz", "protocol_version", "session_id", "generation", "resume_token")
+    __slots__ = ("config", "language", "initial_prompt", "skip_speaker_verification", "input_format", "input_sample_rate_hz", "protocol_version", "session_id", "generation", "resume_token", "dictation", "segment_separation")
     CONFIG_FIELD_NUMBER: _ClassVar[int]
     LANGUAGE_FIELD_NUMBER: _ClassVar[int]
     INITIAL_PROMPT_FIELD_NUMBER: _ClassVar[int]
@@ -662,6 +686,8 @@ class StreamStart(_message.Message):
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     GENERATION_FIELD_NUMBER: _ClassVar[int]
     RESUME_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    DICTATION_FIELD_NUMBER: _ClassVar[int]
+    SEGMENT_SEPARATION_FIELD_NUMBER: _ClassVar[int]
     config: StreamConfig
     language: str
     initial_prompt: str
@@ -672,7 +698,9 @@ class StreamStart(_message.Message):
     session_id: str
     generation: int
     resume_token: str
-    def __init__(self, config: _Optional[_Union[StreamConfig, _Mapping]] = ..., language: _Optional[str] = ..., initial_prompt: _Optional[str] = ..., skip_speaker_verification: _Optional[bool] = ..., input_format: _Optional[_Union[_common_pb2.AudioFormat, str]] = ..., input_sample_rate_hz: _Optional[int] = ..., protocol_version: _Optional[int] = ..., session_id: _Optional[str] = ..., generation: _Optional[int] = ..., resume_token: _Optional[str] = ...) -> None: ...
+    dictation: bool
+    segment_separation: bool
+    def __init__(self, config: _Optional[_Union[StreamConfig, _Mapping]] = ..., language: _Optional[str] = ..., initial_prompt: _Optional[str] = ..., skip_speaker_verification: _Optional[bool] = ..., input_format: _Optional[_Union[_common_pb2.AudioFormat, str]] = ..., input_sample_rate_hz: _Optional[int] = ..., protocol_version: _Optional[int] = ..., session_id: _Optional[str] = ..., generation: _Optional[int] = ..., resume_token: _Optional[str] = ..., dictation: _Optional[bool] = ..., segment_separation: _Optional[bool] = ...) -> None: ...
 
 class StreamAudioChunk(_message.Message):
     __slots__ = ("audio", "sequence", "start_sample", "end_sample", "sha256")
@@ -729,7 +757,7 @@ class StreamAcknowledgement(_message.Message):
     def __init__(self, received_sequence: _Optional[int] = ..., processed_sequence: _Optional[int] = ..., received_end_sample: _Optional[int] = ..., processed_end_sample: _Optional[int] = ..., delivery_class: _Optional[_Union[StreamDeliveryClass, str]] = ...) -> None: ...
 
 class StreamSessionStatus(_message.Message):
-    __slots__ = ("session_id", "generation", "state", "queue_position", "capability_outcome", "recovery_guidance", "provider_id", "model_id", "provider_tier")
+    __slots__ = ("session_id", "generation", "state", "queue_position", "capability_outcome", "recovery_guidance", "provider_id", "model_id", "provider_tier", "segment_separation")
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     GENERATION_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
@@ -739,6 +767,7 @@ class StreamSessionStatus(_message.Message):
     PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
     MODEL_ID_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_TIER_FIELD_NUMBER: _ClassVar[int]
+    SEGMENT_SEPARATION_FIELD_NUMBER: _ClassVar[int]
     session_id: str
     generation: int
     state: str
@@ -748,10 +777,11 @@ class StreamSessionStatus(_message.Message):
     provider_id: str
     model_id: str
     provider_tier: _common_pb2.ProviderTier
-    def __init__(self, session_id: _Optional[str] = ..., generation: _Optional[int] = ..., state: _Optional[str] = ..., queue_position: _Optional[int] = ..., capability_outcome: _Optional[str] = ..., recovery_guidance: _Optional[str] = ..., provider_id: _Optional[str] = ..., model_id: _Optional[str] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ...) -> None: ...
+    segment_separation: bool
+    def __init__(self, session_id: _Optional[str] = ..., generation: _Optional[int] = ..., state: _Optional[str] = ..., queue_position: _Optional[int] = ..., capability_outcome: _Optional[str] = ..., recovery_guidance: _Optional[str] = ..., provider_id: _Optional[str] = ..., model_id: _Optional[str] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ..., segment_separation: _Optional[bool] = ...) -> None: ...
 
 class StreamSegment(_message.Message):
-    __slots__ = ("text", "start_ms", "end_ms", "detected_language", "provider_tier", "model_id", "latency_ms", "segment_id", "generation", "start_sample", "end_sample", "alignment_quality", "speaker_policy")
+    __slots__ = ("text", "start_ms", "end_ms", "detected_language", "provider_tier", "model_id", "latency_ms", "segment_id", "generation", "start_sample", "end_sample", "alignment_quality", "speaker_policy", "speaker_policy_cause")
     TEXT_FIELD_NUMBER: _ClassVar[int]
     START_MS_FIELD_NUMBER: _ClassVar[int]
     END_MS_FIELD_NUMBER: _ClassVar[int]
@@ -765,6 +795,7 @@ class StreamSegment(_message.Message):
     END_SAMPLE_FIELD_NUMBER: _ClassVar[int]
     ALIGNMENT_QUALITY_FIELD_NUMBER: _ClassVar[int]
     SPEAKER_POLICY_FIELD_NUMBER: _ClassVar[int]
+    SPEAKER_POLICY_CAUSE_FIELD_NUMBER: _ClassVar[int]
     text: str
     start_ms: int
     end_ms: int
@@ -778,7 +809,8 @@ class StreamSegment(_message.Message):
     end_sample: int
     alignment_quality: str
     speaker_policy: str
-    def __init__(self, text: _Optional[str] = ..., start_ms: _Optional[int] = ..., end_ms: _Optional[int] = ..., detected_language: _Optional[str] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ..., model_id: _Optional[str] = ..., latency_ms: _Optional[float] = ..., segment_id: _Optional[str] = ..., generation: _Optional[int] = ..., start_sample: _Optional[int] = ..., end_sample: _Optional[int] = ..., alignment_quality: _Optional[str] = ..., speaker_policy: _Optional[str] = ...) -> None: ...
+    speaker_policy_cause: str
+    def __init__(self, text: _Optional[str] = ..., start_ms: _Optional[int] = ..., end_ms: _Optional[int] = ..., detected_language: _Optional[str] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ..., model_id: _Optional[str] = ..., latency_ms: _Optional[float] = ..., segment_id: _Optional[str] = ..., generation: _Optional[int] = ..., start_sample: _Optional[int] = ..., end_sample: _Optional[int] = ..., alignment_quality: _Optional[str] = ..., speaker_policy: _Optional[str] = ..., speaker_policy_cause: _Optional[str] = ...) -> None: ...
 
 class StreamPartial(_message.Message):
     __slots__ = ("text", "segment_local")
@@ -797,16 +829,18 @@ class StreamWakeWord(_message.Message):
     def __init__(self, score: _Optional[float] = ..., sample_id: _Optional[str] = ...) -> None: ...
 
 class StreamSpeakerRejection(_message.Message):
-    __slots__ = ("reason", "fallback_used", "score", "threshold")
+    __slots__ = ("reason", "fallback_used", "score", "threshold", "speaker_policy_cause")
     REASON_FIELD_NUMBER: _ClassVar[int]
     FALLBACK_USED_FIELD_NUMBER: _ClassVar[int]
     SCORE_FIELD_NUMBER: _ClassVar[int]
     THRESHOLD_FIELD_NUMBER: _ClassVar[int]
+    SPEAKER_POLICY_CAUSE_FIELD_NUMBER: _ClassVar[int]
     reason: str
     fallback_used: bool
     score: float
     threshold: float
-    def __init__(self, reason: _Optional[str] = ..., fallback_used: _Optional[bool] = ..., score: _Optional[float] = ..., threshold: _Optional[float] = ...) -> None: ...
+    speaker_policy_cause: str
+    def __init__(self, reason: _Optional[str] = ..., fallback_used: _Optional[bool] = ..., score: _Optional[float] = ..., threshold: _Optional[float] = ..., speaker_policy_cause: _Optional[str] = ...) -> None: ...
 
 class StreamError(_message.Message):
     __slots__ = ("code", "message")
@@ -831,7 +865,8 @@ class StreamVadState(_message.Message):
     def __init__(self, voiced: _Optional[bool] = ..., silence_elapsed_ms: _Optional[int] = ..., silence_timeout_ms: _Optional[int] = ..., tick_seq: _Optional[int] = ..., silence_timed_out: _Optional[bool] = ...) -> None: ...
 
 class StreamDone(_message.Message):
-    __slots__ = ("final_text", "provider_tier", "provider_id", "model_id", "latency_ms", "fell_back_to_unary", "processed_sequence", "processed_end_sample", "terminal_reason")
+    __slots__ = ("review_text", "final_text", "provider_tier", "provider_id", "model_id", "latency_ms", "fell_back_to_unary", "processed_sequence", "processed_end_sample", "terminal_reason", "no_speech_detected")
+    REVIEW_TEXT_FIELD_NUMBER: _ClassVar[int]
     FINAL_TEXT_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_TIER_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
@@ -841,6 +876,8 @@ class StreamDone(_message.Message):
     PROCESSED_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
     PROCESSED_END_SAMPLE_FIELD_NUMBER: _ClassVar[int]
     TERMINAL_REASON_FIELD_NUMBER: _ClassVar[int]
+    NO_SPEECH_DETECTED_FIELD_NUMBER: _ClassVar[int]
+    review_text: str
     final_text: str
     provider_tier: _common_pb2.ProviderTier
     provider_id: str
@@ -850,4 +887,5 @@ class StreamDone(_message.Message):
     processed_sequence: int
     processed_end_sample: int
     terminal_reason: str
-    def __init__(self, final_text: _Optional[str] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ..., provider_id: _Optional[str] = ..., model_id: _Optional[str] = ..., latency_ms: _Optional[float] = ..., fell_back_to_unary: _Optional[bool] = ..., processed_sequence: _Optional[int] = ..., processed_end_sample: _Optional[int] = ..., terminal_reason: _Optional[str] = ...) -> None: ...
+    no_speech_detected: bool
+    def __init__(self, review_text: _Optional[str] = ..., final_text: _Optional[str] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ..., provider_id: _Optional[str] = ..., model_id: _Optional[str] = ..., latency_ms: _Optional[float] = ..., fell_back_to_unary: _Optional[bool] = ..., processed_sequence: _Optional[int] = ..., processed_end_sample: _Optional[int] = ..., terminal_reason: _Optional[str] = ..., no_speech_detected: _Optional[bool] = ...) -> None: ...

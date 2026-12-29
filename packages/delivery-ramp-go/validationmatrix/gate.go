@@ -2,6 +2,7 @@ package validationmatrix
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
@@ -19,7 +20,7 @@ func EvaluateReleaseGate(matrix *domainv1.ValidationMatrix) *domainv1.ReleaseGat
 		gate.Reason = stringPtr("validation matrix identity is missing")
 		return gate
 	}
-	_, structured, err := expectedRequiredCells(matrix)
+	structured, err := checkSelection(matrix)
 	if err != nil {
 		gate.Reason = stringPtr(err.Error())
 		return gate
@@ -106,7 +107,8 @@ func evaluateMatrixWideGate(matrix *domainv1.ValidationMatrix, gate *domainv1.Re
 			for _, target := range matrix.GetTargets() {
 				// Keep the capability filter adjacent to the matrix snapshot so
 				// every candidate is evaluated against the same immutable inputs.
-				if target == nil || !target.GetAvailable() || !supportsCapabilityEnums(target.GetCapabilities(), journey.GetRequiredCapabilities()) {
+				applicable, disposition, _ := ComputeApplicability(target, journey.GetRequiredCapabilities(), profile)
+				if !applicable || disposition != domainv1.ValidationDisposition_VALIDATION_DISPOSITION_UNSPECIFIED {
 					continue
 				}
 				candidateIDs = append(candidateIDs, target.GetTargetId())
@@ -146,6 +148,11 @@ func evaluateMatrixWideGate(matrix *domainv1.ValidationMatrix, gate *domainv1.Re
 			}
 		}
 	}
+	if gate.RequiredCellCount == 0 {
+		gate.Disposition = domainv1.ValidationDisposition_VALIDATION_DISPOSITION_NOT_RUN
+		gate.Reason = stringPtr("no required journeys were selected")
+		return gate
+	}
 	if len(gate.MissingCellIds) > 0 {
 		gate.Reason = stringPtr("required journey coverage is incomplete")
 		return gate
@@ -163,22 +170,6 @@ func chapterKey(journeyID string, profile domainv1.ValidationEnvironmentProfile)
 	return fmt.Sprintf("journey=%s profile=%s", journeyID, profile.String())
 }
 
-func supportsCapabilityEnums(observed, required []domainv1.ValidationTargetCapability) bool {
-	for _, want := range required {
-		found := false
-		for _, got := range observed {
-			if got == want {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return false
-		}
-	}
-	return true
-}
-
 func containsCellForChapter(failed []string, observed map[string]*domainv1.ValidationCell, journeyID string, profile domainv1.ValidationEnvironmentProfile) bool {
 	for _, cellID := range failed {
 		for _, cell := range observed {
@@ -190,51 +181,47 @@ func containsCellForChapter(failed []string, observed map[string]*domainv1.Valid
 	return false
 }
 
-func expectedRequiredCells(matrix *domainv1.ValidationMatrix) (map[string]struct{}, bool, error) {
+func checkSelection(matrix *domainv1.ValidationMatrix) (bool, error) {
 	if matrix == nil {
-		return nil, false, nil
+		return false, nil
 	}
 	journeys, targets, profiles := matrix.GetJourneys(), matrix.GetTargets(), matrix.GetEnvironmentProfiles()
 	if len(journeys) == 0 && len(targets) == 0 && len(profiles) == 0 {
 		// Preserve the legacy evidence-only matrix contract used by older
 		// persisted runs that predate catalog snapshots.
-		return nil, false, nil
+		return false, nil
 	}
 	if len(journeys) == 0 || len(targets) == 0 || len(profiles) == 0 {
-		return nil, true, fmt.Errorf("validation matrix selection snapshot is incomplete")
+		return true, fmt.Errorf("validation matrix selection snapshot is incomplete")
 	}
 	seenJourneys := make(map[string]struct{}, len(journeys))
 	for _, journey := range journeys {
 		if journey == nil || strings.TrimSpace(journey.GetJourneyId()) == "" {
-			return nil, true, fmt.Errorf("validation matrix contains a journey without an identity")
+			return true, fmt.Errorf("validation matrix contains a journey without an identity")
 		}
 		if _, duplicate := seenJourneys[journey.GetJourneyId()]; duplicate {
-			return nil, true, fmt.Errorf("validation matrix contains duplicate journey %q", journey.GetJourneyId())
+			return true, fmt.Errorf("validation matrix contains duplicate journey %q", journey.GetJourneyId())
 		}
 		seenJourneys[journey.GetJourneyId()] = struct{}{}
 	}
 	seenTargets := make(map[string]struct{}, len(targets))
 	for _, target := range targets {
 		if target == nil || strings.TrimSpace(target.GetTargetId()) == "" {
-			return nil, true, fmt.Errorf("validation matrix contains a target without an identity")
+			return true, fmt.Errorf("validation matrix contains a target without an identity")
 		}
 		if _, duplicate := seenTargets[target.GetTargetId()]; duplicate {
-			return nil, true, fmt.Errorf("validation matrix contains duplicate target %q", target.GetTargetId())
+			return true, fmt.Errorf("validation matrix contains duplicate target %q", target.GetTargetId())
 		}
 		seenTargets[target.GetTargetId()] = struct{}{}
 	}
-	expected := make(map[string]struct{}, len(journeys)*len(targets)*len(profiles))
-	for _, journey := range journeys {
-		if !journey.GetRequired() {
-			continue
+	seenProfiles := make(map[domainv1.ValidationEnvironmentProfile]bool, len(profiles))
+	for _, profile := range profiles {
+		if profile == domainv1.ValidationEnvironmentProfile_VALIDATION_ENVIRONMENT_PROFILE_UNSPECIFIED || seenProfiles[profile] {
+			return true, fmt.Errorf("validation matrix contains an unspecified or duplicate profile")
 		}
-		for _, target := range targets {
-			for _, profile := range profiles {
-				expected[selectionKey(journey.GetJourneyId(), target.GetTargetId(), profile)] = struct{}{}
-			}
-		}
+		seenProfiles[profile] = true
 	}
-	return expected, true, nil
+	return true, nil
 }
 
 func cellKey(cell *domainv1.ValidationCell) string {
@@ -249,41 +236,74 @@ func selectionKey(journeyID, targetID string, profile domainv1.ValidationEnviron
 }
 
 func completeEvidence(matrix *domainv1.ValidationMatrix, cell *domainv1.ValidationCell) bool {
-	if len(cell.GetEvidence()) == 0 {
+	if len(cell.GetEvidence()) == 0 || cell.GetCellId() == "" {
 		return false
 	}
 	structured := len(matrix.GetJourneys()) > 0
-	required := map[domainv1.LayeredEvidence_Kind]bool{}
-	if structured {
-		required = map[domainv1.LayeredEvidence_Kind]bool{
-			domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME:   true,
-			domainv1.LayeredEvidence_KIND_TARGET:            true,
-			domainv1.LayeredEvidence_KIND_MACHINE_ASSERTION: true,
-		}
+	if structured && (cell.GetScenarioName() != matrix.GetScenarioName() || (len(matrix.GetTargets()) == 1 && cell.GetArtifactDigest() != matrix.GetArtifactDigest())) {
+		return false
 	}
-	// Scenario journeys require a provider-owned semantic workflow artifact.
-	// A platform-only journey may omit it, but still needs desktop, target, and
-	// machine evidence. A missing catalog record is treated conservatively as a
-	// scenario journey.
-	needsWorkflow := structured
+	missing := map[domainv1.LayeredEvidence_Kind]bool{
+		domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME:   true,
+		domainv1.LayeredEvidence_KIND_TARGET:            true,
+		domainv1.LayeredEvidence_KIND_MACHINE_ASSERTION: true,
+	}
+	var workflow, fixture bool
 	for _, journey := range matrix.GetJourneys() {
 		if journey.GetJourneyId() == cell.GetJourneyId() {
-			needsWorkflow = !strings.EqualFold(strings.TrimSpace(journey.GetExecutionMode()), "platform")
+			workflow = requiresWorkflow(journey.GetExecutionMode())
+			fixture = journey.GetExecutionMode() == ExecutionFixture
 			break
 		}
 	}
-	if needsWorkflow {
-		required[domainv1.LayeredEvidence_KIND_BAS_WORKFLOW] = true
+	if fixture {
+		missing[domainv1.LayeredEvidence_KIND_APPLICATION_ASSERTION] = true
 	}
+	if workflow {
+		missing[domainv1.LayeredEvidence_KIND_BAS_WORKFLOW] = true
+	}
+	seen := make(map[string]bool)
 	for _, evidence := range cell.GetEvidence() {
-		if evidence == nil || strings.TrimSpace(evidence.GetEvidenceId()) == "" || strings.TrimSpace(evidence.GetUri()) == "" || strings.TrimSpace(evidence.GetSha256()) == "" || !evidence.GetRedacted() {
+		if strings.TrimSpace(evidence.GetEvidenceId()) == "" || strings.TrimSpace(evidence.GetUri()) == "" || strings.TrimSpace(evidence.GetSha256()) == "" || !evidence.GetRedacted() {
 			return false
 		}
 		if structured {
-			delete(required, evidence.GetKind())
+			if !validSHA256(evidence.GetSha256()) || seen[evidence.GetEvidenceId()] {
+				return false
+			}
+			seen[evidence.GetEvidenceId()] = true
+			if evidence.GetKind() == domainv1.LayeredEvidence_KIND_BAS_WORKFLOW {
+				if !workflow || !matchesObservation(matrix, cell, evidence.GetWorkflow()) || evidence.GetUri() != WorkflowSummaryURI(evidence.GetWorkflow()) {
+					return false
+				}
+			} else if evidence.GetWorkflow() != nil {
+				return false
+			}
 		}
+		delete(missing, evidence.GetKind())
 	}
-	return !structured || len(required) == 0
+	return !structured || len(missing) == 0
+}
+
+// Packaged fixtures measure an application contract directly. Like a
+// platform launch, they carry no browser workflow or release claim.
+const ExecutionFixture = "s2d-packaged-fixture"
+
+func requiresWorkflow(mode string) bool { return mode != "platform" && mode != ExecutionFixture }
+
+// WorkflowSummaryURI binds the reference to the exact provider execution.
+func WorkflowSummaryURI(observation *domainv1.WorkflowObservation) string {
+	return "workflow-health://run/" + url.PathEscape(observation.GetProviderRunId()) + "/summary/" + url.PathEscape(observation.GetExecutionId())
+}
+
+func matchesObservation(matrix *domainv1.ValidationMatrix, cell *domainv1.ValidationCell, observation *domainv1.WorkflowObservation) bool {
+	binding := observation.GetContext()
+	profile := strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(cell.GetEnvironmentProfile().String(), "VALIDATION_ENVIRONMENT_PROFILE_"), "_", "-"))
+	return matrix.GetRunId() != "" && observation.GetRunId() == matrix.GetRunId() && observation.GetCellId() == cell.GetCellId() &&
+		strings.TrimSpace(observation.GetProviderRunId()) != "" && strings.TrimSpace(observation.GetExecutionId()) != "" && observation.GetPassedAssertions() > 0 &&
+		binding.GetContextId() != "" && binding.GetIsolationLeaseId() != "" &&
+		binding.GetScenarioName() == cell.GetScenarioName() && binding.GetTargetId() == cell.GetTargetId() && binding.GetJourneyId() == cell.GetJourneyId() &&
+		validSHA256(cell.GetArtifactDigest()) && binding.GetArtifactDigest() == cell.GetArtifactDigest() && binding.GetProfileId() == profile
 }
 
 func stringPtr(value string) *string { return &value }

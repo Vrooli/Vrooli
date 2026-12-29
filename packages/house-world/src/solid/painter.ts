@@ -59,8 +59,8 @@ export interface SolidPainter extends Painter {
 }
 
 /** Null when this computer cannot draw in three dimensions. */
-export function createSolidPainter(canvas: HTMLCanvasElement, hooks: PainterHooks): SolidPainter | null {
-  const made = createRenderer(canvas);
+export function createSolidPainter(canvas: HTMLCanvasElement, hooks: PainterHooks, allowSoftware3D?: boolean): SolidPainter | null {
+  const made = createRenderer(canvas, allowSoftware3D);
   if (!made) return null;
   const R: Renderer = made;
   const doc = canvas.ownerDocument;

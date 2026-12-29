@@ -1,27 +1,32 @@
-// Package coreset reads the operator-granted core-set authority. The lists are
-// manifest/operator data, not code-owned instance knowledge.
+// Package coreset answers what is kept up on this computer. Two facts decide
+// it and nothing else: an app's own file can say Vrooli cannot run without it
+// (service.system_required), and a person can choose that an app is always on
+// (apps.<id>.mode in the operator state).
 package coreset
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
+	"sync"
+	"time"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 
 	"github.com/vrooli/api-core/storage"
 )
 
+// Authority names the apps that are kept up for their own sake.
 type Authority struct {
-	Seed        []string `json:"seed"`
+	// Seed is every such app: the locked ones and the ones that are always on.
+	Seed []string `json:"seed"`
+	// TrustedBase is the locked ones.
 	TrustedBase []string `json:"trusted_base"`
-	// Important is a set of selected scenario/resource roots that autoheal
-	// monitors without promoting them to the core auto-start tier.
-	Important []ComponentID `json:"important,omitempty"`
-	// CoreMembers adds typed core-tier roots while Seed remains the compatible
-	// legacy scenario field.
-	CoreMembers []ComponentID `json:"members,omitempty"`
 }
 
 const (
@@ -30,60 +35,20 @@ const (
 
 	IntentMustStart = "must_start"
 	IntentTryStart  = "try_start"
+
+	// SourceLocked and SourceAlwaysOn are the two reasons an app is kept up for
+	// its own sake.
+	SourceLocked   = "service.system_required"
+	SourceAlwaysOn = "apps.mode"
+
+	modeAlwaysOn   = "always_on"
+	modePutAway    = "put_away"
+	modeWhenNeeded = "when_needed"
 )
 
-// RequiredOperationalScenarios are the minimum recovery plane for a node that
-// is expected to keep agents and remote access available. They are authority
-// defaults, not scenario-owned knowledge: onboarding and the control plane
-// both use this list when presenting or accepting the operator's core set.
-var RequiredOperationalScenarios = []string{
-	"agent-manager",
-	"prompt-manager",
-	"web-console",
-	"vrooli-autoheal",
-}
-
-// NormalizeOperationalAuthority adds the required recovery plane to an
-// operator declaration and marks it as trusted-base authority. Existing
-// optional members and trusted-base members are preserved.
-func NormalizeOperationalAuthority(authority Authority) Authority {
-	seed := append([]string(nil), authority.Seed...)
-	trusted := append([]string(nil), authority.TrustedBase...)
-	seed = append(seed, RequiredOperationalScenarios...)
-	trusted = append(trusted, RequiredOperationalScenarios...)
-	coreMembers := normalizeImportant(authority.CoreMembers)
-	coreSet := make(map[ComponentID]struct{}, len(coreMembers))
-	for _, member := range coreMembers {
-		coreSet[member] = struct{}{}
-	}
-	seedSet := make(map[string]struct{}, len(seed))
-	for _, name := range seed {
-		name = strings.ToLower(strings.TrimSpace(name))
-		seedSet[name] = struct{}{}
-		coreSet[ComponentID{Kind: MemberKindScenario, Name: name}] = struct{}{}
-	}
-	filteredCore := make([]ComponentID, 0, len(coreMembers))
-	for _, member := range coreMembers {
-		if member.Kind == MemberKindScenario {
-			if _, exists := seedSet[member.Name]; exists {
-				continue
-			}
-		}
-		filteredCore = append(filteredCore, member)
-	}
-	coreMembers = filteredCore
-	important := make([]ComponentID, 0, len(authority.Important))
-	for _, member := range normalizeImportant(authority.Important) {
-		if _, ok := coreSet[member]; !ok {
-			important = append(important, member)
-		}
-	}
-	return Authority{Seed: normalizeSorted(seed), TrustedBase: normalizeSorted(trusted), Important: important, CoreMembers: coreMembers}
-}
-
-// AttributionStep explains one link from a supervision-set member back to its
-// operator-selected core or important root. Chains are ordered from the member
-// toward authority, so the final step names the selected tier source.
+// AttributionStep explains one link from a kept-up member back to the app it is
+// kept up for. Chains run from the member toward that app, so the final step
+// names why the app itself is kept up: SourceLocked or SourceAlwaysOn.
 type AttributionStep struct {
 	Name              string `json:"name"`
 	Kind              string `json:"kind"`
@@ -100,8 +65,8 @@ type Member struct {
 	AttributionChain  []AttributionStep `json:"attribution_chain"`
 }
 
-// Report is the database-free supervision closure computed from operator
-// authority and canonical scenario manifests.
+// Report is everything that is kept up: the apps in Seed and what they need.
+// TrustedBase is the locked part of Seed.
 type Report struct {
 	Source                string              `json:"source"`
 	ClosureDigest         string              `json:"closure_digest"`
@@ -115,189 +80,214 @@ type Report struct {
 	TrustedBaseViolations map[string][]string `json:"trusted_base_violations,omitempty"`
 }
 
-// Validate checks the structural invariants of operator-granted core
-// authority. A trusted-base grant cannot name a scenario outside the seed
-// authority: doing so would grant protection to an object that is not part of
-// the operator's declared core.
-func (a Authority) Validate() error {
-	seed := normalizeSorted(a.Seed)
-	trusted := normalizeSorted(a.TrustedBase)
-	if len(seed) == 0 || len(trusted) == 0 {
-		return os.ErrInvalid
-	}
-	seedSet := make(map[string]struct{}, len(seed))
-	for _, name := range seed {
-		seedSet[name] = struct{}{}
-	}
-	for _, name := range trusted {
-		if _, ok := seedSet[name]; !ok {
-			return fmt.Errorf("trusted-base member %q is not a core seed", name)
-		}
-	}
-	seenImportant := map[ComponentID]struct{}{}
-	seenCore := map[ComponentID]struct{}{}
-	for _, member := range a.CoreMembers {
-		member.Kind = strings.ToLower(strings.TrimSpace(member.Kind))
-		member.Name = strings.ToLower(strings.TrimSpace(member.Name))
-		if member.Kind != MemberKindScenario && member.Kind != MemberKindResource {
-			return fmt.Errorf("core member %q has unsupported kind %q", member.Name, member.Kind)
-		}
-		if member.Name == "" {
-			return fmt.Errorf("core member name is empty")
-		}
-		if _, duplicate := seenCore[member]; duplicate {
-			return fmt.Errorf("duplicate core member %s:%s", member.Kind, member.Name)
-		}
-		seenCore[member] = struct{}{}
-	}
-	for _, member := range a.Important {
-		member.Kind = strings.ToLower(strings.TrimSpace(member.Kind))
-		member.Name = strings.ToLower(strings.TrimSpace(member.Name))
-		if member.Kind != MemberKindScenario && member.Kind != MemberKindResource {
-			return fmt.Errorf("important member %q has unsupported kind %q", member.Name, member.Kind)
-		}
-		if member.Name == "" {
-			return fmt.Errorf("important member name is empty")
-		}
-		if _, duplicate := seenImportant[member]; duplicate {
-			return fmt.Errorf("duplicate important member %s:%s", member.Kind, member.Name)
-		}
-		if _, core := seenCore[member]; core {
-			return fmt.Errorf("member %s:%s cannot be both important and core", member.Kind, member.Name)
-		}
-		seenImportant[member] = struct{}{}
-	}
-	return nil
+// Choices is what the operator state says about running things.
+type Choices struct {
+	modes map[string]string
+	off   map[string]bool
 }
 
-type operatorState struct {
-	Core      *Authority                 `json:"core"`
-	Scenarios map[string]selectionChoice `json:"scenarios"`
-	Resources map[string]selectionChoice `json:"resources"`
+// Refuses reports whether a person has decided that a member must not run: an
+// app that was put away, or an engine that was turned off.
+func (c Choices) Refuses(member ComponentID) bool {
+	if member.Kind == MemberKindResource {
+		return c.off[member.Name]
+	}
+	return c.modes[member.Name] == modePutAway
 }
 
-type selectionChoice struct {
-	Enabled *bool `json:"enabled"`
+// Sleeps reports whether a member runs only while something needs it. What
+// needs it holds it, so it is not kept up for the sake of an optional wish.
+func (c Choices) Sleeps(member ComponentID) bool {
+	return member.Kind == MemberKindScenario && c.modes[member.Name] == modeWhenNeeded
 }
 
-// Load reads operator-state.json from the contract-routed runtime state
-// namespace. The repoRoot parameter is retained for source compatibility; it
-// no longer determines the mutable state location.
-func Load(_ string) (Authority, error) {
+// LoadChoices reads the operator state. A computer without one has made no
+// choices yet.
+func LoadChoices() (Choices, error) {
 	resolver, err := storage.NewResolver(storage.ResolverConfig{AppID: "vrooli", Profile: storage.ProfileAuto})
 	if err != nil {
-		return Authority{}, fmt.Errorf("create operator-state storage resolver: %w", err)
+		return Choices{}, fmt.Errorf("create operator-state storage resolver: %w", err)
 	}
 	paths, err := resolver.Resolve(storage.Options{ScenarioID: "vrooli-onboarding"})
 	if err != nil {
-		return Authority{}, fmt.Errorf("resolve operator-state storage: %w", err)
+		return Choices{}, fmt.Errorf("resolve operator-state storage: %w", err)
 	}
-	path := filepath.Join(paths.StateDir, "operator-state.json")
-	raw, err := os.ReadFile(path) // #nosec G304 -- repoRoot is a control-plane workspace path.
+	raw, err := os.ReadFile(filepath.Join(paths.StateDir, "operator-state.json")) // #nosec G304 -- the path comes from the storage contract.
+	if errors.Is(err, fs.ErrNotExist) {
+		return Choices{}, nil
+	}
+	if err != nil {
+		return Choices{}, fmt.Errorf("read operator state: %w", err)
+	}
+	var state struct {
+		Apps map[string]struct {
+			Mode string `json:"mode"`
+		} `json:"apps"`
+		Resources map[string]struct {
+			Enabled *bool `json:"enabled"`
+		} `json:"resources"`
+	}
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return Choices{}, fmt.Errorf("decode operator state: %w", err)
+	}
+	older, isOlder, err := ReadOlderSettings(raw)
+	if err != nil {
+		return Choices{}, err
+	}
+	choices := Choices{modes: make(map[string]string, len(state.Apps)), off: map[string]bool{}}
+	if isOlder {
+		choices.modes = older.Modes()
+	}
+	for name, choice := range state.Apps {
+		choices.modes[normalizeName(name)] = choice.Mode
+	}
+	for name, choice := range state.Resources {
+		if choice.Enabled != nil && !*choice.Enabled {
+			choices.off[normalizeName(name)] = true
+		}
+	}
+	return choices, nil
+}
+
+// AuthorityFor combines the locked apps with the ones a person keeps on.
+func AuthorityFor(locked []string, choices Choices) Authority {
+	seed := slices.Clone(locked)
+	for name, mode := range choices.modes {
+		if mode == modeAlwaysOn {
+			seed = append(seed, name)
+		}
+	}
+	return Authority{Seed: normalizeSorted(seed), TrustedBase: normalizeSorted(locked)}
+}
+
+// Load reads what is kept up for its own sake. An empty repoRoot means the root
+// this process belongs to.
+func Load(repoRoot string) (Authority, error) {
+	if strings.TrimSpace(repoRoot) == "" {
+		root, err := repocontract.ResolveRepoRoot()
+		if err != nil {
+			return Authority{}, fmt.Errorf("find Vrooli's own files: %w", err)
+		}
+		repoRoot = root
+	}
+	locked, err := LockedScenarios(repoRoot)
 	if err != nil {
 		return Authority{}, err
 	}
-	var state operatorState
-	if err := json.Unmarshal(raw, &state); err != nil {
+	choices, err := LoadChoices()
+	if err != nil {
 		return Authority{}, err
 	}
-	var authority Authority
-	if state.Core == nil {
-		// Older operator-state documents predate the explicit core authority. Apply
-		// the mandatory recovery-plane defaults before validating so those
-		// documents remain bootable.
-		authority = NormalizeOperationalAuthority(Authority{})
-	} else {
-		// Explicit authority remains operator-owned: normalize representation only
-		// and preserve the existing trusted-base contract.
-		authority = Authority{
-			Seed:        normalizeSorted(state.Core.Seed),
-			TrustedBase: normalizeSorted(state.Core.TrustedBase),
-			Important:   normalizeImportant(state.Core.Important),
-			CoreMembers: normalizeImportant(state.Core.CoreMembers),
-		}
-	}
-	// Tier membership grants behavior only while its component remains
-	// selected. Keep persisted preferences intact so a deliberate re-selection
-	// can restore the operator's tier, but never supervise a disabled entry.
-	selected := func(member ComponentID) bool {
-		choices := state.Scenarios
-		if member.Kind == MemberKindResource {
-			choices = state.Resources
-		}
-		choice, ok := choices[member.Name]
-		return ok && choice.Enabled != nil && *choice.Enabled
-	}
-	if state.Core != nil {
-		// Old explicit core seeds predate independent selection flags. Keep that
-		// persisted intent unless a newer explicit selection turns it off; the
-		// mandatory recovery plane can never be removed this way.
-		filteredSeed := make([]string, 0, len(authority.Seed))
-		for _, name := range authority.Seed {
-			choice, hasChoice := state.Scenarios[name]
-			if hasChoice && choice.Enabled != nil && !*choice.Enabled && !isRequiredOperationalScenario(name) {
-				continue
-			}
-			filteredSeed = append(filteredSeed, name)
-		}
-		authority.Seed = filteredSeed
-		seed := make(map[string]struct{}, len(filteredSeed))
-		for _, name := range filteredSeed {
-			seed[name] = struct{}{}
-		}
-		filteredTrusted := authority.TrustedBase[:0]
-		for _, name := range authority.TrustedBase {
-			if _, ok := seed[name]; ok {
-				filteredTrusted = append(filteredTrusted, name)
-			}
-		}
-		authority.TrustedBase = filteredTrusted
-	}
-	authority.Important = filterSelected(authority.Important, selected)
-	authority.CoreMembers = filterSelected(authority.CoreMembers, selected)
-	if err := authority.Validate(); err != nil {
-		return Authority{}, err
-	}
-	return authority, nil
+	return AuthorityFor(locked, choices), nil
 }
 
-func isRequiredOperationalScenario(name string) bool {
-	for _, required := range RequiredOperationalScenarios {
-		if name == required {
-			return true
-		}
-	}
-	return false
+// declaredCacheTTL bounds how long a changed file goes unseen. Every health
+// check asks, and the answer is spread over a few hundred files.
+const declaredCacheTTL = time.Minute
+
+// declared is what Vrooli's own files say about being kept up.
+type declared struct {
+	locked []string
+	first  map[ComponentID]bool
+	until  time.Time
 }
 
-func filterSelected(values []ComponentID, selected func(ComponentID) bool) []ComponentID {
-	out := make([]ComponentID, 0, len(values))
-	for _, value := range values {
-		if selected(value) {
-			out = append(out, value)
-		}
-	}
-	return out
+var (
+	declaredMu    sync.Mutex
+	declaredCache = map[string]declared{}
+)
+
+// LockedScenarios lists the apps Vrooli cannot run without. Only an app in
+// Vrooli's own files can say so of itself; one that was added later cannot.
+func LockedScenarios(repoRoot string) ([]string, error) {
+	facts, err := declaredIn(repoRoot)
+	return slices.Clone(facts.locked), err
 }
 
-func normalizeImportant(values []ComponentID) []ComponentID {
-	set := make(map[ComponentID]struct{}, len(values))
-	for _, value := range values {
-		value.Kind = strings.ToLower(strings.TrimSpace(value.Kind))
-		value.Name = strings.ToLower(strings.TrimSpace(value.Name))
-		set[value] = struct{}{}
+// RestoresFirst reports whether a member comes back before the others and is
+// given up last when memory runs out: every locked app, and what says so of
+// itself with restore_first. When Vrooli's files cannot be read nothing does.
+func RestoresFirst(member ComponentID) bool {
+	root, err := repocontract.ResolveRepoRoot()
+	if err != nil {
+		return false
 	}
-	out := make([]ComponentID, 0, len(set))
-	for value := range set {
-		out = append(out, value)
+	facts, err := declaredIn(root)
+	return err == nil && facts.first[ComponentID{Kind: member.Kind, Name: normalizeName(member.Name)}]
+}
+
+func declaredIn(repoRoot string) (declared, error) {
+	repoRoot = filepath.Clean(repoRoot)
+	declaredMu.Lock()
+	defer declaredMu.Unlock()
+	if facts, ok := declaredCache[repoRoot]; ok && time.Now().Before(facts.until) {
+		return facts, nil
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Kind == out[j].Kind {
-			return out[i].Name < out[j].Name
+	facts, err := readDeclared(repoRoot)
+	if err != nil {
+		return declared{}, err
+	}
+	facts.until = time.Now().Add(declaredCacheTTL)
+	declaredCache[repoRoot] = facts
+	return facts, nil
+}
+
+func readDeclared(repoRoot string) (declared, error) {
+	facts := declared{first: map[ComponentID]bool{}}
+	err := eachFile(filepath.Join(repoRoot, "scenarios", "*", ".vrooli", "service.json"), func(file string, raw []byte) {
+		var app struct {
+			Service struct {
+				SystemRequired bool `json:"system_required"`
+				RestoreFirst   bool `json:"restore_first"`
+			} `json:"service"`
 		}
-		return out[i].Kind < out[j].Kind
+		// A broken file cannot make its app a locked one, and must not hide the
+		// others. Whoever loads that app reports what is wrong with it.
+		if json.Unmarshal(raw, &app) != nil {
+			return
+		}
+		name := normalizeName(filepath.Base(filepath.Dir(filepath.Dir(file))))
+		if app.Service.SystemRequired {
+			facts.locked = append(facts.locked, name)
+		}
+		if app.Service.SystemRequired || app.Service.RestoreFirst {
+			facts.first[ComponentID{Kind: MemberKindScenario, Name: name}] = true
+		}
 	})
-	return out
+	if err != nil {
+		return declared{}, err
+	}
+	err = eachFile(filepath.Join(repoRoot, "resources", "*", "resource.json"), func(file string, raw []byte) {
+		var engine struct {
+			RestoreFirst bool `json:"restore_first"`
+		}
+		if json.Unmarshal(raw, &engine) == nil && engine.RestoreFirst {
+			facts.first[ComponentID{Kind: MemberKindResource, Name: normalizeName(filepath.Base(filepath.Dir(file)))}] = true
+		}
+	})
+	if err != nil {
+		return declared{}, err
+	}
+	facts.locked = normalizeSorted(facts.locked)
+	return facts, nil
+}
+
+func eachFile(pattern string, visit func(file string, raw []byte)) error {
+	files, err := filepath.Glob(pattern)
+	if err != nil {
+		return fmt.Errorf("list %s: %w", pattern, err)
+	}
+	for _, file := range files {
+		raw, err := os.ReadFile(file) // #nosec G304 -- listed under Vrooli's own files.
+		if errors.Is(err, fs.ErrNotExist) {
+			continue // removed since the listing
+		}
+		if err != nil {
+			return fmt.Errorf("read %s: %w", file, err)
+		}
+		visit(file, raw)
+	}
+	return nil
 }
 
 func currentAuthority() Authority {
@@ -307,38 +297,26 @@ func currentAuthority() Authority {
 	return Authority{}
 }
 
-func CoreSeedScenarios() []string { return append([]string(nil), currentAuthority().Seed...) }
+// CoreSeedScenarios lists the apps that are kept up for their own sake.
+func CoreSeedScenarios() []string { return currentAuthority().Seed }
 
-func TrustedBaseScenarios() []string { return append([]string(nil), currentAuthority().TrustedBase...) }
+// TrustedBaseScenarios lists the locked apps.
+func TrustedBaseScenarios() []string { return currentAuthority().TrustedBase }
 
-func DefaultFallbackCoreSet() []string { return CoreSeedScenarios() }
-
-func IsCoreSeed(name string) bool { return contains(currentAuthority().Seed, name) }
-
-func IsTrustedBase(name string) bool { return contains(currentAuthority().TrustedBase, name) }
-
-func normalizeSorted(values []string) []string {
-	seen := make(map[string]struct{}, len(values))
-	for _, value := range values {
-		value = strings.ToLower(strings.TrimSpace(value))
-		if value != "" {
-			seen[value] = struct{}{}
-		}
-	}
-	result := make([]string, 0, len(seen))
-	for value := range seen {
-		result = append(result, value)
-	}
-	sort.Strings(result)
-	return result
+// IsCoreSeed reports whether an app is kept up for its own sake.
+func IsCoreSeed(name string) bool {
+	return slices.Contains(currentAuthority().Seed, normalizeName(name))
 }
 
-func contains(values []string, name string) bool {
-	name = strings.ToLower(strings.TrimSpace(name))
+func normalizeName(value string) string { return strings.ToLower(strings.TrimSpace(value)) }
+
+func normalizeSorted(values []string) []string {
+	result := make([]string, 0, len(values))
 	for _, value := range values {
-		if value == name {
-			return true
+		if value = normalizeName(value); value != "" {
+			result = append(result, value)
 		}
 	}
-	return false
+	slices.Sort(result)
+	return slices.Compact(result)
 }

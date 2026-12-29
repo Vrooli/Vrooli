@@ -18,6 +18,34 @@ const canvas = () => {
 };
 
 describe('the flat drawing', () => {
+  it.each(['SwiftShader', 'llvmpipe', 'Microsoft Basic Render Driver'])('keeps %s off the interactive path before compiling any shaders', (renderer) => {
+    const c = canvas();
+    const compileShader = vi.fn();
+    const context = vi.fn(() => ({
+      isContextLost: () => false,
+      getExtension: (name: string) => name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 1 } : null,
+      getParameter: () => renderer, compileShader,
+    }));
+    Object.defineProperty(c, 'getContext', { value: context });
+    const world = createWorld(c, { onPick: vi.fn() });
+    world.setHouse(spec);
+    expect(context).toHaveBeenCalledWith('webgl2', expect.objectContaining({ failIfMajorPerformanceCaveat: true }));
+    expect(compileShader).not.toHaveBeenCalled();
+    expect(world.stats()).toMatchObject({ renderer: 'flat', rooms: 1 });
+    world.dispose();
+    c.remove();
+  });
+
+  it('permits software contexts only on request', () => {
+    const c = canvas();
+    const context = vi.fn(() => null);
+    Object.defineProperty(c, 'getContext', { value: context });
+    const world = createWorld(c, { onPick: vi.fn(), allowSoftware3D: true });
+    expect(context).toHaveBeenCalledWith('webgl2', expect.objectContaining({ failIfMajorPerformanceCaveat: false }));
+    world.dispose();
+    c.remove();
+  });
+
   it('keeps each sky local and moves the light when the hour changes', () => {
     const first = createWorld(canvas(), { flat: true });
     const second = createWorld(canvas(), { flat: true });
@@ -36,6 +64,30 @@ describe('the flat drawing', () => {
     for (const scene of [nightSky!, daySky!])
       for (const ref of scene.innerHTML.matchAll(/url\(#([\w-]+)\)/g))
         expect(scene.querySelector(`#${ref[1]}`)).not.toBeNull();
+    first.dispose();
+    second.dispose();
+    document.body.replaceChildren();
+  });
+
+  it('keeps the welcome house lighting and landscape self-contained on each canvas', () => {
+    const first = createWorld(canvas(), { flat: true });
+    const second = createWorld(canvas(), { flat: true });
+    for (const world of [first, second]) world.setHouse({ ...spec, closed: true, stars: true });
+    const scenes = [...document.querySelectorAll('.vhw-flat')];
+    const ids = scenes.flatMap((scene) => [...scene.querySelectorAll('[id]')].map((node) => node.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const scene of scenes) {
+      expect(scene.querySelector('pattern')).not.toBeNull();
+      expect(scene.querySelector('use')).not.toBeNull();
+      expect(scene.innerHTML).not.toMatch(/NaN|Infinity|undefined/);
+      for (const template of scene.querySelectorAll('use')) {
+        const href = template.getAttribute('href')!;
+        expect(href).toMatch(/^#[\w-]+$/);
+        expect(scene.querySelector(href)).not.toBeNull();
+      }
+      for (const ref of scene.innerHTML.matchAll(/url\(#([\w-]+)\)/g))
+        expect(scene.querySelector(`#${ref[1]}`)).not.toBeNull();
+    }
     first.dispose();
     second.dispose();
     document.body.replaceChildren();

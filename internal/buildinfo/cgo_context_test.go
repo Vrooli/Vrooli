@@ -131,6 +131,35 @@ func TestCGOContextBindsTransitiveExternalHeadersAndBuildOutput(t *testing.T) {
 	}
 }
 
+func TestOnlyAPackageThatUsesPkgConfigNeedsIt(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux compiler dependency closure fixture")
+	}
+	if _, err := exec.LookPath("cc"); err != nil {
+		t.Skip("native C compiler is unavailable")
+	}
+	resolve := func(directive string) error {
+		root := t.TempDir()
+		writeContextModule(t, root)
+		writeTestFile(t, root, "cmd/app/main.go", "package main\n/*\n"+directive+"int answer(void);\n*/\nimport \"C\"\nfunc main() { _ = C.answer() }\n")
+		writeTestFile(t, root, "cmd/app/native.c", "int answer(void) { return 17; }\n")
+		_, err := ResolveGoBuildContext(GoBuildContextOptions{
+			Root: root, GoCommand: "go", Environment: []string{
+				"GOOS=" + runtime.GOOS, "GOARCH=" + runtime.GOARCH, "CGO_ENABLED=1",
+				"GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS=", "PKG_CONFIG=" + filepath.Join(root, "missing-pkg-config"),
+			},
+			Target: "./cmd/app", BuildFlags: []string{"-trimpath", "-buildvcs=false"},
+		})
+		return err
+	}
+	if err := resolve(""); err != nil {
+		t.Errorf("a package without pkg-config can't be built on a computer without it: %v", err)
+	}
+	if err := resolve("#cgo pkg-config: some-library\n"); err == nil {
+		t.Error("a package that needs pkg-config was accepted without it")
+	}
+}
+
 func TestCGOContextFailsClosedForCrossTargetWithoutNativeToolchainAuthority(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		t.Skip("exercise the unsupported cross-CGO boundary from a non-Darwin host")

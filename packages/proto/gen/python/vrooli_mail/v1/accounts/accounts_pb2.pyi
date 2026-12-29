@@ -23,28 +23,44 @@ class Account(_message.Message):
     def __init__(self, id: _Optional[str] = ..., provider: _Optional[str] = ..., provider_account_id: _Optional[str] = ..., binding_id: _Optional[str] = ..., display_name: _Optional[str] = ..., address: _Optional[str] = ...) -> None: ...
 
 class AccessSettings(_message.Message):
-    __slots__ = ("revision", "allow_owner_agents_read", "allow_owner_agents_draft")
+    __slots__ = ("revision", "allow_owner_agents_read", "allow_owner_agents_draft", "read_expires_at_unix", "draft_expires_at_unix", "allow_owner_agents_read_codes", "read_codes_expires_at_unix")
     REVISION_FIELD_NUMBER: _ClassVar[int]
     ALLOW_OWNER_AGENTS_READ_FIELD_NUMBER: _ClassVar[int]
     ALLOW_OWNER_AGENTS_DRAFT_FIELD_NUMBER: _ClassVar[int]
+    READ_EXPIRES_AT_UNIX_FIELD_NUMBER: _ClassVar[int]
+    DRAFT_EXPIRES_AT_UNIX_FIELD_NUMBER: _ClassVar[int]
+    ALLOW_OWNER_AGENTS_READ_CODES_FIELD_NUMBER: _ClassVar[int]
+    READ_CODES_EXPIRES_AT_UNIX_FIELD_NUMBER: _ClassVar[int]
     revision: int
     allow_owner_agents_read: bool
     allow_owner_agents_draft: bool
-    def __init__(self, revision: _Optional[int] = ..., allow_owner_agents_read: _Optional[bool] = ..., allow_owner_agents_draft: _Optional[bool] = ...) -> None: ...
+    read_expires_at_unix: int
+    draft_expires_at_unix: int
+    allow_owner_agents_read_codes: bool
+    read_codes_expires_at_unix: int
+    def __init__(self, revision: _Optional[int] = ..., allow_owner_agents_read: _Optional[bool] = ..., allow_owner_agents_draft: _Optional[bool] = ..., read_expires_at_unix: _Optional[int] = ..., draft_expires_at_unix: _Optional[int] = ..., allow_owner_agents_read_codes: _Optional[bool] = ..., read_codes_expires_at_unix: _Optional[int] = ...) -> None: ...
 
 class GetAccessSettingsRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
 class UpdateAccessSettingsRequest(_message.Message):
-    __slots__ = ("expected_revision", "allow_owner_agents_read", "allow_owner_agents_draft")
+    __slots__ = ("expected_revision", "allow_owner_agents_read", "allow_owner_agents_draft", "read_expires_at_unix", "draft_expires_at_unix", "allow_owner_agents_read_codes", "read_codes_expires_at_unix")
     EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
     ALLOW_OWNER_AGENTS_READ_FIELD_NUMBER: _ClassVar[int]
     ALLOW_OWNER_AGENTS_DRAFT_FIELD_NUMBER: _ClassVar[int]
+    READ_EXPIRES_AT_UNIX_FIELD_NUMBER: _ClassVar[int]
+    DRAFT_EXPIRES_AT_UNIX_FIELD_NUMBER: _ClassVar[int]
+    ALLOW_OWNER_AGENTS_READ_CODES_FIELD_NUMBER: _ClassVar[int]
+    READ_CODES_EXPIRES_AT_UNIX_FIELD_NUMBER: _ClassVar[int]
     expected_revision: int
     allow_owner_agents_read: bool
     allow_owner_agents_draft: bool
-    def __init__(self, expected_revision: _Optional[int] = ..., allow_owner_agents_read: _Optional[bool] = ..., allow_owner_agents_draft: _Optional[bool] = ...) -> None: ...
+    read_expires_at_unix: int
+    draft_expires_at_unix: int
+    allow_owner_agents_read_codes: bool
+    read_codes_expires_at_unix: int
+    def __init__(self, expected_revision: _Optional[int] = ..., allow_owner_agents_read: _Optional[bool] = ..., allow_owner_agents_draft: _Optional[bool] = ..., read_expires_at_unix: _Optional[int] = ..., draft_expires_at_unix: _Optional[int] = ..., allow_owner_agents_read_codes: _Optional[bool] = ..., read_codes_expires_at_unix: _Optional[int] = ...) -> None: ...
 
 class ListAccountsRequest(_message.Message):
     __slots__ = ()

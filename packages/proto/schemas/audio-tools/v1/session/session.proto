@@ -10,8 +10,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 // SESSION DOMAIN — voice-session abstraction.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain session
 // @stability stable
 //
 // A voice-session is a duplex audio interaction: audio in -> transcript

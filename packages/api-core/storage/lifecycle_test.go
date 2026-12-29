@@ -1,8 +1,11 @@
 package storage
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 func lifecycleTestOwner(root string) OwnerManifest {
@@ -123,8 +126,46 @@ func TestResolveOwnerStorageLocationsNeverChangesThePrimaryPath(t *testing.T) {
 	}
 }
 
-func TestLifecycleDataDirMatchesTheLifecycleRule(t *testing.T) {
-	if got := LifecycleDataDir("/repo/scenarios/demo"); got != "/repo/scenarios/demo/data" {
-		t.Fatalf("LifecycleDataDir = %q", got)
+// Data in a release folder would be left behind by the next release.
+func TestLifecycleDataDirIsNeverInARelease(t *testing.T) {
+	home, checkout, packaged := t.TempDir(), t.TempDir(), t.TempDir()
+	marker := filepath.Join(packaged, filepath.FromSlash(repocontract.AppPackageMarker))
+	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(marker, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(home, ".vrooli", "data", "vrooli", "demo")
+	inCheckout := filepath.Join(checkout, "scenarios", "demo")
+	for dir, want := range map[string]string{
+		inCheckout: filepath.Join(inCheckout, "data"),
+		packaged:   outside,
+		filepath.Join(repocontract.SourceRootInCache(home, "one"), "scenarios", "demo"): outside,
+		filepath.Join(repocontract.SourceRootInCache(home, "two"), "scenarios", "demo"): outside,
+	} {
+		if got, err := LifecycleDataDir(home, dir, "demo"); err != nil || got != want {
+			t.Errorf("data of %s = %q, %v; want %q", dir, got, err, want)
+		}
+	}
+}
+
+func TestAppDataDirLeavesAReleaseButNotACheckout(t *testing.T) {
+	folder, outside := t.TempDir(), t.TempDir()
+	for _, test := range []struct{ name, running, assigned, want string }{
+		{"checkout", "demo", filepath.Join(folder, "data"), "own place"},
+		{"release", "demo", outside, outside},
+		{"another app's environment", "other", outside, "own place"},
+		{"started by hand", "", "", "own place"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("VROOLI_SCENARIO_DIR", folder)
+			t.Setenv("SCENARIO_NAME", test.running)
+			t.Setenv("VROOLI_SCENARIO", test.running)
+			t.Setenv("SCENARIO_DATA_DIR", test.assigned)
+			if got := AppDataDir("demo", "own place"); got != test.want {
+				t.Errorf("AppDataDir = %q, want %q", got, test.want)
+			}
+		})
 	}
 }

@@ -40,6 +40,9 @@ func scenarioBuildIdentity(item scenario.Scenario) (string, error) {
 		// verified bytes; observed source provenance remains in release metadata.
 		return item.RetainedBuildIdentity, nil
 	}
+	if item.Packaged {
+		return packagedBuildIdentity(item)
+	}
 	root := filepath.Clean(item.SourcePath())
 	info, err := os.Stat(root)
 	if err != nil {

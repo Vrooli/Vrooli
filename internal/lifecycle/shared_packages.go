@@ -135,7 +135,14 @@ func ProvisionGeneratedPackages(repoRoot, home string, stdout, logWriter io.Writ
 	return provisionGeneratedPackages(repoRoot, home, stdout, logWriter, false)
 }
 
-func provisionGeneratedPackages(repoRoot, home string, stdout, logWriter io.Writer, componentSetup bool) error {
+// ProvisionControlPlanePackages prepares a host that has no UI to build.
+// A future UI setup owns its file dependencies. Keep shared generators,
+// ambiguous outputs and every dependency required by the remaining owners.
+func ProvisionControlPlanePackages(repoRoot, home string, stdout, logWriter io.Writer) error {
+	return provisionGeneratedPackages(repoRoot, home, stdout, logWriter, true)
+}
+
+func provisionGeneratedPackages(repoRoot, home string, stdout, logWriter io.Writer, deferUIFileDeps bool) error {
 	if strings.TrimSpace(repoRoot) == "" {
 		// Lightweight lifecycle unit callers may exercise phase execution with
 		// no repository root. There is no owner tree to reconcile in that mode.
@@ -168,7 +175,7 @@ func provisionGeneratedPackages(repoRoot, home string, stdout, logWriter io.Writ
 		if err := validateGeneratedOwnerContract(pkg); err != nil {
 			return err
 		}
-		if componentSetup && generatedOutputsFollowWorkspaceFileDeps(pkg.Manifest.Package) {
+		if deferUIFileDeps && generatedOutputsFollowWorkspaceFileDeps(pkg.Manifest.Package) {
 			continue
 		}
 		// Repository preflight owns context-free generated projections. A
@@ -202,9 +209,8 @@ func provisionGeneratedPackages(repoRoot, home string, stdout, logWriter io.Writ
 	return nil
 }
 
-// Typed component setup already provisions its workspace file dependencies.
-// Keep generators and ambiguous contracts in the repository pass: for example,
-// Proto's generator serves Go consumers as well as its declared npm projection.
+// Typed component setup provisions these file dependencies when a UI needs
+// them. Proto also serves Go consumers, so generators stay in the shared pass.
 func generatedOutputsFollowWorkspaceFileDeps(entry packagegov.ManifestEntry) bool {
 	if len(entry.Lifecycle.Generate) != 0 || len(entry.GeneratedOutputs) == 0 ||
 		len(entry.Adoption.AdoptionModes) != 1 || entry.Adoption.AdoptionModes[0] != packagegov.ModeFileDependency {
@@ -229,7 +235,22 @@ func generatedOutputsFollowWorkspaceFileDeps(entry packagegov.ManifestEntry) boo
 // builder contract. Builders that follow workspace file dependencies identify
 // their own package manifest; the lifecycle does not assume a component named
 // "ui" or a particular frontend layout.
+// packageRepoRootFor resolves the repository tree that owns the scenario's
+// shared packages. A release scenario lives at <release>/scenarios/<slug>, so
+// its package inputs are the immutable release tree rather than the host's
+// mutable VROOLI_ROOT checkout.
+func packageRepoRootFor(r *Runner, item scenario.Scenario) string {
+	if root := strings.TrimSpace(item.SourcePath()); root != "" {
+		candidate := filepath.Clean(filepath.Join(root, "..", ".."))
+		if _, err := os.Stat(filepath.Join(candidate, "packages")); err == nil {
+			return candidate
+		}
+	}
+	return r.Root
+}
+
 func (r *Runner) provisionSharedPackages(ctx context.Context, item scenario.Scenario, env map[string]string, logWriter, childWriter io.Writer) error {
+	repoRoot := packageRepoRootFor(r, item)
 	dependenciesByRoot := make(map[string]sharedPackageDependency)
 	for _, name := range orderedComponentNames(item.Manifest.Components) {
 		component := item.Manifest.Components[name]
@@ -242,7 +263,7 @@ func (r *Runner) provisionSharedPackages(ctx context.Context, item scenario.Scen
 			dir = "."
 		}
 		packageJSON := filepath.Join(item.SourcePath(), dir, "package.json")
-		resolved, err := sharedPackageDependencies(r.Root, packageJSON)
+		resolved, err := sharedPackageDependencies(repoRoot, packageJSON)
 		if err != nil {
 			return fmt.Errorf("resolve shared packages for scenario %q component %q: %w", item.Slug, name, err)
 		}
@@ -258,7 +279,7 @@ func (r *Runner) provisionSharedPackages(ctx context.Context, item scenario.Scen
 	if len(dependencies) == 0 {
 		return nil
 	}
-	dependencies, err := withRequiredPackages(r.Root, dependencies)
+	dependencies, err := withRequiredPackages(repoRoot, dependencies)
 	if err != nil {
 		return fmt.Errorf("resolve required shared packages for scenario %q: %w", item.Slug, err)
 	}

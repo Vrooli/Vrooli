@@ -10,6 +10,7 @@ import (
 	"github.com/vrooli/vrooli/internal/lifecycle/retainedruntime"
 	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/logx"
+	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
 )
@@ -366,7 +367,24 @@ func (r *Runner) startWithState(name string, opts StartOptions, session *startSe
 	return r.startScenario(item, opts, session)
 }
 
-func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, session *startSession) (Result, error) {
+// startScenario is the one door every start goes through: asked for by name, by
+// another app that needs it, or as the second half of a restart.
+func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, session *startSession) (result Result, returnErr error) {
+	mode, err := r.admitMode(session.context(), item, &opts)
+	if err != nil {
+		return Result{}, err
+	}
+	if mode == operatorstate.ModeWhenNeeded {
+		// Without a hold it would be put to sleep the moment it answers.
+		if err := r.keepAwake(session.context(), item); err != nil {
+			return Result{}, err
+		}
+		defer func() {
+			if returnErr == nil {
+				returnErr = r.keepAwake(session.context(), item)
+			}
+		}()
+	}
 	if _, err := item.Manifest.ArtifactHealthChecks(); err != nil {
 		return Result{}, fmt.Errorf("validate scenario %q artifact health: %w", item.Slug, err)
 	}
@@ -390,7 +408,6 @@ func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, sessio
 		}
 	}
 	var failedDeps, failedResources []string
-	var err error
 	// Agent Manager's ordinary restart preserves executors, so dependencies
 	// must be checked while its owner still serves. A healthy existing resource
 	// is reused without a potentially unbounded model/configuration ensure,

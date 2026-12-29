@@ -3,6 +3,7 @@ package resources
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,11 +20,11 @@ func TestStateFormatPinsItsShape(t *testing.T) {
 	if err := stateformat.SortStores([]stateformat.Store{store}); err != nil {
 		t.Fatalf("state format is invalid: %v", err)
 	}
-	if store.Write != 4 || len(store.Reads) != 4 || store.Reads[0] != 1 || store.Reads[1] != 2 || store.Reads[2] != 3 || store.Reads[3] != 4 {
-		t.Fatalf("state versions = write %d reads %v, want write v4 reading v1 through v4", store.Write, store.Reads)
+	if store.Write != 5 || !slices.Equal(store.Reads, []stateformat.Version{1, 2, 3, 4, 5}) {
+		t.Fatalf("state versions = write %d reads %v, want write v5 reading v1 through v5", store.Write, store.Reads)
 	}
-	if store.AdditiveFrom != 0 {
-		t.Fatalf("additive_from = %d; v3 readers ignore v4 execution controls and must not be certified for automatic rollback", store.AdditiveFrom)
+	if store.AdditiveFrom != 4 {
+		t.Fatalf("additive_from = %d, want 4; v3 readers ignore v4 execution controls and must not be certified for automatic rollback", store.AdditiveFrom)
 	}
 	if got := store.Schemas[1]; got != resourcesSchemaDigestV1 {
 		t.Fatalf("v1 schema digest = %s, want immutable prior digest %s", got, resourcesSchemaDigestV1)
@@ -34,8 +35,11 @@ func TestStateFormatPinsItsShape(t *testing.T) {
 	if got := store.Schemas[3]; got != resourcesSchemaDigestV3 {
 		t.Fatalf("v3 schema digest = %s, want immutable prior digest %s", got, resourcesSchemaDigestV3)
 	}
-	if got := store.Schemas[store.Write]; got != resourcesSchemaDigestV4 {
-		t.Fatalf("v4 schema digest = %s, want pinned %s; a deliberate shape change must bump the write version and re-pin", got, resourcesSchemaDigestV4)
+	if got := store.Schemas[4]; got != resourcesSchemaDigestV4 {
+		t.Fatalf("v4 schema digest = %s, want immutable prior digest %s", got, resourcesSchemaDigestV4)
+	}
+	if got := store.Schemas[store.Write]; got != resourcesSchemaDigestV5 {
+		t.Fatalf("v5 schema digest = %s, want pinned %s; a deliberate shape change must bump the write version and re-pin", got, resourcesSchemaDigestV5)
 	}
 	if !store.External || store.ContractOnly || store.Discardable || len(store.StatePaths) != 0 {
 		t.Fatalf("resources owns authoritative bytes outside the runtime home: %+v", store)
@@ -48,6 +52,7 @@ func TestStateFormatPinsItsShape(t *testing.T) {
 			"resourcesSchemaDigestV2",
 			"resourcesSchemaDigestV3",
 			"resourcesSchemaDigestV4",
+			"resourcesSchemaDigestV5",
 			"companionStateSchemaDigest",
 			"sampleResource",
 			"openRGBAppDirPayload",

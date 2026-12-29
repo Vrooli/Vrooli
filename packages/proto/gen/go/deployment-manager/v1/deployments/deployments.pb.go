@@ -25,24 +25,18 @@ var File_deployment_manager_v1_deployments_deployments_proto protoreflect.FileDe
 
 const file_deployment_manager_v1_deployments_deployments_proto_rawDesc = "" +
 	"\n" +
-	"3deployment-manager/v1/deployments/deployments.proto\x12(vrooli.deployment_manager.v1.deployments\x1a\x1cgoogle/protobuf/struct.proto2\xc9\x01\n" +
-	"\x12DeploymentsService\x128\n" +
-	"\x06Deploy\x12\x16.google.protobuf.Value\x1a\x16.google.protobuf.Value\x12?\n" +
-	"\rDeployDesktop\x12\x16.google.protobuf.Value\x1a\x16.google.protobuf.Value\x128\n" +
-	"\x06Status\x12\x16.google.protobuf.Value\x1a\x16.google.protobuf.ValueB`Z^github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/deployments;deploymentsv1b\x06proto3"
+	"3deployment-manager/v1/deployments/deployments.proto\x12(vrooli.deployment_manager.v1.deployments\x1a\x1cgoogle/protobuf/struct.proto2U\n" +
+	"\x12DeploymentsService\x12?\n" +
+	"\rDeployDesktop\x12\x16.google.protobuf.Value\x1a\x16.google.protobuf.ValueB`Z^github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/deployments;deploymentsv1b\x06proto3"
 
 var file_deployment_manager_v1_deployments_deployments_proto_goTypes = []any{
 	(*structpb.Value)(nil), // 0: google.protobuf.Value
 }
 var file_deployment_manager_v1_deployments_deployments_proto_depIdxs = []int32{
-	0, // 0: vrooli.deployment_manager.v1.deployments.DeploymentsService.Deploy:input_type -> google.protobuf.Value
-	0, // 1: vrooli.deployment_manager.v1.deployments.DeploymentsService.DeployDesktop:input_type -> google.protobuf.Value
-	0, // 2: vrooli.deployment_manager.v1.deployments.DeploymentsService.Status:input_type -> google.protobuf.Value
-	0, // 3: vrooli.deployment_manager.v1.deployments.DeploymentsService.Deploy:output_type -> google.protobuf.Value
-	0, // 4: vrooli.deployment_manager.v1.deployments.DeploymentsService.DeployDesktop:output_type -> google.protobuf.Value
-	0, // 5: vrooli.deployment_manager.v1.deployments.DeploymentsService.Status:output_type -> google.protobuf.Value
-	3, // [3:6] is the sub-list for method output_type
-	0, // [0:3] is the sub-list for method input_type
+	0, // 0: vrooli.deployment_manager.v1.deployments.DeploymentsService.DeployDesktop:input_type -> google.protobuf.Value
+	0, // 1: vrooli.deployment_manager.v1.deployments.DeploymentsService.DeployDesktop:output_type -> google.protobuf.Value
+	1, // [1:2] is the sub-list for method output_type
+	0, // [0:1] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name

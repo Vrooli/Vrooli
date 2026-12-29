@@ -139,9 +139,6 @@ var installedWatchdogVersion = func(binary string) string {
 var prebuiltWatchdogPathFn = defaultPrebuiltWatchdogPath
 
 func defaultPrebuiltWatchdogPath() string {
-	if override := strings.TrimSpace(os.Getenv("VROOLI_PREBUILT_WATCHDOG")); override != "" {
-		return override
-	}
 	executable, err := os.Executable()
 	if err != nil {
 		return ""

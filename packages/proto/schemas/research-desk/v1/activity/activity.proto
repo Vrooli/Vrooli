@@ -166,6 +166,14 @@ message CommissionSummary {
   repeated string flags = 21;
   // Why a halted commission's goal stopped; unset in every other state.
   TurnHalt halt = 22;
+  // Present only when Agent Manager confirmed the exact OpenCode run,
+  // session and charter in this state observation.
+  ObservedManager observed_manager = 23;
+}
+
+message ObservedManager {
+  string run_id = 1;
+  string session_id = 2;
 }
 
 // TurnHalt is a goal Codex blocked because a goal turn ended on an error:

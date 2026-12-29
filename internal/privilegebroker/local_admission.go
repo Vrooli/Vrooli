@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -123,6 +124,10 @@ type admissionRule struct {
 	Interface, Source, Host, Tag string
 	Port                         int
 }
+
+// errCantTell is a Resolve that found out nothing, for example because the app
+// record is from another version of Vrooli. That is no reason to change a rule.
+var errCantTell = errors.New("can't tell whether the app runs")
 
 // LocalAdmissionManager owns convergence for setup-installed bindings. Calls
 // serialize with background convergence so revoke cannot race an automatic add.
@@ -310,6 +315,11 @@ func (m *LocalAdmissionManager) execute(ctx context.Context, action, id string) 
 		return result
 	}
 	port, err := m.Resolve(ctx, *binding)
+	if errors.Is(err, errCantTell) {
+		// Nobody said that the app is gone, so its rule stays as it is.
+		report.Reason = "app_record_unreadable"
+		return result
+	}
 	if err != nil {
 		report.Reason = "live_listener_unverified"
 		if action == ActionLocalAdmissionEnsure {

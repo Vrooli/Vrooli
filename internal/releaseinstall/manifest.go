@@ -40,6 +40,10 @@ func LoadManifest(path string) (Manifest, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read release manifest: %w", err)
 	}
+	return parseManifest(data)
+}
+
+func parseManifest(data []byte) (Manifest, error) {
 	manifest := make(Manifest)
 	for lineNumber, raw := range strings.Split(string(data), "\n") {
 		line := strings.TrimSpace(raw)
@@ -82,6 +86,14 @@ func VerifyManifestSignature(manifestPath, signaturePath, publicKeyPath string) 
 	if err != nil {
 		return fmt.Errorf("read release public key: %w", err)
 	}
+	encodedSignature, err := os.ReadFile(signaturePath)
+	if err != nil {
+		return fmt.Errorf("read release signature: %w", err)
+	}
+	return verifySignature(manifestBytes, encodedSignature, publicPEM)
+}
+
+func verifySignature(manifestBytes, encodedSignature, publicPEM []byte) error {
 	block, _ := pem.Decode(publicPEM)
 	if block == nil {
 		return errors.New("release public key is not valid PEM")
@@ -93,10 +105,6 @@ func VerifyManifestSignature(manifestPath, signaturePath, publicKeyPath string) 
 	key, ok := parsed.(*rsa.PublicKey)
 	if !ok {
 		return errors.New("release public key is not RSA")
-	}
-	encodedSignature, err := os.ReadFile(signaturePath)
-	if err != nil {
-		return fmt.Errorf("read release signature: %w", err)
 	}
 	signature, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(encodedSignature)))
 	if err != nil {

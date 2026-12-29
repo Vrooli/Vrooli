@@ -126,6 +126,9 @@ func (c *Controller) ValidateResources(name string) (ResourceValidationReport, e
 				Message:  "resource_absent_from_contract: resource is not declared in .vrooli/service.json",
 			})
 		}
+		for _, message := range manifestpkg.EngineWordIssues(manifest) {
+			entry.Issues = append(entry.Issues, ValidationIssue{Severity: "error", Message: message})
+		}
 		entry.Issues = append(entry.Issues, composedAcquisitionIssues(resourceDir, manifest)...)
 		entry.Issues = append(entry.Issues, artifactDigestAgreementIssues(manifest)...)
 		for _, issue := range resourceenv.ValidateResourceManifest(c.Root, manifest) {

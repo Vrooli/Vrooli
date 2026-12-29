@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -134,10 +135,35 @@ func TestDurableOwnedStreamCommitsValidatedExecutableWithOwnedMode(t *testing.T)
 		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != 0o700 {
-		t.Fatalf("executable mode not committed: %v", err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := os.FileMode(0o700)
+	if runtime.GOOS == "windows" {
+		want = 0o666 // Windows preserves the writable attribute, not Unix access bits.
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm() != want {
+		t.Fatalf("mode = %v, want regular file with %v", info.Mode(), want)
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != "verified-image" {
 		t.Fatal("validated streamed image not retained")
+	}
+}
+
+func TestDurableOwnedPublicationFailurePreservesPreviousFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "existing")
+	if err := os.WriteFile(path, []byte("previous"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	failure := errors.New("injected write-through failure")
+	err := writeOwnedFileAtomicStream(path, 0o600, func(dst io.Writer) error {
+		_, err := io.WriteString(dst, "replacement")
+		return err
+	}, func(from, to string) error { return failure })
+	if !errors.Is(err, failure) {
+		t.Fatalf("publication failure hidden: %v", err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "previous" {
+		t.Fatalf("previous file changed after failure: %q %v", data, err)
 	}
 }

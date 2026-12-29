@@ -265,7 +265,7 @@ func BuildDistribution(ctx context.Context, options DistributionBuildOptions) (D
 		Name:    goCommand,
 		Args:    buildArgs,
 		Dir:     root,
-		Env:     env,
+		Env:     SnapshotCompileEnvironment(env),
 		Stdout:  options.Stdout,
 		Stderr:  options.Stderr,
 	}); err != nil {

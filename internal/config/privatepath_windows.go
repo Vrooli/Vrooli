@@ -14,37 +14,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func windowsPrivatePrincipals(p PrivatePathPolicy) (owner, runtime string, err error) {
-	if p.RuntimeReadOnly && p.RuntimeTraverseOnly {
-		return "", "", errors.New("ambiguous private runtime access policy")
-	}
-	user, e := windows.GetCurrentThreadEffectiveToken().GetTokenUser()
-	if e != nil {
-		return "", "", e
-	}
-	current := user.User.Sid.String()
-	if p.OwnerPrincipal == "" {
-		owner = current
-	} else {
-		owner = strings.TrimPrefix(p.OwnerPrincipal, "sid:")
-	}
-	if p.RuntimePrincipal != "" {
-		runtime = strings.TrimPrefix(p.RuntimePrincipal, "sid:")
-	}
-	for _, sid := range []string{owner, runtime} {
-		if sid != "" {
-			parsed, e := windows.StringToSid(sid)
-			if e != nil || parsed.String() != sid {
-				return "", "", errors.New("invalid private path principal")
-			}
-		}
-	}
-	if current != owner && current != runtime && current != "S-1-5-18" {
-		return "", "", errors.New("private path operation is outside its explicit owner/runtime principals")
-	}
-	return owner, runtime, nil
-}
-
 func nativePrivatePathOwner(path string, _ os.FileInfo) (string, error) {
 	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
 	if err != nil {
@@ -57,22 +26,6 @@ func nativePrivatePathOwner(path string, _ os.FileInfo) (string, error) {
 	return "sid:" + owner.String(), nil
 }
 
-func windowsPrivateDescriptor(p PrivatePathPolicy) (*windows.SECURITY_DESCRIPTOR, error) {
-	owner, runtime, e := windowsPrivatePrincipals(p)
-	if e != nil {
-		return nil, e
-	}
-	inherit := "OICI"
-	if p.NoInherit {
-		inherit = ""
-	}
-	sddl := "D:P(A;" + inherit + ";FA;;;" + owner + ")(A;" + inherit + ";FA;;;SY)"
-	if runtime != "" && runtime != owner {
-		sddl += fmt.Sprintf("(A;%s;0x%x;;;%s)", inherit, windowsRuntimePrivateRights(p), runtime)
-	}
-	return windows.SecurityDescriptorFromString(sddl)
-}
-
 func verifyNativePathAccess(path string, info os.FileInfo, p PrivatePathPolicy) error {
 	return verifyNativePrivatePath(path, info, p)
 }
@@ -83,7 +36,7 @@ func configureNativeReadOnlyPathAccess(path string, info os.FileInfo, p PrivateP
 	if err := verifyNativePathAccess(path, info, prior); err != nil {
 		return err
 	}
-	descriptor, err := windowsPrivateDescriptor(p)
+	descriptor, err := p.WindowsDescriptor()
 	if err != nil {
 		return err
 	}
@@ -100,106 +53,11 @@ func configureNativeReadOnlyPathAccess(path string, info os.FileInfo, p PrivateP
 }
 
 func verifyNativePrivatePath(path string, _ os.FileInfo, p PrivatePathPolicy) error {
-	owner, runtime, e := windowsPrivatePrincipals(p)
-	if e != nil {
-		return e
-	}
-	sd, e := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
-	if e != nil {
-		return e
-	}
-	actual, _, e := sd.Owner()
-	if e != nil || actual == nil {
-		return errors.Join(errors.New("private Windows path has no owner"), e)
-	}
-	sid := actual.String()
-	if err := verifyPrivateOwner(sid, owner, runtime, "S-1-5-18", p); err != nil {
-		return err
-	}
-	acl, _, e := sd.DACL()
-	if e != nil || acl == nil {
-		return errors.Join(errors.New("private Windows path requires an explicit non-null DACL"), e)
-	}
-	if acl.AceCount == 0 {
-		return errors.New("private Windows path DACL has no owner access")
-	}
-	for i := uint32(0); i < uint32(acl.AceCount); i++ {
-		var ace *windows.ACCESS_ALLOWED_ACE
-		if e = windows.GetAce(acl, i, &ace); e != nil {
-			return e
-		}
-		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
-			return errors.New("private Windows path has an unsupported ACE type")
-		}
-		if p.NoInherit && ace.Header.AceFlags&(windows.OBJECT_INHERIT_ACE|windows.CONTAINER_INHERIT_ACE) != 0 {
-			return errors.New("private mixed-policy root must not propagate ACLs into its children")
-		}
-		allowed := (*windows.SID)(unsafe.Pointer(&ace.SidStart)).String()
-		if allowed != owner && allowed != runtime && allowed != "S-1-5-18" {
-			return fmt.Errorf("private Windows path grants an unapproved principal %s", allowed)
-		}
-		if allowed == runtime && runtime != owner && ace.Mask&^(windowsRuntimePrivateRights(p)) != 0 {
-			return errors.New("private Windows runtime principal has administrative file rights")
-		}
-	}
-	return nil
-}
-
-func windowsRuntimePrivateRights(p PrivatePathPolicy) windows.ACCESS_MASK {
-	if p.RuntimeTraverseOnly {
-		return 0x1200a0
-	}
-	if p.RuntimeReadOnly {
-		return 0x1200a9
-	}
-	return 0x1301bf
+	return p.VerifyWindowsPath(path)
 }
 
 func ensureNativePrivateDirectory(path string, p PrivatePathPolicy) error {
-	info, e := os.Lstat(path)
-	if e == nil {
-		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-			return errors.New("private Windows directory is an alias or non-directory")
-		}
-		return verifyNativePrivatePath(path, info, p)
-	}
-	if !os.IsNotExist(e) {
-		return e
-	}
-	parent := filepath.Dir(path)
-	if parent == path {
-		return e
-	}
-	// Missing ancestors receive only current-owner/SYSTEM rights, never an
-	// implicit service grant to the operator's whole home or runtime root.
-	if _, e = os.Lstat(parent); os.IsNotExist(e) {
-		if e = ensureNativePrivateDirectory(parent, PrivatePathPolicy{}); e != nil {
-			return e
-		}
-	} else if e != nil {
-		return e
-	}
-	sd, e := windowsPrivateDescriptor(p)
-	if e != nil {
-		return e
-	}
-	native, e := windows.UTF16PtrFromString(path)
-	if e != nil {
-		return e
-	}
-	attrs := windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: sd}
-	e = windows.CreateDirectory(native, &attrs)
-	if e != nil && !errors.Is(e, windows.ERROR_ALREADY_EXISTS) {
-		return e
-	}
-	info, e = os.Lstat(path)
-	if e != nil {
-		return e
-	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("private Windows directory changed during creation")
-	}
-	return verifyNativePrivatePath(path, info, p)
+	return p.EnsureWindowsDirectory(path)
 }
 
 // ConfigurePrivateDirectoryAccess is an explicit provisioning operation.
@@ -208,7 +66,7 @@ func ConfigurePrivateDirectoryAccess(path string, p PrivatePathPolicy) error {
 	if e := EnsurePrivateDirectory(path, p); e != nil {
 		return e
 	}
-	sd, e := windowsPrivateDescriptor(p)
+	sd, e := p.WindowsDescriptor()
 	if e != nil {
 		return e
 	}
@@ -241,7 +99,7 @@ func configureWindowsPrivateOwner(path string, p PrivatePathPolicy) error {
 }
 
 func configureWindowsPrivateOwnerWithInfo(path string, p PrivatePathPolicy, info os.FileInfo) error {
-	owner, _, err := windowsPrivatePrincipals(p)
+	owner, _, err := p.WindowsPrincipals()
 	if err != nil {
 		return err
 	}
@@ -407,7 +265,7 @@ func createNativePrivateTemp(parent string, p PrivatePathPolicy) (privateFileTem
 		return privateFileTemporary{}, err
 	}
 	path := filepath.Join(parent, name)
-	sd, err := windowsPrivateDescriptor(p)
+	sd, err := p.WindowsDescriptor()
 	if err != nil {
 		release()
 		return privateFileTemporary{}, err
@@ -442,7 +300,7 @@ func openNativePrivateLock(path string, p PrivatePathPolicy) (*os.File, func(), 
 	if err != nil {
 		return nil, nil, err
 	}
-	sd, err := windowsPrivateDescriptor(p)
+	sd, err := p.WindowsDescriptor()
 	if err != nil {
 		release()
 		return nil, nil, err
@@ -505,4 +363,13 @@ func removeNativePrivateFile(path string) error {
 		return err
 	}
 	return os.Remove(tombstone)
+}
+
+// CurrentPrivatePrincipal uses the same native identity as PrivatePathOwner.
+func CurrentPrivatePrincipal() (string, error) {
+	owner, _, err := (PrivatePathPolicy{}).WindowsPrincipals()
+	if err != nil {
+		return "", err
+	}
+	return "sid:" + owner, nil
 }

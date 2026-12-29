@@ -294,3 +294,46 @@ func TestHasSession(t *testing.T) {
 		t.Fatal("HasSession misreads the cookies")
 	}
 }
+
+type recordingRegistrar struct {
+	Accounts
+	login, register http.Header
+}
+
+func (p *recordingRegistrar) Login(_ context.Context, r *connect.Request[accountsv1.LoginRequest]) (*connect.Response[accountsv1.LoginResponse], error) {
+	p.login = r.Header().Clone()
+	return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("no"))
+}
+
+func (p *recordingRegistrar) Register(_ context.Context, r *connect.Request[accountsv1.RegisterRequest]) (*connect.Response[accountsv1.RegisterResponse], error) {
+	p.register = r.Header().Clone()
+	return connect.NewResponse(&accountsv1.RegisterResponse{}), nil
+}
+
+// Only making an account needs the provider to see who is there, and only the
+// two proofs it can check travel: no cookie, bearer or forwarded address.
+func TestRegisterHandsOnOnlyTheProofsTheProviderChecks(t *testing.T) {
+	provider := &recordingRegistrar{}
+	edge := New("")
+	edge.Accounts = func(context.Context) (Accounts, error) { return provider, nil }
+	in := http.Header{}
+	in.Set("X-Vrooli-Local-Session", "desktop")
+	in.Set("Cf-Access-Jwt-Assertion", "assertion")
+	in.Set("Authorization", "Bearer x")
+	in.Set("Cookie", "a=b")
+	in.Set("X-Forwarded-For", "127.0.0.1")
+	if err := edge.Register(context.Background(), in, Credentials{Email: "o@example.test", Password: "Passw0rd"}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"X-Vrooli-Local-Session": "desktop", "Cf-Access-Jwt-Assertion": "assertion", "Authorization": "", "Cookie": "", "X-Forwarded-For": ""} {
+		if got := provider.register.Get(name); got != want {
+			t.Errorf("register %s = %q, want %q", name, got, want)
+		}
+	}
+	_, _ = edge.SignIn(context.Background(), in, http.Header{}, Credentials{Email: "o@example.test", Password: "Passw0rd"})
+	for _, name := range ownerProofHeaders {
+		if provider.login.Get(name) != "" {
+			t.Errorf("sign-in carried %s", name)
+		}
+	}
+}

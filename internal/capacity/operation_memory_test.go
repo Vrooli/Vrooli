@@ -268,3 +268,31 @@ func TestOnlyTreeMeasurementIsPartialEvidence(t *testing.T) {
 		t.Fatal("only the operation rung is measured partially")
 	}
 }
+
+// Image inference and the UI build share a scenario slug. A 16 GiB inference
+// peak must not make recompiling the UI require the same amount of RAM.
+func TestBuildMemoryTracksTheComponentAcrossRuns(t *testing.T) {
+	ctx := context.Background()
+	store, _ := holderTestStore(t, time.Now())
+	policy, err := store.GetPolicy(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recordOperationFootprint(t, store, "image-tools", 16*gib, 3)
+	const declared = 752 << 20
+	check := func(id string, want int64) {
+		t.Helper()
+		got, note := OperationSizer(ctx, store, id, policy).Operation(id, declared)
+		if note != "" || got.AmountBytes != want {
+			t.Fatalf("%s sized to %d, want %d (%s)", id, got.AmountBytes, want, note)
+		}
+	}
+	check("image-tools:first:build-ui", declared)
+	key := OperationFootprint("image-tools:first:build-ui")
+	if _, err = store.RecordFootprint(ctx, FootprintObservation{Resource: key.Resource, Rung: key.Rung, TunablesKey: key.TunablesKey, Bytes: gib, Source: FootprintSourceMeasured}); err != nil {
+		t.Fatal(err)
+	}
+	check("image-tools:second:build-ui", kernel.WithHeadroom(DefaultSizingHeadroomPct, gib))
+	check("image-tools:second:build-api", declared)
+	check("image-tools:inference", kernel.WithHeadroom(DefaultSizingHeadroomPct, 16*gib))
+}

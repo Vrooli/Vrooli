@@ -246,7 +246,9 @@ func (store *encryptedStore) openLoadedLocked(file *sealedFile) (*sealedFile, []
 			// straight hit.
 			if legacy, legacyFound := store.cache.Load(legacyStoreFingerprint(file)); legacyFound {
 				dataKey, found = legacy, true
-				_ = store.cache.Save(fingerprint, dataKey)
+				if store.cache.Save(fingerprint, dataKey) == nil {
+					_ = store.cache.Clear(legacyStoreFingerprint(file))
+				}
 			}
 		}
 		if found {
@@ -324,8 +326,7 @@ func (store *encryptedStore) initialize() ([]wrappedKey, error) {
 		file.putWrap(wrap)
 	}
 	if len(file.Wraps) == 0 {
-		return nil, fmt.Errorf("%w: no key provider can protect a data key on this host (%s)",
-			ErrAbsent, strings.Join(reasons, "; "))
+		return nil, fmt.Errorf("%w: %w (%s)", ErrAbsent, errNothingProtects, strings.Join(reasons, "; "))
 	}
 	if err := writeSealedFile(store.path, file); err != nil {
 		return nil, err
@@ -370,20 +371,58 @@ func (store *encryptedStore) addWrap(provider keyProvider) (wrappedKey, error) {
 	return wrap, nil
 }
 
-// lock discards the cached data key. The next operation must unwrap again.
-func (store *encryptedStore) lock() {
+// dropWrap takes one way in away. The last one stays: without it nothing opens
+// the store any more.
+func (store *encryptedStore) dropWrap(provider string) error {
 	store.mu.Lock()
 	defer store.mu.Unlock()
-	// Zero the key before dropping the reference so a heap dump taken after a
-	// lock does not still contain it.
-	for index := range store.dataKey {
-		store.dataKey[index] = 0
+	file, err := readSealedFile(store.path)
+	if err != nil {
+		return store.classifyFileError(err)
 	}
-	store.dataKey = nil
-	store.openedBy = ""
-	store.keyStore = ""
-	// The session cache is the whole reason a lock has to be an explicit
-	// command: without clearing it, "locked" would last until the next process
-	// read the key straight back out.
-	_ = store.cache.Clear()
+	kept := make([]wrappedKey, 0, len(file.Wraps))
+	for _, wrap := range file.Wraps {
+		if wrap.Provider != provider {
+			kept = append(kept, wrap)
+		}
+	}
+	if len(kept) == 0 {
+		return fmt.Errorf("the %s wrap is the only one that opens this store", provider)
+	}
+	file.Wraps = kept
+	return writeSealedFile(store.path, file)
+}
+
+// lock discards the cached data key. The next operation must unwrap again.
+//
+// The session cache is the whole reason a lock has to be an explicit command:
+// without clearing it, "locked" would last until the next process read the key
+// straight back out. An error means that such a key may still be there.
+func (store *encryptedStore) lock() error {
+	store.forgetDataKey()
+	file, err := readSealedFile(store.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		// Without the file nothing says which remembered key is this store's.
+		return store.classifyFileError(err)
+	}
+	return store.clearUnlocks(unlockIdentities(file))
+}
+
+// unlockIdentities are the names this store's remembered key can be kept under,
+// the current one first.
+func unlockIdentities(file *sealedFile) []string {
+	return []string{storeFingerprint(file), legacyStoreFingerprint(file)}
+}
+
+func (store *encryptedStore) clearUnlocks(identities []string) error {
+	var failed error
+	for _, identity := range identities {
+		if identity != "" {
+			failed = errors.Join(failed, store.cache.Clear(identity))
+		}
+	}
+	return failed
 }

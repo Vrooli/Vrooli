@@ -3,6 +3,7 @@ package platform
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -78,7 +79,13 @@ func TestWriteFileAtomicReplacesExistingFile(t *testing.T) {
 		t.Fatalf("content = %q, %v", content, err)
 	}
 	info, err := os.Stat(destination)
-	if err != nil || info.Mode().Perm() != 0o640 {
+	want := os.FileMode(0o640)
+	if runtime.GOOS == "windows" {
+		// Windows maps a writable regular file to 0666. ACLs are
+		// checked by the owning directory policy.
+		want = 0o666
+	}
+	if err != nil || info.Mode().Perm() != want {
 		t.Fatalf("mode = %v, %v", info, err)
 	}
 }
@@ -102,5 +109,28 @@ func TestInstallFileAtomicCopiesAndReplaces(t *testing.T) {
 	content, err := os.ReadFile(destination)
 	if err != nil || string(content) != "replacement\n" {
 		t.Fatalf("content = %q, %v", content, err)
+	}
+}
+
+func TestAtomicReplaceDirectoryPreservesUnrelatedRecoveryCopy(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "contracts")
+	staged := filepath.Join(root, "next")
+	earlier := filepath.Join(root, ".vrooli-displaced-contracts")
+	for _, dir := range []string{target, staged, earlier} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "marker"), []byte(filepath.Base(dir)), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := AtomicReplace(staged, target); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]string{earlier: filepath.Base(earlier), target: "next"} {
+		if got, err := os.ReadFile(filepath.Join(dir, "marker")); err != nil || string(got) != want {
+			t.Fatal("replaced or removed an unrelated path", dir, err)
+		}
 	}
 }

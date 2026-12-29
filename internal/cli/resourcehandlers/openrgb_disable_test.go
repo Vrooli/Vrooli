@@ -167,3 +167,24 @@ func TestResourceDisableOpenRGBHoldsCanonicalIntentFenceThroughNativeStop(t *tes
 		t.Fatal(err)
 	}
 }
+
+// Settings that still wait for their move cannot take the choice, so nothing
+// may stop or be removed first.
+func TestNothingStopsWhenTheChoiceCannotBeSaved(t *testing.T) {
+	run, ctx, f := resourceDisableLightingHandlerFixture(t)
+	path, err := operatorstate.New(operatorstate.Config{RepoRoot: f.c.Root}).Path(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"version":"1.3.0","updated_at":"2026-12-01T00:00:00Z","core":{"seed":["notes"]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"disable", "openrgb"}, {"uninstall", "openrgb"}} {
+		if err := run(ctx, args); !errors.Is(err, operatorstate.ErrOlderSettings) {
+			t.Errorf("%v = %v, want ErrOlderSettings", args, err)
+		}
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("something was stopped first: %v", f.calls)
+	}
+}

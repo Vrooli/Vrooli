@@ -90,8 +90,7 @@ func statusArgSchema() commandtree.ArgSchema {
 			commandtree.JSONOption(),
 			{Name: "--resources", Description: "Show only resources"},
 			{Name: "--scenarios", Description: "Show only scenarios"},
-			{Name: "--fast", Description: "Use fast status probes"},
-			{Name: "--no-fast", Description: "Disable fast status probes"},
+			{Name: "--live", Description: "Ask every resource now instead of reading the last known states. Slow"},
 		},
 	}
 }
@@ -213,7 +212,7 @@ func SetupHelpText() string {
 		"    are listed but not installed (visible in the 'Optional' group).",
 		"  --maintenance-window acknowledges graphical/remote-session interruption risk",
 		"    for safeguards whose apply operation may interrupt the active session.",
-		"  --onboarding=auto|browser|cli|url|none selects the configuration handoff.",
+		"  --onboarding=auto|browser|cli|url|none selects the configuration handoff; cli is the first day in the terminal.",
 		"    `auto` opens a browser only when the invoking session can show one;",
 		"    otherwise it prints the URL and an exact resume command.",
 		"",

@@ -30,7 +30,7 @@ export interface AudioFeatures {
 export interface MatchResult {
   /** 0-1 similarity score (1 = perfect match). */
   score: number;
-  /** Whether the score meets or exceeds the configured threshold. */
+  /** Whether the score clears the threshold and passes the phrase consistency check. */
   isMatch: boolean;
 }
 
@@ -80,12 +80,14 @@ export interface WakeWordEngine {
    * @param threshold - 0-1 similarity threshold for isMatch.
    * @param calibration - Precomputed enrollment consistency. Omit to derive
    * from the supplied templates, or pass null when no estimate is available.
+   * @param mode - Command handoff needs stronger evidence than a standalone word.
    */
   compareBest(
     candidate: AudioFeatures,
     templates: AudioFeatures[],
     threshold: number,
     calibration?: EngineCalibration | null,
+    mode?: "standalone" | "command",
   ): MatchResult;
 
   /**

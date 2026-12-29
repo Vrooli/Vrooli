@@ -93,7 +93,7 @@ func TestRefreshNvidiaGPUProcessesReusesStableFactsWithoutMutatingCachedSnapshot
 	}
 }
 
-const memoryUsedQuery = "nvidia-smi --query-gpu=index,memory.used --format=csv,noheader,nounits"
+const memoryUsedQuery = "nvidia-smi --query-gpu=index,uuid,memory.used,memory.free --format=csv,noheader,nounits"
 
 // The cached host facts can be minutes old. Admission must see the memory a
 // model has just taken or just released, so the refresh re-reads memory in use
@@ -102,18 +102,18 @@ func TestRefreshReplacesCachedGPUMemoryUsedWithACurrentReading(t *testing.T) {
 	const processes = "nvidia-smi pmon -s m -c 1"
 	now := time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
 	gpu := func(index int, usedMiB uint64) GPU {
-		return GPU{Index: index, Source: SourceNvidiaSMI, VRAMBytes: 16 << 30, VRAMUsedBytes: usedMiB << 20, VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}
+		return GPU{Index: index, UUID: []string{"GPU-0", "GPU-1"}[index], Source: SourceNvidiaSMI, VRAMBytes: 16 << 30, VRAMUsedBytes: usedMiB << 20, VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}
 	}
 	cached := Snapshot{GPUs: []GPU{gpu(0, 8420), gpu(1, 100)}, RuntimeTools: map[string]Tool{ToolNvidiaSMI: {Present: true}}, ProbeStatuses: map[string]string{}, FieldProvenance: map[string]Provenance{}}
 	empty := []byte("# gpu pid type fb ccpm command\n")
 
 	t.Run("current reading wins", func(t *testing.T) {
-		commands := &shelltest.Fake{Outputs: map[string][]byte{processes: empty, memoryUsedQuery: []byte("0, 512\n1, 100\n")}}
+		commands := &shelltest.Fake{Outputs: map[string][]byte{processes: empty, memoryUsedQuery: []byte("0, GPU-0, 512, 15424\n1, GPU-1, 100, 16284\n")}}
 		got, err := (Collector{Commands: commands, Clock: testenv.NewClock(now), GOOS: "linux"}).RefreshNvidiaGPUProcesses(context.Background(), cached)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.GPUs[0].DedicatedVRAMUsedBytes() != 512<<20 || got.GPUs[1].DedicatedVRAMUsedBytes() != 100<<20 {
+		if got.GPUs[0].VRAMReservedBytes != 448<<20 || got.GPUs[0].DedicatedVRAMUsedBytes() != 512<<20 || got.GPUs[1].DedicatedVRAMUsedBytes() != 100<<20 {
 			t.Fatalf("refreshed memory in use = %d, %d; want 512 MiB and 100 MiB", got.GPUs[0].VRAMUsedBytes, got.GPUs[1].VRAMUsedBytes)
 		}
 		if cached.GPUs[0].VRAMUsedBytes != 8420<<20 {
@@ -132,20 +132,28 @@ func TestRefreshReplacesCachedGPUMemoryUsedWithACurrentReading(t *testing.T) {
 		if got.GPUs[0].VRAMUsedBytes != 8420<<20 || len(got.Warnings) == 0 {
 			t.Fatalf("failed refresh: used %d warnings %v; want the cached value and a warning", got.GPUs[0].VRAMUsedBytes, got.Warnings)
 		}
+		if _, used := got.GPUs[0].MeasuredVRAM(); used != nil {
+			t.Fatal("cached occupancy admitted as current after driver failure")
+		}
 		if _, witnessed := got.FieldProvenance["gpu_memory_used"]; witnessed {
 			t.Fatal("a failed reading must not be witnessed as current")
 		}
 	})
-	t.Run("a GPU the reading left out keeps its cached value", func(t *testing.T) {
-		commands := &shelltest.Fake{Outputs: map[string][]byte{processes: empty, memoryUsedQuery: []byte("0, 512\nbroken\n")}}
-		got, err := (Collector{Commands: commands, Clock: testenv.NewClock(now), GOOS: "linux"}).RefreshNvidiaGPUProcesses(context.Background(), cached)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.GPUs[0].VRAMUsedBytes != 512<<20 || got.GPUs[1].VRAMUsedBytes != 100<<20 || len(got.Warnings) == 0 {
-			t.Fatalf("partial refresh = %+v warnings %v", got.GPUs, got.Warnings)
-		}
-	})
+	for _, reading := range []string{"0, GPU-0, 512, 15424\nbroken\n", "0, GPU-0, 512, 15424\n1, GPU-1, 412, 23\n1, GPU-1, 3, 23\n", "0, GPU-0, 512, 15424\n1, GPU-1, 17592186044416, 1\n", "0, GPU-0, 512, 15424\n1, GPU-replacement, 3, 16381\n"} {
+		t.Run("a missing, duplicate or overflowing counter has no authority", func(t *testing.T) {
+			commands := &shelltest.Fake{Outputs: map[string][]byte{processes: empty, memoryUsedQuery: []byte(reading)}}
+			got, err := (Collector{Commands: commands, Clock: testenv.NewClock(now), GOOS: "linux"}).RefreshNvidiaGPUProcesses(context.Background(), cached)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.GPUs[0].VRAMUsedBytes != 512<<20 || got.GPUs[1].VRAMUsedBytes != 100<<20 || len(got.Warnings) == 0 {
+				t.Fatalf("partial refresh = %+v warnings %v", got.GPUs, got.Warnings)
+			}
+			if _, used := got.GPUs[1].MeasuredVRAM(); used != nil {
+				t.Fatal("partial reading gave stale occupancy admission authority")
+			}
+		})
+	}
 }
 
 func TestLiveTelemetryRefreshesCountersAndOccupancyInTwoCommands(t *testing.T) {

@@ -12,16 +12,19 @@ import (
 	emergencywatchdog "github.com/vrooli/vrooli/internal/safeguards/emergency-watchdog"
 	runtimesupervisorsafeguard "github.com/vrooli/vrooli/internal/safeguards/runtime-supervisor"
 
+	platform "github.com/vrooli/platform-go"
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/cliout"
 	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/controlplane"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/lightingruntime"
 	"github.com/vrooli/vrooli/internal/resources"
 	"github.com/vrooli/vrooli/internal/runtimesupervisor"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
+	"github.com/vrooli/vrooli/internal/setup"
 )
 
 type SupervisorRunOptions struct{ Takeover bool }
@@ -110,12 +113,69 @@ func (app *Service) RunSupervisor(operationCtx context.Context, home string, opt
 
 	// The host's deferred-work queue: heavy commands submitted with `vrooli
 	// capacity defer` start here when the capacity model's start rule allows.
-	cfg.DeferredWork = func(ctx context.Context) error {
+	cfg.LongWorkers = append(cfg.LongWorkers, runtimesupervisor.LongWorker{Name: "deferred work", Run: func(ctx context.Context) error {
 		_, err := capacityapp.RunDeferredQueue(ctx, capacityapp.DeferredQueueOptions{HomeDir: home})
 		return err
+	}}, runtimesupervisor.LongWorker{Name: "engine states", Run: func(ctx context.Context) error {
+		return app.keepEngineStates(ctx, cfg, home)
+	}})
+	house := func(name string, run func(ctx context.Context, door *controlplane.Door) error) {
+		cfg.LongWorkers = append(cfg.LongWorkers, runtimesupervisor.LongWorker{Name: name, Run: func(ctx context.Context) error {
+			root, err := app.resolveRoot()
+			if err != nil {
+				return err
+			}
+			return run(ctx, controlplane.Open(root, home))
+		}})
 	}
+	cfg.LongWorkers = append(cfg.LongWorkers, runtimesupervisor.LongWorker{Name: "vrooli api", Run: func(ctx context.Context) error {
+		root, err := app.resolveRoot()
+		if err != nil {
+			return err
+		}
+		return setup.KeepProjectAPI(ctx, root, home, workerLog(cfg))
+	}})
+	house("start after boot", func(ctx context.Context, door *controlplane.Door) error {
+		if err := controlplane.NewBoot(door, workerLog(cfg)).Run(ctx); err != nil {
+			return err
+		}
+		<-ctx.Done() // once for each time the computer comes up
+		return nil
+	})
+	house("sleep when unused", func(ctx context.Context, door *controlplane.Door) error {
+		return controlplane.NewWatch(door, workerLog(cfg)).Run(ctx)
+	})
+	house("shared clock", func(ctx context.Context, door *controlplane.Door) error {
+		return controlplane.NewClock(door, workerLog(cfg)).Run(ctx)
+	})
 
 	return runtimesupervisor.Run(operationCtx, cfg)
+}
+
+// keepEngineStates looks at every resource on an interval and records what it
+// sees, so that nobody else has to ask them all.
+func (app *Service) keepEngineStates(ctx context.Context, cfg runtimesupervisor.Config, home string) error {
+	root, err := app.resolveRoot()
+	if err != nil {
+		return err
+	}
+	store, err := scenarioruntime.NewSQLiteStore(ctx, scenarioruntime.Config{HomeDir: home, DBPath: cfg.DBPath})
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	return resources.NewController(root, home).NewStatusSweep(store, workerLog(cfg)).Run(ctx)
+}
+
+// workerLog writes where the supervisor writes.
+func workerLog(cfg runtimesupervisor.Config) func(string, ...any) {
+	out := cfg.Stderr
+	if out == nil {
+		out = os.Stderr
+	}
+	return func(format string, args ...any) {
+		_, _ = fmt.Fprintf(out, "%s runtime-supervisor: %s\n", time.Now().UTC().Format(time.RFC3339), fmt.Sprintf(format, args...))
+	}
 }
 
 // SupervisorStatus returns and renders the current supervisor status.
@@ -168,6 +228,9 @@ func (app *Service) SupervisorStatus(operationCtx context.Context, home string, 
 
 // InstallSupervisor installs the runtime supervisor service.
 func (app *Service) InstallSupervisor(operationCtx context.Context, home string, out io.Writer, opts SupervisorServiceOptions) error {
+	if opts.User && !supervisorEffects.hasUserService() {
+		return app.runSupervisorWithoutService(operationCtx, home, out, opts)
+	}
 	if err := resources.NewController("", home).ValidateOpenRGBNativeResourceStorage(operationCtx); err != nil {
 		return err
 	}
@@ -197,10 +260,39 @@ func (app *Service) InstallSupervisor(operationCtx context.Context, home string,
 	if result.LogPath != "" {
 		_, _ = fmt.Fprintf(out, "  Logs: %s\n", result.LogPath)
 	}
+	if result.Missing != "" {
+		_, _ = fmt.Fprintf(out, "  %s\n", result.Missing)
+	}
 	if !result.ExecutableIsCanonical {
 		_, _ = fmt.Fprintln(out, "  Warning: that is not the installed CLI. Run `make install` and re-run this command so the service is not pinned to a build output.")
 	}
 	return nil
+}
+
+// supervisorEffects are what installing reaches outside this package.
+var supervisorEffects = struct {
+	hasUserService func() bool
+	ensureRunning  func(context.Context, runtimesupervisor.Config) error
+}{
+	hasUserService: func() bool { return platform.SupportsService(true) },
+	ensureRunning:  runtimesupervisor.EnsureRunning,
+}
+
+// runSupervisorWithoutService is for a system where a person has no services of
+// their own, like Windows. There the supervisor runs as a program. Autoheal,
+// which such a system does keep up with a scheduled task, calls this again when
+// the supervisor stops.
+func (app *Service) runSupervisorWithoutService(ctx context.Context, home string, out io.Writer, opts SupervisorServiceOptions) error {
+	cfg := runtimesupervisor.EnvConfig()
+	cfg.HomeDir = home
+	if err := supervisorEffects.ensureRunning(ctx, cfg); err != nil {
+		return err
+	}
+	if opts.JSON {
+		return cliout.WriteProtoJSON(out, supervisorServiceResultMessage(runtimesupervisor.ServiceInstallResult{Scope: "process", Active: true}))
+	}
+	_, err := fmt.Fprintln(out, "The runtime supervisor runs. This system has no service for it, so Autoheal starts it again when it stops.")
+	return err
 }
 
 func nativeServiceManager() string {
@@ -251,8 +343,9 @@ func installSupervisorService(ctx context.Context, home, exe, root string, userS
 	result := runtimesupervisor.ServiceInstallResult{
 		UnitName:              rendered.UnitName,
 		UnitPath:              rendered.Path,
-		Scope:                 "user",
+		Scope:                 converged.Place.Scope(),
 		Active:                converged.Active,
+		Missing:               converged.Missing,
 		LogPath:               rendered.LogPath,
 		Executable:            rendered.Executable,
 		ExecutableIsCanonical: rendered.Canonical,

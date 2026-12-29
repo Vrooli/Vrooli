@@ -36,11 +36,6 @@ const (
 	// HostServiceListHostRequirementsProcedure is the fully-qualified name of the HostService's
 	// ListHostRequirements RPC.
 	HostServiceListHostRequirementsProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/ListHostRequirements"
-	// HostServiceGetHostFactsProcedure is the fully-qualified name of the HostService's GetHostFacts
-	// RPC.
-	HostServiceGetHostFactsProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/GetHostFacts"
-	// HostServiceListTargetsProcedure is the fully-qualified name of the HostService's ListTargets RPC.
-	HostServiceListTargetsProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/ListTargets"
 	// HostServicePatchHostSafeguardConfigProcedure is the fully-qualified name of the HostService's
 	// PatchHostSafeguardConfig RPC.
 	HostServicePatchHostSafeguardConfigProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/PatchHostSafeguardConfig"
@@ -52,10 +47,6 @@ const (
 // HostServiceClient is a client for the vrooli.vrooli_onboarding.v1.host.HostService service.
 type HostServiceClient interface {
 	ListHostRequirements(context.Context, *connect.Request[host.ListHostRequirementsRequest]) (*connect.Response[host.ListHostRequirementsResponse], error)
-	GetHostFacts(context.Context, *connect.Request[host.GetHostFactsRequest]) (*connect.Response[host.GetHostFactsResponse], error)
-	// ListTargets is fleet-wide and intentionally has no target field: a target
-	// selector cannot scope the inventory it is asking the operator to choose.
-	ListTargets(context.Context, *connect.Request[host.ListTargetsRequest]) (*connect.Response[host.ListTargetsResponse], error)
 	PatchHostSafeguardConfig(context.Context, *connect.Request[host.PatchHostSafeguardConfigRequest]) (*connect.Response[host.PatchHostSafeguardConfigResponse], error)
 	SetNotificationRecipient(context.Context, *connect.Request[host.SetNotificationRecipientRequest]) (*connect.Response[host.SetNotificationRecipientResponse], error)
 }
@@ -77,18 +68,6 @@ func NewHostServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(hostServiceMethods.ByName("ListHostRequirements")),
 			connect.WithClientOptions(opts...),
 		),
-		getHostFacts: connect.NewClient[host.GetHostFactsRequest, host.GetHostFactsResponse](
-			httpClient,
-			baseURL+HostServiceGetHostFactsProcedure,
-			connect.WithSchema(hostServiceMethods.ByName("GetHostFacts")),
-			connect.WithClientOptions(opts...),
-		),
-		listTargets: connect.NewClient[host.ListTargetsRequest, host.ListTargetsResponse](
-			httpClient,
-			baseURL+HostServiceListTargetsProcedure,
-			connect.WithSchema(hostServiceMethods.ByName("ListTargets")),
-			connect.WithClientOptions(opts...),
-		),
 		patchHostSafeguardConfig: connect.NewClient[host.PatchHostSafeguardConfigRequest, host.PatchHostSafeguardConfigResponse](
 			httpClient,
 			baseURL+HostServicePatchHostSafeguardConfigProcedure,
@@ -107,8 +86,6 @@ func NewHostServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 // hostServiceClient implements HostServiceClient.
 type hostServiceClient struct {
 	listHostRequirements     *connect.Client[host.ListHostRequirementsRequest, host.ListHostRequirementsResponse]
-	getHostFacts             *connect.Client[host.GetHostFactsRequest, host.GetHostFactsResponse]
-	listTargets              *connect.Client[host.ListTargetsRequest, host.ListTargetsResponse]
 	patchHostSafeguardConfig *connect.Client[host.PatchHostSafeguardConfigRequest, host.PatchHostSafeguardConfigResponse]
 	setNotificationRecipient *connect.Client[host.SetNotificationRecipientRequest, host.SetNotificationRecipientResponse]
 }
@@ -116,16 +93,6 @@ type hostServiceClient struct {
 // ListHostRequirements calls vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements.
 func (c *hostServiceClient) ListHostRequirements(ctx context.Context, req *connect.Request[host.ListHostRequirementsRequest]) (*connect.Response[host.ListHostRequirementsResponse], error) {
 	return c.listHostRequirements.CallUnary(ctx, req)
-}
-
-// GetHostFacts calls vrooli.vrooli_onboarding.v1.host.HostService.GetHostFacts.
-func (c *hostServiceClient) GetHostFacts(ctx context.Context, req *connect.Request[host.GetHostFactsRequest]) (*connect.Response[host.GetHostFactsResponse], error) {
-	return c.getHostFacts.CallUnary(ctx, req)
-}
-
-// ListTargets calls vrooli.vrooli_onboarding.v1.host.HostService.ListTargets.
-func (c *hostServiceClient) ListTargets(ctx context.Context, req *connect.Request[host.ListTargetsRequest]) (*connect.Response[host.ListTargetsResponse], error) {
-	return c.listTargets.CallUnary(ctx, req)
 }
 
 // PatchHostSafeguardConfig calls
@@ -144,10 +111,6 @@ func (c *hostServiceClient) SetNotificationRecipient(ctx context.Context, req *c
 // service.
 type HostServiceHandler interface {
 	ListHostRequirements(context.Context, *connect.Request[host.ListHostRequirementsRequest]) (*connect.Response[host.ListHostRequirementsResponse], error)
-	GetHostFacts(context.Context, *connect.Request[host.GetHostFactsRequest]) (*connect.Response[host.GetHostFactsResponse], error)
-	// ListTargets is fleet-wide and intentionally has no target field: a target
-	// selector cannot scope the inventory it is asking the operator to choose.
-	ListTargets(context.Context, *connect.Request[host.ListTargetsRequest]) (*connect.Response[host.ListTargetsResponse], error)
 	PatchHostSafeguardConfig(context.Context, *connect.Request[host.PatchHostSafeguardConfigRequest]) (*connect.Response[host.PatchHostSafeguardConfigResponse], error)
 	SetNotificationRecipient(context.Context, *connect.Request[host.SetNotificationRecipientRequest]) (*connect.Response[host.SetNotificationRecipientResponse], error)
 }
@@ -163,18 +126,6 @@ func NewHostServiceHandler(svc HostServiceHandler, opts ...connect.HandlerOption
 		HostServiceListHostRequirementsProcedure,
 		svc.ListHostRequirements,
 		connect.WithSchema(hostServiceMethods.ByName("ListHostRequirements")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostServiceGetHostFactsHandler := connect.NewUnaryHandler(
-		HostServiceGetHostFactsProcedure,
-		svc.GetHostFacts,
-		connect.WithSchema(hostServiceMethods.ByName("GetHostFacts")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostServiceListTargetsHandler := connect.NewUnaryHandler(
-		HostServiceListTargetsProcedure,
-		svc.ListTargets,
-		connect.WithSchema(hostServiceMethods.ByName("ListTargets")),
 		connect.WithHandlerOptions(opts...),
 	)
 	hostServicePatchHostSafeguardConfigHandler := connect.NewUnaryHandler(
@@ -193,10 +144,6 @@ func NewHostServiceHandler(svc HostServiceHandler, opts ...connect.HandlerOption
 		switch r.URL.Path {
 		case HostServiceListHostRequirementsProcedure:
 			hostServiceListHostRequirementsHandler.ServeHTTP(w, r)
-		case HostServiceGetHostFactsProcedure:
-			hostServiceGetHostFactsHandler.ServeHTTP(w, r)
-		case HostServiceListTargetsProcedure:
-			hostServiceListTargetsHandler.ServeHTTP(w, r)
 		case HostServicePatchHostSafeguardConfigProcedure:
 			hostServicePatchHostSafeguardConfigHandler.ServeHTTP(w, r)
 		case HostServiceSetNotificationRecipientProcedure:
@@ -212,14 +159,6 @@ type UnimplementedHostServiceHandler struct{}
 
 func (UnimplementedHostServiceHandler) ListHostRequirements(context.Context, *connect.Request[host.ListHostRequirementsRequest]) (*connect.Response[host.ListHostRequirementsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements is not implemented"))
-}
-
-func (UnimplementedHostServiceHandler) GetHostFacts(context.Context, *connect.Request[host.GetHostFactsRequest]) (*connect.Response[host.GetHostFactsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.GetHostFacts is not implemented"))
-}
-
-func (UnimplementedHostServiceHandler) ListTargets(context.Context, *connect.Request[host.ListTargetsRequest]) (*connect.Response[host.ListTargetsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.ListTargets is not implemented"))
 }
 
 func (UnimplementedHostServiceHandler) PatchHostSafeguardConfig(context.Context, *connect.Request[host.PatchHostSafeguardConfigRequest]) (*connect.Response[host.PatchHostSafeguardConfigResponse], error) {

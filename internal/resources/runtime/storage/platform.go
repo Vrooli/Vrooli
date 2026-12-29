@@ -112,6 +112,9 @@ func resolveClassRoots(profile Profile, e env, rootOverride string) (classRoots,
 		}
 		*override.root = value
 	}
+	if err := refusePersonsStorage(e.os, roots); err != nil {
+		return classRoots{}, err
+	}
 
 	if strings.TrimSpace(e.get(envCredentialRoot)) == "" {
 		roots.credentials = filepath.Join(roots.data, "vrooli", "credentials")

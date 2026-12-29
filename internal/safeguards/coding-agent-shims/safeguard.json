@@ -2,6 +2,10 @@
   "$schema": "../../../.vrooli/schemas/safeguard.schema.json",
   "name": "coding_agent_shims",
   "description": "Install PATH shims in ~/.vrooli/bin so coding agents started from any shell carry a Vrooli identity. See package doc for why this replaced the bash-only shell functions.",
+  "plain": {
+    "name": "Agents are recognised",
+    "line": "Vrooli knows when a coding agent is acting, wherever you start it."
+  },
   "handler": "coding_agent_shims",
   "risk": "low",
   "privilege": "user",

@@ -23,6 +23,17 @@ service DeviceService {
   rpc InspectDevice(InspectDeviceRequest) returns (InspectDeviceResponse);
   // Lease-bound bounded system inventory. Returns facts only, never raw command output.
   rpc InspectSystemInventory(InspectSystemInventoryRequest) returns (InspectSystemInventoryResponse);
+  // Resolve one goal to the cheapest deterministic route before inference, or
+  // name the observation it needs. Read-only: no lease, no actuation.
+  rpc PlanDevice(PlanDeviceRequest) returns (DevicePlan);
+  // Execute a goal by its cheapest deterministic route in one call. It shares
+  // the plan's route selection and never spends inference; a goal without a
+  // deterministic route is reported, not guessed.
+  rpc RunDevice(RunDeviceRequest) returns (RunDeviceResponse);
+  // Read one device's complete operational surface — its executable steps, the
+  // observation modalities it offers, every gap with its fix, and the live
+  // channels it can follow right now. Read-only; it never takes a lease.
+  rpc SurfaceDevice(SurfaceDeviceRequest) returns (SurfaceDeviceResponse);
 }
 message InspectSystemInventoryRequest { string device_id = 1; string actor = 2; string lease_token = 3; string transport = 4; }
 message InspectSystemInventoryResponse {
@@ -138,6 +149,8 @@ message CaptureDeviceResponse {
   // scalar keeps evidence_ids the response's only repeated (primary) field.
   string next_action = 6;
   .vrooli.device_control.v1.shared.OperationOutcome outcome = 7;
+  // Stable typed failure code from the failed chapter, never parsed from message prose.
+  string failure_code = 8;
 }
 message LaunchAppRequest {
   string device = 1;
@@ -156,6 +169,8 @@ message LaunchAppResponse {
   // Exact commands that resolve a failure, one per line.
   string next_action = 6;
   .vrooli.device_control.v1.shared.OperationOutcome outcome = 7;
+  // Stable typed failure code from the failed chapter, never parsed from message prose.
+  string failure_code = 8;
 }
 message InstallAppRequest {
   string device = 1;
@@ -237,4 +252,66 @@ message OnboardingRung {
   string owner = 3;
   string status = 4;
   string next_action = 5;
+}
+// PlanDeviceRequest names one goal on one device. Device is an exact id or a
+// unique display name; expect_foreground scopes a typed launch route; probe
+// permits one bounded semantic read to attempt the semantic-label route.
+message PlanDeviceRequest {
+  string device = 1;
+  string goal = 2;
+  string expect_foreground = 3;
+  bool probe = 4;
+}
+message PlanRoute {
+  string step_kind = 1;
+  string action = 2;
+  google.protobuf.Value value = 3;
+  string source = 4;
+}
+message PlanCost {
+  int32 inference_calls = 1;
+  // free or tokens.
+  string class = 2;
+}
+// DevicePlan is the router's answer for one goal before any inference: whether
+// a deterministic route exists, which route the agent would take first, what
+// must be observed when none applies, and the cost of each path.
+message DevicePlan {
+  string device_id = 1;
+  string goal = 2;
+  string transport = 3;
+  bool deterministic = 4;
+  PlanRoute route = 5;
+  repeated string needs_observation = 6;
+  PlanCost cost = 7;
+  PlanCost fallback = 8;
+  repeated string notes = 9;
+}
+message RunDeviceRequest {
+  string device = 1;
+  string actor = 2;
+  string goal = 3;
+  string expect_foreground = 4;
+  bool probe = 5;
+  bool dry_run = 6;
+}
+message RunDeviceResponse {
+  DevicePlan plan = 1;
+  // Whether a deterministic route was dispatched through the flow owner.
+  bool executed = 2;
+  // Explains why nothing executed (usually a required observation).
+  string reason = 3;
+  // The flow-owner run result when a route was dispatched; absent otherwise.
+  google.protobuf.Struct run = 4;
+}
+message SurfaceDeviceRequest {
+  string device = 1;
+  // Also perform one bounded live state read and record it on the surface.
+  bool state = 2;
+}
+message SurfaceDeviceResponse {
+  // The full DeviceSurface projection: device, per-transport executable steps,
+  // observations with gaps and next actions, an optional live state, and the
+  // live CDP endpoint when a debug-enabled WebView is attached.
+  google.protobuf.Struct surface = 1;
 }

@@ -353,9 +353,7 @@ const app = createScenarioServer({
 
   // OR dynamic headers (built per-request)
   proxyHeaders: (req) => ({
-    'x-forwarded-for': req.socket.remoteAddress || '127.0.0.1',
-    'x-forwarded-proto': req.socket.encrypted ? 'https' : 'http',
-    'x-forwarded-host': req.headers['host'] || ''
+    'x-theme': req.headers['x-theme'] || 'light'
   })
 })
 ```

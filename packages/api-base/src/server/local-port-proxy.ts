@@ -5,6 +5,9 @@ import * as net from 'node:net'
 import type { LocalPortProxyOptions } from '../shared/types.js'
 import { HOP_BY_HOP_HEADERS, LOOPBACK_HOST } from '../shared/constants.js'
 import { proxyWebSocketUpgrade } from './proxy.js'
+import { closeSocket } from './close-socket.js'
+import { isLoopbackAddress, setClientAddress, setForwardedHost } from './client-address.js'
+import { withoutAddressFrameRule } from './frame-rule.js'
 import { BROWSER_CONTEXT_HEADERS } from './origin-policy.js'
 import { createBootstrapNonce, SANDBOX_POLICY, streamCss, streamHtml, withBootstrapNonce } from './local-port-proxy-document.js'
 
@@ -32,13 +35,6 @@ function parsePort(value: unknown): number | null {
   if (typeof value !== 'string' || !/^[0-9]{1,5}$/.test(value)) return null
   const port = Number(value)
   return Number.isInteger(port) && port >= 1 && port <= 65535 && String(port) === value ? port : null
-}
-
-function isLoopbackAddress(address: string | undefined): boolean {
-  const normalized = address?.toLowerCase().replace(/^::ffff:/, '')
-  if (normalized === '::1') return true
-  const octets = normalized?.split('.') || []
-  return octets.length === 4 && octets[0] === '127' && octets.every((octet) => /^\d{1,3}$/.test(octet) && Number(octet) <= 255)
 }
 
 function hasTraversal(pathname: string): boolean {
@@ -119,7 +115,10 @@ function copyRequestHeaders(req: Request, port: number, upstreamHost: string): h
   if (cookie) headers.cookie = cookie
   const authorityHost = net.isIPv6(upstreamHost) ? `[${upstreamHost}]` : upstreamHost
   headers.host = `${authorityHost}:${port}`
-  // The proxy owns its path and never forwards the browser's tunnel authority.
+  // The service may treat this computer as trusted, so it learns who asks and
+  // under which name.
+  setClientAddress(headers, req)
+  setForwardedHost(headers, req)
   const wantsRewrite = String(req.headers.accept || '').toLowerCase().includes('text/html') || /\.(?:html?|css)$/i.test(req.path || '')
   if (wantsRewrite) headers['accept-encoding'] = 'identity'
   return headers
@@ -342,7 +341,11 @@ export function createLocalPortProxy(options: LocalPortProxyOptions = {}): Local
         }
       }
       let issuedRedirectCapability = false
-      for (const [key, value] of Object.entries(upstreamRes.headers)) {
+      // Frames inside the proxied document have its opaque origin above them,
+      // which no address rule can name. The capability in the path, which other
+      // pages cannot learn, is what keeps those pages from framing it.
+      const upstreamHeaders = withoutAddressFrameRule(upstreamRes.headers)
+      for (const [key, value] of Object.entries(upstreamHeaders)) {
         const lower = key.toLowerCase()
         if (value === undefined || HOP_BY_HOP_HEADERS.has(lower) || lower.startsWith('access-control-')) continue
         if (lower === 'location') {
@@ -364,7 +367,7 @@ export function createLocalPortProxy(options: LocalPortProxyOptions = {}): Local
       // Prevent browser code in the proxied document from inheriting the
       // operator UI's origin. The lack of allow-same-origin is intentional.
       if (isHtml) {
-        const existing = upstreamRes.headers['content-security-policy']
+        const existing = upstreamHeaders['content-security-policy']
         const policies = existing === undefined ? [] : Array.isArray(existing) ? existing : [existing]
         const bootstrapNonce = policies.length ? createBootstrapNonce() : undefined
         const proxiedPolicies = bootstrapNonce ? policies.map((policy) => withBootstrapNonce(policy, bootstrapNonce)) : policies
@@ -413,7 +416,7 @@ export function createLocalPortProxy(options: LocalPortProxyOptions = {}): Local
     try { parsed = new URL(req.url, 'http://localhost') } catch { return false }
     if (!parsed.pathname.startsWith(`${prefix}/`)) return false
     if (!isLoopbackAddress(socket.remoteAddress)) {
-      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+      closeSocket(socket, 'HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return true
     }
     const rest = parsed.pathname.slice(prefix.length + 1).split('/')
@@ -435,15 +438,15 @@ export function createLocalPortProxy(options: LocalPortProxyOptions = {}): Local
       && req.headers.origin !== 'null'
       && !sameOrigin(req.headers.origin, req.headers.host, requestProtocol(req))
     if (!capability || foreignOrigin) {
-      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+      closeSocket(socket, 'HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return true
     }
     if (req.headers.upgrade?.toLowerCase() !== 'websocket' || req.headers['sec-websocket-version'] !== '13' || !req.headers['sec-websocket-key']) {
-      socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n')
+      closeSocket(socket, 'HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n')
       return true
     }
     if (activeWebSockets >= MAX_ACTIVE_WEBSOCKETS) {
-      socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 1\r\n\r\n')
+      closeSocket(socket, 'HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 1\r\n\r\n')
       return true
     }
     activeWebSockets++
@@ -460,10 +463,12 @@ export function createLocalPortProxy(options: LocalPortProxyOptions = {}): Local
     for (const [key, value] of Object.entries(req.headers)) {
       const lower = key.toLowerCase()
       // WebSocket handshakes keep their Upgrade/Connection hop headers.
-      if (value !== undefined && !FORWARDED_HEADERS.has(lower) && !BROWSER_CONTEXT_HEADERS.has(lower) && lower !== 'cookie' && lower !== 'host') headers[key] = value
+      if (value !== undefined && !FORWARDED_HEADERS.has(lower) && !BROWSER_CONTEXT_HEADERS.has(lower) && lower !== 'cookie') headers[key] = value
     }
     const cookie = outboundCookies(req.headers.cookie, port)
     if (cookie) headers.cookie = cookie
+    setClientAddress(headers, req)
+    setForwardedHost(headers, req)
     const proxiedReq = Object.create(req) as http.IncomingMessage
     const rawQuery = requestQuery(req.url)
     proxiedReq.url = `${path}${rawQuery}`

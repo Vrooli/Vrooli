@@ -5,11 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/logx"
-	nodert "github.com/vrooli/vrooli/internal/nodejsruntime"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
@@ -37,16 +35,21 @@ func (r *Runner) executePhaseDetailed(ctx context.Context, item scenario.Scenari
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if version := strings.TrimSpace(item.Manifest.Runtime.Node.Version); version != "" && item.RetainedReleaseID == "" && phaseName != "stop" {
-		binDir, err := (nodert.RuntimeManager{Home: r.Home}).Ensure(ctx, version)
+	if item.RetainedReleaseID == "" && phaseName != "stop" {
+		binDir, err := EnsureNode(ctx, r.Home, item)
 		if err != nil {
-			return PhaseResult{}, fmt.Errorf("resolve scenario Node.js %s runtime: %w", version, err)
+			return PhaseResult{}, fmt.Errorf("resolve the Node.js runtime of %s: %w", item.Slug, err)
 		}
-		env = cloneStringMap(env)
-		if env == nil {
-			env = make(map[string]string)
+		if binDir != "" {
+			env = cloneStringMap(env)
+			if env == nil {
+				env = make(map[string]string)
+			}
+			env[nodeRuntimePathEnv] = binDir
 		}
-		env[nodeRuntimePathEnv] = binDir
+	}
+	if item.Packaged {
+		env = packagedRunEnvironment(env)
 	}
 	if childWriter == nil {
 		childWriter = logWriter
@@ -68,7 +71,7 @@ func (r *Runner) executePhaseDetailed(ctx context.Context, item scenario.Scenari
 		Status:   PhaseExecutionSkipped,
 	}
 	steps := declaredPhaseSteps(item.Manifest, phaseName, phase.Steps)
-	if phaseName == phasesSetup {
+	if phaseName == phasesSetup && !item.Packaged {
 		buildItem, selectionErr := setupComponentSelection(item, env)
 		if selectionErr != nil {
 			return result, selectionErr
@@ -93,8 +96,13 @@ func (r *Runner) executePhaseDetailed(ctx context.Context, item scenario.Scenari
 		}
 		if frozenSources {
 			_, _ = fmt.Fprintf(logWriter, "serving-tree event=frozen-shared engagement=%q capture_id=%q proto_artifact_id=%q source_dir=%q\n", frozen.Slug, frozen.CaptureID, frozen.ProtoArtifactID, item.SourcePath())
-		} else if err := provisionGeneratedPackages(r.Root, r.Home, childWriter, logWriter, derivedComponentPhase && len(steps) == 0); err != nil {
-			return result, fmt.Errorf("provision repository-generated packages: %w", err)
+		} else if !carriesBuilds(item) {
+			// Release targets consume published package outputs from the immutable
+			// bundle. Repo-wide regeneration belongs to the source build, not to a
+			// release start that may have no package toolchains or manifests.
+			if err := provisionGeneratedPackages(packageRepoRootFor(r, item), r.Home, childWriter, logWriter, derivedComponentPhase && len(steps) == 0); err != nil {
+				return result, fmt.Errorf("provision repository-generated packages: %w", err)
+			}
 		}
 		setupLockRelease, lockErr := r.acquireProtoSetupLock(ctx, dependencyItem, env, logWriter)
 		if lockErr != nil {

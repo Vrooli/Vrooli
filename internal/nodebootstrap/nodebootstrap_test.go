@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -170,7 +171,7 @@ func TestParseOptionsDefaultsFlagsAndValidation(t *testing.T) {
 	if opts.StateDir != "/x/state/vrooli-bridge-agent" {
 		t.Fatalf("state dir = %q", opts.StateDir)
 	}
-	if opts.SetupProfile != "minimal" || opts.PresenceOnly != "false" || !opts.SkipPrereqs || !opts.IncludeOptional {
+	if opts.SetupProfile != "minimal" || !opts.SkipPrereqs || !opts.IncludeOptional {
 		t.Fatalf("unexpected posture: %+v", opts)
 	}
 	aliasOpts, err := ParseOptions([]string{"--control-plane-url", "http://cp:18767", "--profile", "presence"}, ParseEnv{Getenv: func(string) string { return "" }, Home: "/h", Hostname: "box", GOOS: "linux"})
@@ -411,7 +412,7 @@ func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 		t.Fatalf("agent service install was not invoked")
 	}
 	installJoined := strings.Join(installCall.Args, " ")
-	for _, want := range []string{"--control-plane-url http://cp:18767", "--node-id node-requested", "--presence-only=true", "--capabilities scenario", "--vrooli-bin " + vrooliPath} {
+	for _, want := range []string{"--control-plane-url http://cp:18767", "--node-id node-requested", "--capabilities scenario", "--vrooli-bin " + vrooliPath} {
 		if !strings.Contains(installJoined, want) {
 			t.Fatalf("service install args missing %q: %s", want, installJoined)
 		}
@@ -511,6 +512,64 @@ func TestNoCodePrebuiltRunConvergesAndSecondRunIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestWindowsMinimalJoinKeepsLocalLimitThroughInterruptedPairing(t *testing.T) {
+	home := t.TempDir()
+	source := repocontract.SourceRootInCache(home, strings.Repeat("a", 64))
+	writeText(t, repocontract.ContractPath(source), "{}")
+	writeText(t, repocontract.SourceRootPointerPath(home), source+"\n")
+	bin := nodestate.RuntimeBinDir(home)
+	cli, agent, _ := writePrebuiltBundle(t, bin, platformWindows, "test-fingerprint")
+	watchdog, loop, manifest := prebuiltSupportPathsFor(platformWindows, bin)
+	for _, path := range []string{watchdog, loop, manifest} {
+		writeText(t, path, "fixture")
+	}
+	fake := &fakeExec{}
+	rt, stdout, _, _ := newTestRuntime(t, home, fake, platformWindows, "amd64", 0)
+	args := []string{"--control-plane-url", "https://bridge.invalid", "--setup-profile", "minimal", "--limit", "look-only"}
+	plan, err := PlanOptions(args, rt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Source.Mode != "release-source" || !plan.Source.Prebuilt || plan.Pairing.Mode != pairingModeRequestApproval ||
+		plan.Posture.Allows != nodestate.LevelLook || plan.Posture.Resources != "none" || plan.Posture.Scenarios != "none" {
+		t.Fatalf("unexpected minimal release plan: %+v", plan)
+	}
+	fake.fn = func(spec ExecSpec) (ExecResult, error) {
+		switch {
+		case spec.Name == cli && spec.Args[0] == "setup":
+			return ExecResult{}, nil
+		case spec.Name == agent && spec.Args[0] == "--print-public-key":
+			return ExecResult{Stdout: "fixture-public"}, nil
+		case spec.Name == agent && spec.Args[0] == "--pair-request":
+			return ExecResult{ExitCode: 1}, nil
+		default:
+			return ExecResult{}, fmt.Errorf("unexpected command: %s %v", spec.Name, spec.Args)
+		}
+	}
+	if err := RunOptions(t.Context(), args, rt); err == nil || !strings.Contains(stdout.String(), "step-fail step=pair-redeem") {
+		t.Fatalf("expected interruption at pairing: %v\n%s", err, stdout)
+	}
+	retry, err := PlanOptions(nil, rt)
+	if err != nil || retry.Posture.Allows != nodestate.LevelLook {
+		t.Fatalf("bare retry after interrupted pairing allows %q: %v", retry.Posture.Allows, err)
+	}
+	args[len(args)-1] = nodestate.LevelOperate
+	if err := RunOptions(t.Context(), args, rt); err == nil {
+		t.Fatal("unexpected successful second pairing")
+	}
+	if level, err := nodestate.AllowedLevel(plan.StateDir); err != nil || level != nodestate.LevelLook {
+		t.Fatalf("failed pairing raised access to %q: %v", level, err)
+	}
+	// The local limit is independent of saved intent. A later repair must
+	// respect changes made by the person at this computer.
+	if err := nodestate.LimitAccess(plan.StateDir, nodestate.LevelFull, "local", rt.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if retry, err := PlanOptions(nil, rt); err != nil || retry.Posture.Allows != nodestate.LevelFull {
+		t.Fatalf("saved intent overrode a later decision: %+v %v", retry.Posture, err)
+	}
+}
+
 func TestWindowsServiceUpgradeStopsTaskAndClearsStatusBeforeRestart(t *testing.T) {
 	home := t.TempDir()
 	stateDir := filepath.Join(home, "state")
@@ -550,7 +609,6 @@ func TestWindowsServiceUpgradeStopsTaskAndClearsStatusBeforeRestart(t *testing.T
 		ControlPlaneURL: "http://cp:18767",
 		StateDir:        stateDir,
 		ServiceUser:     "owner",
-		PresenceOnly:    "true",
 	}, rt)
 	engine.agentBin = agentPath
 	engine.vrooliBin = vrooliPath
@@ -635,7 +693,6 @@ func TestProvisionerInstallUsesRootOwnedHelperAndRecordsService(t *testing.T) {
 		ProvisionServiceUser: "root",
 		ProvisionSocket:      "/run/vrooli-bridge/provision.sock",
 		ProvisionHelper:      "auto",
-		PresenceOnly:         "true",
 		VrooliBin:            "/opt/vrooli/bin/vrooli",
 	}
 	engine := New(opts, rt)
@@ -828,6 +885,38 @@ func TestEnsureGitBaseRestoresShippedTreeWithoutChangingFiles(t *testing.T) {
 	}
 }
 
+func TestProductionJoinResourceSelection(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		opts Options
+		want string
+	}{
+		{"connection only", Options{SetupProfile: "production"}, "none"},
+		{"no apps", Options{SetupProfile: "production", SetupScenarios: "none"}, "none"},
+		{"chosen resources", Options{SetupProfile: "production", SetupResources: "postgres,redis"}, "postgres,redis"},
+		{"project defaults requested", Options{SetupProfile: "production", SetupResources: "enabled"}, "enabled"},
+		{"development", Options{SetupProfile: "development"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rt, _, _, _ := newTestRuntime(t, t.TempDir(), &fakeExec{}, "linux", "amd64", 0)
+			engine := New(tc.opts, rt)
+			flags := engine.setupFlags(t.Context(), false)
+			var selected string
+			for i, flag := range flags {
+				if flag == "--resources" {
+					if selected != "" || i+1 == len(flags) {
+						t.Fatalf("ambiguous resource selection: %v", flags)
+					}
+					selected = flags[i+1]
+				}
+			}
+			if planned := engine.planPosture().Resources; planned != tc.want || selected != tc.want {
+				t.Fatalf("resources: planned %q, applied %q, want %q", planned, selected, tc.want)
+			}
+		})
+	}
+}
+
 func TestSetupFlagsMatchFixtureOrder(t *testing.T) {
 	home := t.TempDir()
 	rt, _, _, _ := newTestRuntime(t, home, &fakeExec{}, "linux", "amd64", 0)
@@ -992,6 +1081,26 @@ func TestPreparePinnedRevisionDoesNotUseReleaseNodeBundle(t *testing.T) {
 	}
 }
 
+func TestInstallPrebuiltFileRepairsPermissionsAndReplacesLinks(t *testing.T) {
+	if runtime.GOOS == platformWindows {
+		t.Skip("POSIX modes and symlinks")
+	}
+	dir := t.TempDir()
+	src, dest := filepath.Join(dir, "source"), filepath.Join(dir, "installed")
+	writeExecutable(t, src, "binary")
+	if err := os.Symlink(src, dest); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []os.FileMode{0o755, 0o700} {
+		if err := installPrebuiltFile(src, dest, mode); err != nil {
+			t.Fatal(err)
+		}
+		if info, err := os.Lstat(dest); err != nil || info.Mode() != mode {
+			t.Fatalf("expected regular file with mode %o, got %v, %v", mode, info, err)
+		}
+	}
+}
+
 func TestBridgePrebuiltArtifactsMaterializeCanonicalCLIAndSupportBinaries(t *testing.T) {
 	for _, goos := range []string{"linux", "windows"} {
 		t.Run(goos, func(t *testing.T) {
@@ -1036,6 +1145,30 @@ func TestBridgePrebuiltArtifactsMaterializeCanonicalCLIAndSupportBinaries(t *tes
 			}
 			if content := readFileString(canonical); content != "binary:"+vrooliName {
 				t.Fatalf("canonical CLI content = %q", content)
+			}
+			before, err := os.Stat(canonical)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(canonical + ".fp"); err != nil {
+				t.Fatal(err)
+			}
+			if err := engine.installPrebuiltRuntimeCLI(); err != nil {
+				t.Fatal(err)
+			}
+			after, err := os.Stat(canonical)
+			if err != nil || !os.SameFile(before, after) {
+				t.Fatalf("same build displaced the supervisor's live executable: %v", err)
+			}
+			if got := readFileString(canonical + ".fp"); got != "fingerprint-abc123456789\n" {
+				t.Fatalf("missing sidecar was not repaired: %q", got)
+			}
+			writeExecutable(t, vrooli, "update:"+vrooliName)
+			if err := engine.installPrebuiltRuntimeCLI(); err != nil {
+				t.Fatal(err)
+			}
+			if got := readFileString(canonical); got != "update:"+vrooliName {
+				t.Fatalf("same-size update did not replace CLI: %q", got)
 			}
 		})
 	}

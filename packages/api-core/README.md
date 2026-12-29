@@ -193,7 +193,7 @@ func main() {
 
 ### How It Works
 
-For known drivers (`postgres`, `sqlite`, `sqlite3`), connection parameters are automatically read from environment variables set by the Vrooli lifecycle system:
+PostgreSQL uses the following lifecycle settings. SQLite uses the scenario's storage namespace.
 
 | Variable | Description |
 |----------|-------------|
@@ -204,7 +204,19 @@ For known drivers (`postgres`, `sqlite`, `sqlite3`), connection parameters are a
 | `POSTGRES_DB` | Database name (required) |
 | `POSTGRES_SSLMODE` | SSL mode (default: `disable`) |
 | `POSTGRES_URL` | Complete URL (used if set, overrides components) |
-| `POSTGRES_POOL_SIZE` | Connection pool size (default: 25) |
+| `POSTGRES_POOL_SIZE` | Most connections one pool may have (default: 25) |
+
+### Sharing One Postgres Server
+
+All apps on a computer share one Postgres server, and it refuses connections past its limit. Every Postgres pool opened by this package therefore shares that limit with all the others, without any setting:
+
+- All apps together use at most 90 percent of what the server allows. The rest is for people and tools that connect without this package.
+- A pool starts with two connections. It grows while requests wait, up to its own maximum, and gives connections back after ten quiet seconds. A request that has to wait waits inside its own pool, as in any full pool.
+- When 80 percent of the shared part is in use, `Postgres is getting full` is logged. What is left is then only for the first two connections of a pool, so a busy app cannot shut out another.
+- A pool that finds no place at all waits up to 30 seconds, and then opening it fails with `database.ErrServerFull`.
+- A size an app sets itself with `SetMaxOpenConns` is taken as its maximum.
+
+Pools count through locked files in `~/.vrooli/cache/postgres-connections/`. A program that ends, however it ends, gives its places back.
 
 ### Retry Behavior
 
@@ -249,18 +261,38 @@ db, err := database.Connect(ctx, database.Config{
 
 ### SQLite Support
 
-```go
-// Preferred modern SQLite driver name. Reads SQLITE_PATH or SQLITE_DB from environment.
-db, err := database.Connect(ctx, database.Config{
-    Driver: "sqlite",
-})
+Use the scenario slug so the storage resolver picks the correct live or
+variant database. SQLite ignores inherited `SQLITE_PATH` and `SQLITE_DB`.
+The SQLite package registers its driver, while `database.Open` provides the
+request routing used by Test Genie.
 
-// Legacy CGO-based sqlite3 driver name remains supported for older scenarios.
-db, err := database.Connect(ctx, database.Config{
-    Driver: "sqlite3",
-    DSN:    "/data/app.db",
+```go
+import (
+    "github.com/vrooli/api-core/database"
+    _ "github.com/vrooli/api-core/database/sqlite"
+)
+
+// In the scenario bootstrap
+db, err := database.Open(ctx, database.Config{
+    Driver: database.DriverSQLite,
+    Scenario: "my-scenario",
+    MaxOpenConns: 1,
+    MaxIdleConns: 1,
 })
 ```
+
+For a second read pool, resolve the path with `storage.SQLitePath` and
+construct `DSN` and `ReadDSN` with `storage.SQLiteDSNAt` and
+`storage.SQLiteReadPoolDSNAt`. Set `storage.SQLiteTuning.SecureDelete` on
+the writer to overwrite deleted records in ordinary tables.
+
+Import `database/sqlite` by name when registering a deterministic scalar
+with `sqlite.MustRegisterDeterministicScalar` during package initialization.
+The same function is then available to writer, reader and test pools.
+For a file migration, `sqlite.Snapshot(ctx, sourcePath, destinationPath)`
+copies committed pages, including the WAL, and publishes the copy only if
+the destination is absent. Both paths come from the owning application.
+The caller decides whether to retain the source.
 
 ### Testing
 
@@ -723,6 +755,22 @@ the catalog is read-only over the repository; no scenario registers a scope.
 `*:<effect>` wildcards are supported, while case differences and whitespace do
 not grant access.
 
+### The installation's owner
+
+For an action that spends money:
+
+- `authn.ProvenOwner(principal, capability)`: the packaged app's session, a
+  password sign-in carrying the `owner` role, or an Access identity an owner
+  binding grants the capability. Agents and tokens had without a password never.
+- `cfg.WithOwnerSignIn(page)`: accepts that sign-in (bearer or shared cookie)
+  and the Access identity of `page`'s tunnel address. A packaged app is
+  unchanged. `authn.SignedInBearer(header)` passes the proof on.
+- `browsersession.NewDoor(cfg, capability)`, mounted at `browsersession.DoorPath`:
+  sign in, renew, sign out, make the first account, replace a forgotten
+  password. It answers `{state, by, new_password, forgot, ...}`; `state` is
+  `proven`, `signed_out`, `code_needed`, `not_owner`, `no_account` or
+  `unavailable`.
+
 ## Binary boot tests
 
 Use `boottest.Run(t, boottest.Config{Service: "my-scenario-api"})` from an
@@ -731,6 +779,12 @@ port, redirects storage through `VROOLI_STORAGE_ROOT`, and checks decoded
 health JSON for the exact healthy status and service identity. Unix shutdown
 requires exit success after SIGTERM. Startup, HTTP requests, build, and shutdown
 have deadlines; failures include bounded child-process logs.
+
+A suite checking the same API in many isolated installations can build it
+once in a suite-owned temporary directory and pass its absolute path in
+`Config.Binary`. Keep the binary alive until the last check exits. Each call
+still creates a fresh storage root and verifies identity and shutdown. Leave
+this field empty for a normal boot check.
 
 `Config.Env` carries scenario-specific startup inputs. `StartupTimeout` extends
 the ten-second default for a scenario with slower initialization. Unit Health

@@ -54,7 +54,7 @@ export function frameRect(width: number, height: number, panel: Inset, view: Vie
 /** A little ground in front, for grass, water and the light that falls out of the windows. */
 const low = (canvasWidth: number): number => (isNarrow(canvasWidth) ? 54 : 96);
 
-const front = (m: Model, canvasWidth: number): Rect => {
+const facade = (m: Model, canvasWidth: number): Rect => {
   const [pl, roofRight] = m.pad;
   const pr = m.spec.annex ? Math.max(roofRight, ANNEX.gap + ANNEX.width + ANNEX.overhang) : roofRight;
   const L = low(canvasWidth);
@@ -66,8 +66,17 @@ const front = (m: Model, canvasWidth: number): Rect => {
     case 'door':
       return [90, -250, 400, L];
     default:
-      return m.over ? [-pl - 30, -m.height - m.roof - 104 - 60, m.width + pr + 30, L] : [-pl - 30, -m.height - m.roof - 20, m.width + pr + 30, L];
+      return [-pl - 30, -m.height - m.roof - 20, m.width + pr + 30, L];
   }
+};
+
+// The room being considered can float above any kind of home, including a
+// one-room cabin. Its bounds come from the same model as both renderers.
+const front = (m: Model, canvasWidth: number): Rect => {
+  const box = facade(m, canvasWidth);
+  const p = m.preview;
+  if (!m.over || !p) return box;
+  return [Math.min(box[0], p.x - 30), Math.min(box[1], p.y - 38), Math.max(box[2], p.x + p.w + 30), box[3]];
 };
 
 const cellarBox = (m: Model, canvasWidth: number): Rect => [

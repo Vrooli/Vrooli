@@ -177,6 +177,7 @@ type Config struct {
 
 	// signalChan is used for testing to inject shutdown signals.
 	signalChan   chan os.Signal
+	parentDone   <-chan struct{}
 	ownerHandler http.Handler
 }
 
@@ -195,6 +196,13 @@ type Config struct {
 // Returns an error if the server fails to start or shutdown fails.
 func Run(cfg Config) error {
 	cfg = withDefaults(cfg)
+	protect, err := desktopProof(cfg)
+	if err != nil {
+		return err
+	}
+	if cfg.parentDone, err = desktopLifetime(cfg, protect != nil, os.Stdin); err != nil {
+		return err
+	}
 
 	// Validate configuration
 	if cfg.StartServer != nil {
@@ -210,7 +218,6 @@ func Run(cfg Config) error {
 	if cfg.Handler == nil {
 		return errors.New("server.Config.Handler is required (or provide StartServer/ShutdownServer for custom servers)")
 	}
-	var err error
 	cfg, err = mountLifecycleProvider(cfg)
 	if err != nil {
 		return err
@@ -247,6 +254,9 @@ func Run(cfg Config) error {
 	cfg.Handler = provenance.Middleware(provenance.CLIUtilVerifier{})(cfg.Handler)
 	cfg.Handler = accessLog(cfg.log, cfg.Handler)
 	cfg.Handler = recoverPanics(cfg.log, cfg.Handler)
+	if protect != nil {
+		cfg.Handler = protect(cfg.Handler)
+	}
 
 	return runStandardServer(cfg)
 }
@@ -504,11 +514,15 @@ func waitForShutdown(cfg Config, errCh <-chan error) error {
 	if sigCh == nil {
 		sigCh = make(chan os.Signal, 1)
 		signal.Notify(sigCh, cfg.Signals...)
+		defer signal.Stop(sigCh)
 	}
 
 	select {
 	case err := <-errCh:
 		return fmt.Errorf("server failed to start: %w", err)
+	case <-cfg.parentDone:
+		cfg.log("Desktop supervisor closed the app, shutting down gracefully...")
+		return nil
 	case sig := <-sigCh:
 		cfg.log("Received %v, shutting down gracefully...", sig)
 		return nil

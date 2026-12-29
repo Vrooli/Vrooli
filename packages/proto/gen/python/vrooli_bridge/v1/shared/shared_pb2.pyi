@@ -64,7 +64,7 @@ RELAY_RESPONSE_KIND_FAILED: RelayResponseKind
 RELAY_RESPONSE_KIND_TERMINATED: RelayResponseKind
 
 class HealthSnapshot(_message.Message):
-    __slots__ = ("toolchain_present", "disk_headroom_bytes", "container_runtime_up", "details", "reported_at", "capabilities")
+    __slots__ = ("toolchain_present", "disk_headroom_bytes", "container_runtime_up", "details", "reported_at", "capabilities", "readings_only", "own_limit")
     class DetailsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -78,13 +78,17 @@ class HealthSnapshot(_message.Message):
     DETAILS_FIELD_NUMBER: _ClassVar[int]
     REPORTED_AT_FIELD_NUMBER: _ClassVar[int]
     CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
+    READINGS_ONLY_FIELD_NUMBER: _ClassVar[int]
+    OWN_LIMIT_FIELD_NUMBER: _ClassVar[int]
     toolchain_present: bool
     disk_headroom_bytes: int
     container_runtime_up: bool
     details: _containers.ScalarMap[str, str]
     reported_at: _timestamp_pb2.Timestamp
     capabilities: _containers.RepeatedCompositeFieldContainer[CapabilityObservation]
-    def __init__(self, toolchain_present: _Optional[bool] = ..., disk_headroom_bytes: _Optional[int] = ..., container_runtime_up: _Optional[bool] = ..., details: _Optional[_Mapping[str, str]] = ..., reported_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., capabilities: _Optional[_Iterable[_Union[CapabilityObservation, _Mapping]]] = ...) -> None: ...
+    readings_only: bool
+    own_limit: str
+    def __init__(self, toolchain_present: _Optional[bool] = ..., disk_headroom_bytes: _Optional[int] = ..., container_runtime_up: _Optional[bool] = ..., details: _Optional[_Mapping[str, str]] = ..., reported_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., capabilities: _Optional[_Iterable[_Union[CapabilityObservation, _Mapping]]] = ..., readings_only: _Optional[bool] = ..., own_limit: _Optional[str] = ...) -> None: ...
 
 class CapabilityObservation(_message.Message):
     __slots__ = ("capability", "id", "label", "state", "path", "version", "probed_at", "detail")
@@ -107,18 +111,44 @@ class CapabilityObservation(_message.Message):
     def __init__(self, capability: _Optional[str] = ..., id: _Optional[str] = ..., label: _Optional[str] = ..., state: _Optional[_Union[CapabilityObservationState, str]] = ..., path: _Optional[str] = ..., version: _Optional[str] = ..., probed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., detail: _Optional[str] = ...) -> None: ...
 
 class Heartbeat(_message.Message):
-    __slots__ = ("node_id", "sequence", "health", "sent_at", "rejected_credential_pushes")
+    __slots__ = ("node_id", "sequence", "health", "sent_at", "rejected_credential_pushes", "reading")
     NODE_ID_FIELD_NUMBER: _ClassVar[int]
     SEQUENCE_FIELD_NUMBER: _ClassVar[int]
     HEALTH_FIELD_NUMBER: _ClassVar[int]
     SENT_AT_FIELD_NUMBER: _ClassVar[int]
     REJECTED_CREDENTIAL_PUSHES_FIELD_NUMBER: _ClassVar[int]
+    READING_FIELD_NUMBER: _ClassVar[int]
     node_id: str
     sequence: int
     health: HealthSnapshot
     sent_at: _timestamp_pb2.Timestamp
     rejected_credential_pushes: int
-    def __init__(self, node_id: _Optional[str] = ..., sequence: _Optional[int] = ..., health: _Optional[_Union[HealthSnapshot, _Mapping]] = ..., sent_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., rejected_credential_pushes: _Optional[int] = ...) -> None: ...
+    reading: BasicReading
+    def __init__(self, node_id: _Optional[str] = ..., sequence: _Optional[int] = ..., health: _Optional[_Union[HealthSnapshot, _Mapping]] = ..., sent_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., rejected_credential_pushes: _Optional[int] = ..., reading: _Optional[_Union[BasicReading, _Mapping]] = ...) -> None: ...
+
+class BasicReading(_message.Message):
+    __slots__ = ("taken_at", "cpu_percent", "memory_used_bytes", "gpu_memory_used_bytes", "disk_used_bytes", "cpu_cores", "memory_total_bytes", "gpu_memory_total_bytes", "disk_total_bytes", "gpu_name")
+    TAKEN_AT_FIELD_NUMBER: _ClassVar[int]
+    CPU_PERCENT_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_USED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    GPU_MEMORY_USED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    DISK_USED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CPU_CORES_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_TOTAL_BYTES_FIELD_NUMBER: _ClassVar[int]
+    GPU_MEMORY_TOTAL_BYTES_FIELD_NUMBER: _ClassVar[int]
+    DISK_TOTAL_BYTES_FIELD_NUMBER: _ClassVar[int]
+    GPU_NAME_FIELD_NUMBER: _ClassVar[int]
+    taken_at: _timestamp_pb2.Timestamp
+    cpu_percent: float
+    memory_used_bytes: int
+    gpu_memory_used_bytes: int
+    disk_used_bytes: int
+    cpu_cores: float
+    memory_total_bytes: int
+    gpu_memory_total_bytes: int
+    disk_total_bytes: int
+    gpu_name: str
+    def __init__(self, taken_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cpu_percent: _Optional[float] = ..., memory_used_bytes: _Optional[int] = ..., gpu_memory_used_bytes: _Optional[int] = ..., disk_used_bytes: _Optional[int] = ..., cpu_cores: _Optional[float] = ..., memory_total_bytes: _Optional[int] = ..., gpu_memory_total_bytes: _Optional[int] = ..., disk_total_bytes: _Optional[int] = ..., gpu_name: _Optional[str] = ...) -> None: ...
 
 class RunEvent(_message.Message):
     __slots__ = ("run_id", "kind", "sequence", "log_chunk", "status", "exit_code", "artifact_ref", "emitted_at")

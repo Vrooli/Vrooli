@@ -21,15 +21,16 @@ import (
 	"github.com/vrooli/envkit-go"
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
-	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/hostsession"
 
 	"github.com/vrooli/vrooli/internal/lifecycle/retainedruntime"
 	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/network"
+	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/internal/ports"
 	"github.com/vrooli/vrooli/internal/process"
+	"github.com/vrooli/vrooli/internal/projectstate"
 	resourcecontrol "github.com/vrooli/vrooli/internal/resources/control"
 	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	resourcemanifest "github.com/vrooli/vrooli/internal/resources/manifest"
@@ -40,11 +41,10 @@ import (
 )
 
 const (
-	lifecycleOperationStart       = scenarioruntime.LifecycleOperationStart
-	lifecycleOperationRestart     = scenarioruntime.LifecycleOperationRestart
-	lifecycleOperationStop        = scenarioruntime.LifecycleOperationStop
-	runtimeEnvironmentDevelopment = "development"
-	runtimeEnvironmentProduction  = "production"
+	lifecycleOperationStart      = scenarioruntime.LifecycleOperationStart
+	lifecycleOperationRestart    = scenarioruntime.LifecycleOperationRestart
+	lifecycleOperationStop       = scenarioruntime.LifecycleOperationStop
+	runtimeEnvironmentProduction = "production"
 )
 
 const (
@@ -91,7 +91,7 @@ type Runner struct {
 	containment   map[int]func()
 }
 
-const lifecycleEnvironmentEnv = "VROOLI_ENVIRONMENT"
+const lifecycleEnvironmentEnv = projectstate.SetupEnvironmentVariable
 
 type lifecycleLogContext struct {
 	Scenario  string
@@ -170,6 +170,7 @@ func (r *Runner) childStdoutConsole() io.Writer {
 }
 
 type lifecycleDeps struct {
+	appMode                  func(context.Context, scenario.Scenario) (operatorstate.Mode, error)
 	runForegroundStep        func(context.Context, scenario.Scenario, string, scenario.PhaseStep, map[string]string, io.Writer) error
 	computeFreshnessManifest func(artifactFreshness, int64) (cliutil.FreshnessManifest, error)
 	writeFreshnessManifest   func(string, []byte) error
@@ -270,8 +271,8 @@ func defaultLifecycleDeps() lifecycleDeps {
 		adoptIntoScope:      platform.AdoptIntoScope,
 		sleep:               time.Sleep,
 		now:                 time.Now,
-		signalProcessGroup:  signalProcessGroup,
-		signalPID:           signalPID,
+		signalProcessGroup:  process.StopGroup,
+		signalPID:           process.Stop,
 		listeningPIDs:       listeningPIDs,
 		readScenarioRecords: process.ReadScenarioRecords,
 		isPIDRunning:        process.IsPIDRunning,
@@ -505,14 +506,10 @@ func newRunnerWithDeps(root, home string, stdout, stderr io.Writer, deps lifecyc
 	if len(logger) > 0 && logger[0] != nil {
 		baseLogger = logger[0]
 	}
-	environment := strings.TrimSpace(os.Getenv(lifecycleEnvironmentEnv))
-	if environment == "" {
-		environment = runtimeEnvironmentDevelopment
-	}
 	return &Runner{
 		Root:         filepath.Clean(root),
 		Home:         filepath.Clean(home),
-		Environment:  hostreqspec.NormalizeEnvironment(environment),
+		Environment:  projectstate.SetupEnvironment(home, root, os.Getenv(lifecycleEnvironmentEnv)),
 		Out:          stdout,
 		Err:          stderr,
 		Ports:        manager,

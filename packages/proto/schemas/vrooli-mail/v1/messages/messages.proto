@@ -9,6 +9,7 @@ service MessagesService {
   rpc GetAttachment(GetAttachmentRequest) returns (GetAttachmentResponse);
   rpc OrganizeMessage(OrganizeMessageRequest) returns (OrganizeMessageResponse);
   rpc SemanticSearch(SemanticSearchRequest) returns (SemanticSearchResponse);
+  rpc WaitForVerificationCode(WaitForVerificationCodeRequest) returns (WaitForVerificationCodeResponse);
 }
 message Cursor { int64 captured_unix_ms = 1; string message_id = 2; }
 message MessageSummary {
@@ -95,4 +96,26 @@ message SemanticSearchResponse {
   Cursor next = 2;
   string rank_scope = 3;
   string capture_coverage = 4;
+}
+
+// A bounded, recent-mail lookup for sign-in or confirmation codes. This is a
+// separate permission surface from message reading and never returns full MIME.
+message WaitForVerificationCodeRequest {
+  string account_id = 1;
+  string sender_query = 2;
+  string purpose = 3;
+  int64 since_unix = 4;
+  int32 timeout_seconds = 5;
+  string exclude_code = 6;
+}
+message WaitForVerificationCodeResponse {
+  bool found = 1;
+  string account_id = 2;
+  string message_id = 3;
+  string thread_id = 4;
+  string code = 5;
+  string sender = 6;
+  string subject = 7;
+  int64 received_unix = 8;
+  string search_scope = 9;
 }

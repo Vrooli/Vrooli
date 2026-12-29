@@ -1,8 +1,6 @@
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -16,12 +14,11 @@ import (
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/config"
-	"github.com/vrooli/vrooli/internal/rebaselineprogress"
 )
 
 const (
 	usageExitCode = 2
-	usageText     = "usage: vrooli-atomic-install --rebaseline-status | --verify-runtime-paths BIN_DIR SOURCE_POINTER | --install-project-bundle SOURCE_DIR BIN_DIR SOURCE_POINTER SOURCE_ROOT | --install-bundle-owned BUNDLE MANIFEST SOURCE_ROOT | --publish-source-owned BUNDLE MANIFEST SOURCE_ROOT | --abort-bundle BIN_DIR | --resume-bundle BIN_DIR | SOURCE DEST [EXPECTED_CURRENT_SHA256] | --companions SOURCE_DIR BIN_DIR ROOT_SHA256 | --prepare-bundle SOURCE_DIR OUTPUT_DIR | --prepare-hub-bundle SOURCE_DIR OUTPUT_DIR POINTER | --verify-bundle SOURCE_DIR MANIFEST_SHA256 | --prepared-companions SOURCE_DIR BIN_DIR ROOT_SHA256 MANIFEST_SHA256 | --publish-source BUNDLE BIN_DIR MANIFEST_SHA256 SOURCE_ROOT POINTER | --snapshot-lock-exec ROOT -- COMMAND... | --snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --try-snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --prune-install-snapshots ROOT | --prune-hub-snapshots ROOT CURRENT_POINTER -- RETIRE_COMMAND [ARGS...]"
+	usageText     = "usage: vrooli-atomic-install --rebaseline-status | --verify-runtime-paths BIN_DIR SOURCE_POINTER | --check-project-bundle SOURCE_DIR BIN_DIR SOURCE_POINTER SOURCE_ROOT | --install-project-bundle SOURCE_DIR BIN_DIR SOURCE_POINTER SOURCE_ROOT | --install-bundle-owned BUNDLE MANIFEST SOURCE_ROOT | --publish-source-owned BUNDLE MANIFEST SOURCE_ROOT | --abort-bundle BIN_DIR | --resume-bundle BIN_DIR | SOURCE DEST [EXPECTED_CURRENT_SHA256] | --companions SOURCE_DIR BIN_DIR ROOT_SHA256 | --prepare-bundle SOURCE_DIR OUTPUT_DIR | --retain-reviewed-bundle SOURCE_DIR REVIEWED_DIR | --prepare-hub-bundle SOURCE_DIR OUTPUT_DIR POINTER | --verify-bundle SOURCE_DIR MANIFEST_SHA256 | --prepared-companions SOURCE_DIR BIN_DIR ROOT_SHA256 MANIFEST_SHA256 | --publish-source BUNDLE BIN_DIR MANIFEST_SHA256 SOURCE_ROOT POINTER | --snapshot-lock-exec ROOT -- COMMAND... | --snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --try-snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --prune-install-snapshots ROOT | --prune-hub-snapshots ROOT CURRENT_POINTER -- RETIRE_COMMAND [ARGS...]"
 )
 
 type invocationMode uint8
@@ -34,6 +31,7 @@ const (
 	modeResumeBundle
 	modeCompanions
 	modePrepareBundle
+	modeRetainReviewedBundle
 	modePrepareHubBundle
 	modeVerifyBundle
 	modePreparedCompanions
@@ -41,6 +39,7 @@ const (
 	modePublishSource
 	modeVerifyRuntimePaths
 	modeInstallProjectBundle
+	modeCheckProjectBundle
 	modeInstallBundleOwned
 	modePublishSourceOwned
 	modeSnapshotLockExec
@@ -87,6 +86,10 @@ func parseInvocation(args []string) (invocation, error) {
 		if len(args) == 4 {
 			mode = modePrepareBundle
 		}
+	case "--retain-reviewed-bundle":
+		if len(args) == 4 {
+			mode = modeRetainReviewedBundle
+		}
 	case "--prepare-hub-bundle":
 		if len(args) == 5 {
 			mode = modePrepareHubBundle
@@ -110,6 +113,10 @@ func parseInvocation(args []string) (invocation, error) {
 	case "--verify-runtime-paths":
 		if len(args) == 4 {
 			mode = modeVerifyRuntimePaths
+		}
+	case "--check-project-bundle":
+		if len(args) == 6 {
+			mode = modeCheckProjectBundle
 		}
 	case "--install-project-bundle":
 		if len(args) == 6 {
@@ -143,11 +150,9 @@ func parseInvocation(args []string) (invocation, error) {
 		if len(args) >= 6 && args[4] == "--" {
 			mode = modePruneHubSnapshots
 		}
-	}
-
-	// Keep the original positional forms, including their historical treatment
-	// of unrecognized tokens in argument positions, for installer compatibility.
-	if mode == modeInvalid {
+	default:
+		// Only unrecognized source names use the legacy positional forms.
+		// A malformed command must never start a file installation.
 		switch len(args) {
 		case 3:
 			mode = modeAtomicInstall
@@ -186,7 +191,7 @@ func run(args []string, stderr io.Writer) int {
 		var home string
 		home, err = config.HomeDir()
 		if err == nil {
-			_, pending, statusErr := rebaselineprogress.PendingCandidate(home)
+			_, pending, statusErr := cliinstall.PendingRebaselineCandidate(home)
 			err = statusErr
 			if err == nil {
 				if pending {
@@ -222,8 +227,8 @@ func run(args []string, stderr io.Writer) int {
 		if err == nil {
 			fmt.Fprintln(os.Stdout, root)
 		}
-	case modeInstallProjectBundle:
-		err = installProjectBundle(stderr, args[2], args[3], args[4], args[5], runPreparedProjectBundleInstall)
+	case modeCheckProjectBundle, modeInstallProjectBundle:
+		err = installProjectBundle(stderr, mode, args[2], args[3], args[4], args[5], runPreparedProjectBundleInstall)
 	case modeVerifyRuntimePaths:
 		_, _, err = verifiedRuntimePaths(args[2], args[3])
 	case modeInstallBundleOwned, modePublishSourceOwned:
@@ -249,6 +254,8 @@ func run(args []string, stderr io.Writer) int {
 		} else {
 			err = cliinstall.InstallPreparedBundle(args[2], args[3], args[4])
 		}
+	case modeRetainReviewedBundle:
+		err = retainReviewedBundle(args[2], args[3], os.Stdout)
 	case modePrepareHubBundle:
 		err = cliinstall.PrepareHubBundle(args[2], args[3], args[4])
 	case modePrepareBundle:
@@ -380,7 +387,7 @@ func ensureSnapshotRoot() (string, error) {
 
 type projectBundleInstaller func(lock *os.File, snapshotRoot, snapshot, binDir, manifestSHA, sourceRoot string) error
 
-func installProjectBundle(stderr io.Writer, sourceDir, binOverride, pointerOverride, sourceRoot string, install projectBundleInstaller) error {
+func installProjectBundle(stderr io.Writer, mode invocationMode, sourceDir, binOverride, pointerOverride, sourceRoot string, install projectBundleInstaller) error {
 	binDir, _, err := verifiedRuntimePaths(binOverride, pointerOverride)
 	if err != nil {
 		return err
@@ -389,8 +396,10 @@ func installProjectBundle(stderr io.Writer, sourceDir, binOverride, pointerOverr
 	if err != nil {
 		return err
 	}
-	if err := cliinstall.PruneInstallSnapshots(snapshotRoot, time.Now()); err != nil {
-		return err
+	if mode == modeInstallProjectBundle {
+		if err := cliinstall.PruneInstallSnapshots(snapshotRoot, time.Now()); err != nil {
+			return err
+		}
 	}
 	var snapshot string
 	defer func() {
@@ -414,16 +423,25 @@ func installProjectBundle(stderr io.Writer, sourceDir, binOverride, pointerOverr
 	}); err != nil {
 		return err
 	}
-	manifest, err := os.ReadFile(filepath.Join(snapshot, "SHA256SUMS"))
+	manifestSHA, err := cliinstall.PreparedBundleManifestSHA(snapshot)
 	if err != nil {
 		return err
 	}
-	manifestDigest := sha256.Sum256(manifest)
-	manifestSHA := hex.EncodeToString(manifestDigest[:])
 	if err := cliinstall.VerifyPreparedBundle(snapshot, manifestSHA); err != nil {
 		return err
 	}
 	if err := cliinstall.WithSnapshotLeaseFile(snapshotRoot, snapshot, func(lock *os.File) error {
+		if mode == modeCheckProjectBundle {
+			fmt.Fprintf(stderr, "Checking installation of bundle %s.\n", manifestSHA)
+			if err := cliinstall.CheckPreparedBundleWithSource(snapshot, binDir, manifestSHA, sourceRoot); err != nil {
+				return err
+			}
+			fmt.Fprintln(stderr, "Install dry run passed. No images or source pointer were published.")
+			return nil
+		}
+		if mode != modeInstallProjectBundle {
+			return fmt.Errorf("unexpected project bundle mode %d", mode)
+		}
 		return install(lock, snapshotRoot, snapshot, binDir, manifestSHA, sourceRoot)
 	}); err != nil {
 		return err
@@ -437,4 +455,37 @@ func runPreparedProjectBundleInstall(lock *os.File, snapshotRoot, snapshot, binD
 		return err
 	}
 	return runCommand([]string{executable, "--install-bundle", snapshot, binDir, manifestSHA, sourceRoot}, lock, snapshotRoot, snapshot)
+}
+
+func retainReviewedBundle(source, reviewed string, out io.Writer) error {
+	if err := os.MkdirAll(reviewed, 0700); err != nil {
+		return err
+	}
+	// Keep staging on the destination filesystem even when TMPDIR is elsewhere.
+	work, err := os.MkdirTemp(reviewed, ".prepare-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	candidate := filepath.Join(work, "candidate")
+	if err := cliinstall.PrepareBundleWithProgress(source, candidate, out); err != nil {
+		return err
+	}
+	pin, err := cliinstall.PreparedBundleManifestSHA(candidate)
+	if err != nil {
+		return err
+	}
+	dest := filepath.Join(reviewed, pin)
+	if err := publishReviewedBundle(candidate, dest); err != nil {
+		// A concurrent publisher may already have retained this digest.
+		info, statErr := os.Lstat(dest)
+		if statErr != nil || !info.IsDir() {
+			return fmt.Errorf("retain reviewed bundle %s: %w", dest, err)
+		}
+	}
+	if err := cliinstall.VerifyPreparedBundle(dest, pin); err != nil {
+		return fmt.Errorf("verify reviewed bundle %s: %w", dest, err)
+	}
+	_, err = fmt.Fprintf(out, "VROOLI_REVIEWED_BUNDLE=%s\n", pin)
+	return err
 }

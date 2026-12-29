@@ -256,7 +256,14 @@ type HealthSnapshot struct {
 	// Capability observations are sampled on the node, not inferred by the
 	// control plane. They are intentionally additive to the transport health
 	// fields above.
-	Capabilities  []*CapabilityObservation `protobuf:"bytes,6,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	Capabilities []*CapabilityObservation `protobuf:"bytes,6,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	// The same as own_limit "look-only": the agent refuses work and files, whatever
+	// scopes the node has.
+	ReadingsOnly bool `protobuf:"varint,7,opt,name=readings_only,json=readingsOnly,proto3" json:"readings_only,omitempty"`
+	// The limit that a person set at that computer itself: "look-only" or
+	// "operate". Empty means none, so the node's scopes alone decide. Only a person
+	// there lifts it.
+	OwnLimit      string `protobuf:"bytes,8,opt,name=own_limit,json=ownLimit,proto3" json:"own_limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -331,6 +338,20 @@ func (x *HealthSnapshot) GetCapabilities() []*CapabilityObservation {
 		return x.Capabilities
 	}
 	return nil
+}
+
+func (x *HealthSnapshot) GetReadingsOnly() bool {
+	if x != nil {
+		return x.ReadingsOnly
+	}
+	return false
+}
+
+func (x *HealthSnapshot) GetOwnLimit() string {
+	if x != nil {
+		return x.OwnLimit
+	}
+	return ""
 }
 
 type CapabilityObservation struct {
@@ -440,8 +461,10 @@ type Heartbeat struct {
 	Health                   *HealthSnapshot        `protobuf:"bytes,3,opt,name=health,proto3" json:"health,omitempty"`
 	SentAt                   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=sent_at,json=sentAt,proto3" json:"sent_at,omitempty"`
 	RejectedCredentialPushes uint64                 `protobuf:"varint,5,opt,name=rejected_credential_pushes,json=rejectedCredentialPushes,proto3" json:"rejected_credential_pushes,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// The four basics, taken by the agent itself. Absent from older agents.
+	Reading       *BasicReading `protobuf:"bytes,6,opt,name=reading,proto3" json:"reading,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Heartbeat) Reset() {
@@ -509,6 +532,132 @@ func (x *Heartbeat) GetRejectedCredentialPushes() uint64 {
 	return 0
 }
 
+func (x *Heartbeat) GetReading() *BasicReading {
+	if x != nil {
+		return x.Reading
+	}
+	return nil
+}
+
+// One moment of the four basics on one machine. A field that could not be
+// read is absent. It is never zero.
+type BasicReading struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	TakenAt            *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=taken_at,json=takenAt,proto3" json:"taken_at,omitempty"`
+	CpuPercent         *float64               `protobuf:"fixed64,2,opt,name=cpu_percent,json=cpuPercent,proto3,oneof" json:"cpu_percent,omitempty"`
+	MemoryUsedBytes    *int64                 `protobuf:"varint,3,opt,name=memory_used_bytes,json=memoryUsedBytes,proto3,oneof" json:"memory_used_bytes,omitempty"`
+	GpuMemoryUsedBytes *int64                 `protobuf:"varint,4,opt,name=gpu_memory_used_bytes,json=gpuMemoryUsedBytes,proto3,oneof" json:"gpu_memory_used_bytes,omitempty"`
+	DiskUsedBytes      *int64                 `protobuf:"varint,5,opt,name=disk_used_bytes,json=diskUsedBytes,proto3,oneof" json:"disk_used_bytes,omitempty"`
+	// Sizes change rarely, but travel with the reading so each stands alone.
+	CpuCores            float64 `protobuf:"fixed64,6,opt,name=cpu_cores,json=cpuCores,proto3" json:"cpu_cores,omitempty"`
+	MemoryTotalBytes    int64   `protobuf:"varint,7,opt,name=memory_total_bytes,json=memoryTotalBytes,proto3" json:"memory_total_bytes,omitempty"`
+	GpuMemoryTotalBytes int64   `protobuf:"varint,8,opt,name=gpu_memory_total_bytes,json=gpuMemoryTotalBytes,proto3" json:"gpu_memory_total_bytes,omitempty"`
+	DiskTotalBytes      int64   `protobuf:"varint,9,opt,name=disk_total_bytes,json=diskTotalBytes,proto3" json:"disk_total_bytes,omitempty"`
+	GpuName             string  `protobuf:"bytes,10,opt,name=gpu_name,json=gpuName,proto3" json:"gpu_name,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *BasicReading) Reset() {
+	*x = BasicReading{}
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BasicReading) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BasicReading) ProtoMessage() {}
+
+func (x *BasicReading) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BasicReading.ProtoReflect.Descriptor instead.
+func (*BasicReading) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *BasicReading) GetTakenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.TakenAt
+	}
+	return nil
+}
+
+func (x *BasicReading) GetCpuPercent() float64 {
+	if x != nil && x.CpuPercent != nil {
+		return *x.CpuPercent
+	}
+	return 0
+}
+
+func (x *BasicReading) GetMemoryUsedBytes() int64 {
+	if x != nil && x.MemoryUsedBytes != nil {
+		return *x.MemoryUsedBytes
+	}
+	return 0
+}
+
+func (x *BasicReading) GetGpuMemoryUsedBytes() int64 {
+	if x != nil && x.GpuMemoryUsedBytes != nil {
+		return *x.GpuMemoryUsedBytes
+	}
+	return 0
+}
+
+func (x *BasicReading) GetDiskUsedBytes() int64 {
+	if x != nil && x.DiskUsedBytes != nil {
+		return *x.DiskUsedBytes
+	}
+	return 0
+}
+
+func (x *BasicReading) GetCpuCores() float64 {
+	if x != nil {
+		return x.CpuCores
+	}
+	return 0
+}
+
+func (x *BasicReading) GetMemoryTotalBytes() int64 {
+	if x != nil {
+		return x.MemoryTotalBytes
+	}
+	return 0
+}
+
+func (x *BasicReading) GetGpuMemoryTotalBytes() int64 {
+	if x != nil {
+		return x.GpuMemoryTotalBytes
+	}
+	return 0
+}
+
+func (x *BasicReading) GetDiskTotalBytes() int64 {
+	if x != nil {
+		return x.DiskTotalBytes
+	}
+	return 0
+}
+
+func (x *BasicReading) GetGpuName() string {
+	if x != nil {
+		return x.GpuName
+	}
+	return ""
+}
+
 type RunEvent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -525,7 +674,7 @@ type RunEvent struct {
 
 func (x *RunEvent) Reset() {
 	*x = RunEvent{}
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[3]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -537,7 +686,7 @@ func (x *RunEvent) String() string {
 func (*RunEvent) ProtoMessage() {}
 
 func (x *RunEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[3]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -550,7 +699,7 @@ func (x *RunEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunEvent.ProtoReflect.Descriptor instead.
 func (*RunEvent) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{3}
+	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RunEvent) GetRunId() string {
@@ -624,7 +773,7 @@ type DeliveryAck struct {
 
 func (x *DeliveryAck) Reset() {
 	*x = DeliveryAck{}
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[4]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -636,7 +785,7 @@ func (x *DeliveryAck) String() string {
 func (*DeliveryAck) ProtoMessage() {}
 
 func (x *DeliveryAck) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[4]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -649,7 +798,7 @@ func (x *DeliveryAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliveryAck.ProtoReflect.Descriptor instead.
 func (*DeliveryAck) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DeliveryAck) GetFrameId() string {
@@ -700,7 +849,7 @@ type ArtifactReceipt struct {
 
 func (x *ArtifactReceipt) Reset() {
 	*x = ArtifactReceipt{}
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[5]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -712,7 +861,7 @@ func (x *ArtifactReceipt) String() string {
 func (*ArtifactReceipt) ProtoMessage() {}
 
 func (x *ArtifactReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[5]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -725,7 +874,7 @@ func (x *ArtifactReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactReceipt.ProtoReflect.Descriptor instead.
 func (*ArtifactReceipt) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{5}
+	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ArtifactReceipt) GetDistributionId() string {
@@ -800,7 +949,7 @@ type ScenarioResponse struct {
 
 func (x *ScenarioResponse) Reset() {
 	*x = ScenarioResponse{}
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[6]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -812,7 +961,7 @@ func (x *ScenarioResponse) String() string {
 func (*ScenarioResponse) ProtoMessage() {}
 
 func (x *ScenarioResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[6]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -825,7 +974,7 @@ func (x *ScenarioResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioResponse.ProtoReflect.Descriptor instead.
 func (*ScenarioResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{6}
+	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ScenarioResponse) GetCorrelationId() string {
@@ -878,7 +1027,7 @@ type RelayResponse struct {
 
 func (x *RelayResponse) Reset() {
 	*x = RelayResponse{}
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[7]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -890,7 +1039,7 @@ func (x *RelayResponse) String() string {
 func (*RelayResponse) ProtoMessage() {}
 
 func (x *RelayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[7]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -903,7 +1052,7 @@ func (x *RelayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayResponse.ProtoReflect.Descriptor instead.
 func (*RelayResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{7}
+	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RelayResponse) GetCorrelationId() string {
@@ -969,7 +1118,7 @@ type SessionFrame struct {
 
 func (x *SessionFrame) Reset() {
 	*x = SessionFrame{}
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -981,7 +1130,7 @@ func (x *SessionFrame) String() string {
 func (*SessionFrame) ProtoMessage() {}
 
 func (x *SessionFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_shared_shared_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -994,7 +1143,7 @@ func (x *SessionFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFrame.ProtoReflect.Descriptor instead.
 func (*SessionFrame) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SessionFrame) GetSessionId() string {
@@ -1015,7 +1164,7 @@ var File_vrooli_bridge_v1_shared_shared_proto protoreflect.FileDescriptor
 
 const file_vrooli_bridge_v1_shared_shared_proto_rawDesc = "" +
 	"\n" +
-	"$vrooli-bridge/v1/shared/shared.proto\x12\x1evrooli.vrooli_bridge.v1.shared\x1a\x1fgoogle/protobuf/timestamp.proto\x1a&vrooli-bridge/v1/session/session.proto\"\xca\x03\n" +
+	"$vrooli-bridge/v1/shared/shared.proto\x12\x1evrooli.vrooli_bridge.v1.shared\x1a\x1fgoogle/protobuf/timestamp.proto\x1a&vrooli-bridge/v1/session/session.proto\"\x8c\x04\n" +
 	"\x0eHealthSnapshot\x12+\n" +
 	"\x11toolchain_present\x18\x01 \x01(\bR\x10toolchainPresent\x12.\n" +
 	"\x13disk_headroom_bytes\x18\x02 \x01(\x03R\x11diskHeadroomBytes\x120\n" +
@@ -1023,7 +1172,9 @@ const file_vrooli_bridge_v1_shared_shared_proto_rawDesc = "" +
 	"\adetails\x18\x04 \x03(\v2;.vrooli.vrooli_bridge.v1.shared.HealthSnapshot.DetailsEntryR\adetails\x12;\n" +
 	"\vreported_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"reportedAt\x12Y\n" +
-	"\fcapabilities\x18\x06 \x03(\v25.vrooli.vrooli_bridge.v1.shared.CapabilityObservationR\fcapabilities\x1a:\n" +
+	"\fcapabilities\x18\x06 \x03(\v25.vrooli.vrooli_bridge.v1.shared.CapabilityObservationR\fcapabilities\x12#\n" +
+	"\rreadings_only\x18\a \x01(\bR\freadingsOnly\x12\x1b\n" +
+	"\town_limit\x18\b \x01(\tR\bownLimit\x1a:\n" +
 	"\fDetailsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xae\x02\n" +
@@ -1037,13 +1188,31 @@ const file_vrooli_bridge_v1_shared_shared_proto_rawDesc = "" +
 	"\x04path\x18\x05 \x01(\tR\x04path\x12\x18\n" +
 	"\aversion\x18\x06 \x01(\tR\aversion\x127\n" +
 	"\tprobed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bprobedAt\x12\x16\n" +
-	"\x06detail\x18\b \x01(\tR\x06detail\"\xfb\x01\n" +
+	"\x06detail\x18\b \x01(\tR\x06detail\"\xc3\x02\n" +
 	"\tHeartbeat\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x04R\bsequence\x12F\n" +
 	"\x06health\x18\x03 \x01(\v2..vrooli.vrooli_bridge.v1.shared.HealthSnapshotR\x06health\x123\n" +
 	"\asent_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentAt\x12<\n" +
-	"\x1arejected_credential_pushes\x18\x05 \x01(\x04R\x18rejectedCredentialPushes\"\xaf\x02\n" +
+	"\x1arejected_credential_pushes\x18\x05 \x01(\x04R\x18rejectedCredentialPushes\x12F\n" +
+	"\areading\x18\x06 \x01(\v2,.vrooli.vrooli_bridge.v1.shared.BasicReadingR\areading\"\x9a\x04\n" +
+	"\fBasicReading\x125\n" +
+	"\btaken_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\atakenAt\x12$\n" +
+	"\vcpu_percent\x18\x02 \x01(\x01H\x00R\n" +
+	"cpuPercent\x88\x01\x01\x12/\n" +
+	"\x11memory_used_bytes\x18\x03 \x01(\x03H\x01R\x0fmemoryUsedBytes\x88\x01\x01\x126\n" +
+	"\x15gpu_memory_used_bytes\x18\x04 \x01(\x03H\x02R\x12gpuMemoryUsedBytes\x88\x01\x01\x12+\n" +
+	"\x0fdisk_used_bytes\x18\x05 \x01(\x03H\x03R\rdiskUsedBytes\x88\x01\x01\x12\x1b\n" +
+	"\tcpu_cores\x18\x06 \x01(\x01R\bcpuCores\x12,\n" +
+	"\x12memory_total_bytes\x18\a \x01(\x03R\x10memoryTotalBytes\x123\n" +
+	"\x16gpu_memory_total_bytes\x18\b \x01(\x03R\x13gpuMemoryTotalBytes\x12(\n" +
+	"\x10disk_total_bytes\x18\t \x01(\x03R\x0ediskTotalBytes\x12\x19\n" +
+	"\bgpu_name\x18\n" +
+	" \x01(\tR\agpuNameB\x0e\n" +
+	"\f_cpu_percentB\x14\n" +
+	"\x12_memory_used_bytesB\x18\n" +
+	"\x16_gpu_memory_used_bytesB\x12\n" +
+	"\x10_disk_used_bytes\"\xaf\x02\n" +
 	"\bRunEvent\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12@\n" +
 	"\x04kind\x18\x02 \x01(\x0e2,.vrooli.vrooli_bridge.v1.shared.RunEventKindR\x04kind\x12\x1a\n" +
@@ -1127,7 +1296,7 @@ func file_vrooli_bridge_v1_shared_shared_proto_rawDescGZIP() []byte {
 }
 
 var file_vrooli_bridge_v1_shared_shared_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_vrooli_bridge_v1_shared_shared_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_vrooli_bridge_v1_shared_shared_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_vrooli_bridge_v1_shared_shared_proto_goTypes = []any{
 	(CompatibilityStatus)(0),        // 0: vrooli.vrooli_bridge.v1.shared.CompatibilityStatus
 	(RunEventKind)(0),               // 1: vrooli.vrooli_bridge.v1.shared.RunEventKind
@@ -1136,34 +1305,37 @@ var file_vrooli_bridge_v1_shared_shared_proto_goTypes = []any{
 	(*HealthSnapshot)(nil),          // 4: vrooli.vrooli_bridge.v1.shared.HealthSnapshot
 	(*CapabilityObservation)(nil),   // 5: vrooli.vrooli_bridge.v1.shared.CapabilityObservation
 	(*Heartbeat)(nil),               // 6: vrooli.vrooli_bridge.v1.shared.Heartbeat
-	(*RunEvent)(nil),                // 7: vrooli.vrooli_bridge.v1.shared.RunEvent
-	(*DeliveryAck)(nil),             // 8: vrooli.vrooli_bridge.v1.shared.DeliveryAck
-	(*ArtifactReceipt)(nil),         // 9: vrooli.vrooli_bridge.v1.shared.ArtifactReceipt
-	(*ScenarioResponse)(nil),        // 10: vrooli.vrooli_bridge.v1.shared.ScenarioResponse
-	(*RelayResponse)(nil),           // 11: vrooli.vrooli_bridge.v1.shared.RelayResponse
-	(*SessionFrame)(nil),            // 12: vrooli.vrooli_bridge.v1.shared.SessionFrame
-	nil,                             // 13: vrooli.vrooli_bridge.v1.shared.HealthSnapshot.DetailsEntry
-	(*timestamppb.Timestamp)(nil),   // 14: google.protobuf.Timestamp
-	(*session.Frame)(nil),           // 15: vrooli.vrooli_bridge.v1.session.Frame
+	(*BasicReading)(nil),            // 7: vrooli.vrooli_bridge.v1.shared.BasicReading
+	(*RunEvent)(nil),                // 8: vrooli.vrooli_bridge.v1.shared.RunEvent
+	(*DeliveryAck)(nil),             // 9: vrooli.vrooli_bridge.v1.shared.DeliveryAck
+	(*ArtifactReceipt)(nil),         // 10: vrooli.vrooli_bridge.v1.shared.ArtifactReceipt
+	(*ScenarioResponse)(nil),        // 11: vrooli.vrooli_bridge.v1.shared.ScenarioResponse
+	(*RelayResponse)(nil),           // 12: vrooli.vrooli_bridge.v1.shared.RelayResponse
+	(*SessionFrame)(nil),            // 13: vrooli.vrooli_bridge.v1.shared.SessionFrame
+	nil,                             // 14: vrooli.vrooli_bridge.v1.shared.HealthSnapshot.DetailsEntry
+	(*timestamppb.Timestamp)(nil),   // 15: google.protobuf.Timestamp
+	(*session.Frame)(nil),           // 16: vrooli.vrooli_bridge.v1.session.Frame
 }
 var file_vrooli_bridge_v1_shared_shared_proto_depIdxs = []int32{
-	13, // 0: vrooli.vrooli_bridge.v1.shared.HealthSnapshot.details:type_name -> vrooli.vrooli_bridge.v1.shared.HealthSnapshot.DetailsEntry
-	14, // 1: vrooli.vrooli_bridge.v1.shared.HealthSnapshot.reported_at:type_name -> google.protobuf.Timestamp
+	14, // 0: vrooli.vrooli_bridge.v1.shared.HealthSnapshot.details:type_name -> vrooli.vrooli_bridge.v1.shared.HealthSnapshot.DetailsEntry
+	15, // 1: vrooli.vrooli_bridge.v1.shared.HealthSnapshot.reported_at:type_name -> google.protobuf.Timestamp
 	5,  // 2: vrooli.vrooli_bridge.v1.shared.HealthSnapshot.capabilities:type_name -> vrooli.vrooli_bridge.v1.shared.CapabilityObservation
 	2,  // 3: vrooli.vrooli_bridge.v1.shared.CapabilityObservation.state:type_name -> vrooli.vrooli_bridge.v1.shared.CapabilityObservationState
-	14, // 4: vrooli.vrooli_bridge.v1.shared.CapabilityObservation.probed_at:type_name -> google.protobuf.Timestamp
+	15, // 4: vrooli.vrooli_bridge.v1.shared.CapabilityObservation.probed_at:type_name -> google.protobuf.Timestamp
 	4,  // 5: vrooli.vrooli_bridge.v1.shared.Heartbeat.health:type_name -> vrooli.vrooli_bridge.v1.shared.HealthSnapshot
-	14, // 6: vrooli.vrooli_bridge.v1.shared.Heartbeat.sent_at:type_name -> google.protobuf.Timestamp
-	1,  // 7: vrooli.vrooli_bridge.v1.shared.RunEvent.kind:type_name -> vrooli.vrooli_bridge.v1.shared.RunEventKind
-	14, // 8: vrooli.vrooli_bridge.v1.shared.RunEvent.emitted_at:type_name -> google.protobuf.Timestamp
-	14, // 9: vrooli.vrooli_bridge.v1.shared.DeliveryAck.received_at:type_name -> google.protobuf.Timestamp
-	3,  // 10: vrooli.vrooli_bridge.v1.shared.RelayResponse.kind:type_name -> vrooli.vrooli_bridge.v1.shared.RelayResponseKind
-	15, // 11: vrooli.vrooli_bridge.v1.shared.SessionFrame.frame:type_name -> vrooli.vrooli_bridge.v1.session.Frame
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	15, // 6: vrooli.vrooli_bridge.v1.shared.Heartbeat.sent_at:type_name -> google.protobuf.Timestamp
+	7,  // 7: vrooli.vrooli_bridge.v1.shared.Heartbeat.reading:type_name -> vrooli.vrooli_bridge.v1.shared.BasicReading
+	15, // 8: vrooli.vrooli_bridge.v1.shared.BasicReading.taken_at:type_name -> google.protobuf.Timestamp
+	1,  // 9: vrooli.vrooli_bridge.v1.shared.RunEvent.kind:type_name -> vrooli.vrooli_bridge.v1.shared.RunEventKind
+	15, // 10: vrooli.vrooli_bridge.v1.shared.RunEvent.emitted_at:type_name -> google.protobuf.Timestamp
+	15, // 11: vrooli.vrooli_bridge.v1.shared.DeliveryAck.received_at:type_name -> google.protobuf.Timestamp
+	3,  // 12: vrooli.vrooli_bridge.v1.shared.RelayResponse.kind:type_name -> vrooli.vrooli_bridge.v1.shared.RelayResponseKind
+	16, // 13: vrooli.vrooli_bridge.v1.shared.SessionFrame.frame:type_name -> vrooli.vrooli_bridge.v1.session.Frame
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_bridge_v1_shared_shared_proto_init() }
@@ -1171,13 +1343,14 @@ func file_vrooli_bridge_v1_shared_shared_proto_init() {
 	if File_vrooli_bridge_v1_shared_shared_proto != nil {
 		return
 	}
+	file_vrooli_bridge_v1_shared_shared_proto_msgTypes[3].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_bridge_v1_shared_shared_proto_rawDesc), len(file_vrooli_bridge_v1_shared_shared_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   10,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

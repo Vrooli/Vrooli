@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,6 +17,37 @@ import (
 )
 
 func TestStartupRecoveryReplaysFailedRestoredBundleAndClearsMutationFence(t *testing.T) {
+	testStartupBundleReplay(t, false)
+}
+
+func TestInstalledStartupRecoveryFromLoginDirectory(t *testing.T) {
+	// Runtime-home pinning is intentionally irreversible for the lifetime
+	// of the process. Keep ordinary source-bound tests in the parent.
+	const child = "VROOLI_TEST_INSTALLED_STARTUP_RECOVERY"
+	if os.Getenv(child) == "1" {
+		testStartupBundleReplay(t, true)
+		return
+	}
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestInstalledStartupRecoveryFromLoginDirectory$")
+	cmd.Env = append(os.Environ(), child+"=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("installed startup recovery: %v\n%s", err, out)
+	}
+}
+
+func TestStartupRecoveryRefusesInvalidCompiledAuthorityEvenWithSource(t *testing.T) {
+	_ = useTestRebuildHome(t)
+	old := RuntimeHomeSnapshotBase64
+	t.Cleanup(func() { RuntimeHomeSnapshotBase64 = old })
+	RuntimeHomeSnapshotBase64 = "corrupted-build-authority"
+	recovered, err := RecoverPendingEnrolledRootBundleAtStartup(t.Context())
+	if recovered || err == nil || !strings.Contains(err.Error(), "compiled runtime-home authority") {
+		t.Fatalf("invalid authority returned (%t, %v), want refusal before dispatch", recovered, err)
+	}
+}
+
+func testStartupBundleReplay(t *testing.T, installed bool) {
+	t.Helper()
 	home := useTestRebuildHome(t)
 	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
 	if err != nil {
@@ -73,6 +105,18 @@ func TestStartupRecoveryReplaysFailedRestoredBundleAndClearsMutationFence(t *tes
 	}
 	writeFailedRestoredActivationRecord(t, home, root, update.CandidateSHA, priorSHA)
 
+	if installed {
+		// A non-login SSH command starts in $HOME with neither source
+		// variable. It must replay the complete journal before dispatch.
+		_, encoded, ok := strings.Cut(mustRuntimeHomeBuildFlag(t, root), "=")
+		if !ok {
+			t.Fatal("governed build omitted runtime-home authority")
+		}
+		RuntimeHomeSnapshotBase64 = encoded
+		t.Setenv(SourceRootEnvVar, "")
+		t.Setenv(SourceRootFallbackEnvVar, "")
+		t.Chdir(home)
+	}
 	recovered, err := RecoverPendingEnrolledRootBundleAtStartup(context.Background())
 	if err != nil || !recovered {
 		t.Fatalf("startup bundle recovery = %t (%v), want exact FailedRestored replay", recovered, err)

@@ -99,6 +99,7 @@ func storedVocabulary() []string {
 // this list closed, so a new constant is either vocabulary or an explicit,
 // reviewed exception.
 var notStoredConstants = map[string]bool{
+	"WhisperModelTunable":         true, // Operator input key. The claim stores the selected artifact identity.
 	"schemaSQL":                   true,
 	"claimSelectSQL":              true,
 	"addPlacementGenerationSQL":   true,
@@ -113,6 +114,9 @@ var notStoredConstants = map[string]bool{
 	"addAmountChangedAtSQL":       true,
 	"EnvEnforce":                  true,
 	"EnvDeferred":                 true,
+	// Why a start waits. The queue keeps its own record of it.
+	"HoldPermission":   true,
+	"AgentTasksReason": true,
 	// The kernel's fixed initial PID namespace identity, compared at runtime
 	// and never stored.
 	"initPIDNamespace": true,

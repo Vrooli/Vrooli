@@ -211,11 +211,11 @@ func TestBuildDeclaredComponents_FailureCancelsSiblings(t *testing.T) {
 
 func TestBuilderRegistryDeclaresImplementedAndReservedKinds(t *testing.T) {
 	registry := BuilderRegistry()
-	want := []string{"cargo", "go_module", "node_bundle", "pnpm_vite", "pnpm_vite_dev", "protoc_descriptor", "python_uv"}
+	want := []string{"cargo", "go_module", "node_bundle", "pnpm_vite", "pnpm_vite_preview", "protoc_descriptor", "python_uv"}
 	if got := RegisteredBuilderKinds(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("RegisteredBuilderKinds() = %v, want %v", got, want)
 	}
-	for _, kind := range []string{"go_module", "pnpm_vite", "pnpm_vite_dev", "node_bundle"} {
+	for _, kind := range []string{"go_module", "pnpm_vite", "pnpm_vite_preview", "node_bundle"} {
 		if registry[kind].Reserved {
 			t.Fatalf("%s unexpectedly reserved", kind)
 		}
@@ -223,9 +223,11 @@ func TestBuilderRegistryDeclaresImplementedAndReservedKinds(t *testing.T) {
 	if registry["python_uv"].Reserved {
 		t.Fatal("python_uv must be executable once registered")
 	}
-	devSpec := registry["pnpm_vite_dev"]
-	if devSpec.DefaultOutput != "{dir}/node_modules/.cache/rcl-authoring-preview-{variant}.json" || !reflect.DeepEqual(devSpec.BuildArgv(""), []string{"node", "scripts/write-authoring-preview-stamp.mjs", "{output}"}) {
-		t.Fatalf("pnpm_vite_dev must emit a per-instance runtime stamp without compiling UI assets: %+v", devSpec)
+	preview := registry["pnpm_vite_preview"]
+	if !preview.StagedOutput || !preview.StageDirectory || preview.MemoryReservationBytes == 0 ||
+		!reflect.DeepEqual(preview.StageArgs, []string{"--outDir", "{stage_output_dir}"}) ||
+		!reflect.DeepEqual(preview.BuildArgv(""), []string{"pnpm", "exec", "vite", "build", "--mode", "authoring-preview"}) {
+		t.Fatalf("preview must build a staged static bundle: %+v", preview)
 	}
 	if !registry["cargo"].Reserved {
 		t.Fatal("cargo must remain reserved until it has an adopter")
@@ -425,6 +427,20 @@ func TestInstallInputDigestIncludesGovernedSharedPackageOutputs(t *testing.T) {
 	needed, _, err = installNeeded(repoRoot, scenarioRoot, component, spec)
 	if err != nil || !needed {
 		t.Fatalf("shared output change installNeeded = %t, %v; want true", needed, err)
+	}
+}
+
+func TestResolveComponentArgvKeepsPreviewSnapshotsSeparate(t *testing.T) {
+	root := t.TempDir()
+	components := map[string]scenario.Component{
+		"authoring-preview-ui": {Build: scenario.ComponentBuild{Kind: "pnpm_vite_preview", Dir: "ui"}},
+	}
+	for _, variant := range []string{"authoring-preview", "second"} {
+		cmd, err := ResolveComponentArgvForVariant([]string{"node", "server.js", "--authoring-preview", "{{bin.authoring-preview-ui}}"}, root, "example", variant, components)
+		want := filepath.Join(root, "ui", "node_modules", ".cache", "vrooli-preview-"+variant, "index.html")
+		if err != nil || len(cmd) != 4 || cmd[3] != want {
+			t.Fatalf("preview %q resolved to %v, %v, want %s", variant, cmd, err, want)
+		}
 	}
 }
 

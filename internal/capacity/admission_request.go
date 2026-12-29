@@ -57,6 +57,9 @@ func sizingWarnings(ladder SizedLadder) []string {
 }
 
 func claimMatchesLifecyclePolicy(claim CapacityClaim, req CapacityRequest) bool {
+	if req.OwnerID == "whisper" && req.Profile != nil && req.Profile.Model.Complete() && (claim.DegradeProfile == nil || claim.DegradeProfile.Model != req.Profile.Model) {
+		return false
+	}
 	return claim.OwnerKind == req.OwnerKind && claim.OwnerID == req.OwnerID &&
 		claim.ResourceKind == req.ResourceKind &&
 		(req.ResourceKind != ResourceKindVRAM || sameGPU(claim.GPUIndex, req.GPUIndex)) &&

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 
 	platform "github.com/vrooli/platform-go"
@@ -78,7 +79,7 @@ func WriteOwnedFileAtomic(path string, data []byte, perm os.FileMode) error {
 	return writeOwnedFileAtomicStream(path, perm, func(dst io.Writer) error {
 		_, err := io.Copy(dst, bytes.NewReader(data))
 		return err
-	})
+	}, os.Rename)
 }
 
 // WriteOwnedFileAtomicLocked publishes into an existing directory. The caller
@@ -91,7 +92,7 @@ func WriteOwnedFileAtomicLocked(path string, data []byte, perm os.FileMode) erro
 	})
 }
 
-func writeOwnedFileAtomicStream(path string, perm os.FileMode, write func(io.Writer) error) error {
+func writeOwnedFileAtomicStream(path string, perm os.FileMode, write func(io.Writer) error, publish func(string, string) error) error {
 	if path == "" {
 		return fmt.Errorf("config: empty file path")
 	}
@@ -103,7 +104,7 @@ func writeOwnedFileAtomicStream(path string, perm os.FileMode, write func(io.Wri
 		return err
 	}
 	defer release()
-	return WriteOwnedFileAtomicStreamLocked(path, perm, write)
+	return writeOwnedFileAtomicStreamLocked(path, perm, write, publish)
 }
 
 // WriteOwnedFileAtomicStreamLocked streams into an existing directory when
@@ -111,6 +112,10 @@ func writeOwnedFileAtomicStream(path string, perm os.FileMode, write func(io.Wri
 // It syncs the new inode before rename. The caller must persist the directory
 // entry before publishing the tree. The callback must not retain or close w.
 func WriteOwnedFileAtomicStreamLocked(path string, perm os.FileMode, write func(io.Writer) error) error {
+	return writeOwnedFileAtomicStreamLocked(path, perm, write, os.Rename)
+}
+
+func writeOwnedFileAtomicStreamLocked(path string, perm os.FileMode, write func(io.Writer) error, publish func(string, string) error) error {
 	if write == nil {
 		return fmt.Errorf("config: stream writer is required")
 	}
@@ -147,7 +152,7 @@ func WriteOwnedFileAtomicStreamLocked(path string, perm os.FileMode, write func(
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpPath, path); err != nil {
+	if err := publish(tmpPath, path); err != nil {
 		return err
 	}
 	actual, err := os.Lstat(path)
@@ -195,14 +200,17 @@ func acquireOwnedWriteLock(path string) (func(), error) {
 	return release, nil
 }
 
-// WriteOwnedFileDurable commits an owned file and syncs the rename and its
-// complete ancestor chain. Lifecycle intent must use this stronger
+// WriteOwnedFileDurable commits an owned file using a write-through rename
+// on Windows and a sync of the complete ancestor chain on Unix.
+// Lifecycle intent must use this stronger
 // boundary before an irreversible effect. An error may follow a visible rename:
 // callers must reconcile the same request rather than assume nothing committed.
-// A filesystem/platform that cannot sync directories returns an error; it does
-// not silently downgrade a durable intent to an atomic-only write.
+// A failed publication or sync never falls back to an atomic-only write.
 func WriteOwnedFileDurable(path string, data []byte, perm os.FileMode) error {
-	return writeOwnedFileDurableWith(path, data, perm, WriteOwnedFileAtomic, syncOwnedDirectory)
+	return WriteOwnedFileDurableStream(path, perm, func(dst io.Writer) error {
+		_, err := io.Copy(dst, bytes.NewReader(data))
+		return err
+	})
 }
 
 // WriteOwnedFileDurableStream publishes a streamed payload through the same
@@ -213,8 +221,14 @@ func WriteOwnedFileDurableStream(path string, perm os.FileMode, write func(io.Wr
 	if write == nil {
 		return fmt.Errorf("config: stream writer is required")
 	}
+	if runtime.GOOS == "windows" {
+		// Windows cannot flush a directory handle opened for reading.
+		// Use the same MOVEFILE_WRITE_THROUGH publication as private files,
+		// keeping the owned-write lock, file sync and identity check.
+		return writeOwnedFileAtomicStream(path, perm, write, publishNativePrivateFile)
+	}
 	return writeOwnedFileDurableWith(path, nil, perm, func(path string, _ []byte, perm os.FileMode) error {
-		return writeOwnedFileAtomicStream(path, perm, write)
+		return writeOwnedFileAtomicStream(path, perm, write, os.Rename)
 	}, syncOwnedDirectory)
 }
 

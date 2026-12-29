@@ -62,6 +62,9 @@ message HarnessDescriptor {
   bool supports_usage_mode = 7;
   bool supports_model_selection = 8;
   bool supports_provider_selection = 9;
+  // The command that signs a person in, run in a terminal. Empty: this
+  // harness declares none.
+  string sign_in_command = 10;
 }
 
 message ListHarnessesResponse {

@@ -171,8 +171,15 @@ func singleResourceControlHandler[C any](deps rootcli.HandlerDeps[C], action str
 		if err := operationCtx.Err(); err != nil {
 			return err
 		}
-		if err := ensureNamedResourceCLI(deps, ctx, req.Name); err != nil {
-			return err
+		if action == "uninstall" { // it also saves that the resource is off
+			if err := controller.SettingsCanChange(operationCtx); err != nil {
+				return err
+			}
+		}
+		if action != "logs" { // Reading, as status and info do, needs no build.
+			if err := ensureNamedResourceCLI(deps, ctx, req.Name); err != nil {
+				return err
+			}
 		}
 		if err := operationCtx.Err(); err != nil {
 			return err
@@ -221,10 +228,8 @@ func enforceResourceHostRequirements[C any](ctx C, deps rootcli.HandlerDeps[C], 
 		return nil
 	}
 	environment := controller.Environment
-	// A staged production CLI is deliberately invoked from a sealed artifact
-	// root. Development-only host tools (for example protoc-gen-es) are not
-	// part of that contract. Keep the shared Controller default stable for
-	// workstation callers and select production only for this target path.
+	// A sealed production artifact has no checkout setup marker. Its
+	// production contract applies even when the caller is a developer.
 	if os.Getenv("VROOLI_CLI_ARTIFACT_MODE") == "1" {
 		environment = "production"
 	}
@@ -268,6 +273,10 @@ func resourceToggleHandlerWithLighting[C any](deps rootcli.HandlerDeps[C], enabl
 		}
 		if len(args) != 1 {
 			return rootcli.UsageErrorf("resource "+action, "resource %s requires exactly one resource name", action)
+		}
+		// Nothing stops when that cannot be saved.
+		if err := controller.SettingsCanChange(rootcli.ResolveOperationContext(deps, ctx)); err != nil {
+			return err
 		}
 		if !enabled && args[0] == "openrgb" {
 			// Use the same durable lighting intent and exact native retirement

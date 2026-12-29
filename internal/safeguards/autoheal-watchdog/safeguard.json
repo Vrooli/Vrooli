@@ -2,6 +2,10 @@
   "$schema": "../../../../.vrooli/schemas/safeguard.schema.json",
   "name": "autoheal_watchdog",
   "description": "Install and verify the Vrooli autoheal supervisor in the invoking user's native boot scheduler.",
+  "plain": {
+    "name": "Vrooli looks after itself",
+    "line": "A helper starts with the computer and restarts what has stopped."
+  },
   "handler": "autoheal_watchdog",
   "platforms": ["linux", "macos", "windows"],
   "risk": "low",

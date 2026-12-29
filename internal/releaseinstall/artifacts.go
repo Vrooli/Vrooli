@@ -17,16 +17,9 @@ import (
 // bundle must fail as an authentication/contract error, not leave half an
 // installation behind.
 func validateNodeBundleManifest(manifest Manifest, target publicbundle.Target) error {
-	_, bridge, agent := publicbundle.Paths(target, true)
-	watchdog, loop, loopManifest := publicbundle.SupportPaths(target, true)
-	required := []string{
-		bridge, bridge + publicbundle.SidecarSuffix,
-		agent, agent + publicbundle.SidecarSuffix,
-		watchdog, loop, loopManifest,
-	}
-	for _, asset := range required {
-		if _, ok := manifest[asset]; !ok {
-			return fmt.Errorf("release manifest is missing required node bundle asset %s", asset)
+	for _, f := range publicbundle.RuntimeFiles(target) {
+		if _, ok := manifest[f.Asset]; !ok {
+			return fmt.Errorf("release manifest is missing required node bundle asset %s", f.Asset)
 		}
 	}
 	return nil

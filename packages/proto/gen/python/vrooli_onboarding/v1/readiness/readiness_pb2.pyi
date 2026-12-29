@@ -22,6 +22,7 @@ class ReadinessState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     READINESS_STATE_UNSUPPORTED: _ClassVar[ReadinessState]
     READINESS_STATE_DEFERRED: _ClassVar[ReadinessState]
     READINESS_STATE_NOT_APPLICABLE: _ClassVar[ReadinessState]
+    READINESS_STATE_NOT_KNOWN: _ClassVar[ReadinessState]
 READINESS_STATE_UNSPECIFIED: ReadinessState
 READINESS_STATE_READY: ReadinessState
 READINESS_STATE_MISSING: ReadinessState
@@ -29,20 +30,15 @@ READINESS_STATE_DEGRADED: ReadinessState
 READINESS_STATE_UNSUPPORTED: ReadinessState
 READINESS_STATE_DEFERRED: ReadinessState
 READINESS_STATE_NOT_APPLICABLE: ReadinessState
+READINESS_STATE_NOT_KNOWN: ReadinessState
 
 class GetReadinessRequest(_message.Message):
-    __slots__ = ("target",)
+    __slots__ = ("target", "wait_for_checks")
     TARGET_FIELD_NUMBER: _ClassVar[int]
+    WAIT_FOR_CHECKS_FIELD_NUMBER: _ClassVar[int]
     target: str
-    def __init__(self, target: _Optional[str] = ...) -> None: ...
-
-class AcknowledgeDegradedReadinessRequest(_message.Message):
-    __slots__ = ("target", "readiness_digest")
-    TARGET_FIELD_NUMBER: _ClassVar[int]
-    READINESS_DIGEST_FIELD_NUMBER: _ClassVar[int]
-    target: str
-    readiness_digest: str
-    def __init__(self, target: _Optional[str] = ..., readiness_digest: _Optional[str] = ...) -> None: ...
+    wait_for_checks: bool
+    def __init__(self, target: _Optional[str] = ..., wait_for_checks: _Optional[bool] = ...) -> None: ...
 
 class CredentialConsumerProvenance(_message.Message):
     __slots__ = ("logical_id", "address_pattern", "field", "kind", "consumer", "source_ref", "required", "reason", "tiers")
@@ -316,7 +312,7 @@ class Recovery(_message.Message):
     def __init__(self, receipt_exists: _Optional[bool] = ..., exported_at: _Optional[str] = ..., entry_count: _Optional[int] = ..., uncovered: _Optional[_Iterable[str]] = ..., required_absent: _Optional[_Iterable[str]] = ..., required_absent_details: _Optional[_Iterable[_Union[RecoveryGap, _Mapping]]] = ..., root_copy: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., root_copy_issues: _Optional[_Iterable[str]] = ..., status: _Optional[str] = ..., age_seconds: _Optional[int] = ..., freshness_reason: _Optional[str] = ...) -> None: ...
 
 class GetReadinessResponse(_message.Message):
-    __slots__ = ("target", "configuration_revision", "expires_at", "status", "scenarios", "resources", "credentials", "hosts", "integrations", "checked_at", "credential_diagnosis", "recovery", "blockers", "degraded", "degraded_digest", "degraded_acknowledged", "managed_key_configured", "trust_anchor_match")
+    __slots__ = ("target", "configuration_revision", "expires_at", "status", "scenarios", "resources", "credentials", "hosts", "integrations", "checked_at", "credential_diagnosis", "recovery", "blockers", "degraded", "managed_key_configured", "trust_anchor_match")
     TARGET_FIELD_NUMBER: _ClassVar[int]
     CONFIGURATION_REVISION_FIELD_NUMBER: _ClassVar[int]
     EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
@@ -331,8 +327,6 @@ class GetReadinessResponse(_message.Message):
     RECOVERY_FIELD_NUMBER: _ClassVar[int]
     BLOCKERS_FIELD_NUMBER: _ClassVar[int]
     DEGRADED_FIELD_NUMBER: _ClassVar[int]
-    DEGRADED_DIGEST_FIELD_NUMBER: _ClassVar[int]
-    DEGRADED_ACKNOWLEDGED_FIELD_NUMBER: _ClassVar[int]
     MANAGED_KEY_CONFIGURED_FIELD_NUMBER: _ClassVar[int]
     TRUST_ANCHOR_MATCH_FIELD_NUMBER: _ClassVar[int]
     target: str
@@ -349,18 +343,6 @@ class GetReadinessResponse(_message.Message):
     recovery: Recovery
     blockers: _containers.RepeatedCompositeFieldContainer[_shared_pb2.CompletionBlocker]
     degraded: _containers.RepeatedCompositeFieldContainer[_shared_pb2.CompletionBlocker]
-    degraded_digest: str
-    degraded_acknowledged: bool
     managed_key_configured: bool
     trust_anchor_match: bool
-    def __init__(self, target: _Optional[str] = ..., configuration_revision: _Optional[str] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., status: _Optional[_Union[ReadinessState, str]] = ..., scenarios: _Optional[_Iterable[str]] = ..., resources: _Optional[_Iterable[str]] = ..., credentials: _Optional[_Iterable[_Union[Credential, _Mapping]]] = ..., hosts: _Optional[_Iterable[_Union[HostReadiness, _Mapping]]] = ..., integrations: _Optional[_Iterable[_Union[ReadinessItem, _Mapping]]] = ..., checked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., credential_diagnosis: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., recovery: _Optional[_Union[Recovery, _Mapping]] = ..., blockers: _Optional[_Iterable[_Union[_shared_pb2.CompletionBlocker, _Mapping]]] = ..., degraded: _Optional[_Iterable[_Union[_shared_pb2.CompletionBlocker, _Mapping]]] = ..., degraded_digest: _Optional[str] = ..., degraded_acknowledged: _Optional[bool] = ..., managed_key_configured: _Optional[bool] = ..., trust_anchor_match: _Optional[bool] = ...) -> None: ...
-
-class AcknowledgeDegradedReadinessResponse(_message.Message):
-    __slots__ = ("status", "readiness_digest", "degraded")
-    STATUS_FIELD_NUMBER: _ClassVar[int]
-    READINESS_DIGEST_FIELD_NUMBER: _ClassVar[int]
-    DEGRADED_FIELD_NUMBER: _ClassVar[int]
-    status: str
-    readiness_digest: str
-    degraded: _containers.RepeatedCompositeFieldContainer[_shared_pb2.CompletionBlocker]
-    def __init__(self, status: _Optional[str] = ..., readiness_digest: _Optional[str] = ..., degraded: _Optional[_Iterable[_Union[_shared_pb2.CompletionBlocker, _Mapping]]] = ...) -> None: ...
+    def __init__(self, target: _Optional[str] = ..., configuration_revision: _Optional[str] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., status: _Optional[_Union[ReadinessState, str]] = ..., scenarios: _Optional[_Iterable[str]] = ..., resources: _Optional[_Iterable[str]] = ..., credentials: _Optional[_Iterable[_Union[Credential, _Mapping]]] = ..., hosts: _Optional[_Iterable[_Union[HostReadiness, _Mapping]]] = ..., integrations: _Optional[_Iterable[_Union[ReadinessItem, _Mapping]]] = ..., checked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., credential_diagnosis: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., recovery: _Optional[_Union[Recovery, _Mapping]] = ..., blockers: _Optional[_Iterable[_Union[_shared_pb2.CompletionBlocker, _Mapping]]] = ..., degraded: _Optional[_Iterable[_Union[_shared_pb2.CompletionBlocker, _Mapping]]] = ..., managed_key_configured: _Optional[bool] = ..., trust_anchor_match: _Optional[bool] = ...) -> None: ...

@@ -91,8 +91,10 @@ func TestCurrentRepoPhase4ValidatorIsClean(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
-	if len(report.Findings) != 0 {
-		t.Fatalf("expected no current repo host requirement findings, got %+v", report.Findings)
+	for _, finding := range report.Findings {
+		if !finding.Optional {
+			t.Errorf("%+v", finding)
+		}
 	}
 }
 

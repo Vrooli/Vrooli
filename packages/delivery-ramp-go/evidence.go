@@ -242,14 +242,14 @@ func (m Manifest) Validate() error {
 		if m.State == StatePassed && (m.Timeline.RedactionStatus != "verified" || screenSource == "" || screenSource == "unknown" || strings.HasPrefix(screenSource, "surface_error:")) {
 			return fmt.Errorf("passed visual profiles require verified redaction and known screen content")
 		}
-		if m.Timeline.WorkflowRequired && m.Timeline.Workflow == nil {
+		if m.State == StatePassed && m.Timeline.WorkflowRequired && m.Timeline.Workflow == nil {
 			return fmt.Errorf("required workflow reference is missing")
 		}
 		if m.Timeline.Workflow != nil {
 			if err := validateWorkflowManifestReference(*m.Timeline.Workflow, m.RunID, m.Provenance.ArtifactDigest, m.Target.ID, m.CellID); err != nil {
 				return err
 			}
-			if m.Timeline.WorkflowRequired && m.Timeline.Workflow.Disposition != string(DispositionPass) && m.Timeline.Workflow.Disposition != "passed" {
+			if m.State == StatePassed && m.Timeline.WorkflowRequired && m.Timeline.Workflow.Disposition != string(DispositionPass) && m.Timeline.Workflow.Disposition != "passed" {
 				return fmt.Errorf("required workflow reference disposition is %q", m.Timeline.Workflow.Disposition)
 			}
 		}

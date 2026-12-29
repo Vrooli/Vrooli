@@ -37,13 +37,32 @@ func (r CapacityRequest) Claim(v Verdict) CapacityClaim {
 	}
 }
 
+// PoolBudget explains one decision in pool units. Observed includes all
+// device use. Unobserved is only the part of grants not covered by that
+// observation. AfterReclaim and AfterIdle are conditional, never spendable.
+type PoolBudget struct {
+	Pool         string `json:"pool"`
+	Total        int64  `json:"total"`
+	Observed     int64  `json:"observed"`
+	Held         int64  `json:"held"`
+	Attributed   int64  `json:"attributed"`
+	Unobserved   int64  `json:"unobserved"`
+	Reserve      int64  `json:"reserve"`
+	Free         int64  `json:"free"`
+	Deficit      int64  `json:"deficit"`
+	AfterReclaim int64  `json:"after_reclaim"`
+	AfterIdle    int64  `json:"after_idle"`
+	Requested    int64  `json:"requested"`
+}
+
 // Verdict is the output of Decide. It carries no enforcement side
 // effects; the caller (advisory or enforced) acts on it.
 type Verdict struct {
-	Kind         string `json:"kind"` // grant | degrade | queue | deny
-	GrantedBytes int64  `json:"granted_bytes"`
-	Step         string `json:"step,omitempty"` // profile label of the granted step
-	Reason       string `json:"reason,omitempty"`
+	Budgets      []PoolBudget `json:"budgets,omitempty"`
+	Kind         string       `json:"kind"` // grant | degrade | queue | deny
+	GrantedBytes int64        `json:"granted_bytes"`
+	Step         string       `json:"step,omitempty"` // profile label of the granted step
+	Reason       string       `json:"reason,omitempty"`
 	// Refusal is why a deny was a deny, in the model's terms: unsized,
 	// unsensed, pressured or insufficient. Empty on any other verdict.
 	Refusal       string   `json:"refusal,omitempty"`
@@ -55,8 +74,8 @@ type Verdict struct {
 	// actuator decides whether/how to act.
 	ReclaimTargets []string `json:"reclaim_targets,omitempty"`
 	// ReclaimBytes is the deficit (bytes) that must be freed from idle
-	// lower-priority claims to realize this grant — i.e. how much the granted step
-	// exceeds immediately-free capacity. Zero when the grant fits in free space.
+	// claims to realize this grant, including any existing overcommit.
+	// Zero when the grant fits in free space.
 	// The enforce-mode actuator plans an escalation to free exactly this much.
 	ReclaimBytes int64 `json:"reclaim_bytes,omitempty"`
 }

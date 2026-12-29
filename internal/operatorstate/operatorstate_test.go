@@ -2,7 +2,6 @@ package operatorstate
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -24,7 +23,7 @@ func testService(t *testing.T) (*Service, string) {
 	}
 	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(current), "..", ".."))
 	stateRoot := filepath.Join(root, "state", "vrooli", "vrooli-onboarding")
-	return New(Config{RepoRoot: root, StateRoot: stateRoot, SchemaPath: filepath.Join(repoRoot, SchemaPath), Now: func() time.Time {
+	return New(Config{RepoRoot: root, StateRoot: stateRoot, SchemaPath: filepath.Join(repoRoot, SchemaPath), MayMove: func() (bool, error) { return true, nil }, Now: func() time.Time {
 		return time.Date(2026, 8, 11, 1, 0, 0, 0, time.UTC)
 	}}), root
 }
@@ -32,14 +31,14 @@ func testService(t *testing.T) (*Service, string) {
 func TestApplyPreservesFieldsThisWriterDoesNotModel(t *testing.T) {
 	service, _ := testService(t)
 	ctx := context.Background()
-	first, err := service.Apply(ctx, []byte(`{"trust_posture":"shared","core":{"seed":["alpha"],"trusted_base":["alpha"]},"future_permission":{"enabled":true}}`))
+	first, err := service.Apply(ctx, []byte(`{"trust_posture":"shared","future_permission":{"enabled":true}}`))
 	if err != nil {
 		t.Fatalf("initial apply: %v", err)
 	}
-	if first.TrustPosture != "shared" || first.Core == nil {
+	if first.TrustPosture != "shared" {
 		t.Fatalf("typed fields were not retained: %#v", first)
 	}
-	second, err := service.Apply(ctx, []byte(`{"scenarios":{"alpha":{"enabled":true}}}`))
+	second, err := service.Apply(ctx, []byte(`{"apps":{"alpha":{"mode":"always_on"}}}`))
 	if err != nil {
 		t.Fatalf("second apply: %v", err)
 	}
@@ -155,7 +154,7 @@ func TestDisjointConcurrentPatchesBothLand(t *testing.T) {
 	ctx := context.Background()
 	var group sync.WaitGroup
 	errs := make(chan error, 2)
-	for _, patch := range []string{`{"scenarios":{"alpha":{"enabled":true}}}`, `{"resources":{"ollama":{"enabled":true}}}`} {
+	for _, patch := range []string{`{"apps":{"alpha":{"mode":"always_on"}}}`, `{"resources":{"ollama":{"enabled":true}}}`} {
 		group.Add(1)
 		go func(patch string) {
 			defer group.Done()
@@ -174,7 +173,7 @@ func TestDisjointConcurrentPatchesBothLand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if doc.Scenarios["alpha"].Enabled == nil || !*doc.Scenarios["alpha"].Enabled || doc.Resources["ollama"].Enabled == nil || !*doc.Resources["ollama"].Enabled {
+	if doc.AppMode("alpha") != ModeAlwaysOn || doc.Resources["ollama"].Enabled == nil || !*doc.Resources["ollama"].Enabled {
 		t.Fatalf("disjoint patches did not both land: %#v", doc)
 	}
 }
@@ -182,21 +181,21 @@ func TestDisjointConcurrentPatchesBothLand(t *testing.T) {
 func TestApplyAtRevisionRejectsStaleWriterWithoutChangingState(t *testing.T) {
 	service, _ := testService(t)
 	ctx := context.Background()
-	initial, err := service.Apply(ctx, []byte(`{"scenarios":{"alpha":{"enabled":true}}}`))
+	initial, err := service.Apply(ctx, []byte(`{"apps":{"alpha":{"mode":"always_on"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.Apply(ctx, []byte(`{"resources":{"ollama":{"enabled":true}}}`)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.ApplyAtRevision(ctx, Revision(initial), []byte(`{"scenarios":{"alpha":{"auto_restart":true}}}`)); !errors.Is(err, ErrRevisionConflict) {
+	if _, err := service.ApplyAtRevision(ctx, Revision(initial), []byte(`{"apps":{"alpha":{"mode":"put_away"}}}`)); !errors.Is(err, ErrRevisionConflict) {
 		t.Fatalf("stale apply error = %v, want revision conflict", err)
 	}
 	current, err := service.Load(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.Scenarios["alpha"].AutoRestart != nil {
+	if current.AppMode("alpha") != ModeAlwaysOn {
 		t.Fatalf("stale patch changed state: %#v", current.Scenarios["alpha"])
 	}
 }
@@ -261,43 +260,6 @@ func bindingForRequest(binding MutationReceiptBinding, requestID, revision strin
 	return binding
 }
 
-func TestSaveDraftIsTargetScopedAndDoesNotChangeEffectiveChoices(t *testing.T) {
-	service, _ := testService(t)
-	ctx := context.Background()
-	effective, err := service.Apply(ctx, []byte(`{"scenarios":{"alpha":{"enabled":true}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	saved, err := service.SaveDraft(ctx, "target-a", "actor-a", Revision(effective), Revision(effective), "resources", map[string]string{"scenario.alpha": "disabled"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if saved.Scenarios["alpha"].Enabled == nil || !*saved.Scenarios["alpha"].Enabled {
-		t.Fatalf("draft changed effective selection: %#v", saved.Scenarios)
-	}
-	if len(saved.Drafts) != 1 || saved.Drafts[DraftKey("target-a", "actor-a")].Choices["scenario.alpha"] != "disabled" {
-		t.Fatalf("draft was not persisted: %#v", saved.Drafts)
-	}
-	if _, ok := saved.Drafts[DraftKey("target-b", "actor-a")]; ok {
-		t.Fatal("draft leaked across target scope")
-	}
-}
-
-func TestSaveDraftRejectsSecretLikeChoicesAndStaleClients(t *testing.T) {
-	service, _ := testService(t)
-	ctx := context.Background()
-	first, err := service.Apply(ctx, []byte(`{"scenarios":{"alpha":{"enabled":true}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.SaveDraft(ctx, "target-a", "actor-a", Revision(first), Revision(first), "scenarios", map[string]string{"api_token": "must-not-persist"}); err == nil {
-		t.Fatal("secret-like draft choice was accepted")
-	}
-	if _, err := service.SaveDraft(ctx, "target-a", "actor-a", "stale", Revision(first), "scenarios", map[string]string{"scenario.alpha": "enabled"}); !errors.Is(err, ErrDraftConflict) {
-		t.Fatalf("stale draft error = %v, want draft conflict", err)
-	}
-}
-
 func TestHandoffsPersistWithTargetAndRevisionFences(t *testing.T) {
 	service, _ := testService(t)
 	ctx := context.Background()
@@ -318,112 +280,6 @@ func TestHandoffsPersistWithTargetAndRevisionFences(t *testing.T) {
 	}
 }
 
-func TestSaveProfileSessionIsBoundedNonSecretAndRevisionChecked(t *testing.T) {
-	service, _ := testService(t)
-	ctx := context.Background()
-	initial, err := service.Apply(ctx, []byte(`{"scenarios":{"alpha":{"enabled":true}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	answers := map[string]json.RawMessage{
-		"purposes": json.RawMessage(`["develop-apps"]`),
-		"hosting":  json.RawMessage(`"managed-vps"`),
-	}
-	saved, err := service.SaveProfileSession(ctx, ProfileSession{
-		Target: "target-a", Actor: "actor-a", Mode: "guided", ProfileID: "develop-and-publish",
-		ProfileVersion: "1.0.0", CatalogRevision: "catalog-r1", ConsequenceDigest: "client-value-must-not-win", BaseRevision: Revision(initial),
-		Answers: answers, ManualDecisions: map[string]bool{"optional-tool": false},
-		TargetContext: map[string]string{"operation": "prepare-desktop-release"},
-	}, Revision(initial))
-	if err != nil {
-		t.Fatalf("save profile session: %v", err)
-	}
-	if saved.Session == nil || saved.Session.Profile == nil || saved.Session.Profile.ProfileID != "develop-and-publish" {
-		t.Fatalf("profile session was not persisted: %#v", saved.Session)
-	}
-	if saved.Session.Profile.ConsequenceDigest != "client-value-must-not-win" {
-		t.Fatalf("profile consequence digest was not persisted: %q", saved.Session.Profile.ConsequenceDigest)
-	}
-	loaded, err := service.ProfileSession(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	loaded.Answers["purposes"][0] = 'x'
-	again, err := service.ProfileSession(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(again.Answers["purposes"]) != `["develop-apps"]` {
-		t.Fatalf("profile session returned mutable answer bytes: %s", again.Answers["purposes"])
-	}
-	if _, err := service.SaveProfileSession(ctx, ProfileSession{Target: "target-a", Actor: "actor-a", Mode: "guided", BaseRevision: Revision(saved)}, "stale"); !errors.Is(err, ErrRevisionConflict) {
-		t.Fatalf("stale profile session error = %v, want revision conflict", err)
-	}
-	if _, err := service.SaveProfileSession(ctx, ProfileSession{Target: "target-a", Actor: "actor-a", Mode: "guided", BaseRevision: Revision(saved), Answers: map[string]json.RawMessage{"api_token": json.RawMessage(`"no"`)}}, Revision(saved)); err == nil {
-		t.Fatal("secret-like profile answer was accepted")
-	}
-}
-
-func TestDiscardDraftLeavesCommittedConfigurationUntouched(t *testing.T) {
-	service, _ := testService(t)
-	ctx := context.Background()
-	initial, err := service.Apply(ctx, []byte(`{"scenarios":{"alpha":{"enabled":true}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.SaveDraft(ctx, "target-a", "actor-a", Revision(initial), Revision(initial), "review", map[string]string{"scenario.alpha": "enabled"}); err != nil {
-		t.Fatal(err)
-	}
-	discarded, err := service.DiscardDraft(ctx, "target-a", "actor-a")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(discarded.Drafts) != 0 || discarded.Scenarios["alpha"].Enabled == nil || !*discarded.Scenarios["alpha"].Enabled {
-		t.Fatalf("discard changed committed state: %#v", discarded)
-	}
-}
-
-func TestPruneDraftsUsesControlledClockAndPreservesUnreadableDrafts(t *testing.T) {
-	service, _ := testService(t)
-	ctx := context.Background()
-	now := time.Date(2026, 8, 11, 1, 0, 0, 0, time.UTC)
-	service.cfg.Now = func() time.Time { return now }
-	initial, err := service.Apply(ctx, []byte(`{"scenarios":{"alpha":{"enabled":true}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.SaveDraft(ctx, "target-old", "actor-a", Revision(initial), Revision(initial), "scenarios", map[string]string{"scenario.alpha": "disabled"}); err != nil {
-		t.Fatal(err)
-	}
-	now = now.Add(31 * 24 * time.Hour)
-	current, err := service.Load(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	drafts := current.Drafts
-	drafts[DraftKey("target-b", "actor-a")] = Draft{Target: "target-b", Actor: "actor-a", BaseRevision: "r", Revision: "r", UpdatedAt: "not-a-timestamp", Choices: map[string]string{"scenario.alpha": "enabled"}}
-	patch, err := json.Marshal(map[string]any{"drafts": drafts})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.ApplyAtRevision(ctx, Revision(current), patch); err != nil {
-		t.Fatal(err)
-	}
-	pruned, err := service.PruneDrafts(ctx, 30*24*time.Hour)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := pruned.Drafts[DraftKey("target-old", "actor-a")]; ok {
-		t.Fatalf("expired draft was retained: %#v", pruned.Drafts)
-	}
-	if _, ok := pruned.Drafts[DraftKey("target-b", "actor-a")]; !ok {
-		t.Fatal("unreadable draft was removed")
-	}
-	if pruned.Scenarios["alpha"].Enabled == nil || !*pruned.Scenarios["alpha"].Enabled {
-		t.Fatal("pruning changed committed configuration")
-	}
-}
-
 func TestOnlyOperatorStatePackageWritesTheOperatorState(t *testing.T) {
 	_, current, _, ok := runtime.Caller(0)
 	if !ok {
@@ -431,11 +287,20 @@ func TestOnlyOperatorStatePackageWritesTheOperatorState(t *testing.T) {
 	}
 	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(current), "..", ".."))
 	var writers []string
-	err := filepath.WalkDir(repoRoot, func(path string, entry os.DirEntry, walkErr error) error {
+	visit := func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+		if entry.IsDir() {
+			// Nobody writes source here, and these hold most of the files. A
+			// testutil only ever writes into a test's own folder.
+			switch name := entry.Name(); {
+			case name == ".git", name == "node_modules", name == "dist", name == "testutil", strings.HasPrefix(name, "vrooli-build-"):
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		data, err := os.ReadFile(path)
@@ -447,9 +312,11 @@ func TestOnlyOperatorStatePackageWritesTheOperatorState(t *testing.T) {
 			writers = append(writers, path)
 		}
 		return nil
-	})
-	if err != nil {
-		t.Fatalf("scan source: %v", err)
+	}
+	for _, folder := range []string{"cmd", "internal", "packages", "resources", "scenarios", "tools"} {
+		if err := filepath.WalkDir(filepath.Join(repoRoot, folder), visit); err != nil {
+			t.Fatalf("scan source: %v", err)
+		}
 	}
 	if len(writers) != 0 {
 		t.Fatalf("operator-state path has writers outside operatorstate: %v", writers)

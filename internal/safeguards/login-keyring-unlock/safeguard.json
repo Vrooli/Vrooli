@@ -6,6 +6,10 @@
     "rationale": "The safeguard changes the operator-owned GNOME login keyring and leaves no Vrooli configuration file."
   },
   "description": "Request removal of the GNOME login-keyring passphrase for an autologin session through the user's graphical keyring prompt. High risk: any process running as that user can then read secrets stored in the keyring.",
+  "plain": {
+    "name": "No password prompt after restart",
+    "line": "Saved passwords open by themselves, so programs running as you can read them."
+  },
   "handler": "login_keyring_unlock",
   "risk": "high",
   "privilege": "elevated",

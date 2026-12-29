@@ -1,0 +1,159 @@
+syntax = "proto3";
+
+package vrooli.vrooli_bridge.v1.access;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/access;access_v1";
+
+// =============================================================================
+// ACCESS — a limit that a person set at another computer, and asking to lift it
+// =============================================================================
+//
+// @stability beta
+//
+// The first computer runs the ones that joined it. Joining is the one yes, and
+// nothing asks at the other computer after that. What is limited from here is
+// lifted from here, through NodeRegistryService.
+//
+// This service is for the other case: a person at a computer that joined limits
+// it there. Then only a person there lifts it. Whoever needs more asks here, and
+// they answer there. The asking side can never answer for them.
+//
+// The same service runs on both computers. AskForMore, GetAsk and ListAsks are
+// for the side that asks. ListReceivedAsks, AnswerReceivedAsk and SetLimit are for
+// the computer with the limit. ReportAnswer is how its agent brings the answer
+// back.
+//
+// Consumed by:
+//   - API: handlers/access/connect_handler.go
+//   - CLI: cli/domains/access
+//   - Vrooli Onboarding and Compute Manager through the generated clients
+// =============================================================================
+
+service AccessService {
+  // AskForMore sends one question to a computer that limits itself. Everybody who
+  // may call Bridge may ask, an agent too. While a question for this computer and level is open, that one is
+  // the answer. After a no the same question waits a day.
+  rpc AskForMore(AskForMoreRequest) returns (AskForMoreResponse);
+
+  // GetAsk reads what became of a question.
+  rpc GetAsk(GetAskRequest) returns (GetAskResponse);
+
+  // ListAsks lists what was asked from here, the newest first.
+  rpc ListAsks(ListAsksRequest) returns (ListAsksResponse);
+
+  // ListReceivedAsks lists what other computers ask of this one, and its limit.
+  rpc ListReceivedAsks(ListReceivedAsksRequest) returns (ListReceivedAsksResponse);
+
+  // AnswerReceivedAsk says yes or no. Only a verified person may, never an agent.
+  rpc AnswerReceivedAsk(AnswerReceivedAskRequest) returns (AnswerReceivedAskResponse);
+
+  // SetLimit sets the most that the computer this one joined may do here, or takes
+  // the limit away. It counts at once. Only a verified person may, never an agent,
+  // and never through the other computer.
+  rpc SetLimit(SetLimitRequest) returns (SetLimitResponse);
+
+  // ReportAnswer is called by the node agent with its node proof. Without
+  // answered_at it says only that the question arrived.
+  rpc ReportAnswer(ReportAnswerRequest) returns (ReportAnswerResponse);
+}
+
+enum AskState {
+  ASK_STATE_UNSPECIFIED = 0;
+  ASK_STATE_WAITING = 1;
+  ASK_STATE_ALLOWED = 2;
+  ASK_STATE_REFUSED = 3;
+  // Nobody answered in time.
+  ASK_STATE_EXPIRED = 4;
+}
+
+// Ask is one question and what became of it.
+message Ask {
+  string id = 1;
+  // The computer that is asked. On that computer itself it is its own id.
+  string node_id = 2;
+  // The name of a permission preset: "operate" or "full-control".
+  string level = 3;
+  // In plain words, for the person who answers.
+  string reason = 4;
+  // Who asks: the app or person, and the computer.
+  string asked_by = 5;
+  reserved 6;
+  AskState state = 7;
+  google.protobuf.Timestamp asked_at = 8;
+  google.protobuf.Timestamp expires_at = 9;
+  // Empty until somebody answered.
+  string answered_by = 10;
+  google.protobuf.Timestamp answered_at = 11;
+  // The question reached that computer. False: it is off, or its Vrooli is too
+  // old to show it.
+  bool delivered = 12;
+}
+
+message AskForMoreRequest {
+  string node_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 128}];
+  string level = 2 [(buf.validate.field).string = {in: ["operate", "full-control"]}];
+  string reason = 3 [(buf.validate.field).string = {min_len: 1, max_len: 280}];
+  // The name of the app or person that asks, as a person knows it.
+  string asked_by = 4 [(buf.validate.field).string = {min_len: 1, max_len: 80}];
+}
+
+message AskForMoreResponse { Ask ask = 1; }
+
+message GetAskRequest { string id = 1 [(buf.validate.field).string.min_len = 1]; }
+
+message GetAskResponse { Ask ask = 1; }
+
+message ListAsksRequest {
+  // Empty: of every computer.
+  string node_id = 1;
+}
+
+message ListAsksResponse { repeated Ask asks = 1; }
+
+message ListReceivedAsksRequest {}
+
+message ListReceivedAsksResponse {
+  // Only the ones that wait for an answer.
+  repeated Ask asks = 1;
+  // The most that the other computer may do here now: "look-only", "operate" or
+  // "full-control". Without a limit it is the last one.
+  string allowed_level = 2;
+  // Who set the limit, and when. Empty without one.
+  string limit_set_by = 3;
+  google.protobuf.Timestamp limit_set_at = 4;
+  // This computer joined another one, so a limit means something here.
+  bool joined = 5;
+  // The limit cannot be read. It counts as "look-only" until somebody sets it
+  // again.
+  bool limit_unreadable = 6;
+}
+
+message SetLimitRequest {
+  // "full-control" takes the limit away.
+  string level = 1 [(buf.validate.field).string = {in: ["look-only", "operate", "full-control"]}];
+}
+
+message SetLimitResponse {
+  string allowed_level = 1;
+}
+
+message AnswerReceivedAskRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  bool allow = 2;
+}
+
+message AnswerReceivedAskResponse { Ask ask = 1; }
+
+message ReportAnswerRequest {
+  string ask_id = 1 [(buf.validate.field).string.min_len = 1];
+  string node_id = 2 [(buf.validate.field).string.min_len = 1];
+  bool allowed = 3;
+  reserved 4;
+  string answered_by = 5;
+  google.protobuf.Timestamp answered_at = 6;
+}
+
+message ReportAnswerResponse {}

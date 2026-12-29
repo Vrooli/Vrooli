@@ -27,19 +27,11 @@ func ensureProjectFilesystem(root, home string) error {
 	if err != nil {
 		return err
 	}
-	// Repo-project paths (under the repo root, covered by layout.project_config_dir).
-	for _, path := range []string{
-		filepath.Join(root, "data"),
-		filepath.Join(config.RepoConfigDir(root), "build"),
-	} {
-		if err := os.MkdirAll(path, tuning.PermDir); err != nil {
-			return err
-		}
-	}
-	// Operator-home paths: resolve names from the runtime_home authority and
-	// route every create through the owned-write seam so a sudo'd setup never
-	// leaves root-owned dirs in the operator's home.
-	homeDirs := make([]string, 0, 4)
+	// The checkout's paths (covered by layout.project_config_dir) and the
+	// operator-home paths (named by the runtime_home authority). Every create goes
+	// through the owned-write seam, so a sudo'd setup never leaves root-owned dirs
+	// in the operator's home.
+	homeDirs := []string{filepath.Join(root, "data"), filepath.Join(config.RepoConfigDir(root), "build")}
 	for _, key := range []string{repocontract.HomeKeyBin, repocontract.HomeKeyLogs, repocontract.HomeKeyProcesses} {
 		dir, err := repocontract.RuntimeHomeEntryPath(home, key)
 		if err != nil {

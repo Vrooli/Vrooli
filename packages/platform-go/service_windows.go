@@ -5,6 +5,7 @@ package platform
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -15,10 +16,36 @@ func installNativeService(options NativeServiceOptions) (NativeServiceResult, er
 	if options.Name == "" || options.Path == "" {
 		return NativeServiceResult{}, fmt.Errorf("platform: task name and path are required")
 	}
-	if err := WriteFileAtomic(options.Path, []byte(options.Content), 0o600); err != nil {
+	expected, err := parseWindowsTaskDefinition(options.Content)
+	if err != nil {
 		return NativeServiceResult{}, err
 	}
-	if err := registerWindowsTask(options.Name, options.Content); err != nil {
+	snapshot, err := WindowsTaskStatus(options.Name)
+	switch {
+	case err == nil:
+		if err := verifyWindowsServiceTask(snapshot, expected); err != nil {
+			return NativeServiceResult{}, err
+		}
+		if !snapshot.Enabled {
+			return NativeServiceResult{}, fmt.Errorf("task disabled: %w", ErrOperationIdentity)
+		}
+		if err := keepWindowsServiceDefinition(options, expected); err != nil {
+			return NativeServiceResult{}, err
+		}
+		if snapshot.State == windowsTaskRunning {
+			return nativeServiceStatus(options)
+		}
+		if quiet, e := windowsTaskQuiescent(snapshot); e != nil || !quiet {
+			return NativeServiceResult{}, fmt.Errorf("task activity unconfirmed: %w", ErrOperationIdentity)
+		}
+	case taskNativeErrorMissing(err):
+		if err := keepWindowsServiceDefinition(options, expected); err != nil {
+			return NativeServiceResult{}, err
+		}
+		if err := writeWindowsTask(options.Name, options.Content, false); err != nil {
+			return NativeServiceResult{}, err
+		}
+	default:
 		return NativeServiceResult{}, err
 	}
 	if err := windowsTaskControl(options.Name, "start"); err != nil {
@@ -26,15 +53,65 @@ func installNativeService(options NativeServiceOptions) (NativeServiceResult, er
 	}
 	return nativeServiceStatus(options)
 }
+
+// Retain the definition for exact recovery and removal, including when
+// resuming a registration that succeeded before the command was interrupted.
+func keepWindowsServiceDefinition(options NativeServiceOptions, expected windowsTaskDefinition) error {
+	actual, err := readWindowsServiceTask(options.Path)
+	if os.IsNotExist(err) {
+		return WriteFileAtomic(options.Path, []byte(options.Content), 0600)
+	}
+	if err != nil {
+		return err
+	}
+	if !windowsTaskDefinitionsMatch(actual, expected) || !strings.EqualFold(actual.Principals[0].UserID, expected.Principals[0].UserID) {
+		return fmt.Errorf("a different task definition is already present: %w", ErrOperationIdentity)
+	}
+	return nil
+}
+
 func uninstallNativeService(options NativeServiceOptions) (NativeServiceResult, error) {
-	if err := stopNativeService(options); err != nil && !taskNativeErrorMissing(err) {
+	// The ledger records the definition path. A task name alone never
+	// authorizes stopping another principal or another executable.
+	_, err := WindowsTaskStatus(options.Name)
+	if err != nil {
+		if taskNativeErrorMissing(err) {
+			return NativeServiceResult{Name: options.Name, Path: options.Path, Scope: "machine", State: ServiceStateStopped}, nil
+		}
 		return NativeServiceResult{}, err
 	}
-	if err := windowsDeleteTask(options.Name); err != nil && !taskNativeErrorMissing(err) {
+	previous, err := readWindowsServiceTask(options.Path)
+	if err != nil {
+		return NativeServiceResult{}, err
+	}
+	if options.Content != "" {
+		expected, err := parseWindowsTaskDefinition(options.Content)
+		if err != nil || !windowsTaskDefinitionsMatch(previous, expected) ||
+			!strings.EqualFold(previous.Principals[0].UserID, expected.Principals[0].UserID) {
+			return NativeServiceResult{}, ErrOperationIdentity
+		}
+	}
+	retire := windowsServiceRetirement{
+		query: func() (WindowsTaskSnapshot, error) {
+			current, err := WindowsTaskStatus(options.Name)
+			if err == nil {
+				err = verifyWindowsServiceTask(current, previous)
+			}
+			return current, err
+		},
+		disable: func() error { return windowsSetTaskEnabled(options.Name, false) },
+		stop:    func() error { return stopNativeService(options) },
+		remove:  windowsDeleteTask,
+		missing: taskNativeErrorMissing,
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := retire.retire(ctx); err != nil {
 		return NativeServiceResult{}, err
 	}
 	return NativeServiceResult{Name: options.Name, Path: options.Path, Scope: "machine", State: ServiceStateStopped}, nil
 }
+
 func startNativeService(options NativeServiceOptions) error {
 	if options.Name == runtimeSupervisorService {
 		return windowsOperatorTaskLifecycle("start")
@@ -78,6 +155,15 @@ func nativeServiceStatus(options NativeServiceOptions) (NativeServiceResult, err
 		}
 		result.Evidence.Detail = err.Error()
 		return result, err
+	}
+	if options.Content != "" && options.Name != runtimeSupervisorService {
+		expected, err := parseWindowsTaskDefinition(options.Content)
+		if err != nil {
+			return result, err
+		}
+		if err := verifyWindowsServiceTask(snapshot, expected); err != nil {
+			return result, err
+		}
 	}
 	result.Enabled = snapshot.Enabled
 	result.Evidence.RawState = strconv.Itoa(int(snapshot.State))

@@ -481,3 +481,47 @@ func TestEnrolledRootWorkflowRechecksCandidateAfterWaitingForCompetingUpdate(t *
 		t.Fatalf("root receipt after competing update = %q (%v), want B", got, err)
 	}
 }
+
+func TestCheckWorkflowPreservesRetiredRestoreFiles(t *testing.T) {
+	home := t.TempDir()
+	dst := filepath.Join(home, ".vrooli", "bin", "vrooli")
+	if err := os.MkdirAll(filepath.Dir(dst), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dst, []byte("serving"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	dir, files, err := captureExecutableBuildBundle(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := BeginEnrolledBundleRestoreCandidateIntent(t.Context(), dst, dir, files, strings.Repeat("a", 64)); err != nil {
+		t.Fatal(err)
+	}
+	if release, err := AcquireRootBundleCheckWorkflow(t.Context(), home); err == nil {
+		release()
+		t.Fatal("accepted unfinished restore")
+	}
+	path, err := enrolledBundleRestoreJournalPath(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	journal, err := readEnrolledBundleRestoreJournal(path, dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	journal.Phase = "abandoned"
+	if err := writeEnrolledBundleRestoreJournal(path, journal); err != nil {
+		t.Fatal(err)
+	}
+	release, err := AcquireRootBundleCheckWorkflow(t.Context(), home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+	for _, item := range []string{dir, path} {
+		if _, err := os.Stat(item); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

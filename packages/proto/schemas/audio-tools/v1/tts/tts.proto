@@ -15,8 +15,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 //              (NormalizeForSpeech, SplitParagraphs).
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain tts
 // @stability stable
 //
 // Provider routing: BYOK -> Vrooli/LPBS -> Local (fixed precedence).
@@ -109,6 +107,11 @@ message SynthesizeRequest {
   // them under the same event_id so per-paragraph audio does not collide on a
   // single whole-message key. Defaults to 0 (single-chunk / whole-message).
   int32 chunk_index = 8;
+  // Optional delivery direction fields. Empty means the route default.
+  // emotion: neutral | warm | authoritative | urgent | calm | excited
+  // energy: low | medium | high (neutral/medium are honoured no-op baselines)
+  string emotion = 9;
+  string energy = 10;
 }
 
 message SynthesizeResponse {
@@ -175,6 +178,9 @@ message GetCacheRequest {
   // Paragraph index within the event (see SynthesizeRequest.chunk_index).
   // Part of the event_id-glue cache key; defaults to 0.
   int32 chunk_index = 7;
+  // Delivery direction fields (must match the synthesized event snapshot).
+  string emotion = 8;
+  string energy = 9;
 }
 
 message GetCacheResponse {

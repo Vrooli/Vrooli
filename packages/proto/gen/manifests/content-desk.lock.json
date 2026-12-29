@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "content-desk",
-  "input_digest": "sha256:ca037c3e0518e4598f856129eb7dd50b6745a00ac46b5604b25fd0bbe5f9d259",
+  "input_digest": "sha256:2cbabfc2d6c77d9111b9b9982f246a341625988dac97b3c81c876362f7cbc3fa",
   "input_files": [
     "schemas/content-desk/v1/artifacts/artifacts.proto",
     "schemas/content-desk/v1/campaigns/campaigns.proto",
@@ -22,7 +22,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:219ac60ba6bd351984d966a611027b1358c836ac09f959ac9c37137ba960f50f",
+    "generator_digest": "sha256:d72ae2848bd94ed7228864038b3e173a10b2faa73c4f96c87788d3e309b34080",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -31,9 +31,9 @@
     }
   },
   "outputs": {
-    "gen/go/content-desk/v1/artifacts/artifacts.pb.go": "sha256:563bf3de5641660443ca593a5ea0e7e110356930b35e8c7ee8e15b5d563733d7",
+    "gen/go/content-desk/v1/artifacts/artifacts.pb.go": "sha256:c173548eaf1f6b5641c03ef4292d012eb2d4ba33559e7b9e8de0174d06cc5773",
     "gen/go/content-desk/v1/artifacts/artifacts_v1connect/artifacts.connect.go": "sha256:d22ed186181304a59e83ac40ef3a7a1638b72fc0b99225e78b1fc815ca5330b5",
-    "gen/go/content-desk/v1/campaigns/campaigns.pb.go": "sha256:4458ef30c8655aab9d044aa9f999dde691eb0cf6efcf4c5bf34beb83bee55d46",
+    "gen/go/content-desk/v1/campaigns/campaigns.pb.go": "sha256:9f1bdf5509bf1293cf4c66f7820f0201a1e9e414baf2baf2d4e3e049e4939af1",
     "gen/go/content-desk/v1/campaigns/campaigns_v1connect/campaigns.connect.go": "sha256:8bbd7bd60217e7cc1cd802e5144c4a739c6d96b6f34054352029be6afada5d95",
     "gen/go/content-desk/v1/capabilities/capabilities.pb.go": "sha256:cebad24009a2eb06534575a3d57a33ca21d830abacb0052ebec911907a1618a0",
     "gen/go/content-desk/v1/capabilities/capabilities_v1connect/capabilities.connect.go": "sha256:5bb76422ffcc2293594a5477eb8b32bd8965ba1beeac564b84ab15a140c54d20",
@@ -60,11 +60,11 @@
     "gen/go/content-desk/v1/shared/errors.pb.go": "sha256:344d74faf9a51a076b83f946b5abe7952851da7bdba99e646e84a71adb8ee8ad",
     "gen/go/content-desk/v1/shared/health.pb.go": "sha256:223a47cc84f08efd0e8d99db559c6bff9ffc2b458da493ed2ba53d127ee2bd5a",
     "gen/python/content_desk/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/content_desk/v1/artifacts/artifacts_pb2.py": "sha256:4132f82e9c79d7ef4118aa63c8143ee0874c0893f69bedec20bf4e50138e7e94",
-    "gen/python/content_desk/v1/artifacts/artifacts_pb2.pyi": "sha256:9987fcf193a79cd7b8cd98a8b74f4b76099056ead4d36e3c3d2a79af5242c9b8",
+    "gen/python/content_desk/v1/artifacts/artifacts_pb2.py": "sha256:f302a69410ec78e6b53081e30ea87a6736f80e5389cee9b9f1ac84d392e4d423",
+    "gen/python/content_desk/v1/artifacts/artifacts_pb2.pyi": "sha256:0b8cdab29da5fa549186495cce65e2190a4adbd9c4b875489b0c1fc36df69301",
     "gen/python/content_desk/v1/artifacts/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/content_desk/v1/campaigns/campaigns_pb2.py": "sha256:fbec46f16d35361613b52d7d2d2fc22fc42db188cf2f7a03e4cef254f87395d4",
-    "gen/python/content_desk/v1/campaigns/campaigns_pb2.pyi": "sha256:1bef6ff12dad65313c1f8595193e8bd53bb5e9d99a5955d3dab33bdbf12bb57f",
+    "gen/python/content_desk/v1/campaigns/campaigns_pb2.py": "sha256:d314f441aa12e86e1e9a904c50c8ff6bc12c6e3f972029e73f2cb5fbfd250e01",
+    "gen/python/content_desk/v1/campaigns/campaigns_pb2.pyi": "sha256:4402778b6f6f5b7bd342a188352e462ba7abe0fb10a4cdd3a9fecd5c9223d931",
     "gen/python/content_desk/v1/campaigns/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/content_desk/v1/capabilities/capabilities_pb2.py": "sha256:5795cb5cde14a9b37a9b423ba2fb3abb3a1d6976058c56c1004bb8b8dc6ee4d4",
     "gen/python/content_desk/v1/capabilities/capabilities_pb2.pyi": "sha256:61e32c44ac91e97e4efbc58d64fb63d9ea959226468f806191c0e8b34699a192",
@@ -105,8 +105,8 @@
     "gen/python/content_desk/v1/shared/health_pb2.py": "sha256:5c8e1d5d50ae7717267d6f6fd3e0cade1e757ec4b45d7f578f2fbdfb6e25e0a1",
     "gen/python/content_desk/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
     "gen/python/content_desk/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/typescript/content-desk/v1/artifacts/artifacts_pb.ts": "sha256:cfcb7bf4ba9fa0c59bf4465cd96f9f504741b6f46f7ab98125c70e66d889249f",
-    "gen/typescript/content-desk/v1/campaigns/campaigns_pb.ts": "sha256:a6c5daa8e9d20dda6f9a6b70aa0ae829cff7268ba3ba008f079ed05842cebb00",
+    "gen/typescript/content-desk/v1/artifacts/artifacts_pb.ts": "sha256:e1403830fd04286f9e0cd7cc1cd010e0b60317f4f2c645d1de944d6d0bfaa4bd",
+    "gen/typescript/content-desk/v1/campaigns/campaigns_pb.ts": "sha256:1f36c08d4e35c534efb45f2b5e1b05e319460b1e7a1e4a61655ca2be6ff001f3",
     "gen/typescript/content-desk/v1/capabilities/capabilities_pb.ts": "sha256:b666c245fbcc0ff2e59cc3ea8539850c8600d4314242ffef5dd60010bfe7f314",
     "gen/typescript/content-desk/v1/claims/claims_pb.ts": "sha256:0032e0fb1bb8f079f886f464eda3f0535e46dd0e675e32161495d2c86f121025",
     "gen/typescript/content-desk/v1/intake/intake_pb.ts": "sha256:287f8f5d57e211df3ee09af26527632ba2fe5bd1e288f046e65836e351c60c97",

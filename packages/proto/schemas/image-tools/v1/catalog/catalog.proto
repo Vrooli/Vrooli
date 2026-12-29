@@ -24,6 +24,10 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/
 // =============================================================================
 
 import "common/v1/media_operations.proto";
+import "google/protobuf/struct.proto";
+import "image-tools/v1/shared/generation.proto";
+import "image-tools/v1/shared/reports.proto";
+import "image-tools/v1/shared/results.proto";
 
 service CatalogService {
   // GetOperationCatalog returns every operation this scenario offers, with its
@@ -35,4 +39,50 @@ message GetOperationCatalogRequest {
   // Optional filter: omit for the whole catalog.
   // generate | edit | enhance | restore | extract | compose
   string family = 1;
+}
+
+// ToolService runs an operation with artifacts already held by this scenario.
+// A caller gets the same job or structured analysis as the upload route.
+service ToolService {
+  rpc RunTool(RunToolRequest) returns (RunToolResponse);
+  // Read the caller's stored progress for a tool with more than one step.
+  rpc GetToolRun(GetToolRunRequest) returns (ToolRun);
+}
+
+message RunToolRequest {
+  string operation = 1;
+  // Keys are input ports in the catalog. Values are managed blob references.
+  map<string, string> inputs = 2;
+  // Flat controls validated against the operation's published JSON schema.
+  google.protobuf.Struct settings = 3;
+  // An optional retry key shared with the job submission route.
+  string operation_id = 4;
+  // Model choice, routing preferences and intended use on a model-backed run.
+  shared.AIParams ai = 5;
+}
+
+message RunToolResponse {
+  oneof outcome {
+    shared.RunOpResponse result = 1;
+    shared.SubmitAIResponse job = 2;
+    shared.AnalyzeResponse analysis = 3;
+    ToolRun steps = 4;
+  }
+}
+
+message GetToolRunRequest {
+  string id = 1;
+}
+
+// The revision and result belong to the same saved steps as the Studio view.
+// A caller can resume observation with id without submitting a second run.
+message ToolRun {
+  string id = 1;
+  string revision = 2;
+  string status = 3;
+  int32 current_stage = 4;
+  int32 step_count = 5;
+  string final_result_ref = 6;
+  string error = 7;
+  string operation_id = 8;
 }

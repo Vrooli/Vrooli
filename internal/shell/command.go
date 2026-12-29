@@ -11,6 +11,7 @@ import (
 
 	"github.com/vrooli/envkit-go"
 	"github.com/vrooli/vrooli/internal/tuning"
+	"github.com/vrooli/vrooli/internal/values"
 )
 
 // StderrTail holds the last N lines of stderr written through TeeStderr.
@@ -126,6 +127,7 @@ func Command(spec Spec) *exec.Cmd {
 	cmd.Stdin = spec.Stdin
 	cmd.Stdout = spec.Stdout
 	cmd.Stderr = spec.Stderr
+	guardServices(cmd)
 	return cmd
 }
 
@@ -183,6 +185,24 @@ func CombinedOutput(spec Spec) ([]byte, error) {
 
 func LookPath(name string) (string, error) {
 	return exec.LookPath(name)
+}
+
+// LookPathIn finds a program on the PATH of the environment it is going to run
+// in. The standard library looks on this process's own PATH, which can be
+// shorter or name another version. A name with a folder in it is not looked up.
+func LookPathIn(name string, environment []string) (string, error) {
+	if filepath.Base(name) != name {
+		return exec.LookPath(name)
+	}
+	for _, dir := range filepath.SplitList(values.EnvValue(environment, "PATH")) {
+		if !filepath.IsAbs(dir) {
+			continue // a relative entry means another folder for each caller
+		}
+		if found, err := exec.LookPath(filepath.Join(dir, name)); err == nil {
+			return found, nil
+		}
+	}
+	return "", &exec.Error{Name: name, Err: exec.ErrNotFound}
 }
 
 // toolchainPrograms are the build tools whose parallelism the floor bounds.

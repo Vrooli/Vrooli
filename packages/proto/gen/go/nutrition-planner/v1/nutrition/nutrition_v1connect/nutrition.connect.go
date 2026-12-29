@@ -48,6 +48,9 @@ const (
 	// NutritionServiceCreateTargetProcedure is the fully-qualified name of the NutritionService's
 	// CreateTarget RPC.
 	NutritionServiceCreateTargetProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/CreateTarget"
+	// NutritionServiceEnsurePlannedTargetsProcedure is the fully-qualified name of the
+	// NutritionService's EnsurePlannedTargets RPC.
+	NutritionServiceEnsurePlannedTargetsProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/EnsurePlannedTargets"
 	// NutritionServiceGetTargetProcedure is the fully-qualified name of the NutritionService's
 	// GetTarget RPC.
 	NutritionServiceGetTargetProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/GetTarget"
@@ -85,6 +88,9 @@ type NutritionServiceClient interface {
 	DeleteActivity(context.Context, *connect.Request[nutrition.DeleteActivityRequest]) (*connect.Response[nutrition.DeleteActivityResponse], error)
 	ListTargets(context.Context, *connect.Request[nutrition.ListTargetsRequest]) (*connect.Response[nutrition.ListTargetsResponse], error)
 	CreateTarget(context.Context, *connect.Request[nutrition.CreateTargetRequest]) (*connect.Response[nutrition.CreateTargetResponse], error)
+	// Fill missing local-day references together. Never replace an active
+	// planned-day target, even if it was added after the caller loaded setup.
+	EnsurePlannedTargets(context.Context, *connect.Request[nutrition.EnsurePlannedTargetsRequest]) (*connect.Response[nutrition.EnsurePlannedTargetsResponse], error)
 	GetTarget(context.Context, *connect.Request[nutrition.GetTargetRequest]) (*connect.Response[nutrition.GetTargetResponse], error)
 	EvaluateScope(context.Context, *connect.Request[nutrition.EvaluateScopeRequest]) (*connect.Response[nutrition.EvaluateScopeResponse], error)
 	ListIntakes(context.Context, *connect.Request[nutrition.ListIntakesRequest]) (*connect.Response[nutrition.ListIntakesResponse], error)
@@ -136,6 +142,12 @@ func NewNutritionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			httpClient,
 			baseURL+NutritionServiceCreateTargetProcedure,
 			connect.WithSchema(nutritionServiceMethods.ByName("CreateTarget")),
+			connect.WithClientOptions(opts...),
+		),
+		ensurePlannedTargets: connect.NewClient[nutrition.EnsurePlannedTargetsRequest, nutrition.EnsurePlannedTargetsResponse](
+			httpClient,
+			baseURL+NutritionServiceEnsurePlannedTargetsProcedure,
+			connect.WithSchema(nutritionServiceMethods.ByName("EnsurePlannedTargets")),
 			connect.WithClientOptions(opts...),
 		),
 		getTarget: connect.NewClient[nutrition.GetTargetRequest, nutrition.GetTargetResponse](
@@ -202,6 +214,7 @@ type nutritionServiceClient struct {
 	deleteActivity       *connect.Client[nutrition.DeleteActivityRequest, nutrition.DeleteActivityResponse]
 	listTargets          *connect.Client[nutrition.ListTargetsRequest, nutrition.ListTargetsResponse]
 	createTarget         *connect.Client[nutrition.CreateTargetRequest, nutrition.CreateTargetResponse]
+	ensurePlannedTargets *connect.Client[nutrition.EnsurePlannedTargetsRequest, nutrition.EnsurePlannedTargetsResponse]
 	getTarget            *connect.Client[nutrition.GetTargetRequest, nutrition.GetTargetResponse]
 	evaluateScope        *connect.Client[nutrition.EvaluateScopeRequest, nutrition.EvaluateScopeResponse]
 	listIntakes          *connect.Client[nutrition.ListIntakesRequest, nutrition.ListIntakesResponse]
@@ -236,6 +249,12 @@ func (c *nutritionServiceClient) ListTargets(ctx context.Context, req *connect.R
 // CreateTarget calls vrooli.nutrition_planner.v1.nutrition.NutritionService.CreateTarget.
 func (c *nutritionServiceClient) CreateTarget(ctx context.Context, req *connect.Request[nutrition.CreateTargetRequest]) (*connect.Response[nutrition.CreateTargetResponse], error) {
 	return c.createTarget.CallUnary(ctx, req)
+}
+
+// EnsurePlannedTargets calls
+// vrooli.nutrition_planner.v1.nutrition.NutritionService.EnsurePlannedTargets.
+func (c *nutritionServiceClient) EnsurePlannedTargets(ctx context.Context, req *connect.Request[nutrition.EnsurePlannedTargetsRequest]) (*connect.Response[nutrition.EnsurePlannedTargetsResponse], error) {
+	return c.ensurePlannedTargets.CallUnary(ctx, req)
 }
 
 // GetTarget calls vrooli.nutrition_planner.v1.nutrition.NutritionService.GetTarget.
@@ -293,6 +312,9 @@ type NutritionServiceHandler interface {
 	DeleteActivity(context.Context, *connect.Request[nutrition.DeleteActivityRequest]) (*connect.Response[nutrition.DeleteActivityResponse], error)
 	ListTargets(context.Context, *connect.Request[nutrition.ListTargetsRequest]) (*connect.Response[nutrition.ListTargetsResponse], error)
 	CreateTarget(context.Context, *connect.Request[nutrition.CreateTargetRequest]) (*connect.Response[nutrition.CreateTargetResponse], error)
+	// Fill missing local-day references together. Never replace an active
+	// planned-day target, even if it was added after the caller loaded setup.
+	EnsurePlannedTargets(context.Context, *connect.Request[nutrition.EnsurePlannedTargetsRequest]) (*connect.Response[nutrition.EnsurePlannedTargetsResponse], error)
 	GetTarget(context.Context, *connect.Request[nutrition.GetTargetRequest]) (*connect.Response[nutrition.GetTargetResponse], error)
 	EvaluateScope(context.Context, *connect.Request[nutrition.EvaluateScopeRequest]) (*connect.Response[nutrition.EvaluateScopeResponse], error)
 	ListIntakes(context.Context, *connect.Request[nutrition.ListIntakesRequest]) (*connect.Response[nutrition.ListIntakesResponse], error)
@@ -339,6 +361,12 @@ func NewNutritionServiceHandler(svc NutritionServiceHandler, opts ...connect.Han
 		NutritionServiceCreateTargetProcedure,
 		svc.CreateTarget,
 		connect.WithSchema(nutritionServiceMethods.ByName("CreateTarget")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nutritionServiceEnsurePlannedTargetsHandler := connect.NewUnaryHandler(
+		NutritionServiceEnsurePlannedTargetsProcedure,
+		svc.EnsurePlannedTargets,
+		connect.WithSchema(nutritionServiceMethods.ByName("EnsurePlannedTargets")),
 		connect.WithHandlerOptions(opts...),
 	)
 	nutritionServiceGetTargetHandler := connect.NewUnaryHandler(
@@ -407,6 +435,8 @@ func NewNutritionServiceHandler(svc NutritionServiceHandler, opts ...connect.Han
 			nutritionServiceListTargetsHandler.ServeHTTP(w, r)
 		case NutritionServiceCreateTargetProcedure:
 			nutritionServiceCreateTargetHandler.ServeHTTP(w, r)
+		case NutritionServiceEnsurePlannedTargetsProcedure:
+			nutritionServiceEnsurePlannedTargetsHandler.ServeHTTP(w, r)
 		case NutritionServiceGetTargetProcedure:
 			nutritionServiceGetTargetHandler.ServeHTTP(w, r)
 		case NutritionServiceEvaluateScopeProcedure:
@@ -452,6 +482,10 @@ func (UnimplementedNutritionServiceHandler) ListTargets(context.Context, *connec
 
 func (UnimplementedNutritionServiceHandler) CreateTarget(context.Context, *connect.Request[nutrition.CreateTargetRequest]) (*connect.Response[nutrition.CreateTargetResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.CreateTarget is not implemented"))
+}
+
+func (UnimplementedNutritionServiceHandler) EnsurePlannedTargets(context.Context, *connect.Request[nutrition.EnsurePlannedTargetsRequest]) (*connect.Response[nutrition.EnsurePlannedTargetsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.EnsurePlannedTargets is not implemented"))
 }
 
 func (UnimplementedNutritionServiceHandler) GetTarget(context.Context, *connect.Request[nutrition.GetTargetRequest]) (*connect.Response[nutrition.GetTargetResponse], error) {

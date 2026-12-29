@@ -133,7 +133,7 @@ func (goProvider) build(ctx context.Context, b stagedBuild, run func(scenario.Ph
 
 func (buildSnapshot *goBuildInputSnapshot) buildStep(goInvocation goBuildInvocation) (scenario.PhaseStep, error) {
 	stepEnv := make(map[string]string, len(goInvocation.Env))
-	for _, entry := range goInvocation.Env {
+	for _, entry := range buildinfo.SnapshotCompileEnvironment(goInvocation.Env) {
 		if key, value, ok := strings.Cut(entry, "="); ok {
 			stepEnv[key] = value
 		}

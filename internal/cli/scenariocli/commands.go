@@ -93,10 +93,18 @@ const (
 	CommandCompleteness    CommandID = "completeness"
 	CommandHealFromSandbox CommandID = "heal-from-sandbox"
 	CommandDemand          CommandID = "demand"
+	CommandOffers          CommandID = "offers"
+	CommandAdd             CommandID = "add"
+	CommandUpdate          CommandID = "update"
+	CommandGoBack          CommandID = "go-back"
+	CommandRemove          CommandID = "remove"
+	CommandPackage         CommandID = "package"
+	CommandMode            CommandID = "mode"
+	CommandWake            CommandID = "wake"
 )
 
 func CommandSpecs() []commandtree.Spec[CommandID] {
-	return []commandtree.Spec[CommandID]{
+	return append([]commandtree.Spec[CommandID]{
 		runtimeReleaseSpec(CommandCaptureRuntime),
 		runtimeReleaseSpec(CommandVerifyRuntime),
 		{
@@ -149,7 +157,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 			},
 		},
 		{
-			Name: string(CommandStartAll), Group: "Lifecycle and Utility Commands", Summary: "Start all available scenarios", Handler: CommandStartAll, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot},
+			Name: string(CommandStartAll), Group: "Lifecycle and Utility Commands", Summary: "Start every scenario that is kept up on this computer", Handler: CommandStartAll, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot},
 			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{commandtree.JSONOption()}},
 		},
 		{
@@ -218,7 +226,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 			Name: string(CommandHealFromSandbox), Group: "Lifecycle and Utility Commands", Summary: "Relaunch sandbox-rooted scenario processes", Handler: CommandHealFromSandbox, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot},
 			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--merged-path", ValueName: "path"}, {Name: "--dry-run"}}},
 		},
-	}
+	}, append(houseSpecs(), appSpecs()...)...)
 }
 
 func HelpOnlyWithoutRoot(args []string) bool { return commandtree.WantsHelp(args) }

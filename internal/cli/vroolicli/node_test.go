@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/platform-go/nodestate"
 	"github.com/vrooli/vrooli/internal/cli/rootcli"
 	"github.com/vrooli/vrooli/internal/nodebootstrap"
 )
@@ -65,6 +66,50 @@ func TestNodeStatusMissingRecordAndHelp(t *testing.T) {
 	if out := ctx.Stdout.(*strings.Builder).String(); !strings.Contains(out, "node status") || !strings.Contains(out, "node join") || !strings.Contains(out, "node plan") {
 		t.Fatalf("help = %s", out)
 	}
+}
+
+func TestOnlyAPersonHereLimitsTheFirstComputer(t *testing.T) {
+	stateDir, agent := t.TempDir(), ""
+	t.Setenv("BRIDGE_AGENT_STATE_DIR", stateDir)
+	t.Setenv(nodestate.CarriedEnv, "")
+	was := callerIsAgent
+	callerIsAgent = func() string { return agent }
+	t.Cleanup(func() { callerIsAgent = was })
+	app := &App{HomeDirFn: func() (string, error) { return t.TempDir(), nil }}
+	run := func(args ...string) (string, error) {
+		var out strings.Builder
+		err := app.runNodeCommand(&AppContext{Stdout: &out, Stderr: &strings.Builder{}, app: app}, append([]string{"limit"}, args...))
+		return out.String(), err
+	}
+	want := func(level string) {
+		t.Helper()
+		if out, err := run(); err != nil || !strings.HasPrefix(out, level+": ") {
+			t.Fatalf("it says %q, %v; want %s", out, err, level)
+		}
+	}
+	want(nodestate.LevelFull)
+	if _, err := run(nodestate.LevelLook); err != nil {
+		t.Fatal(err)
+	}
+	want(nodestate.LevelLook)
+	agent = "a test agent"
+	if _, err := run(nodestate.LevelFull); err == nil {
+		t.Error("an agent lifted the limit")
+	}
+	agent = ""
+	t.Setenv(nodestate.CarriedEnv, "1")
+	if _, err := run(nodestate.LevelFull); err == nil {
+		t.Error("the first computer lifted the limit of this one")
+	}
+	want(nodestate.LevelLook)
+	t.Setenv(nodestate.CarriedEnv, "")
+	if _, err := run("everything"); err == nil {
+		t.Error("an unknown level was taken")
+	}
+	if _, err := run(nodestate.LevelFull); err != nil {
+		t.Fatal(err)
+	}
+	want(nodestate.LevelFull)
 }
 
 func TestNodeInstallReleaseHelpAndProfileValidation(t *testing.T) {
@@ -141,7 +186,7 @@ func TestNodePlanRendersHumanAndJsonWithoutMutatingState(t *testing.T) {
 	}
 	out := ctx.Stdout.(*strings.Builder).String()
 	for _, want := range []string{
-		"Platform:", "(supported)", "Setup profile: minimal", "presence-only=true", "onboarding=none",
+		"Platform:", "(supported)", "Setup profile: minimal", "first computer may=full-control", "onboarding=none",
 		"Pairing: mode=request-approval", "Service: ", "Steps:", "Prerequisites:", "State dir: " + stateDir,
 	} {
 		if !strings.Contains(out, want) {

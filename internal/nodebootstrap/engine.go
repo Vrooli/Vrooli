@@ -12,6 +12,7 @@ import (
 
 	nodestate "github.com/vrooli/platform-go/nodestate"
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/releaseinstall"
 	projectsetup "github.com/vrooli/vrooli/internal/setup"
 	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
@@ -64,7 +65,7 @@ type bootstrapStep struct {
 func (e *Engine) bootstrapSteps() []bootstrapStep {
 	isWindows := func(e *Engine) bool { return e.goos == platformWindows }
 	notDarwinPrebuilt := func(e *Engine) bool { return !e.prebuilt || e.goos != platformDarwin }
-	return []bootstrapStep{
+	steps := []bootstrapStep{
 		{ID: "detect-os", Phase: "preflight", Detail: "identify platform", Run: e.stepDetectOS},
 		{ID: "control-plane", Phase: "preflight", Detail: "verify control-plane reachability", Run: e.stepControlPlane},
 		{ID: "prebuilt-artifacts", Phase: "acquire", Detail: "verify transferred prebuilt binaries", Skip: func(e *Engine) string {
@@ -73,76 +74,86 @@ func (e *Engine) bootstrapSteps() []bootstrapStep {
 			}
 			return ""
 		}, Run: e.stepPrebuiltArtifacts},
-		{ID: "prereqs", Phase: "acquire", Detail: "ensure clone prerequisites", Skip: func(e *Engine) string {
-			if e.prebuilt && e.opts.SourceDir != "" {
-				return "pre-synced tree and prebuilt binaries need no clone prerequisites"
-			}
-			if e.opts.SkipPrereqs {
-				return "--skip-prereqs"
-			}
-			return ""
-		}, Run: e.stepPrereqs},
-		{ID: "clone", Phase: "acquire", Detail: "clone/converge " + e.opts.RepoURL, Run: e.stepClone},
-		{ID: "setup", Phase: "setup", Detail: "vrooli setup", Skip: func(e *Engine) string {
-			if e.opts.SkipSetup {
-				return "--skip-setup (node cannot run jobs until setup is run later)"
-			}
-			return ""
-		}, Run: e.stepSetup},
-		{ID: "toolchain", Phase: "build", Detail: "verify build toolchains resolve", Skip: func(e *Engine) string {
-			if e.prebuilt && e.goos != platformDarwin {
-				return "prebuilt binaries received; no node-side source build toolchain required"
-			}
-			return ""
-		}, Run: e.stepToolchain},
-		{ID: "proto-refresh", Phase: "build", Detail: "refresh the selected protobuf artifact from the shipped tree", Skip: func(e *Engine) string {
-			if notDarwinPrebuilt(e) {
-				return "proto refresh is only required before the Darwin native bootstrap build"
-			}
-			return ""
-		}, Run: e.stepRefreshProto},
-		{ID: "native-vrooli", Phase: "build", Detail: "build the host-native Vrooli CLI", Skip: func(e *Engine) string {
-			if notDarwinPrebuilt(e) {
-				return "native Vrooli build is only required for Darwin bootstrap artifacts"
-			}
-			return ""
-		}, Run: e.stepBuildNativeVrooli},
-		{ID: "native-companion", Phase: "build", Detail: "build the host-native Device Control companion", Skip: func(e *Engine) string {
-			if e.goos != platformDarwin && e.goos != platformWindows {
-				return "desktop companion is installed by the Linux login"
-			}
-			if e.opts.SetupProfile == projectsetup.ProfileMinimal && !e.desktopEnabled() {
-				return "low-resource setup profile does not build the native desktop companion"
-			}
-			return ""
-		}, Run: e.stepBuildNativeCompanion},
-		{ID: "setup-finalize", Phase: "build", Detail: "complete setup with the host-native CLI", Skip: func(e *Engine) string {
-			if e.opts.SkipSetup {
-				return "--skip-setup (native setup deferred)"
-			}
-			if notDarwinPrebuilt(e) {
-				return "setup completed with the received Vrooli CLI"
-			}
-			return ""
-		}, Run: e.stepFinalizeSetup},
-		{ID: "build-agent", Phase: "build", Detail: "prepare node-agent", Skip: func(e *Engine) string {
-			if e.prebuilt {
-				return "received prebuilt node agent; no node-side build"
-			}
-			return ""
-		}, Run: e.stepBuildAgent},
-		{ID: "stable-agent", Phase: "build", Detail: "install stable typed-helper launcher", Skip: func(e *Engine) string {
-			if isWindows(e) {
-				return "Windows uses the installed agent path directly"
-			}
-			return ""
-		}, Run: e.stepInstallStableAgent},
-		{ID: "build-cli", Phase: "build", Detail: "prepare vrooli-bridge CLI", Skip: func(e *Engine) string {
-			if e.prebuilt {
-				return "received prebuilt Bridge CLI; no node-side build"
-			}
-			return ""
-		}, Run: e.stepBuildCLI},
+	}
+	if e.managed != nil {
+		// A signed, look-only connection has no developer or host workload
+		// setup. Its only service is the separately approved Bridge agent.
+		steps = append(steps, bootstrapStep{ID: "connection", Phase: "setup", Detail: "check the signed release and private account before pairing", Run: e.checkManagedConnection})
+	} else {
+		steps = append(steps, []bootstrapStep{
+			{ID: "prereqs", Phase: "acquire", Detail: "ensure clone prerequisites", Skip: func(e *Engine) string {
+				if e.prebuilt && e.opts.SourceDir != "" {
+					return "pre-synced tree and prebuilt binaries need no clone prerequisites"
+				}
+				if e.opts.SkipPrereqs {
+					return "--skip-prereqs"
+				}
+				return ""
+			}, Run: e.stepPrereqs},
+			{ID: "clone", Phase: "acquire", Detail: "clone/converge " + e.opts.RepoURL, Run: e.stepClone},
+			{ID: "setup", Phase: "setup", Detail: "vrooli setup", Skip: func(e *Engine) string {
+				if e.opts.SkipSetup {
+					return "--skip-setup (node cannot run jobs until setup is run later)"
+				}
+				return ""
+			}, Run: e.stepSetup},
+			{ID: "toolchain", Phase: "build", Detail: "verify build toolchains resolve", Skip: func(e *Engine) string {
+				if e.prebuilt && e.goos != platformDarwin {
+					return "prebuilt binaries received; no node-side source build toolchain required"
+				}
+				return ""
+			}, Run: e.stepToolchain},
+			{ID: "proto-refresh", Phase: "build", Detail: "refresh the selected protobuf artifact from the shipped tree", Skip: func(e *Engine) string {
+				if notDarwinPrebuilt(e) {
+					return "proto refresh is only required before the Darwin native bootstrap build"
+				}
+				return ""
+			}, Run: e.stepRefreshProto},
+			{ID: "native-vrooli", Phase: "build", Detail: "build the host-native Vrooli CLI", Skip: func(e *Engine) string {
+				if notDarwinPrebuilt(e) {
+					return "native Vrooli build is only required for Darwin bootstrap artifacts"
+				}
+				return ""
+			}, Run: e.stepBuildNativeVrooli},
+			{ID: "native-companion", Phase: "build", Detail: "build the host-native Device Control companion", Skip: func(e *Engine) string {
+				if e.goos != platformDarwin && e.goos != platformWindows {
+					return "desktop companion is installed by the Linux login"
+				}
+				if e.opts.SetupProfile == projectsetup.ProfileMinimal && !e.desktopEnabled() {
+					return "low-resource setup profile does not build the native desktop companion"
+				}
+				return ""
+			}, Run: e.stepBuildNativeCompanion},
+			{ID: "setup-finalize", Phase: "build", Detail: "complete setup with the host-native CLI", Skip: func(e *Engine) string {
+				if e.opts.SkipSetup {
+					return "--skip-setup (native setup deferred)"
+				}
+				if notDarwinPrebuilt(e) {
+					return "setup completed with the received Vrooli CLI"
+				}
+				return ""
+			}, Run: e.stepFinalizeSetup},
+			{ID: "build-agent", Phase: "build", Detail: "prepare node-agent", Skip: func(e *Engine) string {
+				if e.prebuilt {
+					return "received prebuilt node agent; no node-side build"
+				}
+				return ""
+			}, Run: e.stepBuildAgent},
+			{ID: "stable-agent", Phase: "build", Detail: "install stable typed-helper launcher", Skip: func(e *Engine) string {
+				if isWindows(e) {
+					return "Windows uses the installed agent path directly"
+				}
+				return ""
+			}, Run: e.stepInstallStableAgent},
+			{ID: "build-cli", Phase: "build", Detail: "prepare vrooli-bridge CLI", Skip: func(e *Engine) string {
+				if e.prebuilt {
+					return "received prebuilt Bridge CLI; no node-side build"
+				}
+				return ""
+			}, Run: e.stepBuildCLI},
+		}...)
+	}
+	steps = append(steps, []bootstrapStep{
 		{ID: "node-key", Phase: "pairing", Detail: "generate/load node keypair", Run: e.stepNodeKey},
 		{ID: "pair-redeem", Phase: "pairing", Detail: "pair with the control plane + pin its key", Skip: func(e *Engine) string {
 			if e.pairingMode() == pairingModeAlreadyPaired {
@@ -164,6 +175,11 @@ func (e *Engine) bootstrapSteps() []bootstrapStep {
 		{ID: "autostart", Phase: "service", Detail: "enable native auto-start", Run: e.stepAutostart},
 		{ID: "install-record", Phase: "service", Detail: "record bootstrap-owned artifacts", Run: e.stepRecordInstall},
 		{ID: "verify-online", Phase: "verify", Detail: "confirm dial-out channel is live", Run: e.stepVerifyOnline},
+	}...)
+	if e.managed != nil {
+		return steps
+	}
+	return append(steps, []bootstrapStep{
 		{ID: "project-binaries", Phase: "finish", Detail: "build the project-level Vrooli binaries", Skip: func(e *Engine) string {
 			if e.opts.SetupProfile == projectsetup.ProfileMinimal {
 				return "low-resource setup profile does not build control-plane binaries"
@@ -176,8 +192,8 @@ func (e *Engine) bootstrapSteps() []bootstrapStep {
 			}
 			return ""
 		}, Run: e.stepRestartStale},
-		{ID: "prune-artifacts", Phase: "finish", Detail: "remove earlier onboarding artifacts", Run: e.stepPruneArtifacts},
-	}
+		{ID: "prune-artifacts", Phase: "finish", Detail: "remove earlier onboarding artifacts", Run: e.stepPruneArtifacts}}...)
+
 }
 
 func restartBudget(e *Engine) int {
@@ -212,6 +228,7 @@ type Engine struct {
 	setupSentinel        string
 	gitBaseNote          string
 	prebuilt             bool
+	managed              *releaseinstall.RuntimeIdentity
 	prebuiltFingerprint  string
 	prebuiltSupportError string
 	vrooliBin            string
@@ -253,9 +270,20 @@ func New(opts Options, rt Runtime) *Engine {
 // RunOptions parses flags from the runtime environment and executes bootstrap.
 func RunOptions(ctx context.Context, args []string, rt Runtime) error {
 	rt = rt.withDefaults()
-	opts, err := ParseOptions(args, parseEnvFor(rt))
+	env := parseEnvFor(rt)
+	var found, name string
+	env.Discover = func() string {
+		found, name = discoverControlPlane(ctx, rt)
+		return found
+	}
+	opts, err := ParseOptions(args, env)
 	if err != nil {
 		return err
+	}
+	if found != "" {
+		if err := confirmFound(rt, opts.ControlPlaneURL, name, allowedAfterJoining(opts), args); err != nil {
+			return err
+		}
 	}
 	return New(opts, rt).Run(ctx)
 }
@@ -391,7 +419,19 @@ func (e *Engine) startStep(id, detail string) {
 // Run executes the node bootstrap state machine. Context cancellation stops
 // subprocesses; the caller receives an ExitError after run-fail is emitted.
 func (e *Engine) Run(ctx context.Context) error {
-	e.prepare()
+	if err := e.resolveInstallation(ctx); err != nil {
+		return err
+	}
+	if e.managed != nil {
+		unlock, err := releaseinstall.HoldRuntime(ctx, e.home, e.managed.Runtime.ManifestSHA256)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		if err := e.checkManagedReservation(); err != nil {
+			return err
+		}
+	}
 	e.beginReport()
 	e.marker("run-start", "", "vrooli-bridge node bootstrap")
 	e.logf("vrooli-bridge bootstrap: node=%s cp=%s checkout=%s state=%s",

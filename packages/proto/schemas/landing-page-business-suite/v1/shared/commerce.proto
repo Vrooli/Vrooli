@@ -51,6 +51,8 @@ enum PlanKind {
   PLAN_KIND_SUBSCRIPTION = 1;
   PLAN_KIND_CREDITS_TOPUP = 2;
   PLAN_KIND_SUPPORTER_CONTRIBUTION = 3;
+  // A fixed one-time price for one app, with no subscription or wallet grant.
+  PLAN_KIND_HOUSEHOLD_LICENSE = 4;
 }
 
 enum BillingInterval {
@@ -133,4 +135,5 @@ message PricingOverview {
   // Optional one-time supporter contributions. They never grant credits or a
   // subscription tier; apps may project them as an optional support path.
   repeated PlanOption supporter_contributions = 6;
+  repeated PlanOption household_licenses = 7;
 }

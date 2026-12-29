@@ -126,7 +126,7 @@ func renderPrivilegeBrokerStatus(stdout io.Writer, status privilegebroker.SetupS
 			_, _ = fmt.Fprintf(stdout, "[INFO]    Setup-managed capabilities: %s\n", strings.Join(status.Capabilities, ", "))
 		}
 		if status.UpgradeRequired {
-			_, _ = fmt.Fprintf(stdout, "[INFO]    Privilege broker upgrade needed: %s\n[INFO]    %s\n", strings.Join(status.MissingCapabilities, ", "), status.Recovery)
+			_, _ = fmt.Fprintf(stdout, "[INFO]    Privilege broker upgrade needed: %s\n[INFO]    %s\n", status.Reason, status.Recovery)
 		}
 		return
 	}

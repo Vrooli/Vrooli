@@ -73,6 +73,17 @@ func provisionSharedPackageWithOptions(dependency sharedPackageDependency, stdou
 			_, _ = fmt.Fprintf(logWriter, "shared package %s: %s outputs are fresh\n", dependency.Name, command.Name)
 			continue
 		}
+		// Release bundles carry their published package outputs. On a release
+		// target (artifact mode) there is no source build toolchain budget and
+		// no reason to regenerate outputs that shipped with the immutable
+		// release. Only fall back to running the command when an output is
+		// actually absent.
+		if releaseInstallation() {
+			if outputs, outputErr := declaredOutputFiles(dependency.Root, command.Outputs); outputErr == nil && len(outputs) > 0 {
+				_, _ = fmt.Fprintf(logWriter, "shared package %s: %s outputs shipped with release; skipping source rebuild\n", dependency.Name, command.Name)
+				continue
+			}
+		}
 		// The package lock excludes other lifecycle builds, but it cannot
 		// exclude an agent editing this shared worktree. Bind this build to the
 		// source digest observed before execution and refuse to stamp its outputs

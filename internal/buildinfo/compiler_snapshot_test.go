@@ -278,6 +278,11 @@ func TestCompilerSnapshotIsolatesSelectedModuleCacheFiles(t *testing.T) {
 	if err := os.WriteFile(packagePath, []byte("package pkg\nconst Value = \"live-B\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// From here on nothing can be fetched any more. A build that still tried
+	// would need the network for modules this computer already has.
+	if err := os.RemoveAll(proxy); err != nil {
+		t.Fatal(err)
+	}
 	snapshotEnvironment := append([]string(nil), environment...)
 	snapshotEnvironment = replaceEnvironmentValue(snapshotEnvironment, "GOMODCACHE", filepath.Join(snapshot.Dir, CapturedModuleCacheDir))
 	after, err := ResolveGoCompilerInputClosure(GoCompilerInputOptions{
@@ -309,7 +314,7 @@ func TestCompilerSnapshotIsolatesSelectedModuleCacheFiles(t *testing.T) {
 	args := []string{"build", "-mod=mod", "-buildvcs=false", "-o", output, "./cmd/vrooli"}
 	command := exec.Command("go", args...)
 	command.Dir = snapshot.Dir
-	command.Env = mergeEnvironment(os.Environ(), snapshotEnvironment)
+	command.Env = SnapshotCompileEnvironment(mergeEnvironment(os.Environ(), snapshotEnvironment))
 	if result, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("build from module-cache snapshot: %v\n%s", err, result)
 	}
@@ -367,4 +372,55 @@ func replaceEnvironmentValue(environment []string, key, value string) []string {
 		}
 	}
 	return append(updated, prefix+value)
+}
+
+func TestTheCapturedGoHasTheSameDefaults(t *testing.T) {
+	goRoot := strings.TrimSpace(runtimeGoRoot(t))
+	if _, err := os.Stat(filepath.Join(goRoot, "go.env")); err != nil {
+		t.Skip("this Go has no file of defaults")
+	}
+	root := t.TempDir()
+	writeContextModule(t, root)
+	writeTestFile(t, root, "cmd/app/main.go", "package main\nfunc main() {}\n")
+	// Nobody chose anything here, as on a new computer.
+	environment := []string{
+		"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "GOROOT=" + goRoot, "GOENV=off", "GOWORK=off", "CGO_ENABLED=0",
+		"GOMODCACHE=" + t.TempDir(), "GOCACHE=" + t.TempDir(),
+	}
+	command, err := exec.LookPath(filepath.Join(goRoot, "bin", "go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := CaptureExecutableCompilerInputSnapshot(t.Context(), root, "", GoCompilerInputOptions{
+		Root: root, GoCommand: command, Environment: environment, ExactEnvironment: true, Target: "./cmd/app",
+	}, t.TempDir(), "cmd/app", "go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer snapshot.Remove(t.Context())
+	asked, err := effectiveGoSettings(t.Context(), root, command, environment, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	captured := append([]string{}, environment...)
+	captured = append(captured, "GOROOT="+filepath.Join(snapshot.Dir, CapturedGoRootDir))
+	built, err := effectiveGoSettings(t.Context(), snapshot.Dir, CompilerSnapshotGoCommand(snapshot.Dir), captured, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, got := canonicalGoEnvironmentSettings(asked), canonicalGoEnvironmentSettings(built)
+	for key := range want {
+		if want[key] != got[key] {
+			t.Errorf("%s is %q in the captured Go, but %q where it was asked: every command would build again", key, got[key], want[key])
+		}
+	}
+}
+
+func runtimeGoRoot(t *testing.T) string {
+	t.Helper()
+	output, err := exec.Command("go", "env", "GOROOT").Output()
+	if err != nil {
+		t.Skip("Go is unavailable")
+	}
+	return string(output)
 }

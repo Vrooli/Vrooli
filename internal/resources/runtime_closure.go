@@ -98,6 +98,10 @@ var defaultLibraryDirs = map[string][]string{
 // the host's own: a target that bundles its libraries beside the executable
 // must not be rejected because the host lacks them system-wide.
 func VerifyRuntimeClosure(artifactPath string, extraDirs []string) ClosureVerdict {
+	return verifyRuntimeClosure(artifactPath, extraDirs, nil)
+}
+
+func verifyRuntimeClosure(artifactPath string, extraDirs []string, env map[string]string) ClosureVerdict {
 	needed, embeddedDirs, verdict := declaredDependencies(artifactPath)
 	if verdict.State == ClosureUnknown {
 		return verdict
@@ -106,10 +110,20 @@ func VerifyRuntimeClosure(artifactPath string, extraDirs []string) ClosureVerdic
 		return ClosureVerdict{State: ClosureOK, Reason: "the artifact declares no dynamic dependencies"}
 	}
 
-	searched := closureSearchDirs(artifactPath, append(append([]string(nil), extraDirs...), embeddedDirs...))
+	dirs := slices.Clone(extraDirs)
+	var preloaded []string
+	if runtime.GOOS == "linux" {
+		for _, dir := range strings.FieldsFunc(env["LD_LIBRARY_PATH"], func(r rune) bool { return r == ':' || r == ';' }) {
+			if filepath.IsAbs(dir) {
+				dirs = append(dirs, dir)
+			}
+		}
+		preloaded = preloadedELFNames(env["LD_PRELOAD"])
+	}
+	searched := closureSearchDirs(artifactPath, append(dirs, embeddedDirs...))
 	result := ClosureVerdict{State: ClosureOK, Needed: needed, Searched: searched}
 	for _, library := range needed {
-		if !libraryResolves(library, searched) {
+		if !slices.Contains(preloaded, library) && !libraryResolves(library, searched) {
 			result.Unresolved = append(result.Unresolved, library)
 		}
 	}
@@ -118,6 +132,31 @@ func VerifyRuntimeClosure(artifactPath string, extraDirs []string) ClosureVerdic
 		slices.Sort(result.Unresolved)
 	}
 	return result
+}
+
+// A preloaded ELF supplies its own SONAME. Its siblings remain invisible
+// unless the loader also searches that directory. Read headers only, using
+// the selected target's environment and never the parent process's.
+func preloadedELFNames(value string) []string {
+	var names []string
+	for _, path := range strings.FieldsFunc(value, func(r rune) bool { return r == ':' || r == ' ' }) {
+		if !filepath.IsAbs(path) {
+			continue
+		}
+		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		lib, err := elf.Open(path)
+		if err != nil {
+			continue
+		}
+		sonames, err := lib.DynString(elf.DT_SONAME)
+		_ = lib.Close()
+		if err == nil && lib.Type == elf.ET_DYN {
+			names = append(names, sonames...)
+		}
+	}
+	return names
 }
 
 // closureSearchDirs builds the loader's search order: the artifact's own
@@ -258,9 +297,9 @@ func (c *Controller) StagedArtifactClosure(manifest ResourceManifest) (ClosureVe
 	if _, err := os.Stat(path); err != nil {
 		return ClosureVerdict{}, false
 	}
-	artifact, err := managedServiceArtifactForLaunch(context.Background(), c, manifest, path)
+	artifact, env, err := managedServiceLaunchInputs(context.Background(), c, manifest, path)
 	if err != nil {
 		return ClosureVerdict{State: ClosureUnknown, Reason: err.Error()}, true
 	}
-	return verifyManagedServiceRuntimeClosure(manifest, artifact, path), true
+	return verifyManagedServiceRuntimeClosure(manifest, artifact, path, env), true
 }

@@ -233,7 +233,7 @@ class ValidationCell(_message.Message):
     def __init__(self, cell_id: _Optional[str] = ..., scenario_name: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., target_id: _Optional[str] = ..., journey_id: _Optional[str] = ..., environment_profile: _Optional[_Union[ValidationEnvironmentProfile, str]] = ..., disposition: _Optional[_Union[ValidationDisposition, str]] = ..., required_capabilities: _Optional[_Iterable[_Union[ValidationTargetCapability, str]]] = ..., reason: _Optional[str] = ..., isolation_lease_id: _Optional[str] = ..., evidence: _Optional[_Iterable[_Union[LayeredEvidence, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., completed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., required: _Optional[bool] = ..., applicable: _Optional[bool] = ...) -> None: ...
 
 class LayeredEvidence(_message.Message):
-    __slots__ = ("kind", "evidence_id", "uri", "sha256", "media_type", "redacted")
+    __slots__ = ("kind", "evidence_id", "uri", "sha256", "media_type", "redacted", "workflow")
     class Kind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
         KIND_UNSPECIFIED: _ClassVar[LayeredEvidence.Kind]
@@ -241,24 +241,100 @@ class LayeredEvidence(_message.Message):
         KIND_DESKTOP_RUNTIME: _ClassVar[LayeredEvidence.Kind]
         KIND_TARGET: _ClassVar[LayeredEvidence.Kind]
         KIND_MACHINE_ASSERTION: _ClassVar[LayeredEvidence.Kind]
+        KIND_APPLICATION_ASSERTION: _ClassVar[LayeredEvidence.Kind]
     KIND_UNSPECIFIED: LayeredEvidence.Kind
     KIND_BAS_WORKFLOW: LayeredEvidence.Kind
     KIND_DESKTOP_RUNTIME: LayeredEvidence.Kind
     KIND_TARGET: LayeredEvidence.Kind
     KIND_MACHINE_ASSERTION: LayeredEvidence.Kind
+    KIND_APPLICATION_ASSERTION: LayeredEvidence.Kind
     KIND_FIELD_NUMBER: _ClassVar[int]
     EVIDENCE_ID_FIELD_NUMBER: _ClassVar[int]
     URI_FIELD_NUMBER: _ClassVar[int]
     SHA256_FIELD_NUMBER: _ClassVar[int]
     MEDIA_TYPE_FIELD_NUMBER: _ClassVar[int]
     REDACTED_FIELD_NUMBER: _ClassVar[int]
+    WORKFLOW_FIELD_NUMBER: _ClassVar[int]
     kind: LayeredEvidence.Kind
     evidence_id: str
     uri: str
     sha256: str
     media_type: str
     redacted: bool
-    def __init__(self, kind: _Optional[_Union[LayeredEvidence.Kind, str]] = ..., evidence_id: _Optional[str] = ..., uri: _Optional[str] = ..., sha256: _Optional[str] = ..., media_type: _Optional[str] = ..., redacted: _Optional[bool] = ...) -> None: ...
+    workflow: WorkflowObservation
+    def __init__(self, kind: _Optional[_Union[LayeredEvidence.Kind, str]] = ..., evidence_id: _Optional[str] = ..., uri: _Optional[str] = ..., sha256: _Optional[str] = ..., media_type: _Optional[str] = ..., redacted: _Optional[bool] = ..., workflow: _Optional[_Union[WorkflowObservation, _Mapping]] = ...) -> None: ...
+
+class WorkflowObservation(_message.Message):
+    __slots__ = ("run_id", "cell_id", "provider_run_id", "execution_id", "context", "passed_assertions")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    CELL_ID_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
+    CONTEXT_FIELD_NUMBER: _ClassVar[int]
+    PASSED_ASSERTIONS_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    cell_id: str
+    provider_run_id: str
+    execution_id: str
+    context: ValidationContext
+    passed_assertions: int
+    def __init__(self, run_id: _Optional[str] = ..., cell_id: _Optional[str] = ..., provider_run_id: _Optional[str] = ..., execution_id: _Optional[str] = ..., context: _Optional[_Union[ValidationContext, _Mapping]] = ..., passed_assertions: _Optional[int] = ...) -> None: ...
+
+class DesktopLaunchTrace(_message.Message):
+    __slots__ = ("run_id", "matrix_id", "cell_id", "target_id", "scenario", "journey", "profile", "digest", "status", "exit_code", "duration_ms")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    MATRIX_ID_FIELD_NUMBER: _ClassVar[int]
+    CELL_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    JOURNEY_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_FIELD_NUMBER: _ClassVar[int]
+    DIGEST_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    EXIT_CODE_FIELD_NUMBER: _ClassVar[int]
+    DURATION_MS_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    matrix_id: str
+    cell_id: str
+    target_id: str
+    scenario: str
+    journey: str
+    profile: str
+    digest: str
+    status: str
+    exit_code: int
+    duration_ms: int
+    def __init__(self, run_id: _Optional[str] = ..., matrix_id: _Optional[str] = ..., cell_id: _Optional[str] = ..., target_id: _Optional[str] = ..., scenario: _Optional[str] = ..., journey: _Optional[str] = ..., profile: _Optional[str] = ..., digest: _Optional[str] = ..., status: _Optional[str] = ..., exit_code: _Optional[int] = ..., duration_ms: _Optional[int] = ...) -> None: ...
+
+class DesktopMachineAssertion(_message.Message):
+    __slots__ = ("os", "architecture", "observed_at", "trace_digest", "status", "target_owned")
+    OS_FIELD_NUMBER: _ClassVar[int]
+    ARCHITECTURE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    TRACE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    TARGET_OWNED_FIELD_NUMBER: _ClassVar[int]
+    os: str
+    architecture: str
+    observed_at: _timestamp_pb2.Timestamp
+    trace_digest: str
+    status: str
+    target_owned: bool
+    def __init__(self, os: _Optional[str] = ..., architecture: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., trace_digest: _Optional[str] = ..., status: _Optional[str] = ..., target_owned: _Optional[bool] = ...) -> None: ...
+
+class DesktopLaunchSidecar(_message.Message):
+    __slots__ = ("scenario", "journey", "profile", "status", "steps")
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    JOURNEY_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    STEPS_FIELD_NUMBER: _ClassVar[int]
+    scenario: str
+    journey: str
+    profile: str
+    status: str
+    steps: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, scenario: _Optional[str] = ..., journey: _Optional[str] = ..., profile: _Optional[str] = ..., status: _Optional[str] = ..., steps: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class JourneyCatalogItem(_message.Message):
     __slots__ = ("journey_id", "display_name", "source_path", "execution_mode", "required", "required_capabilities")
@@ -277,21 +353,25 @@ class JourneyCatalogItem(_message.Message):
     def __init__(self, journey_id: _Optional[str] = ..., display_name: _Optional[str] = ..., source_path: _Optional[str] = ..., execution_mode: _Optional[str] = ..., required: _Optional[bool] = ..., required_capabilities: _Optional[_Iterable[_Union[ValidationTargetCapability, str]]] = ...) -> None: ...
 
 class ValidationTargetDescriptor(_message.Message):
-    __slots__ = ("target_id", "display_name", "capabilities", "available", "reason")
+    __slots__ = ("target_id", "display_name", "capabilities", "available", "reason", "os", "architecture")
     TARGET_ID_FIELD_NUMBER: _ClassVar[int]
     DISPLAY_NAME_FIELD_NUMBER: _ClassVar[int]
     CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
     AVAILABLE_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
+    OS_FIELD_NUMBER: _ClassVar[int]
+    ARCHITECTURE_FIELD_NUMBER: _ClassVar[int]
     target_id: str
     display_name: str
     capabilities: _containers.RepeatedScalarFieldContainer[ValidationTargetCapability]
     available: bool
     reason: str
-    def __init__(self, target_id: _Optional[str] = ..., display_name: _Optional[str] = ..., capabilities: _Optional[_Iterable[_Union[ValidationTargetCapability, str]]] = ..., available: _Optional[bool] = ..., reason: _Optional[str] = ...) -> None: ...
+    os: str
+    architecture: str
+    def __init__(self, target_id: _Optional[str] = ..., display_name: _Optional[str] = ..., capabilities: _Optional[_Iterable[_Union[ValidationTargetCapability, str]]] = ..., available: _Optional[bool] = ..., reason: _Optional[str] = ..., os: _Optional[str] = ..., architecture: _Optional[str] = ...) -> None: ...
 
 class ValidationMatrix(_message.Message):
-    __slots__ = ("matrix_id", "scenario_name", "artifact_digest", "journeys", "targets", "environment_profiles", "cells", "created_at")
+    __slots__ = ("matrix_id", "scenario_name", "artifact_digest", "journeys", "targets", "environment_profiles", "cells", "created_at", "run_id")
     MATRIX_ID_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_NAME_FIELD_NUMBER: _ClassVar[int]
     ARTIFACT_DIGEST_FIELD_NUMBER: _ClassVar[int]
@@ -300,6 +380,7 @@ class ValidationMatrix(_message.Message):
     ENVIRONMENT_PROFILES_FIELD_NUMBER: _ClassVar[int]
     CELLS_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
     matrix_id: str
     scenario_name: str
     artifact_digest: str
@@ -308,7 +389,8 @@ class ValidationMatrix(_message.Message):
     environment_profiles: _containers.RepeatedScalarFieldContainer[ValidationEnvironmentProfile]
     cells: _containers.RepeatedCompositeFieldContainer[ValidationCell]
     created_at: _timestamp_pb2.Timestamp
-    def __init__(self, matrix_id: _Optional[str] = ..., scenario_name: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., journeys: _Optional[_Iterable[_Union[JourneyCatalogItem, _Mapping]]] = ..., targets: _Optional[_Iterable[_Union[ValidationTargetDescriptor, _Mapping]]] = ..., environment_profiles: _Optional[_Iterable[_Union[ValidationEnvironmentProfile, str]]] = ..., cells: _Optional[_Iterable[_Union[ValidationCell, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    run_id: str
+    def __init__(self, matrix_id: _Optional[str] = ..., scenario_name: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., journeys: _Optional[_Iterable[_Union[JourneyCatalogItem, _Mapping]]] = ..., targets: _Optional[_Iterable[_Union[ValidationTargetDescriptor, _Mapping]]] = ..., environment_profiles: _Optional[_Iterable[_Union[ValidationEnvironmentProfile, str]]] = ..., cells: _Optional[_Iterable[_Union[ValidationCell, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., run_id: _Optional[str] = ...) -> None: ...
 
 class ReleaseGate(_message.Message):
     __slots__ = ("matrix_id", "disposition", "passed", "required_cell_count", "passing_cell_count", "missing_cell_ids", "failed_cell_ids", "reason", "satisfying_target_ids")

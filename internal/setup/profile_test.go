@@ -7,12 +7,36 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vrooli/vrooli/internal/hostreqkit"
-
+	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 	"github.com/vrooli/vrooli/internal/hostreq"
+	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/onboardinghandoff"
 	"github.com/vrooli/vrooli/internal/scenario"
+
+	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
 )
+
+func TestGeneratedPackageProfilesRequireTheComponentLibraryScanner(t *testing.T) {
+	root := testkitgo.ProjectRoot(t)
+	for _, profile := range setupcontract.All() {
+		for _, platform := range []string{"linux", "macos"} {
+			plan, err := hostreq.Resolve(root, t.TempDir(), hostreq.ResolveOptions{
+				Environment: profile.Environment, Platform: platform, When: "setup",
+				Resources: "none", Scenarios: "none",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			scanner := findResolvedRequirement(plan.Tools, "ast-grep")
+			required := scanner != nil && scanner.Required &&
+				(len(scanner.Platforms) == 0 || slices.Contains(scanner.Platforms, platform))
+			if want := !profile.SkipGeneratedPackages; required != want {
+				t.Errorf("%s on %s requires scanner = %t, generates packages = %t",
+					profile.Name, platform, required, want)
+			}
+		}
+	}
+}
 
 func TestMinimalProfileIsLowResourceNodePosture(t *testing.T) {
 	opts := Options{Profile: "presence"}
@@ -49,10 +73,10 @@ func TestProfileDoesNotOverwriteExplicitSelectors(t *testing.T) {
 	}
 }
 
-func TestDefaultOptionsKeepGitAndGoBootstrapTools(t *testing.T) {
+func TestWithoutAProfileSetupBringsEveryTool(t *testing.T) {
 	opts := Options{}
-	if got := opts.bootstrapTools(); !slices.Equal(got, []string{"git", "go"}) {
-		t.Fatalf("default bootstrap tools = %v, want [git go]", got)
+	if got := opts.bootstrapTools(); !slices.Equal(got, setupcontract.FullToolFloor()) {
+		t.Fatalf("default bootstrap tools = %v, want every tool", got)
 	}
 	if opts.skipGeneratedPackages() || opts.skipScenarioCLIs() {
 		t.Fatal("default posture must preserve existing setup phases")

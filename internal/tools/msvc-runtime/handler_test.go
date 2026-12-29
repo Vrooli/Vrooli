@@ -19,8 +19,11 @@ func TestMicrosoftRuntimeDoesNotInstallOnOtherPlatforms(t *testing.T) {
 }
 
 func TestMicrosoftRuntimeExplicitInstallUsesClosedWingetSource(t *testing.T) {
-	old := hostreqkit.RunCommandFn
-	defer func() { hostreqkit.RunCommandFn = old }()
+	old, oldFacts := hostreqkit.RunCommandFn, hostreqkit.ElevationFactsFn
+	defer func() { hostreqkit.RunCommandFn, hostreqkit.ElevationFactsFn = old, oldFacts }()
+	hostreqkit.ElevationFactsFn = func() hostreqkit.ElevationFacts {
+		return hostreqkit.ElevationFacts{Platform: "windows", Elevated: true}
+	}
 	calls := 0
 	hostreqkit.RunCommandFn = func(command string, args []string, opts hostreqkit.EnsureOptions) error {
 		calls++

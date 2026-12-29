@@ -6,6 +6,10 @@
     "rationale": "This safeguard does not persist a host file or directory; the explicit empty declaration records that its effect is runtime-only or externally owned."
   },
   "description": "Grant the operator account access to the TPM so the encrypted credential store opens unattended after a reboot",
+  "plain": {
+    "name": "Your keys open after restart",
+    "line": "Uses this computer's security chip, so you don't type a passphrase."
+  },
   "handler": "tpm_credential_access",
   "platforms": [
     "linux"

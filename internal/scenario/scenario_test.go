@@ -248,7 +248,7 @@ func TestLoadServiceManifestReadsExactNodeRuntimeSelection(t *testing.T) {
 	if err := os.WriteFile(servicePath, []byte(`{
 		"version":"1.0.0",
 		"service":{"name":"node-runtime-fixture"},
-		"runtime":{"kind":"long_running","auto_restart_default":false,"node":{"version":"22.23.5"}}
+		"runtime":{"kind":"long_running","node":{"version":"22.23.5"}}
 	}`), 0o644); err != nil {
 		t.Fatalf("write service manifest: %v", err)
 	}
@@ -261,9 +261,6 @@ func TestLoadServiceManifestReadsExactNodeRuntimeSelection(t *testing.T) {
 	}
 	if manifest.Runtime.Kind != "long_running" {
 		t.Fatalf("runtime.kind = %q, want existing runtime field preserved", manifest.Runtime.Kind)
-	}
-	if manifest.Runtime.AutoRestartDefault == nil || *manifest.Runtime.AutoRestartDefault {
-		t.Fatalf("runtime.auto_restart_default = %v, want explicit false preserved", manifest.Runtime.AutoRestartDefault)
 	}
 }
 

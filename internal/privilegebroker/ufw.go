@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 	"os/exec"
-	"strconv"
-	"strings"
 
+	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/shell"
 )
 
@@ -25,7 +24,11 @@ func executeUFW(ctx context.Context, executor Executor, req Request) Result {
 			}
 			return Evidence{}, err
 		}
-		return parseUFWStatus(string(out), req.Subject.CandidateIP), nil
+		observed := parseUFWStatus(string(out), req.Subject.CandidateIP)
+		if !observed.Available {
+			return Evidence{}, errUFWUnavailable
+		}
+		return observed, nil
 	}
 	evidence, err := inspect()
 	if err != nil {
@@ -38,7 +41,7 @@ func executeUFW(ctx context.Context, executor Executor, req Request) Result {
 		if !evidence.Active {
 			return Result{Version: ProtocolVersion, RequestID: req.RequestID, Action: req.Action, Status: "verified", Evidence: evidence}
 		}
-		if evidence.Managed {
+		if evidence.RuleFound {
 			return Result{Version: ProtocolVersion, RequestID: req.RequestID, Action: req.Action, Status: "already_present", Evidence: evidence}
 		}
 		args, _ := UFWArgs(req)
@@ -65,6 +68,9 @@ func executeUFW(ctx context.Context, executor Executor, req Request) Result {
 	if err != nil {
 		return failureForUFW(req, err)
 	}
+	if evidence.Managed {
+		return Result{Version: ProtocolVersion, RequestID: req.RequestID, Action: req.Action, Status: "failed", Code: "rule_removal_not_verified", Evidence: evidence}
+	}
 	return Result{Version: ProtocolVersion, RequestID: req.RequestID, Action: req.Action, Status: "changed", Changed: true, Evidence: evidence}
 }
 
@@ -78,20 +84,6 @@ func failureForUFW(req Request, err error) Result {
 }
 
 func parseUFWStatus(output, candidate string) Evidence {
-	text := strings.ToLower(output)
-	evidence := Evidence{Available: true, Active: strings.Contains(text, "status: active")}
-	if !evidence.Active {
-		return evidence
-	}
-	port := strconv.Itoa(BridgePort)
-	ip := strings.ToLower(candidate)
-	for _, line := range strings.Split(text, "\n") {
-		if strings.Contains(line, ip) && strings.Contains(line, port) && strings.Contains(line, "allow") {
-			evidence.RuleFound = true
-			if strings.Contains(line, RuleComment) {
-				evidence.Managed = true
-			}
-		}
-	}
-	return evidence
+	o := platform.ObserveUFWAdmission(output, candidate, BridgePort)
+	return Evidence{Available: o.Known, Active: o.Active, RuleFound: o.Found, Managed: o.Found && o.Comment == RuleComment}
 }

@@ -6,6 +6,10 @@
     "rationale": "The safeguard creates no files of its own. It rewrites a marked region inside the invoking user's pre-existing shell startup files, which the operator owns and which are not Vrooli state."
   },
   "description": "Keep the Vrooli CLI bin directory on the interactive PATH exactly once and first, and report duplicate PATH entries or a shadowing vrooli binary",
+  "plain": {
+    "name": "Commands are found",
+    "line": "The vrooli command works in your terminal, without duplicate entries."
+  },
   "handler": "path_hygiene",
   "risk": "low",
   "privilege": "user",

@@ -2,6 +2,10 @@
   "$schema": "../../../../.vrooli/schemas/safeguard.schema.json",
   "name": "local_service_admission",
   "description": "Admit selected home devices to live scenario UI listeners through setup-installed, scoped host policy",
+  "plain": {
+    "name": "Your devices can visit",
+    "line": "Devices you choose at home can open apps on this computer."
+  },
   "handler": "local_service_admission",
   "platforms": ["linux"],
   "risk": "medium",

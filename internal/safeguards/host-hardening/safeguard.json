@@ -33,6 +33,10 @@
     "rationale": "Linux-only system configuration is verified by the safeguard file check."
   },
   "description": "Make kernel hangs and oopses produce diagnostics: enable sysrq, set hung-task/softlockup/NMI panic, and rate-limit journald so UFW BLOCK floods don't drown panic info",
+  "plain": {
+    "name": "Freezes leave a clue",
+    "line": "A stuck computer records why, and restarts itself after a crash."
+  },
   "handler": "host_hardening",
   "risk": "high",
   "verificationCheck": {

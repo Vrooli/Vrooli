@@ -130,6 +130,43 @@ func TestChangedScenariosDetectsInputAndToolchainChanges(t *testing.T) {
 	}
 }
 
+func TestChangedScenariosChecksTheStagedLock(t *testing.T) {
+	repoRoot, protoRoot := makeRepo(t)
+	writeFile(t, filepath.Join(protoRoot, "schemas", "demo", "demo.proto"), "syntax = \"proto3\";\nmessage Demo {}\n")
+	opts := Options{RepoRoot: repoRoot, ProtoRoot: protoRoot, OutputRoot: t.TempDir()}
+	writeFile(t, filepath.Join(opts.OutputRoot, "go", "demo", "demo.pb.go"), "generated")
+	lock, err := BuildManifest(opts, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteManifest(ManifestPath(protoRoot, "demo"), lock); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want ...string) {
+		t.Helper()
+		changed, err := ChangedScenarios(opts)
+		if err != nil || !equalStrings(changed, want) {
+			t.Fatalf("changed = %v, error = %v, want %v", changed, err, want)
+		}
+	}
+	check("demo") // A good lock in the checkout cannot vouch for a staged tree.
+	path := ManifestPathAt(opts.OutputRoot, "demo")
+	if err := WriteManifest(path, lock); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	writeFile(t, ManifestPathAt(opts.OutputRoot, "deleted"), "{}")
+	check("deleted")
+	if err := os.Remove(ManifestPathAt(opts.OutputRoot, "deleted")); err != nil {
+		t.Fatal(err)
+	}
+	lock.Scenario = "other"
+	if err := WriteManifest(path, lock); err != nil {
+		t.Fatal(err)
+	}
+	check("demo")
+}
+
 func TestChangedScenariosIncludesDependentsOfMissingLock(t *testing.T) {
 	repoRoot, protoRoot := makeRepo(t)
 	writeFile(t, filepath.Join(protoRoot, "schemas", "common", "v1", "common.proto"), "syntax = \"proto3\";\npackage common.v1;\nmessage Common {}\n")

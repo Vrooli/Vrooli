@@ -43,6 +43,8 @@ export interface PassiveListenerOpts {
   template: WakeWordTemplate;
   /** Fired when the wake word is detected. Receives the mic MediaStream for handoff. */
   onWakeWordDetected: (stream: MediaStream, handoff?: WakeWordCaptureHandoff) => void;
+  /** A speech segment ended without a match. No audio or microphone lease is handed off. */
+  onUnmatchedSpeech?: () => void;
   /** Preserve the active graph and forward PCM beginning after the wake phrase. */
   captureCommand?: boolean;
   onError: (error: string) => void;
@@ -100,6 +102,7 @@ export class PassiveListener {
   private engine: WakeWordEngine;
   private template: WakeWordTemplate;
   private onWakeWordDetected: PassiveListenerOpts["onWakeWordDetected"];
+  private readonly onUnmatchedSpeech?: PassiveListenerOpts["onUnmatchedSpeech"];
   private readonly captureCommand: boolean;
   private onError: (error: string) => void;
   private onMicReleased?: (reason: MicReleaseReason) => void;
@@ -129,6 +132,7 @@ export class PassiveListener {
     this.engine = opts.engine;
     this.template = opts.template;
     this.onWakeWordDetected = opts.onWakeWordDetected;
+    this.onUnmatchedSpeech = opts.onUnmatchedSpeech;
     this.captureCommand = opts.captureCommand ?? false;
     this.onError = opts.onError;
     this.onMicReleased = opts.onMicReleased;
@@ -368,7 +372,7 @@ export class PassiveListener {
     this.vad.segmentBoundaryEmitted = false;
 
     // Skip if speech was too short (likely a click/cough)
-    if (speechDuration < MIN_SPEECH_DURATION_MS) {
+    if (!this.speechStartTime || speechDuration < MIN_SPEECH_DURATION_MS) {
       this.speechStartMark = 0;
       this.speechStartTime = 0;
       return;
@@ -390,6 +394,7 @@ export class PassiveListener {
     } else {
       // No match — record the time for debounce
       this.lastFailedMatchTime = performance.now();
+      this.onUnmatchedSpeech?.();
     }
   }
 
@@ -447,7 +452,9 @@ export class PassiveListener {
     const downsampled = this.seams.downsample(captured, ring.sampleRate, MFCC_SAMPLE_RATE);
     const candidate = this.engine.extractFeatures(downsampled, MFCC_SAMPLE_RATE);
     const threshold = this.captureCommand ? Math.max(this.template.threshold, COMMAND_MIN_SCORE) : this.template.threshold;
-    return this.engine.compareBest(candidate, this.template.samples, threshold, this.template.calibration).isMatch;
+    return this.engine.compareBest(
+      candidate, this.template.samples, threshold, this.template.calibration, this.captureCommand ? "command" : "standalone",
+    ).isMatch;
   }
 
   private commandHandoff(startMark: number): WakeWordCaptureHandoff {

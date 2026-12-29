@@ -27,6 +27,11 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/
 //   archive — a bounded virtual index from ListArchive; selected bytes still use the blob route
 // The class follows from PreviewKind, so the client routes on kind alone.
 //
+// Editable text targets advertise can_edit and a content revision with their
+// text. WriteTextContent saves a new UTF-8 version only when expected_revision
+// still matches the bytes on disk, so a stale editor never overwrites another
+// writer's change.
+//
 // Binary/media bytes do NOT travel through Connect. Resolve returns a blob_url
 // (a relative path on the same origin); the browser's native <img>/<video>/
 // <audio>/<iframe> elements fetch it with HTTP Range support. See
@@ -67,6 +72,11 @@ service FilePreviewService {
   // (markdown/code/text/csv/diff). Media and images never use this — they
   // stream from the blob route.
   rpc GetTextContent(GetTextContentRequest) returns (GetTextContentResponse);
+
+  // WriteTextContent saves a new UTF-8 version of an editable text preview.
+  // The call fails with ABORTED when expected_revision no longer matches the
+  // file on disk; callers keep their draft and reload before retrying.
+  rpc WriteTextContent(WriteTextContentRequest) returns (WriteTextContentResponse);
 
   // ListDirectory returns one bounded, sorted page of a directory previously
   // resolved by Resolve. It accepts only a preview_id — never a raw path — so
@@ -191,6 +201,10 @@ message ResolveResponse {
   // search_bases are existing directories (session cwd, project root) offered
   // as starting points for a manual browse when unresolved is true.
   repeated ResolveCandidate search_bases = 23;
+  // can_edit is true for a writable regular text file that WriteTextContent
+  // accepts. Directories, archive members, binary kinds, oversized or
+  // read-only files stay false.
+  bool can_edit = 24;
 }
 
 // ResolveCandidate is one filesystem location a relative path matched, or one
@@ -217,6 +231,27 @@ message GetTextContentResponse {
   bool truncated = 5;
   int32 line = 6; // 0 = absent
   bool has_line = 7;
+  // revision is an opaque content revision for optimistic concurrency. Pass it
+  // back as expected_revision when saving an edited copy of this content.
+  string revision = 8;
+}
+
+message WriteTextContentRequest {
+  string session_id = 1;
+  string preview_id = 2;
+  string content = 3;
+  // expected_revision is the revision returned with the text being edited.
+  string expected_revision = 4;
+}
+
+message WriteTextContentResponse {
+  string resolved_path = 1;
+  PreviewKind preview_kind = 2;
+  string mime_type = 3;
+  int64 size_bytes = 4;
+  int64 mtime_unix_nano = 5;
+  // revision identifies the saved bytes and is accepted by the next save.
+  string revision = 6;
 }
 
 message ListDirectoryRequest {

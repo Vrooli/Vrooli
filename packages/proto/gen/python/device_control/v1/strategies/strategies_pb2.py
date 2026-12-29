@@ -22,9 +22,10 @@ _runtime_version.ValidateProtobufRuntimeVersion(
 _sym_db = _symbol_database.Default()
 
 
+from google.protobuf import struct_pb2 as google_dot_protobuf_dot_struct__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n-device-control/v1/strategies/strategies.proto\x12#vrooli.device_control.v1.strategies\"\x17\n\x15ListStrategiesRequest\"g\n\x16ListStrategiesResponse\x12M\n\nstrategies\x18\x01 \x03(\x0b\x32-.vrooli.device_control.v1.strategies.StrategyR\nstrategies\"\'\n\x15VerifyStrategyRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"\x8b\x03\n\x08Strategy\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12 \n\x0b\x64\x65scription\x18\x02 \x01(\tR\x0b\x64\x65scription\x12\x16\n\x06status\x18\x03 \x01(\tR\x06status\x12S\n\x0c\x63\x61pabilities\x18\x04 \x03(\x0b\x32/.vrooli.device_control.v1.strategies.CapabilityR\x0c\x63\x61pabilities\x12\x14\n\x05tiers\x18\x05 \x03(\tR\x05tiers\x12\x32\n\x15\x65xecutable_step_kinds\x18\x06 \x03(\tR\x13\x65xecutableStepKinds\x12!\n\x0cnext_actions\x18\x07 \x03(\tR\x0bnextActions\x12\x1e\n\npromotable\x18\x08 \x01(\x08R\npromotable\x12%\n\x0e\x65vidence_class\x18\t \x01(\tR\revidenceClass\x12,\n\x12minimum_useful_fps\x18\n \x01(\x01R\x10minimumUsefulFps\"}\n\nCapability\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status\x12\"\n\x0cprerequisite\x18\x03 \x01(\tR\x0cprerequisite\x12\x1f\n\x0bnext_action\x18\x04 \x01(\tR\nnextAction\"\xde\x02\n\x11\x43onformanceReport\x12\x1f\n\x0bstrategy_id\x18\x01 \x01(\tR\nstrategyId\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status\x12\x16\n\x06passed\x18\x03 \x03(\tR\x06passed\x12\x16\n\x06\x66\x61iled\x18\x04 \x03(\tR\x06\x66\x61iled\x12\x14\n\x05tiers\x18\x05 \x03(\tR\x05tiers\x12\x32\n\x15\x65xecutable_step_kinds\x18\x06 \x03(\tR\x13\x65xecutableStepKinds\x12!\n\x0cnext_actions\x18\x07 \x03(\tR\x0bnextActions\x12\x1e\n\npromotable\x18\x08 \x01(\x08R\npromotable\x12%\n\x0e\x65vidence_class\x18\t \x01(\tR\revidenceClass\x12,\n\x12minimum_useful_fps\x18\n \x01(\x01R\x10minimumUsefulFps2\xa4\x02\n\x0fStrategyService\x12\x89\x01\n\x0eListStrategies\x12:.vrooli.device_control.v1.strategies.ListStrategiesRequest\x1a;.vrooli.device_control.v1.strategies.ListStrategiesResponse\x12\x84\x01\n\x0eVerifyStrategy\x12:.vrooli.device_control.v1.strategies.VerifyStrategyRequest\x1a\x36.vrooli.device_control.v1.strategies.ConformanceReportB[ZYgithub.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/strategies;strategies_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n-device-control/v1/strategies/strategies.proto\x12#vrooli.device_control.v1.strategies\x1a\x1cgoogle/protobuf/struct.proto\"\x17\n\x15ListOperationsRequest\"Q\n\x16ListOperationsResponse\x12\x37\n\noperations\x18\x01 \x03(\x0b\x32\x17.google.protobuf.StructR\noperations\"\x19\n\x17ListObservationsRequest\"W\n\x18ListObservationsResponse\x12;\n\x0cobservations\x18\x01 \x03(\x0b\x32\x17.google.protobuf.StructR\x0cobservations\"/\n\x15ListComponentsRequest\x12\x16\n\x06verify\x18\x01 \x01(\x08R\x06verify\"\x84\x01\n\x16ListComponentsResponse\x12\x37\n\ncomponents\x18\x01 \x03(\x0b\x32\x17.google.protobuf.StructR\ncomponents\x12\x31\n\x07\x61\x63tions\x18\x02 \x03(\x0b\x32\x17.google.protobuf.StructR\x07\x61\x63tions\"\x14\n\x12ListActionsRequest\"H\n\x13ListActionsResponse\x12\x31\n\x07\x61\x63tions\x18\x01 \x03(\x0b\x32\x17.google.protobuf.StructR\x07\x61\x63tions\"Q\n\x19RunComponentActionRequest\x12\x1c\n\tcomponent\x18\x01 \x01(\tR\tcomponent\x12\x16\n\x06\x61\x63tion\x18\x02 \x01(\tR\x06\x61\x63tion\"O\n\x1aRunComponentActionResponse\x12\x31\n\x07outcome\x18\x01 \x01(\x0b\x32\x17.google.protobuf.StructR\x07outcome\"\x17\n\x15ListStrategiesRequest\"g\n\x16ListStrategiesResponse\x12M\n\nstrategies\x18\x01 \x03(\x0b\x32-.vrooli.device_control.v1.strategies.StrategyR\nstrategies\"\'\n\x15VerifyStrategyRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"\x8b\x03\n\x08Strategy\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12 \n\x0b\x64\x65scription\x18\x02 \x01(\tR\x0b\x64\x65scription\x12\x16\n\x06status\x18\x03 \x01(\tR\x06status\x12S\n\x0c\x63\x61pabilities\x18\x04 \x03(\x0b\x32/.vrooli.device_control.v1.strategies.CapabilityR\x0c\x63\x61pabilities\x12\x14\n\x05tiers\x18\x05 \x03(\tR\x05tiers\x12\x32\n\x15\x65xecutable_step_kinds\x18\x06 \x03(\tR\x13\x65xecutableStepKinds\x12!\n\x0cnext_actions\x18\x07 \x03(\tR\x0bnextActions\x12\x1e\n\npromotable\x18\x08 \x01(\x08R\npromotable\x12%\n\x0e\x65vidence_class\x18\t \x01(\tR\revidenceClass\x12,\n\x12minimum_useful_fps\x18\n \x01(\x01R\x10minimumUsefulFps\"}\n\nCapability\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status\x12\"\n\x0cprerequisite\x18\x03 \x01(\tR\x0cprerequisite\x12\x1f\n\x0bnext_action\x18\x04 \x01(\tR\nnextAction\"\xde\x02\n\x11\x43onformanceReport\x12\x1f\n\x0bstrategy_id\x18\x01 \x01(\tR\nstrategyId\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status\x12\x16\n\x06passed\x18\x03 \x03(\tR\x06passed\x12\x16\n\x06\x66\x61iled\x18\x04 \x03(\tR\x06\x66\x61iled\x12\x14\n\x05tiers\x18\x05 \x03(\tR\x05tiers\x12\x32\n\x15\x65xecutable_step_kinds\x18\x06 \x03(\tR\x13\x65xecutableStepKinds\x12!\n\x0cnext_actions\x18\x07 \x03(\tR\x0bnextActions\x12\x1e\n\npromotable\x18\x08 \x01(\x08R\npromotable\x12%\n\x0e\x65vidence_class\x18\t \x01(\tR\revidenceClass\x12,\n\x12minimum_useful_fps\x18\n \x01(\x01R\x10minimumUsefulFps2\xe9\x07\n\x0fStrategyService\x12\x89\x01\n\x0eListStrategies\x12:.vrooli.device_control.v1.strategies.ListStrategiesRequest\x1a;.vrooli.device_control.v1.strategies.ListStrategiesResponse\x12\x84\x01\n\x0eVerifyStrategy\x12:.vrooli.device_control.v1.strategies.VerifyStrategyRequest\x1a\x36.vrooli.device_control.v1.strategies.ConformanceReport\x12\x89\x01\n\x0eListOperations\x12:.vrooli.device_control.v1.strategies.ListOperationsRequest\x1a;.vrooli.device_control.v1.strategies.ListOperationsResponse\x12\x8f\x01\n\x10ListObservations\x12<.vrooli.device_control.v1.strategies.ListObservationsRequest\x1a=.vrooli.device_control.v1.strategies.ListObservationsResponse\x12\x89\x01\n\x0eListComponents\x12:.vrooli.device_control.v1.strategies.ListComponentsRequest\x1a;.vrooli.device_control.v1.strategies.ListComponentsResponse\x12\x80\x01\n\x0bListActions\x12\x37.vrooli.device_control.v1.strategies.ListActionsRequest\x1a\x38.vrooli.device_control.v1.strategies.ListActionsResponse\x12\x95\x01\n\x12RunComponentAction\x12>.vrooli.device_control.v1.strategies.RunComponentActionRequest\x1a?.vrooli.device_control.v1.strategies.RunComponentActionResponseB[ZYgithub.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/strategies;strategies_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,18 +33,38 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'device_control.v1.strategie
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZYgithub.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/strategies;strategies_v1'
-  _globals['_LISTSTRATEGIESREQUEST']._serialized_start=86
-  _globals['_LISTSTRATEGIESREQUEST']._serialized_end=109
-  _globals['_LISTSTRATEGIESRESPONSE']._serialized_start=111
-  _globals['_LISTSTRATEGIESRESPONSE']._serialized_end=214
-  _globals['_VERIFYSTRATEGYREQUEST']._serialized_start=216
-  _globals['_VERIFYSTRATEGYREQUEST']._serialized_end=255
-  _globals['_STRATEGY']._serialized_start=258
-  _globals['_STRATEGY']._serialized_end=653
-  _globals['_CAPABILITY']._serialized_start=655
-  _globals['_CAPABILITY']._serialized_end=780
-  _globals['_CONFORMANCEREPORT']._serialized_start=783
-  _globals['_CONFORMANCEREPORT']._serialized_end=1133
-  _globals['_STRATEGYSERVICE']._serialized_start=1136
-  _globals['_STRATEGYSERVICE']._serialized_end=1428
+  _globals['_LISTOPERATIONSREQUEST']._serialized_start=116
+  _globals['_LISTOPERATIONSREQUEST']._serialized_end=139
+  _globals['_LISTOPERATIONSRESPONSE']._serialized_start=141
+  _globals['_LISTOPERATIONSRESPONSE']._serialized_end=222
+  _globals['_LISTOBSERVATIONSREQUEST']._serialized_start=224
+  _globals['_LISTOBSERVATIONSREQUEST']._serialized_end=249
+  _globals['_LISTOBSERVATIONSRESPONSE']._serialized_start=251
+  _globals['_LISTOBSERVATIONSRESPONSE']._serialized_end=338
+  _globals['_LISTCOMPONENTSREQUEST']._serialized_start=340
+  _globals['_LISTCOMPONENTSREQUEST']._serialized_end=387
+  _globals['_LISTCOMPONENTSRESPONSE']._serialized_start=390
+  _globals['_LISTCOMPONENTSRESPONSE']._serialized_end=522
+  _globals['_LISTACTIONSREQUEST']._serialized_start=524
+  _globals['_LISTACTIONSREQUEST']._serialized_end=544
+  _globals['_LISTACTIONSRESPONSE']._serialized_start=546
+  _globals['_LISTACTIONSRESPONSE']._serialized_end=618
+  _globals['_RUNCOMPONENTACTIONREQUEST']._serialized_start=620
+  _globals['_RUNCOMPONENTACTIONREQUEST']._serialized_end=701
+  _globals['_RUNCOMPONENTACTIONRESPONSE']._serialized_start=703
+  _globals['_RUNCOMPONENTACTIONRESPONSE']._serialized_end=782
+  _globals['_LISTSTRATEGIESREQUEST']._serialized_start=784
+  _globals['_LISTSTRATEGIESREQUEST']._serialized_end=807
+  _globals['_LISTSTRATEGIESRESPONSE']._serialized_start=809
+  _globals['_LISTSTRATEGIESRESPONSE']._serialized_end=912
+  _globals['_VERIFYSTRATEGYREQUEST']._serialized_start=914
+  _globals['_VERIFYSTRATEGYREQUEST']._serialized_end=953
+  _globals['_STRATEGY']._serialized_start=956
+  _globals['_STRATEGY']._serialized_end=1351
+  _globals['_CAPABILITY']._serialized_start=1353
+  _globals['_CAPABILITY']._serialized_end=1478
+  _globals['_CONFORMANCEREPORT']._serialized_start=1481
+  _globals['_CONFORMANCEREPORT']._serialized_end=1831
+  _globals['_STRATEGYSERVICE']._serialized_start=1834
+  _globals['_STRATEGYSERVICE']._serialized_end=2835
 # @@protoc_insertion_point(module_scope)

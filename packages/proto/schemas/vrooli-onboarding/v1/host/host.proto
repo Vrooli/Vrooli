@@ -4,6 +4,7 @@ package vrooli.vrooli_onboarding.v1.host;
 
 import "buf/validate/validate.proto";
 import "google/protobuf/struct.proto";
+import "vrooli-onboarding/v1/library/library.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host;hostv1";
 
@@ -12,17 +13,11 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboa
 // the fleet and is therefore deliberately fleet-wide.
 service HostService {
   rpc ListHostRequirements(ListHostRequirementsRequest) returns (ListHostRequirementsResponse);
-  rpc GetHostFacts(GetHostFactsRequest) returns (GetHostFactsResponse);
-  // ListTargets is fleet-wide and intentionally has no target field: a target
-  // selector cannot scope the inventory it is asking the operator to choose.
-  rpc ListTargets(ListTargetsRequest) returns (ListTargetsResponse);
   rpc PatchHostSafeguardConfig(PatchHostSafeguardConfigRequest) returns (PatchHostSafeguardConfigResponse);
   rpc SetNotificationRecipient(SetNotificationRecipientRequest) returns (SetNotificationRecipientResponse);
 }
 
 message ListHostRequirementsRequest { string target = 1; }
-message GetHostFactsRequest { string target = 1; }
-message ListTargetsRequest {}
 
 message HostRequirement {
   string name = 1;
@@ -41,6 +36,10 @@ message HostRequirement {
   SafeguardDisposition disposition = 14;
   string detail = 15;
   string remediation = 16;
+  // What it is and what it does, in words for a person who has never seen
+  // Vrooli. From the safeguard's own file. Empty: it has no such words yet.
+  string plain_name = 17;
+  string plain_line = 18;
 }
 
 enum SafeguardDisposition {
@@ -61,48 +60,8 @@ enum SafeguardDisposition {
 message ListHostRequirementsResponse {
   repeated HostRequirement tools = 1;
   repeated HostRequirement safeguards = 2;
-}
-
-message GetHostFactsResponse {
-  bool available = 1;
-  string reason = 2;
-  optional int32 cpu_count = 3;
-  optional uint64 memory_total_bytes = 4;
-  optional uint64 memory_available_bytes = 5;
-  optional uint64 disk_free_bytes = 6;
-  repeated string gpus = 7;
-  string platform = 8;
-}
-
-message ReadinessCheck {
-  string identity = 1;
-  string label = 2;
-  bool passed = 3;
-  string state = 4;
-  string version = 5;
-  string detail = 6;
-  string recovery_action = 7;
-}
-
-message Target {
-  string id = 1;
-  string name = 2;
-  string status = 3;
-  string os = 4;
-  string architecture = 5;
-  string kind = 6;
-  bool online = 7;
-  bool available = 8;
-  string reason = 9;
-  string next_action = 10;
-  repeated string capabilities = 11;
-  repeated string scopes = 12;
-  repeated ReadinessCheck readiness = 13;
-}
-
-message ListTargetsResponse {
-  repeated Target targets = 1;
-  string error = 2;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 3;
 }
 
 message PatchHostSafeguardConfigRequest {

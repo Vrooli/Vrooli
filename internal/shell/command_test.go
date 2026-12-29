@@ -3,7 +3,9 @@ package shell
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -63,5 +65,24 @@ func TestCommandConstructorsPreserveInvocation(t *testing.T) {
 	contextual := NewCommandContext(ctx, "tool", "three")
 	if contextual.Path != "tool" || strings.Join(contextual.Args, " ") != "tool three" {
 		t.Fatalf("NewCommandContext = path %q args %#v", contextual.Path, contextual.Args)
+	}
+}
+
+// Two folders hold a program with one name: the one the program will run with
+// counts, not the one of this process.
+func TestLookPathInUsesTheEnvironmentTheProgramRunsIn(t *testing.T) {
+	ours, theirs := t.TempDir(), t.TempDir()
+	for _, dir := range []string{ours, theirs} {
+		if err := os.WriteFile(filepath.Join(dir, "tool.exe"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", ours)
+	got, err := LookPathIn("tool.exe", []string{"PATH=relative" + string(os.PathListSeparator) + theirs})
+	if err != nil || got != filepath.Join(theirs, "tool.exe") {
+		t.Fatalf("LookPathIn = %q, %v; want the one in %s", got, err, theirs)
+	}
+	if got, err := LookPathIn("tool.exe", []string{"PATH=" + t.TempDir()}); !errors.Is(err, exec.ErrNotFound) {
+		t.Fatalf("LookPathIn = %q, %v; it must not fall back to this process's PATH", got, err)
 	}
 }

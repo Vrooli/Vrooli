@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/cli-core/cliutil"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/repocontractmeta"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -376,7 +377,7 @@ func listeningPIDs(port int) ([]int, error) {
 
 func (r *Runner) loadScenario(name, customPath string) (scenario.Scenario, error) {
 	if strings.TrimSpace(customPath) == "" {
-		item, err := scenario.Load(r.Root, name, scenario.SandboxEnvFromEnv())
+		item, err := scenario.LoadFrom(r.Root, r.Home, name, scenario.SandboxEnvFromEnv())
 		if err != nil {
 			if errors.Is(err, scenario.ErrNotFound) {
 				return scenario.Scenario{}, fmt.Errorf("scenario %q not found", name)
@@ -411,6 +412,7 @@ func (r *Runner) loadScenario(name, customPath string) (scenario.Scenario, error
 		Path:        resolved,
 		ServicePath: servicePath,
 		Manifest:    manifest,
+		Packaged:    repocontract.IsAppPackage(resolved),
 	}, nil
 }
 

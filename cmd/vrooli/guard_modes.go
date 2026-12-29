@@ -6,7 +6,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -162,12 +164,12 @@ func runGuardModeCommand(args []string, stdout, stderr io.Writer) (bool, int) {
 		return false, 0
 	}
 	if len(args) < 2 {
-		fmt.Fprintln(stderr, "usage: vrooli guard-mode enable|disable|list|audit [options]")
+		fmt.Fprintln(stderr, "usage: vrooli guard-mode set|enable|disable|list|audit [options]")
 		return true, 2
 	}
 	command := args[1]
-	if command != "enable" && command != "disable" && command != "list" && command != "audit" && command != "apply-answer" {
-		fmt.Fprintf(stderr, "unknown guard-mode command %q (want enable, disable, list, audit, or apply-answer)\n", command)
+	if command != "set" && command != "enable" && command != "disable" && command != "list" && command != "audit" && command != "apply-answer" {
+		fmt.Fprintf(stderr, "unknown guard-mode command %q (want set, enable, disable, list, audit, or apply-answer)\n", command)
 		return true, 2
 	}
 	fs := flag.NewFlagSet("guard-mode "+command, flag.ContinueOnError)
@@ -175,6 +177,7 @@ func runGuardModeCommand(args []string, stdout, stderr io.Writer) (bool, int) {
 	dir := fs.String("snapshot-dir", "", "policy snapshot and guard mode directory")
 	check := fs.String("check", "", "provider-issued evaluator id (<provider-id>:<rule-name>)")
 	expires := fs.String("expires-at", "", "RFC3339 expiry (maximum 30 days)")
+	state := fs.String("state", "", "for set: on, off or default, without an end")
 	reason := fs.String("reason", "", "audited reason for the mode change")
 	subject := fs.String("subject-key", "", "exact answered steward structural-decision subject")
 	askID := fs.String("ask-id", "", "stable Notification Hub ask ID")
@@ -224,6 +227,27 @@ func runGuardModeCommand(args []string, stdout, stderr io.Writer) (bool, int) {
 		_ = json.NewEncoder(stdout).Encode(map[string]any{"applied": true, "check": check,
 			"mode": "log_only", "expires_at": expiresAt.Format(time.RFC3339), "answer_id": strings.TrimSpace(*askID)})
 		return true, 0
+	case "set":
+		if *check == "" || *reason == "" || (*state != "on" && *state != "off" && *state != "default") {
+			fmt.Fprintln(stderr, "guard-mode set requires --check, --state on|off|default, and --reason")
+			return true, 2
+		}
+		actor, ok := authorizeGuardModeMutation(stderr)
+		if !ok {
+			return true, 1
+		}
+		var err error
+		if *state == "default" {
+			err = store.ClearSwitch(strings.TrimSpace(*check), *reason, actor)
+		} else {
+			err = store.SetSwitch(strings.TrimSpace(*check), *state == "on", *reason, actor)
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "set guard: %v\n", err)
+			return true, 1
+		}
+		fmt.Fprintf(stdout, "%s is now %s\n", strings.TrimSpace(*check), *state)
+		return true, 0
 	case "enable":
 		if *check == "" || *expires == "" || *reason == "" {
 			fmt.Fprintln(stderr, "guard-mode enable requires --check, --expires-at, and --reason")
@@ -264,6 +288,18 @@ func runGuardModeCommand(args []string, stdout, stderr io.Writer) (bool, int) {
 		if err != nil {
 			fmt.Fprintf(stderr, "list guard modes: %v\n", err)
 			return true, 1
+		}
+		switches, err := store.Switches()
+		if err != nil {
+			fmt.Fprintf(stderr, "list guard switches: %v\n", err)
+			return true, 1
+		}
+		for _, id := range slices.Sorted(maps.Keys(switches)) {
+			state := "off"
+			if switches[id].On {
+				state = "on"
+			}
+			fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\n", id, state, "no end", switches[id].Reason)
 		}
 		for _, mode := range active {
 			fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\n", mode.Check, mode.Mode, mode.ExpiresAt.UTC().Format(time.RFC3339), mode.Reason)

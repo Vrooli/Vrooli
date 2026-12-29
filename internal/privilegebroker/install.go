@@ -14,6 +14,7 @@ import (
 	platformgo "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
+	"github.com/vrooli/vrooli/internal/scenarioruntime"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
 
@@ -169,11 +170,22 @@ func Inspect() SetupStatus {
 	if result.Status != "completed" || len(result.Capabilities) == 0 {
 		return SetupStatus{Supported: true, SocketPath: socket, Reason: "broker capability registry is unavailable or outdated", Recovery: fmt.Sprintf("Re-run `%s` to upgrade the privilege broker.", SetupRecoveryCommand)}
 	}
+	return answered(result, socket)
+}
+
+// answered is what a helper that answers is good for.
+func answered(result Result, socket string) SetupStatus {
 	status := SetupStatus{Available: true, Supported: true, SocketPath: socket, Capabilities: result.Capabilities}
 	status.MissingCapabilities = missingCapabilities(result.Capabilities)
 	status.UpgradeRequired = len(status.MissingCapabilities) > 0
 	if status.UpgradeRequired {
-		status.Reason = "installed broker is missing current control-plane capabilities"
+		status.Reason = "installed broker is missing current control-plane capabilities: " + strings.Join(status.MissingCapabilities, ", ")
+	}
+	if result.AppRecord != scenarioruntime.SchemaVersion {
+		status.UpgradeRequired = true
+		status.Reason = "Vrooli's administrator helper is from another version, so it can't see which apps run"
+	}
+	if status.UpgradeRequired {
 		status.Recovery = fmt.Sprintf("Run `%s` to upgrade the setup-managed broker.", SetupBrokerRecoveryCommand)
 	}
 	return status
@@ -233,7 +245,9 @@ ProtectHome=false
 ProtectSystem=strict
 # UFW opens the precreated lock for write even during a read-only status
 # request. Keep the exception scoped to the file and managed rule storage.
-ReadWritePaths=/run/vrooli /run/ufw.lock /etc/ufw /var/log/vrooli /var/lib/vrooli/local-service-admission
+# Both are optional: a server may have no UFW, and where it was never used the
+# lock doesn't exist yet when systemd prepares ExecStartPre.
+ReadWritePaths=/run/vrooli -/run/ufw.lock -/etc/ufw /var/log/vrooli /var/lib/vrooli/local-service-admission
 
 [Install]
 WantedBy=multi-user.target

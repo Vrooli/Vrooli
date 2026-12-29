@@ -200,6 +200,15 @@ func (r *Runner[C]) recordMetrics(parsed ParsedArgs, start time.Time, err error)
 	if parsed.Globals.NoMetrics {
 		return
 	}
+	// Installation review must leave a new account untouched, including
+	// after a refusal. The installer owns directory creation, access checks
+	// and the only durable record of an activation.
+	if parsed.Command == "node" && len(parsed.Args) > 0 {
+		switch parsed.Args[0] {
+		case "plan", "install-release", "recover-runtime":
+			return
+		}
+	}
 	r.config.MetricsRecorder.Record(metrics.Event{
 		StartedAt:       start.UTC(),
 		Command:         parsed.Command,

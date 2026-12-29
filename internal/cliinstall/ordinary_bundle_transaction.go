@@ -4,13 +4,16 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	watchdog "github.com/vrooli/vrooli/internal/safeguards/emergency-watchdog"
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 )
 
 // guardPendingRootRestore is called under the root workflow lock by bundle
@@ -100,69 +103,7 @@ func installPreparedBundle(sourceDir, binDir, manifestSHA string) error {
 }
 
 func installPreparedBundleWithSource(sourceDir, binDir, manifestSHA, sourceRoot string) error {
-	home, err := config.HomeDir()
-	if err != nil {
-		return err
-	}
-	canonicalBin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		return err
-	}
-	if filepath.Clean(binDir) != filepath.Clean(canonicalBin) {
-		return fmt.Errorf("prepared bundle destination is not the runtime bin directory")
-	}
-	release, err := buildinfo.AcquireRootBundleMutationWorkflow(context.Background(), home)
-	if err != nil {
-		return err
-	}
-	workflowHeld := true
-	defer func() {
-		if workflowHeld {
-			release()
-		}
-	}()
-	if err := buildinfo.GuardRebaselineCompletion(home); err != nil {
-		return err
-	}
-	if _, err := config.EnsureOwnedDir(canonicalBin); err != nil {
-		return fmt.Errorf("create runtime bin directory: %w", err)
-	}
-	servingSHA, err := qualifyOrdinaryBundle(home, sourceDir, binDir, manifestSHA, false)
-	if err != nil {
-		return err
-	}
-	retained, err := beginOrdinaryBundleWithSource(home, sourceDir, binDir, manifestSHA, false, servingSHA, sourceRoot)
-	if err != nil {
-		return err
-	}
-	manifest, err := readPreparedManifest(retained, manifestSHA)
-	if err != nil {
-		return err
-	}
-	root := filepath.Join(binDir, "vrooli")
-	current, err := installedImageSHA(root)
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if current != manifest["vrooli"] {
-		if enrolled, err := buildinfo.EnrolledRootUpdate(root); err != nil {
-			return err
-		} else if enrolled {
-			nextRelease, err := handoffEnrolledRootInstall(context.Background(), home, root, filepath.Join(retained, "vrooli"), sourceRoot, manifest["vrooli"], release)
-			workflowHeld = false
-			if err != nil {
-				return fmt.Errorf("enrolled root bundle handoff failed; retained prepared bundle for recovery: %w", err)
-			}
-			release = nextRelease
-			workflowHeld = true
-		} else if err := atomicInstall(filepath.Join(retained, "vrooli"), root, "", atomicInstallOptions{purpose: atomicInstallPrepared, workflowHeld: true, sourceRoot: sourceRoot}); err != nil {
-			return err
-		}
-	}
-	if err := installPreparedCompanionsOwned(retained, binDir, manifest["vrooli"], manifestSHA, true); err != nil {
-		return err
-	}
-	return finishOrdinaryBundle(home, binDir, manifest)
+	return runOrdinaryBundle(sourceDir, binDir, manifestSHA, sourceRoot, bundleOptions{})
 }
 
 // InstallPreparedBundleSameContract requalifies under the bundle workflow
@@ -179,6 +120,17 @@ func installPreparedBundleSameContractWithSource(sourceDir, binDir, manifestSHA,
 // InstallPreparedBundleSameContractWithSourceChecked rechecks a caller's source
 // binding while holding the bundle workflow fence and before recording intent.
 func installPreparedBundleSameContractWithSourceChecked(sourceDir, binDir, manifestSHA, sourceRoot string, check func() error) error {
+	return runOrdinaryBundle(sourceDir, binDir, manifestSHA, sourceRoot, bundleOptions{sameContract: true, checkSource: check})
+}
+
+type bundleOptions struct {
+	sameContract bool
+	checkOnly    bool
+	checkSource  func() error
+}
+
+// Keep qualification, recovery and enrollment checks common to previews and publication.
+func runOrdinaryBundle(sourceDir, binDir, manifestSHA, sourceRoot string, opts bundleOptions) error {
 	home, err := config.HomeDir()
 	if err != nil {
 		return err
@@ -190,7 +142,11 @@ func installPreparedBundleSameContractWithSourceChecked(sourceDir, binDir, manif
 	if filepath.Clean(binDir) != filepath.Clean(canonicalBin) {
 		return fmt.Errorf("prepared bundle destination is not the runtime bin directory")
 	}
-	release, err := buildinfo.AcquireRootBundleMutationWorkflow(context.Background(), home)
+	acquire := buildinfo.AcquireRootBundleMutationWorkflow
+	if opts.checkOnly {
+		acquire = buildinfo.AcquireRootBundleCheckWorkflow
+	}
+	release, err := acquire(context.Background(), home)
 	if err != nil {
 		return err
 	}
@@ -203,21 +159,38 @@ func installPreparedBundleSameContractWithSourceChecked(sourceDir, binDir, manif
 	if err := buildinfo.GuardRebaselineCompletion(home); err != nil {
 		return err
 	}
-	if check != nil {
+	if check := opts.checkSource; check != nil {
 		if err := check(); err != nil {
 			return fmt.Errorf("recheck prepared source: %w", err)
 		}
 	}
-	qualifiedPrior, err := qualifyOrdinaryBundle(home, sourceDir, binDir, manifestSHA, true)
+	if !opts.sameContract {
+		if _, err := config.EnsureOwnedDir(canonicalBin); err != nil {
+			return fmt.Errorf("create runtime bin directory: %w", err)
+		}
+	}
+	// New transactions must qualify before recording intent. Recovery must
+	// qualify the retained bytes, even if the original snapshot disappeared.
+	intent, err := buildinfo.ReadPreparedBundleIntent(home)
 	if err != nil {
 		return err
 	}
-	if qualifiedPrior == "absent" {
-		return fmt.Errorf("same-contract installation requires an existing serving root")
+	var servingSHA string
+	if intent == nil {
+		servingSHA, err = qualifyOrdinaryBundle(sourceDir, binDir, manifestSHA, opts.sameContract)
+		if err != nil {
+			return err
+		}
 	}
-	retained, err := beginOrdinaryBundleWithSource(home, sourceDir, binDir, manifestSHA, true, qualifiedPrior, sourceRoot)
+	retained, err := beginOrdinaryBundleWithSource(home, sourceDir, binDir, manifestSHA, opts, servingSHA, sourceRoot)
 	if err != nil {
 		return err
+	}
+	if intent != nil {
+		servingSHA, err = qualifyOrdinaryBundle(retained, binDir, manifestSHA, opts.sameContract)
+		if err != nil {
+			return err
+		}
 	}
 	manifest, err := readPreparedManifest(retained, manifestSHA)
 	if err != nil {
@@ -225,40 +198,19 @@ func installPreparedBundleSameContractWithSourceChecked(sourceDir, binDir, manif
 	}
 	privateRoot := filepath.Join(retained, "vrooli")
 	root := filepath.Join(binDir, "vrooli")
-	// Bind the observed identity to its digest while holding the same lock
-	// used by root publication. AtomicInstallExpected checks it again.
-	servingSHA := qualifiedPrior
-	if servingSHA == "" {
-		servingSHA, err = func() (string, error) {
-			releaseRoot, err := buildinfo.AcquireBinaryInstallLock(root)
-			if err != nil {
-				return "", err
-			}
-			defer releaseRoot()
-			digest, err := installedImageSHA(root)
-			if err != nil {
-				return "", err
-			}
-			serving, err := probeRootCLIIdentity(context.Background(), root)
-			if err != nil {
-				return "", err
-			}
-			candidate, err := probeRootCLIIdentity(context.Background(), privateRoot)
-			if err != nil {
-				return "", err
-			}
-			if err := coreactivation.QualifyRollbackImages(context.Background(), serving, candidate, root, privateRoot); err != nil {
-				return "", fmt.Errorf("serving root changed or is incompatible with prepared candidate: %w", err)
-			}
-			return digest, nil
-		}()
+	var enrolled bool
+	if opts.sameContract || servingSHA != manifest["vrooli"] {
+		enrolled, err = buildinfo.EnrolledRootUpdate(root)
 		if err != nil {
 			return err
 		}
 	}
-	enrolled, err := buildinfo.EnrolledRootUpdate(root)
-	if err != nil {
-		return err
+	if opts.checkOnly {
+		return nil
+	}
+	expected := ""
+	if opts.sameContract {
+		expected = servingSHA
 	}
 	if servingSHA == manifest["vrooli"] {
 		// The exact root already serves. Companion publication rechecks it
@@ -271,7 +223,7 @@ func installPreparedBundleSameContractWithSourceChecked(sourceDir, binDir, manif
 		}
 		release = nextRelease
 		workflowHeld = true
-	} else if err := atomicInstall(privateRoot, root, servingSHA, atomicInstallOptions{purpose: atomicInstallPrepared, workflowHeld: true, sourceRoot: sourceRoot}); err != nil {
+	} else if err := atomicInstall(privateRoot, root, expected, atomicInstallOptions{purpose: atomicInstallPrepared, workflowHeld: true, sourceRoot: sourceRoot}); err != nil {
 		return err
 	}
 	if err := installPreparedCompanionsOwned(retained, binDir, manifest["vrooli"], manifestSHA, true); err != nil {
@@ -363,20 +315,11 @@ func abortPreparedBundle(binDir string) error {
 	return clearOrdinaryBundleIntent(home)
 }
 
-// qualifyOrdinaryBundle prevents direct unenrolled upgrades across persistence
-// contracts. A missing root is a first install; a durable intent was already
-// qualified at admission and resumes using its recorded mode.
-func qualifyOrdinaryBundle(home, source, bin, manifestSHA string, requireIdentity bool) (string, error) {
-	intent, err := buildinfo.ReadPreparedBundleIntent(home)
-	if err != nil {
-		return "", err
-	}
-	if intent != nil {
-		return "", nil
-	}
-	if err := VerifyPreparedBundle(source, manifestSHA); err != nil {
-		return "", err
-	}
+// qualifyOrdinaryBundle binds the serving digest to the identity observed
+// under the root install lock. A first install still needs a valid candidate.
+func qualifyOrdinaryBundle(source, bin, manifestSHA string, requireIdentity bool) (string, error) {
+	// Only the digest-bound root is used here. The intent owner verifies
+	// the complete bundle under the publication locks before accepting it.
 	manifest, err := readPreparedManifest(source, manifestSHA)
 	if err != nil {
 		return "", err
@@ -389,17 +332,28 @@ func qualifyOrdinaryBundle(home, source, bin, manifestSHA string, requireIdentit
 	defer lock()
 	prior, err := installedImageSHA(root)
 	if os.IsNotExist(err) {
-		return "absent", nil
-	}
-	if err != nil {
+		if requireIdentity {
+			return "", fmt.Errorf("same-contract installation requires an existing serving root")
+		}
+		prior = "absent"
+	} else if err != nil {
 		return "", err
-	}
-	if prior == manifest["vrooli"] && !requireIdentity {
+	} else if prior == manifest["vrooli"] && !requireIdentity {
+		// This fast path keeps the existing file. A matching digest does
+		// not imply that the operator can execute it.
+		if runtime.GOOS != "windows" {
+			if _, err := exec.LookPath(root); err != nil {
+				return "", fmt.Errorf("serving root %s is not executable. Restore execute permission and retry: %w", root, err)
+			}
+		}
 		return prior, nil
 	}
-	serving, err := probeRootCLIIdentity(context.Background(), root)
-	if err != nil {
-		return "", fmt.Errorf("qualify serving root: %w", err)
+	var serving *cliv1.CliVersion
+	if prior != "absent" {
+		serving, err = probeRootCLIIdentity(context.Background(), root)
+		if err != nil {
+			return "", fmt.Errorf("qualify serving root: %w", err)
+		}
 	}
 	private, err := os.MkdirTemp(source, ".qualified-root-")
 	if err != nil {
@@ -414,8 +368,11 @@ func qualifyOrdinaryBundle(home, source, bin, manifestSHA string, requireIdentit
 	if err != nil {
 		return "", fmt.Errorf("qualify candidate root: %w", err)
 	}
+	if serving == nil {
+		return prior, nil
+	}
 	if err := coreactivation.QualifyRollbackImages(context.Background(), serving, candidate, root, candidatePath); err != nil {
-		return "", fmt.Errorf("ordinary bundle requires a compatible serving contract; use rebaseline: %w", err)
+		return "", fmt.Errorf("ordinary bundle requires a compatible serving contract; use rebaseline (run make rebaseline-dry-run first): %w", err)
 	}
 	return prior, nil
 }

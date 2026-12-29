@@ -9,6 +9,7 @@ import (
 	"runtime"
 
 	platform "github.com/vrooli/platform-go"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 // prepareManagedUpdateLaunch runs under the lifecycle owner before role-intent
@@ -62,7 +63,7 @@ func (c *Controller) prepareManagedUpdateLaunch(ctx context.Context, u ManagedSe
 		if err != nil {
 			return ManagedUpdateLaunchIntent{}, err
 		}
-		if managedServiceTokenHash(token) != i.OwnershipTokenHash {
+		if resourceenv.ManagedServiceTokenHash(token) != i.OwnershipTokenHash {
 			return ManagedUpdateLaunchIntent{}, fmt.Errorf("prepared role token changed")
 		}
 		_, err = fences.Prepare(ctx, managedUpdateExecFence{SchemaVersion: managedUpdateExecFenceSchemaVersion, Resource: u.Resource, OperationID: u.ID, Intent: i, State: managedUpdateExecFencePrepared, OpenRGBPolicy: openRGBPolicy})
@@ -154,7 +155,7 @@ func (c *Controller) prepareManagedUpdateLaunch(ctx context.Context, u ManagedSe
 	if _, err := renderManagedUpdateInvocation(contract, r, u.ID, instance, token); err != nil {
 		return ManagedUpdateLaunchIntent{}, err
 	}
-	i := ManagedUpdateLaunchIntent{InstanceID: instance, OwnershipTokenHash: managedServiceTokenHash(token), ContractDigest: contract.Digest, Runtime: r}
+	i := ManagedUpdateLaunchIntent{InstanceID: instance, OwnershipTokenHash: resourceenv.ManagedServiceTokenHash(token), ContractDigest: contract.Digest, Runtime: r}
 	i.NativeIntent, err = platform.NewServiceIntent("resource-update", instance, managedUpdateWrapperSpec(u, i))
 	if err != nil {
 		return ManagedUpdateLaunchIntent{}, err

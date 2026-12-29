@@ -12,7 +12,9 @@ import (
 	"testing"
 
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/internal/operatorcapability"
 	"github.com/vrooli/vrooli/internal/securestore"
+	"github.com/vrooli/vrooli/internal/testenv"
 )
 
 type credentialStoreCall struct {
@@ -25,6 +27,7 @@ type credentialStoreCall struct {
 // store and lets a test decide what each one answers.
 func stubCredentialStore(t *testing.T, reply func(call credentialStoreCall, stdout io.Writer) error) *[]credentialStoreCall {
 	t.Helper()
+	testenv.SetIdentityEnv(t, map[string]string{"HOME": t.TempDir()})
 	calls := &[]credentialStoreCall{}
 	previousRun, previousExecutable := runCredentialStoreFn, credentialStoreExecutableFn
 	credentialStoreExecutableFn = func() (string, error) { return "/usr/local/bin/vrooli", nil }
@@ -180,5 +183,49 @@ func TestAlreadyUnattendedHostIsReportedAsUnchanged(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "already enabled via the native-wrap wrap") {
 		t.Fatalf("setup output = %q, want an unchanged host reported as already enabled", out.String())
+	}
+}
+
+// Nobody may be there to choose a passphrase: a server, a one-line install, a
+// computer set up from another one. Setup asks nothing and says once, plainly,
+// what protects the keys. A question an earlier setup left waiting is gone.
+func TestAComputerWithNobodyThereProtectsItsKeysItself(t *testing.T) {
+	calls := stubCredentialStore(t, func(call credentialStoreCall, stdout io.Writer) error {
+		if verbOf(call) == "credentials store rewrap --format json" {
+			fmt.Fprintln(stdout, `{"enabled":true,"provider":"local-key","key_store":"key-file"}`)
+		}
+		return nil
+	})
+	if err := askAboutStore(false, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err := initializeEncryptedBackend(context.Background(), &out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) != 2 || verbOf((*calls)[0]) != "credentials store init --format json" || (*calls)[0].input != "" {
+		t.Fatalf("commands run = %v, want the store made without a passphrase", *calls)
+	}
+	if got := strings.Count(out.String(), "kept on this computer"); got != 1 {
+		t.Fatalf("setup says %d times what protects the keys, want once:\n%s", got, out.String())
+	}
+	queue, err := operatorcapability.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(queue.Requests) != 0 {
+		t.Fatalf("still waiting for a person: %+v", queue.Requests)
+	}
+}
+
+// A store that can't be made is a fault, and no passphrase would repair it.
+func TestAStoreThatCannotBeMadeIsAFaultAndNotAQuestion(t *testing.T) {
+	stubCredentialStore(t, func(credentialStoreCall, io.Writer) error { return errors.New("disk full") })
+	if err := initializeEncryptedBackend(context.Background(), io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "disk full") {
+		t.Fatalf("error = %v, want the reason", err)
+	}
+	if queue, err := operatorcapability.Load(); err != nil || len(queue.Requests) != 0 {
+		t.Fatalf("queue = %+v, %v; want no question", queue, err)
 	}
 }

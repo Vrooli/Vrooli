@@ -9,6 +9,7 @@ import (
 	context "context"
 	errors "errors"
 	ai "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	http "net/http"
 	strings "strings"
 )
@@ -49,7 +50,7 @@ type AIServiceClient interface {
 	// Admit one durable operation using already-owned blob references. Uses the
 	// same validation, deployment gate, model selection and queue as multipart.
 	// The stable caller UUID is required for retry-safe governed compositions.
-	SubmitStoredAI(context.Context, *connect.Request[ai.SubmitStoredAIRequest]) (*connect.Response[ai.SubmitAIResponse], error)
+	SubmitStoredAI(context.Context, *connect.Request[ai.SubmitStoredAIRequest]) (*connect.Response[shared.SubmitAIResponse], error)
 }
 
 // NewAIServiceClient constructs a client for the vrooli.image_tools.v1.ai.AIService service. By
@@ -69,7 +70,7 @@ func NewAIServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(aIServiceMethods.ByName("ListAIOperations")),
 			connect.WithClientOptions(opts...),
 		),
-		submitStoredAI: connect.NewClient[ai.SubmitStoredAIRequest, ai.SubmitAIResponse](
+		submitStoredAI: connect.NewClient[ai.SubmitStoredAIRequest, shared.SubmitAIResponse](
 			httpClient,
 			baseURL+AIServiceSubmitStoredAIProcedure,
 			connect.WithSchema(aIServiceMethods.ByName("SubmitStoredAI")),
@@ -81,7 +82,7 @@ func NewAIServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 // aIServiceClient implements AIServiceClient.
 type aIServiceClient struct {
 	listAIOperations *connect.Client[ai.ListAIOperationsRequest, ai.ListAIOperationsResponse]
-	submitStoredAI   *connect.Client[ai.SubmitStoredAIRequest, ai.SubmitAIResponse]
+	submitStoredAI   *connect.Client[ai.SubmitStoredAIRequest, shared.SubmitAIResponse]
 }
 
 // ListAIOperations calls vrooli.image_tools.v1.ai.AIService.ListAIOperations.
@@ -90,7 +91,7 @@ func (c *aIServiceClient) ListAIOperations(ctx context.Context, req *connect.Req
 }
 
 // SubmitStoredAI calls vrooli.image_tools.v1.ai.AIService.SubmitStoredAI.
-func (c *aIServiceClient) SubmitStoredAI(ctx context.Context, req *connect.Request[ai.SubmitStoredAIRequest]) (*connect.Response[ai.SubmitAIResponse], error) {
+func (c *aIServiceClient) SubmitStoredAI(ctx context.Context, req *connect.Request[ai.SubmitStoredAIRequest]) (*connect.Response[shared.SubmitAIResponse], error) {
 	return c.submitStoredAI.CallUnary(ctx, req)
 }
 
@@ -102,7 +103,7 @@ type AIServiceHandler interface {
 	// Admit one durable operation using already-owned blob references. Uses the
 	// same validation, deployment gate, model selection and queue as multipart.
 	// The stable caller UUID is required for retry-safe governed compositions.
-	SubmitStoredAI(context.Context, *connect.Request[ai.SubmitStoredAIRequest]) (*connect.Response[ai.SubmitAIResponse], error)
+	SubmitStoredAI(context.Context, *connect.Request[ai.SubmitStoredAIRequest]) (*connect.Response[shared.SubmitAIResponse], error)
 }
 
 // NewAIServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -143,6 +144,6 @@ func (UnimplementedAIServiceHandler) ListAIOperations(context.Context, *connect.
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.ai.AIService.ListAIOperations is not implemented"))
 }
 
-func (UnimplementedAIServiceHandler) SubmitStoredAI(context.Context, *connect.Request[ai.SubmitStoredAIRequest]) (*connect.Response[ai.SubmitAIResponse], error) {
+func (UnimplementedAIServiceHandler) SubmitStoredAI(context.Context, *connect.Request[ai.SubmitStoredAIRequest]) (*connect.Response[shared.SubmitAIResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.ai.AIService.SubmitStoredAI is not implemented"))
 }

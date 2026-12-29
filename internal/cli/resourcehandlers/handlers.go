@@ -1,6 +1,7 @@
 package resourcehandlers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -127,10 +128,7 @@ func buildResourceCommandTable[C any](deps rootcli.HandlerDeps[C]) []commandtree
 				if req.HealthOnly {
 					controller = controller.ForHealthObservation()
 				}
-				if err := ensureNamedResourceCLI(deps, ctx, req.Name); err != nil {
-					return resourceapp.StatusResponse{}, err
-				}
-				resp, err := newResourceCommandService(deps, ctx, controller).Status(req.Name, req.Fast)
+				resp, err := newResourceCommandService(deps, ctx, controller).Status(context.Background(), req)
 				if err != nil {
 					return resourceapp.StatusResponse{}, err
 				}
@@ -170,9 +168,6 @@ func buildResourceCommandTable[C any](deps rootcli.HandlerDeps[C]) []commandtree
 		resourcecli.CommandInfo: rootcli.BindResourceCommand(deps.Stdout, deps.OutputFormat,
 			func(args []string) (resourcecli.NameRequest, error) { return parseResourceInfoRequest(args) },
 			func(ctx C, controller *resources.Controller, req resourcecli.NameRequest) (resources.Status, error) {
-				if err := ensureNamedResourceCLI(deps, ctx, req.Name); err != nil {
-					return resources.Status{}, err
-				}
 				item, err := newResourceCommandService(deps, ctx, controller).Info(req.Name)
 				if err != nil {
 					return resources.Status{}, err

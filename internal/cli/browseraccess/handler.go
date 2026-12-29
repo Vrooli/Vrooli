@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/vrooli/api-core/browserinteraction"
 	"github.com/vrooli/cli-core/browserclient"
 	"github.com/vrooli/cli-core/cliutil"
@@ -151,6 +152,21 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		if args[0] == "observe" || args[0] == "screenshot" {
 			fs.StringVar(&screenshot, "out", "", "save the screenshot to a new local file")
 		}
+		var articleURL string
+		if args[0] == "observe" {
+			fs.StringVar(&articleURL, "article-url", "", "read only visible authored paragraphs on this exact shared page")
+		}
+		var sharedTab string
+		if args[0] == "open" {
+			fs.Func("shared-tab", "UUID of the Chrome tab already shared", func(value string) error {
+				id, err := uuid.Parse(value)
+				if err != nil || len(value) != 36 || id == uuid.Nil {
+					return errors.New("expected a shared tab UUID")
+				}
+				sharedTab = id.String()
+				return nil
+			})
+		}
 		fs.StringVar(&startURL, "start-url", "", "initial URL checked by the permission owner")
 		fs.StringVar(&backend, "backend", "", "browser backend allowed by the current session")
 		fs.StringVar(&mode, "reuse-mode", "fresh", "fresh, clean, or reuse")
@@ -209,6 +225,9 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		case "capabilities":
 			path, method = "/browser/capabilities/profile?required="+url.QueryEscape(required), http.MethodGet
 		case "open":
+			if sharedTab != "" && (backend != "chrome" || startURL != "") {
+				return errors.New("--shared-tab requires --backend chrome and cannot be combined with --start-url")
+			}
 			if backend == "auto" {
 				backend = ""
 			}
@@ -224,13 +243,13 @@ func Handler(cfg Config) func(context.Context, []string) error {
 			}
 			if backend == "chrome" {
 				if len(pos) != 0 || mode != "fresh" {
-					return errors.New("chrome manages session reuse automatically and accepts only --start-url")
+					return errors.New("chrome manages session reuse automatically and accepts no positional arguments")
 				}
 				isolated := *cfg.Client
 				client = &isolated
 				client.Jar = nil
 				client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-				chrome, err = connectChrome(ctx, client, cfg.ResolveConsole, token, startURL)
+				chrome, err = connectChrome(ctx, client, cfg.ResolveConsole, token, startURL, sharedTab)
 				if err != nil {
 					return err
 				}
@@ -265,6 +284,12 @@ func Handler(cfg Config) func(context.Context, []string) error {
 				path += "/observe"
 				method = http.MethodPost
 				body = map[string]any{}
+				if articleURL != "" {
+					if screenshot != "" {
+						return errors.New("article observation excludes screenshots")
+					}
+					body = map[string]string{"article_url": articleURL}
+				}
 			case "lighthouse":
 				if strings.TrimSpace(scenario) == "" {
 					return errors.New("lighthouse requires --scenario NAME for the current local page")
@@ -301,7 +326,11 @@ func Handler(cfg Config) func(context.Context, []string) error {
 				if err != nil {
 					return err
 				}
-				path += "/task"
+				if _, batch := task.(browserinteraction.Sequence); batch {
+					path += "/sequence"
+				} else {
+					path += "/task"
+				}
 				method, body = http.MethodPost, task
 			case "act":
 				if instruction == "" {
@@ -396,7 +425,18 @@ func Handler(cfg Config) func(context.Context, []string) error {
 		if len(data) == 0 {
 			return nil
 		}
-		return (browserclient.Output{JSON: cfg.Stdout, Screenshot: screenshot}).WriteResponse(data)
+		if err := (browserclient.Output{JSON: cfg.Stdout, Screenshot: screenshot}).WriteResponse(data); err != nil {
+			return err
+		}
+		if _, batch := body.(browserinteraction.Sequence); batch {
+			var result struct {
+				Completed bool `json:"completed"`
+			}
+			if json.Unmarshal(data, &result) != nil || !result.Completed {
+				return errors.New("browser sequence stopped early; inspect steps before continuing")
+			}
+		}
+		return nil
 	}
 }
 
@@ -450,7 +490,7 @@ func workflowPath(action string, fields object) (string, error) {
 }
 
 // Device Control owns the operation vocabulary and validates each operation against the live lease.
-func readBrowserTask(input io.Reader) (*browserinteraction.Task, error) {
+func readBrowserTask(input io.Reader) (any, error) {
 	const limit = 1 << 20
 	data, err := io.ReadAll(io.LimitReader(input, limit+1))
 	if err != nil {
@@ -458,6 +498,16 @@ func readBrowserTask(input io.Reader) (*browserinteraction.Task, error) {
 	}
 	if len(data) > limit {
 		return nil, errors.New("browser task exceeds 1 MiB")
+	}
+	data = bytes.TrimSpace(data)
+	if len(data) > 0 && data[0] == '[' {
+		var batch browserinteraction.Sequence
+		reader := json.NewDecoder(bytes.NewReader(data))
+		reader.DisallowUnknownFields()
+		if reader.Decode(&batch.Steps) != nil || reader.Decode(new(any)) != io.EOF {
+			return nil, errors.New("expected an array of browser actions")
+		}
+		return batch, batch.Validate()
 	}
 	var task browserinteraction.Task
 	reader := json.NewDecoder(bytes.NewReader(data))
@@ -478,12 +528,13 @@ Operations:
   capabilities [--required observe,control]  Preview the current grant and all backend limits before opening
   open --start-url URL [--backend auto|chrome|managed|installed|user_attached] [--reuse-mode fresh|clean|reuse]
       Defaults to auto: uses the opted-in Chrome host through Web Console when available, otherwise an isolated browser.
+  open --backend chrome --shared-tab UUID Attach to that shared tab without navigating
   open --backend chrome [--start-url URL] Require the opted-in Chrome host through Web Console
   screenshot (--url URL | --scenario NAME [--path /route]) --out NEW_FILE [--width PX --height PX]
   elements SESSION_ID                    Read the page by role, name and short-lived reference
-  observe SESSION_ID [--out NEW_FILE]
+  observe SESSION_ID [--out NEW_FILE | --article-url EXACT_HTTPS_URL]
   lighthouse SESSION_ID --scenario NAME   Measure one anonymous load of the current declared local page
-  task SESSION_ID [--request-file FILE]   Read Device Control task JSON from stdin or a file (1 MiB max)
+  task SESSION_ID [--request-file FILE]   Read one task or an array of 1–25 actions. One request, stops on first failure.
       Example: echo '{"operation":"click","ref":"e3"}' | vrooli browser task SESSION_ID
   act SESSION_ID --instruction FILE
   trace SESSION_ID

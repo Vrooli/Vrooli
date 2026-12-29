@@ -9,13 +9,63 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 
 	"github.com/vrooli/vrooli/internal/inputcapture"
+	"github.com/vrooli/vrooli/internal/values"
 )
+
+// SnapshotCompileEnvironment is env for compiling from a compiler snapshot. The
+// snapshot holds everything the build needs, so Go may not fetch anything: a
+// file that is missing fails the build here instead of being replaced by a
+// download. It belongs to the compile alone. The recorded build context names
+// the module source of this computer, and that didn't change.
+func SnapshotCompileEnvironment(env []string) []string {
+	return values.SetEnv(env, "GOPROXY", "off")
+}
+
+// moduleArchiveSums returns the recorded archive sum of every module that files
+// come from. Go takes an unpacked module for whole only with this sum beside
+// it, and otherwise downloads the module again. Go checks it against go.sum in
+// every build, so it needs no place of its own in the closure's identity.
+func moduleArchiveSums(moduleCacheRoot string, files []inputcapture.Input) ([]inputcapture.Input, error) {
+	var sums []inputcapture.Input
+	seen := map[string]bool{}
+	for _, file := range files {
+		if file.SourceRoot != moduleCacheRoot {
+			continue
+		}
+		relative := moduleArchiveSumPath(file.RelativePath)
+		if relative == "" || seen[relative] {
+			continue
+		}
+		seen[relative] = true
+		if _, err := os.Stat(filepath.Join(moduleCacheRoot, relative)); errors.Is(err, os.ErrNotExist) {
+			continue // Go says which module it lacks.
+		} else if err != nil {
+			return nil, fmt.Errorf("inspect the recorded sum of a module: %w", err)
+		}
+		sums = append(sums, inputcapture.Input{SourceRoot: moduleCacheRoot, RelativePath: relative, DestinationPath: filepath.Join(CapturedModuleCacheDir, relative)})
+	}
+	return sums, nil
+}
+
+// moduleArchiveSumPath turns <module>@<version>/<file> into the place of that
+// module's sum. Both spell the module and the version the same way.
+func moduleArchiveSumPath(relative string) string {
+	parts := strings.Split(filepath.ToSlash(relative), "/")
+	for index, part := range parts {
+		if name, version, ok := strings.Cut(part, "@"); ok && name != "" {
+			module := append(slices.Clone(parts[:index]), name)
+			return filepath.Join("cache", "download", filepath.Join(module...), "@v", version+".ziphash")
+		}
+	}
+	return ""
+}
 
 func selectedGoToolchainRoot(closure GoCompilerInputClosure) string {
 	for _, authority := range closure.Authorities {

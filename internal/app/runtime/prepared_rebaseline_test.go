@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/rebaselineprogress"
 )
 
 func TestPreparedRebaselineStatePathsUseSharedHomeInterlock(t *testing.T) {
@@ -73,11 +74,11 @@ func TestPreparePreparedRebaselineRecoveryPreservesRetainedPathOnFailure(t *test
 					return tc.retainedPath, tc.retainErr
 				},
 			}
-			request := RebaselineRequest{BundleSHA: "bundle-sha"}
+			request := RebaselineRequest{BundleSHA: fmtHash([]byte("bundle"))}
 			prepared, err := preparePreparedRebaselineRecovery(context.Background(), e, request, dir,
-				RebaselineAdmission{CandidateSHA: "candidate", WatchdogSHA: watchdogSHA}, filepath.Join(dir, "candidate"),
+				RebaselineAdmission{CandidateSHA: fmtHash([]byte("candidate")), WatchdogSHA: watchdogSHA}, filepath.Join(dir, "candidate"),
 				request.BundleSHA, stagedWatchdog, filepath.Join(dir, "watchdog-pending"), progressPath, watchdogSHA,
-				newPreparedRebaselineProgress("candidate", watchdogSHA, request.BundleSHA, "source"))
+				newPreparedRebaselineProgress(fmtHash([]byte("candidate")), watchdogSHA, request.BundleSHA, "source"))
 			if err == nil {
 				t.Fatal("injected failure unexpectedly succeeded")
 			}
@@ -101,15 +102,19 @@ func TestPreparePreparedRebaselineRecoveryMarksProgressAfterDurableWrite(t *test
 	if err := os.WriteFile(watchdog, data, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	const bundleSHA = "bundle-sha"
+	bundleSHA := fmtHash([]byte("bundle"))
 	request := RebaselineRequest{BundleSHA: bundleSHA}
 	prepared, err := preparePreparedRebaselineRecovery(context.Background(), rebaselineEffects{
 		retainBundle: func(string, string, string) (string, error) { return "retained", nil },
 	}, request, dir, RebaselineAdmission{}, filepath.Join(dir, "candidate"), bundleSHA,
 		watchdog, filepath.Join(dir, "pending-watchdog"), filepath.Join(dir, "progress.json"), fmtHash(data),
-		newPreparedRebaselineProgress("candidate", fmtHash(data), bundleSHA, "source"))
+		newPreparedRebaselineProgress(fmtHash([]byte("candidate")), fmtHash(data), bundleSHA, "source"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	record, err := rebaselineprogress.Read(filepath.Join(dir, "progress.json"))
+	if err != nil || record == nil || record.Bundle != bundleSHA {
+		t.Fatalf("durable progress: %+v %v", record, err)
 	}
 	if prepared.BundleDir != "retained" || !prepared.RecoveryProgressWritten {
 		t.Fatalf("successful recovery preparation = %+v", prepared)

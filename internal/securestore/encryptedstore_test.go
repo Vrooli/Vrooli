@@ -326,10 +326,10 @@ func TestOpenEncryptedFileRecoversAfterWrongUnlockWithoutUsingSessionCache(t *te
 	if err := seed.Put("fixture", "value", value); err != nil {
 		t.Fatalf("store synthetic fixture: %v", err)
 	}
-	if _, err := os.Stat(cache.path); err != nil {
+	if _, err := os.Stat(unlockFile(t, cache, path)); err != nil {
 		t.Fatalf("fixture setup did not create the isolated session-cache sentinel: %v", err)
 	}
-	cacheBefore, err := os.ReadFile(cache.path)
+	cacheBefore, err := os.ReadFile(unlockFile(t, cache, path))
 	if err != nil {
 		t.Fatalf("read isolated session cache before explicit unlock: %v", err)
 	}
@@ -360,7 +360,7 @@ func TestOpenEncryptedFileRecoversAfterWrongUnlockWithoutUsingSessionCache(t *te
 	if err != nil || !bytes.Equal(afterRecovery, before) {
 		t.Fatalf("successful read changed stored work or replayed a write: err=%v", err)
 	}
-	cacheAfter, err := os.ReadFile(cache.path)
+	cacheAfter, err := os.ReadFile(unlockFile(t, cache, path))
 	if err != nil || !bytes.Equal(cacheAfter, cacheBefore) {
 		t.Fatalf("explicit encrypted-file access changed host session cache: err=%v", err)
 	}

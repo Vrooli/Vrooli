@@ -198,7 +198,7 @@ func (e *Engine) stepFinalizeSetup(ctx context.Context) (stepResult, error) {
 	resultFile := filepath.Join(bootstrapState, "setup-final-result.json")
 	_ = os.Remove(resultFile)
 	args := append([]string{"setup"}, e.setupSelectionFlags()...)
-	if e.opts.SetupResources == "" {
+	if e.opts.joinResources() == "" {
 		args = append(args, "--resources", "none")
 	}
 	if e.opts.SetupScenarios == "" {

@@ -382,7 +382,8 @@ func EnsureRunning(ctx context.Context, cfg Config) error {
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start runtime supervisor: %w", err)
 	}
-	return cmd.Process.Release()
+	process.Collect(cmd)
+	return nil
 }
 
 func supervisorExecutable(homeDir, requested string) (string, error) {

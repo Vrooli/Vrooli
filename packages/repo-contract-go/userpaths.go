@@ -55,6 +55,11 @@ func UserScenarioPlaintextSecretsPath(home, scenario string) (string, error) {
 // loadRuntimeHomeContract uses an explicitly pinned native-build authority or
 // resolves the active repo contract. Neither mode guesses a fallback layout.
 func loadRuntimeHomeContract() (*Contract, error) {
+	if appRuntimeHomeBase64 != "" {
+		if err := pinAppRuntimeHome(); err != nil {
+			return nil, err
+		}
+	}
 	if pinned := pinnedRuntimeHome.Load(); pinned != nil {
 		return pinned, nil
 	}

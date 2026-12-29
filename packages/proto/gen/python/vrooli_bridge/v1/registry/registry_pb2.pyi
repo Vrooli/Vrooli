@@ -38,7 +38,7 @@ NODE_STATUS_NEEDS_UPDATE: NodeStatus
 NODE_STATUS_REVOKED: NodeStatus
 
 class Node(_message.Message):
-    __slots__ = ("id", "name", "os", "arch", "revision", "endpoint", "capabilities", "scopes", "status", "online", "created_at", "updated_at", "last_seen_at", "revoked_at", "registry_record_present", "heartbeat_fresh", "heartbeat_age_seconds", "channel_held", "protocol_compatible", "dispatchable", "kind", "machine_arch", "binary_arch", "capability_inventory", "capability_probed_at", "configuration_op_id", "configuration_state", "configuration_at", "configuration_unmet", "deployment_tier", "enrollment_generation", "owner_revision")
+    __slots__ = ("id", "name", "os", "arch", "revision", "endpoint", "capabilities", "scopes", "status", "online", "created_at", "updated_at", "last_seen_at", "revoked_at", "registry_record_present", "heartbeat_fresh", "heartbeat_age_seconds", "channel_held", "protocol_compatible", "dispatchable", "kind", "machine_arch", "binary_arch", "capability_inventory", "capability_probed_at", "configuration_op_id", "configuration_state", "configuration_at", "configuration_unmet", "deployment_tier", "enrollment_generation", "owner_revision", "looks_like_node_id", "own_limit", "enrollment_key_digest")
     ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     OS_FIELD_NUMBER: _ClassVar[int]
@@ -71,6 +71,9 @@ class Node(_message.Message):
     DEPLOYMENT_TIER_FIELD_NUMBER: _ClassVar[int]
     ENROLLMENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
     OWNER_REVISION_FIELD_NUMBER: _ClassVar[int]
+    LOOKS_LIKE_NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    OWN_LIMIT_FIELD_NUMBER: _ClassVar[int]
+    ENROLLMENT_KEY_DIGEST_FIELD_NUMBER: _ClassVar[int]
     id: str
     name: str
     os: str
@@ -103,7 +106,10 @@ class Node(_message.Message):
     deployment_tier: str
     enrollment_generation: int
     owner_revision: int
-    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., os: _Optional[str] = ..., arch: _Optional[str] = ..., revision: _Optional[str] = ..., endpoint: _Optional[str] = ..., capabilities: _Optional[_Iterable[str]] = ..., scopes: _Optional[_Iterable[str]] = ..., status: _Optional[_Union[NodeStatus, str]] = ..., online: _Optional[bool] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_seen_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revoked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., registry_record_present: _Optional[bool] = ..., heartbeat_fresh: _Optional[bool] = ..., heartbeat_age_seconds: _Optional[int] = ..., channel_held: _Optional[bool] = ..., protocol_compatible: _Optional[bool] = ..., dispatchable: _Optional[bool] = ..., kind: _Optional[_Union[NodeKind, str]] = ..., machine_arch: _Optional[str] = ..., binary_arch: _Optional[str] = ..., capability_inventory: _Optional[_Iterable[_Union[_shared_pb2.CapabilityObservation, _Mapping]]] = ..., capability_probed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., configuration_op_id: _Optional[str] = ..., configuration_state: _Optional[str] = ..., configuration_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., configuration_unmet: _Optional[_Iterable[str]] = ..., deployment_tier: _Optional[str] = ..., enrollment_generation: _Optional[int] = ..., owner_revision: _Optional[int] = ...) -> None: ...
+    looks_like_node_id: str
+    own_limit: str
+    enrollment_key_digest: str
+    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., os: _Optional[str] = ..., arch: _Optional[str] = ..., revision: _Optional[str] = ..., endpoint: _Optional[str] = ..., capabilities: _Optional[_Iterable[str]] = ..., scopes: _Optional[_Iterable[str]] = ..., status: _Optional[_Union[NodeStatus, str]] = ..., online: _Optional[bool] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_seen_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revoked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., registry_record_present: _Optional[bool] = ..., heartbeat_fresh: _Optional[bool] = ..., heartbeat_age_seconds: _Optional[int] = ..., channel_held: _Optional[bool] = ..., protocol_compatible: _Optional[bool] = ..., dispatchable: _Optional[bool] = ..., kind: _Optional[_Union[NodeKind, str]] = ..., machine_arch: _Optional[str] = ..., binary_arch: _Optional[str] = ..., capability_inventory: _Optional[_Iterable[_Union[_shared_pb2.CapabilityObservation, _Mapping]]] = ..., capability_probed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., configuration_op_id: _Optional[str] = ..., configuration_state: _Optional[str] = ..., configuration_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., configuration_unmet: _Optional[_Iterable[str]] = ..., deployment_tier: _Optional[str] = ..., enrollment_generation: _Optional[int] = ..., owner_revision: _Optional[int] = ..., looks_like_node_id: _Optional[str] = ..., own_limit: _Optional[str] = ..., enrollment_key_digest: _Optional[str] = ...) -> None: ...
 
 class RegisterNodeRequest(_message.Message):
     __slots__ = ("name", "os", "arch", "endpoint", "capabilities", "scopes", "kind", "machine_arch", "binary_arch", "deployment_tier")

@@ -19,14 +19,11 @@ type AdmissionOptions struct {
 	Source         CapacitySource
 	MemoryPressure func() hostpressure.Reading
 	Attributor     Attributor
-	// RequireGPUProcessOwners captures pre-lock attribution when an owner-only
-	// resident correction needs to prove exact process ownership.
-	RequireGPUProcessOwners bool
-	Exec                    ApplyExecutor
-	Policy                  Policy
-	Enforce                 string
-	Clock                   func() time.Time
-	ExcludeClaims           []string
+	Exec           ApplyExecutor
+	Policy         Policy
+	Enforce        string
+	Clock          func() time.Time
+	ExcludeClaims  []string
 	// uncounted marks a decision that is one step of a larger admission; the
 	// caller counts the final answer itself.
 	uncounted bool
@@ -39,10 +36,6 @@ type AdmissionOptions struct {
 // which takes the lock only around the ledger read, the decision and the write.
 type AdmissionSensing struct {
 	Snapshot hostinventory.Snapshot
-	// gpuOwners is resolved before the admission lock for owner-specific
-	// accounting corrections; those corrections must not shell out while the
-	// shared admission lock is held.
-	gpuOwners map[int]Attribution
 	// Unavailable is non-empty when the host could not be sensed; the decision
 	// is then a denial, in advisory mode too.
 	Unavailable string
@@ -65,6 +58,7 @@ func SenseAdmission(ctx context.Context, store ClaimRepository, opts AdmissionOp
 	if source == nil {
 		source = HostInventorySource{}
 	}
+	sensedAt := time.Now()
 	snapshot, err := source.Snapshot(ctx)
 	if err != nil {
 		return AdmissionSensing{Unavailable: err.Error()}, nil
@@ -77,18 +71,11 @@ func SenseAdmission(ctx context.Context, store ClaimRepository, opts AdmissionOp
 	if attr == nil {
 		attr = NewDockerAttributor()
 	}
-	var gpuOwners map[int]Attribution
-	if opts.RequireGPUProcessOwners {
-		gpuOwners = make(map[int]Attribution, len(snapshot.GPUProcesses))
-		for _, process := range snapshot.GPUProcesses {
-			gpuOwners[process.PID] = attr.Attribute(ctx, process.PID)
-		}
-	}
 	swept, err := Sweep(ctx, store, snapshot, attr, opts.Policy, now)
 	if err != nil {
 		return AdmissionSensing{}, err
 	}
-	return AdmissionSensing{Snapshot: snapshot, gpuOwners: gpuOwners, swept: swept, sensedAt: time.Now()}, nil
+	return AdmissionSensing{Snapshot: snapshot, swept: swept, sensedAt: sensedAt}, nil
 }
 
 // SenseThenLock senses outside the admission lock, takes the lock, and
@@ -108,7 +95,7 @@ func SenseThenLock(ctx context.Context, store ClaimRepository, opts AdmissionOpt
 		if err != nil {
 			return AdmissionSensing{}, nil, err
 		}
-		if sensing.Unavailable != "" || time.Since(sensing.sensedAt) <= MaxAdmissionSensingAge || attempt == 2 {
+		if sensing.Unavailable != "" || time.Since(sensing.sensedAt) <= MaxAdmissionSensingAge {
 			return sensing, release, nil
 		}
 		release()
@@ -159,6 +146,9 @@ func decideAdmission(ctx context.Context, store ClaimRepository, req CapacityReq
 	ledger = slices.DeleteFunc(ledger, func(c CapacityClaim) bool {
 		return slices.Contains(opts.ExcludeClaims, c.ClaimID) && c.OwnerKind == req.OwnerKind && c.OwnerID == req.OwnerID
 	})
+	if req.ResourceKind == ResourceKindVRAM {
+		swept.observations.apply(ledger)
+	}
 	policy := opts.Policy
 	verdict := DecideUnderPressure(req, snapshot, ledger, policy, now, PressureReader(opts.MemoryPressure, opts.Source == nil))
 	if len(swept.Deferred) > 0 {

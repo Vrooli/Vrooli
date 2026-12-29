@@ -91,11 +91,26 @@ type CatalogSnapshot struct {
 	Targets  []TargetSelection  `json:"targets"`
 }
 
+// DesktopCandidate names the immutable release bytes a validation run is
+// intended to exercise. The target machine and measured OS/architecture come
+// from the selected descriptor. Deployment Manager independently resolves
+// candidate custody before this observation can qualify for release.
+type DesktopCandidate struct {
+	CandidateID            string `json:"candidate_id"`
+	ArtifactManifestDigest string `json:"artifact_manifest_digest"`
+	DeliveryTargetID       string `json:"delivery_target_id"`
+	Format                 string `json:"format"`
+	ImmutableRef           string `json:"immutable_ref"`
+	SizeBytes              int64  `json:"size_bytes"`
+	InstallationScope      string `json:"installation_scope,omitempty"`
+}
+
 type MatrixSelection struct {
 	ScenarioName string `json:"scenario_name"`
 	// DeploymentProfileID and DeploymentGitCommit bind this run's terminal
 	// verdict to the deployment-manager evidence ledger. Both must be present
 	// together; they are optional for ordinary operator validation.
+	DesktopCandidate               *DesktopCandidate                       `json:"desktop_candidate,omitempty"`
 	DeploymentProfileID            string                                  `json:"deployment_profile_id,omitempty"`
 	DeploymentGitCommit            string                                  `json:"deployment_git_commit,omitempty"`
 	Command                        string                                  `json:"command,omitempty"`
@@ -140,6 +155,25 @@ func (s MatrixSelection) WithCatalog(ctx context.Context, catalog CatalogResolve
 			resolved.Journeys[i] = catalog
 		}
 	}
+	if resolved.DesktopCandidate != nil {
+		selected := make(map[string]bool)
+		for _, journey := range resolved.Journeys {
+			selected[journey.JourneyID] = true
+		}
+		hasWorkflow := false
+		for _, journey := range snapshot.Journeys {
+			if !journey.Required {
+				continue
+			}
+			if !selected[journey.JourneyID] {
+				return MatrixSelection{}, fmt.Errorf("desktop candidate omitted required journey %q", journey.JourneyID)
+			}
+			hasWorkflow = hasWorkflow || requiresWorkflow(journey.ExecutionMode)
+		}
+		if !hasWorkflow {
+			return MatrixSelection{}, fmt.Errorf("desktop candidate requires a provider-owned required workflow")
+		}
+	}
 	if len(resolved.Targets) == 0 && snapshot.Targets != nil {
 		resolved.Targets = snapshot.Targets
 	}
@@ -160,6 +194,7 @@ type CellRecord struct {
 	StartedAt  time.Time                `json:"started_at,omitempty"`
 	UpdatedAt  time.Time                `json:"updated_at"`
 	TerminalAt time.Time                `json:"terminal_at,omitempty"`
+	Identity   ExecutionIdentity        `json:"execution_identity,omitempty"`
 	Report     map[string]string        `json:"report,omitempty"`
 }
 
@@ -200,11 +235,16 @@ type MatrixRun struct {
 }
 
 type ReleaseReportStatus struct {
-	ReportedAt time.Time `json:"reported_at,omitempty"`
-	Error      string    `json:"error,omitempty"`
+	Required         bool      `json:"required,omitempty"`
+	Pending          bool      `json:"pending,omitempty"`
+	Attempts         int       `json:"attempts,omitempty"`
+	ObservationState RunState  `json:"observation_state,omitempty"`
+	ReportedAt       time.Time `json:"reported_at,omitempty"`
+	Error            string    `json:"error,omitempty"`
 }
 
 type CellRequest struct {
+	DesktopCandidate               *DesktopCandidate
 	PipelineID                     string
 	RunID                          string
 	MatrixID                       string
@@ -241,10 +281,13 @@ type CellResult struct {
 }
 
 type ExecutionIdentity struct {
-	NodeID         string `json:"node_id,omitempty"`
-	JobID          string `json:"job_id,omitempty"`
-	RunID          string `json:"run_id,omitempty"`
-	ArtifactDigest string `json:"artifact_digest,omitempty"`
+	Windows *WindowsDelivery `json:"windows,omitempty"`
+	// Set by the executing owner only after an installed-scope check.
+	InstallationScope string `json:"installation_scope,omitempty"`
+	NodeID            string `json:"node_id,omitempty"`
+	JobID             string `json:"job_id,omitempty"`
+	RunID             string `json:"run_id,omitempty"`
+	ArtifactDigest    string `json:"artifact_digest,omitempty"`
 }
 
 // CellTransport is the single execution seam for local and bridge cells. The
@@ -284,16 +327,20 @@ type ReleaseReporter interface {
 }
 
 type ReleaseVerdict struct {
-	RunID          string
-	MatrixID       string
-	ScenarioName   string
-	ArtifactDigest string
-	ArtifactRef    string
-	ProfileID      string
-	GitCommit      string
-	Targets        []TargetSelection
-	Gate           *domainv1.ReleaseGate
-	Evidence       []*domainv1.LayeredEvidence
+	DesktopCandidate *DesktopCandidate
+	Matrix           *domainv1.ValidationMatrix
+	CompletedAt      time.Time
+	Executions       []ExecutionIdentity
+	RunID            string
+	MatrixID         string
+	ScenarioName     string
+	ArtifactDigest   string
+	ArtifactRef      string
+	ProfileID        string
+	GitCommit        string
+	Targets          []TargetSelection
+	Gate             *domainv1.ReleaseGate
+	Evidence         []*domainv1.LayeredEvidence
 }
 
 type MatrixComparison struct {
@@ -408,6 +455,27 @@ func (s MatrixSelection) validate() error {
 			return fmt.Errorf("duplicate target %q", target.Descriptor.GetTargetId())
 		}
 		seenTargets[target.Descriptor.GetTargetId()] = struct{}{}
+	}
+	if s.DeploymentProfileID != "" {
+		for id, digest := range s.ArtifactDigests {
+			if _, ok := seenTargets[id]; !ok || digest != s.ArtifactDigest {
+				return fmt.Errorf("deployment selection has inconsistent per-target artifact identity")
+			}
+		}
+	}
+	if candidate := s.DesktopCandidate; candidate != nil {
+		if s.DeploymentProfileID == "" || len(s.Targets) != 1 || !validSHA256(s.ArtifactDigest) ||
+			!validDigestID(candidate.CandidateID, "candidate-") || !validDigestID(candidate.ArtifactManifestDigest, "artifact-manifest-") ||
+			candidate.DeliveryTargetID == "" || candidate.Format == "" || candidate.ImmutableRef == "" || isLocalEvidenceURI(candidate.ImmutableRef) || candidate.SizeBytes <= 0 {
+			return fmt.Errorf("desktop candidate requires deployment identity, delivery target, manifest and immutable artifact")
+		}
+		target := s.Targets[0].Descriptor
+		if target.GetOs() == "" || target.GetArchitecture() == "" {
+			return fmt.Errorf("desktop candidate target OS and architecture are required")
+		}
+		if target.GetOs() == "windows" && candidate.InstallationScope != "current-user" && candidate.InstallationScope != "all-users" {
+			return fmt.Errorf("Windows candidate requires an explicit installation scope")
+		}
 	}
 	return nil
 }

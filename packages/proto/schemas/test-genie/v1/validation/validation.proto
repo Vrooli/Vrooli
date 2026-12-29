@@ -307,9 +307,19 @@ message S2DCandidateArtifactBinding {
   string target = 3;
   string platform = 4;
   S2DQualificationIdentity qualification = 5;
-  // Immutable S2C release whose verified source bundle is used for LPBS
-  // journey qualification. This is distinct from the S2D artifact manifest.
+  // The verified source bundle is distinct from the S2D artifact manifest.
   string source_release_digest = 6;
+  // Preserve the release coordinate supplied by custody. A Linux staging
+  // machine does not establish the platform or format of a customer download.
+  string architecture = 7;
+  string format = 8;
+  repeated string installation_scopes = 9;
+  int64 size_bytes = 10;
+  string signer_ref = 11;
+  string signature_digest = 12;
+  // Installed content and embedded signature receipts on Windows.
+  string payload_digest = 13;
+  string inventory_digest = 14;
 }
 
 // Exact deployment and release identity for target-bound verification.

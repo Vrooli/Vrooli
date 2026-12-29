@@ -103,7 +103,7 @@ func runInstallCommand(ctx context.Context, controller *Controller, manifest Res
 		}
 	}
 
-	stderrTail := newTailBuffer(driversCliParameterB << driversCliParameterA)
+	stderrTail := &shell.Tail{Limit: driversCliParameterB << driversCliParameterA}
 	env, err := resourceEnvForManifest(controller.Root, controller.Home, manifest)
 	if err != nil {
 		return err
@@ -153,7 +153,7 @@ func runSourceBuild(ctx context.Context, controller *Controller, manifest Resour
 	installDir := filepath.Join(runtimeHome, "bin")
 	spec := cliutil.CanonicalResourceGoModuleFreshnessSpec(resourceRoot, moduleDir, manifest.CLI.Command, manifest.CLI.Freshness.Inputs)
 	args := cliutil.GoModuleInstallerArgs(moduleDir, manifestPath, manifest.CLI.Command, installDir, spec)
-	stderrTail := newTailBuffer(driversCliParameterB << driversCliParameterA)
+	stderrTail := &shell.Tail{Limit: driversCliParameterB << driversCliParameterA}
 	cmd := shell.NewCommandContext(ctx, "go", args...)
 	cmd.Dir = installerDir
 	cmd.Env = resourceEnvForResource(controller.Root, controller.Home, manifest.Name)
@@ -167,23 +167,3 @@ func runSourceBuild(ctx context.Context, controller *Controller, manifest Resour
 	}
 	return nil
 }
-
-// tailBuffer is an io.Writer that retains only the last max bytes written —
-// enough to surface the tail of a failing command's stderr (where the error
-// reason typically lives) without buffering unbounded output.
-type tailBuffer struct {
-	max int
-	buf []byte
-}
-
-func newTailBuffer(max int) *tailBuffer { return &tailBuffer{max: max} }
-
-func (b *tailBuffer) Write(p []byte) (int, error) {
-	b.buf = append(b.buf, p...)
-	if len(b.buf) > b.max {
-		b.buf = b.buf[len(b.buf)-b.max:]
-	}
-	return len(p), nil
-}
-
-func (b *tailBuffer) String() string { return string(b.buf) }

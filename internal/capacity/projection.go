@@ -74,7 +74,10 @@ func sensePool(resourceKind string, gpuIndex *int, snapshot hostinventory.Snapsh
 		if used == nil {
 			return pool, state, "", fmt.Sprintf("GPU %d memory usage is unavailable", gpu.Index)
 		}
-		return pool, kernel.PoolState{Total: *total, Observed: *used, Sensed: true}, "", ""
+		if gpu.VRAMReservedBytes > uint64(*total-*used) {
+			return pool, state, "", fmt.Sprintf("GPU %d driver reserve exceeds capacity", gpu.Index)
+		}
+		return pool, kernel.PoolState{Total: *total, Reserve: int64(gpu.VRAMReservedBytes), Observed: *used, Sensed: true}, "", ""
 	case ResourceKindRAM:
 		total := int64(snapshot.Memory.TotalBytes)
 		if total <= 0 {
@@ -202,20 +205,15 @@ func reclaimFloor(c CapacityClaim) int64 {
 // attributes to it: its last attributed sample. GPU processes are attributed to
 // owners, and a holder's work to its RAM claims (operation_memory.go); a claim
 // that was never sampled is unknown and counts in full on top of the
-// observation. A sample that has gone stale cannot make admission optimistic:
-// the model trusts attribution only up to what the host shows now.
-//
-// Work frees memory between samples, so a RAM sample is trusted only while it
-// is fresh (DefaultHeartbeatTTL, the same bound as an absence proof). Every
-// sweep, including the one before each admission, takes a new one.
+// observation. An old sample can hide other users of the device. Admission
+// projects the exact sample for this decision. Observational callers also
+// discard telemetry outside the liveness window.
 func seenBytes(c CapacityClaim, now time.Time) int64 {
 	if c.ObservedAt == nil {
 		return 0
 	}
 	switch c.ResourceKind {
-	case ResourceKindVRAM:
-		return c.ObservedBytes
-	case ResourceKindRAM:
+	case ResourceKindVRAM, ResourceKindRAM:
 		if age := now.Sub(*c.ObservedAt); age < 0 || age > DefaultHeartbeatTTL {
 			return 0
 		}
@@ -255,9 +253,16 @@ func reclaimEligibleFor(c CapacityClaim, requesterPriority int, policy Policy, n
 // total less what sensing shows and what live claims have yet to load. ok is
 // false when the pool is absent or could not be sensed.
 func FreeCapacity(resourceKind string, gpuIndex *int, snapshot hostinventory.Snapshot, ledger []CapacityClaim, policy Policy, now time.Time) (free int64, ok bool) {
+	free, _, ok = PoolRoom(resourceKind, gpuIndex, snapshot, ledger, policy, now)
+	return free, ok
+}
+
+// PoolRoom is FreeCapacity with the pool's total beside it.
+func PoolRoom(resourceKind string, gpuIndex *int, snapshot hostinventory.Snapshot, ledger []CapacityClaim, policy Policy, now time.Time) (free, total int64, ok bool) {
 	pool, state, _, problem := sensePool(resourceKind, gpuIndex, snapshot)
 	if problem != "" {
-		return 0, false
+		return 0, 0, false
 	}
-	return kernel.Free(kernel.Host{pool: state}, leasesOn(pool, ledger, policy, now), now, pool)
+	free, ok = kernel.Free(kernel.Host{pool: state}, leasesOn(pool, ledger, policy, now), now, pool)
+	return free, state.Total, ok
 }

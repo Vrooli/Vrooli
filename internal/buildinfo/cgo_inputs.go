@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -94,9 +95,13 @@ func nativeCompilerInputs(ctx context.Context, root, goCommand string, environme
 		libraryRoots = mergeOrderedPaths([]string{filepath.Join(sdkRoot, "usr", "lib")}, libraryRoots)
 	}
 
-	pkgConfigCommand, err := selectedPkgConfigCommand(environment, exact, buildFlags)
-	if err != nil {
-		return nil, nil, nil, err
+	// Asked for only when a package uses it: a bare server doesn't have it.
+	var pkgConfigCommand []string
+	if slices.ContainsFunc(cgoPackages, func(pkg goListPackage) bool { return len(pkg.CgoPkgConfig) > 0 }) {
+		pkgConfigCommand, err = selectedPkgConfigCommand(environment, exact, buildFlags)
+		if err != nil {
+			return nil, nil, nil, err
+		}
 	}
 	pkgConfigResults, err := resolvePkgConfigAuthorities(ctx, pkgConfigCommand, environment, exact, cgoPackages, authorities)
 	if err != nil {

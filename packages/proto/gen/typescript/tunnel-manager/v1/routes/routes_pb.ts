@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tunnel-manager/v1/routes/routes.proto.
  */
 export const file_tunnel_manager_v1_routes_routes: GenFile = /*@__PURE__*/
-  fileDesc("CiV0dW5uZWwtbWFuYWdlci92MS9yb3V0ZXMvcm91dGVzLnByb3RvEh92cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzIt0DCgVSb3V0ZRIKCgJpZBgBIAEoCRIRCglzdWJkb21haW4YAiABKAkSEAoIc2NlbmFyaW8YAyABKAkSDgoGZG9tYWluGAQgASgJEhIKCmxvY2FsX3BvcnQYBSABKAUSMwoEdGllchgGIAEoDjIlLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuVGllchIQCghsZWFzZV9pZBgHIAEoCRIPCgdlbmFibGVkGAggASgIEhMKC2hlYWx0aF9wYXRoGAkgASgJEhIKCnB1YmxpY191cmwYCiABKAkSLgoKY3JlYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPAoGc291cmNlGA0gASgOMiwudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5Sb3V0ZVNvdXJjZRIWCg5zZXJ2aWNlX3RhcmdldBgOIAEoCRJICg9wdWJsaWNfZXhwb3N1cmUYDyABKA4yLy52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlB1YmxpY0V4cG9zdXJlIkgKEUxpc3RSb3V0ZXNSZXF1ZXN0EjMKBHRpZXIYASABKA4yJS52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlRpZXIiTAoSTGlzdFJvdXRlc1Jlc3BvbnNlEjYKBnJvdXRlcxgBIAMoCzImLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuUm91dGUiHQoPR2V0Um91dGVSZXF1ZXN0EgoKAmlkGAEgASgJIkkKEEdldFJvdXRlUmVzcG9uc2USNQoFcm91dGUYASABKAsyJi52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlJvdXRlIvsCChJDcmVhdGVSb3V0ZVJlcXVlc3QSEQoJc3ViZG9tYWluGAEgASgJEhAKCHNjZW5hcmlvGAIgASgJEg4KBmRvbWFpbhgDIAEoCRISCgpsb2NhbF9wb3J0GAQgASgFEjMKBHRpZXIYBSABKA4yJS52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlRpZXISEAoIbGVhc2VfaWQYBiABKAkSEwoLaGVhbHRoX3BhdGgYByABKAkSFAoHZW5hYmxlZBgIIAEoCEgAiAEBEjwKBnNvdXJjZRgJIAEoDjIsLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuUm91dGVTb3VyY2USFgoOc2VydmljZV90YXJnZXQYCiABKAkSSAoPcHVibGljX2V4cG9zdXJlGAsgASgOMi8udnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5QdWJsaWNFeHBvc3VyZUIKCghfZW5hYmxlZCJMChNDcmVhdGVSb3V0ZVJlc3BvbnNlEjUKBXJvdXRlGAEgASgLMiYudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5Sb3V0ZSL1AgoSVXBkYXRlUm91dGVSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXN1YmRvbWFpbhgCIAEoCRIQCghzY2VuYXJpbxgDIAEoCRIOCgZkb21haW4YBCABKAkSEgoKbG9jYWxfcG9ydBgFIAEoBRIzCgR0aWVyGAYgASgOMiUudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5UaWVyEhMKC2hlYWx0aF9wYXRoGAcgASgJEhQKB2VuYWJsZWQYCCABKAhIAIgBARI8CgZzb3VyY2UYCSABKA4yLC52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlJvdXRlU291cmNlEhYKDnNlcnZpY2VfdGFyZ2V0GAogASgJEkgKD3B1YmxpY19leHBvc3VyZRgLIAEoDjIvLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuUHVibGljRXhwb3N1cmVCCgoIX2VuYWJsZWQiTAoTVXBkYXRlUm91dGVSZXNwb25zZRI1CgVyb3V0ZRgBIAEoCzImLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuUm91dGUiIAoSRGVsZXRlUm91dGVSZXF1ZXN0EgoKAmlkGAEgASgJIiYKE0RlbGV0ZVJvdXRlUmVzcG9uc2USDwoHZGVsZXRlZBgBIAEoCCo8CgRUaWVyEhQKEFRJRVJfVU5TUEVDSUZJRUQQABINCglUSUVSX0NPUkUQARIPCgtUSUVSX0xFQVNFRBACKmEKC1JvdXRlU291cmNlEhwKGFJPVVRFX1NPVVJDRV9VTlNQRUNJRklFRBAAEhkKFVJPVVRFX1NPVVJDRV9TQ0VOQVJJTxABEhkKFVJPVVRFX1NPVVJDRV9FWFRFUk5BTBACKokBCg5QdWJsaWNFeHBvc3VyZRIfChtQVUJMSUNfRVhQT1NVUkVfVU5TUEVDSUZJRUQQABIbChdQVUJMSUNfRVhQT1NVUkVfSU5IRVJJVBABEhsKF1BVQkxJQ19FWFBPU1VSRV9FTkFCTEVEEAISHAoYUFVCTElDX0VYUE9TVVJFX0RJU0FCTEVEEAMy5QQKDVJvdXRlc1NlcnZpY2USdQoKTGlzdFJvdXRlcxIyLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuTGlzdFJvdXRlc1JlcXVlc3QaMy52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLkxpc3RSb3V0ZXNSZXNwb25zZRJvCghHZXRSb3V0ZRIwLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuR2V0Um91dGVSZXF1ZXN0GjEudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5HZXRSb3V0ZVJlc3BvbnNlEngKC0NyZWF0ZVJvdXRlEjMudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5DcmVhdGVSb3V0ZVJlcXVlc3QaNC52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLkNyZWF0ZVJvdXRlUmVzcG9uc2USeAoLVXBkYXRlUm91dGUSMy52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlVwZGF0ZVJvdXRlUmVxdWVzdBo0LnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuVXBkYXRlUm91dGVSZXNwb25zZRJ4CgtEZWxldGVSb3V0ZRIzLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuRGVsZXRlUm91dGVSZXF1ZXN0GjQudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5EZWxldGVSb3V0ZVJlc3BvbnNlQlNaUWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdHVubmVsLW1hbmFnZXIvdjEvcm91dGVzO3JvdXRlc192MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("CiV0dW5uZWwtbWFuYWdlci92MS9yb3V0ZXMvcm91dGVzLnByb3RvEh92cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzIt0DCgVSb3V0ZRIKCgJpZBgBIAEoCRIRCglzdWJkb21haW4YAiABKAkSEAoIc2NlbmFyaW8YAyABKAkSDgoGZG9tYWluGAQgASgJEhIKCmxvY2FsX3BvcnQYBSABKAUSMwoEdGllchgGIAEoDjIlLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuVGllchIQCghsZWFzZV9pZBgHIAEoCRIPCgdlbmFibGVkGAggASgIEhMKC2hlYWx0aF9wYXRoGAkgASgJEhIKCnB1YmxpY191cmwYCiABKAkSLgoKY3JlYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPAoGc291cmNlGA0gASgOMiwudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5Sb3V0ZVNvdXJjZRIWCg5zZXJ2aWNlX3RhcmdldBgOIAEoCRJICg9wdWJsaWNfZXhwb3N1cmUYDyABKA4yLy52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlB1YmxpY0V4cG9zdXJlImgKEUxpc3RSb3V0ZXNSZXF1ZXN0EjMKBHRpZXIYASABKA4yJS52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlRpZXISHgoWaW5jbHVkZV9hdmFpbGFibGVfYXBwcxgCIAEoCCKTAQoSTGlzdFJvdXRlc1Jlc3BvbnNlEjYKBnJvdXRlcxgBIAMoCzImLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuUm91dGUSRQoOYXZhaWxhYmxlX2FwcHMYAiADKAsyLS52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLkF2YWlsYWJsZUFwcCJUCgxBdmFpbGFibGVBcHASEAoIc2NlbmFyaW8YASABKAkSDAoEbmFtZRgCIAEoCRIQCghjYXRlZ29yeRgDIAEoCRISCgpsb2NhbF9wb3J0GAQgASgFIh0KD0dldFJvdXRlUmVxdWVzdBIKCgJpZBgBIAEoCSJJChBHZXRSb3V0ZVJlc3BvbnNlEjUKBXJvdXRlGAEgASgLMiYudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5Sb3V0ZSL7AgoSQ3JlYXRlUm91dGVSZXF1ZXN0EhEKCXN1YmRvbWFpbhgBIAEoCRIQCghzY2VuYXJpbxgCIAEoCRIOCgZkb21haW4YAyABKAkSEgoKbG9jYWxfcG9ydBgEIAEoBRIzCgR0aWVyGAUgASgOMiUudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5UaWVyEhAKCGxlYXNlX2lkGAYgASgJEhMKC2hlYWx0aF9wYXRoGAcgASgJEhQKB2VuYWJsZWQYCCABKAhIAIgBARI8CgZzb3VyY2UYCSABKA4yLC52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlJvdXRlU291cmNlEhYKDnNlcnZpY2VfdGFyZ2V0GAogASgJEkgKD3B1YmxpY19leHBvc3VyZRgLIAEoDjIvLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuUHVibGljRXhwb3N1cmVCCgoIX2VuYWJsZWQiTAoTQ3JlYXRlUm91dGVSZXNwb25zZRI1CgVyb3V0ZRgBIAEoCzImLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuUm91dGUirgMKElVwZGF0ZVJvdXRlUmVxdWVzdBIKCgJpZBgBIAEoCRIRCglzdWJkb21haW4YAiABKAkSEAoIc2NlbmFyaW8YAyABKAkSDgoGZG9tYWluGAQgASgJEhIKCmxvY2FsX3BvcnQYBSABKAUSMwoEdGllchgGIAEoDjIlLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuVGllchITCgtoZWFsdGhfcGF0aBgHIAEoCRIUCgdlbmFibGVkGAggASgISACIAQESPAoGc291cmNlGAkgASgOMiwudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5Sb3V0ZVNvdXJjZRIWCg5zZXJ2aWNlX3RhcmdldBgKIAEoCRJICg9wdWJsaWNfZXhwb3N1cmUYCyABKA4yLy52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlB1YmxpY0V4cG9zdXJlEjcKE2V4cGVjdGVkX3VwZGF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgoKCF9lbmFibGVkIkwKE1VwZGF0ZVJvdXRlUmVzcG9uc2USNQoFcm91dGUYASABKAsyJi52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlJvdXRlIiAKEkRlbGV0ZVJvdXRlUmVxdWVzdBIKCgJpZBgBIAEoCSImChNEZWxldGVSb3V0ZVJlc3BvbnNlEg8KB2RlbGV0ZWQYASABKAgqPAoEVGllchIUChBUSUVSX1VOU1BFQ0lGSUVEEAASDQoJVElFUl9DT1JFEAESDwoLVElFUl9MRUFTRUQQAiphCgtSb3V0ZVNvdXJjZRIcChhST1VURV9TT1VSQ0VfVU5TUEVDSUZJRUQQABIZChVST1VURV9TT1VSQ0VfU0NFTkFSSU8QARIZChVST1VURV9TT1VSQ0VfRVhURVJOQUwQAiqJAQoOUHVibGljRXhwb3N1cmUSHwobUFVCTElDX0VYUE9TVVJFX1VOU1BFQ0lGSUVEEAASGwoXUFVCTElDX0VYUE9TVVJFX0lOSEVSSVQQARIbChdQVUJMSUNfRVhQT1NVUkVfRU5BQkxFRBACEhwKGFBVQkxJQ19FWFBPU1VSRV9ESVNBQkxFRBADMuUECg1Sb3V0ZXNTZXJ2aWNlEnUKCkxpc3RSb3V0ZXMSMi52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLkxpc3RSb3V0ZXNSZXF1ZXN0GjMudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5MaXN0Um91dGVzUmVzcG9uc2USbwoIR2V0Um91dGUSMC52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLkdldFJvdXRlUmVxdWVzdBoxLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuR2V0Um91dGVSZXNwb25zZRJ4CgtDcmVhdGVSb3V0ZRIzLnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuQ3JlYXRlUm91dGVSZXF1ZXN0GjQudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5DcmVhdGVSb3V0ZVJlc3BvbnNlEngKC1VwZGF0ZVJvdXRlEjMudnJvb2xpLnR1bm5lbF9tYW5hZ2VyLnYxLnJvdXRlcy5VcGRhdGVSb3V0ZVJlcXVlc3QaNC52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLlVwZGF0ZVJvdXRlUmVzcG9uc2USeAoLRGVsZXRlUm91dGUSMy52cm9vbGkudHVubmVsX21hbmFnZXIudjEucm91dGVzLkRlbGV0ZVJvdXRlUmVxdWVzdBo0LnZyb29saS50dW5uZWxfbWFuYWdlci52MS5yb3V0ZXMuRGVsZXRlUm91dGVSZXNwb25zZUJTWlFnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3R1bm5lbC1tYW5hZ2VyL3YxL3JvdXRlcztyb3V0ZXNfdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * Route is the canonical wire shape for one manifest entry.
@@ -144,6 +144,13 @@ export type ListRoutesRequest = Message<"vrooli.tunnel_manager.v1.routes.ListRou
    * @generated from field: vrooli.tunnel_manager.v1.routes.Tier tier = 1;
    */
   tier: Tier;
+
+  /**
+   * Opt in to reading installed app manifests. Route-only consumers do no discovery.
+   *
+   * @generated from field: bool include_available_apps = 2;
+   */
+  includeAvailableApps: boolean;
 };
 
 /**
@@ -163,6 +170,13 @@ export type ListRoutesResponse = Message<"vrooli.tunnel_manager.v1.routes.ListRo
    * @generated from field: repeated vrooli.tunnel_manager.v1.routes.Route routes = 1;
    */
   routes: Route[];
+
+  /**
+   * Installed apps with UI listeners, independent of tier or running state.
+   *
+   * @generated from field: repeated vrooli.tunnel_manager.v1.routes.AvailableApp available_apps = 2;
+   */
+  availableApps: AvailableApp[];
 };
 
 /**
@@ -171,6 +185,42 @@ export type ListRoutesResponse = Message<"vrooli.tunnel_manager.v1.routes.ListRo
  */
 export const ListRoutesResponseSchema: GenMessage<ListRoutesResponse> = /*@__PURE__*/
   messageDesc(file_tunnel_manager_v1_routes_routes, 2);
+
+/**
+ * AvailableApp describes an app that can be selected for exposure.
+ *
+ * @generated from message vrooli.tunnel_manager.v1.routes.AvailableApp
+ */
+export type AvailableApp = Message<"vrooli.tunnel_manager.v1.routes.AvailableApp"> & {
+  /**
+   * @generated from field: string scenario = 1;
+   */
+  scenario: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string category = 3;
+   */
+  category: string;
+
+  /**
+   * Zero for ranged listeners. Exposure assigns a fixed port before routing.
+   *
+   * @generated from field: int32 local_port = 4;
+   */
+  localPort: number;
+};
+
+/**
+ * Describes the message vrooli.tunnel_manager.v1.routes.AvailableApp.
+ * Use `create(AvailableAppSchema)` to create a new message.
+ */
+export const AvailableAppSchema: GenMessage<AvailableApp> = /*@__PURE__*/
+  messageDesc(file_tunnel_manager_v1_routes_routes, 3);
 
 /**
  * @generated from message vrooli.tunnel_manager.v1.routes.GetRouteRequest
@@ -187,7 +237,7 @@ export type GetRouteRequest = Message<"vrooli.tunnel_manager.v1.routes.GetRouteR
  * Use `create(GetRouteRequestSchema)` to create a new message.
  */
 export const GetRouteRequestSchema: GenMessage<GetRouteRequest> = /*@__PURE__*/
-  messageDesc(file_tunnel_manager_v1_routes_routes, 3);
+  messageDesc(file_tunnel_manager_v1_routes_routes, 4);
 
 /**
  * @generated from message vrooli.tunnel_manager.v1.routes.GetRouteResponse
@@ -204,7 +254,7 @@ export type GetRouteResponse = Message<"vrooli.tunnel_manager.v1.routes.GetRoute
  * Use `create(GetRouteResponseSchema)` to create a new message.
  */
 export const GetRouteResponseSchema: GenMessage<GetRouteResponse> = /*@__PURE__*/
-  messageDesc(file_tunnel_manager_v1_routes_routes, 4);
+  messageDesc(file_tunnel_manager_v1_routes_routes, 5);
 
 /**
  * CreateRouteRequest is the body accepted by RoutesService.CreateRoute.
@@ -285,7 +335,7 @@ export type CreateRouteRequest = Message<"vrooli.tunnel_manager.v1.routes.Create
  * Use `create(CreateRouteRequestSchema)` to create a new message.
  */
 export const CreateRouteRequestSchema: GenMessage<CreateRouteRequest> = /*@__PURE__*/
-  messageDesc(file_tunnel_manager_v1_routes_routes, 5);
+  messageDesc(file_tunnel_manager_v1_routes_routes, 6);
 
 /**
  * @generated from message vrooli.tunnel_manager.v1.routes.CreateRouteResponse
@@ -302,7 +352,7 @@ export type CreateRouteResponse = Message<"vrooli.tunnel_manager.v1.routes.Creat
  * Use `create(CreateRouteResponseSchema)` to create a new message.
  */
 export const CreateRouteResponseSchema: GenMessage<CreateRouteResponse> = /*@__PURE__*/
-  messageDesc(file_tunnel_manager_v1_routes_routes, 6);
+  messageDesc(file_tunnel_manager_v1_routes_routes, 7);
 
 /**
  * UpdateRouteRequest applies a partial update; only set fields change.
@@ -371,6 +421,13 @@ export type UpdateRouteRequest = Message<"vrooli.tunnel_manager.v1.routes.Update
    * @generated from field: vrooli.tunnel_manager.v1.routes.PublicExposure public_exposure = 11;
    */
   publicExposure: PublicExposure;
+
+  /**
+   * When supplied, reject changes made since this version was reviewed.
+   *
+   * @generated from field: google.protobuf.Timestamp expected_updated_at = 12;
+   */
+  expectedUpdatedAt?: Timestamp | undefined;
 };
 
 /**
@@ -378,7 +435,7 @@ export type UpdateRouteRequest = Message<"vrooli.tunnel_manager.v1.routes.Update
  * Use `create(UpdateRouteRequestSchema)` to create a new message.
  */
 export const UpdateRouteRequestSchema: GenMessage<UpdateRouteRequest> = /*@__PURE__*/
-  messageDesc(file_tunnel_manager_v1_routes_routes, 7);
+  messageDesc(file_tunnel_manager_v1_routes_routes, 8);
 
 /**
  * @generated from message vrooli.tunnel_manager.v1.routes.UpdateRouteResponse
@@ -395,7 +452,7 @@ export type UpdateRouteResponse = Message<"vrooli.tunnel_manager.v1.routes.Updat
  * Use `create(UpdateRouteResponseSchema)` to create a new message.
  */
 export const UpdateRouteResponseSchema: GenMessage<UpdateRouteResponse> = /*@__PURE__*/
-  messageDesc(file_tunnel_manager_v1_routes_routes, 8);
+  messageDesc(file_tunnel_manager_v1_routes_routes, 9);
 
 /**
  * @generated from message vrooli.tunnel_manager.v1.routes.DeleteRouteRequest
@@ -412,7 +469,7 @@ export type DeleteRouteRequest = Message<"vrooli.tunnel_manager.v1.routes.Delete
  * Use `create(DeleteRouteRequestSchema)` to create a new message.
  */
 export const DeleteRouteRequestSchema: GenMessage<DeleteRouteRequest> = /*@__PURE__*/
-  messageDesc(file_tunnel_manager_v1_routes_routes, 9);
+  messageDesc(file_tunnel_manager_v1_routes_routes, 10);
 
 /**
  * @generated from message vrooli.tunnel_manager.v1.routes.DeleteRouteResponse
@@ -431,7 +488,7 @@ export type DeleteRouteResponse = Message<"vrooli.tunnel_manager.v1.routes.Delet
  * Use `create(DeleteRouteResponseSchema)` to create a new message.
  */
 export const DeleteRouteResponseSchema: GenMessage<DeleteRouteResponse> = /*@__PURE__*/
-  messageDesc(file_tunnel_manager_v1_routes_routes, 10);
+  messageDesc(file_tunnel_manager_v1_routes_routes, 11);
 
 /**
  * Tier classifies why a route exists. CORE routes come from the

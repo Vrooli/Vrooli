@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrooli/vrooli/internal/tuning"
-
 	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/hostreqspec"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 // MigrationStatus is the durable state of one compatibility migration.
@@ -17,7 +17,10 @@ import (
 // setup as proof that the migration has been verified.
 const migrationLedgerSchemaVersion = 1
 
-const configurationCompletePhase = "configuration_complete"
+const (
+	bootstrapCompletePhase     = "bootstrap_complete"
+	configurationCompletePhase = "configuration_complete"
+)
 
 type MigrationStatus string
 
@@ -63,6 +66,15 @@ type MigrationRecord struct {
 type MigrationLedger struct {
 	SchemaVersion int                        `json:"schema_version"`
 	Migrations    map[string]MigrationRecord `json:"migrations"`
+}
+
+type bootstrapCompletion struct {
+	SetupVersion string `json:"setup_version"`
+	CompletedAt  string `json:"completed_at"`
+	Phase        string `json:"phase"`
+	ProjectKey   string `json:"project_key"`
+	Root         string `json:"root"`
+	Environment  string `json:"environment,omitempty"`
 }
 
 type ConfigurationCompletion struct {
@@ -119,6 +131,62 @@ func SaveMigrationLedger(l Locator, ledger MigrationLedger) error {
 
 func (l Locator) HasBootstrapComplete() bool {
 	return fileExists(l.BootstrapCompletePath())
+}
+
+// SetupEnvironmentVariable overrides the environment of a completed setup.
+const SetupEnvironmentVariable = "VROOLI_ENVIRONMENT"
+
+// SetupEnvironment selects the same host requirements at startup and in
+// readiness. A service can outlive the shell that chose an environment.
+func SetupEnvironment(home, root, override string) string {
+	environment := strings.TrimSpace(override)
+	if environment == "" && home != "" && root != "" {
+		if locator, err := NewLocator(home, root); err == nil {
+			environment = locator.BootstrapEnvironment()
+		}
+	}
+	return hostreqspec.NormalizeEnvironment(environment)
+}
+
+// BootstrapEnvironment reports the environment chosen by the most recent
+// completed setup of this checkout. Older markers still prove completion,
+// but cannot tell us which environment to use.
+func (l Locator) BootstrapEnvironment() string {
+	data, err := os.ReadFile(l.BootstrapCompletePath())
+	if err != nil {
+		return ""
+	}
+	var marker bootstrapCompletion
+	if json.Unmarshal(data, &marker) != nil || marker.Phase != bootstrapCompletePhase ||
+		marker.ProjectKey != l.ProjectKey() || marker.Root != l.Root() {
+		return ""
+	}
+	return marker.Environment
+}
+
+// MarkBootstrapComplete publishes the resolved setup environment together with
+// completion so future commands see either the previous setup or the new one.
+func MarkBootstrapComplete(home, root, environment string) error {
+	locator, err := NewLocator(home, root)
+	if err != nil {
+		return err
+	}
+	if _, err := config.EnsureOwnedDir(locator.SetupStateDir()); err != nil {
+		return err
+	}
+	payload := bootstrapCompletion{
+		SetupVersion: "2.0.0",
+		CompletedAt:  time.Now().UTC().Format(time.RFC3339),
+		Phase:        bootstrapCompletePhase,
+		ProjectKey:   locator.ProjectKey(),
+		Root:         locator.Root(),
+		Environment:  strings.TrimSpace(environment),
+	}
+	data, err := json.MarshalIndent(payload, "", "  ")
+	if err != nil {
+		return err
+	}
+	return config.WriteOwnedFileAtomic(locator.BootstrapCompletePath(), append(data, '\n'), tuning.PermFile)
 }
 
 func (l Locator) HasConfigurationComplete() bool {

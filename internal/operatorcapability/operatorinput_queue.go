@@ -196,84 +196,97 @@ func Resolve(answers []Answer) error {
 	return err
 }
 
-// ResolveWith validates answers and invokes apply before removing the queue.
-// The callback receives values only in memory; callers must not persist the
-// map or include it in diagnostics. If apply fails, the request remains
-// pending so the operator can retry without losing the decision.
+// ResolveWith checks the given answers, invokes apply with them, and then takes
+// the answered requests out of the queue. A request nobody answered stays
+// exactly as it was: it is neither checked nor given its default.
 //
-//nolint:gocyclo // operator input resolution preserves validation, defaulting, conflict, and apply outcomes.
+// The callback receives values only in memory; callers must not persist the
+// map or include it in diagnostics. If apply fails, every request remains, so
+// the operator can answer again.
 func ResolveWith(answers []Answer, apply func(map[string]string) error) (map[string]string, error) {
 	queue, err := Load()
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[string]Answer, len(answers))
+	pending := make(map[string]Request, len(queue.Requests))
+	for _, request := range queue.Requests {
+		pending[request.ID] = request
+	}
+	seen := make(map[string]bool, len(answers))
+	declined := make(map[string]bool, len(answers))
+	values := make(map[string]string, len(answers))
+	// A passphrase must not outlive its use, whoever still holds the map.
+	defer clear(values)
 	for _, answer := range answers {
 		if strings.TrimSpace(answer.RequestID) == "" {
 			return nil, errors.New("operator input answer request_id is required")
 		}
-		if _, exists := byID[answer.RequestID]; exists {
+		if seen[answer.RequestID] {
 			return nil, fmt.Errorf("operator input %q was answered more than once", answer.RequestID)
 		}
-		byID[answer.RequestID] = answer
-	}
-	known := make(map[string]struct{}, len(queue.Requests))
-	values := make(map[string]string, len(queue.Requests))
-	remaining := make([]Request, 0, len(queue.Requests))
-	for _, request := range queue.Requests {
-		known[request.ID] = struct{}{}
-		answer, ok := byID[request.ID]
-		if request.Decision == DecisionDeclined && !ok {
-			remaining = append(remaining, request)
-			continue
+		seen[answer.RequestID] = true
+		request, ok := pending[answer.RequestID]
+		if !ok {
+			return nil, fmt.Errorf("operator input %q is not pending", answer.RequestID)
 		}
-		if ok && answer.Declined {
+		if answer.Declined {
 			if !request.Declinable {
 				return nil, fmt.Errorf("operator input %q cannot be declined", request.ID)
 			}
-			request.Decision = DecisionDeclined
-			remaining = append(remaining, request)
+			declined[request.ID] = true
 			continue
 		}
-		value := answer.Value
-		if !ok {
-			value = request.Default
+		if err := validateAnswer(request, answer.Value); err != nil {
+			return nil, err
 		}
-		if request.Required && strings.TrimSpace(value) == "" {
-			return nil, fmt.Errorf("operator input %q is required", request.ID)
-		}
-		if (request.Kind == KindChoice || request.Kind == KindEnum) && value != "" && !slices.Contains(request.Options, value) {
-			return nil, fmt.Errorf("operator input %q has invalid choice %q", request.ID, value)
-		}
-		if (request.Kind == KindConfirm || request.Kind == KindConfirmation) && value != "" && value != "true" && value != "false" {
-			return nil, fmt.Errorf("operator input %q must be true or false", request.ID)
-		}
-		if request.Kind == KindConfirmation && value != "true" {
-			return nil, fmt.Errorf("operator input %q must be true", request.ID)
-		}
-		if request.Kind == KindDuration && value != "" {
-			if duration, durationErr := time.ParseDuration(value); durationErr != nil || duration <= 0 {
-				return nil, fmt.Errorf("operator input %q must be a positive duration", request.ID)
-			}
-		}
-		values[request.ID] = value
-	}
-	for id := range byID {
-		if _, ok := known[id]; !ok {
-			return nil, fmt.Errorf("operator input %q is not pending", id)
-		}
+		values[request.ID] = answer.Value
 	}
 	if apply != nil && len(values) > 0 {
 		if err := apply(values); err != nil {
 			return nil, err
 		}
 	}
-	if err := Replace(remaining); err != nil {
+	// Read again: what was applied may itself have asked or withdrawn something.
+	if queue, err = Load(); err != nil {
 		return nil, err
 	}
-	// Values are returned only for backwards-compatible callers that need the
-	// callback result during this invocation. Clear the map before returning so
-	// a passphrase cannot survive in a caller-owned result after resolution.
-	clear(values)
-	return nil, nil
+	remaining := make([]Request, 0, len(queue.Requests))
+	for _, request := range queue.Requests {
+		if _, answered := values[request.ID]; answered {
+			continue
+		}
+		if declined[request.ID] {
+			request.Decision = DecisionDeclined
+		}
+		remaining = append(remaining, request)
+	}
+	return nil, Replace(remaining)
+}
+
+func validateAnswer(request Request, value string) error {
+	if strings.TrimSpace(value) == "" {
+		if request.Required {
+			return fmt.Errorf("operator input %q is required", request.ID)
+		}
+		return nil
+	}
+	switch request.Kind {
+	case KindChoice, KindEnum:
+		if !slices.Contains(request.Options, value) {
+			return fmt.Errorf("operator input %q has invalid choice %q", request.ID, value)
+		}
+	case KindConfirm:
+		if value != "true" && value != "false" {
+			return fmt.Errorf("operator input %q must be true or false", request.ID)
+		}
+	case KindConfirmation:
+		if value != "true" {
+			return fmt.Errorf("operator input %q must be true", request.ID)
+		}
+	case KindDuration:
+		if duration, err := time.ParseDuration(value); err != nil || duration <= 0 {
+			return fmt.Errorf("operator input %q must be a positive duration", request.ID)
+		}
+	}
+	return nil
 }

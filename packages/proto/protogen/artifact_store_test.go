@@ -188,7 +188,14 @@ func TestArtifactStoreRejectsMalformedAndIncompleteCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidate := testCandidate(t, writableTempDir(t), "bad", "body")
+	candidate := testCandidate(t, writableTempDir(t), "extra", "body")
+	if err := os.WriteFile(filepath.Join(candidate.SourceRoot, "unexpected.go"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Publish(context.Background(), candidate); !errors.Is(err, ErrArtifactIncomplete) {
+		t.Fatalf("unrecorded output accepted: %v", err)
+	}
+	candidate = testCandidate(t, writableTempDir(t), "bad", "body")
 	candidate.Metadata.Outputs[0].Digest = "sha256:not-the-file"
 	if _, err := store.Publish(context.Background(), candidate); !errors.Is(err, ErrArtifactDigestMismatch) {
 		t.Fatalf("digest error = %v, want digest mismatch", err)
@@ -400,6 +407,36 @@ func TestArtifactStoreMaterializesCompatibilityViewWithoutMixedTree(t *testing.T
 	stamp, err := os.ReadFile(filepath.Join(target, CompatibilityStampName))
 	if err != nil || !strings.Contains(string(stamp), `"artifact_id": "selected"`) {
 		t.Fatalf("compatibility stamp = %q, err=%v", stamp, err)
+	}
+	output := filepath.Join(target, "go", "demo", "demo.pb.go")
+	before, err := os.Stat(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	materialize := func() {
+		t.Helper()
+		if err := store.MaterializeCompatibilityView(context.Background(), snapshot, target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	materialize()
+	if after, err := os.Stat(output); err != nil || !os.SameFile(before, after) {
+		t.Fatalf("unchanged view was replaced: %v", err)
+	}
+	if err := os.WriteFile(output, []byte("tampered"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	materialize()
+	if got, err := os.ReadFile(output); err != nil || string(got) != "selected" {
+		t.Fatalf("same-length drift survived: %q, %v", got, err)
+	}
+	extra := filepath.Join(target, "extra.go")
+	if err := os.WriteFile(extra, nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	materialize()
+	if _, err := os.Stat(extra); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("extra file survived: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(store.Root, "snapshots", "selected", "validation-receipt.json")); err != nil {
 		t.Fatalf("validation receipt missing: %v", err)

@@ -21,6 +21,59 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// DeviceKind is what the browser said the device is. Unspecified: it did not say.
+type DeviceKind int32
+
+const (
+	DeviceKind_DEVICE_KIND_UNSPECIFIED DeviceKind = 0
+	DeviceKind_DEVICE_KIND_PHONE       DeviceKind = 1
+	DeviceKind_DEVICE_KIND_TABLET      DeviceKind = 2
+	DeviceKind_DEVICE_KIND_COMPUTER    DeviceKind = 3
+)
+
+// Enum value maps for DeviceKind.
+var (
+	DeviceKind_name = map[int32]string{
+		0: "DEVICE_KIND_UNSPECIFIED",
+		1: "DEVICE_KIND_PHONE",
+		2: "DEVICE_KIND_TABLET",
+		3: "DEVICE_KIND_COMPUTER",
+	}
+	DeviceKind_value = map[string]int32{
+		"DEVICE_KIND_UNSPECIFIED": 0,
+		"DEVICE_KIND_PHONE":       1,
+		"DEVICE_KIND_TABLET":      2,
+		"DEVICE_KIND_COMPUTER":    3,
+	}
+)
+
+func (x DeviceKind) Enum() *DeviceKind {
+	p := new(DeviceKind)
+	*p = x
+	return p
+}
+
+func (x DeviceKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DeviceKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_notification_hub_v1_appdelivery_appdelivery_proto_enumTypes[0].Descriptor()
+}
+
+func (DeviceKind) Type() protoreflect.EnumType {
+	return &file_notification_hub_v1_appdelivery_appdelivery_proto_enumTypes[0]
+}
+
+func (x DeviceKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DeviceKind.Descriptor instead.
+func (DeviceKind) EnumDescriptor() ([]byte, []int) {
+	return file_notification_hub_v1_appdelivery_appdelivery_proto_rawDescGZIP(), []int{0}
+}
+
 type GetAppStateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// This browser's current push endpoint, when it has one.
@@ -742,6 +795,7 @@ type DeviceApps struct {
 	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
 	LastUsed      string                 `protobuf:"bytes,3,opt,name=last_used,json=lastUsed,proto3" json:"last_used,omitempty"`
 	Apps          []*DeviceAppEntry      `protobuf:"bytes,4,rep,name=apps,proto3" json:"apps,omitempty"`
+	Kind          DeviceKind             `protobuf:"varint,5,opt,name=kind,proto3,enum=vrooli.notification_hub.v1.appdelivery.DeviceKind" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -802,6 +856,13 @@ func (x *DeviceApps) GetApps() []*DeviceAppEntry {
 		return x.Apps
 	}
 	return nil
+}
+
+func (x *DeviceApps) GetKind() DeviceKind {
+	if x != nil {
+		return x.Kind
+	}
+	return DeviceKind_DEVICE_KIND_UNSPECIFIED
 }
 
 type DeviceAppEntry struct {
@@ -1041,13 +1102,14 @@ const file_notification_hub_v1_appdelivery_appdelivery_proto_rawDesc = "" +
 	"\x12DisableAppResponse\"\x17\n" +
 	"\x15ListDeviceAppsRequest\"f\n" +
 	"\x16ListDeviceAppsResponse\x12L\n" +
-	"\adevices\x18\x01 \x03(\v22.vrooli.notification_hub.v1.appdelivery.DeviceAppsR\adevices\"\xa1\x01\n" +
+	"\adevices\x18\x01 \x03(\v22.vrooli.notification_hub.v1.appdelivery.DeviceAppsR\adevices\"\xe9\x01\n" +
 	"\n" +
 	"DeviceApps\x12\x14\n" +
 	"\x05group\x18\x01 \x01(\tR\x05group\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1b\n" +
 	"\tlast_used\x18\x03 \x01(\tR\blastUsed\x12J\n" +
-	"\x04apps\x18\x04 \x03(\v26.vrooli.notification_hub.v1.appdelivery.DeviceAppEntryR\x04apps\"\xcd\x01\n" +
+	"\x04apps\x18\x04 \x03(\v26.vrooli.notification_hub.v1.appdelivery.DeviceAppEntryR\x04apps\x12F\n" +
+	"\x04kind\x18\x05 \x01(\x0e22.vrooli.notification_hub.v1.appdelivery.DeviceKindR\x04kind\"\xcd\x01\n" +
 	"\x0eDeviceAppEntry\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12!\n" +
@@ -1057,7 +1119,13 @@ const file_notification_hub_v1_appdelivery_appdelivery_proto_rawDesc = "" +
 	"\fconfirmed_at\x18\x06 \x01(\tR\vconfirmedAt\"A\n" +
 	"\x16RemoveDeviceAppRequest\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\"\x19\n" +
-	"\x17RemoveDeviceAppResponse2\xbd\x06\n" +
+	"\x17RemoveDeviceAppResponse*r\n" +
+	"\n" +
+	"DeviceKind\x12\x1b\n" +
+	"\x17DEVICE_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11DEVICE_KIND_PHONE\x10\x01\x12\x16\n" +
+	"\x12DEVICE_KIND_TABLET\x10\x02\x12\x18\n" +
+	"\x14DEVICE_KIND_COMPUTER\x10\x032\xbd\x06\n" +
 	"\x12AppDeliveryService\x12{\n" +
 	"\vGetAppState\x12:.vrooli.notification_hub.v1.appdelivery.GetAppStateRequest\x1a0.vrooli.notification_hub.v1.appdelivery.AppState\x12w\n" +
 	"\tEnableApp\x128.vrooli.notification_hub.v1.appdelivery.EnableAppRequest\x1a0.vrooli.notification_hub.v1.appdelivery.AppState\x12\x83\x01\n" +
@@ -1080,46 +1148,49 @@ func file_notification_hub_v1_appdelivery_appdelivery_proto_rawDescGZIP() []byte
 	return file_notification_hub_v1_appdelivery_appdelivery_proto_rawDescData
 }
 
+var file_notification_hub_v1_appdelivery_appdelivery_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_notification_hub_v1_appdelivery_appdelivery_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_notification_hub_v1_appdelivery_appdelivery_proto_goTypes = []any{
-	(*GetAppStateRequest)(nil),      // 0: vrooli.notification_hub.v1.appdelivery.GetAppStateRequest
-	(*AppState)(nil),                // 1: vrooli.notification_hub.v1.appdelivery.AppState
-	(*AppSubscription)(nil),         // 2: vrooli.notification_hub.v1.appdelivery.AppSubscription
-	(*DeviceChoice)(nil),            // 3: vrooli.notification_hub.v1.appdelivery.DeviceChoice
-	(*EnableAppRequest)(nil),        // 4: vrooli.notification_hub.v1.appdelivery.EnableAppRequest
-	(*ConfirmAppRequest)(nil),       // 5: vrooli.notification_hub.v1.appdelivery.ConfirmAppRequest
-	(*ConfirmAppResponse)(nil),      // 6: vrooli.notification_hub.v1.appdelivery.ConfirmAppResponse
-	(*DisableAppRequest)(nil),       // 7: vrooli.notification_hub.v1.appdelivery.DisableAppRequest
-	(*DisableAppResponse)(nil),      // 8: vrooli.notification_hub.v1.appdelivery.DisableAppResponse
-	(*ListDeviceAppsRequest)(nil),   // 9: vrooli.notification_hub.v1.appdelivery.ListDeviceAppsRequest
-	(*ListDeviceAppsResponse)(nil),  // 10: vrooli.notification_hub.v1.appdelivery.ListDeviceAppsResponse
-	(*DeviceApps)(nil),              // 11: vrooli.notification_hub.v1.appdelivery.DeviceApps
-	(*DeviceAppEntry)(nil),          // 12: vrooli.notification_hub.v1.appdelivery.DeviceAppEntry
-	(*RemoveDeviceAppRequest)(nil),  // 13: vrooli.notification_hub.v1.appdelivery.RemoveDeviceAppRequest
-	(*RemoveDeviceAppResponse)(nil), // 14: vrooli.notification_hub.v1.appdelivery.RemoveDeviceAppResponse
+	(DeviceKind)(0),                 // 0: vrooli.notification_hub.v1.appdelivery.DeviceKind
+	(*GetAppStateRequest)(nil),      // 1: vrooli.notification_hub.v1.appdelivery.GetAppStateRequest
+	(*AppState)(nil),                // 2: vrooli.notification_hub.v1.appdelivery.AppState
+	(*AppSubscription)(nil),         // 3: vrooli.notification_hub.v1.appdelivery.AppSubscription
+	(*DeviceChoice)(nil),            // 4: vrooli.notification_hub.v1.appdelivery.DeviceChoice
+	(*EnableAppRequest)(nil),        // 5: vrooli.notification_hub.v1.appdelivery.EnableAppRequest
+	(*ConfirmAppRequest)(nil),       // 6: vrooli.notification_hub.v1.appdelivery.ConfirmAppRequest
+	(*ConfirmAppResponse)(nil),      // 7: vrooli.notification_hub.v1.appdelivery.ConfirmAppResponse
+	(*DisableAppRequest)(nil),       // 8: vrooli.notification_hub.v1.appdelivery.DisableAppRequest
+	(*DisableAppResponse)(nil),      // 9: vrooli.notification_hub.v1.appdelivery.DisableAppResponse
+	(*ListDeviceAppsRequest)(nil),   // 10: vrooli.notification_hub.v1.appdelivery.ListDeviceAppsRequest
+	(*ListDeviceAppsResponse)(nil),  // 11: vrooli.notification_hub.v1.appdelivery.ListDeviceAppsResponse
+	(*DeviceApps)(nil),              // 12: vrooli.notification_hub.v1.appdelivery.DeviceApps
+	(*DeviceAppEntry)(nil),          // 13: vrooli.notification_hub.v1.appdelivery.DeviceAppEntry
+	(*RemoveDeviceAppRequest)(nil),  // 14: vrooli.notification_hub.v1.appdelivery.RemoveDeviceAppRequest
+	(*RemoveDeviceAppResponse)(nil), // 15: vrooli.notification_hub.v1.appdelivery.RemoveDeviceAppResponse
 }
 var file_notification_hub_v1_appdelivery_appdelivery_proto_depIdxs = []int32{
-	2,  // 0: vrooli.notification_hub.v1.appdelivery.AppState.subscription:type_name -> vrooli.notification_hub.v1.appdelivery.AppSubscription
-	3,  // 1: vrooli.notification_hub.v1.appdelivery.AppState.devices:type_name -> vrooli.notification_hub.v1.appdelivery.DeviceChoice
-	11, // 2: vrooli.notification_hub.v1.appdelivery.ListDeviceAppsResponse.devices:type_name -> vrooli.notification_hub.v1.appdelivery.DeviceApps
-	12, // 3: vrooli.notification_hub.v1.appdelivery.DeviceApps.apps:type_name -> vrooli.notification_hub.v1.appdelivery.DeviceAppEntry
-	0,  // 4: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.GetAppState:input_type -> vrooli.notification_hub.v1.appdelivery.GetAppStateRequest
-	4,  // 5: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.EnableApp:input_type -> vrooli.notification_hub.v1.appdelivery.EnableAppRequest
-	5,  // 6: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.ConfirmApp:input_type -> vrooli.notification_hub.v1.appdelivery.ConfirmAppRequest
-	7,  // 7: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.DisableApp:input_type -> vrooli.notification_hub.v1.appdelivery.DisableAppRequest
-	9,  // 8: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.ListDeviceApps:input_type -> vrooli.notification_hub.v1.appdelivery.ListDeviceAppsRequest
-	13, // 9: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.RemoveDeviceApp:input_type -> vrooli.notification_hub.v1.appdelivery.RemoveDeviceAppRequest
-	1,  // 10: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.GetAppState:output_type -> vrooli.notification_hub.v1.appdelivery.AppState
-	1,  // 11: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.EnableApp:output_type -> vrooli.notification_hub.v1.appdelivery.AppState
-	6,  // 12: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.ConfirmApp:output_type -> vrooli.notification_hub.v1.appdelivery.ConfirmAppResponse
-	8,  // 13: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.DisableApp:output_type -> vrooli.notification_hub.v1.appdelivery.DisableAppResponse
-	10, // 14: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.ListDeviceApps:output_type -> vrooli.notification_hub.v1.appdelivery.ListDeviceAppsResponse
-	14, // 15: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.RemoveDeviceApp:output_type -> vrooli.notification_hub.v1.appdelivery.RemoveDeviceAppResponse
-	10, // [10:16] is the sub-list for method output_type
-	4,  // [4:10] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	3,  // 0: vrooli.notification_hub.v1.appdelivery.AppState.subscription:type_name -> vrooli.notification_hub.v1.appdelivery.AppSubscription
+	4,  // 1: vrooli.notification_hub.v1.appdelivery.AppState.devices:type_name -> vrooli.notification_hub.v1.appdelivery.DeviceChoice
+	12, // 2: vrooli.notification_hub.v1.appdelivery.ListDeviceAppsResponse.devices:type_name -> vrooli.notification_hub.v1.appdelivery.DeviceApps
+	13, // 3: vrooli.notification_hub.v1.appdelivery.DeviceApps.apps:type_name -> vrooli.notification_hub.v1.appdelivery.DeviceAppEntry
+	0,  // 4: vrooli.notification_hub.v1.appdelivery.DeviceApps.kind:type_name -> vrooli.notification_hub.v1.appdelivery.DeviceKind
+	1,  // 5: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.GetAppState:input_type -> vrooli.notification_hub.v1.appdelivery.GetAppStateRequest
+	5,  // 6: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.EnableApp:input_type -> vrooli.notification_hub.v1.appdelivery.EnableAppRequest
+	6,  // 7: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.ConfirmApp:input_type -> vrooli.notification_hub.v1.appdelivery.ConfirmAppRequest
+	8,  // 8: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.DisableApp:input_type -> vrooli.notification_hub.v1.appdelivery.DisableAppRequest
+	10, // 9: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.ListDeviceApps:input_type -> vrooli.notification_hub.v1.appdelivery.ListDeviceAppsRequest
+	14, // 10: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.RemoveDeviceApp:input_type -> vrooli.notification_hub.v1.appdelivery.RemoveDeviceAppRequest
+	2,  // 11: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.GetAppState:output_type -> vrooli.notification_hub.v1.appdelivery.AppState
+	2,  // 12: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.EnableApp:output_type -> vrooli.notification_hub.v1.appdelivery.AppState
+	7,  // 13: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.ConfirmApp:output_type -> vrooli.notification_hub.v1.appdelivery.ConfirmAppResponse
+	9,  // 14: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.DisableApp:output_type -> vrooli.notification_hub.v1.appdelivery.DisableAppResponse
+	11, // 15: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.ListDeviceApps:output_type -> vrooli.notification_hub.v1.appdelivery.ListDeviceAppsResponse
+	15, // 16: vrooli.notification_hub.v1.appdelivery.AppDeliveryService.RemoveDeviceApp:output_type -> vrooli.notification_hub.v1.appdelivery.RemoveDeviceAppResponse
+	11, // [11:17] is the sub-list for method output_type
+	5,  // [5:11] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_notification_hub_v1_appdelivery_appdelivery_proto_init() }
@@ -1132,13 +1203,14 @@ func file_notification_hub_v1_appdelivery_appdelivery_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_notification_hub_v1_appdelivery_appdelivery_proto_rawDesc), len(file_notification_hub_v1_appdelivery_appdelivery_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_notification_hub_v1_appdelivery_appdelivery_proto_goTypes,
 		DependencyIndexes: file_notification_hub_v1_appdelivery_appdelivery_proto_depIdxs,
+		EnumInfos:         file_notification_hub_v1_appdelivery_appdelivery_proto_enumTypes,
 		MessageInfos:      file_notification_hub_v1_appdelivery_appdelivery_proto_msgTypes,
 	}.Build()
 	File_notification_hub_v1_appdelivery_appdelivery_proto = out.File

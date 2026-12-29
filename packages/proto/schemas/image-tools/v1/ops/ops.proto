@@ -4,38 +4,10 @@ package vrooli.image_tools.v1.ops;
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops;ops_v1";
 
-// =============================================================================
-// OPS DOMAIN — deterministic image operations (zero-download, headless)
-// =============================================================================
-//
 // @stability beta
 //
-// Wire contract for the deterministic image-editing operations: resize, crop,
-// rotate, flip, deskew, thumbnail, canvas, adjust, filter, convert, compress,
-// overlay, and metadata. These run on any host with no model download, no GPU,
-// and no ComfyUI (the IMG-P0-001 headless-completeness tenet) — pure Go pixel
-// transforms over the codec layer in api/internal/ops.
-//
-// Transport split (see docs/concepts/ARCHITECTURE.md):
-//   - DISCOVERY is Connect-RPC: OpsService.ListOperations returns the op
-//     catalog + supported formats so the CLI/UI can build their surfaces.
-//   - EXECUTION is a REST multipart edge (RESTReasonMultipartUpload):
-//     POST /api/v1/ops/{operation} accepts the image bytes (a `file` part) +
-//     the typed parameters (a `params` part carrying OpParams as protojson) +
-//     an optional `overlay` image part. Image bytes cannot ride a proto field,
-//     but the PARAMETERS stay proto-typed (OpParams) and the RESULT metadata is
-//     proto-typed (RunOpResponse) — only the transport is REST.
-//
-// Every execution is routed through the server-owned durable job Manager (the
-// same one JobsService observes), so even instant deterministic ops show up in
-// `jobs list` and the UI job monitor with a uniform lifecycle.
-//
-// Consumed by:
-//   - API: handlers/ops/connect_handler.go (ListOperations) +
-//          handlers/ops/rest.go (the multipart run edge + blob serve).
-//   - CLI: cli/domains/ops invokes the REST run edge and writes results locally.
-//   - UI:  ui/src/api/ops.ts wraps the discovery client + the run edge.
-// =============================================================================
+// OpsService discovers pixel operations. Local uploads can use the original
+// OpParams envelope. Multipart and ToolService results use shared.RunOpResponse.
 
 service OpsService {
   // ListOperations returns the deterministic operation catalog (stable order)
@@ -615,32 +587,4 @@ message VectorizeParams {
 message IconContainerParams {
   string format = 1;
   repeated int32 sizes = 2;
-}
-
-// OpResult is the proto-typed result metadata of a run. ref is the managed blob
-// key (or the caller-supplied local path) holding the output bytes.
-message OpResult {
-  string ref = 1;
-  string format = 2;
-  string mime = 3;
-  int32 width = 4;
-  int32 height = 5;
-  int64 size_bytes = 6;
-  // resolved_params reports the pixel value every relative spatial parameter
-  // resolved to for this image, keyed by the absolute field's name ("spacing",
-  // "radius", "distance", "block_size"). It is empty when the request sent no
-  // relative parameter. Without it a caller sending `spacing_rel` has no way to
-  // learn what actually ran, which is how a mistuned screen stays invisible.
-  map<string, double> resolved_params = 7;
-}
-
-// RunOpResponse is the JSON (protojson) body returned by the REST run edge: a
-// reference to the durable job the op was recorded as, plus the typed result
-// metadata. Deterministic ops run synchronously and the response always
-// reflects a succeeded job, so a job id (resolvable via JobsService.GetJob) is
-// sufficient — the full Job is not duplicated here (it lives in the jobs
-// domain, the single owner of that type).
-message RunOpResponse {
-  string job_id = 1;
-  OpResult result = 2;
 }

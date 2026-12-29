@@ -62,14 +62,14 @@ func TestServiceStatusUsesProjectOperations(t *testing.T) {
 	projectOps := &fakeProjectOps{}
 	svc := Service{Project: projectOps, Maintenance: fakeMaintenanceOps{}}
 
-	report, err := svc.Status(StatusRequest{ResourcesOnly: true, Fast: true})
+	report, err := svc.Status(StatusRequest{ResourcesOnly: true, Live: true})
 	if err != nil {
 		t.Fatalf("Status: %v", err)
 	}
 	if report.Summary["ok"] != 1 {
 		t.Fatalf("report = %#v", report)
 	}
-	if !projectOps.statusReq.ResourcesOnly || !projectOps.statusReq.Fast {
+	if !projectOps.statusReq.ResourcesOnly || !projectOps.statusReq.Live {
 		t.Fatalf("status req = %#v", projectOps.statusReq)
 	}
 }

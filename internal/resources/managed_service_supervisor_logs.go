@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +17,7 @@ import (
 
 	platform "github.com/vrooli/platform-go"
 	repocontract "github.com/vrooli/repo-contract-go"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	runtimestorage "github.com/vrooli/vrooli/internal/resources/runtime/storage"
 	"github.com/vrooli/vrooli/internal/tuning"
 )
@@ -109,14 +109,14 @@ func managedServiceAttestationProof(state ManagedServiceState, endpoint, control
 	if state.SelectedData != nil {
 		fields = append(fields, managedLaunchDataGeneration(state), state.SelectedData.Name, state.SelectedData.SHA256)
 	}
-	return managedServiceTokenHash(strings.Join(fields, "\x00"))
+	return resourceenv.ManagedServiceTokenHash(strings.Join(fields, "\x00"))
 }
 
 func managedLaunchDataGeneration(state ManagedServiceState) string {
 	if state.SelectedData == nil || state.Incarnation == "" {
 		return ""
 	}
-	return managedServiceTokenHash(state.Incarnation + "\x00" + state.OwnershipTokenHash)
+	return resourceenv.ManagedServiceTokenHash(state.Incarnation + "\x00" + state.OwnershipTokenHash)
 }
 
 func matchesManagedSelectedData(state ManagedServiceState, attestation OwnershipAttestation) bool {
@@ -221,7 +221,7 @@ func verifyManagedServiceOwnership(state ManagedServiceState) error {
 		}
 		return fmt.Errorf("verify managed-service process ownership: %w", err)
 	}
-	if token := env[managedServiceOwnershipTokenEnv]; token != "" && managedServiceTokenHash(token) == state.OwnershipTokenHash {
+	if token := env[managedServiceOwnershipTokenEnv]; token != "" && resourceenv.ManagedServiceTokenHash(token) == state.OwnershipTokenHash {
 		return nil
 	}
 	// Some otherwise legitimate managed services deliberately clear their
@@ -236,11 +236,6 @@ func verifyManagedServiceOwnership(state ManagedServiceState) error {
 		return nil
 	}
 	return fmt.Errorf("managed-service process ownership token does not match")
-}
-
-func managedServiceTokenHash(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return fmt.Sprintf("%x", sum[:])
 }
 
 func (s *ManagedServiceSupervisor) writeState(state ManagedServiceState) error {
@@ -325,11 +320,7 @@ func managedServiceArtifactStorePath(controller *Controller, manifest ResourceMa
 		if err != nil {
 			return "", err
 		}
-		root, err := managedServiceArtifactStoreRoot(controller.Home)
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(filepath.Clean(root), manifest.Name, artifact.Version, name), nil
+		return BundledServiceArtifactPath(controller.Home, manifest.Name, artifact.Version, name)
 	}
 	root := filepath.Join(controller.Root, "resources", manifest.Name)
 	path := filepath.Join(root, filepath.FromSlash(artifact.Path))
@@ -338,6 +329,21 @@ func managedServiceArtifactStorePath(controller *Controller, manifest ResourceMa
 		return "", fmt.Errorf("managed-service artifact path escapes resource root")
 	}
 	return path, nil
+}
+
+// BundledServiceArtifactPath locates a versioned file in the immutable store.
+// Consumers still have to verify the file against the manifest before use.
+func BundledServiceArtifactPath(home, resource, version, filename string) (string, error) {
+	for _, part := range []string{resource, version, filename} {
+		if !filepath.IsLocal(part) || part == "." || strings.ContainsAny(part, `/\`) {
+			return "", fmt.Errorf("invalid managed-service artifact coordinate")
+		}
+	}
+	root, err := managedServiceArtifactStoreRoot(home)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, resource, version, filename), nil
 }
 
 func managedServiceArtifactStoreRoot(home string) (string, error) {
@@ -351,6 +357,9 @@ func managedServiceArtifactStoreRoot(home string) (string, error) {
 	}
 	if !filepath.IsAbs(root) {
 		return "", fmt.Errorf("managed-service artifact root must be absolute")
+	}
+	if err := runtimestorage.RefusePersonsRuntimeFolder(root); err != nil {
+		return "", err
 	}
 	return filepath.Clean(root), nil
 }

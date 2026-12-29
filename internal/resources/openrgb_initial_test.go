@@ -11,6 +11,7 @@ import (
 	"time"
 
 	platform "github.com/vrooli/platform-go"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 type initialExecFixture struct {
@@ -29,7 +30,7 @@ func newInitialExecFixture(t *testing.T) *initialExecFixture {
 	a := openRGBInitialAttempt{SchemaVersion: openRGBInitialSchemaVersion, ID: i.InstanceID, State: openRGBInitialPrepared, Contract: x.update.Target, Runtime: i.Runtime, Policy: *x.fence.OpenRGBPolicy}
 	a.Intent, _ = platform.NewServiceIntent("resource-initial", a.ID, a.wrapperSpec())
 	token := "initial-test-token"
-	a.TokenHash = managedServiceTokenHash(token)
+	a.TokenHash = resourceenv.ManagedServiceTokenHash(token)
 	if err := os.MkdirAll(a.root(), 0o700); err != nil {
 		t.Fatal(err)
 	}

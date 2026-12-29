@@ -75,6 +75,8 @@ type DeploymentReceipt struct {
 	State            string                 `protobuf:"bytes,5,opt,name=state,proto3" json:"state,omitempty"`
 	Names            []*NamedContent        `protobuf:"bytes,6,rep,name=names,proto3" json:"names,omitempty"`
 	ComputeReference string                 `protobuf:"bytes,7,opt,name=compute_reference,json=computeReference,proto3" json:"compute_reference,omitempty"`
+	EntryPath        string                 `protobuf:"bytes,8,opt,name=entry_path,json=entryPath,proto3" json:"entry_path,omitempty"`
+	PendingContentId string                 `protobuf:"bytes,9,opt,name=pending_content_id,json=pendingContentId,proto3" json:"pending_content_id,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -158,6 +160,20 @@ func (x *DeploymentReceipt) GetComputeReference() string {
 	return ""
 }
 
+func (x *DeploymentReceipt) GetEntryPath() string {
+	if x != nil {
+		return x.EntryPath
+	}
+	return ""
+}
+
+func (x *DeploymentReceipt) GetPendingContentId() string {
+	if x != nil {
+		return x.PendingContentId
+	}
+	return ""
+}
+
 type NamedContent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Provider      string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
@@ -224,8 +240,11 @@ type DeployRequest struct {
 	Name             string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	ComputeReference string                 `protobuf:"bytes,3,opt,name=compute_reference,json=computeReference,proto3" json:"compute_reference,omitempty"`
 	StorageProvider  string                 `protobuf:"bytes,4,opt,name=storage_provider,json=storageProvider,proto3" json:"storage_provider,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Relative entry file within the scenario's bundled reference artifact.
+	// Empty selects the scenario default.
+	EntryPath     string `protobuf:"bytes,5,opt,name=entry_path,json=entryPath,proto3" json:"entry_path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeployRequest) Reset() {
@@ -286,6 +305,13 @@ func (x *DeployRequest) GetStorageProvider() string {
 	return ""
 }
 
+func (x *DeployRequest) GetEntryPath() string {
+	if x != nil {
+		return x.EntryPath
+	}
+	return ""
+}
+
 type DeployResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Deployment    *DeploymentReceipt     `protobuf:"bytes,1,opt,name=deployment,proto3" json:"deployment,omitempty"`
@@ -330,6 +356,459 @@ func (x *DeployResponse) GetDeployment() *DeploymentReceipt {
 	return nil
 }
 
+type UpdateRequest struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	UpdateId          string                 `protobuf:"bytes,2,opt,name=update_id,json=updateId,proto3" json:"update_id,omitempty"`
+	ExpectedContentId string                 `protobuf:"bytes,3,opt,name=expected_content_id,json=expectedContentId,proto3" json:"expected_content_id,omitempty"`
+	EntryPath         string                 `protobuf:"bytes,4,opt,name=entry_path,json=entryPath,proto3" json:"entry_path,omitempty"`
+	// Immutable CAR bundle produced by the publisher. The API stages it in the
+	// existing task-owned Kubo repository before moving the local IPNS name.
+	ArtifactCar   []byte `protobuf:"bytes,5,opt,name=artifact_car,json=artifactCar,proto3" json:"artifact_car,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateRequest) Reset() {
+	*x = UpdateRequest{}
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateRequest) ProtoMessage() {}
+
+func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateRequest.ProtoReflect.Descriptor instead.
+func (*UpdateRequest) Descriptor() ([]byte, []int) {
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *UpdateRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateRequest) GetUpdateId() string {
+	if x != nil {
+		return x.UpdateId
+	}
+	return ""
+}
+
+func (x *UpdateRequest) GetExpectedContentId() string {
+	if x != nil {
+		return x.ExpectedContentId
+	}
+	return ""
+}
+
+func (x *UpdateRequest) GetEntryPath() string {
+	if x != nil {
+		return x.EntryPath
+	}
+	return ""
+}
+
+func (x *UpdateRequest) GetArtifactCar() []byte {
+	if x != nil {
+		return x.ArtifactCar
+	}
+	return nil
+}
+
+type UpdateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deployment    *DeploymentReceipt     `protobuf:"bytes,1,opt,name=deployment,proto3" json:"deployment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateResponse) Reset() {
+	*x = UpdateResponse{}
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateResponse) ProtoMessage() {}
+
+func (x *UpdateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateResponse.ProtoReflect.Descriptor instead.
+func (*UpdateResponse) Descriptor() ([]byte, []int) {
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UpdateResponse) GetDeployment() *DeploymentReceipt {
+	if x != nil {
+		return x.Deployment
+	}
+	return nil
+}
+
+// PortableDeployment carries one local Kubo release and its task-owned IPNS
+// signing material between operators. The authority bytes are sensitive and
+// are returned only by the local export operation.
+type PortableNameAuthority struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Provider        string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	Name            string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Target          string                 `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	AuthorityBytes  []byte                 `protobuf:"bytes,4,opt,name=authority_bytes,json=authorityBytes,proto3" json:"authority_bytes,omitempty"`
+	AuthoritySha256 string                 `protobuf:"bytes,5,opt,name=authority_sha256,json=authoritySha256,proto3" json:"authority_sha256,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PortableNameAuthority) Reset() {
+	*x = PortableNameAuthority{}
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PortableNameAuthority) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PortableNameAuthority) ProtoMessage() {}
+
+func (x *PortableNameAuthority) ProtoReflect() protoreflect.Message {
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PortableNameAuthority.ProtoReflect.Descriptor instead.
+func (*PortableNameAuthority) Descriptor() ([]byte, []int) {
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *PortableNameAuthority) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *PortableNameAuthority) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PortableNameAuthority) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *PortableNameAuthority) GetAuthorityBytes() []byte {
+	if x != nil {
+		return x.AuthorityBytes
+	}
+	return nil
+}
+
+func (x *PortableNameAuthority) GetAuthoritySha256() string {
+	if x != nil {
+		return x.AuthoritySha256
+	}
+	return ""
+}
+
+type PortableDeployment struct {
+	state             protoimpl.MessageState   `protogen:"open.v1"`
+	SchemaVersion     uint32                   `protobuf:"varint,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	Deployment        *DeploymentReceipt       `protobuf:"bytes,2,opt,name=deployment,proto3" json:"deployment,omitempty"`
+	ArtifactCar       []byte                   `protobuf:"bytes,3,opt,name=artifact_car,json=artifactCar,proto3" json:"artifact_car,omitempty"`
+	ArtifactCarSha256 string                   `protobuf:"bytes,4,opt,name=artifact_car_sha256,json=artifactCarSha256,proto3" json:"artifact_car_sha256,omitempty"`
+	NameAuthorities   []*PortableNameAuthority `protobuf:"bytes,5,rep,name=name_authorities,json=nameAuthorities,proto3" json:"name_authorities,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *PortableDeployment) Reset() {
+	*x = PortableDeployment{}
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PortableDeployment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PortableDeployment) ProtoMessage() {}
+
+func (x *PortableDeployment) ProtoReflect() protoreflect.Message {
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PortableDeployment.ProtoReflect.Descriptor instead.
+func (*PortableDeployment) Descriptor() ([]byte, []int) {
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *PortableDeployment) GetSchemaVersion() uint32 {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return 0
+}
+
+func (x *PortableDeployment) GetDeployment() *DeploymentReceipt {
+	if x != nil {
+		return x.Deployment
+	}
+	return nil
+}
+
+func (x *PortableDeployment) GetArtifactCar() []byte {
+	if x != nil {
+		return x.ArtifactCar
+	}
+	return nil
+}
+
+func (x *PortableDeployment) GetArtifactCarSha256() string {
+	if x != nil {
+		return x.ArtifactCarSha256
+	}
+	return ""
+}
+
+func (x *PortableDeployment) GetNameAuthorities() []*PortableNameAuthority {
+	if x != nil {
+		return x.NameAuthorities
+	}
+	return nil
+}
+
+type ExportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExportRequest) Reset() {
+	*x = ExportRequest{}
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportRequest) ProtoMessage() {}
+
+func (x *ExportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExportRequest.ProtoReflect.Descriptor instead.
+func (*ExportRequest) Descriptor() ([]byte, []int) {
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ExportRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ExportResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Portable      *PortableDeployment    `protobuf:"bytes,1,opt,name=portable,proto3" json:"portable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExportResponse) Reset() {
+	*x = ExportResponse{}
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportResponse) ProtoMessage() {}
+
+func (x *ExportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExportResponse.ProtoReflect.Descriptor instead.
+func (*ExportResponse) Descriptor() ([]byte, []int) {
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ExportResponse) GetPortable() *PortableDeployment {
+	if x != nil {
+		return x.Portable
+	}
+	return nil
+}
+
+type RestoreRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Portable      *PortableDeployment    `protobuf:"bytes,1,opt,name=portable,proto3" json:"portable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreRequest) Reset() {
+	*x = RestoreRequest{}
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreRequest) ProtoMessage() {}
+
+func (x *RestoreRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreRequest.ProtoReflect.Descriptor instead.
+func (*RestoreRequest) Descriptor() ([]byte, []int) {
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *RestoreRequest) GetPortable() *PortableDeployment {
+	if x != nil {
+		return x.Portable
+	}
+	return nil
+}
+
+type RestoreResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deployment    *DeploymentReceipt     `protobuf:"bytes,1,opt,name=deployment,proto3" json:"deployment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreResponse) Reset() {
+	*x = RestoreResponse{}
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreResponse) ProtoMessage() {}
+
+func (x *RestoreResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreResponse.ProtoReflect.Descriptor instead.
+func (*RestoreResponse) Descriptor() ([]byte, []int) {
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *RestoreResponse) GetDeployment() *DeploymentReceipt {
+	if x != nil {
+		return x.Deployment
+	}
+	return nil
+}
+
 type GetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -339,7 +818,7 @@ type GetRequest struct {
 
 func (x *GetRequest) Reset() {
 	*x = GetRequest{}
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[5]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -351,7 +830,7 @@ func (x *GetRequest) String() string {
 func (*GetRequest) ProtoMessage() {}
 
 func (x *GetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[5]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -364,7 +843,7 @@ func (x *GetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRequest.ProtoReflect.Descriptor instead.
 func (*GetRequest) Descriptor() ([]byte, []int) {
-	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{5}
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetRequest) GetId() string {
@@ -383,7 +862,7 @@ type GetResponse struct {
 
 func (x *GetResponse) Reset() {
 	*x = GetResponse{}
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[6]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -395,7 +874,7 @@ func (x *GetResponse) String() string {
 func (*GetResponse) ProtoMessage() {}
 
 func (x *GetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[6]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -408,7 +887,7 @@ func (x *GetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetResponse.ProtoReflect.Descriptor instead.
 func (*GetResponse) Descriptor() ([]byte, []int) {
-	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{6}
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetResponse) GetDeployment() *DeploymentReceipt {
@@ -427,7 +906,7 @@ type ResolveRequest struct {
 
 func (x *ResolveRequest) Reset() {
 	*x = ResolveRequest{}
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[7]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -439,7 +918,7 @@ func (x *ResolveRequest) String() string {
 func (*ResolveRequest) ProtoMessage() {}
 
 func (x *ResolveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[7]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -452,7 +931,7 @@ func (x *ResolveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveRequest.ProtoReflect.Descriptor instead.
 func (*ResolveRequest) Descriptor() ([]byte, []int) {
-	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{7}
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ResolveRequest) GetId() string {
@@ -472,7 +951,7 @@ type ResolveResponse struct {
 
 func (x *ResolveResponse) Reset() {
 	*x = ResolveResponse{}
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[8]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -484,7 +963,7 @@ func (x *ResolveResponse) String() string {
 func (*ResolveResponse) ProtoMessage() {}
 
 func (x *ResolveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[8]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -497,7 +976,7 @@ func (x *ResolveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveResponse.ProtoReflect.Descriptor instead.
 func (*ResolveResponse) Descriptor() ([]byte, []int) {
-	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{8}
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ResolveResponse) GetDeployment() *DeploymentReceipt {
@@ -523,7 +1002,7 @@ type RenewRequest struct {
 
 func (x *RenewRequest) Reset() {
 	*x = RenewRequest{}
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[9]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -535,7 +1014,7 @@ func (x *RenewRequest) String() string {
 func (*RenewRequest) ProtoMessage() {}
 
 func (x *RenewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[9]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -548,7 +1027,7 @@ func (x *RenewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewRequest.ProtoReflect.Descriptor instead.
 func (*RenewRequest) Descriptor() ([]byte, []int) {
-	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{9}
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RenewRequest) GetId() string {
@@ -567,7 +1046,7 @@ type RenewResponse struct {
 
 func (x *RenewResponse) Reset() {
 	*x = RenewResponse{}
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[10]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -579,7 +1058,7 @@ func (x *RenewResponse) String() string {
 func (*RenewResponse) ProtoMessage() {}
 
 func (x *RenewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[10]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -592,7 +1071,7 @@ func (x *RenewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewResponse.ProtoReflect.Descriptor instead.
 func (*RenewResponse) Descriptor() ([]byte, []int) {
-	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{10}
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RenewResponse) GetDeployment() *DeploymentReceipt {
@@ -611,7 +1090,7 @@ type TeardownRequest struct {
 
 func (x *TeardownRequest) Reset() {
 	*x = TeardownRequest{}
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[11]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -623,7 +1102,7 @@ func (x *TeardownRequest) String() string {
 func (*TeardownRequest) ProtoMessage() {}
 
 func (x *TeardownRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[11]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -636,7 +1115,7 @@ func (x *TeardownRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeardownRequest.ProtoReflect.Descriptor instead.
 func (*TeardownRequest) Descriptor() ([]byte, []int) {
-	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{11}
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TeardownRequest) GetId() string {
@@ -655,7 +1134,7 @@ type TeardownResponse struct {
 
 func (x *TeardownResponse) Reset() {
 	*x = TeardownResponse{}
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[12]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -667,7 +1146,7 @@ func (x *TeardownResponse) String() string {
 func (*TeardownResponse) ProtoMessage() {}
 
 func (x *TeardownResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[12]
+	mi := &file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -680,7 +1159,7 @@ func (x *TeardownResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeardownResponse.ProtoReflect.Descriptor instead.
 func (*TeardownResponse) Descriptor() ([]byte, []int) {
-	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{12}
+	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *TeardownResponse) GetDeployment() *DeploymentReceipt {
@@ -696,7 +1175,7 @@ const file_decentralized_deploy_v1_deployment_deployment_proto_rawDesc = "" +
 	"\n" +
 	"3decentralized-deploy/v1/deployment/deployment.proto\x12)vrooli.decentralized_deploy.v1.deployment\x1a\x1cgoogle/protobuf/struct.proto\"J\n" +
 	"\x17CapabilitiesDescription\x12/\n" +
-	"\x06report\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06report\"\xa0\x02\n" +
+	"\x06report\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06report\"\xed\x02\n" +
 	"\x11DeploymentReceipt\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x10storage_provider\x18\x02 \x01(\tR\x0fstorageProvider\x12\x1d\n" +
@@ -706,17 +1185,57 @@ const file_decentralized_deploy_v1_deployment_deployment_proto_rawDesc = "" +
 	"contentUri\x12\x14\n" +
 	"\x05state\x18\x05 \x01(\tR\x05state\x12M\n" +
 	"\x05names\x18\x06 \x03(\v27.vrooli.decentralized_deploy.v1.deployment.NamedContentR\x05names\x12+\n" +
-	"\x11compute_reference\x18\a \x01(\tR\x10computeReference\"V\n" +
+	"\x11compute_reference\x18\a \x01(\tR\x10computeReference\x12\x1d\n" +
+	"\n" +
+	"entry_path\x18\b \x01(\tR\tentryPath\x12,\n" +
+	"\x12pending_content_id\x18\t \x01(\tR\x10pendingContentId\"V\n" +
 	"\fNamedContent\x12\x1a\n" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
-	"\x06target\x18\x03 \x01(\tR\x06target\"\x8b\x01\n" +
+	"\x06target\x18\x03 \x01(\tR\x06target\"\xaa\x01\n" +
 	"\rDeployRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12+\n" +
 	"\x11compute_reference\x18\x03 \x01(\tR\x10computeReference\x12)\n" +
-	"\x10storage_provider\x18\x04 \x01(\tR\x0fstorageProvider\"n\n" +
+	"\x10storage_provider\x18\x04 \x01(\tR\x0fstorageProvider\x12\x1d\n" +
+	"\n" +
+	"entry_path\x18\x05 \x01(\tR\tentryPath\"n\n" +
 	"\x0eDeployResponse\x12\\\n" +
+	"\n" +
+	"deployment\x18\x01 \x01(\v2<.vrooli.decentralized_deploy.v1.deployment.DeploymentReceiptR\n" +
+	"deployment\"\xae\x01\n" +
+	"\rUpdateRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tupdate_id\x18\x02 \x01(\tR\bupdateId\x12.\n" +
+	"\x13expected_content_id\x18\x03 \x01(\tR\x11expectedContentId\x12\x1d\n" +
+	"\n" +
+	"entry_path\x18\x04 \x01(\tR\tentryPath\x12!\n" +
+	"\fartifact_car\x18\x05 \x01(\fR\vartifactCar\"n\n" +
+	"\x0eUpdateResponse\x12\\\n" +
+	"\n" +
+	"deployment\x18\x01 \x01(\v2<.vrooli.decentralized_deploy.v1.deployment.DeploymentReceiptR\n" +
+	"deployment\"\xb3\x01\n" +
+	"\x15PortableNameAuthority\x12\x1a\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
+	"\x06target\x18\x03 \x01(\tR\x06target\x12'\n" +
+	"\x0fauthority_bytes\x18\x04 \x01(\fR\x0eauthorityBytes\x12)\n" +
+	"\x10authority_sha256\x18\x05 \x01(\tR\x0fauthoritySha256\"\xd9\x02\n" +
+	"\x12PortableDeployment\x12%\n" +
+	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12\\\n" +
+	"\n" +
+	"deployment\x18\x02 \x01(\v2<.vrooli.decentralized_deploy.v1.deployment.DeploymentReceiptR\n" +
+	"deployment\x12!\n" +
+	"\fartifact_car\x18\x03 \x01(\fR\vartifactCar\x12.\n" +
+	"\x13artifact_car_sha256\x18\x04 \x01(\tR\x11artifactCarSha256\x12k\n" +
+	"\x10name_authorities\x18\x05 \x03(\v2@.vrooli.decentralized_deploy.v1.deployment.PortableNameAuthorityR\x0fnameAuthorities\"\x1f\n" +
+	"\rExportRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"k\n" +
+	"\x0eExportResponse\x12Y\n" +
+	"\bportable\x18\x01 \x01(\v2=.vrooli.decentralized_deploy.v1.deployment.PortableDeploymentR\bportable\"k\n" +
+	"\x0eRestoreRequest\x12Y\n" +
+	"\bportable\x18\x01 \x01(\v2=.vrooli.decentralized_deploy.v1.deployment.PortableDeploymentR\bportable\"o\n" +
+	"\x0fRestoreResponse\x12\\\n" +
 	"\n" +
 	"deployment\x18\x01 \x01(\v2<.vrooli.decentralized_deploy.v1.deployment.DeploymentReceiptR\n" +
 	"deployment\"\x1c\n" +
@@ -745,9 +1264,12 @@ const file_decentralized_deploy_v1_deployment_deployment_proto_rawDesc = "" +
 	"\x10TeardownResponse\x12\\\n" +
 	"\n" +
 	"deployment\x18\x01 \x01(\v2<.vrooli.decentralized_deploy.v1.deployment.DeploymentReceiptR\n" +
-	"deployment2\x8d\x05\n" +
+	"deployment2\x8e\b\n" +
 	"\x11DeploymentService\x12}\n" +
-	"\x06Deploy\x128.vrooli.decentralized_deploy.v1.deployment.DeployRequest\x1a9.vrooli.decentralized_deploy.v1.deployment.DeployResponse\x12t\n" +
+	"\x06Deploy\x128.vrooli.decentralized_deploy.v1.deployment.DeployRequest\x1a9.vrooli.decentralized_deploy.v1.deployment.DeployResponse\x12}\n" +
+	"\x06Update\x128.vrooli.decentralized_deploy.v1.deployment.UpdateRequest\x1a9.vrooli.decentralized_deploy.v1.deployment.UpdateResponse\x12}\n" +
+	"\x06Export\x128.vrooli.decentralized_deploy.v1.deployment.ExportRequest\x1a9.vrooli.decentralized_deploy.v1.deployment.ExportResponse\x12\x80\x01\n" +
+	"\aRestore\x129.vrooli.decentralized_deploy.v1.deployment.RestoreRequest\x1a:.vrooli.decentralized_deploy.v1.deployment.RestoreResponse\x12t\n" +
 	"\x03Get\x125.vrooli.decentralized_deploy.v1.deployment.GetRequest\x1a6.vrooli.decentralized_deploy.v1.deployment.GetResponse\x12\x80\x01\n" +
 	"\aResolve\x129.vrooli.decentralized_deploy.v1.deployment.ResolveRequest\x1a:.vrooli.decentralized_deploy.v1.deployment.ResolveResponse\x12z\n" +
 	"\x05Renew\x127.vrooli.decentralized_deploy.v1.deployment.RenewRequest\x1a8.vrooli.decentralized_deploy.v1.deployment.RenewResponse\x12\x83\x01\n" +
@@ -765,46 +1287,66 @@ func file_decentralized_deploy_v1_deployment_deployment_proto_rawDescGZIP() []by
 	return file_decentralized_deploy_v1_deployment_deployment_proto_rawDescData
 }
 
-var file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_decentralized_deploy_v1_deployment_deployment_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_decentralized_deploy_v1_deployment_deployment_proto_goTypes = []any{
 	(*CapabilitiesDescription)(nil), // 0: vrooli.decentralized_deploy.v1.deployment.CapabilitiesDescription
 	(*DeploymentReceipt)(nil),       // 1: vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
 	(*NamedContent)(nil),            // 2: vrooli.decentralized_deploy.v1.deployment.NamedContent
 	(*DeployRequest)(nil),           // 3: vrooli.decentralized_deploy.v1.deployment.DeployRequest
 	(*DeployResponse)(nil),          // 4: vrooli.decentralized_deploy.v1.deployment.DeployResponse
-	(*GetRequest)(nil),              // 5: vrooli.decentralized_deploy.v1.deployment.GetRequest
-	(*GetResponse)(nil),             // 6: vrooli.decentralized_deploy.v1.deployment.GetResponse
-	(*ResolveRequest)(nil),          // 7: vrooli.decentralized_deploy.v1.deployment.ResolveRequest
-	(*ResolveResponse)(nil),         // 8: vrooli.decentralized_deploy.v1.deployment.ResolveResponse
-	(*RenewRequest)(nil),            // 9: vrooli.decentralized_deploy.v1.deployment.RenewRequest
-	(*RenewResponse)(nil),           // 10: vrooli.decentralized_deploy.v1.deployment.RenewResponse
-	(*TeardownRequest)(nil),         // 11: vrooli.decentralized_deploy.v1.deployment.TeardownRequest
-	(*TeardownResponse)(nil),        // 12: vrooli.decentralized_deploy.v1.deployment.TeardownResponse
-	(*structpb.Struct)(nil),         // 13: google.protobuf.Struct
+	(*UpdateRequest)(nil),           // 5: vrooli.decentralized_deploy.v1.deployment.UpdateRequest
+	(*UpdateResponse)(nil),          // 6: vrooli.decentralized_deploy.v1.deployment.UpdateResponse
+	(*PortableNameAuthority)(nil),   // 7: vrooli.decentralized_deploy.v1.deployment.PortableNameAuthority
+	(*PortableDeployment)(nil),      // 8: vrooli.decentralized_deploy.v1.deployment.PortableDeployment
+	(*ExportRequest)(nil),           // 9: vrooli.decentralized_deploy.v1.deployment.ExportRequest
+	(*ExportResponse)(nil),          // 10: vrooli.decentralized_deploy.v1.deployment.ExportResponse
+	(*RestoreRequest)(nil),          // 11: vrooli.decentralized_deploy.v1.deployment.RestoreRequest
+	(*RestoreResponse)(nil),         // 12: vrooli.decentralized_deploy.v1.deployment.RestoreResponse
+	(*GetRequest)(nil),              // 13: vrooli.decentralized_deploy.v1.deployment.GetRequest
+	(*GetResponse)(nil),             // 14: vrooli.decentralized_deploy.v1.deployment.GetResponse
+	(*ResolveRequest)(nil),          // 15: vrooli.decentralized_deploy.v1.deployment.ResolveRequest
+	(*ResolveResponse)(nil),         // 16: vrooli.decentralized_deploy.v1.deployment.ResolveResponse
+	(*RenewRequest)(nil),            // 17: vrooli.decentralized_deploy.v1.deployment.RenewRequest
+	(*RenewResponse)(nil),           // 18: vrooli.decentralized_deploy.v1.deployment.RenewResponse
+	(*TeardownRequest)(nil),         // 19: vrooli.decentralized_deploy.v1.deployment.TeardownRequest
+	(*TeardownResponse)(nil),        // 20: vrooli.decentralized_deploy.v1.deployment.TeardownResponse
+	(*structpb.Struct)(nil),         // 21: google.protobuf.Struct
 }
 var file_decentralized_deploy_v1_deployment_deployment_proto_depIdxs = []int32{
-	13, // 0: vrooli.decentralized_deploy.v1.deployment.CapabilitiesDescription.report:type_name -> google.protobuf.Struct
+	21, // 0: vrooli.decentralized_deploy.v1.deployment.CapabilitiesDescription.report:type_name -> google.protobuf.Struct
 	2,  // 1: vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt.names:type_name -> vrooli.decentralized_deploy.v1.deployment.NamedContent
 	1,  // 2: vrooli.decentralized_deploy.v1.deployment.DeployResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
-	1,  // 3: vrooli.decentralized_deploy.v1.deployment.GetResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
-	1,  // 4: vrooli.decentralized_deploy.v1.deployment.ResolveResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
-	1,  // 5: vrooli.decentralized_deploy.v1.deployment.RenewResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
-	1,  // 6: vrooli.decentralized_deploy.v1.deployment.TeardownResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
-	3,  // 7: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Deploy:input_type -> vrooli.decentralized_deploy.v1.deployment.DeployRequest
-	5,  // 8: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Get:input_type -> vrooli.decentralized_deploy.v1.deployment.GetRequest
-	7,  // 9: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Resolve:input_type -> vrooli.decentralized_deploy.v1.deployment.ResolveRequest
-	9,  // 10: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Renew:input_type -> vrooli.decentralized_deploy.v1.deployment.RenewRequest
-	11, // 11: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Teardown:input_type -> vrooli.decentralized_deploy.v1.deployment.TeardownRequest
-	4,  // 12: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Deploy:output_type -> vrooli.decentralized_deploy.v1.deployment.DeployResponse
-	6,  // 13: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Get:output_type -> vrooli.decentralized_deploy.v1.deployment.GetResponse
-	8,  // 14: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Resolve:output_type -> vrooli.decentralized_deploy.v1.deployment.ResolveResponse
-	10, // 15: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Renew:output_type -> vrooli.decentralized_deploy.v1.deployment.RenewResponse
-	12, // 16: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Teardown:output_type -> vrooli.decentralized_deploy.v1.deployment.TeardownResponse
-	12, // [12:17] is the sub-list for method output_type
-	7,  // [7:12] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	1,  // 3: vrooli.decentralized_deploy.v1.deployment.UpdateResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
+	1,  // 4: vrooli.decentralized_deploy.v1.deployment.PortableDeployment.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
+	7,  // 5: vrooli.decentralized_deploy.v1.deployment.PortableDeployment.name_authorities:type_name -> vrooli.decentralized_deploy.v1.deployment.PortableNameAuthority
+	8,  // 6: vrooli.decentralized_deploy.v1.deployment.ExportResponse.portable:type_name -> vrooli.decentralized_deploy.v1.deployment.PortableDeployment
+	8,  // 7: vrooli.decentralized_deploy.v1.deployment.RestoreRequest.portable:type_name -> vrooli.decentralized_deploy.v1.deployment.PortableDeployment
+	1,  // 8: vrooli.decentralized_deploy.v1.deployment.RestoreResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
+	1,  // 9: vrooli.decentralized_deploy.v1.deployment.GetResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
+	1,  // 10: vrooli.decentralized_deploy.v1.deployment.ResolveResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
+	1,  // 11: vrooli.decentralized_deploy.v1.deployment.RenewResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
+	1,  // 12: vrooli.decentralized_deploy.v1.deployment.TeardownResponse.deployment:type_name -> vrooli.decentralized_deploy.v1.deployment.DeploymentReceipt
+	3,  // 13: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Deploy:input_type -> vrooli.decentralized_deploy.v1.deployment.DeployRequest
+	5,  // 14: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Update:input_type -> vrooli.decentralized_deploy.v1.deployment.UpdateRequest
+	9,  // 15: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Export:input_type -> vrooli.decentralized_deploy.v1.deployment.ExportRequest
+	11, // 16: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Restore:input_type -> vrooli.decentralized_deploy.v1.deployment.RestoreRequest
+	13, // 17: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Get:input_type -> vrooli.decentralized_deploy.v1.deployment.GetRequest
+	15, // 18: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Resolve:input_type -> vrooli.decentralized_deploy.v1.deployment.ResolveRequest
+	17, // 19: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Renew:input_type -> vrooli.decentralized_deploy.v1.deployment.RenewRequest
+	19, // 20: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Teardown:input_type -> vrooli.decentralized_deploy.v1.deployment.TeardownRequest
+	4,  // 21: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Deploy:output_type -> vrooli.decentralized_deploy.v1.deployment.DeployResponse
+	6,  // 22: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Update:output_type -> vrooli.decentralized_deploy.v1.deployment.UpdateResponse
+	10, // 23: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Export:output_type -> vrooli.decentralized_deploy.v1.deployment.ExportResponse
+	12, // 24: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Restore:output_type -> vrooli.decentralized_deploy.v1.deployment.RestoreResponse
+	14, // 25: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Get:output_type -> vrooli.decentralized_deploy.v1.deployment.GetResponse
+	16, // 26: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Resolve:output_type -> vrooli.decentralized_deploy.v1.deployment.ResolveResponse
+	18, // 27: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Renew:output_type -> vrooli.decentralized_deploy.v1.deployment.RenewResponse
+	20, // 28: vrooli.decentralized_deploy.v1.deployment.DeploymentService.Teardown:output_type -> vrooli.decentralized_deploy.v1.deployment.TeardownResponse
+	21, // [21:29] is the sub-list for method output_type
+	13, // [13:21] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_decentralized_deploy_v1_deployment_deployment_proto_init() }
@@ -818,7 +1360,7 @@ func file_decentralized_deploy_v1_deployment_deployment_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_decentralized_deploy_v1_deployment_deployment_proto_rawDesc), len(file_decentralized_deploy_v1_deployment_deployment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

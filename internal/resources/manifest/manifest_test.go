@@ -32,6 +32,8 @@ func TestManagedServiceTemplateGeneratesTargetAwareFixture(t *testing.T) {
 		"{{SERVICE_SHA256}}", strings.Repeat("a", 64),
 		"{{RESOURCE_PORTABILITY_TIER}}", "full",
 		"{{RESOURCE_CATEGORY}}", "storage",
+		"{{RESOURCE_JOB}}", "store",
+		"{{RESOURCE_PLAIN_NAME}}", "Practice",
 	).Replace(string(data))
 	var manifest ResourceManifest
 	if err := json.Unmarshal([]byte(generated), &manifest); err != nil {

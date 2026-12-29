@@ -79,7 +79,7 @@ func nativeWrapUnprotect(value []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return openDataKey(kek, base64.StdEncoding.EncodeToString(value), providerNativeWrap, errWrongPassphrase)
+	return openDataKey(kek, base64.StdEncoding.EncodeToString(value), providerNativeWrap, ErrWrongPassphrase)
 }
 
 func nativeKeychainKey() ([]byte, error) {

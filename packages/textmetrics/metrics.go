@@ -49,9 +49,13 @@ type Metrics struct {
 
 // SetMetrics describes diversity for a candidate set. PairwiseSimilarity is
 // symmetric, has a zero diagonal, and is retained so selection policies can
-// make the same deterministic decision without recomputing it.
+// make the same deterministic decision without recomputing it. Without a
+// pair, MeanSimilarity and Diversity are numeric placeholders for older
+// consumers. Check DiversityAvailable before displaying or comparing them.
 type SetMetrics struct {
 	CandidateCount     int             `json:"candidate_count"`
+	PairCount          int             `json:"pair_count"`
+	DiversityAvailable bool            `json:"diversity_available"`
 	PairwiseSimilarity [][]float64     `json:"pairwise_similarity"`
 	MeanSimilarity     float64         `json:"mean_similarity"`
 	Diversity          float64         `json:"diversity"`
@@ -167,13 +171,23 @@ func Analyze(text string, lexicon []string) Metrics {
 	return m
 }
 
+func (set *SetMetrics) summarizePairs(total float64, pairs int) {
+	set.PairCount = pairs
+	set.DiversityAvailable = pairs > 0
+	if set.DiversityAvailable {
+		set.MeanSimilarity = total / float64(pairs)
+		set.Diversity = 1 - set.MeanSimilarity
+	}
+	set.Coverage = coverage(set.PairwiseSimilarity)
+}
+
 // AnalyzeSet computes per-candidate vectors and set-level lexical diversity.
 func AnalyzeSet(texts, lexicon []string) ([]Metrics, SetMetrics) {
 	items := make([]Metrics, len(texts))
 	for i, text := range texts {
 		items[i] = Analyze(text, lexicon)
 	}
-	set := SetMetrics{CandidateCount: len(texts), Basis: "lexical token 1-3 gram cosine/Jaccard blend; no embeddings available"}
+	set := SetMetrics{CandidateCount: len(texts), Basis: "lexical mean of word-frequency cosine similarity and word-set Jaccard similarity"}
 	set.PairwiseSimilarity = make([][]float64, len(texts))
 	for i := range set.PairwiseSimilarity {
 		set.PairwiseSimilarity[i] = make([]float64, len(texts))
@@ -198,9 +212,7 @@ func AnalyzeSet(texts, lexicon []string) ([]Metrics, SetMetrics) {
 	for i := range items {
 		items[i].RougeLHomogenize = ratio(perCandidateRouge[i], float64(perCandidatePairs[i]))
 	}
-	set.MeanSimilarity = ratio(total, float64(pairs))
-	set.Diversity = 1 - set.MeanSimilarity
-	set.Coverage = coverage(set.PairwiseSimilarity)
+	set.summarizePairs(total, pairs)
 	return items, set
 }
 
@@ -240,9 +252,7 @@ func AnalyzeSetSemantic(texts []string, vectors [][]float64) ([]Metrics, SetMetr
 			pairs++
 		}
 	}
-	set.MeanSimilarity = ratio(total, float64(pairs))
-	set.Diversity = 1 - set.MeanSimilarity
-	set.Coverage = coverage(set.PairwiseSimilarity)
+	set.summarizePairs(total, pairs)
 	return items, set, nil
 }
 

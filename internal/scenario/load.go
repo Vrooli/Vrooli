@@ -4,23 +4,46 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 )
 
+// Load reads one app as it runs on this computer, for the person whose home the
+// environment names. See LoadFrom.
 func Load(root, name string, env SandboxEnv) (Scenario, error) {
+	return LoadFrom(root, environmentHome(), name, env)
+}
+
+// LoadFrom reads one app from the two places apps live: Vrooli's own files at
+// root, and the apps folder under home. repocontract.LocateApp owns which copy
+// wins. A sandboxed source tree is a developer's explicit choice and comes first.
+func LoadFrom(root, home, name string, env SandboxEnv) (Scenario, error) {
 	if !repocontract.IsScenarioSlug(strings.TrimSpace(name)) {
 		return Scenario{}, ErrNotFound
 	}
 
 	scenarioPath, redirected := ResolveScenarioPath(root, name, env)
 	servicePath := scenarioServicePath(root, name, scenarioPath)
-	manifest, err := ReadService(servicePath)
+	item := Scenario{Slug: name, Path: scenarioPath, ServicePath: servicePath, Redirected: redirected, Origin: repocontract.AppBundled}
+	if !redirected {
+		location, err := repocontract.LocateApp(root, home, name)
+		switch {
+		case err == nil && location.Origin != repocontract.AppBundled:
+			item.Path = location.Path
+			item.ServicePath = filepath.Join(location.Path, filepath.FromSlash(defaultScenarioServiceRelPath))
+			item.Origin, item.Release, item.Shadowed = location.Origin, location.Release, location.Shadowed
+		case err != nil && !errors.Is(err, fs.ErrNotExist) && !fileExists(servicePath):
+			return Scenario{}, err
+		}
+	}
+	manifest, err := ReadService(item.ServicePath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return Scenario{}, ErrNotFound
@@ -30,18 +53,31 @@ func Load(root, name string, env SandboxEnv) (Scenario, error) {
 	if manifest.Service.Name == "" {
 		manifest.Service.Name = name
 	}
+	item.Manifest = manifest
+	item.Packaged = repocontract.IsAppPackage(item.Path)
+	return item, nil
+}
 
-	return Scenario{
-		Slug:        name,
-		Path:        scenarioPath,
-		ServicePath: servicePath,
-		Redirected:  redirected,
-		Manifest:    manifest,
-	}, nil
+func environmentHome() string {
+	home, err := config.HomeDir()
+	if err != nil {
+		return ""
+	}
+	return home
+}
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 func Discover(root string, env SandboxEnv) ([]Scenario, error) {
-	report, err := DiscoverReport(root, env)
+	return DiscoverFrom(root, environmentHome(), env)
+}
+
+// DiscoverFrom is Discover for an explicit home.
+func DiscoverFrom(root, home string, env SandboxEnv) ([]Scenario, error) {
+	report, err := DiscoverReportFrom(root, home, env)
 	if err != nil {
 		return nil, err
 	}
@@ -52,37 +88,26 @@ func Discover(root string, env SandboxEnv) ([]Scenario, error) {
 	return report.Items, nil
 }
 
+// DiscoverReport lists every app on this computer once, whichever folder it is
+// in, for the person whose home the environment names. One app that cannot be
+// read costs one row.
 func DiscoverReport(root string, env SandboxEnv) (Report[Scenario], error) {
-	names := make(map[string]struct{})
+	return DiscoverReportFrom(root, environmentHome(), env)
+}
 
-	canonicalNames, err := scanScenarioNames(scenarioBaseDir(root))
+// DiscoverReportFrom is DiscoverReport for an explicit home.
+func DiscoverReportFrom(root, home string, env SandboxEnv) (Report[Scenario], error) {
+	ordered, err := Names(root, home, env)
 	if err != nil {
 		return Report[Scenario]{}, err
 	}
-	for _, name := range canonicalNames {
-		names[name] = struct{}{}
-	}
-
-	sandboxNames, err := scanSandboxScenarioNames(root, env)
-	if err != nil {
-		return Report[Scenario]{}, err
-	}
-	for _, name := range sandboxNames {
-		names[name] = struct{}{}
-	}
-
-	ordered := make([]string, 0, len(names))
-	for name := range names {
-		ordered = append(ordered, name)
-	}
-	slices.Sort(ordered)
 
 	report := Report[Scenario]{
 		Items:    make([]Scenario, 0, len(ordered)),
 		Failures: make([]Failure, 0),
 	}
 	for _, name := range ordered {
-		scenario, err := Load(root, name, env)
+		scenario, err := LoadFrom(root, home, name, env)
 		if err != nil {
 			if errors.Is(err, ErrNotFound) {
 				continue
@@ -100,6 +125,45 @@ func DiscoverReport(root string, env SandboxEnv) (Report[Scenario], error) {
 	}
 
 	return report, nil
+}
+
+// Names lists every folder an app could be in, sorted and once each, without
+// reading any of them.
+func Names(root, home string, env SandboxEnv) ([]string, error) {
+	names := make(map[string]struct{})
+
+	canonicalNames, err := scanScenarioNames(scenarioBaseDir(root))
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range canonicalNames {
+		names[name] = struct{}{}
+	}
+
+	sandboxNames, err := scanSandboxScenarioNames(root, env)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range sandboxNames {
+		names[name] = struct{}{}
+	}
+
+	if contract, contractErr := repocontract.LoadDefault(root); contractErr == nil {
+		added, err := contract.AppFolderNames(home)
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range added {
+			names[name] = struct{}{}
+		}
+	}
+
+	ordered := make([]string, 0, len(names))
+	for name := range names {
+		ordered = append(ordered, name)
+	}
+	slices.Sort(ordered)
+	return ordered, nil
 }
 
 // LoadServiceManifest reads the shared typed service-manifest shape without

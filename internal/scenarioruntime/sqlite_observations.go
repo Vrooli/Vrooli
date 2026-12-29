@@ -131,6 +131,14 @@ func (s *SQLiteStore) ListProcessRefs(ctx context.Context, instanceID string) ([
 }
 
 func (s *SQLiteStore) RecordEvent(ctx context.Context, event Event) (Event, error) {
+	return s.recordEvent(ctx, s.db, event)
+}
+
+type eventWriter interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+func (s *SQLiteStore) recordEvent(ctx context.Context, dst eventWriter, event Event) (Event, error) {
 	if strings.TrimSpace(event.EventID) == "" {
 		event.EventID = newID("evt")
 	}
@@ -140,7 +148,7 @@ func (s *SQLiteStore) RecordEvent(ctx context.Context, event Event) (Event, erro
 	if event.CreatedAt.IsZero() {
 		event.CreatedAt = s.now()
 	}
-	_, err := s.db.ExecContext(ctx, `
+	_, err := dst.ExecContext(ctx, `
 INSERT INTO runtime_events (event_id, instance_id, scenario, event_type, created_at, details_json)
 VALUES (?, ?, ?, ?, ?, ?)`,
 		event.EventID, nullableString(event.InstanceID), event.Scenario, event.EventType,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"strings"
 	"testing"
 )
@@ -26,7 +27,7 @@ func TestMemoryBlobStoreRoundTrip(t *testing.T) {
 	if err := store.Delete(ctx, "k"); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	if _, _, err := store.Get(ctx, "k"); err == nil {
+	if _, _, err := store.Get(ctx, "k"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatal("expected missing blob")
 	}
 }

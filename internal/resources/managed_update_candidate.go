@@ -14,6 +14,7 @@ import (
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/network"
 	"github.com/vrooli/vrooli/internal/process"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	resourcehealth "github.com/vrooli/vrooli/internal/resources/runtime/health"
 )
@@ -118,7 +119,7 @@ func (c *Controller) advanceManagedUpdateCandidateLocked(ctx context.Context, u 
 }
 
 func updateOperationRoleDigest(operation, role string) string {
-	return managedServiceTokenHash(operation + "\x00" + role)[:40]
+	return resourceenv.ManagedServiceTokenHash(operation + "\x00" + role)[:40]
 }
 
 func observeManagedUpdateProcess(ctx context.Context, u ManagedServiceUpdate, p ManagedUpdateProcess, c ManagedUpdateContract) (ManagedUpdateProcess, error) {
@@ -169,7 +170,7 @@ func observeManagedUpdateProcess(ctx context.Context, u ManagedServiceUpdate, p 
 	if err != nil {
 		return p, err
 	}
-	if managedServiceTokenHash(token) != i.OwnershipTokenHash {
+	if resourceenv.ManagedServiceTokenHash(token) != i.OwnershipTokenHash {
 		return p, fmt.Errorf("role token differs from admission")
 	}
 	invocation, err := renderManagedUpdateInvocation(c, i.Runtime, u.ID, i.InstanceID, token)

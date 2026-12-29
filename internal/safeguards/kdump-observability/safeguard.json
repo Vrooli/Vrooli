@@ -50,6 +50,10 @@
     "rationale": "Linux-only system configuration and executable files are verified by the safeguard file check."
   },
   "description": "Export kdump panic summaries into the Vrooli host-observability directory so unprivileged scenarios can report a crash without reading root-only vmcores",
+  "plain": {
+    "name": "Crash reports you can read",
+    "line": "After a crash, Vrooli can tell you what happened."
+  },
   "handler": "kdump_observability",
   "risk": "medium",
   "config": {

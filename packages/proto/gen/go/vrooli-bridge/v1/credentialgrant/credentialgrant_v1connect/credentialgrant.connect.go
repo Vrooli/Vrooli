@@ -42,6 +42,9 @@ const (
 	// CredentialGrantServiceListGrantsProcedure is the fully-qualified name of the
 	// CredentialGrantService's ListGrants RPC.
 	CredentialGrantServiceListGrantsProcedure = "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/ListGrants"
+	// CredentialGrantServiceGetGrantProcedure is the fully-qualified name of the
+	// CredentialGrantService's GetGrant RPC.
+	CredentialGrantServiceGetGrantProcedure = "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/GetGrant"
 	// CredentialGrantServiceListGrantMetadataProcedure is the fully-qualified name of the
 	// CredentialGrantService's ListGrantMetadata RPC.
 	CredentialGrantServiceListGrantMetadataProcedure = "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/ListGrantMetadata"
@@ -74,6 +77,9 @@ type CredentialGrantServiceClient interface {
 	// never returned or persisted by the grant service.
 	AnswerSecret(context.Context, *connect.Request[credentialgrant.AnswerSecretRequest]) (*connect.Response[credentialgrant.CredentialGrant], error)
 	ListGrants(context.Context, *connect.Request[credentialgrant.ListGrantsRequest]) (*connect.Response[credentialgrant.ListGrantsResponse], error)
+	// Reads the active grant of one address on one node, with what the node said
+	// about the last value sent. Nothing is delivered. NOT_FOUND without a grant.
+	GetGrant(context.Context, *connect.Request[credentialgrant.GetGrantRequest]) (*connect.Response[credentialgrant.CredentialGrant], error)
 	// Side-effect-free owner projection for permission inventory/read. Unlike
 	// ListGrants, this method never delivers or reconciles values to agents.
 	ListGrantMetadata(context.Context, *connect.Request[credentialgrant.ListGrantMetadataRequest]) (*connect.Response[credentialgrant.ListGrantMetadataResponse], error)
@@ -116,6 +122,12 @@ func NewCredentialGrantServiceClient(httpClient connect.HTTPClient, baseURL stri
 			httpClient,
 			baseURL+CredentialGrantServiceListGrantsProcedure,
 			connect.WithSchema(credentialGrantServiceMethods.ByName("ListGrants")),
+			connect.WithClientOptions(opts...),
+		),
+		getGrant: connect.NewClient[credentialgrant.GetGrantRequest, credentialgrant.CredentialGrant](
+			httpClient,
+			baseURL+CredentialGrantServiceGetGrantProcedure,
+			connect.WithSchema(credentialGrantServiceMethods.ByName("GetGrant")),
 			connect.WithClientOptions(opts...),
 		),
 		listGrantMetadata: connect.NewClient[credentialgrant.ListGrantMetadataRequest, credentialgrant.ListGrantMetadataResponse](
@@ -168,6 +180,7 @@ type credentialGrantServiceClient struct {
 	createGrant            *connect.Client[credentialgrant.CreateGrantRequest, credentialgrant.CredentialGrant]
 	answerSecret           *connect.Client[credentialgrant.AnswerSecretRequest, credentialgrant.CredentialGrant]
 	listGrants             *connect.Client[credentialgrant.ListGrantsRequest, credentialgrant.ListGrantsResponse]
+	getGrant               *connect.Client[credentialgrant.GetGrantRequest, credentialgrant.CredentialGrant]
 	listGrantMetadata      *connect.Client[credentialgrant.ListGrantMetadataRequest, credentialgrant.ListGrantMetadataResponse]
 	getGrantMetadata       *connect.Client[credentialgrant.GetGrantMetadataRequest, credentialgrant.CredentialGrantMetadata]
 	createGrantWithReceipt *connect.Client[credentialgrant.CreateGrantWithReceiptRequest, credentialgrant.CredentialGrantMutationReceipt]
@@ -190,6 +203,11 @@ func (c *credentialGrantServiceClient) AnswerSecret(ctx context.Context, req *co
 // ListGrants calls vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrants.
 func (c *credentialGrantServiceClient) ListGrants(ctx context.Context, req *connect.Request[credentialgrant.ListGrantsRequest]) (*connect.Response[credentialgrant.ListGrantsResponse], error) {
 	return c.listGrants.CallUnary(ctx, req)
+}
+
+// GetGrant calls vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.GetGrant.
+func (c *credentialGrantServiceClient) GetGrant(ctx context.Context, req *connect.Request[credentialgrant.GetGrantRequest]) (*connect.Response[credentialgrant.CredentialGrant], error) {
+	return c.getGrant.CallUnary(ctx, req)
 }
 
 // ListGrantMetadata calls
@@ -241,6 +259,9 @@ type CredentialGrantServiceHandler interface {
 	// never returned or persisted by the grant service.
 	AnswerSecret(context.Context, *connect.Request[credentialgrant.AnswerSecretRequest]) (*connect.Response[credentialgrant.CredentialGrant], error)
 	ListGrants(context.Context, *connect.Request[credentialgrant.ListGrantsRequest]) (*connect.Response[credentialgrant.ListGrantsResponse], error)
+	// Reads the active grant of one address on one node, with what the node said
+	// about the last value sent. Nothing is delivered. NOT_FOUND without a grant.
+	GetGrant(context.Context, *connect.Request[credentialgrant.GetGrantRequest]) (*connect.Response[credentialgrant.CredentialGrant], error)
 	// Side-effect-free owner projection for permission inventory/read. Unlike
 	// ListGrants, this method never delivers or reconciles values to agents.
 	ListGrantMetadata(context.Context, *connect.Request[credentialgrant.ListGrantMetadataRequest]) (*connect.Response[credentialgrant.ListGrantMetadataResponse], error)
@@ -278,6 +299,12 @@ func NewCredentialGrantServiceHandler(svc CredentialGrantServiceHandler, opts ..
 		CredentialGrantServiceListGrantsProcedure,
 		svc.ListGrants,
 		connect.WithSchema(credentialGrantServiceMethods.ByName("ListGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
+	credentialGrantServiceGetGrantHandler := connect.NewUnaryHandler(
+		CredentialGrantServiceGetGrantProcedure,
+		svc.GetGrant,
+		connect.WithSchema(credentialGrantServiceMethods.ByName("GetGrant")),
 		connect.WithHandlerOptions(opts...),
 	)
 	credentialGrantServiceListGrantMetadataHandler := connect.NewUnaryHandler(
@@ -330,6 +357,8 @@ func NewCredentialGrantServiceHandler(svc CredentialGrantServiceHandler, opts ..
 			credentialGrantServiceAnswerSecretHandler.ServeHTTP(w, r)
 		case CredentialGrantServiceListGrantsProcedure:
 			credentialGrantServiceListGrantsHandler.ServeHTTP(w, r)
+		case CredentialGrantServiceGetGrantProcedure:
+			credentialGrantServiceGetGrantHandler.ServeHTTP(w, r)
 		case CredentialGrantServiceListGrantMetadataProcedure:
 			credentialGrantServiceListGrantMetadataHandler.ServeHTTP(w, r)
 		case CredentialGrantServiceGetGrantMetadataProcedure:
@@ -363,6 +392,10 @@ func (UnimplementedCredentialGrantServiceHandler) AnswerSecret(context.Context, 
 
 func (UnimplementedCredentialGrantServiceHandler) ListGrants(context.Context, *connect.Request[credentialgrant.ListGrantsRequest]) (*connect.Response[credentialgrant.ListGrantsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrants is not implemented"))
+}
+
+func (UnimplementedCredentialGrantServiceHandler) GetGrant(context.Context, *connect.Request[credentialgrant.GetGrantRequest]) (*connect.Response[credentialgrant.CredentialGrant], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.GetGrant is not implemented"))
 }
 
 func (UnimplementedCredentialGrantServiceHandler) ListGrantMetadata(context.Context, *connect.Request[credentialgrant.ListGrantMetadataRequest]) (*connect.Response[credentialgrant.ListGrantMetadataResponse], error) {

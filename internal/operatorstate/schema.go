@@ -1,5 +1,6 @@
 package operatorstate
 
-// documentVersion includes the durable permission receipt ledger, handoff
-// closure digests, and the monitor-only importance tier.
-const documentVersion = "1.3.0"
+// documentVersion is the version this writer stamps. 1.4.0 replaced core,
+// scenarios.enabled and scenarios.auto_restart with apps.<app>.mode, and added
+// the shared clock's jobs.
+const documentVersion = "1.4.0"

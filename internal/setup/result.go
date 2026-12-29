@@ -83,9 +83,9 @@ func setupTerminalResult(stage SetupPhase, report hostreqkit.Report, runErr erro
 			result.ConfigurationPending = true
 			if result.Status == SetupStatusSuccess {
 				result.Category = SetupCategoryConfigurationPending
-				result.Remediation = "Bootstrap completed. Continue in vrooli-onboarding to answer the pending operator inputs."
+				result.Remediation = "Setup is done. Vrooli Onboarding has a question for you."
 			} else {
-				result.Remediation += " Continue in vrooli-onboarding to answer the pending operator inputs."
+				result.Remediation += " Vrooli Onboarding has a question for you."
 			}
 		}
 		return result

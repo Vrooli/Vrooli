@@ -19,13 +19,13 @@ func TestWhisperInferenceOwnerRequiresExactBridgeRoute(t *testing.T) {
 	network := &activityEdgeNamespace{SocketPath: "/tmp/bridge.sock", UpstreamPort: 18090}
 	base := []string{"resource-whisper", "upstream-bridge", "--socket", network.SocketPath,
 		"--upstream", "127.0.0.1:18090", "--peer-pid", "73", "--parent-pid", "10"}
-	if !whisperBridgeArgumentsMatch(base, 73, network) {
+	if !activityBridgeArgumentsMatch(base, 73, network) {
 		t.Fatal("exact managed bridge route rejected")
 	}
 	for index, value := range map[int]string{1: "activity-edge", 3: "/tmp/other.sock", 5: "127.0.0.1:18091", 7: "74"} {
 		bad := append([]string(nil), base...)
 		bad[index] = value
-		if whisperBridgeArgumentsMatch(bad, 73, network) {
+		if activityBridgeArgumentsMatch(bad, 73, network) {
 			t.Errorf("incorrect bridge argument accepted at index %d", index)
 		}
 	}

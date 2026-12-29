@@ -12,13 +12,148 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file secrets-manager/v1/credentials/credentials.proto.
  */
 export const file_secrets_manager_v1_credentials_credentials: GenFile = /*@__PURE__*/
-  fileDesc("CjBzZWNyZXRzLW1hbmFnZXIvdjEvY3JlZGVudGlhbHMvY3JlZGVudGlhbHMucHJvdG8SJXZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMiZgoUUmVxdWVzdEFjY2Vzc1JlcXVlc3QSEAoIZ3JhbnRfaWQYASABKAkSDwoHaXRlbV9pZBgCIAEoCRIRCglvcGVyYXRpb24YAyABKAkSGAoQZHVyYXRpb25fc2Vjb25kcxgEIAEoBSKFAgoNQWNjZXNzUmVxdWVzdBIKCgJpZBgBIAEoCRIUCgx3b3Jrc3BhY2VfaWQYAiABKAkSEAoIZ3JhbnRfaWQYAyABKAkSDwoHaXRlbV9pZBgEIAEoCRIRCglvcGVyYXRpb24YBSABKAkSFgoOcmVxdWVzdF9kaWdlc3QYBiABKAkSDgoGc3RhdHVzGAcgASgJEhQKDHJlcXVlc3RlZF9ieRgIIAEoCRIuCgpleHBpcmVzX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCItChdHZXRBY2Nlc3NSZXF1ZXN0UmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJIkcKGFdhaXRBY2Nlc3NSZXF1ZXN0UmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJEhcKD3RpbWVvdXRfc2Vjb25kcxgCIAEoBSJ1ChlXYWl0QWNjZXNzUmVxdWVzdFJlc3BvbnNlEkUKB3JlcXVlc3QYASABKAsyNC52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLkFjY2Vzc1JlcXVlc3QSEQoJdGltZWRfb3V0GAIgASgIIpkBChpDcmVhdGVCcm9rZXJTZXNzaW9uUmVxdWVzdBIQCghncmFudF9pZBgBIAEoCRIPCgdpdGVtX2lkGAIgASgJEhUKDXRhcmdldF9vcmlnaW4YAyABKAkSFgoOYWxsb3dfaW50ZXJuYWwYBCABKAgSGAoQZHVyYXRpb25fc2Vjb25kcxgFIAEoBRIPCgdvbmVfdXNlGAYgASgIIpoBCg1Ccm9rZXJTZXNzaW9uEhIKCnNlc3Npb25faWQYASABKAkSFQoNc2Vzc2lvbl90b2tlbhgCIAEoCRIuCgpleHBpcmVzX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg10YXJnZXRfb3JpZ2luGAQgASgJEhcKD3NlY3JldF9leHBvc3VyZRgFIAEoCSKKAgodRXhlY3V0ZUJyb2tlck9wZXJhdGlvblJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIVCg1zZXNzaW9uX3Rva2VuGAIgASgJEg4KBm1ldGhvZBgDIAEoCRIMCgRwYXRoGAQgASgJEmIKB2hlYWRlcnMYBSADKAsyUS52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLkV4ZWN1dGVCcm9rZXJPcGVyYXRpb25SZXF1ZXN0LkhlYWRlcnNFbnRyeRIMCgRib2R5GAYgASgJGi4KDEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIu0BChVCcm9rZXJPcGVyYXRpb25SZXN1bHQSDgoGc3RhdHVzGAEgASgFEloKB2hlYWRlcnMYAiADKAsySS52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLkJyb2tlck9wZXJhdGlvblJlc3VsdC5IZWFkZXJzRW50cnkSDAoEYm9keRgDIAEoCRIWCg5ib2R5X3RydW5jYXRlZBgEIAEoCBISCgpwcm9qZWN0aW9uGAUgASgJGi4KDEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIjAKGlJldm9rZUJyb2tlclNlc3Npb25SZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkiQQobUmV2b2tlQnJva2VyU2Vzc2lvblJlc3BvbnNlEhIKCnNlc3Npb25faWQYASABKAkSDgoGc3RhdHVzGAIgASgJMpEHChdDcmVkZW50aWFsQnJva2VyU2VydmljZRKCAQoNUmVxdWVzdEFjY2VzcxI7LnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuUmVxdWVzdEFjY2Vzc1JlcXVlc3QaNC52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLkFjY2Vzc1JlcXVlc3QSiAEKEEdldEFjY2Vzc1JlcXVlc3QSPi52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLkdldEFjY2Vzc1JlcXVlc3RSZXF1ZXN0GjQudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5BY2Nlc3NSZXF1ZXN0EpYBChFXYWl0QWNjZXNzUmVxdWVzdBI/LnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuV2FpdEFjY2Vzc1JlcXVlc3RSZXF1ZXN0GkAudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5XYWl0QWNjZXNzUmVxdWVzdFJlc3BvbnNlEo4BChNDcmVhdGVCcm9rZXJTZXNzaW9uEkEudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5DcmVhdGVCcm9rZXJTZXNzaW9uUmVxdWVzdBo0LnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuQnJva2VyU2Vzc2lvbhKcAQoWRXhlY3V0ZUJyb2tlck9wZXJhdGlvbhJELnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuRXhlY3V0ZUJyb2tlck9wZXJhdGlvblJlcXVlc3QaPC52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLkJyb2tlck9wZXJhdGlvblJlc3VsdBKcAQoTUmV2b2tlQnJva2VyU2Vzc2lvbhJBLnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuUmV2b2tlQnJva2VyU2Vzc2lvblJlcXVlc3QaQi52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLlJldm9rZUJyb2tlclNlc3Npb25SZXNwb25zZUJeWlxnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3NlY3JldHMtbWFuYWdlci92MS9jcmVkZW50aWFscztjcmVkZW50aWFsc192MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("CjBzZWNyZXRzLW1hbmFnZXIvdjEvY3JlZGVudGlhbHMvY3JlZGVudGlhbHMucHJvdG8SJXZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMiNAoOUmVxdWVzdGVkUGxhY2USDwoHaXRlbV9pZBgBIAEoCRIRCglvcGVyYXRpb24YAiABKAkiaAoLQWNjZXNzUGxhY2USDwoHaXRlbV9pZBgBIAEoCRIRCglvcGVyYXRpb24YAiABKAkSEAoIZ3JhbnRfaWQYAyABKAkSEAoIcmV2aXNpb24YBCABKAMSEQoJc2Vuc2l0aXZlGAUgASgIImsKDU1vbmV5UHJvcG9zYWwSDgoGYW1vdW50GAEgASgJEhAKCGN1cnJlbmN5GAIgASgJEg8KB3B1cnBvc2UYAyABKAkSFAoMY291bnRlcnBhcnR5GAQgASgJEhEKCXJlZmVyZW5jZRgFIAEoCSKhAQobQ29uc3VtZUFjY2Vzc1JlcXVlc3RSZXF1ZXN0EhIKCnJlcXVlc3RfaWQYASABKAkSFgoOcmVxdWVzdF9kaWdlc3QYAiABKAkSRgoIcHJvcG9zYWwYAyABKAsyNC52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLk1vbmV5UHJvcG9zYWwSDgoGcmVzdWx0GAQgASgJIrYDChRSZXF1ZXN0QWNjZXNzUmVxdWVzdBIQCghncmFudF9pZBgBIAEoCRIPCgdpdGVtX2lkGAIgASgJEhEKCW9wZXJhdGlvbhgDIAEoCRIYChBkdXJhdGlvbl9zZWNvbmRzGAQgASgFEkUKBnBsYWNlcxgFIAMoCzI1LnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuUmVxdWVzdGVkUGxhY2USDgoGcmVhc29uGAYgASgJEhMKC3JlcGxhY2VzX2lkGAcgASgJEg8KB3JvbGxpbmcYCCABKAgSFwoPaWRlbXBvdGVuY3lfa2V5GAkgASgJEgwKBGtpbmQYCiABKAkSDgoGb3JpZ2luGAsgASgJEhAKCHVzZXJuYW1lGAwgASgJEhgKEHNlbnNpdGl2ZV9hY3Rpb24YDSABKAkSEgoKcmVmdXNlZF9pZBgOIAEoCRJGCghwcm9wb3NhbBgPIAEoCzI0LnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuTW9uZXlQcm9wb3NhbBISCgpzZXNzaW9uX2lkGBAgASgJIr0FCg1BY2Nlc3NSZXF1ZXN0EgoKAmlkGAEgASgJEhQKDHdvcmtzcGFjZV9pZBgCIAEoCRIQCghncmFudF9pZBgDIAEoCRIPCgdpdGVtX2lkGAQgASgJEhEKCW9wZXJhdGlvbhgFIAEoCRIWCg5yZXF1ZXN0X2RpZ2VzdBgGIAEoCRIOCgZzdGF0dXMYByABKAkSFAoMcmVxdWVzdGVkX2J5GAggASgJEi4KCmV4cGlyZXNfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkIKBnBsYWNlcxgLIAMoCzIyLnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuQWNjZXNzUGxhY2USDgoGcmVhc29uGAwgASgJEhMKC3JlcGxhY2VzX2lkGA0gASgJEg8KB3JvbGxpbmcYDiABKAgSEQoJZ3JhbnRfaWRzGA8gAygJEhYKDmFsd2F5c19hbGxvd2VkGBAgASgIEi4KCmRlY2lkZWRfYXQYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD2RlY2lzaW9uX3JlYXNvbhgSIAEoCRIMCgRraW5kGBMgASgJEg4KBm9yaWdpbhgUIAEoCRIQCgh1c2VybmFtZRgVIAEoCRIYChBzZW5zaXRpdmVfYWN0aW9uGBYgASgJEhIKCnJlZnVzZWRfaWQYFyABKAkSRgoIcHJvcG9zYWwYGCABKAsyNC52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLk1vbmV5UHJvcG9zYWwSEgoKc2Vzc2lvbl9pZBgZIAEoCRIOCgZyZXN1bHQYGiABKAkiQAoaRmluaXNoQWNjZXNzUmVxdWVzdFJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCRIOCgZyZXBvcnQYAiABKAkiLQoXR2V0QWNjZXNzUmVxdWVzdFJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCSJHChhXYWl0QWNjZXNzUmVxdWVzdFJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYAiABKAUidQoZV2FpdEFjY2Vzc1JlcXVlc3RSZXNwb25zZRJFCgdyZXF1ZXN0GAEgASgLMjQudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5BY2Nlc3NSZXF1ZXN0EhEKCXRpbWVkX291dBgCIAEoCCKZAQoaQ3JlYXRlQnJva2VyU2Vzc2lvblJlcXVlc3QSEAoIZ3JhbnRfaWQYASABKAkSDwoHaXRlbV9pZBgCIAEoCRIVCg10YXJnZXRfb3JpZ2luGAMgASgJEhYKDmFsbG93X2ludGVybmFsGAQgASgIEhgKEGR1cmF0aW9uX3NlY29uZHMYBSABKAUSDwoHb25lX3VzZRgGIAEoCCKaAQoNQnJva2VyU2Vzc2lvbhISCgpzZXNzaW9uX2lkGAEgASgJEhUKDXNlc3Npb25fdG9rZW4YAiABKAkSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNdGFyZ2V0X29yaWdpbhgEIAEoCRIXCg9zZWNyZXRfZXhwb3N1cmUYBSABKAkiigIKHUV4ZWN1dGVCcm9rZXJPcGVyYXRpb25SZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSFQoNc2Vzc2lvbl90b2tlbhgCIAEoCRIOCgZtZXRob2QYAyABKAkSDAoEcGF0aBgEIAEoCRJiCgdoZWFkZXJzGAUgAygLMlEudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5FeGVjdXRlQnJva2VyT3BlcmF0aW9uUmVxdWVzdC5IZWFkZXJzRW50cnkSDAoEYm9keRgGIAEoCRouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLtAQoVQnJva2VyT3BlcmF0aW9uUmVzdWx0Eg4KBnN0YXR1cxgBIAEoBRJaCgdoZWFkZXJzGAIgAygLMkkudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5Ccm9rZXJPcGVyYXRpb25SZXN1bHQuSGVhZGVyc0VudHJ5EgwKBGJvZHkYAyABKAkSFgoOYm9keV90cnVuY2F0ZWQYBCABKAgSEgoKcHJvamVjdGlvbhgFIAEoCRouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIwChpSZXZva2VCcm9rZXJTZXNzaW9uUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIkEKG1Jldm9rZUJyb2tlclNlc3Npb25SZXNwb25zZRISCgpzZXNzaW9uX2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCTK1CQoXQ3JlZGVudGlhbEJyb2tlclNlcnZpY2USggEKDVJlcXVlc3RBY2Nlc3MSOy52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLlJlcXVlc3RBY2Nlc3NSZXF1ZXN0GjQudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5BY2Nlc3NSZXF1ZXN0EogBChBHZXRBY2Nlc3NSZXF1ZXN0Ej4udnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5HZXRBY2Nlc3NSZXF1ZXN0UmVxdWVzdBo0LnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuQWNjZXNzUmVxdWVzdBKWAQoRV2FpdEFjY2Vzc1JlcXVlc3QSPy52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLldhaXRBY2Nlc3NSZXF1ZXN0UmVxdWVzdBpALnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuV2FpdEFjY2Vzc1JlcXVlc3RSZXNwb25zZRKOAQoTRmluaXNoQWNjZXNzUmVxdWVzdBJBLnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuRmluaXNoQWNjZXNzUmVxdWVzdFJlcXVlc3QaNC52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLkFjY2Vzc1JlcXVlc3QSkAEKFENvbnN1bWVBY2Nlc3NSZXF1ZXN0EkIudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5Db25zdW1lQWNjZXNzUmVxdWVzdFJlcXVlc3QaNC52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLkFjY2Vzc1JlcXVlc3QSjgEKE0NyZWF0ZUJyb2tlclNlc3Npb24SQS52cm9vbGkuc2VjcmV0c19tYW5hZ2VyLnYxLmNyZWRlbnRpYWxzLkNyZWF0ZUJyb2tlclNlc3Npb25SZXF1ZXN0GjQudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5Ccm9rZXJTZXNzaW9uEpwBChZFeGVjdXRlQnJva2VyT3BlcmF0aW9uEkQudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5FeGVjdXRlQnJva2VyT3BlcmF0aW9uUmVxdWVzdBo8LnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuQnJva2VyT3BlcmF0aW9uUmVzdWx0EpwBChNSZXZva2VCcm9rZXJTZXNzaW9uEkEudnJvb2xpLnNlY3JldHNfbWFuYWdlci52MS5jcmVkZW50aWFscy5SZXZva2VCcm9rZXJTZXNzaW9uUmVxdWVzdBpCLnZyb29saS5zZWNyZXRzX21hbmFnZXIudjEuY3JlZGVudGlhbHMuUmV2b2tlQnJva2VyU2Vzc2lvblJlc3BvbnNlQl5aXGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vc2VjcmV0cy1tYW5hZ2VyL3YxL2NyZWRlbnRpYWxzO2NyZWRlbnRpYWxzX3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+
+/**
+ * A job requests a single operation at each named place. The vault resolves
+ * revisions, sensitivity and grants from its own records.
+ *
+ * @generated from message vrooli.secrets_manager.v1.credentials.RequestedPlace
+ */
+export type RequestedPlace = Message<"vrooli.secrets_manager.v1.credentials.RequestedPlace"> & {
+  /**
+   * @generated from field: string item_id = 1;
+   */
+  itemId: string;
+
+  /**
+   * @generated from field: string operation = 2;
+   */
+  operation: string;
+};
+
+/**
+ * Describes the message vrooli.secrets_manager.v1.credentials.RequestedPlace.
+ * Use `create(RequestedPlaceSchema)` to create a new message.
+ */
+export const RequestedPlaceSchema: GenMessage<RequestedPlace> = /*@__PURE__*/
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 0);
+
+/**
+ * @generated from message vrooli.secrets_manager.v1.credentials.AccessPlace
+ */
+export type AccessPlace = Message<"vrooli.secrets_manager.v1.credentials.AccessPlace"> & {
+  /**
+   * @generated from field: string item_id = 1;
+   */
+  itemId: string;
+
+  /**
+   * @generated from field: string operation = 2;
+   */
+  operation: string;
+
+  /**
+   * @generated from field: string grant_id = 3;
+   */
+  grantId: string;
+
+  /**
+   * @generated from field: int64 revision = 4;
+   */
+  revision: bigint;
+
+  /**
+   * @generated from field: bool sensitive = 5;
+   */
+  sensitive: boolean;
+};
+
+/**
+ * Describes the message vrooli.secrets_manager.v1.credentials.AccessPlace.
+ * Use `create(AccessPlaceSchema)` to create a new message.
+ */
+export const AccessPlaceSchema: GenMessage<AccessPlace> = /*@__PURE__*/
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 1);
+
+/**
+ * The exact terms reviewed by the owner. Amount is a decimal string.
+ *
+ * @generated from message vrooli.secrets_manager.v1.credentials.MoneyProposal
+ */
+export type MoneyProposal = Message<"vrooli.secrets_manager.v1.credentials.MoneyProposal"> & {
+  /**
+   * @generated from field: string amount = 1;
+   */
+  amount: string;
+
+  /**
+   * @generated from field: string currency = 2;
+   */
+  currency: string;
+
+  /**
+   * @generated from field: string purpose = 3;
+   */
+  purpose: string;
+
+  /**
+   * @generated from field: string counterparty = 4;
+   */
+  counterparty: string;
+
+  /**
+   * @generated from field: string reference = 5;
+   */
+  reference: string;
+};
+
+/**
+ * Describes the message vrooli.secrets_manager.v1.credentials.MoneyProposal.
+ * Use `create(MoneyProposalSchema)` to create a new message.
+ */
+export const MoneyProposalSchema: GenMessage<MoneyProposal> = /*@__PURE__*/
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 2);
+
+/**
+ * @generated from message vrooli.secrets_manager.v1.credentials.ConsumeAccessRequestRequest
+ */
+export type ConsumeAccessRequestRequest = Message<"vrooli.secrets_manager.v1.credentials.ConsumeAccessRequestRequest"> & {
+  /**
+   * @generated from field: string request_id = 1;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: string request_digest = 2;
+   */
+  requestDigest: string;
+
+  /**
+   * @generated from field: vrooli.secrets_manager.v1.credentials.MoneyProposal proposal = 3;
+   */
+  proposal?: MoneyProposal | undefined;
+
+  /**
+   * @generated from field: string result = 4;
+   */
+  result: string;
+};
+
+/**
+ * Describes the message vrooli.secrets_manager.v1.credentials.ConsumeAccessRequestRequest.
+ * Use `create(ConsumeAccessRequestRequestSchema)` to create a new message.
+ */
+export const ConsumeAccessRequestRequestSchema: GenMessage<ConsumeAccessRequestRequest> = /*@__PURE__*/
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 3);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.RequestAccessRequest
  */
 export type RequestAccessRequest = Message<"vrooli.secrets_manager.v1.credentials.RequestAccessRequest"> & {
   /**
+   * Optional parent scope. The item and operation are shorthand for one place.
+   *
    * @generated from field: string grant_id = 1;
    */
   grantId: string;
@@ -37,6 +172,66 @@ export type RequestAccessRequest = Message<"vrooli.secrets_manager.v1.credential
    * @generated from field: int32 duration_seconds = 4;
    */
   durationSeconds: number;
+
+  /**
+   * @generated from field: repeated vrooli.secrets_manager.v1.credentials.RequestedPlace places = 5;
+   */
+  places: RequestedPlace[];
+
+  /**
+   * @generated from field: string reason = 6;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string replaces_id = 7;
+   */
+  replacesId: string;
+
+  /**
+   * @generated from field: bool rolling = 8;
+   */
+  rolling: boolean;
+
+  /**
+   * @generated from field: string idempotency_key = 9;
+   */
+  idempotencyKey: string;
+
+  /**
+   * @generated from field: string kind = 10;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string origin = 11;
+   */
+  origin: string;
+
+  /**
+   * @generated from field: string username = 12;
+   */
+  username: string;
+
+  /**
+   * @generated from field: string sensitive_action = 13;
+   */
+  sensitiveAction: string;
+
+  /**
+   * @generated from field: string refused_id = 14;
+   */
+  refusedId: string;
+
+  /**
+   * @generated from field: vrooli.secrets_manager.v1.credentials.MoneyProposal proposal = 15;
+   */
+  proposal?: MoneyProposal | undefined;
+
+  /**
+   * @generated from field: string session_id = 16;
+   */
+  sessionId: string;
 };
 
 /**
@@ -44,7 +239,7 @@ export type RequestAccessRequest = Message<"vrooli.secrets_manager.v1.credential
  * Use `create(RequestAccessRequestSchema)` to create a new message.
  */
 export const RequestAccessRequestSchema: GenMessage<RequestAccessRequest> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 0);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 4);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.AccessRequest
@@ -99,6 +294,86 @@ export type AccessRequest = Message<"vrooli.secrets_manager.v1.credentials.Acces
    * @generated from field: google.protobuf.Timestamp created_at = 10;
    */
   createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated vrooli.secrets_manager.v1.credentials.AccessPlace places = 11;
+   */
+  places: AccessPlace[];
+
+  /**
+   * @generated from field: string reason = 12;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string replaces_id = 13;
+   */
+  replacesId: string;
+
+  /**
+   * @generated from field: bool rolling = 14;
+   */
+  rolling: boolean;
+
+  /**
+   * @generated from field: repeated string grant_ids = 15;
+   */
+  grantIds: string[];
+
+  /**
+   * @generated from field: bool always_allowed = 16;
+   */
+  alwaysAllowed: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp decided_at = 17;
+   */
+  decidedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string decision_reason = 18;
+   */
+  decisionReason: string;
+
+  /**
+   * @generated from field: string kind = 19;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string origin = 20;
+   */
+  origin: string;
+
+  /**
+   * @generated from field: string username = 21;
+   */
+  username: string;
+
+  /**
+   * @generated from field: string sensitive_action = 22;
+   */
+  sensitiveAction: string;
+
+  /**
+   * @generated from field: string refused_id = 23;
+   */
+  refusedId: string;
+
+  /**
+   * @generated from field: vrooli.secrets_manager.v1.credentials.MoneyProposal proposal = 24;
+   */
+  proposal?: MoneyProposal | undefined;
+
+  /**
+   * @generated from field: string session_id = 25;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: string result = 26;
+   */
+  result: string;
 };
 
 /**
@@ -106,7 +381,29 @@ export type AccessRequest = Message<"vrooli.secrets_manager.v1.credentials.Acces
  * Use `create(AccessRequestSchema)` to create a new message.
  */
 export const AccessRequestSchema: GenMessage<AccessRequest> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 1);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 5);
+
+/**
+ * @generated from message vrooli.secrets_manager.v1.credentials.FinishAccessRequestRequest
+ */
+export type FinishAccessRequestRequest = Message<"vrooli.secrets_manager.v1.credentials.FinishAccessRequestRequest"> & {
+  /**
+   * @generated from field: string request_id = 1;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: string report = 2;
+   */
+  report: string;
+};
+
+/**
+ * Describes the message vrooli.secrets_manager.v1.credentials.FinishAccessRequestRequest.
+ * Use `create(FinishAccessRequestRequestSchema)` to create a new message.
+ */
+export const FinishAccessRequestRequestSchema: GenMessage<FinishAccessRequestRequest> = /*@__PURE__*/
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 6);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.GetAccessRequestRequest
@@ -123,7 +420,7 @@ export type GetAccessRequestRequest = Message<"vrooli.secrets_manager.v1.credent
  * Use `create(GetAccessRequestRequestSchema)` to create a new message.
  */
 export const GetAccessRequestRequestSchema: GenMessage<GetAccessRequestRequest> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 2);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 7);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.WaitAccessRequestRequest
@@ -145,7 +442,7 @@ export type WaitAccessRequestRequest = Message<"vrooli.secrets_manager.v1.creden
  * Use `create(WaitAccessRequestRequestSchema)` to create a new message.
  */
 export const WaitAccessRequestRequestSchema: GenMessage<WaitAccessRequestRequest> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 3);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 8);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.WaitAccessRequestResponse
@@ -167,7 +464,7 @@ export type WaitAccessRequestResponse = Message<"vrooli.secrets_manager.v1.crede
  * Use `create(WaitAccessRequestResponseSchema)` to create a new message.
  */
 export const WaitAccessRequestResponseSchema: GenMessage<WaitAccessRequestResponse> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 4);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 9);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.CreateBrokerSessionRequest
@@ -209,7 +506,7 @@ export type CreateBrokerSessionRequest = Message<"vrooli.secrets_manager.v1.cred
  * Use `create(CreateBrokerSessionRequestSchema)` to create a new message.
  */
 export const CreateBrokerSessionRequestSchema: GenMessage<CreateBrokerSessionRequest> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 5);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 10);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.BrokerSession
@@ -246,7 +543,7 @@ export type BrokerSession = Message<"vrooli.secrets_manager.v1.credentials.Broke
  * Use `create(BrokerSessionSchema)` to create a new message.
  */
 export const BrokerSessionSchema: GenMessage<BrokerSession> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 6);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 11);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.ExecuteBrokerOperationRequest
@@ -288,7 +585,7 @@ export type ExecuteBrokerOperationRequest = Message<"vrooli.secrets_manager.v1.c
  * Use `create(ExecuteBrokerOperationRequestSchema)` to create a new message.
  */
 export const ExecuteBrokerOperationRequestSchema: GenMessage<ExecuteBrokerOperationRequest> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 7);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 12);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.BrokerOperationResult
@@ -325,7 +622,7 @@ export type BrokerOperationResult = Message<"vrooli.secrets_manager.v1.credentia
  * Use `create(BrokerOperationResultSchema)` to create a new message.
  */
 export const BrokerOperationResultSchema: GenMessage<BrokerOperationResult> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 8);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 13);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.RevokeBrokerSessionRequest
@@ -342,7 +639,7 @@ export type RevokeBrokerSessionRequest = Message<"vrooli.secrets_manager.v1.cred
  * Use `create(RevokeBrokerSessionRequestSchema)` to create a new message.
  */
 export const RevokeBrokerSessionRequestSchema: GenMessage<RevokeBrokerSessionRequest> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 9);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 14);
 
 /**
  * @generated from message vrooli.secrets_manager.v1.credentials.RevokeBrokerSessionResponse
@@ -364,7 +661,7 @@ export type RevokeBrokerSessionResponse = Message<"vrooli.secrets_manager.v1.cre
  * Use `create(RevokeBrokerSessionResponseSchema)` to create a new message.
  */
 export const RevokeBrokerSessionResponseSchema: GenMessage<RevokeBrokerSessionResponse> = /*@__PURE__*/
-  messageDesc(file_secrets_manager_v1_credentials_credentials, 10);
+  messageDesc(file_secrets_manager_v1_credentials_credentials, 15);
 
 /**
  * CredentialBrokerService is the typed agent/runtime surface. It exposes
@@ -375,7 +672,7 @@ export const RevokeBrokerSessionResponseSchema: GenMessage<RevokeBrokerSessionRe
  */
 export const CredentialBrokerService: GenService<{
   /**
-   * Creates a durable request for a grant-approved operation.
+   * Asks for a job before a grant exists, or within an existing grant.
    *
    * @generated from rpc vrooli.secrets_manager.v1.credentials.CredentialBrokerService.RequestAccess
    */
@@ -403,6 +700,26 @@ export const CredentialBrokerService: GenService<{
     methodKind: "unary";
     input: typeof WaitAccessRequestRequestSchema;
     output: typeof WaitAccessRequestResponseSchema;
+  },
+  /**
+   * Records a worker report and releases job-scoped access.
+   *
+   * @generated from rpc vrooli.secrets_manager.v1.credentials.CredentialBrokerService.FinishAccessRequest
+   */
+  finishAccessRequest: {
+    methodKind: "unary";
+    input: typeof FinishAccessRequestRequestSchema;
+    output: typeof AccessRequestSchema;
+  },
+  /**
+   * Consumes an exact owner decision once. Records a requester report only.
+   *
+   * @generated from rpc vrooli.secrets_manager.v1.credentials.CredentialBrokerService.ConsumeAccessRequest
+   */
+  consumeAccessRequest: {
+    methodKind: "unary";
+    input: typeof ConsumeAccessRequestRequestSchema;
+    output: typeof AccessRequestSchema;
   },
   /**
    * Mints a bounded broker capability for an already-approved use grant.

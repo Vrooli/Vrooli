@@ -1,0 +1,143 @@
+package apppackage
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
+
+const (
+	guestInput   = `C:\VrooliPackage`
+	guestProgram = "check.exe"
+	guestReceipt = "input.json"
+)
+
+// The only shared directory is a disposable read-only copy. No user profile,
+// source tree, output directory, clipboard or network is shared with the app.
+type sandboxConfiguration struct {
+	XMLName              xml.Name `xml:"Configuration"`
+	VGpu                 string
+	Networking           string
+	AudioInput           string
+	VideoInput           string
+	PrinterRedirection   string
+	ClipboardRedirection string
+	ProtectedClient      string
+	Input                sandboxFolder `xml:"MappedFolders>MappedFolder"`
+}
+
+type sandboxFolder struct {
+	HostFolder    string
+	SandboxFolder string
+	ReadOnly      bool
+}
+
+func sandboxPolicy(input string) (string, error) {
+	// Recent Sandbox clients expand environment references in mapped paths.
+	if input == "" || strings.ContainsAny(input, "%\x00\r\n") {
+		return "", errors.New("invalid folder for a read-only sandbox mapping")
+	}
+	b, err := xml.Marshal(sandboxConfiguration{
+		VGpu: "Disable", Networking: "Disable", AudioInput: "Disable", VideoInput: "Disable",
+		PrinterRedirection: "Disable", ClipboardRedirection: "Disable", ProtectedClient: "Enable",
+		Input: sandboxFolder{HostFolder: input, SandboxFolder: guestInput, ReadOnly: true},
+	})
+	return string(b), err
+}
+
+func sessionID() string {
+	var id [16]byte
+	_, _ = rand.Read(id[:])
+	id[6] = id[6]&0x0f | 0x40
+	id[8] = id[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", id[0:4], id[4:6], id[6:8], id[8:10], id[10:16])
+}
+
+func opaqueDigest(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
+
+// Sandbox command line has no guest standard I/O. The probe must return the
+// fresh nonzero challenge for this one run. A launcher reporting only its
+// own success, or a prior session's receipt, cannot qualify the package.
+type sandboxRun func(context.Context, ...string) (code int, out string, err error)
+
+// The CLI can return a bare session ID or label it in a localized message.
+// An identifier embedded in a longer value never names this session.
+func confirmsSession(out, id string) bool {
+	fields := strings.FieldsFunc(strings.ToLower(out), func(r rune) bool {
+		return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r == '-' || r == '_')
+	})
+	return slices.Contains(fields, id)
+}
+
+func runSandbox(ctx context.Context, run sandboxRun, id, configuration string, challenge int) (result error) {
+	if challenge < 0x4000 || challenge > 0x7fff || id == "" || configuration == "" {
+		return errors.New("invalid sandbox session")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Name the session ourselves, so even a cancelled or partially reported
+	// start can be cleaned up without enumerating or touching other sessions.
+	defer func() {
+		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		if code, _, err := run(stop, "stop", "--id", id); code != 0 || err != nil {
+			result = errors.Join(result, fmt.Errorf("could not confirm Windows Sandbox cleanup. Check session %s before trying again", id))
+		}
+	}()
+	code, out, err := run(ctx, "start", "--id", id, "--config", configuration)
+	if err != nil || code != 0 || !confirmsSession(out, id) {
+		return errors.New("Windows Sandbox did not confirm the requested private session")
+	}
+	// Some clients hold the connection open for the life of the window.
+	// Reap our own connector on every exit. Only a successful ExistingLogin
+	// command proves that the guest is ready. Never fall back to System.
+	connection, disconnect := context.WithCancel(ctx)
+	connected := make(chan error, 1)
+	go func() {
+		defer close(connected)
+		if code, _, err := run(connection, "connect", "--id", id); code != 0 || err != nil {
+			if !errors.Is(err, context.Canceled) {
+				connected <- errors.New("Windows Sandbox could not open the trial desktop")
+			}
+		}
+	}()
+	defer func() {
+		disconnect()
+		result = errors.Join(result, <-connected)
+	}()
+	execGuest := func(ctx context.Context, cmd string) (int, error) {
+		rc, _, err := run(ctx, "exec", "--id", id, "--command", cmd, "--run-as", "ExistingLogin", "--working-directory", guestInput)
+		return rc, err
+	}
+	ready, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	for {
+		select {
+		case err := <-connected:
+			if err != nil {
+				return err
+			}
+		default:
+		}
+		if code, err := execGuest(ready, `C:\Windows\System32\whoami.exe`); err == nil && code == 0 {
+			break
+		}
+		select {
+		case <-ready.Done():
+			return errors.New("an interactive Sandbox user session was unavailable")
+		case <-time.After(time.Second):
+		}
+	}
+	code, err = execGuest(ctx, guestInput+`\`+guestProgram)
+	if err != nil || code != challenge {
+		return fmt.Errorf("Windows Sandbox did not confirm isolated startup and shutdown (probe status %d)", code)
+	}
+	return ctx.Err()
+}

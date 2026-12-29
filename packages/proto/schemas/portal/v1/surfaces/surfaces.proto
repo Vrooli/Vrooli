@@ -1,6 +1,7 @@
 syntax = "proto3";
 package vrooli.portal.v1.surfaces;
 import "common/v1/surface.proto";
+import "vrooli-onboarding/v1/library/library.proto";
 import "device-control/v1/desktop/desktop.proto";
 import "scenario-authenticator/v1/accounts/accounts.proto";
 import "google/protobuf/timestamp.proto";
@@ -11,11 +12,14 @@ service SurfaceCatalogService {
  rpc List(ListRequest) returns (ListResponse);
  rpc Resolve(ResolveRequest) returns (ResolveResponse);
 }
-// Application inventory is projected from the control plane. Running does not
-// imply TV compatibility or grant authentication to the application.
+// The apps on this computer, in the words of the computer's app library. When the
+// library does not answer, the control plane's inventory stands in. Running does
+// not imply TV compatibility or grant authentication to the application.
 service ApplicationCatalogService {
  rpc ListApplications(ListApplicationsRequest) returns (ListApplicationsResponse);
  rpc ResolveApplication(ResolveApplicationRequest) returns (ResolveApplicationResponse);
+ // Where a person reads what getting an app would change, and says yes. Changes nothing.
+ rpc PlanApplication(PlanApplicationRequest) returns (PlanApplicationResponse);
 }
 service ApplicationPinService {
  rpc ListPinnedApplications(ListPinnedApplicationsRequest) returns (ListPinnedApplicationsResponse);
@@ -27,16 +31,58 @@ message ListPinnedApplicationsResponse { repeated PinnedApplication applications
 message SetPinnedApplicationRequest { string scenario = 1; bool pinned = 2; }
 message SetPinnedApplicationResponse { repeated PinnedApplication applications = 1; }
 message ListApplicationsRequest {}
+enum ApplicationState {
+ APPLICATION_STATE_UNSPECIFIED = 0;
+ APPLICATION_STATE_ON = 1;
+ APPLICATION_STATE_STARTING = 2;
+ // Not running; opening it wakes it.
+ APPLICATION_STATE_ASLEEP = 3;
+ // Not running although it should be. Opening it wakes it.
+ APPLICATION_STATE_STOPPED = 4;
+ // Running, but something is wrong.
+ APPLICATION_STATE_TROUBLE = 5;
+ APPLICATION_STATE_PUT_AWAY = 6;
+ APPLICATION_STATE_NOT_HERE = 7;
+}
 message Application {
  string scenario = 1;
  string label = 2;
  string description = 3;
+ // "running" or "stopped", for clients that only need to know whether it runs.
  string runtime_state = 4;
  string tv_qualification = 5;
  // Origin-relative Portal artwork endpoint. Empty when no applied PNG exists.
  string icon_path = 6;
+ ApplicationState state = 7;
+ // One sentence saying what a person has to do. Empty when nothing.
+ string needs_you = 8;
+ // Measured by the library. Absent when it was not measured.
+ optional uint64 memory_bytes = 9;
+ // The app is not on this computer and the site offers it.
+ bool from_site = 10;
+ // Preserve the library's decision, including reasons and measured support.
+ vrooli.vrooli_onboarding.v1.library.Eligibility eligibility = 11;
+ vrooli.vrooli_onboarding.v1.library.Mode mode = 12;
 }
-message ListApplicationsResponse { repeated Application applications = 1; google.protobuf.Timestamp observed_at = 2; }
+message ListApplicationsResponse {
+ repeated Application applications = 1;
+ google.protobuf.Timestamp observed_at = 2;
+ // Empty on control-plane fallback. A library answer is one complete revision.
+ string revision = 3;
+ vrooli.vrooli_onboarding.v1.library.SiteStatus site = 4;
+ int32 total = 5;
+ int32 unreadable = 6;
+}
+message PlanApplicationRequest { string scenario = 1; }
+// One of the two is set: the path and query on the Vrooli Onboarding address, as
+// the library gave it, or the sentence that says what stands in the way.
+message PlanApplicationResponse {
+ string page = 1;
+ string blocker = 2;
+ // Compare plans without passing an approval or credentials to Portal.
+ string revision = 3;
+ string plan_digest = 4;
+}
 message ResolveApplicationRequest {
  string scenario = 1;
  // Resolve through Portal's same-origin browser gateway instead of sibling ports.
@@ -52,8 +98,10 @@ message ResolveApplicationResponse {
  bool shadow_available = 5;
 }
 
-// Explicit operator-authorized lifecycle actions. Catalogue reads never start an app.
+// Explicit actions. Catalogue reads never start an app, and nothing here adds one.
 service ApplicationLifecycleService {
+ // START wakes a sleeping app and needs no more than showing Portal does.
+ // RESTART and STOP need a signed-in, verified person.
  rpc Act(ApplicationLifecycleRequest) returns (ApplicationLifecycleResponse);
 }
 enum ApplicationLifecycleAction {

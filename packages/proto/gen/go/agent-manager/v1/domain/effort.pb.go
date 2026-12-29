@@ -2298,9 +2298,10 @@ type EffortGoalHome struct {
 	ActiveUnits       []*EffortActiveUnit `protobuf:"bytes,27,rep,name=active_units,json=activeUnits,proto3" json:"active_units,omitempty"`
 	// Bounded text of the single STATUS.md handoff, attributed workspace report.
 	// Frozen with terminal outcomes so operator decisions explain remaining work.
-	Handoff       string `protobuf:"bytes,28,opt,name=handoff,proto3" json:"handoff,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Handoff            string                         `protobuf:"bytes,28,opt,name=handoff,proto3" json:"handoff,omitempty"`
+	ResearchDimensions []*ResearchDimensionProjection `protobuf:"bytes,29,rep,name=research_dimensions,json=researchDimensions,proto3" json:"research_dimensions,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *EffortGoalHome) Reset() {
@@ -2529,6 +2530,178 @@ func (x *EffortGoalHome) GetHandoff() string {
 	return ""
 }
 
+func (x *EffortGoalHome) GetResearchDimensions() []*ResearchDimensionProjection {
+	if x != nil {
+		return x.ResearchDimensions
+	}
+	return nil
+}
+
+// Latest accepted research dimension value and derived trend for the board.
+type ResearchDimensionProjection struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	TopicId          string                 `protobuf:"bytes,1,opt,name=topic_id,json=topicId,proto3" json:"topic_id,omitempty"`
+	WorkstreamIds    []string               `protobuf:"bytes,2,rep,name=workstream_ids,json=workstreamIds,proto3" json:"workstream_ids,omitempty"`
+	DimensionId      string                 `protobuf:"bytes,3,opt,name=dimension_id,json=dimensionId,proto3" json:"dimension_id,omitempty"`
+	Current          float64                `protobuf:"fixed64,4,opt,name=current,proto3" json:"current,omitempty"`
+	Unit             string                 `protobuf:"bytes,5,opt,name=unit,proto3" json:"unit,omitempty"`
+	TargetOp         string                 `protobuf:"bytes,6,opt,name=target_op,json=targetOp,proto3" json:"target_op,omitempty"`
+	Target           float64                `protobuf:"fixed64,7,opt,name=target,proto3" json:"target,omitempty"`
+	ObservedAt       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	ProducerId       string                 `protobuf:"bytes,9,opt,name=producer_id,json=producerId,proto3" json:"producer_id,omitempty"`
+	ProducerRevision string                 `protobuf:"bytes,10,opt,name=producer_revision,json=producerRevision,proto3" json:"producer_revision,omitempty"`
+	SourceLocator    string                 `protobuf:"bytes,11,opt,name=source_locator,json=sourceLocator,proto3" json:"source_locator,omitempty"`
+	SourceSha256     string                 `protobuf:"bytes,12,opt,name=source_sha256,json=sourceSha256,proto3" json:"source_sha256,omitempty"`
+	Trend            string                 `protobuf:"bytes,13,opt,name=trend,proto3" json:"trend,omitempty"`
+	TrendDelta       float64                `protobuf:"fixed64,14,opt,name=trend_delta,json=trendDelta,proto3" json:"trend_delta,omitempty"`
+	TriggerState     string                 `protobuf:"bytes,15,opt,name=trigger_state,json=triggerState,proto3" json:"trigger_state,omitempty"`
+	TriggerDetail    string                 `protobuf:"bytes,16,opt,name=trigger_detail,json=triggerDetail,proto3" json:"trigger_detail,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ResearchDimensionProjection) Reset() {
+	*x = ResearchDimensionProjection{}
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResearchDimensionProjection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResearchDimensionProjection) ProtoMessage() {}
+
+func (x *ResearchDimensionProjection) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResearchDimensionProjection.ProtoReflect.Descriptor instead.
+func (*ResearchDimensionProjection) Descriptor() ([]byte, []int) {
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ResearchDimensionProjection) GetTopicId() string {
+	if x != nil {
+		return x.TopicId
+	}
+	return ""
+}
+
+func (x *ResearchDimensionProjection) GetWorkstreamIds() []string {
+	if x != nil {
+		return x.WorkstreamIds
+	}
+	return nil
+}
+
+func (x *ResearchDimensionProjection) GetDimensionId() string {
+	if x != nil {
+		return x.DimensionId
+	}
+	return ""
+}
+
+func (x *ResearchDimensionProjection) GetCurrent() float64 {
+	if x != nil {
+		return x.Current
+	}
+	return 0
+}
+
+func (x *ResearchDimensionProjection) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *ResearchDimensionProjection) GetTargetOp() string {
+	if x != nil {
+		return x.TargetOp
+	}
+	return ""
+}
+
+func (x *ResearchDimensionProjection) GetTarget() float64 {
+	if x != nil {
+		return x.Target
+	}
+	return 0
+}
+
+func (x *ResearchDimensionProjection) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *ResearchDimensionProjection) GetProducerId() string {
+	if x != nil {
+		return x.ProducerId
+	}
+	return ""
+}
+
+func (x *ResearchDimensionProjection) GetProducerRevision() string {
+	if x != nil {
+		return x.ProducerRevision
+	}
+	return ""
+}
+
+func (x *ResearchDimensionProjection) GetSourceLocator() string {
+	if x != nil {
+		return x.SourceLocator
+	}
+	return ""
+}
+
+func (x *ResearchDimensionProjection) GetSourceSha256() string {
+	if x != nil {
+		return x.SourceSha256
+	}
+	return ""
+}
+
+func (x *ResearchDimensionProjection) GetTrend() string {
+	if x != nil {
+		return x.Trend
+	}
+	return ""
+}
+
+func (x *ResearchDimensionProjection) GetTrendDelta() float64 {
+	if x != nil {
+		return x.TrendDelta
+	}
+	return 0
+}
+
+func (x *ResearchDimensionProjection) GetTriggerState() string {
+	if x != nil {
+		return x.TriggerState
+	}
+	return ""
+}
+
+func (x *ResearchDimensionProjection) GetTriggerDetail() string {
+	if x != nil {
+		return x.TriggerDetail
+	}
+	return ""
+}
+
 // One durable effort signal (DL-2). seq increases monotonically per effort;
 // one fact is one signal.
 type EffortSignal struct {
@@ -2544,13 +2717,17 @@ type EffortSignal struct {
 	// the event, false when its dedupe key already existed. This is never stored
 	// and is absent from ListEffortSignals results. Absent on older responses.
 	NewlyRecorded *bool `protobuf:"varint,7,opt,name=newly_recorded,json=newlyRecorded,proto3,oneof" json:"newly_recorded,omitempty"`
+	// Present only for kind=measurement. For backward-compatible storage, the
+	// same signal row serializes this payload as ProtoJSON in its legacy detail
+	// column; readers decode it here and expose only a bounded summary in detail.
+	Measurement   *ResearchMeasurement `protobuf:"bytes,8,opt,name=measurement,proto3" json:"measurement,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EffortSignal) Reset() {
 	*x = EffortSignal{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[24]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2562,7 +2739,7 @@ func (x *EffortSignal) String() string {
 func (*EffortSignal) ProtoMessage() {}
 
 func (x *EffortSignal) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[24]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2575,7 +2752,7 @@ func (x *EffortSignal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffortSignal.ProtoReflect.Descriptor instead.
 func (*EffortSignal) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{24}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *EffortSignal) GetSeq() int64 {
@@ -2627,6 +2804,156 @@ func (x *EffortSignal) GetNewlyRecorded() bool {
 	return false
 }
 
+func (x *EffortSignal) GetMeasurement() *ResearchMeasurement {
+	if x != nil {
+		return x.Measurement
+	}
+	return nil
+}
+
+// A source-backed research dimension observation attached to one effort signal.
+// Current values are never inferred from missing events; trend is derived by
+// the board from the persisted series.
+type ResearchMeasurement struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	TopicId          string                 `protobuf:"bytes,1,opt,name=topic_id,json=topicId,proto3" json:"topic_id,omitempty"`
+	WorkstreamIds    []string               `protobuf:"bytes,2,rep,name=workstream_ids,json=workstreamIds,proto3" json:"workstream_ids,omitempty"`
+	DimensionId      string                 `protobuf:"bytes,3,opt,name=dimension_id,json=dimensionId,proto3" json:"dimension_id,omitempty"`
+	Value            float64                `protobuf:"fixed64,4,opt,name=value,proto3" json:"value,omitempty"`
+	Unit             string                 `protobuf:"bytes,5,opt,name=unit,proto3" json:"unit,omitempty"`
+	TargetOp         string                 `protobuf:"bytes,6,opt,name=target_op,json=targetOp,proto3" json:"target_op,omitempty"`
+	TargetValue      float64                `protobuf:"fixed64,7,opt,name=target_value,json=targetValue,proto3" json:"target_value,omitempty"`
+	ObservedAt       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	ProducerId       string                 `protobuf:"bytes,9,opt,name=producer_id,json=producerId,proto3" json:"producer_id,omitempty"`
+	ProducerRevision string                 `protobuf:"bytes,10,opt,name=producer_revision,json=producerRevision,proto3" json:"producer_revision,omitempty"`
+	SourceLocator    string                 `protobuf:"bytes,11,opt,name=source_locator,json=sourceLocator,proto3" json:"source_locator,omitempty"`
+	SourceSha256     string                 `protobuf:"bytes,12,opt,name=source_sha256,json=sourceSha256,proto3" json:"source_sha256,omitempty"`
+	IdempotencyKey   string                 `protobuf:"bytes,13,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ResearchMeasurement) Reset() {
+	*x = ResearchMeasurement{}
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResearchMeasurement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResearchMeasurement) ProtoMessage() {}
+
+func (x *ResearchMeasurement) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResearchMeasurement.ProtoReflect.Descriptor instead.
+func (*ResearchMeasurement) Descriptor() ([]byte, []int) {
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ResearchMeasurement) GetTopicId() string {
+	if x != nil {
+		return x.TopicId
+	}
+	return ""
+}
+
+func (x *ResearchMeasurement) GetWorkstreamIds() []string {
+	if x != nil {
+		return x.WorkstreamIds
+	}
+	return nil
+}
+
+func (x *ResearchMeasurement) GetDimensionId() string {
+	if x != nil {
+		return x.DimensionId
+	}
+	return ""
+}
+
+func (x *ResearchMeasurement) GetValue() float64 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+func (x *ResearchMeasurement) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *ResearchMeasurement) GetTargetOp() string {
+	if x != nil {
+		return x.TargetOp
+	}
+	return ""
+}
+
+func (x *ResearchMeasurement) GetTargetValue() float64 {
+	if x != nil {
+		return x.TargetValue
+	}
+	return 0
+}
+
+func (x *ResearchMeasurement) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *ResearchMeasurement) GetProducerId() string {
+	if x != nil {
+		return x.ProducerId
+	}
+	return ""
+}
+
+func (x *ResearchMeasurement) GetProducerRevision() string {
+	if x != nil {
+		return x.ProducerRevision
+	}
+	return ""
+}
+
+func (x *ResearchMeasurement) GetSourceLocator() string {
+	if x != nil {
+		return x.SourceLocator
+	}
+	return ""
+}
+
+func (x *ResearchMeasurement) GetSourceSha256() string {
+	if x != nil {
+		return x.SourceSha256
+	}
+	return ""
+}
+
+func (x *ResearchMeasurement) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
 type ListEffortSignalsRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	EffortRef string                 `protobuf:"bytes,1,opt,name=effort_ref,json=effortRef,proto3" json:"effort_ref,omitempty"`
@@ -2640,7 +2967,7 @@ type ListEffortSignalsRequest struct {
 
 func (x *ListEffortSignalsRequest) Reset() {
 	*x = ListEffortSignalsRequest{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[25]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2652,7 +2979,7 @@ func (x *ListEffortSignalsRequest) String() string {
 func (*ListEffortSignalsRequest) ProtoMessage() {}
 
 func (x *ListEffortSignalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[25]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2665,7 +2992,7 @@ func (x *ListEffortSignalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEffortSignalsRequest.ProtoReflect.Descriptor instead.
 func (*ListEffortSignalsRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{25}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListEffortSignalsRequest) GetEffortRef() string {
@@ -2700,7 +3027,7 @@ type ListEffortSignalsResponse struct {
 
 func (x *ListEffortSignalsResponse) Reset() {
 	*x = ListEffortSignalsResponse{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[26]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2712,7 +3039,7 @@ func (x *ListEffortSignalsResponse) String() string {
 func (*ListEffortSignalsResponse) ProtoMessage() {}
 
 func (x *ListEffortSignalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[26]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2725,7 +3052,7 @@ func (x *ListEffortSignalsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEffortSignalsResponse.ProtoReflect.Descriptor instead.
 func (*ListEffortSignalsResponse) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{26}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListEffortSignalsResponse) GetSignals() []*EffortSignal {
@@ -2742,9 +3069,10 @@ func (x *ListEffortSignalsResponse) GetLatestSeq() int64 {
 	return 0
 }
 
-// Records a caller-owned signal: step_back (a worker's epoch-check) or
-// feedback (whoever writes an operator or supervisor FEEDBACK.md entry).
-// The other kinds are written by Agent Manager itself.
+// Records a caller-owned signal: measurement (a typed source-backed research
+// dimension observation), step_back (a worker's epoch-check), or feedback
+// (whoever writes an operator or supervisor FEEDBACK.md entry). The other
+// kinds are written by Agent Manager itself.
 type RecordEffortSignalRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	EffortRef string                 `protobuf:"bytes,1,opt,name=effort_ref,json=effortRef,proto3" json:"effort_ref,omitempty"`
@@ -2752,14 +3080,15 @@ type RecordEffortSignalRequest struct {
 	RunId     string                 `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	Detail    string                 `protobuf:"bytes,4,opt,name=detail,proto3" json:"detail,omitempty"`
 	// Same key, same signal. Empty derives kind:run_id:detail.
-	DedupeKey     string `protobuf:"bytes,5,opt,name=dedupe_key,json=dedupeKey,proto3" json:"dedupe_key,omitempty"`
+	DedupeKey     string               `protobuf:"bytes,5,opt,name=dedupe_key,json=dedupeKey,proto3" json:"dedupe_key,omitempty"`
+	Measurement   *ResearchMeasurement `protobuf:"bytes,6,opt,name=measurement,proto3" json:"measurement,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecordEffortSignalRequest) Reset() {
 	*x = RecordEffortSignalRequest{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[27]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2771,7 +3100,7 @@ func (x *RecordEffortSignalRequest) String() string {
 func (*RecordEffortSignalRequest) ProtoMessage() {}
 
 func (x *RecordEffortSignalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[27]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2784,7 +3113,7 @@ func (x *RecordEffortSignalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordEffortSignalRequest.ProtoReflect.Descriptor instead.
 func (*RecordEffortSignalRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{27}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RecordEffortSignalRequest) GetEffortRef() string {
@@ -2822,6 +3151,13 @@ func (x *RecordEffortSignalRequest) GetDedupeKey() string {
 	return ""
 }
 
+func (x *RecordEffortSignalRequest) GetMeasurement() *ResearchMeasurement {
+	if x != nil {
+		return x.Measurement
+	}
+	return nil
+}
+
 type EffortDecisionOption struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
@@ -2832,7 +3168,7 @@ type EffortDecisionOption struct {
 
 func (x *EffortDecisionOption) Reset() {
 	*x = EffortDecisionOption{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[28]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2844,7 +3180,7 @@ func (x *EffortDecisionOption) String() string {
 func (*EffortDecisionOption) ProtoMessage() {}
 
 func (x *EffortDecisionOption) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[28]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2857,7 +3193,7 @@ func (x *EffortDecisionOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffortDecisionOption.ProtoReflect.Descriptor instead.
 func (*EffortDecisionOption) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{28}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *EffortDecisionOption) GetKey() string {
@@ -2934,7 +3270,7 @@ type EffortDecision struct {
 
 func (x *EffortDecision) Reset() {
 	*x = EffortDecision{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[29]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2946,7 +3282,7 @@ func (x *EffortDecision) String() string {
 func (*EffortDecision) ProtoMessage() {}
 
 func (x *EffortDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[29]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2959,7 +3295,7 @@ func (x *EffortDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffortDecision.ProtoReflect.Descriptor instead.
 func (*EffortDecision) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{29}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *EffortDecision) GetEffortRef() string {
@@ -3202,7 +3538,7 @@ type RaiseEffortDecisionRequest struct {
 
 func (x *RaiseEffortDecisionRequest) Reset() {
 	*x = RaiseEffortDecisionRequest{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[30]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3214,7 +3550,7 @@ func (x *RaiseEffortDecisionRequest) String() string {
 func (*RaiseEffortDecisionRequest) ProtoMessage() {}
 
 func (x *RaiseEffortDecisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[30]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3227,7 +3563,7 @@ func (x *RaiseEffortDecisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaiseEffortDecisionRequest.ProtoReflect.Descriptor instead.
 func (*RaiseEffortDecisionRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{30}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RaiseEffortDecisionRequest) GetDecision() *EffortDecision {
@@ -3253,7 +3589,7 @@ type RaiseEffortDecisionResponse struct {
 
 func (x *RaiseEffortDecisionResponse) Reset() {
 	*x = RaiseEffortDecisionResponse{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[31]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3265,7 +3601,7 @@ func (x *RaiseEffortDecisionResponse) String() string {
 func (*RaiseEffortDecisionResponse) ProtoMessage() {}
 
 func (x *RaiseEffortDecisionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[31]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3278,7 +3614,7 @@ func (x *RaiseEffortDecisionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaiseEffortDecisionResponse.ProtoReflect.Descriptor instead.
 func (*RaiseEffortDecisionResponse) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{31}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RaiseEffortDecisionResponse) GetDecision() *EffortDecision {
@@ -3324,7 +3660,7 @@ type ListEffortDecisionsRequest struct {
 
 func (x *ListEffortDecisionsRequest) Reset() {
 	*x = ListEffortDecisionsRequest{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[32]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3336,7 +3672,7 @@ func (x *ListEffortDecisionsRequest) String() string {
 func (*ListEffortDecisionsRequest) ProtoMessage() {}
 
 func (x *ListEffortDecisionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[32]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3349,7 +3685,7 @@ func (x *ListEffortDecisionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEffortDecisionsRequest.ProtoReflect.Descriptor instead.
 func (*ListEffortDecisionsRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{32}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListEffortDecisionsRequest) GetGoalHome() string {
@@ -3397,7 +3733,7 @@ type ListEffortDecisionsResponse struct {
 
 func (x *ListEffortDecisionsResponse) Reset() {
 	*x = ListEffortDecisionsResponse{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[33]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3409,7 +3745,7 @@ func (x *ListEffortDecisionsResponse) String() string {
 func (*ListEffortDecisionsResponse) ProtoMessage() {}
 
 func (x *ListEffortDecisionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[33]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3422,7 +3758,7 @@ func (x *ListEffortDecisionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEffortDecisionsResponse.ProtoReflect.Descriptor instead.
 func (*ListEffortDecisionsResponse) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{33}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListEffortDecisionsResponse) GetDecisions() []*EffortDecision {
@@ -3452,7 +3788,7 @@ type AnswerEffortDecisionRequest struct {
 
 func (x *AnswerEffortDecisionRequest) Reset() {
 	*x = AnswerEffortDecisionRequest{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[34]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3464,7 +3800,7 @@ func (x *AnswerEffortDecisionRequest) String() string {
 func (*AnswerEffortDecisionRequest) ProtoMessage() {}
 
 func (x *AnswerEffortDecisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[34]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3477,7 +3813,7 @@ func (x *AnswerEffortDecisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerEffortDecisionRequest.ProtoReflect.Descriptor instead.
 func (*AnswerEffortDecisionRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{34}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *AnswerEffortDecisionRequest) GetGoalHome() string {
@@ -3521,7 +3857,7 @@ type MarkEffortDecisionRecordedRequest struct {
 
 func (x *MarkEffortDecisionRecordedRequest) Reset() {
 	*x = MarkEffortDecisionRecordedRequest{}
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[35]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3533,7 +3869,7 @@ func (x *MarkEffortDecisionRecordedRequest) String() string {
 func (*MarkEffortDecisionRecordedRequest) ProtoMessage() {}
 
 func (x *MarkEffortDecisionRecordedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[35]
+	mi := &file_agent_manager_v1_domain_effort_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3546,7 +3882,7 @@ func (x *MarkEffortDecisionRecordedRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use MarkEffortDecisionRecordedRequest.ProtoReflect.Descriptor instead.
 func (*MarkEffortDecisionRecordedRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{35}
+	return file_agent_manager_v1_domain_effort_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MarkEffortDecisionRecordedRequest) GetGoalHome() string {
@@ -3818,7 +4154,7 @@ const file_agent_manager_v1_domain_effort_proto_rawDesc = "" +
 	"\x10EffortActiveUnit\x12\x17\n" +
 	"\aunit_id\x18\x01 \x01(\tR\x06unitId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x18\n" +
-	"\aworkers\x18\x03 \x03(\tR\aworkers\"\x9f\v\n" +
+	"\aworkers\x18\x03 \x03(\tR\aworkers\"\xff\v\n" +
 	"\x0eEffortGoalHome\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12 \n" +
@@ -3850,11 +4186,33 @@ const file_agent_manager_v1_domain_effort_proto_rawDesc = "" +
 	"\x0ebudget_seconds\x18\x19 \x01(\x03R\rbudgetSeconds\x12P\n" +
 	"\x12surface_scoreboard\x18\x1a \x03(\v2!.agent_manager.v1.SurfaceProgressR\x11surfaceScoreboard\x12E\n" +
 	"\factive_units\x18\x1b \x03(\v2\".agent_manager.v1.EffortActiveUnitR\vactiveUnits\x12\x18\n" +
-	"\ahandoff\x18\x1c \x01(\tR\ahandoffB\x15\n" +
+	"\ahandoff\x18\x1c \x01(\tR\ahandoff\x12^\n" +
+	"\x13research_dimensions\x18\x1d \x03(\v2-.agent_manager.v1.ResearchDimensionProjectionR\x12researchDimensionsB\x15\n" +
 	"\x13_destination_targetB\x10\n" +
 	"\x0e_current_valueB\x13\n" +
 	"\x11_open_workaroundsB$\n" +
-	"\"_weighted_tokens_per_accepted_unit\"\xfc\x01\n" +
+	"\"_weighted_tokens_per_accepted_unit\"\xbf\x04\n" +
+	"\x1bResearchDimensionProjection\x12\x19\n" +
+	"\btopic_id\x18\x01 \x01(\tR\atopicId\x12%\n" +
+	"\x0eworkstream_ids\x18\x02 \x03(\tR\rworkstreamIds\x12!\n" +
+	"\fdimension_id\x18\x03 \x01(\tR\vdimensionId\x12\x18\n" +
+	"\acurrent\x18\x04 \x01(\x01R\acurrent\x12\x12\n" +
+	"\x04unit\x18\x05 \x01(\tR\x04unit\x12\x1b\n" +
+	"\ttarget_op\x18\x06 \x01(\tR\btargetOp\x12\x16\n" +
+	"\x06target\x18\a \x01(\x01R\x06target\x12;\n" +
+	"\vobserved_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12\x1f\n" +
+	"\vproducer_id\x18\t \x01(\tR\n" +
+	"producerId\x12+\n" +
+	"\x11producer_revision\x18\n" +
+	" \x01(\tR\x10producerRevision\x12%\n" +
+	"\x0esource_locator\x18\v \x01(\tR\rsourceLocator\x12#\n" +
+	"\rsource_sha256\x18\f \x01(\tR\fsourceSha256\x12\x14\n" +
+	"\x05trend\x18\r \x01(\tR\x05trend\x12\x1f\n" +
+	"\vtrend_delta\x18\x0e \x01(\x01R\n" +
+	"trendDelta\x12#\n" +
+	"\rtrigger_state\x18\x0f \x01(\tR\ftriggerState\x12%\n" +
+	"\x0etrigger_detail\x18\x10 \x01(\tR\rtriggerDetail\"\xc5\x02\n" +
 	"\fEffortSignal\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\x1d\n" +
 	"\n" +
@@ -3864,8 +4222,26 @@ const file_agent_manager_v1_domain_effort_proto_rawDesc = "" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\x129\n" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12*\n" +
-	"\x0enewly_recorded\x18\a \x01(\bH\x00R\rnewlyRecorded\x88\x01\x01B\x11\n" +
-	"\x0f_newly_recorded\"\x8d\x01\n" +
+	"\x0enewly_recorded\x18\a \x01(\bH\x00R\rnewlyRecorded\x88\x01\x01\x12G\n" +
+	"\vmeasurement\x18\b \x01(\v2%.agent_manager.v1.ResearchMeasurementR\vmeasurementB\x11\n" +
+	"\x0f_newly_recorded\"\xe4\x03\n" +
+	"\x13ResearchMeasurement\x12\x19\n" +
+	"\btopic_id\x18\x01 \x01(\tR\atopicId\x12%\n" +
+	"\x0eworkstream_ids\x18\x02 \x03(\tR\rworkstreamIds\x12!\n" +
+	"\fdimension_id\x18\x03 \x01(\tR\vdimensionId\x12\x14\n" +
+	"\x05value\x18\x04 \x01(\x01R\x05value\x12\x12\n" +
+	"\x04unit\x18\x05 \x01(\tR\x04unit\x12\x1b\n" +
+	"\ttarget_op\x18\x06 \x01(\tR\btargetOp\x12!\n" +
+	"\ftarget_value\x18\a \x01(\x01R\vtargetValue\x12;\n" +
+	"\vobserved_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12\x1f\n" +
+	"\vproducer_id\x18\t \x01(\tR\n" +
+	"producerId\x12+\n" +
+	"\x11producer_revision\x18\n" +
+	" \x01(\tR\x10producerRevision\x12%\n" +
+	"\x0esource_locator\x18\v \x01(\tR\rsourceLocator\x12#\n" +
+	"\rsource_sha256\x18\f \x01(\tR\fsourceSha256\x12'\n" +
+	"\x0fidempotency_key\x18\r \x01(\tR\x0eidempotencyKey\"\x8d\x01\n" +
 	"\x18ListEffortSignalsRequest\x12)\n" +
 	"\n" +
 	"effort_ref\x18\x01 \x01(\tB\n" +
@@ -3876,7 +4252,7 @@ const file_agent_manager_v1_domain_effort_proto_rawDesc = "" +
 	"\x19ListEffortSignalsResponse\x128\n" +
 	"\asignals\x18\x01 \x03(\v2\x1e.agent_manager.v1.EffortSignalR\asignals\x12\x1d\n" +
 	"\n" +
-	"latest_seq\x18\x02 \x01(\x03R\tlatestSeq\"\xd0\x01\n" +
+	"latest_seq\x18\x02 \x01(\x03R\tlatestSeq\"\x99\x02\n" +
 	"\x19RecordEffortSignalRequest\x12)\n" +
 	"\n" +
 	"effort_ref\x18\x01 \x01(\tB\n" +
@@ -3885,7 +4261,8 @@ const file_agent_manager_v1_domain_effort_proto_rawDesc = "" +
 	"\x06run_id\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18@R\x05runId\x12 \n" +
 	"\x06detail\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x10R\x06detail\x12'\n" +
 	"\n" +
-	"dedupe_key\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tdedupeKey\">\n" +
+	"dedupe_key\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tdedupeKey\x12G\n" +
+	"\vmeasurement\x18\x06 \x01(\v2%.agent_manager.v1.ResearchMeasurementR\vmeasurement\">\n" +
 	"\x14EffortDecisionOption\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\"\xa7\n" +
@@ -3993,7 +4370,7 @@ func file_agent_manager_v1_domain_effort_proto_rawDescGZIP() []byte {
 }
 
 var file_agent_manager_v1_domain_effort_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_agent_manager_v1_domain_effort_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_agent_manager_v1_domain_effort_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_agent_manager_v1_domain_effort_proto_goTypes = []any{
 	(EffortFreshness)(0),                      // 0: agent_manager.v1.EffortFreshness
 	(*EffortSubject)(nil),                     // 1: agent_manager.v1.EffortSubject
@@ -4020,44 +4397,46 @@ var file_agent_manager_v1_domain_effort_proto_goTypes = []any{
 	(*SurfaceProgress)(nil),                   // 22: agent_manager.v1.SurfaceProgress
 	(*EffortActiveUnit)(nil),                  // 23: agent_manager.v1.EffortActiveUnit
 	(*EffortGoalHome)(nil),                    // 24: agent_manager.v1.EffortGoalHome
-	(*EffortSignal)(nil),                      // 25: agent_manager.v1.EffortSignal
-	(*ListEffortSignalsRequest)(nil),          // 26: agent_manager.v1.ListEffortSignalsRequest
-	(*ListEffortSignalsResponse)(nil),         // 27: agent_manager.v1.ListEffortSignalsResponse
-	(*RecordEffortSignalRequest)(nil),         // 28: agent_manager.v1.RecordEffortSignalRequest
-	(*EffortDecisionOption)(nil),              // 29: agent_manager.v1.EffortDecisionOption
-	(*EffortDecision)(nil),                    // 30: agent_manager.v1.EffortDecision
-	(*RaiseEffortDecisionRequest)(nil),        // 31: agent_manager.v1.RaiseEffortDecisionRequest
-	(*RaiseEffortDecisionResponse)(nil),       // 32: agent_manager.v1.RaiseEffortDecisionResponse
-	(*ListEffortDecisionsRequest)(nil),        // 33: agent_manager.v1.ListEffortDecisionsRequest
-	(*ListEffortDecisionsResponse)(nil),       // 34: agent_manager.v1.ListEffortDecisionsResponse
-	(*AnswerEffortDecisionRequest)(nil),       // 35: agent_manager.v1.AnswerEffortDecisionRequest
-	(*MarkEffortDecisionRecordedRequest)(nil), // 36: agent_manager.v1.MarkEffortDecisionRecordedRequest
-	(*timestamppb.Timestamp)(nil),             // 37: google.protobuf.Timestamp
-	(WatchAuthority)(0),                       // 38: agent_manager.v1.WatchAuthority
+	(*ResearchDimensionProjection)(nil),       // 25: agent_manager.v1.ResearchDimensionProjection
+	(*EffortSignal)(nil),                      // 26: agent_manager.v1.EffortSignal
+	(*ResearchMeasurement)(nil),               // 27: agent_manager.v1.ResearchMeasurement
+	(*ListEffortSignalsRequest)(nil),          // 28: agent_manager.v1.ListEffortSignalsRequest
+	(*ListEffortSignalsResponse)(nil),         // 29: agent_manager.v1.ListEffortSignalsResponse
+	(*RecordEffortSignalRequest)(nil),         // 30: agent_manager.v1.RecordEffortSignalRequest
+	(*EffortDecisionOption)(nil),              // 31: agent_manager.v1.EffortDecisionOption
+	(*EffortDecision)(nil),                    // 32: agent_manager.v1.EffortDecision
+	(*RaiseEffortDecisionRequest)(nil),        // 33: agent_manager.v1.RaiseEffortDecisionRequest
+	(*RaiseEffortDecisionResponse)(nil),       // 34: agent_manager.v1.RaiseEffortDecisionResponse
+	(*ListEffortDecisionsRequest)(nil),        // 35: agent_manager.v1.ListEffortDecisionsRequest
+	(*ListEffortDecisionsResponse)(nil),       // 36: agent_manager.v1.ListEffortDecisionsResponse
+	(*AnswerEffortDecisionRequest)(nil),       // 37: agent_manager.v1.AnswerEffortDecisionRequest
+	(*MarkEffortDecisionRecordedRequest)(nil), // 38: agent_manager.v1.MarkEffortDecisionRecordedRequest
+	(*timestamppb.Timestamp)(nil),             // 39: google.protobuf.Timestamp
+	(WatchAuthority)(0),                       // 40: agent_manager.v1.WatchAuthority
 }
 var file_agent_manager_v1_domain_effort_proto_depIdxs = []int32{
 	1,  // 0: agent_manager.v1.EffortEnrollment.subjects:type_name -> agent_manager.v1.EffortSubject
-	37, // 1: agent_manager.v1.EffortEnrollment.updated_at:type_name -> google.protobuf.Timestamp
+	39, // 1: agent_manager.v1.EffortEnrollment.updated_at:type_name -> google.protobuf.Timestamp
 	3,  // 2: agent_manager.v1.EffortEnrollment.delivery:type_name -> agent_manager.v1.EffortDelivery
-	37, // 3: agent_manager.v1.EffortDelivery.started_at:type_name -> google.protobuf.Timestamp
-	37, // 4: agent_manager.v1.EffortDelivery.paused_at:type_name -> google.protobuf.Timestamp
-	37, // 5: agent_manager.v1.EffortDelivery.stopped_at:type_name -> google.protobuf.Timestamp
-	37, // 6: agent_manager.v1.EffortDelivery.finalized_at:type_name -> google.protobuf.Timestamp
+	39, // 3: agent_manager.v1.EffortDelivery.started_at:type_name -> google.protobuf.Timestamp
+	39, // 4: agent_manager.v1.EffortDelivery.paused_at:type_name -> google.protobuf.Timestamp
+	39, // 5: agent_manager.v1.EffortDelivery.stopped_at:type_name -> google.protobuf.Timestamp
+	39, // 6: agent_manager.v1.EffortDelivery.finalized_at:type_name -> google.protobuf.Timestamp
 	24, // 7: agent_manager.v1.EffortDelivery.outcome:type_name -> agent_manager.v1.EffortGoalHome
-	37, // 8: agent_manager.v1.EffortDeliveryPressure.hard_stop_at:type_name -> google.protobuf.Timestamp
-	37, // 9: agent_manager.v1.EffortDeliveryPressure.checkpoint_deadline:type_name -> google.protobuf.Timestamp
-	37, // 10: agent_manager.v1.EffortDiscovery.last_scan_at:type_name -> google.protobuf.Timestamp
-	37, // 11: agent_manager.v1.EffortDiscovery.last_successful_scan_at:type_name -> google.protobuf.Timestamp
+	39, // 8: agent_manager.v1.EffortDeliveryPressure.hard_stop_at:type_name -> google.protobuf.Timestamp
+	39, // 9: agent_manager.v1.EffortDeliveryPressure.checkpoint_deadline:type_name -> google.protobuf.Timestamp
+	39, // 10: agent_manager.v1.EffortDiscovery.last_scan_at:type_name -> google.protobuf.Timestamp
+	39, // 11: agent_manager.v1.EffortDiscovery.last_successful_scan_at:type_name -> google.protobuf.Timestamp
 	5,  // 12: agent_manager.v1.EffortDiscovery.findings:type_name -> agent_manager.v1.EffortDiscoveryFinding
 	7,  // 13: agent_manager.v1.EffortDiscovery.standing_usage:type_name -> agent_manager.v1.EffortUsage
-	37, // 14: agent_manager.v1.EffortQuotaObservation.observed_at:type_name -> google.protobuf.Timestamp
-	37, // 15: agent_manager.v1.EffortQuotaObservation.reset_at:type_name -> google.protobuf.Timestamp
+	39, // 14: agent_manager.v1.EffortQuotaObservation.observed_at:type_name -> google.protobuf.Timestamp
+	39, // 15: agent_manager.v1.EffortQuotaObservation.reset_at:type_name -> google.protobuf.Timestamp
 	1,  // 16: agent_manager.v1.EffortAssignment.subject:type_name -> agent_manager.v1.EffortSubject
 	7,  // 17: agent_manager.v1.EffortAssignment.usage:type_name -> agent_manager.v1.EffortUsage
-	37, // 18: agent_manager.v1.EffortAssignment.observed_at:type_name -> google.protobuf.Timestamp
+	39, // 18: agent_manager.v1.EffortAssignment.observed_at:type_name -> google.protobuf.Timestamp
 	10, // 19: agent_manager.v1.EffortAssignment.step_back:type_name -> agent_manager.v1.StepBackTrigger
 	2,  // 20: agent_manager.v1.EffortBoardRow.enrollment:type_name -> agent_manager.v1.EffortEnrollment
-	37, // 21: agent_manager.v1.EffortBoardRow.observed_at:type_name -> google.protobuf.Timestamp
+	39, // 21: agent_manager.v1.EffortBoardRow.observed_at:type_name -> google.protobuf.Timestamp
 	0,  // 22: agent_manager.v1.EffortBoardRow.freshness:type_name -> agent_manager.v1.EffortFreshness
 	11, // 23: agent_manager.v1.EffortBoardRow.outcome_standing:type_name -> agent_manager.v1.EffortOutcomeStanding
 	9,  // 24: agent_manager.v1.EffortBoardRow.assignments:type_name -> agent_manager.v1.EffortAssignment
@@ -4067,39 +4446,44 @@ var file_agent_manager_v1_domain_effort_proto_depIdxs = []int32{
 	4,  // 28: agent_manager.v1.EffortBoardRow.delivery_pressure:type_name -> agent_manager.v1.EffortDeliveryPressure
 	12, // 29: agent_manager.v1.EffortBoard.rows:type_name -> agent_manager.v1.EffortBoardRow
 	6,  // 30: agent_manager.v1.EffortBoard.discovery:type_name -> agent_manager.v1.EffortDiscovery
-	37, // 31: agent_manager.v1.EffortBoard.observed_at:type_name -> google.protobuf.Timestamp
+	39, // 31: agent_manager.v1.EffortBoard.observed_at:type_name -> google.protobuf.Timestamp
 	8,  // 32: agent_manager.v1.EffortBoard.quota_observations:type_name -> agent_manager.v1.EffortQuotaObservation
 	2,  // 33: agent_manager.v1.ListEffortsResponse.efforts:type_name -> agent_manager.v1.EffortEnrollment
 	2,  // 34: agent_manager.v1.EnrollEffortRequest.enrollment:type_name -> agent_manager.v1.EffortEnrollment
 	2,  // 35: agent_manager.v1.ReconcileEffortMetadataRequest.enrollment:type_name -> agent_manager.v1.EffortEnrollment
-	38, // 36: agent_manager.v1.ReconcileEffortMetadataRequest.authority:type_name -> agent_manager.v1.WatchAuthority
-	37, // 37: agent_manager.v1.EffortGoalHome.current_as_of:type_name -> google.protobuf.Timestamp
-	37, // 38: agent_manager.v1.EffortGoalHome.last_accepted_at:type_name -> google.protobuf.Timestamp
-	30, // 39: agent_manager.v1.EffortGoalHome.open_decisions:type_name -> agent_manager.v1.EffortDecision
+	40, // 36: agent_manager.v1.ReconcileEffortMetadataRequest.authority:type_name -> agent_manager.v1.WatchAuthority
+	39, // 37: agent_manager.v1.EffortGoalHome.current_as_of:type_name -> google.protobuf.Timestamp
+	39, // 38: agent_manager.v1.EffortGoalHome.last_accepted_at:type_name -> google.protobuf.Timestamp
+	32, // 39: agent_manager.v1.EffortGoalHome.open_decisions:type_name -> agent_manager.v1.EffortDecision
 	21, // 40: agent_manager.v1.EffortGoalHome.cap_usage:type_name -> agent_manager.v1.EffortCapUsage
-	37, // 41: agent_manager.v1.EffortGoalHome.read_at:type_name -> google.protobuf.Timestamp
+	39, // 41: agent_manager.v1.EffortGoalHome.read_at:type_name -> google.protobuf.Timestamp
 	22, // 42: agent_manager.v1.EffortGoalHome.surface_scoreboard:type_name -> agent_manager.v1.SurfaceProgress
 	23, // 43: agent_manager.v1.EffortGoalHome.active_units:type_name -> agent_manager.v1.EffortActiveUnit
-	37, // 44: agent_manager.v1.EffortSignal.created_at:type_name -> google.protobuf.Timestamp
-	25, // 45: agent_manager.v1.ListEffortSignalsResponse.signals:type_name -> agent_manager.v1.EffortSignal
-	29, // 46: agent_manager.v1.EffortDecision.options:type_name -> agent_manager.v1.EffortDecisionOption
-	37, // 47: agent_manager.v1.EffortDecision.deadline:type_name -> google.protobuf.Timestamp
-	37, // 48: agent_manager.v1.EffortDecision.answered_at:type_name -> google.protobuf.Timestamp
-	37, // 49: agent_manager.v1.EffortDecision.created_at:type_name -> google.protobuf.Timestamp
-	37, // 50: agent_manager.v1.EffortDecision.published_at:type_name -> google.protobuf.Timestamp
-	37, // 51: agent_manager.v1.EffortDecision.recorded_at:type_name -> google.protobuf.Timestamp
-	37, // 52: agent_manager.v1.EffortDecision.resolved_at:type_name -> google.protobuf.Timestamp
-	37, // 53: agent_manager.v1.EffortDecision.revised_at:type_name -> google.protobuf.Timestamp
-	30, // 54: agent_manager.v1.RaiseEffortDecisionRequest.decision:type_name -> agent_manager.v1.EffortDecision
-	30, // 55: agent_manager.v1.RaiseEffortDecisionResponse.decision:type_name -> agent_manager.v1.EffortDecision
-	30, // 56: agent_manager.v1.ListEffortDecisionsResponse.decisions:type_name -> agent_manager.v1.EffortDecision
-	37, // 57: agent_manager.v1.MarkEffortDecisionRecordedRequest.answered_at:type_name -> google.protobuf.Timestamp
-	37, // 58: agent_manager.v1.MarkEffortDecisionRecordedRequest.resolved_at:type_name -> google.protobuf.Timestamp
-	59, // [59:59] is the sub-list for method output_type
-	59, // [59:59] is the sub-list for method input_type
-	59, // [59:59] is the sub-list for extension type_name
-	59, // [59:59] is the sub-list for extension extendee
-	0,  // [0:59] is the sub-list for field type_name
+	25, // 44: agent_manager.v1.EffortGoalHome.research_dimensions:type_name -> agent_manager.v1.ResearchDimensionProjection
+	39, // 45: agent_manager.v1.ResearchDimensionProjection.observed_at:type_name -> google.protobuf.Timestamp
+	39, // 46: agent_manager.v1.EffortSignal.created_at:type_name -> google.protobuf.Timestamp
+	27, // 47: agent_manager.v1.EffortSignal.measurement:type_name -> agent_manager.v1.ResearchMeasurement
+	39, // 48: agent_manager.v1.ResearchMeasurement.observed_at:type_name -> google.protobuf.Timestamp
+	26, // 49: agent_manager.v1.ListEffortSignalsResponse.signals:type_name -> agent_manager.v1.EffortSignal
+	27, // 50: agent_manager.v1.RecordEffortSignalRequest.measurement:type_name -> agent_manager.v1.ResearchMeasurement
+	31, // 51: agent_manager.v1.EffortDecision.options:type_name -> agent_manager.v1.EffortDecisionOption
+	39, // 52: agent_manager.v1.EffortDecision.deadline:type_name -> google.protobuf.Timestamp
+	39, // 53: agent_manager.v1.EffortDecision.answered_at:type_name -> google.protobuf.Timestamp
+	39, // 54: agent_manager.v1.EffortDecision.created_at:type_name -> google.protobuf.Timestamp
+	39, // 55: agent_manager.v1.EffortDecision.published_at:type_name -> google.protobuf.Timestamp
+	39, // 56: agent_manager.v1.EffortDecision.recorded_at:type_name -> google.protobuf.Timestamp
+	39, // 57: agent_manager.v1.EffortDecision.resolved_at:type_name -> google.protobuf.Timestamp
+	39, // 58: agent_manager.v1.EffortDecision.revised_at:type_name -> google.protobuf.Timestamp
+	32, // 59: agent_manager.v1.RaiseEffortDecisionRequest.decision:type_name -> agent_manager.v1.EffortDecision
+	32, // 60: agent_manager.v1.RaiseEffortDecisionResponse.decision:type_name -> agent_manager.v1.EffortDecision
+	32, // 61: agent_manager.v1.ListEffortDecisionsResponse.decisions:type_name -> agent_manager.v1.EffortDecision
+	39, // 62: agent_manager.v1.MarkEffortDecisionRecordedRequest.answered_at:type_name -> google.protobuf.Timestamp
+	39, // 63: agent_manager.v1.MarkEffortDecisionRecordedRequest.resolved_at:type_name -> google.protobuf.Timestamp
+	64, // [64:64] is the sub-list for method output_type
+	64, // [64:64] is the sub-list for method input_type
+	64, // [64:64] is the sub-list for extension type_name
+	64, // [64:64] is the sub-list for extension extendee
+	0,  // [0:64] is the sub-list for field type_name
 }
 
 func init() { file_agent_manager_v1_domain_effort_proto_init() }
@@ -4113,14 +4497,14 @@ func file_agent_manager_v1_domain_effort_proto_init() {
 	file_agent_manager_v1_domain_effort_proto_msgTypes[10].OneofWrappers = []any{}
 	file_agent_manager_v1_domain_effort_proto_msgTypes[20].OneofWrappers = []any{}
 	file_agent_manager_v1_domain_effort_proto_msgTypes[23].OneofWrappers = []any{}
-	file_agent_manager_v1_domain_effort_proto_msgTypes[24].OneofWrappers = []any{}
+	file_agent_manager_v1_domain_effort_proto_msgTypes[25].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_manager_v1_domain_effort_proto_rawDesc), len(file_agent_manager_v1_domain_effort_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   36,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

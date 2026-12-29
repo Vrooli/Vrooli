@@ -175,3 +175,47 @@ func TestArtifactsPresentCountsDistinctLiteralsNotOccurrences(t *testing.T) {
 		t.Fatalf("expected no artifacts, got %v", none)
 	}
 }
+
+func TestSetDiversityRequiresPairs(t *testing.T) {
+	for n := 0; n <= 1; n++ {
+		texts := []string{"one draft"}[:n]
+		_, lexical := AnalyzeSet(texts, nil)
+		_, semantic, err := AnalyzeSetSemantic(texts, [][]float64{{1, 0}}[:n])
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, set := range []SetMetrics{lexical, semantic} {
+			if set.CandidateCount != n || set.PairCount != 0 || set.DiversityAvailable || set.Diversity != 0 || set.MeanSimilarity != 0 || len(set.PairwiseSimilarity) != n {
+				t.Fatalf("unmeasured set misrepresented: %+v", set)
+			}
+			encoded, err := json.Marshal(set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var wire map[string]any
+			if err = json.Unmarshal(encoded, &wire); err != nil {
+				t.Fatal(err)
+			}
+			if wire["pair_count"] != 0.0 || wire["diversity_available"] != false || wire["diversity"] != 0.0 {
+				t.Fatalf("wire compatibility lost: %s", encoded)
+			}
+		}
+	}
+}
+
+func TestMeasuredZeroAndMaximumDiversity(t *testing.T) {
+	texts := []string{"bright river stone", "stone river bright"}
+	_, lexical := AnalyzeSet(texts, nil)
+	if lexical.Basis != "lexical mean of word-frequency cosine similarity and word-set Jaccard similarity" ||
+		!lexical.DiversityAvailable || lexical.PairCount != 1 || lexical.Diversity != 0 || lexical.MeanSimilarity != 1 {
+		t.Fatalf("reordered words should have identical lexical distributions: %+v", lexical)
+	}
+	_, semantic, err := AnalyzeSetSemantic(texts, [][]float64{{0, 1}, {1, 0}})
+	if err != nil || !semantic.DiversityAvailable || semantic.PairCount != 1 || semantic.Diversity != 1 {
+		t.Fatalf("orthogonal pair should retain measured diversity: %+v, %v", semantic, err)
+	}
+	_, multiple := AnalyzeSet([]string{"a", "b", "c", "d", "e"}, nil)
+	if multiple.PairCount != 10 || !multiple.DiversityAvailable || multiple.Diversity != 1 {
+		t.Fatalf("five disjoint word sets: %+v", multiple)
+	}
+}

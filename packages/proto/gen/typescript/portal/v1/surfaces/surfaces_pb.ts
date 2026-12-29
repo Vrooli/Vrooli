@@ -6,6 +6,8 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { SurfaceDescriptor, SurfaceRef } from "../../../common/v1/surface_pb";
 import { file_common_v1_surface } from "../../../common/v1/surface_pb";
+import type { Eligibility, Mode, SiteStatus } from "../../../vrooli-onboarding/v1/library/library_pb";
+import { file_vrooli_onboarding_v1_library_library } from "../../../vrooli-onboarding/v1/library/library_pb";
 import type { ActResponseSchema, ApplicationsResponseSchema, FlowRecordSchema, ObserveResponseSchema, OwnerActRequestSchema, OwnerApplicationsRequestSchema, OwnerCleanupResponseSchema, OwnerGetSavedFlowRequestSchema, OwnerListAdmissionsRequestSchema, OwnerListAdmissionsResponseSchema, OwnerObserveRequestSchema, OwnerOpenDispositionSchema, OwnerOpenRequestSchema, OwnerOpenResponseSchema, OwnerPromoteFlowRequestSchema, OwnerResolveRequestSchema, OwnerRunFlowRequestSchema, OwnerRunSavedFlowRequestSchema, OwnerStopRequestSchema, ResolveResponseSchema as ResolveResponseSchema$1, SavedDesktopFlowSchema, StopResponseSchema } from "../../../device-control/v1/desktop/desktop_pb";
 import { file_device_control_v1_desktop_desktop } from "../../../device-control/v1/desktop/desktop_pb";
 import type { LoginRequestSchema, LoginResponseSchema, LogoutRequestSchema, LogoutResponseSchema, RefreshRequestSchema, RefreshResponseSchema, RegisterRequestSchema, RegisterResponseSchema, ScopeResponseSchema } from "../../../scenario-authenticator/v1/accounts/accounts_pb";
@@ -18,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file portal/v1/surfaces/surfaces.proto.
  */
 export const file_portal_v1_surfaces_surfaces: GenFile = /*@__PURE__*/
-  fileDesc("CiFwb3J0YWwvdjEvc3VyZmFjZXMvc3VyZmFjZXMucHJvdG8SGXZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMiHwodTGlzdFBpbm5lZEFwcGxpY2F0aW9uc1JlcXVlc3QiJQoRUGlubmVkQXBwbGljYXRpb24SEAoIc2NlbmFyaW8YASABKAkiZAoeTGlzdFBpbm5lZEFwcGxpY2F0aW9uc1Jlc3BvbnNlEkIKDGFwcGxpY2F0aW9ucxgBIAMoCzIsLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuUGlubmVkQXBwbGljYXRpb24iPwobU2V0UGlubmVkQXBwbGljYXRpb25SZXF1ZXN0EhAKCHNjZW5hcmlvGAEgASgJEg4KBnBpbm5lZBgCIAEoCCJiChxTZXRQaW5uZWRBcHBsaWNhdGlvblJlc3BvbnNlEkIKDGFwcGxpY2F0aW9ucxgBIAMoCzIsLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuUGlubmVkQXBwbGljYXRpb24iGQoXTGlzdEFwcGxpY2F0aW9uc1JlcXVlc3QihwEKC0FwcGxpY2F0aW9uEhAKCHNjZW5hcmlvGAEgASgJEg0KBWxhYmVsGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhUKDXJ1bnRpbWVfc3RhdGUYBCABKAkSGAoQdHZfcXVhbGlmaWNhdGlvbhgFIAEoCRIRCglpY29uX3BhdGgYBiABKAkiiQEKGExpc3RBcHBsaWNhdGlvbnNSZXNwb25zZRI8CgxhcHBsaWNhdGlvbnMYASADKAsyJi52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkFwcGxpY2F0aW9uEi8KC29ic2VydmVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJcChlSZXNvbHZlQXBwbGljYXRpb25SZXF1ZXN0EhAKCHNjZW5hcmlvGAEgASgJEhMKC3VzZV9nYXRld2F5GAIgASgIEhgKEGluc3RhbmNlX3ZhcmlhbnQYAyABKAkiywEKGlJlc29sdmVBcHBsaWNhdGlvblJlc3BvbnNlEjsKC2FwcGxpY2F0aW9uGAEgASgLMiYudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5BcHBsaWNhdGlvbhILCgN1cmwYAiABKAkSLwoLb2JzZXJ2ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEGluc3RhbmNlX3ZhcmlhbnQYBCABKAkSGAoQc2hhZG93X2F2YWlsYWJsZRgFIAEoCCJ2ChtBcHBsaWNhdGlvbkxpZmVjeWNsZVJlcXVlc3QSEAoIc2NlbmFyaW8YASABKAkSRQoGYWN0aW9uGAIgASgOMjUudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5BcHBsaWNhdGlvbkxpZmVjeWNsZUFjdGlvbiKdAQocQXBwbGljYXRpb25MaWZlY3ljbGVSZXNwb25zZRI7CgthcHBsaWNhdGlvbhgBIAEoCzImLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuQXBwbGljYXRpb24SDwoHb3V0Y29tZRgCIAEoCRIvCgtvYnNlcnZlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiMgoaRW5hYmxlRGV2aWNlQ29udHJvbFJlcXVlc3QSFAoMYWNjZXNzX3Rva2VuGAEgASgJIkoKDFNvdXJjZVN0YXR1cxIWCg5vd25lcl9zY2VuYXJpbxgBIAEoCRINCgVzdGF0ZRgCIAEoCRITCgtyZWFzb25fY29kZRgDIAEoCSINCgtMaXN0UmVxdWVzdCKpAQoMTGlzdFJlc3BvbnNlEi4KCHN1cmZhY2VzGAEgAygLMhwuY29tbW9uLnYxLlN1cmZhY2VEZXNjcmlwdG9yEjgKB3NvdXJjZXMYAiADKAsyJy52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLlNvdXJjZVN0YXR1cxIvCgtvYnNlcnZlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiUQoOUmVzb2x2ZVJlcXVlc3QSFQoNZGlzcGxheV9sYWJlbBgBIAEoCRIoCglleGFjdF9yZWYYAiABKAsyFS5jb21tb24udjEuU3VyZmFjZVJlZiKrAQoPUmVzb2x2ZVJlc3BvbnNlEi0KB21hdGNoZXMYASADKAsyHC5jb21tb24udjEuU3VyZmFjZURlc2NyaXB0b3ISOAoHc291cmNlcxgCIAMoCzInLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuU291cmNlU3RhdHVzEi8KC29ic2VydmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCrDAQoaQXBwbGljYXRpb25MaWZlY3ljbGVBY3Rpb24SLAooQVBQTElDQVRJT05fTElGRUNZQ0xFX0FDVElPTl9VTlNQRUNJRklFRBAAEiYKIkFQUExJQ0FUSU9OX0xJRkVDWUNMRV9BQ1RJT05fU1RBUlQQARIoCiRBUFBMSUNBVElPTl9MSUZFQ1lDTEVfQUNUSU9OX1JFU1RBUlQQAhIlCiFBUFBMSUNBVElPTl9MSUZFQ1lDTEVfQUNUSU9OX1NUT1AQAzLSAQoVU3VyZmFjZUNhdGFsb2dTZXJ2aWNlElcKBExpc3QSJi52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkxpc3RSZXF1ZXN0GicudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5MaXN0UmVzcG9uc2USYAoHUmVzb2x2ZRIpLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuUmVzb2x2ZVJlcXVlc3QaKi52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLlJlc29sdmVSZXNwb25zZTKcAgoZQXBwbGljYXRpb25DYXRhbG9nU2VydmljZRJ7ChBMaXN0QXBwbGljYXRpb25zEjIudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5MaXN0QXBwbGljYXRpb25zUmVxdWVzdBozLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuTGlzdEFwcGxpY2F0aW9uc1Jlc3BvbnNlEoEBChJSZXNvbHZlQXBwbGljYXRpb24SNC52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLlJlc29sdmVBcHBsaWNhdGlvblJlcXVlc3QaNS52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLlJlc29sdmVBcHBsaWNhdGlvblJlc3BvbnNlMrECChVBcHBsaWNhdGlvblBpblNlcnZpY2USjQEKFkxpc3RQaW5uZWRBcHBsaWNhdGlvbnMSOC52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkxpc3RQaW5uZWRBcHBsaWNhdGlvbnNSZXF1ZXN0GjkudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5MaXN0UGlubmVkQXBwbGljYXRpb25zUmVzcG9uc2UShwEKFFNldFBpbm5lZEFwcGxpY2F0aW9uEjYudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5TZXRQaW5uZWRBcHBsaWNhdGlvblJlcXVlc3QaNy52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLlNldFBpbm5lZEFwcGxpY2F0aW9uUmVzcG9uc2UylQEKG0FwcGxpY2F0aW9uTGlmZWN5Y2xlU2VydmljZRJ2CgNBY3QSNi52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkFwcGxpY2F0aW9uTGlmZWN5Y2xlUmVxdWVzdBo3LnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuQXBwbGljYXRpb25MaWZlY3ljbGVSZXNwb25zZTK8DAoVRGVza3RvcFNlc3Npb25TZXJ2aWNlEnsKDVJlY29uY2lsZU9wZW4SMi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5Pd25lck9wZW5SZXF1ZXN0GjYudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJPcGVuRGlzcG9zaXRpb24SjQEKDkxpc3RBZG1pc3Npb25zEjwudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJMaXN0QWRtaXNzaW9uc1JlcXVlc3QaPS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5Pd25lckxpc3RBZG1pc3Npb25zUmVzcG9uc2USeQoLUmVhZENsZWFudXASMi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5Pd25lclN0b3BSZXF1ZXN0GjYudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJDbGVhbnVwUmVzcG9uc2USbgoHUnVuRmxvdxI1LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyUnVuRmxvd1JlcXVlc3QaLC52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5GbG93UmVjb3JkEnwKC1Byb21vdGVGbG93EjkudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJQcm9tb3RlRmxvd1JlcXVlc3QaMi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5TYXZlZERlc2t0b3BGbG93En4KDEdldFNhdmVkRmxvdxI6LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyR2V0U2F2ZWRGbG93UmVxdWVzdBoyLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLlNhdmVkRGVza3RvcEZsb3cSeAoMUnVuU2F2ZWRGbG93EjoudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJSdW5TYXZlZEZsb3dSZXF1ZXN0GiwudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuRmxvd1JlY29yZBJzCgdSZXNvbHZlEjUudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJSZXNvbHZlUmVxdWVzdBoxLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLlJlc29sdmVSZXNwb25zZRKCAQoMQXBwbGljYXRpb25zEjoudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJBcHBsaWNhdGlvbnNSZXF1ZXN0GjYudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuQXBwbGljYXRpb25zUmVzcG9uc2USbwoET3BlbhIyLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyT3BlblJlcXVlc3QaMy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5Pd25lck9wZW5SZXNwb25zZRJzCgdPYnNlcnZlEjUudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJPYnNlcnZlUmVxdWVzdBoxLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk9ic2VydmVSZXNwb25zZRJnCgNBY3QSMS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5Pd25lckFjdFJlcXVlc3QaLS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5BY3RSZXNwb25zZRJqCgRTdG9wEjIudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJTdG9wUmVxdWVzdBouLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLlN0b3BSZXNwb25zZTKlBQoWT3BlcmF0b3JTZXNzaW9uU2VydmljZRKGAQoTRW5hYmxlRGV2aWNlQ29udHJvbBI1LnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuRW5hYmxlRGV2aWNlQ29udHJvbFJlcXVlc3QaOC52cm9vbGkuc2NlbmFyaW9fYXV0aGVudGljYXRvci52MS5hY2NvdW50cy5TY29wZVJlc3BvbnNlEnoKBUxvZ2luEjcudnJvb2xpLnNjZW5hcmlvX2F1dGhlbnRpY2F0b3IudjEuYWNjb3VudHMuTG9naW5SZXF1ZXN0GjgudnJvb2xpLnNjZW5hcmlvX2F1dGhlbnRpY2F0b3IudjEuYWNjb3VudHMuTG9naW5SZXNwb25zZRKDAQoIUmVnaXN0ZXISOi52cm9vbGkuc2NlbmFyaW9fYXV0aGVudGljYXRvci52MS5hY2NvdW50cy5SZWdpc3RlclJlcXVlc3QaOy52cm9vbGkuc2NlbmFyaW9fYXV0aGVudGljYXRvci52MS5hY2NvdW50cy5SZWdpc3RlclJlc3BvbnNlEoABCgdSZWZyZXNoEjkudnJvb2xpLnNjZW5hcmlvX2F1dGhlbnRpY2F0b3IudjEuYWNjb3VudHMuUmVmcmVzaFJlcXVlc3QaOi52cm9vbGkuc2NlbmFyaW9fYXV0aGVudGljYXRvci52MS5hY2NvdW50cy5SZWZyZXNoUmVzcG9uc2USfQoGTG9nb3V0EjgudnJvb2xpLnNjZW5hcmlvX2F1dGhlbnRpY2F0b3IudjEuYWNjb3VudHMuTG9nb3V0UmVxdWVzdBo5LnZyb29saS5zY2VuYXJpb19hdXRoZW50aWNhdG9yLnYxLmFjY291bnRzLkxvZ291dFJlc3BvbnNlQk5aTGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vcG9ydGFsL3YxL3N1cmZhY2VzO3N1cmZhY2VzdjFiBnByb3RvMw", [file_common_v1_surface, file_device_control_v1_desktop_desktop, file_scenario_authenticator_v1_accounts_accounts, file_google_protobuf_timestamp]);
+  fileDesc("CiFwb3J0YWwvdjEvc3VyZmFjZXMvc3VyZmFjZXMucHJvdG8SGXZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMiHwodTGlzdFBpbm5lZEFwcGxpY2F0aW9uc1JlcXVlc3QiJQoRUGlubmVkQXBwbGljYXRpb24SEAoIc2NlbmFyaW8YASABKAkiZAoeTGlzdFBpbm5lZEFwcGxpY2F0aW9uc1Jlc3BvbnNlEkIKDGFwcGxpY2F0aW9ucxgBIAMoCzIsLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuUGlubmVkQXBwbGljYXRpb24iPwobU2V0UGlubmVkQXBwbGljYXRpb25SZXF1ZXN0EhAKCHNjZW5hcmlvGAEgASgJEg4KBnBpbm5lZBgCIAEoCCJiChxTZXRQaW5uZWRBcHBsaWNhdGlvblJlc3BvbnNlEkIKDGFwcGxpY2F0aW9ucxgBIAMoCzIsLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuUGlubmVkQXBwbGljYXRpb24iGQoXTGlzdEFwcGxpY2F0aW9uc1JlcXVlc3QilQMKC0FwcGxpY2F0aW9uEhAKCHNjZW5hcmlvGAEgASgJEg0KBWxhYmVsGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhUKDXJ1bnRpbWVfc3RhdGUYBCABKAkSGAoQdHZfcXVhbGlmaWNhdGlvbhgFIAEoCRIRCglpY29uX3BhdGgYBiABKAkSOgoFc3RhdGUYByABKA4yKy52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkFwcGxpY2F0aW9uU3RhdGUSEQoJbmVlZHNfeW91GAggASgJEhkKDG1lbW9yeV9ieXRlcxgJIAEoBEgAiAEBEhEKCWZyb21fc2l0ZRgKIAEoCBJFCgtlbGlnaWJpbGl0eRgLIAEoCzIwLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5LkVsaWdpYmlsaXR5EjcKBG1vZGUYDCABKA4yKS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Nb2RlQg8KDV9tZW1vcnlfYnl0ZXMi/QEKGExpc3RBcHBsaWNhdGlvbnNSZXNwb25zZRI8CgxhcHBsaWNhdGlvbnMYASADKAsyJi52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkFwcGxpY2F0aW9uEi8KC29ic2VydmVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgDIAEoCRI9CgRzaXRlGAQgASgLMi8udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuU2l0ZVN0YXR1cxINCgV0b3RhbBgFIAEoBRISCgp1bnJlYWRhYmxlGAYgASgFIioKFlBsYW5BcHBsaWNhdGlvblJlcXVlc3QSEAoIc2NlbmFyaW8YASABKAkiXwoXUGxhbkFwcGxpY2F0aW9uUmVzcG9uc2USDAoEcGFnZRgBIAEoCRIPCgdibG9ja2VyGAIgASgJEhAKCHJldmlzaW9uGAMgASgJEhMKC3BsYW5fZGlnZXN0GAQgASgJIlwKGVJlc29sdmVBcHBsaWNhdGlvblJlcXVlc3QSEAoIc2NlbmFyaW8YASABKAkSEwoLdXNlX2dhdGV3YXkYAiABKAgSGAoQaW5zdGFuY2VfdmFyaWFudBgDIAEoCSLLAQoaUmVzb2x2ZUFwcGxpY2F0aW9uUmVzcG9uc2USOwoLYXBwbGljYXRpb24YASABKAsyJi52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkFwcGxpY2F0aW9uEgsKA3VybBgCIAEoCRIvCgtvYnNlcnZlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQaW5zdGFuY2VfdmFyaWFudBgEIAEoCRIYChBzaGFkb3dfYXZhaWxhYmxlGAUgASgIInYKG0FwcGxpY2F0aW9uTGlmZWN5Y2xlUmVxdWVzdBIQCghzY2VuYXJpbxgBIAEoCRJFCgZhY3Rpb24YAiABKA4yNS52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkFwcGxpY2F0aW9uTGlmZWN5Y2xlQWN0aW9uIp0BChxBcHBsaWNhdGlvbkxpZmVjeWNsZVJlc3BvbnNlEjsKC2FwcGxpY2F0aW9uGAEgASgLMiYudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5BcHBsaWNhdGlvbhIPCgdvdXRjb21lGAIgASgJEi8KC29ic2VydmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIyChpFbmFibGVEZXZpY2VDb250cm9sUmVxdWVzdBIUCgxhY2Nlc3NfdG9rZW4YASABKAkiSgoMU291cmNlU3RhdHVzEhYKDm93bmVyX3NjZW5hcmlvGAEgASgJEg0KBXN0YXRlGAIgASgJEhMKC3JlYXNvbl9jb2RlGAMgASgJIg0KC0xpc3RSZXF1ZXN0IqkBCgxMaXN0UmVzcG9uc2USLgoIc3VyZmFjZXMYASADKAsyHC5jb21tb24udjEuU3VyZmFjZURlc2NyaXB0b3ISOAoHc291cmNlcxgCIAMoCzInLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuU291cmNlU3RhdHVzEi8KC29ic2VydmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJRCg5SZXNvbHZlUmVxdWVzdBIVCg1kaXNwbGF5X2xhYmVsGAEgASgJEigKCWV4YWN0X3JlZhgCIAEoCzIVLmNvbW1vbi52MS5TdXJmYWNlUmVmIqsBCg9SZXNvbHZlUmVzcG9uc2USLQoHbWF0Y2hlcxgBIAMoCzIcLmNvbW1vbi52MS5TdXJmYWNlRGVzY3JpcHRvchI4Cgdzb3VyY2VzGAIgAygLMicudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5Tb3VyY2VTdGF0dXMSLwoLb2JzZXJ2ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wKosCChBBcHBsaWNhdGlvblN0YXRlEiEKHUFQUExJQ0FUSU9OX1NUQVRFX1VOU1BFQ0lGSUVEEAASGAoUQVBQTElDQVRJT05fU1RBVEVfT04QARIeChpBUFBMSUNBVElPTl9TVEFURV9TVEFSVElORxACEhwKGEFQUExJQ0FUSU9OX1NUQVRFX0FTTEVFUBADEh0KGUFQUExJQ0FUSU9OX1NUQVRFX1NUT1BQRUQQBBIdChlBUFBMSUNBVElPTl9TVEFURV9UUk9VQkxFEAUSHgoaQVBQTElDQVRJT05fU1RBVEVfUFVUX0FXQVkQBhIeChpBUFBMSUNBVElPTl9TVEFURV9OT1RfSEVSRRAHKsMBChpBcHBsaWNhdGlvbkxpZmVjeWNsZUFjdGlvbhIsCihBUFBMSUNBVElPTl9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASJgoiQVBQTElDQVRJT05fTElGRUNZQ0xFX0FDVElPTl9TVEFSVBABEigKJEFQUExJQ0FUSU9OX0xJRkVDWUNMRV9BQ1RJT05fUkVTVEFSVBACEiUKIUFQUExJQ0FUSU9OX0xJRkVDWUNMRV9BQ1RJT05fU1RPUBADMtIBChVTdXJmYWNlQ2F0YWxvZ1NlcnZpY2USVwoETGlzdBImLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuTGlzdFJlcXVlc3QaJy52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkxpc3RSZXNwb25zZRJgCgdSZXNvbHZlEikudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5SZXNvbHZlUmVxdWVzdBoqLnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuUmVzb2x2ZVJlc3BvbnNlMpYDChlBcHBsaWNhdGlvbkNhdGFsb2dTZXJ2aWNlEnsKEExpc3RBcHBsaWNhdGlvbnMSMi52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkxpc3RBcHBsaWNhdGlvbnNSZXF1ZXN0GjMudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5MaXN0QXBwbGljYXRpb25zUmVzcG9uc2USgQEKElJlc29sdmVBcHBsaWNhdGlvbhI0LnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuUmVzb2x2ZUFwcGxpY2F0aW9uUmVxdWVzdBo1LnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuUmVzb2x2ZUFwcGxpY2F0aW9uUmVzcG9uc2USeAoPUGxhbkFwcGxpY2F0aW9uEjEudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5QbGFuQXBwbGljYXRpb25SZXF1ZXN0GjIudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5QbGFuQXBwbGljYXRpb25SZXNwb25zZTKxAgoVQXBwbGljYXRpb25QaW5TZXJ2aWNlEo0BChZMaXN0UGlubmVkQXBwbGljYXRpb25zEjgudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5MaXN0UGlubmVkQXBwbGljYXRpb25zUmVxdWVzdBo5LnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuTGlzdFBpbm5lZEFwcGxpY2F0aW9uc1Jlc3BvbnNlEocBChRTZXRQaW5uZWRBcHBsaWNhdGlvbhI2LnZyb29saS5wb3J0YWwudjEuc3VyZmFjZXMuU2V0UGlubmVkQXBwbGljYXRpb25SZXF1ZXN0GjcudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5TZXRQaW5uZWRBcHBsaWNhdGlvblJlc3BvbnNlMpUBChtBcHBsaWNhdGlvbkxpZmVjeWNsZVNlcnZpY2USdgoDQWN0EjYudnJvb2xpLnBvcnRhbC52MS5zdXJmYWNlcy5BcHBsaWNhdGlvbkxpZmVjeWNsZVJlcXVlc3QaNy52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkFwcGxpY2F0aW9uTGlmZWN5Y2xlUmVzcG9uc2UyvAwKFURlc2t0b3BTZXNzaW9uU2VydmljZRJ7Cg1SZWNvbmNpbGVPcGVuEjIudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJPcGVuUmVxdWVzdBo2LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyT3BlbkRpc3Bvc2l0aW9uEo0BCg5MaXN0QWRtaXNzaW9ucxI8LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyTGlzdEFkbWlzc2lvbnNSZXF1ZXN0Gj0udnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJMaXN0QWRtaXNzaW9uc1Jlc3BvbnNlEnkKC1JlYWRDbGVhbnVwEjIudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJTdG9wUmVxdWVzdBo2LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyQ2xlYW51cFJlc3BvbnNlEm4KB1J1bkZsb3cSNS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5Pd25lclJ1bkZsb3dSZXF1ZXN0GiwudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuRmxvd1JlY29yZBJ8CgtQcm9tb3RlRmxvdxI5LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyUHJvbW90ZUZsb3dSZXF1ZXN0GjIudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuU2F2ZWREZXNrdG9wRmxvdxJ+CgxHZXRTYXZlZEZsb3cSOi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5Pd25lckdldFNhdmVkRmxvd1JlcXVlc3QaMi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5TYXZlZERlc2t0b3BGbG93EngKDFJ1blNhdmVkRmxvdxI6LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyUnVuU2F2ZWRGbG93UmVxdWVzdBosLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLkZsb3dSZWNvcmQScwoHUmVzb2x2ZRI1LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyUmVzb2x2ZVJlcXVlc3QaMS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5SZXNvbHZlUmVzcG9uc2USggEKDEFwcGxpY2F0aW9ucxI6LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyQXBwbGljYXRpb25zUmVxdWVzdBo2LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLkFwcGxpY2F0aW9uc1Jlc3BvbnNlEm8KBE9wZW4SMi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5Pd25lck9wZW5SZXF1ZXN0GjMudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJPcGVuUmVzcG9uc2UScwoHT2JzZXJ2ZRI1LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyT2JzZXJ2ZVJlcXVlc3QaMS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5PYnNlcnZlUmVzcG9uc2USZwoDQWN0EjEudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuT3duZXJBY3RSZXF1ZXN0Gi0udnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRlc2t0b3AuQWN0UmVzcG9uc2USagoEU3RvcBIyLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXNrdG9wLk93bmVyU3RvcFJlcXVlc3QaLi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGVza3RvcC5TdG9wUmVzcG9uc2UypQUKFk9wZXJhdG9yU2Vzc2lvblNlcnZpY2UShgEKE0VuYWJsZURldmljZUNvbnRyb2wSNS52cm9vbGkucG9ydGFsLnYxLnN1cmZhY2VzLkVuYWJsZURldmljZUNvbnRyb2xSZXF1ZXN0GjgudnJvb2xpLnNjZW5hcmlvX2F1dGhlbnRpY2F0b3IudjEuYWNjb3VudHMuU2NvcGVSZXNwb25zZRJ6CgVMb2dpbhI3LnZyb29saS5zY2VuYXJpb19hdXRoZW50aWNhdG9yLnYxLmFjY291bnRzLkxvZ2luUmVxdWVzdBo4LnZyb29saS5zY2VuYXJpb19hdXRoZW50aWNhdG9yLnYxLmFjY291bnRzLkxvZ2luUmVzcG9uc2USgwEKCFJlZ2lzdGVyEjoudnJvb2xpLnNjZW5hcmlvX2F1dGhlbnRpY2F0b3IudjEuYWNjb3VudHMuUmVnaXN0ZXJSZXF1ZXN0GjsudnJvb2xpLnNjZW5hcmlvX2F1dGhlbnRpY2F0b3IudjEuYWNjb3VudHMuUmVnaXN0ZXJSZXNwb25zZRKAAQoHUmVmcmVzaBI5LnZyb29saS5zY2VuYXJpb19hdXRoZW50aWNhdG9yLnYxLmFjY291bnRzLlJlZnJlc2hSZXF1ZXN0GjoudnJvb2xpLnNjZW5hcmlvX2F1dGhlbnRpY2F0b3IudjEuYWNjb3VudHMuUmVmcmVzaFJlc3BvbnNlEn0KBkxvZ291dBI4LnZyb29saS5zY2VuYXJpb19hdXRoZW50aWNhdG9yLnYxLmFjY291bnRzLkxvZ291dFJlcXVlc3QaOS52cm9vbGkuc2NlbmFyaW9fYXV0aGVudGljYXRvci52MS5hY2NvdW50cy5Mb2dvdXRSZXNwb25zZUJOWkxnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3BvcnRhbC92MS9zdXJmYWNlcztzdXJmYWNlc3YxYgZwcm90bzM", [file_common_v1_surface, file_vrooli_onboarding_v1_library_library, file_device_control_v1_desktop_desktop, file_scenario_authenticator_v1_accounts_accounts, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.portal.v1.surfaces.ListPinnedApplicationsRequest
@@ -139,6 +141,8 @@ export type Application = Message<"vrooli.portal.v1.surfaces.Application"> & {
   description: string;
 
   /**
+   * "running" or "stopped", for clients that only need to know whether it runs.
+   *
    * @generated from field: string runtime_state = 4;
    */
   runtimeState: string;
@@ -154,6 +158,44 @@ export type Application = Message<"vrooli.portal.v1.surfaces.Application"> & {
    * @generated from field: string icon_path = 6;
    */
   iconPath: string;
+
+  /**
+   * @generated from field: vrooli.portal.v1.surfaces.ApplicationState state = 7;
+   */
+  state: ApplicationState;
+
+  /**
+   * One sentence saying what a person has to do. Empty when nothing.
+   *
+   * @generated from field: string needs_you = 8;
+   */
+  needsYou: string;
+
+  /**
+   * Measured by the library. Absent when it was not measured.
+   *
+   * @generated from field: optional uint64 memory_bytes = 9;
+   */
+  memoryBytes?: bigint | undefined;
+
+  /**
+   * The app is not on this computer and the site offers it.
+   *
+   * @generated from field: bool from_site = 10;
+   */
+  fromSite: boolean;
+
+  /**
+   * Preserve the library's decision, including reasons and measured support.
+   *
+   * @generated from field: vrooli.vrooli_onboarding.v1.library.Eligibility eligibility = 11;
+   */
+  eligibility?: Eligibility | undefined;
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.library.Mode mode = 12;
+   */
+  mode: Mode;
 };
 
 /**
@@ -176,6 +218,28 @@ export type ListApplicationsResponse = Message<"vrooli.portal.v1.surfaces.ListAp
    * @generated from field: google.protobuf.Timestamp observed_at = 2;
    */
   observedAt?: Timestamp | undefined;
+
+  /**
+   * Empty on control-plane fallback. A library answer is one complete revision.
+   *
+   * @generated from field: string revision = 3;
+   */
+  revision: string;
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.library.SiteStatus site = 4;
+   */
+  site?: SiteStatus | undefined;
+
+  /**
+   * @generated from field: int32 total = 5;
+   */
+  total: number;
+
+  /**
+   * @generated from field: int32 unreadable = 6;
+   */
+  unreadable: number;
 };
 
 /**
@@ -184,6 +248,60 @@ export type ListApplicationsResponse = Message<"vrooli.portal.v1.surfaces.ListAp
  */
 export const ListApplicationsResponseSchema: GenMessage<ListApplicationsResponse> = /*@__PURE__*/
   messageDesc(file_portal_v1_surfaces_surfaces, 7);
+
+/**
+ * @generated from message vrooli.portal.v1.surfaces.PlanApplicationRequest
+ */
+export type PlanApplicationRequest = Message<"vrooli.portal.v1.surfaces.PlanApplicationRequest"> & {
+  /**
+   * @generated from field: string scenario = 1;
+   */
+  scenario: string;
+};
+
+/**
+ * Describes the message vrooli.portal.v1.surfaces.PlanApplicationRequest.
+ * Use `create(PlanApplicationRequestSchema)` to create a new message.
+ */
+export const PlanApplicationRequestSchema: GenMessage<PlanApplicationRequest> = /*@__PURE__*/
+  messageDesc(file_portal_v1_surfaces_surfaces, 8);
+
+/**
+ * One of the two is set: the path and query on the Vrooli Onboarding address, as
+ * the library gave it, or the sentence that says what stands in the way.
+ *
+ * @generated from message vrooli.portal.v1.surfaces.PlanApplicationResponse
+ */
+export type PlanApplicationResponse = Message<"vrooli.portal.v1.surfaces.PlanApplicationResponse"> & {
+  /**
+   * @generated from field: string page = 1;
+   */
+  page: string;
+
+  /**
+   * @generated from field: string blocker = 2;
+   */
+  blocker: string;
+
+  /**
+   * Compare plans without passing an approval or credentials to Portal.
+   *
+   * @generated from field: string revision = 3;
+   */
+  revision: string;
+
+  /**
+   * @generated from field: string plan_digest = 4;
+   */
+  planDigest: string;
+};
+
+/**
+ * Describes the message vrooli.portal.v1.surfaces.PlanApplicationResponse.
+ * Use `create(PlanApplicationResponseSchema)` to create a new message.
+ */
+export const PlanApplicationResponseSchema: GenMessage<PlanApplicationResponse> = /*@__PURE__*/
+  messageDesc(file_portal_v1_surfaces_surfaces, 9);
 
 /**
  * @generated from message vrooli.portal.v1.surfaces.ResolveApplicationRequest
@@ -214,7 +332,7 @@ export type ResolveApplicationRequest = Message<"vrooli.portal.v1.surfaces.Resol
  * Use `create(ResolveApplicationRequestSchema)` to create a new message.
  */
 export const ResolveApplicationRequestSchema: GenMessage<ResolveApplicationRequest> = /*@__PURE__*/
-  messageDesc(file_portal_v1_surfaces_surfaces, 8);
+  messageDesc(file_portal_v1_surfaces_surfaces, 10);
 
 /**
  * @generated from message vrooli.portal.v1.surfaces.ResolveApplicationResponse
@@ -251,7 +369,7 @@ export type ResolveApplicationResponse = Message<"vrooli.portal.v1.surfaces.Reso
  * Use `create(ResolveApplicationResponseSchema)` to create a new message.
  */
 export const ResolveApplicationResponseSchema: GenMessage<ResolveApplicationResponse> = /*@__PURE__*/
-  messageDesc(file_portal_v1_surfaces_surfaces, 9);
+  messageDesc(file_portal_v1_surfaces_surfaces, 11);
 
 /**
  * @generated from message vrooli.portal.v1.surfaces.ApplicationLifecycleRequest
@@ -273,7 +391,7 @@ export type ApplicationLifecycleRequest = Message<"vrooli.portal.v1.surfaces.App
  * Use `create(ApplicationLifecycleRequestSchema)` to create a new message.
  */
 export const ApplicationLifecycleRequestSchema: GenMessage<ApplicationLifecycleRequest> = /*@__PURE__*/
-  messageDesc(file_portal_v1_surfaces_surfaces, 10);
+  messageDesc(file_portal_v1_surfaces_surfaces, 12);
 
 /**
  * @generated from message vrooli.portal.v1.surfaces.ApplicationLifecycleResponse
@@ -300,7 +418,7 @@ export type ApplicationLifecycleResponse = Message<"vrooli.portal.v1.surfaces.Ap
  * Use `create(ApplicationLifecycleResponseSchema)` to create a new message.
  */
 export const ApplicationLifecycleResponseSchema: GenMessage<ApplicationLifecycleResponse> = /*@__PURE__*/
-  messageDesc(file_portal_v1_surfaces_surfaces, 11);
+  messageDesc(file_portal_v1_surfaces_surfaces, 13);
 
 /**
  * @stability stable
@@ -321,7 +439,7 @@ export type EnableDeviceControlRequest = Message<"vrooli.portal.v1.surfaces.Enab
  * Use `create(EnableDeviceControlRequestSchema)` to create a new message.
  */
 export const EnableDeviceControlRequestSchema: GenMessage<EnableDeviceControlRequest> = /*@__PURE__*/
-  messageDesc(file_portal_v1_surfaces_surfaces, 12);
+  messageDesc(file_portal_v1_surfaces_surfaces, 14);
 
 /**
  * @generated from message vrooli.portal.v1.surfaces.SourceStatus
@@ -350,7 +468,7 @@ export type SourceStatus = Message<"vrooli.portal.v1.surfaces.SourceStatus"> & {
  * Use `create(SourceStatusSchema)` to create a new message.
  */
 export const SourceStatusSchema: GenMessage<SourceStatus> = /*@__PURE__*/
-  messageDesc(file_portal_v1_surfaces_surfaces, 13);
+  messageDesc(file_portal_v1_surfaces_surfaces, 15);
 
 /**
  * @generated from message vrooli.portal.v1.surfaces.ListRequest
@@ -363,7 +481,7 @@ export type ListRequest = Message<"vrooli.portal.v1.surfaces.ListRequest"> & {
  * Use `create(ListRequestSchema)` to create a new message.
  */
 export const ListRequestSchema: GenMessage<ListRequest> = /*@__PURE__*/
-  messageDesc(file_portal_v1_surfaces_surfaces, 14);
+  messageDesc(file_portal_v1_surfaces_surfaces, 16);
 
 /**
  * @generated from message vrooli.portal.v1.surfaces.ListResponse
@@ -390,7 +508,7 @@ export type ListResponse = Message<"vrooli.portal.v1.surfaces.ListResponse"> & {
  * Use `create(ListResponseSchema)` to create a new message.
  */
 export const ListResponseSchema: GenMessage<ListResponse> = /*@__PURE__*/
-  messageDesc(file_portal_v1_surfaces_surfaces, 15);
+  messageDesc(file_portal_v1_surfaces_surfaces, 17);
 
 /**
  * @generated from message vrooli.portal.v1.surfaces.ResolveRequest
@@ -412,7 +530,7 @@ export type ResolveRequest = Message<"vrooli.portal.v1.surfaces.ResolveRequest">
  * Use `create(ResolveRequestSchema)` to create a new message.
  */
 export const ResolveRequestSchema: GenMessage<ResolveRequest> = /*@__PURE__*/
-  messageDesc(file_portal_v1_surfaces_surfaces, 16);
+  messageDesc(file_portal_v1_surfaces_surfaces, 18);
 
 /**
  * @generated from message vrooli.portal.v1.surfaces.ResolveResponse
@@ -441,7 +559,64 @@ export type ResolveResponse = Message<"vrooli.portal.v1.surfaces.ResolveResponse
  * Use `create(ResolveResponseSchema)` to create a new message.
  */
 export const ResolveResponseSchema: GenMessage<ResolveResponse> = /*@__PURE__*/
-  messageDesc(file_portal_v1_surfaces_surfaces, 17);
+  messageDesc(file_portal_v1_surfaces_surfaces, 19);
+
+/**
+ * @generated from enum vrooli.portal.v1.surfaces.ApplicationState
+ */
+export enum ApplicationState {
+  /**
+   * @generated from enum value: APPLICATION_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: APPLICATION_STATE_ON = 1;
+   */
+  ON = 1,
+
+  /**
+   * @generated from enum value: APPLICATION_STATE_STARTING = 2;
+   */
+  STARTING = 2,
+
+  /**
+   * Not running; opening it wakes it.
+   *
+   * @generated from enum value: APPLICATION_STATE_ASLEEP = 3;
+   */
+  ASLEEP = 3,
+
+  /**
+   * Not running although it should be. Opening it wakes it.
+   *
+   * @generated from enum value: APPLICATION_STATE_STOPPED = 4;
+   */
+  STOPPED = 4,
+
+  /**
+   * Running, but something is wrong.
+   *
+   * @generated from enum value: APPLICATION_STATE_TROUBLE = 5;
+   */
+  TROUBLE = 5,
+
+  /**
+   * @generated from enum value: APPLICATION_STATE_PUT_AWAY = 6;
+   */
+  PUT_AWAY = 6,
+
+  /**
+   * @generated from enum value: APPLICATION_STATE_NOT_HERE = 7;
+   */
+  NOT_HERE = 7,
+}
+
+/**
+ * Describes the enum vrooli.portal.v1.surfaces.ApplicationState.
+ */
+export const ApplicationStateSchema: GenEnum<ApplicationState> = /*@__PURE__*/
+  enumDesc(file_portal_v1_surfaces_surfaces, 0);
 
 /**
  * @generated from enum vrooli.portal.v1.surfaces.ApplicationLifecycleAction
@@ -472,7 +647,7 @@ export enum ApplicationLifecycleAction {
  * Describes the enum vrooli.portal.v1.surfaces.ApplicationLifecycleAction.
  */
 export const ApplicationLifecycleActionSchema: GenEnum<ApplicationLifecycleAction> = /*@__PURE__*/
-  enumDesc(file_portal_v1_surfaces_surfaces, 0);
+  enumDesc(file_portal_v1_surfaces_surfaces, 1);
 
 /**
  * @stability stable
@@ -501,8 +676,9 @@ export const SurfaceCatalogService: GenService<{
   serviceDesc(file_portal_v1_surfaces_surfaces, 0);
 
 /**
- * Application inventory is projected from the control plane. Running does not
- * imply TV compatibility or grant authentication to the application.
+ * The apps on this computer, in the words of the computer's app library. When the
+ * library does not answer, the control plane's inventory stands in. Running does
+ * not imply TV compatibility or grant authentication to the application.
  *
  * @generated from service vrooli.portal.v1.surfaces.ApplicationCatalogService
  */
@@ -522,6 +698,16 @@ export const ApplicationCatalogService: GenService<{
     methodKind: "unary";
     input: typeof ResolveApplicationRequestSchema;
     output: typeof ResolveApplicationResponseSchema;
+  },
+  /**
+   * Where a person reads what getting an app would change, and says yes. Changes nothing.
+   *
+   * @generated from rpc vrooli.portal.v1.surfaces.ApplicationCatalogService.PlanApplication
+   */
+  planApplication: {
+    methodKind: "unary";
+    input: typeof PlanApplicationRequestSchema;
+    output: typeof PlanApplicationResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_portal_v1_surfaces_surfaces, 1);
@@ -550,12 +736,15 @@ export const ApplicationPinService: GenService<{
   serviceDesc(file_portal_v1_surfaces_surfaces, 2);
 
 /**
- * Explicit operator-authorized lifecycle actions. Catalogue reads never start an app.
+ * Explicit actions. Catalogue reads never start an app, and nothing here adds one.
  *
  * @generated from service vrooli.portal.v1.surfaces.ApplicationLifecycleService
  */
 export const ApplicationLifecycleService: GenService<{
   /**
+   * START wakes a sleeping app and needs no more than showing Portal does.
+   * RESTART and STOP need a signed-in, verified person.
+   *
    * @generated from rpc vrooli.portal.v1.surfaces.ApplicationLifecycleService.Act
    */
   act: {

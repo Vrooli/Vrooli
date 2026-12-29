@@ -82,6 +82,16 @@ class ListGrantsRequest(_message.Message):
     node_id: str
     def __init__(self, node_id: _Optional[str] = ...) -> None: ...
 
+class GetGrantRequest(_message.Message):
+    __slots__ = ("node_id", "logical_id", "field")
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    LOGICAL_ID_FIELD_NUMBER: _ClassVar[int]
+    FIELD_FIELD_NUMBER: _ClassVar[int]
+    node_id: str
+    logical_id: str
+    field: str
+    def __init__(self, node_id: _Optional[str] = ..., logical_id: _Optional[str] = ..., field: _Optional[str] = ...) -> None: ...
+
 class ListGrantMetadataRequest(_message.Message):
     __slots__ = ("node_id", "enrollment_generation")
     NODE_ID_FIELD_NUMBER: _ClassVar[int]

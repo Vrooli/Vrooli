@@ -961,8 +961,12 @@ func (x *RunEventMessage) GetEvent() *shared.RunEvent {
 }
 
 type ReportRunEventRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Event         *shared.RunEvent       `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Event *shared.RunEvent       `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	// Bind a reviewed job's execution handshake and receipts to its exact
+	// signed assignment. This is a public identifier, never a bearer token.
+	// Empty only for ordinary jobs.
+	CaseScope     string `protobuf:"bytes,2,opt,name=case_scope,json=caseScope,proto3" json:"case_scope,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1004,11 +1008,18 @@ func (x *ReportRunEventRequest) GetEvent() *shared.RunEvent {
 	return nil
 }
 
+func (x *ReportRunEventRequest) GetCaseScope() string {
+	if x != nil {
+		return x.CaseScope
+	}
+	return ""
+}
+
 type ReportRunEventResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// True once the event was accepted and persisted. An event for an unknown or
-	// already-terminal run is acknowledged (accepted=false) without error so a
-	// re-sending node never spins.
+	// True once the event was accepted and persisted, including an exact
+	// repeat of a recorded reviewed exit. Other events for a terminal or
+	// unknown run return false. Do not continuously resend declined events.
 	Accepted      bool `protobuf:"varint,1,opt,name=accepted,proto3" json:"accepted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1120,9 +1131,11 @@ const file_vrooli_bridge_v1_runs_runs_proto_rawDesc = "" +
 	"\x16StreamRunEventsRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"Q\n" +
 	"\x0fRunEventMessage\x12>\n" +
-	"\x05event\x18\x01 \x01(\v2(.vrooli.vrooli_bridge.v1.shared.RunEventR\x05event\"W\n" +
+	"\x05event\x18\x01 \x01(\v2(.vrooli.vrooli_bridge.v1.shared.RunEventR\x05event\"v\n" +
 	"\x15ReportRunEventRequest\x12>\n" +
-	"\x05event\x18\x01 \x01(\v2(.vrooli.vrooli_bridge.v1.shared.RunEventR\x05event\"4\n" +
+	"\x05event\x18\x01 \x01(\v2(.vrooli.vrooli_bridge.v1.shared.RunEventR\x05event\x12\x1d\n" +
+	"\n" +
+	"case_scope\x18\x02 \x01(\tR\tcaseScope\"4\n" +
 	"\x16ReportRunEventResponse\x12\x1a\n" +
 	"\baccepted\x18\x01 \x01(\bR\baccepted*\xa4\x02\n" +
 	"\tRunStatus\x12\x1a\n" +

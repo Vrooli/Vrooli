@@ -109,6 +109,9 @@ func TestStepCloneSkipsGitBaseForContentAddressedReleaseSource(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(sourceRoot, ".git")); !os.IsNotExist(err) {
 		t.Fatalf("release source tree gained git metadata: %v", err)
 	}
+	if got := readSourceRoot(home); got != sourceRoot {
+		t.Fatalf("the installed vrooli looks for its folder in %q, want %q", got, sourceRoot)
+	}
 }
 
 func TestEnsureGitBaseWithoutRefsDoesNotInitializeRepository(t *testing.T) {

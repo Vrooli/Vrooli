@@ -1140,3 +1140,100 @@ func TestStartupLeaseEndsWhenTheOwnerReleasesItsClaim(t *testing.T) {
 		t.Fatalf("log = %q, want one lease-ended line and no renewal warning", log.String())
 	}
 }
+
+func TestObservedCorrectionIsDeviceAndOwnerBound(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	writeResourceManifest(t, root, "ollama", `{"acceleration":{"claim":{"resource_kind":"vram","default_preferred_bytes":8589934592,"floor_bytes":0,"default_priority":"service","idle_grace_seconds":5}}}`)
+	for _, tc := range []string{"unload", "still active", "within grace", "no authority", "different gpu", "ambiguous", "unrelated held job", "claim replaced", "growth", "unobserved override", "pinned", "declared rung"} {
+		t.Run(tc, func(t *testing.T) {
+			open, clk := admitTestStore(t)
+			store, err := open(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer store.Close()
+			spec, _, err := LoadResourceClaimSpec(root, "ollama")
+			if err != nil {
+				t.Fatal(err)
+			}
+			start := int64(5 * gib)
+			if tc == "growth" {
+				start = gib / 3
+			}
+			if tc == "declared rung" {
+				start = spec.PreferredBytes
+			}
+			c := spec.toRequest("ollama").Claim(Verdict{Kind: VerdictGrant, GrantedBytes: start})
+			if tc == "still active" {
+				c.ActivityState = ActivityActive
+			}
+			if tc == "pinned" {
+				c.Protected = true
+			}
+			c, err = store.CreateClaim(ctx, c, time.Hour)
+			if err != nil {
+				t.Fatal(err)
+			}
+			at := clk().Add(10 * time.Second)
+			if tc == "within grace" {
+				at = clk().Add(time.Second)
+			}
+			snap, attr := residentSnapshot(at, 16, map[string]int64{"ollama": 1})
+			opts := AdmitOptions{Root: root, ResourceName: "ollama", NoReclaim: true,
+				PreferredBytesOverride: gib, ObservedResidentBytes: gib, AllowIdleResidentShrink: tc != "no authority",
+				OpenStore: open, Clock: func() time.Time { return at }, EnforceEnv: EnforceAdvisory, Attributor: attr}
+			if tc == "unobserved override" {
+				opts.PreferredBytesOverride = 15 * gib
+			}
+			if tc == "different gpu" {
+				snap.GPUProcesses[0].GPUIndex = 1
+			}
+			if tc == "ambiguous" {
+				attr[9000] = Attribution{OwnerID: "other"}
+			}
+			if tc == "unrelated held job" {
+				holder := localHolder(t, 500, "77")
+				_, err = store.CreateClaim(ctx, CapacityClaim{OwnerKind: OwnerKindOp, OwnerID: "image-tools:job-1", ResourceKind: ResourceKindVRAM, AmountBytes: 2 * gib, Holder: holder}, time.Hour)
+				if err != nil {
+					t.Fatal(err)
+				}
+				opts.Attributor = lineageAttributor{fakeAttributor: attr, chains: map[int][]Holder{9001: {holder}}}
+				snap.GPUProcesses = append(snap.GPUProcesses, hostinventory.GPUProcess{GPUIndex: 0, PID: 9001, ProcessName: "python", UsedBytes: uint64(gib)})
+				snap.GPUs[0].VRAMUsedBytes += uint64(gib)
+
+			}
+			opts.Source = StaticSource{Inventory: snap}
+			var result AdmissionResult
+			if tc == "claim replaced" {
+				ao := AdmissionOptions{Source: opts.Source, Clock: opts.Clock, Attributor: opts.Attributor, Policy: DefaultPolicy()}
+				sensing, e := SenseAdmission(ctx, store, ao)
+				if e != nil {
+					t.Fatal(e)
+				}
+				if _, e = store.ReleaseClaim(ctx, c.ClaimID); e != nil {
+					t.Fatal(e)
+				}
+				c.ClaimID = ""
+				c, err = store.CreateClaim(ctx, c, time.Hour)
+				if err != nil {
+					t.Fatal(err)
+				}
+				req := spec.toRequest("ollama")
+				req.PreferredBytes = opts.PreferredBytesOverride
+				result, err = correctObservedResidentClaim(ctx, store, req, ao, sensing, opts, Sizer{})
+			} else {
+				result, err = AdmitResource(ctx, opts)
+			}
+			wantErr := tc == "pinned" || tc == "unobserved override" || tc == "different gpu" || tc == "ambiguous" || tc == "claim replaced"
+			want := start
+			if tc == "unload" || tc == "growth" {
+				want = gib
+			}
+			got, e := store.GetClaim(ctx, c.ClaimID)
+			if e != nil || (err != nil) != wantErr || got.AmountBytes != want || (!wantErr && (result.ClaimID != c.ClaimID || result.Verdict.GrantedBytes != want)) {
+				t.Fatalf("before %d want %d got %d, result %+v errors %v %v", start, want, got.AmountBytes, result, err, e)
+			}
+		})
+	}
+}

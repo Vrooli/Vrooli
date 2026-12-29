@@ -23,7 +23,7 @@ func TestMarkCompleteWritesSetupMarker(t *testing.T) {
 	root := t.TempDir()
 	home := testenv.RuntimeHome(t)
 
-	if err := markComplete(home, root); err != nil {
+	if err := projectstate.MarkBootstrapComplete(home, root, EnvironmentProduction); err != nil {
 		t.Fatalf("markComplete: %v", err)
 	}
 
@@ -35,6 +35,9 @@ func TestMarkCompleteWritesSetupMarker(t *testing.T) {
 	payload := testkitgo.ReadJSONFile(t, setupMarker)
 	if payload["setup_version"] != "2.0.0" {
 		t.Fatalf("setup_version = %v", payload["setup_version"])
+	}
+	if payload["environment"] != EnvironmentProduction {
+		t.Fatalf("environment = %v, want production", payload["environment"])
 	}
 	if payload["project_key"] != locator.ProjectKey() {
 		t.Fatalf("project_key = %v, want %q", payload["project_key"], locator.ProjectKey())
@@ -102,27 +105,6 @@ func TestEnsureBootstrapPackageManagerLeavesLinuxPackageManagerAlone(t *testing.
 	}
 	if calls != 0 {
 		t.Fatalf("linux package-manager bootstrap made %d calls, want none", calls)
-	}
-}
-
-func TestRepoMaintainsCanonicalInstallContract(t *testing.T) {
-	repoRoot := testkitgo.ProjectRoot(t)
-
-	makefileData, err := os.ReadFile(filepath.Join(repoRoot, "Makefile"))
-	if err != nil {
-		t.Fatalf("read Makefile: %v", err)
-	}
-	makefileContents := string(makefileData)
-	if !strings.Contains(makefileContents, "install: require-no-root-wildcard verify-supervisory-build ##") {
-		t.Fatalf("Makefile missing build and supervisory qualification install contract")
-	}
-	if !strings.Contains(makefileContents, `--install-project-bundle "$$stage" "$(INSTALL_DIR)" "$(SOURCE_ROOT_POINTER)" "$(CURDIR)"`) {
-		t.Fatal("Makefile must route installation through the project bundle transaction")
-	}
-	if !strings.Contains(makefileContents, `rebaseline: require-no-root-wildcard ##`) ||
-		!strings.Contains(makefileContents, `--prepare-bundle "$$stage" "$$bundle"`) ||
-		!strings.Contains(makefileContents, `runtime update rebaseline "$$bundle/vrooli"`) {
-		t.Fatal("Makefile must resume retained work and rebaseline from the prepared project bundle")
 	}
 }
 

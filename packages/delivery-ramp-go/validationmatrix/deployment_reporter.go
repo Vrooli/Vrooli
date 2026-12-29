@@ -14,6 +14,7 @@ import (
 	evidencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/evidence"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/evidence/evidencev1connect"
 	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -38,6 +39,15 @@ type DeploymentReporter struct {
 // from an exact matrix request while leaving unrelated operator matrices
 // unreported.
 func (*DeploymentReporter) SupportsRunIdentity() bool { return true }
+
+// DefaultIdentity is snapshotted by the service at creation. An immutable
+// report retry remains on the same profile even after reconfiguration.
+func (r *DeploymentReporter) DefaultIdentity() (string, string) {
+	if r == nil {
+		return "", ""
+	}
+	return r.profile, r.commit
+}
 
 func (r *DeploymentReporter) HasConfiguredIdentity() bool {
 	return r != nil && strings.TrimSpace(r.profile) != "" && strings.TrimSpace(r.commit) != ""
@@ -113,8 +123,36 @@ func (r *DeploymentReporter) ReportValidationGate(ctx context.Context, verdict R
 	if strings.TrimSpace(profile) == "" || strings.TrimSpace(commit) == "" {
 		return fmt.Errorf("deployment-manager profile and git commit are required")
 	}
-	if len(verdict.Targets) > 1 {
-		return fmt.Errorf("deployment evidence requires one exact target per validation run")
+	record, err := r.targetVerdict(verdict)
+	if err != nil {
+		return err
+	}
+	response, err := r.client.ReportTargetVerdict(ctx, connect.NewRequest(&evidencev1.ReportTargetVerdictRequest{ProfileId: profile, GitCommitHash: commit, Verdict: record}))
+	if err != nil {
+		return fmt.Errorf("report matrix release verdict: %w", err)
+	}
+	if response == nil || response.Msg == nil || !proto.Equal(record, response.Msg.GetVerdict()) {
+		return fmt.Errorf("deployment-manager did not acknowledge the exact matrix verdict")
+	}
+	return nil
+}
+
+func (r *DeploymentReporter) targetVerdict(verdict ReleaseVerdict) (*commonv1.TargetVerdict, error) {
+	if len(verdict.Targets) != 1 || verdict.Targets[0].Descriptor.GetTargetId() == "" {
+		return nil, fmt.Errorf("deployment evidence requires one exact target per validation run")
+	}
+	if verdict.RunID == "" || verdict.MatrixID == "" || verdict.Gate.GetMatrixId() != verdict.MatrixID || verdict.CompletedAt.IsZero() {
+		return nil, fmt.Errorf("matrix release observation is incomplete")
+	}
+	if verdict.Gate.GetPassed() && (verdict.Gate.GetRequiredCellCount() == 0 ||
+		verdict.Gate.GetPassingCellCount() != verdict.Gate.GetRequiredCellCount() ||
+		verdict.Gate.GetDisposition() != domainv1.ValidationDisposition_VALIDATION_DISPOSITION_PASS ||
+		len(verdict.Gate.GetMissingCellIds()) != 0 || len(verdict.Gate.GetFailedCellIds()) != 0) {
+		return nil, fmt.Errorf("matrix release gate does not have complete coverage")
+	}
+	target, class, artifactKind, err := r.reportTarget(verdict)
+	if err != nil {
+		return nil, err
 	}
 	disposition := commonv1.Disposition_DISPOSITION_FAILED
 	if verdict.Gate != nil && verdict.Gate.GetPassed() {
@@ -141,37 +179,126 @@ func (r *DeploymentReporter) ReportValidationGate(ctx context.Context, verdict R
 	}
 	detail, err := json.Marshal(detailData)
 	if err != nil {
-		return fmt.Errorf("encode matrix release detail: %w", err)
+		return nil, fmt.Errorf("encode matrix release detail: %w", err)
 	}
-	refs := make([]*commonv1.EvidenceRef, 0, len(verdict.Evidence))
-	createdAt := time.Now().UTC()
+	completed := timestamppb.New(verdict.CompletedAt.UTC())
+	if err := completed.CheckValid(); err != nil {
+		return nil, fmt.Errorf("invalid observation time: %w", err)
+	}
+	record := &commonv1.TargetVerdict{Target: target, Disposition: disposition, RunId: verdict.RunID, Detail: string(detail), EvidenceClass: class, CompletedAt: completed}
 	for _, evidence := range verdict.Evidence {
-		if evidence == nil {
+		if evidence.GetEvidenceId() == "" || !evidence.GetRedacted() || !validSHA256(evidence.GetSha256()) {
+			// Failed observations are still reportable. Never forward raw or
+			// malformed evidence just because the cell failed.
+			if verdict.Gate.GetPassed() {
+				return nil, fmt.Errorf("invalid or unredacted evidence in passing matrix")
+			}
 			continue
 		}
-		refs = append(refs, &commonv1.EvidenceRef{Producer: r.producer, ArtifactId: evidence.GetEvidenceId(), Kind: evidence.GetKind().String(), Checksum: evidence.GetSha256(), CreatedAt: timestamppb.New(createdAt)})
+		record.Refs = append(record.Refs, &commonv1.EvidenceRef{Producer: r.producer, ArtifactId: evidence.GetEvidenceId(), Kind: evidence.GetKind().String(), Checksum: evidence.GetSha256(), CreatedAt: completed})
+	}
+	if verdict.Gate.GetPassed() && len(record.Refs) == 0 {
+		return nil, fmt.Errorf("passing matrix has no verified evidence")
 	}
 	if verdict.ArtifactRef != "" {
-		refs = append(refs, &commonv1.EvidenceRef{Producer: r.producer, ArtifactId: verdict.ArtifactRef, Kind: "android-apk", Checksum: verdict.ArtifactDigest, CreatedAt: timestamppb.New(createdAt)})
+		if isLocalEvidenceURI(verdict.ArtifactRef) || !validSHA256(verdict.ArtifactDigest) {
+			return nil, fmt.Errorf("invalid immutable artifact reference or digest")
+		}
+		ref := &commonv1.EvidenceRef{Producer: r.producer, ArtifactId: verdict.ArtifactRef, Kind: artifactKind, Checksum: verdict.ArtifactDigest, CreatedAt: completed}
+		if candidate := verdict.DesktopCandidate; candidate != nil {
+			ref.SizeBytes = candidate.SizeBytes
+			record.CandidateId = candidate.CandidateID
+			record.ArtifactManifestDigest = candidate.ArtifactManifestDigest
+		}
+		record.Refs = append(record.Refs, ref)
 	}
-	deviceKind := commonv1.DeviceKind_DEVICE_KIND_HOST
-	osName := r.os
-	if strings.EqualFold(r.platform, "android") {
-		osName = "android"
-		if len(verdict.Targets) == 1 && verdict.Targets[0].Descriptor != nil {
-			if strings.HasPrefix(verdict.Targets[0].Descriptor.GetTargetId(), "android:emulator:") {
-				deviceKind = commonv1.DeviceKind_DEVICE_KIND_EMULATOR
-			} else {
-				deviceKind = commonv1.DeviceKind_DEVICE_KIND_PHYSICAL
+	if verdict.Gate.GetPassed() {
+		_, ref, err := windowsDelivery(verdict)
+		if err != nil {
+			return nil, err
+		}
+		if ref != nil {
+			record.Refs = append(record.Refs, ref)
+		}
+	}
+	return record, nil
+}
+
+func (r *DeploymentReporter) reportTarget(verdict ReleaseVerdict) (*commonv1.EvidenceTarget, string, string, error) {
+	selected := verdict.Targets[0]
+	descriptor := selected.Descriptor
+	target := &commonv1.EvidenceTarget{Ramp: r.ramp, Platform: r.platform, Os: r.os, DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST}
+	class, kind := "release-grade", r.platform+"-artifact"
+	if verdict.DesktopCandidate != nil && r.platform != "desktop" {
+		return nil, "", "", fmt.Errorf("desktop candidate cannot be reported on another ramp")
+	}
+	switch r.platform {
+	case "android":
+		target.Os = "android"
+		kind = "android-apk"
+		target.DeviceKind = commonv1.DeviceKind_DEVICE_KIND_PHYSICAL
+		if strings.HasPrefix(descriptor.GetTargetId(), "android:emulator:") {
+			target.DeviceKind = commonv1.DeviceKind_DEVICE_KIND_EMULATOR
+		}
+	case "desktop":
+		target.Os, target.Architecture = descriptor.GetOs(), descriptor.GetArchitecture()
+		if target.Os == "" || target.Architecture == "" {
+			return nil, "", "", fmt.Errorf("desktop evidence requires the observed OS and architecture")
+		}
+		matrix := verdict.Matrix
+		if matrix.GetRunId() != verdict.RunID || matrix.GetMatrixId() != verdict.MatrixID || matrix.GetScenarioName() != verdict.ScenarioName ||
+			matrix.GetArtifactDigest() != verdict.ArtifactDigest || len(matrix.GetTargets()) != 1 || !proto.Equal(matrix.GetTargets()[0], descriptor) {
+			return nil, "", "", fmt.Errorf("desktop verdict does not match the selected matrix and target")
+		}
+		if verdict.Gate.GetPassed() && !proto.Equal(verdict.Gate, EvaluateReleaseGate(matrix)) {
+			return nil, "", "", fmt.Errorf("desktop evidence no longer satisfies the reported gate")
+		}
+		class = "platform-smoke"
+		for _, journey := range matrix.GetJourneys() {
+			if journey.GetRequired() && requiresWorkflow(journey.GetExecutionMode()) {
+				class = "private-workflow"
+			}
+		}
+		if c := verdict.DesktopCandidate; c != nil {
+			if class != "private-workflow" || verdict.ArtifactRef == "" || verdict.ArtifactRef != c.ImmutableRef || c.SizeBytes <= 0 {
+				return nil, "", "", fmt.Errorf("desktop release evidence requires the exact immutable bytes and a required workflow")
+			}
+			target.DeliveryTargetId = c.DeliveryTargetID
+			target.Format = c.Format
+			target.InstallationScope = c.InstallationScope
+			class, kind = "release-grade", c.Format
+		}
+		if selected.Kind == TargetBridge {
+			// A verdict can cover several jobs on one node. Publish the job
+			// coordinate only when it identifies the entire observation.
+			var node, job string
+			multiple := false
+			for _, execution := range verdict.Executions {
+				if execution.NodeID == "" || execution.JobID == "" {
+					if verdict.Gate.GetPassed() {
+						return nil, "", "", fmt.Errorf("bridge execution lacks node or job identity")
+					}
+					continue
+				}
+				if node != "" && node != execution.NodeID {
+					return nil, "", "", fmt.Errorf("bridge verdict mixes nodes")
+				}
+				if job != "" && job != execution.JobID {
+					multiple = true
+				}
+				node, job = execution.NodeID, execution.JobID
+			}
+			if node != "" {
+				target.BridgeNodeId = &node
+				if !multiple {
+					target.BridgeJobId = &job
+				}
+			} else if verdict.Gate.GetPassed() {
+				return nil, "", "", fmt.Errorf("bridge execution identity is missing")
 			}
 		}
 	}
-	target := &commonv1.EvidenceTarget{Ramp: r.ramp, Platform: r.platform, Os: osName, DeviceKind: deviceKind}
-	_, err = r.client.ReportTargetVerdict(ctx, connect.NewRequest(&evidencev1.ReportTargetVerdictRequest{ProfileId: profile, GitCommitHash: commit, Verdict: &commonv1.TargetVerdict{Target: target, Disposition: disposition, Refs: refs, RunId: verdict.RunID, Detail: string(detail), EvidenceClass: "release-grade"}}))
-	if err != nil {
-		return fmt.Errorf("report matrix release verdict: %w", err)
-	}
-	return nil
+	return target, class, kind, nil
 }
 
 type ReleaseGateView struct {

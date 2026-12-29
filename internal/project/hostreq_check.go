@@ -36,6 +36,8 @@ type Finding struct {
 	Requirement string      `json:"requirement"`
 	Source      string      `json:"source,omitempty"`
 	Message     string      `json:"message"`
+	// Optional: the owner works without it, so it is worth a row and no failure.
+	Optional bool `json:"optional,omitempty"`
 }
 
 type Report struct {
@@ -411,6 +413,7 @@ func validateDeclarations(owner ownerManifest) ([]Finding, error) {
 				Requirement: name,
 				Source:      manifestSource(owner.manifest),
 				Message:     fmt.Sprintf("declared host tool %q has no native runtime handler", name),
+				Optional:    !declaration.Required,
 			})
 		}
 	}

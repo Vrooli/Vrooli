@@ -348,6 +348,27 @@ message EffortGoalHome {
   // Bounded text of the single STATUS.md handoff, attributed workspace report.
   // Frozen with terminal outcomes so operator decisions explain remaining work.
   string handoff = 28;
+  repeated ResearchDimensionProjection research_dimensions = 29;
+}
+
+// Latest accepted research dimension value and derived trend for the board.
+message ResearchDimensionProjection {
+  string topic_id = 1;
+  repeated string workstream_ids = 2;
+  string dimension_id = 3;
+  double current = 4;
+  string unit = 5;
+  string target_op = 6;
+  double target = 7;
+  google.protobuf.Timestamp observed_at = 8;
+  string producer_id = 9;
+  string producer_revision = 10;
+  string source_locator = 11;
+  string source_sha256 = 12;
+  string trend = 13;
+  double trend_delta = 14;
+  string trigger_state = 15;
+  string trigger_detail = 16;
 }
 
 // One durable effort signal (DL-2). seq increases monotonically per effort;
@@ -364,6 +385,29 @@ message EffortSignal {
   // the event, false when its dedupe key already existed. This is never stored
   // and is absent from ListEffortSignals results. Absent on older responses.
   optional bool newly_recorded = 7;
+  // Present only for kind=measurement. For backward-compatible storage, the
+  // same signal row serializes this payload as ProtoJSON in its legacy detail
+  // column; readers decode it here and expose only a bounded summary in detail.
+  ResearchMeasurement measurement = 8;
+}
+
+// A source-backed research dimension observation attached to one effort signal.
+// Current values are never inferred from missing events; trend is derived by
+// the board from the persisted series.
+message ResearchMeasurement {
+  string topic_id = 1;
+  repeated string workstream_ids = 2;
+  string dimension_id = 3;
+  double value = 4;
+  string unit = 5;
+  string target_op = 6;
+  double target_value = 7;
+  google.protobuf.Timestamp observed_at = 8;
+  string producer_id = 9;
+  string producer_revision = 10;
+  string source_locator = 11;
+  string source_sha256 = 12;
+  string idempotency_key = 13;
 }
 
 message ListEffortSignalsRequest {
@@ -380,9 +424,10 @@ message ListEffortSignalsResponse {
   int64 latest_seq = 2;
 }
 
-// Records a caller-owned signal: step_back (a worker's epoch-check) or
-// feedback (whoever writes an operator or supervisor FEEDBACK.md entry).
-// The other kinds are written by Agent Manager itself.
+// Records a caller-owned signal: measurement (a typed source-backed research
+// dimension observation), step_back (a worker's epoch-check), or feedback
+// (whoever writes an operator or supervisor FEEDBACK.md entry). The other
+// kinds are written by Agent Manager itself.
 message RecordEffortSignalRequest {
   string effort_ref = 1 [(buf.validate.field).string = {min_len: 1, max_len: 512}];
   string kind = 2 [(buf.validate.field).string = {min_len: 1, max_len: 64}];
@@ -390,6 +435,7 @@ message RecordEffortSignalRequest {
   string detail = 4 [(buf.validate.field).string.max_len = 2048];
   // Same key, same signal. Empty derives kind:run_id:detail.
   string dedupe_key = 5 [(buf.validate.field).string.max_len = 512];
+  ResearchMeasurement measurement = 6;
 }
 
 message EffortDecisionOption {

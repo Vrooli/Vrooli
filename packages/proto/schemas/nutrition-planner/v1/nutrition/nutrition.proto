@@ -11,6 +11,9 @@ service NutritionService {
   rpc DeleteActivity(DeleteActivityRequest) returns (DeleteActivityResponse);
   rpc ListTargets(ListTargetsRequest) returns (ListTargetsResponse);
   rpc CreateTarget(CreateTargetRequest) returns (CreateTargetResponse);
+  // Fill missing local-day references together. Never replace an active
+  // planned-day target, even if it was added after the caller loaded setup.
+  rpc EnsurePlannedTargets(EnsurePlannedTargetsRequest) returns (EnsurePlannedTargetsResponse);
   rpc GetTarget(GetTargetRequest) returns (GetTargetResponse);
   rpc EvaluateScope(EvaluateScopeRequest) returns (EvaluateScopeResponse);
   rpc ListIntakes(ListIntakesRequest) returns (ListIntakesResponse);
@@ -52,6 +55,19 @@ message CreateTargetRequest {
   bool active = 11;
 }
 message CreateTargetResponse { Target target = 1; }
+message PlannedTargetDefault {
+  string nutrient_id = 1;
+  string lower = 2;
+  string upper = 3;
+  string enforcement = 4;
+  string provenance = 5;
+}
+message EnsurePlannedTargetsRequest {
+  string workspace_id = 1;
+  string effective_from = 2;
+  repeated PlannedTargetDefault defaults = 3;
+}
+message EnsurePlannedTargetsResponse { int64 created = 1; }
 message GetTargetRequest { string workspace_id = 1; string id = 2; int64 revision = 3; }
 message GetTargetResponse { Target target = 1; }
 message Intake { string date = 1; string nutrient_id = 2; string planned = 3; string actual = 4; bool recorded = 5; bool past = 6; }

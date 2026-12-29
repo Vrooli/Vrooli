@@ -2,45 +2,47 @@ package setup
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/vrooli/vrooli/internal/tuning"
-
 	platform "github.com/vrooli/platform-go"
-	"github.com/vrooli/vrooli/internal/buildflags"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/buildsnapshot"
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/shell"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 func RunBuild(root, home string, stdout, stderr io.Writer) error {
-	if err := lifecycle.ProvisionGeneratedPackages(root, home, stdout, stdout); err != nil {
+	// This command builds only the control-plane binaries. Bridge calls it
+	// after pairing even on a server with no scenarios. Keep the generators
+	// those binaries consume and let scenario builds own UI dependencies.
+	if err := lifecycle.ProvisionControlPlanePackages(root, home, stdout, stdout); err != nil {
 		return fmt.Errorf("provision generated packages: %w", err)
 	}
 	buildDir := filepath.Join(config.RepoConfigDir(root), "build")
 	if outputDir := strings.TrimSpace(os.Getenv("VROOLI_BUILD_DIR")); outputDir != "" {
 		buildDir = outputDir
 	}
+	// The compiler runs inside a snapshot, so -o must not be relative to it.
+	buildDir, err := filepath.Abs(buildDir)
+	if err != nil {
+		return err
+	}
 	if err := os.MkdirAll(buildDir, tuning.PermDir); err != nil {
 		return err
 	}
 
-	gitCommit := "unknown"
-	if output, err := shell.Output(shell.Spec{Dir: root, Name: "git", Args: []string{"rev-parse", "HEAD"}}); err == nil {
-		if value := strings.TrimSpace(string(output)); value != "" {
-			gitCommit = value
-		}
-	}
+	ctx := context.Background()
+	gitCommit := buildCommit(ctx, root)
 	buildTime := time.Now().UTC().Format(time.RFC3339)
 	stageDir, err := os.MkdirTemp(buildDir, ".build-*")
 	if err != nil {
@@ -52,90 +54,49 @@ func RunBuild(root, home string, stdout, stderr io.Writer) error {
 	// edit cannot split the artifact from its fingerprint, schema descriptor or
 	// provenance record. This replaces the old scan-compile-rescan guard.
 	_, _ = fmt.Fprintf(stdout, "Building from a snapshot of the compiler inputs (HEAD %s).\n", shortCommit(gitCommit))
-	return buildFromSnapshotWithProgress(context.Background(), root, buildCohortSourcePaths, stdout, func(buildRoot string) error {
-		buildEnv, err := freezeGoBuildEnvironment(buildRoot, stageDir)
+	return buildFromSnapshotWithProgress(ctx, root, buildCohortSourcePaths, stdout, func(buildRoot string) error {
+		buildEnv, err := freezeGoBuildEnvironment(ctx, buildRoot, stageDir)
 		if err != nil {
 			return fmt.Errorf("capture Go build environment: %w", err)
 		}
 
-		goFlags := []string{"-trimpath"}
-		if policy, policyErr := buildflags.Load(buildRoot); policyErr == nil && len(policy.For("develop")) > 0 {
-			goFlags = policy.For("develop")
-		}
-		if err := rejectUnsupportedGoFlags(goFlags); err != nil {
+		runnerDir := filepath.Join(buildRoot, "cmd", "vrooli-policy-runner")
+		runnerEnv, err := buildEnv.pinPolicyRunner(ctx, buildRoot, runnerDir)
+		if err != nil {
 			return err
 		}
-		// The snapshot is a temporary worktree (its .git is a file, not a
-		// directory), so Go's VCS discovery would walk outside it and stamp
-		// whatever repository it happened to find. Provenance comes from the
-		// injected fingerprint and commit instead. Distribution builds already
-		// pin the same flag.
-		if !slices.Contains(goFlags, "-buildvcs=false") {
-			goFlags = append(goFlags, "-buildvcs=false")
-		}
-
-		type buildStep struct {
-			name  string
-			build func(string) error
-		}
-		var rootCLIReceipt buildinfo.ExecutableBuildReceipt
-		steps := []buildStep{
-			{name: "vrooli-api", build: func(output string) error {
-				return buildProjectBinary(buildRoot, output, "./cmd/vrooli-api", buildinfo.FingerprintTargetsForExecutable("vrooli-api"), gitCommit, buildTime, buildEnv.root, buildEnv.goCommand, goFlags, stdout, stderr)
-			}},
-			{name: "vrooli", build: func(output string) error {
-				var err error
-				rootCLIReceipt, err = buildLocalCLIBinary(context.Background(), buildRoot, stageDir, output, buildEnv, goFlags, gitCommit, buildTime, stdout, stderr, true)
-				return err
-			}},
-			{name: "vrooli-watchdog", build: func(output string) error {
-				return buildProjectBinary(buildRoot, output, "./cmd/vrooli-watchdog", buildinfo.FingerprintTargetsForExecutable("vrooli-watchdog"), gitCommit, buildTime, buildEnv.root, buildEnv.goCommand, goFlags, stdout, stderr)
-			}},
-			{name: "vrooli-atomic-install", build: func(output string) error {
-				return buildProjectBinary(buildRoot, output, "./cmd/vrooli-atomic-install", buildinfo.FingerprintTargetsForExecutable("vrooli-atomic-install"), gitCommit, buildTime, buildEnv.root, buildEnv.goCommand, goFlags, stdout, stderr)
-			}},
-			{name: "vrooli-agent-launcher", build: func(output string) error {
-				return buildProjectBinary(buildRoot, output, "./cmd/vrooli-agent-launcher", []string{"cmd/vrooli-agent-launcher", "packages/cli-core", "packages/opencode-version"}, gitCommit, buildTime, buildEnv.root, buildEnv.goCommand, goFlags, stdout, stderr)
-			}},
-			{name: "vrooli-gocacheprog", build: func(output string) error {
-				return buildProjectBinary(buildRoot, output, "./cmd/vrooli-gocacheprog", buildinfo.FingerprintTargetsForExecutable("vrooli-gocacheprog"), gitCommit, buildTime, buildEnv.root, buildEnv.goCommand, goFlags, stdout, stderr)
-			}},
-			{name: "vrooli-policy-runner", build: func(output string) error {
-				return buildNestedModuleBinary(filepath.Join(buildRoot, "cmd", "vrooli-policy-runner"), output, buildEnv.nested, buildEnv.goCommand, stdout, stderr)
-			}},
-		}
-
-		var buildErrors []error
-		for _, step := range steps {
-			stagedPath := filepath.Join(stageDir, step.name)
-			if err := step.build(stagedPath); err != nil {
-				buildErrors = append(buildErrors, fmt.Errorf("build %s: %w", step.name, err))
-			}
-		}
-		if err := errors.Join(buildErrors...); err != nil {
-			return fmt.Errorf("project build failed; existing binaries were left untouched:\n%w", err)
-		}
-		if err := buildEnv.verifyWorkspaces(); err != nil {
+		goFlags, err := localCLIBuildFlags(buildRoot)
+		if err != nil {
 			return err
 		}
-		if err := buildEnv.verifyNoVendor(); err != nil {
-			return err
+		if err := buildRootModuleCommands(buildRoot, stageDir, buildEnv, goFlags, gitCommit, buildTime, stdout, stderr); err != nil {
+			return fmt.Errorf("build project commands: %w", err)
+		}
+		if err := buildNestedModuleBinary(runnerDir, filepath.Join(stageDir, "vrooli-policy-runner"), runnerEnv, buildEnv.goCommand, stdout, stderr); err != nil {
+			return fmt.Errorf("build vrooli-policy-runner: %w", err)
 		}
 		stagedRootCLI := filepath.Join(stageDir, "vrooli")
+		rootCLIReceipt, err := buildLocalCLIBinary(ctx, buildRoot, stageDir, stagedRootCLI, buildEnv, goFlags, gitCommit, buildTime, stdout, stderr, true)
+		if err != nil {
+			return fmt.Errorf("build vrooli: %w", err)
+		}
+		if err := buildEnv.verifyAfterBuild(ctx); err != nil {
+			return err
+		}
 		if err := buildinfo.WriteExecutableBuildReceipt(stagedRootCLI, rootCLIReceipt); err != nil {
 			return fmt.Errorf("stage root CLI build receipt: %w", err)
 		}
 
-		for _, step := range steps {
-			stagedPath := filepath.Join(stageDir, step.name)
-			finalPath := filepath.Join(buildDir, step.name)
-			if step.name == "vrooli" {
+		for _, name := range cliinstall.BundleNames() {
+			stagedPath := filepath.Join(stageDir, name)
+			finalPath := filepath.Join(buildDir, name)
+			if name == "vrooli" {
 				if err := buildinfo.PublishExecutableBuildBundle(stagedPath, finalPath); err != nil {
 					return fmt.Errorf("publish root CLI artifact bundle: %w", err)
 				}
 			} else {
 				if err := platform.AtomicReplace(stagedPath, finalPath); err != nil {
-					return fmt.Errorf("publish built %s: %w", step.name, err)
+					return fmt.Errorf("publish built %s: %w", name, err)
 				}
 			}
 		}
@@ -170,20 +131,79 @@ func shortCommit(commit string) string {
 	return commit
 }
 
-// These are the seven command roots and all of their in-repository module
-// replacements. Excluding unrelated scenarios avoids treating their test
-// fixtures as build inputs to the control plane.
-var buildCohortSourcePaths = []string{
-	"cmd/vrooli", "cmd/vrooli-watchdog", "cmd/vrooli-api", "cmd/vrooli-atomic-install", "cmd/vrooli-agent-launcher", "cmd/vrooli-gocacheprog", "cmd/vrooli-policy-runner",
-	"internal", "cli", "packages", "go.mod", "go.sum",
+func buildCommit(ctx context.Context, root string) string {
+	if output, err := shell.Output(shell.Spec{Context: ctx, Dir: root, Name: "git", Args: []string{"rev-parse", "HEAD"}}); err == nil {
+		if value := strings.TrimSpace(string(output)); value != "" {
+			return value
+		}
+	}
+	return "unknown"
 }
 
-func buildProjectBinary(root, outputPath, target string, fingerprintPaths []string, gitCommit, buildTime string, env []string, goCommand string, goFlags []string, stdout, stderr io.Writer) error {
-	fingerprint, err := buildinfo.ComputeSourceFingerprintForPaths(root, fingerprintPaths...)
+// The installer owns the command list. Include their in-repository module
+// replacements without pulling in unrelated scenarios.
+var buildCohortSourcePaths = func() []string {
+	paths := []string{"internal", "cli", "packages", "go.mod", "go.sum"}
+	for _, name := range cliinstall.BundleNames() {
+		paths = append(paths, "cmd/"+name)
+	}
+	return paths
+}()
+
+// Go can load and compile shared dependencies once while applying distinct
+// linker flags to each command. The CLI has a captured toolchain and receipt,
+// and the policy runner has its own module, so both build separately.
+func buildRootModuleCommands(root, stage string, env *goBuildEnvironment, flags []string, commit, timestamp string, stdout, stderr io.Writer) error {
+	runtimeHome, err := buildinfo.RuntimeHomeBuildFlag(root)
+	if err != nil {
+		return fmt.Errorf("freeze build runtime-home authority: %w", err)
+	}
+	build := func(args []string) error {
+		return shell.Run(shell.Spec{Name: env.goCommand, Args: args, Dir: root, Env: env.root, Stdout: stdout, Stderr: stderr, Stdin: os.Stdin})
+	}
+	base := append([]string{"build"}, flags...)
+	args := slices.Clone(base)
+	commands := slices.DeleteFunc(cliinstall.BundleNames(), func(name string) bool {
+		return name == "vrooli" || name == "vrooli-policy-runner"
+	})
+	fingerprints, err := buildinfo.ComputeSnapshotFingerprints(root, commands)
 	if err != nil {
 		return err
 	}
-	return buildProjectBinaryWithFingerprint(root, outputPath, target, fingerprint, gitCommit, buildTime, env, goCommand, goFlags, stdout, stderr)
+	var targets []string
+	for _, name := range commands {
+		fingerprint := fingerprints[name]
+		target := "./cmd/" + name
+		ldflags := projectLinkFlags(commit, timestamp, fingerprint, "", runtimeHome)
+		if name == "vrooli-watchdog" {
+			ldflags += " -X main.buildVersion=" + buildinfo.ManagedWatchdogVersion(fingerprint)
+		}
+		// Repeating the embedded runtime-home authority exceeds Windows'
+		// command-line limit. Keep explicit extensionless output names there.
+		if runtime.GOOS == "windows" || env.pinned.Settings["GOOS"] == "windows" {
+			if err := build(append(base, "-ldflags", ldflags, "-o", filepath.Join(stage, name), target)); err != nil {
+				return fmt.Errorf("build %s: %w", name, err)
+			}
+			continue
+		}
+		args = append(args, "-ldflags", target+"="+ldflags)
+		targets = append(targets, target)
+	}
+	if len(targets) == 0 {
+		return nil
+	}
+	args = append(args, "-o", stage)
+	if err := build(append(args, targets...)); err != nil {
+		return err
+	}
+	// Directory builds silently omit packages that no longer declare main.
+	// Reject an incomplete batch before publishing any part of the cohort.
+	for _, name := range commands {
+		if _, err := os.Stat(filepath.Join(stage, name)); err != nil {
+			return fmt.Errorf("missing command output for %s: %w", name, err)
+		}
+	}
+	return nil
 }
 
 // buildProjectBinaryWithReceipt is the root CLI's typed stamping path. It
@@ -193,35 +213,11 @@ func buildProjectBinaryWithReceipt(ctx context.Context, root, outputPath, target
 	if !receipt.MatchesExecutable("vrooli") || target != "./cmd/vrooli" {
 		return fmt.Errorf("root CLI build requires a vrooli fingerprint receipt and ./cmd/vrooli target")
 	}
-	return buildProjectBinaryWithFingerprints(ctx, root, outputPath, target, receipt.SourceFingerprint, receipt.ContextFingerprint, gitCommit, buildTime, env, goCommand, goFlags, stdout, stderr)
-}
-
-func buildProjectBinaryWithFingerprint(root, outputPath, target, fingerprint, gitCommit, buildTime string, env []string, goCommand string, goFlags []string, stdout, stderr io.Writer) error {
-	return buildProjectBinaryWithFingerprints(context.Background(), root, outputPath, target, fingerprint, "", gitCommit, buildTime, env, goCommand, goFlags, stdout, stderr)
-}
-
-func buildProjectBinaryWithFingerprints(ctx context.Context, root, outputPath, target, fingerprint, contextFingerprint, gitCommit, buildTime string, env []string, goCommand string, goFlags []string, stdout, stderr io.Writer) error {
-	ldflags := fmt.Sprintf(
-		"-s -w -X %s.GitCommit=%s -X %s.BuildTime=%s -X %s.Fingerprint=%s",
-		"github.com/vrooli/vrooli/internal/buildinfo",
-		gitCommit,
-		"github.com/vrooli/vrooli/internal/buildinfo",
-		buildTime,
-		"github.com/vrooli/vrooli/internal/buildinfo",
-		fingerprint,
-	)
-	if contextFingerprint != "" {
-		ldflags += " -X github.com/vrooli/vrooli/internal/buildinfo.BuildContextFingerprint=" + contextFingerprint
-	}
 	runtimeHomeFlag, err := buildinfo.RuntimeHomeBuildFlag(root)
 	if err != nil {
 		return fmt.Errorf("freeze build runtime-home authority: %w", err)
 	}
-	ldflags += " " + runtimeHomeFlag
-	if target == "./cmd/vrooli-watchdog" {
-		ldflags += " -X main.buildVersion=" + buildinfo.ManagedWatchdogVersion(fingerprint)
-	}
-
+	ldflags := projectLinkFlags(gitCommit, buildTime, receipt.SourceFingerprint, receipt.ContextFingerprint, runtimeHomeFlag)
 	spec := shell.Spec{
 		Context: ctx,
 		Name:    goCommand,
@@ -232,10 +228,21 @@ func buildProjectBinaryWithFingerprints(ctx context.Context, root, outputPath, t
 		Stderr:  stderr,
 		Stdin:   os.Stdin,
 	}
-	if contextFingerprint != "" && ctx.Done() != nil {
+	if ctx.Done() != nil {
 		return cliinstall.RunOwnedCLICommand(ctx, shell.CommandWithDefaults(spec))
 	}
 	return shell.Run(spec)
+}
+
+func projectLinkFlags(gitCommit, buildTime, fingerprint, contextFingerprint, runtimeHome string) string {
+	const info = "github.com/vrooli/vrooli/internal/buildinfo."
+	ldflags := "-s -w -X " + info + "GitCommit=" + gitCommit +
+		" -X " + info + "BuildTime=" + buildTime +
+		" -X " + info + "Fingerprint=" + fingerprint
+	if contextFingerprint != "" {
+		ldflags += " -X " + info + "BuildContextFingerprint=" + contextFingerprint
+	}
+	return ldflags + " " + runtimeHome
 }
 
 // buildNestedModuleBinary builds a binary whose source lives in its own Go

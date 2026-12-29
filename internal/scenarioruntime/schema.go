@@ -2,7 +2,7 @@ package scenarioruntime
 
 import (
 	"context"
-	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -249,7 +249,7 @@ CREATE INDEX IF NOT EXISTS idx_runtime_demand_leases_scenario
   ON runtime_demand_leases(scenario, variant, status, expires_at);
 CREATE INDEX IF NOT EXISTS idx_runtime_demand_leases_consumer
   ON runtime_demand_leases(consumer_id, status);
-` + editorLeaseSchemaSQL + demandIdleSchemaSQL + demandStopSchemaSQL + agentSessionReapSchemaSQL + editorLeaseProvenanceSchemaSQL
+` + editorLeaseSchemaSQL + demandIdleSchemaSQL + demandStopSchemaSQL + agentSessionReapSchemaSQL + editorLeaseProvenanceSchemaSQL + houseSchemaSQL
 
 func (s *SQLiteStore) ensureSchema(ctx context.Context) error {
 	current, err := readSchemaVersion(ctx, s.db)
@@ -262,11 +262,6 @@ func (s *SQLiteStore) ensureSchema(ctx context.Context) error {
 	if current == SchemaVersion {
 		return nil
 	}
-	// Additive migration ladder. Each rung applies ONLY its own step and stamps
-	// ONLY its own version, so a database two versions behind climbs both rungs
-	// instead of being stamped current after one of them — which is what the
-	// previous single-step form would have done the moment a second rung
-	// existed.
 	if current > 0 {
 		existing, err := runtimeSchemaExists(ctx, s.db)
 		if err != nil {
@@ -275,23 +270,14 @@ func (s *SQLiteStore) ensureSchema(ctx context.Context) error {
 		if !existing {
 			return fmt.Errorf("runtime registry schema_version %d is unstamped or incomplete: requires greenfield rebuild or an operator-run temporary conversion script", current)
 		}
-		for current < SchemaVersion {
-			step, ok := schemaMigrations[current]
-			if !ok {
-				return fmt.Errorf("runtime registry schema_version %d -> %d requires greenfield rebuild or an operator-run temporary conversion script", current, SchemaVersion)
-			}
-			if err := step(ctx, s.db); err != nil {
-				return fmt.Errorf("migrate runtime registry schema %d -> %d: %w", current, current+1, err)
-			}
-			current++
-			if _, err := s.db.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, current)); err != nil {
-				return fmt.Errorf("stamp migrated runtime registry schema version %d: %w", current, err)
-			}
+		allowed, err := mayUpgradeRegistry(s.path)
+		if err != nil {
+			return fmt.Errorf("decide whether this program may upgrade the runtime registry: %w", err)
 		}
-		return nil
-	}
-	if current != 0 {
-		return fmt.Errorf("runtime registry schema_version %d -> %d requires greenfield rebuild or an operator-run temporary conversion script", current, SchemaVersion)
+		if !allowed {
+			return outdatedRegistryError(current)
+		}
+		return s.upgrade(ctx)
 	}
 	existing, err := runtimeSchemaExists(ctx, s.db)
 	if err != nil {
@@ -309,28 +295,52 @@ func (s *SQLiteStore) ensureSchema(ctx context.Context) error {
 	return nil
 }
 
+// ErrRegistryOutdated means a program found a registry that an older control
+// plane wrote, and it may not upgrade it: it only reads, or it is not the
+// installed control plane. The registry is unchanged.
+var ErrRegistryOutdated = errors.New("the runtime registry is older than this program")
+
+func outdatedRegistryError(current int) error {
+	return fmt.Errorf("%w: it is at version %d and this program needs version %d. Only the installed vrooli upgrades it, so install this version first; nothing was changed", ErrRegistryOutdated, current, SchemaVersion)
+}
+
+// requireCurrentSchema is the reader's half of ensureSchema: it never writes.
+func (s *SQLiteStore) requireCurrentSchema(ctx context.Context) error {
+	current, err := readSchemaVersion(ctx, s.db)
+	if err != nil {
+		return fmt.Errorf("read runtime registry schema version: %w", err)
+	}
+	if current > SchemaVersion {
+		return &SchemaCompatibilityError{DatabaseVersion: current, BinaryVersion: SchemaVersion}
+	}
+	if current < SchemaVersion {
+		return outdatedRegistryError(current)
+	}
+	return nil
+}
+
 // schemaMigrations maps a database's current version to the step that carries
-// it to the next one. Steps must be additive and idempotent: they run against
-// live registries that other processes may be reading.
-var schemaMigrations = map[int]func(context.Context, *sql.DB) error{
-	6: func(ctx context.Context, db *sql.DB) error {
+// it to the next one. Steps must be additive: they run against live registries
+// that other processes may be reading.
+var schemaMigrations = map[int]func(context.Context, statements) error{
+	6: func(ctx context.Context, db statements) error {
 		_, err := db.ExecContext(ctx, recoverySchemaSQL)
 		return err
 	},
 	7: addStartOperationProvenance,
-	8: func(ctx context.Context, db *sql.DB) error {
+	8: func(ctx context.Context, db statements) error {
 		_, err := db.ExecContext(ctx, editorLeaseSchemaSQL)
 		return err
 	},
-	9: func(ctx context.Context, db *sql.DB) error {
+	9: func(ctx context.Context, db statements) error {
 		_, err := db.ExecContext(ctx, demandLeaseSchemaSQL)
 		return err
 	},
-	11: func(ctx context.Context, db *sql.DB) error {
+	11: func(ctx context.Context, db statements) error {
 		_, err := db.ExecContext(ctx, demandStopSchemaSQL)
 		return err
 	},
-	12: func(ctx context.Context, db *sql.DB) error {
+	12: func(ctx context.Context, db statements) error {
 		for _, statement := range []string{
 			`ALTER TABLE runtime_instances ADD COLUMN build_identity TEXT NOT NULL DEFAULT ''`,
 			`ALTER TABLE runtime_health_snapshots ADD COLUMN build_identity TEXT NOT NULL DEFAULT ''`,
@@ -341,7 +351,7 @@ var schemaMigrations = map[int]func(context.Context, *sql.DB) error{
 		}
 		return nil
 	},
-	10: func(ctx context.Context, db *sql.DB) error {
+	10: func(ctx context.Context, db statements) error {
 		_, err := db.ExecContext(ctx, demandIdleSchemaSQL)
 		return err
 	},
@@ -349,9 +359,13 @@ var schemaMigrations = map[int]func(context.Context, *sql.DB) error{
 	14: addStartOperationFenceLink,
 	15: addEditorLeaseProvenance,
 	16: addRuntimeReleaseProvenance,
+	17: func(ctx context.Context, db statements) error {
+		_, err := db.ExecContext(ctx, houseSchemaSQL)
+		return err
+	},
 }
 
-func addRuntimeReleaseProvenance(ctx context.Context, db *sql.DB) error {
+func addRuntimeReleaseProvenance(ctx context.Context, db statements) error {
 	for _, statement := range []string{
 		`ALTER TABLE runtime_instances ADD COLUMN runtime_release_id TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE runtime_instances ADD COLUMN runtime_release_operation_id TEXT NOT NULL DEFAULT ''`,
@@ -367,7 +381,7 @@ func addRuntimeReleaseProvenance(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-func addStartOperationFenceLink(ctx context.Context, db *sql.DB) error {
+func addStartOperationFenceLink(ctx context.Context, db statements) error {
 	_, err := db.ExecContext(ctx, `ALTER TABLE runtime_start_operations ADD COLUMN fence_operation_id TEXT NOT NULL DEFAULT ''`)
 	if err != nil && strings.Contains(strings.ToLower(err.Error()), "duplicate column name") {
 		return nil
@@ -410,7 +424,7 @@ CREATE INDEX IF NOT EXISTS idx_runtime_demand_leases_consumer
 // PID. Columns are added one at a time because SQLite has no "ADD COLUMN IF
 // NOT EXISTS"; a column that is already present is treated as done rather than
 // as a failure, so re-running the step is safe.
-func addStartOperationProvenance(ctx context.Context, db *sql.DB) error {
+func addStartOperationProvenance(ctx context.Context, db statements) error {
 	columns := []string{
 		`ALTER TABLE runtime_start_operations ADD COLUMN initiator_argv TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE runtime_start_operations ADD COLUMN initiator_parent_pid INTEGER`,

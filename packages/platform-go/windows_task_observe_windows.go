@@ -19,9 +19,7 @@ func ObserveWindowsTask(name, expectedDefinition string) (WindowsTaskObservation
 	}
 	if expectedDefinition != "" {
 		if expected, expectedErr := parseWindowsTaskDefinition(expectedDefinition); expectedErr == nil {
-			if observed, observedErr := parseWindowsTaskDefinition(snapshot.XML); observedErr == nil {
-				observation.DefinitionMatches = windowsTaskDefinitionsMatch(observed, expected)
-			}
+			observation.DefinitionMatches = verifyWindowsServiceTask(snapshot, expected) == nil
 		}
 	}
 	return observation, nil

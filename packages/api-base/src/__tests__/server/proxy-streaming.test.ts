@@ -121,8 +121,8 @@ describe('proxyToApi with streams', () => {
       res.end('late')
     })
     const outcome = await call({ 'content-type': 'application/json' }, '{}')
-    expect(outcome.status).toBe(502)
-    expect(outcome.body).toContain('timed out')
+    expect(outcome.status).toBe(504)
+    expect(JSON.parse(outcome.body)).toMatchObject({ code: 'dependency_timeout', retry: false })
     expect(outcome.elapsedMs).toBeLessThan(PAUSE_MS * 3)
   })
 

@@ -151,6 +151,24 @@ func (r *Runner) CaptureRuntimeRelease(ctx context.Context, name, customPath, ar
 	if _, err = r.bindRetainedRuntime(item, release); err != nil {
 		return release, fmt.Errorf("captured bytes remain unselected: %w", err)
 	}
+	// Reacquired after staged capture. No selection or rollback can race
+	// withdrawal while this scenario lock is held.
+	if err := store.RetainAfterCapture(ctx, release, func() ([]string, error) {
+		registry, err := r.runtimeDeps().runtimeRegistry(ctx, r.Home)
+		if err != nil {
+			return nil, err
+		}
+		defer registry.Close()
+		reader, ok := registry.(interface {
+			RuntimeReleaseReferences(context.Context, string, string) ([]string, error)
+		})
+		if !ok {
+			return nil, errors.New("registry cannot enumerate release references")
+		}
+		return reader.RuntimeReleaseReferences(ctx, key.Scenario, key.Variant)
+	}); err != nil {
+		r.logWarn("Runtime captured but retention incomplete", "scenario", key.Slug(), "reason", err.Error())
+	}
 	return release, nil
 }
 

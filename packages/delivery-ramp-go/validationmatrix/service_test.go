@@ -242,7 +242,7 @@ func TestCreatePersistsImmutableMatrixSelectionAndPreflightDispositions(t *testi
 	selection := MatrixSelection{
 		ScenarioName:   "hello-desktop",
 		ArtifactDigest: "sha256:artifact",
-		Journeys:       []JourneySelection{{JourneyID: "journey", DisplayName: "Journey", Required: true, RequiredCapabilities: []domainv1.ValidationTargetCapability{referenceCDPCapability}}},
+		Journeys:       []JourneySelection{{JourneyID: "journey", DisplayName: "Journey", ExecutionMode: "platform", Required: true, RequiredCapabilities: []domainv1.ValidationTargetCapability{referenceCDPCapability}}},
 		Targets: []TargetSelection{
 			{Kind: TargetLocal, Descriptor: &domainv1.ValidationTargetDescriptor{TargetId: "local", DisplayName: "Local", Available: true, Capabilities: []domainv1.ValidationTargetCapability{referenceCDPCapability}}},
 			{Kind: TargetBridge, Descriptor: &domainv1.ValidationTargetDescriptor{TargetId: "offline", DisplayName: "Offline", Available: false}},
@@ -739,7 +739,7 @@ func baseSelection() MatrixSelection {
 	return MatrixSelection{
 		ScenarioName:        "hello-desktop",
 		ArtifactDigest:      "sha256:artifact",
-		Journeys:            []JourneySelection{{JourneyID: "journey", DisplayName: "Journey", Required: true, RequiredCapabilities: []domainv1.ValidationTargetCapability{referenceCDPCapability}}},
+		Journeys:            []JourneySelection{{JourneyID: "journey", DisplayName: "Journey", ExecutionMode: "platform", Required: true, RequiredCapabilities: []domainv1.ValidationTargetCapability{referenceCDPCapability}}},
 		Targets:             []TargetSelection{{Kind: TargetLocal, Descriptor: &domainv1.ValidationTargetDescriptor{TargetId: "local", DisplayName: "Local", Available: true, Capabilities: []domainv1.ValidationTargetCapability{referenceCDPCapability}}}},
 		EnvironmentProfiles: []domainv1.ValidationEnvironmentProfile{domainv1.ValidationEnvironmentProfile_VALIDATION_ENVIRONMENT_PROFILE_NORMAL},
 	}
@@ -747,9 +747,8 @@ func baseSelection() MatrixSelection {
 
 func validEvidence() []*domainv1.LayeredEvidence {
 	return []*domainv1.LayeredEvidence{
-		{Kind: domainv1.LayeredEvidence_KIND_BAS_WORKFLOW, EvidenceId: "workflow", Uri: "file:///workflow.json", Sha256: "sha256:workflow", Redacted: true},
-		{Kind: domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME, EvidenceId: "desktop", Uri: "file:///desktop.json", Sha256: "sha256:desktop", Redacted: true},
-		{Kind: domainv1.LayeredEvidence_KIND_TARGET, EvidenceId: "target", Uri: "file:///target.json", Sha256: "sha256:target", Redacted: true},
-		{Kind: domainv1.LayeredEvidence_KIND_MACHINE_ASSERTION, EvidenceId: "machine", Uri: "file:///machine.json", Sha256: "sha256:machine", Redacted: true},
+		{Kind: domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME, EvidenceId: "desktop", Uri: "file:///desktop.json", Sha256: layerDigest("desktop"), Redacted: true},
+		{Kind: domainv1.LayeredEvidence_KIND_TARGET, EvidenceId: "target", Uri: "file:///target.json", Sha256: layerDigest("target"), Redacted: true},
+		{Kind: domainv1.LayeredEvidence_KIND_MACHINE_ASSERTION, EvidenceId: "machine", Uri: "file:///machine.json", Sha256: layerDigest("machine"), Redacted: true},
 	}
 }

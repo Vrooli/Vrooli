@@ -130,8 +130,8 @@ func baseReq() hostreqspec.ResolvedRequirement {
 func fakeMeminfo(ramGB int, swapGB int) string {
 	memKB := ramGB * 1024 * 1024
 	swapKB := swapGB * 1024 * 1024
-	return fmt.Sprintf("MemTotal:       %d kB\nMemFree:        %d kB\nSwapTotal:      %d kB\n",
-		memKB, memKB/2, swapKB)
+	return fmt.Sprintf("MemTotal:       %d kB\nMemFree:        %d kB\nMemAvailable:   %d kB\nSwapTotal:      %d kB\nSwapFree:       %d kB\n",
+		memKB, memKB/2, memKB/2, swapKB, swapKB)
 }
 
 // ── Name and Kind ────────────────────────────────────────────────────────────
@@ -898,7 +898,7 @@ func TestCalculateMemoryBadMeminfo(t *testing.T) {
 }
 
 func TestParseMeminfoField(t *testing.T) {
-	content := "MemTotal:       33554432 kB\nMemFree:        16777216 kB\nSwapTotal:      8388608 kB\n"
+	content := "MemTotal:       33554432 kB\nMemFree:        16777216 kB\nMemAvailable:   16777216 kB\nSwapTotal:      8388608 kB\nSwapFree:       8388608 kB\n"
 
 	mem, swap, err := hostinventory.ParseLinuxMeminfo(content)
 	if err != nil {

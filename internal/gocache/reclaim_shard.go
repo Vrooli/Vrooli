@@ -152,3 +152,33 @@ func (s *sweeper) candidates(shard byte) ([]candidate, error) {
 	}
 	return out, nil
 }
+
+// A freshly pinned GOENV can share its timestamp window with a short compiler
+// probe. Wait outside the coordination lock. Every attempt must rediscover
+// candidates, reacquire the lock, audit live commands and refresh session pins.
+func (s *sweeper) auditedShard(shard byte, maxBytes int64) (bool, string, error) {
+	for attempt := 0; ; attempt++ {
+		done, stop, err := s.shard(shard, maxBytes)
+		if err != nil || stop != StopBlocked || attempt >= 3 || s.receipt.Audit == nil || len(s.receipt.Audit.Unmediated) == 0 {
+			return done, stop, err
+		}
+		for _, finding := range s.receipt.Audit.Unmediated {
+			if finding.Reason != uncertainEnvOrder {
+				return done, stop, err
+			}
+		}
+		if s.receipt.BlockedReason != unmediatedReason(*s.receipt.Audit) {
+			return done, stop, err
+		}
+		pause := 100 * time.Millisecond << attempt
+		if !s.deadline.IsZero() && !s.now().Add(pause).Before(s.deadline) {
+			return done, stop, err
+		}
+		time.Sleep(pause)
+		if !s.deadline.IsZero() && !s.now().Before(s.deadline) {
+			return done, stop, err
+		}
+		s.receipt.BlockedReason = ""
+		s.receipt.Audit = nil
+	}
+}

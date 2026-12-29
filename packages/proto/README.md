@@ -143,6 +143,27 @@ converge together. It does not delete individual messages based only on local
 reachability; review those advisory candidates through `proto-health` first.
 
 Runtime artifact snapshots are separate from the committed `gen/` projection.
+On a new computer, `go run ./cmd/protogen generate --changed` creates the
+first snapshot even when the checkout is current. It checks the staged
+owner locks, output digests and descriptor coverage before publishing.
+`gen/descriptor/image.lock` records the Buf workspace input digest and image
+digest. Rebuild both with `make descriptor` after schema changes. A retired
+owner with a leftover lock requires fleet reconciliation via `protogen cleanup`.
+Bootstrap uses the committed Go vendor tree without compiler plugins. After a
+source update brings current generated files, a whole-tree `--changed` run
+also checks the active snapshot against the new schemas. If it is stale the
+same validation publishes the new files before a consumer can materialize
+the old output. A current selection, a scoped no-op and last-known-good
+fallbacks stay in place. Corrupt records with no valid fallback require an
+explicit refresh.
+
+For a clean checkout, keep the vendored Go modules, including the local
+replacements under `vendor/github.com/vrooli/`, alongside both Buf source
+trees. Refresh those modules with the [dependency gateway](../../docs/package-governance.md)
+using `scenario-dependency-analyzer deps vendor --module packages/proto --preserve googleapis,protovalidate --apply`
+from the repository root. Bridge checks the shipment against `vendor/modules.txt`
+before sending the source tree to the new computer.
+
 The default store is `$HOME/.vrooli/artifacts/proto`; set
 `VROOLI_PROTO_ARTIFACT_ROOT` only for an isolated candidate or sandbox, never
 for a shared checkout-local store; generation rejects artifact roots inside
@@ -214,7 +235,10 @@ Follow the layer hierarchy (see [STYLE_GUIDE.md](./STYLE_GUIDE.md) for details):
 | 4 | Runtime state | `execution/execution.proto` |
 | 5 | API services, projects | `api/service.proto` |
 
-Each file should include a header with `@layer`, `@domain`, `@imports`, and `@stability` annotations.
+Use `@stability` to describe the contract the scenario serves. Reserve
+`stable` for implemented services. Proto Health derives the layer, domain
+and imports from the schema and flags `@layer`, `@domain` and `@imports` as
+[deprecated annotations](../../scenarios/proto-health/api/internal/validation/service.go).
 
 ### 3. Generate and verify
 

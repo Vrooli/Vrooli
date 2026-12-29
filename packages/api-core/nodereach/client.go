@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -66,7 +67,13 @@ type Error struct {
 	Node  string
 	Verb  string
 	Scope string
-	Err   error
+	// Final says a scenario on the node was asked and refused, or that Bridge
+	// refused to ask it, so sending the same call again changes nothing. When
+	// it is false the call may have arrived even though no answer did.
+	Final bool
+	// Detail is the scenario's own explanation, when it gave one.
+	Detail string
+	Err    error
 }
 
 func interactiveTransportScope() string {
@@ -114,20 +121,24 @@ type Config struct {
 	// "LocalSession <credential>"; the node client owns header formatting.
 	TokenProvider func(context.Context) (string, error)
 	ReauthToken   string
-	ScopeResolver func(string) (string, bool)
+	// ReauthTokenProvider supplies Bridge's second-factor token when a bearer
+	// credential file is used instead of an enrolled local session.
+	ReauthTokenProvider func(context.Context) (string, error)
+	ScopeResolver       func(string) (string, bool)
 }
 
 // Client is safe for concurrent use. It does not cache Bridge addresses so a
 // restarted local Bridge is found on the next request.
 type Client struct {
-	httpClient       *http.Client
-	bridgeURL        string
-	resolveBridgeURL func(context.Context) (string, error)
-	token            string
-	tokenProvider    func(context.Context) (string, error)
-	reauthToken      string
-	scopeResolver    func(string) (string, bool)
-	dialer           websocket.Dialer
+	httpClient          *http.Client
+	bridgeURL           string
+	resolveBridgeURL    func(context.Context) (string, error)
+	token               string
+	tokenProvider       func(context.Context) (string, error)
+	reauthToken         string
+	reauthTokenProvider func(context.Context) (string, error)
+	scopeResolver       func(string) (string, bool)
+	dialer              websocket.Dialer
 }
 
 // New constructs a node client. An explicit BridgeURL wins over slug discovery;
@@ -151,7 +162,7 @@ func New(cfg Config) *Client {
 	return &Client{
 		httpClient: httpClient, bridgeURL: strings.TrimRight(strings.TrimSpace(cfg.BridgeURL), "/"),
 		resolveBridgeURL: resolver, token: strings.TrimSpace(cfg.Token), tokenProvider: cfg.TokenProvider, scopeResolver: cfg.ScopeResolver,
-		reauthToken: strings.TrimSpace(cfg.ReauthToken),
+		reauthToken: strings.TrimSpace(cfg.ReauthToken), reauthTokenProvider: cfg.ReauthTokenProvider,
 	}
 }
 
@@ -375,7 +386,12 @@ func (c *Client) CallScenario(ctx context.Context, req ScenarioRequest) ([]byte,
 		return nil, &Error{Kind: ErrTransport, Node: req.NodeID, Verb: req.Scenario, Err: errors.New("scenario response exceeded configured bound")}
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, &Error{Kind: ErrTransport, Node: req.NodeID, Verb: req.Scenario, Err: fmt.Errorf("scenario proxy returned %s: %s", response.Status, strings.TrimSpace(string(body)))}
+		failed := &Error{Kind: ErrTransport, Node: req.NodeID, Verb: req.Scenario, Err: fmt.Errorf("scenario proxy returned %s: %s", response.Status, strings.TrimSpace(string(body))),
+			Final: response.Header.Get("X-Vrooli-Retryable") == "false", Detail: response.Header.Get("X-Vrooli-Target-Detail")}
+		if scope := response.Header.Get("X-Vrooli-Missing-Scope"); scope != "" {
+			failed.Kind, failed.Scope = ErrMissingScope, scope
+		}
+		return nil, failed
 	}
 	return body, nil
 }
@@ -573,11 +589,21 @@ func validateDispatchRequest(req DispatchRequest) error {
 
 // Wait blocks once on a durable Bridge run and returns its latest run state.
 // Consumers must use the returned state instead of polling the control plane.
+// The server owns the wait timeout. Allow the response to arrive after that
+// timer fires while respecting any earlier hard deadline set by the caller.
 func (c *Client) Wait(ctx context.Context, runID string, timeout time.Duration) (*runsv1.Run, bool, error) {
 	if strings.TrimSpace(runID) == "" {
 		return nil, false, &Error{Kind: ErrTransport, Err: errors.New("run id is required")}
 	}
-	callCtx, cancel := c.requestContext(ctx, timeout)
+	transportTimeout := timeout
+	if timeout > 0 {
+		// The wire format rounds the wait up to a whole second.
+		transportTimeout += 2 * time.Second
+		if transportTimeout < timeout {
+			return nil, false, &Error{Kind: ErrInvalidRequest, Err: errors.New("wait timeout too large")}
+		}
+	}
+	callCtx, cancel := c.requestContext(ctx, transportTimeout)
 	defer cancel()
 	baseURL, err := c.endpoint(callCtx)
 	if err != nil {
@@ -588,8 +614,8 @@ func (c *Client) Wait(ctx context.Context, runID string, timeout time.Duration) 
 	if err != nil {
 		return nil, false, &Error{Kind: ErrTransport, Err: err}
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.GetRun() == nil {
-		return nil, false, &Error{Kind: ErrTransport, Err: errors.New("Bridge returned no run state")}
+	if resp == nil || resp.Msg.GetRun().GetId() != runID {
+		return nil, false, &Error{Kind: ErrTransport, Err: errors.New("Bridge returned no matching run state")}
 	}
 	return resp.Msg.GetRun(), resp.Msg.GetTimedOut(), nil
 }
@@ -610,8 +636,8 @@ func (c *Client) Get(ctx context.Context, runID string, timeout time.Duration) (
 	if err != nil {
 		return nil, &Error{Kind: ErrTransport, Err: err}
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.GetRun() == nil {
-		return nil, &Error{Kind: ErrTransport, Err: errors.New("Bridge returned no run state")}
+	if resp == nil || resp.Msg.GetRun().GetId() != runID {
+		return nil, &Error{Kind: ErrTransport, Err: errors.New("Bridge returned no matching run state")}
 	}
 	return resp.Msg.GetRun(), nil
 }
@@ -678,6 +704,18 @@ func (c *Client) WaitGate(ctx context.Context, req *gatev1.WaitGateRequest, time
 	return resp.Msg, nil
 }
 
+// SessionBinding binds an interactive session to a target surface/lease at the
+// Bridge edge. The node adapter still enforces the target-local authority; the
+// binding keeps the transport identity separate from the temporary session id.
+type SessionBinding struct {
+	SurfaceOwner   string
+	SurfaceID      string
+	Transport      string
+	LeaseID        string
+	LeaseEpoch     uint64
+	PolicyRevision string
+}
+
 // OpenRequest describes a typed interactive session. The frame stream is
 // introduced in the streaming phase; keeping the operation typed now prevents
 // consumers from inventing private WebSocket contracts.
@@ -690,27 +728,37 @@ type OpenRequest struct {
 	WorkingDir string
 	Width      uint32
 	Height     uint32
+	// Binding opts a session into a typed non-terminal transport. A zero
+	// binding keeps the legacy terminal session contract.
+	Binding *SessionBinding
+	// DropReplay skips output frames whose sequence has already been consumed
+	// when a reconnect replays Bridge's bounded session history. It is used by
+	// byte-stream consumers whose framing cannot tolerate duplicate bytes.
+	DropReplay bool
 }
 
 // Session is the typed bidirectional Bridge channel. Frames are translated
 // here, keeping protobuf and WebSocket details out of product consumers.
 type Session struct {
-	conn         *websocket.Conn
-	mu           sync.Mutex
-	readCh       chan []byte
-	doneCh       chan struct{}
-	readyCh      chan error
-	closed       bool
-	seq          uint64
-	pending      []byte
-	terminalErr  error
-	terminal     TerminalStatus
-	reconnectCtx context.Context
-	cancel       context.CancelFunc
-	endpoint     string
-	header       http.Header
-	dialer       websocket.Dialer
-	timeout      time.Duration
+	conn          *websocket.Conn
+	mu            sync.Mutex
+	readCh        chan []byte
+	doneCh        chan struct{}
+	readyCh       chan error
+	closed        bool
+	seq           uint64
+	pending       []byte
+	terminalErr   error
+	terminal      TerminalStatus
+	dropReplay    bool
+	seenOutput    bool
+	lastOutputSeq uint64
+	reconnectCtx  context.Context
+	cancel        context.CancelFunc
+	endpoint      string
+	header        http.Header
+	dialer        websocket.Dialer
+	timeout       time.Duration
 	// authorize re-resolves the owner credential for a reconnect. A locally
 	// minted owner session lives 15 minutes, so replaying the header captured
 	// at Open made every reconnect after that point fail authentication.
@@ -762,6 +810,16 @@ func (c *Client) Open(ctx context.Context, req OpenRequest, timeout time.Duratio
 	if req.Command != "" {
 		query.Set("command", req.Command)
 	}
+	if binding := req.Binding; binding != nil {
+		if strings.TrimSpace(binding.SurfaceOwner) != "" {
+			query.Set("surface_owner", strings.TrimSpace(binding.SurfaceOwner))
+		}
+		query.Set("surface_id", strings.TrimSpace(binding.SurfaceID))
+		query.Set("transport", strings.TrimSpace(binding.Transport))
+		query.Set("lease_id", strings.TrimSpace(binding.LeaseID))
+		query.Set("lease_epoch", strconv.FormatUint(binding.LeaseEpoch, 10))
+		query.Set("policy_revision", strings.TrimSpace(binding.PolicyRevision))
+	}
 	u.RawQuery = query.Encode()
 	header := http.Header{}
 	token, tokenErr := c.resolveToken(callCtx)
@@ -771,8 +829,14 @@ func (c *Client) Open(ctx context.Context, req OpenRequest, timeout time.Duratio
 	if token != "" {
 		header.Set("Authorization", authHeader(token))
 	}
-	if c.reauthToken != "" {
-		header.Set("X-Bridge-Owner-Reauth", c.reauthToken)
+	reauth := c.reauthToken
+	if reauth == "" && c.reauthTokenProvider != nil {
+		if provided, err := c.reauthTokenProvider(callCtx); err == nil {
+			reauth = strings.TrimSpace(provided)
+		}
+	}
+	if reauth != "" {
+		header.Set("X-Bridge-Owner-Reauth", reauth)
 	}
 	dialer := c.dialer
 	dialer.HandshakeTimeout = timeout
@@ -819,6 +883,7 @@ func (c *Client) Open(ctx context.Context, req OpenRequest, timeout time.Duratio
 	session := &Session{
 		conn: conn, readCh: make(chan []byte, 64), doneCh: make(chan struct{}), readyCh: make(chan error, 1),
 		reconnectCtx: reconnectCtx, cancel: reconnectCancel, endpoint: u.String(), header: header.Clone(), dialer: dialer, timeout: timeout,
+		dropReplay: req.DropReplay,
 	}
 	if strings.TrimSpace(c.token) == "" && c.tokenProvider != nil {
 		session.authorize = c.tokenProvider
@@ -873,6 +938,14 @@ func (s *Session) readLoop() {
 		case *sessionv1.Frame_Open:
 			signalReady(s.readyCh, nil)
 		case *sessionv1.Frame_Data:
+			if s.dropReplay {
+				sequence := payload.Data.GetSequence()
+				if s.seenOutput && sequence <= s.lastOutputSeq {
+					continue
+				}
+				s.seenOutput = true
+				s.lastOutputSeq = sequence
+			}
 			if data := append([]byte(nil), payload.Data.GetData()...); len(data) > 0 {
 				select {
 				case s.readCh <- data:
@@ -1005,13 +1078,20 @@ func (s *Session) Read(dst []byte) (int, error) {
 	}
 }
 
+// Write sends one data frame on the session. It is kept for byte-stream
+// consumers; WriteCommand additionally supplies the stable command identity
+// used by typed command payloads.
 func (s *Session) Write(data []byte) (int, error) {
+	return s.WriteCommand("", data)
+}
+
+func (s *Session) WriteCommand(commandID string, data []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
 		return 0, io.ErrClosedPipe
 	}
-	err := s.writeFrame(&sessionv1.Frame{Payload: &sessionv1.Frame_Data{Data: &sessionv1.Data{Sequence: s.seq, Data: append([]byte(nil), data...)}}})
+	err := s.writeFrame(&sessionv1.Frame{Payload: &sessionv1.Frame_Data{Data: &sessionv1.Data{Sequence: s.seq, Data: append([]byte(nil), data...), CommandId: strings.TrimSpace(commandID)}}})
 	s.seq++
 	if err != nil {
 		return 0, err

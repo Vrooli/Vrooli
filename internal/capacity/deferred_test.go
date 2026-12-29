@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/hostpressure"
 	"github.com/vrooli/vrooli/packages/capacity/kernel"
 )
 
@@ -223,5 +224,53 @@ func TestDeferredCompetingPreviewsRecheckLastSlot(t *testing.T) {
 	}
 	if got, err := StartDeferred(ctx, f.store, waiting.job, f.opts); err != nil || !got.Run || len(got.Claims) != 2 {
 		t.Fatalf("retry %+v %v", got, err)
+	}
+}
+
+func TestDeferredProbeMatchesAdmissionUnderMemoryPressure(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		psi  float64
+		swap bool
+		want bool
+	}{
+		{"current PSI over policy", 100, false, false},
+		{"cold swap with current PSI clear", 0, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newStartFixture(t)
+			job := trainingJob()
+			job.Prompt = true
+			snap := workHost(2)
+			if tc.swap {
+				snap.Swap.TotalBytes = uint64(gib)
+			}
+			f.opts.Admission.Source = StaticSource{Inventory: snap}
+			f.opts.Admission.MemoryPressure = func() hostpressure.Reading { return hostpressure.NewRead(tc.psi, "test") }
+			f.opts.Admit = false
+			probe, err := StartDeferred(context.Background(), f.store, job, f.opts)
+			if err != nil || probe.Run != tc.want {
+				t.Fatalf("probe: %+v %v", probe, err)
+			}
+			f.opts.Admit = true
+			actual, err := StartDeferred(context.Background(), f.store, job, f.opts)
+			if err != nil || actual.Run != probe.Run || actual.Reason != probe.Reason {
+				t.Fatalf("actual: %+v %v", actual, err)
+			}
+		})
+	}
+}
+
+func TestDeferredHonorsDriverReserveEvenForPrompt(t *testing.T) {
+	f := newStartFixture(t)
+	job := trainingJob()
+	job.Prompt = true
+	snap := workHost(7)
+	snap.GPUs[0].VRAMReservedBytes = 1
+	f.opts.Admission.Source = StaticSource{Inventory: snap}
+	f.opts.Admit = false
+	v, err := StartDeferred(context.Background(), f.store, job, f.opts)
+	if err != nil || v.Run || v.Hold != kernel.NoRoom || !strings.Contains(v.Reason, "driver") {
+		t.Fatalf("probe: %+v %v", v, err)
 	}
 }

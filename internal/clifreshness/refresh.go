@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,6 +21,7 @@ import (
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/coreactivation"
+	"github.com/vrooli/vrooli/internal/releaseinstall"
 	"github.com/vrooli/vrooli/internal/setup"
 )
 
@@ -71,6 +73,7 @@ const (
 	FailureActivationInProgress     RefreshFailureReason = "root_activation_in_progress"
 	FailureRootBundleRecovery       RefreshFailureReason = "root_bundle_recovery_failed"
 	FailureRootBundleRecoveredRetry RefreshFailureReason = "root_bundle_recovered_retry_required"
+	FailureManagedRelease           RefreshFailureReason = "managed_release_verification_failed"
 )
 
 // RefreshResult makes the stale-command decision explicit to the dispatcher.
@@ -98,6 +101,9 @@ var (
 	runRefreshedCLI              = reexec
 	executablePath               = os.Executable
 	recoverRootBundleAtStartup   = buildinfo.RecoverPendingEnrolledRootBundleAtStartup
+	runningRuntime               = releaseinstall.RunningRuntime
+	aheadOfInstall               = installedCLIToStepAsideFor
+	runInstalledCLI              = runWithoutRefresh
 	currentProcessVerified       atomic.Bool
 )
 
@@ -111,6 +117,17 @@ func CurrentProcessVerified() bool { return currentProcessVerified.Load() }
 // tells dispatch whether to continue, exit after re-execution, block a stale
 // command, or ask for one retry after restoring a prior root bundle.
 func MaybeReexec(ctx context.Context, root string, args []string, stderr io.Writer) RefreshResult {
+	return maybeReexec(ctx, root, args, stderr, nil)
+}
+
+// MaybeReexecUserCommand prepares the user's tools after startup recovery
+// has established the installed runtime paths and before locating Go. Native
+// and privileged helpers must keep their own search paths.
+func MaybeReexecUserCommand(ctx context.Context, root string, args []string, stderr io.Writer, prepareTools func()) RefreshResult {
+	return maybeReexec(ctx, root, args, stderr, prepareTools)
+}
+
+func maybeReexec(ctx context.Context, root string, args []string, stderr io.Writer, prepareTools func()) RefreshResult {
 	currentProcessVerified.Store(false)
 	// Recover a durable enrolled bundle restore before command exemptions,
 	// service shortcuts, or explicit refresh opt-outs. The helper is one stat on
@@ -125,6 +142,31 @@ func MaybeReexec(ctx context.Context, root string, args []string, stderr io.Writ
 		_, _ = fmt.Fprintln(stderr, "vrooli: restored the previous root CLI bundle; rerun this command to continue.")
 		return RefreshResult{Disposition: RefreshRetryRequired, ExitCode: BlockedMutationExitCode, Failure: FailureRootBundleRecoveredRetry}
 	}
+	// A selected release owns its entire command set and public contracts.
+	// Its signature, binding and activation guard still apply to service
+	// contexts, read-only requests and local refresh opt-outs. Leave the
+	// checkout-only CurrentProcessVerified proof unset.
+	managed, err := runningRuntime(ctx)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "vrooli: managed release check failed (%v).\n", firstLine(err))
+		return RefreshResult{Disposition: RefreshBlocked, ExitCode: BlockedMutationExitCode, Failure: FailureManagedRelease}
+	}
+	if managed != "" {
+		if activationActive() {
+			_, _ = fmt.Fprintln(stderr, "vrooli: wait for the current activation to finish before running this release.")
+			return RefreshResult{Disposition: RefreshBlocked, ExitCode: BlockedMutationExitCode, Failure: FailureActivationInProgress}
+		}
+		for _, name := range []string{buildinfo.SourceRootEnvVar, buildinfo.SourceRootFallbackEnvVar} {
+			if err := os.Setenv(name, managed); err != nil {
+				_, _ = fmt.Fprintln(stderr, "vrooli: cannot select the verified runtime contracts.")
+				return RefreshResult{Disposition: RefreshBlocked, ExitCode: BlockedMutationExitCode, Failure: FailureManagedRelease}
+			}
+		}
+		return RefreshResult{Disposition: RefreshContinue}
+	}
+	if prepareTools != nil {
+		prepareTools()
+	}
 	if disabled() || serviceContext() {
 		return RefreshResult{Disposition: RefreshContinue}
 	}
@@ -137,12 +179,19 @@ func MaybeReexec(ctx context.Context, root string, args []string, stderr io.Writ
 	if isReadOnlyCommand(args) {
 		return RefreshResult{Disposition: RefreshContinue}
 	}
-	if strings.TrimSpace(root) == "" {
+	// The staged installer supplies the first checkout. Its own release
+	// fingerprint is available before that checkout exists. Keep startup
+	// recovery, activation and the installer's signature checks in force.
+	firstInstall := strings.TrimSpace(root) == "" && stagedReleaseInstaller(args)
+	if strings.TrimSpace(root) == "" && !firstInstall {
 		return freshnessFailure(args, stderr, FailureSourceReceiptUnavailable)
 	}
 	if activationActive() {
 		_, _ = fmt.Fprintln(stderr, "vrooli: root activation is in progress; this command cannot run until activation recovery completes.")
 		return freshnessFailure(args, stderr, FailureActivationInProgress)
+	}
+	if firstInstall {
+		return RefreshResult{Disposition: RefreshContinue}
 	}
 	if token := strings.TrimSpace(os.Getenv(EnvDepth)); isContextFingerprint(token) && embeddedContextFingerprintFn() == token {
 		// This is the child that was started from a receipt-verified build.
@@ -151,10 +200,16 @@ func MaybeReexec(ctx context.Context, root string, args []string, stderr io.Writ
 		// Consume the one-shot token before dispatch so subprocesses cannot
 		// mistake their own executable for this verified child.
 		_ = os.Unsetenv(EnvDepth)
+		if installedCLI, ahead := aheadOfInstall(ctx, root); ahead {
+			return stepAside(installedCLI, args, stderr)
+		}
 		currentProcessVerified.Store(true)
 		return RefreshResult{Disposition: RefreshContinue}
 	}
 	buildContext, err := buildContextFn(ctx, root)
+	if runsAsGiven(err, root, stderr) {
+		return RefreshResult{Disposition: RefreshContinue}
+	}
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "vrooli: source receipt unavailable (%v).\n", firstLine(err))
 		return freshnessFailure(args, stderr, FailureSourceReceiptUnavailable)
@@ -267,6 +322,16 @@ func runVerifiedRefreshedCLI(ctx context.Context, root, local string, args []str
 		failure = FailureOutputReceiptMismatch
 	}
 	return freshnessFailure(args, stderr, failure)
+}
+
+func stagedReleaseInstaller(args []string) bool {
+	if len(args) < 2 || args[0] != "node" || (args[1] != "install-release" && args[1] != "recover-runtime") {
+		return false
+	}
+	target, supported := buildinfo.HostDistributionTarget()
+	asset, err := executablePath()
+	return supported && err == nil && filepath.Base(asset) == buildinfo.DistributionAssetName(target) &&
+		isContextFingerprint(buildinfo.Fingerprint) && buildinfo.SidecarMatches(asset, buildinfo.Fingerprint)
 }
 
 func freshnessFailure(args []string, stderr io.Writer, reason RefreshFailureReason) RefreshResult {
@@ -580,9 +645,15 @@ func truthy(value string) bool {
 }
 
 func reexec(local string, args []string, _ io.Writer, expectedFingerprint string, onStarted func()) (int, bool, error) {
-	command := exec.Command(local, args...)
+	return runInPlace(local, args, withRefreshDepth(os.Environ(), expectedFingerprint), onStarted)
+}
+
+// runInPlace runs another image of this CLI with this process's terminal and
+// reports its exit code.
+func runInPlace(image string, args, env []string, onStarted func()) (int, bool, error) {
+	command := exec.Command(image, args...)
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
-	command.Env = withRefreshDepth(os.Environ(), expectedFingerprint)
+	command.Env = env
 	if err := command.Start(); err != nil {
 		return 0, false, err
 	}
@@ -691,6 +762,10 @@ func skipForCommand(args []string) bool {
 	switch command {
 	case "", "version", "completion", "help":
 		return true
+	case "scenario":
+		// Moving the settings to a new form, and back, is for the installed
+		// program. A refresh would hand it to a build that is refused.
+		return len(words) == 2 && words[1] == "mode" && slices.Contains(args, "--move-over")
 	}
 	return false
 }

@@ -76,19 +76,35 @@ class CreateDraftResponse(_message.Message):
     draft: Draft
     def __init__(self, draft: _Optional[_Union[Draft, _Mapping]] = ...) -> None: ...
 
+class DraftRevisionGuard(_message.Message):
+    __slots__ = ("draft_id", "revision_id", "body_sha256", "idempotency_key")
+    DRAFT_ID_FIELD_NUMBER: _ClassVar[int]
+    REVISION_ID_FIELD_NUMBER: _ClassVar[int]
+    BODY_SHA256_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    draft_id: str
+    revision_id: str
+    body_sha256: str
+    idempotency_key: str
+    def __init__(self, draft_id: _Optional[str] = ..., revision_id: _Optional[str] = ..., body_sha256: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
+
 class UpdateDraftBodyRequest(_message.Message):
-    __slots__ = ("id", "body")
+    __slots__ = ("id", "body", "guard")
     ID_FIELD_NUMBER: _ClassVar[int]
     BODY_FIELD_NUMBER: _ClassVar[int]
+    GUARD_FIELD_NUMBER: _ClassVar[int]
     id: str
     body: str
-    def __init__(self, id: _Optional[str] = ..., body: _Optional[str] = ...) -> None: ...
+    guard: DraftRevisionGuard
+    def __init__(self, id: _Optional[str] = ..., body: _Optional[str] = ..., guard: _Optional[_Union[DraftRevisionGuard, _Mapping]] = ...) -> None: ...
 
 class UpdateDraftBodyResponse(_message.Message):
-    __slots__ = ("draft",)
+    __slots__ = ("draft", "revision_id")
     DRAFT_FIELD_NUMBER: _ClassVar[int]
+    REVISION_ID_FIELD_NUMBER: _ClassVar[int]
     draft: Draft
-    def __init__(self, draft: _Optional[_Union[Draft, _Mapping]] = ...) -> None: ...
+    revision_id: str
+    def __init__(self, draft: _Optional[_Union[Draft, _Mapping]] = ..., revision_id: _Optional[str] = ...) -> None: ...
 
 class DraftAttachment(_message.Message):
     __slots__ = ("id", "draft_id", "asset_id", "role", "aspect_ratio", "alt_text", "position")

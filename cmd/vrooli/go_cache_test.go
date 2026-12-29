@@ -13,6 +13,7 @@ func TestGoCacheCommandSchema(t *testing.T) {
 		args []string
 		want string
 	}{
+		{[]string{"enforce", "--time-budget", "1s"}, "enforce uses the default cache"},
 		{[]string{"reclaim", "--time-budget", "invalid"}, "--time-budget must be a positive duration"},
 		{[]string{"plan", "--target-bytes", "invalid"}, "--target-bytes requires a non-negative byte count"},
 		{[]string{"status", "--target-bytes", "0"}, "--target-bytes applies to plan and reclaim"},

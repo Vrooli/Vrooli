@@ -307,6 +307,8 @@ const (
 	LayeredEvidence_KIND_DESKTOP_RUNTIME   LayeredEvidence_Kind = 2
 	LayeredEvidence_KIND_TARGET            LayeredEvidence_Kind = 3
 	LayeredEvidence_KIND_MACHINE_ASSERTION LayeredEvidence_Kind = 4
+	// Observed directly by a registered packaged fixture, without a BAS run.
+	LayeredEvidence_KIND_APPLICATION_ASSERTION LayeredEvidence_Kind = 5
 )
 
 // Enum value maps for LayeredEvidence_Kind.
@@ -317,13 +319,15 @@ var (
 		2: "KIND_DESKTOP_RUNTIME",
 		3: "KIND_TARGET",
 		4: "KIND_MACHINE_ASSERTION",
+		5: "KIND_APPLICATION_ASSERTION",
 	}
 	LayeredEvidence_Kind_value = map[string]int32{
-		"KIND_UNSPECIFIED":       0,
-		"KIND_BAS_WORKFLOW":      1,
-		"KIND_DESKTOP_RUNTIME":   2,
-		"KIND_TARGET":            3,
-		"KIND_MACHINE_ASSERTION": 4,
+		"KIND_UNSPECIFIED":           0,
+		"KIND_BAS_WORKFLOW":          1,
+		"KIND_DESKTOP_RUNTIME":       2,
+		"KIND_TARGET":                3,
+		"KIND_MACHINE_ASSERTION":     4,
+		"KIND_APPLICATION_ASSERTION": 5,
 	}
 )
 
@@ -878,13 +882,16 @@ func (x *ValidationCell) GetApplicable() bool {
 }
 
 type LayeredEvidence struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          LayeredEvidence_Kind   `protobuf:"varint,1,opt,name=kind,proto3,enum=vrooli.scenario_to_desktop.v1.domain.LayeredEvidence_Kind" json:"kind,omitempty"`
-	EvidenceId    string                 `protobuf:"bytes,2,opt,name=evidence_id,json=evidenceId,proto3" json:"evidence_id,omitempty"`
-	Uri           string                 `protobuf:"bytes,3,opt,name=uri,proto3" json:"uri,omitempty"`
-	Sha256        string                 `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
-	MediaType     *string                `protobuf:"bytes,5,opt,name=media_type,json=mediaType,proto3,oneof" json:"media_type,omitempty"`
-	Redacted      bool                   `protobuf:"varint,6,opt,name=redacted,proto3" json:"redacted,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Kind       LayeredEvidence_Kind   `protobuf:"varint,1,opt,name=kind,proto3,enum=vrooli.scenario_to_desktop.v1.domain.LayeredEvidence_Kind" json:"kind,omitempty"`
+	EvidenceId string                 `protobuf:"bytes,2,opt,name=evidence_id,json=evidenceId,proto3" json:"evidence_id,omitempty"`
+	Uri        string                 `protobuf:"bytes,3,opt,name=uri,proto3" json:"uri,omitempty"`
+	Sha256     string                 `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	MediaType  *string                `protobuf:"bytes,5,opt,name=media_type,json=mediaType,proto3,oneof" json:"media_type,omitempty"`
+	Redacted   bool                   `protobuf:"varint,6,opt,name=redacted,proto3" json:"redacted,omitempty"`
+	// A workflow observation is produced from a completed provider run.
+	// Launch checks and recordings do not carry this field.
+	Workflow      *WorkflowObservation `protobuf:"bytes,7,opt,name=workflow,proto3" json:"workflow,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -961,6 +968,388 @@ func (x *LayeredEvidence) GetRedacted() bool {
 	return false
 }
 
+func (x *LayeredEvidence) GetWorkflow() *WorkflowObservation {
+	if x != nil {
+		return x.Workflow
+	}
+	return nil
+}
+
+// Cross-check a provider observation against the selected cell after reload.
+// Keep raw user input, local paths and browser endpoints out of evidence.
+type WorkflowObservation struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	RunId            string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	CellId           string                 `protobuf:"bytes,2,opt,name=cell_id,json=cellId,proto3" json:"cell_id,omitempty"`
+	ProviderRunId    string                 `protobuf:"bytes,3,opt,name=provider_run_id,json=providerRunId,proto3" json:"provider_run_id,omitempty"`
+	ExecutionId      string                 `protobuf:"bytes,4,opt,name=execution_id,json=executionId,proto3" json:"execution_id,omitempty"`
+	Context          *ValidationContext     `protobuf:"bytes,5,opt,name=context,proto3" json:"context,omitempty"`
+	PassedAssertions uint32                 `protobuf:"varint,6,opt,name=passed_assertions,json=passedAssertions,proto3" json:"passed_assertions,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *WorkflowObservation) Reset() {
+	*x = WorkflowObservation{}
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowObservation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowObservation) ProtoMessage() {}
+
+func (x *WorkflowObservation) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowObservation.ProtoReflect.Descriptor instead.
+func (*WorkflowObservation) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *WorkflowObservation) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *WorkflowObservation) GetCellId() string {
+	if x != nil {
+		return x.CellId
+	}
+	return ""
+}
+
+func (x *WorkflowObservation) GetProviderRunId() string {
+	if x != nil {
+		return x.ProviderRunId
+	}
+	return ""
+}
+
+func (x *WorkflowObservation) GetExecutionId() string {
+	if x != nil {
+		return x.ExecutionId
+	}
+	return ""
+}
+
+func (x *WorkflowObservation) GetContext() *ValidationContext {
+	if x != nil {
+		return x.Context
+	}
+	return nil
+}
+
+func (x *WorkflowObservation) GetPassedAssertions() uint32 {
+	if x != nil {
+		return x.PassedAssertions
+	}
+	return 0
+}
+
+// The target command records a platform launch only. The linked machine
+// assertion binds that trace to the actual runtime without collecting process
+// output, command lines, user identifiers or local paths.
+type DesktopLaunchTrace struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	MatrixId      string                 `protobuf:"bytes,2,opt,name=matrix_id,json=matrixId,proto3" json:"matrix_id,omitempty"`
+	CellId        string                 `protobuf:"bytes,3,opt,name=cell_id,json=cellId,proto3" json:"cell_id,omitempty"`
+	TargetId      string                 `protobuf:"bytes,4,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	Scenario      string                 `protobuf:"bytes,5,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Journey       string                 `protobuf:"bytes,6,opt,name=journey,proto3" json:"journey,omitempty"`
+	Profile       string                 `protobuf:"bytes,7,opt,name=profile,proto3" json:"profile,omitempty"`
+	Digest        string                 `protobuf:"bytes,8,opt,name=digest,proto3" json:"digest,omitempty"`
+	Status        string                 `protobuf:"bytes,9,opt,name=status,proto3" json:"status,omitempty"`
+	ExitCode      *int32                 `protobuf:"varint,10,opt,name=exit_code,json=exitCode,proto3,oneof" json:"exit_code,omitempty"`
+	DurationMs    *int64                 `protobuf:"varint,11,opt,name=duration_ms,json=durationMs,proto3,oneof" json:"duration_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopLaunchTrace) Reset() {
+	*x = DesktopLaunchTrace{}
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopLaunchTrace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopLaunchTrace) ProtoMessage() {}
+
+func (x *DesktopLaunchTrace) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopLaunchTrace.ProtoReflect.Descriptor instead.
+func (*DesktopLaunchTrace) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *DesktopLaunchTrace) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *DesktopLaunchTrace) GetMatrixId() string {
+	if x != nil {
+		return x.MatrixId
+	}
+	return ""
+}
+
+func (x *DesktopLaunchTrace) GetCellId() string {
+	if x != nil {
+		return x.CellId
+	}
+	return ""
+}
+
+func (x *DesktopLaunchTrace) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *DesktopLaunchTrace) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *DesktopLaunchTrace) GetJourney() string {
+	if x != nil {
+		return x.Journey
+	}
+	return ""
+}
+
+func (x *DesktopLaunchTrace) GetProfile() string {
+	if x != nil {
+		return x.Profile
+	}
+	return ""
+}
+
+func (x *DesktopLaunchTrace) GetDigest() string {
+	if x != nil {
+		return x.Digest
+	}
+	return ""
+}
+
+func (x *DesktopLaunchTrace) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *DesktopLaunchTrace) GetExitCode() int32 {
+	if x != nil && x.ExitCode != nil {
+		return *x.ExitCode
+	}
+	return 0
+}
+
+func (x *DesktopLaunchTrace) GetDurationMs() int64 {
+	if x != nil && x.DurationMs != nil {
+		return *x.DurationMs
+	}
+	return 0
+}
+
+type DesktopMachineAssertion struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Os            string                 `protobuf:"bytes,1,opt,name=os,proto3" json:"os,omitempty"`
+	Architecture  string                 `protobuf:"bytes,2,opt,name=architecture,proto3" json:"architecture,omitempty"`
+	ObservedAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	TraceDigest   string                 `protobuf:"bytes,4,opt,name=trace_digest,json=traceDigest,proto3" json:"trace_digest,omitempty"`
+	Status        string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	TargetOwned   bool                   `protobuf:"varint,6,opt,name=target_owned,json=targetOwned,proto3" json:"target_owned,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopMachineAssertion) Reset() {
+	*x = DesktopMachineAssertion{}
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopMachineAssertion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopMachineAssertion) ProtoMessage() {}
+
+func (x *DesktopMachineAssertion) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopMachineAssertion.ProtoReflect.Descriptor instead.
+func (*DesktopMachineAssertion) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *DesktopMachineAssertion) GetOs() string {
+	if x != nil {
+		return x.Os
+	}
+	return ""
+}
+
+func (x *DesktopMachineAssertion) GetArchitecture() string {
+	if x != nil {
+		return x.Architecture
+	}
+	return ""
+}
+
+func (x *DesktopMachineAssertion) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *DesktopMachineAssertion) GetTraceDigest() string {
+	if x != nil {
+		return x.TraceDigest
+	}
+	return ""
+}
+
+func (x *DesktopMachineAssertion) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *DesktopMachineAssertion) GetTargetOwned() bool {
+	if x != nil {
+		return x.TargetOwned
+	}
+	return false
+}
+
+// Retained for the reviewed Bridge launch case. Steps are limited to launch
+// and cannot satisfy a semantic workflow.
+type DesktopLaunchSidecar struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Journey       string                 `protobuf:"bytes,2,opt,name=journey,proto3" json:"journey,omitempty"`
+	Profile       string                 `protobuf:"bytes,3,opt,name=profile,proto3" json:"profile,omitempty"`
+	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	Steps         []string               `protobuf:"bytes,5,rep,name=steps,proto3" json:"steps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopLaunchSidecar) Reset() {
+	*x = DesktopLaunchSidecar{}
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopLaunchSidecar) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopLaunchSidecar) ProtoMessage() {}
+
+func (x *DesktopLaunchSidecar) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopLaunchSidecar.ProtoReflect.Descriptor instead.
+func (*DesktopLaunchSidecar) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *DesktopLaunchSidecar) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *DesktopLaunchSidecar) GetJourney() string {
+	if x != nil {
+		return x.Journey
+	}
+	return ""
+}
+
+func (x *DesktopLaunchSidecar) GetProfile() string {
+	if x != nil {
+		return x.Profile
+	}
+	return ""
+}
+
+func (x *DesktopLaunchSidecar) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *DesktopLaunchSidecar) GetSteps() []string {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
 // JourneyCatalogItem is discovered from the authoritative workflow/platform
 // providers. It is deliberately descriptive; scenario authors do not maintain
 // a second desktop workflow definition.
@@ -978,7 +1367,7 @@ type JourneyCatalogItem struct {
 
 func (x *JourneyCatalogItem) Reset() {
 	*x = JourneyCatalogItem{}
-	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[5]
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -990,7 +1379,7 @@ func (x *JourneyCatalogItem) String() string {
 func (*JourneyCatalogItem) ProtoMessage() {}
 
 func (x *JourneyCatalogItem) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[5]
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1003,7 +1392,7 @@ func (x *JourneyCatalogItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JourneyCatalogItem.ProtoReflect.Descriptor instead.
 func (*JourneyCatalogItem) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{5}
+	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *JourneyCatalogItem) GetJourneyId() string {
@@ -1055,13 +1444,15 @@ type ValidationTargetDescriptor struct {
 	Capabilities  []ValidationTargetCapability `protobuf:"varint,3,rep,packed,name=capabilities,proto3,enum=vrooli.scenario_to_desktop.v1.domain.ValidationTargetCapability" json:"capabilities,omitempty"`
 	Available     bool                         `protobuf:"varint,4,opt,name=available,proto3" json:"available,omitempty"`
 	Reason        *string                      `protobuf:"bytes,5,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
+	Os            string                       `protobuf:"bytes,6,opt,name=os,proto3" json:"os,omitempty"`
+	Architecture  string                       `protobuf:"bytes,7,opt,name=architecture,proto3" json:"architecture,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ValidationTargetDescriptor) Reset() {
 	*x = ValidationTargetDescriptor{}
-	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[6]
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1073,7 +1464,7 @@ func (x *ValidationTargetDescriptor) String() string {
 func (*ValidationTargetDescriptor) ProtoMessage() {}
 
 func (x *ValidationTargetDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[6]
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1086,7 +1477,7 @@ func (x *ValidationTargetDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationTargetDescriptor.ProtoReflect.Descriptor instead.
 func (*ValidationTargetDescriptor) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{6}
+	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ValidationTargetDescriptor) GetTargetId() string {
@@ -1124,6 +1515,20 @@ func (x *ValidationTargetDescriptor) GetReason() string {
 	return ""
 }
 
+func (x *ValidationTargetDescriptor) GetOs() string {
+	if x != nil {
+		return x.Os
+	}
+	return ""
+}
+
+func (x *ValidationTargetDescriptor) GetArchitecture() string {
+	if x != nil {
+		return x.Architecture
+	}
+	return ""
+}
+
 type ValidationMatrix struct {
 	state               protoimpl.MessageState         `protogen:"open.v1"`
 	MatrixId            string                         `protobuf:"bytes,1,opt,name=matrix_id,json=matrixId,proto3" json:"matrix_id,omitempty"`
@@ -1134,13 +1539,14 @@ type ValidationMatrix struct {
 	EnvironmentProfiles []ValidationEnvironmentProfile `protobuf:"varint,6,rep,packed,name=environment_profiles,json=environmentProfiles,proto3,enum=vrooli.scenario_to_desktop.v1.domain.ValidationEnvironmentProfile" json:"environment_profiles,omitempty"`
 	Cells               []*ValidationCell              `protobuf:"bytes,7,rep,name=cells,proto3" json:"cells,omitempty"`
 	CreatedAt           *timestamppb.Timestamp         `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	RunId               string                         `protobuf:"bytes,9,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ValidationMatrix) Reset() {
 	*x = ValidationMatrix{}
-	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[7]
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1152,7 +1558,7 @@ func (x *ValidationMatrix) String() string {
 func (*ValidationMatrix) ProtoMessage() {}
 
 func (x *ValidationMatrix) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[7]
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1165,7 +1571,7 @@ func (x *ValidationMatrix) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationMatrix.ProtoReflect.Descriptor instead.
 func (*ValidationMatrix) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{7}
+	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ValidationMatrix) GetMatrixId() string {
@@ -1224,6 +1630,13 @@ func (x *ValidationMatrix) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ValidationMatrix) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
 // ReleaseGate is computed from the immutable matrix snapshot. A gate is pass
 // only when every required applicable cell is complete, passing, and has
 // evidence; omitted or incomplete required coverage is explicitly blocked.
@@ -1247,7 +1660,7 @@ type ReleaseGate struct {
 
 func (x *ReleaseGate) Reset() {
 	*x = ReleaseGate{}
-	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[8]
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1259,7 +1672,7 @@ func (x *ReleaseGate) String() string {
 func (*ReleaseGate) ProtoMessage() {}
 
 func (x *ReleaseGate) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[8]
+	mi := &file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1272,7 +1685,7 @@ func (x *ReleaseGate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseGate.ProtoReflect.Descriptor instead.
 func (*ReleaseGate) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{8}
+	return file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReleaseGate) GetMatrixId() string {
@@ -1412,7 +1825,7 @@ const file_scenario_to_desktop_v1_domain_validation_proto_rawDesc = "" +
 	"applicable\x18\x0f \x01(\bR\n" +
 	"applicableB\t\n" +
 	"\a_reasonB\x15\n" +
-	"\x13_isolation_lease_id\"\x92\x03\n" +
+	"\x13_isolation_lease_id\"\x8a\x04\n" +
 	"\x0fLayeredEvidence\x12N\n" +
 	"\x04kind\x18\x01 \x01(\x0e2:.vrooli.scenario_to_desktop.v1.domain.LayeredEvidence.KindR\x04kind\x12(\n" +
 	"\vevidence_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
@@ -1421,14 +1834,54 @@ const file_scenario_to_desktop_v1_domain_validation_proto_rawDesc = "" +
 	"\x06sha256\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06sha256\x12\"\n" +
 	"\n" +
 	"media_type\x18\x05 \x01(\tH\x00R\tmediaType\x88\x01\x01\x12\x1a\n" +
-	"\bredacted\x18\x06 \x01(\bR\bredacted\"z\n" +
+	"\bredacted\x18\x06 \x01(\bR\bredacted\x12U\n" +
+	"\bworkflow\x18\a \x01(\v29.vrooli.scenario_to_desktop.v1.domain.WorkflowObservationR\bworkflow\"\x9a\x01\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11KIND_BAS_WORKFLOW\x10\x01\x12\x18\n" +
 	"\x14KIND_DESKTOP_RUNTIME\x10\x02\x12\x0f\n" +
 	"\vKIND_TARGET\x10\x03\x12\x1a\n" +
-	"\x16KIND_MACHINE_ASSERTION\x10\x04B\r\n" +
-	"\v_media_type\"\xc3\x02\n" +
+	"\x16KIND_MACHINE_ASSERTION\x10\x04\x12\x1e\n" +
+	"\x1aKIND_APPLICATION_ASSERTION\x10\x05B\r\n" +
+	"\v_media_type\"\x90\x02\n" +
+	"\x13WorkflowObservation\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x17\n" +
+	"\acell_id\x18\x02 \x01(\tR\x06cellId\x12&\n" +
+	"\x0fprovider_run_id\x18\x03 \x01(\tR\rproviderRunId\x12!\n" +
+	"\fexecution_id\x18\x04 \x01(\tR\vexecutionId\x12Q\n" +
+	"\acontext\x18\x05 \x01(\v27.vrooli.scenario_to_desktop.v1.domain.ValidationContextR\acontext\x12+\n" +
+	"\x11passed_assertions\x18\x06 \x01(\rR\x10passedAssertions\"\xe4\x02\n" +
+	"\x12DesktopLaunchTrace\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1b\n" +
+	"\tmatrix_id\x18\x02 \x01(\tR\bmatrixId\x12\x17\n" +
+	"\acell_id\x18\x03 \x01(\tR\x06cellId\x12\x1b\n" +
+	"\ttarget_id\x18\x04 \x01(\tR\btargetId\x12\x1a\n" +
+	"\bscenario\x18\x05 \x01(\tR\bscenario\x12\x18\n" +
+	"\ajourney\x18\x06 \x01(\tR\ajourney\x12\x18\n" +
+	"\aprofile\x18\a \x01(\tR\aprofile\x12\x16\n" +
+	"\x06digest\x18\b \x01(\tR\x06digest\x12\x16\n" +
+	"\x06status\x18\t \x01(\tR\x06status\x12 \n" +
+	"\texit_code\x18\n" +
+	" \x01(\x05H\x00R\bexitCode\x88\x01\x01\x12$\n" +
+	"\vduration_ms\x18\v \x01(\x03H\x01R\n" +
+	"durationMs\x88\x01\x01B\f\n" +
+	"\n" +
+	"_exit_codeB\x0e\n" +
+	"\f_duration_ms\"\xe8\x01\n" +
+	"\x17DesktopMachineAssertion\x12\x0e\n" +
+	"\x02os\x18\x01 \x01(\tR\x02os\x12\"\n" +
+	"\farchitecture\x18\x02 \x01(\tR\farchitecture\x12;\n" +
+	"\vobserved_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12!\n" +
+	"\ftrace_digest\x18\x04 \x01(\tR\vtraceDigest\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12!\n" +
+	"\ftarget_owned\x18\x06 \x01(\bR\vtargetOwned\"\x94\x01\n" +
+	"\x14DesktopLaunchSidecar\x12\x1a\n" +
+	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x18\n" +
+	"\ajourney\x18\x02 \x01(\tR\ajourney\x12\x18\n" +
+	"\aprofile\x18\x03 \x01(\tR\aprofile\x12\x16\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\x12\x14\n" +
+	"\x05steps\x18\x05 \x03(\tR\x05steps\"\xc3\x02\n" +
 	"\x12JourneyCatalogItem\x12&\n" +
 	"\n" +
 	"journey_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tjourneyId\x12*\n" +
@@ -1437,14 +1890,16 @@ const file_scenario_to_desktop_v1_domain_validation_proto_rawDesc = "" +
 	"sourcePath\x12%\n" +
 	"\x0eexecution_mode\x18\x04 \x01(\tR\rexecutionMode\x12\x1a\n" +
 	"\brequired\x18\x05 \x01(\bR\brequired\x12u\n" +
-	"\x15required_capabilities\x18\x06 \x03(\x0e2@.vrooli.scenario_to_desktop.v1.domain.ValidationTargetCapabilityR\x14requiredCapabilities\"\x9a\x02\n" +
+	"\x15required_capabilities\x18\x06 \x03(\x0e2@.vrooli.scenario_to_desktop.v1.domain.ValidationTargetCapabilityR\x14requiredCapabilities\"\xce\x02\n" +
 	"\x1aValidationTargetDescriptor\x12$\n" +
 	"\ttarget_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\btargetId\x12*\n" +
 	"\fdisplay_name\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vdisplayName\x12d\n" +
 	"\fcapabilities\x18\x03 \x03(\x0e2@.vrooli.scenario_to_desktop.v1.domain.ValidationTargetCapabilityR\fcapabilities\x12\x1c\n" +
 	"\tavailable\x18\x04 \x01(\bR\tavailable\x12\x1b\n" +
-	"\x06reason\x18\x05 \x01(\tH\x00R\x06reason\x88\x01\x01B\t\n" +
-	"\a_reason\"\xc8\x04\n" +
+	"\x06reason\x18\x05 \x01(\tH\x00R\x06reason\x88\x01\x01\x12\x0e\n" +
+	"\x02os\x18\x06 \x01(\tR\x02os\x12\"\n" +
+	"\farchitecture\x18\a \x01(\tR\farchitectureB\t\n" +
+	"\a_reason\"\xdf\x04\n" +
 	"\x10ValidationMatrix\x12$\n" +
 	"\tmatrix_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\bmatrixId\x12,\n" +
 	"\rscenario_name\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fscenarioName\x120\n" +
@@ -1454,7 +1909,8 @@ const file_scenario_to_desktop_v1_domain_validation_proto_rawDesc = "" +
 	"\x14environment_profiles\x18\x06 \x03(\x0e2B.vrooli.scenario_to_desktop.v1.domain.ValidationEnvironmentProfileR\x13environmentProfiles\x12J\n" +
 	"\x05cells\x18\a \x03(\v24.vrooli.scenario_to_desktop.v1.domain.ValidationCellR\x05cells\x129\n" +
 	"\n" +
-	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xca\x04\n" +
+	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x15\n" +
+	"\x06run_id\x18\t \x01(\tR\x05runId\"\xca\x04\n" +
 	"\vReleaseGate\x12$\n" +
 	"\tmatrix_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\bmatrixId\x12]\n" +
 	"\vdisposition\x18\x02 \x01(\x0e2;.vrooli.scenario_to_desktop.v1.domain.ValidationDispositionR\vdisposition\x12\x16\n" +
@@ -1540,7 +1996,7 @@ func file_scenario_to_desktop_v1_domain_validation_proto_rawDescGZIP() []byte {
 }
 
 var file_scenario_to_desktop_v1_domain_validation_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_scenario_to_desktop_v1_domain_validation_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_scenario_to_desktop_v1_domain_validation_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_scenario_to_desktop_v1_domain_validation_proto_goTypes = []any{
 	(ValidationTargetCapability)(0),    // 0: vrooli.scenario_to_desktop.v1.domain.ValidationTargetCapability
 	(ValidationEnvironmentProfile)(0),  // 1: vrooli.scenario_to_desktop.v1.domain.ValidationEnvironmentProfile
@@ -1551,37 +2007,44 @@ var file_scenario_to_desktop_v1_domain_validation_proto_goTypes = []any{
 	(*ValidationContext)(nil),          // 6: vrooli.scenario_to_desktop.v1.domain.ValidationContext
 	(*ValidationCell)(nil),             // 7: vrooli.scenario_to_desktop.v1.domain.ValidationCell
 	(*LayeredEvidence)(nil),            // 8: vrooli.scenario_to_desktop.v1.domain.LayeredEvidence
-	(*JourneyCatalogItem)(nil),         // 9: vrooli.scenario_to_desktop.v1.domain.JourneyCatalogItem
-	(*ValidationTargetDescriptor)(nil), // 10: vrooli.scenario_to_desktop.v1.domain.ValidationTargetDescriptor
-	(*ValidationMatrix)(nil),           // 11: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix
-	(*ReleaseGate)(nil),                // 12: vrooli.scenario_to_desktop.v1.domain.ReleaseGate
-	nil,                                // 13: vrooli.scenario_to_desktop.v1.domain.ReleaseGate.SatisfyingTargetIdsEntry
-	(*timestamppb.Timestamp)(nil),      // 14: google.protobuf.Timestamp
+	(*WorkflowObservation)(nil),        // 9: vrooli.scenario_to_desktop.v1.domain.WorkflowObservation
+	(*DesktopLaunchTrace)(nil),         // 10: vrooli.scenario_to_desktop.v1.domain.DesktopLaunchTrace
+	(*DesktopMachineAssertion)(nil),    // 11: vrooli.scenario_to_desktop.v1.domain.DesktopMachineAssertion
+	(*DesktopLaunchSidecar)(nil),       // 12: vrooli.scenario_to_desktop.v1.domain.DesktopLaunchSidecar
+	(*JourneyCatalogItem)(nil),         // 13: vrooli.scenario_to_desktop.v1.domain.JourneyCatalogItem
+	(*ValidationTargetDescriptor)(nil), // 14: vrooli.scenario_to_desktop.v1.domain.ValidationTargetDescriptor
+	(*ValidationMatrix)(nil),           // 15: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix
+	(*ReleaseGate)(nil),                // 16: vrooli.scenario_to_desktop.v1.domain.ReleaseGate
+	nil,                                // 17: vrooli.scenario_to_desktop.v1.domain.ReleaseGate.SatisfyingTargetIdsEntry
+	(*timestamppb.Timestamp)(nil),      // 18: google.protobuf.Timestamp
 }
 var file_scenario_to_desktop_v1_domain_validation_proto_depIdxs = []int32{
-	14, // 0: vrooli.scenario_to_desktop.v1.domain.AppTarget.launched_at:type_name -> google.protobuf.Timestamp
-	14, // 1: vrooli.scenario_to_desktop.v1.domain.ValidationContext.expires_at:type_name -> google.protobuf.Timestamp
+	18, // 0: vrooli.scenario_to_desktop.v1.domain.AppTarget.launched_at:type_name -> google.protobuf.Timestamp
+	18, // 1: vrooli.scenario_to_desktop.v1.domain.ValidationContext.expires_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: vrooli.scenario_to_desktop.v1.domain.ValidationCell.environment_profile:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationEnvironmentProfile
 	2,  // 3: vrooli.scenario_to_desktop.v1.domain.ValidationCell.disposition:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationDisposition
 	0,  // 4: vrooli.scenario_to_desktop.v1.domain.ValidationCell.required_capabilities:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationTargetCapability
 	8,  // 5: vrooli.scenario_to_desktop.v1.domain.ValidationCell.evidence:type_name -> vrooli.scenario_to_desktop.v1.domain.LayeredEvidence
-	14, // 6: vrooli.scenario_to_desktop.v1.domain.ValidationCell.created_at:type_name -> google.protobuf.Timestamp
-	14, // 7: vrooli.scenario_to_desktop.v1.domain.ValidationCell.completed_at:type_name -> google.protobuf.Timestamp
+	18, // 6: vrooli.scenario_to_desktop.v1.domain.ValidationCell.created_at:type_name -> google.protobuf.Timestamp
+	18, // 7: vrooli.scenario_to_desktop.v1.domain.ValidationCell.completed_at:type_name -> google.protobuf.Timestamp
 	3,  // 8: vrooli.scenario_to_desktop.v1.domain.LayeredEvidence.kind:type_name -> vrooli.scenario_to_desktop.v1.domain.LayeredEvidence.Kind
-	0,  // 9: vrooli.scenario_to_desktop.v1.domain.JourneyCatalogItem.required_capabilities:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationTargetCapability
-	0,  // 10: vrooli.scenario_to_desktop.v1.domain.ValidationTargetDescriptor.capabilities:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationTargetCapability
-	9,  // 11: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix.journeys:type_name -> vrooli.scenario_to_desktop.v1.domain.JourneyCatalogItem
-	10, // 12: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix.targets:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationTargetDescriptor
-	1,  // 13: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix.environment_profiles:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationEnvironmentProfile
-	7,  // 14: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix.cells:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationCell
-	14, // 15: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix.created_at:type_name -> google.protobuf.Timestamp
-	2,  // 16: vrooli.scenario_to_desktop.v1.domain.ReleaseGate.disposition:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationDisposition
-	13, // 17: vrooli.scenario_to_desktop.v1.domain.ReleaseGate.satisfying_target_ids:type_name -> vrooli.scenario_to_desktop.v1.domain.ReleaseGate.SatisfyingTargetIdsEntry
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	9,  // 9: vrooli.scenario_to_desktop.v1.domain.LayeredEvidence.workflow:type_name -> vrooli.scenario_to_desktop.v1.domain.WorkflowObservation
+	6,  // 10: vrooli.scenario_to_desktop.v1.domain.WorkflowObservation.context:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationContext
+	18, // 11: vrooli.scenario_to_desktop.v1.domain.DesktopMachineAssertion.observed_at:type_name -> google.protobuf.Timestamp
+	0,  // 12: vrooli.scenario_to_desktop.v1.domain.JourneyCatalogItem.required_capabilities:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationTargetCapability
+	0,  // 13: vrooli.scenario_to_desktop.v1.domain.ValidationTargetDescriptor.capabilities:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationTargetCapability
+	13, // 14: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix.journeys:type_name -> vrooli.scenario_to_desktop.v1.domain.JourneyCatalogItem
+	14, // 15: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix.targets:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationTargetDescriptor
+	1,  // 16: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix.environment_profiles:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationEnvironmentProfile
+	7,  // 17: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix.cells:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationCell
+	18, // 18: vrooli.scenario_to_desktop.v1.domain.ValidationMatrix.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 19: vrooli.scenario_to_desktop.v1.domain.ReleaseGate.disposition:type_name -> vrooli.scenario_to_desktop.v1.domain.ValidationDisposition
+	17, // 20: vrooli.scenario_to_desktop.v1.domain.ReleaseGate.satisfying_target_ids:type_name -> vrooli.scenario_to_desktop.v1.domain.ReleaseGate.SatisfyingTargetIdsEntry
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_scenario_to_desktop_v1_domain_validation_proto_init() }
@@ -1594,14 +2057,15 @@ func file_scenario_to_desktop_v1_domain_validation_proto_init() {
 	file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[3].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[4].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[6].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[8].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[10].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_domain_validation_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_scenario_to_desktop_v1_domain_validation_proto_rawDesc), len(file_scenario_to_desktop_v1_domain_validation_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   10,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

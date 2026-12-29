@@ -8,8 +8,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 // COMMON ENUMS — shared typed values used across audio-tools v1 domains.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain common
 // @stability stable
 //
 // These enums replace the freeform string fields that previously carried

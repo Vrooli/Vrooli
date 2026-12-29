@@ -66,6 +66,11 @@ func viewClaim(c engine.CapacityClaim, policy engine.Policy, now time.Time, sizi
 		if sized, ok := sizing.Claim(c); ok {
 			declared, target := sized.DeclaredBytes, sized.SizedBytes
 			v.Rung, v.Basis, v.DeclaredBytes, v.SizedBytes, v.SizingNote = sized.Rung, string(sized.Basis), &declared, &target, sized.Note
+			// A dynamic grant has no manifest amount at this rung. The
+			// owner's current amount and preferred budget are separate.
+			if sized.Rung == engine.FootprintRungDynamic {
+				v.DeclaredBytes = nil
+			}
 			v.BasisPartial = sized.Partial
 		}
 	}
@@ -175,6 +180,9 @@ func (s Service) Admit(ctx context.Context, req AdmitRequest) (AdmitOutput, erro
 	ledger, err := store.ListClaims(ctx, engine.ClaimFilter{ResourceKind: engReq.ResourceKind, Statuses: engine.ActiveClaimStatuses()})
 	if err != nil {
 		return AdmitOutput{}, err
+	}
+	if engReq.ResourceKind == engine.ResourceKindVRAM {
+		ledger = engine.ProjectGPUUsage(ctx, ledger, snapshot, s.attributor(), s.now())
 	}
 	ledger = slices.DeleteFunc(ledger, func(c engine.CapacityClaim) bool {
 		return c.OwnerKind == engReq.OwnerKind && c.OwnerID == engReq.OwnerID

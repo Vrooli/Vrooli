@@ -34,6 +34,16 @@ class ClosureShipmentReceiptState(int, metaclass=_enum_type_wrapper.EnumTypeWrap
     CLOSURE_SHIPMENT_RECEIPT_STATE_REJECTED: _ClassVar[ClosureShipmentReceiptState]
     CLOSURE_SHIPMENT_RECEIPT_STATE_UNCERTAIN: _ClassVar[ClosureShipmentReceiptState]
 
+class FolderAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    FOLDER_ACTION_UNSPECIFIED: _ClassVar[FolderAction]
+    FOLDER_ACTION_TAKE: _ClassVar[FolderAction]
+    FOLDER_ACTION_GIVE: _ClassVar[FolderAction]
+    FOLDER_ACTION_GIVE_LATER: _ClassVar[FolderAction]
+    FOLDER_ACTION_HOLD: _ClassVar[FolderAction]
+    FOLDER_ACTION_FORGET: _ClassVar[FolderAction]
+    FOLDER_ACTION_REMOVE: _ClassVar[FolderAction]
+
 class PrivilegedOperation(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     PRIVILEGED_OPERATION_UNSPECIFIED: _ClassVar[PrivilegedOperation]
@@ -46,6 +56,12 @@ class PrivilegedOperation(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     PRIVILEGED_OPERATION_VERIFY_RESULT: _ClassVar[PrivilegedOperation]
     PRIVILEGED_OPERATION_ROTATE_BREAK_GLASS: _ClassVar[PrivilegedOperation]
     PRIVILEGED_OPERATION_RESET_BREAK_GLASS: _ClassVar[PrivilegedOperation]
+
+class CallerKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CALLER_KIND_UNSPECIFIED: _ClassVar[CallerKind]
+    CALLER_KIND_PERSON: _ClassVar[CallerKind]
+    CALLER_KIND_APP: _ClassVar[CallerKind]
 CLOSURE_SHIPMENT_ACTION_UNSPECIFIED: ClosureShipmentAction
 CLOSURE_SHIPMENT_ACTION_BEGIN: ClosureShipmentAction
 CLOSURE_SHIPMENT_ACTION_FILE_CHUNK: ClosureShipmentAction
@@ -60,6 +76,13 @@ CLOSURE_SHIPMENT_RECEIPT_STATE_ACTIVATED: ClosureShipmentReceiptState
 CLOSURE_SHIPMENT_RECEIPT_STATE_ROLLED_BACK: ClosureShipmentReceiptState
 CLOSURE_SHIPMENT_RECEIPT_STATE_REJECTED: ClosureShipmentReceiptState
 CLOSURE_SHIPMENT_RECEIPT_STATE_UNCERTAIN: ClosureShipmentReceiptState
+FOLDER_ACTION_UNSPECIFIED: FolderAction
+FOLDER_ACTION_TAKE: FolderAction
+FOLDER_ACTION_GIVE: FolderAction
+FOLDER_ACTION_GIVE_LATER: FolderAction
+FOLDER_ACTION_HOLD: FolderAction
+FOLDER_ACTION_FORGET: FolderAction
+FOLDER_ACTION_REMOVE: FolderAction
 PRIVILEGED_OPERATION_UNSPECIFIED: PrivilegedOperation
 PRIVILEGED_OPERATION_PROVISION: PrivilegedOperation
 PRIVILEGED_OPERATION_INVENTORY_INSTALLATION: PrivilegedOperation
@@ -70,6 +93,9 @@ PRIVILEGED_OPERATION_APPLY_FROZEN_PLAN: PrivilegedOperation
 PRIVILEGED_OPERATION_VERIFY_RESULT: PrivilegedOperation
 PRIVILEGED_OPERATION_ROTATE_BREAK_GLASS: PrivilegedOperation
 PRIVILEGED_OPERATION_RESET_BREAK_GLASS: PrivilegedOperation
+CALLER_KIND_UNSPECIFIED: CallerKind
+CALLER_KIND_PERSON: CallerKind
+CALLER_KIND_APP: CallerKind
 
 class Handshake(_message.Message):
     __slots__ = ("protocol_version", "node_id", "agent_version", "os", "arch", "capabilities", "supports_websocket", "machine_arch", "binary_arch")
@@ -124,6 +150,20 @@ class JobPush(_message.Message):
     outputs: _containers.RepeatedCompositeFieldContainer[ArtifactOutput]
     credential_injections: _containers.RepeatedCompositeFieldContainer[CredentialInjection]
     def __init__(self, run_id: _Optional[str] = ..., scenario: _Optional[str] = ..., verb: _Optional[str] = ..., args: _Optional[_Iterable[str]] = ..., timeout_seconds: _Optional[int] = ..., outputs: _Optional[_Iterable[_Union[ArtifactOutput, _Mapping]]] = ..., credential_injections: _Optional[_Iterable[_Union[CredentialInjection, _Mapping]]] = ...) -> None: ...
+
+class ReviewedJob(_message.Message):
+    __slots__ = ("job", "subject", "request_id", "scope", "enrollment_generation")
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    ENROLLMENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
+    job: JobPush
+    subject: str
+    request_id: str
+    scope: str
+    enrollment_generation: int
+    def __init__(self, job: _Optional[_Union[JobPush, _Mapping]] = ..., subject: _Optional[str] = ..., request_id: _Optional[str] = ..., scope: _Optional[str] = ..., enrollment_generation: _Optional[int] = ...) -> None: ...
 
 class ArtifactDelivery(_message.Message):
     __slots__ = ("distribution_id", "item_id", "name", "destination_path", "device_sync_url", "executable", "companion_artifact")
@@ -342,6 +382,64 @@ class ClosureShipmentReceipt(_message.Message):
     desired_revision: int
     def __init__(self, shipment_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., target_id: _Optional[str] = ..., source_ref: _Optional[str] = ..., destination: _Optional[str] = ..., closure_digest: _Optional[str] = ..., inventory_digest: _Optional[str] = ..., actual_inventory_digest: _Optional[str] = ..., prior_revision: _Optional[str] = ..., new_revision: _Optional[str] = ..., active_revision: _Optional[str] = ..., stage_ref: _Optional[str] = ..., state: _Optional[_Union[ClosureShipmentReceiptState, str]] = ..., result: _Optional[str] = ..., error: _Optional[str] = ..., actual_files: _Optional[_Iterable[_Union[ClosureFile, _Mapping]]] = ..., selection_receipt_ref: _Optional[str] = ..., selection_digest: _Optional[str] = ..., deployment_id: _Optional[str] = ..., machine_id: _Optional[str] = ..., node_id: _Optional[str] = ..., enrollment_generation: _Optional[int] = ..., desired_revision: _Optional[int] = ...) -> None: ...
 
+class FolderDescription(_message.Message):
+    __slots__ = ("piece_size", "files", "dirs", "links", "bytes", "root_mode", "manifest_bytes", "manifest_sha256", "pieces_sha256", "contents")
+    PIECE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    FILES_FIELD_NUMBER: _ClassVar[int]
+    DIRS_FIELD_NUMBER: _ClassVar[int]
+    LINKS_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    ROOT_MODE_FIELD_NUMBER: _ClassVar[int]
+    MANIFEST_BYTES_FIELD_NUMBER: _ClassVar[int]
+    MANIFEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    PIECES_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CONTENTS_FIELD_NUMBER: _ClassVar[int]
+    piece_size: int
+    files: int
+    dirs: int
+    links: int
+    bytes: int
+    root_mode: int
+    manifest_bytes: int
+    manifest_sha256: str
+    pieces_sha256: str
+    contents: str
+    def __init__(self, piece_size: _Optional[int] = ..., files: _Optional[int] = ..., dirs: _Optional[int] = ..., links: _Optional[int] = ..., bytes: _Optional[int] = ..., root_mode: _Optional[int] = ..., manifest_bytes: _Optional[int] = ..., manifest_sha256: _Optional[str] = ..., pieces_sha256: _Optional[str] = ..., contents: _Optional[str] = ...) -> None: ...
+
+class FolderPeer(_message.Message):
+    __slots__ = ("node_id", "public_key", "addresses")
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    PUBLIC_KEY_FIELD_NUMBER: _ClassVar[int]
+    ADDRESSES_FIELD_NUMBER: _ClassVar[int]
+    node_id: str
+    public_key: bytes
+    addresses: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, node_id: _Optional[str] = ..., public_key: _Optional[bytes] = ..., addresses: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class FolderCommand(_message.Message):
+    __slots__ = ("action", "transfer_id", "path", "if_there", "description", "settings", "leave_at", "peer", "expect_bytes", "leave_out_home")
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    TRANSFER_ID_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    IF_THERE_FIELD_NUMBER: _ClassVar[int]
+    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
+    SETTINGS_FIELD_NUMBER: _ClassVar[int]
+    LEAVE_AT_FIELD_NUMBER: _ClassVar[int]
+    PEER_FIELD_NUMBER: _ClassVar[int]
+    EXPECT_BYTES_FIELD_NUMBER: _ClassVar[int]
+    LEAVE_OUT_HOME_FIELD_NUMBER: _ClassVar[int]
+    action: FolderAction
+    transfer_id: str
+    path: str
+    if_there: str
+    description: FolderDescription
+    settings: int
+    leave_at: _timestamp_pb2.Timestamp
+    peer: FolderPeer
+    expect_bytes: int
+    leave_out_home: bool
+    def __init__(self, action: _Optional[_Union[FolderAction, str]] = ..., transfer_id: _Optional[str] = ..., path: _Optional[str] = ..., if_there: _Optional[str] = ..., description: _Optional[_Union[FolderDescription, _Mapping]] = ..., settings: _Optional[int] = ..., leave_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., peer: _Optional[_Union[FolderPeer, _Mapping]] = ..., expect_bytes: _Optional[int] = ..., leave_out_home: _Optional[bool] = ...) -> None: ...
+
 class CredentialInjection(_message.Message):
     __slots__ = ("logical_id", "field", "env_name")
     LOGICAL_ID_FIELD_NUMBER: _ClassVar[int]
@@ -453,7 +551,7 @@ class CredentialReceipt(_message.Message):
     def __init__(self, grant_id: _Optional[str] = ..., node_id: _Optional[str] = ..., logical_id: _Optional[str] = ..., field: _Optional[str] = ..., generation: _Optional[int] = ..., accepted: _Optional[bool] = ..., reason: _Optional[str] = ..., operation: _Optional[str] = ...) -> None: ...
 
 class ScenarioRequest(_message.Message):
-    __slots__ = ("correlation_id", "scenario", "service", "method", "request", "timeout_seconds", "max_response_bytes", "http_method", "http_path")
+    __slots__ = ("correlation_id", "scenario", "service", "method", "request", "timeout_seconds", "max_response_bytes", "http_method", "http_path", "caller")
     CORRELATION_ID_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     SERVICE_FIELD_NUMBER: _ClassVar[int]
@@ -463,6 +561,7 @@ class ScenarioRequest(_message.Message):
     MAX_RESPONSE_BYTES_FIELD_NUMBER: _ClassVar[int]
     HTTP_METHOD_FIELD_NUMBER: _ClassVar[int]
     HTTP_PATH_FIELD_NUMBER: _ClassVar[int]
+    CALLER_FIELD_NUMBER: _ClassVar[int]
     correlation_id: str
     scenario: str
     service: str
@@ -472,7 +571,72 @@ class ScenarioRequest(_message.Message):
     max_response_bytes: int
     http_method: str
     http_path: str
-    def __init__(self, correlation_id: _Optional[str] = ..., scenario: _Optional[str] = ..., service: _Optional[str] = ..., method: _Optional[str] = ..., request: _Optional[bytes] = ..., timeout_seconds: _Optional[int] = ..., max_response_bytes: _Optional[int] = ..., http_method: _Optional[str] = ..., http_path: _Optional[str] = ...) -> None: ...
+    caller: SignedCaller
+    def __init__(self, correlation_id: _Optional[str] = ..., scenario: _Optional[str] = ..., service: _Optional[str] = ..., method: _Optional[str] = ..., request: _Optional[bytes] = ..., timeout_seconds: _Optional[int] = ..., max_response_bytes: _Optional[int] = ..., http_method: _Optional[str] = ..., http_path: _Optional[str] = ..., caller: _Optional[_Union[SignedCaller, _Mapping]] = ...) -> None: ...
+
+class SignedCaller(_message.Message):
+    __slots__ = ("caller", "signature")
+    CALLER_FIELD_NUMBER: _ClassVar[int]
+    SIGNATURE_FIELD_NUMBER: _ClassVar[int]
+    caller: bytes
+    signature: bytes
+    def __init__(self, caller: _Optional[bytes] = ..., signature: _Optional[bytes] = ...) -> None: ...
+
+class Caller(_message.Message):
+    __slots__ = ("node_id", "scenario", "procedure", "request_sha256", "subject", "issued_at", "expires_at", "nonce", "kind")
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PROCEDURE_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_FIELD_NUMBER: _ClassVar[int]
+    ISSUED_AT_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    NONCE_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    node_id: str
+    scenario: str
+    procedure: str
+    request_sha256: bytes
+    subject: str
+    issued_at: _timestamp_pb2.Timestamp
+    expires_at: _timestamp_pb2.Timestamp
+    nonce: str
+    kind: CallerKind
+    def __init__(self, node_id: _Optional[str] = ..., scenario: _Optional[str] = ..., procedure: _Optional[str] = ..., request_sha256: _Optional[bytes] = ..., subject: _Optional[str] = ..., issued_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., nonce: _Optional[str] = ..., kind: _Optional[_Union[CallerKind, str]] = ...) -> None: ...
+
+class AccessAsk(_message.Message):
+    __slots__ = ("ask_id", "level", "reason", "asked_by", "asked_at", "expires_at", "withdrawn")
+    ASK_ID_FIELD_NUMBER: _ClassVar[int]
+    LEVEL_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    ASKED_BY_FIELD_NUMBER: _ClassVar[int]
+    ASKED_AT_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    WITHDRAWN_FIELD_NUMBER: _ClassVar[int]
+    ask_id: str
+    level: str
+    reason: str
+    asked_by: str
+    asked_at: _timestamp_pb2.Timestamp
+    expires_at: _timestamp_pb2.Timestamp
+    withdrawn: bool
+    def __init__(self, ask_id: _Optional[str] = ..., level: _Optional[str] = ..., reason: _Optional[str] = ..., asked_by: _Optional[str] = ..., asked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., withdrawn: _Optional[bool] = ...) -> None: ...
+
+class AccessAnswer(_message.Message):
+    __slots__ = ("ask_id", "node_id", "allowed", "scopes", "answered_by", "answered_at")
+    ASK_ID_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    ALLOWED_FIELD_NUMBER: _ClassVar[int]
+    SCOPES_FIELD_NUMBER: _ClassVar[int]
+    ANSWERED_BY_FIELD_NUMBER: _ClassVar[int]
+    ANSWERED_AT_FIELD_NUMBER: _ClassVar[int]
+    ask_id: str
+    node_id: str
+    allowed: bool
+    scopes: _containers.RepeatedScalarFieldContainer[str]
+    answered_by: str
+    answered_at: _timestamp_pb2.Timestamp
+    def __init__(self, ask_id: _Optional[str] = ..., node_id: _Optional[str] = ..., allowed: _Optional[bool] = ..., scopes: _Optional[_Iterable[str]] = ..., answered_by: _Optional[str] = ..., answered_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ArtifactOutput(_message.Message):
     __slots__ = ("name", "media_type", "output_flag", "max_bytes")
@@ -599,7 +763,7 @@ class InteractiveRevoke(_message.Message):
     def __init__(self, channel_id: _Optional[str] = ..., node_id: _Optional[str] = ..., session_id: _Optional[str] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., reason: _Optional[str] = ..., surface: _Optional[_Union[_surface_pb2.SurfaceRef, _Mapping]] = ...) -> None: ...
 
 class ServerFrame(_message.Message):
-    __slots__ = ("frame_id", "ack", "job", "provision", "ping", "abort", "session", "relay", "relay_cancel", "cleanup", "credential_push", "credential_purge", "credential_grant", "scenario_request", "artifact_delivery", "interactive_signal", "companion_command", "interactive_revoke", "closure_shipment")
+    __slots__ = ("frame_id", "ack", "job", "provision", "ping", "abort", "session", "relay", "relay_cancel", "cleanup", "credential_push", "credential_purge", "credential_grant", "scenario_request", "artifact_delivery", "interactive_signal", "companion_command", "interactive_revoke", "closure_shipment", "folder", "service_command", "access_ask", "reviewed_job")
     FRAME_ID_FIELD_NUMBER: _ClassVar[int]
     ACK_FIELD_NUMBER: _ClassVar[int]
     JOB_FIELD_NUMBER: _ClassVar[int]
@@ -619,6 +783,10 @@ class ServerFrame(_message.Message):
     COMPANION_COMMAND_FIELD_NUMBER: _ClassVar[int]
     INTERACTIVE_REVOKE_FIELD_NUMBER: _ClassVar[int]
     CLOSURE_SHIPMENT_FIELD_NUMBER: _ClassVar[int]
+    FOLDER_FIELD_NUMBER: _ClassVar[int]
+    SERVICE_COMMAND_FIELD_NUMBER: _ClassVar[int]
+    ACCESS_ASK_FIELD_NUMBER: _ClassVar[int]
+    REVIEWED_JOB_FIELD_NUMBER: _ClassVar[int]
     frame_id: str
     ack: HandshakeAck
     job: JobPush
@@ -638,7 +806,11 @@ class ServerFrame(_message.Message):
     companion_command: _companion_pb2.CompanionCommand
     interactive_revoke: InteractiveRevoke
     closure_shipment: ClosureShipmentCommand
-    def __init__(self, frame_id: _Optional[str] = ..., ack: _Optional[_Union[HandshakeAck, _Mapping]] = ..., job: _Optional[_Union[JobPush, _Mapping]] = ..., provision: _Optional[_Union[ProvisionCommand, _Mapping]] = ..., ping: _Optional[_Union[ControlPing, _Mapping]] = ..., abort: _Optional[_Union[AbortJob, _Mapping]] = ..., session: _Optional[_Union[_shared_pb2.SessionFrame, _Mapping]] = ..., relay: _Optional[_Union[RelayRequest, _Mapping]] = ..., relay_cancel: _Optional[_Union[RelayCancel, _Mapping]] = ..., cleanup: _Optional[_Union[CleanupCommand, _Mapping]] = ..., credential_push: _Optional[_Union[CredentialPush, _Mapping]] = ..., credential_purge: _Optional[_Union[CredentialPurge, _Mapping]] = ..., credential_grant: _Optional[_Union[CredentialGrant, _Mapping]] = ..., scenario_request: _Optional[_Union[ScenarioRequest, _Mapping]] = ..., artifact_delivery: _Optional[_Union[ArtifactDelivery, _Mapping]] = ..., interactive_signal: _Optional[_Union[InteractiveSignal, _Mapping]] = ..., companion_command: _Optional[_Union[_companion_pb2.CompanionCommand, _Mapping]] = ..., interactive_revoke: _Optional[_Union[InteractiveRevoke, _Mapping]] = ..., closure_shipment: _Optional[_Union[ClosureShipmentCommand, _Mapping]] = ...) -> None: ...
+    folder: FolderCommand
+    service_command: _companion_pb2.CompanionCommand
+    access_ask: AccessAsk
+    reviewed_job: ReviewedJob
+    def __init__(self, frame_id: _Optional[str] = ..., ack: _Optional[_Union[HandshakeAck, _Mapping]] = ..., job: _Optional[_Union[JobPush, _Mapping]] = ..., provision: _Optional[_Union[ProvisionCommand, _Mapping]] = ..., ping: _Optional[_Union[ControlPing, _Mapping]] = ..., abort: _Optional[_Union[AbortJob, _Mapping]] = ..., session: _Optional[_Union[_shared_pb2.SessionFrame, _Mapping]] = ..., relay: _Optional[_Union[RelayRequest, _Mapping]] = ..., relay_cancel: _Optional[_Union[RelayCancel, _Mapping]] = ..., cleanup: _Optional[_Union[CleanupCommand, _Mapping]] = ..., credential_push: _Optional[_Union[CredentialPush, _Mapping]] = ..., credential_purge: _Optional[_Union[CredentialPurge, _Mapping]] = ..., credential_grant: _Optional[_Union[CredentialGrant, _Mapping]] = ..., scenario_request: _Optional[_Union[ScenarioRequest, _Mapping]] = ..., artifact_delivery: _Optional[_Union[ArtifactDelivery, _Mapping]] = ..., interactive_signal: _Optional[_Union[InteractiveSignal, _Mapping]] = ..., companion_command: _Optional[_Union[_companion_pb2.CompanionCommand, _Mapping]] = ..., interactive_revoke: _Optional[_Union[InteractiveRevoke, _Mapping]] = ..., closure_shipment: _Optional[_Union[ClosureShipmentCommand, _Mapping]] = ..., folder: _Optional[_Union[FolderCommand, _Mapping]] = ..., service_command: _Optional[_Union[_companion_pb2.CompanionCommand, _Mapping]] = ..., access_ask: _Optional[_Union[AccessAsk, _Mapping]] = ..., reviewed_job: _Optional[_Union[ReviewedJob, _Mapping]] = ...) -> None: ...
 
 class SignedServerFrame(_message.Message):
     __slots__ = ("frame", "signature")
@@ -649,7 +821,7 @@ class SignedServerFrame(_message.Message):
     def __init__(self, frame: _Optional[bytes] = ..., signature: _Optional[bytes] = ...) -> None: ...
 
 class NodeFrame(_message.Message):
-    __slots__ = ("handshake", "heartbeat", "run_event", "delivery_ack", "session", "relay_response", "credential_receipt", "scenario_response", "artifact_receipt", "interactive_signal_response", "companion_response", "closure_shipment_receipt")
+    __slots__ = ("handshake", "heartbeat", "run_event", "delivery_ack", "session", "relay_response", "credential_receipt", "scenario_response", "artifact_receipt", "interactive_signal_response", "companion_response", "closure_shipment_receipt", "access_answer")
     HANDSHAKE_FIELD_NUMBER: _ClassVar[int]
     HEARTBEAT_FIELD_NUMBER: _ClassVar[int]
     RUN_EVENT_FIELD_NUMBER: _ClassVar[int]
@@ -662,6 +834,7 @@ class NodeFrame(_message.Message):
     INTERACTIVE_SIGNAL_RESPONSE_FIELD_NUMBER: _ClassVar[int]
     COMPANION_RESPONSE_FIELD_NUMBER: _ClassVar[int]
     CLOSURE_SHIPMENT_RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    ACCESS_ANSWER_FIELD_NUMBER: _ClassVar[int]
     handshake: Handshake
     heartbeat: _shared_pb2.Heartbeat
     run_event: _shared_pb2.RunEvent
@@ -674,4 +847,5 @@ class NodeFrame(_message.Message):
     interactive_signal_response: InteractiveSignalResponse
     companion_response: _companion_pb2.CompanionResponse
     closure_shipment_receipt: ClosureShipmentReceipt
-    def __init__(self, handshake: _Optional[_Union[Handshake, _Mapping]] = ..., heartbeat: _Optional[_Union[_shared_pb2.Heartbeat, _Mapping]] = ..., run_event: _Optional[_Union[_shared_pb2.RunEvent, _Mapping]] = ..., delivery_ack: _Optional[_Union[_shared_pb2.DeliveryAck, _Mapping]] = ..., session: _Optional[_Union[_shared_pb2.SessionFrame, _Mapping]] = ..., relay_response: _Optional[_Union[_shared_pb2.RelayResponse, _Mapping]] = ..., credential_receipt: _Optional[_Union[CredentialReceipt, _Mapping]] = ..., scenario_response: _Optional[_Union[_shared_pb2.ScenarioResponse, _Mapping]] = ..., artifact_receipt: _Optional[_Union[_shared_pb2.ArtifactReceipt, _Mapping]] = ..., interactive_signal_response: _Optional[_Union[InteractiveSignalResponse, _Mapping]] = ..., companion_response: _Optional[_Union[_companion_pb2.CompanionResponse, _Mapping]] = ..., closure_shipment_receipt: _Optional[_Union[ClosureShipmentReceipt, _Mapping]] = ...) -> None: ...
+    access_answer: AccessAnswer
+    def __init__(self, handshake: _Optional[_Union[Handshake, _Mapping]] = ..., heartbeat: _Optional[_Union[_shared_pb2.Heartbeat, _Mapping]] = ..., run_event: _Optional[_Union[_shared_pb2.RunEvent, _Mapping]] = ..., delivery_ack: _Optional[_Union[_shared_pb2.DeliveryAck, _Mapping]] = ..., session: _Optional[_Union[_shared_pb2.SessionFrame, _Mapping]] = ..., relay_response: _Optional[_Union[_shared_pb2.RelayResponse, _Mapping]] = ..., credential_receipt: _Optional[_Union[CredentialReceipt, _Mapping]] = ..., scenario_response: _Optional[_Union[_shared_pb2.ScenarioResponse, _Mapping]] = ..., artifact_receipt: _Optional[_Union[_shared_pb2.ArtifactReceipt, _Mapping]] = ..., interactive_signal_response: _Optional[_Union[InteractiveSignalResponse, _Mapping]] = ..., companion_response: _Optional[_Union[_companion_pb2.CompanionResponse, _Mapping]] = ..., closure_shipment_receipt: _Optional[_Union[ClosureShipmentReceipt, _Mapping]] = ..., access_answer: _Optional[_Union[AccessAnswer, _Mapping]] = ...) -> None: ...

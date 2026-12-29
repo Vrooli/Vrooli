@@ -110,7 +110,12 @@ type SynthesizeRequest struct {
 	// synthesized as N ordered paragraphs (chunks); chunk_index disambiguates
 	// them under the same event_id so per-paragraph audio does not collide on a
 	// single whole-message key. Defaults to 0 (single-chunk / whole-message).
-	ChunkIndex    int32 `protobuf:"varint,8,opt,name=chunk_index,json=chunkIndex,proto3" json:"chunk_index,omitempty"`
+	ChunkIndex int32 `protobuf:"varint,8,opt,name=chunk_index,json=chunkIndex,proto3" json:"chunk_index,omitempty"`
+	// Optional delivery direction fields. Empty means the route default.
+	// emotion: neutral | warm | authoritative | urgent | calm | excited
+	// energy: low | medium | high (neutral/medium are honoured no-op baselines)
+	Emotion       string `protobuf:"bytes,9,opt,name=emotion,proto3" json:"emotion,omitempty"`
+	Energy        string `protobuf:"bytes,10,opt,name=energy,proto3" json:"energy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -199,6 +204,20 @@ func (x *SynthesizeRequest) GetChunkIndex() int32 {
 		return x.ChunkIndex
 	}
 	return 0
+}
+
+func (x *SynthesizeRequest) GetEmotion() string {
+	if x != nil {
+		return x.Emotion
+	}
+	return ""
+}
+
+func (x *SynthesizeRequest) GetEnergy() string {
+	if x != nil {
+		return x.Energy
+	}
+	return ""
 }
 
 type SynthesizeResponse struct {
@@ -576,7 +595,10 @@ type GetCacheRequest struct {
 	ResponseFormat common.ResponseFormat `protobuf:"varint,6,opt,name=response_format,json=responseFormat,proto3,enum=vrooli.audio_tools.v1.common.ResponseFormat" json:"response_format,omitempty"`
 	// Paragraph index within the event (see SynthesizeRequest.chunk_index).
 	// Part of the event_id-glue cache key; defaults to 0.
-	ChunkIndex    int32 `protobuf:"varint,7,opt,name=chunk_index,json=chunkIndex,proto3" json:"chunk_index,omitempty"`
+	ChunkIndex int32 `protobuf:"varint,7,opt,name=chunk_index,json=chunkIndex,proto3" json:"chunk_index,omitempty"`
+	// Delivery direction fields (must match the synthesized event snapshot).
+	Emotion       string `protobuf:"bytes,8,opt,name=emotion,proto3" json:"emotion,omitempty"`
+	Energy        string `protobuf:"bytes,9,opt,name=energy,proto3" json:"energy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -658,6 +680,20 @@ func (x *GetCacheRequest) GetChunkIndex() int32 {
 		return x.ChunkIndex
 	}
 	return 0
+}
+
+func (x *GetCacheRequest) GetEmotion() string {
+	if x != nil {
+		return x.Emotion
+	}
+	return ""
+}
+
+func (x *GetCacheRequest) GetEnergy() string {
+	if x != nil {
+		return x.Energy
+	}
+	return ""
 }
 
 type GetCacheResponse struct {
@@ -1600,7 +1636,7 @@ const file_audio_tools_v1_tts_tts_proto_rawDesc = "" +
 	"\x04tier\x18\x01 \x01(\x0e2*.vrooli.audio_tools.v1.common.ProviderTierR\x04tier\x12\x1f\n" +
 	"\vprovider_id\x18\x02 \x01(\tR\n" +
 	"providerId\x12(\n" +
-	"\x10backend_voice_id\x18\x03 \x01(\tR\x0ebackendVoiceId\"\xdb\x03\n" +
+	"\x10backend_voice_id\x18\x03 \x01(\tR\x0ebackendVoiceId\"\x8d\x04\n" +
 	"\x11SynthesizeRequest\x12\x1b\n" +
 	"\x04text\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04text\x12\x14\n" +
 	"\x05voice\x18\x02 \x01(\tR\x05voice\x12R\n" +
@@ -1611,7 +1647,10 @@ const file_audio_tools_v1_tts_tts_proto_rawDesc = "" +
 	"\bevent_id\x18\x06 \x01(\tR\aeventId\x12\x18\n" +
 	"\aversion\x18\a \x01(\tR\aversion\x12\x1f\n" +
 	"\vchunk_index\x18\b \x01(\x05R\n" +
-	"chunkIndex\"\xbb\x02\n" +
+	"chunkIndex\x12\x18\n" +
+	"\aemotion\x18\t \x01(\tR\aemotion\x12\x16\n" +
+	"\x06energy\x18\n" +
+	" \x01(\tR\x06energy\"\xbb\x02\n" +
 	"\x12SynthesizeResponse\x12\x14\n" +
 	"\x05audio\x18\x01 \x01(\fR\x05audio\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12!\n" +
@@ -1645,7 +1684,7 @@ const file_audio_tools_v1_tts_tts_proto_rawDesc = "" +
 	"\x10adapter_mappings\x18\x04 \x03(\v2).vrooli.audio_tools.v1.tts.AdapterMappingR\x0fadapterMappings\"\x13\n" +
 	"\x11ListVoicesRequest\"N\n" +
 	"\x12ListVoicesResponse\x128\n" +
-	"\x06voices\x18\x01 \x03(\v2 .vrooli.audio_tools.v1.tts.VoiceR\x06voices\"\x8d\x02\n" +
+	"\x06voices\x18\x01 \x03(\v2 .vrooli.audio_tools.v1.tts.VoiceR\x06voices\"\xbf\x02\n" +
 	"\x0fGetCacheRequest\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x14\n" +
 	"\x05voice\x18\x02 \x01(\tR\x05voice\x12\x14\n" +
@@ -1654,7 +1693,9 @@ const file_audio_tools_v1_tts_tts_proto_rawDesc = "" +
 	"\fcontent_hash\x18\x05 \x01(\tR\vcontentHash\x12U\n" +
 	"\x0fresponse_format\x18\x06 \x01(\x0e2,.vrooli.audio_tools.v1.common.ResponseFormatR\x0eresponseFormat\x12\x1f\n" +
 	"\vchunk_index\x18\a \x01(\x05R\n" +
-	"chunkIndex\"\x80\x01\n" +
+	"chunkIndex\x12\x18\n" +
+	"\aemotion\x18\b \x01(\tR\aemotion\x12\x16\n" +
+	"\x06energy\x18\t \x01(\tR\x06energy\"\x80\x01\n" +
 	"\x10GetCacheResponse\x12\x14\n" +
 	"\x05audio\x18\x01 \x01(\fR\x05audio\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12!\n" +

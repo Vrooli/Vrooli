@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-bridge/v1/shared/shared.proto.
  */
 export const file_vrooli_bridge_v1_shared_shared: GenFile = /*@__PURE__*/
-  fileDesc("CiR2cm9vbGktYnJpZGdlL3YxL3NoYXJlZC9zaGFyZWQucHJvdG8SHnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZCLiAgoOSGVhbHRoU25hcHNob3QSGQoRdG9vbGNoYWluX3ByZXNlbnQYASABKAgSGwoTZGlza19oZWFkcm9vbV9ieXRlcxgCIAEoAxIcChRjb250YWluZXJfcnVudGltZV91cBgDIAEoCBJMCgdkZXRhaWxzGAQgAygLMjsudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLkhlYWx0aFNuYXBzaG90LkRldGFpbHNFbnRyeRIvCgtyZXBvcnRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASSwoMY2FwYWJpbGl0aWVzGAYgAygLMjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLkNhcGFiaWxpdHlPYnNlcnZhdGlvbhouCgxEZXRhaWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLvAQoVQ2FwYWJpbGl0eU9ic2VydmF0aW9uEhIKCmNhcGFiaWxpdHkYASABKAkSCgoCaWQYAiABKAkSDQoFbGFiZWwYAyABKAkSSQoFc3RhdGUYBCABKA4yOi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuQ2FwYWJpbGl0eU9ic2VydmF0aW9uU3RhdGUSDAoEcGF0aBgFIAEoCRIPCgd2ZXJzaW9uGAYgASgJEi0KCXByb2JlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGZGV0YWlsGAggASgJIr8BCglIZWFydGJlYXQSDwoHbm9kZV9pZBgBIAEoCRIQCghzZXF1ZW5jZRgCIAEoBBI+CgZoZWFsdGgYAyABKAsyLi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuSGVhbHRoU25hcHNob3QSKwoHc2VudF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoacmVqZWN0ZWRfY3JlZGVudGlhbF9wdXNoZXMYBSABKAQi5AEKCFJ1bkV2ZW50Eg4KBnJ1bl9pZBgBIAEoCRI6CgRraW5kGAIgASgOMiwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLlJ1bkV2ZW50S2luZBIQCghzZXF1ZW5jZRgDIAEoBBIRCglsb2dfY2h1bmsYBCABKAkSDgoGc3RhdHVzGAUgASgJEhEKCWV4aXRfY29kZRgGIAEoBRIUCgxhcnRpZmFjdF9yZWYYByABKAkSLgoKZW1pdHRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAibwoLRGVsaXZlcnlBY2sSEAoIZnJhbWVfaWQYASABKAkSDgoGcnVuX2lkGAIgASgJEg0KBW9wX2lkGAMgASgJEi8KC3JlY2VpdmVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKsAQoPQXJ0aWZhY3RSZWNlaXB0EhcKD2Rpc3RyaWJ1dGlvbl9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEg8KB2l0ZW1faWQYAyABKAkSGAoQZGVzdGluYXRpb25fcGF0aBgEIAEoCRIQCghhY2NlcHRlZBgFIAEoCBIOCgZyZWFzb24YBiABKAkSDgoGc2hhMjU2GAcgASgJEhIKCnNpemVfYnl0ZXMYCCABKAMidwoQU2NlbmFyaW9SZXNwb25zZRIWCg5jb3JyZWxhdGlvbl9pZBgBIAEoCRIQCghyZXNwb25zZRgCIAEoDBINCgVlcnJvchgDIAEoCRIRCgl0aW1lZF9vdXQYBCABKAgSEQoJdHJ1bmNhdGVkGAUgASgISgQIBhAQIsYBCg1SZWxheVJlc3BvbnNlEhYKDmNvcnJlbGF0aW9uX2lkGAEgASgJEj8KBGtpbmQYAiABKA4yMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuUmVsYXlSZXNwb25zZUtpbmQSEAoIc2VxdWVuY2UYAyABKAQSDAoEZGF0YRgEIAEoDBIOCgZyZWFzb24YBSABKAkSEQoJZXhpdF9jb2RlGAYgASgFEhMKC3RvdGFsX2J5dGVzGAcgASgESgQICBAQIlkKDFNlc3Npb25GcmFtZRISCgpzZXNzaW9uX2lkGAEgASgJEjUKBWZyYW1lGAIgASgLMiYudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2Vzc2lvbi5GcmFtZSqmAQoTQ29tcGF0aWJpbGl0eVN0YXR1cxIkCiBDT01QQVRJQklMSVRZX1NUQVRVU19VTlNQRUNJRklFRBAAEhsKF0NPTVBBVElCSUxJVFlfU1RBVFVTX09LEAESJQohQ09NUEFUSUJJTElUWV9TVEFUVVNfTkVFRFNfVVBEQVRFEAISJQohQ09NUEFUSUJJTElUWV9TVEFUVVNfSU5DT01QQVRJQkxFEAMqmwEKDFJ1bkV2ZW50S2luZBIeChpSVU5fRVZFTlRfS0lORF9VTlNQRUNJRklFRBAAEhYKElJVTl9FVkVOVF9LSU5EX0xPRxABEhkKFVJVTl9FVkVOVF9LSU5EX1NUQVRVUxACEhcKE1JVTl9FVkVOVF9LSU5EX0VYSVQQAxIfChtSVU5fRVZFTlRfS0lORF9BUlRJRkFDVF9SRUYQBCr3AQoaQ2FwYWJpbGl0eU9ic2VydmF0aW9uU3RhdGUSLAooQ0FQQUJJTElUWV9PQlNFUlZBVElPTl9TVEFURV9VTlNQRUNJRklFRBAAEiYKIkNBUEFCSUxJVFlfT0JTRVJWQVRJT05fU1RBVEVfUkVBRFkQARIoCiRDQVBBQklMSVRZX09CU0VSVkFUSU9OX1NUQVRFX01JU1NJTkcQAhIvCitDQVBBQklMSVRZX09CU0VSVkFUSU9OX1NUQVRFX05PVF9BUFBMSUNBQkxFEAMSKAokQ0FQQUJJTElUWV9PQlNFUlZBVElPTl9TVEFURV9VTktOT1dOEAQq3wEKEVJlbGF5UmVzcG9uc2VLaW5kEiMKH1JFTEFZX1JFU1BPTlNFX0tJTkRfVU5TUEVDSUZJRUQQABIgChxSRUxBWV9SRVNQT05TRV9LSU5EX0FDQ0VQVEVEEAESHAoYUkVMQVlfUkVTUE9OU0VfS0lORF9EQVRBEAISIQodUkVMQVlfUkVTUE9OU0VfS0lORF9DT01QTEVURUQQAxIeChpSRUxBWV9SRVNQT05TRV9LSU5EX0ZBSUxFRBAEEiIKHlJFTEFZX1JFU1BPTlNFX0tJTkRfVEVSTUlOQVRFRBAFQlJaUGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLWJyaWRnZS92MS9zaGFyZWQ7c2hhcmVkX3YxYgZwcm90bzM", [file_google_protobuf_timestamp, file_vrooli_bridge_v1_session_session]);
+  fileDesc("CiR2cm9vbGktYnJpZGdlL3YxL3NoYXJlZC9zaGFyZWQucHJvdG8SHnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZCKMAwoOSGVhbHRoU25hcHNob3QSGQoRdG9vbGNoYWluX3ByZXNlbnQYASABKAgSGwoTZGlza19oZWFkcm9vbV9ieXRlcxgCIAEoAxIcChRjb250YWluZXJfcnVudGltZV91cBgDIAEoCBJMCgdkZXRhaWxzGAQgAygLMjsudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLkhlYWx0aFNuYXBzaG90LkRldGFpbHNFbnRyeRIvCgtyZXBvcnRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASSwoMY2FwYWJpbGl0aWVzGAYgAygLMjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLkNhcGFiaWxpdHlPYnNlcnZhdGlvbhIVCg1yZWFkaW5nc19vbmx5GAcgASgIEhEKCW93bl9saW1pdBgIIAEoCRouCgxEZXRhaWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLvAQoVQ2FwYWJpbGl0eU9ic2VydmF0aW9uEhIKCmNhcGFiaWxpdHkYASABKAkSCgoCaWQYAiABKAkSDQoFbGFiZWwYAyABKAkSSQoFc3RhdGUYBCABKA4yOi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuQ2FwYWJpbGl0eU9ic2VydmF0aW9uU3RhdGUSDAoEcGF0aBgFIAEoCRIPCgd2ZXJzaW9uGAYgASgJEi0KCXByb2JlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGZGV0YWlsGAggASgJIv4BCglIZWFydGJlYXQSDwoHbm9kZV9pZBgBIAEoCRIQCghzZXF1ZW5jZRgCIAEoBBI+CgZoZWFsdGgYAyABKAsyLi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuSGVhbHRoU25hcHNob3QSKwoHc2VudF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoacmVqZWN0ZWRfY3JlZGVudGlhbF9wdXNoZXMYBSABKAQSPQoHcmVhZGluZxgGIAEoCzIsLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZC5CYXNpY1JlYWRpbmcihwMKDEJhc2ljUmVhZGluZxIsCgh0YWtlbl9hdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoLY3B1X3BlcmNlbnQYAiABKAFIAIgBARIeChFtZW1vcnlfdXNlZF9ieXRlcxgDIAEoA0gBiAEBEiIKFWdwdV9tZW1vcnlfdXNlZF9ieXRlcxgEIAEoA0gCiAEBEhwKD2Rpc2tfdXNlZF9ieXRlcxgFIAEoA0gDiAEBEhEKCWNwdV9jb3JlcxgGIAEoARIaChJtZW1vcnlfdG90YWxfYnl0ZXMYByABKAMSHgoWZ3B1X21lbW9yeV90b3RhbF9ieXRlcxgIIAEoAxIYChBkaXNrX3RvdGFsX2J5dGVzGAkgASgDEhAKCGdwdV9uYW1lGAogASgJQg4KDF9jcHVfcGVyY2VudEIUChJfbWVtb3J5X3VzZWRfYnl0ZXNCGAoWX2dwdV9tZW1vcnlfdXNlZF9ieXRlc0ISChBfZGlza191c2VkX2J5dGVzIuQBCghSdW5FdmVudBIOCgZydW5faWQYASABKAkSOgoEa2luZBgCIAEoDjIsLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZC5SdW5FdmVudEtpbmQSEAoIc2VxdWVuY2UYAyABKAQSEQoJbG9nX2NodW5rGAQgASgJEg4KBnN0YXR1cxgFIAEoCRIRCglleGl0X2NvZGUYBiABKAUSFAoMYXJ0aWZhY3RfcmVmGAcgASgJEi4KCmVtaXR0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIm8KC0RlbGl2ZXJ5QWNrEhAKCGZyYW1lX2lkGAEgASgJEg4KBnJ1bl9pZBgCIAEoCRINCgVvcF9pZBgDIAEoCRIvCgtyZWNlaXZlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAirAEKD0FydGlmYWN0UmVjZWlwdBIXCg9kaXN0cmlidXRpb25faWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIPCgdpdGVtX2lkGAMgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBCABKAkSEAoIYWNjZXB0ZWQYBSABKAgSDgoGcmVhc29uGAYgASgJEg4KBnNoYTI1NhgHIAEoCRISCgpzaXplX2J5dGVzGAggASgDIncKEFNjZW5hcmlvUmVzcG9uc2USFgoOY29ycmVsYXRpb25faWQYASABKAkSEAoIcmVzcG9uc2UYAiABKAwSDQoFZXJyb3IYAyABKAkSEQoJdGltZWRfb3V0GAQgASgIEhEKCXRydW5jYXRlZBgFIAEoCEoECAYQECLGAQoNUmVsYXlSZXNwb25zZRIWCg5jb3JyZWxhdGlvbl9pZBgBIAEoCRI/CgRraW5kGAIgASgOMjEudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLlJlbGF5UmVzcG9uc2VLaW5kEhAKCHNlcXVlbmNlGAMgASgEEgwKBGRhdGEYBCABKAwSDgoGcmVhc29uGAUgASgJEhEKCWV4aXRfY29kZRgGIAEoBRITCgt0b3RhbF9ieXRlcxgHIAEoBEoECAgQECJZCgxTZXNzaW9uRnJhbWUSEgoKc2Vzc2lvbl9pZBgBIAEoCRI1CgVmcmFtZRgCIAEoCzImLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNlc3Npb24uRnJhbWUqpgEKE0NvbXBhdGliaWxpdHlTdGF0dXMSJAogQ09NUEFUSUJJTElUWV9TVEFUVVNfVU5TUEVDSUZJRUQQABIbChdDT01QQVRJQklMSVRZX1NUQVRVU19PSxABEiUKIUNPTVBBVElCSUxJVFlfU1RBVFVTX05FRURTX1VQREFURRACEiUKIUNPTVBBVElCSUxJVFlfU1RBVFVTX0lOQ09NUEFUSUJMRRADKpsBCgxSdW5FdmVudEtpbmQSHgoaUlVOX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIWChJSVU5fRVZFTlRfS0lORF9MT0cQARIZChVSVU5fRVZFTlRfS0lORF9TVEFUVVMQAhIXChNSVU5fRVZFTlRfS0lORF9FWElUEAMSHwobUlVOX0VWRU5UX0tJTkRfQVJUSUZBQ1RfUkVGEAQq9wEKGkNhcGFiaWxpdHlPYnNlcnZhdGlvblN0YXRlEiwKKENBUEFCSUxJVFlfT0JTRVJWQVRJT05fU1RBVEVfVU5TUEVDSUZJRUQQABImCiJDQVBBQklMSVRZX09CU0VSVkFUSU9OX1NUQVRFX1JFQURZEAESKAokQ0FQQUJJTElUWV9PQlNFUlZBVElPTl9TVEFURV9NSVNTSU5HEAISLworQ0FQQUJJTElUWV9PQlNFUlZBVElPTl9TVEFURV9OT1RfQVBQTElDQUJMRRADEigKJENBUEFCSUxJVFlfT0JTRVJWQVRJT05fU1RBVEVfVU5LTk9XThAEKt8BChFSZWxheVJlc3BvbnNlS2luZBIjCh9SRUxBWV9SRVNQT05TRV9LSU5EX1VOU1BFQ0lGSUVEEAASIAocUkVMQVlfUkVTUE9OU0VfS0lORF9BQ0NFUFRFRBABEhwKGFJFTEFZX1JFU1BPTlNFX0tJTkRfREFUQRACEiEKHVJFTEFZX1JFU1BPTlNFX0tJTkRfQ09NUExFVEVEEAMSHgoaUkVMQVlfUkVTUE9OU0VfS0lORF9GQUlMRUQQBBIiCh5SRUxBWV9SRVNQT05TRV9LSU5EX1RFUk1JTkFURUQQBUJSWlBnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1icmlkZ2UvdjEvc2hhcmVkO3NoYXJlZF92MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_vrooli_bridge_v1_session_session]);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.shared.HealthSnapshot
@@ -53,6 +53,23 @@ export type HealthSnapshot = Message<"vrooli.vrooli_bridge.v1.shared.HealthSnaps
    * @generated from field: repeated vrooli.vrooli_bridge.v1.shared.CapabilityObservation capabilities = 6;
    */
   capabilities: CapabilityObservation[];
+
+  /**
+   * The same as own_limit "look-only": the agent refuses work and files, whatever
+   * scopes the node has.
+   *
+   * @generated from field: bool readings_only = 7;
+   */
+  readingsOnly: boolean;
+
+  /**
+   * The limit that a person set at that computer itself: "look-only" or
+   * "operate". Empty means none, so the node's scopes alone decide. Only a person
+   * there lifts it.
+   *
+   * @generated from field: string own_limit = 8;
+   */
+  ownLimit: string;
 };
 
 /**
@@ -142,6 +159,13 @@ export type Heartbeat = Message<"vrooli.vrooli_bridge.v1.shared.Heartbeat"> & {
    * @generated from field: uint64 rejected_credential_pushes = 5;
    */
   rejectedCredentialPushes: bigint;
+
+  /**
+   * The four basics, taken by the agent itself. Absent from older agents.
+   *
+   * @generated from field: vrooli.vrooli_bridge.v1.shared.BasicReading reading = 6;
+   */
+  reading?: BasicReading | undefined;
 };
 
 /**
@@ -150,6 +174,73 @@ export type Heartbeat = Message<"vrooli.vrooli_bridge.v1.shared.Heartbeat"> & {
  */
 export const HeartbeatSchema: GenMessage<Heartbeat> = /*@__PURE__*/
   messageDesc(file_vrooli_bridge_v1_shared_shared, 2);
+
+/**
+ * One moment of the four basics on one machine. A field that could not be
+ * read is absent. It is never zero.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.shared.BasicReading
+ */
+export type BasicReading = Message<"vrooli.vrooli_bridge.v1.shared.BasicReading"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp taken_at = 1;
+   */
+  takenAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: optional double cpu_percent = 2;
+   */
+  cpuPercent?: number | undefined;
+
+  /**
+   * @generated from field: optional int64 memory_used_bytes = 3;
+   */
+  memoryUsedBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: optional int64 gpu_memory_used_bytes = 4;
+   */
+  gpuMemoryUsedBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: optional int64 disk_used_bytes = 5;
+   */
+  diskUsedBytes?: bigint | undefined;
+
+  /**
+   * Sizes change rarely, but travel with the reading so each stands alone.
+   *
+   * @generated from field: double cpu_cores = 6;
+   */
+  cpuCores: number;
+
+  /**
+   * @generated from field: int64 memory_total_bytes = 7;
+   */
+  memoryTotalBytes: bigint;
+
+  /**
+   * @generated from field: int64 gpu_memory_total_bytes = 8;
+   */
+  gpuMemoryTotalBytes: bigint;
+
+  /**
+   * @generated from field: int64 disk_total_bytes = 9;
+   */
+  diskTotalBytes: bigint;
+
+  /**
+   * @generated from field: string gpu_name = 10;
+   */
+  gpuName: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.shared.BasicReading.
+ * Use `create(BasicReadingSchema)` to create a new message.
+ */
+export const BasicReadingSchema: GenMessage<BasicReading> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_shared_shared, 3);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.shared.RunEvent
@@ -201,7 +292,7 @@ export type RunEvent = Message<"vrooli.vrooli_bridge.v1.shared.RunEvent"> & {
  * Use `create(RunEventSchema)` to create a new message.
  */
 export const RunEventSchema: GenMessage<RunEvent> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_shared_shared, 3);
+  messageDesc(file_vrooli_bridge_v1_shared_shared, 4);
 
 /**
  * DeliveryAck is emitted by a node immediately after it receives and verifies
@@ -237,7 +328,7 @@ export type DeliveryAck = Message<"vrooli.vrooli_bridge.v1.shared.DeliveryAck"> 
  * Use `create(DeliveryAckSchema)` to create a new message.
  */
 export const DeliveryAckSchema: GenMessage<DeliveryAck> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_shared_shared, 4);
+  messageDesc(file_vrooli_bridge_v1_shared_shared, 5);
 
 /**
  * ArtifactReceipt is emitted after the target agent has downloaded and
@@ -294,7 +385,7 @@ export type ArtifactReceipt = Message<"vrooli.vrooli_bridge.v1.shared.ArtifactRe
  * Use `create(ArtifactReceiptSchema)` to create a new message.
  */
 export const ArtifactReceiptSchema: GenMessage<ArtifactReceipt> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_shared_shared, 5);
+  messageDesc(file_vrooli_bridge_v1_shared_shared, 6);
 
 /**
  * ScenarioResponse is the bounded unary response to ScenarioRequest. It is
@@ -335,7 +426,7 @@ export type ScenarioResponse = Message<"vrooli.vrooli_bridge.v1.shared.ScenarioR
  * Use `create(ScenarioResponseSchema)` to create a new message.
  */
 export const ScenarioResponseSchema: GenMessage<ScenarioResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_shared_shared, 6);
+  messageDesc(file_vrooli_bridge_v1_shared_shared, 7);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.shared.RelayResponse
@@ -382,7 +473,7 @@ export type RelayResponse = Message<"vrooli.vrooli_bridge.v1.shared.RelayRespons
  * Use `create(RelayResponseSchema)` to create a new message.
  */
 export const RelayResponseSchema: GenMessage<RelayResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_shared_shared, 7);
+  messageDesc(file_vrooli_bridge_v1_shared_shared, 8);
 
 /**
  * SessionFrame is the node-facing envelope shared by the channel push and
@@ -409,7 +500,7 @@ export type SessionFrame = Message<"vrooli.vrooli_bridge.v1.shared.SessionFrame"
  * Use `create(SessionFrameSchema)` to create a new message.
  */
 export const SessionFrameSchema: GenMessage<SessionFrame> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_shared_shared, 8);
+  messageDesc(file_vrooli_bridge_v1_shared_shared, 9);
 
 /**
  * @generated from enum vrooli.vrooli_bridge.v1.shared.CompatibilityStatus

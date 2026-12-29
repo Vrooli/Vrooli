@@ -7,16 +7,18 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class Campaign(_message.Message):
-    __slots__ = ("id", "name", "status", "scenario_names")
+    __slots__ = ("id", "name", "status", "scenario_names", "work_scope")
     ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_NAMES_FIELD_NUMBER: _ClassVar[int]
+    WORK_SCOPE_FIELD_NUMBER: _ClassVar[int]
     id: str
     name: str
     status: str
     scenario_names: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., status: _Optional[str] = ..., scenario_names: _Optional[_Iterable[str]] = ...) -> None: ...
+    work_scope: str
+    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., status: _Optional[str] = ..., scenario_names: _Optional[_Iterable[str]] = ..., work_scope: _Optional[str] = ...) -> None: ...
 
 class ListCampaignsRequest(_message.Message):
     __slots__ = ()

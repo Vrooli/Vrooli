@@ -167,3 +167,28 @@ func TestHasResourcePopulatedUsesUserHomeMarkers(t *testing.T) {
 		t.Fatalf("resource marker path should sanitize traversal: %q", locator.ResourcePopulatedPath("../bad/name"))
 	}
 }
+
+func TestBootstrapEnvironmentRequiresCompletedMatchingProject(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	locator := MustLocator(home, root)
+	if err := MarkBootstrapComplete(home, root, "production"); err != nil {
+		t.Fatal(err)
+	}
+	if got := locator.BootstrapEnvironment(); got != "production" {
+		t.Fatalf("bootstrap environment = %q, want production", got)
+	}
+	for name, data := range map[string]string{
+		"legacy":        "ok\n",
+		"legacy JSON":   `{"phase":"bootstrap_complete","project_key":"` + locator.ProjectKey() + `","root":"` + locator.Root() + `"}`,
+		"other project": `{"phase":"bootstrap_complete","project_key":"other","root":"` + locator.Root() + `","environment":"production"}`,
+		"other root":    `{"phase":"bootstrap_complete","project_key":"` + locator.ProjectKey() + `","root":"other","environment":"production"}`,
+		"incomplete":    `{"phase":"running","project_key":"` + locator.ProjectKey() + `","root":"` + locator.Root() + `","environment":"production"}`,
+	} {
+		if err := os.WriteFile(locator.BootstrapCompletePath(), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := locator.BootstrapEnvironment(); got != "" || !locator.HasBootstrapComplete() {
+			t.Fatalf("%s marker environment = %q, want no environment and legacy completion preserved", name, got)
+		}
+	}
+}

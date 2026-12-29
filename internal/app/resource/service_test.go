@@ -1,7 +1,9 @@
 package resourceapp
 
 import (
+	"context"
 	"io"
+	"slices"
 	"testing"
 
 	"github.com/vrooli/vrooli/internal/control"
@@ -12,6 +14,7 @@ type fakeResourceOps struct {
 	toggledName    string
 	toggledEnabled bool
 	syncCalls      int
+	reads          []string
 }
 
 func (f *fakeResourceOps) Discover() ([]resources.Resource, error) {
@@ -26,15 +29,18 @@ func (f *fakeResourceOps) ValidateResources(name string) (resources.ResourceVali
 	return resources.ResourceValidationReport{Passed: true}, nil
 }
 
-func (f *fakeResourceOps) ListStatuses(fast bool, includeDisabled bool) ([]resources.Status, error) {
-	return []resources.Status{{Resource: resources.Resource{Name: "redis"}}}, nil
+func (f *fakeResourceOps) LastKnownStatuses(context.Context) (resources.StatusReport, error) {
+	f.reads = append(f.reads, "last known")
+	return resources.StatusReport{Items: []resources.Status{{Resource: resources.Resource{Name: "redis"}}}}, nil
 }
 
 func (f *fakeResourceOps) ListStatusesReport(fast bool, includeDisabled bool) (resources.StatusReport, error) {
+	f.reads = append(f.reads, "ask all")
 	return resources.StatusReport{Items: []resources.Status{{Resource: resources.Resource{Name: "redis"}}}}, nil
 }
 
 func (f *fakeResourceOps) Status(name string, fast bool) (resources.Status, error) {
+	f.reads = append(f.reads, "ask "+name)
 	return resources.Status{Resource: resources.Resource{Name: name}}, nil
 }
 func (f *fakeResourceOps) Run(name string, args []string, stdout, stderr io.Writer) error { return nil }
@@ -114,6 +120,19 @@ func TestServiceUsesInterfaceBasedResourceOperations(t *testing.T) {
 	}
 	if report.Start == nil || len(report.Start.Started) != 1 {
 		t.Fatalf("report = %#v", report)
+	}
+}
+
+func TestStatusAsksOneResourceNowAndReadsAllFromWhatIsKnown(t *testing.T) {
+	ops := &fakeResourceOps{}
+	svc := Service{Resources: ops}
+	for _, req := range []StatusRequest{{}, {Live: true}, {Name: "redis"}} {
+		if _, err := svc.Status(t.Context(), req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []string{"last known", "ask all", "ask redis"}; !slices.Equal(ops.reads, want) {
+		t.Fatalf("reads = %v, want %v", ops.reads, want)
 	}
 }
 

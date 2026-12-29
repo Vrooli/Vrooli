@@ -77,7 +77,7 @@ func TestHistoricalKeyWrapFixtureOpensThroughCompatibilityReader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened, err := openDataKey(kek, base64.StdEncoding.EncodeToString(append(nonce, ciphertext...)), fixture.Wrap.Provider, errWrongPassphrase)
+	opened, err := openDataKey(kek, base64.StdEncoding.EncodeToString(append(nonce, ciphertext...)), fixture.Wrap.Provider, ErrWrongPassphrase)
 	if err != nil {
 		t.Fatalf("historical key-wrap fixture failed to open: %v", err)
 	}
@@ -120,8 +120,8 @@ func TestPassphraseProviderSeparatesAWrongPassphraseFromCorruption(t *testing.T)
 	}
 
 	_, err = passphraseProvider{passphrase: "the wrong one"}.Unwrap(wrap)
-	if !errors.Is(err, errWrongPassphrase) {
-		t.Fatalf("Unwrap with a wrong passphrase = %v, want errWrongPassphrase", err)
+	if !errors.Is(err, ErrWrongPassphrase) {
+		t.Fatalf("Unwrap with a wrong passphrase = %v, want ErrWrongPassphrase", err)
 	}
 	if errors.Is(err, errSealedCorrupt) {
 		t.Fatalf("a wrong passphrase was reported as a damaged store: %v", err)

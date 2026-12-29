@@ -190,17 +190,17 @@ func PreviewComposeCache(ctx context.Context, name string, target binaryfetch.Ac
 	return previews, nil
 }
 
-func (c *Controller) manageComposeDuplicates(ctx context.Context, manifest ResourceManifest, apply bool) ([]resourcedeployment.DuplicateCachedTree, int64, error) {
+func (c *Controller) composeRetentionTarget(ctx context.Context, manifest ResourceManifest) (composeStepCache, []resourcedeployment.ArtifactCacheKey, error) {
 	if manifest.ManagedService.Acquisition.Kind != "composed" {
-		return nil, 0, nil
+		return composeStepCache{}, nil, nil
 	}
 	target, _, err := c.managedServiceAcquisitionTargetWithFacts(ctx, manifest)
 	if err != nil || target.Unsupported != "" {
-		return nil, 0, err
+		return composeStepCache{}, nil, err
 	}
 	paths, err := resourceStoragePaths(manifest.Name)
 	if err != nil {
-		return nil, 0, err
+		return composeStepCache{}, nil, err
 	}
 	cache := composeStepCache{root: filepath.Join(paths.CacheDir, "compose"), resource: manifest.Name, lockRoot: filepath.Join(paths.StateDir, "compose-locks")}
 	var keys []resourcedeployment.ArtifactCacheKey
@@ -210,9 +210,17 @@ func (c *Controller) manageComposeDuplicates(ctx context.Context, manifest Resou
 		}
 		key, err := cache.key(step, filepath.Join(c.Root, "resources", manifest.Name))
 		if err != nil {
-			return nil, 0, err
+			return composeStepCache{}, nil, err
 		}
 		keys = append(keys, key)
+	}
+	return cache, keys, nil
+}
+
+func (c *Controller) manageComposeDuplicates(ctx context.Context, manifest ResourceManifest, apply bool) ([]resourcedeployment.DuplicateCachedTree, int64, error) {
+	cache, keys, err := c.composeRetentionTarget(ctx, manifest)
+	if err != nil || len(keys) == 0 {
+		return nil, 0, err
 	}
 	unlock, err := acquireComposeCacheOwnerLock(ctx, cache.lockRoot)
 	if err != nil {

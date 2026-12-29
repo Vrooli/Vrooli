@@ -242,9 +242,9 @@ func RenderStatusResponse(w io.Writer, format cliout.Format, resp StatusResponse
 	}
 	return cliout.RenderJSONOr(w, format, func(w io.Writer) error {
 		if resp.Single == nil {
-			return cliout.WriteProtoJSON(w, ScenarioStatusListResponse(resp.List, resp.Failures))
+			return writeScenarioStatusJSON(w, ScenarioStatusListResponse(resp.List, resp.Failures))
 		}
-		return cliout.WriteProtoJSON(w, ScenarioStatusSingleResponse(*resp.Single))
+		return writeScenarioStatusJSON(w, ScenarioStatusSingleResponse(*resp.Single))
 	}, func(w io.Writer) error {
 		if resp.Single == nil {
 			WriteStatusTable(w, resp.List)

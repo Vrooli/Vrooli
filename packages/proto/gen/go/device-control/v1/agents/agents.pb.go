@@ -40,8 +40,10 @@ type StartAgentRequest struct {
 	PlanningMode string `protobuf:"bytes,12,opt,name=planning_mode,json=planningMode,proto3" json:"planning_mode,omitempty"`
 	// Selects the owner's authorized semantic/image observation order.
 	ObservationPreference string `protobuf:"bytes,13,opt,name=observation_preference,json=observationPreference,proto3" json:"observation_preference,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Independently verify one exact visible semantic text outcome.
+	ExpectText    string `protobuf:"bytes,14,opt,name=expect_text,json=expectText,proto3" json:"expect_text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StartAgentRequest) Reset() {
@@ -165,6 +167,13 @@ func (x *StartAgentRequest) GetObservationPreference() string {
 	return ""
 }
 
+func (x *StartAgentRequest) GetExpectText() string {
+	if x != nil {
+		return x.ExpectText
+	}
+	return ""
+}
+
 type StartAgentResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Agent         *structpb.Struct       `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
@@ -213,7 +222,7 @@ var File_device_control_v1_agents_agents_proto protoreflect.FileDescriptor
 
 const file_device_control_v1_agents_agents_proto_rawDesc = "" +
 	"\n" +
-	"%device-control/v1/agents/agents.proto\x12\x1fvrooli.device_control.v1.agents\x1a\x1cgoogle/protobuf/struct.proto\"\xf9\x03\n" +
+	"%device-control/v1/agents/agents.proto\x12\x1fvrooli.device_control.v1.agents\x1a\x1cgoogle/protobuf/struct.proto\"\x9a\x04\n" +
 	"\x11StartAgentRequest\x12\x12\n" +
 	"\x04goal\x18\x01 \x01(\tR\x04goal\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x14\n" +
@@ -228,7 +237,9 @@ const file_device_control_v1_agents_agents_proto_rawDesc = "" +
 	" \x01(\x05R\rmaxIterations\x12&\n" +
 	"\x0fmax_duration_ms\x18\v \x01(\x05R\rmaxDurationMs\x12#\n" +
 	"\rplanning_mode\x18\f \x01(\tR\fplanningMode\x125\n" +
-	"\x16observation_preference\x18\r \x01(\tR\x15observationPreference\"C\n" +
+	"\x16observation_preference\x18\r \x01(\tR\x15observationPreference\x12\x1f\n" +
+	"\vexpect_text\x18\x0e \x01(\tR\n" +
+	"expectText\"C\n" +
 	"\x12StartAgentResponse\x12-\n" +
 	"\x05agent\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x05agent2\x85\x01\n" +
 	"\fAgentService\x12u\n" +

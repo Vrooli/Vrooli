@@ -86,6 +86,8 @@ message NativeThreadState {
   int64 time_used_seconds = 8;
   optional int64 token_budget = 9;
   string active_turn_id = 10;
+  // Objective text belongs to the selected thread's verified goal.
+  string goal_objective = 11;
 }
 
 message ReadNativeThreadStateResponse {
@@ -197,6 +199,8 @@ message Session {
   string last_verified_turn_id = 27;
   string forked_from_native_session = 28;
   string create_fingerprint = 29; // persisted creation request identity for exact recovery
+  // List includes prior pane IDs in recovery order, most recent first.
+  repeated string recovered_from = 30;
 }
 
 // SessionActivityState is the projection of an agent session between messages.

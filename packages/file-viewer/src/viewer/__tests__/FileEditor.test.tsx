@@ -40,25 +40,25 @@ function editableSource(options: EditableSourceOptions = {}): PreviewSource {
     scope: "editable-test",
     capabilities: { thumbnails: false, archives: false, htmlRuntime: false, locate: false, parentFolders: true, edit: options.editCapability ?? true },
     resolve: options.resolve ?? (async (path) => ({ outcome: "resolved", model: model({ inputPath: path, resolvedPath: "/docs/plan.md" }) })),
-    async readText(): Promise<PreviewTextContent> {
-      return { resolvedPath: "/docs/plan.md", kind: "markdown", mimeType: "text/markdown", content: current, truncated: false, revision: currentRevision };
+    async readText({ resolvedPath, kind, mimeType }): Promise<PreviewTextContent> {
+      return { resolvedPath, kind, mimeType, content: current, truncated: false, revision: currentRevision };
     },
-    writeText: options.writeText ?? (async (_model, next, writeOptions): Promise<PreviewWriteResult> => {
+    writeText: options.writeText ?? (async ({ resolvedPath, kind, mimeType }, next, writeOptions): Promise<PreviewWriteResult> => {
       current = next;
       currentRevision = "rev-2";
       if (!writeOptions?.expectedRevision || writeOptions.expectedRevision !== "rev-1") {
         throw new PreviewWriteError("conflict", "stale");
       }
-      return { resolvedPath: "/docs/plan.md", kind: "markdown", mimeType: "text/markdown", sizeBytes: next.length, revision: currentRevision };
+      return { resolvedPath, kind, mimeType, sizeBytes: next.length, revision: currentRevision };
     }),
     async listDirectory() { throw new Error("not a directory"); },
   };
 }
 
-function Harness({ source, onClose = vi.fn() }: { source: PreviewSource; onClose?: () => void }) {
+function Harness({ source, path = "/docs/plan.md", onClose = vi.fn() }: { source: PreviewSource; path?: string; onClose?: () => void }) {
   const controller = useFilePreviewController(source);
   return <>
-    <button onClick={() => { void controller.openPreview("/docs/plan.md"); }}>open</button>
+    <button onClick={() => { void controller.openPreview(path); }}>open</button>
     <button onClick={() => { controller.navigateTo("/docs/other.md"); }}>other</button>
     <FileViewer source={source} controller={controller} presentation="dock" onClose={onClose} />
   </>;
@@ -72,6 +72,39 @@ async function openEditable(source: PreviewSource, onClose = vi.fn()) {
 }
 
 describe("file editing", () => {
+  it.each([
+    { canEdit: true, archiveMember: false, control: "edit" },
+    { canEdit: false, archiveMember: false, control: "lock" },
+    { canEdit: true, archiveMember: true, control: "none" },
+  ])("shows $control for a patch preview", async ({ canEdit, archiveMember, control }) => {
+    const content = "--- a/file\n+++ b/file\n@@ -1 +1 @@\n-old\n+new\n";
+    const source = editableSource({
+      content,
+      resolve: async (path) => ({
+        outcome: "resolved",
+        model: previewModel({
+          inputPath: path, resolvedPath: path, basename: "change.patch", kind: "diff", mimeType: "text/x-diff",
+          textContentAvailable: true, canEdit, archiveMember,
+        }),
+      }),
+    });
+    render(<Harness source={source} path="/docs/change.patch" />);
+    fireEvent.click(screen.getByText("open"));
+    await screen.findByTestId("file-preview-diff");
+    expect(Boolean(screen.queryByTestId("file-preview-readonly"))).toBe(control === "lock");
+    expect(Boolean(screen.queryByTestId("file-preview-edit"))).toBe(control === "edit");
+    if (control !== "edit") return;
+
+    fireEvent.click(screen.getByTestId("file-preview-edit"));
+    const input = await screen.findByTestId("file-editor-input");
+    expect(input).toHaveValue(content);
+    fireEvent.change(input, { target: { value: content.replace("+new", "+edited") } });
+    fireEvent.click(screen.getByTestId("file-editor-save"));
+    await waitFor(() => { expect(screen.getByTestId("file-editor-status")).toHaveTextContent(strings.editor.saved); });
+    fireEvent.click(screen.getByTestId("file-editor-cancel"));
+    expect(await screen.findByTestId("file-preview-diff")).toHaveTextContent("edited");
+  });
+
   it("enters edit mode, saves with the loaded revision, and keeps the saved content in the preview", async () => {
     const writeText = vi.fn(async (_model: PreviewModel, next: string): Promise<PreviewWriteResult> => ({
       resolvedPath: "/docs/plan.md", kind: "markdown", mimeType: "text/markdown", sizeBytes: next.length, revision: "rev-2",

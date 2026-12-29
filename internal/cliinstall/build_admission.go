@@ -6,12 +6,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/buildadmission"
 	publiccapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
@@ -76,7 +78,7 @@ func withCLIInstallAdmission(ctx context.Context, name string, work func(context
 		return fmt.Errorf("CLI build admission failed: %w", err)
 	}
 	if lease == nil {
-		return fmt.Errorf("CLI build admission %s (%s); retry when host capacity is available", verdict.Kind, verdict.Reason)
+		return buildadmission.Refused(slog.Default(), "command "+name, verdict)
 	}
 
 	scope := maintainCLIBuild(ctx, lease)

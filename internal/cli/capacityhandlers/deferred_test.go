@@ -2,48 +2,86 @@ package capacityhandlers
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"strings"
 	"testing"
 
+	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
+	"github.com/vrooli/vrooli/internal/cli/capacitycli"
 	"github.com/vrooli/vrooli/internal/cli/rootcli"
 	"github.com/vrooli/vrooli/internal/cliout"
 )
 
-// Submitting an id that is already waiting fails (a non-zero exit) with a
-// message naming the id; a cancelled id may be submitted again.
-func TestDeferRefusesAnIDThatIsAlreadyQueued(t *testing.T) {
+// queueCLI runs queue verbs against a queue of its own.
+func queueCLI(t *testing.T) func(id capacitycli.CommandID, args ...string) (string, error) {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	var stdout bytes.Buffer
-	deps := rootcli.HandlerDeps[string]{
+	handlers := queueHandlers(rootcli.HandlerDeps[string]{
 		HomeDir:      func(string) (string, error) { return home, nil },
 		Stdout:       func(string) io.Writer { return &stdout },
 		OutputFormat: func(string) (cliout.Format, error) { return cliout.FormatHuman, nil },
+	})
+	return func(id capacitycli.CommandID, args ...string) (string, error) {
+		stdout.Reset()
+		err := handlers[id]("ctx", args)
+		return stdout.String(), err
 	}
-	submit := deferHandler(deps)
+}
+
+// An id is remembered for good, so repeating a submit is safe at any time: it
+// queues nothing and shows the first record, also after that one ended.
+func TestSubmittingAnIDTwiceShowsTheFirstRecord(t *testing.T) {
+	run := queueCLI(t)
 	args := []string{"--id", "big-train", "--ram", "64MiB", "--run", "1h", "--after", "24h", "--", "true"}
-	if err := submit("ctx", args); err != nil {
-		t.Fatalf("first submit: %v", err)
+	if out, err := run(capacitycli.CommandDefer, args...); err != nil || !strings.Contains(out, "queued big-train") {
+		t.Fatalf("first submit = %q, %v", out, err)
 	}
-	err := submit("ctx", args)
-	if err == nil || !strings.Contains(err.Error(), "big-train") || !strings.Contains(err.Error(), "already in the queue") {
-		t.Fatalf("second submit error = %v, want a refusal naming big-train", err)
+	if out, err := run(capacitycli.CommandDefer, args...); err != nil || !strings.Contains(out, "already known") {
+		t.Fatalf("second submit = %q, %v", out, err)
 	}
-	if err := queueHandler(deps)("ctx", []string{"cancel", "big-train"}); err != nil {
+	if out, err := run(capacitycli.CommandJobCancel, "big-train"); err != nil || !strings.Contains(out, "canceled by a person") {
+		t.Fatalf("cancel = %q, %v", out, err)
+	}
+	if out, err := run(capacitycli.CommandDefer, args...); err != nil || !strings.Contains(out, "already known: it is canceled") {
+		t.Fatalf("submit after the cancel = %q, %v", out, err)
+	}
+	if out, err := run(capacitycli.CommandDefer, append([]string{"--next-round"}, args...)...); err != nil || !strings.Contains(out, "queued big-train#2") {
+		t.Fatalf("next round = %q, %v", out, err)
+	}
+	out, err := run(capacitycli.CommandQueue)
+	if err != nil || !strings.Contains(out, "waiting (1)") || !strings.Contains(out, "big-train  true  canceled") {
+		t.Fatalf("queue = %q, %v", out, err)
+	}
+}
+
+func TestAWaitingJobCanBeMovedAndGivenMoreTime(t *testing.T) {
+	run := queueCLI(t)
+	if _, err := run(capacitycli.CommandDefer, "--id", "nightly", "--ram", "64MiB", "--run", "1h", "--limit", "2h", "--after", "24h", "--", "true"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stdout.String(), "canceled: canceled by the operator") || strings.Contains(stdout.String(), "waiting:") {
-		t.Fatalf("cancel output = %q, want the job shown as canceled, not waiting", stdout.String())
+	if out, err := run(capacitycli.CommandJobNow, "nightly"); err != nil || !strings.Contains(out, "starts now") {
+		t.Fatalf("job-now = %q, %v", out, err)
 	}
-	stdout.Reset()
-	if err := queueHandler(deps)("ctx", nil); err != nil {
-		t.Fatal(err)
+	if out, err := run(capacitycli.CommandJobReschedule, "nightly", "--at", "3h"); err != nil || !strings.Contains(out, "starts at") {
+		t.Fatalf("job-reschedule = %q, %v", out, err)
 	}
-	if !strings.Contains(stdout.String(), "waiting (0)") || !strings.Contains(stdout.String(), "big-train  true  canceled") {
-		t.Fatalf("queue = %q, want big-train listed under finished as canceled", stdout.String())
+	if out, err := run(capacitycli.CommandJobExtend, "nightly", "--limit", "4h"); err != nil || !strings.Contains(out, "stopped after 4h") {
+		t.Fatalf("job-extend = %q, %v", out, err)
 	}
-	if err := submit("ctx", args); err != nil {
-		t.Fatalf("resubmit after cancel: %v", err)
+}
+
+// A computer's person decides whether agents may run work on it, and has not
+// said yes until they do.
+func TestAnAgentsWorkIsRefusedUntilThePersonAllowsAgents(t *testing.T) {
+	run := queueCLI(t)
+	_, err := run(capacitycli.CommandDefer, "--ram", "64MiB", "--run", "1m", "--asked-by", "agent:codex", "--", "true")
+	if !errors.Is(err, capacityapp.ErrAgentsNotAllowed) {
+		t.Fatalf("err = %v, want agents refused", err)
+	}
+	if out, _ := run(capacitycli.CommandQueue); !strings.Contains(out, "waiting (0)") {
+		t.Fatalf("queue = %q, want nothing queued", out)
 	}
 }

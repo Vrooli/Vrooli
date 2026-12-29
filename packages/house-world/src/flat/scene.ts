@@ -62,45 +62,99 @@ function roofArt(kind: HouseId | 'shop' | 'door', w: number, h: number, lit: boo
   const cy = -h - t * .35;
   const trim = shade('#F4DAD5');
   const glass = lit ? '#FFDA8C' : '#322D5B';
+  const stack = w * .8, peak = -h - t * .87;
   const chimney = kind === 'town' || kind === 'log' || kind === 'shop'
-    ? rect(w * .8, -h - t * .87, 26, t * .84, shade(wall)) +
-      rect(w * .8 - 3, -h - t * .87, 32, 7, shade('#392C52'))
+    ? rect(stack, peak, 26, t * .84, shade(wall)) + rect(stack + 19, peak, 7, t * .84, '#221738', 'opacity=".52"') +
+      `<path d="M${stack} ${peak + 14}h26m0 10h-26m0 10h26m0 10h-26" stroke="#F2AC91" opacity=".38"/>` +
+      rect(stack - 3, peak, 32, 7, shade('#392C52')) + rect(stack - 3, peak, 32, 2, trim)
     : '';
+  const gable = `M-26 ${-h}L${centre} ${-h - t}L${w + 26} ${-h}`;
+  const edge = shade(roof);
   return chimney +
-    `<path d="M-26 ${-h}L${centre} ${-h - t}L${w + 26} ${-h}Z" fill="${shade(roof)}"/>` +
-    `<path d="M-24 ${-h + 1}L${centre} ${-h - t + 3}L${w + 24} ${-h + 1}" stroke="${trim}" stroke-width="5" stroke-linejoin="round" fill="none"/>` +
-    `<ellipse cx="${centre}" cy="${cy}" rx="${r}" ry="${r}" fill="${glass}" stroke="${trim}" stroke-width="4"/>` +
-    `<path d="M${centre - r} ${cy}h${r * 2}M${centre} ${cy - r}v${r * 2}" stroke="${trim}" stroke-width="2"/>` +
-    rect(-16, -h - 3, w + 32, 4, trim);
+    `<path d="${gable}Z" fill="${edge}"/>
+     <path d="M${centre} ${-h - t + 12}L${w - 8} ${-h}H0Z" fill="${trim}" opacity=".54"/>
+     <path d="${gable}" stroke="#120E28" stroke-opacity=".48" stroke-width="19" stroke-linejoin="round" fill="none"/>
+     <path d="${gable}" stroke="${edge}" stroke-width="14" stroke-linejoin="round" fill="none"/>
+     <path d="${gable}" transform="translate(0 -6)" stroke="${trim}" stroke-width="3" stroke-linejoin="round" fill="none"/>
+     <ellipse cx="${centre}" cy="${cy}" rx="${r}" ry="${r}" fill="${glass}" stroke="${edge}" stroke-width="4"/>
+     <path d="M${centre - r} ${cy}h${r * 2}M${centre} ${cy - r}v${r * 2}" stroke="${trim}" stroke-width="2"/>` +
+    rect(-16, -h - 3, w + 32, 6, trim);
+}
+
+const columns = (width: number) => Math.max(2, Math.min(12, Math.round(width / 104)));
+
+function houseLight(id: string): string {
+  return `<defs>
+    <radialGradient id="${id}-lamp">
+      <stop stop-color="#FFF0A9" stop-opacity=".93"/><stop offset=".48" stop-color="#FFB947" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#FF7638" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="${id}-pane" x2="0" y2="1">
+      <stop stop-color="#FFF7CE"/><stop offset="1" stop-color="#FFD185"/>
+    </linearGradient>
+    <pattern id="${id}-brick" patternUnits="userSpaceOnUse" width="36" height="18">
+      <path d="M0 0H36M0 9H36M0 18H36M9 0V9M27 9V18" fill="none" stroke="#FFCC98" opacity=".17"/>
+      <path d="M10 1H27V8H10Z" fill="#FFAA88" opacity=".08"/>
+    </pattern>
+  </defs>`;
 }
 
 /** A house seen from outside with its doors shut. */
-export function frontArt(kind: HouseId | 'shop' | 'door', w: number, h: number, lit: boolean, shade: Shade): string {
+export function frontArt(kind: HouseId | 'shop' | 'door', w: number, h: number, lit: boolean, shade: Shade, id?: string): string {
   const [wall] = FRONT[kind] ?? FRONT.town;
   const trim = shade('#E5CCD3');
-  const across = Math.max(2, Math.min(12, Math.round(w / 104)));
+  const across = columns(w);
   const up = Math.max(1, Math.min(12, Math.round(h / FLOOR_HEIGHT)));
   const width = w / across;
   const height = h / up;
   let out = rect(-8, -h, w + 16, h, shade(wall));
+  const glass = lit ? id ? `url(#${id}-pane)` : '#FFE1A0' : '#3A3568';
+  if (id && kind === 'town') {
+    out += rect(-8, -h, w + 16, h, `url(#${id}-brick)`);
+    out += (across % 2 ? '' : rect(w / 2 - 4, -h, 8, h, trim)) + rect(-8, -h, 6, h, trim) + rect(w + 2, -h, 6, h, trim);
+  }
   for (let j = 0; j < up; j++) {
     const y = -h + j * height;
     out += rect(-8, y, w + 16, 6, shade('#352742'), 'opacity=".48"');
+    if (id) out += rect(-8, y, w + 16, 3, trim);
     for (let i = 0; i < across; i++) {
       const x = (i + .5) * width;
       if (i === 0 && j === up - 1) {
+        if (id) {
+          const pos = -height * .62;
+          for (const side of [-1, 1]) {
+            const lamp = x + width * .35 * side;
+            if (lit) out += `<ellipse cx="${lamp}" cy="${pos}" rx="30" ry="37" fill="url(#${id}-lamp)"/>`;
+            out += rect(lamp - 4, pos - 5, 8, 10, glass, 'rx="2"') + rect(lamp - 5, pos - 8, 10, 3, shade('#342541'));
+          }
+          out += rect(x - width * .35, -height * .82, width * .7, 6, trim);
+          out += rect(x - width * .34, -3, width * .68, 6, shade('#AD8F93')) + rect(x - width * .39, 3, width * .78, 5, trim);
+        }
         out += rect(x - width * .25, -height * .76, width * .5, height * .76, shade('#263B67'), `rx="5" stroke="${trim}" stroke-width="4"`);
-        out += rect(x - width * .14, -height * .66, width * .28, height * .24, lit ? '#FFE1A0' : '#3A3568');
+        out += rect(x - width * .14, -height * .66, width * .28, height * .24, glass);
+        if (id) out += rect(x - 1, -height * .66, 2, height * .24, trim) + rect(x - width * .14, -height * .36, width * .28, height * .27, shade('#49597E'));
         out += rect(x + width * .13, -height * .34, 6, 6, '#FFCE75', 'rx="3"');
         continue;
       }
       const pane = width * .42;
       const top = y + height * .24;
       const size = height * .5;
-      if (lit) out += rect(x - pane * .76, top - 8, pane * 1.52, size + 16, '#FFBF6E', 'opacity=".16" rx="10"');
-      out += rect(x - pane / 2, top, pane, size, lit ? '#FFE1A0' : '#3A3568', `rx="4" stroke="${trim}" stroke-width="4"`);
+      if (lit && id) out += `<ellipse cx="${x}" cy="${top + size / 2}" rx="${pane * 1.15}" ry="${size}" fill="url(#${id}-lamp)"/>`;
+      else if (lit) out += rect(x - pane * .76, top - 8, pane * 1.52, size + 16, '#FFBF6E', 'opacity=".16" rx="10"');
+      out += rect(x - pane / 2, top, pane, size, glass, `rx="4" stroke="${trim}" stroke-width="4"`);
       out += rect(x - 1.5, top, 3, size, trim) + rect(x - pane / 2, top + size / 2, pane, 3, trim);
       out += rect(x - pane / 2 - 5, top + size, pane + 10, 6, trim);
+      if (id && kind === 'town') {
+        for (const side of [-1, 1]) {
+          const shutter = x + (pane * .5 + 10) * side;
+          out += rect(shutter - 5, top, 10, size, shade('#48467B'), 'rx="1"');
+          out += `<path d="M${shutter - 3} ${top + 8}h6m0 8h-6m0 8h6m0 8h-6" stroke="#ADA0BC" opacity=".52"/>`;
+        }
+        const sill = top + size;
+        out += `<path d="M${x - 20} ${sill}l-4-9 11 8 5-10 7 7 6-3 5 4 10-7-2 10-4 5h-31Z" fill="#487864"/>
+          <path d="M${x - 14} ${sill - 5}h1m10 -2h1m17 2h1" stroke="#FC9888" stroke-linecap="round" stroke-width="4"/>`;
+        out += rect(x - 18, sill + 2, 36, 6, shade('#B56855'));
+      }
     }
   }
   return out + roofArt(kind, w, h, lit, shade);
@@ -132,7 +186,10 @@ function interior(state: SceneState, shade: Shade): string {
     const frame = glow === 'stopped' ? '#FF7A5C' : state.lit.has(q.id) ? '#FFCF70' : state.hover === q.id && q.spec ? '#FFE7B5' : '';
     if (frame) out += rect(x, y, w, h, 'none', `stroke="${frame}" stroke-width="5"`);
   }
-  for (const q of m.bare) out += rect(q.x + 3, q.y + 4, q.w - 6, q.h - 8, '#1B1636');
+  for (const [i, q] of m.bare.entries()) {
+    out += rect(q.x + 3, q.y + 4, q.w - 6, q.h - 8, '#262047');
+    if (!blocks) out += nested(q.x + 3, q.y + 4, q.w - 6, q.h - 8, .72, OWN.bare!(q.w, ART_HEIGHT, i));
+  }
   return out;
 }
 
@@ -176,12 +233,19 @@ export function drawFlat(state: SceneState, id = 'vhw'): FlatDrawing {
     const apex = skyWords(width, height, state.panel) === undefined ? undefined : oy - (m.height + m.roof) * k;
     out += constellation(width, height, apex);
   }
-  if (!street) out += groundArt(world.place, shade(land), width, height, oy, k);
+  if (!street) {
+    const door = m.spec.closed && view.at !== 'cellar' ? ox + k * m.width / columns(m.width) / 2 : undefined;
+    out += groundArt(id, world.place, shade(land), width, height, oy, k, door);
+  }
   const inside = shape === 'house' || shape === 'cabin';
   const kind = inside ? world.house : shape;
   let body = '';
   if (street) body += `<path d="M-90 0H${m.width + 90}L${m.width / 2} ${Math.max(200, m.width * 0.55)}Z" fill="${shade(land)}"/>`;
-  if (m.spec.closed || street || !inside) body += frontArt(kind, m.width, m.height, !m.spec.closed || !!m.spec.stars, shade);
+  if (!street && view.at !== 'cellar') body += `<ellipse cx="${m.width / 2}" cy="2" rx="${m.width * .6}" ry="10" fill="#0E1430" opacity=".45"/>`;
+  if (m.spec.closed || street || !inside) {
+    if (!street) body += houseLight(id);
+    body += frontArt(kind, m.width, m.height, !m.spec.closed || !!m.spec.stars, shade, street ? undefined : id);
+  }
   else body += interior(state, shade) + roofArt(kind, m.width, m.height, true, shade);
   body += cellarArt(state);
   if (m.spec.annex && !street) body += group(m.width + ANNEX.gap, 0, 1, machine(shade));

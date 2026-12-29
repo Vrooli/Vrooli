@@ -13,8 +13,10 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/vrooli/api-core/retention"
+	platform "github.com/vrooli/platform-go"
 )
 
 type Options struct {
@@ -38,6 +40,7 @@ type Snapshot struct {
 	Bytes int64
 
 	hold      *os.File
+	unlock    func()
 	closeHold sync.Once
 }
 
@@ -58,6 +61,10 @@ func Capture(ctx context.Context, options Options) (*Snapshot, error) {
 	if len(files) == 0 {
 		return nil, errors.New("input snapshot paths are required")
 	}
+	if options.ParentDir != "" {
+		// The system temporary directory has its own cleanup owner.
+		collectAbandoned(options.ParentDir, time.Now())
+	}
 	dir, err := os.MkdirTemp(options.ParentDir, retention.BuildSnapshotTemporaryPrefix+"*")
 	if err != nil {
 		return nil, fmt.Errorf("create the input snapshot directory: %w", err)
@@ -68,6 +75,11 @@ func Capture(ctx context.Context, options Options) (*Snapshot, error) {
 	if err != nil {
 		_ = snapshot.Remove(context.WithoutCancel(ctx))
 		return nil, fmt.Errorf("register the temporary input snapshot: %w", err)
+	}
+	// The lock tells a later collector that this copy still has its producer.
+	// Where it cannot be taken, the copy's age still protects it.
+	if unlock, lockErr := platform.LockFile(snapshot.hold, true); lockErr == nil {
+		snapshot.unlock = unlock
 	}
 	seen := make(map[string]Input, len(files))
 	unique := make([]Input, 0, len(files))
@@ -155,14 +167,24 @@ func Capture(ctx context.Context, options Options) (*Snapshot, error) {
 	return snapshot, nil
 }
 
+// Remove removes the copy, also one that was made read-only.
 func (s *Snapshot) Remove(context.Context) error {
 	if s == nil || s.Dir == "" {
 		return nil
 	}
-	if s.hold != nil {
-		s.closeHold.Do(func() { _ = s.hold.Close() })
+	return removeSnapshot(s.Dir, s.release)
+}
+
+func (s *Snapshot) release() {
+	if s.hold == nil {
+		return
 	}
-	return os.RemoveAll(s.Dir)
+	s.closeHold.Do(func() {
+		if s.unlock != nil {
+			s.unlock()
+		}
+		_ = s.hold.Close()
+	})
 }
 
 func (s *Snapshot) HasActiveDeclaration() bool {

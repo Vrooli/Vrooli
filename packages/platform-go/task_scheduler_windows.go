@@ -398,6 +398,17 @@ func windowsDeleteTask(name string) error {
 
 // registerWindowsTask uses passwordless S4U/LUA and a root-protected definition.
 func registerWindowsTask(name, content string) error {
+	return writeWindowsTask(name, content, true)
+}
+
+// Only the system broker can replace a prior installation. A service
+// install creates a new task and cannot race another owner into an update.
+func writeWindowsTask(name, content string, allowUpdate bool) error {
+	// TASK_CREATE | TASK_DISABLE | TASK_DONT_ADD_PRINCIPAL_ACE | TASK_IGNORE_REGISTRATION_TRIGGERS
+	flags := uint64(0x3a)
+	if allowUpdate {
+		flags |= 0x04 // TASK_UPDATE
+	}
 	d, e := parseWindowsTaskDefinition(content)
 	if e != nil {
 		return e
@@ -421,7 +432,7 @@ func registerWindowsTask(name, content string) error {
 			}
 			values = append(values, v)
 		}
-		task, e := folder.object("RegisterTask", 1, values[0], values[1], taskVariant{kind: 3, value: 0x3e}, values[2], taskVariant{}, taskVariant{kind: 3, value: 2}, values[3])
+		task, e := folder.object("RegisterTask", 1, values[0], values[1], taskVariant{kind: 3, value: flags}, values[2], taskVariant{}, taskVariant{kind: 3, value: 2}, values[3])
 		if e != nil {
 			return e
 		}
@@ -430,19 +441,8 @@ func registerWindowsTask(name, content string) error {
 		if e = readWindowsTaskSnapshot(task, &observed); e != nil {
 			return e
 		}
-		parsed, e := parseWindowsTaskDefinition(observed.XML)
-		if e != nil {
-			return e
-		}
-		actualSID, e := resolveWindowsTaskUserSID(parsed.Principals[0].UserID)
-		if e != nil {
-			return e
-		}
-		if !windows.EqualSid(actualSID, sid) || !windowsTaskDefinitionsMatch(parsed, d) {
-			return ErrOperationIdentity
-		}
-		if e = verifyWindowsTaskDescriptor(observed.SecurityDescriptor, sid); e != nil {
-			return e
+		if err := verifyWindowsServiceTask(observed, d); err != nil {
+			return err
 		}
 		enabled, e := task.invoke("Enabled", 4, taskVariant{kind: 11, value: 0xffff})
 		if e == nil {
@@ -603,4 +603,36 @@ func windowsStopRegisteredTask(name string) error {
 		}
 	}
 	return err
+}
+
+// Task Scheduler can normalize the registered username to a SID. Compare
+// the principals before comparing the rest of the definition.
+func matchedWindowsTaskPrincipal(snapshot WindowsTaskSnapshot, expected windowsTaskDefinition) (*windows.SID, error) {
+	observed, err := parseWindowsTaskDefinition(snapshot.XML)
+	if err != nil {
+		return nil, err
+	}
+	if !windowsTaskDefinitionsMatch(observed, expected) {
+		return nil, ErrOperationIdentity
+	}
+	want, err := resolveWindowsTaskUserSID(expected.Principals[0].UserID)
+	if err != nil {
+		return nil, err
+	}
+	got, err := resolveWindowsTaskUserSID(observed.Principals[0].UserID)
+	if err != nil {
+		return nil, err
+	}
+	if !windows.EqualSid(got, want) {
+		return nil, ErrOperationIdentity
+	}
+	return want, nil
+}
+
+func verifyWindowsServiceTask(snapshot WindowsTaskSnapshot, expected windowsTaskDefinition) error {
+	sid, err := matchedWindowsTaskPrincipal(snapshot, expected)
+	if err != nil {
+		return err
+	}
+	return verifyWindowsTaskDescriptor(snapshot.SecurityDescriptor, sid)
 }

@@ -2,6 +2,8 @@ package capacity
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -10,7 +12,10 @@ import (
 	"strings"
 	"time"
 
+	engine "github.com/vrooli/vrooli/internal/capacity"
+	"github.com/vrooli/vrooli/internal/hostinventory"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
+	"github.com/vrooli/vrooli/packages/capacity/kinds"
 	"github.com/vrooli/vrooli/packages/capacity/schedule"
 )
 
@@ -19,10 +24,15 @@ import (
 // start is the capacity model's start rule (Broker.Start); this file only
 // submits, shows and runs.
 
-// DeferRequest submits a command to the host queue.
+// DeferRequest submits a command, or a ready-made kind of work, to the host
+// queue.
 type DeferRequest struct {
-	ID    string
-	Owner string
+	// ID is remembered for good: a second request returns the first record.
+	ID string
+	// NextRound queues the work again under the ID's next round (id#2, id#3)
+	// once the last round has finished.
+	NextRound bool
+	Owner     string
 	// Series names repeated runs of the same work; their completed runs
 	// measure the next one's run time. Empty: the job is measured by --run
 	// alone.
@@ -32,14 +42,27 @@ type DeferRequest struct {
 	Demand sharedcapacity.Demand
 	// Run is the expected run time. Zero is allowed only when completed runs
 	// of the same series already measure it.
-	Run        time.Duration
+	Run time.Duration
+	// Start is what a person chose: quiet (the default), now, or at After.
+	Start      schedule.StartMode
 	After      time.Time
 	By         time.Time
 	NoReclaim  bool
 	SelfAdmits bool
-	Dir        string
-	Env        map[string]string
-	Argv       []string
+	// Limit is how long an attempt may run before it is asked to stop.
+	Limit time.Duration
+	// Attempts is how often it may be tried. Zero is the queue's default.
+	Attempts int
+	// AskedByKind is person or agent, AskedBy a name.
+	AskedByKind string
+	AskedBy     string
+	Dir         string
+	Env         map[string]string
+	Argv        []string
+	// Kind and Inputs ask for a ready-made kind instead of a command. This
+	// computer turns them into the command itself.
+	Kind   string
+	Inputs map[string]string
 	// HomeDir selects the runtime home. Empty is the invoking user's.
 	HomeDir string
 }
@@ -54,7 +77,10 @@ type DeferredStart struct {
 
 // DeferOutput is a submitted job and what it waits for.
 type DeferOutput struct {
-	Job     schedule.Job  `json:"job"`
+	Job schedule.Job `json:"job"`
+	// Created is false when the ID was already known; Job is then the first
+	// record, with its outcome if it finished.
+	Created bool          `json:"created"`
 	Waits   []string      `json:"waits"`
 	Now     DeferredStart `json:"now"`
 	LogPath string        `json:"logPath"`
@@ -75,11 +101,14 @@ type QueueJob struct {
 	Attempts    int                   `json:"attempts"`
 	MaxAttempts int                   `json:"maxAttempts"`
 	Demand      sharedcapacity.Demand `json:"demand"`
-	SelfAdmits  bool                  `json:"selfAdmits,omitempty"`
-	RunSeconds  float64               `json:"runSeconds"`
-	Measured    bool                  `json:"measured"`
-	Command     []string              `json:"command,omitempty"`
-	StartedAt   *time.Time            `json:"startedAt,omitempty"`
+	// Start is what a person chose; LimitSeconds is zero without a limit.
+	Start        string     `json:"start"`
+	LimitSeconds float64    `json:"limitSeconds,omitempty"`
+	SelfAdmits   bool       `json:"selfAdmits,omitempty"`
+	RunSeconds   float64    `json:"runSeconds"`
+	Measured     bool       `json:"measured"`
+	Command      []string   `json:"command,omitempty"`
+	StartedAt    *time.Time `json:"startedAt,omitempty"`
 }
 
 // FinishedJob is a job that will not run again: completed, failed or
@@ -90,6 +119,7 @@ type FinishedJob struct {
 	Series           string     `json:"series,omitempty"`
 	State            string     `json:"state"`
 	Reason           string     `json:"reason,omitempty"`
+	FailureKind      string     `json:"failureKind,omitempty"`
 	FinishedAt       *time.Time `json:"finishedAt,omitempty"`
 	Attempts         int        `json:"attempts"`
 	Ran              bool       `json:"ran"`
@@ -111,6 +141,8 @@ type QueueJobDetail struct {
 	Job     schedule.Job          `json:"job"`
 	Runs    []schedule.RunSummary `json:"runs"`
 	LogPath string                `json:"logPath,omitempty"`
+	// Tail is the end of what a job that ended badly printed.
+	Tail string `json:"tail,omitempty"`
 }
 
 // queueFinishedShown bounds the finished jobs `capacity queue` lists.
@@ -118,6 +150,16 @@ const queueFinishedShown = 10
 
 func openDeferredStore(ctx context.Context, home string) (*schedule.Store, error) {
 	return schedule.NewStore(ctx, schedule.Config{HomeDir: home})
+}
+
+// openQueueBroker opens the ledger beside the queue, so work is admitted
+// against the same home it was queued in.
+func openQueueBroker(ctx context.Context, home string) (*sharedcapacity.Broker, error) {
+	path, err := engine.DefaultDBPath(home)
+	if err != nil {
+		return nil, err
+	}
+	return sharedcapacity.NewBroker(ctx, path)
 }
 
 // DefaultDeferOwner names a command's work by its program when the submitter
@@ -129,42 +171,135 @@ func DefaultDeferOwner(argv []string) string {
 	return filepath.Base(argv[0])
 }
 
-// Defer submits a command to the host queue and says what it waits for.
+// ErrAgentsNotAllowed refuses work an agent asked for on a computer whose
+// person has not allowed agents.
+var ErrAgentsNotAllowed = errors.New("agents may not run tasks here")
+
+// refuseAgent applies the computer's agent_tasks setting to a request. The
+// start rule asks again when the work would start.
+func refuseAgent(ctx context.Context, home, askedByKind string) error {
+	if askedByKind != schedule.AskedByAgent {
+		return nil
+	}
+	broker, err := openQueueBroker(ctx, home)
+	if err != nil {
+		return err
+	}
+	defer broker.Close()
+	refusal, err := broker.AgentTasksRefusal(ctx)
+	if err != nil {
+		return err
+	}
+	if refusal != "" {
+		return fmt.Errorf("%w: %s", ErrAgentsNotAllowed, refusal)
+	}
+	return nil
+}
+
+// resolveKind makes a ready-made kind the request's command. What the chosen
+// model needs raises the demand: a caller elsewhere may not know its size.
+func (req *DeferRequest) resolveKind() error {
+	if req.Kind == "" {
+		return nil
+	}
+	if len(req.Argv) > 0 || req.Dir != "" || len(req.Env) > 0 {
+		return errors.New("a ready-made kind brings its own command")
+	}
+	kind, ok := kinds.Get(req.Kind)
+	if !ok {
+		return fmt.Errorf("this computer knows no kind %q", req.Kind)
+	}
+	resolved, err := kind.Resolve(kinds.Host{}, req.Inputs)
+	if err != nil {
+		return err
+	}
+	req.Argv, req.SelfAdmits = resolved.Argv, kind.SelfAdmits
+	guess := kind.Guess.Demand()
+	if req.Demand == (sharedcapacity.Demand{}) {
+		req.Demand = guess
+	}
+	req.Demand.RAMBytes = max(req.Demand.RAMBytes, resolved.Need.RAMBytes)
+	req.Demand.CPUMilli = max(req.Demand.CPUMilli, resolved.Need.CPUMilli)
+	req.Demand.VRAMBytes = max(req.Demand.VRAMBytes, resolved.Need.VRAMBytes)
+	if req.Run <= 0 {
+		req.Run = kind.Guess.Expected()
+	}
+	return nil
+}
+
+// Defer submits work to the host queue and says what it waits for.
 func (s Service) Defer(ctx context.Context, req DeferRequest) (DeferOutput, error) {
-	if len(req.Argv) == 0 {
-		return DeferOutput{}, errors.New("capacity defer needs a command after --")
-	}
-	demand := req.Demand
-	if demand.RAMBytes <= 0 && demand.CPUMilli <= 0 && demand.VRAMBytes <= 0 {
-		return DeferOutput{}, errors.New("capacity defer: an unknown size is not zero; name at least one pool (ram, vram or cpu)")
-	}
-	owner := strings.TrimSpace(req.Owner)
-	if owner == "" {
-		owner = DefaultDeferOwner(req.Argv)
-	}
 	store, err := openDeferredStore(ctx, req.HomeDir)
 	if err != nil {
 		return DeferOutput{}, err
 	}
 	defer store.Close()
-	series := strings.TrimSpace(req.Series)
-	measured, isMeasured, err := store.MeasuredSeconds(ctx, schedule.KindCommand, owner, series)
+	logDir, err := schedule.DefaultLogDir(req.HomeDir)
 	if err != nil {
 		return DeferOutput{}, err
 	}
-	if req.Run <= 0 && !isMeasured {
+	output := func(job schedule.Job, created bool) DeferOutput {
+		return DeferOutput{Job: job, Created: created, LogPath: schedule.CommandExecutor{LogDir: logDir}.LogPath(job.ID)}
+	}
+	req.ID = strings.TrimSpace(req.ID)
+	if req.ID != "" && !req.NextRound {
+		// A known ID is answered before anything else is asked: what has
+		// changed on this computer since cannot change what already happened.
+		known, err := store.Get(ctx, req.ID)
+		if err == nil {
+			return output(known, false), nil
+		}
+		if !errors.Is(err, schedule.ErrJobNotFound) {
+			return DeferOutput{}, err
+		}
+	}
+	if err := refuseAgent(ctx, req.HomeDir, req.AskedByKind); err != nil {
+		return DeferOutput{}, err
+	}
+	if err := req.resolveKind(); err != nil {
+		return DeferOutput{}, err
+	}
+	if len(req.Argv) == 0 {
+		return DeferOutput{}, errors.New("capacity defer needs a command after --")
+	}
+	if req.Demand.RAMBytes <= 0 && req.Demand.CPUMilli <= 0 && req.Demand.VRAMBytes <= 0 {
+		return DeferOutput{}, errors.New("capacity defer: an unknown size is not zero; name at least one pool (ram, vram or cpu)")
+	}
+	if req.Demand.VRAMBytes > 0 && req.Demand.GPUUUID == "" {
+		// The broker asks a host with several GPUs to name one. Whoever sends
+		// work from elsewhere cannot know them, so this host chooses.
+		snapshot, err := hostinventory.CollectGPUFacts(ctx)
+		if err != nil {
+			return DeferOutput{}, fmt.Errorf("read this computer's graphics cards: %w", err)
+		}
+		if len(snapshot.GPUs) > 1 {
+			req.Demand.GPUUUID = largestGPU(snapshot.GPUs).UUID
+		}
+	}
+	owner := strings.TrimSpace(req.Owner)
+	if owner == "" {
+		owner = DefaultDeferOwner(req.Argv)
+	}
+	series := strings.TrimSpace(req.Series)
+	measured, err := store.Measured(ctx, schedule.KindCommand, owner, series)
+	if err != nil {
+		return DeferOutput{}, err
+	}
+	if req.Run <= 0 && measured.Runs == 0 {
 		if series == "" {
 			return DeferOutput{}, errors.New("capacity defer needs --run (or --series naming work whose completed runs measure it)")
 		}
 		return DeferOutput{}, fmt.Errorf("capacity defer needs --run: no completed run of series %q of %q measures it yet", series, owner)
 	}
 	job := schedule.Job{
-		ID: strings.TrimSpace(req.ID), Kind: schedule.KindCommand, Owner: owner, Series: series,
-		Tier: schedule.Tier(strings.TrimSpace(req.Tier)), Demand: demand,
+		ID: req.ID, Kind: schedule.KindCommand, Owner: owner, Series: series,
+		Tier: schedule.Tier(strings.TrimSpace(req.Tier)), Demand: req.Demand,
 		NoReclaim: req.NoReclaim, SelfAdmits: req.SelfAdmits,
 		Command:  &schedule.Command{Argv: req.Argv, Dir: req.Dir, Env: req.Env},
 		Estimate: schedule.Estimate{Seconds: req.Run.Seconds()},
-		Value:    1, NotBefore: req.After,
+		Value:    1, Start: req.Start, NotBefore: req.After,
+		LimitSeconds: req.Limit.Seconds(), MaxAttempts: req.Attempts,
+		AskedByKind: req.AskedByKind, AskedBy: req.AskedBy,
 	}
 	if job.ID == "" {
 		job.ID = schedule.NewID("deferred")
@@ -173,20 +308,24 @@ func (s Service) Defer(ctx context.Context, req DeferRequest) (DeferOutput, erro
 		by := req.By
 		job.Deadline = &by
 	}
-	submitted, err := store.Submit(ctx, job)
-	if errors.Is(err, schedule.ErrJobExists) {
-		return DeferOutput{}, fmt.Errorf("capacity defer: job %s is already in the queue and not finished (%w); see vrooli capacity queue show %s", job.ID, err, job.ID)
+	submit := store.Submit
+	if req.NextRound {
+		submit = store.SubmitNext
 	}
+	submitted, created, err := submit(ctx, job)
 	if err != nil {
 		return DeferOutput{}, err
 	}
-	run := req.Run
-	if isMeasured {
-		run = time.Duration(measured * float64(time.Second))
+	out := output(submitted, created)
+	if !created {
+		return out, nil
 	}
-	logDir, _ := schedule.DefaultLogDir(req.HomeDir)
-	out := DeferOutput{Job: submitted, Waits: deferWaits(submitted, run, isMeasured), LogPath: schedule.CommandExecutor{LogDir: logDir}.LogPath(submitted.ID)}
-	out.Now = previewStart(ctx, submitted, run)
+	run := req.Run
+	if measured.Runs > 0 {
+		run = time.Duration(measured.Seconds * float64(time.Second))
+	}
+	out.Waits = deferWaits(submitted, run, measured.Runs > 0)
+	out.Now = previewStart(ctx, req.HomeDir, submitted, run)
 	return out, nil
 }
 
@@ -201,11 +340,9 @@ func deferWaits(job schedule.Job, run time.Duration, measured bool) []string {
 		basis = "as measured by the last completed runs of series " + job.Series
 	}
 	waits = append(waits, "no planned downtime")
-	forecast := fmt.Sprintf("a quiet forecast over its %s run (%s); quiet hours decide where the host has no usage history", run.Round(time.Second), basis)
-	if job.Deadline != nil {
-		forecast += "; near its deadline " + job.Deadline.Local().Format(time.RFC3339) + " the forecast no longer holds it back"
+	if !job.Start.Prompt() {
+		waits = append(waits, quietWait(job, run, basis))
 	}
-	waits = append(waits, forecast)
 	if job.SelfAdmits {
 		waits = append(waits, "the command takes its own claims; the queue asks only whether it may start")
 	} else {
@@ -216,6 +353,14 @@ func deferWaits(job schedule.Job, run time.Duration, measured bool) []string {
 		waits = append(waits, room)
 	}
 	return waits
+}
+
+func quietWait(job schedule.Job, run time.Duration, basis string) string {
+	forecast := fmt.Sprintf("a quiet forecast over its %s run (%s); quiet hours decide where the host has no usage history", run.Round(time.Second), basis)
+	if job.Deadline != nil {
+		forecast += "; near its deadline " + job.Deadline.Local().Format(time.RFC3339) + " the forecast no longer holds it back"
+	}
+	return forecast
 }
 
 // DescribeDemand words a demand: "ram 16.0 GiB, cpu 2.0 cores, vram 9.0 GiB".
@@ -249,8 +394,8 @@ func humanGiB(bytes int64) string {
 
 // previewStart asks the start rule without admitting: the answer the queue
 // would get now. It reads the host and the ledger and records nothing.
-func previewStart(ctx context.Context, job schedule.Job, run time.Duration) DeferredStart {
-	broker, err := sharedcapacity.NewBroker(ctx, "")
+func previewStart(ctx context.Context, home string, job schedule.Job, run time.Duration) DeferredStart {
+	broker, err := openQueueBroker(ctx, home)
 	if err != nil {
 		return DeferredStart{Error: err.Error()}
 	}
@@ -262,6 +407,7 @@ func previewStart(ctx context.Context, job schedule.Job, run time.Duration) Defe
 	_, start, err := admission.Start(ctx, schedule.StartRequest{
 		JobIDs: []string{job.ID}, Kind: job.Kind, Owner: job.Owner, Tier: job.Tier, Demand: job.Demand,
 		Run: run, NotBefore: job.NotBefore, Deadline: job.Deadline, NoReclaim: job.NoReclaim, SelfAdmits: true,
+		Prompt: job.Start.Prompt(), ByAgent: job.AskedByKind == schedule.AskedByAgent,
 	})
 	if err != nil {
 		return DeferredStart{Error: err.Error()}
@@ -286,15 +432,16 @@ func (s Service) Queue(ctx context.Context, home string) (QueueOutput, error) {
 			ID: job.ID, Owner: job.Owner, Series: job.Series, Kind: job.Kind, Tier: string(job.Tier), State: string(job.State),
 			Hold: job.Hold, Reason: job.LastReason, Due: job.NotBefore, Deadline: job.Deadline,
 			Attempts: job.Attempts, MaxAttempts: job.MaxAttempts, Demand: job.Demand, SelfAdmits: job.SelfAdmits,
-			RunSeconds: job.Estimate.Seconds, StartedAt: job.StartedAt,
+			RunSeconds: job.Estimate.Seconds, StartedAt: job.AttemptStartedAt,
+			Start: string(job.Start), LimitSeconds: job.LimitSeconds,
 		}
 		if job.Command != nil {
 			view.Command = job.Command.Argv
 		}
-		if seconds, ok, err := store.MeasuredSeconds(ctx, job.Kind, job.Owner, job.Series); err != nil {
+		if measured, err := store.Measured(ctx, job.Kind, job.Owner, job.Series); err != nil {
 			return QueueOutput{}, err
-		} else if ok {
-			view.RunSeconds, view.Measured = seconds, true
+		} else if measured.Runs > 0 {
+			view.RunSeconds, view.Measured = measured.Seconds, true
 		}
 		if job.State == schedule.StateRunning {
 			out.Running = append(out.Running, view)
@@ -321,7 +468,7 @@ func (s Service) Queue(ctx context.Context, home string) (QueueOutput, error) {
 		}
 	}
 	for _, job := range finished {
-		view := FinishedJob{ID: job.ID, Owner: job.Owner, Series: job.Series, State: string(job.State), Reason: job.LastReason, FinishedAt: job.FinishedAt, Attempts: job.Attempts}
+		view := FinishedJob{ID: job.ID, Owner: job.Owner, Series: job.Series, State: string(job.State), Reason: job.LastReason, FailureKind: string(job.FailureKind), FinishedAt: job.FinishedAt, Attempts: job.Attempts}
 		if run, ok := lastRun[job.ID]; ok {
 			view.Ran, view.EstimatedSeconds, view.ActualSeconds = true, run.EstimatedSeconds, run.ActualSeconds
 		}
@@ -353,31 +500,86 @@ func (s Service) QueueShow(ctx context.Context, home, id string) (QueueJobDetail
 	}
 	if job.Command != nil {
 		if dir, err := schedule.DefaultLogDir(home); err == nil {
-			detail.LogPath = schedule.CommandExecutor{LogDir: dir}.LogPath(id)
+			executor := schedule.CommandExecutor{LogDir: dir}
+			detail.LogPath = executor.LogPath(id)
+			if job.State == schedule.StateFailed {
+				detail.Tail = executor.Tail(id)
+			}
 		}
 	}
 	return detail, nil
 }
 
-// QueueReschedule keeps the original job identity, demand and run history.
-func (s Service) QueueReschedule(ctx context.Context, home, id string, after time.Time) (schedule.Job, error) {
+// QueueJobs returns the records of the given IDs, in their order. An ID this
+// queue never had is left out.
+func (s Service) QueueJobs(ctx context.Context, home string, ids []string) ([]schedule.Job, error) {
 	store, err := openDeferredStore(ctx, home)
 	if err != nil {
-		return schedule.Job{}, err
+		return nil, err
 	}
 	defer store.Close()
-	return store.Reschedule(ctx, id, after)
+	var jobs []schedule.Job
+	for _, id := range ids {
+		job, err := store.Get(ctx, id)
+		if errors.Is(err, schedule.ErrJobNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, job)
+	}
+	return jobs, nil
 }
 
-// QueueCancel withdraws a job. A running command is stopped by its runner when
-// the job's lease next renews.
+// QueueReschedule changes when a waiting job starts: now, at a time, or when
+// this computer is quiet. It keeps the job's identity, demand and run history.
+func (s Service) QueueReschedule(ctx context.Context, home, id string, start schedule.StartMode, after time.Time) (schedule.Job, error) {
+	return changeJob(ctx, home, func(store *schedule.Store) (schedule.Job, error) {
+		return store.Reschedule(ctx, id, start, after)
+	})
+}
+
+// QueueExtend sets how long a job may run, counted from its start. It names
+// the whole limit, so a repeated call changes nothing.
+func (s Service) QueueExtend(ctx context.Context, home, id string, limit time.Duration) (schedule.Job, error) {
+	return changeJob(ctx, home, func(store *schedule.Store) (schedule.Job, error) {
+		return store.SetLimit(ctx, id, limit.Seconds())
+	})
+}
+
+// QueueCancel withdraws a job. A running command is asked to stop within
+// seconds and stopped if it does not. A job that already ended keeps its
+// outcome and is returned as it is, so a repeated cancel is harmless.
 func (s Service) QueueCancel(ctx context.Context, home, id string) (schedule.Job, error) {
+	return changeJob(ctx, home, func(store *schedule.Store) (schedule.Job, error) {
+		job, err := store.Get(ctx, id)
+		if err != nil || job.State.Terminal() {
+			return job, err
+		}
+		return store.Cancel(ctx, id, "canceled by a person")
+	})
+}
+
+// QueueWithdraw cancels a job only while it still waits. One that was already
+// canceled is returned as it is.
+func (s Service) QueueWithdraw(ctx context.Context, home, id string) (schedule.Job, error) {
+	return changeJob(ctx, home, func(store *schedule.Store) (schedule.Job, error) {
+		job, err := store.Get(ctx, id)
+		if err != nil || job.State == schedule.StateCanceled {
+			return job, err
+		}
+		return store.Withdraw(ctx, id, "withdrawn before it started")
+	})
+}
+
+func changeJob(ctx context.Context, home string, change func(*schedule.Store) (schedule.Job, error)) (schedule.Job, error) {
 	store, err := openDeferredStore(ctx, home)
 	if err != nil {
 		return schedule.Job{}, err
 	}
 	defer store.Close()
-	return store.Cancel(ctx, id, "canceled by the operator")
+	return change(store)
 }
 
 // DeferredQueueOptions configures the host queue's runner.
@@ -389,9 +591,10 @@ type DeferredQueueOptions struct {
 	Once bool
 }
 
-// RunDeferredQueue runs the host queue's command jobs: one tick with Once,
-// otherwise until ctx ends. The runtime supervisor runs it in its own worker;
-// `vrooli capacity queue run` runs it in the foreground.
+// RunDeferredQueue runs the host queue's command jobs, side by side where the
+// broker has room for them: one tick with Once, otherwise until ctx ends. The
+// runtime supervisor runs it in its own worker; `vrooli capacity queue-run`
+// runs it in the foreground.
 func RunDeferredQueue(ctx context.Context, opts DeferredQueueOptions) (schedule.TickResult, error) {
 	store, err := openDeferredStore(ctx, opts.HomeDir)
 	if err != nil {
@@ -402,7 +605,7 @@ func RunDeferredQueue(ctx context.Context, opts DeferredQueueOptions) (schedule.
 	if err != nil {
 		return schedule.TickResult{}, err
 	}
-	broker, err := sharedcapacity.NewBroker(ctx, "")
+	broker, err := openQueueBroker(ctx, opts.HomeDir)
 	if err != nil {
 		return schedule.TickResult{}, fmt.Errorf("open capacity broker for the deferred queue: %w", err)
 	}
@@ -413,7 +616,8 @@ func RunDeferredQueue(ctx context.Context, opts DeferredQueueOptions) (schedule.
 	}
 	scheduler, err := schedule.New(schedule.SchedulerConfig{
 		Store: store, Policy: schedule.Policy{Mode: schedule.ModeOn},
-		Admission: admission, Executor: schedule.CommandExecutor{LogDir: logDir},
+		Admission: admission, Parallel: true,
+		Executor:   schedule.CommandExecutor{LogDir: logDir, GPUMemory: gpuMemoryByProcess, UnitPrefix: unitPrefix(store.Path())},
 		Kinds:      []string{schedule.KindCommand},
 		LeaseOwner: fmt.Sprintf("deferred-runner:%d", os.Getpid()),
 	})
@@ -424,6 +628,29 @@ func RunDeferredQueue(ctx context.Context, opts DeferredQueueOptions) (schedule.
 		return scheduler.Tick(ctx)
 	}
 	return schedule.TickResult{}, scheduler.Run(ctx)
+}
+
+// unitPrefix keeps the units of two queues of one user apart.
+func unitPrefix(database string) string {
+	digest := sha256.Sum256([]byte(database))
+	return schedule.DefaultUnitPrefix + "-" + hex.EncodeToString(digest[:4])
+}
+
+// gpuMemoryByProcess reads what each process holds on this computer's NVIDIA
+// GPUs. Other GPUs do not say, and what they hold stays unmeasured.
+func gpuMemoryByProcess(ctx context.Context) (map[int]int64, error) {
+	snapshot, err := hostinventory.CollectGPUFacts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if snapshot, err = hostinventory.RefreshNvidiaGPUProcesses(ctx, snapshot); err != nil {
+		return nil, err
+	}
+	used := map[int]int64{}
+	for _, process := range snapshot.GPUProcesses {
+		used[process.PID] += int64(process.UsedBytes)
+	}
+	return used, nil
 }
 
 // RunRequest runs a command under a capacity claim now: `vrooli capacity run`.
@@ -466,10 +693,10 @@ func (s Service) RunCommand(ctx context.Context, req RunRequest) (int, error) {
 	}
 	code := -1
 	err := admit(ctx, sharedcapacity.Work{OwnerID: owner, Tier: req.Tier, Demand: req.Demand, NoReclaim: req.NoReclaim}, func(ctx context.Context) error {
-		status, runErr := schedule.RunProcess(ctx, schedule.Process{
+		ended, runErr := schedule.RunProcess(ctx, schedule.Process{
 			Argv: req.Argv, Env: os.Environ(), Stdin: req.Stdin, Stdout: req.Stdout, Stderr: req.Stderr,
 		})
-		code = status
+		code = ended.Code
 		return runErr
 	})
 	var refused *sharedcapacity.UnavailableError

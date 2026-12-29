@@ -1,0 +1,154 @@
+syntax = "proto3";
+
+package landing_page_business_suite.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1";
+
+// The public list of apps a person can add to their own computer.
+//
+// The list is signed once, when it is published, with the release key that
+// signs every download. This service stores and serves the signed bytes. It
+// never holds the key, so it cannot change the list, and neither can a copy of
+// it on the way. A computer checks the signature and keeps the last good list.
+
+// AppPrice is the one word shown for what an app costs. It says how the app is
+// offered. It does not say what the reader has bought.
+enum AppPrice {
+  APP_PRICE_UNSPECIFIED = 0;
+  // "Included". Costs nothing.
+  APP_PRICE_INCLUDED = 1;
+  // "In your plan". Comes with a paid plan.
+  APP_PRICE_IN_PLAN = 2;
+  // "Buy". Sold by itself.
+  APP_PRICE_BUY = 3;
+}
+
+// AppPackage is one release of an app for one system.
+message AppPackage {
+  // "linux", "darwin" or "windows".
+  string os = 1;
+  // "amd64" or "arm64".
+  string arch = 2;
+  // For people to read. It does not decide which release is newer.
+  string version = 3;
+  // Decides which release is newer, together with `sha256`.
+  google.protobuf.Timestamp released_at = 4;
+  uint64 download_bytes = 5;
+  // Fingerprint of the package file.
+  string sha256 = 6;
+  // Where the package's own signed description is.
+  string entry_url = 7;
+}
+
+message ListedApp {
+  // The same id as the app's folder and manifest. The only thing that joins the
+  // list to what is on a computer.
+  string id = 1;
+  string name = 2;
+  // One sentence. Written by people: always shown as text.
+  string tagline = 3;
+  string icon_url = 4;
+  string publisher = 5;
+  AppPrice price = 6;
+  // At most one per system. A system without one cannot run the app yet.
+  repeated AppPackage packages = 7;
+}
+
+// WithdrawnApp is no longer offered. Copies people have keep working.
+message WithdrawnApp {
+  string id = 1;
+  google.protobuf.Timestamp withdrawn_at = 2;
+  // One sentence for the person who has it.
+  string reason = 3;
+}
+
+message AppList {
+  // Goes up by at least one with every published list. A computer refuses a
+  // lower number than the one it keeps, so an old list cannot be replayed.
+  uint64 sequence = 1;
+  google.protobuf.Timestamp published_at = 2;
+  // Sorted by id.
+  repeated ListedApp apps = 3;
+  // Sorted by id. An id is never in both.
+  repeated WithdrawnApp withdrawn = 4;
+}
+
+// AppListSignature has the shape of every release signature.
+message AppListSignature {
+  string schema_version = 1;
+  string key_id = 2;
+  string algorithm = 3;
+  // Base64.
+  string signature = 4;
+}
+
+message SignedAppList {
+  // An encoded AppList. The signature covers these exact bytes, so nothing has
+  // to be encoded again to check it.
+  bytes list = 1;
+  AppListSignature signature = 2;
+}
+
+message GetAppListRequest {}
+
+message GetAppListResponse {
+  SignedAppList signed = 1;
+}
+
+// PrepareAppList answers with the list as the store's records say it should be.
+// It is unsigned and changes nothing.
+message PrepareAppListRequest {}
+
+message PrepareAppListResponse {
+  // The encoded AppList to sign.
+  bytes list = 1;
+  // False when the published list already says the same.
+  bool changed = 2;
+  // Apps with a release that this list does not offer, sorted by id.
+  repeated LeftOutApp left_out = 3;
+  // The encoded AppList that people see now. Empty before the first one.
+  bytes published = 4;
+}
+
+// LeftOutApp says why one app is not on the list. The others are not held up.
+message LeftOutApp {
+  string id = 1;
+  string reason = 2;
+}
+
+message PublishAppListRequest {
+  SignedAppList signed = 1 [(buf.validate.field).required = true];
+}
+
+message PublishAppListResponse {
+  uint64 sequence = 1;
+  int32 apps = 2;
+}
+
+message WithdrawAppRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  string reason = 2 [(buf.validate.field).string = {min_len: 1, max_len: 200}];
+  // Offers the app again.
+  bool restore = 3;
+}
+
+message WithdrawAppResponse {}
+
+// AppListService is public. Its answer is the same for everyone and may be
+// kept by any cache.
+service AppListService {
+  rpc GetAppList(GetAppListRequest) returns (GetAppListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// AppListReleaseService belongs to the release path. A published change to a
+// record reaches people only through a newly signed list.
+service AppListReleaseService {
+  rpc PrepareAppList(PrepareAppListRequest) returns (PrepareAppListResponse);
+  rpc PublishAppList(PublishAppListRequest) returns (PublishAppListResponse);
+  rpc WithdrawApp(WithdrawAppRequest) returns (WithdrawAppResponse);
+}

@@ -7,12 +7,6 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
-class ListCredentialsRequest(_message.Message):
-    __slots__ = ("target",)
-    TARGET_FIELD_NUMBER: _ClassVar[int]
-    target: str
-    def __init__(self, target: _Optional[str] = ...) -> None: ...
-
 class ProvisionCredentialRequest(_message.Message):
     __slots__ = ("target", "logical_id", "field", "value")
     TARGET_FIELD_NUMBER: _ClassVar[int]
@@ -248,14 +242,6 @@ class Credential(_message.Message):
     tiers: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, resource: _Optional[str] = ..., logical_id: _Optional[str] = ..., field: _Optional[str] = ..., label: _Optional[str] = ..., description: _Optional[str] = ..., obtain_url: _Optional[str] = ..., placeholder: _Optional[str] = ..., provisioning: _Optional[str] = ..., derived_from: _Optional[str] = ..., required: _Optional[bool] = ..., status: _Optional[str] = ..., detail: _Optional[str] = ..., provenance: _Optional[_Iterable[_Union[CredentialProvenance, _Mapping]]] = ..., owner: _Optional[str] = ..., source_ref: _Optional[str] = ..., kind: _Optional[str] = ..., consumer_refs: _Optional[_Iterable[str]] = ..., version: _Optional[str] = ..., provider: _Optional[str] = ..., applies_when: _Optional[_Union[CredentialApplicability, _Mapping]] = ..., requirement_group: _Optional[str] = ..., companion_settings: _Optional[_Iterable[str]] = ..., companion_credentials: _Optional[_Iterable[str]] = ..., acquisition_ref: _Optional[str] = ..., verification_ref: _Optional[str] = ..., recovery_ref: _Optional[str] = ..., help_ref: _Optional[str] = ..., evidence_policy: _Optional[str] = ..., provider_version: _Optional[str] = ..., migration_diagnostics: _Optional[_Iterable[_Union[CredentialMigrationDiagnostic, _Mapping]]] = ..., tiers: _Optional[_Iterable[str]] = ...) -> None: ...
 
-class ListCredentialsResponse(_message.Message):
-    __slots__ = ("credentials", "count")
-    CREDENTIALS_FIELD_NUMBER: _ClassVar[int]
-    COUNT_FIELD_NUMBER: _ClassVar[int]
-    credentials: _containers.RepeatedCompositeFieldContainer[Credential]
-    count: int
-    def __init__(self, credentials: _Optional[_Iterable[_Union[Credential, _Mapping]]] = ..., count: _Optional[int] = ...) -> None: ...
-
 class ProvisionCredentialResponse(_message.Message):
     __slots__ = ("status", "logical_id", "field", "version")
     STATUS_FIELD_NUMBER: _ClassVar[int]
@@ -298,8 +284,16 @@ class ProviderDiagnosis(_message.Message):
     session_repair: str
     def __init__(self, platform: _Optional[str] = ..., adapter: _Optional[str] = ..., backend: _Optional[str] = ..., condition: _Optional[str] = ..., available: _Optional[bool] = ..., writable: _Optional[bool] = ..., explanation: _Optional[str] = ..., fix: _Optional[str] = ..., native_storage_caveat: _Optional[str] = ..., write_condition: _Optional[str] = ..., write_explanation: _Optional[str] = ..., write_fix: _Optional[str] = ..., session_repair: _Optional[str] = ...) -> None: ...
 
+class RecoverySheet(_message.Message):
+    __slots__ = ("exported_at", "uncovered")
+    EXPORTED_AT_FIELD_NUMBER: _ClassVar[int]
+    UNCOVERED_FIELD_NUMBER: _ClassVar[int]
+    exported_at: str
+    uncovered: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, exported_at: _Optional[str] = ..., uncovered: _Optional[_Iterable[str]] = ...) -> None: ...
+
 class RecoveryStatus(_message.Message):
-    __slots__ = ("receipt_exists", "exported_at", "entry_count", "uncovered", "required_absent", "basis", "managed_instances_included", "status", "age_seconds", "freshness_reason")
+    __slots__ = ("receipt_exists", "exported_at", "entry_count", "uncovered", "required_absent", "basis", "managed_instances_included", "status", "age_seconds", "freshness_reason", "sheet")
     RECEIPT_EXISTS_FIELD_NUMBER: _ClassVar[int]
     EXPORTED_AT_FIELD_NUMBER: _ClassVar[int]
     ENTRY_COUNT_FIELD_NUMBER: _ClassVar[int]
@@ -310,6 +304,7 @@ class RecoveryStatus(_message.Message):
     STATUS_FIELD_NUMBER: _ClassVar[int]
     AGE_SECONDS_FIELD_NUMBER: _ClassVar[int]
     FRESHNESS_REASON_FIELD_NUMBER: _ClassVar[int]
+    SHEET_FIELD_NUMBER: _ClassVar[int]
     receipt_exists: bool
     exported_at: str
     entry_count: int
@@ -320,7 +315,8 @@ class RecoveryStatus(_message.Message):
     status: str
     age_seconds: int
     freshness_reason: str
-    def __init__(self, receipt_exists: _Optional[bool] = ..., exported_at: _Optional[str] = ..., entry_count: _Optional[int] = ..., uncovered: _Optional[_Iterable[str]] = ..., required_absent: _Optional[_Iterable[str]] = ..., basis: _Optional[str] = ..., managed_instances_included: _Optional[bool] = ..., status: _Optional[str] = ..., age_seconds: _Optional[int] = ..., freshness_reason: _Optional[str] = ...) -> None: ...
+    sheet: RecoverySheet
+    def __init__(self, receipt_exists: _Optional[bool] = ..., exported_at: _Optional[str] = ..., entry_count: _Optional[int] = ..., uncovered: _Optional[_Iterable[str]] = ..., required_absent: _Optional[_Iterable[str]] = ..., basis: _Optional[str] = ..., managed_instances_included: _Optional[bool] = ..., status: _Optional[str] = ..., age_seconds: _Optional[int] = ..., freshness_reason: _Optional[str] = ..., sheet: _Optional[_Union[RecoverySheet, _Mapping]] = ...) -> None: ...
 
 class DiagnoseCredentialsResponse(_message.Message):
     __slots__ = ("provider", "credentials", "credential_count", "declaration_site_count", "inventory_basis", "managed_instances_included", "recovery")

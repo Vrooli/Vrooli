@@ -74,6 +74,8 @@ func stubRefresh(t testing.TB, checkout, embedded string, buildErr error) *refre
 	}
 	activationActive = func() bool { return calls.activation }
 	executablePath = func() (string, error) { return calls.execPath, nil }
+	aheadOfInstall = func(context.Context, string) (string, bool) { return "", false }
+	t.Cleanup(func() { aheadOfInstall = installedCLIToStepAsideFor })
 	runRefreshedCLI = func(local string, _ []string, _ io.Writer, _ string, _ func()) (int, bool, error) {
 		calls.execd++
 		_ = local
@@ -85,6 +87,33 @@ func stubRefresh(t testing.TB, checkout, embedded string, buildErr error) *refre
 		t.Setenv(key, "")
 	}
 	return calls
+}
+
+func TestUserToolsFollowRecoveryAndPrecedeCompilerResolution(t *testing.T) {
+	calls := stubRefresh(t, "same", "same", nil)
+	installedProcess(calls)
+	var steps []string
+	recoverRootBundleAtStartup = func(context.Context) (bool, error) {
+		steps = append(steps, "recovery")
+		return false, nil
+	}
+	prepare := func() { steps = append(steps, "tools") }
+	resolve := buildContextFn
+	buildContextFn = func(ctx context.Context, root string) (buildinfo.GoBuildContext, error) {
+		steps = append(steps, "compiler")
+		return resolve(ctx, root)
+	}
+	args := []string{"credentials", "store", "status", "--format", "json"}
+	got := MaybeReexecUserCommand(t.Context(), t.TempDir(), args, io.Discard, prepare)
+	if got.Disposition != RefreshContinue || strings.Join(steps, ",") != "recovery,tools,compiler" {
+		t.Fatalf("user command = %+v, steps %v", got, steps)
+	}
+	steps = nil
+	recoverRootBundleAtStartup = func(context.Context) (bool, error) { return true, nil }
+	got = MaybeReexecUserCommand(t.Context(), t.TempDir(), args, io.Discard, prepare)
+	if got.Disposition != RefreshRetryRequired || len(steps) != 0 {
+		t.Fatalf("recovery retry executed user preparation: %+v, steps %v", got, steps)
+	}
 }
 
 func TestMaybeReexecRecoversRootBundleBeforeHelpExemptionAndRetriesOnce(t *testing.T) {
@@ -173,6 +202,49 @@ func testExecutableBuildReceipt(t testing.TB, label string) buildinfo.Executable
 // installedProcess makes the running executable look like the installed image,
 // not the repository build.
 func installedProcess(calls *refreshCalls) { calls.execPath = "/usr/local/bin/vrooli" }
+
+func TestFirstInstallUsesOnlyTheStagedReleaseImage(t *testing.T) {
+	target, ok := buildinfo.HostDistributionTarget()
+	if !ok {
+		t.Skip("no release artifact for this target")
+	}
+	calls := stubRefresh(t, "checkout", "staged", errors.New("stale build"))
+	previous := buildinfo.Fingerprint
+	t.Cleanup(func() { buildinfo.Fingerprint = previous })
+	buildinfo.Fingerprint = testFingerprint("staged")
+	dir := t.TempDir()
+	asset := filepath.Join(dir, buildinfo.DistributionAssetName(target))
+	if err := os.WriteFile(asset, []byte("staged"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	calls.execPath = asset
+	args := []string{"node", "install-release", "--binary", asset}
+	check := func(root string, argv []string, want RefreshDisposition) {
+		t.Helper()
+		got := MaybeReexec(t.Context(), root, argv, io.Discard)
+		if got.Disposition != want {
+			t.Fatalf("root=%q command=%v: %+v, want %v", root, argv, got, want)
+		}
+	}
+	check("", args, RefreshBlocked)
+	if err := buildinfo.WriteSidecarFingerprint(asset, testFingerprint("different")); err != nil {
+		t.Fatal(err)
+	}
+	check("", args, RefreshBlocked)
+	if err := buildinfo.WriteSidecarFingerprint(asset, buildinfo.Fingerprint); err != nil {
+		t.Fatal(err)
+	}
+	check("", args, RefreshContinue)
+	check("", []string{"node", "join"}, RefreshBlocked)
+	check("", []string{"node", "install-release-other"}, RefreshBlocked)
+	check("", []string{"setup"}, RefreshBlocked)
+	calls.activation = true
+	check("", args, RefreshBlocked)
+	calls.activation = false
+	check(t.TempDir(), args, RefreshBlocked)
+	installedProcess(calls)
+	check("", args, RefreshBlocked)
+}
 
 func TestMaybeReexecDoesNothingWhenTheBuildServesTheCheckout(t *testing.T) {
 	calls := stubRefresh(t, "same", "same", nil)

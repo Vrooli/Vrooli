@@ -194,3 +194,34 @@ func TestRuntimeHomeSnapshotRejectsAmbiguousInvalidAndUnboundedInput(t *testing.
 		})
 	}
 }
+
+func TestCatalogSnapshotHasOnlyRuntimeAndAppLayout(t *testing.T) {
+	c := validContract(t)
+	data, err := c.RuntimeHomeSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths, err := AppCatalogContract(data, "packaged", "engines")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, home := t.TempDir(), t.TempDir()
+	app, err := paths.ScenarioRoot(root, "sample")
+	if err != nil || app != filepath.Join(root, "packaged", "sample") {
+		t.Fatalf("app path = %q, %v", app, err)
+	}
+	res, err := paths.ResourceRoot(root, "engine")
+	if err != nil || res != filepath.Join(root, "engines", "engine") {
+		t.Fatalf("resource path = %q, %v", res, err)
+	}
+	src, err := c.RuntimeHomeEntry(home, HomeKeyState)
+	dst, gotErr := paths.RuntimeHomeEntry(home, HomeKeyState)
+	if err != nil || gotErr != nil || src.AbsPath != dst.AbsPath {
+		t.Fatalf("state paths differ, %v %v", err, gotErr)
+	}
+	for _, pair := range [][2]string{{"../escape", "engines"}, {"packaged", "/global"}} {
+		if _, err := AppCatalogContract(data, pair[0], pair[1]); err == nil {
+			t.Fatal("invalid path accepted")
+		}
+	}
+}

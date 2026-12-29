@@ -144,14 +144,6 @@ func NewManager(root, home string) (*Manager, error) {
 			resourcePorts = fixture.ResourcePorts
 		}
 	}
-	// Older isolated package fixtures do not materialize resource manifests.
-	// Their private fixture file is not part of the production repository and
-	// does not reintroduce a runtime registry authority.
-	if len(resourcePorts) == 0 {
-		if fixture, fixtureErr := resourceenv.LoadPortRegistry(root); fixtureErr == nil {
-			resourcePorts = fixture.ResourcePorts
-		}
-	}
 	cleanHome := filepath.Clean(home)
 	stateDir, err := process.ScenarioStateDir(cleanHome)
 	if err != nil {
@@ -199,12 +191,16 @@ func (m *Manager) BuildEnvironmentWithRuntimeClaims(item scenario.Scenario, _ []
 		envVars[key] = value
 	}
 
+	// One rule with storage measurement, so budgets see the live database.
+	dataDir, err := storage.LifecycleDataDir(m.Home, item.Path, item.Slug)
+	if err != nil {
+		return Environment{}, fmt.Errorf("resolve data directory: %w", err)
+	}
 	scenarioVars := map[string]string{
-		"SCENARIO_NAME": item.Slug,
-		"SCENARIO_MODE": "true",
-		"SCENARIO_PATH": item.Path,
-		// One rule with storage measurement, so budgets see the live database.
-		"SCENARIO_DATA_DIR":   storage.LifecycleDataDir(item.Path),
+		"SCENARIO_NAME":       item.Slug,
+		"SCENARIO_MODE":       "true",
+		"SCENARIO_PATH":       item.Path,
+		"SCENARIO_DATA_DIR":   dataDir,
 		"VROOLI_SCENARIO":     item.Slug,
 		"VROOLI_SCENARIO_DIR": item.Path,
 	}

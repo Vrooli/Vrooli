@@ -24,7 +24,7 @@ func TestKokoroAcquisitionFollowsOperatorCPUPreference(t *testing.T) {
 	}
 	for _, tc := range []struct{ preference, compute, wantDevice string }{
 		{operatorstate.AccelPreferenceForceCPU, "8.9", "cpu"},
-		{operatorstate.AccelPreferenceAuto, "8.9", "gpu"},
+		{operatorstate.AccelPreferenceAuto, "8.9", "cuda"},
 		{operatorstate.AccelPreferencePreferGPU, "8.6", "cpu"},
 		{operatorstate.AccelPreferenceAuto, "", "cpu"},
 	} {
@@ -34,8 +34,8 @@ func TestKokoroAcquisitionFollowsOperatorCPUPreference(t *testing.T) {
 				facts["gpu.cuda_compute"] = tc.compute
 			}
 			target, err := manifest.ManagedService.Acquisition.Resolve(facts)
-			if err != nil || target.RuntimeEnv["DEVICE"] != tc.wantDevice {
-				t.Fatalf("selected device = %q, error = %v, want %q", target.RuntimeEnv["DEVICE"], err, tc.wantDevice)
+			if err != nil || target.RuntimeEnv["DEVICE_TYPE"] != tc.wantDevice {
+				t.Fatalf("selected device = %q, error = %v, want %q", target.RuntimeEnv["DEVICE_TYPE"], err, tc.wantDevice)
 			}
 		})
 	}
@@ -72,8 +72,8 @@ func TestManagedKokoroOperatorCPUStartSkipsVRAMAndUsesCPUArtifact(t *testing.T) 
 			t.Fatalf("launch backend = %v, err = %v", backend, err)
 		}
 		target, facts, err := controller.managedServiceAcquisitionTargetWithFacts(ctx, manifest)
-		if err != nil || target.RuntimeEnv["DEVICE"] != "cpu" || facts[binaryfetch.FactOperatorAccelPreference] != operatorstate.AccelPreferenceForceCPU {
-			t.Fatalf("launch artifact device = %q, preference = %q, err = %v", target.RuntimeEnv["DEVICE"], facts[binaryfetch.FactOperatorAccelPreference], err)
+		if err != nil || target.RuntimeEnv["DEVICE_TYPE"] != "cpu" || facts[binaryfetch.FactOperatorAccelPreference] != operatorstate.AccelPreferenceForceCPU {
+			t.Fatalf("launch artifact device = %q, preference = %q, err = %v", target.RuntimeEnv["DEVICE_TYPE"], facts[binaryfetch.FactOperatorAccelPreference], err)
 		}
 		return nil
 	})
@@ -83,12 +83,20 @@ func TestManagedKokoroOperatorCPUStartSkipsVRAMAndUsesCPUArtifact(t *testing.T) 
 	if _, err := controller.operatorState.Apply(t.Context(), []byte(`{"accel_preference":"auto"}`)); err != nil {
 		t.Fatal(err)
 	}
-	// An automatic launch may be admitted on CPU after a VRAM refusal. Its
-	// artifact selection must use the same placement, despite the default.
+	// An automatic fallback and an explicit one-shot CPU start must not
+	// change the pinned installation or the facts autoheal sees later.
 	fallback := context.WithValue(t.Context(), managedServiceBackendKey{}, managedServiceBackend{resource: manifest.Name, backend: accel.BackendCPU})
-	target, facts, err := controller.managedServiceAcquisitionTargetWithFacts(fallback, manifest)
-	if err != nil || target.RuntimeEnv["DEVICE"] != "cpu" || facts[binaryfetch.FactOperatorAccelPreference] != operatorstate.AccelPreferenceForceCPU {
-		t.Fatalf("admitted CPU artifact device = %q, preference = %q, err = %v", target.RuntimeEnv["DEVICE"], facts[binaryfetch.FactOperatorAccelPreference], err)
+	for _, override := range []string{"auto", "off", "on"} {
+		t.Setenv(gpuOverrideEnvVar, override)
+		_, facts, err := controller.managedServiceAcquisitionTargetWithFacts(fallback, manifest)
+		if err != nil || facts[binaryfetch.FactOperatorAccelPreference] != operatorstate.AccelPreferenceAuto {
+			t.Fatalf("VROOLI_GPU=%s changed recorded preference to %q, err = %v", override, facts[binaryfetch.FactOperatorAccelPreference], err)
+		}
+		facts = controller.AcquisitionFactsWithOperatorPreference(fallback, binaryfetch.Facts{"os": "linux", "arch": "amd64", "gpu.cuda_compute": "8.9"})
+		target, err := manifest.ManagedService.Acquisition.Resolve(facts)
+		if err != nil || target.RuntimeEnv["DEVICE_TYPE"] != "cuda" {
+			t.Fatalf("VROOLI_GPU=%s changed eligible installation to %q, err = %v", override, target.RuntimeEnv["DEVICE_TYPE"], err)
+		}
 	}
 }
 

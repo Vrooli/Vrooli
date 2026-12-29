@@ -18,11 +18,13 @@ class DrillStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     DRILL_STATUS_RUNNING: _ClassVar[DrillStatus]
     DRILL_STATUS_VERIFIED: _ClassVar[DrillStatus]
     DRILL_STATUS_FAILED: _ClassVar[DrillStatus]
+    DRILL_STATUS_NOT_TESTED: _ClassVar[DrillStatus]
 DRILL_STATUS_UNSPECIFIED: DrillStatus
 DRILL_STATUS_REQUESTED: DrillStatus
 DRILL_STATUS_RUNNING: DrillStatus
 DRILL_STATUS_VERIFIED: DrillStatus
 DRILL_STATUS_FAILED: DrillStatus
+DRILL_STATUS_NOT_TESTED: DrillStatus
 
 class RecoveryDrill(_message.Message):
     __slots__ = ("id", "plan_id", "target_id", "destination_id", "snapshot_id", "restore_id", "status", "scheduled", "error", "next_action", "requested_at", "started_at", "finished_at", "notification_state", "notification_sent_at", "retired_at", "retirement_reason")

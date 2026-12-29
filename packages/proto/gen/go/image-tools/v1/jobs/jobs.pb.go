@@ -269,7 +269,10 @@ type Job struct {
 	// prevents lower-priority requests from starving indefinitely.
 	Priority string `protobuf:"bytes,17,opt,name=priority,proto3" json:"priority,omitempty"`
 	// The operator's rating of this job's output; unset until rated.
-	Rating        *JobRating `protobuf:"bytes,18,opt,name=rating,proto3" json:"rating,omitempty"`
+	Rating *JobRating `protobuf:"bytes,18,opt,name=rating,proto3" json:"rating,omitempty"`
+	// True when the scheduler can safely pause or defer this job now. Absent
+	// on older servers. Schedule rechecks under the same lock as admission.
+	CanPause      *bool `protobuf:"varint,19,opt,name=can_pause,json=canPause,proto3,oneof" json:"can_pause,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -429,6 +432,13 @@ func (x *Job) GetRating() *JobRating {
 		return x.Rating
 	}
 	return nil
+}
+
+func (x *Job) GetCanPause() bool {
+	if x != nil && x.CanPause != nil {
+		return *x.CanPause
+	}
+	return false
 }
 
 // JobRating is the operator's judgement of one job's output.
@@ -1222,7 +1232,11 @@ type ListJobsRequest struct {
 	Limit int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Opaque cursor returned by the preceding page. Empty starts at the newest
 	// job. The server orders by creation time and id for stable pagination.
-	Cursor        string `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Cursor string `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	// Activity places every unfinished job before the newest finished jobs.
+	// Limit and cursor apply only to the finished portion, ordered by completion
+	// time then id. Only the first page includes unfinished work.
+	Activity      bool `protobuf:"varint,3,opt,name=activity,proto3" json:"activity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1269,6 +1283,13 @@ func (x *ListJobsRequest) GetCursor() string {
 		return x.Cursor
 	}
 	return ""
+}
+
+func (x *ListJobsRequest) GetActivity() bool {
+	if x != nil {
+		return x.Activity
+	}
+	return false
 }
 
 type ListJobsResponse struct {
@@ -1460,7 +1481,7 @@ var File_image_tools_v1_jobs_jobs_proto protoreflect.FileDescriptor
 
 const file_image_tools_v1_jobs_jobs_proto_rawDesc = "" +
 	"\n" +
-	"\x1eimage-tools/v1/jobs/jobs.proto\x12\x1avrooli.image_tools.v1.jobs\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\a\n" +
+	"\x1eimage-tools/v1/jobs/jobs.proto\x12\x1avrooli.image_tools.v1.jobs\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc7\a\n" +
 	"\x03Job\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1c\n" +
 	"\toperation\x18\x02 \x01(\tR\toperation\x12;\n" +
@@ -1486,10 +1507,13 @@ const file_image_tools_v1_jobs_jobs_proto_rawDesc = "" +
 	"resultRefs\x12O\n" +
 	"\x10scheduling_queue\x18\x10 \x01(\x0e2$.vrooli.image_tools.v1.jobs.JobQueueR\x0fschedulingQueue\x12\x1a\n" +
 	"\bpriority\x18\x11 \x01(\tR\bpriority\x12=\n" +
-	"\x06rating\x18\x12 \x01(\v2%.vrooli.image_tools.v1.jobs.JobRatingR\x06rating\x1a=\n" +
+	"\x06rating\x18\x12 \x01(\v2%.vrooli.image_tools.v1.jobs.JobRatingR\x06rating\x12 \n" +
+	"\tcan_pause\x18\x13 \x01(\bH\x00R\bcanPause\x88\x01\x01\x1a=\n" +
 	"\x0fResultMetaEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd7\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\f\n" +
+	"\n" +
+	"_can_pause\"\xd7\x01\n" +
 	"\tJobRating\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x14\n" +
 	"\x05score\x18\x02 \x01(\x05R\x05score\x12\x12\n" +
@@ -1544,10 +1568,11 @@ const file_image_tools_v1_jobs_jobs_proto_rawDesc = "" +
 	"\x0eWaitJobRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"D\n" +
 	"\x0fWaitJobResponse\x121\n" +
-	"\x03job\x18\x01 \x01(\v2\x1f.vrooli.image_tools.v1.jobs.JobR\x03job\"?\n" +
+	"\x03job\x18\x01 \x01(\v2\x1f.vrooli.image_tools.v1.jobs.JobR\x03job\"[\n" +
 	"\x0fListJobsRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x16\n" +
-	"\x06cursor\x18\x02 \x01(\tR\x06cursor\"h\n" +
+	"\x06cursor\x18\x02 \x01(\tR\x06cursor\x12\x1a\n" +
+	"\bactivity\x18\x03 \x01(\bR\bactivity\"h\n" +
 	"\x10ListJobsResponse\x123\n" +
 	"\x04jobs\x18\x01 \x03(\v2\x1f.vrooli.image_tools.v1.jobs.JobR\x04jobs\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
@@ -1675,6 +1700,7 @@ func file_image_tools_v1_jobs_jobs_proto_init() {
 	if File_image_tools_v1_jobs_jobs_proto != nil {
 		return
 	}
+	file_image_tools_v1_jobs_jobs_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -98,16 +98,7 @@ func TestCompanionsRefuseRootChangedWhileWaitingForPublicationLock(t *testing.T)
 }
 
 func TestLegacyCompanionsHonorRootWorkflowAndRecoveryState(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home, bin := isolatedBundleHome(t)
 	src := t.TempDir()
 	rootData := []byte("serving root")
 	if err := os.WriteFile(filepath.Join(bin, "vrooli"), rootData, 0o700); err != nil {
@@ -199,7 +190,8 @@ func TestLegacyCompanionsHonorRootWorkflowAndRecoveryState(t *testing.T) {
 	}
 }
 
-func TestStandalonePreparedCompanionsWaitForBundleWorkflow(t *testing.T) {
+func isolatedBundleHome(t *testing.T) (string, string) {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("SUDO_USER", "")
@@ -210,24 +202,40 @@ func TestStandalonePreparedCompanionsWaitForBundleWorkflow(t *testing.T) {
 	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	src := t.TempDir()
+	return home, bin
+}
+
+func bundleImageFixture(t *testing.T) string {
+	t.Helper()
+	source := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(src, name), []byte(name), 0o700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("vrooli"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	return source
+}
+
+func prepareFixtureBundle(t *testing.T, source string) (string, string) {
+	t.Helper()
 	bundle := filepath.Join(t.TempDir(), "bundle")
-	if err := PrepareBundle(src, bundle); err != nil {
+	if err := PrepareBundle(source, bundle); err != nil {
 		t.Fatal(err)
 	}
 	manifest, err := os.ReadFile(filepath.Join(bundle, "SHA256SUMS"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifestSHA := fmt.Sprintf("%x", sha256.Sum256(manifest))
+	return bundle, fmt.Sprintf("%x", sha256.Sum256(manifest))
+}
+
+func TestStandalonePreparedCompanionsWaitForBundleWorkflow(t *testing.T) {
+	home, bin := isolatedBundleHome(t)
+	src := bundleImageFixture(t)
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("vrooli"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	bundle, manifestSHA := prepareFixtureBundle(t, src)
 	rootSHA := fmt.Sprintf("%x", sha256.Sum256([]byte("vrooli")))
 	release, err := buildinfo.AcquireRootBundleWorkflow(context.Background(), home)
 	if err != nil {
@@ -248,16 +256,7 @@ func TestStandalonePreparedCompanionsWaitForBundleWorkflow(t *testing.T) {
 }
 
 func TestSourcePointerFollowsWinningBundleAcrossCheckouts(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home, bin := isolatedBundleHome(t)
 	prepare := func(label string) (string, string, string) {
 		t.Helper()
 		checkout := t.TempDir()
@@ -382,13 +381,29 @@ func TestPreparedCompanionsRecoverAfterPartialPublication(t *testing.T) {
 	}
 }
 
-func TestPrepareBundlePreflightsAllImagesAndPreservesSnapshot(t *testing.T) {
-	source := t.TempDir()
-	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
-			t.Fatal(err)
-		}
+func TestPreparedBundleManifestRejectsOversizeAndSymlink(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "SHA256SUMS")
+	if err := os.WriteFile(path, make([]byte, 8193), 0600); err != nil {
+		t.Fatal(err)
 	}
+	if _, err := PreparedBundleManifestSHA(dir); err == nil {
+		t.Fatal("accepted oversized manifest")
+	}
+	if err := os.WriteFile(path, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	alias := t.TempDir()
+	if err := os.Symlink(path, filepath.Join(alias, "SHA256SUMS")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if _, err := PreparedBundleManifestSHA(alias); err == nil {
+		t.Fatal("accepted linked manifest")
+	}
+}
+
+func TestPrepareBundlePreflightsAllImagesAndPreservesSnapshot(t *testing.T) {
+	source := bundleImageFixture(t)
 	output := filepath.Join(t.TempDir(), "snapshot")
 	if err := PrepareBundle(source, output); err != nil {
 		t.Fatal(err)
@@ -466,16 +481,7 @@ func TestPreparedPublicationRetainsPartialEvidenceOnlyForCanonicalBin(t *testing
 		return observed
 	}
 	t.Cleanup(func() { beginBundleObservation = previous })
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home, bin := isolatedBundleHome(t)
 	src := filepath.Join(t.TempDir(), "bundle")
 	if err := os.Mkdir(src, 0o700); err != nil {
 		t.Fatal(err)
@@ -543,16 +549,7 @@ func TestPreparedPublicationRetainsPartialEvidenceOnlyForCanonicalBin(t *testing
 }
 
 func TestPreparedCompanionsRefuseActiveRebaseline(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home, bin := isolatedBundleHome(t)
 	src := filepath.Join(t.TempDir(), "bundle")
 	if err := os.Mkdir(src, 0o700); err != nil {
 		t.Fatal(err)
@@ -586,16 +583,7 @@ func TestPreparedCompanionsRefuseActiveRebaseline(t *testing.T) {
 }
 
 func TestPreparedBundleRefusesInterruptedRebaseline(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home, bin := isolatedBundleHome(t)
 	root := filepath.Join(bin, "vrooli")
 	if err := os.WriteFile(root, []byte("serving"), 0o700); err != nil {
 		t.Fatal(err)
@@ -639,16 +627,7 @@ func TestSameContractPreparedBundleWithFrozenRoot(t *testing.T) {
 	if image == "" {
 		t.Skip("set VROOLI_SAME_CONTRACT_TEST_IMAGE to a governed root CLI for isolated integration")
 	}
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home, bin := isolatedBundleHome(t)
 	source := t.TempDir()
 	root, err := os.ReadFile(image)
 	if err != nil {
@@ -657,23 +636,27 @@ func TestSameContractPreparedBundleWithFrozenRoot(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(source, "vrooli"), root, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), root, 0o700); err != nil {
-		t.Fatal(err)
-	}
 	for _, name := range bundleNames[1:] {
 		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	bundle := filepath.Join(t.TempDir(), "prepared")
-	if err := PrepareBundle(source, bundle); err != nil {
-		t.Fatal(err)
+	bundle, manifestSHA := prepareFixtureBundle(t, source)
+	if err := CheckPreparedBundleWithSource(bundle, bin, manifestSHA, source); err != nil {
+		t.Fatalf("first install preview: %v", err)
 	}
-	manifest, err := os.ReadFile(filepath.Join(bundle, "SHA256SUMS"))
+	intentPath, retained, err := buildinfo.PreparedBundlePaths(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifestSHA := fmt.Sprintf("%x", sha256.Sum256(manifest))
+	for _, path := range []string{intentPath, retained, filepath.Join(bin, "vrooli"), repocontract.SourceRootPointerPath(home)} {
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			t.Fatalf("first install preview published %s: %v", path, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), root, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	// Simulate another transition starting after the caller's qualification
 	// but before this installer reacquires the workflow lock.
 	state, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
@@ -690,6 +673,21 @@ func TestSameContractPreparedBundleWithFrozenRoot(t *testing.T) {
 	if err := rebaselineprogress.Write(progressPath, rebaselineprogress.Progress{Version: 1, Candidate: strings.Repeat("a", 64), Watchdog: strings.Repeat("b", 64), Complete: true}); err != nil {
 		t.Fatal(err)
 	}
+	checked := false
+	if err := CheckPreparedBundleSameContractWithSource(bundle, bin, manifestSHA, source, func() error { checked = true; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if !checked {
+		t.Fatal("same-contract preview skipped source validation")
+	}
+	if intent, err := buildinfo.ReadPreparedBundleIntent(home); err != nil || intent != nil {
+		t.Fatalf("preview recorded intent %v: %v", intent, err)
+	}
+	for _, name := range companionNames {
+		if _, err := os.Lstat(filepath.Join(bin, name)); !os.IsNotExist(err) {
+			t.Fatalf("preview published %s: %v", name, err)
+		}
+	}
 	if err := InstallPreparedBundleSameContract(bundle, bin, manifestSHA); err != nil {
 		t.Fatal(err)
 	}
@@ -702,31 +700,9 @@ func TestSameContractPreparedBundleWithFrozenRoot(t *testing.T) {
 }
 
 func TestInterruptedOrdinaryBundleFencesAndResumesRetainedBytes(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	source := t.TempDir()
-	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	bundle := filepath.Join(t.TempDir(), "bundle")
-	if err := PrepareBundle(source, bundle); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(bundle, "SHA256SUMS"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := fmt.Sprintf("%x", sha256.Sum256(data))
+	home, bin := isolatedBundleHome(t)
+	source := bundleImageFixture(t)
+	bundle, digest := prepareFixtureBundle(t, source)
 	retained, err := beginOrdinaryBundle(home, bundle, bin, digest, false, "")
 	if err != nil {
 		t.Fatal(err)
@@ -761,16 +737,7 @@ func TestInterruptedOrdinaryBundleFencesAndResumesRetainedBytes(t *testing.T) {
 }
 
 func TestPreparedBundleInstallCannotSupersedePendingEnrolledRestore(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home, bin := isolatedBundleHome(t)
 	root := filepath.Join(bin, "vrooli")
 	if err := os.WriteFile(root, []byte("serving root"), 0o700); err != nil {
 		t.Fatal(err)
@@ -866,31 +833,9 @@ func TestEnrolledPreparedRootHandoffReleasesWorkflowForCoordinator(t *testing.T)
 }
 
 func TestAbortOrdinaryBundleRequiresUnchangedPrior(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	source := t.TempDir()
-	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	bundle := filepath.Join(t.TempDir(), "bundle")
-	if err := PrepareBundle(source, bundle); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(bundle, "SHA256SUMS"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := fmt.Sprintf("%x", sha256.Sum256(data))
+	home, bin := isolatedBundleHome(t)
+	source := bundleImageFixture(t)
+	bundle, digest := prepareFixtureBundle(t, source)
 	if _, err := beginOrdinaryBundle(home, bundle, bin, digest, false, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -922,34 +867,12 @@ func TestAbortOrdinaryBundleRequiresUnchangedPrior(t *testing.T) {
 }
 
 func TestSameContractRecoveryRetainsQualification(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home, bin := isolatedBundleHome(t)
 	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("unqualified prior"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	source := t.TempDir()
-	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	bundle := filepath.Join(t.TempDir(), "bundle")
-	if err := PrepareBundle(source, bundle); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(bundle, "SHA256SUMS"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := fmt.Sprintf("%x", sha256.Sum256(data))
+	source := bundleImageFixture(t)
+	bundle, digest := prepareFixtureBundle(t, source)
 	if _, err := beginOrdinaryBundle(home, bundle, bin, digest, true, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -1018,15 +941,7 @@ func TestEnrolledBundleAndResumeUseBoundSourceRoot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	bundle := filepath.Join(t.TempDir(), "bundle")
-	if err := PrepareBundle(source, bundle); err != nil {
-		t.Fatal(err)
-	}
-	manifest, err := os.ReadFile(filepath.Join(bundle, "SHA256SUMS"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := fmt.Sprintf("%x", sha256.Sum256(manifest))
+	bundle, digest := prepareFixtureBundle(t, source)
 	if err := InstallPreparedBundleWithSource(bundle, bin, digest, sourceRoot); err == nil {
 		t.Fatal("fixture watchdog should refuse")
 	}
@@ -1043,25 +958,11 @@ func TestEnrolledBundleAndResumeUseBoundSourceRoot(t *testing.T) {
 }
 
 func TestSameContractRefusalDoesNotCreateRecoveryIntent(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home, bin := isolatedBundleHome(t)
 	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("unqualified serving root"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	source := t.TempDir()
-	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
+	source := bundleImageFixture(t)
 	bundle := filepath.Join(t.TempDir(), "bundle")
 	if err := PrepareBundle(source, bundle); err != nil {
 		t.Fatal(err)
@@ -1093,16 +994,7 @@ func TestSameContractQualificationFencesRootReplacement(t *testing.T) {
 	if image == "" {
 		t.Skip("set VROOLI_SAME_CONTRACT_TEST_IMAGE to a governed root image")
 	}
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home, bin := isolatedBundleHome(t)
 	root, err := os.ReadFile(image)
 	if err != nil {
 		t.Fatal(err)
@@ -1111,16 +1003,8 @@ func TestSameContractQualificationFencesRootReplacement(t *testing.T) {
 	if err := os.WriteFile(path, root, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	bundle := filepath.Join(t.TempDir(), "bundle")
-	if err := PrepareBundle(filepath.Dir(image), bundle); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(bundle, "SHA256SUMS"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := fmt.Sprintf("%x", sha256.Sum256(data))
-	prior, err := qualifyOrdinaryBundle(home, bundle, bin, digest, true)
+	bundle, digest := prepareFixtureBundle(t, filepath.Dir(image))
+	prior, err := qualifyOrdinaryBundle(bundle, bin, digest, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1136,42 +1020,34 @@ func TestSameContractQualificationFencesRootReplacement(t *testing.T) {
 }
 
 func TestInterruptedBundleRecoversSourceBinding(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	source := t.TempDir()
-	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	bundle := filepath.Join(t.TempDir(), "bundle")
-	if err := PrepareBundle(source, bundle); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(bundle, "SHA256SUMS"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := fmt.Sprintf("%x", sha256.Sum256(data))
+	home, bin := isolatedBundleHome(t)
+	source := bundleImageFixture(t)
+	bundle, digest := prepareFixtureBundle(t, source)
 	checkout := t.TempDir()
-	if _, err := beginOrdinaryBundleWithSource(home, bundle, bin, digest, false, "", checkout); err != nil {
+	if _, err := beginOrdinaryBundleWithSource(home, bundle, bin, digest, bundleOptions{}, "", checkout); err != nil {
 		t.Fatal(err)
+	}
+	// An interrupted first install still needs an admissible retained root.
+	if err := CheckPreparedBundleWithSource(bundle, bin, digest, checkout); err == nil || !strings.Contains(err.Error(), "qualify candidate root") {
+		t.Fatalf("invalid retained root: %v", err)
 	}
 	for _, name := range append([]string{"vrooli"}, companionNames...) {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// Checking an interrupted install must leave recovery available.
+	if err := CheckPreparedBundleWithSource(bundle, bin, digest, t.TempDir()); err == nil || !strings.Contains(err.Error(), "make install-resume") {
+		t.Fatalf("different checkout: %v", err)
+	}
+	if err := CheckPreparedBundleWithSource(bundle, bin, digest, checkout); err != nil {
+		t.Fatal(err)
+	}
+	if intent, err := buildinfo.ReadPreparedBundleIntent(home); err != nil || intent == nil {
+		t.Fatalf("lost intent: %v, %v", intent, err)
+	}
 	// A crash after the final image publication still leaves an exact source intent.
-	if _, err := beginOrdinaryBundleWithSource(home, bundle, bin, digest, false, "", t.TempDir()); err == nil {
+	if _, err := beginOrdinaryBundleWithSource(home, bundle, bin, digest, bundleOptions{}, "", t.TempDir()); err == nil {
 		t.Fatal("different source accepted for unfinished bundle")
 	}
 	if err := ResumePreparedBundle(bin); err != nil {
@@ -1187,33 +1063,11 @@ func TestInterruptedBundleRecoversSourceBinding(t *testing.T) {
 }
 
 func TestOrdinaryBundlePointerFailureKeepsIntentForRetry(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SUDO_USER", "")
-	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(bin, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	source := t.TempDir()
-	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	bundle := filepath.Join(t.TempDir(), "bundle")
-	if err := PrepareBundle(source, bundle); err != nil {
-		t.Fatal(err)
-	}
-	manifestBytes, err := os.ReadFile(filepath.Join(bundle, "SHA256SUMS"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	manifestSHA := fmt.Sprintf("%x", sha256.Sum256(manifestBytes))
+	home, bin := isolatedBundleHome(t)
+	source := bundleImageFixture(t)
+	bundle, manifestSHA := prepareFixtureBundle(t, source)
 	checkout := t.TempDir()
-	retained, err := beginOrdinaryBundleWithSource(home, bundle, bin, manifestSHA, false, "", checkout)
+	retained, err := beginOrdinaryBundleWithSource(home, bundle, bin, manifestSHA, bundleOptions{}, "", checkout)
 	if err != nil {
 		t.Fatal(err)
 	}

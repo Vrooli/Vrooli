@@ -54,8 +54,8 @@ There is one pipeline, in two shapes:
   `vrooli capacity run -- cmd` wraps a command.
 - **Residents** (`admission.go`, `AdmitResource`): a resource's claim comes
   from its manifest's `acceleration.claim` block, sized by `sizing.go`, and
-  carries a ladder of rungs to step down through. An ordinary start records its
-  claim and proceeds whatever the verdict. `--no-reclaim` requires a fresh
+  carries a ladder of rungs to step down through. Ordinary advisory starts record a claim.
+  Managed private GPU workers always require strict admission. `--no-reclaim` requires a fresh
   grant of the manifest's full preferred amount before the driver runs
   (`NoReclaimRefusal`); it is an input to that admission, not a stored claim
   property.
@@ -77,6 +77,15 @@ plans only the exact claims named in `Verdict.ReclaimTargets` and turns the
 grant into a denial unless the callbacks freed at least `ReclaimBytes`.
 Reclaim runs only when the `enforce` lever is `on`; `advisory` records and
 reports the same plan, and `off` skips resource admission.
+
+Admission uses the budget from `kernel.Headroom`. It preserves the deficit
+when a pool is over capacity. A callback must cover the deficit and the new
+demand. Operations then sense and decide again with reclaim disabled.
+The broker writes a step only against the originally planned generation.
+A callback that returns to a different worker cannot debit its grant. A
+successful restart from a zero-memory step may instead have completed an
+independent full GPU admission. The actuator verifies that replacement
+read-only and credits no released bytes.
 
 ## Leases, holders and activity
 
@@ -110,15 +119,57 @@ degraded claim back up when free headroom clears `upshift_headroom`.
 the claim for an observed GPU consumer whose manifest declares a claim block
 and which holds none.
 
+### Fenced resident demand
+
+`ResidentBudget` verifies a single GPU work budget whose declared alternatives
+require no device memory. Older controllers sometimes sized a CPU or unloaded
+step from an observed GPU footprint. Only an exact two-step grant matching the
+owner declaration and stored floor qualifies for that compatibility path.
+The floor still binds every reduction. A degraded record cannot authorize GPU
+work.
+
+The private edge serializes the last completion with the next first request.
+`SetResidentDemand` returns `PendingIdle` when the worker is eligible to return
+memory and its current measurement is incomplete. The grant stays intact and
+the next renewal checks the same placement and activity again. A successful
+measurement, a protected grant or an already binding floor ends the retry.
+
+Only a drained, unprotected, yielding owner with a current
+complete measurement can use `kernel.IdleTarget`. The original budget remains
+in `preferred_bytes`. `kernel.BurstDelta` is the amount an incoming request
+must buy back under the same lock that serializes job admission. No work is
+forwarded until the activity, amount, change time and generation commit
+together. A full grant needs only the generation-checked activity write.
+Ordinary activity reports leave the amount alone. A strict managed restart
+of the same single-budget profile revalidates only the missing amount. It
+keeps the original claim in the decision. A zero increment still fails when
+the pool is already over budget.
+
+This proof boundary depends on exclusive routing, live process identity,
+accurate sensing and an unchanged grant from observation to commit. The
+[edge](../../packages/capacity/activityedge/README.md) owns process and bridge
+verification. The [model](../../tools/capacity-model/README.md) covers the
+arithmetic. SQLite tests cover the race between an idle worker resuming and
+a new job requesting the same bytes.
+
 ## Measurement and sizing
 
 The sweep attributes each GPU process to at most one active claim on its GPU
 (`reconcile.go`), by exact normalized identity or by holder ancestry, and
 records the claim's observed bytes with `RecordObserved`, which does not bump
 the generation. `observed_peak_bytes` decays by `observed_peak_halflife` and is
-telemetry only. A claim's sample counts as seen use (`seenBytes`); a RAM sample
-counts only while younger than `DefaultHeartbeatTTL`. A claim that was never
-attributed counts in full on top of observed use.
+telemetry only. Admission joins the exact process sample for its own GPU
+snapshot to the claim ID and generation under the admission lock. The
+ten-second sensing budget includes the probe and lock queue. An aged sample is
+retried, then refused. An unidentified process can prevent a complete owner
+measurement without invalidating independently assigned bytes. Only the latter
+overlap a grant. A later sweep cannot supply attribution for an older snapshot.
+Read-only projections use the same assignment. Stale and future telemetry earns
+no overlap. Driver-reserved bytes are separate from observed use.
+
+A declared zero-byte CPU or unloaded placement is a postcondition. Positive
+GPU measurements show placement drift and remain in observed consumption.
+They cannot turn a CPU rung into a VRAM reservation.
 
 `capacity_footprints` keeps the measured high-water mark of each resource
 configuration: resource, rung, footprint-scaling tunables key and GPU. The
@@ -147,8 +198,19 @@ sweep, and re-admission applies the same `convergeTo` rule. A claim grows to
 its sized amount at once and shrinks only once its owner has been idle past its
 grace. Growth needs no admission, because the use is already attributed and
 occupied. A convergence keeps `amount_changed_at`, since the claim stays at its
-rung. A resource's companion (`packages/capacity/companion`) reports presence
-and activity only; it never sets an amount from observed use.
+rung. Ordinary resource companions report
+presence and activity. An owner with variable model residency may request
+a measured correction under its synchronization lock. The broker verifies
+same-device process identity and generation and permits idle reductions only
+for dynamic grants with complete readings and no pending reservation.
+When a model server retains other workers after a named placement departs,
+the locked model inventory must exclude every matching profile label. The
+broker can then return the remaining usage to dynamic accounting when the
+owner is idle and the named placement has held its budget for at least
+the grace interval. The clock starts at admission or the last size change,
+so work on other models cannot renew a departed placement. This also
+applies to a degraded placement. The correction
+preserves the claim identity and cannot authorize a future load.
 
 Operation RAM is measured through the holder (`operation_memory.go`). Each
 sweep reads the resident memory of the holder's descendants on Linux. A direct
@@ -185,7 +247,8 @@ occupied, and task and memory ceilings belong to the containment safeguard.
 
 ## Deferred work
 
-`deferred.go` (`StartDeferred`) applies the model's start rule; `Forecast`
+`deferred.go` (`StartDeferred`) applies the model's start rule, where a job asked
+for now skips only the forecast; `Forecast`
 reads the usage record as the highest firm use for the hours of the week a run
 touches, and leaves a pool out when any of those hours has no history, where
 the `quiet_hours` lever decides. The queue is `packages/capacity/schedule`, run

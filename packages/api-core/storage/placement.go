@@ -1,12 +1,11 @@
 package storage
 
 import (
-	"crypto/sha256"
+	"context"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 )
 
 // Rung describes how an entry may be managed by a deployment.
@@ -104,11 +103,13 @@ func MigrateVerified(planID, source, destination string, approved bool) (Migrati
 		_ = os.RemoveAll(destination)
 		return result, err
 	}
-	if err := os.RemoveAll(source); err != nil {
-		_ = os.RemoveAll(destination)
-		return result, fmt.Errorf("remove migration source: %w", err)
-	}
 	result.Bytes, result.Verified, result.SourcePreserved = bytes, true, false
+	// A reader can lock a later file after the first ones have gone. The
+	// destination may now be the only complete copy.
+	if err := os.RemoveAll(source); err != nil {
+		result.SourcePreserved = verifyTree(source, destination) == nil
+		return result, fmt.Errorf("could not finish removing the source. The verified copy remains at %s: %w", destination, err)
+	}
 	return result, nil
 }
 
@@ -135,6 +136,9 @@ func copyTree(source, destination string) error {
 		}
 		return nil
 	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("unsupported migration file type: %s", info.Mode().Type())
+	}
 	return copyFile(source, destination, info.Mode().Perm())
 }
 
@@ -160,11 +164,11 @@ func copyFile(source, destination string, mode os.FileMode) error {
 }
 
 func verifyTree(source, destination string) error {
-	left, err := treeDigest(source)
+	left, err := TreeDigest(context.Background(), source)
 	if err != nil {
 		return err
 	}
-	right, err := treeDigest(destination)
+	right, err := TreeDigest(context.Background(), destination)
 	if err != nil {
 		return err
 	}
@@ -186,48 +190,4 @@ func treeBytes(root string) (int64, error) {
 		return nil
 	})
 	return total, err
-}
-
-func treeDigest(root string) ([32]byte, error) {
-	h := sha256.New()
-	paths := make([]string, 0)
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		paths = append(paths, path)
-		return nil
-	})
-	if err != nil {
-		return [32]byte{}, err
-	}
-	sort.Strings(paths)
-	for _, path := range paths {
-		info, err := os.Lstat(path)
-		if err != nil {
-			return [32]byte{}, err
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return [32]byte{}, err
-		}
-		_, _ = io.WriteString(h, rel+"\x00")
-		if info.IsDir() {
-			continue
-		}
-		file, err := os.Open(path)
-		if err != nil {
-			return [32]byte{}, err
-		}
-		if _, err := io.Copy(h, file); err != nil {
-			_ = file.Close()
-			return [32]byte{}, err
-		}
-		if err := file.Close(); err != nil {
-			return [32]byte{}, err
-		}
-	}
-	var digest [32]byte
-	copy(digest[:], h.Sum(nil))
-	return digest, nil
 }

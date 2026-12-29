@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../.vrooli/schemas/tool.schema.json",
+  "name": "powershell.exe",
+  "description": "Windows PowerShell host-log and process-evidence command.",
+  "commands": [
+    "powershell.exe"
+  ],
+  "versionArgs": [
+    "-NoProfile",
+    "-Command",
+    "$PSVersionTable.PSVersion"
+  ],
+  "manual": true,
+  "installHint": "Provided by Windows PowerShell.",
+  "bundling": "host-required",
+  "capability": "developer-utility",
+  "capability_role": "peer",
+  "platform_status": {
+    "linux": {
+      "status": "unsupported",
+      "mechanism": "manual",
+      "evidence": "The host OS does not expose the provider native command surface in this tool package."
+    },
+    "macos": {
+      "status": "unsupported",
+      "mechanism": "manual",
+      "evidence": "The host OS does not expose the provider native command surface in this tool package."
+    },
+    "windows": {
+      "status": "unqualified",
+      "evidence": null
+    }
+  }
+}

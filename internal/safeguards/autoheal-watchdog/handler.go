@@ -76,9 +76,6 @@ var (
 )
 
 func defaultPrebuiltLoopPath() string {
-	if override := strings.TrimSpace(os.Getenv("VROOLI_PREBUILT_AUTOHEAL_LOOP")); override != "" {
-		return override
-	}
 	executable, err := os.Executable()
 	if err != nil {
 		return ""
@@ -695,6 +692,17 @@ func shortDigest(digest string) string {
 	return digest
 }
 
+// autohealRepairEnv keeps the rebuild, itself a host safeguard, small enough
+// for a small server: it must not take the memory SSH, systemd and the watchdogs
+// need. Only the API and the loop are built. The dashboard would need Node,
+// which a new computer doesn't have yet at this point.
+var autohealRepairEnv = []string{
+	"GOMAXPROCS=1",
+	"GOFLAGS=-p=1",
+	"NODE_OPTIONS=--max-old-space-size=384",
+	"VROOLI_SETUP_COMPONENTS=api,loop",
+}
+
 // setupScenarioThroughLifecycle runs `vrooli scenario setup vrooli-autoheal`
 // through the shared cliinvoke seam. The engine builds every stale component
 // of the scenario, the loop included, and stamps each one's manifest. When
@@ -706,27 +714,12 @@ func setupScenarioThroughLifecycle(root, home string, opts hostreqkit.EnsureOpti
 	if err != nil {
 		return err
 	}
-	args := cliinvoke.ScenarioSetup(autohealScenario)
-	if invoking := hostreqkit.InvokingUser(); hostreqkit.RunningAsRootFn() && invoking != "" && invoking != "root" {
-		args = append([]string{"-u", invoking, "-H", "--", binary}, args...)
-		binary = "sudo"
-	}
+	binary, args := hostreqkit.InvokingUserArgv(autohealRepairEnv, binary, cliinvoke.ScenarioSetup(autohealScenario)...)
 	result := cliinvoke.Run(context.Background(), cliinvoke.Invocation{
 		Binary: binary,
 		Args:   args,
 		Dir:    root,
-		// The autoheal rebuild is itself a host safeguard. Keep its repair
-		// workload bounded on small VPS hosts so a UI or Go rebuild cannot
-		// consume the memory needed by SSH, systemd, and the watchdogs.
-		Env: append(os.Environ(),
-			"GOMAXPROCS=1",
-			"GOFLAGS=-p=1",
-			"NODE_OPTIONS=--max-old-space-size=384",
-			// The watchdog repair needs the native API and loop only. Building
-			// autoheal's optional dashboard on a small VPS wastes memory and can
-			// kill the repair process before the watchdog is installed.
-			"VROOLI_SETUP_COMPONENTS=api,loop",
-		),
+		Env:    append(os.Environ(), autohealRepairEnv...),
 		Stdout: opts.Stdout,
 		Stderr: opts.Stderr,
 	})

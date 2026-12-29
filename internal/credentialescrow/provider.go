@@ -74,7 +74,7 @@ func NewProvider(root, home string) *Provider {
 // keep each action's typed input contract valid for its current state.
 func NewProviders(root, home string) []operatorcapability.Provider {
 	provider := NewProvider(root, home)
-	return []operatorcapability.Provider{newStoreProvider(provider), provider}
+	return []operatorcapability.Provider{newStoreProvider(provider), startOverProvider{parent: provider}, provider}
 }
 
 func (p *Provider) Descriptor() operatorcapability.Descriptor {
@@ -131,12 +131,12 @@ func (p *storeProvider) Descriptor() operatorcapability.Descriptor {
 		Title:       "Make the credential store available",
 		Description: "Initialize or unlock the selected credential backend using an operator-supplied passphrase.",
 		Inputs: []operatorcapability.InputDescriptor{
-			{ID: "passphrase", Kind: operatorcapability.KindSecret, Label: "Credential-store passphrase", Description: "Enter the credential-store passphrase. It is used in memory only and never appears in process arguments or evidence.", Required: true, Validation: "non-empty"},
-			{ID: "confirm", Kind: operatorcapability.KindConfirmation, Label: "Confirm credential-store access", Description: "Confirm the initialization or unlock operation.", Required: true},
+			// Typing it is the yes: nothing else is asked.
+			{ID: "passphrase", Kind: operatorcapability.KindSecret, Label: "Open your saved keys", Description: "Enter the passphrase you chose for this computer's keys. It is used once and never shown or saved.", Required: true, Validation: "non-empty"},
 		},
-		Policy:      operatorcapability.Policy{RequiresConfirmation: true, Idempotent: true, Retryable: true, Remediation: "Correct the passphrase or backend session and retry."},
+		Policy:      operatorcapability.Policy{Idempotent: true, Retryable: true, Remediation: "Correct the passphrase or backend session and retry."},
 		Evidence:    operatorcapability.EvidenceContract{Kinds: []string{"credential-store-access"}, Stages: []operatorcapability.VerificationStage{operatorcapability.VerificationStorage}, RequiredFields: []string{"artifact_identity", "target_id", "operation", "status", "stage", "observed_at", "expires_at", "verified"}, SecretFree: true, Freshness: "credential-store availability must be current"},
-		Remediation: "Provide the passphrase through onboarding; it is not saved in setup state.",
+		Remediation: "Type the passphrase you chose for this computer's keys.",
 	}
 }
 
@@ -149,9 +149,14 @@ func (p *storeProvider) Discover(ctx context.Context) (operatorcapability.Status
 		status.Remediation = fmt.Sprintf("credential store diagnosis is unavailable: %v", err)
 		return status, nil
 	}
+	if description.OutOfReach {
+		status.State = operatorcapability.StateDegraded
+		status.Remediation = outOfReachWords
+		return status, nil
+	}
 	if !description.Initialized || !description.Unlocked {
 		status.State = operatorcapability.StateNeedsInput
-		status.MissingInputs = []string{"passphrase", "confirm"}
+		status.MissingInputs = []string{"passphrase"}
 		status.Remediation = status.Descriptor.Remediation
 		return status, nil
 	}
@@ -174,6 +179,13 @@ func (p *storeProvider) Preview(ctx context.Context, inputs operatorcapability.I
 	}, nil
 }
 
+// unlockStore and keepOpen are variables for tests.
+var (
+	unlockStore = securestore.UnlockStore
+	keepOpen    = securestore.KeepOpen
+	hasOwnKey   = securestore.HasOwnKey
+)
+
 //nolint:gocyclo // escrow application coordinates provider, schedule, copy, and evidence state transitions.
 func (p *storeProvider) Apply(ctx context.Context, inputs operatorcapability.InputSet) (operatorcapability.Result, error) {
 	_ = ctx
@@ -186,33 +198,30 @@ func (p *storeProvider) Apply(ctx context.Context, inputs operatorcapability.Inp
 		return operatorcapability.Result{CapabilityID: StoreCapabilityID, State: operatorcapability.StateRetryableFailure, Outcome: "diagnosis_failed", Retryable: true, ErrorCode: "diagnosis_failed", Remediation: err.Error()}, nil
 	}
 	if description.Initialized {
-		_, err = securestore.UnlockStore(passphrase)
+		_, err = unlockStore(passphrase)
 	} else {
 		_, err = securestore.InitializeStore(passphrase)
 	}
+	if errors.Is(err, securestore.ErrWrongPassphrase) {
+		return operatorcapability.Result{CapabilityID: StoreCapabilityID, State: operatorcapability.StateNeedsInput, Outcome: "wrong_passphrase", Retryable: true, ErrorCode: "wrong_passphrase", Remediation: "That didn't open your saved keys."}, nil
+	}
 	if err != nil {
-		return operatorcapability.Result{CapabilityID: StoreCapabilityID, State: operatorcapability.StateRetryableFailure, Outcome: "store_access_failed", Retryable: true, ErrorCode: "store_access_failed", Remediation: "credential-store access failed; correct the passphrase or backend session and retry"}, nil
+		return operatorcapability.Result{CapabilityID: StoreCapabilityID, State: operatorcapability.StateRetryableFailure, Outcome: "store_access_failed", Retryable: true, ErrorCode: "store_access_failed", Remediation: "Your saved keys can't be reached right now. Try again in a while."}, nil
 	}
 
-	// This is the moment that decides whether the operator ever types this
-	// passphrase again. The store is open and the passphrase is in hand, which
-	// are the two things adding an unattended wrap requires; a return from here
-	// without doing it is a host that asks for the same secret at every boot
-	// forever. Onboarding is the surface most operators reach, so leaving the
-	// convergence to some other path left it effectively unreachable.
-	//
-	// A host that cannot hold an unattended wrap is still ready — it just needs
-	// its passphrase again — so the outcome is reported rather than failed.
-	unattended, unattendedErr := securestore.EnsureUnattendedWrap(passphrase)
-	outcome := "credential_store_ready"
-	remediation := ""
-	switch {
-	case unattendedErr != nil:
-		remediation = fmt.Sprintf("credential store is open; unattended access could not be evaluated: %v", unattendedErr)
-	case unattended.Enabled:
+	// Whether this passphrase is ever asked for again is decided here, where the
+	// store is open and the passphrase at hand.
+	kept, err := keepOpen(passphrase)
+	if err != nil || kept == securestore.KeptForThisProgram {
+		return operatorcapability.Result{CapabilityID: StoreCapabilityID, State: operatorcapability.StateRetryableFailure, Outcome: "store_not_kept_open", Retryable: true, ErrorCode: "store_not_kept_open", Remediation: "Your passphrase is right, but this computer can't keep your saved keys open. Your apps still can't use them."}, nil
+	}
+	outcome, remediation := "credential_store_ready", "Your saved keys are open. After a restart this computer asks for your passphrase again."
+	if kept == securestore.KeptByThisComputer {
 		outcome = "credential_store_ready_unattended"
-	default:
-		remediation = "credential store is open, but this host needs its passphrase after every reboot: " + unattended.Blocked
+		remediation = "This computer now opens your saved keys by itself, also after a restart. Your passphrase still works."
+		if own, err := hasOwnKey(); err == nil && own {
+			remediation += " Whoever has this computer's whole disk could open them too. To undo this, run: vrooli credentials store passphrase-only"
+		}
 	}
 	return operatorcapability.Result{
 		CapabilityID: StoreCapabilityID, State: operatorcapability.StateReady, Outcome: outcome, Retryable: true,

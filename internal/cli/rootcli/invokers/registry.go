@@ -78,6 +78,7 @@ func All() ([]Invoker, error) {
 		static("cli-core/port-detector/status", "packages/cli-core/cliutil/port_detector.go", cliinvoke.ScenarioStatusJSON("example-scenario")),
 		static("cli-core/scenario-app/preflight-start", "packages/cli-core/cliapp/scenario_app.go", cliinvoke.ScenarioLifecycle("start", "example-scenario", false)),
 		static("cli-core/scenario-app/preflight-setup", "packages/cli-core/cliapp/scenario_app.go", cliinvoke.ScenarioLifecycle("setup", "example-scenario", false)),
+		static("api-core/workspace-ipc/instance-inspect", "packages/api-core/workspaceipc/transport_linux.go", cliinvoke.RuntimeInstanceInspect("inst-example")),
 		static("autoheal-api/agent-recover", "scenarios/vrooli-autoheal/api/main.go", cliinvoke.AgentRecover("example-scenario", "unhealthy", autohealScenario)),
 		static("autoheal-api/readiness-inspection", "scenarios/vrooli-autoheal/api/internal/checks/system/boot_recovery_readiness.go", cliinvoke.SetupStatusReadiness()),
 		static("autoheal-cli/watchdog-install", "scenarios/vrooli-autoheal/cli/domains/watchdog/register.go", cliinvoke.Setup(false)),

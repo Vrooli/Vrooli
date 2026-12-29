@@ -178,7 +178,7 @@ func projectRuntimeClaim(claim maintenance.RuntimeClaimInfo) *cliv1.ProjectRunti
 // ProjectStatusResponseMessage maps the internal status report onto the
 // vrooli.cli.v1 wire contract. A proto field rename breaks this at compile time.
 func ProjectStatusResponseMessage(report project.StatusReport) *cliv1.ProjectStatusResponse {
-	out := &cliv1.ProjectStatusReport{Summary: map[string]int32{}}
+	out := &cliv1.ProjectStatusReport{Summary: map[string]int32{}, Notice: report.Notice}
 	for _, item := range report.Resources {
 		out.Resources = append(out.Resources, projectResourceStatus(item))
 	}

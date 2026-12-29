@@ -3,6 +3,7 @@ package scenario
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/repocontractmeta"
@@ -290,6 +291,21 @@ func (dependency Dependency) MarshalJSON() ([]byte, error) {
 	}
 
 	return json.Marshal(out)
+}
+
+// RequiredCompanions names everything that must already be running before
+// this app can start. Isolated packaging and desktop planning share the rule.
+func (deps Dependencies) RequiredCompanions() []string {
+	var names []string
+	for _, group := range []map[string]Dependency{deps.Resources, deps.Scenarios} {
+		for name, dep := range group {
+			if dep.SupervisionIntent() == DependencyStartupPolicyMustStart {
+				names = append(names, name)
+			}
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 func (dependency Dependency) NormalizedStartupPolicy() string {

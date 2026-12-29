@@ -16,6 +16,7 @@ import { rendererForKind } from "../preview/renderers/index.js";
 import { ViewerButton, ViewerIconButton } from "../preview/renderers/ViewerControls.js";
 import type { PreviewModel, PreviewSource, PreviewTextContent } from "../source/types.js";
 import { FileEditor } from "./FileEditor.js";
+import { textEditAccess } from "./state.js";
 import type { FilePreviewController } from "./useFilePreviewController.js";
 
 /** What a host's header actions can act on: the open target and its loaded text. */
@@ -168,8 +169,7 @@ export function FileViewer({
   const isLoading = status === "idle" || (busy && !navigating);
   const paneState = !open ? "closed" : status === "error" ? "error" : isLoading ? "loading" : status === "choosing" ? "blocked" : status === "unsupported" ? "unsupported" : "ready";
   const Renderer = model ? rendererForKind(model.kind) : null;
-  const canEditFile = Boolean(model && source.capabilities.edit && source.writeText && model.canEdit && text && !text.truncated && model.kind !== "directory" && model.kind !== "archive" && !model.archiveMember);
-  const readOnlyText = Boolean(!editing && model && source.capabilities.edit && source.writeText && !model.canEdit && model.textContentAvailable && model.kind !== "directory" && model.kind !== "archive" && !model.archiveMember && (model.kind === "markdown" || model.kind === "code" || model.kind === "text" || model.kind === "csv"));
+  const editAccess = editing ? null : textEditAccess(source, state);
   const canGoBack = stack.length > 0;
   const navigationRef = useRef<HTMLDivElement>(null), backFocusPending = useRef(false);
 
@@ -302,13 +302,13 @@ export function FileViewer({
   const actions = editing ? <>{extraActions}</> : <>
     {siblingControls}
     {extraActions}
-    {readOnlyText && (
+    {editAccess === "read-only" && (
       <span data-testid="file-preview-readonly" title={t(strings.editor.readOnly)} className="inline-flex size-9 shrink-0 items-center justify-center text-fv-text-faint">
         <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
         <span className="sr-only">{t(strings.editor.readOnly)}</span>
       </span>
     )}
-    {canEditFile && (
+    {editAccess === "editable" && (
       <ViewerIconButton
         ref={editButtonRef}
         type="button"

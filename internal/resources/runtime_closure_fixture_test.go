@@ -24,6 +24,11 @@ func writeELFWithNeeded(t *testing.T, dir string, libraries ...string) string {
 func writeELFWithRunpath(t *testing.T, dir, runpath string, libraries ...string) string {
 	t.Helper()
 
+	return writeELF(t, dir, runpath, "", libraries...)
+}
+
+func writeELF(t *testing.T, dir, runpath, soname string, libraries ...string) string {
+	t.Helper()
 	// .dynstr: a NUL-terminated string table, offset 0 reserved for "".
 	var dynstr bytes.Buffer
 	dynstr.WriteByte(0)
@@ -39,6 +44,12 @@ func writeELFWithRunpath(t *testing.T, dir, runpath string, libraries ...string)
 	for _, offset := range offsets {
 		_ = binary.Write(&dynamic, binary.LittleEndian, uint64(1)) // DT_NEEDED
 		_ = binary.Write(&dynamic, binary.LittleEndian, offset)
+	}
+	if soname != "" {
+		_ = binary.Write(&dynamic, binary.LittleEndian, uint64(14)) // DT_SONAME
+		_ = binary.Write(&dynamic, binary.LittleEndian, uint64(dynstr.Len()))
+		dynstr.WriteString(soname)
+		dynstr.WriteByte(0)
 	}
 	if runpath != "" {
 		_ = binary.Write(&dynamic, binary.LittleEndian, uint64(29)) // DT_RUNPATH
@@ -76,11 +87,15 @@ func writeELFWithRunpath(t *testing.T, dir, runpath string, libraries ...string)
 	dynamicOffset := dynstrOffset + uint64(dynstr.Len())
 	sectionTableOffset := dynamicOffset + uint64(dynamic.Len())
 
+	kind := 2 // ET_EXEC
+	if soname != "" {
+		kind = 3 // ET_DYN
+	}
 	var out bytes.Buffer
 
 	// Elf64_Ehdr: a little-endian x86-64 executable.
 	out.Write([]byte{0x7f, 'E', 'L', 'F', 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0})
-	_ = binary.Write(&out, binary.LittleEndian, uint16(2))  // ET_EXEC
+	_ = binary.Write(&out, binary.LittleEndian, uint16(kind))
 	_ = binary.Write(&out, binary.LittleEndian, uint16(62)) // EM_X86_64
 	_ = binary.Write(&out, binary.LittleEndian, uint32(1))  // EV_CURRENT
 	_ = binary.Write(&out, binary.LittleEndian, uint64(0))  // e_entry

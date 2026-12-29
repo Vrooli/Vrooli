@@ -101,6 +101,8 @@ func runWithScenarioService[C any, Resp any](deps rootcli.HandlerDeps[C], ctx C,
 func buildHandlerMap[C any](deps rootcli.HandlerDeps[C]) map[CommandID]rootcli.Handler[C] {
 	return mergeHandlerMaps(
 		buildRuntimeReleaseHandlers(deps),
+		buildAppHandlers(deps),
+		buildHouseHandlers(deps),
 		buildScenarioReadHandlers(deps),
 		buildScenarioLifecycleHandlers(deps),
 		buildScenarioUtilityHandlers(deps),

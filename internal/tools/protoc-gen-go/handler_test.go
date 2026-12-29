@@ -275,9 +275,10 @@ func TestApplyDropsPrivilegesWhenRoot(t *testing.T) {
 		if name == "sudo" {
 			// Honor mkdir / ln / go install so the post-install state
 			// is realistic. Strip leading sudo args (-u alice -H --).
+			// env PATH=... stands between them and the command.
 			for i, a := range args {
-				if a == "--" && i+1 < len(args) {
-					inner, innerArgs := args[i+1], args[i+2:]
+				if a == "--" && i+3 < len(args) {
+					inner, innerArgs := args[i+3], args[i+4:]
 					if inner == "go" && len(innerArgs) >= 1 && innerArgs[0] == "install" {
 						return os.WriteFile(binPath, []byte(shelltest.POSIXShebang()+""), 0o755)
 					}
@@ -302,14 +303,14 @@ func TestApplyDropsPrivilegesWhenRoot(t *testing.T) {
 
 	// Every command we issued should have been wrapped with sudo -u alice.
 	wantWraps := []string{
-		"sudo -u alice -H -- go install",
-		"sudo -u alice -H -- mkdir -p",
-		"sudo -u alice -H -- ln -sfn",
+		" go install",
+		" mkdir -p",
+		" ln -sfn",
 	}
 	for _, want := range wantWraps {
 		var found bool
 		for _, c := range sudoCalls {
-			if strings.HasPrefix(c, want) {
+			if strings.HasPrefix(c, "sudo -u alice -H -- env PATH=") && strings.Contains(c, want) {
 				found = true
 				break
 			}

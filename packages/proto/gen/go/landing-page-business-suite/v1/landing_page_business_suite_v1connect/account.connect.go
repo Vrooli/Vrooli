@@ -43,6 +43,9 @@ const (
 	// AccountServiceGetEntitlementsProcedure is the fully-qualified name of the AccountService's
 	// GetEntitlements RPC.
 	AccountServiceGetEntitlementsProcedure = "/landing_page_business_suite.v1.AccountService/GetEntitlements"
+	// AccountServiceGetHouseholdLicenseProcedure is the fully-qualified name of the AccountService's
+	// GetHouseholdLicense RPC.
+	AccountServiceGetHouseholdLicenseProcedure = "/landing_page_business_suite.v1.AccountService/GetHouseholdLicense"
 	// AccountServiceGetCommercialContextProcedure is the fully-qualified name of the AccountService's
 	// GetCommercialContext RPC.
 	AccountServiceGetCommercialContextProcedure = "/landing_page_business_suite.v1.AccountService/GetCommercialContext"
@@ -56,6 +59,8 @@ type AccountServiceClient interface {
 	GetMyCredits(context.Context, *connect.Request[v1.GetMyCreditsRequest]) (*connect.Response[v1.GetMyCreditsResponse], error)
 	// Returns the caller's computed entitlements (status, tier, features, credits).
 	GetEntitlements(context.Context, *connect.Request[v1.GetEntitlementsRequest]) (*connect.Response[v1.GetEntitlementsResponse], error)
+	// Export a purchase or its subsequent refund for offline use.
+	GetHouseholdLicense(context.Context, *connect.Request[v1.GetHouseholdLicenseRequest]) (*connect.Response[v1.GetHouseholdLicenseResponse], error)
 	GetCommercialContext(context.Context, *connect.Request[v1.CommercialContextRequest]) (*connect.Response[v1.CommercialContextResponse], error)
 }
 
@@ -88,6 +93,12 @@ func NewAccountServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(accountServiceMethods.ByName("GetEntitlements")),
 			connect.WithClientOptions(opts...),
 		),
+		getHouseholdLicense: connect.NewClient[v1.GetHouseholdLicenseRequest, v1.GetHouseholdLicenseResponse](
+			httpClient,
+			baseURL+AccountServiceGetHouseholdLicenseProcedure,
+			connect.WithSchema(accountServiceMethods.ByName("GetHouseholdLicense")),
+			connect.WithClientOptions(opts...),
+		),
 		getCommercialContext: connect.NewClient[v1.CommercialContextRequest, v1.CommercialContextResponse](
 			httpClient,
 			baseURL+AccountServiceGetCommercialContextProcedure,
@@ -102,6 +113,7 @@ type accountServiceClient struct {
 	getMySubscription    *connect.Client[v1.GetMySubscriptionRequest, shared.VerifySubscriptionResponse]
 	getMyCredits         *connect.Client[v1.GetMyCreditsRequest, v1.GetMyCreditsResponse]
 	getEntitlements      *connect.Client[v1.GetEntitlementsRequest, v1.GetEntitlementsResponse]
+	getHouseholdLicense  *connect.Client[v1.GetHouseholdLicenseRequest, v1.GetHouseholdLicenseResponse]
 	getCommercialContext *connect.Client[v1.CommercialContextRequest, v1.CommercialContextResponse]
 }
 
@@ -120,6 +132,11 @@ func (c *accountServiceClient) GetEntitlements(ctx context.Context, req *connect
 	return c.getEntitlements.CallUnary(ctx, req)
 }
 
+// GetHouseholdLicense calls landing_page_business_suite.v1.AccountService.GetHouseholdLicense.
+func (c *accountServiceClient) GetHouseholdLicense(ctx context.Context, req *connect.Request[v1.GetHouseholdLicenseRequest]) (*connect.Response[v1.GetHouseholdLicenseResponse], error) {
+	return c.getHouseholdLicense.CallUnary(ctx, req)
+}
+
 // GetCommercialContext calls landing_page_business_suite.v1.AccountService.GetCommercialContext.
 func (c *accountServiceClient) GetCommercialContext(ctx context.Context, req *connect.Request[v1.CommercialContextRequest]) (*connect.Response[v1.CommercialContextResponse], error) {
 	return c.getCommercialContext.CallUnary(ctx, req)
@@ -134,6 +151,8 @@ type AccountServiceHandler interface {
 	GetMyCredits(context.Context, *connect.Request[v1.GetMyCreditsRequest]) (*connect.Response[v1.GetMyCreditsResponse], error)
 	// Returns the caller's computed entitlements (status, tier, features, credits).
 	GetEntitlements(context.Context, *connect.Request[v1.GetEntitlementsRequest]) (*connect.Response[v1.GetEntitlementsResponse], error)
+	// Export a purchase or its subsequent refund for offline use.
+	GetHouseholdLicense(context.Context, *connect.Request[v1.GetHouseholdLicenseRequest]) (*connect.Response[v1.GetHouseholdLicenseResponse], error)
 	GetCommercialContext(context.Context, *connect.Request[v1.CommercialContextRequest]) (*connect.Response[v1.CommercialContextResponse], error)
 }
 
@@ -162,6 +181,12 @@ func NewAccountServiceHandler(svc AccountServiceHandler, opts ...connect.Handler
 		connect.WithSchema(accountServiceMethods.ByName("GetEntitlements")),
 		connect.WithHandlerOptions(opts...),
 	)
+	accountServiceGetHouseholdLicenseHandler := connect.NewUnaryHandler(
+		AccountServiceGetHouseholdLicenseProcedure,
+		svc.GetHouseholdLicense,
+		connect.WithSchema(accountServiceMethods.ByName("GetHouseholdLicense")),
+		connect.WithHandlerOptions(opts...),
+	)
 	accountServiceGetCommercialContextHandler := connect.NewUnaryHandler(
 		AccountServiceGetCommercialContextProcedure,
 		svc.GetCommercialContext,
@@ -176,6 +201,8 @@ func NewAccountServiceHandler(svc AccountServiceHandler, opts ...connect.Handler
 			accountServiceGetMyCreditsHandler.ServeHTTP(w, r)
 		case AccountServiceGetEntitlementsProcedure:
 			accountServiceGetEntitlementsHandler.ServeHTTP(w, r)
+		case AccountServiceGetHouseholdLicenseProcedure:
+			accountServiceGetHouseholdLicenseHandler.ServeHTTP(w, r)
 		case AccountServiceGetCommercialContextProcedure:
 			accountServiceGetCommercialContextHandler.ServeHTTP(w, r)
 		default:
@@ -197,6 +224,10 @@ func (UnimplementedAccountServiceHandler) GetMyCredits(context.Context, *connect
 
 func (UnimplementedAccountServiceHandler) GetEntitlements(context.Context, *connect.Request[v1.GetEntitlementsRequest]) (*connect.Response[v1.GetEntitlementsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("landing_page_business_suite.v1.AccountService.GetEntitlements is not implemented"))
+}
+
+func (UnimplementedAccountServiceHandler) GetHouseholdLicense(context.Context, *connect.Request[v1.GetHouseholdLicenseRequest]) (*connect.Response[v1.GetHouseholdLicenseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("landing_page_business_suite.v1.AccountService.GetHouseholdLicense is not implemented"))
 }
 
 func (UnimplementedAccountServiceHandler) GetCommercialContext(context.Context, *connect.Request[v1.CommercialContextRequest]) (*connect.Response[v1.CommercialContextResponse], error) {

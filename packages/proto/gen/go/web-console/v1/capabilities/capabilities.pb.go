@@ -132,8 +132,11 @@ type HarnessDescriptor struct {
 	SupportsUsageMode         bool                  `protobuf:"varint,7,opt,name=supports_usage_mode,json=supportsUsageMode,proto3" json:"supports_usage_mode,omitempty"`
 	SupportsModelSelection    bool                  `protobuf:"varint,8,opt,name=supports_model_selection,json=supportsModelSelection,proto3" json:"supports_model_selection,omitempty"`
 	SupportsProviderSelection bool                  `protobuf:"varint,9,opt,name=supports_provider_selection,json=supportsProviderSelection,proto3" json:"supports_provider_selection,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// The command that signs a person in, run in a terminal. Empty: this
+	// harness declares none.
+	SignInCommand string `protobuf:"bytes,10,opt,name=sign_in_command,json=signInCommand,proto3" json:"sign_in_command,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HarnessDescriptor) Reset() {
@@ -227,6 +230,13 @@ func (x *HarnessDescriptor) GetSupportsProviderSelection() bool {
 		return x.SupportsProviderSelection
 	}
 	return false
+}
+
+func (x *HarnessDescriptor) GetSignInCommand() string {
+	if x != nil {
+		return x.SignInCommand
+	}
+	return ""
 }
 
 type ListHarnessesResponse struct {
@@ -1727,7 +1737,7 @@ const file_web_console_v1_capabilities_capabilities_proto_rawDesc = "" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\"K\n" +
 	"\x12HarnessUsageWindow\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
-	"\x0ewindow_minutes\x18\x02 \x01(\x03R\rwindowMinutes\"\xbe\x03\n" +
+	"\x0ewindow_minutes\x18\x02 \x01(\x03R\rwindowMinutes\"\xe6\x03\n" +
 	"\x11HarnessDescriptor\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x1a\n" +
 	"\bresource\x18\x02 \x01(\tR\bresource\x12!\n" +
@@ -1737,7 +1747,9 @@ const file_web_console_v1_capabilities_capabilities_proto_rawDesc = "" +
 	"\x16supports_context_limit\x18\x06 \x01(\bR\x14supportsContextLimit\x12.\n" +
 	"\x13supports_usage_mode\x18\a \x01(\bR\x11supportsUsageMode\x128\n" +
 	"\x18supports_model_selection\x18\b \x01(\bR\x16supportsModelSelection\x12>\n" +
-	"\x1bsupports_provider_selection\x18\t \x01(\bR\x19supportsProviderSelection\"\x89\x01\n" +
+	"\x1bsupports_provider_selection\x18\t \x01(\bR\x19supportsProviderSelection\x12&\n" +
+	"\x0fsign_in_command\x18\n" +
+	" \x01(\tR\rsignInCommand\"\x89\x01\n" +
 	"\x15ListHarnessesResponse\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\x12S\n" +
 	"\tharnesses\x18\x02 \x03(\v25.vrooli.web_console.v1.capabilities.HarnessDescriptorR\tharnesses\"K\n" +

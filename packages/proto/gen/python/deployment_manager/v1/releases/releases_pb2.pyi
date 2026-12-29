@@ -3,6 +3,7 @@ import datetime
 from deployment_manager.v1.releases import contracts_pb2 as _contracts_pb2
 from test_genie.v1.validation import validation_pb2 as _validation_pb2
 from google.protobuf import duration_pb2 as _duration_pb2
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from buf.validate import validate_pb2 as _validate_pb2
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -96,10 +97,12 @@ class GetCandidateIntentRequest(_message.Message):
     def __init__(self, candidate_intent_id: _Optional[str] = ...) -> None: ...
 
 class GetCandidateIntentResponse(_message.Message):
-    __slots__ = ("candidate_intent",)
+    __slots__ = ("candidate_intent", "candidate")
     CANDIDATE_INTENT_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_FIELD_NUMBER: _ClassVar[int]
     candidate_intent: _contracts_pb2.CandidateIntentRecord
-    def __init__(self, candidate_intent: _Optional[_Union[_contracts_pb2.CandidateIntentRecord, _Mapping]] = ...) -> None: ...
+    candidate: _contracts_pb2.CandidateRecord
+    def __init__(self, candidate_intent: _Optional[_Union[_contracts_pb2.CandidateIntentRecord, _Mapping]] = ..., candidate: _Optional[_Union[_contracts_pb2.CandidateRecord, _Mapping]] = ...) -> None: ...
 
 class GetCandidatePreparationContextRequest(_message.Message):
     __slots__ = ("profile_id",)
@@ -140,3 +143,71 @@ class RecordClientUpdateReceiptResponse(_message.Message):
     release_id: str
     accepted: bool
     def __init__(self, release_id: _Optional[str] = ..., accepted: _Optional[bool] = ...) -> None: ...
+
+class PrepareCloudDestinationRequest(_message.Message):
+    __slots__ = ("profile_id", "expected_profile_version", "environment", "deployment_id", "target_id", "acquire_region")
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_PROFILE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    ENVIRONMENT_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    ACQUIRE_REGION_FIELD_NUMBER: _ClassVar[int]
+    profile_id: str
+    expected_profile_version: int
+    environment: str
+    deployment_id: str
+    target_id: str
+    acquire_region: str
+    def __init__(self, profile_id: _Optional[str] = ..., expected_profile_version: _Optional[int] = ..., environment: _Optional[str] = ..., deployment_id: _Optional[str] = ..., target_id: _Optional[str] = ..., acquire_region: _Optional[str] = ...) -> None: ...
+
+class PrepareCloudDestinationResponse(_message.Message):
+    __slots__ = ("destination", "cloud_manifest_json")
+    DESTINATION_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_MANIFEST_JSON_FIELD_NUMBER: _ClassVar[int]
+    destination: _contracts_pb2.DestinationRevisionRecord
+    cloud_manifest_json: str
+    def __init__(self, destination: _Optional[_Union[_contracts_pb2.DestinationRevisionRecord, _Mapping]] = ..., cloud_manifest_json: _Optional[str] = ...) -> None: ...
+
+class CheckStagingOrderRequest(_message.Message):
+    __slots__ = ("operation_id",)
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    def __init__(self, operation_id: _Optional[str] = ...) -> None: ...
+
+class CloseUnapprovedCloudReleaseRequest(_message.Message):
+    __slots__ = ("operation_id",)
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    def __init__(self, operation_id: _Optional[str] = ...) -> None: ...
+
+class ObserveCloudHealthRequest(_message.Message):
+    __slots__ = ("operation_id",)
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    def __init__(self, operation_id: _Optional[str] = ...) -> None: ...
+
+class ObserveCloudHealthResponse(_message.Message):
+    __slots__ = ("operation_id", "release_id", "profile_id", "deployment_id", "healthy", "observed_at", "observed_release_digest", "tls_status", "reason_code", "details", "expected_release_digest")
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    HEALTHY_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    TLS_STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_CODE_FIELD_NUMBER: _ClassVar[int]
+    DETAILS_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    release_id: str
+    profile_id: str
+    deployment_id: str
+    healthy: bool
+    observed_at: _timestamp_pb2.Timestamp
+    observed_release_digest: str
+    tls_status: str
+    reason_code: str
+    details: str
+    expected_release_digest: str
+    def __init__(self, operation_id: _Optional[str] = ..., release_id: _Optional[str] = ..., profile_id: _Optional[str] = ..., deployment_id: _Optional[str] = ..., healthy: _Optional[bool] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., observed_release_digest: _Optional[str] = ..., tls_status: _Optional[str] = ..., reason_code: _Optional[str] = ..., details: _Optional[str] = ..., expected_release_digest: _Optional[str] = ...) -> None: ...

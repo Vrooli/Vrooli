@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/process"
@@ -29,6 +28,43 @@ func applyManifestAuthentication(item scenario.Scenario, env map[string]string) 
 	return (&Runner{}).applyManifestAuthentication(context.Background(), item, env)
 }
 
+// checkStopPath runs under the instance lock. Registry teardown selects by
+// slug and variant, so every active generation must match the requested directory.
+func (r *Runner) checkStopPath(ctx context.Context, key scenarioruntime.InstanceKey, path string) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	store, err := r.runtimeDeps().runtimeRegistry(ctx, r.Home)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	instances, err := store.ListInstances(ctx, scenarioruntime.InstanceFilter{
+		Scenario: key.Scenario, Variant: key.Variant,
+		Statuses: append(scenarioruntime.ActiveInstanceStatuses(), scenarioruntime.StatusStopping),
+	})
+	if err != nil {
+		return err
+	}
+	if len(instances) == 0 {
+		return nil
+	}
+	requested, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("resolve stop path: %w", err)
+	}
+	for _, instance := range instances {
+		actual, err := os.Stat(instance.WorkingDir)
+		if err != nil {
+			return fmt.Errorf("verify runtime directory for %s: %w", key.Slug(), err)
+		}
+		if !requested.IsDir() || !os.SameFile(requested, actual) {
+			return fmt.Errorf("refusing to stop %s: --path %q does not match runtime directory %q", key.Slug(), path, instance.WorkingDir)
+		}
+	}
+	return nil
+}
+
 func (r *Runner) Stop(name string, opts StopOptions) error {
 	key, err := scenarioruntime.ParseInstanceKey(name, opts.Variant)
 	if err != nil {
@@ -41,6 +77,13 @@ func (r *Runner) Stop(name string, opts StopOptions) error {
 		return err
 	}
 	defer release()
+	// Validate before recording a stop: even an unsuccessful attempt must
+	// not supersede the operation belonging to another checkout.
+	if opts.CustomPath != "" {
+		if err := r.checkStopPath(opts.Context, key, opts.CustomPath); err != nil {
+			return err
+		}
+	}
 	operation, err := r.beginStartOperationRecord(key.Scenario, StartOptions{
 		Context: opts.Context, Variant: key.Variant, Operation: lifecycleOperationStop,
 	})
@@ -257,17 +300,12 @@ func scenarioTreeHasRequiredHostRequirements(root scenario.Scenario, paths []str
 	return false
 }
 
-// startTreeScenarioPaths returns the scenario paths whose host requirements a
-// start preflights at when=develop: the root, and every dependency in the
-// recursive dependency tree that is not already serving. A dependency with an
-// authoritative running instance will not be built or started by this start,
-// so its develop-time requirements (frontend generators, native toolkits) are
-// not this start's concern; if it does need a replacement later, its own
-// start enforces them (executeStart checks every path this preflight did not
-// cover). A dependency whose registry state cannot be read is preflighted.
-// The tree is still walked through running dependencies, because their own
-// dependencies may need to start.
-func (r *Runner) startTreeScenarioPaths(ctx context.Context, root scenario.Scenario) ([]string, error) {
+// startTreeScenarioPaths preflights the root and the dependencies whose
+// failure would block this start. Ignored dependencies need no checks. An
+// optional dependency checks its own requirements in executeStart, so its
+// failure can degrade gracefully. A serving dependency needs no build tools
+// until replaced, though its own required dependencies may still need to start.
+func (r *Runner) startTreeScenarioPaths(ctx context.Context, root scenario.Scenario, bestEffort bool) ([]string, error) {
 	paths := []string{}
 	seen := map[string]struct{}{}
 	var visit func(scenario.Scenario) error
@@ -279,7 +317,11 @@ func (r *Runner) startTreeScenarioPaths(ctx context.Context, root scenario.Scena
 		if item.Path == root.Path || !r.dependencyServing(ctx, item) {
 			paths = append(paths, item.Path)
 		}
-		for dependencyName := range item.Manifest.Dependencies.Scenarios {
+		for dependencyName, declaration := range item.Manifest.Dependencies.Scenarios {
+			decision := resolveDependencyDecision(declaration, bestEffort)
+			if decision.policy == scenario.DependencyStartupPolicyIgnore || decision.continueOnFailure {
+				continue
+			}
 			dependency, err := r.loadScenario(dependencyName, "")
 			if err != nil {
 				return err
@@ -312,7 +354,7 @@ func (r *Runner) enforceScenarioHostRequirementsTree(ctx context.Context, item s
 	when := "develop"
 	// A deployed release is already built. Development-only host tools such
 	// as frontend generators must not be required merely to start it.
-	if os.Getenv(buildinfo.ArtifactModeEnvVar) == "1" {
+	if carriesBuilds(item) {
 		when = "start"
 	}
 	if _, err := deps.enforceHostRequirements(ctx, vrooliruntime.Options{

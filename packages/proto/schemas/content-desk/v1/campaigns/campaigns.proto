@@ -17,6 +17,8 @@ message Campaign {
   string name = 2;
   string status = 3;
   repeated string scenario_names = 4;
+  // Derived from campaign provenance. Nonproduction work stays out of release queues.
+  string work_scope = 5;
 }
 
 message ListCampaignsRequest {}

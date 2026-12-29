@@ -56,7 +56,7 @@ class ReleaseManifest(_message.Message):
     def __init__(self, schema_version: _Optional[int] = ..., release_digest: _Optional[str] = ..., bundle_sha256: _Optional[str] = ..., native_cli: _Optional[_Union[NativeCLI, _Mapping]] = ..., closure_digest: _Optional[str] = ..., configuration_digest: _Optional[str] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ..., limits: _Optional[_Union[Limits, _Mapping]] = ...) -> None: ...
 
 class ReleaseInputs(_message.Message):
-    __slots__ = ("schema_version", "release_digest", "built_at", "builder", "source", "bundle", "dependencies", "native_cli", "resource_artifacts", "toolchain", "configuration", "credentials", "provenance", "reproducibility", "limitations")
+    __slots__ = ("schema_version", "release_digest", "built_at", "builder", "source", "bundle", "dependencies", "native_cli", "resource_artifacts", "toolchain", "configuration", "credentials", "provenance", "reproducibility", "limitations", "scenario_id")
     SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
     RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     BUILT_AT_FIELD_NUMBER: _ClassVar[int]
@@ -72,6 +72,7 @@ class ReleaseInputs(_message.Message):
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     REPRODUCIBILITY_FIELD_NUMBER: _ClassVar[int]
     LIMITATIONS_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_ID_FIELD_NUMBER: _ClassVar[int]
     schema_version: int
     release_digest: str
     built_at: str
@@ -87,7 +88,8 @@ class ReleaseInputs(_message.Message):
     provenance: ReleaseProvenance
     reproducibility: ReleaseReproducibility
     limitations: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, schema_version: _Optional[int] = ..., release_digest: _Optional[str] = ..., built_at: _Optional[str] = ..., builder: _Optional[_Union[ReleaseBuilder, _Mapping]] = ..., source: _Optional[_Union[ReleaseSource, _Mapping]] = ..., bundle: _Optional[_Union[ReleaseBundle, _Mapping]] = ..., dependencies: _Optional[_Union[ReleaseDependencies, _Mapping]] = ..., native_cli: _Optional[_Union[ReleaseNativeCLIBuild, _Mapping]] = ..., resource_artifacts: _Optional[_Iterable[_Union[ReleaseResourceArtifact, _Mapping]]] = ..., toolchain: _Optional[_Union[ReleaseToolchain, _Mapping]] = ..., configuration: _Optional[_Union[ReleaseConfiguration, _Mapping]] = ..., credentials: _Optional[_Iterable[_Union[ReleaseCredentialRef, _Mapping]]] = ..., provenance: _Optional[_Union[ReleaseProvenance, _Mapping]] = ..., reproducibility: _Optional[_Union[ReleaseReproducibility, _Mapping]] = ..., limitations: _Optional[_Iterable[str]] = ...) -> None: ...
+    scenario_id: str
+    def __init__(self, schema_version: _Optional[int] = ..., release_digest: _Optional[str] = ..., built_at: _Optional[str] = ..., builder: _Optional[_Union[ReleaseBuilder, _Mapping]] = ..., source: _Optional[_Union[ReleaseSource, _Mapping]] = ..., bundle: _Optional[_Union[ReleaseBundle, _Mapping]] = ..., dependencies: _Optional[_Union[ReleaseDependencies, _Mapping]] = ..., native_cli: _Optional[_Union[ReleaseNativeCLIBuild, _Mapping]] = ..., resource_artifacts: _Optional[_Iterable[_Union[ReleaseResourceArtifact, _Mapping]]] = ..., toolchain: _Optional[_Union[ReleaseToolchain, _Mapping]] = ..., configuration: _Optional[_Union[ReleaseConfiguration, _Mapping]] = ..., credentials: _Optional[_Iterable[_Union[ReleaseCredentialRef, _Mapping]]] = ..., provenance: _Optional[_Union[ReleaseProvenance, _Mapping]] = ..., reproducibility: _Optional[_Union[ReleaseReproducibility, _Mapping]] = ..., limitations: _Optional[_Iterable[str]] = ..., scenario_id: _Optional[str] = ...) -> None: ...
 
 class ReleaseBuilder(_message.Message):
     __slots__ = ("identity", "node", "user")
@@ -317,7 +319,7 @@ class ListReleasesRequest(_message.Message):
     def __init__(self, page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., source_commit: _Optional[str] = ..., require_clean_source: _Optional[bool] = ...) -> None: ...
 
 class ReleaseCandidate(_message.Message):
-    __slots__ = ("release_digest", "complete", "built_at", "bundle_sha256", "closure_digest", "configuration_digest", "goos", "goarch", "policy", "source_commit", "source_dirty")
+    __slots__ = ("release_digest", "complete", "built_at", "bundle_sha256", "closure_digest", "configuration_digest", "goos", "goarch", "policy", "source_commit", "source_dirty", "scenario_id", "source_snapshot")
     RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     COMPLETE_FIELD_NUMBER: _ClassVar[int]
     BUILT_AT_FIELD_NUMBER: _ClassVar[int]
@@ -329,6 +331,8 @@ class ReleaseCandidate(_message.Message):
     POLICY_FIELD_NUMBER: _ClassVar[int]
     SOURCE_COMMIT_FIELD_NUMBER: _ClassVar[int]
     SOURCE_DIRTY_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_ID_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_SNAPSHOT_FIELD_NUMBER: _ClassVar[int]
     release_digest: str
     complete: bool
     built_at: str
@@ -340,7 +344,9 @@ class ReleaseCandidate(_message.Message):
     policy: str
     source_commit: str
     source_dirty: bool
-    def __init__(self, release_digest: _Optional[str] = ..., complete: _Optional[bool] = ..., built_at: _Optional[str] = ..., bundle_sha256: _Optional[str] = ..., closure_digest: _Optional[str] = ..., configuration_digest: _Optional[str] = ..., goos: _Optional[str] = ..., goarch: _Optional[str] = ..., policy: _Optional[str] = ..., source_commit: _Optional[str] = ..., source_dirty: _Optional[bool] = ...) -> None: ...
+    scenario_id: str
+    source_snapshot: str
+    def __init__(self, release_digest: _Optional[str] = ..., complete: _Optional[bool] = ..., built_at: _Optional[str] = ..., bundle_sha256: _Optional[str] = ..., closure_digest: _Optional[str] = ..., configuration_digest: _Optional[str] = ..., goos: _Optional[str] = ..., goarch: _Optional[str] = ..., policy: _Optional[str] = ..., source_commit: _Optional[str] = ..., source_dirty: _Optional[bool] = ..., scenario_id: _Optional[str] = ..., source_snapshot: _Optional[str] = ...) -> None: ...
 
 class ListReleasesResponse(_message.Message):
     __slots__ = ("schema_version", "releases", "next_page_token")

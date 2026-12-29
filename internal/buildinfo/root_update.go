@@ -17,6 +17,7 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/internal/shell"
 )
 
 // EnrolledRootUpdate applies only to the canonical installed root executable,
@@ -142,24 +143,24 @@ func RequestRootUpdateDetailed(ctx context.Context, candidate, source string) (R
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.WaitDelay = time.Second
 	var output rootUpdateOutput
-	var diagnostics rootUpdateTail
+	diagnostics := &shell.Tail{Limit: rootUpdateDiagnostics}
 	cmd.Stdout = &output
-	cmd.Stderr = &diagnostics
+	cmd.Stderr = diagnostics
 	runErr := cmd.Run()
 	if output.overflow {
-		return RootUpdateResult{}, fmt.Errorf("root update receipt exceeded its bound; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
+		return RootUpdateResult{}, fmt.Errorf("root update receipt exceeded its bound; inspect `vrooli runtime update status --json`%s", coordinatorSaid(diagnostics))
 	}
 	if len(bytes.TrimSpace(output.data.Bytes())) == 0 {
-		return RootUpdateResult{}, diagnoseRootRefusalFn(home, candidate, source, "", diagnostics.suffix())
+		return RootUpdateResult{}, diagnoseRootRefusalFn(home, candidate, source, "", coordinatorSaid(diagnostics))
 	}
 	var receipt rootUpdateReceipt
 	decoder := json.NewDecoder(bytes.NewReader(output.data.Bytes()))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&receipt); err != nil {
-		return RootUpdateResult{}, fmt.Errorf("root update outcome is unresolved: the coordinator receipt is malformed; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
+		return RootUpdateResult{}, fmt.Errorf("root update outcome is unresolved: the coordinator receipt is malformed; inspect `vrooli runtime update status --json`%s", coordinatorSaid(diagnostics))
 	}
 	if decoder.Decode(new(any)) != io.EOF {
-		return RootUpdateResult{}, fmt.Errorf("root update returned an ambiguous receipt; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
+		return RootUpdateResult{}, fmt.Errorf("root update returned an ambiguous receipt; inspect `vrooli runtime update status --json`%s", coordinatorSaid(diagnostics))
 	}
 	if receipt.ID == "" {
 		reason := strings.TrimSpace(receipt.Reason)
@@ -169,10 +170,10 @@ func RequestRootUpdateDetailed(ctx context.Context, candidate, source string) (R
 		return RootUpdateResult{}, diagnoseRootRefusalFn(home, candidate, source, reason, "")
 	}
 	if runErr != nil || receipt.Phase != coreactivation.Verified {
-		return RootUpdateResult{}, fmt.Errorf("root update %s did not verify (phase=%s, failure=%s); inspect `vrooli runtime update status --json`%s", receipt.ID, receipt.Phase, receipt.FailureClass, diagnostics.suffix())
+		return RootUpdateResult{}, fmt.Errorf("root update %s did not verify (phase=%s, failure=%s); inspect `vrooli runtime update status --json`%s", receipt.ID, receipt.Phase, receipt.FailureClass, coordinatorSaid(diagnostics))
 	}
 	if receipt.CandidateSHA != "" && !isSHA256(receipt.CandidateSHA) {
-		return RootUpdateResult{}, fmt.Errorf("root update %s verified but did not return its candidate image identity; inspect `vrooli runtime update status --json`%s", receipt.ID, diagnostics.suffix())
+		return RootUpdateResult{}, fmt.Errorf("root update %s verified but did not return its candidate image identity; inspect `vrooli runtime update status --json`%s", receipt.ID, coordinatorSaid(diagnostics))
 	}
 	// Verified is recorded by the worker before its native unit and cgroup
 	// retire. Wait outside publication locks so companion publication does
@@ -201,10 +202,10 @@ func RequestRootUpdateDetailed(ctx context.Context, candidate, source string) (R
 		name, args := hostreqkit.InvokingUserCommand(worker, "--reconcile-core-updates")
 		cmd := exec.CommandContext(retirement, name, args...)
 		cmd.WaitDelay = time.Second
-		var reconciliationDiagnostics rootUpdateTail
-		cmd.Stderr = &reconciliationDiagnostics
+		reconciliationDiagnostics := &shell.Tail{Limit: rootUpdateDiagnostics}
+		cmd.Stderr = reconciliationDiagnostics
 		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("root update %s verified but native reconciliation failed: %w; resume the retained bundle%s", receipt.ID, err, reconciliationDiagnostics.suffix())
+			return fmt.Errorf("root update %s verified but native reconciliation failed: %w; resume the retained bundle%s", receipt.ID, err, coordinatorSaid(reconciliationDiagnostics))
 		}
 		return nil
 	}); err != nil {
@@ -261,21 +262,21 @@ func RequestVerifiedRootRollback(ctx context.Context, update RootUpdateResult) e
 	cmd := exec.CommandContext(rollbackContext, name, args...)
 	cmd.WaitDelay = time.Second
 	var output rootUpdateOutput
-	var diagnostics rootUpdateTail
+	diagnostics := &shell.Tail{Limit: rootUpdateDiagnostics}
 	cmd.Stdout = &output
-	cmd.Stderr = &diagnostics
+	cmd.Stderr = diagnostics
 	runErr := cmd.Run()
 	if output.overflow || len(bytes.TrimSpace(output.data.Bytes())) == 0 {
-		return fmt.Errorf("verified root rollback outcome is unresolved; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
+		return fmt.Errorf("verified root rollback outcome is unresolved; inspect `vrooli runtime update status --json`%s", coordinatorSaid(diagnostics))
 	}
 	var receipt rootUpdateReceipt
 	decoder := json.NewDecoder(bytes.NewReader(output.data.Bytes()))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&receipt); err != nil || decoder.Decode(new(any)) != io.EOF {
-		return fmt.Errorf("verified root rollback returned a malformed or ambiguous receipt; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
+		return fmt.Errorf("verified root rollback returned a malformed or ambiguous receipt; inspect `vrooli runtime update status --json`%s", coordinatorSaid(diagnostics))
 	}
 	if runErr != nil || receipt.ID != update.ID || receipt.Phase != coreactivation.FailedRestored || receipt.FailureClass != coreactivation.FailurePostVerificationPublication {
-		return fmt.Errorf("root update %s prior-image rollback is not verified (phase=%s, failure=%s); inspect `vrooli runtime update status --json`%s", update.ID, receipt.Phase, receipt.FailureClass, diagnostics.suffix())
+		return fmt.Errorf("root update %s prior-image rollback is not verified (phase=%s, failure=%s); inspect `vrooli runtime update status --json`%s", update.ID, receipt.Phase, receipt.FailureClass, coordinatorSaid(diagnostics))
 	}
 	store, err := coreactivation.NewStore(home)
 	if err != nil {
@@ -318,20 +319,12 @@ func waitRootUpdateRetirement(ctx context.Context, id string, observe func() (bo
 	}
 }
 
-// rootUpdateTail keeps the last 2 KiB of the coordinator's diagnostics, its
-// own error text, for reports that have no structured reason.
-type rootUpdateTail struct{ data []byte }
+const rootUpdateDiagnostics = 2 << 10
 
-func (t *rootUpdateTail) Write(p []byte) (int, error) {
-	t.data = append(t.data, p...)
-	if len(t.data) > 2048 {
-		t.data = append([]byte(nil), t.data[len(t.data)-2048:]...)
-	}
-	return len(p), nil
-}
-
-func (t *rootUpdateTail) suffix() string {
-	text := strings.TrimSpace(string(t.data))
+// coordinatorSaid adds the coordinator's own error text to a report that has no
+// structured reason.
+func coordinatorSaid(diagnostics *shell.Tail) string {
+	text := strings.TrimSpace(diagnostics.String())
 	if text == "" {
 		return ""
 	}
@@ -345,7 +338,7 @@ var diagnoseRootRefusalFn = diagnoseRootRefusal
 func rootRebaselineRemedy(source string) string {
 	return "The serving CLI cannot be relied on to read state this candidate writes, so it cannot activate with automatic rollback.\n" +
 		"Operator decision required: review the changes above, then run `make rebaseline` in " + source + " from your own terminal. " +
-		"Agents must not run the terminal confirmation; report this refusal to the operator."
+		"Agents must not run the terminal confirmation. Run `make rebaseline-dry-run`, fix failures and rerun before asking the operator. Report the rehearsal result and any remaining blockers."
 }
 
 // diagnoseRootRefusal explains a request that produced no verified

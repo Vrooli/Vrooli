@@ -122,17 +122,23 @@ func AcquireRootBundleWorkflow(ctx context.Context, home string) (func(), error)
 // pending. Recovery owners use AcquireRootBundleWorkflow directly so they can
 // replay the saved bundle for that same coordinator identity.
 func AcquireRootBundleMutationWorkflow(ctx context.Context, home string) (func(), error) {
-	return acquireRootBundleMutationWorkflow(ctx, home, "")
+	return acquireRootBundleAdmission(ctx, home, "", true)
 }
 
 // AcquireRootBundleMutationWorkflowForCandidate admits the one exact candidate
 // bound by a durable pre-handoff restore intent; it does not admit unrelated
 // mutations or coordinator requests.
 func AcquireRootBundleMutationWorkflowForCandidate(ctx context.Context, home, candidateSHA string) (func(), error) {
-	return acquireRootBundleMutationWorkflow(ctx, home, candidateSHA)
+	return acquireRootBundleAdmission(ctx, home, candidateSHA, true)
 }
 
-func acquireRootBundleMutationWorkflow(ctx context.Context, home, candidateSHA string) (func(), error) {
+// AcquireRootBundleCheckWorkflow takes the normal workflow lock and checks
+// restore admission without retiring a completed journal or its saved images.
+func AcquireRootBundleCheckWorkflow(ctx context.Context, home string) (func(), error) {
+	return acquireRootBundleAdmission(ctx, home, "", false)
+}
+
+func acquireRootBundleAdmission(ctx context.Context, home, candidateSHA string, retire bool) (func(), error) {
 	release, err := AcquireRootBundleWorkflow(ctx, home)
 	if err != nil {
 		return nil, err
@@ -142,7 +148,7 @@ func acquireRootBundleMutationWorkflow(ctx context.Context, home, candidateSHA s
 		release()
 		return nil, err
 	}
-	if err := GuardRootBundleRestoreWorkflowForCandidate(ctx, filepath.Join(bin, "vrooli"), candidateSHA); err != nil {
+	if err := guardRootBundleRestore(ctx, filepath.Join(bin, "vrooli"), candidateSHA, retire); err != nil {
 		release()
 		return nil, fmt.Errorf("resume the pending root CLI refresh before starting another root bundle mutation: %w", err)
 	}

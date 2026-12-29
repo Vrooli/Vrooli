@@ -1,6 +1,7 @@
 package nodebootstrap
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -52,7 +53,7 @@ type PlanProfile struct {
 }
 
 type PlanPosture struct {
-	PresenceOnly          bool     `json:"presence_only"`
+	Allows                string   `json:"allows"`
 	Onboarding            string   `json:"onboarding"`
 	Environment           string   `json:"environment,omitempty"`
 	Resources             string   `json:"resources,omitempty"`
@@ -64,12 +65,14 @@ type PlanPosture struct {
 }
 
 type PlanSource struct {
-	Mode         string `json:"mode"`
-	Prebuilt     bool   `json:"prebuilt"`
-	CheckoutDir  string `json:"checkout_dir,omitempty"`
-	SourceDir    string `json:"source_dir,omitempty"`
-	Revision     string `json:"revision,omitempty"`
-	SourceDigest string `json:"source_digest,omitempty"`
+	Release        string `json:"release,omitempty"`
+	ManifestSHA256 string `json:"manifest_sha256,omitempty"`
+	Mode           string `json:"mode"`
+	Prebuilt       bool   `json:"prebuilt"`
+	CheckoutDir    string `json:"checkout_dir,omitempty"`
+	SourceDir      string `json:"source_dir,omitempty"`
+	Revision       string `json:"revision,omitempty"`
+	SourceDigest   string `json:"source_digest,omitempty"`
 }
 
 type PlanPairing struct {
@@ -80,12 +83,11 @@ type PlanPairing struct {
 }
 
 type PlanService struct {
-	Manager      string `json:"manager"`
-	Name         string `json:"name"`
-	User         string `json:"user,omitempty"`
-	PresenceOnly bool   `json:"presence_only"`
-	AutoStart    bool   `json:"auto_start"`
-	Detail       string `json:"detail,omitempty"`
+	Manager   string `json:"manager"`
+	Name      string `json:"name"`
+	User      string `json:"user,omitempty"`
+	AutoStart bool   `json:"auto_start"`
+	Detail    string `json:"detail,omitempty"`
 }
 
 type PlanStep struct {
@@ -104,12 +106,19 @@ func PlanOptions(args []string, rt Runtime) (NodePlan, error) {
 	if err != nil {
 		return NodePlan{}, err
 	}
-	return New(opts, rt).Plan(), nil
+	return New(opts, rt).Plan()
 }
 
 // Plan builds the read-only plan for an engine's resolved options.
-func (e *Engine) Plan() NodePlan {
-	e.prepare()
+func (e *Engine) Plan() (NodePlan, error) {
+	if err := e.resolveInstallation(context.Background()); err != nil {
+		return NodePlan{}, err
+	}
+	if e.managed != nil {
+		if err := e.checkManagedReservation(); err != nil {
+			return NodePlan{}, err
+		}
+	}
 	plan := NodePlan{
 		Version:         NodePlanVersion,
 		NodeName:        e.opts.NodeName,
@@ -140,12 +149,11 @@ func (e *Engine) Plan() NodePlan {
 			CodeFromEnv: strings.TrimSpace(e.rt.getenv("BRIDGE_PAIRING_CODE")) != "",
 		},
 		Service: PlanService{
-			Manager:      e.planServiceManager(),
-			Name:         nodestate.AgentServiceName,
-			User:         e.opts.ServiceUser,
-			PresenceOnly: e.opts.PresenceOnly == "true",
-			AutoStart:    true,
-			Detail:       e.planAutoStartDetail(),
+			Manager:   e.planServiceManager(),
+			Name:      nodestate.AgentServiceName,
+			User:      e.opts.ServiceUser,
+			AutoStart: true,
+			Detail:    e.planAutoStartDetail(),
 		},
 	}
 	if profile, err := projectsetup.ResolveProfile(e.opts.SetupProfile); err == nil && strings.TrimSpace(e.opts.SetupProfile) != "" {
@@ -164,6 +172,13 @@ func (e *Engine) Plan() NodePlan {
 		plan.Posture.SkipScenarioCLIs = profile.SkipScenarioCLIs
 		plan.Posture.SkipResourceArtifacts = profile.SkipResourceArtifacts
 	}
+	if e.managed != nil {
+		plan.Source.Release = e.managed.Version
+		plan.Source.ManifestSHA256 = e.managed.Runtime.ManifestSHA256
+		plan.Source.Revision = e.managed.Revision
+		plan.Posture.BootstrapTools = nil
+		plan.Profile.Description = "Look-only connection using the installed release. Pairing needs separate approval and installs the Bridge task for this account."
+	}
 	for _, item := range e.bootstrapSteps() {
 		step := PlanStep{ID: item.ID, Phase: item.Phase, Detail: item.Detail, Action: "run"}
 		if item.Skip != nil {
@@ -177,19 +192,28 @@ func (e *Engine) Plan() NodePlan {
 	plan.Prerequisites = e.planPrerequisites()
 	plan.Artifacts = e.planArtifacts()
 	plan.Warnings = e.planWarnings(plan)
-	return plan
+	return plan, nil
+}
+
+// allows is the level of this computer once the join is through.
+func (e *Engine) allows() string {
+	if e.opts.Limit != "" {
+		return e.opts.Limit
+	}
+	level, _ := nodestate.AllowedLevel(e.stateDir)
+	return level
 }
 
 func (e *Engine) planPosture() PlanPosture {
 	posture := PlanPosture{
-		PresenceOnly: e.opts.PresenceOnly == "true",
-		Onboarding:   setupcontract.OnboardingNone,
-		Environment:  e.opts.SetupEnvironment,
-		Resources:    e.opts.SetupResources,
-		Scenarios:    e.opts.SetupScenarios,
+		Allows:      e.allows(),
+		Onboarding:  setupcontract.OnboardingNone,
+		Environment: e.opts.SetupEnvironment,
+		Resources:   e.opts.joinResources(),
+		Scenarios:   e.opts.SetupScenarios,
 	}
 	if e.opts.SetupProfile == "" {
-		posture.BootstrapTools = []string{"git", "go"}
+		posture.BootstrapTools = setupcontract.FullToolFloor()
 		return posture
 	}
 	profile, err := projectsetup.ResolveProfile(e.opts.SetupProfile)
@@ -197,7 +221,7 @@ func (e *Engine) planPosture() PlanPosture {
 		return posture
 	}
 	posture.Environment = firstNonEmpty(e.opts.SetupEnvironment, profile.Environment)
-	posture.Resources = firstNonEmpty(e.opts.SetupResources, profile.Resources)
+	posture.Resources = firstNonEmpty(posture.Resources, profile.Resources)
 	posture.Scenarios = firstNonEmpty(e.opts.SetupScenarios, profile.Scenarios)
 	posture.BootstrapTools = append([]string(nil), profile.BootstrapTools...)
 	posture.SkipGeneratedPackages = profile.SkipGeneratedPackages
@@ -216,6 +240,9 @@ func firstNonEmpty(values ...string) string {
 }
 
 func (e *Engine) planSourceMode() string {
+	if e.managed != nil {
+		return "managed-runtime"
+	}
 	if e.opts.SourceDir != "" {
 		if e.opts.Revision != "" {
 			return "pinned-source"
@@ -289,6 +316,9 @@ func (e *Engine) planPrerequisites() []string {
 func (e *Engine) planArtifacts() []string {
 	vrooliName, bridgeName, agentName := e.bundlePaths()
 	binDir := nodebundle.RuntimeBinDir(e.home)
+	if e.managed != nil {
+		binDir = e.managed.InstallDir
+	}
 	artifacts := []string{
 		filepath.Join(binDir, vrooliName),
 		filepath.Join(binDir, bridgeName),
@@ -352,7 +382,7 @@ func RenderNodePlan(plan NodePlan) string {
 	} else {
 		fmt.Fprintln(&b, "Setup profile: host default (no --setup-profile named)")
 	}
-	fmt.Fprintf(&b, "Posture: presence-only=%t onboarding=%s", plan.Posture.PresenceOnly, plan.Posture.Onboarding)
+	fmt.Fprintf(&b, "Posture: first computer may=%s onboarding=%s", plan.Posture.Allows, plan.Posture.Onboarding)
 	if plan.Posture.Resources != "" {
 		fmt.Fprintf(&b, " resources=%s", plan.Posture.Resources)
 	}
@@ -367,6 +397,9 @@ func RenderNodePlan(plan NodePlan) string {
 	}
 	fmt.Fprintln(&b)
 	fmt.Fprintf(&b, "Source: mode=%s prebuilt=%t", plan.Source.Mode, plan.Source.Prebuilt)
+	if plan.Source.Release != "" {
+		fmt.Fprintf(&b, " release=%s manifest=%s", plan.Source.Release, plan.Source.ManifestSHA256)
+	}
 	if plan.Source.SourceDir != "" {
 		fmt.Fprintf(&b, " dir=%s", plan.Source.SourceDir)
 	} else if plan.Source.CheckoutDir != "" {

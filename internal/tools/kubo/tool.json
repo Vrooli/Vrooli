@@ -40,6 +40,9 @@
         },
         "url": "https://github.com/ipfs/kubo/releases/download/v0.43.1/kubo_v0.43.1_linux-amd64.tar.gz",
         "sha256": "3f2bf974ab2a3ec6d997fac7d8cb46f59983a7cddd0b55ef998e6ce379155fb2",
+        "download_bytes": 55646028,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "tar.gz",
         "layout": "dir",
         "bin_path": "kubo/ipfs"

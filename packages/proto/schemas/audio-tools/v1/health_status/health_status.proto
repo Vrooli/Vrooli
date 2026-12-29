@@ -12,8 +12,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 // HEALTH_STATUS DOMAIN — standing provider-health visibility.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain health_status
 // @stability stable
 //
 // HealthStatusService publishes the per-capability, per-provider rollup

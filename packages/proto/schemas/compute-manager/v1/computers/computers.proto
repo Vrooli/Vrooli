@@ -1,0 +1,318 @@
+syntax = "proto3";
+
+package vrooli.compute_manager.v1.computers;
+
+import "compute-manager/v1/shared/money.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/computers;computers_v1";
+
+// How the person has this computer. It decides the money part of the page and
+// nothing else.
+enum Tenure {
+  TENURE_UNSPECIFIED = 0;
+  // Bought. Costs nothing here.
+  TENURE_OWNED = 1;
+  // Rented until an end time.
+  TENURE_UNTIL = 2;
+  // Rented with no end date, because a person chose "keep it on".
+  TENURE_KEPT = 3;
+  // Found in a connected provider account. Not rented by Compute Manager.
+  TENURE_FOUND = 4;
+}
+
+enum ComputerState {
+  COMPUTER_STATE_UNSPECIFIED = 0;
+  COMPUTER_STATE_ON = 1;
+  // Held, to be rented at starts_at. The provider has not been asked.
+  COMPUTER_STATE_PLANNED = 2;
+  COMPUTER_STATE_STARTING = 3;
+  COMPUTER_STATE_NEVER_STARTED = 4;
+  // Joined but not heard from. last_seen_at says since when.
+  COMPUTER_STATE_NOT_ANSWERING = 5;
+  // Takes no new tasks and ends, parks or leaves after its last one.
+  COMPUTER_STATE_LEAVING = 6;
+  COMPUTER_STATE_ENDING = 7;
+  // The end was due or asked for and the provider has not confirmed it.
+  COMPUTER_STATE_STILL_CHARGING = 8;
+  COMPUTER_STATE_PARKING = 9;
+  COMPUTER_STATE_PARKED = 10;
+  COMPUTER_STATE_RETURNING = 11;
+  COMPUTER_STATE_ENDED = 12;
+}
+
+message Hardware {
+  string os = 1;
+  string arch = 2;
+  double cores = 3;
+  int64 memory_bytes = 4;
+  string gpu_name = 5;
+  int64 gpu_memory_bytes = 6;
+  int64 disk_bytes = 7;
+  // Which picture suits it: tower, laptop, mini, blade, rack, cabinet, gpu, quad.
+  string picture = 8;
+}
+
+// One moment of the four basics. A field that could not be read is absent. It
+// is never zero.
+message Reading {
+  google.protobuf.Timestamp at = 1;
+  optional double cpu_percent = 2;
+  optional int64 memory_used_bytes = 3;
+  optional int64 gpu_memory_used_bytes = 4;
+  optional int64 disk_used_bytes = 5;
+}
+
+message Price {
+  // Absent when the provider does not publish that term.
+  vrooli.compute_manager.v1.shared.Money hourly = 1;
+  vrooli.compute_manager.v1.shared.Money monthly = 2;
+  // The shortest time the provider charges for.
+  google.protobuf.Duration billing_unit = 3;
+  // For example "before tax".
+  string tax_basis = 4;
+  google.protobuf.Timestamp observed_at = 5;
+}
+
+// What the money part of the page says about one rented computer.
+message RentalTerms {
+  string rental_id = 1;
+  string provider_id = 2;
+  string provider_name = 3;
+  string region = 4;
+  vrooli.compute_manager.v1.shared.Payer payer = 5;
+  Price price = 6;
+  google.protobuf.Timestamp starts_at = 7;
+  google.protobuf.Timestamp started_at = 8;
+  // When it should end. Absent when it is kept on.
+  google.protobuf.Timestamp ends_at = 9;
+  // The latest it can run. Equal to ends_at unless it waits for tasks.
+  google.protobuf.Timestamp latest_end_at = 10;
+  bool ends_when_tasks_finish = 11;
+  vrooli.compute_manager.v1.shared.Money so_far = 12;
+  vrooli.compute_manager.v1.shared.Money at_most = 13;
+  vrooli.compute_manager.v1.shared.Money month_so_far = 14;
+  google.protobuf.Timestamp next_bill_at = 15;
+  // The page at the provider that shows this exact server.
+  string provider_url = 16;
+  // True when a watcher has confirmed the current end time.
+  bool watched = 17;
+  // What Vrooli deployment runs here, when it was rented for one.
+  string deployment_name = 18;
+  // What happens to its files at the end, as it stands now.
+  FilesPlan files = 19;
+}
+
+// What happens to a rented computer's files when it ends.
+message FilesPlan {
+  // copy, erase (a person switched the copy off) or lost (they should be
+  // copied and cannot be; risk_detail says why).
+  string what = 1;
+  // The folders that are copied, as a person finds them there: "~/Files".
+  // Nothing else is.
+  repeated string folders = 2;
+  // What people may expect in a copy and will not find: home (everything else
+  // in the home folder), programs, databases, system or added_disks.
+  repeated string left_out = 3;
+  // Where the copy is kept, and for how long.
+  string place = 4;
+  google.protobuf.Duration kept_for = 5;
+  // Unset until the computer has been measured, so also in a review of a new
+  // rental.
+  optional int64 bytes = 6;
+  google.protobuf.Timestamp measured_at = 7;
+  // How long copying takes, unset like bytes. At the end time the computer
+  // goes, whether the copy is done or not.
+  google.protobuf.Duration takes = 8;
+  google.protobuf.Timestamp starts_at = 9;
+  // Empty while all is well. too_late (not done by the end time), failing (it
+  // did not work or did not check out, and is tried again) or cannot.
+  string risk = 10;
+  string risk_detail = 11;
+  // For a risk that more time takes away: an end time that is late enough.
+  google.protobuf.Timestamp enough_until = 12;
+  FilesWhileOff while_off = 13;
+}
+
+// Where the files go when the rental ends while this computer is off.
+message FilesWhileOff {
+  // watcher, provider or lost.
+  string where = 1;
+  // The name of that computer or provider.
+  string place = 2;
+  // What waiting there costs. Absent when it is free.
+  vrooli.compute_manager.v1.shared.Money per_day = 3;
+  // Why they would be lost, or why the watcher cannot take them.
+  string reason = 4;
+}
+
+message StillCharging {
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp last_try_at = 2;
+  google.protobuf.Timestamp next_try_at = 3;
+  int32 tries = 4;
+  string reason = 5;
+  // Kinds not yet confirmed gone: server, disk, address.
+  repeated string remaining = 6;
+  // As in Review, for reason.
+  string reason_code = 7;
+}
+
+message Leaving {
+  // end, park or remove.
+  string how = 1;
+  // Titles of the tasks it waits for.
+  repeated string waits_for = 2;
+  google.protobuf.Timestamp about_at = 3;
+}
+
+// A task on this computer, read from System Monitor. Open System Monitor's
+// TaskService for the full record.
+message TaskSlice {
+  string id = 1;
+  string title = 2;
+  // Matches system_monitor.v1.tasks.TaskState without its prefix, lower case.
+  string state = 3;
+  google.protobuf.Timestamp starts_at = 4;
+  google.protobuf.Timestamp ends_at = 5;
+  bool always_on = 6;
+  string repeat = 7;
+  // Absent when progress is not known.
+  optional double progress = 8;
+  // Who asked: person or agent, and the name.
+  string who_kind = 9;
+  string who_name = 10;
+}
+
+message Preferences {
+  bool never_suggest = 1;
+  bool never_run_tasks = 2;
+  bool agents_allowed = 3;
+}
+
+message Computer {
+  // node:<bridge node>, rental:<instance>, found:<provider>/<server>.
+  // One computer has one id for as long as it is listed.
+  string id = 1;
+  string name = 2;
+  Tenure tenure = 3;
+  ComputerState state = 4;
+  Hardware hardware = 5;
+  // Compute Manager runs here.
+  bool this_computer = 6;
+  // Bridge identity. Empty when it has not joined, so it cannot run tasks.
+  string node_id = 7;
+  int64 enrollment_generation = 8;
+  // What may be done there: none, read, operate or full. Joining gives full.
+  string grant_level = 9;
+  google.protobuf.Timestamp last_seen_at = 10;
+  // Latest reading. Absent when none is recent enough to show as now.
+  Reading reading = 11;
+  RentalTerms rental = 12;
+  StillCharging still_charging = 13;
+  Leaving leaving = 14;
+  repeated TaskSlice tasks = 15;
+  // False when the task list could not be read. Then tasks is not "none".
+  bool tasks_known = 16;
+  // Whole days with no task and no use. Absent when there is no evidence.
+  optional int32 idle_days = 17;
+  Preferences preferences = 18;
+  bool has_system_monitor = 19;
+  bool is_watcher = 20;
+  // Device Control's id for its screen. Empty when it has none.
+  string screen_device_id = 21;
+  // Where its screen opens in Device Control, and its page in System Monitor.
+  // Empty when that cannot be opened.
+  string screen_url = 22;
+  string system_monitor_url = 23;
+  // Something being installed on it now, and how that went.
+  Setup setup = 24;
+  // An older computer this one may be, said by the computer itself and not
+  // proven. Absent when there is none or the older one is answering.
+  LooksLike looks_like = 25;
+  // The limit a person set at that computer itself: look-only or operate. Empty
+  // means none. grant_level is never above it.
+  string own_limit = 26;
+  // The computer that took over from this one, once it has. What was planned
+  // here goes on there.
+  string moved_to_id = 27;
+}
+
+message LooksLike {
+  string computer_id = 1;
+  string name = 2;
+  google.protobuf.Timestamp last_seen_at = 3;
+}
+
+message Setup {
+  // tasks or system_monitor.
+  string what = 1;
+  // working, needs_you or failed. Absent from the computer once it is done.
+  string state = 2;
+  string reason = 3;
+  google.protobuf.Timestamp started_at = 4;
+  // For needs_you: where the person finishes it, such as Bridge's own form for
+  // a password that Compute Manager never sees.
+  string open_url = 5;
+}
+
+// A source that could not be read, so the list may be short or old.
+message SourceProblem {
+  // bridge, system-monitor or a provider id.
+  string source = 1;
+  string reason = 2;
+  google.protobuf.Timestamp last_good_at = 3;
+}
+
+message ListComputersRequest {}
+message ListComputersResponse {
+  repeated Computer computers = 1;
+  repeated SourceProblem problems = 2;
+  vrooli.compute_manager.v1.shared.Money month_so_far = 3;
+  int32 ended_count = 4;
+  google.protobuf.Timestamp observed_at = 5;
+  // Where a server the person already has is connected. Empty without Bridge.
+  string join_url = 6;
+}
+
+message GetComputerRequest { string id = 1; }
+message GetComputerResponse {
+  Computer computer = 1;
+  // The last hour, oldest first. Empty when there are no readings.
+  repeated Reading history = 2;
+  repeated SourceProblem problems = 3;
+}
+
+message UpdateComputerRequest {
+  string id = 1;
+  optional string name = 2;
+  optional bool never_suggest = 3;
+  optional bool never_run_tasks = 4;
+  optional bool agents_allowed = 5;
+  // Owned computers only: leave the list once running tasks are done, or stay
+  // after all.
+  optional bool remove_after_tasks = 6;
+}
+message UpdateComputerResponse { Computer computer = 1; }
+
+// Forget an owned computer now. A rented one is ended through RentalService.
+message RemoveComputerRequest { string id = 1; }
+message RemoveComputerResponse {}
+
+// Installs what a computer needs. It carries on if the screen closes, and a
+// second request while it works returns the same setup.
+message SetUpComputerRequest {
+  string id = 1;
+  // tasks: joins it, so that it can run tasks. system_monitor: installs System Monitor.
+  string what = 2;
+}
+message SetUpComputerResponse { Computer computer = 1; }
+
+service ComputersService {
+  rpc ListComputers(ListComputersRequest) returns (ListComputersResponse);
+  rpc GetComputer(GetComputerRequest) returns (GetComputerResponse);
+  rpc UpdateComputer(UpdateComputerRequest) returns (UpdateComputerResponse);
+  rpc SetUpComputer(SetUpComputerRequest) returns (SetUpComputerResponse);
+  rpc RemoveComputer(RemoveComputerRequest) returns (RemoveComputerResponse);
+}

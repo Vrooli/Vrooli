@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
@@ -32,6 +33,16 @@ func (s *setupService) RunSetupWithOptions(root, home string, opts Options, stdo
 	}
 	if opts.Subcommand == "profiles" {
 		return renderSetupProfiles(opts, stdout)
+	}
+	if onlyLooks := opts.DryRun || opts.Subcommand == "status" || opts.Subcommand == "explain"; !onlyLooks {
+		// Under sudo some steps leave files behind that belong to root, such as an
+		// unpacked toolchain. Setup gives them back however it ends: the person's
+		// own programs have to write there next.
+		defer func() {
+			if _, reclaimErr := config.ReconcileVrooliOwnership(); reclaimErr != nil {
+				fmt.Fprintf(stderr, "Some files in Vrooli's folder still belong to the administrator: %v\n", reclaimErr)
+			}
+		}()
 	}
 	if opts.Subcommand == "broker" {
 		return s.runSetupBroker(root, opts, stdout, stderr)

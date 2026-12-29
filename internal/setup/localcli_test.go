@@ -82,25 +82,10 @@ func TestBuildProjectBinaryWithReceiptRejectsWrongTargetBeforeBuild(t *testing.T
 }
 
 func TestLocalCLIBuildAndFreshnessResolveTheSameCompilerContext(t *testing.T) {
-	root := t.TempDir()
-	repocontracttest.WriteRepoContract(t, root, "scenarios")
-	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.test/root\n\ngo 1.22\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(root, "cmd", "vrooli"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(root, "cmd", "vrooli-policy-runner"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "cmd", "vrooli-policy-runner", "go.mod"), []byte("module example.test/policy-runner\n\ngo 1.22\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "cmd", "vrooli", "main.go"), []byte("package main\nfunc main() {}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	// A standalone CLI refresh does not consume the policy runner's module.
+	root := newLocalCLIFixture(t, false)
 	stage := t.TempDir()
-	buildEnv, err := freezeGoBuildEnvironment(root, stage)
+	buildEnv, err := freezeGoBuildEnvironment(t.Context(), root, stage)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -455,12 +440,6 @@ func newLocalCLIFixture(t *testing.T, withModule bool) string {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(root, "cmd", "vrooli"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(root, "cmd", "vrooli-policy-runner"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "cmd", "vrooli-policy-runner", "go.mod"), []byte("module example.test/policy-runner\n\ngo 1.22\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "cmd", "vrooli", "main.go"), []byte(main), 0o644); err != nil {

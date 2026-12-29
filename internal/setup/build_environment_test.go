@@ -31,15 +31,22 @@ func TestGoBuildEnvironmentPinsConfigAndWorkspace(t *testing.T) {
 	t.Setenv("GOENV", config)
 	t.Setenv("GOPROXY", "")
 	t.Setenv("GOWORK", "")
-	frozen, err := freezeGoBuildEnvironment(root, t.TempDir())
+	frozen, err := freezeGoBuildEnvironment(t.Context(), root, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	runnerEnv, err := frozen.pinPolicyRunner(t.Context(), root, nested)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(config, []byte("GOPROXY=https://second.invalid\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := frozen.verifyAfterBuild(t.Context()); err == nil || !strings.Contains(err.Error(), "persistent Go configuration changed") {
+		t.Fatalf("configuration drift was not detected: %v", err)
+	}
 	t.Setenv("GOPROXY", "https://third.invalid")
-	for _, env := range [][]string{frozen.root, frozen.nested} {
+	for _, env := range [][]string{frozen.root, runnerEnv} {
 		out, err := shell.Output(shell.Spec{Name: frozen.goCommand, Args: []string{"env", "GOPROXY", "GOWORK"}, Dir: root, Env: env})
 		if err != nil {
 			t.Fatal(err)
@@ -106,7 +113,7 @@ func TestGoBuildInputsRejectEffectiveOverlay(t *testing.T) {
 	t.Setenv("GOENV", "off")
 	t.Setenv("GOWORK", "off")
 	t.Setenv("GOFLAGS", "-overlay=/tmp/overlay.json")
-	if _, err := freezeGoBuildEnvironment(root, t.TempDir()); err == nil || !strings.Contains(err.Error(), "overlays") {
+	if _, err := freezeGoBuildEnvironment(t.Context(), root, t.TempDir()); err == nil || !strings.Contains(err.Error(), "overlays") {
 		t.Fatalf("effective overlay accepted: %v", err)
 	}
 }
@@ -143,7 +150,7 @@ func TestGoBuildInputsRejectVendorModeAndVendorCreation(t *testing.T) {
 	t.Setenv("GOENV", "off")
 	t.Setenv("GOWORK", "off")
 	t.Setenv("GOFLAGS", "")
-	env, err := freezeGoBuildEnvironment(root, t.TempDir())
+	env, err := freezeGoBuildEnvironment(t.Context(), root, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +160,7 @@ func TestGoBuildInputsRejectVendorModeAndVendorCreation(t *testing.T) {
 	if err := env.verifyNoVendor(); err == nil {
 		t.Fatal("vendor creation accepted")
 	}
-	if _, err := freezeGoBuildEnvironment(root, t.TempDir()); err == nil {
+	if _, err := freezeGoBuildEnvironment(t.Context(), root, t.TempDir()); err == nil {
 		t.Fatal("existing vendor directory accepted")
 	}
 }

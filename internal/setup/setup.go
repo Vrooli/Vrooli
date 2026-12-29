@@ -12,10 +12,11 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/onboardinghandoff"
-	"github.com/vrooli/vrooli/internal/operatorcapability"
 	"github.com/vrooli/vrooli/internal/ports"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
 	"github.com/vrooli/vrooli/internal/project"
+	"github.com/vrooli/vrooli/internal/projectapi"
+	"github.com/vrooli/vrooli/internal/projectstate"
 	"github.com/vrooli/vrooli/internal/resources"
 	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
@@ -31,7 +32,6 @@ const (
 
 const (
 	defaultEnvironment = EnvironmentDevelopment
-	defaultAPIPort     = 8092
 	onboardingSlug     = "vrooli-onboarding"
 	onboardingSkipEnv  = "VROOLI_SKIP_ONBOARDING"
 )
@@ -140,7 +140,7 @@ type setupPrivilegeSession interface {
 type setupDeps struct {
 	currentHost                 func() hostreqkit.Host
 	loadProject                 func(string) (scenario.Scenario, error)
-	markComplete                func(string, string) error
+	markComplete                func(string, string, string) error
 	syncResourceSchema          func(string) error
 	newCLIInstallManager        func(root, home string) (cliInstallManager, error)
 	recordProjectInstall        func(root, home string) error
@@ -155,7 +155,9 @@ type setupDeps struct {
 	newPortsManager             func(root, home string) (*ports.Manager, error)
 	startProjectAPI             func(root string, spec apiLaunchSpec, stdout, stderr io.Writer) error
 	stopProjectAPI              func(port int) []int
-	apiAlreadyHealthy           func(port int) (bool, error)
+	askAPI                      func(port int) apiState
+	outdatedAPI                 func(port int, root, home string) string
+	sleep                       func(context.Context, time.Duration) error
 	startOrchestrator           func(root, home string, stdout, stderr io.Writer) error
 	healthCheck                 func(port int, timeout time.Duration) error
 	loadDotEnv                  func(path string) (map[string]string, error)
@@ -170,7 +172,6 @@ type setupDeps struct {
 	installPrivilegeBroker      func(context.Context, string, Options, io.Writer, io.Writer) (privilegebroker.SetupStatus, error)
 	inspectPrivilegeBroker      func() privilegebroker.SetupStatus
 	configureCredentialBackend  func(context.Context, io.Writer, io.Writer, string) error
-	discoverCapabilities        func(context.Context, string, string) ([]operatorcapability.Status, error)
 	// bootRecoveryStatus reads the autoheal API's boot-recovery projection
 	// for `setup status`; nil means the live fetch.
 	bootRecoveryStatus func(context.Context) (BootRecoveryStatus, error)
@@ -181,7 +182,7 @@ type setupService struct {
 }
 
 func runOnboardingCLICommand(ctx context.Context, executable, root string, stdin io.Reader, stdout, stderr io.Writer) error {
-	return shell.CommandWithDefaults(shell.Spec{Context: ctx, Name: executable, Args: []string{"wizard", "run", "--interactive"}, Dir: root, Stdin: stdin, Stdout: stdout, Stderr: stderr}).Run()
+	return shell.CommandWithDefaults(shell.Spec{Context: ctx, Name: executable, Args: onboardinghandoff.TerminalCommand, Dir: root, Stdin: stdin, Stdout: stdout, Stderr: stderr}).Run()
 }
 
 func defaultSetupDeps(repoRoots ...string) setupDeps {
@@ -192,7 +193,7 @@ func defaultSetupDeps(repoRoots ...string) setupDeps {
 	return setupDeps{
 		currentHost:        vrooliruntime.Current,
 		loadProject:        project.LoadProject,
-		markComplete:       markComplete,
+		markComplete:       projectstate.MarkBootstrapComplete,
 		syncResourceSchema: syncResourceSchemaArtifacts,
 		newCLIInstallManager: func(root, home string) (cliInstallManager, error) {
 			return cliinstall.NewManager(root, home)
@@ -207,8 +208,10 @@ func defaultSetupDeps(repoRoots ...string) setupDeps {
 			return ports.NewManager(root, home)
 		},
 		startProjectAPI:   startProjectAPI,
-		stopProjectAPI:    func(port int) []int { return stopManagedProjectAPI(port, defaultAPIProcessOps()) },
-		apiAlreadyHealthy: apiAlreadyHealthy,
+		stopProjectAPI:    projectapi.ThisComputer().StopAll,
+		askAPI:            askAPI,
+		outdatedAPI:       projectapi.ThisComputer().Outdated,
+		sleep:             sleepFor,
 		startOrchestrator: startOrchestrator,
 		healthCheck:       waitForHTTPHealth,
 		loadDotEnv:        loadDotEnv,
@@ -233,7 +236,6 @@ func defaultSetupDeps(repoRoots ...string) setupDeps {
 		},
 		inspectPrivilegeBroker:     privilegebroker.Inspect,
 		configureCredentialBackend: configureCredentialBackend,
-		discoverCapabilities:       DiscoverCapabilities,
 	}
 }
 
@@ -243,9 +245,6 @@ func newSetupService(deps setupDeps) *setupService {
 	}
 	if deps.configureCredentialBackend == nil {
 		deps.configureCredentialBackend = func(context.Context, io.Writer, io.Writer, string) error { return nil }
-	}
-	if deps.discoverCapabilities == nil {
-		deps.discoverCapabilities = func(context.Context, string, string) ([]operatorcapability.Status, error) { return nil, nil }
 	}
 	if deps.onboardingCLIExecutable == nil {
 		deps.onboardingCLIExecutable = func() (string, error) { return exec.LookPath(onboardingSlug) }

@@ -13,8 +13,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 //                    general-purpose summarization consumers.
 // =============================================================================
 //
-// @layer 5  (api surface)
-// @domain summarize
 // @stability stable
 //
 // Provider routing: BYOK -> Vrooli/LPBS -> Local. Local backed by Ollama;

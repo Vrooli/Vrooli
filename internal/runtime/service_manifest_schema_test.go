@@ -357,7 +357,7 @@ func TestResourceManifestSchemasMatchTypedOwnerContracts(t *testing.T) {
 		for _, tc := range []struct {
 			value string
 			want  bool
-		}{{`"claude-statusline/v1"`, true}, {`"codex-models-cache/v1"`, true}, {`"claude-statusline"`, false}} {
+		}{{`"claude-statusline/v1"`, true}, {`"codex-models-cache/v1"`, true}, {`"opencode-models-cache/v1"`, true}, {`"claude-statusline"`, false}} {
 			var doc any
 			if err := json.Unmarshal([]byte(tc.value), &doc); err != nil {
 				t.Fatal(err)

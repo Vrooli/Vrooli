@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	autohealwatchdog "github.com/vrooli/vrooli/internal/safeguards/autoheal-watchdog"
+	"github.com/vrooli/vrooli/internal/shell"
 )
 
 // RetryCoreStartLimits requests a start for each enabled core daemon that
@@ -178,7 +178,7 @@ func eligibleBootRetry(raw, canonicalUnitPath string) bool {
 func bootRetrySystemctl(ctx context.Context, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "systemctl", append([]string{"--user"}, args...)...)
+	cmd := shell.NewCommandContext(ctx, "systemctl", append([]string{"--user"}, args...)...)
 	cmd.WaitDelay = time.Second
 	var output recoveryStateOutput
 	cmd.Stdout = &output

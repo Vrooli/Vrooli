@@ -16,6 +16,7 @@ import (
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/lightingruntime"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 type openRGBPublicFixture struct {
@@ -234,7 +235,7 @@ func newOpenRGBPublicFixtureFor(t *testing.T, nativeTarget string) *openRGBPubli
 	effects.prepare = func(ctx context.Context, u ManagedServiceUpdate, contract ManagedUpdateContract, instance string, port int) (ManagedUpdateLaunchIntent, error) {
 		runtime := a.Runtime
 		runtime.Port = port
-		intent := ManagedUpdateLaunchIntent{InstanceID: instance, OwnershipTokenHash: managedServiceTokenHash(instance + "-token"), ContractDigest: contract.Digest, Runtime: runtime}
+		intent := ManagedUpdateLaunchIntent{InstanceID: instance, OwnershipTokenHash: resourceenv.ManagedServiceTokenHash(instance + "-token"), ContractDigest: contract.Digest, Runtime: runtime}
 		intent.NativeIntent, err = platform.NewServiceIntent("resource-update", instance, managedUpdateWrapperSpec(u, intent))
 		if err != nil {
 			return intent, err

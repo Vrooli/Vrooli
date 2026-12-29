@@ -89,6 +89,10 @@ func RenderUsage(w io.Writer, format cliout.Format, resp capacityapp.UsageOutput
 				fmt.Fprintf(w, "  now: measured %s, accounted for %s (cannot yield %s), reserved %s, free %s\n", measured,
 					poolAmount(pool.Pool, pool.Now.Used), poolAmount(pool.Pool, pool.Now.Firm), poolAmount(pool.Pool, pool.Now.Held), poolAmount(pool.Pool, pool.Now.Free))
 			}
+			if now := pool.Now; pool.ResourceKind == "vram" && now != nil && now.Measured != nil {
+				fmt.Fprintf(w, "  of the reservations, %s already appears in measured use and %s is held beyond it. Driver reserve %s.\n",
+					humanBytes(max(0, now.Held-(now.Used-*now.Measured))), humanBytes(max(0, now.Used-*now.Measured)), humanBytes(now.Reserve))
+			}
 			if pool.Hours == 0 {
 				fmt.Fprintln(w, "  no history recorded yet")
 				fmt.Fprintln(w)

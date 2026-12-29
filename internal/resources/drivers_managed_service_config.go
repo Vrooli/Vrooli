@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -99,6 +100,9 @@ func runManagedServiceBootstrap(ctx context.Context, controller *Controller, man
 	bootstrap = &resolved
 	values := managedServiceEnvValues(env)
 	dataRoot := strings.TrimSpace(values["RESOURCE_DATA_DIR"])
+	if dataRoot == "" {
+		return fmt.Errorf("managed-service bootstrap requires RESOURCE_DATA_DIR")
+	}
 	configRoot := strings.TrimSpace(values["RESOURCE_CONFIG_DIR"])
 	artifactRoot := filepath.Dir(artifactPath)
 	if strings.EqualFold(strings.TrimSpace(artifact.Layout), "dir") {
@@ -106,12 +110,36 @@ func runManagedServiceBootstrap(ctx context.Context, controller *Controller, man
 	}
 	marker := filepath.Join(dataRoot, filepath.FromSlash(bootstrap.Marker))
 	if _, err := os.Stat(marker); err == nil {
+		if check := managedDataChecks[manifest.Name]; check != nil {
+			return check(marker)
+		}
 		return nil
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("inspect managed-service bootstrap marker: %w", err)
 	}
-	bootstrapEnv := append([]string(nil), env...)
-	var passwordPath string
+	// A bootstrap can be killed at any point: the start ran out of time, or this
+	// program ended. It writes into a data root of its own, and only a finished
+	// one is moved into place, so the marker never stands for half-made data.
+	made := filepath.Dir(filepath.FromSlash(bootstrap.Marker))
+	if made == "." {
+		made = filepath.FromSlash(bootstrap.Marker)
+	}
+	staging := filepath.Join(dataRoot, ".unfinished-bootstrap")
+	// The folder's name is the mark that its setup never finished: it is moved
+	// aside and kept.
+	aside := staging + "-" + time.Now().UTC().Format("20060102T150405.000000000")
+	if err := os.Rename(staging, aside); err == nil {
+		log.Printf("%s: an earlier first setup did not finish; what it wrote is kept in %s", manifest.Name, aside)
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("move the unfinished managed-service bootstrap aside: %w", err)
+	}
+	if err := os.MkdirAll(staging, tuning.PermPrivateDir); err != nil {
+		return fmt.Errorf("create managed-service bootstrap data root: %w", err)
+	}
+	if err := ensureManagedServiceRunAsUser(ctx, manifest, env, artifactPath); err != nil {
+		return err
+	}
+	bootstrapEnv := valuehelpers.SetEnv(append([]string(nil), env...), "RESOURCE_DATA_DIR", staging)
 	if strings.TrimSpace(bootstrap.PasswordEnv) != "" {
 		password := values[strings.TrimSpace(bootstrap.PasswordEnv)]
 		if password == "" {
@@ -120,13 +148,16 @@ func runManagedServiceBootstrap(ctx context.Context, controller *Controller, man
 		if strings.TrimSpace(bootstrap.PasswordFile) == "" || configRoot == "" {
 			return fmt.Errorf("managed-service bootstrap password_file and RESOURCE_CONFIG_DIR are required")
 		}
-		passwordPath = filepath.Join(configRoot, filepath.FromSlash(bootstrap.PasswordFile))
+		passwordPath := filepath.Join(configRoot, filepath.FromSlash(bootstrap.PasswordFile))
 		if err := os.MkdirAll(filepath.Dir(passwordPath), tuning.PermPrivateDir); err != nil {
 			return fmt.Errorf("create managed-service bootstrap secret directory: %w", err)
 		}
-		if err := os.WriteFile(passwordPath, []byte(password+"\n"), tuning.PermSecret); err != nil {
+		// Replace any path left by an interrupted run. Writing in place
+		// would follow an old link or preserve overly broad permissions.
+		if err := atomicWriteManagedServiceConfig(passwordPath, []byte(password+"\n"), tuning.PermSecret); err != nil {
 			return fmt.Errorf("write managed-service bootstrap secret: %w", err)
 		}
+		defer os.Remove(passwordPath)
 		if name := strings.TrimSpace(manifest.ManagedService.RunAsUser); name != "" && os.Geteuid() == 0 {
 			account, lookupErr := user.Lookup(name)
 			if lookupErr != nil {
@@ -141,7 +172,6 @@ func runManagedServiceBootstrap(ctx context.Context, controller *Controller, man
 				return fmt.Errorf("assign managed-service bootstrap secret to %s: %w", name, err)
 			}
 		}
-		defer os.Remove(passwordPath)
 	}
 	executable := filepath.Join(artifactRoot, filepath.FromSlash(bootstrap.Executable))
 	arguments := renderManagedServiceValues(bootstrap.Arguments, bootstrapEnv)
@@ -156,10 +186,37 @@ func runManagedServiceBootstrap(ctx context.Context, controller *Controller, man
 	if err != nil {
 		return fmt.Errorf("run managed-service bootstrap for %s: %w: %s", manifest.Name, err, strings.TrimSpace(string(output)))
 	}
-	if _, err := os.Stat(marker); err != nil {
+	stagedMarker := filepath.Join(staging, filepath.FromSlash(bootstrap.Marker))
+	if _, err := os.Stat(stagedMarker); err != nil {
 		return fmt.Errorf("managed-service bootstrap for %s completed without marker %s: %w", manifest.Name, bootstrap.Marker, err)
 	}
-	return nil
+	if check := managedDataChecks[manifest.Name]; check != nil {
+		if err := check(stagedMarker); err != nil {
+			return err
+		}
+	}
+	markMadeBootstrapPassword(manifest, staging)
+	final := filepath.Join(dataRoot, made)
+	if err := os.MkdirAll(filepath.Dir(final), tuning.PermPrivateDir); err != nil {
+		return fmt.Errorf("create managed-service data parent: %w", err)
+	}
+	// For a directory bootstrap we may replace an empty directory only.
+	// os.Remove alone would also remove an unrelated regular file or link.
+	if info, err := os.Lstat(final); err == nil && !info.IsDir() {
+		return fmt.Errorf("managed-service %s: %s is not a directory, so nothing was changed", manifest.Name, final)
+	} else if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("inspect managed-service data path: %w", err)
+	}
+	if err := os.Remove(final); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("managed-service %s: %s holds files but no %s, so nothing was changed; move it aside to set the service up: %w", manifest.Name, final, bootstrap.Marker, err)
+	}
+	if err := os.Rename(filepath.Join(staging, made), final); err != nil {
+		return fmt.Errorf("move the finished managed-service bootstrap into place: %w", err)
+	}
+	if err := os.RemoveAll(staging); err != nil {
+		return fmt.Errorf("remove the managed-service bootstrap data root: %w", err)
+	}
+	return ensureManagedServiceRunAsUser(ctx, manifest, env, artifactPath)
 }
 
 func ensureManagedServiceRunAsUser(ctx context.Context, manifest ResourceManifest, env []string, artifactPath string) error {

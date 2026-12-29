@@ -29,37 +29,52 @@ const (
 type ReceiptOutcome int32
 
 const (
-	ReceiptOutcome_RECEIPT_OUTCOME_UNSPECIFIED ReceiptOutcome = 0
-	ReceiptOutcome_RECEIPT_OUTCOME_PREPARED    ReceiptOutcome = 1
-	ReceiptOutcome_RECEIPT_OUTCOME_STAGED      ReceiptOutcome = 2
-	ReceiptOutcome_RECEIPT_OUTCOME_PUBLISHED   ReceiptOutcome = 3
-	ReceiptOutcome_RECEIPT_OUTCOME_VERIFIED    ReceiptOutcome = 4
-	ReceiptOutcome_RECEIPT_OUTCOME_FAILED      ReceiptOutcome = 5
-	ReceiptOutcome_RECEIPT_OUTCOME_AMBIGUOUS   ReceiptOutcome = 6
-	ReceiptOutcome_RECEIPT_OUTCOME_UNAVAILABLE ReceiptOutcome = 7
+	ReceiptOutcome_RECEIPT_OUTCOME_UNSPECIFIED  ReceiptOutcome = 0
+	ReceiptOutcome_RECEIPT_OUTCOME_PREPARED     ReceiptOutcome = 1
+	ReceiptOutcome_RECEIPT_OUTCOME_STAGED       ReceiptOutcome = 2
+	ReceiptOutcome_RECEIPT_OUTCOME_PUBLISHED    ReceiptOutcome = 3
+	ReceiptOutcome_RECEIPT_OUTCOME_VERIFIED     ReceiptOutcome = 4
+	ReceiptOutcome_RECEIPT_OUTCOME_FAILED       ReceiptOutcome = 5
+	ReceiptOutcome_RECEIPT_OUTCOME_AMBIGUOUS    ReceiptOutcome = 6
+	ReceiptOutcome_RECEIPT_OUTCOME_UNAVAILABLE  ReceiptOutcome = 7
+	ReceiptOutcome_RECEIPT_OUTCOME_IN_REVIEW    ReceiptOutcome = 8
+	ReceiptOutcome_RECEIPT_OUTCOME_REFUSED      ReceiptOutcome = 9
+	ReceiptOutcome_RECEIPT_OUTCOME_HALTED       ReceiptOutcome = 10
+	ReceiptOutcome_RECEIPT_OUTCOME_WITHDRAWN    ReceiptOutcome = 11
+	ReceiptOutcome_RECEIPT_OUTCOME_NEEDS_PERSON ReceiptOutcome = 12
 )
 
 // Enum value maps for ReceiptOutcome.
 var (
 	ReceiptOutcome_name = map[int32]string{
-		0: "RECEIPT_OUTCOME_UNSPECIFIED",
-		1: "RECEIPT_OUTCOME_PREPARED",
-		2: "RECEIPT_OUTCOME_STAGED",
-		3: "RECEIPT_OUTCOME_PUBLISHED",
-		4: "RECEIPT_OUTCOME_VERIFIED",
-		5: "RECEIPT_OUTCOME_FAILED",
-		6: "RECEIPT_OUTCOME_AMBIGUOUS",
-		7: "RECEIPT_OUTCOME_UNAVAILABLE",
+		0:  "RECEIPT_OUTCOME_UNSPECIFIED",
+		1:  "RECEIPT_OUTCOME_PREPARED",
+		2:  "RECEIPT_OUTCOME_STAGED",
+		3:  "RECEIPT_OUTCOME_PUBLISHED",
+		4:  "RECEIPT_OUTCOME_VERIFIED",
+		5:  "RECEIPT_OUTCOME_FAILED",
+		6:  "RECEIPT_OUTCOME_AMBIGUOUS",
+		7:  "RECEIPT_OUTCOME_UNAVAILABLE",
+		8:  "RECEIPT_OUTCOME_IN_REVIEW",
+		9:  "RECEIPT_OUTCOME_REFUSED",
+		10: "RECEIPT_OUTCOME_HALTED",
+		11: "RECEIPT_OUTCOME_WITHDRAWN",
+		12: "RECEIPT_OUTCOME_NEEDS_PERSON",
 	}
 	ReceiptOutcome_value = map[string]int32{
-		"RECEIPT_OUTCOME_UNSPECIFIED": 0,
-		"RECEIPT_OUTCOME_PREPARED":    1,
-		"RECEIPT_OUTCOME_STAGED":      2,
-		"RECEIPT_OUTCOME_PUBLISHED":   3,
-		"RECEIPT_OUTCOME_VERIFIED":    4,
-		"RECEIPT_OUTCOME_FAILED":      5,
-		"RECEIPT_OUTCOME_AMBIGUOUS":   6,
-		"RECEIPT_OUTCOME_UNAVAILABLE": 7,
+		"RECEIPT_OUTCOME_UNSPECIFIED":  0,
+		"RECEIPT_OUTCOME_PREPARED":     1,
+		"RECEIPT_OUTCOME_STAGED":       2,
+		"RECEIPT_OUTCOME_PUBLISHED":    3,
+		"RECEIPT_OUTCOME_VERIFIED":     4,
+		"RECEIPT_OUTCOME_FAILED":       5,
+		"RECEIPT_OUTCOME_AMBIGUOUS":    6,
+		"RECEIPT_OUTCOME_UNAVAILABLE":  7,
+		"RECEIPT_OUTCOME_IN_REVIEW":    8,
+		"RECEIPT_OUTCOME_REFUSED":      9,
+		"RECEIPT_OUTCOME_HALTED":       10,
+		"RECEIPT_OUTCOME_WITHDRAWN":    11,
+		"RECEIPT_OUTCOME_NEEDS_PERSON": 12,
 	}
 )
 
@@ -263,6 +278,66 @@ func (x ReleaseOperationStatus) Number() protoreflect.EnumNumber {
 // Deprecated: Use ReleaseOperationStatus.Descriptor instead.
 func (ReleaseOperationStatus) EnumDescriptor() ([]byte, []int) {
 	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{3}
+}
+
+type CloudTeardownIntent int32
+
+const (
+	// Retire a completed release, or read an existing retirement receipt.
+	CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_UNSPECIFIED CloudTeardownIntent = 0
+	// Read the exact owner receipt only. Never initiate retirement.
+	CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_CHECK CloudTeardownIntent = 1
+	// Cancel a stopped staging reservation before deployment and retire its server.
+	CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_CANCEL_RESERVATION CloudTeardownIntent = 2
+	// Fresh authorization to retry the original retirement if no owner receipt exists.
+	CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_RETRY CloudTeardownIntent = 3
+	// Verify and record a retirement that already occurred at Compute Manager.
+	CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_IMPORT_RETIREMENT CloudTeardownIntent = 4
+)
+
+// Enum value maps for CloudTeardownIntent.
+var (
+	CloudTeardownIntent_name = map[int32]string{
+		0: "CLOUD_TEARDOWN_INTENT_UNSPECIFIED",
+		1: "CLOUD_TEARDOWN_INTENT_CHECK",
+		2: "CLOUD_TEARDOWN_INTENT_CANCEL_RESERVATION",
+		3: "CLOUD_TEARDOWN_INTENT_RETRY",
+		4: "CLOUD_TEARDOWN_INTENT_IMPORT_RETIREMENT",
+	}
+	CloudTeardownIntent_value = map[string]int32{
+		"CLOUD_TEARDOWN_INTENT_UNSPECIFIED":        0,
+		"CLOUD_TEARDOWN_INTENT_CHECK":              1,
+		"CLOUD_TEARDOWN_INTENT_CANCEL_RESERVATION": 2,
+		"CLOUD_TEARDOWN_INTENT_RETRY":              3,
+		"CLOUD_TEARDOWN_INTENT_IMPORT_RETIREMENT":  4,
+	}
+)
+
+func (x CloudTeardownIntent) Enum() *CloudTeardownIntent {
+	p := new(CloudTeardownIntent)
+	*p = x
+	return p
+}
+
+func (x CloudTeardownIntent) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CloudTeardownIntent) Descriptor() protoreflect.EnumDescriptor {
+	return file_deployment_manager_v1_releases_contracts_proto_enumTypes[4].Descriptor()
+}
+
+func (CloudTeardownIntent) Type() protoreflect.EnumType {
+	return &file_deployment_manager_v1_releases_contracts_proto_enumTypes[4]
+}
+
+func (x CloudTeardownIntent) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CloudTeardownIntent.Descriptor instead.
+func (CloudTeardownIntent) EnumDescriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{4}
 }
 
 // Complete identity of one delivery target.
@@ -620,22 +695,26 @@ func (x *Candidate) GetCapabilityDeclaration() *CapabilityDeclaration {
 // source_release_digest identifies the exact S2C source bytes and is deliberately
 // separate from the later finalized candidate artifact-manifest digest.
 type CandidateIntent struct {
-	state                  protoimpl.MessageState `protogen:"open.v1"`
-	Scenario               string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	ProfileId              string                 `protobuf:"bytes,2,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
-	CandidateCommit        string                 `protobuf:"bytes,3,opt,name=candidate_commit,json=candidateCommit,proto3" json:"candidate_commit,omitempty"`
-	ProfileRevision        string                 `protobuf:"bytes,4,opt,name=profile_revision,json=profileRevision,proto3" json:"profile_revision,omitempty"`
-	PolicyDigest           string                 `protobuf:"bytes,7,opt,name=policy_digest,json=policyDigest,proto3" json:"policy_digest,omitempty"`
-	CapabilityDeclaration  *CapabilityDeclaration `protobuf:"bytes,8,opt,name=capability_declaration,json=capabilityDeclaration,proto3" json:"capability_declaration,omitempty"`
-	Targets                []*TargetIdentity      `protobuf:"bytes,9,rep,name=targets,proto3" json:"targets,omitempty"`
-	Channel                string                 `protobuf:"bytes,10,opt,name=channel,proto3" json:"channel,omitempty"`
-	PolicyVersion          int32                  `protobuf:"varint,11,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
-	DestinationRevisionId  string                 `protobuf:"bytes,12,opt,name=destination_revision_id,json=destinationRevisionId,proto3" json:"destination_revision_id,omitempty"`
-	AuthorizationEpoch     uint64                 `protobuf:"varint,13,opt,name=authorization_epoch,json=authorizationEpoch,proto3" json:"authorization_epoch,omitempty"`
-	SourceReleaseDigest    string                 `protobuf:"bytes,14,opt,name=source_release_digest,json=sourceReleaseDigest,proto3" json:"source_release_digest,omitempty"`
-	ExpectedLinuxSignerRef string                 `protobuf:"bytes,15,opt,name=expected_linux_signer_ref,json=expectedLinuxSignerRef,proto3" json:"expected_linux_signer_ref,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Scenario              string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	ProfileId             string                 `protobuf:"bytes,2,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	CandidateCommit       string                 `protobuf:"bytes,3,opt,name=candidate_commit,json=candidateCommit,proto3" json:"candidate_commit,omitempty"`
+	ProfileRevision       string                 `protobuf:"bytes,4,opt,name=profile_revision,json=profileRevision,proto3" json:"profile_revision,omitempty"`
+	PolicyDigest          string                 `protobuf:"bytes,7,opt,name=policy_digest,json=policyDigest,proto3" json:"policy_digest,omitempty"`
+	CapabilityDeclaration *CapabilityDeclaration `protobuf:"bytes,8,opt,name=capability_declaration,json=capabilityDeclaration,proto3" json:"capability_declaration,omitempty"`
+	Targets               []*TargetIdentity      `protobuf:"bytes,9,rep,name=targets,proto3" json:"targets,omitempty"`
+	Channel               string                 `protobuf:"bytes,10,opt,name=channel,proto3" json:"channel,omitempty"`
+	PolicyVersion         int32                  `protobuf:"varint,11,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
+	DestinationRevisionId string                 `protobuf:"bytes,12,opt,name=destination_revision_id,json=destinationRevisionId,proto3" json:"destination_revision_id,omitempty"`
+	AuthorizationEpoch    uint64                 `protobuf:"varint,13,opt,name=authorization_epoch,json=authorizationEpoch,proto3" json:"authorization_epoch,omitempty"`
+	SourceReleaseDigest   string                 `protobuf:"bytes,14,opt,name=source_release_digest,json=sourceReleaseDigest,proto3" json:"source_release_digest,omitempty"`
+	// Retained for existing immutable Linux intents. New intents set expected_signer_ref.
+	ExpectedLinuxSignerRef string `protobuf:"bytes,15,opt,name=expected_linux_signer_ref,json=expectedLinuxSignerRef,proto3" json:"expected_linux_signer_ref,omitempty"`
+	ExpectedSignerRef      string `protobuf:"bytes,16,opt,name=expected_signer_ref,json=expectedSignerRef,proto3" json:"expected_signer_ref,omitempty"`
+	// Scopes qualify independently, even for a single installer.
+	InstallationScopes []string `protobuf:"bytes,17,rep,name=installation_scopes,json=installationScopes,proto3" json:"installation_scopes,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CandidateIntent) Reset() {
@@ -759,6 +838,20 @@ func (x *CandidateIntent) GetExpectedLinuxSignerRef() string {
 	return ""
 }
 
+func (x *CandidateIntent) GetExpectedSignerRef() string {
+	if x != nil {
+		return x.ExpectedSignerRef
+	}
+	return ""
+}
+
+func (x *CandidateIntent) GetInstallationScopes() []string {
+	if x != nil {
+		return x.InstallationScopes
+	}
+	return nil
+}
+
 type CandidateIntentRecord struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	CandidateIntentId string                 `protobuf:"bytes,1,opt,name=candidate_intent_id,json=candidateIntentId,proto3" json:"candidate_intent_id,omitempty"`
@@ -822,16 +915,19 @@ func (x *CandidateIntentRecord) GetCreatedAt() *timestamppb.Timestamp {
 // CandidatePreparationContext projects the mutable DM-owned values a caller
 // must freeze into the next CandidateIntent. It contains no secrets.
 type CandidatePreparationContext struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	ProfileId       string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
-	Scenario        string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	ProfileVersion  uint32                 `protobuf:"varint,3,opt,name=profile_version,json=profileVersion,proto3" json:"profile_version,omitempty"`
-	ProfileRevision string                 `protobuf:"bytes,4,opt,name=profile_revision,json=profileRevision,proto3" json:"profile_revision,omitempty"`
-	PolicyVersion   int32                  `protobuf:"varint,5,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
-	PolicyDigest    string                 `protobuf:"bytes,6,opt,name=policy_digest,json=policyDigest,proto3" json:"policy_digest,omitempty"`
-	LinuxSignerRef  string                 `protobuf:"bytes,7,opt,name=linux_signer_ref,json=linuxSignerRef,proto3" json:"linux_signer_ref,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	ProfileId          string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	Scenario           string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	ProfileVersion     uint32                 `protobuf:"varint,3,opt,name=profile_version,json=profileVersion,proto3" json:"profile_version,omitempty"`
+	ProfileRevision    string                 `protobuf:"bytes,4,opt,name=profile_revision,json=profileRevision,proto3" json:"profile_revision,omitempty"`
+	PolicyVersion      int32                  `protobuf:"varint,5,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
+	PolicyDigest       string                 `protobuf:"bytes,6,opt,name=policy_digest,json=policyDigest,proto3" json:"policy_digest,omitempty"`
+	LinuxSignerRef     string                 `protobuf:"bytes,7,opt,name=linux_signer_ref,json=linuxSignerRef,proto3" json:"linux_signer_ref,omitempty"`
+	SignerRef          string                 `protobuf:"bytes,8,opt,name=signer_ref,json=signerRef,proto3" json:"signer_ref,omitempty"`
+	Target             *TargetIdentity        `protobuf:"bytes,9,opt,name=target,proto3" json:"target,omitempty"`
+	InstallationScopes []string               `protobuf:"bytes,10,rep,name=installation_scopes,json=installationScopes,proto3" json:"installation_scopes,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CandidatePreparationContext) Reset() {
@@ -911,6 +1007,27 @@ func (x *CandidatePreparationContext) GetLinuxSignerRef() string {
 		return x.LinuxSignerRef
 	}
 	return ""
+}
+
+func (x *CandidatePreparationContext) GetSignerRef() string {
+	if x != nil {
+		return x.SignerRef
+	}
+	return ""
+}
+
+func (x *CandidatePreparationContext) GetTarget() *TargetIdentity {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *CandidatePreparationContext) GetInstallationScopes() []string {
+	if x != nil {
+		return x.InstallationScopes
+	}
+	return nil
 }
 
 // Immutable non-secret coordinates for one publication destination revision.
@@ -1222,6 +1339,7 @@ type ClientUpdateReceipt struct {
 	Producer        string                 `protobuf:"bytes,7,opt,name=producer,proto3" json:"producer,omitempty"`
 	ExternalReceipt string                 `protobuf:"bytes,8,opt,name=external_receipt,json=externalReceipt,proto3" json:"external_receipt,omitempty"`
 	ObservedAt      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	Windows         *WindowsClientReadback `protobuf:"bytes,10,opt,name=windows,proto3" json:"windows,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1319,6 +1437,140 @@ func (x *ClientUpdateReceipt) GetObservedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ClientUpdateReceipt) GetWindows() *WindowsClientReadback {
+	if x != nil {
+		return x.Windows
+	}
+	return nil
+}
+
+// Measured by the trusted updater after checking the installer, installed
+// files and restored work. Witnesses are opaque SHA-256 hashes. The release
+// owner independently checks these fields against its approved transition.
+type WindowsClientReadback struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Installer      string                 `protobuf:"bytes,1,opt,name=installer,proto3" json:"installer,omitempty"`
+	Download       string                 `protobuf:"bytes,2,opt,name=download,proto3" json:"download,omitempty"`
+	InstallerBytes int64                  `protobuf:"varint,3,opt,name=installer_bytes,json=installerBytes,proto3" json:"installer_bytes,omitempty"`
+	Executable     string                 `protobuf:"bytes,4,opt,name=executable,proto3" json:"executable,omitempty"`
+	Uninstaller    string                 `protobuf:"bytes,5,opt,name=uninstaller,proto3" json:"uninstaller,omitempty"`
+	Payload        string                 `protobuf:"bytes,6,opt,name=payload,proto3" json:"payload,omitempty"`
+	Files          int64                  `protobuf:"varint,7,opt,name=files,proto3" json:"files,omitempty"`
+	Bytes          int64                  `protobuf:"varint,8,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	FromVersion    string                 `protobuf:"bytes,9,opt,name=from_version,json=fromVersion,proto3" json:"from_version,omitempty"`
+	SavedTask      string                 `protobuf:"bytes,10,opt,name=saved_task,json=savedTask,proto3" json:"saved_task,omitempty"`
+	ReopenedTask   string                 `protobuf:"bytes,11,opt,name=reopened_task,json=reopenedTask,proto3" json:"reopened_task,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *WindowsClientReadback) Reset() {
+	*x = WindowsClientReadback{}
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WindowsClientReadback) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WindowsClientReadback) ProtoMessage() {}
+
+func (x *WindowsClientReadback) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WindowsClientReadback.ProtoReflect.Descriptor instead.
+func (*WindowsClientReadback) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *WindowsClientReadback) GetInstaller() string {
+	if x != nil {
+		return x.Installer
+	}
+	return ""
+}
+
+func (x *WindowsClientReadback) GetDownload() string {
+	if x != nil {
+		return x.Download
+	}
+	return ""
+}
+
+func (x *WindowsClientReadback) GetInstallerBytes() int64 {
+	if x != nil {
+		return x.InstallerBytes
+	}
+	return 0
+}
+
+func (x *WindowsClientReadback) GetExecutable() string {
+	if x != nil {
+		return x.Executable
+	}
+	return ""
+}
+
+func (x *WindowsClientReadback) GetUninstaller() string {
+	if x != nil {
+		return x.Uninstaller
+	}
+	return ""
+}
+
+func (x *WindowsClientReadback) GetPayload() string {
+	if x != nil {
+		return x.Payload
+	}
+	return ""
+}
+
+func (x *WindowsClientReadback) GetFiles() int64 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *WindowsClientReadback) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *WindowsClientReadback) GetFromVersion() string {
+	if x != nil {
+		return x.FromVersion
+	}
+	return ""
+}
+
+func (x *WindowsClientReadback) GetSavedTask() string {
+	if x != nil {
+		return x.SavedTask
+	}
+	return ""
+}
+
+func (x *WindowsClientReadback) GetReopenedTask() string {
+	if x != nil {
+		return x.ReopenedTask
+	}
+	return ""
+}
+
 // Result proving that an owner applied a bound recovery action to one
 // deployment. A dry-run preview is deliberately not an effect receipt.
 type RecoveryReceipt struct {
@@ -1335,13 +1587,15 @@ type RecoveryReceipt struct {
 	DryRun                bool                   `protobuf:"varint,10,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	BundleSha256          string                 `protobuf:"bytes,11,opt,name=bundle_sha256,json=bundleSha256,proto3" json:"bundle_sha256,omitempty"`
 	ReleaseDigest         string                 `protobuf:"bytes,12,opt,name=release_digest,json=releaseDigest,proto3" json:"release_digest,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Opaque cloud owner reference issued by the dry run.
+	PreviewRef    string `protobuf:"bytes,13,opt,name=preview_ref,json=previewRef,proto3" json:"preview_ref,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecoveryReceipt) Reset() {
 	*x = RecoveryReceipt{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[11]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1353,7 +1607,7 @@ func (x *RecoveryReceipt) String() string {
 func (*RecoveryReceipt) ProtoMessage() {}
 
 func (x *RecoveryReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[11]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1366,7 +1620,7 @@ func (x *RecoveryReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoveryReceipt.ProtoReflect.Descriptor instead.
 func (*RecoveryReceipt) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{11}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RecoveryReceipt) GetReleaseId() string {
@@ -1453,6 +1707,13 @@ func (x *RecoveryReceipt) GetReleaseDigest() string {
 	return ""
 }
 
+func (x *RecoveryReceipt) GetPreviewRef() string {
+	if x != nil {
+		return x.PreviewRef
+	}
+	return ""
+}
+
 // Durable standing for one server-owned release operation.
 type ReleaseOperation struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
@@ -1487,7 +1748,7 @@ type ReleaseOperation struct {
 
 func (x *ReleaseOperation) Reset() {
 	*x = ReleaseOperation{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[12]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1499,7 +1760,7 @@ func (x *ReleaseOperation) String() string {
 func (*ReleaseOperation) ProtoMessage() {}
 
 func (x *ReleaseOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[12]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1512,7 +1773,7 @@ func (x *ReleaseOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseOperation.ProtoReflect.Descriptor instead.
 func (*ReleaseOperation) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{12}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ReleaseOperation) GetOperationId() string {
@@ -1659,7 +1920,7 @@ type CloudAcquireReceipt struct {
 
 func (x *CloudAcquireReceipt) Reset() {
 	*x = CloudAcquireReceipt{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[13]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1671,7 +1932,7 @@ func (x *CloudAcquireReceipt) String() string {
 func (*CloudAcquireReceipt) ProtoMessage() {}
 
 func (x *CloudAcquireReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[13]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1684,7 +1945,7 @@ func (x *CloudAcquireReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloudAcquireReceipt.ProtoReflect.Descriptor instead.
 func (*CloudAcquireReceipt) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{13}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CloudAcquireReceipt) GetSchemaVersion() uint32 {
@@ -1782,7 +2043,7 @@ type CloudTeardownReceipt struct {
 
 func (x *CloudTeardownReceipt) Reset() {
 	*x = CloudTeardownReceipt{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[14]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1794,7 +2055,7 @@ func (x *CloudTeardownReceipt) String() string {
 func (*CloudTeardownReceipt) ProtoMessage() {}
 
 func (x *CloudTeardownReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[14]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1807,7 +2068,7 @@ func (x *CloudTeardownReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloudTeardownReceipt.ProtoReflect.Descriptor instead.
 func (*CloudTeardownReceipt) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{14}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CloudTeardownReceipt) GetSchemaVersion() uint32 {
@@ -1936,7 +2197,7 @@ type CloudLeaseRenewalReceipt struct {
 
 func (x *CloudLeaseRenewalReceipt) Reset() {
 	*x = CloudLeaseRenewalReceipt{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[15]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1948,7 +2209,7 @@ func (x *CloudLeaseRenewalReceipt) String() string {
 func (*CloudLeaseRenewalReceipt) ProtoMessage() {}
 
 func (x *CloudLeaseRenewalReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[15]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1961,7 +2222,7 @@ func (x *CloudLeaseRenewalReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloudLeaseRenewalReceipt.ProtoReflect.Descriptor instead.
 func (*CloudLeaseRenewalReceipt) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{15}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CloudLeaseRenewalReceipt) GetSchemaVersion() uint32 {
@@ -2135,19 +2396,20 @@ type ReleaseCloudStep struct {
 	TargetVerificationState         string                 `protobuf:"bytes,28,opt,name=target_verification_state,json=targetVerificationState,proto3" json:"target_verification_state,omitempty"`
 	TargetVerificationAttemptedAt   *timestamppb.Timestamp `protobuf:"bytes,29,opt,name=target_verification_attempted_at,json=targetVerificationAttemptedAt,proto3" json:"target_verification_attempted_at,omitempty"`
 	// Release digest bound by the terminal S2C recovery receipt.
-	RecoveryReleaseDigest                   string                 `protobuf:"bytes,30,opt,name=recovery_release_digest,json=recoveryReleaseDigest,proto3" json:"recovery_release_digest,omitempty"`
-	RecoveryTargetVerificationReceiptJson   string                 `protobuf:"bytes,31,opt,name=recovery_target_verification_receipt_json,json=recoveryTargetVerificationReceiptJson,proto3" json:"recovery_target_verification_receipt_json,omitempty"`
-	RecoveryTargetVerificationKey           string                 `protobuf:"bytes,32,opt,name=recovery_target_verification_key,json=recoveryTargetVerificationKey,proto3" json:"recovery_target_verification_key,omitempty"`
-	RecoveryTargetVerificationRequestDigest string                 `protobuf:"bytes,33,opt,name=recovery_target_verification_request_digest,json=recoveryTargetVerificationRequestDigest,proto3" json:"recovery_target_verification_request_digest,omitempty"`
-	RecoveryTargetVerificationState         string                 `protobuf:"bytes,34,opt,name=recovery_target_verification_state,json=recoveryTargetVerificationState,proto3" json:"recovery_target_verification_state,omitempty"`
-	RecoveryTargetVerificationAttemptedAt   *timestamppb.Timestamp `protobuf:"bytes,35,opt,name=recovery_target_verification_attempted_at,json=recoveryTargetVerificationAttemptedAt,proto3" json:"recovery_target_verification_attempted_at,omitempty"`
+	RecoveryReleaseDigest                   string                   `protobuf:"bytes,30,opt,name=recovery_release_digest,json=recoveryReleaseDigest,proto3" json:"recovery_release_digest,omitempty"`
+	RecoveryTargetVerificationReceiptJson   string                   `protobuf:"bytes,31,opt,name=recovery_target_verification_receipt_json,json=recoveryTargetVerificationReceiptJson,proto3" json:"recovery_target_verification_receipt_json,omitempty"`
+	RecoveryTargetVerificationKey           string                   `protobuf:"bytes,32,opt,name=recovery_target_verification_key,json=recoveryTargetVerificationKey,proto3" json:"recovery_target_verification_key,omitempty"`
+	RecoveryTargetVerificationRequestDigest string                   `protobuf:"bytes,33,opt,name=recovery_target_verification_request_digest,json=recoveryTargetVerificationRequestDigest,proto3" json:"recovery_target_verification_request_digest,omitempty"`
+	RecoveryTargetVerificationState         string                   `protobuf:"bytes,34,opt,name=recovery_target_verification_state,json=recoveryTargetVerificationState,proto3" json:"recovery_target_verification_state,omitempty"`
+	RecoveryTargetVerificationAttemptedAt   *timestamppb.Timestamp   `protobuf:"bytes,35,opt,name=recovery_target_verification_attempted_at,json=recoveryTargetVerificationAttemptedAt,proto3" json:"recovery_target_verification_attempted_at,omitempty"`
+	PublicationClosure                      *CloudPublicationClosure `protobuf:"bytes,36,opt,name=publication_closure,json=publicationClosure,proto3" json:"publication_closure,omitempty"`
 	unknownFields                           protoimpl.UnknownFields
 	sizeCache                               protoimpl.SizeCache
 }
 
 func (x *ReleaseCloudStep) Reset() {
 	*x = ReleaseCloudStep{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[16]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2159,7 +2421,7 @@ func (x *ReleaseCloudStep) String() string {
 func (*ReleaseCloudStep) ProtoMessage() {}
 
 func (x *ReleaseCloudStep) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[16]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2172,7 +2434,7 @@ func (x *ReleaseCloudStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseCloudStep.ProtoReflect.Descriptor instead.
 func (*ReleaseCloudStep) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{16}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReleaseCloudStep) GetOperationId() string {
@@ -2420,6 +2682,123 @@ func (x *ReleaseCloudStep) GetRecoveryTargetVerificationAttemptedAt() *timestamp
 	return nil
 }
 
+func (x *ReleaseCloudStep) GetPublicationClosure() *CloudPublicationClosure {
+	if x != nil {
+		return x.PublicationClosure
+	}
+	return nil
+}
+
+// Decision provenance and fresh owner observation, separate from the
+// original service check and immutable Test Genie result.
+type CloudPublicationClosure struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	ReviewKey              string                 `protobuf:"bytes,1,opt,name=review_key,json=reviewKey,proto3" json:"review_key,omitempty"`
+	OriginalEvidenceDigest string                 `protobuf:"bytes,2,opt,name=original_evidence_digest,json=originalEvidenceDigest,proto3" json:"original_evidence_digest,omitempty"`
+	CurrentEvidenceDigest  string                 `protobuf:"bytes,3,opt,name=current_evidence_digest,json=currentEvidenceDigest,proto3" json:"current_evidence_digest,omitempty"`
+	DeploymentId           string                 `protobuf:"bytes,4,opt,name=deployment_id,json=deploymentId,proto3" json:"deployment_id,omitempty"`
+	ObservedBundleSha256   string                 `protobuf:"bytes,5,opt,name=observed_bundle_sha256,json=observedBundleSha256,proto3" json:"observed_bundle_sha256,omitempty"`
+	ObservedAt             *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	ClosedBy               string                 `protobuf:"bytes,7,opt,name=closed_by,json=closedBy,proto3" json:"closed_by,omitempty"`
+	ClosedAt               *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	ObservedHealthy        bool                   `protobuf:"varint,9,opt,name=observed_healthy,json=observedHealthy,proto3" json:"observed_healthy,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *CloudPublicationClosure) Reset() {
+	*x = CloudPublicationClosure{}
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudPublicationClosure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudPublicationClosure) ProtoMessage() {}
+
+func (x *CloudPublicationClosure) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudPublicationClosure.ProtoReflect.Descriptor instead.
+func (*CloudPublicationClosure) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CloudPublicationClosure) GetReviewKey() string {
+	if x != nil {
+		return x.ReviewKey
+	}
+	return ""
+}
+
+func (x *CloudPublicationClosure) GetOriginalEvidenceDigest() string {
+	if x != nil {
+		return x.OriginalEvidenceDigest
+	}
+	return ""
+}
+
+func (x *CloudPublicationClosure) GetCurrentEvidenceDigest() string {
+	if x != nil {
+		return x.CurrentEvidenceDigest
+	}
+	return ""
+}
+
+func (x *CloudPublicationClosure) GetDeploymentId() string {
+	if x != nil {
+		return x.DeploymentId
+	}
+	return ""
+}
+
+func (x *CloudPublicationClosure) GetObservedBundleSha256() string {
+	if x != nil {
+		return x.ObservedBundleSha256
+	}
+	return ""
+}
+
+func (x *CloudPublicationClosure) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *CloudPublicationClosure) GetClosedBy() string {
+	if x != nil {
+		return x.ClosedBy
+	}
+	return ""
+}
+
+func (x *CloudPublicationClosure) GetClosedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ClosedAt
+	}
+	return nil
+}
+
+func (x *CloudPublicationClosure) GetObservedHealthy() bool {
+	if x != nil {
+		return x.ObservedHealthy
+	}
+	return false
+}
+
 type ReconcileCloudRecoveryOperationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
@@ -2429,7 +2808,7 @@ type ReconcileCloudRecoveryOperationRequest struct {
 
 func (x *ReconcileCloudRecoveryOperationRequest) Reset() {
 	*x = ReconcileCloudRecoveryOperationRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[17]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2441,7 +2820,7 @@ func (x *ReconcileCloudRecoveryOperationRequest) String() string {
 func (*ReconcileCloudRecoveryOperationRequest) ProtoMessage() {}
 
 func (x *ReconcileCloudRecoveryOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[17]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2454,7 +2833,7 @@ func (x *ReconcileCloudRecoveryOperationRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ReconcileCloudRecoveryOperationRequest.ProtoReflect.Descriptor instead.
 func (*ReconcileCloudRecoveryOperationRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{17}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ReconcileCloudRecoveryOperationRequest) GetOperationId() string {
@@ -2478,7 +2857,7 @@ type ReleasePlatformView struct {
 
 func (x *ReleasePlatformView) Reset() {
 	*x = ReleasePlatformView{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[18]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2490,7 +2869,7 @@ func (x *ReleasePlatformView) String() string {
 func (*ReleasePlatformView) ProtoMessage() {}
 
 func (x *ReleasePlatformView) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[18]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2503,7 +2882,7 @@ func (x *ReleasePlatformView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleasePlatformView.ProtoReflect.Descriptor instead.
 func (*ReleasePlatformView) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{18}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ReleasePlatformView) GetPlatform() string {
@@ -2525,6 +2904,108 @@ func (x *ReleasePlatformView) GetError() string {
 		return x.Error
 	}
 	return ""
+}
+
+// A recorded check of the published update, separate from an installed
+// client's relaunch receipt.
+type ReleaseVerificationView struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Platform        string                 `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
+	Channel         string                 `protobuf:"bytes,2,opt,name=channel,proto3" json:"channel,omitempty"`
+	ExpectedVersion string                 `protobuf:"bytes,3,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
+	ObservedVersion string                 `protobuf:"bytes,4,opt,name=observed_version,json=observedVersion,proto3" json:"observed_version,omitempty"`
+	Sha512Match     bool                   `protobuf:"varint,5,opt,name=sha512_match,json=sha512Match,proto3" json:"sha512_match,omitempty"`
+	Match           bool                   `protobuf:"varint,6,opt,name=match,proto3" json:"match,omitempty"`
+	Error           string                 `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
+	CheckedAt       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ReleaseVerificationView) Reset() {
+	*x = ReleaseVerificationView{}
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseVerificationView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseVerificationView) ProtoMessage() {}
+
+func (x *ReleaseVerificationView) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseVerificationView.ProtoReflect.Descriptor instead.
+func (*ReleaseVerificationView) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ReleaseVerificationView) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *ReleaseVerificationView) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *ReleaseVerificationView) GetExpectedVersion() string {
+	if x != nil {
+		return x.ExpectedVersion
+	}
+	return ""
+}
+
+func (x *ReleaseVerificationView) GetObservedVersion() string {
+	if x != nil {
+		return x.ObservedVersion
+	}
+	return ""
+}
+
+func (x *ReleaseVerificationView) GetSha512Match() bool {
+	if x != nil {
+		return x.Sha512Match
+	}
+	return false
+}
+
+func (x *ReleaseVerificationView) GetMatch() bool {
+	if x != nil {
+		return x.Match
+	}
+	return false
+}
+
+func (x *ReleaseVerificationView) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *ReleaseVerificationView) GetCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return nil
 }
 
 type ReleaseView struct {
@@ -2553,13 +3034,16 @@ type ReleaseView struct {
 	ClientUpdateReceipts  []*ClientUpdateReceipt `protobuf:"bytes,22,rep,name=client_update_receipts,json=clientUpdateReceipts,proto3" json:"client_update_receipts,omitempty"`
 	DeploymentId          string                 `protobuf:"bytes,23,opt,name=deployment_id,json=deploymentId,proto3" json:"deployment_id,omitempty"`
 	RecoveryReceipts      []*RecoveryReceipt     `protobuf:"bytes,24,rep,name=recovery_receipts,json=recoveryReceipts,proto3" json:"recovery_receipts,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Only set for an operation owned by this release and profile.
+	OperationId          string                     `protobuf:"bytes,25,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	VerificationEvidence []*ReleaseVerificationView `protobuf:"bytes,26,rep,name=verification_evidence,json=verificationEvidence,proto3" json:"verification_evidence,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ReleaseView) Reset() {
 	*x = ReleaseView{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[19]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2571,7 +3055,7 @@ func (x *ReleaseView) String() string {
 func (*ReleaseView) ProtoMessage() {}
 
 func (x *ReleaseView) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[19]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2584,7 +3068,7 @@ func (x *ReleaseView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseView.ProtoReflect.Descriptor instead.
 func (*ReleaseView) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{19}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReleaseView) GetReleaseId() string {
@@ -2755,6 +3239,20 @@ func (x *ReleaseView) GetRecoveryReceipts() []*RecoveryReceipt {
 	return nil
 }
 
+func (x *ReleaseView) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *ReleaseView) GetVerificationEvidence() []*ReleaseVerificationView {
+	if x != nil {
+		return x.VerificationEvidence
+	}
+	return nil
+}
+
 type ListReleasesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProfileId     string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
@@ -2765,7 +3263,7 @@ type ListReleasesRequest struct {
 
 func (x *ListReleasesRequest) Reset() {
 	*x = ListReleasesRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[20]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2777,7 +3275,7 @@ func (x *ListReleasesRequest) String() string {
 func (*ListReleasesRequest) ProtoMessage() {}
 
 func (x *ListReleasesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[20]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2790,7 +3288,7 @@ func (x *ListReleasesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReleasesRequest.ProtoReflect.Descriptor instead.
 func (*ListReleasesRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{20}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListReleasesRequest) GetProfileId() string {
@@ -2816,7 +3314,7 @@ type ListReleasesResponse struct {
 
 func (x *ListReleasesResponse) Reset() {
 	*x = ListReleasesResponse{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[21]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2828,7 +3326,7 @@ func (x *ListReleasesResponse) String() string {
 func (*ListReleasesResponse) ProtoMessage() {}
 
 func (x *ListReleasesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[21]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2841,7 +3339,7 @@ func (x *ListReleasesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReleasesResponse.ProtoReflect.Descriptor instead.
 func (*ListReleasesResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{21}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListReleasesResponse) GetReleases() []*ReleaseView {
@@ -2860,7 +3358,7 @@ type GetReleaseRequest struct {
 
 func (x *GetReleaseRequest) Reset() {
 	*x = GetReleaseRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[22]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2872,7 +3370,7 @@ func (x *GetReleaseRequest) String() string {
 func (*GetReleaseRequest) ProtoMessage() {}
 
 func (x *GetReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[22]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2885,7 +3383,7 @@ func (x *GetReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReleaseRequest.ProtoReflect.Descriptor instead.
 func (*GetReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{22}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetReleaseRequest) GetReleaseId() string {
@@ -2904,7 +3402,7 @@ type GetReleaseResponse struct {
 
 func (x *GetReleaseResponse) Reset() {
 	*x = GetReleaseResponse{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[23]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2916,7 +3414,7 @@ func (x *GetReleaseResponse) String() string {
 func (*GetReleaseResponse) ProtoMessage() {}
 
 func (x *GetReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[23]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2929,7 +3427,7 @@ func (x *GetReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReleaseResponse.ProtoReflect.Descriptor instead.
 func (*GetReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{23}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetReleaseResponse) GetRelease() *ReleaseView {
@@ -2948,7 +3446,7 @@ type GetReleaseOperationRequest struct {
 
 func (x *GetReleaseOperationRequest) Reset() {
 	*x = GetReleaseOperationRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[24]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2960,7 +3458,7 @@ func (x *GetReleaseOperationRequest) String() string {
 func (*GetReleaseOperationRequest) ProtoMessage() {}
 
 func (x *GetReleaseOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[24]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2973,7 +3471,7 @@ func (x *GetReleaseOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReleaseOperationRequest.ProtoReflect.Descriptor instead.
 func (*GetReleaseOperationRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{24}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetReleaseOperationRequest) GetOperationId() string {
@@ -2992,7 +3490,7 @@ type GetReleaseOperationResponse struct {
 
 func (x *GetReleaseOperationResponse) Reset() {
 	*x = GetReleaseOperationResponse{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[25]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3004,7 +3502,7 @@ func (x *GetReleaseOperationResponse) String() string {
 func (*GetReleaseOperationResponse) ProtoMessage() {}
 
 func (x *GetReleaseOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[25]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3017,7 +3515,7 @@ func (x *GetReleaseOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReleaseOperationResponse.ProtoReflect.Descriptor instead.
 func (*GetReleaseOperationResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{25}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetReleaseOperationResponse) GetOperation() *ReleaseOperation {
@@ -3040,7 +3538,7 @@ type ListReleaseOperationsByProfileRequest struct {
 
 func (x *ListReleaseOperationsByProfileRequest) Reset() {
 	*x = ListReleaseOperationsByProfileRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[26]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3052,7 +3550,7 @@ func (x *ListReleaseOperationsByProfileRequest) String() string {
 func (*ListReleaseOperationsByProfileRequest) ProtoMessage() {}
 
 func (x *ListReleaseOperationsByProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[26]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3065,7 +3563,7 @@ func (x *ListReleaseOperationsByProfileRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use ListReleaseOperationsByProfileRequest.ProtoReflect.Descriptor instead.
 func (*ListReleaseOperationsByProfileRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{26}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListReleaseOperationsByProfileRequest) GetProfileId() string {
@@ -3099,7 +3597,7 @@ type ListReleaseOperationsByProfileResponse struct {
 
 func (x *ListReleaseOperationsByProfileResponse) Reset() {
 	*x = ListReleaseOperationsByProfileResponse{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[27]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3111,7 +3609,7 @@ func (x *ListReleaseOperationsByProfileResponse) String() string {
 func (*ListReleaseOperationsByProfileResponse) ProtoMessage() {}
 
 func (x *ListReleaseOperationsByProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[27]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3124,7 +3622,7 @@ func (x *ListReleaseOperationsByProfileResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ListReleaseOperationsByProfileResponse.ProtoReflect.Descriptor instead.
 func (*ListReleaseOperationsByProfileResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{27}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListReleaseOperationsByProfileResponse) GetOperationIds() []string {
@@ -3141,6 +3639,153 @@ func (x *ListReleaseOperationsByProfileResponse) GetNextPageToken() string {
 	return ""
 }
 
+// Scenario to Cloud derives these bindings from the actual create request.
+// Deployment Manager checks them against the active release before looking up
+// its own reservation. No server locator or authorization comes from the caller.
+type ResolveStagingTargetRequest struct {
+	state                   protoimpl.MessageState `protogen:"open.v1"`
+	OperationId             string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	InstanceId              string                 `protobuf:"bytes,2,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
+	TargetId                string                 `protobuf:"bytes,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	ManifestSha256          string                 `protobuf:"bytes,4,opt,name=manifest_sha256,json=manifestSha256,proto3" json:"manifest_sha256,omitempty"`
+	CandidateReleaseDigest  string                 `protobuf:"bytes,5,opt,name=candidate_release_digest,json=candidateReleaseDigest,proto3" json:"candidate_release_digest,omitempty"`
+	CandidateSourceRevision string                 `protobuf:"bytes,6,opt,name=candidate_source_revision,json=candidateSourceRevision,proto3" json:"candidate_source_revision,omitempty"`
+	BundleSha256            string                 `protobuf:"bytes,7,opt,name=bundle_sha256,json=bundleSha256,proto3" json:"bundle_sha256,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *ResolveStagingTargetRequest) Reset() {
+	*x = ResolveStagingTargetRequest{}
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveStagingTargetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveStagingTargetRequest) ProtoMessage() {}
+
+func (x *ResolveStagingTargetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveStagingTargetRequest.ProtoReflect.Descriptor instead.
+func (*ResolveStagingTargetRequest) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ResolveStagingTargetRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *ResolveStagingTargetRequest) GetInstanceId() string {
+	if x != nil {
+		return x.InstanceId
+	}
+	return ""
+}
+
+func (x *ResolveStagingTargetRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *ResolveStagingTargetRequest) GetManifestSha256() string {
+	if x != nil {
+		return x.ManifestSha256
+	}
+	return ""
+}
+
+func (x *ResolveStagingTargetRequest) GetCandidateReleaseDigest() string {
+	if x != nil {
+		return x.CandidateReleaseDigest
+	}
+	return ""
+}
+
+func (x *ResolveStagingTargetRequest) GetCandidateSourceRevision() string {
+	if x != nil {
+		return x.CandidateSourceRevision
+	}
+	return ""
+}
+
+func (x *ResolveStagingTargetRequest) GetBundleSha256() string {
+	if x != nil {
+		return x.BundleSha256
+	}
+	return ""
+}
+
+type ResolveStagingTargetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	Instance      *instance.Instance     `protobuf:"bytes,2,opt,name=instance,proto3" json:"instance,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveStagingTargetResponse) Reset() {
+	*x = ResolveStagingTargetResponse{}
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveStagingTargetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveStagingTargetResponse) ProtoMessage() {}
+
+func (x *ResolveStagingTargetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveStagingTargetResponse.ProtoReflect.Descriptor instead.
+func (*ResolveStagingTargetResponse) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ResolveStagingTargetResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *ResolveStagingTargetResponse) GetInstance() *instance.Instance {
+	if x != nil {
+		return x.Instance
+	}
+	return nil
+}
+
 type ResumeCloudOperationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
@@ -3150,7 +3795,7 @@ type ResumeCloudOperationRequest struct {
 
 func (x *ResumeCloudOperationRequest) Reset() {
 	*x = ResumeCloudOperationRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[28]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3162,7 +3807,7 @@ func (x *ResumeCloudOperationRequest) String() string {
 func (*ResumeCloudOperationRequest) ProtoMessage() {}
 
 func (x *ResumeCloudOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[28]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3175,7 +3820,7 @@ func (x *ResumeCloudOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeCloudOperationRequest.ProtoReflect.Descriptor instead.
 func (*ResumeCloudOperationRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{28}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ResumeCloudOperationRequest) GetOperationId() string {
@@ -3194,7 +3839,7 @@ type ResumeCloudVerificationRequest struct {
 
 func (x *ResumeCloudVerificationRequest) Reset() {
 	*x = ResumeCloudVerificationRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[29]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3206,7 +3851,7 @@ func (x *ResumeCloudVerificationRequest) String() string {
 func (*ResumeCloudVerificationRequest) ProtoMessage() {}
 
 func (x *ResumeCloudVerificationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[29]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3219,7 +3864,7 @@ func (x *ResumeCloudVerificationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeCloudVerificationRequest.ProtoReflect.Descriptor instead.
 func (*ResumeCloudVerificationRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{29}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ResumeCloudVerificationRequest) GetOperationId() string {
@@ -3232,13 +3877,14 @@ func (x *ResumeCloudVerificationRequest) GetOperationId() string {
 type RequestCloudTeardownRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	Intent        CloudTeardownIntent    `protobuf:"varint,2,opt,name=intent,proto3,enum=vrooli.deployment_manager.v1.releases.CloudTeardownIntent" json:"intent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RequestCloudTeardownRequest) Reset() {
 	*x = RequestCloudTeardownRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[30]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3250,7 +3896,7 @@ func (x *RequestCloudTeardownRequest) String() string {
 func (*RequestCloudTeardownRequest) ProtoMessage() {}
 
 func (x *RequestCloudTeardownRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[30]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3263,7 +3909,7 @@ func (x *RequestCloudTeardownRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestCloudTeardownRequest.ProtoReflect.Descriptor instead.
 func (*RequestCloudTeardownRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{30}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RequestCloudTeardownRequest) GetOperationId() string {
@@ -3271,6 +3917,13 @@ func (x *RequestCloudTeardownRequest) GetOperationId() string {
 		return x.OperationId
 	}
 	return ""
+}
+
+func (x *RequestCloudTeardownRequest) GetIntent() CloudTeardownIntent {
+	if x != nil {
+		return x.Intent
+	}
+	return CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_UNSPECIFIED
 }
 
 type RequestCloudLeaseRenewalRequest struct {
@@ -3282,7 +3935,7 @@ type RequestCloudLeaseRenewalRequest struct {
 
 func (x *RequestCloudLeaseRenewalRequest) Reset() {
 	*x = RequestCloudLeaseRenewalRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[31]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3294,7 +3947,7 @@ func (x *RequestCloudLeaseRenewalRequest) String() string {
 func (*RequestCloudLeaseRenewalRequest) ProtoMessage() {}
 
 func (x *RequestCloudLeaseRenewalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[31]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3307,7 +3960,7 @@ func (x *RequestCloudLeaseRenewalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestCloudLeaseRenewalRequest.ProtoReflect.Descriptor instead.
 func (*RequestCloudLeaseRenewalRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{31}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RequestCloudLeaseRenewalRequest) GetOperationId() string {
@@ -3330,7 +3983,7 @@ type ReleaseAlert struct {
 
 func (x *ReleaseAlert) Reset() {
 	*x = ReleaseAlert{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[32]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3342,7 +3995,7 @@ func (x *ReleaseAlert) String() string {
 func (*ReleaseAlert) ProtoMessage() {}
 
 func (x *ReleaseAlert) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[32]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3355,7 +4008,7 @@ func (x *ReleaseAlert) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseAlert.ProtoReflect.Descriptor instead.
 func (*ReleaseAlert) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{32}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ReleaseAlert) GetCode() string {
@@ -3411,7 +4064,7 @@ type ReleaseHealth struct {
 
 func (x *ReleaseHealth) Reset() {
 	*x = ReleaseHealth{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[33]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3423,7 +4076,7 @@ func (x *ReleaseHealth) String() string {
 func (*ReleaseHealth) ProtoMessage() {}
 
 func (x *ReleaseHealth) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[33]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3436,7 +4089,7 @@ func (x *ReleaseHealth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseHealth.ProtoReflect.Descriptor instead.
 func (*ReleaseHealth) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{33}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ReleaseHealth) GetReleaseId() string {
@@ -3521,7 +4174,7 @@ type CandidateRecord struct {
 
 func (x *CandidateRecord) Reset() {
 	*x = CandidateRecord{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[34]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3533,7 +4186,7 @@ func (x *CandidateRecord) String() string {
 func (*CandidateRecord) ProtoMessage() {}
 
 func (x *CandidateRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[34]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3546,7 +4199,7 @@ func (x *CandidateRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CandidateRecord.ProtoReflect.Descriptor instead.
 func (*CandidateRecord) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{34}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *CandidateRecord) GetCandidateId() string {
@@ -3588,7 +4241,7 @@ type DestinationRevisionRecord struct {
 
 func (x *DestinationRevisionRecord) Reset() {
 	*x = DestinationRevisionRecord{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[35]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3600,7 +4253,7 @@ func (x *DestinationRevisionRecord) String() string {
 func (*DestinationRevisionRecord) ProtoMessage() {}
 
 func (x *DestinationRevisionRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[35]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3613,7 +4266,7 @@ func (x *DestinationRevisionRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DestinationRevisionRecord.ProtoReflect.Descriptor instead.
 func (*DestinationRevisionRecord) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{35}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *DestinationRevisionRecord) GetDestinationRevisionId() string {
@@ -3651,7 +4304,7 @@ type ReviewRecord struct {
 
 func (x *ReviewRecord) Reset() {
 	*x = ReviewRecord{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[36]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3663,7 +4316,7 @@ func (x *ReviewRecord) String() string {
 func (*ReviewRecord) ProtoMessage() {}
 
 func (x *ReviewRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[36]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3676,7 +4329,7 @@ func (x *ReviewRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewRecord.ProtoReflect.Descriptor instead.
 func (*ReviewRecord) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{36}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ReviewRecord) GetReviewId() string {
@@ -3737,7 +4390,7 @@ type ReleaseDossier struct {
 
 func (x *ReleaseDossier) Reset() {
 	*x = ReleaseDossier{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[37]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3749,7 +4402,7 @@ func (x *ReleaseDossier) String() string {
 func (*ReleaseDossier) ProtoMessage() {}
 
 func (x *ReleaseDossier) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[37]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3762,7 +4415,7 @@ func (x *ReleaseDossier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseDossier.ProtoReflect.Descriptor instead.
 func (*ReleaseDossier) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{37}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ReleaseDossier) GetSchemaVersion() uint32 {
@@ -3830,7 +4483,7 @@ type GetReleaseDossierRequest struct {
 
 func (x *GetReleaseDossierRequest) Reset() {
 	*x = GetReleaseDossierRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[38]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3842,7 +4495,7 @@ func (x *GetReleaseDossierRequest) String() string {
 func (*GetReleaseDossierRequest) ProtoMessage() {}
 
 func (x *GetReleaseDossierRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[38]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3855,7 +4508,7 @@ func (x *GetReleaseDossierRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReleaseDossierRequest.ProtoReflect.Descriptor instead.
 func (*GetReleaseDossierRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{38}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetReleaseDossierRequest) GetReleaseId() string {
@@ -3874,7 +4527,7 @@ type GetReleaseDossierResponse struct {
 
 func (x *GetReleaseDossierResponse) Reset() {
 	*x = GetReleaseDossierResponse{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[39]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3886,7 +4539,7 @@ func (x *GetReleaseDossierResponse) String() string {
 func (*GetReleaseDossierResponse) ProtoMessage() {}
 
 func (x *GetReleaseDossierResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[39]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3899,7 +4552,7 @@ func (x *GetReleaseDossierResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReleaseDossierResponse.ProtoReflect.Descriptor instead.
 func (*GetReleaseDossierResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{39}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *GetReleaseDossierResponse) GetDossier() *ReleaseDossier {
@@ -3919,7 +4572,7 @@ type ReverifyReleaseRequest struct {
 
 func (x *ReverifyReleaseRequest) Reset() {
 	*x = ReverifyReleaseRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[40]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3931,7 +4584,7 @@ func (x *ReverifyReleaseRequest) String() string {
 func (*ReverifyReleaseRequest) ProtoMessage() {}
 
 func (x *ReverifyReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[40]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3944,7 +4597,7 @@ func (x *ReverifyReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReverifyReleaseRequest.ProtoReflect.Descriptor instead.
 func (*ReverifyReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{40}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ReverifyReleaseRequest) GetReleaseId() string {
@@ -3970,7 +4623,7 @@ type ReverifyReleaseResponse struct {
 
 func (x *ReverifyReleaseResponse) Reset() {
 	*x = ReverifyReleaseResponse{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[41]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3982,7 +4635,7 @@ func (x *ReverifyReleaseResponse) String() string {
 func (*ReverifyReleaseResponse) ProtoMessage() {}
 
 func (x *ReverifyReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[41]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3995,7 +4648,7 @@ func (x *ReverifyReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReverifyReleaseResponse.ProtoReflect.Descriptor instead.
 func (*ReverifyReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{41}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ReverifyReleaseResponse) GetRelease() *ReleaseView {
@@ -4015,7 +4668,7 @@ type ReconcileReleaseRequest struct {
 
 func (x *ReconcileReleaseRequest) Reset() {
 	*x = ReconcileReleaseRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[42]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4027,7 +4680,7 @@ func (x *ReconcileReleaseRequest) String() string {
 func (*ReconcileReleaseRequest) ProtoMessage() {}
 
 func (x *ReconcileReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[42]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4040,7 +4693,7 @@ func (x *ReconcileReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconcileReleaseRequest.ProtoReflect.Descriptor instead.
 func (*ReconcileReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{42}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ReconcileReleaseRequest) GetReleaseId() string {
@@ -4066,7 +4719,7 @@ type ReconcileReleaseResponse struct {
 
 func (x *ReconcileReleaseResponse) Reset() {
 	*x = ReconcileReleaseResponse{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[43]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4078,7 +4731,7 @@ func (x *ReconcileReleaseResponse) String() string {
 func (*ReconcileReleaseResponse) ProtoMessage() {}
 
 func (x *ReconcileReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[43]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4091,7 +4744,7 @@ func (x *ReconcileReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconcileReleaseResponse.ProtoReflect.Descriptor instead.
 func (*ReconcileReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{43}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ReconcileReleaseResponse) GetRelease() *ReleaseView {
@@ -4115,13 +4768,15 @@ type RecoverReleaseRequest struct {
 	IdempotencyKey              string                 `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	Confirmation                string                 `protobuf:"bytes,11,opt,name=confirmation,proto3" json:"confirmation,omitempty"`
 	DryRun                      bool                   `protobuf:"varint,12,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
+	// Present the matching dry-run reference when executing cloud recovery.
+	PreviewRef    string `protobuf:"bytes,13,opt,name=preview_ref,json=previewRef,proto3" json:"preview_ref,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecoverReleaseRequest) Reset() {
 	*x = RecoverReleaseRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[44]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4133,7 +4788,7 @@ func (x *RecoverReleaseRequest) String() string {
 func (*RecoverReleaseRequest) ProtoMessage() {}
 
 func (x *RecoverReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[44]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4146,7 +4801,7 @@ func (x *RecoverReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoverReleaseRequest.ProtoReflect.Descriptor instead.
 func (*RecoverReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{44}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *RecoverReleaseRequest) GetReleaseId() string {
@@ -4233,6 +4888,13 @@ func (x *RecoverReleaseRequest) GetDryRun() bool {
 	return false
 }
 
+func (x *RecoverReleaseRequest) GetPreviewRef() string {
+	if x != nil {
+		return x.PreviewRef
+	}
+	return ""
+}
+
 type RecoverReleaseResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ReleaseId     string                 `protobuf:"bytes,1,opt,name=release_id,json=releaseId,proto3" json:"release_id,omitempty"`
@@ -4244,7 +4906,7 @@ type RecoverReleaseResponse struct {
 
 func (x *RecoverReleaseResponse) Reset() {
 	*x = RecoverReleaseResponse{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[45]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4256,7 +4918,7 @@ func (x *RecoverReleaseResponse) String() string {
 func (*RecoverReleaseResponse) ProtoMessage() {}
 
 func (x *RecoverReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[45]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4269,7 +4931,7 @@ func (x *RecoverReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoverReleaseResponse.ProtoReflect.Descriptor instead.
 func (*RecoverReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{45}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *RecoverReleaseResponse) GetReleaseId() string {
@@ -4328,13 +4990,15 @@ type StartReleaseRequest struct {
 	CloudExistingDeploymentId string `protobuf:"bytes,24,opt,name=cloud_existing_deployment_id,json=cloudExistingDeploymentId,proto3" json:"cloud_existing_deployment_id,omitempty"`
 	CloudTargetId             string `protobuf:"bytes,25,opt,name=cloud_target_id,json=cloudTargetId,proto3" json:"cloud_target_id,omitempty"`
 	CloudDataCompatibility    string `protobuf:"bytes,26,opt,name=cloud_data_compatibility,json=cloudDataCompatibility,proto3" json:"cloud_data_compatibility,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// Exact Test Genie journey receipt for this candidate and destination.
+	CloudQualificationReceiptId string `protobuf:"bytes,27,opt,name=cloud_qualification_receipt_id,json=cloudQualificationReceiptId,proto3" json:"cloud_qualification_receipt_id,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *StartReleaseRequest) Reset() {
 	*x = StartReleaseRequest{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[46]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4346,7 +5010,7 @@ func (x *StartReleaseRequest) String() string {
 func (*StartReleaseRequest) ProtoMessage() {}
 
 func (x *StartReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[46]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4359,7 +5023,7 @@ func (x *StartReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartReleaseRequest.ProtoReflect.Descriptor instead.
 func (*StartReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{46}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *StartReleaseRequest) GetProfileId() string {
@@ -4544,6 +5208,13 @@ func (x *StartReleaseRequest) GetCloudDataCompatibility() string {
 	return ""
 }
 
+func (x *StartReleaseRequest) GetCloudQualificationReceiptId() string {
+	if x != nil {
+		return x.CloudQualificationReceiptId
+	}
+	return ""
+}
+
 type StartReleaseResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
@@ -4557,7 +5228,7 @@ type StartReleaseResponse struct {
 
 func (x *StartReleaseResponse) Reset() {
 	*x = StartReleaseResponse{}
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[47]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4569,7 +5240,7 @@ func (x *StartReleaseResponse) String() string {
 func (*StartReleaseResponse) ProtoMessage() {}
 
 func (x *StartReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[47]
+	mi := &file_deployment_manager_v1_releases_contracts_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4582,7 +5253,7 @@ func (x *StartReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartReleaseResponse.ProtoReflect.Descriptor instead.
 func (*StartReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{47}
+	return file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *StartReleaseResponse) GetOperationId() string {
@@ -4658,7 +5329,7 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\x16capability_declaration\x18\b \x01(\v2<.vrooli.deployment_manager.v1.releases.CapabilityDeclarationR\x15capabilityDeclaration\x1a>\n" +
 	"\x10BuildInputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9f\x06\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x8c\b\n" +
 	"\x0fCandidateIntent\x12#\n" +
 	"\bscenario\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\bscenario\x12&\n" +
 	"\n" +
@@ -4673,13 +5344,16 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\x0epolicy_version\x18\v \x01(\x05B\a\xbaH\x04\x1a\x02 \x00R\rpolicyVersion\x12?\n" +
 	"\x17destination_revision_id\x18\f \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x15destinationRevisionId\x128\n" +
 	"\x13authorization_epoch\x18\r \x01(\x04B\a\xbaH\x042\x02 \x00R\x12authorizationEpoch\x12;\n" +
-	"\x15source_release_digest\x18\x0e \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x13sourceReleaseDigest\x12B\n" +
-	"\x19expected_linux_signer_ref\x18\x0f \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x16expectedLinuxSignerRefJ\x04\b\x05\x10\x06J\x04\b\x06\x10\a\"\xeb\x01\n" +
+	"\x15source_release_digest\x18\x0e \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x13sourceReleaseDigest\x129\n" +
+	"\x19expected_linux_signer_ref\x18\x0f \x01(\tR\x16expectedLinuxSignerRef\x12.\n" +
+	"\x13expected_signer_ref\x18\x10 \x01(\tR\x11expectedSignerRef\x12/\n" +
+	"\x13installation_scopes\x18\x11 \x03(\tR\x12installationScopes:\x92\x01\xbaH\x8e\x01\x1a\x8b\x01\n" +
+	"\x17candidate_intent.signer\x12$specify exactly one signer reference\x1aJ(this.expected_signer_ref != '') != (this.expected_linux_signer_ref != '')J\x04\b\x05\x10\x06J\x04\b\x06\x10\a\"\xeb\x01\n" +
 	"\x15CandidateIntentRecord\x127\n" +
 	"\x13candidate_intent_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x11candidateIntentId\x12V\n" +
 	"\x06intent\x18\x02 \x01(\v26.vrooli.deployment_manager.v1.releases.CandidateIntentB\x06\xbaH\x03\xc8\x01\x01R\x06intent\x12A\n" +
 	"\n" +
-	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tcreatedAt\"\xa2\x02\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tcreatedAt\"\xc1\x03\n" +
 	"\x1bCandidatePreparationContext\x12\x1d\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x1a\n" +
@@ -4688,7 +5362,12 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\x10profile_revision\x18\x04 \x01(\tR\x0fprofileRevision\x12%\n" +
 	"\x0epolicy_version\x18\x05 \x01(\x05R\rpolicyVersion\x12#\n" +
 	"\rpolicy_digest\x18\x06 \x01(\tR\fpolicyDigest\x12(\n" +
-	"\x10linux_signer_ref\x18\a \x01(\tR\x0elinuxSignerRef\"\xbe\x02\n" +
+	"\x10linux_signer_ref\x18\a \x01(\tR\x0elinuxSignerRef\x12\x1d\n" +
+	"\n" +
+	"signer_ref\x18\b \x01(\tR\tsignerRef\x12M\n" +
+	"\x06target\x18\t \x01(\v25.vrooli.deployment_manager.v1.releases.TargetIdentityR\x06target\x12/\n" +
+	"\x13installation_scopes\x18\n" +
+	" \x03(\tR\x12installationScopes\"\xbe\x02\n" +
 	"\x13DestinationRevision\x12\x1b\n" +
 	"\x04kind\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04kind\x12.\n" +
 	"\x0edestination_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\rdestinationId\x12:\n" +
@@ -4715,7 +5394,7 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\x10external_receipt\x18\a \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fexternalReceipt\x12Y\n" +
 	"\aoutcome\x18\b \x01(\x0e25.vrooli.deployment_manager.v1.releases.ReceiptOutcomeB\b\xbaH\x05\x82\x01\x02\x10\x01R\aoutcome\x12C\n" +
 	"\vobserved_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\n" +
-	"observedAt\"\xfa\x03\n" +
+	"observedAt\"\xd2\x04\n" +
 	"\x13ClientUpdateReceipt\x12*\n" +
 	"\fcandidate_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vcandidateId\x120\n" +
 	"\x0fpredecessor_ref\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0epredecessorRef\x122\n" +
@@ -4726,7 +5405,25 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\bproducer\x18\a \x01(\tB\a\xbaH\x04r\x02\x10\x01R\bproducer\x122\n" +
 	"\x10external_receipt\x18\b \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fexternalReceipt\x12C\n" +
 	"\vobserved_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\n" +
-	"observedAt\"\x97\x04\n" +
+	"observedAt\x12V\n" +
+	"\awindows\x18\n" +
+	" \x01(\v2<.vrooli.deployment_manager.v1.releases.WindowsClientReadbackR\awindows\"\xe9\x02\n" +
+	"\x15WindowsClientReadback\x12\x1c\n" +
+	"\tinstaller\x18\x01 \x01(\tR\tinstaller\x12\x1a\n" +
+	"\bdownload\x18\x02 \x01(\tR\bdownload\x12'\n" +
+	"\x0finstaller_bytes\x18\x03 \x01(\x03R\x0einstallerBytes\x12\x1e\n" +
+	"\n" +
+	"executable\x18\x04 \x01(\tR\n" +
+	"executable\x12 \n" +
+	"\vuninstaller\x18\x05 \x01(\tR\vuninstaller\x12\x18\n" +
+	"\apayload\x18\x06 \x01(\tR\apayload\x12\x14\n" +
+	"\x05files\x18\a \x01(\x03R\x05files\x12\x14\n" +
+	"\x05bytes\x18\b \x01(\x03R\x05bytes\x12!\n" +
+	"\ffrom_version\x18\t \x01(\tR\vfromVersion\x12\x1d\n" +
+	"\n" +
+	"saved_task\x18\n" +
+	" \x01(\tR\tsavedTask\x12#\n" +
+	"\rreopened_task\x18\v \x01(\tR\freopenedTask\"\xd4\x05\n" +
 	"\x0fRecoveryReceipt\x12&\n" +
 	"\n" +
 	"release_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\treleaseId\x12*\n" +
@@ -4735,14 +5432,17 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\rdeployment_id\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fdeploymentId\x12\x1f\n" +
 	"\x06action\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06action\x12!\n" +
 	"\aoutcome\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\aoutcome\x12\x1f\n" +
-	"\x06health\x18\a \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06health\x122\n" +
-	"\x10external_receipt\x18\b \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fexternalReceipt\x12C\n" +
-	"\vobserved_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\n" +
+	"\x06health\x18\a \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06health\x12)\n" +
+	"\x10external_receipt\x18\b \x01(\tR\x0fexternalReceipt\x12;\n" +
+	"\vobserved_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"observedAt\x12\x17\n" +
 	"\adry_run\x18\n" +
 	" \x01(\bR\x06dryRun\x12#\n" +
 	"\rbundle_sha256\x18\v \x01(\tR\fbundleSha256\x12%\n" +
-	"\x0erelease_digest\x18\f \x01(\tR\rreleaseDigest\"\xda\t\n" +
+	"\x0erelease_digest\x18\f \x01(\tR\rreleaseDigest\x12\x1f\n" +
+	"\vpreview_ref\x18\r \x01(\tR\n" +
+	"previewRef:\xaa\x01\xbaH\xa6\x01\x1a\xa3\x01\n" +
+	"\x17recovery_receipt.effect\x12@executed recovery requires an owner receipt and observation time\x1aFthis.dry_run || (this.external_receipt != '' && has(this.observed_at))\"\xda\t\n" +
 	"\x10ReleaseOperation\x12*\n" +
 	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\x12&\n" +
 	"\n" +
@@ -4822,7 +5522,7 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\x18compute_manager_provider\x18\x10 \x01(\tR\x16computeManagerProvider\x12N\n" +
 	"$compute_manager_provider_instance_id\x18\x11 \x01(\tR computeManagerProviderInstanceId\x12C\n" +
 	"\x0frequested_until\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\x0erequestedUntil\x12j\n" +
-	"\x17compute_manager_receipt\x18\x13 \x01(\v22.vrooli.compute_manager.v1.instance.RenewalReceiptR\x15computeManagerReceipt\"\xd3\x0f\n" +
+	"\x17compute_manager_receipt\x18\x13 \x01(\v22.vrooli.compute_manager.v1.instance.RenewalReceiptR\x15computeManagerReceipt\"\xc4\x10\n" +
 	"\x10ReleaseCloudStep\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x14\n" +
 	"\x05fence\x18\x02 \x01(\x04R\x05fence\x12\x1f\n" +
@@ -4861,13 +5561,36 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	" recovery_target_verification_key\x18  \x01(\tR\x1drecoveryTargetVerificationKey\x12\\\n" +
 	"+recovery_target_verification_request_digest\x18! \x01(\tR'recoveryTargetVerificationRequestDigest\x12K\n" +
 	"\"recovery_target_verification_state\x18\" \x01(\tR\x1frecoveryTargetVerificationState\x12t\n" +
-	")recovery_target_verification_attempted_at\x18# \x01(\v2\x1a.google.protobuf.TimestampR%recoveryTargetVerificationAttemptedAt\"T\n" +
+	")recovery_target_verification_attempted_at\x18# \x01(\v2\x1a.google.protobuf.TimestampR%recoveryTargetVerificationAttemptedAt\x12o\n" +
+	"\x13publication_closure\x18$ \x01(\v2>.vrooli.deployment_manager.v1.releases.CloudPublicationClosureR\x12publicationClosure\"\xc3\x03\n" +
+	"\x17CloudPublicationClosure\x12\x1d\n" +
+	"\n" +
+	"review_key\x18\x01 \x01(\tR\treviewKey\x128\n" +
+	"\x18original_evidence_digest\x18\x02 \x01(\tR\x16originalEvidenceDigest\x126\n" +
+	"\x17current_evidence_digest\x18\x03 \x01(\tR\x15currentEvidenceDigest\x12#\n" +
+	"\rdeployment_id\x18\x04 \x01(\tR\fdeploymentId\x124\n" +
+	"\x16observed_bundle_sha256\x18\x05 \x01(\tR\x14observedBundleSha256\x12;\n" +
+	"\vobserved_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12\x1b\n" +
+	"\tclosed_by\x18\a \x01(\tR\bclosedBy\x127\n" +
+	"\tclosed_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bclosedAt\x12)\n" +
+	"\x10observed_healthy\x18\t \x01(\bR\x0fobservedHealthy\"T\n" +
 	"&ReconcileCloudRecoveryOperationRequest\x12*\n" +
 	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\"q\n" +
 	"\x13ReleasePlatformView\x12#\n" +
 	"\bplatform\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\bplatform\x12\x1f\n" +
 	"\x06status\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06status\x12\x14\n" +
-	"\x05error\x18\x03 \x01(\tR\x05error\"\xc6\v\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\"\xaf\x02\n" +
+	"\x17ReleaseVerificationView\x12\x1a\n" +
+	"\bplatform\x18\x01 \x01(\tR\bplatform\x12\x18\n" +
+	"\achannel\x18\x02 \x01(\tR\achannel\x12)\n" +
+	"\x10expected_version\x18\x03 \x01(\tR\x0fexpectedVersion\x12)\n" +
+	"\x10observed_version\x18\x04 \x01(\tR\x0fobservedVersion\x12!\n" +
+	"\fsha512_match\x18\x05 \x01(\bR\vsha512Match\x12\x14\n" +
+	"\x05match\x18\x06 \x01(\bR\x05match\x12\x14\n" +
+	"\x05error\x18\a \x01(\tR\x05error\x129\n" +
+	"\n" +
+	"checked_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"\xde\f\n" +
 	"\vReleaseView\x12&\n" +
 	"\n" +
 	"release_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\treleaseId\x12&\n" +
@@ -4898,7 +5621,9 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\x14publication_receipts\x18\x15 \x03(\v29.vrooli.deployment_manager.v1.releases.PublicationReceiptR\x13publicationReceipts\x12p\n" +
 	"\x16client_update_receipts\x18\x16 \x03(\v2:.vrooli.deployment_manager.v1.releases.ClientUpdateReceiptR\x14clientUpdateReceipts\x12#\n" +
 	"\rdeployment_id\x18\x17 \x01(\tR\fdeploymentId\x12c\n" +
-	"\x11recovery_receipts\x18\x18 \x03(\v26.vrooli.deployment_manager.v1.releases.RecoveryReceiptR\x10recoveryReceipts\"\\\n" +
+	"\x11recovery_receipts\x18\x18 \x03(\v26.vrooli.deployment_manager.v1.releases.RecoveryReceiptR\x10recoveryReceipts\x12!\n" +
+	"\foperation_id\x18\x19 \x01(\tR\voperationId\x12s\n" +
+	"\x15verification_evidence\x18\x1a \x03(\v2>.vrooli.deployment_manager.v1.releases.ReleaseVerificationViewR\x14verificationEvidence\"\\\n" +
 	"\x13ListReleasesRequest\x12&\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tprofileId\x12\x1d\n" +
@@ -4922,13 +5647,26 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tR\tpageToken\"u\n" +
 	"&ListReleaseOperationsByProfileResponse\x12#\n" +
 	"\roperation_ids\x18\x01 \x03(\tR\foperationIds\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"I\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x81\x03\n" +
+	"\x1bResolveStagingTargetRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\x12(\n" +
+	"\vinstance_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
+	"instanceId\x12$\n" +
+	"\ttarget_id\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\btargetId\x120\n" +
+	"\x0fmanifest_sha256\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0emanifestSha256\x12A\n" +
+	"\x18candidate_release_digest\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x16candidateReleaseDigest\x12C\n" +
+	"\x19candidate_source_revision\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x17candidateSourceRevision\x12,\n" +
+	"\rbundle_sha256\x18\a \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fbundleSha256\"\x9c\x01\n" +
+	"\x1cResolveStagingTargetResponse\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\x12P\n" +
+	"\binstance\x18\x02 \x01(\v2,.vrooli.compute_manager.v1.instance.InstanceB\x06\xbaH\x03\xc8\x01\x01R\binstance\"I\n" +
 	"\x1bResumeCloudOperationRequest\x12*\n" +
 	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\"L\n" +
 	"\x1eResumeCloudVerificationRequest\x12*\n" +
-	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\"I\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\"\xa7\x01\n" +
 	"\x1bRequestCloudTeardownRequest\x12*\n" +
-	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\"M\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\x12\\\n" +
+	"\x06intent\x18\x02 \x01(\x0e2:.vrooli.deployment_manager.v1.releases.CloudTeardownIntentB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06intent\"M\n" +
 	"\x1fRequestCloudLeaseRenewalRequest\x12*\n" +
 	"\foperation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\voperationId\"\xb5\x01\n" +
 	"\fReleaseAlert\x12\x1b\n" +
@@ -5001,7 +5739,7 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"release_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\treleaseId\x12\x12\n" +
 	"\x04deep\x18\x02 \x01(\bR\x04deep\"p\n" +
 	"\x18ReconcileReleaseResponse\x12T\n" +
-	"\arelease\x18\x01 \x01(\v22.vrooli.deployment_manager.v1.releases.ReleaseViewB\x06\xbaH\x03\xc8\x01\x01R\arelease\"\xcc\x05\n" +
+	"\arelease\x18\x01 \x01(\v22.vrooli.deployment_manager.v1.releases.ReleaseViewB\x06\xbaH\x03\xc8\x01\x01R\arelease\"\xed\x05\n" +
 	"\x15RecoverReleaseRequest\x12&\n" +
 	"\n" +
 	"release_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\treleaseId\x12&\n" +
@@ -5017,7 +5755,9 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\n" +
 	" \x01(\tR\x0eidempotencyKey\x12\"\n" +
 	"\fconfirmation\x18\v \x01(\tR\fconfirmation\x12\x17\n" +
-	"\adry_run\x18\f \x01(\bR\x06dryRun\x1aD\n" +
+	"\adry_run\x18\f \x01(\bR\x06dryRun\x12\x1f\n" +
+	"\vpreview_ref\x18\r \x01(\tR\n" +
+	"previewRef\x1aD\n" +
 	"\x16RepairArtifactIdsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"\xb3\x01\n" +
@@ -5025,7 +5765,7 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\n" +
 	"release_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\treleaseId\x12\x17\n" +
 	"\adry_run\x18\x02 \x01(\bR\x06dryRun\x12X\n" +
-	"\areceipt\x18\x03 \x01(\v26.vrooli.deployment_manager.v1.releases.RecoveryReceiptB\x06\xbaH\x03\xc8\x01\x01R\areceipt\"\x8e\n" +
+	"\areceipt\x18\x03 \x01(\v26.vrooli.deployment_manager.v1.releases.RecoveryReceiptB\x06\xbaH\x03\xc8\x01\x01R\areceipt\"\xd3\n" +
 	"\n" +
 	"\x13StartReleaseRequest\x12&\n" +
 	"\n" +
@@ -5055,14 +5795,15 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\x1acloud_reviewed_plan_digest\x18\x17 \x01(\tR\x17cloudReviewedPlanDigest\x12?\n" +
 	"\x1ccloud_existing_deployment_id\x18\x18 \x01(\tR\x19cloudExistingDeploymentId\x12&\n" +
 	"\x0fcloud_target_id\x18\x19 \x01(\tR\rcloudTargetId\x128\n" +
-	"\x18cloud_data_compatibility\x18\x1a \x01(\tR\x16cloudDataCompatibility\"\xa7\x02\n" +
+	"\x18cloud_data_compatibility\x18\x1a \x01(\tR\x16cloudDataCompatibility\x12C\n" +
+	"\x1ecloud_qualification_receipt_id\x18\x1b \x01(\tR\x1bcloudQualificationReceiptId\"\xa7\x02\n" +
 	"\x14StartReleaseResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12&\n" +
 	"\n" +
 	"release_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\treleaseId\x12\x1f\n" +
 	"\x06status\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06status\x12L\n" +
 	"\arelease\x18\x04 \x01(\v22.vrooli.deployment_manager.v1.releases.ReleaseViewR\arelease\x12U\n" +
-	"\toperation\x18\x05 \x01(\v27.vrooli.deployment_manager.v1.releases.ReleaseOperationR\toperation*\x84\x02\n" +
+	"\toperation\x18\x05 \x01(\v27.vrooli.deployment_manager.v1.releases.ReleaseOperationR\toperation*\x9d\x03\n" +
 	"\x0eReceiptOutcome\x12\x1f\n" +
 	"\x1bRECEIPT_OUTCOME_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18RECEIPT_OUTCOME_PREPARED\x10\x01\x12\x1a\n" +
@@ -5071,7 +5812,13 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"\x18RECEIPT_OUTCOME_VERIFIED\x10\x04\x12\x1a\n" +
 	"\x16RECEIPT_OUTCOME_FAILED\x10\x05\x12\x1d\n" +
 	"\x19RECEIPT_OUTCOME_AMBIGUOUS\x10\x06\x12\x1f\n" +
-	"\x1bRECEIPT_OUTCOME_UNAVAILABLE\x10\a*\xe6\x01\n" +
+	"\x1bRECEIPT_OUTCOME_UNAVAILABLE\x10\a\x12\x1d\n" +
+	"\x19RECEIPT_OUTCOME_IN_REVIEW\x10\b\x12\x1b\n" +
+	"\x17RECEIPT_OUTCOME_REFUSED\x10\t\x12\x1a\n" +
+	"\x16RECEIPT_OUTCOME_HALTED\x10\n" +
+	"\x12\x1d\n" +
+	"\x19RECEIPT_OUTCOME_WITHDRAWN\x10\v\x12 \n" +
+	"\x1cRECEIPT_OUTCOME_NEEDS_PERSON\x10\f*\xe6\x01\n" +
 	"\x12CloudTeardownState\x12$\n" +
 	" CLOUD_TEARDOWN_STATE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCLOUD_TEARDOWN_STATE_PENDING\x10\x01\x12!\n" +
@@ -5092,7 +5839,13 @@ const file_deployment_manager_v1_releases_contracts_proto_rawDesc = "" +
 	"!RELEASE_OPERATION_STATUS_COMPLETE\x10\x03\x12#\n" +
 	"\x1fRELEASE_OPERATION_STATUS_FAILED\x10\x04\x12%\n" +
 	"!RELEASE_OPERATION_STATUS_CANCELED\x10\x05\x12&\n" +
-	"\"RELEASE_OPERATION_STATUS_AMBIGUOUS\x10\x06BZZXgithub.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases;releasesv1b\x06proto3"
+	"\"RELEASE_OPERATION_STATUS_AMBIGUOUS\x10\x06*\xd9\x01\n" +
+	"\x13CloudTeardownIntent\x12%\n" +
+	"!CLOUD_TEARDOWN_INTENT_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bCLOUD_TEARDOWN_INTENT_CHECK\x10\x01\x12,\n" +
+	"(CLOUD_TEARDOWN_INTENT_CANCEL_RESERVATION\x10\x02\x12\x1f\n" +
+	"\x1bCLOUD_TEARDOWN_INTENT_RETRY\x10\x03\x12+\n" +
+	"'CLOUD_TEARDOWN_INTENT_IMPORT_RETIREMENT\x10\x04BZZXgithub.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases;releasesv1b\x06proto3"
 
 var (
 	file_deployment_manager_v1_releases_contracts_proto_rawDescOnce sync.Once
@@ -5106,148 +5859,164 @@ func file_deployment_manager_v1_releases_contracts_proto_rawDescGZIP() []byte {
 	return file_deployment_manager_v1_releases_contracts_proto_rawDescData
 }
 
-var file_deployment_manager_v1_releases_contracts_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_deployment_manager_v1_releases_contracts_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_deployment_manager_v1_releases_contracts_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_deployment_manager_v1_releases_contracts_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_deployment_manager_v1_releases_contracts_proto_goTypes = []any{
 	(ReceiptOutcome)(0),                            // 0: vrooli.deployment_manager.v1.releases.ReceiptOutcome
 	(CloudTeardownState)(0),                        // 1: vrooli.deployment_manager.v1.releases.CloudTeardownState
 	(CloudLeaseRenewalState)(0),                    // 2: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalState
 	(ReleaseOperationStatus)(0),                    // 3: vrooli.deployment_manager.v1.releases.ReleaseOperationStatus
-	(*TargetIdentity)(nil),                         // 4: vrooli.deployment_manager.v1.releases.TargetIdentity
-	(*CandidateArtifact)(nil),                      // 5: vrooli.deployment_manager.v1.releases.CandidateArtifact
-	(*CapabilityDeclaration)(nil),                  // 6: vrooli.deployment_manager.v1.releases.CapabilityDeclaration
-	(*Candidate)(nil),                              // 7: vrooli.deployment_manager.v1.releases.Candidate
-	(*CandidateIntent)(nil),                        // 8: vrooli.deployment_manager.v1.releases.CandidateIntent
-	(*CandidateIntentRecord)(nil),                  // 9: vrooli.deployment_manager.v1.releases.CandidateIntentRecord
-	(*CandidatePreparationContext)(nil),            // 10: vrooli.deployment_manager.v1.releases.CandidatePreparationContext
-	(*DestinationRevision)(nil),                    // 11: vrooli.deployment_manager.v1.releases.DestinationRevision
-	(*ReviewBinding)(nil),                          // 12: vrooli.deployment_manager.v1.releases.ReviewBinding
-	(*PublicationReceipt)(nil),                     // 13: vrooli.deployment_manager.v1.releases.PublicationReceipt
-	(*ClientUpdateReceipt)(nil),                    // 14: vrooli.deployment_manager.v1.releases.ClientUpdateReceipt
-	(*RecoveryReceipt)(nil),                        // 15: vrooli.deployment_manager.v1.releases.RecoveryReceipt
-	(*ReleaseOperation)(nil),                       // 16: vrooli.deployment_manager.v1.releases.ReleaseOperation
-	(*CloudAcquireReceipt)(nil),                    // 17: vrooli.deployment_manager.v1.releases.CloudAcquireReceipt
-	(*CloudTeardownReceipt)(nil),                   // 18: vrooli.deployment_manager.v1.releases.CloudTeardownReceipt
-	(*CloudLeaseRenewalReceipt)(nil),               // 19: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt
-	(*ReleaseCloudStep)(nil),                       // 20: vrooli.deployment_manager.v1.releases.ReleaseCloudStep
-	(*ReconcileCloudRecoveryOperationRequest)(nil), // 21: vrooli.deployment_manager.v1.releases.ReconcileCloudRecoveryOperationRequest
-	(*ReleasePlatformView)(nil),                    // 22: vrooli.deployment_manager.v1.releases.ReleasePlatformView
-	(*ReleaseView)(nil),                            // 23: vrooli.deployment_manager.v1.releases.ReleaseView
-	(*ListReleasesRequest)(nil),                    // 24: vrooli.deployment_manager.v1.releases.ListReleasesRequest
-	(*ListReleasesResponse)(nil),                   // 25: vrooli.deployment_manager.v1.releases.ListReleasesResponse
-	(*GetReleaseRequest)(nil),                      // 26: vrooli.deployment_manager.v1.releases.GetReleaseRequest
-	(*GetReleaseResponse)(nil),                     // 27: vrooli.deployment_manager.v1.releases.GetReleaseResponse
-	(*GetReleaseOperationRequest)(nil),             // 28: vrooli.deployment_manager.v1.releases.GetReleaseOperationRequest
-	(*GetReleaseOperationResponse)(nil),            // 29: vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
-	(*ListReleaseOperationsByProfileRequest)(nil),  // 30: vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileRequest
-	(*ListReleaseOperationsByProfileResponse)(nil), // 31: vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileResponse
-	(*ResumeCloudOperationRequest)(nil),            // 32: vrooli.deployment_manager.v1.releases.ResumeCloudOperationRequest
-	(*ResumeCloudVerificationRequest)(nil),         // 33: vrooli.deployment_manager.v1.releases.ResumeCloudVerificationRequest
-	(*RequestCloudTeardownRequest)(nil),            // 34: vrooli.deployment_manager.v1.releases.RequestCloudTeardownRequest
-	(*RequestCloudLeaseRenewalRequest)(nil),        // 35: vrooli.deployment_manager.v1.releases.RequestCloudLeaseRenewalRequest
-	(*ReleaseAlert)(nil),                           // 36: vrooli.deployment_manager.v1.releases.ReleaseAlert
-	(*ReleaseHealth)(nil),                          // 37: vrooli.deployment_manager.v1.releases.ReleaseHealth
-	(*CandidateRecord)(nil),                        // 38: vrooli.deployment_manager.v1.releases.CandidateRecord
-	(*DestinationRevisionRecord)(nil),              // 39: vrooli.deployment_manager.v1.releases.DestinationRevisionRecord
-	(*ReviewRecord)(nil),                           // 40: vrooli.deployment_manager.v1.releases.ReviewRecord
-	(*ReleaseDossier)(nil),                         // 41: vrooli.deployment_manager.v1.releases.ReleaseDossier
-	(*GetReleaseDossierRequest)(nil),               // 42: vrooli.deployment_manager.v1.releases.GetReleaseDossierRequest
-	(*GetReleaseDossierResponse)(nil),              // 43: vrooli.deployment_manager.v1.releases.GetReleaseDossierResponse
-	(*ReverifyReleaseRequest)(nil),                 // 44: vrooli.deployment_manager.v1.releases.ReverifyReleaseRequest
-	(*ReverifyReleaseResponse)(nil),                // 45: vrooli.deployment_manager.v1.releases.ReverifyReleaseResponse
-	(*ReconcileReleaseRequest)(nil),                // 46: vrooli.deployment_manager.v1.releases.ReconcileReleaseRequest
-	(*ReconcileReleaseResponse)(nil),               // 47: vrooli.deployment_manager.v1.releases.ReconcileReleaseResponse
-	(*RecoverReleaseRequest)(nil),                  // 48: vrooli.deployment_manager.v1.releases.RecoverReleaseRequest
-	(*RecoverReleaseResponse)(nil),                 // 49: vrooli.deployment_manager.v1.releases.RecoverReleaseResponse
-	(*StartReleaseRequest)(nil),                    // 50: vrooli.deployment_manager.v1.releases.StartReleaseRequest
-	(*StartReleaseResponse)(nil),                   // 51: vrooli.deployment_manager.v1.releases.StartReleaseResponse
-	nil,                                            // 52: vrooli.deployment_manager.v1.releases.Candidate.BuildInputsEntry
-	nil,                                            // 53: vrooli.deployment_manager.v1.releases.ReleaseHealth.KnownDurationsMillisEntry
-	nil,                                            // 54: vrooli.deployment_manager.v1.releases.RecoverReleaseRequest.RepairArtifactIdsEntry
-	(*timestamppb.Timestamp)(nil),                  // 55: google.protobuf.Timestamp
-	(*instance.GetAcquireReceiptResponse)(nil),     // 56: vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse
-	(*instance.ReleaseReceipt)(nil),                // 57: vrooli.compute_manager.v1.instance.ReleaseReceipt
-	(*instance.RenewalReceipt)(nil),                // 58: vrooli.compute_manager.v1.instance.RenewalReceipt
+	(CloudTeardownIntent)(0),                       // 4: vrooli.deployment_manager.v1.releases.CloudTeardownIntent
+	(*TargetIdentity)(nil),                         // 5: vrooli.deployment_manager.v1.releases.TargetIdentity
+	(*CandidateArtifact)(nil),                      // 6: vrooli.deployment_manager.v1.releases.CandidateArtifact
+	(*CapabilityDeclaration)(nil),                  // 7: vrooli.deployment_manager.v1.releases.CapabilityDeclaration
+	(*Candidate)(nil),                              // 8: vrooli.deployment_manager.v1.releases.Candidate
+	(*CandidateIntent)(nil),                        // 9: vrooli.deployment_manager.v1.releases.CandidateIntent
+	(*CandidateIntentRecord)(nil),                  // 10: vrooli.deployment_manager.v1.releases.CandidateIntentRecord
+	(*CandidatePreparationContext)(nil),            // 11: vrooli.deployment_manager.v1.releases.CandidatePreparationContext
+	(*DestinationRevision)(nil),                    // 12: vrooli.deployment_manager.v1.releases.DestinationRevision
+	(*ReviewBinding)(nil),                          // 13: vrooli.deployment_manager.v1.releases.ReviewBinding
+	(*PublicationReceipt)(nil),                     // 14: vrooli.deployment_manager.v1.releases.PublicationReceipt
+	(*ClientUpdateReceipt)(nil),                    // 15: vrooli.deployment_manager.v1.releases.ClientUpdateReceipt
+	(*WindowsClientReadback)(nil),                  // 16: vrooli.deployment_manager.v1.releases.WindowsClientReadback
+	(*RecoveryReceipt)(nil),                        // 17: vrooli.deployment_manager.v1.releases.RecoveryReceipt
+	(*ReleaseOperation)(nil),                       // 18: vrooli.deployment_manager.v1.releases.ReleaseOperation
+	(*CloudAcquireReceipt)(nil),                    // 19: vrooli.deployment_manager.v1.releases.CloudAcquireReceipt
+	(*CloudTeardownReceipt)(nil),                   // 20: vrooli.deployment_manager.v1.releases.CloudTeardownReceipt
+	(*CloudLeaseRenewalReceipt)(nil),               // 21: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt
+	(*ReleaseCloudStep)(nil),                       // 22: vrooli.deployment_manager.v1.releases.ReleaseCloudStep
+	(*CloudPublicationClosure)(nil),                // 23: vrooli.deployment_manager.v1.releases.CloudPublicationClosure
+	(*ReconcileCloudRecoveryOperationRequest)(nil), // 24: vrooli.deployment_manager.v1.releases.ReconcileCloudRecoveryOperationRequest
+	(*ReleasePlatformView)(nil),                    // 25: vrooli.deployment_manager.v1.releases.ReleasePlatformView
+	(*ReleaseVerificationView)(nil),                // 26: vrooli.deployment_manager.v1.releases.ReleaseVerificationView
+	(*ReleaseView)(nil),                            // 27: vrooli.deployment_manager.v1.releases.ReleaseView
+	(*ListReleasesRequest)(nil),                    // 28: vrooli.deployment_manager.v1.releases.ListReleasesRequest
+	(*ListReleasesResponse)(nil),                   // 29: vrooli.deployment_manager.v1.releases.ListReleasesResponse
+	(*GetReleaseRequest)(nil),                      // 30: vrooli.deployment_manager.v1.releases.GetReleaseRequest
+	(*GetReleaseResponse)(nil),                     // 31: vrooli.deployment_manager.v1.releases.GetReleaseResponse
+	(*GetReleaseOperationRequest)(nil),             // 32: vrooli.deployment_manager.v1.releases.GetReleaseOperationRequest
+	(*GetReleaseOperationResponse)(nil),            // 33: vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse
+	(*ListReleaseOperationsByProfileRequest)(nil),  // 34: vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileRequest
+	(*ListReleaseOperationsByProfileResponse)(nil), // 35: vrooli.deployment_manager.v1.releases.ListReleaseOperationsByProfileResponse
+	(*ResolveStagingTargetRequest)(nil),            // 36: vrooli.deployment_manager.v1.releases.ResolveStagingTargetRequest
+	(*ResolveStagingTargetResponse)(nil),           // 37: vrooli.deployment_manager.v1.releases.ResolveStagingTargetResponse
+	(*ResumeCloudOperationRequest)(nil),            // 38: vrooli.deployment_manager.v1.releases.ResumeCloudOperationRequest
+	(*ResumeCloudVerificationRequest)(nil),         // 39: vrooli.deployment_manager.v1.releases.ResumeCloudVerificationRequest
+	(*RequestCloudTeardownRequest)(nil),            // 40: vrooli.deployment_manager.v1.releases.RequestCloudTeardownRequest
+	(*RequestCloudLeaseRenewalRequest)(nil),        // 41: vrooli.deployment_manager.v1.releases.RequestCloudLeaseRenewalRequest
+	(*ReleaseAlert)(nil),                           // 42: vrooli.deployment_manager.v1.releases.ReleaseAlert
+	(*ReleaseHealth)(nil),                          // 43: vrooli.deployment_manager.v1.releases.ReleaseHealth
+	(*CandidateRecord)(nil),                        // 44: vrooli.deployment_manager.v1.releases.CandidateRecord
+	(*DestinationRevisionRecord)(nil),              // 45: vrooli.deployment_manager.v1.releases.DestinationRevisionRecord
+	(*ReviewRecord)(nil),                           // 46: vrooli.deployment_manager.v1.releases.ReviewRecord
+	(*ReleaseDossier)(nil),                         // 47: vrooli.deployment_manager.v1.releases.ReleaseDossier
+	(*GetReleaseDossierRequest)(nil),               // 48: vrooli.deployment_manager.v1.releases.GetReleaseDossierRequest
+	(*GetReleaseDossierResponse)(nil),              // 49: vrooli.deployment_manager.v1.releases.GetReleaseDossierResponse
+	(*ReverifyReleaseRequest)(nil),                 // 50: vrooli.deployment_manager.v1.releases.ReverifyReleaseRequest
+	(*ReverifyReleaseResponse)(nil),                // 51: vrooli.deployment_manager.v1.releases.ReverifyReleaseResponse
+	(*ReconcileReleaseRequest)(nil),                // 52: vrooli.deployment_manager.v1.releases.ReconcileReleaseRequest
+	(*ReconcileReleaseResponse)(nil),               // 53: vrooli.deployment_manager.v1.releases.ReconcileReleaseResponse
+	(*RecoverReleaseRequest)(nil),                  // 54: vrooli.deployment_manager.v1.releases.RecoverReleaseRequest
+	(*RecoverReleaseResponse)(nil),                 // 55: vrooli.deployment_manager.v1.releases.RecoverReleaseResponse
+	(*StartReleaseRequest)(nil),                    // 56: vrooli.deployment_manager.v1.releases.StartReleaseRequest
+	(*StartReleaseResponse)(nil),                   // 57: vrooli.deployment_manager.v1.releases.StartReleaseResponse
+	nil,                                            // 58: vrooli.deployment_manager.v1.releases.Candidate.BuildInputsEntry
+	nil,                                            // 59: vrooli.deployment_manager.v1.releases.ReleaseHealth.KnownDurationsMillisEntry
+	nil,                                            // 60: vrooli.deployment_manager.v1.releases.RecoverReleaseRequest.RepairArtifactIdsEntry
+	(*timestamppb.Timestamp)(nil),                  // 61: google.protobuf.Timestamp
+	(*instance.GetAcquireReceiptResponse)(nil),     // 62: vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse
+	(*instance.ReleaseReceipt)(nil),                // 63: vrooli.compute_manager.v1.instance.ReleaseReceipt
+	(*instance.RenewalReceipt)(nil),                // 64: vrooli.compute_manager.v1.instance.RenewalReceipt
+	(*instance.Instance)(nil),                      // 65: vrooli.compute_manager.v1.instance.Instance
 }
 var file_deployment_manager_v1_releases_contracts_proto_depIdxs = []int32{
-	4,  // 0: vrooli.deployment_manager.v1.releases.CandidateArtifact.target:type_name -> vrooli.deployment_manager.v1.releases.TargetIdentity
-	52, // 1: vrooli.deployment_manager.v1.releases.Candidate.build_inputs:type_name -> vrooli.deployment_manager.v1.releases.Candidate.BuildInputsEntry
-	5,  // 2: vrooli.deployment_manager.v1.releases.Candidate.artifacts:type_name -> vrooli.deployment_manager.v1.releases.CandidateArtifact
-	6,  // 3: vrooli.deployment_manager.v1.releases.Candidate.capability_declaration:type_name -> vrooli.deployment_manager.v1.releases.CapabilityDeclaration
-	6,  // 4: vrooli.deployment_manager.v1.releases.CandidateIntent.capability_declaration:type_name -> vrooli.deployment_manager.v1.releases.CapabilityDeclaration
-	4,  // 5: vrooli.deployment_manager.v1.releases.CandidateIntent.targets:type_name -> vrooli.deployment_manager.v1.releases.TargetIdentity
-	8,  // 6: vrooli.deployment_manager.v1.releases.CandidateIntentRecord.intent:type_name -> vrooli.deployment_manager.v1.releases.CandidateIntent
-	55, // 7: vrooli.deployment_manager.v1.releases.CandidateIntentRecord.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 8: vrooli.deployment_manager.v1.releases.PublicationReceipt.outcome:type_name -> vrooli.deployment_manager.v1.releases.ReceiptOutcome
-	55, // 9: vrooli.deployment_manager.v1.releases.PublicationReceipt.observed_at:type_name -> google.protobuf.Timestamp
-	0,  // 10: vrooli.deployment_manager.v1.releases.ClientUpdateReceipt.outcome:type_name -> vrooli.deployment_manager.v1.releases.ReceiptOutcome
-	55, // 11: vrooli.deployment_manager.v1.releases.ClientUpdateReceipt.observed_at:type_name -> google.protobuf.Timestamp
-	55, // 12: vrooli.deployment_manager.v1.releases.RecoveryReceipt.observed_at:type_name -> google.protobuf.Timestamp
-	3,  // 13: vrooli.deployment_manager.v1.releases.ReleaseOperation.status:type_name -> vrooli.deployment_manager.v1.releases.ReleaseOperationStatus
-	55, // 14: vrooli.deployment_manager.v1.releases.ReleaseOperation.created_at:type_name -> google.protobuf.Timestamp
-	55, // 15: vrooli.deployment_manager.v1.releases.ReleaseOperation.updated_at:type_name -> google.protobuf.Timestamp
-	55, // 16: vrooli.deployment_manager.v1.releases.ReleaseOperation.completed_at:type_name -> google.protobuf.Timestamp
-	20, // 17: vrooli.deployment_manager.v1.releases.ReleaseOperation.cloud_step:type_name -> vrooli.deployment_manager.v1.releases.ReleaseCloudStep
-	17, // 18: vrooli.deployment_manager.v1.releases.ReleaseOperation.cloud_acquire_receipt:type_name -> vrooli.deployment_manager.v1.releases.CloudAcquireReceipt
-	18, // 19: vrooli.deployment_manager.v1.releases.ReleaseOperation.cloud_teardown_receipt:type_name -> vrooli.deployment_manager.v1.releases.CloudTeardownReceipt
-	19, // 20: vrooli.deployment_manager.v1.releases.ReleaseOperation.cloud_lease_renewal_receipt:type_name -> vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt
-	55, // 21: vrooli.deployment_manager.v1.releases.CloudAcquireReceipt.persisted_at:type_name -> google.protobuf.Timestamp
-	56, // 22: vrooli.deployment_manager.v1.releases.CloudAcquireReceipt.source_receipt:type_name -> vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse
-	1,  // 23: vrooli.deployment_manager.v1.releases.CloudTeardownReceipt.state:type_name -> vrooli.deployment_manager.v1.releases.CloudTeardownState
-	55, // 24: vrooli.deployment_manager.v1.releases.CloudTeardownReceipt.persisted_at:type_name -> google.protobuf.Timestamp
-	57, // 25: vrooli.deployment_manager.v1.releases.CloudTeardownReceipt.owner_receipt:type_name -> vrooli.compute_manager.v1.instance.ReleaseReceipt
-	55, // 26: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.old_expires_at:type_name -> google.protobuf.Timestamp
-	55, // 27: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.new_expires_at:type_name -> google.protobuf.Timestamp
-	2,  // 28: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.state:type_name -> vrooli.deployment_manager.v1.releases.CloudLeaseRenewalState
-	55, // 29: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.persisted_at:type_name -> google.protobuf.Timestamp
-	55, // 30: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.requested_until:type_name -> google.protobuf.Timestamp
-	58, // 31: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.compute_manager_receipt:type_name -> vrooli.compute_manager.v1.instance.RenewalReceipt
-	55, // 32: vrooli.deployment_manager.v1.releases.ReleaseCloudStep.updated_at:type_name -> google.protobuf.Timestamp
-	55, // 33: vrooli.deployment_manager.v1.releases.ReleaseCloudStep.verification_attempted_at:type_name -> google.protobuf.Timestamp
-	55, // 34: vrooli.deployment_manager.v1.releases.ReleaseCloudStep.target_verification_attempted_at:type_name -> google.protobuf.Timestamp
-	55, // 35: vrooli.deployment_manager.v1.releases.ReleaseCloudStep.recovery_target_verification_attempted_at:type_name -> google.protobuf.Timestamp
-	22, // 36: vrooli.deployment_manager.v1.releases.ReleaseView.platforms:type_name -> vrooli.deployment_manager.v1.releases.ReleasePlatformView
-	55, // 37: vrooli.deployment_manager.v1.releases.ReleaseView.created_at:type_name -> google.protobuf.Timestamp
-	55, // 38: vrooli.deployment_manager.v1.releases.ReleaseView.published_at:type_name -> google.protobuf.Timestamp
-	55, // 39: vrooli.deployment_manager.v1.releases.ReleaseView.updated_at:type_name -> google.protobuf.Timestamp
-	7,  // 40: vrooli.deployment_manager.v1.releases.ReleaseView.candidate:type_name -> vrooli.deployment_manager.v1.releases.Candidate
-	11, // 41: vrooli.deployment_manager.v1.releases.ReleaseView.destination_revision:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevision
-	12, // 42: vrooli.deployment_manager.v1.releases.ReleaseView.review_binding:type_name -> vrooli.deployment_manager.v1.releases.ReviewBinding
-	13, // 43: vrooli.deployment_manager.v1.releases.ReleaseView.publication_receipts:type_name -> vrooli.deployment_manager.v1.releases.PublicationReceipt
-	14, // 44: vrooli.deployment_manager.v1.releases.ReleaseView.client_update_receipts:type_name -> vrooli.deployment_manager.v1.releases.ClientUpdateReceipt
-	15, // 45: vrooli.deployment_manager.v1.releases.ReleaseView.recovery_receipts:type_name -> vrooli.deployment_manager.v1.releases.RecoveryReceipt
-	23, // 46: vrooli.deployment_manager.v1.releases.ListReleasesResponse.releases:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
-	23, // 47: vrooli.deployment_manager.v1.releases.GetReleaseResponse.release:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
-	16, // 48: vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse.operation:type_name -> vrooli.deployment_manager.v1.releases.ReleaseOperation
-	55, // 49: vrooli.deployment_manager.v1.releases.ReleaseHealth.observed_at:type_name -> google.protobuf.Timestamp
-	36, // 50: vrooli.deployment_manager.v1.releases.ReleaseHealth.alerts:type_name -> vrooli.deployment_manager.v1.releases.ReleaseAlert
-	53, // 51: vrooli.deployment_manager.v1.releases.ReleaseHealth.known_durations_millis:type_name -> vrooli.deployment_manager.v1.releases.ReleaseHealth.KnownDurationsMillisEntry
-	7,  // 52: vrooli.deployment_manager.v1.releases.CandidateRecord.candidate:type_name -> vrooli.deployment_manager.v1.releases.Candidate
-	55, // 53: vrooli.deployment_manager.v1.releases.CandidateRecord.created_at:type_name -> google.protobuf.Timestamp
-	11, // 54: vrooli.deployment_manager.v1.releases.DestinationRevisionRecord.revision:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevision
-	55, // 55: vrooli.deployment_manager.v1.releases.DestinationRevisionRecord.created_at:type_name -> google.protobuf.Timestamp
-	12, // 56: vrooli.deployment_manager.v1.releases.ReviewRecord.binding:type_name -> vrooli.deployment_manager.v1.releases.ReviewBinding
-	55, // 57: vrooli.deployment_manager.v1.releases.ReviewRecord.approved_at:type_name -> google.protobuf.Timestamp
-	55, // 58: vrooli.deployment_manager.v1.releases.ReviewRecord.revoked_at:type_name -> google.protobuf.Timestamp
-	55, // 59: vrooli.deployment_manager.v1.releases.ReviewRecord.created_at:type_name -> google.protobuf.Timestamp
-	55, // 60: vrooli.deployment_manager.v1.releases.ReleaseDossier.generated_at:type_name -> google.protobuf.Timestamp
-	23, // 61: vrooli.deployment_manager.v1.releases.ReleaseDossier.release:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
-	37, // 62: vrooli.deployment_manager.v1.releases.ReleaseDossier.health:type_name -> vrooli.deployment_manager.v1.releases.ReleaseHealth
-	38, // 63: vrooli.deployment_manager.v1.releases.ReleaseDossier.candidate:type_name -> vrooli.deployment_manager.v1.releases.CandidateRecord
-	39, // 64: vrooli.deployment_manager.v1.releases.ReleaseDossier.destination:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevisionRecord
-	40, // 65: vrooli.deployment_manager.v1.releases.ReleaseDossier.review:type_name -> vrooli.deployment_manager.v1.releases.ReviewRecord
-	41, // 66: vrooli.deployment_manager.v1.releases.GetReleaseDossierResponse.dossier:type_name -> vrooli.deployment_manager.v1.releases.ReleaseDossier
-	23, // 67: vrooli.deployment_manager.v1.releases.ReverifyReleaseResponse.release:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
-	23, // 68: vrooli.deployment_manager.v1.releases.ReconcileReleaseResponse.release:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
-	54, // 69: vrooli.deployment_manager.v1.releases.RecoverReleaseRequest.repair_artifact_ids:type_name -> vrooli.deployment_manager.v1.releases.RecoverReleaseRequest.RepairArtifactIdsEntry
-	15, // 70: vrooli.deployment_manager.v1.releases.RecoverReleaseResponse.receipt:type_name -> vrooli.deployment_manager.v1.releases.RecoveryReceipt
-	23, // 71: vrooli.deployment_manager.v1.releases.StartReleaseResponse.release:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
-	16, // 72: vrooli.deployment_manager.v1.releases.StartReleaseResponse.operation:type_name -> vrooli.deployment_manager.v1.releases.ReleaseOperation
-	73, // [73:73] is the sub-list for method output_type
-	73, // [73:73] is the sub-list for method input_type
-	73, // [73:73] is the sub-list for extension type_name
-	73, // [73:73] is the sub-list for extension extendee
-	0,  // [0:73] is the sub-list for field type_name
+	5,  // 0: vrooli.deployment_manager.v1.releases.CandidateArtifact.target:type_name -> vrooli.deployment_manager.v1.releases.TargetIdentity
+	58, // 1: vrooli.deployment_manager.v1.releases.Candidate.build_inputs:type_name -> vrooli.deployment_manager.v1.releases.Candidate.BuildInputsEntry
+	6,  // 2: vrooli.deployment_manager.v1.releases.Candidate.artifacts:type_name -> vrooli.deployment_manager.v1.releases.CandidateArtifact
+	7,  // 3: vrooli.deployment_manager.v1.releases.Candidate.capability_declaration:type_name -> vrooli.deployment_manager.v1.releases.CapabilityDeclaration
+	7,  // 4: vrooli.deployment_manager.v1.releases.CandidateIntent.capability_declaration:type_name -> vrooli.deployment_manager.v1.releases.CapabilityDeclaration
+	5,  // 5: vrooli.deployment_manager.v1.releases.CandidateIntent.targets:type_name -> vrooli.deployment_manager.v1.releases.TargetIdentity
+	9,  // 6: vrooli.deployment_manager.v1.releases.CandidateIntentRecord.intent:type_name -> vrooli.deployment_manager.v1.releases.CandidateIntent
+	61, // 7: vrooli.deployment_manager.v1.releases.CandidateIntentRecord.created_at:type_name -> google.protobuf.Timestamp
+	5,  // 8: vrooli.deployment_manager.v1.releases.CandidatePreparationContext.target:type_name -> vrooli.deployment_manager.v1.releases.TargetIdentity
+	0,  // 9: vrooli.deployment_manager.v1.releases.PublicationReceipt.outcome:type_name -> vrooli.deployment_manager.v1.releases.ReceiptOutcome
+	61, // 10: vrooli.deployment_manager.v1.releases.PublicationReceipt.observed_at:type_name -> google.protobuf.Timestamp
+	0,  // 11: vrooli.deployment_manager.v1.releases.ClientUpdateReceipt.outcome:type_name -> vrooli.deployment_manager.v1.releases.ReceiptOutcome
+	61, // 12: vrooli.deployment_manager.v1.releases.ClientUpdateReceipt.observed_at:type_name -> google.protobuf.Timestamp
+	16, // 13: vrooli.deployment_manager.v1.releases.ClientUpdateReceipt.windows:type_name -> vrooli.deployment_manager.v1.releases.WindowsClientReadback
+	61, // 14: vrooli.deployment_manager.v1.releases.RecoveryReceipt.observed_at:type_name -> google.protobuf.Timestamp
+	3,  // 15: vrooli.deployment_manager.v1.releases.ReleaseOperation.status:type_name -> vrooli.deployment_manager.v1.releases.ReleaseOperationStatus
+	61, // 16: vrooli.deployment_manager.v1.releases.ReleaseOperation.created_at:type_name -> google.protobuf.Timestamp
+	61, // 17: vrooli.deployment_manager.v1.releases.ReleaseOperation.updated_at:type_name -> google.protobuf.Timestamp
+	61, // 18: vrooli.deployment_manager.v1.releases.ReleaseOperation.completed_at:type_name -> google.protobuf.Timestamp
+	22, // 19: vrooli.deployment_manager.v1.releases.ReleaseOperation.cloud_step:type_name -> vrooli.deployment_manager.v1.releases.ReleaseCloudStep
+	19, // 20: vrooli.deployment_manager.v1.releases.ReleaseOperation.cloud_acquire_receipt:type_name -> vrooli.deployment_manager.v1.releases.CloudAcquireReceipt
+	20, // 21: vrooli.deployment_manager.v1.releases.ReleaseOperation.cloud_teardown_receipt:type_name -> vrooli.deployment_manager.v1.releases.CloudTeardownReceipt
+	21, // 22: vrooli.deployment_manager.v1.releases.ReleaseOperation.cloud_lease_renewal_receipt:type_name -> vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt
+	61, // 23: vrooli.deployment_manager.v1.releases.CloudAcquireReceipt.persisted_at:type_name -> google.protobuf.Timestamp
+	62, // 24: vrooli.deployment_manager.v1.releases.CloudAcquireReceipt.source_receipt:type_name -> vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse
+	1,  // 25: vrooli.deployment_manager.v1.releases.CloudTeardownReceipt.state:type_name -> vrooli.deployment_manager.v1.releases.CloudTeardownState
+	61, // 26: vrooli.deployment_manager.v1.releases.CloudTeardownReceipt.persisted_at:type_name -> google.protobuf.Timestamp
+	63, // 27: vrooli.deployment_manager.v1.releases.CloudTeardownReceipt.owner_receipt:type_name -> vrooli.compute_manager.v1.instance.ReleaseReceipt
+	61, // 28: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.old_expires_at:type_name -> google.protobuf.Timestamp
+	61, // 29: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.new_expires_at:type_name -> google.protobuf.Timestamp
+	2,  // 30: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.state:type_name -> vrooli.deployment_manager.v1.releases.CloudLeaseRenewalState
+	61, // 31: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.persisted_at:type_name -> google.protobuf.Timestamp
+	61, // 32: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.requested_until:type_name -> google.protobuf.Timestamp
+	64, // 33: vrooli.deployment_manager.v1.releases.CloudLeaseRenewalReceipt.compute_manager_receipt:type_name -> vrooli.compute_manager.v1.instance.RenewalReceipt
+	61, // 34: vrooli.deployment_manager.v1.releases.ReleaseCloudStep.updated_at:type_name -> google.protobuf.Timestamp
+	61, // 35: vrooli.deployment_manager.v1.releases.ReleaseCloudStep.verification_attempted_at:type_name -> google.protobuf.Timestamp
+	61, // 36: vrooli.deployment_manager.v1.releases.ReleaseCloudStep.target_verification_attempted_at:type_name -> google.protobuf.Timestamp
+	61, // 37: vrooli.deployment_manager.v1.releases.ReleaseCloudStep.recovery_target_verification_attempted_at:type_name -> google.protobuf.Timestamp
+	23, // 38: vrooli.deployment_manager.v1.releases.ReleaseCloudStep.publication_closure:type_name -> vrooli.deployment_manager.v1.releases.CloudPublicationClosure
+	61, // 39: vrooli.deployment_manager.v1.releases.CloudPublicationClosure.observed_at:type_name -> google.protobuf.Timestamp
+	61, // 40: vrooli.deployment_manager.v1.releases.CloudPublicationClosure.closed_at:type_name -> google.protobuf.Timestamp
+	61, // 41: vrooli.deployment_manager.v1.releases.ReleaseVerificationView.checked_at:type_name -> google.protobuf.Timestamp
+	25, // 42: vrooli.deployment_manager.v1.releases.ReleaseView.platforms:type_name -> vrooli.deployment_manager.v1.releases.ReleasePlatformView
+	61, // 43: vrooli.deployment_manager.v1.releases.ReleaseView.created_at:type_name -> google.protobuf.Timestamp
+	61, // 44: vrooli.deployment_manager.v1.releases.ReleaseView.published_at:type_name -> google.protobuf.Timestamp
+	61, // 45: vrooli.deployment_manager.v1.releases.ReleaseView.updated_at:type_name -> google.protobuf.Timestamp
+	8,  // 46: vrooli.deployment_manager.v1.releases.ReleaseView.candidate:type_name -> vrooli.deployment_manager.v1.releases.Candidate
+	12, // 47: vrooli.deployment_manager.v1.releases.ReleaseView.destination_revision:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevision
+	13, // 48: vrooli.deployment_manager.v1.releases.ReleaseView.review_binding:type_name -> vrooli.deployment_manager.v1.releases.ReviewBinding
+	14, // 49: vrooli.deployment_manager.v1.releases.ReleaseView.publication_receipts:type_name -> vrooli.deployment_manager.v1.releases.PublicationReceipt
+	15, // 50: vrooli.deployment_manager.v1.releases.ReleaseView.client_update_receipts:type_name -> vrooli.deployment_manager.v1.releases.ClientUpdateReceipt
+	17, // 51: vrooli.deployment_manager.v1.releases.ReleaseView.recovery_receipts:type_name -> vrooli.deployment_manager.v1.releases.RecoveryReceipt
+	26, // 52: vrooli.deployment_manager.v1.releases.ReleaseView.verification_evidence:type_name -> vrooli.deployment_manager.v1.releases.ReleaseVerificationView
+	27, // 53: vrooli.deployment_manager.v1.releases.ListReleasesResponse.releases:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
+	27, // 54: vrooli.deployment_manager.v1.releases.GetReleaseResponse.release:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
+	18, // 55: vrooli.deployment_manager.v1.releases.GetReleaseOperationResponse.operation:type_name -> vrooli.deployment_manager.v1.releases.ReleaseOperation
+	65, // 56: vrooli.deployment_manager.v1.releases.ResolveStagingTargetResponse.instance:type_name -> vrooli.compute_manager.v1.instance.Instance
+	4,  // 57: vrooli.deployment_manager.v1.releases.RequestCloudTeardownRequest.intent:type_name -> vrooli.deployment_manager.v1.releases.CloudTeardownIntent
+	61, // 58: vrooli.deployment_manager.v1.releases.ReleaseHealth.observed_at:type_name -> google.protobuf.Timestamp
+	42, // 59: vrooli.deployment_manager.v1.releases.ReleaseHealth.alerts:type_name -> vrooli.deployment_manager.v1.releases.ReleaseAlert
+	59, // 60: vrooli.deployment_manager.v1.releases.ReleaseHealth.known_durations_millis:type_name -> vrooli.deployment_manager.v1.releases.ReleaseHealth.KnownDurationsMillisEntry
+	8,  // 61: vrooli.deployment_manager.v1.releases.CandidateRecord.candidate:type_name -> vrooli.deployment_manager.v1.releases.Candidate
+	61, // 62: vrooli.deployment_manager.v1.releases.CandidateRecord.created_at:type_name -> google.protobuf.Timestamp
+	12, // 63: vrooli.deployment_manager.v1.releases.DestinationRevisionRecord.revision:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevision
+	61, // 64: vrooli.deployment_manager.v1.releases.DestinationRevisionRecord.created_at:type_name -> google.protobuf.Timestamp
+	13, // 65: vrooli.deployment_manager.v1.releases.ReviewRecord.binding:type_name -> vrooli.deployment_manager.v1.releases.ReviewBinding
+	61, // 66: vrooli.deployment_manager.v1.releases.ReviewRecord.approved_at:type_name -> google.protobuf.Timestamp
+	61, // 67: vrooli.deployment_manager.v1.releases.ReviewRecord.revoked_at:type_name -> google.protobuf.Timestamp
+	61, // 68: vrooli.deployment_manager.v1.releases.ReviewRecord.created_at:type_name -> google.protobuf.Timestamp
+	61, // 69: vrooli.deployment_manager.v1.releases.ReleaseDossier.generated_at:type_name -> google.protobuf.Timestamp
+	27, // 70: vrooli.deployment_manager.v1.releases.ReleaseDossier.release:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
+	43, // 71: vrooli.deployment_manager.v1.releases.ReleaseDossier.health:type_name -> vrooli.deployment_manager.v1.releases.ReleaseHealth
+	44, // 72: vrooli.deployment_manager.v1.releases.ReleaseDossier.candidate:type_name -> vrooli.deployment_manager.v1.releases.CandidateRecord
+	45, // 73: vrooli.deployment_manager.v1.releases.ReleaseDossier.destination:type_name -> vrooli.deployment_manager.v1.releases.DestinationRevisionRecord
+	46, // 74: vrooli.deployment_manager.v1.releases.ReleaseDossier.review:type_name -> vrooli.deployment_manager.v1.releases.ReviewRecord
+	47, // 75: vrooli.deployment_manager.v1.releases.GetReleaseDossierResponse.dossier:type_name -> vrooli.deployment_manager.v1.releases.ReleaseDossier
+	27, // 76: vrooli.deployment_manager.v1.releases.ReverifyReleaseResponse.release:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
+	27, // 77: vrooli.deployment_manager.v1.releases.ReconcileReleaseResponse.release:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
+	60, // 78: vrooli.deployment_manager.v1.releases.RecoverReleaseRequest.repair_artifact_ids:type_name -> vrooli.deployment_manager.v1.releases.RecoverReleaseRequest.RepairArtifactIdsEntry
+	17, // 79: vrooli.deployment_manager.v1.releases.RecoverReleaseResponse.receipt:type_name -> vrooli.deployment_manager.v1.releases.RecoveryReceipt
+	27, // 80: vrooli.deployment_manager.v1.releases.StartReleaseResponse.release:type_name -> vrooli.deployment_manager.v1.releases.ReleaseView
+	18, // 81: vrooli.deployment_manager.v1.releases.StartReleaseResponse.operation:type_name -> vrooli.deployment_manager.v1.releases.ReleaseOperation
+	82, // [82:82] is the sub-list for method output_type
+	82, // [82:82] is the sub-list for method input_type
+	82, // [82:82] is the sub-list for extension type_name
+	82, // [82:82] is the sub-list for extension extendee
+	0,  // [0:82] is the sub-list for field type_name
 }
 
 func init() { file_deployment_manager_v1_releases_contracts_proto_init() }
@@ -5260,8 +6029,8 @@ func file_deployment_manager_v1_releases_contracts_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_deployment_manager_v1_releases_contracts_proto_rawDesc), len(file_deployment_manager_v1_releases_contracts_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   51,
+			NumEnums:      5,
+			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

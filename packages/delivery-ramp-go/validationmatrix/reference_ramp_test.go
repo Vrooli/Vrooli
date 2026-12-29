@@ -78,7 +78,7 @@ func TestReferenceRampConformsThroughExportedSpineSeams(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := NewService(store, Executors{Local: referenceTransport{driver: ramp}})
-	selection := MatrixSelection{ScenarioName: "reference-ramp", ArtifactDigest: "sha256:reference", Journeys: []JourneySelection{{JourneyID: "reference", DisplayName: "Reference", Required: true}}, Targets: []TargetSelection{{Kind: TargetLocal, Descriptor: &domainv1.ValidationTargetDescriptor{TargetId: "reference-host", DisplayName: "Reference host", Available: true}}}, EnvironmentProfiles: []domainv1.ValidationEnvironmentProfile{domainv1.ValidationEnvironmentProfile_VALIDATION_ENVIRONMENT_PROFILE_NORMAL}}
+	selection := MatrixSelection{ScenarioName: "reference-ramp", ArtifactDigest: "sha256:reference", Journeys: []JourneySelection{{JourneyID: "reference", DisplayName: "Reference", ExecutionMode: "platform", Required: true}}, Targets: []TargetSelection{{Kind: TargetLocal, Descriptor: &domainv1.ValidationTargetDescriptor{TargetId: "reference-host", DisplayName: "Reference host", Available: true}}}, EnvironmentProfiles: []domainv1.ValidationEnvironmentProfile{domainv1.ValidationEnvironmentProfile_VALIDATION_ENVIRONMENT_PROFILE_NORMAL}}
 	run, err := service.Create(selection)
 	if err != nil {
 		t.Fatal(err)

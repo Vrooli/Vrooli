@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// ReadinessServiceGetReviewScopeProcedure is the fully-qualified name of the ReadinessService's
+	// GetReviewScope RPC.
+	ReadinessServiceGetReviewScopeProcedure = "/vrooli.deployment_manager.v1.readiness.ReadinessService/GetReviewScope"
 	// ReadinessServiceReportEvidenceProcedure is the fully-qualified name of the ReadinessService's
 	// ReportEvidence RPC.
 	ReadinessServiceReportEvidenceProcedure = "/vrooli.deployment_manager.v1.readiness.ReadinessService/ReportEvidence"
@@ -68,6 +71,7 @@ const (
 // ReadinessServiceClient is a client for the
 // vrooli.deployment_manager.v1.readiness.ReadinessService service.
 type ReadinessServiceClient interface {
+	GetReviewScope(context.Context, *connect.Request[readiness.GetReviewScopeRequest]) (*connect.Response[readiness.GetReviewScopeResponse], error)
 	ReportEvidence(context.Context, *connect.Request[readiness.ReportEvidenceRequest]) (*connect.Response[readiness.ReportEvidenceResponse], error)
 	PrepareReview(context.Context, *connect.Request[readiness.PrepareReviewRequest]) (*connect.Response[readiness.ReviewResponse], error)
 	GetReview(context.Context, *connect.Request[readiness.GetReviewRequest]) (*connect.Response[readiness.ReviewResponse], error)
@@ -92,6 +96,12 @@ func NewReadinessServiceClient(httpClient connect.HTTPClient, baseURL string, op
 	baseURL = strings.TrimRight(baseURL, "/")
 	readinessServiceMethods := readiness.File_deployment_manager_v1_readiness_readiness_proto.Services().ByName("ReadinessService").Methods()
 	return &readinessServiceClient{
+		getReviewScope: connect.NewClient[readiness.GetReviewScopeRequest, readiness.GetReviewScopeResponse](
+			httpClient,
+			baseURL+ReadinessServiceGetReviewScopeProcedure,
+			connect.WithSchema(readinessServiceMethods.ByName("GetReviewScope")),
+			connect.WithClientOptions(opts...),
+		),
 		reportEvidence: connect.NewClient[readiness.ReportEvidenceRequest, readiness.ReportEvidenceResponse](
 			httpClient,
 			baseURL+ReadinessServiceReportEvidenceProcedure,
@@ -157,6 +167,7 @@ func NewReadinessServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // readinessServiceClient implements ReadinessServiceClient.
 type readinessServiceClient struct {
+	getReviewScope         *connect.Client[readiness.GetReviewScopeRequest, readiness.GetReviewScopeResponse]
 	reportEvidence         *connect.Client[readiness.ReportEvidenceRequest, readiness.ReportEvidenceResponse]
 	prepareReview          *connect.Client[readiness.PrepareReviewRequest, readiness.ReviewResponse]
 	getReview              *connect.Client[readiness.GetReviewRequest, readiness.ReviewResponse]
@@ -167,6 +178,11 @@ type readinessServiceClient struct {
 	createWaiver           *connect.Client[readiness.CreateWaiverRequest, readiness.ReviewResponse]
 	recordHumanCheck       *connect.Client[readiness.RecordHumanCheckRequest, readiness.ReviewResponse]
 	checkPolicyProjection  *connect.Client[readiness.CheckPolicyProjectionRequest, readiness.CheckPolicyProjectionResponse]
+}
+
+// GetReviewScope calls vrooli.deployment_manager.v1.readiness.ReadinessService.GetReviewScope.
+func (c *readinessServiceClient) GetReviewScope(ctx context.Context, req *connect.Request[readiness.GetReviewScopeRequest]) (*connect.Response[readiness.GetReviewScopeResponse], error) {
+	return c.getReviewScope.CallUnary(ctx, req)
 }
 
 // ReportEvidence calls vrooli.deployment_manager.v1.readiness.ReadinessService.ReportEvidence.
@@ -225,6 +241,7 @@ func (c *readinessServiceClient) CheckPolicyProjection(ctx context.Context, req 
 // ReadinessServiceHandler is an implementation of the
 // vrooli.deployment_manager.v1.readiness.ReadinessService service.
 type ReadinessServiceHandler interface {
+	GetReviewScope(context.Context, *connect.Request[readiness.GetReviewScopeRequest]) (*connect.Response[readiness.GetReviewScopeResponse], error)
 	ReportEvidence(context.Context, *connect.Request[readiness.ReportEvidenceRequest]) (*connect.Response[readiness.ReportEvidenceResponse], error)
 	PrepareReview(context.Context, *connect.Request[readiness.PrepareReviewRequest]) (*connect.Response[readiness.ReviewResponse], error)
 	GetReview(context.Context, *connect.Request[readiness.GetReviewRequest]) (*connect.Response[readiness.ReviewResponse], error)
@@ -244,6 +261,12 @@ type ReadinessServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewReadinessServiceHandler(svc ReadinessServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	readinessServiceMethods := readiness.File_deployment_manager_v1_readiness_readiness_proto.Services().ByName("ReadinessService").Methods()
+	readinessServiceGetReviewScopeHandler := connect.NewUnaryHandler(
+		ReadinessServiceGetReviewScopeProcedure,
+		svc.GetReviewScope,
+		connect.WithSchema(readinessServiceMethods.ByName("GetReviewScope")),
+		connect.WithHandlerOptions(opts...),
+	)
 	readinessServiceReportEvidenceHandler := connect.NewUnaryHandler(
 		ReadinessServiceReportEvidenceProcedure,
 		svc.ReportEvidence,
@@ -306,6 +329,8 @@ func NewReadinessServiceHandler(svc ReadinessServiceHandler, opts ...connect.Han
 	)
 	return "/vrooli.deployment_manager.v1.readiness.ReadinessService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ReadinessServiceGetReviewScopeProcedure:
+			readinessServiceGetReviewScopeHandler.ServeHTTP(w, r)
 		case ReadinessServiceReportEvidenceProcedure:
 			readinessServiceReportEvidenceHandler.ServeHTTP(w, r)
 		case ReadinessServicePrepareReviewProcedure:
@@ -334,6 +359,10 @@ func NewReadinessServiceHandler(svc ReadinessServiceHandler, opts ...connect.Han
 
 // UnimplementedReadinessServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedReadinessServiceHandler struct{}
+
+func (UnimplementedReadinessServiceHandler) GetReviewScope(context.Context, *connect.Request[readiness.GetReviewScopeRequest]) (*connect.Response[readiness.GetReviewScopeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.readiness.ReadinessService.GetReviewScope is not implemented"))
+}
 
 func (UnimplementedReadinessServiceHandler) ReportEvidence(context.Context, *connect.Request[readiness.ReportEvidenceRequest]) (*connect.Response[readiness.ReportEvidenceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.readiness.ReadinessService.ReportEvidence is not implemented"))

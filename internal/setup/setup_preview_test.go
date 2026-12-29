@@ -55,7 +55,7 @@ func TestRunSetupDryRunUsesApplyPlanningAndSkipsMutations(t *testing.T) {
 	}
 
 	markCompleteCalled := false
-	svc.deps.markComplete = func(string, string) error {
+	svc.deps.markComplete = func(string, string, string) error {
 		markCompleteCalled = true
 		return nil
 	}
@@ -228,7 +228,7 @@ func TestRunSetupDryRunPrintsSingleGroupedResult(t *testing.T) {
 			},
 		}, nil
 	}
-	svc.deps.markComplete = func(string, string) error { return nil }
+	svc.deps.markComplete = func(string, string, string) error { return nil }
 
 	stdout := &strings.Builder{}
 	if err := svc.RunSetupWithOptions(root, home, Options{Resources: "none", Scenarios: "alpha", DryRun: true}, stdout, io.Discard); err != nil {
@@ -322,8 +322,13 @@ func TestRunSetupDryRunResolvesRootScenarioAndResourceDeclarations(t *testing.T)
 		t.Fatalf("RunSetupWithOptions: %v", err)
 	}
 
-	if len(plannedResolution.Tools) != 4 {
-		t.Fatalf("tool count = %d, want 4", len(plannedResolution.Tools))
+	if len(plannedResolution.Tools) != 6 {
+		t.Fatalf("tool count = %d, want 6", len(plannedResolution.Tools))
+	}
+	for _, tool := range []string{"node", "pnpm"} {
+		if req := findResolvedRequirement(plannedResolution.Tools, tool); req == nil || !req.Required {
+			t.Fatalf("repository package generation requires %s, got %+v", tool, req)
+		}
 	}
 	if findResolvedRequirement(plannedResolution.Tools, "git") == nil {
 		t.Fatal("expected root git declaration")

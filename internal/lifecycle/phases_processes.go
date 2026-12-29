@@ -21,7 +21,6 @@ import (
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
-	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
 	"github.com/vrooli/vrooli/internal/values"
 )
@@ -181,10 +180,7 @@ func (r *Runner) startTrackedProcessContext(ctx context.Context, item scenario.S
 	// Background steps are intentionally detached daemons. Their process group
 	// must outlive this orchestration context so the runtime supervisor can own
 	// and tear them down after the phase returns.
-	cmd := shell.NewCommandContext(context.Background(), declared.Argv[0], declared.Argv[1:]...)
-	cmd.Dir = declared.Dir
-	cmd.Env = declared.Env
-	cmd.Stdin = strings.NewReader("")
+	cmd := declared.command(context.Background())
 	cmd.Stdout = file
 	cmd.Stderr = file
 	workingDir := declared.Dir

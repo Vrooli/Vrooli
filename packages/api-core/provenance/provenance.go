@@ -55,9 +55,11 @@ type Provenance struct {
 	WorkspaceID    string   `json:"workspace_id,omitempty"`
 	Scopes         []string `json:"scopes,omitempty"`
 	// ExpiresAt is copied only from the verified baseline identity claims.
-	ExpiresAt           time.Time                `json:"-"`
-	ProfileKey          string                   `json:"profile_key,omitempty"`
-	ScopePath           string                   `json:"scope_path,omitempty"`
+	ExpiresAt  time.Time `json:"-"`
+	ProfileKey string    `json:"profile_key,omitempty"`
+	ScopePath  string    `json:"scope_path,omitempty"`
+	// AgentProfile is who the verified agent is across runs; see AgentProfile.
+	AgentProfile        string                   `json:"agent_profile,omitempty"`
 	WorkflowExecutionID string                   `json:"workflow_execution_id,omitempty"`
 	WorkflowNodeID      string                   `json:"workflow_node_id,omitempty"`
 	Attempt             uint32                   `json:"attempt,omitempty"`
@@ -531,6 +533,7 @@ func Middleware(verifier Verifier) func(http.Handler) http.Handler {
 			}
 			provenance.Grant = identity.OperationGrantFromMeta(result.Claims.Meta, time.Now())
 			provenance.ProfileKey = strings.TrimSpace(result.Claims.ProfileKey)
+			provenance.AgentProfile = AgentProfile(result.Claims.ProfileKey, result.Claims.Meta)
 			provenance.ScopePath = strings.TrimSpace(result.Claims.ScopePath)
 			// Claims.Meta is part of the verified identity response. These optional
 			// execution coordinates use Agent Manager's existing signed metadata keys;

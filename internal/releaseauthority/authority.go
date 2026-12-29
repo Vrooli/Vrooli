@@ -8,6 +8,7 @@
 package releaseauthority
 
 import (
+	"context"
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
@@ -24,7 +25,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/vrooli/vrooli/internal/tuning"
 
@@ -32,7 +32,10 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/credentialauthority"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
+	"github.com/vrooli/vrooli/packages/desktop-component/offers"
+	listv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 const (
@@ -217,31 +220,29 @@ func (a *Authority) SignStage(root, stage string, overwrite bool) (resourcedeplo
 	return envelope, nil
 }
 
-// SignComponent validates the exact packaged component before signing its
-// canonical metadata. The stage contract is entry.json plus component.tar.gz;
-// the detached signed projection is written as entry.signed.json.
+// Stage files of a package and of the list of apps.
+const (
+	ComponentEntryFile   = "entry.json"
+	ComponentArchiveFile = "component.tar.gz"
+	ComponentSignedFile  = "entry.signed.json"
+	AppListFile          = "app-list.bin"
+	AppListSignedFile    = "app-list.signed.json"
+)
+
+// SignComponent validates the exact package before signing its canonical
+// metadata, for a component and for a whole app alike. The stage holds
+// entry.json and component.tar.gz; the signed entry is written beside them.
 func (a *Authority) SignComponent(root, stage string, overwrite bool) (component.SignedEntry, error) {
-	key, configured, err := a.privateKey()
+	key, err := a.signingKey(root)
 	if err != nil {
 		return component.SignedEntry{}, err
 	}
-	if !configured {
-		return component.SignedEntry{}, errors.New("release authority is not initialized")
-	}
-	if !a.statusWithKey(root, key).TrustAnchorMatch {
-		return component.SignedEntry{}, errors.New("managed release authority does not match install/vrooli-release.pub; initialize with an explicit trust-anchor replacement before signing")
-	}
-	entryPath := filepath.Join(stage, "entry.json")
-	entryInfo, err := os.Lstat(entryPath)
-	if err != nil || !entryInfo.Mode().IsRegular() || entryInfo.Size() > 1<<20 {
-		return component.SignedEntry{}, errors.New("component stage requires a regular entry.json no larger than 1 MiB")
-	}
-	entryBytes, err := os.ReadFile(entryPath)
+	encoded, err := readStageFile(stage, ComponentEntryFile, 1<<20)
 	if err != nil {
-		return component.SignedEntry{}, fmt.Errorf("read component entry: %w", err)
+		return component.SignedEntry{}, err
 	}
 	var entry component.Entry
-	decoder := json.NewDecoder(strings.NewReader(string(entryBytes)))
+	decoder := json.NewDecoder(strings.NewReader(string(encoded)))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&entry); err != nil {
 		return component.SignedEntry{}, fmt.Errorf("decode component entry: %w", err)
@@ -249,63 +250,118 @@ func (a *Authority) SignComponent(root, stage string, overwrite bool) (component
 	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
 		return component.SignedEntry{}, errors.New("component entry must contain exactly one JSON object")
 	}
-	archivePath := filepath.Join(stage, "component.tar.gz")
-	archiveInfo, err := os.Lstat(archivePath)
-	if err != nil || !archiveInfo.Mode().IsRegular() {
-		return component.SignedEntry{}, errors.New("component stage requires a regular component.tar.gz archive")
-	}
-	if entry.Size <= 0 || entry.Size > 2<<30 || archiveInfo.Size() != entry.Size {
-		return component.SignedEntry{}, errors.New("component archive size mismatch")
-	}
-	archiveDigest, err := fileDigest(archivePath)
-	if err != nil {
-		return component.SignedEntry{}, fmt.Errorf("hash component archive: %w", err)
-	}
-	if archiveDigest != entry.SHA256 {
-		return component.SignedEntry{}, errors.New("component archive SHA-256 mismatch")
-	}
-	limits := binaryfetch.ExtractOptions{MaxEntries: 50000, MaxExpandedBytes: 2 << 30, MaxEntryBytes: 512 << 20, Deadline: time.Now().Add(2 * time.Minute), RejectLinks: true}
-	if _, err := binaryfetch.InspectArchiveBounded(archivePath, "tar.gz", limits); err != nil {
-		return component.SignedEntry{}, fmt.Errorf("inspect component archive: %w", err)
-	}
-	treeDir, err := os.MkdirTemp(stage, ".component-verify-")
-	if err != nil {
-		return component.SignedEntry{}, fmt.Errorf("create component verification directory: %w", err)
-	}
-	defer os.RemoveAll(treeDir)
-	if _, err := binaryfetch.ExtractArchiveBounded(archivePath, "tar.gz", treeDir, limits); err != nil {
-		return component.SignedEntry{}, fmt.Errorf("extract component archive for verification: %w", err)
-	}
-	treeDigest, err := binaryfetch.TreeDigest(treeDir)
-	if err != nil {
-		return component.SignedEntry{}, fmt.Errorf("hash component tree: %w", err)
-	}
-	if treeDigest != entry.TreeSHA256 {
-		return component.SignedEntry{}, errors.New("component tree SHA-256 mismatch")
+	if entry.Desktop != nil {
+		if !entry.HasDesktopProof() {
+			return component.SignedEntry{}, errors.New("desktop signature requires reviewed startup evidence")
+		}
+		if err := component.RequireStarted(stage, entry); err != nil {
+			return component.SignedEntry{}, err
+		}
 	}
 	canonical, err := entry.CanonicalBytes()
 	if err != nil {
 		return component.SignedEntry{}, fmt.Errorf("validate component entry: %w", err)
 	}
-	digest := sha256.Sum256(canonical)
-	signature, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
+	verify, err := os.MkdirTemp(stage, ".component-verify-")
+	if err != nil {
+		return component.SignedEntry{}, fmt.Errorf("create component verification directory: %w", err)
+	}
+	defer os.RemoveAll(verify)
+	if err := entry.Unpack(context.Background(), filepath.Join(stage, ComponentArchiveFile), filepath.Join(verify, "tree")); err != nil {
+		return component.SignedEntry{}, fmt.Errorf("component archive does not match its entry: %w", err)
+	}
+	// A fresh trial invalidates the previous pass before it starts. A trial
+	// begun during a long verification also invalidates this review.
+	if entry.Desktop != nil {
+		if err := component.RequireStarted(stage, entry); err != nil {
+			return component.SignedEntry{}, err
+		}
+	}
+	signature, err := signPayload(key, canonical)
 	if err != nil {
 		return component.SignedEntry{}, fmt.Errorf("sign component entry: %w", err)
 	}
-	signed := component.SignedEntry{Entry: entry, Signature: resourcedeployment.ReleaseSignature{SchemaVersion: "v1", KeyID: keyID(key), Algorithm: "rsa-pkcs1v15-sha256", Signature: base64.StdEncoding.EncodeToString(signature)}}
-	encoded, err := json.Marshal(signed)
+	signed := component.SignedEntry{Entry: entry, Signature: signature}
+	encoded, err = json.Marshal(signed)
 	if err != nil {
 		return component.SignedEntry{}, err
 	}
-	path := filepath.Join(stage, "entry.signed.json")
-	temporary, err := os.CreateTemp(stage, ".entry.signed-*")
+	return signed, writeStageFile(stage, ComponentSignedFile, encoded, overwrite)
+}
+
+// SignAppList signs the public list of apps. The stage holds app-list.bin, the
+// encoded list exactly as the website prepared it. The signature covers those
+// bytes, so what is published is what was checked here.
+func (a *Authority) SignAppList(root, stage string, overwrite bool) (*listv1.AppList, error) {
+	key, err := a.signingKey(root)
 	if err != nil {
-		return component.SignedEntry{}, fmt.Errorf("stage signed component entry: %w", err)
+		return nil, err
 	}
-	temporaryPath := temporary.Name()
-	defer os.Remove(temporaryPath)
+	encoded, err := readStageFile(stage, AppListFile, offers.MaxListBytes)
+	if err != nil {
+		return nil, err
+	}
+	list, err := offers.Decode(encoded)
+	if err != nil {
+		return nil, err
+	}
+	signature, err := signPayload(key, offers.SigningBytes(encoded))
+	if err != nil {
+		return nil, fmt.Errorf("sign app list: %w", err)
+	}
+	signed, err := protojson.Marshal(&listv1.SignedAppList{List: encoded, Signature: &listv1.AppListSignature{
+		SchemaVersion: signature.SchemaVersion, KeyId: signature.KeyID, Algorithm: signature.Algorithm, Signature: signature.Signature,
+	}})
+	if err != nil {
+		return nil, err
+	}
+	return list, writeStageFile(stage, AppListSignedFile, signed, overwrite)
+}
+
+// signingKey returns the key only when computers would accept its signatures.
+func (a *Authority) signingKey(root string) (*rsa.PrivateKey, error) {
+	key, configured, err := a.privateKey()
+	if err != nil {
+		return nil, err
+	}
+	if !configured {
+		return nil, errors.New("release authority is not initialized")
+	}
+	if !a.statusWithKey(root, key).TrustAnchorMatch {
+		return nil, errors.New("managed release authority does not match install/vrooli-release.pub; initialize with an explicit trust-anchor replacement before signing")
+	}
+	return key, nil
+}
+
+func signPayload(key *rsa.PrivateKey, payload []byte) (resourcedeployment.ReleaseSignature, error) {
+	digest := sha256.Sum256(payload)
+	signature, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
+	if err != nil {
+		return resourcedeployment.ReleaseSignature{}, err
+	}
+	return resourcedeployment.ReleaseSignature{SchemaVersion: "v1", KeyID: keyID(key), Algorithm: "rsa-pkcs1v15-sha256", Signature: base64.StdEncoding.EncodeToString(signature)}, nil
+}
+
+func readStageFile(stage, name string, limit int64) ([]byte, error) {
+	path := filepath.Join(stage, name)
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > limit {
+		return nil, fmt.Errorf("the stage needs a regular %s no larger than %d bytes", name, limit)
+	}
+	return os.ReadFile(path)
+}
+
+// writeStageFile puts a signed document in place in one step. Without overwrite
+// an existing one stays and is an error.
+func writeStageFile(stage, name string, content []byte, overwrite bool) error {
+	path := filepath.Join(stage, name)
+	temporary, err := os.CreateTemp(stage, "."+name+"-*")
+	if err != nil {
+		return fmt.Errorf("stage %s: %w", name, err)
+	}
+	defer os.Remove(temporary.Name())
 	if err = temporary.Chmod(0o600); err == nil {
-		_, err = temporary.Write(append(encoded, '\n'))
+		_, err = temporary.Write(append(content, '\n'))
 	}
 	if err == nil {
 		err = temporary.Sync()
@@ -314,21 +370,23 @@ func (a *Authority) SignComponent(root, stage string, overwrite bool) (component
 		err = closeErr
 	}
 	if err != nil {
-		return component.SignedEntry{}, fmt.Errorf("write signed component entry: %w", err)
+		return fmt.Errorf("write %s: %w", name, err)
 	}
-	if overwrite {
-		if existing, statErr := os.Lstat(path); statErr == nil && !existing.Mode().IsRegular() {
-			return component.SignedEntry{}, errors.New("existing signed component entry is not a regular file")
-		} else if statErr != nil && !os.IsNotExist(statErr) {
-			return component.SignedEntry{}, fmt.Errorf("inspect signed component entry: %w", statErr)
+	if !overwrite {
+		if err := os.Link(temporary.Name(), path); err != nil {
+			return fmt.Errorf("create %s: %w", name, err)
 		}
-		if err := os.Rename(temporaryPath, path); err != nil {
-			return component.SignedEntry{}, fmt.Errorf("replace signed component entry: %w", err)
-		}
-	} else if err := os.Link(temporaryPath, path); err != nil {
-		return component.SignedEntry{}, fmt.Errorf("create signed component entry: %w", err)
+		return nil
 	}
-	return signed, nil
+	if existing, err := os.Lstat(path); err == nil && !existing.Mode().IsRegular() {
+		return fmt.Errorf("existing %s is not a regular file", name)
+	} else if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("inspect %s: %w", name, err)
+	}
+	if err := os.Rename(temporary.Name(), path); err != nil {
+		return fmt.Errorf("replace %s: %w", name, err)
+	}
+	return nil
 }
 
 func fileDigest(path string) (string, error) {

@@ -174,10 +174,6 @@ func beginWhisperUnloadTransition(ctx context.Context, controller *Controller, m
 }
 
 func beginWhisperResidencyTransition(ctx context.Context, controller *Controller, manifest ResourceManifest, service capacityapp.Service, desiredBackend, reason string) (*whisperResidencyTransition, error) {
-	decl := manifest.EffectiveAcceleration()
-	if decl == nil || decl.Claim == nil || decl.Claim.Profile == nil || !decl.Claim.Profile.Model.Complete() {
-		return nil, fmt.Errorf("Whisper residency transition requires the resource's complete pinned model identity")
-	}
 	listing, err := service.List(ctx, capacityapp.ListRequest{OwnerID: manifest.Name, ActiveOnly: true})
 	if err != nil {
 		return nil, fmt.Errorf("read current Whisper capacity claim: %w", err)
@@ -200,10 +196,23 @@ func beginWhisperResidencyTransition(ctx context.Context, controller *Controller
 	if observedAt.IsZero() || observedAt.After(time.Now().UTC()) || time.Since(observedAt) > 2*time.Minute {
 		return nil, fmt.Errorf("fresh Whisper VRAM evidence is missing, future-dated, or stale")
 	}
+	// Unloading has no destination model. A changed launch default must
+	// never prevent releasing the previous worker's VRAM. CPU migrations
+	// still require the destination pin to match the resident claim.
+	profile := observation.Claim.DegradeProfile
+	if profile == nil || !profile.Model.Complete() {
+		return nil, fmt.Errorf("Whisper transition requires a pinned resident model")
+	}
+	if desiredBackend != capacityengine.ResidencyBackendUnloaded {
+		decl := manifest.EffectiveAcceleration()
+		if decl == nil || decl.Claim == nil || decl.Claim.Profile == nil || decl.Claim.Profile.Model != profile.Model {
+			return nil, fmt.Errorf("Whisper CPU migration requires the same pinned model as the resident worker")
+		}
+	}
 	startedAt := time.Now().UTC()
 	transition := capacityengine.ResidencyTransition{
-		ID:      fmt.Sprintf("whisper-cpu-%d-%d", os.Getpid(), startedAt.UnixNano()),
-		Model:   decl.Claim.Profile.Model,
+		ID:      fmt.Sprintf("whisper-%s-%d-%d", desiredBackend, os.Getpid(), startedAt.UnixNano()),
+		Model:   profile.Model,
 		Desired: capacityengine.ResidencyPlacement{Backend: desiredBackend, Known: true, Reason: "resource lifecycle requested the declared placement"},
 		// The resource CLI is directly callable, so ambient environment values
 		// cannot establish narrower broker-pressure provenance.
@@ -214,7 +223,7 @@ func beginWhisperResidencyTransition(ctx context.Context, controller *Controller
 	req := capacityapp.ResidencyRequest{OwnerID: manifest.Name, ClaimID: claim.ClaimID, ClaimGeneration: claim.Generation, Transition: transition}
 	started, err := service.ResidencyBegin(ctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("persist Whisper CPU transition before placement change: %w", err)
+		return nil, fmt.Errorf("persist Whisper transition before placement change: %w", err)
 	}
 	return &whisperResidencyTransition{service: service, request: req, started: started}, nil
 }

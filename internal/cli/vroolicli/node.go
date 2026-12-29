@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
+	"github.com/vrooli/platform-go/nodestate"
+	"github.com/vrooli/vrooli/internal/agentscope"
 	"github.com/vrooli/vrooli/internal/cli/clipolicy"
 	"github.com/vrooli/vrooli/internal/cli/rootcli"
 	"github.com/vrooli/vrooli/internal/nodebootstrap"
@@ -22,21 +25,29 @@ Usage:
   vrooli node plan [--json] [join options]
   vrooli node join [--control-plane-url URL] [options]
   vrooli node status [--state-dir DIR] [--check] [--json]
+  vrooli node limit [look-only|operate|full-control] [--state-dir DIR]
   vrooli node install-release --release-base-url URL --manifest PATH --signature PATH --public-key PATH --binary PATH [options]
 
 Subcommands:
   plan           Preview what "vrooli node join" will attempt (platform, profile, posture, pairing,
                  service, ordered steps, prerequisites, artifacts) without running commands or changing state.
   join           Join this machine to a Bridge control plane (setup, pairing, service, online verification).
-                 The first run requires --control-plane-url; a bare re-run reuses the saved non-secret join intent.
+                 The first run finds Bridge on the local network or takes --control-plane-url; a bare re-run reuses the saved non-secret join intent.
   status         Show local node state, operational checks, and exact next steps without contacting the control plane.
                  --check exits non-zero when the node is unhealthy.
-  install-release  Install an already-authenticated Vrooli release bundle (used by the installer shims)
+  limit          Show or set what the first computer may do here. It has full control unless a
+                 person at this computer limits it. Counts at once, without a restart.
+  install-release  Review or install an authenticated Vrooli release
+  recover-runtime  Return to the retained, verified Windows runtime
 
 Run "vrooli node join --help" for join flags.
 `
 
 func (app *App) runNodeCommand(ctx *AppContext, args []string) error {
+	if ctx.managed && (len(args) == 0 || args[0] == "help" || slices.Contains(args, "--help") || slices.Contains(args, "-h")) {
+		_, err := fmt.Fprint(ctx.Stdout, managedHelp)
+		return err
+	}
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
 		_, err := fmt.Fprint(ctx.Stdout, nodeHelpText)
 		return err
@@ -48,15 +59,22 @@ func (app *App) runNodeCommand(ctx *AppContext, args []string) error {
 		return app.runNodeJoin(ctx, args[1:])
 	case "status":
 		return app.runNodeStatus(ctx, args[1:])
+	case "limit":
+		return app.runNodeLimit(ctx, args[1:])
+	case "disconnect":
+		return app.runNodeDisconnect(ctx, args[1:])
+	case "recover-runtime":
+		return app.runNodeRecoverRuntime(ctx, args[1:])
 	case "install-release":
 		return app.runNodeInstallRelease(ctx, args[1:])
 	default:
-		return clipolicy.UsageErrorf("node", "unsupported node subcommand %q (supported: plan, join, status, install-release)", args[0])
+		return clipolicy.UsageErrorf("node", "unsupported node subcommand %q (supported: plan, join, status, limit, install-release, recover-runtime)", args[0])
 	}
 }
 
 func (app *App) nodeRuntime(ctx *AppContext) nodebootstrap.Runtime {
 	rt := nodebootstrap.DefaultRuntime()
+	rt.RequireControllerFlag = ctx.managed
 	rt.Stdout = ctx.Stdout
 	rt.Stderr = ctx.Stderr
 	rt.Stdin = ctx.Stdin
@@ -100,11 +118,11 @@ func (app *App) runNodePlan(ctx *AppContext, args []string) error {
 	plan, err := nodebootstrap.PlanOptions(filtered, rt)
 	if err != nil {
 		if errors.Is(err, nodebootstrap.ErrHelp) {
-			_, writeErr := fmt.Fprint(ctx.Stdout, nodebootstrap.UsageText())
+			_, writeErr := fmt.Fprint(ctx.Stdout, ctx.nodeUsage())
 			return writeErr
 		}
 		_, _ = fmt.Fprintf(ctx.Stderr, "node plan: %v\n", err)
-		_, _ = fmt.Fprint(ctx.Stderr, nodebootstrap.UsageText())
+		_, _ = fmt.Fprint(ctx.Stderr, ctx.nodeUsage())
 		return rootcli.ExitCodeError{Code: nodebootstrap.ExitUsage, Silent_: true}
 	}
 	if jsonOutput {
@@ -126,7 +144,7 @@ func (app *App) runNodeJoin(ctx *AppContext, args []string) error {
 		return nil
 	}
 	if errors.Is(err, nodebootstrap.ErrHelp) {
-		_, writeErr := fmt.Fprint(ctx.Stdout, nodebootstrap.UsageText())
+		_, writeErr := fmt.Fprint(ctx.Stdout, ctx.nodeUsage())
 		return writeErr
 	}
 	var exitErr *nodebootstrap.ExitError
@@ -134,8 +152,60 @@ func (app *App) runNodeJoin(ctx *AppContext, args []string) error {
 		return rootcli.ExitCodeError{Code: exitErr.Code, Silent_: true}
 	}
 	_, _ = fmt.Fprintf(ctx.Stderr, "error: %v\n", err)
-	_, _ = fmt.Fprint(ctx.Stderr, nodebootstrap.UsageText())
+	_, _ = fmt.Fprint(ctx.Stderr, ctx.nodeUsage())
 	return rootcli.ExitCodeError{Code: nodebootstrap.ExitUsage, Silent_: true}
+}
+
+// callerIsAgent is why the caller counts as an agent, or empty for a person.
+var callerIsAgent = agentscope.CallerSessionEvidence
+
+func requireLocalPerson(action string) error {
+	if os.Getenv(nodestate.CarriedEnv) != "" {
+		return fmt.Errorf("only a person at this computer can %s. This command came from another computer", action)
+	}
+	if why := callerIsAgent(); why != "" {
+		return fmt.Errorf("only a person at this computer can %s (%s)", action, why)
+	}
+	return nil
+}
+
+// runNodeLimit shows or changes what the first computer may do here. Only a
+// person at this computer changes it: not an agent, and not the first computer.
+func (app *App) runNodeLimit(ctx *AppContext, args []string) error {
+	if ctx.managed {
+		_, err := fmt.Fprintf(ctx.Stdout, "%s: The controller can request approved inventory checks. It cannot change this computer or control the desktop.\n", nodestate.LevelLook)
+		return err
+	}
+	rt := app.nodeRuntime(ctx)
+	stateDir, level := nodebootstrap.StateDirFromRuntime(rt), ""
+	for i := 0; i < len(args); i++ {
+		switch arg := args[i]; {
+		case arg == "--state-dir" && i+1 < len(args):
+			i++
+			stateDir = args[i]
+		case strings.HasPrefix(arg, "--state-dir="):
+			stateDir = strings.TrimPrefix(arg, "--state-dir=")
+		case strings.HasPrefix(arg, "-") || level != "":
+			return clipolicy.UsageErrorf("node limit", "unknown argument %q", arg)
+		default:
+			level = arg
+		}
+	}
+	stateDir = nodebootstrap.ExpandHome(stateDir, rt.Home)
+	if level != "" {
+		if err := requireLocalPerson("change its limit"); err != nil {
+			return err
+		}
+		if err := nodestate.LimitAccess(stateDir, level, nodebootstrap.CurrentUserName(), rt.Now()); err != nil {
+			return err
+		}
+	}
+	allowed, err := nodestate.AllowedLevel(stateDir)
+	if err != nil {
+		_, _ = fmt.Fprintln(ctx.Stderr, err)
+	}
+	_, err = fmt.Fprintf(ctx.Stdout, "%s: %s\n", allowed, nodebootstrap.LevelInWords(allowed))
+	return err
 }
 
 func (app *App) runNodeStatus(ctx *AppContext, args []string) error {
@@ -298,6 +368,11 @@ Usage:
     --public-key PATH --binary PATH [--sidecar PATH] [options]
 
 Options:
+  --runtime-target OS/ARCH  Select the independently installed Windows runtime (windows/amd64)
+  --release-tag vX.Y.Z   Pin the runtime to this fixed clean release
+  --runtime-files DIR    Use local signed release files instead of --release-base-url
+  --review-runtime       Return a JSON plan without installing anything
+  --reviewed-sha256 HEX  Confirm the digest of that exact plan
   --install-dir DIR      Install the CLI here (default: $VROOLI_INSTALL_DIR or ~/.vrooli/bin)
   --no-source            Install only binaries/artifacts, not the source archive
   --no-resources         Skip prebuilt managed-service resource artifacts
@@ -343,8 +418,16 @@ func (app *App) runNodeInstallRelease(ctx *AppContext, args []string) error {
 		(*index)++
 		return args[*index], nil
 	}
+	runtime := runtimeFlags{}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
+		ok, err := runtime.consume(arg, func(name string) (string, error) { return parseValue(&i, arg, name) })
+		if err != nil {
+			return err
+		}
+		if ok {
+			continue
+		}
 		switch {
 		case arg == "--no-source":
 			opts.InstallSource = false
@@ -427,7 +510,15 @@ func (app *App) runNodeInstallRelease(ctx *AppContext, args []string) error {
 	if opts.CLIOnly {
 		opts.InstallSource = false
 	}
-	_, err := releaseinstall.Install(ctx.OperationContext(), opts)
+	if err := runtime.apply(&opts); err != nil {
+		return err
+	}
+	result, err := releaseinstall.Install(ctx.OperationContext(), opts)
+	if opts.Runtime != nil && result.Plan != nil {
+		if writeErr := writeRuntimeResult(ctx, result, err == nil && !opts.Runtime.ReviewOnly); writeErr != nil {
+			return errors.Join(err, writeErr)
+		}
+	}
 	if err == nil {
 		return nil
 	}

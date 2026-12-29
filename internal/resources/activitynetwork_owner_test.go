@@ -1,6 +1,7 @@
 package resources
 
 import (
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 	"strings"
 	"testing"
 
@@ -144,7 +145,7 @@ func TestOllamaOwnerBaseURLRequiresLiteralLoopbackAndValidPort(t *testing.T) {
 }
 
 func TestVerifiedActivityNetworkOwnerEnvironmentRequiresTokenAndIncarnation(t *testing.T) {
-	state := ManagedServiceState{PID: 4242, Incarnation: "boot:original", OwnershipTokenHash: managedServiceTokenHash("owned")}
+	state := ManagedServiceState{PID: 4242, Incarnation: "boot:original", OwnershipTokenHash: resourceenv.ManagedServiceTokenHash("owned")}
 	withOwnershipFacts(t, func(pid int) (map[string]string, error) {
 		if pid != state.PID {
 			t.Fatalf("environment read PID=%d, want %d", pid, state.PID)
@@ -155,7 +156,7 @@ func TestVerifiedActivityNetworkOwnerEnvironmentRequiresTokenAndIncarnation(t *t
 		t.Fatalf("verified owner environment rejected: %v", err)
 	}
 	wrongToken := state
-	wrongToken.OwnershipTokenHash = managedServiceTokenHash("other")
+	wrongToken.OwnershipTokenHash = resourceenv.ManagedServiceTokenHash("other")
 	if _, err := verifiedActivityNetworkOwnerEnvironment(wrongToken); err == nil {
 		t.Fatal("owner environment with a mismatched token was accepted")
 	}

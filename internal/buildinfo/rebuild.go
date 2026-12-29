@@ -166,6 +166,7 @@ func RebuildAndReexec(argv []string) (resultErr error) {
 			return receiptErr
 		}
 		buildReceipt = &receipt
+		buildEnv = SnapshotCompileEnvironment(buildEnv)
 	} else {
 		report, err = CurrentFingerprintReport()
 		if err != nil {

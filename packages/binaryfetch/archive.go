@@ -454,11 +454,15 @@ func writeReader(r io.Reader, destFile string) error {
 }
 
 func writeReaderMode(r io.Reader, destFile string, mode os.FileMode) error {
-	return writeReaderModeLimit(r, destFile, mode, maxArchiveEntryBytes)
+	return writeReaderModeLimit(r, destFile, mode, maxArchiveEntryBytes, false)
 }
 
-func writeReaderModeLimit(r io.Reader, destFile string, mode os.FileMode, limit int64) error {
-	out, err := os.OpenFile(destFile, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode) //nolint:gosec // destFile is validated by safeJoin under a controlled dir
+func writeReaderModeLimit(r io.Reader, destFile string, mode os.FileMode, limit int64, exclusive bool) error {
+	flags := os.O_CREATE | os.O_WRONLY | os.O_TRUNC
+	if exclusive {
+		flags = os.O_CREATE | os.O_WRONLY | os.O_EXCL
+	}
+	out, err := os.OpenFile(destFile, flags, mode) //nolint:gosec // destFile is validated by safeJoin under a controlled dir
 	if err != nil {
 		return err
 	}
@@ -534,6 +538,12 @@ type ExtractOptions struct {
 	Deadline         time.Time
 	Context          context.Context
 	RejectLinks      bool
+	// ExclusiveFiles refuses a name already present on the destination
+	// filesystem, including a spelling it treats as an alias.
+	ExclusiveFiles bool
+	// CheckPath lets a package owner apply its target's naming rules during
+	// both inspection and extraction. Use a fresh checker for each walk.
+	CheckPath func(name string, directory bool) error
 }
 
 func (o ExtractOptions) checkTime(entry string) error {
@@ -772,6 +782,11 @@ func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write, sourceS
 			// "carries no file" from "carries a file we cannot place".
 			continue
 		}
+		if opts.CheckPath != nil {
+			if err := opts.CheckPath(hdr.Name, hdr.Typeflag == tar.TypeDir); err != nil {
+				return b.summary, err
+			}
+		}
 		target, err := safeJoin(destDir, hdr.Name)
 		if err != nil {
 			return b.summary, err
@@ -809,7 +824,7 @@ func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write, sourceS
 			if mode == 0 {
 				mode = 0o644
 			}
-			if err := writeReaderModeLimit(deadlineReader{r: tr, opts: opts, entry: hdr.Name}, target, mode, opts.entryLimit()); err != nil {
+			if err := writeReaderModeLimit(deadlineReader{r: tr, opts: opts, entry: hdr.Name}, target, mode, opts.entryLimit(), opts.ExclusiveFiles); err != nil {
 				return b.summary, err
 			}
 		case tar.TypeSymlink:
@@ -915,6 +930,11 @@ func createSourceSymlink(root, name, linkname, target string) error {
 func walkZip(files []*zip.File, destDir string, opts ExtractOptions, write bool) (ArchiveSummary, error) {
 	b := &bounds{opts: opts}
 	for _, zf := range files {
+		if opts.CheckPath != nil {
+			if err := opts.CheckPath(zf.Name, zf.FileInfo().IsDir()); err != nil {
+				return b.summary, err
+			}
+		}
 		target, err := safeJoin(destDir, zf.Name)
 		if err != nil {
 			return b.summary, err
@@ -977,7 +997,7 @@ func walkZip(files []*zip.File, destDir string, opts ExtractOptions, write bool)
 		if err != nil {
 			return b.summary, fmt.Errorf("binaryfetch: open zip entry %q: %w", zf.Name, err)
 		}
-		err = writeReaderModeLimit(deadlineReader{r: rc, opts: opts, entry: zf.Name}, target, mode, opts.entryLimit())
+		err = writeReaderModeLimit(deadlineReader{r: rc, opts: opts, entry: zf.Name}, target, mode, opts.entryLimit(), opts.ExclusiveFiles)
 		rc.Close()
 		if err != nil {
 			return b.summary, err

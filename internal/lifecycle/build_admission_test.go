@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/buildadmission"
 	internalcapacity "github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/internal/scenario"
 	publiccapacity "github.com/vrooli/vrooli/packages/capacity"
@@ -90,11 +91,11 @@ func TestBuildDeclaredComponentsFreshSkipsAdmission(t *testing.T) {
 func TestBuildDeclaredComponentsDeniedAdmissionRunsNoCommand(t *testing.T) {
 	installTestBuilder(t)
 	item := testBuildScenario(t)
-	broker := &buildAdmissionFakeBroker{verdict: publiccapacity.Verdict{Kind: internalcapacity.VerdictDeny, Reason: "test budget exhausted"}}
+	broker := &buildAdmissionFakeBroker{verdict: publiccapacity.Verdict{Kind: internalcapacity.VerdictDeny, Refusal: "insufficient", Reason: "test budget exhausted"}}
 	runner := &Runner{Root: item.Path, Home: t.TempDir(), buildAdmissionFactory: func(context.Context, string) (buildAdmissionBroker, error) { return broker, nil }}
 	_, err := runner.buildDeclaredComponents(context.Background(), item, nil, io.Discard, componentBuildPlan{verdicts: map[string]artifactVerdict{"api": {Stale: true}}})
-	if err == nil || !strings.Contains(err.Error(), "capacity") {
-		t.Fatalf("denied build error = %v, want capacity denial", err)
+	if want := (&buildadmission.RefusedError{Verdict: broker.verdict}).Error(); err == nil || err.Error() != want {
+		t.Fatalf("denied build error = %v, want exactly %q", err, want)
 	}
 	if matches, _ := filepath.Glob(filepath.Join(item.Path, "api.artifact")); len(matches) != 0 {
 		t.Fatalf("denied build wrote output: %v", matches)
@@ -310,7 +311,8 @@ func TestIndependentBuildInvocationsShareCapacityLedger(t *testing.T) {
 	if err := <-firstDone; err != nil {
 		t.Fatalf("first admission: %v", err)
 	}
-	if secondErr == nil || secondWorkCalled || !strings.Contains(secondErr.Error(), "capacity") {
+	var refused *buildadmission.RefusedError
+	if !errors.As(secondErr, &refused) || secondWorkCalled {
 		t.Fatalf("second admission err=%v work=%t; want shared-ledger denial before build", secondErr, secondWorkCalled)
 	}
 }

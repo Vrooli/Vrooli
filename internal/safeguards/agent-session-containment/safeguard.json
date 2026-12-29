@@ -6,6 +6,10 @@
     "rationale": "The safeguard writes systemd user slices and an agent scope drop-in inside the invoking user's home. It needs no privilege and creates no host-wide state."
   },
   "description": "Write and verify vrooli-agents.slice under the invoking user's systemd manager so every coding-agent session is born inside a CPU, memory and task ceiling that a build storm cannot escape",
+  "plain": {
+    "name": "Agents can't freeze this computer",
+    "line": "Coding agents share a limit, so your own work stays quick."
+  },
   "handler": "agent_session_containment",
   "risk": "low",
   "config": {

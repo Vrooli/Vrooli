@@ -177,10 +177,12 @@ class RunEventMessage(_message.Message):
     def __init__(self, event: _Optional[_Union[_shared_pb2.RunEvent, _Mapping]] = ...) -> None: ...
 
 class ReportRunEventRequest(_message.Message):
-    __slots__ = ("event",)
+    __slots__ = ("event", "case_scope")
     EVENT_FIELD_NUMBER: _ClassVar[int]
+    CASE_SCOPE_FIELD_NUMBER: _ClassVar[int]
     event: _shared_pb2.RunEvent
-    def __init__(self, event: _Optional[_Union[_shared_pb2.RunEvent, _Mapping]] = ...) -> None: ...
+    case_scope: str
+    def __init__(self, event: _Optional[_Union[_shared_pb2.RunEvent, _Mapping]] = ..., case_scope: _Optional[str] = ...) -> None: ...
 
 class ReportRunEventResponse(_message.Message):
     __slots__ = ("accepted",)

@@ -35,6 +35,7 @@ var PolicyKeys = []string{
 	"usage_retention",
 	"quiet_hours",
 	"disk_floor",
+	policyKeyAgentTasks,
 }
 
 // Get returns the string value of a policy key (for `policy get`).
@@ -74,6 +75,8 @@ func (p Policy) Get(key string) (string, error) {
 		return p.UsageRetention.String(), nil
 	case "quiet_hours":
 		return p.QuietHours, nil
+	case policyKeyAgentTasks:
+		return p.AgentTasks, nil
 	case "disk_floor":
 		return strconv.FormatInt(p.DiskFloorBytes, 10), nil
 	default:
@@ -192,6 +195,12 @@ func (p Policy) withKey(key, value string) (Policy, error) {
 			return p, fmt.Errorf("%w: %v", ErrInvalidClaim, err)
 		}
 		out.QuietHours = window.String()
+	case policyKeyAgentTasks:
+		setting := strings.ToLower(strings.TrimSpace(value))
+		if setting != AgentTasksOff && setting != AgentTasksOn {
+			return p, fmt.Errorf("%w: agent_tasks must be off or on", ErrInvalidClaim)
+		}
+		out.AgentTasks = setting
 	case "disk_floor":
 		n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 		if err != nil || n <= DiskJobMetadataFloorBytes {

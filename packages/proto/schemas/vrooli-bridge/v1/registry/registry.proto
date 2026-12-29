@@ -182,6 +182,20 @@ message Node {
 
   // Monotonic Bridge owner-state revision used by UpdateNode compare-and-set.
   int64 owner_revision = 32;
+
+  // An older node this one may be the same computer as, going by the machine
+  // id each stated when it joined. A hint, never proof.
+  string looks_like_node_id = 33;
+
+  // The limit that a person set at that computer itself, as it last said:
+  // "look-only" or "operate". Empty means none. It holds whatever the scopes
+  // allow, and only a person there lifts it. An overlay, never persisted.
+  string own_limit = 34;
+
+  // SHA-256 of the current paired signing public key. GetNode supplies
+  // this for reviewed work. A replacement key needs fresh approval.
+  // Empty when unavailable, including on lists and before enrollment.
+  string enrollment_key_digest = 35;
 }
 
 // RegisterNodeRequest carries the durable identity of a node being registered.

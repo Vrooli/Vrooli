@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	platform "github.com/vrooli/platform-go"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 func withOwnershipFacts(t *testing.T, env func(int) (map[string]string, error), executable func(int) (string, error)) {
@@ -29,7 +30,7 @@ func executableAt(path string) func(int) (string, error) {
 }
 
 func ownershipState() ManagedServiceState {
-	return ManagedServiceState{PID: 4242, Incarnation: "boot:original", ArtifactPath: "/opt/postgres/bin/postgres", OwnershipTokenHash: managedServiceTokenHash("owned")}
+	return ManagedServiceState{PID: 4242, Incarnation: "boot:original", ArtifactPath: "/opt/postgres/bin/postgres", OwnershipTokenHash: resourceenv.ManagedServiceTokenHash("owned")}
 }
 
 func TestOwnershipFallsBackToTheExecutableWhenTheEnvironmentIsUnobservable(t *testing.T) {

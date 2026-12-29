@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,11 +11,10 @@ import (
 	"strings"
 	"time"
 
-	platform "github.com/vrooli/platform-go"
 	repocontract "github.com/vrooli/repo-contract-go"
-	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/orchestrator"
+	"github.com/vrooli/vrooli/internal/projectapi"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
 )
@@ -24,17 +24,19 @@ func buildAPILaunchSpec(root, home string, env []string, port int) (apiLaunchSpe
 	if err != nil {
 		return apiLaunchSpec{}, err
 	}
-	binDir, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
+	installed, err := projectapi.Installed(home)
 	if err != nil {
 		return apiLaunchSpec{}, err
 	}
 	logFile := filepath.Join(logsDir, "vrooli-api.log")
+	// The installed one belongs to the records it finds. The build folder keeps
+	// what somebody built last, which may be weeks older or newer.
 	for _, candidate := range []struct {
 		command string
 		args    []string
 	}{
-		{command: filepath.Join(config.RepoConfigDir(root), "build", "vrooli-api")},
-		{command: filepath.Join(binDir, "vrooli-api")},
+		{command: installed},
+		{command: projectapi.Built(root)},
 		{command: "go", args: []string{"run", "./cmd/vrooli-api"}},
 	} {
 		if candidate.command == "go" {
@@ -70,18 +72,21 @@ func startProjectAPI(root string, spec apiLaunchSpec, stdout, stderr io.Writer) 
 	cmd.Env = spec.Env
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
-	if err := platform.ConfigureCommand(cmd, platform.ProcessOptions{Detached: true}); err != nil {
-		return err
+	if err := startOwned(cmd, placeAPI); err != nil {
+		return fmt.Errorf("start the vrooli-api: %w", err)
 	}
-	if err := cmd.Start(); err != nil {
-		return err
+	ended := make(chan error, 1)
+	go func() { ended <- cmd.Wait() }()
+	select {
+	case err := <-ended:
+		return fmt.Errorf("vrooli-api exited immediately: %w", errors.Join(err, errAPIEnded))
+	case <-time.After(tuning.SetupFilesystemSettleDelay()):
+		return nil
 	}
-	time.Sleep(tuning.SetupFilesystemSettleDelay())
-	if !platform.IsPIDRunning(cmd.Process.Pid) {
-		return fmt.Errorf("vrooli-api exited immediately: %w", err)
-	}
-	return nil
 }
+
+// errAPIEnded gives an end without a failure a reason too.
+var errAPIEnded = errors.New("see its log")
 
 func waitForHTTPHealth(port int, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)

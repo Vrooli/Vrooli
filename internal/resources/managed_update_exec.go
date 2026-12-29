@@ -9,6 +9,7 @@ import (
 
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/process"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 const managedUpdateExecCommand = "managed-update-exec"
@@ -168,7 +169,7 @@ func executeManagedUpdateRole(ctx context.Context, u ManagedServiceUpdate, insta
 	if err != nil {
 		return err
 	}
-	if managedServiceTokenHash(token) != i.OwnershipTokenHash {
+	if resourceenv.ManagedServiceTokenHash(token) != i.OwnershipTokenHash {
 		return fmt.Errorf("resource role ownership token differs from admission")
 	}
 	invocation, err := renderManagedUpdateInvocation(c, i.Runtime, u.ID, instance, token)

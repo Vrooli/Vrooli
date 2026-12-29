@@ -41,6 +41,9 @@
         },
         "url": "https://github.com/astral-sh/uv/releases/download/0.8.17/uv-x86_64-unknown-linux-gnu.tar.gz",
         "sha256": "920cbcaad514cc185634f6f0dcd71df5e8f4ee4456d440a22e0f8c0f142a8203",
+        "download_bytes": 21146267,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "tar.gz",
         "layout": "file",
         "bin_path": "uv-x86_64-unknown-linux-gnu/uv"
@@ -52,6 +55,9 @@
         },
         "url": "https://github.com/astral-sh/uv/releases/download/0.8.17/uv-aarch64-unknown-linux-gnu.tar.gz",
         "sha256": "9a20d65b110770bbaa2ee89ed76eb963d8c6a480b9ebef584ea9df2ae85b4f0f",
+        "download_bytes": 19821739,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "tar.gz",
         "layout": "file",
         "bin_path": "uv-aarch64-unknown-linux-gnu/uv"
@@ -63,6 +69,9 @@
         },
         "url": "https://github.com/astral-sh/uv/releases/download/0.8.17/uv-x86_64-apple-darwin.tar.gz",
         "sha256": "31ed353cfd8e6c962e7c60617bd8a9d6b97b704c1ecb5b5eceaff8c6121b54ac",
+        "download_bytes": 19370819,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "tar.gz",
         "layout": "file",
         "bin_path": "uv-x86_64-apple-darwin/uv"
@@ -74,6 +83,9 @@
         },
         "url": "https://github.com/astral-sh/uv/releases/download/0.8.17/uv-aarch64-apple-darwin.tar.gz",
         "sha256": "e4d4859d7726298daa4c12e114f269ff282b2cfc2b415dc0b2ca44ae2dbd358e",
+        "download_bytes": 17968067,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "tar.gz",
         "layout": "file",
         "bin_path": "uv-aarch64-apple-darwin/uv"
@@ -85,6 +97,9 @@
         },
         "url": "https://github.com/astral-sh/uv/releases/download/0.8.17/uv-x86_64-pc-windows-msvc.zip",
         "sha256": "0d051779fbcb173b183efeae1c3e96148764fd82709bbbf0966df3efe48b67c5",
+        "download_bytes": 20489375,
+        "max_expanded_bytes": 536870912,
+        "max_entries": 20000,
         "archive": "zip",
         "layout": "file",
         "bin_path": "uv.exe"

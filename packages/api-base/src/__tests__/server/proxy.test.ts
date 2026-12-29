@@ -1,516 +1,151 @@
-/**
- * Tests for server/proxy.ts
- */
-
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { proxyToApi, createProxyMiddleware, proxyWebSocketUpgrade } from '../../server/proxy.js'
-import type { ProxyOptions } from '../../shared/types.js'
+// @vitest-environment node
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { EventEmitter, once } from 'node:events'
+import { createServer, request, type IncomingMessage, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import express from 'express'
 import { mockRequest, mockResponse } from '../helpers/mock-request.js'
-import * as http from 'node:http'
-import { EventEmitter } from 'node:events'
 import { resetProxyAgentsForTesting } from '../../server/agent.js'
+import { createProxyMiddleware, proxyToApi, proxyWebSocketUpgrade } from '../../server/proxy.js'
 
-afterEach(() => {
-  resetProxyAgentsForTesting()
-})
+afterEach(() => { vi.restoreAllMocks() })
 
-describe('proxyToApi', () => {
-  it('rejects invalid API port', async () => {
-    const req = mockRequest({ method: 'GET', url: '/test' })
+describe('invalid proxy configuration', () => {
+  it.each(['invalid', undefined, '99999', '0'])('refuses the HTTP port %s with a correlated failure', async (port) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { res, getResult } = mockResponse()
-
-    await proxyToApi(req, res, '/test', { apiPort: 'invalid' })
-
+    await proxyToApi(mockRequest({ method: 'GET' }), res, '/test', { apiPort: port! })
     const result = getResult()
     expect(result.status).toBe(502)
-    expect(result.json.error).toBe('API server unavailable')
+    expect(result.json).toMatchObject({ code: 'upstream_failed', category: 'dependency', retry: false })
     expect(result.json.details).toContain('Invalid API_PORT')
+    expect(JSON.parse(log.mock.calls[0]![0])).toMatchObject({
+      request_id: result.headers['x-request-id'], error_code: 'upstream_failed', response_status: 502,
+    })
   })
 
-  it('rejects undefined API port', async () => {
-    const req = mockRequest({ method: 'GET', url: '/test' })
-    const { res, getResult } = mockResponse()
-
-    await proxyToApi(req, res, '/test', { apiPort: undefined as any })
-
-    const result = getResult()
-    expect(result.status).toBe(502)
-    expect(result.json.error).toBe('API server unavailable')
-  })
-
-  it('rejects non-numeric port strings', async () => {
-    const req = mockRequest({ method: 'GET', url: '/test' })
-    const { res, getResult } = mockResponse()
-
-    await proxyToApi(req, res, '/test', { apiPort: 'not-a-port' })
-
-    const result = getResult()
-    expect(result.status).toBe(502)
-    expect(result.json.details).toContain('Invalid API_PORT')
-  })
-
-  it('filters hop-by-hop headers', async () => {
-    const req = mockRequest({
-      method: 'GET',
-      url: '/test',
-      headers: {
-        'connection': 'keep-alive',
-        'content-type': 'application/json',
-        'transfer-encoding': 'chunked',
-        'x-custom-header': 'should-pass',
-      },
+  it.each(['invalid', undefined])('answers 502 and logs the cause for WebSocket port %s', (port) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const req = { url: '/ws', method: 'GET', headers: {}, httpVersion: '1.1' } as IncomingMessage
+    const socket = Object.assign(new EventEmitter(), {
+      end: vi.fn(), destroy: vi.fn(), resume: vi.fn(), setTimeout: vi.fn(),
     })
-    const { res } = mockResponse()
-
-    // We can't fully test the actual proxy without a real server,
-    // but we can test that it doesn't crash and handles headers
-    const promise = proxyToApi(req, res, '/test', {
-      apiPort: 99999, // Will fail but that's ok for this test
-      timeout: 100,
+    proxyWebSocketUpgrade(req, socket, Buffer.alloc(0), { apiPort: port! })
+    expect(socket.end).toHaveBeenCalledWith(expect.stringMatching(/^HTTP\/1\.1 502 [^]*Invalid API_PORT/))
+    expect(JSON.parse(log.mock.calls[0]![0])).toMatchObject({
+      event: 'api_failure', operation: 'proxy.websocket_upgrade', error_code: 'upstream_failed',
+      cause: `Invalid API_PORT configuration: ${port}`,
     })
-
-    await expect(promise).resolves.toBeUndefined()
-  })
-
-  it('sets host header to target', async () => {
-    const req = mockRequest({ method: 'GET', url: '/test' })
-    const { res } = mockResponse()
-
-    const promise = proxyToApi(req, res, '/test', {
-      apiPort: 8080,
-      apiHost: 'api.example.com',
-      timeout: 100,
-    })
-
-    // Just ensure it doesn't throw
-    await expect(promise).resolves.toBeUndefined()
-  })
-
-  it('adds custom headers', async () => {
-    const req = mockRequest({ method: 'GET', url: '/test' })
-    const { res } = mockResponse()
-
-    const promise = proxyToApi(req, res, '/test', {
-      apiPort: 8080,
-      headers: {
-        'x-custom': 'value',
-        'x-another': 'another-value',
-      },
-      timeout: 100,
-    })
-
-    await expect(promise).resolves.toBeUndefined()
-  })
-
-  it('logs when verbose is true', async () => {
-    const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-
-    const req = mockRequest({ method: 'POST', url: '/api/test' })
-    const { res } = mockResponse()
-
-    await proxyToApi(req, res, '/api/test', {
-      apiPort: 8080,
-      verbose: true,
-      timeout: 100,
-    })
-
-    expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining('[proxy] POST /api/test')
-    )
-
-    consoleSpy.mockRestore()
-  })
-
-  it('respects timeout setting', async () => {
-    const req = mockRequest({ method: 'GET', url: '/test' })
-    const { res } = mockResponse()
-
-    const start = Date.now()
-    await proxyToApi(req, res, '/test', {
-      apiPort: 99999,
-      apiHost: '192.0.2.1', // Non-routable for timeout
-      timeout: 200,
-    })
-    const elapsed = Date.now() - start
-
-    expect(elapsed).toBeLessThan(2000) // Should timeout quickly
-  })
-
-  it('uses default timeout when not specified', async () => {
-    const req = mockRequest({ method: 'GET', url: '/test' })
-    const { res } = mockResponse()
-
-    const promise = proxyToApi(req, res, '/test', {
-      apiPort: 99999,
-    })
-
-    // Should still respect default timeout
-    await expect(promise).resolves.toBeUndefined()
-  })
-
-  it('handles different HTTP methods', async () => {
-    const methods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH']
-
-    for (const method of methods) {
-      const req = mockRequest({ method, url: '/test' })
-      const { res } = mockResponse()
-
-      await expect(
-        proxyToApi(req, res, '/test', {
-          apiPort: 99999,
-          timeout: 100,
-        })
-      ).resolves.toBeUndefined()
-    }
-  })
-
-  it('forwards request body for POST/PUT', async () => {
-    const req = mockRequest({
-      method: 'POST',
-      url: '/api/data',
-      body: { test: 'data' },
-    })
-    const { res } = mockResponse()
-
-    const promise = proxyToApi(req, res, '/api/data', {
-      apiPort: 99999,
-      timeout: 100,
-    })
-
-    await expect(promise).resolves.toBeUndefined()
-  })
-
-  it('preserves content-type header', async () => {
-    const req = mockRequest({
-      method: 'POST',
-      url: '/test',
-      headers: { 'content-type': 'application/xml' },
-    })
-    const { res } = mockResponse()
-
-    const promise = proxyToApi(req, res, '/test', {
-      apiPort: 99999,
-      timeout: 100,
-    })
-
-    await expect(promise).resolves.toBeUndefined()
+    socket.emit('close')
   })
 })
 
-describe('createProxyMiddleware', () => {
-  it('creates middleware with fixed options', async () => {
-    const options: ProxyOptions = {
-      apiPort: 8080,
-      apiHost: 'localhost',
-      timeout: 5000,
+const local = '127.0.0.1'
+async function listen(server: Server) {
+  server.listen(0, local)
+  await once(server, 'listening')
+  return (server.address() as AddressInfo).port
+}
+
+describe('proxyToApi and createProxyMiddleware over HTTP', () => {
+  const app = express()
+  const front = createServer(app)
+  let apiPort: number
+  let port: number
+  let seen: IncomingMessage
+  const api = createServer((req, res) => {
+    seen = req
+    res.setHeader('content-type', 'application/octet-stream')
+    res.setHeader('x-request-id', 'upstream-id')
+    req.pipe(res)
+  })
+
+  beforeAll(async () => {
+    apiPort = await listen(api)
+    app.use('/api', createProxyMiddleware({ apiPort, headers: { 'X-Client': 'fixture' } }))
+    app.use('/broken', createProxyMiddleware({
+      apiPort,
+      headers() { throw new Error('header builder failed') },
+    }))
+    app.use('/relay', (req, res, next) => {
+      proxyToApi(req, res, req.url, {
+        apiPort: String(apiPort), apiHost: local, crossOriginRelay: true, verbose: true,
+        headers: request => ({
+          'X-Method': request.method, Host: 'override.example', 'X-Forwarded-Host': 'localhost',
+          'X-Request-ID': 'override', 'Content-Length': '1000', 'Transfer-Encoding': 'chunked',
+          Origin: 'https://override.example',
+        }),
+      }).catch(next)
+    })
+    port = await listen(front)
+  })
+
+  afterAll(async () => {
+    resetProxyAgentsForTesting()
+    for (const server of [front, api]) {
+      server.closeAllConnections()
+      await new Promise<void>(resolve => server.close(() => resolve()))
     }
-
-    const middleware = createProxyMiddleware(options)
-    expect(typeof middleware).toBe('function')
-    expect(middleware.length).toBe(3) // Express middleware signature (req, res, next)
   })
 
-  it('middleware proxies requests', async () => {
-    const options: ProxyOptions = {
-      apiPort: 99999,
-      timeout: 100,
-    }
+  async function send(method: string, path: string, headers: Record<string, string> = {}, body?: Buffer) {
+    const req = request({ host: local, port, method, path, headers, agent: false })
+    req.setTimeout(2500, () => req.destroy(new Error('HTTP proxy did not finish')))
+    const answer = once(req, 'response')
+    req.end(body)
+    const [response] = await answer as [IncomingMessage]
+    const chunks: Buffer[] = []
+    for await (const chunk of response) chunks.push(chunk)
+    return { status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) }
+  }
 
-    const middleware = createProxyMiddleware(options)
-    const req = mockRequest({ method: 'GET', url: '/test' })
-    const { res } = mockResponse()
-
-    await new Promise<void>((resolve) => {
-      middleware(req, res, () => {
-        resolve()
-      })
-      setTimeout(resolve, 200)
+  it.each(['HEAD', 'GET', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'])('preserves %s, its encoded path and bytes', async method => {
+    const data = ['GET', 'HEAD', 'OPTIONS'].includes(method) ? Buffer.alloc(0) : Buffer.from('<item>☃</item>')
+    const path = '/api/v1/a%20b?q=x%2Fy&view=latest'
+    const result = await send(method, path, { 'content-type': 'application/xml', 'content-length': String(data.length) }, data)
+    expect(result.status).toBe(200)
+    expect(seen.method).toBe(method)
+    expect(seen.url).toBe(path)
+    expect(seen.headers).toMatchObject({
+      host: `${local}:${apiPort}`, 'content-type': 'application/xml', 'x-client': 'fixture', accept: 'application/json',
     })
-
-    // Should complete without throwing
-    expect(true).toBe(true)
+    expect(result.body).toEqual(data)
   })
 
-  it('passes through custom headers', async () => {
-    const options: ProxyOptions = {
-      apiPort: 99999,
-      timeout: 100,
-      headers: {
-        'x-proxy-header': 'test',
-      },
-    }
-
-    const middleware = createProxyMiddleware(options)
-    const req = mockRequest({ method: 'GET', url: '/test' })
-    const { res } = mockResponse()
-
-    await new Promise<void>((resolve) => {
-      middleware(req, res, () => {
-        resolve()
-      })
-      setTimeout(resolve, 200)
+  it('keeps the browser context on the own API and filters hop-by-hop headers', async () => {
+    const browser = { origin: 'https://pages.example', 'sec-fetch-site': 'same-origin' }
+    await send('GET', '/api/look', {
+      ...browser, 'x-custom': 'kept', 'proxy-authorization': 'fixture', 'proxy-connection': 'close', te: 'trailers',
     })
-
-    expect(true).toBe(true)
+    expect(seen.headers).toMatchObject({ ...browser, 'x-custom': 'kept' })
+    for (const key of ['proxy-authorization', 'proxy-connection', 'te']) expect(seen.headers[key]).toBeUndefined()
   })
 
-  it('handles path prefix stripping', async () => {
-    const options: ProxyOptions = {
-      apiPort: 99999,
-      timeout: 100,
-      pathPrefix: '/api',
-    }
-
-    const middleware = createProxyMiddleware(options)
-    const req = mockRequest({ method: 'GET', url: '/api/test' })
-    const { res } = mockResponse()
-
-    await new Promise<void>((resolve) => {
-      middleware(req, res, () => {
-        resolve()
-      })
-      setTimeout(resolve, 200)
+  it('keeps the routed authority, byte length and request ID across mixed-case relay overrides', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const body = Buffer.from([0, 255, 128])
+    const result = await send('POST', '/relay/upload', {
+      host: 'pages.example', origin: 'https://pages.example', 'sec-fetch-site': 'same-origin',
+      'x-request-id': 'upload-001', 'content-length': String(body.length),
+    }, body)
+    expect(result.body).toEqual(body)
+    expect(result.headers['x-request-id']).toBe('upload-001')
+    expect(seen.headers).toMatchObject({
+      host: `${local}:${apiPort}`, 'x-forwarded-host': 'pages.example', 'content-length': '3',
+      'x-request-id': 'upload-001', 'x-method': 'POST',
     })
-
-    // Path should be stripped before proxying
-    expect(true).toBe(true)
+    for (const key of ['origin', 'sec-fetch-site', 'transfer-encoding']) expect(seen.headers[key]).toBeUndefined()
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('[proxy] POST /upload'))
   })
 
-  it('preserves query parameters', async () => {
-    const options: ProxyOptions = {
-      apiPort: 99999,
-      timeout: 100,
-    }
-
-    const middleware = createProxyMiddleware(options)
-    const req = mockRequest({ method: 'GET', url: '/test?foo=bar&baz=qux' })
-    const { res } = mockResponse()
-
-    await new Promise<void>((resolve) => {
-      middleware(req, res, () => {
-        resolve()
-      })
-      setTimeout(resolve, 200)
-    })
-
-    expect(true).toBe(true)
-  })
-
-  it('handles URL encoding properly', async () => {
-    const options: ProxyOptions = {
-      apiPort: 99999,
-      timeout: 100,
-    }
-
-    const middleware = createProxyMiddleware(options)
-    const req = mockRequest({ method: 'GET', url: '/test/path%20with%20spaces' })
-    const { res } = mockResponse()
-
-    await new Promise<void>((resolve) => {
-      middleware(req, res, () => {
-        resolve()
-      })
-      setTimeout(resolve, 200)
-    })
-
-    expect(true).toBe(true)
-  })
-
-  it('respects verbose logging option', async () => {
-    const options: ProxyOptions = {
-      apiPort: 99999,
-      timeout: 100,
-      verbose: true,
-    }
-
-    const middleware = createProxyMiddleware(options)
-    expect(typeof middleware).toBe('function')
-
-    // Note: Full integration testing of verbose logging would require
-    // a real server environment. This test just verifies the option is accepted.
-  })
-
-  it('catches and handles middleware exceptions', async () => {
-    const options: ProxyOptions = {
-      apiPort: 99999,
-      timeout: 50,
-    }
-
-    const middleware = createProxyMiddleware(options)
-    const req = mockRequest({ method: 'GET', url: '/test' })
-    const { res } = mockResponse()
-    const nextSpy = vi.fn()
-
-    await new Promise<void>((resolve) => {
-      middleware(req, res, nextSpy)
-      setTimeout(resolve, 150)
-    })
-
-    // Middleware should complete without throwing
-    expect(true).toBe(true)
-  })
-
-  it('handles pathPrefix option correctly', async () => {
-    const options: ProxyOptions = {
-      apiPort: 99999,
-      timeout: 100,
-      pathPrefix: '/v1',
-    }
-
-    const middleware = createProxyMiddleware(options)
-    const req = mockRequest({ method: 'GET', url: '/v1/users' })
-    const { res } = mockResponse()
-
-    await new Promise<void>((resolve) => {
-      middleware(req, res, () => {})
-      setTimeout(resolve, 150)
-    })
-
-    expect(true).toBe(true)
-  })
-
-  it('adds accept header when not present', async () => {
-    const req = mockRequest({
-      method: 'GET',
-      url: '/test',
-      headers: {}, // No accept header
-    })
-    const { res } = mockResponse()
-
-    await proxyToApi(req, res, '/test', {
-      apiPort: 99999,
-      timeout: 100,
-    })
-
-    // Should complete without error (accept header added internally)
-    expect(true).toBe(true)
-  })
-
-  it('uses custom apiHost option', async () => {
-    const req = mockRequest({ method: 'GET', url: '/test' })
-    const { res } = mockResponse()
-
-    await proxyToApi(req, res, '/test', {
-      apiPort: 99999,
-      apiHost: 'custom.api.host',
-      timeout: 100,
-    })
-
-    expect(true).toBe(true)
-  })
-
-  it('handles HEAD requests correctly', async () => {
-    const req = mockRequest({ method: 'HEAD', url: '/test' })
-    const { res } = mockResponse()
-
-    await proxyToApi(req, res, '/test', {
-      apiPort: 99999,
-      timeout: 100,
-    })
-
-    // HEAD requests should be handled like GET (no body)
-    expect(true).toBe(true)
-  })
-
-  it('handles OPTIONS requests', async () => {
-    const req = mockRequest({ method: 'OPTIONS', url: '/test' })
-    const { res } = mockResponse()
-
-    await proxyToApi(req, res, '/test', {
-      apiPort: 99999,
-      timeout: 100,
-    })
-
-    expect(true).toBe(true)
-  })
-})
-
-describe('proxyWebSocketUpgrade', () => {
-  let mockSocket: any
-  let mockUpstream: any
-
-  beforeEach(() => {
-    // Mock client socket
-    mockSocket = new EventEmitter()
-    mockSocket.destroy = vi.fn()
-    mockSocket.end = vi.fn()
-    mockSocket.write = vi.fn()  // Added for error response
-    mockSocket.setNoDelay = vi.fn()
-    mockSocket.setTimeout = vi.fn()
-    mockSocket.setKeepAlive = vi.fn()
-
-    // Mock upstream socket
-    mockUpstream = new EventEmitter()
-    mockUpstream.destroy = vi.fn()
-    mockUpstream.end = vi.fn()
-    mockUpstream.write = vi.fn()
-    mockUpstream.pipe = vi.fn()
-    mockUpstream.setNoDelay = vi.fn()
-    mockUpstream.setTimeout = vi.fn()
-    mockUpstream.setKeepAlive = vi.fn()
-  })
-
-  it('rejects invalid API port', () => {
-    const req = { url: '/ws', method: 'GET', headers: {}, httpVersion: '1.1' } as http.IncomingMessage
-    const head = Buffer.from([])
-
-    proxyWebSocketUpgrade(req, mockSocket, head, { apiPort: 'invalid' })
-
-    expect(mockSocket.destroy).toHaveBeenCalled()
-  })
-
-  it('logs when verbose is true', () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    const req = { url: '/ws', method: 'GET', headers: {}, httpVersion: '1.1' } as http.IncomingMessage
-    const head = Buffer.from([])
-
-    proxyWebSocketUpgrade(req, mockSocket, head, {
-      apiPort: 'invalid',
-      verbose: true,
-    })
-
-    expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining('[ws-proxy] Invalid API_PORT')
-    )
-
-    consoleSpy.mockRestore()
-  })
-
-  it('handles undefined apiPort', () => {
-    const req = { url: '/ws', method: 'GET', headers: {}, httpVersion: '1.1' } as http.IncomingMessage
-    const head = Buffer.from([])
-
-    proxyWebSocketUpgrade(req, mockSocket, head, { apiPort: undefined as any })
-
-    expect(mockSocket.destroy).toHaveBeenCalled()
-  })
-
-  it('accepts valid numeric port', () => {
-    const req = { url: '/ws', method: 'GET', headers: {}, httpVersion: '1.1' } as http.IncomingMessage
-    const head = Buffer.from([])
-
-    // This will attempt to connect, which will fail, but that's expected
-    // We're just checking it doesn't reject the port immediately
-    proxyWebSocketUpgrade(req, mockSocket, head, {
-      apiPort: '8080',
-      timeout: 50,
-    })
-
-    expect(mockSocket.destroy).not.toHaveBeenCalled()
-  })
-
-  it('accepts valid apiHost option', () => {
-    const req = { url: '/ws', method: 'GET', headers: {}, httpVersion: '1.1' } as http.IncomingMessage
-    const head = Buffer.from([])
-
-    proxyWebSocketUpgrade(req, mockSocket, head, {
-      apiPort: '8080',
-      apiHost: 'custom.api.host',
-      timeout: 50,
-    })
-
-    // Should not immediately destroy socket
-    expect(mockSocket.destroy).not.toHaveBeenCalled()
+  it('answers a header builder failure without sending the request or exposing the exception', async () => {
+    const before = seen
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const result = await send('GET', '/broken')
+    expect(result.status).toBe(500)
+    expect(JSON.parse(result.body.toString())).toMatchObject({ code: 'internal_error', retry: false })
+    expect(result.body.toString()).not.toContain('header builder failed')
+    expect(seen).toBe(before)
+    expect(log).toHaveBeenCalledTimes(1)
   })
 })

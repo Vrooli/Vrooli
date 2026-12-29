@@ -380,7 +380,7 @@ func (s *recoveringStore) get() error {
 
 // A long-lived process must be able to observe a store that was opened after
 // it started. Without Recheck the first verdict is final for the whole process
-// lifetime, which is the defect that made the onboarding wizard report every
+// lifetime, which is the defect that made onboarding report every
 // credential unsupported hours after a transient store outage.
 func TestRecheckObservesAStoreOpenedAfterTheFirstProbe(t *testing.T) {
 	store := &recoveringStore{}

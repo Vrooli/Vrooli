@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { CreditsBalance, SubscriptionStatus, VerifySubscriptionResponseSchema } from "./shared/commerce_pb";
 import { file_landing_page_business_suite_v1_shared_commerce } from "./shared/commerce_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file landing-page-business-suite/v1/account.proto.
  */
 export const file_landing_page_business_suite_v1_account: GenFile = /*@__PURE__*/
-  fileDesc("CixsYW5kaW5nLXBhZ2UtYnVzaW5lc3Mtc3VpdGUvdjEvYWNjb3VudC5wcm90bxIebGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxIhoKGEdldE15U3Vic2NyaXB0aW9uUmVxdWVzdCIVChNHZXRNeUNyZWRpdHNSZXF1ZXN0IqgBChRHZXRNeUNyZWRpdHNSZXNwb25zZRJNCgdiYWxhbmNlGAEgASgLMjwudnJvb2xpLmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5zaGFyZWQuQ3JlZGl0c0JhbGFuY2USHQoVZGlzcGxheV9jcmVkaXRzX2xhYmVsGAIgASgJEiIKGmRpc3BsYXlfY3JlZGl0c19tdWx0aXBsaWVyGAMgASgBIhgKFkdldEVudGl0bGVtZW50c1JlcXVlc3QigwMKF0dldEVudGl0bGVtZW50c1Jlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRIRCglwbGFuX3RpZXIYAiABKAkSEAoIcHJpY2VfaWQYAyABKAkSEAoIZmVhdHVyZXMYBCADKAkSTQoHY3JlZGl0cxgFIAEoCzI8LnZyb29saS5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuc2hhcmVkLkNyZWRpdHNCYWxhbmNlElYKDHN1YnNjcmlwdGlvbhgGIAEoCzJALnZyb29saS5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuc2hhcmVkLlN1YnNjcmlwdGlvblN0YXR1cxIbChNiaWxsaW5nX2N5Y2xlX3N0YXJ0GAcgASgFEkQKCmFwcF9hY2Nlc3MYCCADKAsyMC5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuQWNjb3VudEFwcEFjY2VzcxIXCg9iaWxsaW5nX3NvdXJjZXMYCSADKAkiRwoQQWNjb3VudEFwcEFjY2VzcxIPCgdhcHBfa2V5GAEgASgJEhIKCmJ1bmRsZV9rZXkYAiABKAkSDgoGc3RhdHVzGAMgASgJIkQKGENvbW1lcmNpYWxDb250ZXh0UmVxdWVzdBIRCglwbGFjZW1lbnQYASABKAkSFQoNY2FwYWJpbGl0eV9pZBgCIAEoCSKPAQoWQ29tbWVyY2lhbEFjY291bnRGYWN0cxIbChNzdWJzY3JpcHRpb25fc3RhdHVzGAEgASgJEhEKCXBsYW5fdGllchgCIAEoCRIWCg5jcmVkaXRfYmFsYW5jZRgDIAEoAxIXCg9lbnRpdGxlbWVudF9pZHMYBCADKAkSFAoMZXZhbHVhdGVkX2F0GAUgASgJIvABChFDb21tZXJjaWFsQ29udGVudBISCgpjb250ZW50X2lkGAEgASgJEhEKCXBsYWNlbWVudBgCIAEoCRINCgV0aXRsZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIQCghwcmlvcml0eRgFIAEoCRIQCghlbGlnaWJsZRgGIAEoCBIRCgljdGFfbGFiZWwYByABKAkSFwoPY3RhX2Rlc3RpbmF0aW9uGAggASgJEhIKCmV4cGlyZXNfYXQYCSABKAkSEwoLZGlzbWlzc2libGUYCiABKAgSFwoPZGlzbWlzc2VkX3VudGlsGAsgASgJIuMBChlDb21tZXJjaWFsQ29udGV4dFJlc3BvbnNlEkcKB2FjY291bnQYASABKAsyNi5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuQ29tbWVyY2lhbEFjY291bnRGYWN0cxJCCgdjb250ZW50GAIgAygLMjEubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkNvbW1lcmNpYWxDb250ZW50EhQKDGdlbmVyYXRlZF9hdBgDIAEoCRITCgtzdGFsZV9hZnRlchgEIAEoCRIOCgZzb3VyY2UYBSABKAkyuAQKDkFjY291bnRTZXJ2aWNlEpcBChFHZXRNeVN1YnNjcmlwdGlvbhI4LmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5HZXRNeVN1YnNjcmlwdGlvblJlcXVlc3QaSC52cm9vbGkubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLnNoYXJlZC5WZXJpZnlTdWJzY3JpcHRpb25SZXNwb25zZRJ5CgxHZXRNeUNyZWRpdHMSMy5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuR2V0TXlDcmVkaXRzUmVxdWVzdBo0LmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5HZXRNeUNyZWRpdHNSZXNwb25zZRKCAQoPR2V0RW50aXRsZW1lbnRzEjYubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkdldEVudGl0bGVtZW50c1JlcXVlc3QaNy5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuR2V0RW50aXRsZW1lbnRzUmVzcG9uc2USiwEKFEdldENvbW1lcmNpYWxDb250ZXh0EjgubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkNvbW1lcmNpYWxDb250ZXh0UmVxdWVzdBo5LmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5Db21tZXJjaWFsQ29udGV4dFJlc3BvbnNlQm5abGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vbGFuZGluZy1wYWdlLWJ1c2luZXNzLXN1aXRlL3YxO2xhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZV92MWIGcHJvdG8z", [file_landing_page_business_suite_v1_shared_commerce]);
+  fileDesc("CixsYW5kaW5nLXBhZ2UtYnVzaW5lc3Mtc3VpdGUvdjEvYWNjb3VudC5wcm90bxIebGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxIhoKGEdldE15U3Vic2NyaXB0aW9uUmVxdWVzdCIVChNHZXRNeUNyZWRpdHNSZXF1ZXN0IqgBChRHZXRNeUNyZWRpdHNSZXNwb25zZRJNCgdiYWxhbmNlGAEgASgLMjwudnJvb2xpLmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5zaGFyZWQuQ3JlZGl0c0JhbGFuY2USHQoVZGlzcGxheV9jcmVkaXRzX2xhYmVsGAIgASgJEiIKGmRpc3BsYXlfY3JlZGl0c19tdWx0aXBsaWVyGAMgASgBIhgKFkdldEVudGl0bGVtZW50c1JlcXVlc3Qi0QMKF0dldEVudGl0bGVtZW50c1Jlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRIRCglwbGFuX3RpZXIYAiABKAkSEAoIcHJpY2VfaWQYAyABKAkSEAoIZmVhdHVyZXMYBCADKAkSTQoHY3JlZGl0cxgFIAEoCzI8LnZyb29saS5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuc2hhcmVkLkNyZWRpdHNCYWxhbmNlElYKDHN1YnNjcmlwdGlvbhgGIAEoCzJALnZyb29saS5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuc2hhcmVkLlN1YnNjcmlwdGlvblN0YXR1cxIbChNiaWxsaW5nX2N5Y2xlX3N0YXJ0GAcgASgFEkQKCmFwcF9hY2Nlc3MYCCADKAsyMC5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuQWNjb3VudEFwcEFjY2VzcxIXCg9iaWxsaW5nX3NvdXJjZXMYCSADKAkSTAoSaG91c2Vob2xkX2xpY2Vuc2VzGAogAygLMjAubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkFjY291bnRBcHBBY2Nlc3MiRwoQQWNjb3VudEFwcEFjY2VzcxIPCgdhcHBfa2V5GAEgASgJEhIKCmJ1bmRsZV9rZXkYAiABKAkSDgoGc3RhdHVzGAMgASgJIkQKGENvbW1lcmNpYWxDb250ZXh0UmVxdWVzdBIRCglwbGFjZW1lbnQYASABKAkSFQoNY2FwYWJpbGl0eV9pZBgCIAEoCSKPAQoWQ29tbWVyY2lhbEFjY291bnRGYWN0cxIbChNzdWJzY3JpcHRpb25fc3RhdHVzGAEgASgJEhEKCXBsYW5fdGllchgCIAEoCRIWCg5jcmVkaXRfYmFsYW5jZRgDIAEoAxIXCg9lbnRpdGxlbWVudF9pZHMYBCADKAkSFAoMZXZhbHVhdGVkX2F0GAUgASgJIvABChFDb21tZXJjaWFsQ29udGVudBISCgpjb250ZW50X2lkGAEgASgJEhEKCXBsYWNlbWVudBgCIAEoCRINCgV0aXRsZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIQCghwcmlvcml0eRgFIAEoCRIQCghlbGlnaWJsZRgGIAEoCBIRCgljdGFfbGFiZWwYByABKAkSFwoPY3RhX2Rlc3RpbmF0aW9uGAggASgJEhIKCmV4cGlyZXNfYXQYCSABKAkSEwoLZGlzbWlzc2libGUYCiABKAgSFwoPZGlzbWlzc2VkX3VudGlsGAsgASgJIuMBChlDb21tZXJjaWFsQ29udGV4dFJlc3BvbnNlEkcKB2FjY291bnQYASABKAsyNi5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuQ29tbWVyY2lhbEFjY291bnRGYWN0cxJCCgdjb250ZW50GAIgAygLMjEubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkNvbW1lcmNpYWxDb250ZW50EhQKDGdlbmVyYXRlZF9hdBgDIAEoCRITCgtzdGFsZV9hZnRlchgEIAEoCRIOCgZzb3VyY2UYBSABKAkiLQoaR2V0SG91c2Vob2xkTGljZW5zZVJlcXVlc3QSDwoHYXBwX2tleRgBIAEoCSJ4ChtHZXRIb3VzZWhvbGRMaWNlbnNlUmVzcG9uc2USFAoMc2lnbmVkX2xlYXNlGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIzCg91cGRhdGVzX3Rocm91Z2gYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wMskFCg5BY2NvdW50U2VydmljZRKXAQoRR2V0TXlTdWJzY3JpcHRpb24SOC5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuR2V0TXlTdWJzY3JpcHRpb25SZXF1ZXN0GkgudnJvb2xpLmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5zaGFyZWQuVmVyaWZ5U3Vic2NyaXB0aW9uUmVzcG9uc2USeQoMR2V0TXlDcmVkaXRzEjMubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkdldE15Q3JlZGl0c1JlcXVlc3QaNC5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuR2V0TXlDcmVkaXRzUmVzcG9uc2USggEKD0dldEVudGl0bGVtZW50cxI2LmxhbmRpbmdfcGFnZV9idXNpbmVzc19zdWl0ZS52MS5HZXRFbnRpdGxlbWVudHNSZXF1ZXN0GjcubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkdldEVudGl0bGVtZW50c1Jlc3BvbnNlEo4BChNHZXRIb3VzZWhvbGRMaWNlbnNlEjoubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkdldEhvdXNlaG9sZExpY2Vuc2VSZXF1ZXN0GjsubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkdldEhvdXNlaG9sZExpY2Vuc2VSZXNwb25zZRKLAQoUR2V0Q29tbWVyY2lhbENvbnRleHQSOC5sYW5kaW5nX3BhZ2VfYnVzaW5lc3Nfc3VpdGUudjEuQ29tbWVyY2lhbENvbnRleHRSZXF1ZXN0GjkubGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlLnYxLkNvbW1lcmNpYWxDb250ZXh0UmVzcG9uc2VCblpsZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9sYW5kaW5nLXBhZ2UtYnVzaW5lc3Mtc3VpdGUvdjE7bGFuZGluZ19wYWdlX2J1c2luZXNzX3N1aXRlX3YxYgZwcm90bzM", [file_google_protobuf_timestamp, file_landing_page_business_suite_v1_shared_commerce]);
 
 /**
  * GetMySubscriptionRequest asks for the caller's cached subscription status.
@@ -167,6 +169,14 @@ export type GetEntitlementsResponse = Message<"landing_page_business_suite.v1.Ge
    * @generated from field: repeated string billing_sources = 9;
    */
   billingSources: string[];
+
+  /**
+   * One-time purchases are distinct from recurring subscription grants.
+   * A buyer requests the signed file separately, only on download.
+   *
+   * @generated from field: repeated landing_page_business_suite.v1.AccountAppAccess household_licenses = 10;
+   */
+  householdLicenses: AccountAppAccess[];
 };
 
 /**
@@ -372,6 +382,56 @@ export const CommercialContextResponseSchema: GenMessage<CommercialContextRespon
   messageDesc(file_landing_page_business_suite_v1_account, 9);
 
 /**
+ * The shop authenticates the buyer. No address or payment id is accepted
+ * from the caller as proof of purchase.
+ *
+ * @generated from message landing_page_business_suite.v1.GetHouseholdLicenseRequest
+ */
+export type GetHouseholdLicenseRequest = Message<"landing_page_business_suite.v1.GetHouseholdLicenseRequest"> & {
+  /**
+   * @generated from field: string app_key = 1;
+   */
+  appKey: string;
+};
+
+/**
+ * Describes the message landing_page_business_suite.v1.GetHouseholdLicenseRequest.
+ * Use `create(GetHouseholdLicenseRequestSchema)` to create a new message.
+ */
+export const GetHouseholdLicenseRequestSchema: GenMessage<GetHouseholdLicenseRequest> = /*@__PURE__*/
+  messageDesc(file_landing_page_business_suite_v1_account, 10);
+
+/**
+ * The original signed lease is the portable file. The other fields describe
+ * it for display. They confer no access on their own.
+ *
+ * @generated from message landing_page_business_suite.v1.GetHouseholdLicenseResponse
+ */
+export type GetHouseholdLicenseResponse = Message<"landing_page_business_suite.v1.GetHouseholdLicenseResponse"> & {
+  /**
+   * @generated from field: string signed_lease = 1;
+   */
+  signedLease: string;
+
+  /**
+   * @generated from field: string status = 2;
+   */
+  status: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updates_through = 3;
+   */
+  updatesThrough?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message landing_page_business_suite.v1.GetHouseholdLicenseResponse.
+ * Use `create(GetHouseholdLicenseResponseSchema)` to create a new message.
+ */
+export const GetHouseholdLicenseResponseSchema: GenMessage<GetHouseholdLicenseResponse> = /*@__PURE__*/
+  messageDesc(file_landing_page_business_suite_v1_account, 11);
+
+/**
  * AccountService exposes per-user subscription, credit, and entitlement views.
  *
  * @generated from service landing_page_business_suite.v1.AccountService
@@ -406,6 +466,16 @@ export const AccountService: GenService<{
     methodKind: "unary";
     input: typeof GetEntitlementsRequestSchema;
     output: typeof GetEntitlementsResponseSchema;
+  },
+  /**
+   * Export a purchase or its subsequent refund for offline use.
+   *
+   * @generated from rpc landing_page_business_suite.v1.AccountService.GetHouseholdLicense
+   */
+  getHouseholdLicense: {
+    methodKind: "unary";
+    input: typeof GetHouseholdLicenseRequestSchema;
+    output: typeof GetHouseholdLicenseResponseSchema;
   },
   /**
    * @generated from rpc landing_page_business_suite.v1.AccountService.GetCommercialContext

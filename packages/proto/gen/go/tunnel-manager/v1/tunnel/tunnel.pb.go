@@ -25,9 +25,9 @@ const (
 // TunnelStatus is the composite health snapshot.
 type TunnelStatus struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "healthy", "degraded", or "unhealthy".
+	// "healthy", "degraded", "unhealthy", or "off" for an idle desktop connector.
 	Status string `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	// systemd unit state (e.g., "active").
+	// Managed connector state. The field name is retained for wire compatibility.
 	Systemd string `protobuf:"bytes,2,opt,name=systemd,proto3" json:"systemd,omitempty"`
 	// cloudflared /ready probe result (e.g., "ok").
 	Ready string `protobuf:"bytes,3,opt,name=ready,proto3" json:"ready,omitempty"`

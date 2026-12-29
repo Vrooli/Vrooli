@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -59,7 +60,7 @@ type Options struct {
 	ProvisionHelper      string // provisionHelperAuto or provisionHelperOff
 	GitBaseBranch        string
 	Capabilities         string
-	PresenceOnly         string // "true" or "false"
+	Limit                string // a nodestate level, or empty to leave it as it is
 	VerifyTimeout        int
 
 	SetupProfile     string
@@ -92,11 +93,14 @@ type Options struct {
 // ParseEnv abstracts environment lookup so tests can supply a deterministic
 // environment without touching the process.
 type ParseEnv struct {
-	Getenv   func(string) string
-	Home     string
-	Hostname string
-	UserName string
-	GOOS     string
+	Getenv                func(string) string
+	Home                  string
+	Hostname              string
+	UserName              string
+	GOOS                  string
+	RequireControllerFlag bool
+	// Discover looks for Bridge on the local network. Nil skips the look.
+	Discover func() string
 }
 
 // UsageText documents the canonical bootstrap flag surface. Profile and
@@ -110,7 +114,9 @@ func UsageText() string {
 const usageText = `Usage: vrooli node join [--control-plane-url URL] [options]
        BRIDGE_PAIRING_CODE=<code> vrooli node join [--control-plane-url URL] ...
 
-  The first join requires --control-plane-url. Non-secret join intent is saved
+  Without --control-plane-url the first join looks for Bridge on the local
+  network and asks before joining it (without a terminal it stops and prints the
+  command to run); from anywhere else, give the address. Non-secret join intent is saved
   at $STATE_DIR/join-config.json; a bare vrooli node join later reuses it to
   converge/repair the node, while explicit flags or env values still win.
   Run "vrooli node plan" with the same options to preview the resolved
@@ -142,13 +148,16 @@ Options:
   --no-provision-helper     Do not install the provisioning helper.
   --git-base-branch BRANCH  Fallback branch for a working-tree git base.
   --capabilities LIST       Comma-separated verb namespaces.  (BRIDGE_CAPABILITIES)
-  --presence-only BOOL      Hold presence only; reject jobs/provisioning. (default: true)
+  --limit LEVEL             Give the first computer less than full control here:
+                            look-only or operate. Lift it here with
+                            "vrooli node limit full-control".
   --verify-timeout SECONDS  Dial-out verification budget.     (BRIDGE_VERIFY_TIMEOUT; default: 120)
 
 Setup profile:
   --setup-profile NAME      {PROFILE_HELP} (alias: --profile)
   --setup-environment ENV   development|production|minimal.
-  --setup-resources SEL     enabled|none|<comma-list>.
+  --setup-resources SEL     enabled|none|<comma-list>. A production join
+                            without workloads defaults to none.
   --setup-scenarios SEL     none|all|<comma-list>.
   --include-optional        Also apply optional host safeguards.
   --credential-passphrase-stdin
@@ -207,10 +216,6 @@ func ParseOptions(args []string, env ParseEnv) (Options, error) {
 	if provisionHelper == "" {
 		provisionHelper = provisionHelperAuto
 	}
-	presenceOnly := readEnv("BRIDGE_PRESENCE_ONLY", "presence_only")
-	if presenceOnly == "" {
-		presenceOnly = "true"
-	}
 	verifyRaw := readEnv("BRIDGE_VERIFY_TIMEOUT", "verify_timeout")
 	if verifyRaw == "" {
 		verifyRaw = "120"
@@ -231,7 +236,6 @@ func ParseOptions(args []string, env ParseEnv) (Options, error) {
 		ProvisionHelper:      provisionHelper,
 		GitBaseBranch:        strings.TrimSpace(getenv("BRIDGE_GIT_BASE_BRANCH")),
 		Capabilities:         readEnv("BRIDGE_CAPABILITIES", "capabilities"),
-		PresenceOnly:         presenceOnly,
 		SetupProfile:         readEnv("BRIDGE_SETUP_PROFILE", "setup_profile"),
 		SetupEnvironment:     readEnv("BRIDGE_SETUP_ENVIRONMENT", "setup_environment"),
 		SetupResources:       readEnv("BRIDGE_SETUP_RESOURCES", "setup_resources"),
@@ -250,11 +254,16 @@ func ParseOptions(args []string, env ParseEnv) (Options, error) {
 	}
 	opts.VerifyTimeout = verifyTimeout
 
+	controllerFlags := 0
 	valueFlags := map[string]func(string){
-		"--control-plane-url": func(v string) { opts.ControlPlaneURL = strings.TrimSpace(v); opts.explicit["control_plane_url"] = true },
-		"--node-name":         func(v string) { opts.NodeName = strings.TrimSpace(v); opts.explicit["node_name"] = true },
-		"--repo-url":          func(v string) { opts.RepoURL = strings.TrimSpace(v); opts.explicit["repo_url"] = true },
-		"--revision":          func(v string) { opts.Revision = strings.TrimSpace(v) },
+		"--control-plane-url": func(v string) {
+			controllerFlags++
+			opts.ControlPlaneURL = strings.TrimSpace(v)
+			opts.explicit["control_plane_url"] = true
+		},
+		"--node-name": func(v string) { opts.NodeName = strings.TrimSpace(v); opts.explicit["node_name"] = true },
+		"--repo-url":  func(v string) { opts.RepoURL = strings.TrimSpace(v); opts.explicit["repo_url"] = true },
+		"--revision":  func(v string) { opts.Revision = strings.TrimSpace(v) },
 		"--checkout-dir": func(v string) {
 			opts.CheckoutDir = strings.TrimSpace(v)
 			opts.CheckoutExplicit = true
@@ -272,7 +281,7 @@ func ParseOptions(args []string, env ParseEnv) (Options, error) {
 		"--provision-socket": func(v string) { opts.ProvisionSocket = strings.TrimSpace(v); opts.explicit["provision_socket"] = true },
 		"--git-base-branch":  func(v string) { opts.GitBaseBranch = strings.TrimSpace(v) },
 		"--capabilities":     func(v string) { opts.Capabilities = strings.TrimSpace(v); opts.explicit["capabilities"] = true },
-		"--presence-only":    func(v string) { opts.PresenceOnly = strings.TrimSpace(v); opts.explicit["presence_only"] = true },
+		"--limit":            func(v string) { opts.Limit = strings.TrimSpace(v) },
 		"--setup-profile":    func(v string) { opts.SetupProfile = strings.TrimSpace(v); opts.explicit["setup_profile"] = true },
 		"--profile":          func(v string) { opts.SetupProfile = strings.TrimSpace(v); opts.explicit["setup_profile"] = true },
 		"--setup-environment": func(v string) {
@@ -340,6 +349,9 @@ func ParseOptions(args []string, env ParseEnv) (Options, error) {
 		return Options{}, fmt.Errorf("unknown argument: %s", arg)
 	}
 
+	if env.RequireControllerFlag && (controllerFlags != 1 || opts.ControlPlaneURL == "") {
+		return Options{}, errors.New("specify one trusted Bridge address with --control-plane-url. This connection does not search the network")
+	}
 	if opts.NodeName == "" {
 		opts.NodeName = hostname
 	}
@@ -359,9 +371,6 @@ func ParseOptions(args []string, env ParseEnv) (Options, error) {
 	if opts.ServiceUser == "" && goos == platformWindows {
 		opts.ServiceUser = strings.TrimSpace(env.UserName)
 	}
-	if opts.PresenceOnly == "" {
-		opts.PresenceOnly = "true"
-	}
 	if opts.ProvisionHelper == "" {
 		opts.ProvisionHelper = provisionHelperAuto
 	}
@@ -378,8 +387,11 @@ func ParseOptions(args []string, env ParseEnv) (Options, error) {
 			}
 		}
 	}
+	if opts.ControlPlaneURL == "" && env.Discover != nil {
+		opts.ControlPlaneURL = env.Discover()
+	}
 	if opts.ControlPlaneURL == "" {
-		return Options{}, fmt.Errorf("--control-plane-url (or $BRIDGE_CONTROL_PLANE_URL) is required (no saved join config at %s)", JoinConfigPath(opts.StateDir))
+		return Options{}, fmt.Errorf("--control-plane-url (or $BRIDGE_CONTROL_PLANE_URL) is required: Bridge was not found on this network (no saved join config at %s)", JoinConfigPath(opts.StateDir))
 	}
 	normalizedURL, urlErr := nodejoin.NormalizeControlPlaneURL(opts.ControlPlaneURL)
 	if urlErr != nil {
@@ -428,11 +440,9 @@ func validateSetupSelectors(opts *Options) error {
 }
 
 func validateNodeOptions(opts *Options) error {
-	presence, err := strconv.ParseBool(strings.TrimSpace(opts.PresenceOnly))
-	if err != nil {
-		return fmt.Errorf("--presence-only must be true or false")
+	if opts.Limit != "" && !slices.Contains(nodestate.Levels(), opts.Limit) {
+		return fmt.Errorf("--limit must be one of %s", strings.Join(nodestate.Levels(), ", "))
 	}
-	opts.PresenceOnly = strconv.FormatBool(presence)
 	opts.ProvisionHelper = strings.ToLower(strings.TrimSpace(opts.ProvisionHelper))
 	if opts.ProvisionHelper != provisionHelperAuto && opts.ProvisionHelper != provisionHelperOff {
 		return fmt.Errorf("--provision-helper must be %s or %s", provisionHelperAuto, provisionHelperOff)

@@ -117,6 +117,25 @@ func TestInvokingUserHomeDirReadsPasswd(t *testing.T) {
 	}
 }
 
+// A program that is not root works for the home it was given. Asking the account
+// once led a private Vrooli to the data of a running database.
+func TestInvokingUserHomeDirKeepsAPrivateHome(t *testing.T) {
+	origRoot, origLookup := RunningAsRootFn, lookupHomeFromPasswdFn
+	defer func() { RunningAsRootFn, lookupHomeFromPasswdFn = origRoot, origLookup }()
+	RunningAsRootFn = func() bool { return false }
+	lookupHomeFromPasswdFn = func(string) string { return "/home/alice" }
+
+	testenv.SetIdentityEnv(t, map[string]string{"USER": "alice", "HOME": "/tmp/private"})
+	if got, err := InvokingUserHomeDir(); err != nil || got != "/tmp/private" {
+		t.Fatalf("got %q, %v; want the home it was given", got, err)
+	}
+	// A service without HOME still finds its account's.
+	testenv.SetIdentityEnv(t, map[string]string{"USER": "alice", "HOME": ""})
+	if got, err := InvokingUserHomeDir(); err != nil || got != "/home/alice" {
+		t.Fatalf("got %q, %v; want the account's home", got, err)
+	}
+}
+
 func TestInvokingUserHomeDirFallsBackToHOMEWhenPasswdMisses(t *testing.T) {
 	// AD-bound macOS / NIS-only setups have no /etc/passwd entry. The
 	// fallback to $HOME is correct for the current process even if not
@@ -245,9 +264,37 @@ func TestRunAsInvokingUserDropsPrivilegesWhenRoot(t *testing.T) {
 	if gotName != "sudo" {
 		t.Fatalf("name = %q, want sudo", gotName)
 	}
-	want := "-u alice -H -- go install pkg"
-	if got := strings.Join(gotArgs, " "); got != want {
-		t.Fatalf("args = %q, want %q", got, want)
+	got := strings.Join(gotArgs, " ")
+	if !strings.HasPrefix(got, "-u alice -H -- env PATH=") || !strings.HasSuffix(got, " go install pkg") {
+		t.Fatalf("args = %q", got)
+	}
+}
+
+// sudo empties the environment and searches a path of its own. On a new
+// computer Go is only in Vrooli's folder, so "go" was not found.
+func TestInvokingUserArgvHandsOverTheToolFoldersAndValues(t *testing.T) {
+	home := t.TempDir()
+	tools := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(tools, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	origRoot, origLookup := RunningAsRootFn, lookupHomeFromPasswdFn
+	t.Cleanup(func() { RunningAsRootFn, lookupHomeFromPasswdFn = origRoot, origLookup })
+	RunningAsRootFn = func() bool { return true }
+	lookupHomeFromPasswdFn = func(string) string { return home }
+	testenv.SetSudoUser(t, "alice")
+	t.Setenv("PATH", "/usr/bin")
+
+	name, args := InvokingUserArgv([]string{"ONLY=api"}, "go", "build")
+	if name != "sudo" || len(args) < 8 {
+		t.Fatalf("command = %s %v", name, args)
+	}
+	path, given := args[5], strings.Join(args[6:], " ")
+	if !strings.Contains(path, tools) || !strings.HasSuffix(path, "/usr/bin") {
+		t.Errorf("search path = %q, want %s in it", path, tools)
+	}
+	if given != "ONLY=api go build" {
+		t.Errorf("after the path = %q", given)
 	}
 }
 

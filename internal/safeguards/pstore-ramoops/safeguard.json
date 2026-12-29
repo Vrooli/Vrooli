@@ -6,6 +6,10 @@
     "rationale": "This safeguard contributes kernel parameters to the shared /etc/default/grub file owned by crashkernel-reserve; declaring that file twice would double-count it."
   },
   "description": "Reserve a RAM-backed pstore region for kernel oops/panic capture across resets (GRUB-editing fallback when native pstore is unavailable)",
+  "plain": {
+    "name": "Backup place for crash notes",
+    "line": "Keeps crash messages in memory when the computer has nowhere else."
+  },
   "handler": "pstore_ramoops",
   "risk": "high",
   "privilege": "elevated",

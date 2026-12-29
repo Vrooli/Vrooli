@@ -16,6 +16,7 @@ import (
 
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
 )
 
 func nativeTransportFixture(t *testing.T) (openRGBNativeCapsule, openRGBNativeMaterial, platform.ServiceRef, openRGBExecWitness, openRGBNativeClaimCallbacks) {
@@ -58,7 +59,7 @@ func nativeTransportFixture(t *testing.T) (openRGBNativeCapsule, openRGBNativeMa
 	if e = ref.ValidateIdentity(); e != nil {
 		t.Fatal(e)
 	}
-	m := openRGBNativeMaterial{Contract: contract, Runtime: rt, Invocation: inv, StagePath: filepath.Join(t.TempDir(), "image"), NativePolicy: p, Catalog: catalog, Policy: policy, ClaimSHA256: strings.Repeat("c", 64), TokenHash: managedServiceTokenHash("private-token")}
+	m := openRGBNativeMaterial{Contract: contract, Runtime: rt, Invocation: inv, StagePath: filepath.Join(t.TempDir(), "image"), NativePolicy: p, Catalog: catalog, Policy: policy, ClaimSHA256: strings.Repeat("c", 64), TokenHash: resourceenv.ManagedServiceTokenHash("private-token")}
 	c := openRGBNativeCapsule{SchemaVersion: 1, ID: i.AttemptID, Intent: i, Account: i.NativeAccount, LauncherSHA256: rt.LauncherSHA256, RuntimeRoot: inv.RuntimeRoot, MaterialSHA256: m.digest(), Endpoint: filepath.Join(filepath.VolumeName(rt.Root)+string(filepath.Separator), "fixture", "owner.sock"), OwnerPID: 456, OwnerIncarnation: "owner-incarnation", OwnerPrincipal: "unix:501"}
 	if e = m.validate(c); e != nil {
 		t.Fatal(e)

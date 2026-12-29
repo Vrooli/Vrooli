@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"slices"
 
 	platform "github.com/vrooli/platform-go"
@@ -13,8 +14,10 @@ import (
 	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/internal/process"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
+type whisperLaunchModelKey struct{}
 type managedServiceBackendKey struct{}
 
 type managedServiceBackend struct {
@@ -22,7 +25,16 @@ type managedServiceBackend struct {
 	backend  accel.Backend
 }
 
+func hasManagedResident(manifest ResourceManifest) bool {
+	return runtime.GOOS == "linux" && manifest.ActivityNetwork != nil && activityedge.RequiresResidentAdmission(manifest.Name)
+}
+
 func (c *Controller) withManagedServiceCapacity(ctx context.Context, manifest ResourceManifest, action string, run func(context.Context) error) error {
+	// A worker that can return its burst budget between requests must have a
+	// full startup grant. An advisory reservation cannot authorize a launch.
+	if hasManagedResident(manifest) {
+		ctx = context.WithValue(ctx, noReclaimContextKey{}, true)
+	}
 	if (action != brokerTransportStart && action != brokerTransportRestart) || !hasManagedCPUPlacement(manifest) {
 		return c.withResourceCapacity(ctx, manifest.Name, action, run)
 	}

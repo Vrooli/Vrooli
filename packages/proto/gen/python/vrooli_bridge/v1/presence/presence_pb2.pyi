@@ -15,10 +15,12 @@ class ReportHeartbeatRequest(_message.Message):
     def __init__(self, heartbeat: _Optional[_Union[_shared_pb2.Heartbeat, _Mapping]] = ...) -> None: ...
 
 class ReportHeartbeatResponse(_message.Message):
-    __slots__ = ("compatibility",)
+    __slots__ = ("compatibility", "next_reading_seconds")
     COMPATIBILITY_FIELD_NUMBER: _ClassVar[int]
+    NEXT_READING_SECONDS_FIELD_NUMBER: _ClassVar[int]
     compatibility: _shared_pb2.CompatibilityStatus
-    def __init__(self, compatibility: _Optional[_Union[_shared_pb2.CompatibilityStatus, str]] = ...) -> None: ...
+    next_reading_seconds: int
+    def __init__(self, compatibility: _Optional[_Union[_shared_pb2.CompatibilityStatus, str]] = ..., next_reading_seconds: _Optional[int] = ...) -> None: ...
 
 class ReportDeliveryAckRequest(_message.Message):
     __slots__ = ("ack",)
@@ -147,3 +149,19 @@ class ReportCompanionResponseResponse(_message.Message):
     ACCEPTED_FIELD_NUMBER: _ClassVar[int]
     accepted: bool
     def __init__(self, accepted: _Optional[bool] = ...) -> None: ...
+
+class ReadServiceBinaryRequest(_message.Message):
+    __slots__ = ("operation_id", "node_id", "offset")
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    OFFSET_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    node_id: str
+    offset: int
+    def __init__(self, operation_id: _Optional[str] = ..., node_id: _Optional[str] = ..., offset: _Optional[int] = ...) -> None: ...
+
+class ReadServiceBinaryResponse(_message.Message):
+    __slots__ = ("data",)
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    data: bytes
+    def __init__(self, data: _Optional[bytes] = ...) -> None: ...

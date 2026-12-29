@@ -6,7 +6,7 @@
 import type { AudioFeatures, EngineCalibration, MatchResult, WakeWordEngine, WakeWordTemplate } from "./types";
 import { FRAME_HOP_MS, FRAME_LENGTH_MS, MAX_ENROLLMENT_SAMPLES, MIN_ENROLLMENT_SAMPLES, SIGMA_FLOOR } from "./types";
 import { extractMfcc, validSampleRate } from "./mfcc";
-import { dtwDistance, uncalibratedScore, type AlignmentEdges } from "./dtw";
+import { dtwDistance, halfDifference, uncalibratedScore, type AlignmentEdges } from "./dtw";
 import { speechBounds, trimSilence } from "./trim";
 
 /** Variance floor for CMVN — avoids divide-by-zero on a silent/constant coeff. */
@@ -72,9 +72,18 @@ function describe(data: number[][], shared?: number[][]): Phrase {
   return { frames, start: frames.slice(0, edge), end: frames.slice(-edge), centroid, variance };
 }
 
-function phraseDistance(a: Phrase, b: Phrase, edges?: AlignmentEdges): number {
+function comparable(a: Phrase, b: Phrase): boolean {
   const tempo = a.frames.length / b.frames.length;
-  if (tempo < MIN_TEMPO_RATIO || tempo > 1 / MIN_TEMPO_RATIO || a.centroid.length !== b.centroid.length) return Infinity;
+  return tempo >= MIN_TEMPO_RATIO && tempo <= 1 / MIN_TEMPO_RATIO && a.centroid.length === b.centroid.length;
+}
+
+function alignmentBuffer(frames: number, samples: AudioFeatures[]): Uint8Array {
+  const longest = Math.min(MAX_ANALYSIS_FRAMES, Math.max(...samples.map(s => s.data.length)));
+  return new Uint8Array(frames * longest);
+}
+
+function phraseDistance(a: Phrase, b: Phrase, edges?: AlignmentEdges): number {
+  if (!comparable(a, b)) return Infinity;
   // Expected squared distance between two independently sampled frames.
   // Require a closer alignment when the sounds have little variation.
   let contrast = a.variance + b.variance;
@@ -211,8 +220,7 @@ export class MfccDtwEngine implements WakeWordEngine {
 
     // Advance through the endpoints of one take before reusing the path
     // buffer for the next. Each take starts a fresh alignment.
-    const longest = Math.min(MAX_ANALYSIS_FRAMES, Math.max(...samples.map(s => s.data.length)));
-    const steps = samples.length >= MIN_ENROLLMENT_SAMPLES ? new Uint8Array(maxFrames * longest) : undefined;
+    const steps = samples.length >= MIN_ENROLLMENT_SAMPLES ? alignmentBuffer(maxFrames, samples) : undefined;
     for (const sample of samples) {
       const ref = this.phrase(sample);
       const edges = steps ? {
@@ -226,11 +234,14 @@ export class MfccDtwEngine implements WakeWordEngine {
 
     const threshold = Math.max(template.threshold, PREFIX_MIN_SCORE);
     const calibration = template.calibration === undefined ? this.calibrate(samples) : template.calibration;
-    let best: { score: number; end: number } | null = null;
-    for (const { end, distances } of candidates) {
+    let best: { score: number; end: number; query: Phrase } | null = null;
+    for (const { end, distances, query } of candidates) {
       const score = enrollmentScore(distances, Math.min(end / sampleRate, nominal), calibration);
-      if (score >= threshold && (!best || score > best.score)) best = { score, end };
+      if (score >= threshold && (!best || score > best.score)) best = { score, end, query };
     }
+    // A completed pause already passed the whole-phrase check. Here the
+    // prefix only protects quiet command audio that preceded the pause.
+    if (best && !complete && !this.hasBalancedMatch(best.query, samples, calibration, steps)) return null;
     return best ? start + best.end - Math.round(sampleRate * COMMAND_BOUNDARY_MARGIN_MS / 1_000) : null;
   }
 
@@ -243,7 +254,7 @@ export class MfccDtwEngine implements WakeWordEngine {
     templates: AudioFeatures[],
     threshold: number,
     calibration?: EngineCalibration | null,
-    edges?: AlignmentEdges,
+    mode: "standalone" | "command" = "standalone",
   ): MatchResult {
     const query = this.phrase(candidate);
     if (!query || !templates.length) return { score: 0, isMatch: false };
@@ -251,11 +262,29 @@ export class MfccDtwEngine implements WakeWordEngine {
     const duration = Math.min(candidate.durationSec, typicalDuration(samples));
     const distances = samples.map(sample => {
       const ref = this.phrase(sample);
-      return ref ? phraseDistance(query, ref, edges) : Infinity;
+      return ref ? phraseDistance(query, ref) : Infinity;
     });
     const enrollment = calibration === undefined ? this.calibrate(templates) : calibration;
     const score = enrollmentScore(distances, duration, enrollment);
-    return { score, isMatch: score > 0 && score >= threshold };
+    const isMatch = score > 0 && score >= threshold &&
+      (mode === "standalone" || this.hasBalancedMatch(query, samples, enrollment));
+    return { score, isMatch };
+  }
+
+  // A shared greeting can conceal a mismatched name. On a tentative hit
+  // require at least one take with similar error in both halves. Allow
+  // more variation for less consistent enrollments.
+  private hasBalancedMatch(
+    query: Phrase, samples: AudioFeatures[], calibration?: EngineCalibration | null, scratch?: Uint8Array,
+  ): boolean {
+    if (samples.length < MIN_ENROLLMENT_SAMPLES || !calibration) return true;
+    const limit = Math.max(0.6, 0.4 * calibration.mu);
+    return samples.some(sample => {
+      const ref = this.phrase(sample);
+      if (!ref || !comparable(query, ref)) return false;
+      scratch ??= alignmentBuffer(query.frames.length, samples);
+      return halfDifference(query.frames, ref.frames, scratch) <= limit;
+    });
   }
 
   calibrate(samples: AudioFeatures[]): EngineCalibration | null {

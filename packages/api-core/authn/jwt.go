@@ -46,7 +46,10 @@ type JWTConfig struct {
 	JWKSURL           string
 	ResolveJWKS       func(context.Context) (string, error)
 	CookieName        string
-	Doer              interface {
+	// CookieYieldsToAccess ignores the cookie on a request that carries a
+	// Cloudflare Access assertion.
+	CookieYieldsToAccess bool
+	Doer                 interface {
 		Do(*http.Request) (*http.Response, error)
 	}
 	Client       *http.Client
@@ -116,6 +119,9 @@ func (v *JWTVerifier) Source() identity.AuthSource {
 
 func (v *JWTVerifier) VerifyRequest(ctx context.Context, req *http.Request) (identity.Principal, error) {
 	if req == nil {
+		return identity.Principal{}, identity.NewFailure(identity.FailureMissing, v.Source())
+	}
+	if v != nil && v.cfg.CookieYieldsToAccess && req.Header.Get("Authorization") == "" && req.Header.Get("Cf-Access-Jwt-Assertion") != "" {
 		return identity.Principal{}, identity.NewFailure(identity.FailureMissing, v.Source())
 	}
 	return v.Verify(ctx, v.requestToken(req))

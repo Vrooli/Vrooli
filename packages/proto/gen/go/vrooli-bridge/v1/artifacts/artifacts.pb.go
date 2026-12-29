@@ -81,6 +81,71 @@ func (DeliveryStatus) EnumDescriptor() ([]byte, []int) {
 	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{0}
 }
 
+type FolderState int32
+
+const (
+	FolderState_FOLDER_STATE_UNSPECIFIED FolderState = 0
+	FolderState_FOLDER_STATE_SENDING     FolderState = 1
+	// Read back and in place on the node.
+	FolderState_FOLDER_STATE_SENT      FolderState = 2
+	FolderState_FOLDER_STATE_RETURNING FolderState = 3
+	// Read back and in place on this computer.
+	FolderState_FOLDER_STATE_HOME FolderState = 4
+	// Nothing is moving. reason says why, and place says where the files are
+	// when another computer holds them.
+	FolderState_FOLDER_STATE_WAITING FolderState = 5
+	FolderState_FOLDER_STATE_FAILED  FolderState = 6
+)
+
+// Enum value maps for FolderState.
+var (
+	FolderState_name = map[int32]string{
+		0: "FOLDER_STATE_UNSPECIFIED",
+		1: "FOLDER_STATE_SENDING",
+		2: "FOLDER_STATE_SENT",
+		3: "FOLDER_STATE_RETURNING",
+		4: "FOLDER_STATE_HOME",
+		5: "FOLDER_STATE_WAITING",
+		6: "FOLDER_STATE_FAILED",
+	}
+	FolderState_value = map[string]int32{
+		"FOLDER_STATE_UNSPECIFIED": 0,
+		"FOLDER_STATE_SENDING":     1,
+		"FOLDER_STATE_SENT":        2,
+		"FOLDER_STATE_RETURNING":   3,
+		"FOLDER_STATE_HOME":        4,
+		"FOLDER_STATE_WAITING":     5,
+		"FOLDER_STATE_FAILED":      6,
+	}
+)
+
+func (x FolderState) Enum() *FolderState {
+	p := new(FolderState)
+	*p = x
+	return p
+}
+
+func (x FolderState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FolderState) Descriptor() protoreflect.EnumDescriptor {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_enumTypes[1].Descriptor()
+}
+
+func (FolderState) Type() protoreflect.EnumType {
+	return &file_vrooli_bridge_v1_artifacts_artifacts_proto_enumTypes[1]
+}
+
+func (x FolderState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FolderState.Descriptor instead.
+func (FolderState) EnumDescriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{1}
+}
+
 // Distribution is the durable, server-owned record of one artifact delivery. It
 // holds only the reference + metadata — never the bytes.
 type Distribution struct {
@@ -217,6 +282,1047 @@ func (x *Distribution) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type FolderLeftOut struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// link_leaves_folder, not_a_file or already_home.
+	Why           string `protobuf:"bytes,2,opt,name=why,proto3" json:"why,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderLeftOut) Reset() {
+	*x = FolderLeftOut{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderLeftOut) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderLeftOut) ProtoMessage() {}
+
+func (x *FolderLeftOut) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderLeftOut.ProtoReflect.Descriptor instead.
+func (*FolderLeftOut) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *FolderLeftOut) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *FolderLeftOut) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
+type FolderStandby struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	NodeId   string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	NodeName string                 `protobuf:"bytes,2,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
+	// The two computers have reached each other and there is room.
+	Ready bool `protobuf:"varint,3,opt,name=ready,proto3" json:"ready,omitempty"`
+	// Why not: not_answering, no_room, cannot_reach, not_allowed or preparing.
+	Reason        string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	ReasonDetail  string `protobuf:"bytes,5,opt,name=reason_detail,json=reasonDetail,proto3" json:"reason_detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderStandby) Reset() {
+	*x = FolderStandby{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderStandby) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderStandby) ProtoMessage() {}
+
+func (x *FolderStandby) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderStandby.ProtoReflect.Descriptor instead.
+func (*FolderStandby) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *FolderStandby) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *FolderStandby) GetNodeName() string {
+	if x != nil {
+		return x.NodeName
+	}
+	return ""
+}
+
+func (x *FolderStandby) GetReady() bool {
+	if x != nil {
+		return x.Ready
+	}
+	return false
+}
+
+func (x *FolderStandby) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *FolderStandby) GetReasonDetail() string {
+	if x != nil {
+		return x.ReasonDetail
+	}
+	return ""
+}
+
+type FolderTransfer struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	NodeId string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	State  FolderState            `protobuf:"varint,3,opt,name=state,proto3,enum=vrooli.vrooli_bridge.v1.artifacts.FolderState" json:"state,omitempty"`
+	// prepared, not_answering, held, no_room, already_there, path_refused,
+	// link_refused, name_refused, names_collide, links_not_supported,
+	// changed_while_reading, source_missing, cannot_read, cannot_write,
+	// not_allowed, cancelled or lost.
+	Reason       string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	ReasonDetail string `protobuf:"bytes,6,opt,name=reason_detail,json=reasonDetail,proto3" json:"reason_detail,omitempty"`
+	// Folder on this computer, and on the node. Once it has arrived, the path it
+	// really has.
+	HerePath  string `protobuf:"bytes,7,opt,name=here_path,json=herePath,proto3" json:"here_path,omitempty"`
+	TherePath string `protobuf:"bytes,8,opt,name=there_path,json=therePath,proto3" json:"there_path,omitempty"`
+	// The node the files wait on, when they are not home.
+	PlaceNodeId string `protobuf:"bytes,9,opt,name=place_node_id,json=placeNodeId,proto3" json:"place_node_id,omitempty"`
+	PlaceName   string `protobuf:"bytes,10,opt,name=place_name,json=placeName,proto3" json:"place_name,omitempty"`
+	Files       int64  `protobuf:"varint,11,opt,name=files,proto3" json:"files,omitempty"`
+	// For a return that is only prepared: how large the folder was there at
+	// measured_at.
+	Bytes int64 `protobuf:"varint,12,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// How far it has come. For one that failed, how far it had come: none of it
+	// was kept.
+	DoneBytes int64 `protobuf:"varint,13,opt,name=done_bytes,json=doneBytes,proto3" json:"done_bytes,omitempty"`
+	// Things with no meaning on another computer. They were not copied.
+	LeftOutCount int64                  `protobuf:"varint,14,opt,name=left_out_count,json=leftOutCount,proto3" json:"left_out_count,omitempty"`
+	LeftOut      []*FolderLeftOut       `protobuf:"bytes,15,rep,name=left_out,json=leftOut,proto3" json:"left_out,omitempty"`
+	LeaveAt      *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=leave_at,json=leaveAt,proto3" json:"leave_at,omitempty"`
+	Standby      *FolderStandby         `protobuf:"bytes,17,opt,name=standby,proto3" json:"standby,omitempty"`
+	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt    *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	FinishedAt   *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	// Identifies the names and contents. The same files have the same digest on
+	// every computer, also where a disk keeps no permissions.
+	Digest string `protobuf:"bytes,21,opt,name=digest,proto3" json:"digest,omitempty"`
+	// Unset until the other computer has measured a prepared return.
+	MeasuredAt *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=measured_at,json=measuredAt,proto3" json:"measured_at,omitempty"`
+	// For a sent folder that is removed from the node again: when that was asked
+	// and when it was gone. stays_because says why it was left there instead:
+	// not_ours, not_known (the agent needs an update) or cannot_write.
+	RemoveAskedAt *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=remove_asked_at,json=removeAskedAt,proto3" json:"remove_asked_at,omitempty"`
+	RemovedAt     *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=removed_at,json=removedAt,proto3" json:"removed_at,omitempty"`
+	StaysBecause  string                 `protobuf:"bytes,25,opt,name=stays_because,json=staysBecause,proto3" json:"stays_because,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderTransfer) Reset() {
+	*x = FolderTransfer{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderTransfer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderTransfer) ProtoMessage() {}
+
+func (x *FolderTransfer) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderTransfer.ProtoReflect.Descriptor instead.
+func (*FolderTransfer) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *FolderTransfer) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *FolderTransfer) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *FolderTransfer) GetState() FolderState {
+	if x != nil {
+		return x.State
+	}
+	return FolderState_FOLDER_STATE_UNSPECIFIED
+}
+
+func (x *FolderTransfer) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *FolderTransfer) GetReasonDetail() string {
+	if x != nil {
+		return x.ReasonDetail
+	}
+	return ""
+}
+
+func (x *FolderTransfer) GetHerePath() string {
+	if x != nil {
+		return x.HerePath
+	}
+	return ""
+}
+
+func (x *FolderTransfer) GetTherePath() string {
+	if x != nil {
+		return x.TherePath
+	}
+	return ""
+}
+
+func (x *FolderTransfer) GetPlaceNodeId() string {
+	if x != nil {
+		return x.PlaceNodeId
+	}
+	return ""
+}
+
+func (x *FolderTransfer) GetPlaceName() string {
+	if x != nil {
+		return x.PlaceName
+	}
+	return ""
+}
+
+func (x *FolderTransfer) GetFiles() int64 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *FolderTransfer) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *FolderTransfer) GetDoneBytes() int64 {
+	if x != nil {
+		return x.DoneBytes
+	}
+	return 0
+}
+
+func (x *FolderTransfer) GetLeftOutCount() int64 {
+	if x != nil {
+		return x.LeftOutCount
+	}
+	return 0
+}
+
+func (x *FolderTransfer) GetLeftOut() []*FolderLeftOut {
+	if x != nil {
+		return x.LeftOut
+	}
+	return nil
+}
+
+func (x *FolderTransfer) GetLeaveAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LeaveAt
+	}
+	return nil
+}
+
+func (x *FolderTransfer) GetStandby() *FolderStandby {
+	if x != nil {
+		return x.Standby
+	}
+	return nil
+}
+
+func (x *FolderTransfer) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *FolderTransfer) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *FolderTransfer) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *FolderTransfer) GetDigest() string {
+	if x != nil {
+		return x.Digest
+	}
+	return ""
+}
+
+func (x *FolderTransfer) GetMeasuredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.MeasuredAt
+	}
+	return nil
+}
+
+func (x *FolderTransfer) GetRemoveAskedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RemoveAskedAt
+	}
+	return nil
+}
+
+func (x *FolderTransfer) GetRemovedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RemovedAt
+	}
+	return nil
+}
+
+func (x *FolderTransfer) GetStaysBecause() string {
+	if x != nil {
+		return x.StaysBecause
+	}
+	return ""
+}
+
+type SendFolderRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	NodeId         string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// Full path on this computer.
+	HerePath string `protobuf:"bytes,3,opt,name=here_path,json=herePath,proto3" json:"here_path,omitempty"`
+	// A name in the node's files folder, or a full path when the node grants
+	// full control. "." fills the whole files folder, while it is empty.
+	TherePath string `protobuf:"bytes,4,opt,name=there_path,json=therePath,proto3" json:"there_path,omitempty"`
+	// refuse (default), replace or keep_both.
+	IfThere       string `protobuf:"bytes,5,opt,name=if_there,json=ifThere,proto3" json:"if_there,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendFolderRequest) Reset() {
+	*x = SendFolderRequest{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendFolderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendFolderRequest) ProtoMessage() {}
+
+func (x *SendFolderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendFolderRequest.ProtoReflect.Descriptor instead.
+func (*SendFolderRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SendFolderRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *SendFolderRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *SendFolderRequest) GetHerePath() string {
+	if x != nil {
+		return x.HerePath
+	}
+	return ""
+}
+
+func (x *SendFolderRequest) GetTherePath() string {
+	if x != nil {
+		return x.TherePath
+	}
+	return ""
+}
+
+func (x *SendFolderRequest) GetIfThere() string {
+	if x != nil {
+		return x.IfThere
+	}
+	return ""
+}
+
+type ReturnFolderRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	NodeId         string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// As for SendFolder, or "." for everything in the node's files folder.
+	TherePath     string                 `protobuf:"bytes,3,opt,name=there_path,json=therePath,proto3" json:"there_path,omitempty"`
+	HerePath      string                 `protobuf:"bytes,4,opt,name=here_path,json=herePath,proto3" json:"here_path,omitempty"`
+	IfThere       string                 `protobuf:"bytes,5,opt,name=if_there,json=ifThere,proto3" json:"if_there,omitempty"`
+	LeaveAt       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=leave_at,json=leaveAt,proto3" json:"leave_at,omitempty"`
+	StandbyNodeId string                 `protobuf:"bytes,7,opt,name=standby_node_id,json=standbyNodeId,proto3" json:"standby_node_id,omitempty"`
+	// The most the folder is expected to hold. The standby node keeps room for
+	// it and refuses much more.
+	ExpectBytes int64 `protobuf:"varint,8,opt,name=expect_bytes,json=expectBytes,proto3" json:"expect_bytes,omitempty"`
+	// Only for "." as there_path: leaves out each folder a SendFolder made that
+	// a return has brought home since and that has not changed after that. The
+	// node decides, and copies whatever it is not sure of.
+	LeaveOutHome  bool `protobuf:"varint,9,opt,name=leave_out_home,json=leaveOutHome,proto3" json:"leave_out_home,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReturnFolderRequest) Reset() {
+	*x = ReturnFolderRequest{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReturnFolderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReturnFolderRequest) ProtoMessage() {}
+
+func (x *ReturnFolderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReturnFolderRequest.ProtoReflect.Descriptor instead.
+func (*ReturnFolderRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ReturnFolderRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *ReturnFolderRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ReturnFolderRequest) GetTherePath() string {
+	if x != nil {
+		return x.TherePath
+	}
+	return ""
+}
+
+func (x *ReturnFolderRequest) GetHerePath() string {
+	if x != nil {
+		return x.HerePath
+	}
+	return ""
+}
+
+func (x *ReturnFolderRequest) GetIfThere() string {
+	if x != nil {
+		return x.IfThere
+	}
+	return ""
+}
+
+func (x *ReturnFolderRequest) GetLeaveAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LeaveAt
+	}
+	return nil
+}
+
+func (x *ReturnFolderRequest) GetStandbyNodeId() string {
+	if x != nil {
+		return x.StandbyNodeId
+	}
+	return ""
+}
+
+func (x *ReturnFolderRequest) GetExpectBytes() int64 {
+	if x != nil {
+		return x.ExpectBytes
+	}
+	return 0
+}
+
+func (x *ReturnFolderRequest) GetLeaveOutHome() bool {
+	if x != nil {
+		return x.LeaveOutHome
+	}
+	return false
+}
+
+type ChangeFolderReturnRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	LeaveAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=leave_at,json=leaveAt,proto3" json:"leave_at,omitempty"`
+	// Empty means no other computer holds the files.
+	StandbyNodeId string `protobuf:"bytes,3,opt,name=standby_node_id,json=standbyNodeId,proto3" json:"standby_node_id,omitempty"`
+	ExpectBytes   int64  `protobuf:"varint,4,opt,name=expect_bytes,json=expectBytes,proto3" json:"expect_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeFolderReturnRequest) Reset() {
+	*x = ChangeFolderReturnRequest{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeFolderReturnRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeFolderReturnRequest) ProtoMessage() {}
+
+func (x *ChangeFolderReturnRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeFolderReturnRequest.ProtoReflect.Descriptor instead.
+func (*ChangeFolderReturnRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ChangeFolderReturnRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ChangeFolderReturnRequest) GetLeaveAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LeaveAt
+	}
+	return nil
+}
+
+func (x *ChangeFolderReturnRequest) GetStandbyNodeId() string {
+	if x != nil {
+		return x.StandbyNodeId
+	}
+	return ""
+}
+
+func (x *ChangeFolderReturnRequest) GetExpectBytes() int64 {
+	if x != nil {
+		return x.ExpectBytes
+	}
+	return 0
+}
+
+type FolderTransferRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderTransferRequest) Reset() {
+	*x = FolderTransferRequest{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderTransferRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderTransferRequest) ProtoMessage() {}
+
+func (x *FolderTransferRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderTransferRequest.ProtoReflect.Descriptor instead.
+func (*FolderTransferRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *FolderTransferRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type FolderTransferResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Transfer      *FolderTransfer        `protobuf:"bytes,1,opt,name=transfer,proto3" json:"transfer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderTransferResponse) Reset() {
+	*x = FolderTransferResponse{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderTransferResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderTransferResponse) ProtoMessage() {}
+
+func (x *FolderTransferResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderTransferResponse.ProtoReflect.Descriptor instead.
+func (*FolderTransferResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *FolderTransferResponse) GetTransfer() *FolderTransfer {
+	if x != nil {
+		return x.Transfer
+	}
+	return nil
+}
+
+type ListFolderTransfersRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// Only those not yet sent, home or failed.
+	Unfinished    bool  `protobuf:"varint,2,opt,name=unfinished,proto3" json:"unfinished,omitempty"`
+	Limit         int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFolderTransfersRequest) Reset() {
+	*x = ListFolderTransfersRequest{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFolderTransfersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFolderTransfersRequest) ProtoMessage() {}
+
+func (x *ListFolderTransfersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFolderTransfersRequest.ProtoReflect.Descriptor instead.
+func (*ListFolderTransfersRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListFolderTransfersRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ListFolderTransfersRequest) GetUnfinished() bool {
+	if x != nil {
+		return x.Unfinished
+	}
+	return false
+}
+
+func (x *ListFolderTransfersRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListFolderTransfersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Transfers     []*FolderTransfer      `protobuf:"bytes,1,rep,name=transfers,proto3" json:"transfers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFolderTransfersResponse) Reset() {
+	*x = ListFolderTransfersResponse{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFolderTransfersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFolderTransfersResponse) ProtoMessage() {}
+
+func (x *ListFolderTransfersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFolderTransfersResponse.ProtoReflect.Descriptor instead.
+func (*ListFolderTransfersResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListFolderTransfersResponse) GetTransfers() []*FolderTransfer {
+	if x != nil {
+		return x.Transfers
+	}
+	return nil
+}
+
+type CheckFolderPlacesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Bytes int64                  `protobuf:"varint,1,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// Folder on this computer they would come to.
+	HerePath      string `protobuf:"bytes,2,opt,name=here_path,json=herePath,proto3" json:"here_path,omitempty"`
+	StandbyNodeId string `protobuf:"bytes,3,opt,name=standby_node_id,json=standbyNodeId,proto3" json:"standby_node_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckFolderPlacesRequest) Reset() {
+	*x = CheckFolderPlacesRequest{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckFolderPlacesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckFolderPlacesRequest) ProtoMessage() {}
+
+func (x *CheckFolderPlacesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckFolderPlacesRequest.ProtoReflect.Descriptor instead.
+func (*CheckFolderPlacesRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CheckFolderPlacesRequest) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *CheckFolderPlacesRequest) GetHerePath() string {
+	if x != nil {
+		return x.HerePath
+	}
+	return ""
+}
+
+func (x *CheckFolderPlacesRequest) GetStandbyNodeId() string {
+	if x != nil {
+		return x.StandbyNodeId
+	}
+	return ""
+}
+
+type FolderPlace struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// here or standby.
+	Kind   string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	NodeId string `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Name   string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Usable bool   `protobuf:"varint,4,opt,name=usable,proto3" json:"usable,omitempty"`
+	// no_room, not_answering, not_allowed or none_chosen.
+	Reason     string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	NeedsBytes int64  `protobuf:"varint,6,opt,name=needs_bytes,json=needsBytes,proto3" json:"needs_bytes,omitempty"`
+	HasBytes   int64  `protobuf:"varint,7,opt,name=has_bytes,json=hasBytes,proto3" json:"has_bytes,omitempty"`
+	// What would change it, for not_allowed.
+	ReasonDetail  string `protobuf:"bytes,8,opt,name=reason_detail,json=reasonDetail,proto3" json:"reason_detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderPlace) Reset() {
+	*x = FolderPlace{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderPlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderPlace) ProtoMessage() {}
+
+func (x *FolderPlace) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderPlace.ProtoReflect.Descriptor instead.
+func (*FolderPlace) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *FolderPlace) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *FolderPlace) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *FolderPlace) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FolderPlace) GetUsable() bool {
+	if x != nil {
+		return x.Usable
+	}
+	return false
+}
+
+func (x *FolderPlace) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *FolderPlace) GetNeedsBytes() int64 {
+	if x != nil {
+		return x.NeedsBytes
+	}
+	return 0
+}
+
+func (x *FolderPlace) GetHasBytes() int64 {
+	if x != nil {
+		return x.HasBytes
+	}
+	return 0
+}
+
+func (x *FolderPlace) GetReasonDetail() string {
+	if x != nil {
+		return x.ReasonDetail
+	}
+	return ""
+}
+
+type CheckFolderPlacesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Places        []*FolderPlace         `protobuf:"bytes,1,rep,name=places,proto3" json:"places,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckFolderPlacesResponse) Reset() {
+	*x = CheckFolderPlacesResponse{}
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckFolderPlacesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckFolderPlacesResponse) ProtoMessage() {}
+
+func (x *CheckFolderPlacesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckFolderPlacesResponse.ProtoReflect.Descriptor instead.
+func (*CheckFolderPlacesResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *CheckFolderPlacesResponse) GetPlaces() []*FolderPlace {
+	if x != nil {
+		return x.Places
+	}
+	return nil
+}
+
 type StartClosureShipmentRequest struct {
 	state                protoimpl.MessageState     `protogen:"open.v1"`
 	IdempotencyKey       string                     `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
@@ -241,7 +1347,7 @@ type StartClosureShipmentRequest struct {
 
 func (x *StartClosureShipmentRequest) Reset() {
 	*x = StartClosureShipmentRequest{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[1]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -253,7 +1359,7 @@ func (x *StartClosureShipmentRequest) String() string {
 func (*StartClosureShipmentRequest) ProtoMessage() {}
 
 func (x *StartClosureShipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[1]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -266,7 +1372,7 @@ func (x *StartClosureShipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartClosureShipmentRequest.ProtoReflect.Descriptor instead.
 func (*StartClosureShipmentRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{1}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *StartClosureShipmentRequest) GetIdempotencyKey() string {
@@ -393,7 +1499,7 @@ type StartClosureShipmentResponse struct {
 
 func (x *StartClosureShipmentResponse) Reset() {
 	*x = StartClosureShipmentResponse{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[2]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -405,7 +1511,7 @@ func (x *StartClosureShipmentResponse) String() string {
 func (*StartClosureShipmentResponse) ProtoMessage() {}
 
 func (x *StartClosureShipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[2]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -418,7 +1524,7 @@ func (x *StartClosureShipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartClosureShipmentResponse.ProtoReflect.Descriptor instead.
 func (*StartClosureShipmentResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{2}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *StartClosureShipmentResponse) GetShipmentId() string {
@@ -458,7 +1564,7 @@ type GetClosureShipmentRequest struct {
 
 func (x *GetClosureShipmentRequest) Reset() {
 	*x = GetClosureShipmentRequest{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[3]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -470,7 +1576,7 @@ func (x *GetClosureShipmentRequest) String() string {
 func (*GetClosureShipmentRequest) ProtoMessage() {}
 
 func (x *GetClosureShipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[3]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -483,7 +1589,7 @@ func (x *GetClosureShipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClosureShipmentRequest.ProtoReflect.Descriptor instead.
 func (*GetClosureShipmentRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{3}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetClosureShipmentRequest) GetId() string {
@@ -502,7 +1608,7 @@ type GetClosureShipmentResponse struct {
 
 func (x *GetClosureShipmentResponse) Reset() {
 	*x = GetClosureShipmentResponse{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[4]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -514,7 +1620,7 @@ func (x *GetClosureShipmentResponse) String() string {
 func (*GetClosureShipmentResponse) ProtoMessage() {}
 
 func (x *GetClosureShipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[4]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -527,7 +1633,7 @@ func (x *GetClosureShipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClosureShipmentResponse.ProtoReflect.Descriptor instead.
 func (*GetClosureShipmentResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetClosureShipmentResponse) GetReceipt() *channel.ClosureShipmentReceipt {
@@ -549,7 +1655,7 @@ type ClosureShipmentControlResponse struct {
 
 func (x *ClosureShipmentControlResponse) Reset() {
 	*x = ClosureShipmentControlResponse{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[5]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -561,7 +1667,7 @@ func (x *ClosureShipmentControlResponse) String() string {
 func (*ClosureShipmentControlResponse) ProtoMessage() {}
 
 func (x *ClosureShipmentControlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[5]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -574,7 +1680,7 @@ func (x *ClosureShipmentControlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosureShipmentControlResponse.ProtoReflect.Descriptor instead.
 func (*ClosureShipmentControlResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{5}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ClosureShipmentControlResponse) GetShipmentId() string {
@@ -621,7 +1727,7 @@ type DistributeArtifactRequest struct {
 
 func (x *DistributeArtifactRequest) Reset() {
 	*x = DistributeArtifactRequest{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[6]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -633,7 +1739,7 @@ func (x *DistributeArtifactRequest) String() string {
 func (*DistributeArtifactRequest) ProtoMessage() {}
 
 func (x *DistributeArtifactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[6]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -646,7 +1752,7 @@ func (x *DistributeArtifactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DistributeArtifactRequest.ProtoReflect.Descriptor instead.
 func (*DistributeArtifactRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{6}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DistributeArtifactRequest) GetNodeId() string {
@@ -692,7 +1798,7 @@ type DistributeArtifactResponse struct {
 
 func (x *DistributeArtifactResponse) Reset() {
 	*x = DistributeArtifactResponse{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[7]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -704,7 +1810,7 @@ func (x *DistributeArtifactResponse) String() string {
 func (*DistributeArtifactResponse) ProtoMessage() {}
 
 func (x *DistributeArtifactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[7]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -717,7 +1823,7 @@ func (x *DistributeArtifactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DistributeArtifactResponse.ProtoReflect.Descriptor instead.
 func (*DistributeArtifactResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{7}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DistributeArtifactResponse) GetDistributionId() string {
@@ -757,7 +1863,7 @@ type GetDistributionRequest struct {
 
 func (x *GetDistributionRequest) Reset() {
 	*x = GetDistributionRequest{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +1875,7 @@ func (x *GetDistributionRequest) String() string {
 func (*GetDistributionRequest) ProtoMessage() {}
 
 func (x *GetDistributionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +1888,7 @@ func (x *GetDistributionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDistributionRequest.ProtoReflect.Descriptor instead.
 func (*GetDistributionRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetDistributionRequest) GetId() string {
@@ -801,7 +1907,7 @@ type GetDistributionResponse struct {
 
 func (x *GetDistributionResponse) Reset() {
 	*x = GetDistributionResponse{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[9]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -813,7 +1919,7 @@ func (x *GetDistributionResponse) String() string {
 func (*GetDistributionResponse) ProtoMessage() {}
 
 func (x *GetDistributionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[9]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -826,7 +1932,7 @@ func (x *GetDistributionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDistributionResponse.ProtoReflect.Descriptor instead.
 func (*GetDistributionResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{9}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetDistributionResponse) GetDistribution() *Distribution {
@@ -848,7 +1954,7 @@ type ListDistributionsRequest struct {
 
 func (x *ListDistributionsRequest) Reset() {
 	*x = ListDistributionsRequest{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[10]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -860,7 +1966,7 @@ func (x *ListDistributionsRequest) String() string {
 func (*ListDistributionsRequest) ProtoMessage() {}
 
 func (x *ListDistributionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[10]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -873,7 +1979,7 @@ func (x *ListDistributionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDistributionsRequest.ProtoReflect.Descriptor instead.
 func (*ListDistributionsRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListDistributionsRequest) GetNodeId() string {
@@ -899,7 +2005,7 @@ type ListDistributionsResponse struct {
 
 func (x *ListDistributionsResponse) Reset() {
 	*x = ListDistributionsResponse{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[11]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -911,7 +2017,7 @@ func (x *ListDistributionsResponse) String() string {
 func (*ListDistributionsResponse) ProtoMessage() {}
 
 func (x *ListDistributionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[11]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -924,7 +2030,7 @@ func (x *ListDistributionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDistributionsResponse.ProtoReflect.Descriptor instead.
 func (*ListDistributionsResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListDistributionsResponse) GetDistributions() []*Distribution {
@@ -946,7 +2052,7 @@ type UploadRunArtifactRequest struct {
 
 func (x *UploadRunArtifactRequest) Reset() {
 	*x = UploadRunArtifactRequest{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[12]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -958,7 +2064,7 @@ func (x *UploadRunArtifactRequest) String() string {
 func (*UploadRunArtifactRequest) ProtoMessage() {}
 
 func (x *UploadRunArtifactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[12]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -971,7 +2077,7 @@ func (x *UploadRunArtifactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadRunArtifactRequest.ProtoReflect.Descriptor instead.
 func (*UploadRunArtifactRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{12}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UploadRunArtifactRequest) GetRunId() string {
@@ -1012,7 +2118,7 @@ type UploadRunArtifactResponse struct {
 
 func (x *UploadRunArtifactResponse) Reset() {
 	*x = UploadRunArtifactResponse{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[13]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1024,7 +2130,7 @@ func (x *UploadRunArtifactResponse) String() string {
 func (*UploadRunArtifactResponse) ProtoMessage() {}
 
 func (x *UploadRunArtifactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[13]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1037,7 +2143,7 @@ func (x *UploadRunArtifactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadRunArtifactResponse.ProtoReflect.Descriptor instead.
 func (*UploadRunArtifactResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{13}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UploadRunArtifactResponse) GetArtifactRef() string {
@@ -1064,7 +2170,7 @@ type GetRunArtifactRequest struct {
 
 func (x *GetRunArtifactRequest) Reset() {
 	*x = GetRunArtifactRequest{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[14]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1076,7 +2182,7 @@ func (x *GetRunArtifactRequest) String() string {
 func (*GetRunArtifactRequest) ProtoMessage() {}
 
 func (x *GetRunArtifactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[14]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1089,7 +2195,7 @@ func (x *GetRunArtifactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunArtifactRequest.ProtoReflect.Descriptor instead.
 func (*GetRunArtifactRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{14}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetRunArtifactRequest) GetRunId() string {
@@ -1119,7 +2225,7 @@ type GetRunArtifactResponse struct {
 
 func (x *GetRunArtifactResponse) Reset() {
 	*x = GetRunArtifactResponse{}
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[15]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1131,7 +2237,7 @@ func (x *GetRunArtifactResponse) String() string {
 func (*GetRunArtifactResponse) ProtoMessage() {}
 
 func (x *GetRunArtifactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[15]
+	mi := &file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1144,7 +2250,7 @@ func (x *GetRunArtifactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunArtifactResponse.ProtoReflect.Descriptor instead.
 func (*GetRunArtifactResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{15}
+	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetRunArtifactResponse) GetRunId() string {
@@ -1204,7 +2310,101 @@ const file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xc7\x05\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"5\n" +
+	"\rFolderLeftOut\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x10\n" +
+	"\x03why\x18\x02 \x01(\tR\x03why\"\x98\x01\n" +
+	"\rFolderStandby\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1b\n" +
+	"\tnode_name\x18\x02 \x01(\tR\bnodeName\x12\x14\n" +
+	"\x05ready\x18\x03 \x01(\bR\x05ready\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12#\n" +
+	"\rreason_detail\x18\x05 \x01(\tR\freasonDetail\"\xa8\b\n" +
+	"\x0eFolderTransfer\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12D\n" +
+	"\x05state\x18\x03 \x01(\x0e2..vrooli.vrooli_bridge.v1.artifacts.FolderStateR\x05state\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12#\n" +
+	"\rreason_detail\x18\x06 \x01(\tR\freasonDetail\x12\x1b\n" +
+	"\there_path\x18\a \x01(\tR\bherePath\x12\x1d\n" +
+	"\n" +
+	"there_path\x18\b \x01(\tR\ttherePath\x12\"\n" +
+	"\rplace_node_id\x18\t \x01(\tR\vplaceNodeId\x12\x1d\n" +
+	"\n" +
+	"place_name\x18\n" +
+	" \x01(\tR\tplaceName\x12\x14\n" +
+	"\x05files\x18\v \x01(\x03R\x05files\x12\x14\n" +
+	"\x05bytes\x18\f \x01(\x03R\x05bytes\x12\x1d\n" +
+	"\n" +
+	"done_bytes\x18\r \x01(\x03R\tdoneBytes\x12$\n" +
+	"\x0eleft_out_count\x18\x0e \x01(\x03R\fleftOutCount\x12K\n" +
+	"\bleft_out\x18\x0f \x03(\v20.vrooli.vrooli_bridge.v1.artifacts.FolderLeftOutR\aleftOut\x125\n" +
+	"\bleave_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\aleaveAt\x12J\n" +
+	"\astandby\x18\x11 \x01(\v20.vrooli.vrooli_bridge.v1.artifacts.FolderStandbyR\astandby\x129\n" +
+	"\n" +
+	"created_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12;\n" +
+	"\vfinished_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\x12\x16\n" +
+	"\x06digest\x18\x15 \x01(\tR\x06digest\x12;\n" +
+	"\vmeasured_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"measuredAt\x12B\n" +
+	"\x0fremove_asked_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\rremoveAskedAt\x129\n" +
+	"\n" +
+	"removed_at\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\tremovedAt\x12#\n" +
+	"\rstays_because\x18\x19 \x01(\tR\fstaysBecause\"\xac\x01\n" +
+	"\x11SendFolderRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x1b\n" +
+	"\there_path\x18\x03 \x01(\tR\bherePath\x12\x1d\n" +
+	"\n" +
+	"there_path\x18\x04 \x01(\tR\ttherePath\x12\x19\n" +
+	"\bif_there\x18\x05 \x01(\tR\aifThere\"\xd6\x02\n" +
+	"\x13ReturnFolderRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x1d\n" +
+	"\n" +
+	"there_path\x18\x03 \x01(\tR\ttherePath\x12\x1b\n" +
+	"\there_path\x18\x04 \x01(\tR\bherePath\x12\x19\n" +
+	"\bif_there\x18\x05 \x01(\tR\aifThere\x125\n" +
+	"\bleave_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\aleaveAt\x12&\n" +
+	"\x0fstandby_node_id\x18\a \x01(\tR\rstandbyNodeId\x12!\n" +
+	"\fexpect_bytes\x18\b \x01(\x03R\vexpectBytes\x12$\n" +
+	"\x0eleave_out_home\x18\t \x01(\bR\fleaveOutHome\"\xad\x01\n" +
+	"\x19ChangeFolderReturnRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x125\n" +
+	"\bleave_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aleaveAt\x12&\n" +
+	"\x0fstandby_node_id\x18\x03 \x01(\tR\rstandbyNodeId\x12!\n" +
+	"\fexpect_bytes\x18\x04 \x01(\x03R\vexpectBytes\"'\n" +
+	"\x15FolderTransferRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"g\n" +
+	"\x16FolderTransferResponse\x12M\n" +
+	"\btransfer\x18\x01 \x01(\v21.vrooli.vrooli_bridge.v1.artifacts.FolderTransferR\btransfer\"k\n" +
+	"\x1aListFolderTransfersRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1e\n" +
+	"\n" +
+	"unfinished\x18\x02 \x01(\bR\n" +
+	"unfinished\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"n\n" +
+	"\x1bListFolderTransfersResponse\x12O\n" +
+	"\ttransfers\x18\x01 \x03(\v21.vrooli.vrooli_bridge.v1.artifacts.FolderTransferR\ttransfers\"u\n" +
+	"\x18CheckFolderPlacesRequest\x12\x14\n" +
+	"\x05bytes\x18\x01 \x01(\x03R\x05bytes\x12\x1b\n" +
+	"\there_path\x18\x02 \x01(\tR\bherePath\x12&\n" +
+	"\x0fstandby_node_id\x18\x03 \x01(\tR\rstandbyNodeId\"\xe1\x01\n" +
+	"\vFolderPlace\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x16\n" +
+	"\x06usable\x18\x04 \x01(\bR\x06usable\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12\x1f\n" +
+	"\vneeds_bytes\x18\x06 \x01(\x03R\n" +
+	"needsBytes\x12\x1b\n" +
+	"\thas_bytes\x18\a \x01(\x03R\bhasBytes\x12#\n" +
+	"\rreason_detail\x18\b \x01(\tR\freasonDetail\"c\n" +
+	"\x19CheckFolderPlacesResponse\x12F\n" +
+	"\x06places\x18\x01 \x03(\v2..vrooli.vrooli_bridge.v1.artifacts.FolderPlaceR\x06places\"\xc7\x05\n" +
 	"\x1bStartClosureShipmentRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1b\n" +
 	"\ttarget_id\x18\x02 \x01(\tR\btargetId\x12\x1d\n" +
@@ -1285,8 +2485,15 @@ const file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\x1bDELIVERY_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DELIVERY_STATUS_PENDING\x10\x01\x12\x1d\n" +
 	"\x19DELIVERY_STATUS_DELIVERED\x10\x02\x12\x1a\n" +
-	"\x16DELIVERY_STATUS_FAILED\x10\x032\xc4\n" +
-	"\n" +
+	"\x16DELIVERY_STATUS_FAILED\x10\x03*\xc2\x01\n" +
+	"\vFolderState\x12\x1c\n" +
+	"\x18FOLDER_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14FOLDER_STATE_SENDING\x10\x01\x12\x15\n" +
+	"\x11FOLDER_STATE_SENT\x10\x02\x12\x1a\n" +
+	"\x16FOLDER_STATE_RETURNING\x10\x03\x12\x15\n" +
+	"\x11FOLDER_STATE_HOME\x10\x04\x12\x18\n" +
+	"\x14FOLDER_STATE_WAITING\x10\x05\x12\x17\n" +
+	"\x13FOLDER_STATE_FAILED\x10\x062\xad\x14\n" +
 	"\x10ArtifactsService\x12\x91\x01\n" +
 	"\x12DistributeArtifact\x12<.vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactRequest\x1a=.vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactResponse\x12\x88\x01\n" +
 	"\x0fGetDistribution\x129.vrooli.vrooli_bridge.v1.artifacts.GetDistributionRequest\x1a:.vrooli.vrooli_bridge.v1.artifacts.GetDistributionResponse\x12\x8e\x01\n" +
@@ -1296,7 +2503,17 @@ const file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\x14StartClosureShipment\x12>.vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest\x1a?.vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentResponse\x12\x91\x01\n" +
 	"\x12GetClosureShipment\x12<.vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest\x1a=.vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse\x12\x9b\x01\n" +
 	"\x18ReconcileClosureShipment\x12<.vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest\x1aA.vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse\x12\x9a\x01\n" +
-	"\x17RollbackClosureShipment\x12<.vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest\x1aA.vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponseBXZVgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/artifacts;artifacts_v1b\x06proto3"
+	"\x17RollbackClosureShipment\x12<.vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest\x1aA.vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse\x12}\n" +
+	"\n" +
+	"SendFolder\x124.vrooli.vrooli_bridge.v1.artifacts.SendFolderRequest\x1a9.vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse\x12\x81\x01\n" +
+	"\fReturnFolder\x126.vrooli.vrooli_bridge.v1.artifacts.ReturnFolderRequest\x1a9.vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse\x12\x88\x01\n" +
+	"\x11StartFolderReturn\x128.vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest\x1a9.vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse\x12\x8d\x01\n" +
+	"\x12ChangeFolderReturn\x12<.vrooli.vrooli_bridge.v1.artifacts.ChangeFolderReturnRequest\x1a9.vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse\x12\x88\x01\n" +
+	"\x11GetFolderTransfer\x128.vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest\x1a9.vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse\x12\x94\x01\n" +
+	"\x13ListFolderTransfers\x12=.vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersRequest\x1a>.vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersResponse\x12\x8b\x01\n" +
+	"\x14CancelFolderTransfer\x128.vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest\x1a9.vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse\x12\x87\x01\n" +
+	"\x10RemoveSentFolder\x128.vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest\x1a9.vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse\x12\x8e\x01\n" +
+	"\x11CheckFolderPlaces\x12;.vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesRequest\x1a<.vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesResponseBXZVgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/artifacts;artifacts_v1b\x06proto3"
 
 var (
 	file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescOnce sync.Once
@@ -1310,64 +2527,111 @@ func file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescGZIP() []byte {
 	return file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDescData
 }
 
-var file_vrooli_bridge_v1_artifacts_artifacts_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_vrooli_bridge_v1_artifacts_artifacts_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_vrooli_bridge_v1_artifacts_artifacts_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_vrooli_bridge_v1_artifacts_artifacts_proto_goTypes = []any{
 	(DeliveryStatus)(0),                    // 0: vrooli.vrooli_bridge.v1.artifacts.DeliveryStatus
-	(*Distribution)(nil),                   // 1: vrooli.vrooli_bridge.v1.artifacts.Distribution
-	(*StartClosureShipmentRequest)(nil),    // 2: vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest
-	(*StartClosureShipmentResponse)(nil),   // 3: vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentResponse
-	(*GetClosureShipmentRequest)(nil),      // 4: vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest
-	(*GetClosureShipmentResponse)(nil),     // 5: vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse
-	(*ClosureShipmentControlResponse)(nil), // 6: vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse
-	(*DistributeArtifactRequest)(nil),      // 7: vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactRequest
-	(*DistributeArtifactResponse)(nil),     // 8: vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactResponse
-	(*GetDistributionRequest)(nil),         // 9: vrooli.vrooli_bridge.v1.artifacts.GetDistributionRequest
-	(*GetDistributionResponse)(nil),        // 10: vrooli.vrooli_bridge.v1.artifacts.GetDistributionResponse
-	(*ListDistributionsRequest)(nil),       // 11: vrooli.vrooli_bridge.v1.artifacts.ListDistributionsRequest
-	(*ListDistributionsResponse)(nil),      // 12: vrooli.vrooli_bridge.v1.artifacts.ListDistributionsResponse
-	(*UploadRunArtifactRequest)(nil),       // 13: vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactRequest
-	(*UploadRunArtifactResponse)(nil),      // 14: vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactResponse
-	(*GetRunArtifactRequest)(nil),          // 15: vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactRequest
-	(*GetRunArtifactResponse)(nil),         // 16: vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactResponse
-	(*timestamppb.Timestamp)(nil),          // 17: google.protobuf.Timestamp
-	(*channel.DependencyClosure)(nil),      // 18: vrooli.vrooli_bridge.v1.channel.DependencyClosure
-	(*channel.ClosureFile)(nil),            // 19: vrooli.vrooli_bridge.v1.channel.ClosureFile
-	(*channel.ClosureShipmentReceipt)(nil), // 20: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
+	(FolderState)(0),                       // 1: vrooli.vrooli_bridge.v1.artifacts.FolderState
+	(*Distribution)(nil),                   // 2: vrooli.vrooli_bridge.v1.artifacts.Distribution
+	(*FolderLeftOut)(nil),                  // 3: vrooli.vrooli_bridge.v1.artifacts.FolderLeftOut
+	(*FolderStandby)(nil),                  // 4: vrooli.vrooli_bridge.v1.artifacts.FolderStandby
+	(*FolderTransfer)(nil),                 // 5: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer
+	(*SendFolderRequest)(nil),              // 6: vrooli.vrooli_bridge.v1.artifacts.SendFolderRequest
+	(*ReturnFolderRequest)(nil),            // 7: vrooli.vrooli_bridge.v1.artifacts.ReturnFolderRequest
+	(*ChangeFolderReturnRequest)(nil),      // 8: vrooli.vrooli_bridge.v1.artifacts.ChangeFolderReturnRequest
+	(*FolderTransferRequest)(nil),          // 9: vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest
+	(*FolderTransferResponse)(nil),         // 10: vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse
+	(*ListFolderTransfersRequest)(nil),     // 11: vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersRequest
+	(*ListFolderTransfersResponse)(nil),    // 12: vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersResponse
+	(*CheckFolderPlacesRequest)(nil),       // 13: vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesRequest
+	(*FolderPlace)(nil),                    // 14: vrooli.vrooli_bridge.v1.artifacts.FolderPlace
+	(*CheckFolderPlacesResponse)(nil),      // 15: vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesResponse
+	(*StartClosureShipmentRequest)(nil),    // 16: vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest
+	(*StartClosureShipmentResponse)(nil),   // 17: vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentResponse
+	(*GetClosureShipmentRequest)(nil),      // 18: vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest
+	(*GetClosureShipmentResponse)(nil),     // 19: vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse
+	(*ClosureShipmentControlResponse)(nil), // 20: vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse
+	(*DistributeArtifactRequest)(nil),      // 21: vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactRequest
+	(*DistributeArtifactResponse)(nil),     // 22: vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactResponse
+	(*GetDistributionRequest)(nil),         // 23: vrooli.vrooli_bridge.v1.artifacts.GetDistributionRequest
+	(*GetDistributionResponse)(nil),        // 24: vrooli.vrooli_bridge.v1.artifacts.GetDistributionResponse
+	(*ListDistributionsRequest)(nil),       // 25: vrooli.vrooli_bridge.v1.artifacts.ListDistributionsRequest
+	(*ListDistributionsResponse)(nil),      // 26: vrooli.vrooli_bridge.v1.artifacts.ListDistributionsResponse
+	(*UploadRunArtifactRequest)(nil),       // 27: vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactRequest
+	(*UploadRunArtifactResponse)(nil),      // 28: vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactResponse
+	(*GetRunArtifactRequest)(nil),          // 29: vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactRequest
+	(*GetRunArtifactResponse)(nil),         // 30: vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactResponse
+	(*timestamppb.Timestamp)(nil),          // 31: google.protobuf.Timestamp
+	(*channel.DependencyClosure)(nil),      // 32: vrooli.vrooli_bridge.v1.channel.DependencyClosure
+	(*channel.ClosureFile)(nil),            // 33: vrooli.vrooli_bridge.v1.channel.ClosureFile
+	(*channel.ClosureShipmentReceipt)(nil), // 34: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
 }
 var file_vrooli_bridge_v1_artifacts_artifacts_proto_depIdxs = []int32{
 	0,  // 0: vrooli.vrooli_bridge.v1.artifacts.Distribution.status:type_name -> vrooli.vrooli_bridge.v1.artifacts.DeliveryStatus
-	17, // 1: vrooli.vrooli_bridge.v1.artifacts.Distribution.created_at:type_name -> google.protobuf.Timestamp
-	17, // 2: vrooli.vrooli_bridge.v1.artifacts.Distribution.updated_at:type_name -> google.protobuf.Timestamp
-	18, // 3: vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest.closure:type_name -> vrooli.vrooli_bridge.v1.channel.DependencyClosure
-	19, // 4: vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest.files:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureFile
-	20, // 5: vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse.receipt:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
-	0,  // 6: vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactResponse.status:type_name -> vrooli.vrooli_bridge.v1.artifacts.DeliveryStatus
-	1,  // 7: vrooli.vrooli_bridge.v1.artifacts.GetDistributionResponse.distribution:type_name -> vrooli.vrooli_bridge.v1.artifacts.Distribution
-	1,  // 8: vrooli.vrooli_bridge.v1.artifacts.ListDistributionsResponse.distributions:type_name -> vrooli.vrooli_bridge.v1.artifacts.Distribution
-	7,  // 9: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.DistributeArtifact:input_type -> vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactRequest
-	9,  // 10: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetDistribution:input_type -> vrooli.vrooli_bridge.v1.artifacts.GetDistributionRequest
-	11, // 11: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ListDistributions:input_type -> vrooli.vrooli_bridge.v1.artifacts.ListDistributionsRequest
-	13, // 12: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.UploadRunArtifact:input_type -> vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactRequest
-	15, // 13: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetRunArtifact:input_type -> vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactRequest
-	2,  // 14: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartClosureShipment:input_type -> vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest
-	4,  // 15: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetClosureShipment:input_type -> vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest
-	4,  // 16: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReconcileClosureShipment:input_type -> vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest
-	4,  // 17: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RollbackClosureShipment:input_type -> vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest
-	8,  // 18: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.DistributeArtifact:output_type -> vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactResponse
-	10, // 19: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetDistribution:output_type -> vrooli.vrooli_bridge.v1.artifacts.GetDistributionResponse
-	12, // 20: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ListDistributions:output_type -> vrooli.vrooli_bridge.v1.artifacts.ListDistributionsResponse
-	14, // 21: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.UploadRunArtifact:output_type -> vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactResponse
-	16, // 22: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetRunArtifact:output_type -> vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactResponse
-	3,  // 23: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartClosureShipment:output_type -> vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentResponse
-	5,  // 24: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetClosureShipment:output_type -> vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse
-	6,  // 25: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReconcileClosureShipment:output_type -> vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse
-	6,  // 26: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RollbackClosureShipment:output_type -> vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse
-	18, // [18:27] is the sub-list for method output_type
-	9,  // [9:18] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	31, // 1: vrooli.vrooli_bridge.v1.artifacts.Distribution.created_at:type_name -> google.protobuf.Timestamp
+	31, // 2: vrooli.vrooli_bridge.v1.artifacts.Distribution.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 3: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.state:type_name -> vrooli.vrooli_bridge.v1.artifacts.FolderState
+	3,  // 4: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.left_out:type_name -> vrooli.vrooli_bridge.v1.artifacts.FolderLeftOut
+	31, // 5: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.leave_at:type_name -> google.protobuf.Timestamp
+	4,  // 6: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.standby:type_name -> vrooli.vrooli_bridge.v1.artifacts.FolderStandby
+	31, // 7: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.created_at:type_name -> google.protobuf.Timestamp
+	31, // 8: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 9: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.finished_at:type_name -> google.protobuf.Timestamp
+	31, // 10: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.measured_at:type_name -> google.protobuf.Timestamp
+	31, // 11: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.remove_asked_at:type_name -> google.protobuf.Timestamp
+	31, // 12: vrooli.vrooli_bridge.v1.artifacts.FolderTransfer.removed_at:type_name -> google.protobuf.Timestamp
+	31, // 13: vrooli.vrooli_bridge.v1.artifacts.ReturnFolderRequest.leave_at:type_name -> google.protobuf.Timestamp
+	31, // 14: vrooli.vrooli_bridge.v1.artifacts.ChangeFolderReturnRequest.leave_at:type_name -> google.protobuf.Timestamp
+	5,  // 15: vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse.transfer:type_name -> vrooli.vrooli_bridge.v1.artifacts.FolderTransfer
+	5,  // 16: vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersResponse.transfers:type_name -> vrooli.vrooli_bridge.v1.artifacts.FolderTransfer
+	14, // 17: vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesResponse.places:type_name -> vrooli.vrooli_bridge.v1.artifacts.FolderPlace
+	32, // 18: vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest.closure:type_name -> vrooli.vrooli_bridge.v1.channel.DependencyClosure
+	33, // 19: vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest.files:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureFile
+	34, // 20: vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse.receipt:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
+	0,  // 21: vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactResponse.status:type_name -> vrooli.vrooli_bridge.v1.artifacts.DeliveryStatus
+	2,  // 22: vrooli.vrooli_bridge.v1.artifacts.GetDistributionResponse.distribution:type_name -> vrooli.vrooli_bridge.v1.artifacts.Distribution
+	2,  // 23: vrooli.vrooli_bridge.v1.artifacts.ListDistributionsResponse.distributions:type_name -> vrooli.vrooli_bridge.v1.artifacts.Distribution
+	21, // 24: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.DistributeArtifact:input_type -> vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactRequest
+	23, // 25: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetDistribution:input_type -> vrooli.vrooli_bridge.v1.artifacts.GetDistributionRequest
+	25, // 26: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ListDistributions:input_type -> vrooli.vrooli_bridge.v1.artifacts.ListDistributionsRequest
+	27, // 27: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.UploadRunArtifact:input_type -> vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactRequest
+	29, // 28: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetRunArtifact:input_type -> vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactRequest
+	16, // 29: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartClosureShipment:input_type -> vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest
+	18, // 30: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetClosureShipment:input_type -> vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest
+	18, // 31: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReconcileClosureShipment:input_type -> vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest
+	18, // 32: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RollbackClosureShipment:input_type -> vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest
+	6,  // 33: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.SendFolder:input_type -> vrooli.vrooli_bridge.v1.artifacts.SendFolderRequest
+	7,  // 34: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReturnFolder:input_type -> vrooli.vrooli_bridge.v1.artifacts.ReturnFolderRequest
+	9,  // 35: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartFolderReturn:input_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest
+	8,  // 36: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ChangeFolderReturn:input_type -> vrooli.vrooli_bridge.v1.artifacts.ChangeFolderReturnRequest
+	9,  // 37: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetFolderTransfer:input_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest
+	11, // 38: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ListFolderTransfers:input_type -> vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersRequest
+	9,  // 39: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.CancelFolderTransfer:input_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest
+	9,  // 40: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RemoveSentFolder:input_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferRequest
+	13, // 41: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.CheckFolderPlaces:input_type -> vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesRequest
+	22, // 42: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.DistributeArtifact:output_type -> vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactResponse
+	24, // 43: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetDistribution:output_type -> vrooli.vrooli_bridge.v1.artifacts.GetDistributionResponse
+	26, // 44: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ListDistributions:output_type -> vrooli.vrooli_bridge.v1.artifacts.ListDistributionsResponse
+	28, // 45: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.UploadRunArtifact:output_type -> vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactResponse
+	30, // 46: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetRunArtifact:output_type -> vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactResponse
+	17, // 47: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartClosureShipment:output_type -> vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentResponse
+	19, // 48: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetClosureShipment:output_type -> vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse
+	20, // 49: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReconcileClosureShipment:output_type -> vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse
+	20, // 50: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RollbackClosureShipment:output_type -> vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse
+	10, // 51: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.SendFolder:output_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse
+	10, // 52: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReturnFolder:output_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse
+	10, // 53: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartFolderReturn:output_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse
+	10, // 54: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ChangeFolderReturn:output_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse
+	10, // 55: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetFolderTransfer:output_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse
+	12, // 56: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ListFolderTransfers:output_type -> vrooli.vrooli_bridge.v1.artifacts.ListFolderTransfersResponse
+	10, // 57: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.CancelFolderTransfer:output_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse
+	10, // 58: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RemoveSentFolder:output_type -> vrooli.vrooli_bridge.v1.artifacts.FolderTransferResponse
+	15, // 59: vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.CheckFolderPlaces:output_type -> vrooli.vrooli_bridge.v1.artifacts.CheckFolderPlacesResponse
+	42, // [42:60] is the sub-list for method output_type
+	24, // [24:42] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_bridge_v1_artifacts_artifacts_proto_init() }
@@ -1380,8 +2644,8 @@ func file_vrooli_bridge_v1_artifacts_artifacts_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDesc), len(file_vrooli_bridge_v1_artifacts_artifacts_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   16,
+			NumEnums:      2,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

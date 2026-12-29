@@ -211,6 +211,9 @@ message DeployConfig {
   // Exact preapproval qualification identity supplied by the release owner.
   // Its target list scopes this binding to the finalized platform artifacts.
   CandidateQualificationBinding candidate_qualification = 16;
+  // The approved object already held by the candidate owner. Staging must
+  // reopen these exact signed bytes, even if other build jobs have run since.
+  CandidateArtifactRef retained_artifact = 17;
 }
 
 message CandidateQualificationBinding {
@@ -242,6 +245,8 @@ message CandidateIntent {
   string policy_digest = 11;
   CandidateCapabilityDeclaration capability_declaration = 12;
   string expected_linux_signer_ref = 13;
+  string expected_signer_ref = 14;
+  repeated string installation_scopes = 15;
 }
 
 message CandidateBuildIdentity {
@@ -269,6 +274,11 @@ message CandidateCapabilityDeclaration {
 message MaterializeCandidateArtifactRequest {
   string candidate_intent_id = 1;
   CandidateIntent intent = 2;
+  // Once Deployment Manager has finalized the candidate, repeat the intent
+  // with this exact object and qualification. This phase only binds retained
+  // bytes. Missing objects cannot trigger another build or signature.
+  string retained_object_id = 3;
+  CandidateQualificationBinding qualification = 4;
 }
 
 message CandidateArtifactRef {
@@ -295,6 +305,8 @@ message MaterializeCandidateArtifactResponse {
   CandidateSourceProvenance source = 3;
   repeated CandidateArtifactRef artifacts = 4;
   CandidateBuildIdentity source_build_identity = 5;
+  // Present only after the qualification is durably bound in custody.
+  CandidateQualificationBinding qualification = 6;
 }
 
 message AppImageSignatureIdentity {
@@ -470,6 +482,11 @@ message BundleLargeFile {
 message DeployStageDetails {
   repeated DeployArtifactResult artifacts = 1;
   optional string update_url = 2;
+  // Source and version come from the signed object read for this release.
+  string source_commit = 3;
+  string release_version = 4;
+  string release_id = 5;
+  string readiness_review_key = 6;
 }
 
 message DeployArtifactResult {
@@ -479,6 +496,8 @@ message DeployArtifactResult {
   string destination_object = 4;
   string target_id = 5;
   string custody_object_id = 6;
+  // SHA-256 of the uploaded bytes as lowercase hexadecimal.
+  string sha256 = 7;
 }
 
 // =============================================================================
