@@ -66,11 +66,15 @@ func (b *ApplicationBranding) Metadata(ctx context.Context, name string) (Applic
 	if len(label) > 160 {
 		label = ""
 	}
-	result := ApplicationMetadata{Label: label}
-	if _, err := b.iconFile(name); err == nil {
-		result.IconPath = "/api/v1/applications/" + name + "/icon"
+	return ApplicationMetadata{Label: label, IconPath: b.IconPath(name)}, nil
+}
+
+// IconPath is Portal's address of the app's applied artwork. Empty when none.
+func (b *ApplicationBranding) IconPath(name string) string {
+	if _, err := b.iconFile(name); err != nil {
+		return ""
 	}
-	return result, nil
+	return "/api/v1/applications/" + name + "/icon"
 }
 
 func (b *ApplicationBranding) iconFile(name string) (string, error) {

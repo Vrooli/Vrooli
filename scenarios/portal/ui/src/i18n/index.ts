@@ -57,9 +57,27 @@ const STORAGE_KEY = "vrooli.locale";
 const isSupported = (lng: string | null | undefined): lng is Locale =>
   Boolean(lng && (SUPPORTED_LOCALES as readonly string[]).includes(lng));
 
+/* The browser may refuse storage (private mode, blocked site data). The choice
+ * then lasts only as long as the page does. */
+const readStored = (): string | null => {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const store = (lng: Locale) => {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, lng);
+  } catch {
+    // Nothing to keep it in.
+  }
+};
+
 const detectInitialLocale = (): Locale => {
   if (typeof window === "undefined") return "en";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
+  const stored = readStored();
   if (isSupported(stored)) return stored;
   const primary = window.navigator.language.split("-")[0]?.toLowerCase();
   return isSupported(primary) ? primary : "en";
@@ -87,7 +105,7 @@ void i18n.use(initReactI18next).init({
 
 i18n.on("languageChanged", (lng) => {
   if (typeof window !== "undefined" && isSupported(lng)) {
-    window.localStorage.setItem(STORAGE_KEY, lng);
+    store(lng);
   }
   applyDocumentLocale(lng);
 });

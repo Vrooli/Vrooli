@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
-import { resolveApplication } from "../../api/applications";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { ApplicationNeedsGetError, openApplicationTarget } from "../../api/applications";
+import { useChatAccess } from "../chat/ChatAccount";
 import { ScenarioViewerFrame } from "./ScenarioViewerFrame";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -10,24 +11,27 @@ import { useTranslation } from "../../i18n";
 const SCENARIO_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 /**
- * Routed owner viewer. Resolution comes from the current catalog-backed owner
- * contract; the page never manufactures application state or embeds a Portal
+ * Routed owner viewer. Opening wakes a sleeping app. Resolution comes from the
+ * current catalog-backed owner contract; the page never manufactures application state or embeds a Portal
  * proxy. The real owner UI renders through the shared `ScenarioViewerFrame`.
  */
 export function ApplicationViewerPage() {
   const { scenario = "" } = useParams<{ scenario: string }>();
   const { t } = useTranslation();
+  const access = useChatAccess();
   const valid = SCENARIO_ID.test(scenario) && scenario !== "portal";
   const query = useQuery({
-    queryKey: ["application-viewer-target", scenario],
-    queryFn: ({ signal }) => resolveApplication(scenario, signal, "direct", "live"),
+    queryKey: ["application-viewer-target", scenario, access?.actor],
+    queryFn: ({ signal }) => openApplicationTarget(scenario, { signal, access }),
     enabled: valid,
     retry: false,
     staleTime: 15_000,
+    refetchOnWindowFocus: false,
   });
   if (!valid) return <main role="alert" data-testid={selectors.appLibrary.viewerUnavailable} className="p-6">{t(strings.applications.viewerUnavailable)}</main>;
-  if (query.isPending) return <main role="status" data-testid={selectors.appLibrary.viewerLoading} className="p-6">{t(strings.applications.loading)}</main>;
-  if (query.isError || !query.data) return (
+  if (query.error instanceof ApplicationNeedsGetError) return <Navigate to={`/apps?get=${encodeURIComponent(scenario)}`} replace />;
+  if (query.isPending) return <main role="status" data-testid={selectors.appLibrary.viewerLoading} className="p-6">{t(strings.applications.opening)}</main>;
+  if (query.isError) return (
     <main role="alert" data-testid={selectors.appLibrary.viewerUnavailable} className="p-6">
       <p>{t(strings.applications.viewerUnavailable)}</p>
       <Link to="/apps" className="underline">{t(strings.applications.backToApplications)}</Link>

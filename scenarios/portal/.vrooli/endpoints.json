@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -205,6 +205,18 @@
       }
     },
     {
+      "id": "home_devices",
+      "path": "/api/v1/home-devices",
+      "method": "GET",
+      "summary": "List the devices at home that may open Portal",
+      "description": "The devices the person chose, from the operator state. Answers only this computer. Any failure is an error status, which the page server takes as a no.",
+      "category": "system",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Portal's page server reads it before it answers a device in the home network."
+      }
+    },
+    {
       "id": "integrations_status",
       "path": "/vrooli.portal.v1.integrations.IntegrationsService/Status",
       "method": "POST",
@@ -313,7 +325,7 @@
       "path": "/vrooli.portal.v1.surfaces.ApplicationCatalogService/ListApplications",
       "method": "POST",
       "summary": "List Vrooli applications",
-      "description": "Project control-plane runtime inventory without assuming TV qualification.",
+      "description": "The computer's app library, or the control plane's inventory when the library does not answer.",
       "category": "surfaces"
     },
     {
@@ -325,11 +337,19 @@
       "category": "surfaces"
     },
     {
+      "id": "applications_plan",
+      "path": "/vrooli.portal.v1.surfaces.ApplicationCatalogService/PlanApplication",
+      "method": "POST",
+      "summary": "Find the page that gets an app",
+      "description": "Asks the app library what getting an app would change and answers with the page where a person says yes. Changes nothing.",
+      "category": "surfaces"
+    },
+    {
       "id": "applications_lifecycle",
       "path": "/vrooli.portal.v1.surfaces.ApplicationLifecycleService/Act",
       "method": "POST",
       "summary": "Run an operator-authorized application action",
-      "description": "Run an explicit lifecycle action through the control plane.",
+      "description": "Wake, restart or stop an app. Waking goes through the app library and falls back to the control plane, and needs no more than showing Portal does.",
       "category": "surfaces"
     },
     {
@@ -385,6 +405,14 @@
       "path": "/vrooli.device_control.v1.devices.DeviceService/LaunchApp",
       "method": "POST",
       "summary": "Open an app on an exact connected device",
+      "description": "",
+      "category": "devices"
+    },
+    {
+      "id": "device_select",
+      "path": "/vrooli.device_control.v1.agents.AgentService/StartAgent",
+      "method": "POST",
+      "summary": "Select a control on a named device by exact visible label",
       "description": "",
       "category": "devices"
     },
@@ -491,6 +519,14 @@
       "summary": "Stop an authorized desktop session",
       "description": "",
       "category": "surfaces"
+    },
+    {
+      "id": "operator_enable_device_control",
+      "path": "/vrooli.portal.v1.surfaces.OperatorSessionService/EnableDeviceControl",
+      "method": "POST",
+      "summary": "Enable Device Control read and write for the authenticated account",
+      "description": "",
+      "category": "identity"
     },
     {
       "id": "operator_login",

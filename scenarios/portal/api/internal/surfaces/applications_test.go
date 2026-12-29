@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	portalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/portal/v1/surfaces"
 )
 
 func scenarioListFixture(items ...*cliv1.Scenario) func(context.Context) (*cliv1.ScenarioListResponse, error) {
@@ -32,6 +33,7 @@ func TestApplicationsResolveOnlyExistingRunningIdentities(t *testing.T) {
 	list, err := apps.List(context.Background())
 	require.NoError(t, err)
 	require.Len(t, list, 2)
+	require.Equal(t, portalv1.ApplicationState_APPLICATION_STATE_ASLEEP, list[1].State)
 	for _, name := range []string{"portal", "unknown", "../escape"} {
 		_, err := apps.ResolveRoute(context.Background(), name, "192.168.1.173:16000", "live", false)
 		require.Error(t, err)
@@ -85,12 +87,12 @@ func TestLifecycleOnlyRunsExplicitKnownApplications(t *testing.T) {
 		},
 	}
 	for _, request := range [][2]string{{"../escape", "start"}, {"unknown", "start"}, {"portal", "stop"}, {"example", "delete"}} {
-		_, err := apps.Act(context.Background(), request[0], request[1])
+		_, err := apps.Act(context.Background(), request[0], request[1], "")
 		require.Error(t, err)
 	}
 	require.Empty(t, actions)
-	app, err := apps.Act(context.Background(), "example", "restart")
+	app, err := apps.Act(context.Background(), "example", "restart", "")
 	require.NoError(t, err)
-	require.Equal(t, "running", app.RuntimeState)
+	require.True(t, app.Running())
 	require.Equal(t, []string{"example:restart"}, actions)
 }

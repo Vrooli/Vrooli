@@ -1,4 +1,4 @@
-import { isApplicationStopped, listApplications, resolveApplication, startApplication } from "../../api/applications";
+import { ApplicationNeedsGetError, listApplications, needsGet, openApplicationTarget } from "../../api/applications";
 import type { ChatAccess } from "../../api/chat";
 
 function spokenName(name: string) {
@@ -28,19 +28,23 @@ async function launchInstalled(name: string, signal: AbortSignal) {
 }
 
 // Never turn a transcript into a URL or scenario identifier. The catalogue
-// provides the identity and the owner resolves it again after any start.
+// provides the identity. An app that has to be got is handed back for the
+// person's yes; speaking never adds one.
 export async function openApplication(name: string, signal: AbortSignal, access?: ChatAccess, installed = false) {
   if (installed) return launchInstalled(name, signal);
   const { applications } = await listApplications(signal);
   signal.throwIfAborted();
-  const matches = applications.filter(app =>
-    spokenName(app.scenario) === name || spokenName(app.label) === name);
+  // The name on screen wins; the identity only when no app is called that.
+  const named = applications.filter(app => spokenName(app.label) === name);
+  const matches = named.length ? named : applications.filter(app => spokenName(app.scenario) === name);
   const app = matches[0];
-  if (!matches.length) return launchInstalled(name, signal);
-  if (!app || matches.length !== 1 || app.scenario === "portal") return "ambiguous" as const;
-  if (isApplicationStopped(app.runtimeState)) {
-    await startApplication(app.scenario, access && { ...access, signal });
-    signal.throwIfAborted();
+  if (!app) return launchInstalled(name, signal);
+  if (matches.length !== 1 || app.scenario === "portal") return "ambiguous" as const;
+  if (needsGet(app)) return { get: app.scenario };
+  try {
+    return await openApplicationTarget(app.scenario, { signal, access, variant: "auto" });
+  } catch (cause) {
+    if (cause instanceof ApplicationNeedsGetError) return { get: cause.scenario };
+    throw cause;
   }
-  return resolveApplication(app.scenario, signal, "direct", "auto");
 }

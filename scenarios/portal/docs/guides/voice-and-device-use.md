@@ -6,7 +6,7 @@ In a Portal desktop build with the presentation extension, press Control+Shift+S
 
 Use separate English phrases. Wait for the microphone to show it is listening before each phrase.
 
-1. Say “Open Web Console.” The app may be labeled Aquila. Portal checks both names against the current application catalog. The viewer uses the scenario’s resolved browser origin. Starting a stopped scenario requires an authorized operator account.
+1. Say “Open Web Console.” The app may be labeled Aquila. Portal matches the name on screen in the app library first, then the app’s id. The viewer uses the scenario’s resolved browser origin. A sleeping app wakes, with no sign-in beyond what showing Portal takes. An app that is put away or not on this computer is never added by speaking: the Apps page says where to do that.
 2. Say “Focus message input.” Web Console needs an active Messages-capable session and an empty draft. An ordinary shell pane cannot accept this command.
 3. Dictate the message. Review the visible draft. “Literal send message” inserts those words.
 4. Say “Send message” on its own to submit the draft and press Enter. A successful send keeps the editor selected. If the outcome is uncertain, check the draft, pending inputs and conversation before trying again.
@@ -68,6 +68,16 @@ The app library requests the live instance. Voice uses the runtime’s automatic
 In a focused Portal desktop build with extension version 4, type or say “Open installed Photo Editor” using the installed app’s name. This works without the scenario catalog. “Open Photo Editor” checks the scenario catalog first and looks for an installed app when no scenario matches. This keeps “Open Web Console” in the viewer with its verified message controls. While dictating into a selected editor, say “Return to Portal” before giving another launch command.
 
 The desktop shell looks up a unique name on the invoking computer. It ignores case, spaces, underscores and hyphens. It uses top-level XDG desktop entries on Linux, application bundles in standard Applications and Utilities folders on macOS, and supported Start Apps IDs on Windows. It accepts no paths or command-line arguments. An accepted OS handoff ends follow-up capture. Check which window opened before giving further instructions. A missing reply is never retried automatically.
+
+## The app library
+
+The Apps page shows the same list as Vrooli Onboarding on this computer. Each app has its name, one line about it and how it stands: on (with the memory it uses, when measured), starting, asleep, stopped, not working, put away, not here, or offered by vrooli.com. Anything that needs you is said on the app’s own card. The search box says how many apps there are. Apps that are here come first, then those to get, each by name. A search puts the best fit first.
+
+- **Open** works for every app that is here. A sleeping app wakes first; there is no separate start step.
+- **Get** appears for an app that is put away or not here. It opens the ready plan in Vrooli Onboarding, where you read what would change and say yes. When something stands in the way, the card says what, and goes nowhere. Portal cannot say yes for anybody and adds nothing itself. Go back and the list shows the app as it is now.
+- If Onboarding does not answer when you press Get, the card says so. Try again in a moment.
+- When the app library does not answer, Portal lists what the control plane reports and still opens apps. Get is not offered then. If a new list cannot be loaded at all, the last one stays, with a note.
+- Restart and stop still need a signed-in, verified person.
 
 ## Open an app on an Android phone or TV
 

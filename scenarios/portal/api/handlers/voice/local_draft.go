@@ -11,7 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
+	"unicode"
+	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -86,19 +87,37 @@ func localDraftModule(sessionAuth, bearerAuth authn.Config, resolve func(context
 			return
 		}
 		request := connect.NewRequest(&stt.TranscribeRequest{
-			Audio: pcm, Format: common.AudioFormat_AUDIO_FORMAT_PCM_S16LE, SkipSpeakerVerification: true,
+			Audio: pcm, Format: common.AudioFormat_AUDIO_FORMAT_PCM_S16LE,
 		})
 		request.Header().Set("X-Audio-Model-ID", localDraftModel)
 		request.Header().Set("X-Audio-Provider-Tier", "local")
 		owner := audioConnect.NewSTTServiceClient(client, base, connect.WithReadMaxBytes(32<<10))
 		result, err := owner.Transcribe(ctx, request)
-		if err != nil || result.Msg.GetProviderTier() != common.ProviderTier_PROVIDER_TIER_LOCAL ||
-			result.Msg.GetModelId() != localDraftModel {
+		if err != nil {
+			http.Error(w, "Local dictation unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		// Audio Tools can reject a speaker before selecting a provider.
+		if !draftSpeakerAccepted(result.Msg.GetPolicyDetails()) {
+			http.Error(w, "Draft withheld by speaker policy", http.StatusUnprocessableEntity)
+			return
+		}
+		if result.Msg.GetProviderTier() != common.ProviderTier_PROVIDER_TIER_LOCAL || result.Msg.GetModelId() != localDraftModel {
 			http.Error(w, "Local dictation unavailable", http.StatusServiceUnavailable)
 			return
 		}
 		text := strings.TrimSpace(result.Msg.GetText())
-		if utf8.RuneCountInString(text) > 240 {
+		if result.Msg.GetFiltered() || result.Msg.GetFilterReason() != "" ||
+			text == "" || strings.IndexFunc(text, unicode.IsControl) >= 0 {
+			http.Error(w, "No usable draft title", http.StatusUnprocessableEntity)
+			return
+		}
+		// Android's String.length() counts UTF-16 code units.
+		units := 0
+		for _, r := range text {
+			units += utf16.RuneLen(r)
+		}
+		if units > 240 {
 			http.Error(w, "Draft title is too long", http.StatusUnprocessableEntity)
 			return
 		}
@@ -139,6 +158,18 @@ func localDraftModule(sessionAuth, bearerAuth authn.Config, resolve func(context
 		},
 		Endpoints: LocalDraftEndpoints,
 	}
+}
+
+// Audio Tools omits speaker details when verification is off. The native
+// text-only reply cannot mark uncertain words for review.
+func draftSpeakerAccepted(details map[string]string) bool {
+	for key := range details {
+		if strings.HasPrefix(key, "speaker_") {
+			return details["speaker_policy"] == "applied" &&
+				details["speaker_verification_applied"] == "true" && details["speaker_fallback_used"] == "false"
+		}
+	}
+	return true
 }
 
 func isDraftBrowserRequest(r *http.Request) bool {

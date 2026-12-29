@@ -1,4 +1,4 @@
-export type ComposerAction = "focus" | "insert" | "send" | "release";
+export type ComposerAction = "focus" | "insert" | "undo" | "send" | "release";
 
 export type ComposerRequest = { action: ComposerAction; text?: string };
 
@@ -9,6 +9,7 @@ export function composerRequest(raw: string, focused: boolean, speech: boolean):
   // normalize the editor name for focus, never the submission command.
   const field = /^focus (?:the )?(.+)$/.exec(command)?.[1]?.replace(/\s+/g, "");
   if (field === "messageinput" || field === "textinput") return { action: "focus" };
+  if (focused && command === "undo dictation") return { action: "undo" };
   if (command === "send message") return { action: "send" };
   if (command === "return to portal" || command === "stop dictation") return { action: "release" };
   if (!focused || !value) return null;
@@ -44,6 +45,7 @@ export class ComposerTarget {
     const ok = await new Promise<boolean>(resolve => {
       const finish = (confirmed: boolean) => {
         clearTimeout(timer);
+        clearTimeout(receipt);
         window.removeEventListener("message", receive);
         this.pending = undefined;
         resolve(confirmed);
@@ -56,6 +58,14 @@ export class ComposerTarget {
         if (data.channel !== "vrooli.composer.result.v1" || data.id !== id || data.session !== session) return;
         finish(data.ok === true);
       };
+      // Reconcile a missing insertion ACK with a read-only lookup. Never
+      // retransmit the draft, and never retry a command or a send.
+      const receipt = action === "insert" ? window.setTimeout(() => {
+        if (!this.live() || document.hidden) { finish(false); return; }
+        try {
+          this.child.postMessage({ channel: "vrooli.composer.v1", id, session, action: "receipt" }, this.origin);
+        } catch { finish(false); }
+      }, 1500) : undefined;
       const timer = window.setTimeout(() => finish(false), 6500);
       this.pending = finish;
       window.addEventListener("message", receive);

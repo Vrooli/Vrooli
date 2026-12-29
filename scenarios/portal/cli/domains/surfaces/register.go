@@ -24,7 +24,11 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 			}
 			report := cliapp.ListReport{ResultsHeading: "Applications", Summary: []string{"Runtime availability does not establish TV compatibility."}}
 			for _, app := range response.Msg.Applications {
-				report.Results = append(report.Results, fmt.Sprintf("%s · %s · TV %s", app.Scenario, app.RuntimeState, app.TvQualification))
+				line := fmt.Sprintf("%s · %s · %s · TV %s", app.Label, app.Scenario, stateWords(app.State), app.TvQualification)
+				if app.NeedsYou != "" {
+					line += " · needs you: " + app.NeedsYou
+				}
+				report.Results = append(report.Results, line)
 			}
 			return cliapp.RenderProtoList(ctx, response.Msg, report)
 		},
@@ -58,6 +62,27 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 			return cliapp.RenderProtoList(ctx, response.Msg, result)
 		},
 	})
+}
+
+// stateWords are the words both screens use.
+func stateWords(state surfacesv1.ApplicationState) string {
+	switch state {
+	case surfacesv1.ApplicationState_APPLICATION_STATE_ON:
+		return "On"
+	case surfacesv1.ApplicationState_APPLICATION_STATE_STARTING:
+		return "Starting"
+	case surfacesv1.ApplicationState_APPLICATION_STATE_ASLEEP:
+		return "Asleep"
+	case surfacesv1.ApplicationState_APPLICATION_STATE_STOPPED:
+		return "Stopped"
+	case surfacesv1.ApplicationState_APPLICATION_STATE_TROUBLE:
+		return "Not working"
+	case surfacesv1.ApplicationState_APPLICATION_STATE_PUT_AWAY:
+		return "Put away"
+	case surfacesv1.ApplicationState_APPLICATION_STATE_NOT_HERE:
+		return "Not here"
+	}
+	return "Unknown"
 }
 
 func report(descriptors []*commonv1.SurfaceDescriptor, sources []*surfacesv1.SourceStatus) cliapp.ListReport {

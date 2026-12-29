@@ -4,7 +4,7 @@
  * in the per-page tests; this file only verifies the shell composes correctly.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../test-utils";
@@ -15,23 +15,26 @@ import ja from "../i18n/locales/ja.json";
 import ar from "../i18n/locales/ar.json";
 import { TestAppRouter } from "../app/routes";
 
-const renderShell = () =>
+/** Renders the shell and lets its providers finish their first reads. */
+const renderShell = async () => {
   renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+};
 
 describe("AppShell structure (cimode)", () => {
   afterEach(() => {
     cleanup();
   });
 
-  it("renders the title, sidebar, bottom nav, and main outlet", () => {
-    renderShell();
+  it("renders the title, sidebar, bottom nav, and main outlet", async () => {
+    await renderShell();
     expect(screen.getByTestId(selectors.layout.shell)).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByTestId(selectors.app.title)).toBeInTheDocument();
   });
 
-  it("renders the locale switcher with toggles for every supported locale", () => {
-    renderShell();
+  it("renders the locale switcher with toggles for every supported locale", async () => {
+    await renderShell();
     expect(screen.getByTestId(selectors.locale.switcher)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.locale.toggle({ code: "en" }))).toBeInTheDocument();
     expect(screen.getByTestId(selectors.locale.toggle({ code: "ja" }))).toBeInTheDocument();
@@ -39,7 +42,7 @@ describe("AppShell structure (cimode)", () => {
   });
 
   it("renders the canonical nav links in desktop and mobile navigation", async () => {
-    renderShell();
+    await renderShell();
     for (const key of ["dashboard", "settings"] as const) {
       expect(await screen.findByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
       expect(screen.getByTestId(`${selectors.layout.navLink({ key })}-tab`)).toBeInTheDocument();
@@ -57,7 +60,7 @@ describe("Locale switching through the shell (real locales)", () => {
   });
 
   it("renders English copy by default and reflects it on <html>", async () => {
-    renderShell();
+    await renderShell();
     // Sidebar + bottom-nav both render the label, so there will be ≥1 match.
     expect((await screen.findAllByText(en.layout.nav.dashboard)).length).toBeGreaterThan(0);
     expect(document.documentElement.lang).toBe("en");
@@ -66,7 +69,7 @@ describe("Locale switching through the shell (real locales)", () => {
 
   it("switches to Japanese when the 日本語 toggle is clicked", async () => {
     const user = userEvent.setup();
-    renderShell();
+    await renderShell();
     await user.click(screen.getByTestId(selectors.locale.toggle({ code: "ja" })));
 
     await waitFor(() => {
@@ -77,7 +80,7 @@ describe("Locale switching through the shell (real locales)", () => {
 
   it("flips <html dir> to rtl when an RTL locale (ar) is chosen", async () => {
     const user = userEvent.setup();
-    renderShell();
+    await renderShell();
     await user.click(screen.getByTestId(selectors.locale.toggle({ code: "ar" })));
 
     await waitFor(() => {

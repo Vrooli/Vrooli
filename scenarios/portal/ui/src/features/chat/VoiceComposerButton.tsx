@@ -1,4 +1,4 @@
-import { holdSharedAudioContext } from "@vrooli/audio-capture-browser";
+import { LocalRecordingReview, holdSharedAudioContext } from "@vrooli/audio-capture-browser";
 import { voicePreference } from "../voice/preferences";
 import { VoiceShortcut } from "../companion/VoiceShortcut";
 import { Mic, MicOff } from "lucide-react";
@@ -11,34 +11,16 @@ import { useTranslation } from "../../i18n";
 import { portalVoice } from "./portalVoice";
 
 interface VoiceComposerButtonProps {
+  onTurnStart?: () => void;
+  onDictation?: (text: string) => void;
   onTranscript: (text: string, following: boolean) => Promise<boolean>;
   onCancel?: () => void;
   viewerReady?: boolean;
   disabled?: boolean;
 }
 
-export type FinalTranscriptState = { normalized: string; at: number };
-
-/**
- * Accepts a finalized transcript once per short callback window. Audio Tools
- * can deliver the same final event from both its streaming and batch paths;
- * callers use the returned state only after acceptance.
- */
-export function acceptFinalTranscript(
-  text: string,
-  previous: FinalTranscriptState | undefined,
-  now: number,
-  windowMs = 2_000,
-): { value: string; state: FinalTranscriptState } | undefined {
-  const value = text.trim();
-  if (!value) return undefined;
-  const normalized = value.replace(/\s+/g, " ").toLocaleLowerCase();
-  if (previous && previous.normalized === normalized && now - previous.at <= windowMs) return undefined;
-  return { value, state: { normalized, at: now } };
-}
-
 /** Optional Audio Tools voice control. Text entry remains independent. */
-export function VoiceComposerButton({ onTranscript, onCancel, disabled = false, viewerReady = false }: VoiceComposerButtonProps) {
+export function VoiceComposerButton({ onTurnStart, onDictation, onTranscript, onCancel, disabled = false, viewerReady = false }: VoiceComposerButtonProps) {
   const { t } = useTranslation();
   const [continueListening, setContinueListening] = useState(false);
   const [following, setFollowing] = useState(false);
@@ -52,22 +34,26 @@ export function VoiceComposerButton({ onTranscript, onCancel, disabled = false, 
     setContinueListening(false);
     setFollowing(false);
   }, [onCancel]);
-  const lastFinal = useRef<FinalTranscriptState>();
+  const commands = useRef(false);
   const handleTranscript = useCallback((text: string) => {
-    const accepted = acceptFinalTranscript(text, lastFinal.current, Date.now());
-    if (!accepted) return;
-    lastFinal.current = accepted.state;
-    if (cancelled.current || document.hidden) return;
-    if (/^stop listening[.!?]?$/i.test(accepted.value)) {
+    const value = text.trim();
+    if (cancelled.current || document.hidden || !value) return;
+    // The next activation owns a fresh receipt even for identical words.
+    cancelled.current = true;
+    if (!commands.current && onDictation) {
+      onDictation(value);
+      return;
+    }
+    if (/^stop listening[.!?]?$/i.test(value)) {
       cancel();
       return;
     }
     const turn = ++generation.current;
     setFollowing(false);
-    void Promise.resolve(onTranscript(accepted.value, following)).then(resume => {
+    void Promise.resolve(onTranscript(value, following)).then(resume => {
       if (!manualStop.current && turn === generation.current && resume && !document.hidden) setContinueListening(true);
     }).catch(cancel);
-  }, [onTranscript, cancel, following]);
+  }, [onTranscript, onDictation, cancel, following]);
   const voice = useVoiceInput({
     services: portalVoice.services,
     voiceEnabled: portalVoice.enabled,
@@ -77,6 +63,8 @@ export function VoiceComposerButton({ onTranscript, onCancel, disabled = false, 
     wakeWordEnabled: false,
     segmentSilenceMs: 700,
     capabilityCheck: portalVoice.capabilityCheck,
+    deliveryMode: "turn",
+    onTurnStart,
     onTranscript: handleTranscript,
   });
   const active = voice.isActive || voice.isPreparing || voice.isTranscribing;
@@ -91,7 +79,7 @@ export function VoiceComposerButton({ onTranscript, onCancel, disabled = false, 
   const button = useRef<HTMLButtonElement>(null);
   const latestVoice = useRef(voice);
   latestVoice.current = voice;
-  const toggle = useCallback(() => {
+  const toggle = useCallback((commandMode = false) => {
     cancel();
     const current = latestVoice.current;
     if (current.isActive || current.isPreparing) {
@@ -100,6 +88,7 @@ export function VoiceComposerButton({ onTranscript, onCancel, disabled = false, 
       cancelled.current = following;
       current.stopRecording();
     } else {
+      commands.current = commandMode;
       manualStop.current = false;
       cancelled.current = false;
       void current.startRecording({ vadEnabled: true }).catch(cancel);
@@ -119,6 +108,7 @@ export function VoiceComposerButton({ onTranscript, onCancel, disabled = false, 
     if (document.hidden) { cancel(); return; }
     setContinueListening(false);
     setFollowing(true);
+    cancelled.current = false;
     void latestVoice.current.startRecording({ vadEnabled: true }).catch(cancel);
   }, [continueListening, viewerReady, disabled, active, unavailable, cancel]);
   useEffect(() => {
@@ -154,12 +144,26 @@ export function VoiceComposerButton({ onTranscript, onCancel, disabled = false, 
       aria-label={label}
       title={label}
       disabled={(!active && disabled) || unavailable || voice.isTranscribing}
-      onClick={toggle}
+      onClick={() => toggle()}
 
       >{active ? <MicOff aria-hidden className="mr-2 h-4 w-4" /> : <Mic aria-hidden className="mr-2 h-4 w-4" />}
       {label}
     </Button>
+    {onDictation && !active && !unavailable && (
+      <Button type="button" variant="outline" disabled={disabled || continueListening}
+        onClick={() => toggle(true)}>
+        {t(strings.chat.composer.voiceCommands)}
+      </Button>
+    )}
     {following && active && <span role="status">{t(strings.chat.composer.listening)}</span>}
+    <LocalRecordingReview labels={{
+      title: t(strings.recordingReview.title),
+      notice: t(strings.recordingReview.notice),
+      download: t(strings.recordingReview.download),
+      remove: t(strings.recordingReview.remove),
+      close: t(strings.recordingReview.close),
+      unavailable: t(strings.recordingReview.unavailable),
+    }} />
     {voice.error && <span role="alert">{voice.error}</span>}
     </>
   );

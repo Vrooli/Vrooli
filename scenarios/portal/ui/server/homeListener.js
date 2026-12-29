@@ -59,8 +59,9 @@ class GatewayListener extends EventEmitter {
 // A partial TLS configuration fails closed; no certificate bypass or downgrade.
 // With TLS configured, the secure listener serves the LAN on each non-loopback
 // IPv4 address while plain HTTP stays loopback-only for host health checks and
-// local owner components. Both listeners use the same lifecycle UI_PORT.
-export function createHomeListener(app, {
+// local owner components. Both listeners use the same lifecycle UI_PORT. A
+// loopback host means that Portal stays on this computer, with or without TLS.
+export function createHomeListener(handler, {
   env = process.env,
   readFile = readFileSync,
   createHttp = createHttpServer,
@@ -73,7 +74,7 @@ export function createHomeListener(app, {
   if (!cert) {
     return {
       secure: false,
-      listen: (port, host, ready) => app.listen(port, host, ready),
+      listen: (port, host, ready) => createHttp(handler).listen(port, host, ready),
     }
   }
   const tlsOptions = { cert: readFile(cert), key: readFile(key), minVersion: 'TLSv1.2' }
@@ -82,12 +83,13 @@ export function createHomeListener(app, {
   // Node's net.Server owns one listening handle; use a separate HTTPS server
   // per LAN address so every private interface is reachable on the same port
   // while loopback keeps plain HTTP for local health checks.
-  const lanServers = lanAddresses.map(() => createHttps(tlsOptions, app))
-  const loopback = createHttp(app)
+  const lanServers = lanAddresses.map(() => createHttps(tlsOptions, handler))
+  const loopback = createHttp(handler)
   const servers = [...lanServers, loopback]
   return {
     secure: true,
-    listen(port, _host, ready) {
+    listen(port, host, ready) {
+      if (host === '127.0.0.1' || host === '::1') return loopback.listen(port, host, ready)
       const gateway = new GatewayListener(servers)
       let pending = 1 + lanAddresses.length
       let readyCalled = false

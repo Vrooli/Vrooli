@@ -33,7 +33,11 @@ func (h *Handler) UpdateOverride(ctx context.Context, req *connect.Request[integ
 	if h.registry == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errRegistryUnavailable)
 	}
-	status, err := h.registry.SetOverride(ctx, registry.OverrideFromProto(req.Msg.GetOverride()))
+	override, known := registry.OverrideFromProto(req.Msg.GetOverride())
+	if !known {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errUnknownOverride)
+	}
+	status, err := h.registry.SetOverride(ctx, override)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

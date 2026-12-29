@@ -266,6 +266,24 @@
       "extensionPolicy": "Add durable concept docs here when they describe cross-cutting product/system ideas. Put deep domain-specific material under docs/domains/<domain>/ once a domain outgrows the central domain map.",
       "documents": [
         {
+          "path": "mockups/README.md",
+          "docType": "portal-design-mockups",
+          "title": "Portal design mockups",
+          "description": "Index of the selected Studio prototype, alternative design, screenshots and implementation handoff.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "portal-design-mockups"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional"
+        },
+        {
           "path": "concepts/SUCCESSOR-PATH.md",
           "docType": "product-direction",
           "title": "Portal Successor Path",

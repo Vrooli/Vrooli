@@ -192,12 +192,12 @@ export function CompanionPresentation({ children }: { children: ReactNode }) {
     deciding.current = true; setQuitBusy(true);
     try {
       await window.desktopPresentation.decideQuit(quitRequest, decision);
-      setQuitRequest(current => current === quitRequest ? null : current); setStopping(false);
+      setQuitRequest(current => current === quitRequest ? null : current);
     } catch { setFailed(true); setQuitRequest(current => current === quitRequest ? null : current); }
     finally { deciding.current = false; setQuitBusy(false); }
   }, [quitRequest]);
   useEffect(() => window.desktopPresentation?.onQuit?.(id => {
-    if (Number.isSafeInteger(id) && id > 0) { setQuitRequest(id); setStopping(false); }
+    if (Number.isSafeInteger(id) && id > 0) setQuitRequest(id);
   }), []);
   useEffect(() => {
     if (!quitBusy && quitRequest !== null && tasks.size === 0) void decideQuit("quit");

@@ -269,6 +269,10 @@
       "testId": "apps-search",
       "selector": "[data-testid=\"apps-search\"]"
     },
+    "apps.retry": {
+      "testId": "apps-retry",
+      "selector": "[data-testid=\"apps-retry\"]"
+    },
     "errorBoundary.root": {
       "testId": "error-boundary-root",
       "selector": "[data-testid=\"error-boundary-root\"]"
@@ -337,10 +341,10 @@
         }
       ]
     },
-    "apps.start": {
-      "description": "Start action by scenario",
-      "selectorPattern": "[data-testid=\"apps-start-${scenario}\"]",
-      "testIdPattern": "apps-start-${scenario}",
+    "apps.get": {
+      "description": "Get action by scenario",
+      "selectorPattern": "[data-testid=\"apps-get-${scenario}\"]",
+      "testIdPattern": "apps-get-${scenario}",
       "params": [
         {
           "name": "scenario",
@@ -443,7 +447,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "a86dcb2275ded483acf76c320914cb0f46616c5b67535e607f230168344b5f13",
-    "ui/src/consts/selectors.ts": "f376e3704ca1941731bd3af6324d0cd75365127446f50b0da6eccac67d975425",
+    "ui/src/consts/selectors.ts": "dc11695c383aae1db49bba63b333ae3dab7181d595560d236e4c470f3a668631",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

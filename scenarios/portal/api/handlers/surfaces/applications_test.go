@@ -15,10 +15,12 @@ import (
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/identity"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 	wire "github.com/vrooli/vrooli/packages/proto/gen/go/portal/v1/surfaces"
+	rpc "github.com/vrooli/vrooli/packages/proto/gen/go/portal/v1/surfaces/surfacesv1connect"
 	domain "portal/internal/surfaces"
 )
 
@@ -88,8 +90,9 @@ func TestApplicationArtworkEndpointAndMetadata(t *testing.T) {
 	missing := httptest.NewRecorder()
 	router.ServeHTTP(missing, httptest.NewRequest(http.MethodGet, "/api/v1/applications/missing/icon", nil))
 	require.Equal(t, http.StatusNotFound, missing.Code)
-	app := applicationProto(domain.Application{Scenario: "web-console", Label: "Aquila", IconPath: "/api/v1/applications/web-console/icon"})
+	app := applicationProto(domain.Application{Scenario: "web-console", Label: "Aquila", State: wire.ApplicationState_APPLICATION_STATE_TROUBLE, IconPath: "/api/v1/applications/web-console/icon"})
 	require.Equal(t, "Aquila", app.Label)
+	require.Equal(t, "running", app.RuntimeState)
 	require.Equal(t, "web-console", app.Scenario)
 	require.Equal(t, "unverified", app.TvQualification)
 	require.NotEmpty(t, app.IconPath)
@@ -133,4 +136,32 @@ func TestResolveApplicationReportsSelectedInstance(t *testing.T) {
 	delete(ports, "notes@shadow")
 	_, err = resolve("localhost", "shadow", false)
 	require.Error(t, err)
+}
+
+// The platform's rule shows Portal, so it wakes apps; nothing else.
+func TestOpeningNeedsNoSignInButStoppingDoes(t *testing.T) {
+	var ran []string
+	catalog := &domain.Applications{ListScenarios: func(context.Context) (*cliv1.ScenarioListResponse, error) {
+		return &cliv1.ScenarioListResponse{Success: true, Scenarios: []*cliv1.Scenario{{Name: "example", Status: "running"}}}, nil
+	}, RunLifecycle: func(_ context.Context, name, action string) error { ran = append(ran, action); return nil }}
+	_, lifecycle := rpc.NewApplicationLifecycleServiceHandler(&applicationLifecycleHandler{catalog: catalog})
+	server := httptest.NewServer(platformAccess(authn.Config{}, lifecycle))
+	defer server.Close()
+	client := rpc.NewApplicationLifecycleServiceClient(server.Client(), server.URL)
+	act := func(action wire.ApplicationLifecycleAction, token string) error {
+		request := connect.NewRequest(&wire.ApplicationLifecycleRequest{Scenario: "example", Action: action})
+		if token != "" {
+			request.Header().Set("Authorization", "Bearer "+token)
+		}
+		_, err := client.Act(context.Background(), request)
+		return err
+	}
+
+	require.NoError(t, act(wire.ApplicationLifecycleAction_APPLICATION_LIFECYCLE_ACTION_START, ""))
+	for _, action := range []wire.ApplicationLifecycleAction{wire.ApplicationLifecycleAction_APPLICATION_LIFECYCLE_ACTION_STOP, wire.ApplicationLifecycleAction_APPLICATION_LIFECYCLE_ACTION_RESTART} {
+		for _, token := range []string{"", "unchecked"} {
+			require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(act(action, token)))
+		}
+	}
+	require.Equal(t, []string{"start"}, ran)
 }

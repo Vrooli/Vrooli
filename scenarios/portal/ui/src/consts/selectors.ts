@@ -99,6 +99,7 @@ const literalSelectors = {
   apps: {
     list: "apps-list",
     search: "apps-search",
+    retry: "apps-retry",
   },
   errorBoundary: {
     root: "error-boundary-root",
@@ -134,7 +135,7 @@ const dynamicSelectorDefinitions = {
   apps: {
     card: defineDynamicSelector({ description: "Application card by scenario", testIdPattern: "apps-card-${scenario}", params: { scenario: { type: "string" } } }),
     open: defineDynamicSelector({ description: "Open action by scenario", testIdPattern: "apps-open-${scenario}", params: { scenario: { type: "string" } } }),
-    start: defineDynamicSelector({ description: "Start action by scenario", testIdPattern: "apps-start-${scenario}", params: { scenario: { type: "string" } } }),
+    get: defineDynamicSelector({ description: "Get action by scenario", testIdPattern: "apps-get-${scenario}", params: { scenario: { type: "string" } } }),
   },
   settingsPage: {
     themeOption: defineDynamicSelector({

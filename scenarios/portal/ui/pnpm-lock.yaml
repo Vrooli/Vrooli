@@ -29,6 +29,9 @@ importers:
       '@vrooli/audio-capture-browser':
         specifier: file:../../../packages/audio-capture-browser
         version: file:../../../packages/audio-capture-browser(react@18.3.1)
+      '@vrooli/house-world':
+        specifier: file:../../../packages/house-world
+        version: file:../../../packages/house-world(react@18.3.1)
       '@vrooli/iframe-bridge':
         specifier: file:../../../packages/iframe-bridge
         version: file:../../../packages/iframe-bridge(react@18.3.1)
@@ -1058,6 +1061,14 @@ packages:
     resolution: {directory: ../../../packages/audio-capture-browser, type: directory}
     peerDependencies:
       react: ^18.0.0
+
+  '@vrooli/house-world@file:../../../packages/house-world':
+    resolution: {directory: ../../../packages/house-world, type: directory}
+    peerDependencies:
+      react: '>=18.0.0'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@vrooli/iframe-bridge@file:../../../packages/iframe-bridge':
     resolution: {directory: ../../../packages/iframe-bridge, type: directory}
@@ -3928,6 +3939,10 @@ snapshots:
     dependencies:
       '@types/react': 18.3.31
       '@types/react-dom': 18.3.7(@types/react@18.3.31)
+      react: 18.3.1
+
+  '@vrooli/house-world@file:../../../packages/house-world(react@18.3.1)':
+    optionalDependencies:
       react: 18.3.1
 
   '@vrooli/iframe-bridge@file:../../../packages/iframe-bridge(react@18.3.1)':

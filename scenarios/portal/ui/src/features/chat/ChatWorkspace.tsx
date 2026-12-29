@@ -1,3 +1,4 @@
+import { TranscriptDeliveryStatus, useTranscriptDelivery } from "@vrooli/audio-capture-browser";
 import { deviceCommand, useDeviceLaunch } from "../voice/useDeviceLaunch";
 import { desktopAdmissionCommand, useDesktopAdmission } from "../surfaces/useDesktopAdmission";
 import { useVoiceSubmission } from "../voice/useVoiceSubmission";
@@ -7,6 +8,7 @@ import { useComposerTarget } from "../voice/useComposerTarget";
 import { desktopLaunchRequest, openApplication } from "../voice/openApplication";
 import { ScenarioViewerFrame } from "../surfaces/ScenarioViewerFrame";
 import type { ApplicationTarget } from "../../api/applications";
+import { useNavigate } from "react-router-dom";
 import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
 import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
@@ -360,6 +362,7 @@ function ChatWorkspaceBody({ voiceVisible }: { voiceVisible: boolean }) {
   useEffect(() => () => launch.current?.abort(), [selectedChatId]);
   useEffect(() => { setViewer(null); }, [selectedChatId]);
 
+  const navigate = useNavigate();
   const tryLaunch = useCallback(async (text: string) => {
     const intent = desktopLaunchRequest(text);
     if (!intent) return false;
@@ -382,6 +385,12 @@ function ChatWorkspaceBody({ voiceVisible }: { voiceVisible: boolean }) {
         return "failed";
       }
       setError("");
+      if ("get" in target) {
+        // Speaking never adds an app: the Apps page says where that is done.
+        setViewer(null);
+        navigate(`/apps?get=${encodeURIComponent(target.get)}`);
+        return "native";
+      }
       setViewer(target);
       return true;
     } catch (err) {
@@ -390,7 +399,7 @@ function ChatWorkspaceBody({ voiceVisible }: { voiceVisible: boolean }) {
     } finally {
       if (launch.current === request) launch.current = null;
     }
-  }, [access, t]);
+  }, [access, navigate, t]);
 
   const { bind, route, focused, pending, ready: viewerReady } = useComposerTarget();
   const routeToViewer = useCallback(async (text: string, speech: boolean) => {
@@ -420,6 +429,15 @@ function ChatWorkspaceBody({ voiceVisible }: { voiceVisible: boolean }) {
     useDeviceLaunch(selectedChatId, access, !focused && !desktopFocused && !admissionRequest);
 
   const deviceFollowup = deviceStatus === "deviceOpened" || deviceStatus === "deviceSelected";
+  const voiceField = useRef<HTMLTextAreaElement>(null);
+  const delivery = useTranscriptDelivery({
+    field: () => voiceField.current,
+    read: () => composerStore.getField("draft").value,
+    write: text => composerStore.setValue("draft", text),
+    scope: selectedChatId,
+    disabled: !voiceVisible || loading || pending,
+  });
+  const { finish: finishDictation } = delivery;
   const appendVoiceTranscript = useCallback(async (text: string, following: boolean) => {
     if (desktopAdmissionCommand(text) || admissionRequest) {
       const result = await routeAdmission(text, true, following);
@@ -435,7 +453,7 @@ function ChatWorkspaceBody({ voiceVisible }: { voiceVisible: boolean }) {
     }
     if (viewer && composerRequest(text, focused, true)) {
       const result = await routeToViewer(text, true);
-      return result === "focus" || result === "insert" || result === "send";
+      return result === "focus" || result === "insert" || result === "undo" || result === "send";
     }
     if (deviceRequest || deviceCommand(text)) {
       setError("");
@@ -446,10 +464,9 @@ function ChatWorkspaceBody({ voiceVisible }: { voiceVisible: boolean }) {
       if (result === true) return true;
       if (result === "cancelled" || result === "native") return false;
     }
-    const current = composerStore.getField("draft").value;
-    composerStore.setValue("draft", current.trim().length > 0 ? `${current.trim()} ${text}` : text);
+    finishDictation(text);
     return false;
-  }, [deviceRequest, routeDevice, admissionRequest, routeAdmission, composerStore, tryLaunch, viewer, focused, routeToViewer, wantsDesktop, desktopFocused, spokenTarget, routeDesktopCommand, t]);
+  }, [deviceRequest, routeDevice, admissionRequest, routeAdmission, finishDictation, tryLaunch, viewer, focused, routeToViewer, wantsDesktop, desktopFocused, spokenTarget, routeDesktopCommand, t]);
 
   const controlDraft = !!deviceRequest || deviceCommand(draftField.value) || !!desktopAdmissionCommand(draftField.value) || wantsDesktop(draftField.value) || !!desktopLaunchRequest(draftField.value) ||
     (!!viewer && !!composerRequest(draftField.value, focused, false));
@@ -967,6 +984,7 @@ function ChatWorkspaceBody({ voiceVisible }: { voiceVisible: boolean }) {
             <label className="flex flex-col gap-2 text-sm font-medium">
               <span>{t(strings.chat.composer.label)}</span>
               <Textarea
+                ref={voiceField}
                 data-testid={selectors.chat.composerInput}
                 value={draftField.value}
                 onChange={(event) => draftField.setValue(event.target.value)}
@@ -975,7 +993,13 @@ function ChatWorkspaceBody({ voiceVisible }: { voiceVisible: boolean }) {
                 className="border-app-border bg-app-background text-app-foreground placeholder:text-app-muted-foreground focus:ring-app-primary"
               />
               {voiceSubmission.ready && <span role="status">{t(mode === ChatMode.AGENT ? strings.chat.composer.confirmBrowserTask : strings.chat.composer.confirmChat)}</span>}
+              <TranscriptDeliveryStatus delivery={delivery} labels={{
+                undo: t(strings.dictationDelivery.undo), changed: t(strings.dictationDelivery.changed),
+                uncertain: t(strings.dictationDelivery.uncertain), dismiss: t(strings.recordingReview.close),
+              }} />
               {voiceVisible && <VoiceComposerButton key={selectedChatId}
+                onTurnStart={delivery.start}
+                onDictation={delivery.finish}
                 viewerReady={viewerReady || deviceFollowup || !!deviceRequest || !!admissionRequest || admission.controlling || desktopFocused || voiceSubmission.ready}
                 onCancel={cancelVoice}
                 onTranscript={async (text, following) => {

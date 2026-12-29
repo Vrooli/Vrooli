@@ -70,7 +70,9 @@ func TestAuthenticatedChatAndStreamingRepliesStayInTheirAccount(t *testing.T) {
 	defer server.Close()
 	chats := chatrpc.NewChatServiceClient(server.Client(), server.URL)
 	messages := messagerpc.NewMessageServiceClient(server.Client(), server.URL)
-	created, err := chats.CreateChat(ctx, authorized(&chatwire.CreateChatRequest{Title: "Private image discussion"}, "alice"))
+	// A named model: the default is a gateway route, which would look for a live
+	// AI Gateway on this computer instead of using the fake streamer above.
+	created, err := chats.CreateChat(ctx, authorized(&chatwire.CreateChatRequest{Title: "Private image discussion", Model: "test/model"}, "alice"))
 	require.NoError(t, err)
 	require.Equal(t, "no-store", created.Header().Get("Cache-Control"))
 	id := created.Msg.Chat.Id

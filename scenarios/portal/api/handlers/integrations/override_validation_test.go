@@ -36,11 +36,11 @@ func TestUpdateOverrideRejectsUnknownValueWithoutReplacingSavedOverride(t *testi
 		t.Fatalf("saved override = %v", valid.Msg.GetStatus().GetOverride())
 	}
 
-	_, err = handler.UpdateOverride(ctx, connect.NewRequest(&integrationsv1.UpdateOverrideRequest{
-		Override: integrationsv1.BehaviorOverride(99),
-	}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("unknown override error = %v, want InvalidArgument", err)
+	for _, unknown := range []integrationsv1.BehaviorOverride{integrationsv1.BehaviorOverride_BEHAVIOR_OVERRIDE_UNSPECIFIED, 99} {
+		_, err = handler.UpdateOverride(ctx, connect.NewRequest(&integrationsv1.UpdateOverrideRequest{Override: unknown}))
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("override %v error = %v, want InvalidArgument", unknown, err)
+		}
 	}
 	var saved string
 	if err := dbHandle.QueryRowContext(ctx, "SELECT value FROM integration_settings WHERE key='behavior_override'").Scan(&saved); err != nil {

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	agentbrief "github.com/vrooli/agentbrief-go"
 	"github.com/vrooli/api-core/schedule"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/portal/v1/shared"
 	"portal/internal/integrations/registry"
 )
 
@@ -38,15 +39,23 @@ func NewService(cfg Config) *Service {
 
 func (s *Service) Build(ctx context.Context, input BuildInput) (Record, error) {
 	mode := agentbrief.ModePassive
+	// Why search is off when nobody chose that, so the brief can say so.
+	outage := ""
 	if s.registry != nil {
 		status, err := s.registry.Status(ctx)
 		if err != nil {
 			mode = agentbrief.ModeOff
 		} else {
 			mode = modeFromRegistry(status.ActiveMode)
+			if mode == agentbrief.ModeOff && status.Override != registry.OverrideForceOff {
+				outage = searchOutage(status)
+			}
 		}
 	}
 	result := agentbrief.BuildBrief(ctx, agentbrief.BuildRequest{Prompt: input.Prompt, Consumer: input.Consumer, Mode: mode, BudgetMS: input.BudgetMS}, s.hub, s.thresholds, s.clock)
+	if outage != "" && result.Verdict == agentbrief.VerdictWithheldModeOff {
+		result.Degraded, result.Reason = true, outage+"; saved brief is withheld until recovery"
+	}
 	record := Record{ID: newID(), Consumer: result.Consumer, Verdict: result.Verdict, Reason: result.Reason, ChatID: input.ChatID, MessageID: input.MessageID, Harness: input.Harness, SessionRef: input.SessionRef, PromptDigest: result.PromptDigest, EffectiveQuery: result.EffectiveQuery, Rendered: result.Rendered, MaxTrustClass: result.MaxTrustClass, Degraded: result.Degraded, LatencyMS: result.LatencyMS, CreatedAt: s.clock.Now().UTC(), Items: result.Items, QueriedProviders: result.QueriedProviders}
 	if s.repo != nil {
 		if err := s.repo.Save(ctx, record); err != nil {
@@ -69,6 +78,14 @@ func (s *Service) Stats(ctx context.Context, input StatsInput) ([]StatsRow, erro
 }
 func (s *Service) Retain(ctx context.Context) error {
 	return s.repo.DeleteBefore(ctx, s.clock.Now().UTC().Add(-30*24*time.Hour))
+}
+func searchOutage(status registry.Status) string {
+	for _, integration := range status.Integrations {
+		if integration.ID == registry.IntegrationSearchHub && integration.State == sharedv1.IntegrationState_INTEGRATION_STATE_UNAVAILABLE {
+			return "search-hub is unavailable"
+		}
+	}
+	return status.Reason
 }
 func modeFromRegistry(mode interface{ String() string }) agentbrief.BehaviorMode {
 	if mode.String() == "BEHAVIOR_MODE_OFF" {

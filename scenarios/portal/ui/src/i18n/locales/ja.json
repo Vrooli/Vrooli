@@ -1,4 +1,17 @@
 {
+  "dictationDelivery": {
+    "undo": "音声入力を取り消す",
+    "changed": "下書きが変更されました。残したい音声入力の部分をコピーしてください。",
+    "uncertain": "不足しているテキストをコピーする前に下書きを確認してください。"
+  },
+  "recordingReview": {
+    "title": "保存された音声入力",
+    "notice": "話者を確認できませんでした。音声はこのブラウザ内に最長24時間保存されます。一部が欠けている場合があります。",
+    "download": "WAVをダウンロード",
+    "remove": "録音を削除",
+    "close": "閉じる",
+    "unavailable": "録音を利用できません。"
+  },
   "_comment": "このファイルには2種類の補間があります。(1) 生成時: Portal のような大文字スネークケースのプレースホルダーは、`vrooli scenario generate` がシナリオビルド前に置換します。実行時にはリテラル表示値として扱われます。(2) 実行時: {{count}} のようなトークンは i18next の補間で、`t(key, { count })` によりレンダー時に置換されます。アンダースコアで始まるキー（このキーのような）はセンチネルで、コード生成・パリティテスト・未使用キー監査からスキップされます。",
   "appLibrary": {
     "addSelectedToReport": "選択内容を報告に追加",
@@ -68,25 +81,42 @@
   },
   "applications": {
     "title": "アプリケーション",
-    "description": "実行中のシナリオを開くか、停止しているシナリオを起動します。",
+    "description": "アプリを開くか、新しいアプリを入手します。",
     "search": "アプリケーションを検索",
     "loading": "アプリケーションを読み込み中…",
-    "loadFailed": "アプリケーションを読み込めませんでした。",
+    "loadFailed": "アプリを読み込めませんでした。Vrooliがまだ起動中かもしれません。",
     "empty": "利用可能なアプリケーションがありません。",
     "noMatches": "検索に一致するアプリケーションがありません。",
-    "running": "実行中",
-    "stopped": "停止中",
-    "unknown": "不明",
     "open": "開く",
     "opening": "開いています…",
-    "start": "起動",
-    "starting": "起動中…",
-    "startFailed": "アプリケーションを起動できませんでした。",
-    "startRequiresAccount": "アプリケーションを起動するにはサインインしてください。",
     "openDirect": "新しいタブで開く",
     "openFullAppFor": "{{app}} の完全なアプリを開く",
     "backToApplications": "アプリケーションに戻る",
-    "viewerUnavailable": "アプリケーションを利用できません。"
+    "viewerUnavailable": "アプリケーションを利用できません。",
+    "needsYou": "対応が必要です: {{what}}",
+    "get": "入手",
+    "stateOn": "オン",
+    "stateStarting": "起動中",
+    "stateAsleep": "スリープ中",
+    "stateStopped": "停止中",
+    "stateTrouble": "不調",
+    "statePutAway": "片付け済み",
+    "stateNotHere": "未追加",
+    "stateUnknown": "不明",
+    "getNoPage": "Vrooli Onboarding が応答しません。少し待ってからもう一度お試しください。",
+    "searchCount": "{{count}}件のアプリを検索",
+    "searchCount_one": "1件のアプリを検索",
+    "included": "Vrooli に同梱",
+    "always": "常時起動",
+    "whenNeeded": "開くときに起動",
+    "desktopOnly": "このコンピューターの Vrooli デスクトップアプリから開いてください。",
+    "unavailable": "このアプリがここで動作するか確認できませんでした。",
+    "check": "必要なものを確認",
+    "incomplete": "アプリ一覧の一部を表示できません。インストール済みのアプリはこのコンピューターに残ります。",
+    "stateFromSite": "vrooli.comから",
+    "stateMemory": "{{state}}、{{memory}}",
+    "staleList": "前回の一覧です。新しい一覧を読み込めませんでした。",
+    "retry": "もう一度試す"
   },
   "app": {
     "title": "Vrooli Portal"
@@ -392,6 +422,7 @@
       "actionUnconfirmed": "操作を確認できませんでした。再試行する前にアプリを確認してください。",
       "listening": "次の指示を待っています。終了するには「Stop listening」と話してください。",
       "controlApp": "アプリを開く・操作する",
+      "voiceCommands": "音声コマンド",
       "voiceStart": "音声入力",
       "voiceStop": "音声入力を停止",
       "voiceUnavailable": "音声入力は利用できません"

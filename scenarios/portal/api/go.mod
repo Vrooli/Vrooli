@@ -14,7 +14,6 @@ require (
 	github.com/vrooli/cli-core v0.0.0
 	github.com/vrooli/mdns-go v0.0.0
 	github.com/vrooli/repo-contract-go v0.0.0
-	github.com/vrooli/vrooli-cli-go v0.0.0
 	github.com/vrooli/vrooli/packages/proto v0.0.0
 	github.com/vrooli/vrooli/scenarios/portal/assistantmigration v0.0.0
 	google.golang.org/protobuf v1.36.12
@@ -53,8 +52,6 @@ replace github.com/vrooli/agentbrief-go => ../../../packages/agentbrief-go
 replace github.com/vrooli/cli-core => ../../../packages/cli-core
 
 replace github.com/vrooli/vrooli/packages/proto => ../../../packages/proto
-
-replace github.com/vrooli/vrooli-cli-go => ../../../packages/vrooli-cli-go
 
 replace github.com/vrooli/vrooli/scenarios/portal/assistantmigration => ../assistantmigration
 

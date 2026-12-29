@@ -17,6 +17,13 @@ lifecycle systems and load balancers can read health without a Connect client.
 | **Response** | `portal/v1/shared/health.proto` |
 | **CLI** | `portal status` |
 
+### `GET /api/v1/home-devices`
+
+The devices at home the person chose to open Portal: `{"devices":[{"id","address"}]}`.
+Portal's page server reads it before it answers another device. Only this computer
+gets an answer, others a 403. A 503 means that the choice cannot be read, which
+the page server takes as a no.
+
 ## Connect Services
 
 Connect procedures are mounted at generated paths in the form

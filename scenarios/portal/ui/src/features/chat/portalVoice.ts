@@ -1,10 +1,6 @@
 import { voicePreference } from "../voice/preferences";
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import {
-  STTService,
-  type TranscribeResponse,
-} from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 import { STTAdminService } from "@vrooli/proto-types/audio-tools/v1/stt/stt_admin_pb";
 import { AudioFormat, ResponseFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 import { TTSService } from "@vrooli/proto-types/audio-tools/v1/tts/tts_pb";
@@ -15,14 +11,21 @@ import {
   UnaryWhisperProvider,
   createAudioFilterChain,
   createWakeWordEngine,
+  directTranscript,
   playRecordingFaultCue,
   playRecordingStartCue,
   playRecordingStopCue,
+  readTranscriptionReply,
   registerVoiceTransport,
+  retainedTranscriptionOptions,
+  retryTranscription,
+  type RetainedTranscription,
+  type RetainedTranscriptionRoute,
   type StreamMessage,
   type VoiceTransport,
   type VoiceWebSocketCodec,
   openWebSocketVoiceStream,
+  voiceProtobufEvent,
   type AudioFeatures,
   type VoiceCoreServices,
   type VoiceCapabilityProbe,
@@ -31,6 +34,7 @@ import {
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { resolveApiBase } from "@vrooli/api-base";
 import {
+  STTService,
   TranscribeStreamEventSchema,
   TranscribeStreamRequestSchema,
   type TranscribeStreamRequest,
@@ -56,16 +60,6 @@ function audioFormat(blob: Blob): AudioFormat {
   if (type.includes("mp3") || type.includes("mpeg")) return AudioFormat.MP3;
   if (type.includes("flac")) return AudioFormat.FLAC;
   return AudioFormat.WEBM;
-}
-
-async function transcribe(client: ReturnType<typeof createAudioToolsClients>["stt"], blob: Blob, language = ""): Promise<TranscribeResponse> {
-  return client.transcribe({
-    audio: new Uint8Array(await blob.arrayBuffer()),
-    format: audioFormat(blob),
-    language,
-    skipSpeakerVerification: false,
-    initialPrompt: "",
-  });
 }
 
 function createAudioToolsClients(baseURL: string) {
@@ -119,49 +113,15 @@ interface SegmentOrdinalState {
 }
 
 function connectEventMessage(event: TranscribeStreamEvent, ordinal: SegmentOrdinalState): StreamMessage | null {
-  switch (event.event.case) {
-    case "partial": return { type: "partial", text: event.event.value.text };
-    case "segment": {
-      const segment = event.event.value;
-      const segmentId = segment.segmentId || `${segment.startSample}:${segment.endSample}`;
-      let segmentIndex = ordinal.byID.get(segmentId);
-      if (segmentIndex === undefined) {
-        segmentIndex = ordinal.next++;
-        ordinal.byID.set(segmentId, segmentIndex);
-      }
-      return { type: "segment-final", text: segment.text, segmentId, segmentIndex, speakerPolicy: segment.speakerPolicy };
-    }
-    case "speakerRejection": return {
-      type: "segment-rejected", score: event.event.value.score, threshold: event.event.value.threshold,
-      segmentIndex: ordinal.next,
-    };
-    case "error": return { type: "error", code: event.event.value.code, text: event.event.value.message };
-    case "vadState": return {
-      type: "vad-state", voiced: event.event.value.voiced,
-      silenceElapsedMs: Number(event.event.value.silenceElapsedMs),
-      silenceTimeoutMs: Number(event.event.value.silenceTimeoutMs),
-      tickSeq: Number(event.event.value.tickSeq), silenceTimedOut: event.event.value.silenceTimedOut,
-    };
-    case "acknowledgement": {
-      const processedSequence = event.event.value.processedSequence;
-      return {
-        type: "status", code: "processed_acknowledgement",
-        ...(processedSequence >= 0n && processedSequence <= BigInt(Number.MAX_SAFE_INTEGER)
-          ? { processedSequence: Number(processedSequence) }
-          : {}),
-      };
-    }
-    case "sessionStatus": return {
-      type: "status", code: `session_${event.event.value.state}`,
-      text: event.event.value.recoveryGuidance,
-    };
-    case "done": return {
-      type: "final", text: event.event.value.finalText,
-      providerId: event.event.value.providerId, modelId: event.event.value.modelId,
-    };
-    case "wakeWord": return null;
-    default: return null;
+  const message = voiceProtobufEvent(event);
+  if (message?.type === "segment-rejected") return { ...message, segmentIndex: ordinal.next };
+  if (message?.type !== "segment-final" || !message.segmentId) return message;
+  let segmentIndex = ordinal.byID.get(message.segmentId);
+  if (segmentIndex === undefined) {
+    segmentIndex = ordinal.next++;
+    ordinal.byID.set(message.segmentId, segmentIndex);
   }
+  return { ...message, segmentIndex };
 }
 
 function voiceSocketUrl(baseURL: string): string {
@@ -181,7 +141,8 @@ function createWebSocketVoiceTransport(baseURL: string): Pick<VoiceTransport, "o
     start: (start) => create(TranscribeStreamRequestSchema, { payload: { case: "start", value: {
       language: start.language,
       initialPrompt: start.initialPrompt || (start.language === "en" ? "Vrooli, Portal, Web Console, message input, text input, desktop." : ""),
-      skipSpeakerVerification: start.skipSpeakerVerification ?? false,
+      dictation: start.dictation ?? false,
+      skipSpeakerVerification: false,
       inputFormat: AudioFormat.PCM_S16LE,
       inputSampleRateHz: start.sampleRateHz,
       protocolVersion: start.protocolVersion,
@@ -219,33 +180,48 @@ export interface PortalVoiceServices {
 
 export function createPortalVoiceServices(baseURL = configuredAudioToolsURL || portalVoiceBase()): PortalVoiceServices {
   const enabled = baseURL.length > 0;
-  const clients = createAudioToolsClients((baseURL || portalVoiceBase()).replace(/\/$/, ""));
+  const endpoint = (baseURL || portalVoiceBase()).replace(/\/$/, "");
+  const clients = createAudioToolsClients(endpoint);
+  async function transcribe(
+    blob: Blob, language = "", route?: RetainedTranscriptionRoute, attempts = 1,
+  ): Promise<RetainedTranscription> {
+    const request = {
+      audio: new Uint8Array(await blob.arrayBuffer()),
+      format: audioFormat(blob),
+      language,
+      skipSpeakerVerification: false,
+      initialPrompt: route?.initialPrompt ?? "",
+    };
+    const options = retainedTranscriptionOptions(route);
+    return retryTranscription(async () => {
+      const reply = await clients.stt.transcribe(request, options);
+      return readTranscriptionReply(reply, route);
+    }, attempts);
+  }
+  const transcribeRetainedWithIdentity = (blob: Blob, language: string, route: RetainedTranscriptionRoute) =>
+    transcribe(blob, language, route, 2);
+  const transcribeAudio = async (blob: Blob, language?: string) => directTranscript(await transcribe(blob, language));
   registerVoiceTransport({
-    ...createWebSocketVoiceTransport((baseURL || portalVoiceBase()).replace(/\/$/, "")),
-    transcribeRetained: async (blob, language, _route) => {
-      const response = await clients.stt.transcribe({
-        audio: new Uint8Array(await blob.arrayBuffer()),
-        format: audioFormat(blob),
-        language,
-        skipSpeakerVerification: false,
-        initialPrompt: "",
-      });
-      return response.text;
-    },
+    ...createWebSocketVoiceTransport(endpoint),
+    retainedRoutePolicy: "exact-model",
+    transcribeRetainedWithIdentity,
+    transcribeRetained: async (blob, language, route) =>
+      directTranscript(await transcribeRetainedWithIdentity(blob, language, route)),
   });
   const services: VoiceCoreServices = {
     PcmVoiceStreamProvider,
     getVoiceStreamConfig: () => clients.sttAdmin.getStreamConfig({}),
     getWakeWordConfig: () => Promise.resolve({ configured: false, template: null }),
-    transcribeAudio: async (blob) => (await transcribe(clients.stt, blob)).text,
-    transcribeAudioBypassFilter: async (blob) => (await transcribe(clients.stt, blob)).text,
+    transcribeAudio,
+    // Both retry actions keep speaker verification enabled in Portal.
+    transcribeAudioBypassFilter: transcribeAudio,
     createAudioFilterChain,
     playRecordingStartCue,
     playRecordingStopCue,
     playRecordingFaultCue,
     WhisperProvider: class extends UnaryWhisperProvider {
       constructor() {
-        super(async (blob, _attempts, language) => (await transcribe(clients.stt, blob, language)).text.trim(),
+        super((blob, attempts, language) => transcribe(blob, language, undefined, attempts),
           { settleEmptyCapture: true, discardOnDispose: true });
       }
     },

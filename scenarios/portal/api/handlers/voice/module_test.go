@@ -200,6 +200,7 @@ func TestVoiceRelayPreservesBinaryConnectAdmissionAndExactMedia(t *testing.T) {
 			}
 			return connect.NewResponse(&stt.TranscribeResponse{
 				Text: "Fixture speech.", ProviderId: "fixture", ModelId: "small", ProviderTier: common.ProviderTier_PROVIDER_TIER_LOCAL,
+				PolicyDetails: map[string]string{"speaker_policy": "degraded"},
 			}), nil
 		},
 	})
@@ -226,7 +227,11 @@ func TestVoiceRelayPreservesBinaryConnectAdmissionAndExactMedia(t *testing.T) {
 		req.Header().Set("Authorization", "Bearer browser-only")
 		req.Header().Set("Origin", portal.URL)
 		req.Header().Set("X-Audio-Model-ID", "small")
-		req.Header().Set("X-Audio-Provider-Tier", "byok")
+		req.Header().Set("X-Audio-Provider-ID", "fixture")
+		req.Header().Set("X-Audio-Provider-Tier", "local")
+		if language == "refuse" {
+			req.Header().Set("X-Audio-Provider-Tier", "byok")
+		}
 		resp, err := client.Transcribe(context.Background(), req)
 		if language == "refuse" {
 			require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
@@ -235,12 +240,15 @@ func TestVoiceRelayPreservesBinaryConnectAdmissionAndExactMedia(t *testing.T) {
 			require.Equal(t, "application/proto", resp.Header().Get("Content-Type"))
 			require.Equal(t, "Fixture speech.", resp.Msg.Text)
 			require.Equal(t, "small", resp.Msg.ModelId)
+			require.Equal(t, "fixture", resp.Msg.ProviderId)
+			require.Equal(t, common.ProviderTier_PROVIDER_TIER_LOCAL, resp.Msg.ProviderTier)
+			require.Equal(t, "degraded", resp.Msg.PolicyDetails["speaker_policy"])
 		}
 		select {
 		case received := <-calls:
 			require.Equal(t, "application/proto", received.Header().Get("Content-Type"))
 			require.Equal(t, "small", received.Header().Get("X-Audio-Model-ID"))
-			for _, header := range []string{"Cookie", "Authorization", "Origin", "X-Audio-Provider-Tier"} {
+			for _, header := range []string{"Cookie", "Authorization", "Origin", "X-Audio-Provider-Tier", "X-Audio-Provider-ID"} {
 				require.Empty(t, received.Header().Get(header), header)
 			}
 			require.True(t, proto.Equal(req.Msg, received.Msg))

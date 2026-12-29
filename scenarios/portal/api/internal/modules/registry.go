@@ -26,6 +26,7 @@ import (
 	chatH "portal/handlers/chat"
 	contextH "portal/handlers/contextcapture"
 	healthH "portal/handlers/health"
+	homedevicesH "portal/handlers/homedevices"
 	integrationsH "portal/handlers/integrations"
 	messageH "portal/handlers/message"
 	searchH "portal/handlers/search"
@@ -51,6 +52,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, briefH.Endpoints...)
 	out = append(out, contextH.Endpoints...)
 	out = append(out, healthH.Endpoints...)
+	out = append(out, homedevicesH.Endpoints...)
 	out = append(out, integrationsH.Endpoints...)
 	out = append(out, messageH.Endpoints...)
 	out = append(out, searchH.Endpoints...)

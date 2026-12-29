@@ -1,6 +1,8 @@
 import { createScenarioServer, proxyToApi, proxyWebSocketUpgrade } from '@vrooli/api-base/server'
 import { createApplicationProxy } from './server/applicationProxy.js'
+import { createHomeAccess, guardRequests, guardUpgrades } from './server/homeAccess.js'
 import { createHomeListener } from './server/homeListener.js'
+import { frameSecurityHeaders } from './server/frameSecurityHeaders.js'
 import { ensureLocalTlsFromEnv } from './server/localTls.js'
 
 const uiPort = process.env.UI_PORT
@@ -14,28 +16,34 @@ if (localTls) {
 }
 
 const applicationProxy = createApplicationProxy({ apiPort })
-const connectRpcPath = /^\/vrooli\.portal\.v1\./
 const app = createScenarioServer({
   uiPort,
   apiPort,
   distDir: './dist',
   serviceName: 'portal',
-  setupRoutes(expressApp) {
+  setupBeforeProxy(expressApp) {
+    // The hosted app owns the body, including compression and multipart
+    // boundaries. Forward it before Portal's JSON parser can consume it.
     expressApp.use(applicationProxy.router)
-    expressApp.use((req, res, next) => {
-      if (!connectRpcPath.test(req.path)) return next()
-      // Lifecycle operations can legitimately take longer than ordinary reads.
-      // A transport timeout leaves their outcome unknown; callers must refresh.
-      const timeout = req.path === '/vrooli.portal.v1.surfaces.ApplicationLifecycleService/Act' ? 190000 : undefined
-      proxyToApi(req, res, req.originalUrl || req.url, { apiPort, timeout }).catch(next)
+    // A lifecycle operation can outlast the standard Connect timeout. Mount
+    // this exception first and leave ordinary procedures to the shared router.
+    expressApp.post('/vrooli.portal.v1.surfaces.ApplicationLifecycleService/Act', (req, res, next) => {
+      proxyToApi(req, res, req.originalUrl, { apiPort, timeout: 190000 }).catch(next)
     })
   },
+  setupRoutes(expressApp) {
+    expressApp.use('/frame', frameSecurityHeaders)
+  },
 })
-const listener = createHomeListener(app)
-const server = listener.listen(Number(uiPort), '0.0.0.0', () => {
-  console.log(`Portal UI listening on ${listener.secure ? 'HTTPS' : 'HTTP'} port ${uiPort}`)
+// Everything a caller can reach is behind this: pages, calls, hosted apps, sockets.
+const admits = createHomeAccess({ apiPort })
+// Portal is meant for chosen devices at home (hostSafeguards in service.json).
+// The lifecycle can keep it on this computer, where that isn't supported.
+const address = process.env.UI_BIND_ADDRESS || '0.0.0.0'
+const server = createHomeListener(guardRequests(admits, app)).listen(Number(uiPort), address, () => {
+  console.log(`Portal UI listening on ${address} port ${uiPort}`)
 })
-server.on('upgrade', (req, socket, head) => {
+server.on('upgrade', guardUpgrades(admits, (req, socket, head) => {
   if (req.url?.startsWith('/api/v1/portal/voice/')) {
     proxyWebSocketUpgrade(req, socket, head, { apiPort: Number(apiPort) })
     return
@@ -43,7 +51,7 @@ server.on('upgrade', (req, socket, head) => {
   applicationProxy.handleUpgrade(req, socket, head).then(handled => {
     if (!handled) socket.destroy()
   }).catch(() => socket.destroy())
-})
+}))
 const shutdown = () => {
   applicationProxy.destroy()
   server.close(() => process.exit(0))

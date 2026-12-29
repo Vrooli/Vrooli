@@ -6,7 +6,7 @@ export function createApplicationProxy({ apiPort, fetcher = fetch, createHost = 
   return createHost({
     hostScenario: 'portal',
     cacheTtlMs: 15000,
-    timeoutMs: 10000,
+    // The shared 15 s default leaves room for a child's 10 s long poll.
     cacheProxyHtml: false,
     patchFetch: true,
     proxiedAppHeader: 'X-Portal-App',

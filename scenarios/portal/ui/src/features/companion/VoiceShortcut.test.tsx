@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Routes, Route, Outlet } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { VoiceComposerButton } from "../chat/VoiceComposerButton";
@@ -83,4 +83,22 @@ it("drops late speech after the follow-up window expires", async () => {
   await act(() => Promise.resolve(voice.final("Send message")));
   expect(onTranscript).toHaveBeenCalledTimes(1);
   view.unmount();
+});
+
+it("keeps literal dictation separate from commands and accepts identical words on a new turn", () => {
+  const command = vi.fn(() => Promise.resolve(false));
+  const write = vi.fn();
+  render(<VoiceComposerButton onTranscript={command} onDictation={write} />);
+  const start = screen.getByRole("button", { name: "chat.composer.voiceStart" });
+  fireEvent.click(start);
+  act(() => { voice.final("Send message."); voice.final("Send message."); });
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write).toHaveBeenCalledWith("Send message.");
+  fireEvent.click(start);
+  act(() => voice.final("Send message."));
+  expect(write).toHaveBeenCalledTimes(2);
+  expect(command).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "chat.composer.voiceCommands" }));
+  act(() => voice.final("Focus message input"));
+  expect(command).toHaveBeenCalledWith("Focus message input", false);
 });

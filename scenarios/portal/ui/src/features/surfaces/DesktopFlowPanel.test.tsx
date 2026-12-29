@@ -22,16 +22,16 @@ it("saves only the completed asserted draft with its source session", async () =
  vi.mocked(desktopClient.promoteFlow).mockResolvedValue(create(SavedDesktopFlowSchema, { id: "saved", version: 1, contextKey: "editor:v1" }));
  const value = props(); render(<DesktopFlowPanel {...value} />);
  assertionDraft();
- expect(screen.getByText(strings.desktopFlows.save)).toBeDisabled();
+ expect(screen.getByRole("button", { name: strings.desktopFlows.save })).toBeDisabled();
  fireEvent.click(screen.getByText(strings.desktopFlows.run));
- await waitFor(() => expect(screen.getByText(strings.desktopFlows.save)).toBeEnabled());
+ await waitFor(() => expect(screen.getByRole("button", { name: strings.desktopFlows.save })).toBeEnabled());
  const request = vi.mocked(desktopClient.runFlow).mock.calls[0]![0];
  expect(request.flow?.steps?.[0]).toMatchObject({ kind: "desktop-text-assert", target: "Entry", arguments: { window: "Editor", text: "日本語" } });
  expect(request.session).toEqual(session);
  fireEvent.click(screen.getByText(strings.desktopFlows.save));
  await waitFor(() => expect(desktopClient.promoteFlow).toHaveBeenCalledWith(expect.objectContaining({ sourceSession: session, sourceRunId: request.runId, contextKey: "editor:v1" }), expect.objectContaining({ headers: { Authorization: "Bearer account-token" } })));
  fireEvent.change(screen.getByLabelText(strings.desktopFlows.expected), { target: { value: "changed" } });
- expect(screen.getByText(strings.desktopFlows.save)).toBeDisabled();
+ expect(screen.getByRole("button", { name: strings.desktopFlows.save })).toBeDisabled();
 });
 it("checks an uncertain run with the identical request instead of creating new input", async () => {
  vi.mocked(desktopClient.runFlow).mockRejectedValueOnce(new Error("lost response")).mockImplementation(request => Promise.resolve(create(FlowRecordSchema, { runId: request.runId, disposition: "incomplete" })));
@@ -39,11 +39,11 @@ it("checks an uncertain run with the identical request instead of creating new i
  fireEvent.click(screen.getByText(strings.desktopFlows.run));
  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(strings.desktopFlows.failed));
  expect(value.onUncertain).toHaveBeenCalledWith(true);
- expect(screen.getByText(strings.desktopFlows.run)).toBeDisabled();
+ expect(screen.getByRole("button", { name: strings.desktopFlows.run })).toBeDisabled();
  fireEvent.click(screen.getByText(strings.desktopFlows.check));
  await waitFor(() => expect(desktopClient.runFlow).toHaveBeenCalledTimes(2));
  expect(vi.mocked(desktopClient.runFlow).mock.calls[1]![0]).toEqual(vi.mocked(desktopClient.runFlow).mock.calls[0]![0]);
- expect(screen.getByText(strings.desktopFlows.save)).toBeDisabled();
+ expect(screen.getByRole("button", { name: strings.desktopFlows.save })).toBeDisabled();
 });
 it("aborts pending execution when Stop removes the session and ignores late success", async () => {
  let finish!: (value: ReturnType<typeof create<typeof FlowRecordSchema>>) => void;
@@ -55,7 +55,7 @@ it("aborts pending execution when Stop removes the session and ignores late succ
  view.rerender(<DesktopFlowPanel {...value} session={undefined} control={false} />);
  expect(options?.signal?.aborted).toBe(true);
  await act(async () => { finish(create(FlowRecordSchema, { disposition: "passed", confirmed: 1 })); await Promise.resolve(); });
- expect(screen.getByText(strings.desktopFlows.save)).toBeDisabled();
+ expect(screen.getByRole("button", { name: strings.desktopFlows.save })).toBeDisabled();
  expect(desktopClient.promoteFlow).not.toHaveBeenCalled();
 });
 
@@ -67,7 +67,7 @@ it("loads and replays the exact saved revision with current application referenc
  fireEvent.change(screen.getByLabelText(strings.desktopFlows.version), { target: { value: "2" } });
  fireEvent.change(screen.getByLabelText(strings.desktopFlows.context), { target: { value: "editor:v1" } });
  fireEvent.click(screen.getByText(strings.desktopFlows.load));
- await waitFor(() => expect(screen.getByText(strings.desktopFlows.replay)).toBeEnabled());
+ await waitFor(() => expect(screen.getByRole("button", { name: strings.desktopFlows.replay })).toBeEnabled());
  fireEvent.click(screen.getByText(strings.desktopFlows.replay));
  await waitFor(() => expect(desktopClient.runSavedFlow).toHaveBeenCalledWith(expect.objectContaining({ id: "shared", version: 2, contextKey: "editor:v1", session, applicationId: "app", applicationRevision: "catalog" }), expect.objectContaining({ timeoutMs: 35000 })));
  expect(desktopClient.runFlow).not.toHaveBeenCalled();

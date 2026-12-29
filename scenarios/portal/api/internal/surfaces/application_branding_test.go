@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 	"github.com/stretchr/testify/require"
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 )
 
 func brandingFixture(t *testing.T) (*ApplicationBranding, string) {
@@ -49,7 +49,7 @@ func TestApplicationBrandingPreservesIdentityAndAppliedProductName(t *testing.T)
 	require.Equal(t, "Aquila", values[0].Label)
 	require.Equal(t, "/api/v1/applications/web-console/icon", values[0].IconPath)
 	require.Equal(t, "Nooch", values[1].Label)
-	require.Equal(t, "unbranded", values[2].Label)
+	require.Equal(t, "unbranded", values[2].Label, "without the library or a declared name, only the identity is left")
 	require.Empty(t, values[2].IconPath, "missing artwork must not fabricate branding")
 	data, digest, err := b.Icon(context.Background(), "web-console")
 	require.NoError(t, err)

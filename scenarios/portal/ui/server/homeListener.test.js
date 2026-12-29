@@ -20,12 +20,30 @@ function fakeServer() {
 }
 
 describe('Portal home gateway transport', () => {
-  it('uses the current lifecycle port for the ordinary LAN gateway', () => {
-    const app = { listen: vi.fn() }
-    const listener = createHomeListener(app, { env: {} })
-    listener.listen(23456, '0.0.0.0', () => {})
+  it.each(['0.0.0.0', '127.0.0.1'])('listens on %s when the lifecycle says so', (host) => {
+    const handler = vi.fn()
+    const http = fakeServer()
+    const createHttp = vi.fn(() => http)
+    const listener = createHomeListener(handler, { env: {}, createHttp })
+    expect(listener.listen(23456, host, () => {})).toBe(http)
     expect(listener.secure).toBe(false)
-    expect(app.listen).toHaveBeenCalledWith(23456, '0.0.0.0', expect.any(Function))
+    expect(createHttp).toHaveBeenCalledWith(handler)
+    expect(http.listen).toHaveBeenCalledWith(23456, host, expect.any(Function))
+  })
+
+  it('stays on this computer when told to, certificate or not', () => {
+    const http = fakeServer()
+    const lan = fakeServer()
+    const listener = createHomeListener(vi.fn(), {
+      env: { PORTAL_TLS_CERT_FILE: '/cert', PORTAL_TLS_KEY_FILE: '/key' },
+      readFile: () => Buffer.from('fixture'),
+      createHttp: () => http,
+      createHttps: () => lan,
+      interfaces: { eth0: [{ address: '192.168.1.25', family: 'IPv4', internal: false }] },
+    })
+    listener.listen(27890, '127.0.0.1', () => {})
+    expect(http.listen).toHaveBeenCalledWith(27890, '127.0.0.1', expect.any(Function))
+    expect(lan.listen).not.toHaveBeenCalled()
   })
 
   it('serves the same app with validated TLS on the LAN and loopback HTTP for host health', () => {

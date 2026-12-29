@@ -37,6 +37,31 @@ The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect
 RPC namespace to the API process using the lifecycle-provided `API_PORT`.
 
+### Hosted requests
+
+For `/apps/<id>/proxy/…`, Portal checks home-device access and browser origin
+before passing the original request to the shared scenario proxy. Portal's
+catalog supplies the target ports. A child `/api` route goes to the child's
+API when that port is available. A Connect procedure goes through the child's
+UI server. Both paths carry the original upload bytes, request ID, caller
+address and browser-facing host. The receiving API verifies the caller's
+proof and decides what that caller may do.
+
+If Portal advertises a custom home name, give Onboarding the same
+`PORTAL_HOME_HOST` value. See [who can see the lists](../../../vrooli-onboarding/docs/internal/SECURITY.md#who-can-see-the-lists)
+for the addresses that allow a home device to read without signing in.
+
+The shared 15-second idle timeout accommodates Onboarding's 10-second
+`AwaitChange` request. Streaming calls can go quiet between frames.
+Portal's own `ApplicationLifecycleService/Act` has a 190-second idle
+timeout. If its connection drops, refresh the application's state before
+deciding whether to try the action again.
+
+[The HTTP regression tests](../../ui/server/applicationProxy.http.test.js)
+exercise the Portal entry point with local API fixtures. The shared
+[host guide](../../../../packages/api-base/docs/guides/host-scenario-pattern.md)
+covers route order and request framing.
+
 ### Scenario-prefixed CLI variables
 
 `cli-core` derives a standard set of env vars from the scenario name.

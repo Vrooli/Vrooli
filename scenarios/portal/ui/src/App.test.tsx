@@ -9,7 +9,7 @@
  * memory-router wrapper inside `renderWithProviders`.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { act, cleanup, screen } from "@testing-library/react";
 
 import { renderWithProviders } from "./test-utils";
 import { Providers } from "./app/providers";
@@ -21,7 +21,7 @@ describe("App composition", () => {
     cleanup();
   });
 
-  it("renders the shell title (smoke: providers + routes wire up)", () => {
+  it("renders the shell title (smoke: providers + routes wire up)", async () => {
     renderWithProviders(
       <Providers>
         <TestAppRouter initialEntries={["/"]} />
@@ -29,5 +29,6 @@ describe("App composition", () => {
       { withoutRouter: true },
     );
     expect(screen.getByTestId(selectors.app.title)).toBeInTheDocument();
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
   });
 });

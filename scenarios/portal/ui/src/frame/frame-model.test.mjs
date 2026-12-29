@@ -1,5 +1,5 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import { test } from "vitest";
 
 import { DEFAULT_FRAME_APP, nextPhotoIndex, restoreFrameApp, validateFrameImage } from "../../public/frame/frame-model.mjs";
 

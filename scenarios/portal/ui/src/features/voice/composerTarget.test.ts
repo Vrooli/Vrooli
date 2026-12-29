@@ -23,6 +23,7 @@ describe("viewer composer commands", () => {
     expect(composerRequest("Focus the message input!", false, true)).toEqual({ action: "focus" });
     expect(composerRequest("Focus message in put.", false, true)).toEqual({ action: "focus" });
     expect(composerRequest("Send mes sage.", true, true)).toEqual({ action: "insert", text: "Send mes sage." });
+    expect(composerRequest("Undo dictation.", true, true)).toEqual({ action: "undo" });
     expect(composerRequest("Send message.", true, true)).toEqual({ action: "send" });
     expect(composerRequest("literal send message", true, true)).toEqual({ action: "insert", text: "send message" });
     expect(composerRequest("please send message", true, true)).toEqual({ action: "insert", text: "please send message" });
@@ -57,6 +58,21 @@ describe("viewer composer commands", () => {
     ack();
     expect(await release).toBe(true);
     expect(target.focused).toBe(false);
+  });
+
+  it("recovers a lost insertion ACK without replaying the field mutation", async () => {
+    vi.useFakeTimers();
+    const { target, postMessage, ack } = fixture();
+    const focus = target.perform({ action: "focus" });
+    ack();
+    await focus;
+    const insert = target.perform({ action: "insert", text: "Wait." });
+    const { id, session } = postMessage.mock.calls.at(-1)?.[0];
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(postMessage.mock.calls.at(-1)?.[0]).toEqual({ channel: "vrooli.composer.v1", id, session, action: "receipt" });
+    ack();
+    expect(await insert).toBe(true);
+    expect(postMessage.mock.calls.filter(([data]) => data.action === "insert")).toHaveLength(1);
   });
 
   it("never retries an uncertain send, never queues a duplicate and requires new focus", async () => {

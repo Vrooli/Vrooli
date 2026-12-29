@@ -394,7 +394,7 @@ it("requires the original actor after refresh fails without losing uncertain cle
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.observe })); await screen.findByRole("img");
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.stop })); await screen.findByText(strings.desktop.uncertain);
  fireEvent.click(screen.getByRole("button", { name: "Refresh account" })); await screen.findByRole("button", { name: strings.desktop.signIn });
- const replacement = (id: string) => create(LoginResponseSchema, { account: { id, realm: "default", email: "owner@example.test" }, tokens: { accessToken: "new-access", refreshToken: "new-refresh", accessTokenExpiresAt: { seconds: BigInt(Math.floor(Date.now()/1000)+120) } } });
+ const replacement = (id: string) => create(LoginResponseSchema, { account: { id, realm: "default", email: "owner@example.test", scopes: ["device-control:read", "device-control:write"] }, tokens: { accessToken: "new-access", refreshToken: "new-refresh", accessTokenExpiresAt: { seconds: BigInt(Math.floor(Date.now()/1000)+120) } } });
  vi.mocked(operatorClient.login).mockResolvedValueOnce(replacement("another-actor"));
  fireEvent.change(screen.getByLabelText(strings.desktop.password), { target: { value: "password" } });
  fireEvent.click(screen.getByRole("button", { name: strings.desktop.signIn }));

@@ -1,27 +1,48 @@
 package surfaces
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/vrooli/packages/proto/contracts/applibrary"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 	cliv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1/cliv1connect"
+	portalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/portal/v1/surfaces"
+	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 )
 
 type Application struct {
-	Scenario     string
-	Label        string
-	Description  string
-	RuntimeState string
-	IconPath     string
+	Scenario    string
+	Label       string
+	Description string
+	State       portalv1.ApplicationState
+	IconPath    string
+	NeedsYou    string
+	MemoryBytes *uint64
+	FromSite    bool
+	Eligibility *libraryv1.Eligibility
+	Mode        libraryv1.Mode
+}
+
+// needsGet says whether the app has to be got before it can be opened.
+func (a Application) needsGet() bool {
+	return a.State == portalv1.ApplicationState_APPLICATION_STATE_PUT_AWAY || a.State == portalv1.ApplicationState_APPLICATION_STATE_NOT_HERE
+}
+
+// Running says whether there is something to open right now.
+func (a Application) Running() bool {
+	return a.State == portalv1.ApplicationState_APPLICATION_STATE_ON || a.State == portalv1.ApplicationState_APPLICATION_STATE_TROUBLE
 }
 
 type Applications struct {
@@ -29,7 +50,10 @@ type Applications struct {
 	ResolvePort   func(context.Context, string, string) (int, error)
 	Branding      *ApplicationBranding
 	RunLifecycle  func(context.Context, string, string) error
-	lifecycleMu   sync.Mutex
+	// Library is the list Vrooli Onboarding shows. Without an answer from it,
+	// the control plane's inventory stands in.
+	Library     LibraryConnect
+	lifecycleMu sync.Mutex
 }
 
 func projectAPIBase() string {
@@ -80,12 +104,15 @@ func DefaultApplications() *Applications {
 		ResolvePort:  discovery.ResolveScenarioPort,
 		Branding:     DefaultApplicationBranding(),
 		RunLifecycle: lifecycle,
+		Library:      discoverLibrary,
 	}
 }
 
 // Act only accepts an exact, currently inventoried application. The control
 // plane remains the lifecycle owner; an interrupted command has unknown outcome.
-func (a *Applications) Act(ctx context.Context, name, action string) (Application, error) {
+// When the library is absent the control plane can still start its own apps.
+// A refused or uncertain operation is never repeated through another owner.
+func (a *Applications) Act(ctx context.Context, name, action, authorization string) (Application, error) {
 	if !scenarioName.MatchString(name) || name == "portal" || (action != "start" && action != "restart" && action != "stop") {
 		return Application{}, fmt.Errorf("invalid application lifecycle request")
 	}
@@ -96,47 +123,108 @@ func (a *Applications) Act(ctx context.Context, name, action string) (Applicatio
 		return Application{}, fmt.Errorf("another application action is in progress")
 	}
 	defer a.lifecycleMu.Unlock()
-	items, err := a.List(ctx)
-	if err != nil {
+	if _, err := a.inventoried(ctx, name); err != nil {
 		return Application{}, err
-	}
-	var found bool
-	for _, item := range items {
-		if item.Scenario == name {
-			found = true
-			break
-		}
-	}
-	if !found {
-		return Application{}, fmt.Errorf("unknown application")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 180*time.Second)
 	defer cancel()
-	if err := a.RunLifecycle(ctx, name, action); err != nil {
-		return Application{}, fmt.Errorf("application action incomplete; refresh its status before retrying")
+	woken := false
+	if action == "start" {
+		var err error
+		if woken, err = a.wake(ctx, name, authorization); err != nil {
+			return Application{}, err
+		}
 	}
-	items, err = a.List(ctx)
+	if !woken {
+		if err := a.RunLifecycle(ctx, name, action); err != nil {
+			return Application{}, fmt.Errorf("application action incomplete; refresh its status before retrying")
+		}
+	}
+	item, err := a.inventoried(ctx, name)
 	if err != nil {
 		return Application{}, fmt.Errorf("application action returned but status is unavailable; refresh before retrying")
 	}
-	for _, item := range items {
-		if item.Scenario == name {
-			return item, nil
-		}
+	return a.describe(ctx, item)
+}
+
+// wake asks the library to open the app. It reports false when the control plane
+// has to be asked instead, and an error when the app must not be started.
+func (a *Applications) wake(ctx context.Context, name, authorization string) (bool, error) {
+	app, client, err := a.libraryApp(ctx, name)
+	if absent(err) {
+		return false, nil
 	}
-	return Application{}, fmt.Errorf("application action returned but status is unavailable; refresh before retrying")
+	if err != nil {
+		return false, err
+	}
+	if err := app.browserOpen(); err != nil {
+		return false, err
+	}
+	wait, cancel := context.WithTimeout(ctx, 120*time.Second)
+	defer cancel()
+	opened, err := client.OpenApp(wait, asPerson(&libraryv1.OpenAppRequest{Target: applibrary.Local, AppId: name}, authorization))
+	if connect.CodeOf(err) == connect.CodeUnimplemented {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err := applibrary.CheckComputer(applibrary.Local, opened.Msg.Computer); err != nil {
+		return false, err
+	}
+	if opened.Msg.DesktopWindow {
+		return false, errDesktopWindow
+	}
+	return true, nil
+}
+
+var errDesktopWindow = errors.New("open this app in the Vrooli desktop window on this computer")
+
+func (a Application) browserOpen() error {
+	if a.needsGet() {
+		return ErrNeedsGet
+	}
+	if a.Eligibility != nil && a.Eligibility.State != libraryv1.Availability_AVAILABILITY_READY {
+		if a.Eligibility.Reason != "" {
+			return errors.New(a.Eligibility.Reason)
+		}
+		return errors.New("the app library could not confirm that this app can open")
+	}
+	// Private desktop apps can only open through their trusted shell.
+	if a.Eligibility.GetRequiresDesktopWindow() {
+		return errDesktopWindow
+	}
+	return nil
 }
 
 var scenarioName = regexp.MustCompile(`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`)
 
+// List answers with the library's apps, or with the control plane's inventory
+// when the library does not answer.
 func (a *Applications) List(ctx context.Context) ([]Application, error) {
+	list, err := a.Snapshot(ctx)
+	return list.Applications, err
+}
+
+func (a *Applications) Snapshot(ctx context.Context) (ApplicationList, error) {
+	list, err := a.libraryList(ctx)
+	if !absent(err) {
+		return list, err
+	}
+	rows, err := a.inventory(ctx)
+	return ApplicationList{Applications: rows}, err
+}
+
+// inventory is what the control plane knows: which apps are on disk and which
+// of them run.
+func (a *Applications) inventory(ctx context.Context) ([]Application, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if a.ListScenarios == nil {
 		return nil, fmt.Errorf("application inventory unavailable")
 	}
 	inventory, err := a.ListScenarios(ctx)
-	if err != nil || inventory == nil || !inventory.GetSuccess() || len(inventory.GetScenarios()) > 512 {
+	if err != nil || inventory == nil || !inventory.GetSuccess() || len(inventory.GetScenarios()) > 2048 {
 		return nil, fmt.Errorf("application inventory unavailable")
 	}
 	result := make([]Application, 0, len(inventory.GetScenarios()))
@@ -145,10 +233,10 @@ func (a *Applications) List(ctx context.Context) ([]Application, error) {
 			continue
 		}
 		app := Application{
-			Scenario:     item.GetName(),
-			Label:        strings.ReplaceAll(item.GetName(), "-", " "),
-			Description:  item.GetDescription(),
-			RuntimeState: item.GetStatus(),
+			Scenario:    item.GetName(),
+			Label:       item.GetName(),
+			Description: item.GetDescription(),
+			State:       inventoryState(item.GetStatus()),
 		}
 		if a.Branding != nil {
 			if brand, err := a.Branding.Metadata(ctx, app.Scenario); err == nil {
@@ -160,7 +248,49 @@ func (a *Applications) List(ctx context.Context) ([]Application, error) {
 		}
 		result = append(result, app)
 	}
+	slices.SortFunc(result, func(a, b Application) int {
+		return cmp.Or(strings.Compare(strings.ToLower(a.Label), strings.ToLower(b.Label)), strings.Compare(a.Scenario, b.Scenario))
+	})
 	return result, nil
+}
+
+func inventoryState(status string) portalv1.ApplicationState {
+	switch status {
+	case "running":
+		return portalv1.ApplicationState_APPLICATION_STATE_ON
+	case "available", "stopped":
+		return portalv1.ApplicationState_APPLICATION_STATE_ASLEEP
+	}
+	return portalv1.ApplicationState_APPLICATION_STATE_UNSPECIFIED
+}
+
+func (a *Applications) inventoried(ctx context.Context, name string) (Application, error) {
+	items, err := a.inventory(ctx)
+	if err != nil {
+		return Application{}, err
+	}
+	for _, item := range items {
+		if item.Scenario == name {
+			return item, nil
+		}
+	}
+	return Application{}, fmt.Errorf("unknown application")
+}
+
+// describe gives an inventoried app the library's words, keeping whether the
+// control plane says it runs.
+func (a *Applications) describe(ctx context.Context, item Application) (Application, error) {
+	app, _, err := a.libraryApp(ctx, item.Scenario)
+	if absent(err) {
+		return item, nil
+	}
+	if err != nil {
+		return Application{}, err
+	}
+	if item.Running() != app.Running() && !app.needsGet() {
+		app.State = item.State
+	}
+	return app, nil
 }
 
 type ApplicationRoute struct {
@@ -247,20 +377,21 @@ func (a *Applications) ResolveGateway(ctx context.Context, name string) (Applica
 	if !scenarioName.MatchString(name) || name == "portal" {
 		return Application{}, "", fmt.Errorf("application cannot be hosted through itself")
 	}
-	items, err := a.List(ctx)
+	item, err := a.inventoried(ctx, name)
 	if err != nil {
 		return Application{}, "", err
 	}
-	for _, item := range items {
-		if item.Scenario != name {
-			continue
-		}
-		if item.RuntimeState != "running" {
-			return item, "", fmt.Errorf("application is stopped; start it through the control plane")
-		}
-		return item, "/apps/" + name + "/proxy/", nil
+	if !item.Running() {
+		return item, "", fmt.Errorf("application is not running")
 	}
-	return Application{}, "", fmt.Errorf("unknown application")
+	app, err := a.describe(ctx, item)
+	if err != nil {
+		return Application{}, "", err
+	}
+	if err := app.browserOpen(); err != nil {
+		return Application{}, "", err
+	}
+	return app, "/apps/" + name + "/proxy/", nil
 }
 
 // ProxyTarget exposes numeric owner-discovered ports only for a known running

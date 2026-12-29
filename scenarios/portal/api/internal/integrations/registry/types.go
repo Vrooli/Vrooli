@@ -67,14 +67,17 @@ type Status struct {
 	EvaluatedAt  time.Time
 }
 
-func OverrideFromProto(value integrationsv1.BehaviorOverride) Override {
+// OverrideFromProto reports false for a value that names no choice.
+func OverrideFromProto(value integrationsv1.BehaviorOverride) (Override, bool) {
 	switch value {
+	case integrationsv1.BehaviorOverride_BEHAVIOR_OVERRIDE_AUTO:
+		return OverrideAuto, true
 	case integrationsv1.BehaviorOverride_BEHAVIOR_OVERRIDE_FORCE_OFF:
-		return OverrideForceOff
+		return OverrideForceOff, true
 	case integrationsv1.BehaviorOverride_BEHAVIOR_OVERRIDE_FORCE_PASSIVE:
-		return OverrideForcePassive
+		return OverrideForcePassive, true
 	default:
-		return OverrideAuto
+		return "", false
 	}
 }
 

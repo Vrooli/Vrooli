@@ -30,6 +30,14 @@ import { selectors } from "../../consts/selectors";
 import { renderWithProviders } from "../../test-utils";
 import { ChatWorkspace } from "./ChatWorkspace";
 
+const capture = vi.hoisted(() => ({ final: (_text: string) => {} }));
+vi.mock("@vrooli/react-component-library/useVoiceInput/3", () => ({
+  useVoiceInput: (options: { onTurnStart?: () => void; onTranscript: (text: string) => void }) => {
+    capture.final = options.onTranscript;
+    return { supported: true, startRecording: async () => options.onTurnStart?.() };
+  },
+}));
+
 const chatApiMock = vi.hoisted(() => {
   return {
     listPortalAgentAdmissions: vi.fn(),
@@ -171,6 +179,28 @@ describe("ChatWorkspace", () => {
   afterEach(() => {
     cleanup();
     delete window.desktopPresentation;
+  });
+
+  it("dictates once at the original selection with undo and no command dispatch", async () => {
+    renderWithProviders(<DesktopSessionsProvider><AgentTasksProvider><ChatWorkspace /></AgentTasksProvider></DesktopSessionsProvider>);
+    await screen.findByTestId(selectors.chat.message({ id: userMessage.id }));
+    const input = screen.getByTestId<HTMLTextAreaElement>(selectors.chat.composerInput);
+    fireEvent.change(input, { target: { value: "Keep old text." } });
+    input.setSelectionRange(5, 8);
+    const dictate = screen.getByLabelText(strings.chat.composer.voiceStart);
+    fireEvent.click(dictate);
+    act(() => { capture.final("Send message"); capture.final("Send message"); });
+    expect(input.value).toBe("Keep Send message text.");
+    expect(input.selectionStart).toBe(17);
+    fireEvent.click(screen.getByText(strings.dictationDelivery.undo));
+    expect(input.value).toBe("Keep old text.");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([5, 8]);
+    fireEvent.click(dictate);
+    fireEvent.change(input, { target: { value: "Keep this." } });
+    act(() => capture.final("Wait."));
+    expect(input.value).toBe("Keep this.");
+    expect(screen.getByText("Wait.")).toBeInTheDocument();
+    expect(chatApiMock.sendPortalMessage).not.toHaveBeenCalled();
   });
 
   it("routes a typed TV launch through the selected inventory identity without sending chat", async () => {

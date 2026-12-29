@@ -8,7 +8,7 @@
     "routes": [
       "/apps"
     ],
-    "purpose": "Browse the live owner-discovered application catalog, inspect real owner UI previews when available, pin apps to the active Portal actor, and open a resolved app beside a conversation.",
+    "purpose": "Browse the computer's app library (the control plane inventory when it does not answer), inspect real owner UI previews when available, pin apps to the active Portal actor, and open a resolved app beside a conversation.",
     "prd_refs": [
       "OT-P0-003",
       "OT-P0-007"
@@ -35,7 +35,7 @@
     },
     {
       "id": "catalog-ready",
-      "description": "Current eligible apps and their live readiness values are shown."
+      "description": "Each app's name, line, state and what needs a person are shown, with Open, or Get for an app that is put away or not here."
     },
     {
       "id": "catalog-empty-or-error",
@@ -47,7 +47,7 @@
     },
     {
       "id": "target-not-ready",
-      "description": "An app is not running; preview/open actions remain unavailable."
+      "description": "An app is asleep; opening it wakes it. An app that is put away or not here is offered as Get, which links to its page in Onboarding."
     },
     {
       "id": "pins-loading",

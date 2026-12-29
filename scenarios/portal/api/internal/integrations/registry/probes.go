@@ -85,7 +85,7 @@ func (p OpenRouterProbe) Probe(ctx context.Context) ProbeResult {
 	}
 	client := p.Client
 	if client == nil {
-		client = &http.Client{Timeout: 3 * time.Second}
+		client = openrouter.NewHTTPClient(3 * time.Second)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/models", nil)
 	if err != nil {

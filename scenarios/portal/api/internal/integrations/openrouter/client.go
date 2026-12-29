@@ -59,15 +59,16 @@ func NewClient(cfg Config) (*Client, error) {
 		return nil, ErrAPIKeyMissing
 	}
 	baseURL := strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/")
+	if err := checkBaseURL(baseURL); err != nil {
+		return nil, err
+	}
 	if baseURL == "" {
 		baseURL = defaultBaseURL
 	}
 	return &Client{
-		apiKey:  strings.TrimSpace(cfg.APIKey),
-		baseURL: baseURL,
-		httpClient: &http.Client{
-			Timeout: 0,
-		},
+		apiKey:     strings.TrimSpace(cfg.APIKey),
+		baseURL:    baseURL,
+		httpClient: NewHTTPClient(0),
 	}, nil
 }
 

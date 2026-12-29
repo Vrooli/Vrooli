@@ -218,6 +218,14 @@
       "startup_policy": "try_start",
       "degraded_behavior": "Text chat and workspace controls remain available; voice input and playback report unavailable."
     },
+    "vrooli-onboarding": {
+      "type": "scenario",
+      "enabled": true,
+      "required": false,
+      "description": "Holds the one list of apps on this computer: names, state, what needs a person, waking and getting.",
+      "startup_policy": "ignore",
+      "degraded_behavior": "Portal lists the control plane's inventory and still opens, starts and stops apps. Getting an app is unavailable."
+    },
     "compute-manager": {
       "type": "scenario",
       "enabled": true,

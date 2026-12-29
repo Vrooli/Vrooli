@@ -1,4 +1,17 @@
 {
+  "dictationDelivery": {
+    "undo": "Undo dictation",
+    "changed": "Your draft changed. Copy the dictation you want to keep.",
+    "uncertain": "Check the draft before copying any missing text."
+  },
+  "recordingReview": {
+    "title": "Saved dictation",
+    "notice": "The speaker could not be verified. Audio stays in this browser for up to 24 hours and may be incomplete.",
+    "download": "Download WAV",
+    "remove": "Delete recording",
+    "close": "Close",
+    "unavailable": "Recording unavailable."
+  },
   "_comment": "Two interpolation surfaces live in this file. (1) Generator-time: tokens like Portal are uppercase-snake-case placeholders replaced by `vrooli scenario generate` before the scenario is built — they appear as literal display values at runtime. (2) Runtime: tokens like {{count}} are i18next interpolation, replaced by `t(key, { count })` at render time. Keys that start with an underscore (like this one) are sentinels — skipped by the codegen, parity test, and unused-key audit.",
   "appLibrary": {
     "addSelectedToReport": "Add selection to report",
@@ -68,25 +81,42 @@
   },
   "applications": {
     "title": "Applications",
-    "description": "Open a running scenario, or start one that is stopped.",
+    "description": "Open your apps, or get a new one.",
     "search": "Search applications",
     "loading": "Loading applications…",
-    "loadFailed": "Could not load applications.",
+    "loadFailed": "Could not load applications. Vrooli may still be starting.",
     "empty": "No applications are available.",
     "noMatches": "No applications match your search.",
-    "running": "Running",
-    "stopped": "Stopped",
-    "unknown": "Unknown",
     "open": "Open",
     "opening": "Opening…",
-    "start": "Start",
-    "starting": "Starting…",
-    "startFailed": "Could not start the application.",
-    "startRequiresAccount": "Sign in to start an application.",
     "openDirect": "Open in a new tab",
     "openFullAppFor": "Open the full app for {{app}}",
     "backToApplications": "Back to applications",
-    "viewerUnavailable": "The application is unavailable."
+    "viewerUnavailable": "The application is unavailable.",
+    "needsYou": "Needs you: {{what}}",
+    "get": "Get",
+    "stateOn": "On",
+    "stateStarting": "Starting",
+    "stateAsleep": "Asleep",
+    "stateStopped": "Stopped",
+    "stateTrouble": "Not working",
+    "statePutAway": "Put away",
+    "stateNotHere": "Not here",
+    "stateUnknown": "Unknown",
+    "getNoPage": "Vrooli Onboarding is not answering. Try again in a moment.",
+    "searchCount": "Search {{count}} applications",
+    "searchCount_one": "Search 1 application",
+    "included": "Included with Vrooli",
+    "always": "Always on",
+    "whenNeeded": "Starts when opened",
+    "desktopOnly": "Open this app in the Vrooli desktop window on this computer.",
+    "unavailable": "We couldn’t confirm this app can run here.",
+    "check": "Check requirements",
+    "incomplete": "Part of the app list is unavailable. Your installed apps stay on this computer.",
+    "stateFromSite": "From vrooli.com",
+    "stateMemory": "{{state}}, {{memory}}",
+    "staleList": "This is the last list. A new one could not be loaded.",
+    "retry": "Try again"
   },
   "app": {
     "title": "Vrooli Portal"
@@ -395,6 +425,7 @@
       "actionUnconfirmed": "Could not confirm the action. Check the app before trying again.",
       "listening": "Listening for your next command. Say “Stop listening” to finish.",
       "controlApp": "Open or control app",
+      "voiceCommands": "Voice commands",
       "voiceStart": "Voice input",
       "voiceStop": "Stop voice input",
       "voiceUnavailable": "Voice input unavailable"

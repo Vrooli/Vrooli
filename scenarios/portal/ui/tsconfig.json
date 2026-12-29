@@ -53,6 +53,7 @@
     /* Paths */
     "baseUrl": ".",
     "paths": {
+      "@vrooli/audio-capture-browser": ["../../../packages/audio-capture-browser/dist/index.d.ts"],
       "@/*": ["./src/*"]
     }
   },

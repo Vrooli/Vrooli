@@ -12,6 +12,7 @@ import (
 
 	agentbrief "github.com/vrooli/agentbrief-go"
 	briefH "portal/handlers/brief"
+	"portal/internal/homedevices"
 	"portal/internal/modules"
 	internalsearch "portal/internal/search"
 	"portal/internal/server"
@@ -30,6 +31,7 @@ import (
 	chatH "portal/handlers/chat"
 	contextH "portal/handlers/contextcapture"
 	healthH "portal/handlers/health"
+	homedevicesH "portal/handlers/homedevices"
 	integrationsH "portal/handlers/integrations"
 	messageH "portal/handlers/message"
 	searchH "portal/handlers/search"
@@ -101,6 +103,7 @@ func main() {
 		briefH.Module(briefService),
 		contextModule,
 		healthH.Module(db, "portal-api", "1.0.0"),
+		homedevicesH.Module(homedevices.Chosen),
 		integrationsH.Module(integrationRegistry),
 		messageH.Module(db, clk, searchService, briefService, contextService),
 		searchH.Module(searchService),

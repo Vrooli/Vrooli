@@ -1,52 +1,100 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
-import { ApplicationCatalogService, ApplicationLifecycleAction, ApplicationLifecycleService } from "@vrooli/proto-types/portal/v1/surfaces/surfaces_pb";
+import { ApplicationCatalogService, ApplicationLifecycleAction, ApplicationLifecycleService, ApplicationState } from "@vrooli/proto-types/portal/v1/surfaces/surfaces_pb";
 import type { Application } from "@vrooli/proto-types/portal/v1/surfaces/surfaces_pb";
+import { Availability } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import type { ChatAccess } from "./chat";
 import { transport } from "./client";
 
+export { ApplicationState } from "@vrooli/proto-types/portal/v1/surfaces/surfaces_pb";
 export type { Application } from "@vrooli/proto-types/portal/v1/surfaces/surfaces_pb";
 
 const catalog = createClient(ApplicationCatalogService, transport);
 const lifecycle = createClient(ApplicationLifecycleService, transport);
 const TARGET_RESOLUTION_TIMEOUT_MS = 15_000;
 const LIFECYCLE_ACTION_TIMEOUT_MS = 180_000;
+const PLAN_TIMEOUT_MS = 30_000;
 
 export const listApplications = (signal?: AbortSignal) => catalog.listApplications({}, { signal });
 
-/** Vrooli's control plane reports stopped work as both `available` and `stopped`. */
-export function isApplicationStopped(runtimeState: string): boolean {
-  return runtimeState === "stopped" || runtimeState === "available";
+/** Put away or not here: opening it never adds it; only a yes to Get does. */
+export function needsGet(application: Pick<Application, "state">): boolean {
+  return application.state === ApplicationState.PUT_AWAY || application.state === ApplicationState.NOT_HERE;
 }
 
-export type ApplicationStartResult = { application: Application; outcome: string };
+/** A declared app is not itself permission to launch or offer it. */
+export function canReview(application: Pick<Application, "eligibility">): boolean {
+  const check = application.eligibility;
+  return !check || check.state === Availability.READY || check.state === Availability.NEEDS_APPROVAL || check.state === Availability.NEEDS_CHECK;
+}
 
-export class ApplicationStartAuthenticationError extends Error {
-  constructor() {
-    super("A current Portal account session is required to start an application");
-    this.name = "ApplicationStartAuthenticationError";
+export function canOpenInPortal(application: Pick<Application, "eligibility">): boolean {
+  const check = application.eligibility;
+  return !check || (check.state === Availability.READY && !check.requiresDesktopWindow);
+}
+
+export class ApplicationNeedsGetError extends Error {
+  constructor(readonly scenario: string) {
+    super(`Application ${scenario} has to be got before it can be opened`);
+    this.name = "ApplicationNeedsGetError";
   }
 }
 
-/** Start uses the existing operator-authorized lifecycle owner. It is never
- * inferred from a catalogue read and is never automatically retried. */
-export async function startApplication(scenario: string, access?: ChatAccess): Promise<ApplicationStartResult> {
-  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(scenario) || scenario === "portal") {
-    throw new InvalidApplicationTargetError(scenario);
-  }
+function assertTarget(scenario: string) {
+  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(scenario) || scenario === "portal") throw new InvalidApplicationTargetError(scenario);
+}
+
+/** Wakes a sleeping app. It needs no more sign-in than showing Portal does; the
+ * person's own sign-in is passed on when there is one. It is never inferred from a
+ * catalogue read and is never automatically retried. */
+export async function wakeApplication(scenario: string, access?: ChatAccess) {
+  assertTarget(scenario);
   access?.signal.throwIfAborted();
-  if (!access?.account?.token || access.account.expires <= Date.now()) {
-    throw new ApplicationStartAuthenticationError();
-  }
-  const response = await lifecycle.act(
-    { scenario, action: ApplicationLifecycleAction.START },
-    {
-      headers: { Authorization: `Bearer ${access.account.token}` },
-      signal: access.signal,
-      timeoutMs: LIFECYCLE_ACTION_TIMEOUT_MS,
-    },
-  );
+  const account = access?.account?.token && access.account.expires > Date.now() ? access.account : undefined;
+  const response = await lifecycle.act({ scenario, action: ApplicationLifecycleAction.START }, {
+    ...(account ? { headers: { Authorization: `Bearer ${account.token}` } } : {}),
+    signal: access?.signal,
+    timeoutMs: LIFECYCLE_ACTION_TIMEOUT_MS,
+  });
   if (response.application?.scenario !== scenario) throw new InvalidApplicationTargetError(scenario);
-  return { application: response.application, outcome: response.outcome };
+  return response;
+}
+
+export type GetPlan = { url: string } | { blocker: string };
+
+/** Where a person reads what getting an app would change and says yes: a page
+ * of Vrooli Onboarding, which has the person's own sign-in. The library names
+ * the page; Portal puts it on Onboarding's address as this person reaches it,
+ * waking it when it sleeps, and adds nothing itself. A plan that cannot go
+ * ahead gives the sentence that says why, and no page. */
+export async function getPlan(scenario: string, signal: AbortSignal, access?: ChatAccess): Promise<GetPlan> {
+  assertTarget(scenario);
+  const { page, blocker } = await catalog.planApplication({ scenario }, { signal, timeoutMs: PLAN_TIMEOUT_MS });
+  if (blocker) return { blocker };
+  if (!/^\/plan\?wishes=[a-zA-Z0-9_-]+$/.test(page)) throw new InvalidApplicationTargetError("vrooli-onboarding");
+  const onboarding = new URL((await openApplicationTarget("vrooli-onboarding", { signal, access })).url);
+  const address = new URL(page, onboarding);
+  if (address.origin !== onboarding.origin) throw new InvalidApplicationTargetError("vrooli-onboarding");
+  return { url: address.href };
+}
+
+/** Opening an app: resolve it, and wake it first when it sleeps. */
+export async function openApplicationTarget(
+  scenario: string,
+  { signal, access, mode = "direct", variant = "live" }: { signal: AbortSignal; access?: ChatAccess; mode?: ApplicationTargetMode; variant?: ApplicationInstanceVariant },
+): Promise<ApplicationTarget> {
+  try {
+    return await resolveApplication(scenario, signal, mode, variant);
+  } catch (cause) {
+    if (!(cause instanceof ApplicationTargetUnavailableError)) throw cause;
+    const application = (await listApplications(signal)).applications.find(item => item.scenario === scenario);
+    signal.throwIfAborted();
+    if (!application || application.state === ApplicationState.ON) throw cause;
+    if (needsGet(application)) throw new ApplicationNeedsGetError(scenario);
+    if (!canOpenInPortal(application)) throw cause;
+    await wakeApplication(scenario, access ? { ...access, signal } : { actor: "legacy", signal });
+    signal.throwIfAborted();
+    return resolveApplication(scenario, signal, mode, variant);
+  }
 }
 
 export type ApplicationInstanceVariant = "auto" | "live" | "shadow";

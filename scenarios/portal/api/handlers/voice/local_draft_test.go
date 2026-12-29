@@ -37,7 +37,8 @@ func TestNativeLocalDraftKeepsAuthenticationAndRoutingBound(t *testing.T) {
 				require.Equal(t, "local", req.Header().Get("X-Audio-Provider-Tier"))
 				require.Equal(t, localDraftModel, req.Header().Get("X-Audio-Model-ID"))
 				require.Equal(t, common.AudioFormat_AUDIO_FORMAT_PCM_S16LE, req.Msg.GetFormat())
-				require.True(t, req.Msg.GetSkipSpeakerVerification())
+				require.False(t, req.Msg.GetSkipSpeakerVerification())
+				require.False(t, req.Msg.GetDiarizeSpeakers())
 				require.Equal(t, pcm, req.Msg.GetAudio())
 				return connect.NewResponse(&stt.TranscribeResponse{
 					Text: "  Put the recycling out  ", ProviderTier: common.ProviderTier(ownerTier.Load()), ModelId: localDraftModel,
@@ -140,6 +141,71 @@ func TestNativeLocalDraftKeepsAuthenticationAndRoutingBound(t *testing.T) {
 	require.Equal(t, http.StatusServiceUnavailable, res.Code)
 	require.NotContains(t, res.Body.String(), "recycling")
 	require.EqualValues(t, 4, ownerCalls.Load())
+}
+
+func TestNativeLocalDraftOnlyReturnsUsableTitles(t *testing.T) {
+	const title = "Private title"
+	local := func(text string, details map[string]string) *stt.TranscribeResponse {
+		return &stt.TranscribeResponse{
+			Text: text, ProviderTier: common.ProviderTier_PROVIDER_TIER_LOCAL, ModelId: localDraftModel, PolicyDetails: details,
+		}
+	}
+	speaker := func(policy, applied, fallback string) *stt.TranscribeResponse {
+		return local(title, map[string]string{
+			"speaker_policy": policy, "speaker_verification_applied": applied, "speaker_fallback_used": fallback,
+		})
+	}
+	filtered := local(title, nil)
+	filtered.Filtered = true
+	wrongModel := local(title, nil)
+	wrongModel.ModelId = "another-model"
+	for _, tc := range []struct {
+		name   string
+		reply  *stt.TranscribeResponse
+		status int
+	}{
+		{"disabled", local(title, map[string]string{"post_recognition_policy": "stt_egress"}), http.StatusOK},
+		{"verified", speaker("applied", "true", "false"), http.StatusOK},
+		{"rejected before recognition", &stt.TranscribeResponse{Filtered: true, FilterReason: "Private reason",
+			PolicyDetails: map[string]string{"speaker_policy": "rejected"}}, http.StatusUnprocessableEntity},
+		{"rejected with words", speaker("rejected", "true", "false"), http.StatusUnprocessableEntity},
+		{"advisory nonmatch", speaker("degraded", "true", "false"), http.StatusUnprocessableEntity},
+		{"fallback", speaker("degraded", "false", "true"), http.StatusUnprocessableEntity},
+		{"unrecognized", speaker("new-policy", "true", "false"), http.StatusUnprocessableEntity},
+		{"missing decision", local(title, map[string]string{"speaker_verification_applied": "false"}), http.StatusUnprocessableEntity},
+		{"missing evidence", local(title, map[string]string{"speaker_policy": "applied"}), http.StatusUnprocessableEntity},
+		{"unverified", speaker("applied", "false", "false"), http.StatusUnprocessableEntity},
+		{"contradictory fallback", speaker("applied", "true", "true"), http.StatusUnprocessableEntity},
+		{"filtered with words", filtered, http.StatusUnprocessableEntity},
+		{"blank", local("  \t", nil), http.StatusUnprocessableEntity},
+		{"control character", local(title+"\x00", nil), http.StatusUnprocessableEntity},
+		{"too long", local(strings.Repeat("字", 241), nil), http.StatusUnprocessableEntity},
+		{"at Android limit", local(strings.Repeat("𐐀", 120), nil), http.StatusOK},
+		{"above Android limit", local(strings.Repeat("𐐀", 121), nil), http.StatusUnprocessableEntity},
+		{"wrong model", wrongModel, http.StatusServiceUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			owner := httptest.NewServer(connect.NewUnaryHandler(audioConnect.STTServiceTranscribeProcedure,
+				func(context.Context, *connect.Request[stt.TranscribeRequest]) (*connect.Response[stt.TranscribeResponse], error) {
+					return connect.NewResponse(tc.reply), nil
+				}))
+			defer owner.Close()
+			router := mux.NewRouter()
+			auth := authn.Config{Providers: []authn.Provider{draftTestProvider{}}}
+			localDraftModule(auth, auth, func(context.Context) (string, error) { return owner.URL, nil }).Mount(router)
+			req := httptest.NewRequest(http.MethodPost, localDraftPath, bytes.NewReader(make([]byte, 8000)))
+			req.Header.Set("Authorization", "Bearer authorized")
+			req.Header.Set("Content-Type", "application/octet-stream")
+			res := httptest.NewRecorder()
+			router.ServeHTTP(res, req)
+			require.Equal(t, tc.status, res.Code)
+			if tc.status == http.StatusOK {
+				require.JSONEq(t, `{"text":"`+tc.reply.Text+`"}`, res.Body.String())
+			} else {
+				require.NotContains(t, res.Body.String(), "Private")
+			}
+		})
+	}
 }
 
 func TestNativeDraftOwnerRestrictsAudioToLoopback(t *testing.T) {

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "state_contract": "portal-external-sqlite-and-device-state-v1",
+  "paths": [
+    "api/portal-api",
+    "ui/server.js",
+    "ui/server",
+    "ui/package.json",
+    "ui/dist",
+    "ui/node_modules"
+  ],
+  "interpreters": ["node"]
+}

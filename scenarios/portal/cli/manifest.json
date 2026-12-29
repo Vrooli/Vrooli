@@ -1407,6 +1407,11 @@
   },
   "omitted": [
     {
+      "service": "ApplicationCatalogService",
+      "method": "PlanApplication",
+      "reason": "Answers the page where a person reads a change and says yes; an agent asks the app library itself."
+    },
+    {
       "service": "ApplicationPinService",
       "method": "ListPinnedApplications",
       "reason": "Read the signed-in user’s Portal launcher preferences for the application picker."
@@ -1430,6 +1435,16 @@
       "service": "ApplicationLifecycleService",
       "method": "Act",
       "reason": "TV operator transport. Local CLI lifecycle operations are owned by vrooli scenario start, restart, and stop."
+    },
+    {
+      "service": "AgentService",
+      "method": "StartAgent",
+      "reason": "Portal's device screen selects a control on a named device for the signed-in person; the terminal uses device-control for this."
+    },
+    {
+      "service": "OperatorSessionService",
+      "method": "EnableDeviceControl",
+      "reason": "An explicit consent by the signed-in account in Portal; it is not offered to scripts."
     },
     {
       "service": "DesktopSessionService",
