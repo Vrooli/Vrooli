@@ -7,6 +7,10 @@ import {
   useRoutes,
 } from "react-router-dom";
 
+import { RequestPage } from "../Studio";
+import { StudioFrame } from "../layout/StudioFrame";
+import { strings } from "../consts/strings";
+import { useTranslation } from "../i18n";
 import { ConceptsPage } from "../pages/ConceptsPage";
 import { BookshelfPage } from "../pages/BookshelfPage";
 import { HomeRedirect } from "../pages/HomeRedirect";
@@ -17,12 +21,20 @@ import { SettingsPage } from "../pages/SettingsPage";
 import { StudioShell } from "../layout/StudioShell";
 import { ThemeProvider } from "../theme/ThemeProvider";
 
+function RequestRoute() {
+  const { t } = useTranslation();
+  return (
+    <div className="studio-route">
+      <StudioFrame section="request" list={null} listLabel={t(strings.studio.sections.request)} hasDetail={false} phoneRoot="main">
+        <RequestPage />
+      </StudioFrame>
+    </div>
+  );
+}
+
 /**
  * Canonical route table. Exported so tests can construct an in-memory router
  * from the same config the production app uses.
- *
- * Three sections share one shell: Concepts and Review open the same concept
- * view, and Bookshelf holds the concepts that were marked complete.
  */
 export const routes: RouteObject[] = [
   {
@@ -30,6 +42,8 @@ export const routes: RouteObject[] = [
     element: <StudioShell />,
     children: [
       { index: true, element: <HomeRedirect /> },
+      { path: "request", element: <RequestRoute /> },
+      { path: "library/:key?", element: <ConceptsPage library /> },
       { path: "concepts", element: <ConceptsPage /> },
       { path: "concepts/:key", element: <ConceptsPage /> },
       { path: "review", element: <ReviewPage /> },

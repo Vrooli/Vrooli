@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 from zipfile import ZipFile
 from pypdf import PdfWriter
 
+from book_studio import companions
 from book_studio.build_revision import render_revision
 from book_studio.editions import EDITABLE, FIXED, FIXED_PDF, FileEditionRepository, digest
 from book_studio.intake_pdf import import_pdf
@@ -61,6 +62,24 @@ class EditionReviewTests(unittest.TestCase):
     def review(self) -> Reviews:
         return Reviews(FileEditionRepository(self.editions.root),
                        FileNoteRepository(self.root / "notes"))
+
+    def test_companion_requires_matching_pdf_and_unchanged_lesson(self) -> None:
+        manifest = self.package(FIXED, "pair")
+        identity = self.editions.import_package(manifest, digest(manifest)).identity
+        html = self.root / "interactive.html"
+        html.write_bytes(b"<p>Choose</p>")
+        root = self.editions.root
+        self.assertFalse(companions.available(root, identity))
+        with self.assertRaisesRegex(ValueError, "PDF does not match"):
+            companions.register(root, identity, manifest, html)
+        companions.register(root, identity, manifest.parent / "read-aloud-review.pdf", html)
+        self.assertTrue(companions.available(root, identity))
+        companions.download(self.editions, identity, self.root / "copy")
+        self.assertEqual((self.root / "copy").read_bytes(), html.read_bytes())
+        next((root / ".companions" / identity).glob("*.html")).write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            companions.download(self.editions, identity, self.root / "bad")
+        self.assertFalse((self.root / "bad").exists())
 
     def test_pdf_only_intake_creates_physical_page_anchors_without_panel_ids(self) -> None:
         writer = PdfWriter()

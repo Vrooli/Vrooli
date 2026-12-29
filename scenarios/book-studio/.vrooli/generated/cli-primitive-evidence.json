@@ -97,6 +97,11 @@
       "command": "changes"
     },
     {
+      "path": "editions credits",
+      "group": "editions",
+      "command": "credits"
+    },
+    {
       "path": "editions download",
       "group": "editions",
       "command": "download"
@@ -186,6 +191,16 @@
       "command": "add"
     },
     {
+      "path": "quality attach",
+      "group": "quality",
+      "command": "attach"
+    },
+    {
+      "path": "quality batch",
+      "group": "quality",
+      "command": "batch"
+    },
+    {
       "path": "quality causes",
       "group": "quality",
       "command": "causes"
@@ -194,6 +209,11 @@
       "path": "quality check",
       "group": "quality",
       "command": "check"
+    },
+    {
+      "path": "quality commission",
+      "group": "quality",
+      "command": "commission"
     },
     {
       "path": "quality compare",
@@ -234,6 +254,16 @@
       "path": "quality propagate",
       "group": "quality",
       "command": "propagate"
+    },
+    {
+      "path": "quality requests",
+      "group": "quality",
+      "command": "requests"
+    },
+    {
+      "path": "quality resources",
+      "group": "quality",
+      "command": "resources"
     },
     {
       "path": "quality show",

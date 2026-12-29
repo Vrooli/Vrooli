@@ -141,14 +141,14 @@ const literalSelectors = {
 const dynamicSelectorDefinitions = {
   studio: {
     sectionTab: defineDynamicSelector({
-      description: "Sidebar section tab by section id",
+      description: "Sidebar section link by section id",
       testIdPattern: "studio-section-${section}",
-      params: { section: { type: "enum", values: ["concepts", "review", "bookshelf"] as const } },
+      params: { section: { type: "enum", values: ["concepts", "review", "library", "request", "bookshelf"] as const } },
     }),
     phoneTab: defineDynamicSelector({
       description: "Phone tab-bar item by destination",
       testIdPattern: "studio-phone-${section}",
-      params: { section: { type: "enum", values: ["concepts", "review", "bookshelf", "settings"] as const } },
+      params: { section: { type: "enum", values: ["concepts", "review", "library", "request", "bookshelf"] as const } },
     }),
   },
   feedback: {

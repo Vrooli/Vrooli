@@ -307,3 +307,23 @@ it("never prints a missing value as text", async () => {
   await screen.findByTestId(selectors.feedback.finding);
   expect(view.textContent).not.toMatch(/undefined|NaN|\bnull\b/);
 });
+
+it("compares bound covers within one interior and opens the chosen PDF independently of preference", async () => {
+  const pdf = { has_proof: false, pdf_only: true, cover_group: "spring" };
+  const pair = { ...detail, versions: [
+    makeVersion(edition, { ...pdf, cover_slug: "perch" }),
+    makeVersion(older, { ...pdf, cover_slug: "close", is_featured: false }),
+    makeVersion(editionId("d"), { ...pdf, cover_slug: "close", cover_group: "winter", is_featured: false }),
+  ] };
+  const calls = stubStudioApi({ concepts: [summary], details: { "rain-book": pair }, onWrite: () => pair });
+  const user = userEvent.setup();
+  renderWithProviders(<ConceptDetail conceptKey="rain-book" origin="concepts" />);
+  const covers = await screen.findAllByTestId(selectors.concepts.cover);
+  expect(covers).toHaveLength(2);
+  const sibling = within(covers[1] as HTMLElement);
+  expect(covers[1]?.querySelector("img")?.src).toContain(older);
+  await user.click(sibling.getByTestId(selectors.concepts.coverPrefer));
+  expect(bodyOf(calls, "/concepts/rain-book/preferred-cover")).toEqual({ edition_id: older, cover_slug: "close" });
+  await user.click(sibling.getByRole("button", { name: /close/i }));
+  await waitFor(() => expect(screen.getByRole("link", { name: strings.concepts.openWholeBook }).getAttribute("href")).toContain(older));
+});

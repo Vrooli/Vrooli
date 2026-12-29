@@ -9,9 +9,9 @@ metadata:
   tags: ["book", "interactive", "lesson", "workbook", "reader", "html", "print", "accessibility"]
   icon: "book-open"
   status: "active"
-  revision: 2
+  revision: 3
   createdAt: "2026-12-15T00:00:00Z"
-  updatedAt: "2026-12-20T00:00:00Z"
+  updatedAt: "2026-12-21T00:00:00Z"
   requires:
     scenarios: ["book-studio"]
     commands:
@@ -33,6 +33,14 @@ The capability is shared data, not a one-off HTML file:
 - Template/checks: `packages/book-interiors/templates/interactive-lesson.json` + applicable critic checks (offline/no-eval, direct answer route, practice/answer-key separation, writing space/retention, phone fit, print companion, accessibility).
 - Engine: `scenarios/book-studio/api/src/book_studio/engine/interactive_book.py` renders staged or chaptered self-contained HTML, its print PDF from Chromium/print CSS, a companion EPUB, structural audit and Playwright checks at 320/390/430/1024 px. Staged lesson kinds: `cover`, `intro`, `rule` (explanation + examples + pattern), `quiz` (questions with options, **no inline answers**), `task`/`write`/`role` (writing prompt, no inline model), and `keys` (model answers, explanations, return links). A quiz question `qid` must have a key item `key-{qid}`; a task page `id` must have a key item `key-{id}` or an item with `source` matching the page id.
 - Builder/store: `scenarios/book-studio/api/src/book_studio/interactive_builder.py` retains HTML/PDF/EPUB + audit/previews as immutable editions in the Book Studio store and refreshes the catalog.
+
+### Prove the lesson survives the change of medium
+
+Start with a consequential choice. For example, show two nearly identical print orders with different deadlines. Let the learner see why a vague handoff fails, model a precise request, then change the setting for independent practice. Cover the illustration during review. If no teaching clue disappears, redesign its role. Supply that clue in accessible text as well.
+
+Keep the editable lesson, figures and stable task IDs together. Follow one unfamiliar task from the opening through explanation, independent response, key and return in the retained HTML and printed workbook. Record both routes by ID and page. A learner with only paper must have the clues, response space and cross-references. Offer the offline lesson alongside the book.
+
+For a route experiment, hold the brief, art budget, writer and assessment task fixed. Compare a print-led unit to one designed interactively first and exported. Blind the print comparison, then test the companion separately. Report transfer errors, lost visual clues and repair time. Clear Notes and Say It Clearly are different courses, so a preference between them cannot isolate a route effect.
 
 ### Art direction and movement
 

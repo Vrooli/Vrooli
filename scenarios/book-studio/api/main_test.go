@@ -51,6 +51,7 @@ func TestProofDownloadPublishesOnlyCompleteWorkerOutput(t *testing.T) {
 		{name: "reader sample receipt conflict", format: "reader-sample", corrupt: true, want: http.StatusConflict},
 		{name: "verified reader sample", format: "reader-sample", want: http.StatusOK},
 		{name: "verified whole book", format: "whole-book", want: http.StatusOK},
+		{name: "interactive", format: "interactive", want: http.StatusOK},
 		{name: "verified proof", format: "pdf", want: http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -77,6 +78,13 @@ func TestProofDownloadPublishesOnlyCompleteWorkerOutput(t *testing.T) {
 			}
 			if tc.want == http.StatusConflict && !strings.Contains(res.Body.String(), "receipt") {
 				t.Fatalf("missing publisher conflict guidance: %s", res.Body)
+			}
+			if tc.format == "interactive" {
+				policy := res.Header().Get("Content-Security-Policy")
+				if !strings.HasPrefix(policy, "sandbox allow-scripts; default-src 'none';") || !strings.HasPrefix(res.Header().Get("Content-Disposition"), "inline;") || res.Header().Get("Content-Type") != "text/html; charset=utf-8" {
+					t.Fatalf("unsafe lesson headers %v", res.Header())
+				}
+				return
 			}
 			if tc.want == http.StatusOK && (res.Body.String() != "fixture proof" || res.Header().Get("Content-Type") != "application/pdf" || res.Header().Get("Cache-Control") != "no-store") {
 				t.Fatalf("unexpected proof %s or headers %v", res.Body, res.Header())
@@ -284,7 +292,12 @@ func TestPDFIntakeValidatesPayload(t *testing.T) {
 		}
 		return []byte(`{"edition_id":"` + strings.Repeat("a", 64) + `"}`), nil
 	}
-	handler := reviewHandler(worker, rendererConfig{})
+	indexed := false
+	index := func(_ context.Context, _ io.Reader, args ...string) ([]byte, error) {
+		indexed = strings.Join(args, " ") == "snapshot "+strings.Repeat("a", 64)
+		return []byte("{}"), nil
+	}
+	handler := reviewHandlerWithQuality(worker, rendererConfig{}, &qualitySupport{worker: index}, nil)
 	intake := func(payload map[string]string) *httptest.ResponseRecorder {
 		body, err := json.Marshal(payload)
 		if err != nil {
@@ -298,7 +311,7 @@ func TestPDFIntakeValidatesPayload(t *testing.T) {
 		return response
 	}
 	response := intake(map[string]string{"pdf_sha256": sha, "pdf_base64": encoded})
-	if response.Code != http.StatusCreated || calls != 1 {
+	if response.Code != http.StatusCreated || calls != 1 || !indexed {
 		t.Fatalf("status=%d calls=%d body=%s", response.Code, calls, response.Body)
 	}
 	mismatch := intake(map[string]string{"pdf_sha256": strings.Repeat("0", 64), "pdf_base64": encoded})

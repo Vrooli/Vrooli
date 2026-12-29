@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -22,6 +24,12 @@ func Register() cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{
 		Name: "quality", Description: "Query production snapshots, structured review findings, propagation and trust evidence", NeedsAPI: true,
 		Subcommands: []cliapp.Command{
+			{Name: "resources", Description: "List style recipes, method choices and revisioned skill sources", RunCtx: func(ctx cliapp.RunContext) error { return libraryData(ctx, "resources") }},
+			{Name: "requests", Description: "Read saved private requests and their exact agent prompts", RunCtx: func(ctx cliapp.RunContext) error { return libraryData(ctx, "requests") }},
+			{Name: "commission", Description: "Preview a book request from JSON, or save it with --mode save", RunCtx: commission, Args: cliapp.ArgSchema{
+				Positionals: []cliapp.Positional{{Name: "file", Required: true, Description: "Book request JSON path"}},
+				Flags:       []cliapp.Flag{{Name: "mode", Description: "preview (default) or save"}},
+			}},
 			{Name: "config", Description: "Show the data-driven quality vocabulary and guidance postures", RunCtx: config},
 			{Name: "snapshots", Description: "List production snapshots", RunCtx: snapshots},
 			{Name: "snapshot", Description: "Show one production snapshot", RunCtx: snapshot, Args: cliapp.ArgSchema{
@@ -60,6 +68,10 @@ func Register() cliapp.SubcommandGroup {
 					{Name: "root-cause-owner", Description: "Owner of the shared fix"},
 					{Name: "tags", Description: "Comma-separated tags"},
 				},
+			}},
+			{Name: "attach", Description: "Upload a file for a quality finding on an exact edition", RunCtx: attach, Args: cliapp.ArgSchema{
+				Positionals: []cliapp.Positional{{Name: "edition", Required: true, Description: "Exact 64-character edition ID"}},
+				Flags:       []cliapp.Flag{{Name: "file", Required: true, Description: "File to attach to a finding"}},
 			}},
 			{Name: "update", Description: "Update a finding; --facet, --ratings, --marks and --attachments replace that whole field", RunCtx: update, Args: cliapp.ArgSchema{
 				Positionals: []cliapp.Positional{{Name: "finding", Required: true, Description: "Exact 32-character finding ID"}},
@@ -123,11 +135,49 @@ func Register() cliapp.SubcommandGroup {
 			{Name: "verify", Description: "Show review evidence for a finding's recorded fix edition", RunCtx: verify, Args: cliapp.ArgSchema{
 				Positionals: []cliapp.Positional{{Name: "finding", Required: true, Description: "Exact 32-character finding ID"}},
 			}},
+			{Name: "batch", Description: "Plan unmade library studies by open reviews and evidence gaps", RunCtx: batch, Args: cliapp.ArgSchema{
+				Flags: []cliapp.Flag{{Name: "limit", Description: "Number of studies (default 3)"}, {Name: "book-type", Description: "Only this book type"}},
+			}},
 			{Name: "trust", Description: "Summarize evidence and open findings by template, style, route, model, skill and posture", RunCtx: trust},
 			{Name: "import-verdicts", Description: "Import exact operator/critic deliverable verdicts as structured findings", RunCtx: importVerdicts},
 			{Name: "sync", Description: "Rebuild production snapshots and import exact verdicts from retained editions", RunCtx: syncSnapshots},
 		},
 	}
+}
+
+func attach(ctx cliapp.RunContext) error {
+	edition := ctx.Positional("edition")
+	if !editionID.MatchString(edition) {
+		return fmt.Errorf("edition must be an exact 64-character hexadecimal ID")
+	}
+	path := ctx.Flag("file")
+	file, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("open attachment file: %w", err)
+	}
+	defer file.Close()
+
+	response, err := cliapp.UploadRootFile(ctx.Core(), "/api/quality/attachments?edition="+url.QueryEscape(edition), nil, cliapp.UploadedFile{
+		Name: filepath.Base(path), Reader: file,
+	})
+	if err != nil {
+		return cliapp.WrapAPIError("upload quality attachment", err, nil)
+	}
+	var receipt struct {
+		ID        string `json:"id"`
+		Edition   string `json:"edition_id"`
+		Name      string `json:"name"`
+		MediaType string `json:"media_type"`
+		Size      int64  `json:"size"`
+		SHA256    string `json:"sha256"`
+	}
+	if err := json.Unmarshal(response, &receipt); err != nil {
+		return fmt.Errorf("decode quality attachment receipt: %w", err)
+	}
+	if receipt.ID == "" || receipt.Edition != edition {
+		return fmt.Errorf("server returned an incomplete or mismatched quality attachment receipt")
+	}
+	return cliapp.PrintJSON(ctx.Stdout(), receipt)
 }
 
 func checkEdition(id string) error {
@@ -788,4 +838,96 @@ func syncSnapshots(ctx cliapp.RunContext) error {
 		Result:  []string{fmt.Sprintf("Synced %d production snapshot(s)", result.Count)},
 		Changes: []string{fmt.Sprintf("%d updated", result.Updated), fmt.Sprintf("%d verdict finding(s) imported", result.Verdicts.CreatedCount)},
 	})
+}
+
+func batch(ctx cliapp.RunContext) error {
+	limit := 3
+	if value := ctx.Flag("limit"); value != "" {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 1 {
+			return fmt.Errorf("limit must be a positive integer")
+		}
+		limit = n
+	}
+	data, err := ctx.Core().GetRoot("/api/quality/trust", nil)
+	if err != nil {
+		return err
+	}
+	type study struct {
+		Key    string          `json:"key"`
+		Title  string          `json:"title"`
+		Type   string          `json:"book_type"`
+		Task   string          `json:"task"`
+		Style  string          `json:"cover_style"`
+		Gaps   json.RawMessage `json:"gaps"`
+		Prompt string          `json:"prompt"`
+	}
+	var result struct {
+		Plan []study `json:"library_plan"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return err
+	}
+	selected := make([]study, 0)
+	for _, job := range result.Plan {
+		if filter := ctx.Flag("book-type"); filter != "" && job.Type != filter {
+			continue
+		}
+		selected = append(selected, job)
+		if len(selected) == limit {
+			break
+		}
+	}
+	if ctx.JSON() {
+		return cliapp.PrintJSON(ctx.Stdout(), selected)
+	}
+	for _, job := range selected {
+		fmt.Fprintf(ctx.Stdout(), "%s · %s\n%s\n", job.Title, job.Type, job.Prompt)
+	}
+	if len(selected) == 0 {
+		fmt.Fprintln(ctx.Stdout(), "No unmade library studies match the selected scope.")
+	}
+	return nil
+}
+
+func libraryData(ctx cliapp.RunContext, name string) error {
+	data, err := ctx.Core().GetRoot("/api/quality/"+name, nil)
+	if err != nil {
+		return err
+	}
+	return printData(ctx, data, nil)
+}
+
+func commission(ctx cliapp.RunContext) error {
+	payload, err := os.ReadFile(ctx.Positional("file"))
+	if err != nil {
+		return err
+	}
+	var input map[string]any
+	if json.Unmarshal(payload, &input) != nil || input == nil {
+		return fmt.Errorf("expected a JSON request object")
+	}
+	query := url.Values{}
+	switch ctx.Flag("mode") {
+	case "", "preview":
+	case "save":
+		query.Set("save", "true")
+	default:
+		return fmt.Errorf("expected preview or save")
+	}
+	data, err := ctx.Core().RequestRoot(http.MethodPost, "/api/quality/requests", query, input)
+	if err != nil {
+		return err
+	}
+	if ctx.JSON() {
+		return printData(ctx, data, nil)
+	}
+	var receipt struct {
+		Prompt string `json:"prompt"`
+	}
+	if err = json.Unmarshal(data, &receipt); err != nil {
+		return err
+	}
+	_, err = fmt.Fprint(ctx.Stdout(), receipt.Prompt)
+	return err
 }

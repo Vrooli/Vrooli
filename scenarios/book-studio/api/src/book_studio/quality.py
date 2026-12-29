@@ -25,8 +25,9 @@ from typing import Any, Iterator
 import unicodedata
 from uuid import uuid4
 
+from .cover_references import book_references, web_references
 from . import deliverables
-from .editions import digest
+from .editions import FIXED_PDF, FileEditionRepository, digest
 from .snapshot import (
     EDITION_ID,
     build_snapshot,
@@ -36,6 +37,7 @@ from .snapshot import (
     default_quality_dir,
     default_store_dir,
     write_snapshot,
+    skill_key,
 )
 
 FINDING_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -403,6 +405,78 @@ class QualityLedger:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
     # ----- snapshots -----
+    def _credits_path(self, edition_id: str) -> Path:
+        return self.root / "credits" / self._snapshot_path(edition_id).name
+
+    def record_credits(self, edition_id: str, payload: dict[str, Any], *, actor: str) -> dict[str, Any]:
+        """Record a complete, source-attributed production credit sheet outside the edition."""
+        path = self._credits_path(edition_id)
+        def text(value: Any, limit: int) -> str:
+            if not isinstance(value, str) or not value.strip() or len(value) > limit or not value.isprintable():
+                raise QualityError(f"credits require nonempty printable text up to {limit} characters")
+            return value.strip()
+
+        if set(payload) not in ({"source", "tasks"}, {"source", "tasks", "request_id", "applied_skills"}) or not isinstance(payload["tasks"], list) or not 1 <= len(payload["tasks"]) <= 64:
+            raise QualityError("credits require source and 1–64 task entries")
+        tasks = []
+        for raw in payload["tasks"]:
+            if not isinstance(raw, dict) or set(raw) != {"task", "agent", "execution", "model"}:
+                raise QualityError("each credit needs task, agent, execution and model (null when unknown)")
+            task = {key: text(raw[key], 160) for key in ("task", "agent", "execution")}
+            model = None if raw["model"] is None else text(raw["model"], 160)
+            if model and model.lower() in {"unknown", "none", "unspecified", "unrecorded", "n/a"}:
+                raise QualityError("use null when the model is unknown")
+            tasks.append({**task, "model": model})
+        record = {"source": text(payload["source"], 512), "tasks": tasks}
+        if "request_id" in payload:
+            request_id = text(payload["request_id"], 64)
+            if not EDITION_ID.fullmatch(request_id):
+                raise QualityError("invalid request ID")
+            request = _read_json(self.root / "requests" / (request_id + ".json"))
+            applied = payload["applied_skills"]
+            if not request or request.get("id") != request_id or not isinstance(applied, list) or any(
+                    not isinstance(key, str) or key not in request["skills"] for key in applied):
+                raise QualityError("credit only skills applied from a saved request")
+            record.update(request_id=request_id, applied_skills=[
+                {"id": key, "digest": request["skills"][key], "usage": "applied"} for key in sorted(set(applied))])
+        with self._write_lock():
+            FileEditionRepository(self.store_dir).verify(edition_id)
+            snapshot = build_snapshot(self.store_dir, edition_id)
+            if snapshot["book"]["schema"] != FIXED_PDF:
+                raise QualityError("credits apply to retained PDF-only editions")
+            current = _read_json(path) or {}
+            if any(current.get(key) != record.get(key) for key in ("source", "tasks", "request_id", "applied_skills")):
+                history = current.pop("history", [])
+                if current:
+                    history.append(current)
+                current = {**record, "edition_id": edition_id, "recorded_by": actor, "recorded_at": _now(), "history": history}
+                _atomic_write(path, current)
+            self._save_snapshot(snapshot)
+        self._snapshots_cache = None
+        return snapshot["recipe"]["credits"]
+
+    def _save_snapshot(self, snapshot: dict[str, Any]) -> bool:
+        """Rejoin the credit sheet inside the ledger lock on every snapshot write."""
+        credits = _read_json(self._credits_path(snapshot["edition_id"]))
+        if credits:
+            recipe = snapshot["recipe"]
+            recipe["credits"] = {k: v for k, v in credits.items() if k != "history"}
+            if credits.get("applied_skills"):
+                skills = credits["applied_skills"]
+                snapshot["guidance"].update(source="commission", skills=skills)
+                snapshot["features"]["skills"] = [skill_key(skill) for skill in skills]
+            tasks = credits["tasks"]
+            recipe["models"] = sorted(set(recipe["models"]) | {t["model"] for t in tasks if t["model"]})
+            snapshot["features"].update(models=recipe["models"],
+                                        agents=sorted({t["agent"] for t in tasks}),
+                                        executions=sorted({t["execution"] for t in tasks}))
+            snapshot["unknowns"].extend(f"credits.model: {t['task']} has no verified model ID"
+                                        for t in tasks if t["model"] is None)
+            snapshot.pop("snapshot_id", None)
+            snapshot.pop("content_sha256", None)
+            snapshot["snapshot_id"] = snapshot["content_sha256"] = canonical_digest(snapshot)
+        return write_snapshot(self.root, snapshot)[1]
+
     def capture_snapshot(self, edition_id: str, *, build_context: dict[str, Any] | None = None) -> dict[str, Any]:
         if isinstance(build_context, dict):
             posture = build_context.get("posture")
@@ -410,7 +484,7 @@ class QualityLedger:
                 raise QualityError(f"posture must be one of: {', '.join(sorted(_dict(self.config.get('postures'))))}")
         snapshot = build_snapshot(self.store_dir, edition_id, build_context=build_context)
         with self._write_lock():
-            write_snapshot(self.root, snapshot)
+            self._save_snapshot(snapshot)
         self._snapshots_cache = None
         return snapshot
 
@@ -426,7 +500,7 @@ class QualityLedger:
                 if not (directory / ".edition.json").is_file() or digest(directory / ".edition.json") != directory.name:
                     continue
                 snapshot = build_snapshot(self.store_dir, directory.name)
-                _path, changed = write_snapshot(self.root, snapshot)
+                changed = self._save_snapshot(snapshot)
                 updated += 1 if changed else 0
                 rows.append(snapshot_summary(snapshot))
         self._snapshots_cache = None
@@ -2052,14 +2126,14 @@ class QualityLedger:
         if numeric is None or not ref:
             return None
         judge_name = str(judge or "operator")
-        source = "critic" if judge_name.startswith("critic") else "operator"
+        source = "operator" if judge_name == ASSESSOR_OPERATOR else "critic"
         scale_name = str(scale or ("operator-0-10" if source == "operator" else "unspecified"))
         record = {
             "score": numeric,
             "source": source,
             "judge": judge_name,
             "scale": scale_name,
-            "calibrated": scale_name in self.calibrated_scales,
+            "calibrated": scale_name in self.calibrated_scales and (source == "operator" or scale_name != "operator-0-10"),
             "origin": origin,
             "ref": ref,
             "at": at,
@@ -2123,6 +2197,7 @@ class QualityLedger:
                         "deliverable_id": verdict.get("deliverable_id") or manifest.get("deliverable_id"),
                         "version": verdict.get("version") or manifest.get("version"),
                         "decision": verdict.get("decision"),
+                        "aspect": verdict.get("aspect"),
                         "score": verdict.get("score"),
                         "scale": verdict.get("scale"),
                         "judge": verdict.get("judge"),
@@ -2164,6 +2239,7 @@ class QualityLedger:
                             "deliverable_id": row.get("deliverable_id"),
                             "version": row.get("version"),
                             "decision": row.get("decision"),
+                            "aspect": row.get("aspect"),
                             "score": row.get("score"),
                             "scale": row.get("scale"),
                             "judge": row.get("judge"),
@@ -2185,31 +2261,43 @@ class QualityLedger:
             seen.add(record["ref"])
             evidence.setdefault(edition_id, []).append(record)
 
+        # Read the original verdict before its imported message. Preserve its
+        # scale and aspect even if the note happens to mention another facet.
+        aliases = {v: k for k, v in self.shared_record.get("aspects", {}).items()}
+        for record in self._verdict_records(edition_ids):
+            edition_id = str(record.get("edition_id") or "")
+            rating = self._rating_record(
+                score=record.get("score"), judge=record.get("judge"), scale=record.get("scale"),
+                origin=str(record.get("origin") or "verdict"),
+                ref=str(record.get("sha256") or record.get("file") or ""),
+                at=record.get("at"), edition_id=edition_id)
+            if rating:
+                aspect = record.get("aspect") or OVERALL
+                rating["facet"] = aliases.get(aspect, aspect)
+                add(edition_id, rating)
+
         for finding in self.findings():
             edition_id = str(finding.get("edition_id") or "")
             source = _dict(finding.get("source"))
-            ref = source.get("sha256") if isinstance(source.get("sha256"), str) and source["sha256"] else str(finding.get("id") or "")
-            add(edition_id, self._rating_record(
-                score=finding.get("rating"),
-                judge=finding.get("actor") or "operator",
-                scale="operator-0-10",
-                origin="finding",
-                ref=ref,
-                at=finding.get("updated_at") or finding.get("created_at"),
-                edition_id=edition_id,
-            ))
-
-        for record in self._verdict_records(edition_ids):
-            edition_id = str(record.get("edition_id") or "")
-            add(edition_id, self._rating_record(
-                score=record.get("score"),
-                judge=record.get("judge"),
-                scale=record.get("scale"),
-                origin=str(record.get("origin") or "verdict"),
-                ref=str(record.get("sha256") or record.get("file") or ""),
-                at=record.get("at"),
-                edition_id=edition_id,
-            ))
+            imported = source.get("kind") == VERDICT_SOURCE_KIND
+            operator = self.assessor(finding) == ASSESSOR_OPERATOR
+            covers = {m["cover"] for m in finding["marks"] if m.get("cover")}
+            for aspect, score in finding["ratings"].items():
+                facet = aspect
+                if aspect == OVERALL and imported:
+                    facet = source.get("aspect") or OVERALL
+                elif aspect == OVERALL and covers and finding["facets"] == ["cover"]:
+                    facet = "cover"
+                    if facet in finding["ratings"]:
+                        continue
+                rating = self._rating_record(
+                    score=score, judge="operator" if operator else "critic:" + str(finding.get("actor")),
+                    scale=source.get("scale") if imported else ("operator-0-10" if operator else "unspecified"),
+                    origin="finding", ref=source.get("sha256") if imported else f"{finding['id']}:{aspect}",
+                    at=finding.get("updated_at") or finding.get("created_at"), edition_id=edition_id)
+                if rating:
+                    rating.update(facet=aliases.get(facet, facet), covers=covers)
+                    add(edition_id, rating)
         return evidence
 
     def import_verdicts(self, *, actor: str = "operator-verdict-import") -> dict[str, Any]:
@@ -2262,6 +2350,7 @@ class QualityLedger:
                 "version": record.get("version"),
                 "decision": record.get("decision"),
                 "score": record.get("score"),
+                "aspect": record.get("aspect"),
                 "scale": record.get("scale"),
                 "judge": record.get("judge"),
                 "publish_as_is": record.get("publish_as_is"),
@@ -2322,7 +2411,9 @@ class QualityLedger:
     def resolve_prompt(self, *, posture: str | None = None, template_id: str | None = None,
                        book_type: str | None = None, skills: list[str] | None = None,
                        edition_id: str | None = None, deviations: list[dict[str, Any]] | None = None,
-                       ambition: str | None = None) -> dict[str, Any]:
+                       ambition: str | None = None, study: dict[str, Any] | None = None,
+                       cover_style: str | None = None, illustration_style: str | None = None,
+                       practice: bool = False, dimensions: dict[str, Any] | None = None) -> dict[str, Any]:
         """Return an agent-ready prompt for the selected guidance posture and context.
 
         Postures live in quality config so the same directive text drives skills,
@@ -2385,6 +2476,70 @@ class QualityLedger:
         lines = [str(definition.get("prompt_template") or definition.get("directive") or "")]
         lines.append("")
         lines.append(f"Guidance posture: {name} ({definition.get('label') or name}).")
+        references = []
+        retained = []
+        styles = []
+        if dimensions is None:
+            dimensions = self.trust()["dimensions"] if template_id or book_type or snapshot or cover_style or illustration_style else {}
+        if snapshot:
+            # Portfolio consumes this ledger, so resolve the editorial context at call time.
+            from .portfolio import concept_base_title, load_config, pdf_review, slug_key
+            key = slug_key(concept_base_title(str(book.get("title") or ""))) or book.get("key")
+            portfolio = load_config()
+            book_type = book_type or pdf_review(portfolio, snapshot).get("book_type") or portfolio.get("legacy_book_types", {}).get(key)
+            brief = portfolio.get("production_briefs", {}).get(key)
+            if not practice:
+                lines.append(f"Production brief — {brief}" if brief else
+                             "Library example. Use this edition to study craft. Register a full reader brief before counting production progress.")
+            # Preserve earlier feedback as regression questions, never as
+            # verdicts on an edition the reviewer has not seen.
+            siblings = {s["edition_id"] for s in self.snapshots() if s["edition_id"] != edition_id
+                        and key and slug_key(concept_base_title(str(s["book"].get("title") or ""))) == key}
+            current = {item["id"] for field in ("own_findings", "shared_findings")
+                       for item in check_result.get(field, [])}
+            for item in self.findings() if siblings else []:
+                if item["edition_id"] in siblings and item["id"] not in current and not self.is_closed(item):
+                    lines.append(f"Recheck another edition’s concern [{item['edition_id'][:8]} / {item['id']}] "
+                                 f"without assuming it persists — {item.get('statement') or item.get('title')}")
+            styles = _list(_dict(snapshot.get("features")).get("cover_styles"))
+        elif study:
+            styles = [study["cover_style"]]
+            lines.append(f"Library study — {study['title']}. {study['task']} Compare {styles[0]} with an independent cover direction. Retain the complete study under this exact title with the model and route. Request review of the whole edition and separate cover ratings. Do not count it toward production.")
+        elif not practice:
+            lines.append("Define the reader, full scope and ending or final task. Register the brief in Book Studio config/portfolio.json. Uncommissioned trials enter the example library.")
+        if cover_style:
+            styles = [cover_style]
+        if styles:
+            trust = {row["id"]: row["trust_state"] for row in dimensions["cover_styles"]["items"]}
+            lines.append("Book cover evidence — " + ", ".join(f"{s} ({trust.get(s, 'unrecorded')})" for s in styles))
+            retained = book_references(styles, dimensions["cover_styles"]["items"], self.snapshots(), self.store_dir)
+            if retained:
+                lines.append("Inspect these retained Book Studio wraps first. Edition ratings describe the whole work and do not approve any individual cover. Check title, spine and back at print size.")
+                for ref in retained:
+                    lines.append(f"- {ref['style']} · edition {ref['edition_id']} — {ref['path']}")
+            references = web_references(styles, _dict(self.config.get("web_style_references")),
+                                        {ref["style"] for ref in retained})
+            if references:
+                lines.append("Optional Web Studio studies. Inspect the specimens for visual grammar only. Compare with a distinct direction. Recompose live title, spine and back copy at print size. Record revisions actually used. Web examples carry no book approval.")
+                for ref in references:
+                    lines.append(f"- {ref['style']}@{ref['revision']} for {', '.join(ref['alternatives_for'])} — {ref['path']}")
+        matches = {"templates": [template_id], "book_types": [book_type], "cover_styles": styles,
+                   "illustration_styles": [illustration_style] if illustration_style else _list(_dict((snapshot or {}).get("features")).get("illustration_styles"))}
+        evidence = [dict(row, dimension=dim) for dim, keys in matches.items()
+                    for row in dimensions.get(dim, {}).get("items", []) if row["id"] in keys]
+        seen = set()
+        for row in evidence:
+            library = row["library"]
+            if not library["editions"]:
+                continue
+            scores = library["ratings"]
+            mean = scores["calibrated_average"]
+            score = f"{mean}/10 across {scores['calibrated_count']} calibrated ratings" if mean is not None else "no calibrated ratings"
+            lines.append(f"Library context for {row['id']} — {library['briefs']} briefs, {score}. Scores concern editions, not individual style votes.")
+            for finding in library["open_reviews"]:
+                if finding["edition_id"] != edition_id and finding["id"] not in seen:
+                    lines.append(f"Test this prior concern on the new work [{finding['id']}] — {finding['statement']}")
+                    seen.add(finding["id"])
         if ambition:
             lines.append(f"Ambition: {str(ambition).strip()}")
         if template_id or book_type:
@@ -2433,6 +2588,9 @@ class QualityLedger:
             "label": definition.get("label"),
             "summary": definition.get("summary"),
             "directive": definition.get("directive"),
+            "book_references": retained,
+            "web_references": references,
+            "matched_evidence": evidence,
             "prompt_template": definition.get("prompt_template"),
             "prompt": "\n".join(lines).strip() + "\n",
             "skills": selected,
@@ -2490,12 +2648,11 @@ class QualityLedger:
                 reasons.append(f"{editions - audit_passed} edition(s) failed or lack automated audit")
                 return "experimental", reasons
             if ratings:
-                summary = self._rating_summary(ratings)
                 calibrated = [item for item in ratings if item.get("calibrated")]
                 if not calibrated:
                     reasons.append(f"{len(ratings)} uncalibrated rating(s); no operator or calibrated critic score")
                     return "experimental", reasons
-                average = float(summary["calibrated_average"] or 0.0)
+                average = sum(r["score"] for r in calibrated) / len(calibrated)
                 reasons.append(f"{len(calibrated)} calibrated rating(s), mean {average:.2f}/10")
                 if editions >= min_editions and len(calibrated) >= min_ratings and average >= threshold:
                     reasons.append("meets verification policy")
@@ -2507,9 +2664,24 @@ class QualityLedger:
                 return "audit-passed", reasons
             return "unrecorded", reasons
 
+        from .portfolio import concept_base_title, load_config, pdf_review, slug_key
+        portfolio = load_config()
+        briefs = portfolio.get("production_briefs", {})
+        titles = {}
+        library_ids = set()
+        for snapshot in snapshots:
+            book = _dict(snapshot.get("book"))
+            key = slug_key(concept_base_title(str(book.get("title") or ""))) or book.get("key")
+            if key:
+                titles[snapshot["edition_id"]] = key
+                if key not in briefs:
+                    library_ids.add(snapshot["edition_id"])
+        library_reviews = sorted((item for item in open_findings if item.get("edition_id") in library_ids),
+                                 key=lambda item: (item.get("severity") in self.high_severities, item.get("updated_at") or ""), reverse=True)
         dimensions: dict[str, dict[str, dict[str, Any]]] = {
+            "book_types": {}, "agents": {}, "executions": {}, "task_models": {},
             "templates": {}, "cover_styles": {}, "illustration_styles": {},
-            "routes": {}, "models": {}, "skills": {}, "postures": {},
+            "routes": {}, "models": {}, "skills": {}, "postures": {}, "review_facets": {},
         }
 
         def ensure(dim: str, key: str) -> dict[str, Any]:
@@ -2535,14 +2707,46 @@ class QualityLedger:
                     bucket["unknown_fields"].update(str(item).split(":", 1)[0] for item in unknowns)
 
             add("templates", [features.get("template_id")])
+            add("book_types", [features.get("book_type") or _dict(snapshot.get("book")).get("book_type")
+                               or pdf_review(portfolio, snapshot).get("book_type") or portfolio.get("legacy_book_types", {}).get(titles.get(edition_id))])
             add("cover_styles", _list(features.get("cover_styles")))
             add("illustration_styles", _list(features.get("illustration_styles")))
             add("routes", _list(features.get("routes")))
             add("models", _list(features.get("models")))
-            add("skills", _list(features.get("skills")))
+            add("agents", _list(features.get("agents")))
+            add("executions", _list(features.get("executions")))
+            credits = _dict(_dict(snapshot.get("recipe")).get("credits"))
+            add("task_models", [f"{task['task']} · {task['model']}" for task in credits.get("tasks", []) if task["model"]])
+            guidance = _dict(snapshot.get("guidance"))
+            # Older default sheets have the stock note but no source field.
+            if guidance.get("source") != "launchpad" and not str(guidance.get("note", "")).startswith(
+                    "No explicit guidance block"):
+                add("skills", [skill_key(skill) for skill in guidance.get("skills", [])
+                               if skill.get("id") and skill.get("usage") in {"applied", "adapted"}])
+            add("review_facets", [r["facet"] for r in ratings_by_edition.get(edition_id, [])] +
+                [facet for f in findings if f["edition_id"] == edition_id for facet in f["facets"]])
             add("postures", [features.get("posture")])
 
+        by_id = {s["edition_id"]: s for s in snapshots}
+
+        def matches(dim, key, edition_id, rating):
+            facet = rating["facet"]
+            if dim == "review_facets":
+                return facet == key
+            if dim == "skills":
+                return facet in policy.get("skill_facets", {}).get(key.split("@")[0], [])
+            if dim in {"cover_styles", "illustration_styles"}:
+                if facet != ("cover" if dim == "cover_styles" else "illustration"):
+                    return False
+                snapshot = by_id[edition_id]
+                if dim == "cover_styles" and rating.get("covers"):
+                    covers = snapshot["recipe"]["styles"]["covers"]
+                    return {c.get("style_id") for c in covers if c.get("name") in rating["covers"]} == {key}
+                return len(snapshot["features"][dim]) == 1
+            return facet == OVERALL or (dim in {"book_types", "templates"} and facet != "cover")
+
         configured = {feature: prefix for prefix, feature in self.shared_entity_prefixes.items() if isinstance(feature, str)}
+        configured.update(templates="template", book_types="book-type")
         output: dict[str, Any] = {}
         for dim, buckets in dimensions.items():
             rows = []
@@ -2555,18 +2759,47 @@ class QualityLedger:
                 for shared_key in shared_keys:
                     for item in by_entity.get(shared_key, []):
                         open_by_id[str(item.get("id"))] = item
+                if dim in {"review_facets", "skills", "cover_styles", "illustration_styles"}:
+                    for f in open_findings:
+                        if f["edition_id"] in bucket["editions"] and any(
+                            matches(dim, key, f["edition_id"], {"facet": facet, "covers": {
+                                m["cover"] for m in f["marks"] if m.get("cover")}})
+                            for facet in self.concern_facets(f)):
+                            open_by_id[f["id"]] = f
                 open_items = list(open_by_id.values())
                 editions = len(bucket["editions"])
                 audit_passed = len(bucket["audit_passed_editions"])
                 bucket_ratings: dict[str, dict[str, Any]] = {}
                 for edition_id in bucket["editions"]:
                     for rating in ratings_by_edition.get(str(edition_id), []):
+                        if not matches(dim, key, edition_id, rating):
+                            continue
                         bucket_ratings.setdefault(str(rating["ref"]), {**rating, "edition_id": edition_id})
                 ratings = list(bucket_ratings.values())
                 state, reasons = entry_state(editions, audit_passed, open_items, ratings)
+                distinct = {titles[e] for e in bucket["editions"] if e in titles}
+                rated = {titles[r["edition_id"]] for r in ratings if r["calibrated"] and r["edition_id"] in titles}
+                if state == "verified" and len(rated) < int(policy.get("min_verified_briefs", 2)):
+                    state = "experimental"
+                    reasons[-1] = "too few distinct briefs with calibrated ratings"
+                reference_editions = []
+                if dim == "cover_styles" and state == "verified":
+                    scores = {e: self._rating_summary([r for r in ratings if r["edition_id"] == e])["calibrated_average"]
+                              for e in bucket["audit_passed_editions"]}
+                    reference_editions = sorted((e for e, score in scores.items() if score is not None and score >= threshold),
+                                                key=lambda e: (-scores[e], e))
+                examples = bucket["editions"] & library_ids
+                example_ratings = {r["ref"]: r for r in ratings if r["edition_id"] in examples}
+                reviews = [{"id": f["id"], "edition_id": f["edition_id"],
+                            "statement": str(f.get("desired_outcome") or f.get("statement") or f.get("title"))[:400]}
+                           for f in library_reviews if f["edition_id"] in examples and (dim not in {"review_facets", "skills", "cover_styles", "illustration_styles"} or f["id"] in open_by_id)][:2]
                 rows.append({
                     "id": key,
                     "editions": editions,
+                    "briefs": len(distinct), "rated_briefs": len(rated),
+                    **({"reference_editions": reference_editions} if dim == "cover_styles" else {}),
+                    "library": {"editions": len(examples), "briefs": len({titles[e] for e in examples}),
+                                "ratings": self._rating_summary(list(example_ratings.values())), "open_reviews": reviews},
                     "audit_passed": audit_passed,
                     "audit_failed": editions - audit_passed,
                     "open_findings": len(open_items),
@@ -2582,6 +2815,29 @@ class QualityLedger:
             for rating in rows:
                 unique_ratings.setdefault(str(rating["ref"]), rating)
         calibrated_total = sum(1 for item in unique_ratings.values() if item.get("calibrated"))
+        # A retained study leaves the generation queue. Its next work is review.
+        planned = []
+        for study in self.config.get("library_studies", []):
+            key = slug_key(study["title"])
+            if key in titles.values() or key in briefs:
+                continue
+            targets = {"book_types": study["book_type"], "cover_styles": study["cover_style"]}
+            gaps = []
+            for dim, target in targets.items():
+                row = next((r for r in output[dim]["items"] if r["id"] == target), None)
+                if row and row["trust_state"] == "verified":
+                    continue
+                lib = row["library"] if row else {}
+                gaps.append({"dimension": dim, "id": target, "briefs": lib.get("briefs", 0),
+                             "mean": lib.get("ratings", {}).get("calibrated_average"),
+                             "reviews": lib.get("open_reviews", [])})
+            if gaps:
+                resolved = self.resolve_prompt(book_type=study["book_type"], template_id=study["book_type"],
+                                               study=study, dimensions=output)
+                planned.append({**study, "key": key, "gaps": gaps, "prompt": resolved["prompt"]})
+        planned.sort(key=lambda job: (not any(g["reviews"] for g in job["gaps"]),
+                                      min((g["mean"] for g in job["gaps"] if g["mean"] is not None), default=11),
+                                      sum(g["briefs"] for g in job["gaps"]), job["key"]))
         return {
             "schema_version": TRUST_SCHEMA,
             "note": "Trust states join retained audit evidence, open findings and calibrated operator/critic ratings under the policy in config/quality.json. Uncalibrated or single-brief evidence remains experimental.",
@@ -2596,6 +2852,7 @@ class QualityLedger:
             },
             "states": self.config.get("trust_states", []),
             "dimensions": output,
+            "library_plan": planned,
         }
 
     # ----- offline review import -----
@@ -2776,6 +3033,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("sync", help="build/update production snapshots for every retained edition")
+    credits = commands.add_parser("credits", help="record PDF generation credits")
+    credits.add_argument("edition_id")
+    credits.add_argument("--actor", required=True)
     commands.add_parser("snapshots", help="list production snapshots")
     snapshot_cmd = commands.add_parser("snapshot", help="show one production snapshot")
     snapshot_cmd.add_argument("edition_id")
@@ -2803,10 +3063,13 @@ def main(argv: list[str] | None = None) -> int:
     flag_update_cmd = commands.add_parser("flag-update", help="update an investigation flag status or note")
     flag_update_cmd.add_argument("flag_id")
     flag_update_cmd.add_argument("--actor")
+    commands.add_parser("resources").add_argument("--proofs")
+    commands.add_parser("requests")
+    commands.add_parser("commission").add_argument("--save", action="store_true")
     prompt_cmd = commands.add_parser("prompt", help="resolve an agent guidance prompt for a posture and book context")
     prompt_cmd.add_argument("--posture")
     prompt_cmd.add_argument("--template")
-    prompt_cmd.add_argument("--book-type")
+    prompt_cmd.add_argument("--book-type", "--book_type")
     prompt_cmd.add_argument("--edition")
     prompt_cmd.add_argument("--skills", action="append", default=[])
     prompt_cmd.add_argument("--deviations", action="append", default=[])
@@ -2841,6 +3104,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "sync":
             result = ledger.sync()
+        elif args.command == "credits":
+            result = ledger.record_credits(args.edition_id, preset_json_text(sys.stdin.read()), actor=args.actor)
         elif args.command == "snapshots":
             result = ledger.snapshot_index()
         elif args.command == "snapshot":
@@ -2865,6 +3130,23 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "flag-update":
             patch = preset_json_text(sys.stdin.read()) if not sys.stdin.isatty() else {}
             result = ledger.update_flag(args.flag_id, patch, actor=args.actor)
+        elif args.command == "resources":
+            from .commission import catalog
+            result = catalog(ledger, Path(args.proofs) if args.proofs else None)
+        elif args.command == "requests":
+            rows = [_read_json(p) for p in (ledger.root / "requests").glob("*.json")]
+            result = {"requests": sorted(rows, key=lambda row: row["created"], reverse=True)}
+        elif args.command == "commission":
+            from .commission import compose
+            result = compose(ledger, preset_json_text(sys.stdin.read()))
+            if args.save:
+                path = ledger.root / "requests" / (result["id"] + ".json")
+                with ledger._write_lock():
+                    if not path.exists():
+                        result["created"] = _now()
+                        _atomic_write(path, result)
+                    else:
+                        result = _read_json(path)
         elif args.command == "prompt":
             result = ledger.resolve_prompt(
                 posture=args.posture, template_id=args.template, book_type=args.book_type,

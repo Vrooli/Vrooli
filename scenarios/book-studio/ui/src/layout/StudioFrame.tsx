@@ -1,8 +1,6 @@
 import { Settings } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
-
-import { Tabs } from "@vrooli/react-component-library/Tabs/1";
+import { Link } from "react-router-dom";
 
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -24,18 +22,19 @@ interface StudioFrameProps {
 }
 
 /**
- * Two panes on desktop: a sidebar holding the brand, the section tabs and the
+ * Two panes on desktop: a sidebar holding the brand, the section links and the
  * active section's list, then the working surface. One pane at a time on a
- * phone, chosen by `hasDetail`; the phone tab bar replaces the sidebar tabs.
+ * phone, chosen by `hasDetail`; the phone tab bar replaces the sidebar links.
  */
 export function StudioFrame({ section, list, listLabel, hasDetail, phoneRoot = "list", children }: StudioFrameProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const concepts = useConcepts();
   const books = useBooks();
   const counts: Record<SectionId, number | undefined> = {
     concepts: concepts.data?.counts.concepts,
     review: concepts.data ? concepts.data.counts.awaiting + concepts.data.counts.attention : undefined,
+    library: concepts.data?.counts.showcases,
+    request: undefined,
     bookshelf: books.data?.counts.books,
   };
   const phonePane = hasDetail || phoneRoot === "main" ? "main" : "list";
@@ -52,27 +51,17 @@ export function StudioFrame({ section, list, listLabel, hasDetail, phoneRoot = "
             <Settings aria-hidden="true" />
           </Link>
         </header>
-        <div className="studio-section-tabs">
-          <Tabs
-            variant="segmented"
-            density="compact"
-            mode="controlled"
-            ariaLabel={t(strings.studio.sectionsLabel)}
-            active={section ?? ""}
-            onChange={(id) => {
-              const target = SECTIONS.find((item) => item.id === id);
-              if (target) navigate(target.path);
-            }}
-            itemTestId={(id) => selectors.studio.sectionTab({ section: id as SectionId })}
-            items={SECTIONS.map((item) => ({
-              id: item.id,
-              label: t(item.labelKey),
-              badge: counts[item.id] === undefined
-                ? undefined
-                : <span className="studio-tab-count" data-attention={item.id === "review" && (counts.review ?? 0) > 0}>{counts[item.id]}</span>,
-            }))}
-          />
-        </div>
+        <nav className="studio-sections" aria-label={t(strings.studio.sectionsLabel)}>
+          {SECTIONS.map(({ id, path, icon, labelKey }) => (
+            <Link key={id} to={path} aria-current={section === id ? "page" : undefined}
+              data-testid={selectors.studio.sectionTab({ section: id })}>
+              {icon}{t(labelKey)}
+              {counts[id] !== undefined && (
+                <span className="studio-tab-count" data-attention={id === "review" && (counts.review ?? 0) > 0}>{counts[id]}</span>
+              )}
+            </Link>
+          ))}
+        </nav>
         <div className="studio-sidebar-body">{list}</div>
       </aside>
       <main id="studio-main" className="studio-main" tabIndex={-1} data-testid={selectors.studio.main}>

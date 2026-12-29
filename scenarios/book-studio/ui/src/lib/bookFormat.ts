@@ -3,7 +3,7 @@
  * slugs and exact versions; these turn them into the short forms the slug
  * line and list rows show, without inventing anything that is not there.
  */
-import { proofAssetUrl, type CoverRef } from "../api/studio";
+import { apiUrl, proofAssetUrl, type CoverRef } from "../api/studio";
 
 /** "early-reader" → "Early reader". */
 export function humanizeId(value: string | null | undefined): string {
@@ -33,8 +33,8 @@ export function coverSrc(cover: CoverRef | null | undefined): string | null {
   return cover ? proofAssetUrl(cover.proof_id, cover.asset) : null;
 }
 
-export function initialOf(title: string): string {
-  return title.trim().charAt(0).toUpperCase();
+export function pagePreviewSrc(editionId: string): string {
+  return apiUrl(`/editions/${editionId}/preview.jpg`);
 }
 
 const BYTE_UNITS = ["B", "KB", "MB", "GB"] as const;

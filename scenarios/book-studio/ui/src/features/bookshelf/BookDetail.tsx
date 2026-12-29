@@ -1,3 +1,4 @@
+import { BookPreview } from "../concepts/BookPreview";
 import { ChevronLeft } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -14,7 +15,7 @@ import { strings } from "../../consts/strings";
 import { useBook, useBookMutations, usePortfolioConfig, useReopenConcept } from "../../hooks/useStudioData";
 import { formatCurrency, formatDate, formatNumber } from "../../i18n/format";
 import { useTranslation } from "../../i18n";
-import { coverSrc, humanizeId, initialOf, shortId, versionNumber } from "../../lib/bookFormat";
+import { humanizeId, shortId, versionNumber } from "../../lib/bookFormat";
 import { Seal } from "../motion/Seal";
 import "./bookshelf.css";
 
@@ -69,7 +70,6 @@ function BookBody({ book, config }: { book: Book; config: PortfolioConfig }) {
   const mutations = useBookMutations(book.key);
   const reopen = useReopenConcept(book.concept_key);
   const [listingNeeded, setListingNeeded] = useState(false);
-  const cover = coverSrc(book.cover);
   const lifecycle = config.lifecycle.filter((item) => item.operator_settable !== false);
   const needsListing = (id: string) => Boolean(config.lifecycle.find((item) => item.id === id)?.requires_listing) && book.listings.length === 0;
   const failure = mutations.patch.isError || mutations.addListing.isError || mutations.removeListing.isError
@@ -81,9 +81,7 @@ function BookBody({ book, config }: { book: Book; config: PortfolioConfig }) {
 
       <header className="book-hero">
         <div className="book-hero-cover">
-          {cover
-            ? <img className="cover-object" src={cover} alt={t(strings.book.coverAlt, { title: book.title })} />
-            : <span className="cover-blank" aria-hidden="true">{initialOf(book.title)}</span>}
+          <BookPreview title={book.title} thumbnail={book.cover} editionId={book.edition_id} alt={t(strings.book.coverAlt, { title: book.title })} />
           <Seal glyph="check" size={52} className="cover-seal" />
         </div>
         <div className="book-hero-copy">
@@ -117,6 +115,7 @@ function BookBody({ book, config }: { book: Book; config: PortfolioConfig }) {
           </div>
           <p className="book-links">
             <Link className="studio-text-link" to={`/concepts/${book.concept_key}`}>{t(strings.book.openConcept)}</Link>
+            {book.files.interactive && <a className="studio-text-link" href={editionFileUrl(book.edition_id, "interactive")} target="_blank" rel="noreferrer">{t(strings.concepts.openInteractive)}</a>}
             {book.files.whole_book && <a className="studio-text-link" href={editionFileUrl(book.edition_id, "whole-book", true)} target="_blank" rel="noreferrer">{t(strings.concepts.openWholeBook)}</a>}
             {book.files.pdf && <a className="studio-text-link" href={editionFileUrl(book.edition_id, "pdf", true)} target="_blank" rel="noreferrer">{t(strings.concepts.openInteriorPdf)}</a>}
             {book.files.epub && <a className="studio-text-link" href={editionFileUrl(book.edition_id, "epub")}>{t(strings.concepts.openEpub)}</a>}

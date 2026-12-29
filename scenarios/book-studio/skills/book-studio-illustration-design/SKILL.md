@@ -35,6 +35,12 @@ Query `node packages/asset-generation/bin/generation.mjs routes choose --role bo
 - **`deterministic-ops`** — `print_prep` (colour or 1-bit), `rasterize`/`vectorize`, `ocr`/`quality` checks; always run before placing art.
 - **`live-type-composition`** — all captions/labels/text stay live in the page template; never inside the image. Inline SVG diagrams may carry live `<text>` elements and printed sources, checked as data figures separate from model art.
 
+### Continuity across page turns
+
+Before a full run, compare the selected cover, a close-up, a wide shot and the hardest interaction. Draw a floor plan and list what moves on each turn. Pin material, silhouette, clothing, scale, architecture, light direction and recurring objects. Use the same reference image through a supported local edit route when available. Include character traits only on beats where that character appears. Hold the batch if even one anchor fails. See the [Rain comparison and executable briefs](../../docs/research/rain/README.md).
+
+Inspect every retained plate in sequence, then inspect facing pages at final crop. Run `proof_audit.py` on the package manifest. Copy `checks.continuity.expected` into the review's `edition`, add the selected wrap's `cover_sha256` when present and record observations keyed by spread id for cast, material and setting. Note absent characters explicitly. Mark each decision `keep` or `revise`. Run again with `--require-unique-art --continuity-review review.json` before recommending a picture book. Stop on any pending, stale or failed review. Recheck adjacent turns after any replacement. A technical pass alone leaves visual continuity open.
+
 ### Workflow
 
 1. Choose the book type template (`packages/book-interiors`) and page plan first. For each figure/plate/ornament record placement (`full-bleed` spread, `art-page`, `spot-white`, `disc`, `vignette`, `ornament`), printed box dimensions, text-zone rectangle and quiet-zone intent. Keep faces/key action away from the gutter.

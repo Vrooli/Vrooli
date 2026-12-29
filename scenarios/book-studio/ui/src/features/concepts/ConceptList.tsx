@@ -10,21 +10,17 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useConcepts } from "../../hooks/useStudioData";
 import { useTranslation } from "../../i18n";
-import { coverSrc, humanizeId, initialOf, versionNumber } from "../../lib/bookFormat";
+import { humanizeId, versionNumber } from "../../lib/bookFormat";
+import { exampleGroups, matches } from "./exampleGroups";
+import { BookPreview } from "./BookPreview";
 import { ReviewStateLine } from "./ReviewStateLine";
 import "./concepts.css";
 
-export type ConceptListMode = "concepts" | "review";
+export type ConceptListMode = "concepts" | "review" | "library";
 
 interface ConceptListProps {
   mode: ConceptListMode;
   selectedKey?: string;
-}
-
-function matches(concept: ConceptSummary, needle: string): boolean {
-  if (!needle) return true;
-  return [concept.title, concept.subtitle, concept.book_type, concept.template_id, concept.featured_version, concept.key]
-    .some((value) => (value ?? "").toLowerCase().includes(needle));
 }
 
 /**
@@ -47,6 +43,9 @@ export function ConceptList({ mode, selectedKey }: ConceptListProps) {
       return [{ id: "queue", label: null, rows: queue, collapsed: false }];
     }
     const byTitle = (a: ConceptSummary, b: ConceptSummary) => a.title.localeCompare(b.title);
+    if (mode === "library") {
+      return exampleGroups(all, t(strings.concepts.groupEarlier));
+    }
     return [
       { id: "proof", label: t(strings.concepts.groupInProof), rows: all.filter((c) => c.stage === "concept" && c.reviewable).sort(byTitle), collapsed: false },
       { id: "books", label: t(strings.concepts.groupOnShelf), rows: all.filter((c) => c.stage === "book").sort(byTitle), collapsed: false },
@@ -63,9 +62,9 @@ export function ConceptList({ mode, selectedKey }: ConceptListProps) {
           appearance="toolbar"
           size="md"
           shape="rounded"
-          label={t(strings.concepts.searchLabel)}
+          label={t(mode === "library" ? strings.concepts.searchExamples : strings.concepts.searchLabel)}
           labelVisibility="hidden"
-          placeholder={t(mode === "review" ? strings.concepts.searchReview : strings.concepts.searchConcepts)}
+          placeholder={t(mode === "review" ? strings.concepts.searchReview : mode === "library" ? strings.concepts.searchExamples : strings.concepts.searchConcepts)}
           value={query}
           onValueChange={setQuery}
         />
@@ -124,9 +123,8 @@ export function ConceptList({ mode, selectedKey }: ConceptListProps) {
 
 function ConceptRow({ concept, mode, selected }: { concept: ConceptSummary; mode: ConceptListMode; selected: boolean }) {
   const { t } = useTranslation();
-  const src = coverSrc(concept.thumbnail);
   const meta = [
-    humanizeId(concept.book_type ?? concept.template_id),
+    mode !== "library" && humanizeId(concept.book_type ?? concept.template_id),
     concept.featured_version ? t(strings.concepts.versionShort, { version: versionNumber(concept.featured_version) }) : null,
     concept.version_count > 1 ? t(strings.concepts.versionCount, { count: concept.version_count }) : null,
   ].filter(Boolean).join(" · ");
@@ -142,9 +140,7 @@ function ConceptRow({ concept, mode, selected }: { concept: ConceptSummary; mode
       data-testid={selectors.concepts.row}
     >
       <span className="concept-row-cover">
-        {src
-          ? <img className="cover-object" src={src} alt="" loading="lazy" decoding="async" />
-          : <span className="cover-blank" aria-hidden="true">{initialOf(concept.title)}</span>}
+        <BookPreview title={concept.title} thumbnail={concept.thumbnail} editionId={concept.featured_edition_id} />
       </span>
       <span className="concept-row-copy">
         <span className="concept-row-title">{concept.title}</span>

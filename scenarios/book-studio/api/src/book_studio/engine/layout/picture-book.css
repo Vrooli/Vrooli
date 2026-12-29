@@ -20,6 +20,12 @@ h2 { font-size: 15pt; margin: .2in 0 .12in; }
 .book-figure img { display: block; width: 100%; height: 100%; max-height: none; object-fit: cover; margin: 0; }
 .chapter p[data-source-id] { box-sizing: border-box; max-width: none; margin: 0; }
 .back_matter { break-before: page; }
+@media print {
+  .chapter p[data-source-id] { font-size: 18pt; line-height: 1.55; }
+  .back_matter { font-size: 13pt; padding: .5in; }
+  .back_matter h1 { font-size: 18pt; margin-bottom: .15in; }
+  .back_matter p { font-size: inherit; margin: 0; }
+}
 @media print { .contents { display: none; } }
 @media screen {
   body { background: #edf1f4; }

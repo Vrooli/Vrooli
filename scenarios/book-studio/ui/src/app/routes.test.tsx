@@ -4,7 +4,7 @@
  * file's job is to assert the router config. Add one case per route you add.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 
 import { renderWithProviders } from "../test-utils";
 import { makeBook, makeConcept, stubStudioApi } from "../test-utils/studioFixtures";
@@ -26,6 +26,35 @@ function open(path: string) {
 describe("AppRouter", () => {
   beforeEach(() => { stubStudioApi({ concepts: [waiting, shelved], books: [makeBook("shelved-book")] }); });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it("opens requests in the main pane on phones", async () => {
+    open("/request");
+    const request = await screen.findByTestId(selectors.studio.sectionTab({ section: "request" }));
+    expect(request).toHaveAttribute("aria-current", "page");
+    expect(request.closest("[data-phone-pane]")).toHaveAttribute("data-phone-pane", "main");
+  });
+
+  it("keeps examples in the library with their original review detail", async () => {
+    const example = makeConcept("try-me", { stage: "showcase" });
+    const other = makeConcept("field-notes", { stage: "showcase", book_type: "journal" });
+    stubStudioApi({ concepts: [waiting, example, other] });
+    open("/library");
+    expect((await screen.findAllByText(example.title))[0]?.closest("a")).toHaveAttribute("href", "/library/try-me");
+    const wall = within(screen.getByTestId(selectors.concepts.wall));
+    const group = await wall.findByRole("heading", { name: /Picture book/ });
+    expect(group.parentElement).toHaveTextContent(example.title);
+    expect(group.parentElement).not.toHaveTextContent(other.title);
+    expect(wall.getByRole("heading", { name: /Journal/ }).parentElement).toHaveTextContent(other.title);
+    expect(screen.queryByText(waiting.title)).toBeNull();
+  });
+
+  it("keeps the cover controls but hides completion on library detail", async () => {
+    const example = makeConcept("try-me", { stage: "showcase" });
+    stubStudioApi({ concepts: [example] });
+    open("/library/try-me");
+    expect(await screen.findByRole("heading", { name: example.title })).toBeInTheDocument();
+    expect(screen.queryByTestId(selectors.concepts.completeButton)).toBeNull();
+  });
 
   it("opens the review queue from / when a concept is waiting", async () => {
     open("/");

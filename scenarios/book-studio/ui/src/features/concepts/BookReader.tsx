@@ -73,11 +73,14 @@ export function BookReader({ concept, editionId, leaves, startLeafId, markedLeaf
   // Escape leaves mark mode from anywhere, including the text box.
   useKeyShortcut("Escape", () => { session.setMarking(false); }, { enabled: marking, whileTyping: true });
 
+  const pdfOnly = concept.versions.find((item) => item.edition_id === editionId)?.pdf_only;
   const files = (
     <p className="reader-files">
-      <a className="studio-text-link" href={editionFileUrl(editionId, "whole-book", true)} target="_blank" rel="noreferrer">{t(strings.concepts.openWholeBook)}</a>
-      <a className="studio-text-link" href={editionFileUrl(editionId, "pdf", true)} target="_blank" rel="noreferrer">{t(strings.concepts.openInteriorPdf)}</a>
-      <a className="studio-text-link" href={editionFileUrl(editionId, "epub")}>{t(strings.concepts.openEpub)}</a>
+      <a className="studio-text-link" href={editionFileUrl(editionId, pdfOnly ? "pdf" : "whole-book", true)} target="_blank" rel="noreferrer">{t(strings.concepts.openWholeBook)}</a>
+      {!pdfOnly && <>
+        <a className="studio-text-link" href={editionFileUrl(editionId, "pdf", true)} target="_blank" rel="noreferrer">{t(strings.concepts.openInteriorPdf)}</a>
+        <a className="studio-text-link" href={editionFileUrl(editionId, "epub")}>{t(strings.concepts.openEpub)}</a>
+      </>}
       <Link className="studio-text-link" to={`/revisions?edition=${editionId}`}>{t(strings.concepts.openRevisions)}</Link>
     </p>
   );

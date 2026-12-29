@@ -1,4 +1,4 @@
-import { ChevronLeft, LibraryBig } from "lucide-react";
+import { ChevronLeft, LibraryBig, PlayCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -7,6 +7,7 @@ import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDial
 import { Skeleton } from "@vrooli/react-component-library/Skeleton/1";
 import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 
+import { editionFileUrl } from "../../api/studio";
 import type { ConceptDetail as Concept, ConceptVersion } from "../../api/studio";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -31,7 +32,7 @@ import { useReviewSession } from "../feedback/session";
 import { ReviewSessionProvider } from "../feedback/ReviewSessionProvider";
 import { Seal } from "../motion/Seal";
 import { BookReader } from "./BookReader";
-import { CoverDirections } from "./CoverDirections";
+import { CoverDirections, PdfCoverDirections } from "./CoverDirections";
 import { representativeCover } from "./coverChoice";
 import { ReviewStateLine } from "./ReviewStateLine";
 import "./concepts.css";
@@ -42,7 +43,7 @@ const RAIL_QUERY = "(min-width: 70rem)";
 interface ConceptDetailProps {
   conceptKey: string;
   /** The section the view was opened from; only the phone back link reads it. */
-  origin: "concepts" | "review";
+  origin: "concepts" | "review" | "library";
 }
 
 function dateLabel(value: string | null): string {
@@ -107,12 +108,12 @@ export function ConceptDetail({ conceptKey, origin }: ConceptDetailProps) {
   );
 }
 
-function BackLink({ origin }: { origin: "concepts" | "review" }) {
+function BackLink({ origin }: { origin: "concepts" | "review" | "library" }) {
   const { t } = useTranslation();
   return (
     <Link className="studio-back" to={`/${origin}`}>
       <ChevronLeft aria-hidden="true" />
-      {t(origin === "review" ? strings.studio.sections.review : strings.studio.sections.concepts)}
+      {t(origin === "library" ? strings.concepts.library : origin === "review" ? strings.studio.sections.review : strings.studio.sections.concepts)}
     </Link>
   );
 }
@@ -120,7 +121,7 @@ function BackLink({ origin }: { origin: "concepts" | "review" }) {
 interface ConceptBodyProps {
   concept: Concept;
   version: ConceptVersion;
-  origin: "concepts" | "review";
+  origin: "concepts" | "review" | "library";
   config: ReturnType<typeof useQualityConfig>["data"] | null;
   onSelectVersion: (editionId: string) => void;
 }
@@ -144,6 +145,7 @@ function ConceptBody({ concept, version, origin, config, onSelectVersion }: Conc
   const others = concept.versions.filter((item) => item.kind === "other");
   const isBook = concept.stage === "book";
   const qualifier = versionQualifier(version.version);
+  const pageCount = version.page_count === undefined ? concept.page_count : version.page_count;
 
   const leaves = useMemo(() => (proof.data ? buildLeaves(proof.data) : []), [proof.data]);
   const startCover = proof.data ? representativeCover(concept, proof.data.covers.filter((cover) => cover.front_asset)) : undefined;
@@ -178,7 +180,7 @@ function ConceptBody({ concept, version, origin, config, onSelectVersion }: Conc
 
   const panel: ReviewPanelData = {
     editionId,
-    savedTo: [concept.title, version.version ? t(strings.concepts.versionShort, { version: versionNumber(version.version) }) : ""].filter(Boolean).join(" "),
+    savedTo: [concept.title, version.cover_group ? version.version : version.version ? t(strings.concepts.versionShort, { version: versionNumber(version.version) }) : ""].filter(Boolean).join(" "),
     config: config ?? null,
     proof: proof.data ?? null,
     leaves,
@@ -197,7 +199,7 @@ function ConceptBody({ concept, version, origin, config, onSelectVersion }: Conc
       <header className="concept-head">
         <p className="slug">
           {(concept.book_type ?? concept.template_id) && <span>{humanizeId(concept.book_type ?? concept.template_id)}</span>}
-          {concept.page_count !== null && <span>{t(strings.concepts.pageCount, { count: concept.page_count })}</span>}
+          {pageCount !== null && <span>{t(strings.concepts.pageCount, { count: pageCount })}</span>}
           {version.version && <span>{t(strings.concepts.versionShort, { version: versionNumber(version.version) })}{qualifier ? ` ${qualifier}` : ""}</span>}
           <span>{shortId(editionId)}</span>
           {version.updated_at && <span>{dateLabel(version.updated_at)}</span>}
@@ -206,10 +208,17 @@ function ConceptBody({ concept, version, origin, config, onSelectVersion }: Conc
           <div className="concept-head-copy">
             <h1 id="concept-title" className="concept-title">{concept.title}</h1>
             {concept.subtitle && <p className="concept-subtitle">{concept.subtitle}</p>}
+            {concept.production_brief && <p className="concept-subtitle">{concept.production_brief}</p>}
             <ReviewStateLine concept={concept} />
           </div>
           <div className="concept-actions">
-            {isBook
+            <Link className="concept-shelf-link" to={`/request?edition=${editionId}`}>{t(strings.studio.sections.request)}</Link>
+            {version.interactive && (
+              <a className="concept-shelf-link" href={editionFileUrl(editionId, "interactive")} target="_blank" rel="noreferrer">
+                <PlayCircle aria-hidden="true" />{t(strings.concepts.openInteractive)}
+              </a>
+            )}
+            {concept.stage === "showcase" ? origin === "library" ? null : <Link className="concept-shelf-link" to="/library"><LibraryBig aria-hidden="true" />{t(strings.concepts.library)}</Link> : isBook
               ? (
                 <Link className="concept-shelf-link" to={`/bookshelf/${concept.key}`}>
                   <LibraryBig aria-hidden="true" />{t(strings.concepts.openOnShelf)}
@@ -222,7 +231,7 @@ function ConceptBody({ concept, version, origin, config, onSelectVersion }: Conc
               )}
           </div>
         </div>
-        {!version.is_featured && (
+        {!version.is_featured && !(version.cover_group && concept.versions.some((item) => item.is_featured && item.cover_group === version.cover_group)) && (
           <p className="studio-notice" role="status">
             {t(strings.concepts.olderVersion)}{" "}
             <button type="button" className="studio-text-link concept-inline-button" onClick={() => { onSelectVersion(concept.featured_edition_id); }}>
@@ -254,6 +263,7 @@ function ConceptBody({ concept, version, origin, config, onSelectVersion }: Conc
 
       {version.has_proof && proof.isPending && <Skeleton className="concept-skeleton-strip" label={t(strings.concepts.loading)} />}
       {version.has_proof && proof.isError && <p className="studio-notice" data-tone="error" role="alert">{t(strings.concepts.proofError)}</p>}
+      {version.cover_group && <PdfCoverDirections concept={concept} version={version} onSelect={onSelectVersion} />}
       {proof.data && <CoverDirections concept={concept} proof={proof.data} />}
 
       {(!version.has_proof || proof.data) && (
@@ -315,6 +325,7 @@ function VersionButton({ item, current, onSelect }: { item: ConceptVersion; curr
   return (
     <button type="button" className="version-chip" aria-current={current} onClick={() => { onSelect(item.edition_id); }}>
       <span className="version-chip-number">{item.version ? t(strings.concepts.versionShort, { version: versionNumber(item.version) }) : shortId(item.edition_id)}</span>
+      {item.interactive && <span>{t(strings.concepts.interactive)}</span>}
       {qualifier && <span className="version-chip-note">{qualifier}</span>}
       {item.is_featured && <span className="version-chip-note">{t(strings.concepts.versionCurrent)}</span>}
       {item.rating !== null && <span className="version-chip-note studio-mono">{t(strings.concepts.ratingOutOfTen, { rating: item.rating })}</span>}

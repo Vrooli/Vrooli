@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -12,13 +13,14 @@ from PIL import Image, ImageFilter
 from . import rule
 
 
-def _ocr(path: Path) -> dict:
+def read_lettering(path: Path) -> dict:
     result = subprocess.run(
         ["image-tools", "analyze", "ocr", str(path), "--json"],
         check=True, capture_output=True, text=True,
+        env={**os.environ, "IMAGE_TOOLS_APP": "book-studio"},
     )
     payload = json.loads(result.stdout)
-    return payload.get("result", {}).get("ocr", payload.get("ocr", payload))
+    return payload["ocr"]
 
 
 def _tokens(text: str) -> list[str]:
@@ -52,7 +54,7 @@ def inspect_cover_thumbnail(image_path: Path, title: str, *, blur_radii_px: list
             for variant, raster in variants:
                 path = Path(scratch) / f"{height}-{variant}.png"
                 raster.save(path)
-                result = _ocr(path)
+                result = read_lettering(path)
                 blocks = result.get("blocks", [])
                 recognized = " ".join(block.get("text", "") for block in blocks)
                 matching = [b for b in blocks if any(token in _tokens(b.get("text", "")) for token in expected)]

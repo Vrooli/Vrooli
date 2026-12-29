@@ -47,11 +47,14 @@ def rebuild(store: Path, identity: str) -> dict[str, str]:
         raise ValueError("retained edition has no valid package version")
     if format_name not in FORMATS:
         raise ValueError("retained edition has no supported print format")
-    if not isinstance(layout, str) or Path(layout).name != layout or not (ENGINE / "layouts" / f"{layout}.css").is_file():
+    if not isinstance(layout, str) or Path(layout).name != layout:
         raise ValueError("retained edition references an unavailable renderer layout")
 
     sys.path.insert(0, str(ENGINE))
     import package_book
+    from build_interior import layout_file
+
+    layout_file(layout)
 
     with tempfile.TemporaryDirectory(prefix="book-studio-retained-rebuild-") as temporary:
         root = Path(temporary)

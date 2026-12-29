@@ -139,7 +139,8 @@ def compose_illustration_plan(
             seed=spread_seed,
             book_type=book_type,
             styles=[style],
-            sets=sets,
+            # Roll form once per book. Scene seeds still vary for image generation.
+            sets=sets if not items else {axis: value["option"] for axis, value in items[0]["form"].items()},
             keep_defaults=keep_defaults,
             placement=spread_placement,
             trim_width_in=trim_width_in,

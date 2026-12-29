@@ -18,6 +18,30 @@ import proof_audit
 
 
 class ProofAuditUnitTests(unittest.TestCase):
+    def test_visual_review_requires_exact_art_and_complete_observations(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "interior.pdf").write_bytes(b"proof")
+            (root / "plate.jpg").write_bytes(b"art")
+            manifest = {"figures": [{"id": "p1", "path": "plate.jpg"}]}
+            pending = proof_audit.inspect_continuity(root, manifest, None)
+            self.assertIsNone(pending["passed"])
+            review = {"edition": pending["expected"], "observations": {}}
+            def passes():
+                return proof_audit.inspect_continuity(root, manifest, review)["passed"]
+
+            self.assertFalse(passes())
+            note = dict(cast="same bob", material="torn edge", setting="moonlit sill", decision="revise")
+            review["observations"]["p1"] = note
+            self.assertFalse(passes())
+            note["decision"] = "keep"
+            self.assertTrue(passes())
+            review["cover_sha256"] = "absent"
+            self.assertFalse(passes())
+            del review["cover_sha256"]
+            (root / "plate.jpg").write_bytes(b"replacement")
+            self.assertFalse(passes())
+
     def test_file_hash_verification_reports_missing_and_mismatched_files(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

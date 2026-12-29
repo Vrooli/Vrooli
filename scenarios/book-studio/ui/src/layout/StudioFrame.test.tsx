@@ -19,13 +19,13 @@ function open(path: string) {
   return renderWithProviders(<TestAppRouter initialEntries={[path]} />, { withoutRouter: true });
 }
 
-it("puts the three sections in the sidebar with live counts and switches between them", async () => {
+it("puts the sections in the sidebar with live counts and switches between them", async () => {
   stubStudioApi({ concepts: [waiting, flagged, calm], books: [makeBook("done-book")] });
   const user = userEvent.setup();
   open("/concepts");
   const concepts = await screen.findByTestId(selectors.studio.sectionTab({ section: "concepts" }));
   await waitFor(() => { expect(concepts).toHaveTextContent("3"); });
-  expect(concepts).toHaveAttribute("aria-selected", "true");
+  expect(concepts).toHaveAttribute("aria-current", "page");
   expect(screen.getByTestId(selectors.studio.sectionTab({ section: "review" }))).toHaveTextContent("2");
   await waitFor(() => { expect(screen.getByTestId(selectors.studio.sectionTab({ section: "bookshelf" }))).toHaveTextContent("1"); });
 
@@ -56,7 +56,10 @@ it("offers the same destinations in the phone tab bar, with the review count", a
   const review = await screen.findByTestId(selectors.studio.phoneTab({ section: "review" }));
   await waitFor(() => { expect(review).toHaveTextContent("2"); });
   expect(screen.getByTestId(selectors.studio.phoneTab({ section: "bookshelf" }))).toBeInTheDocument();
-  expect(screen.getByTestId(selectors.studio.phoneTab({ section: "settings" }))).toBeInTheDocument();
+  for (const section of ["library", "request"] as const) {
+    expect(screen.getByTestId(selectors.studio.phoneTab({ section }))).toHaveAttribute("href", "/" + section);
+  }
+  expect(screen.getByTestId(selectors.studio.settingsLink)).toHaveAttribute("href", "/settings");
 });
 
 it("has no detectable accessibility violations on the concept wall", async () => {

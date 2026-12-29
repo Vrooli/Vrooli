@@ -2,6 +2,90 @@
   "schema_version": 1,
   "owner": "scenarios/book-studio/config/portfolio.json",
   "note": "Data-driven vocabulary for concepts and books: book lifecycle, publishing channels, analytics source kinds, release-ledger event kinds, bookshelf groupings and review-queue priority. The portfolio worker, the release ledger, the API and the UI read these definitions; nothing else enumerates them.",
+  "fixed_pdf_reviews": {
+    "4b4244313212471ef726bcb06ddfe9361cb0c4fd20529d8be641c6314b80cffd": {
+      "version": "1.1.0-scene-first",
+      "cover_group": "1.1.0-scene-first",
+      "cover_slug": "river-street",
+      "book_type": "exercise-workbook",
+      "review_requested": true
+    },
+    "491df3579a70947e893ea912c0b1ada025f4041d13294d5d8ffc23ad93cd5e9c": {
+      "version": "1.1.0-guide-first",
+      "cover_group": "1.1.0-guide-first",
+      "cover_slug": "river-street",
+      "book_type": "exercise-workbook",
+      "review_requested": true
+    },
+    "d9f41ba9b8eefb64db66ed2cd94ddd5e21b36994cdfd86112396adf3e9c877c9": {
+      "version": "0.9.1-counter",
+      "cover_group": "0.9.1",
+      "cover_slug": "counter",
+      "book_type": "exercise-workbook",
+      "review_requested": true
+    },
+    "faa7f08ba6fffa921864cf4b35963ec813455f70d6f57b57aa4574d53f42f2d2": {
+      "version": "0.9.1-exchange",
+      "cover_group": "0.9.1",
+      "cover_slug": "exchange",
+      "book_type": "exercise-workbook",
+      "review_requested": true
+    },
+    "64b3cc4eefd09db6c0a8b3f62fd7d156d5dbe0789727274d92cc4f9d69da7064": {
+      "version": "0.9.0-exchange",
+      "cover_group": "0.9.0",
+      "cover_slug": "exchange",
+      "book_type": "exercise-workbook",
+      "review_requested": true
+    },
+    "f7f26edf0b81930afbf39d5293eb45345f4f88be715202f92b971fffcf1e94ba": {
+      "version": "0.9.0-counter",
+      "cover_group": "0.9.0",
+      "cover_slug": "counter",
+      "book_type": "exercise-workbook",
+      "review_requested": true
+    },
+    "786311014e1be78c9b1d53218ccfd20d7f3d257733161ba050f8345b4035f1a8": {
+      "version": "1.1.0-opening-perch",
+      "cover_group": "1.1.0-opening",
+      "cover_slug": "perch",
+      "book_type": "prompt-journal",
+      "review_requested": true
+    },
+    "9cc67a8f10c28f9057657ae8c8cef200301282b96682f8809c6a02325a053f67": {
+      "version": "1.1.0-opening-close",
+      "cover_group": "1.1.0-opening",
+      "cover_slug": "close",
+      "book_type": "prompt-journal",
+      "review_requested": true
+    },
+    "7e5ad4b3ca8435f7be4c24d01754a171695c36c96d55e3d1d0002cfd59a6cb46": {
+      "version": "1.0.0-seasonal-perch",
+      "cover_group": "1.0.0-seasonal",
+      "cover_slug": "perch",
+      "book_type": "prompt-journal",
+      "review_requested": true
+    },
+    "6b4a68cb17affd30c5243f332dc5d55f40fce2a20cabacccd35ef19064f287a7": {
+      "version": "1.0.0-seasonal-close",
+      "cover_group": "1.0.0-seasonal",
+      "cover_slug": "close",
+      "book_type": "prompt-journal",
+      "review_requested": true
+    }
+  },
+  "legacy_book_types": {
+    "a-season-we-can-hold": "planner",
+    "change-a-plan-clearly": "exercise-workbook",
+    "five-minutes-of-noticing": "prompt-journal",
+    "tap-tap": "comic-graphic-novel",
+    "two-forms-three-readings": "exercise-workbook"
+  },
+  "production_briefs": {
+    "a-place-out-of-the-rain": "A complete read-aloud for ages 3–6. Resolve the shelter dilemma through a choice the child makes. Verify every turn aloud and preserve character continuity across the full 32-page sequence.",
+    "say-it-clearly-at-work": "A workplace English course with nine units of print-shop practice, independent tasks and answers. Test transfer to a new setting with a final café order simulation.",
+    "birding-field-notes": "A season of observations for a beginning birder. Test the complete field workflow from first sighting through repeat visits and seasonal comparison, with writable spreads and usable indexing."
+  },
   "lifecycle": [
     {
       "id": "ready",

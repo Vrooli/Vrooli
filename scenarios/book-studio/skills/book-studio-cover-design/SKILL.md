@@ -35,6 +35,14 @@ Read the live route policy: `node packages/asset-generation/bin/generation.mjs r
 - **`live-type-composition` is always separate.** Image generation never draws the title, author, subtitle, badges or lettering. Compose every cover's title/credits in Book Studio's cover composer with `packages/design-fonts` and the printer profile. The generated art prompt always includes a no-lettering clause.
 - **`deterministic-ops` runs after art.** Use image-tools `print_prep`/`upscale`/`ocr`/`quality` and retain the receipt.
 
+### Source references
+
+Read `book-studio quality prompt --edition <id> --json`. Inspect `book_references` first. Each names the exact style, edition, retained wrap PDF and checksum. These are verified files ranked by calibrated edition evidence. Compare the treatment against your own readers. When no qualifying wrap can be opened, inspect any matching `web_references` from Web Studio. Compare the specimen at thumbnail and full size. Carry over only a specific useful decision like line rhythm or negative space. Build an independent second direction, reserve title and byline space, typeset the spine and back, and check the physical wrap. Record the style and specimen revisions actually consulted, model and route, and why each translation worked or failed. Neither a specimen nor an edition-wide score establishes a cover preference.
+
+### Picture-book cover handoff
+
+Put the selected front beside the first, middle and last spreads before expanding the art run. Extract observable traits from the actual image. Record the wrap hash with the interior review. For Rain the operator preferred direction 3, `paper-cut-childrens-cover`, for the tactile construction paper. Carry its scissor-cut edges, dark bob, three-button coat and amber window into `paper-cut-collage-illustration`. Keep typography and back-cover copy open for separate judgment. See [Rain comparison](../../docs/research/rain/README.md).
+
 ### Workflow
 
 1. Freeze the brief: title, subtitle, author metadata, reader promise, genre/subcategory, book type (`packages/book-interiors`), trim, page count, printer profile, format and 3–5 matched current peer covers to compare.

@@ -17,6 +17,7 @@ from uuid import uuid4
 from zipfile import BadZipFile, ZipFile, ZipInfo
 from xml.etree import ElementTree
 
+from . import companions
 from .editions import Edition, FileEditionRepository, digest
 
 
@@ -457,7 +458,7 @@ def main() -> None:
     download = commands.add_parser("download", help="copy a verified PDF or EPUB from an imported edition")
     download.add_argument("edition_id")
     download.add_argument("format", choices=("pdf", "epub", "publisher-epub", "publisher-listing", "publisher-packet",
-                                             "reader-sample", "whole-book"))
+                                             "reader-sample", "whole-book", "interactive"))
     download.add_argument("destination", type=Path)
     args = parser.parse_args()
     editions = FileEditionRepository(args.store_dir)
@@ -514,6 +515,8 @@ def main() -> None:
             result = {"edition_id": reviews.resolve_pdf(args.sha256)}
         elif args.format == "publisher-packet":
             result = download_publisher_packet(editions, editions.get(args.edition_id), args.destination)
+        elif args.format == "interactive":
+            result = companions.download(editions, args.edition_id, args.destination)
         elif args.format == "whole-book":
             result = download_whole_book(editions, editions.get(args.edition_id), args.destination)
         else:

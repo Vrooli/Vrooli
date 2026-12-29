@@ -9,9 +9,9 @@ metadata:
   tags: ["book", "improve", "review", "assessment", "hillclimb", "self-assessment"]
   icon: "book-open"
   status: "active"
-  revision: 1
+  revision: 2
   createdAt: "2026-12-17T00:00:00Z"
-  updatedAt: "2026-12-17T00:00:00Z"
+  updatedAt: "2026-12-21T00:00:00Z"
   requires:
     scenarios: ["book-studio", "prompt-manager"]
     commands: ["python3 tools/assessment/assessment.py", "book-studio", "prompt-manager skill read"]
@@ -23,6 +23,16 @@ metadata:
 Improve the output and the capability that made it. `tools/deliverable-records` owns every judgement; `tools/assessment`
 turns those judgements into one number per version and a worklist routed to the owner to change. Read
 [the assessment model](../../../../tools/assessment/README.md) once, then work from the worklist.
+
+Separate production and library evidence before selecting work. Compare `book-studio concepts list --json` with `book-studio concepts list --library --json` and `book-studio quality trust --json`. Run `book-studio quality batch --limit 3 --json` for exact study prompts ranked by open feedback, calibrated scores and breadth. Use `--book-type` to target a format. Retaining a matching title removes it from planning on sync. Follow the prompt, vary one treatment across distinct briefs, retain exact editions and route them through Review. Report the trust changes separately. For production, advance a reader-facing milestone against the registered brief and identify the exact before and after editions. Count neither library trials nor re-exports as production progress.
+
+### Replay the reader's failure
+
+Run `book-studio quality check <edition> --json` on the starting proof and read the exact findings before commissioning its successor. Carry qualitative preferences separately from scores. Match a repeat by reader task and earlier evidence even across titles. A second failed opening after adding contents calls for a cold read through the first action.
+
+Choose one uncertain decision per comparison. Freeze reader, scope and resources, name the expected observable change and retain the baseline and both variants with their sources. Seed a known failure in a disposable copy (swap one character, remove the demonstration or break a key return). A check that passes the damaged copy cannot support promotion. Compare on a second title or genre before widening a recommendation. Record failures and unresolved ties alongside wins.
+
+Reopen the retained successor in each promised format. Record the page, task or spread where the original failure disappeared or persists, then run `book-studio quality verify <finding> --json` after linking the fix. Separate mechanical results, critic judgments and operator reviews. A changed skill alone leaves the edition finding open.
 
 ### Focus and scope
 

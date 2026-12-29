@@ -70,6 +70,10 @@ def _edition(store: Path, *, key: str, style: str, model: str = "flux-2-klein-4b
         "spread_count": 12, "total_words": 400, "distinct_page_types": 6,
     }
     for name, value in {
+        "interior.pdf": "%PDF-1.7",
+        "interior.epub": "test",
+        "page-map.json": {},
+        "covers/v1.pdf": "%PDF-1.7 test wrap",
         "source.json": source,
         "template-plan.json": plan,
         "package-manifest.json": {
@@ -89,7 +93,7 @@ def _edition(store: Path, *, key: str, style: str, model: str = "flux-2-klein-4b
                         "seed": 7, "style_id": "gouache-picturebook-illustration", "job_id": "job-7"},
         },
         "covers/v1.receipt.json": {
-            "pdf_sha256": "d" * 64, "physical_proof_status": "not_run",
+            "pdf_sha256": hashlib.sha256(b"%PDF-1.7 test wrap").hexdigest(), "physical_proof_status": "not_run",
             "trim": {"width_in": 8.5, "height_in": 8.5},
             "geometry": {"bleed_in": "0.125", "spine_width_in": "0.2"},
             "inputs": {"interior_pdf_sha256": "e" * 64},
@@ -330,7 +334,7 @@ def test_quality_findings_update_propagation_and_trust(tmp_path):
     assert cover_rows["risograph-zine-cover"]["trust_state"] == "experimental"
 
 
-def test_trust_joins_operator_and_critic_ratings_only_when_calibrated(tmp_path):
+def test_trust_joins_operator_and_critic_ratings_only_when_calibrated(tmp_path, monkeypatch):
     store, first, second, _third = _fixture(tmp_path)
     ledger = QualityLedger(tmp_path / "quality", store)
     ledger.sync()
@@ -341,7 +345,7 @@ def test_trust_joins_operator_and_critic_ratings_only_when_calibrated(tmp_path):
     })
     _write(deliverable / "verdicts" / "critic.json", {
         "deliverable_id": "book-one", "version": "v0.1.0", "decision": "rate_only",
-        "score": 9, "scale": "relative", "judge": "critic:demo-2026", "at": "2026-12-16T00:00:00Z",
+        "aspect": "cover", "score": 9, "scale": "relative", "judge": "critic:demo-2026", "at": "2026-12-16T00:00:00Z",
     })
     trust = ledger.trust()
     cover_rows = {row["id"]: row for row in trust["dimensions"]["cover_styles"]["items"]}
@@ -353,13 +357,13 @@ def test_trust_joins_operator_and_critic_ratings_only_when_calibrated(tmp_path):
 
     _write(deliverable / "verdicts" / "operator.json", {
         "deliverable_id": "book-one", "version": "v0.1.0", "decision": "approve",
-        "score": 8, "scale": "operator-0-10", "judge": "operator", "at": "2026-12-16T01:00:00Z",
+        "aspect": "cover", "score": 8, "scale": "operator-0-10", "judge": "operator", "at": "2026-12-16T01:00:00Z",
     })
     _write(store / "reviews" / "manifest.json", {
         "schema_version": 1, "count": 1,
         "verdicts": [{
             "file": "second.json", "sha256": "b" * 64, "deliverable_id": "book-two",
-            "version": "v0.2.0", "decision": "approve", "score": 9, "scale": "operator-0-10",
+            "version": "v0.2.0", "decision": "approve", "aspect": "cover", "score": 9, "scale": "operator-0-10",
             "judge": None, "at": "2026-12-16T02:00:00Z", "manifest_sha256": second,
             "subject_sha256": "c" * 64,
         }],
@@ -374,6 +378,24 @@ def test_trust_joins_operator_and_critic_ratings_only_when_calibrated(tmp_path):
     assert gouache["ratings"]["calibrated_average"] == 8.5
     assert gouache["trust_state"] == "verified"
     assert any("meets verification policy" in reason for reason in gouache["reasons"])
+
+    # The best rated accessible wrap wins. A damaged copy falls through to the
+    # next book, and only the absence of both should activate Web Studio.
+    from book_studio import cover_references
+    monkeypatch.setattr(cover_references, "DIST", tmp_path)
+    ledger.config["web_style_references"] = {"gouache-storybook-cover": "study"}
+    _write(tmp_path / "library/specimens/test.svg", "study")
+    _write(tmp_path / "library/catalog.json", [{"type": "Styles", "id": "study", "revision": "r1",
+           "specimens": [{"path": "library/specimens/test.svg", "revision": hashlib.sha256(b"study").hexdigest()}]}])
+    for expected in [second, first]:
+        result = ledger.resolve_prompt(edition_id=first)
+        ref = result["book_references"][0]
+        assert ref["edition_id"] == expected and ref["style"] == "gouache-storybook-cover"
+        assert ref["path"] in result["prompt"] and "do not approve" in result["prompt"]
+        assert not result["web_references"]
+        Path(ref["path"]).write_bytes(b"changed")
+    result = ledger.resolve_prompt(edition_id=first)
+    assert not result["book_references"] and result["web_references"][0]["style"] == "study"
 
 
 def test_check_reports_own_shared_and_linked_findings(tmp_path):
@@ -1154,3 +1176,157 @@ def test_worker_exit_codes_distinguish_missing_and_conflicting_attachments(tmp_p
     assert quality_main([*base, "attachment", attachment["id"]]) == 0
     shown = json.loads(capsys.readouterr().out)
     assert shown["disposition"] == "inline" and shown["path"].endswith("/content")
+
+
+def test_web_studies_require_matching_bytes_and_defer_to_verified_book_styles(tmp_path):
+    import hashlib
+    import json
+    from book_studio.cover_references import web_references
+
+    folder = tmp_path / "library/specimens"
+    folder.mkdir(parents=True)
+    file = folder / "study.svg"
+    file.write_bytes(b"study")
+    row = {"id": "botanical", "type": "Styles", "revision": "r1",
+           "specimens": [{"path": "library/specimens/study.svg",
+                          "revision": hashlib.sha256(file.read_bytes()).hexdigest()}]}
+    args = (["cover"], {"cover": "botanical"})
+    assert web_references(*args, set(), tmp_path) == []
+    (folder.parent / "catalog.json").write_text(json.dumps([row]))
+    assert web_references(*args, set(), tmp_path)[0]["path"] == str(file)
+    assert web_references(*args, {"cover"}, tmp_path) == []
+    file.write_bytes(b"changed")
+    assert web_references(*args, set(), tmp_path) == []
+
+
+def test_library_batch_uses_reviews_excludes_retained_titles_and_feeds_future_prompt(tmp_path):
+    ledger, first, second, third = _synced(tmp_path)
+    concern = _send(ledger, first, statement="The gutter swallows the duck.", severity="high")
+    ledger.config["library_studies"] = [
+        {"title": title, "book_type": "picture-book", "cover_style": "gouache-storybook-cover",
+         "task": "Test silhouettes across a spread."}
+        for title in ["Book one", "One More Duck"]]
+    plan = ledger.trust()["library_plan"]
+    assert [item["key"] for item in plan] == ["one-more-duck"]
+    assert concern["id"] in plan[0]["prompt"] and "gutter" in plan[0]["prompt"]
+    assert "Library study" in plan[0]["prompt"]
+    assert "gutter" in ledger.resolve_prompt(template_id="picture-book")["prompt"]
+
+
+def test_pdf_credits_survive_rebuild_without_changing_bytes_or_synthesizing_review(tmp_path):
+    import io
+    from pypdf import PdfWriter
+    from book_studio.intake_pdf import import_pdf
+
+    stream = io.BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    writer.write(stream)
+    raw = stream.getvalue()
+    store = tmp_path / "editions"
+    edition = import_pdf(raw, hashlib.sha256(raw).hexdigest(), store)["edition_id"]
+    ledger = QualityLedger(tmp_path / "quality", store)
+    sheet = {"source": "run 7", "tasks": [
+        {"task": "manuscript", "agent": "editor", "execution": "draft", "model": "text-v1"},
+        {"task": "layout", "agent": "designer", "execution": "ReportLab", "model": None}]}
+    before = ledger.capture_snapshot(edition)
+    receipt = ledger.record_credits(edition, sheet, actor="test")
+    assert receipt == ledger.record_credits(edition, sheet, actor="test")
+    assert ledger.sync()["updated"] == 0
+    snapshot = ledger.snapshot(edition)
+    assert snapshot["snapshot_id"] != before["snapshot_id"]
+    assert snapshot["recipe"]["credits"]["tasks"] == sheet["tasks"]
+    assert snapshot["features"]["models"] == ["text-v1"]
+    dims = ledger.trust()["dimensions"]
+    assert [r["id"] for r in dims["agents"]["items"]] == ["designer", "editor"]
+    assert [r["id"] for r in dims["task_models"]["items"]] == ["manuscript · text-v1"]
+    assert ledger.findings() == [] and snapshot["evidence"]["deliverable"] == before["evidence"]["deliverable"]
+    assert (store / edition / "read-aloud-review.pdf").read_bytes() == raw
+    with pytest.raises(QualityError):
+        ledger.record_credits(edition, {**sheet, "approved": True}, actor="test")
+    sheet["tasks"][0]["model"] = None
+    ledger.record_credits(edition, sheet, actor="test")
+    assert ledger.snapshot(edition)["features"]["models"] == []
+    assert len(json.loads(ledger._credits_path(edition).read_text())["history"]) == 1
+    from book_studio.commission import compose
+    request = compose(ledger, {"brief": "Learn how to order tea", "route": "lesson"})
+    _write(ledger.root / "requests" / (request["id"] + ".json"), request)
+    skill = "book-studio-interactive-design"
+    with pytest.raises(QualityError):
+        ledger.record_credits(edition, dict(sheet, request_id=request["id"], applied_skills=["missing"]), actor="test")
+    ledger.record_credits(edition, dict(sheet, request_id=request["id"], applied_skills=[skill]), actor="test")
+    ledger.sync()
+    assert [row["id"] for row in ledger.trust()["dimensions"]["skills"]["items"]] == [
+        skill + "@" + request["skills"][skill]]
+    ledger.record_credits(edition, sheet, actor="test")
+    assert not ledger.trust()["dimensions"]["skills"]["items"]
+
+
+def test_skill_credit_needs_applied_use_and_matching_rated_briefs(tmp_path):
+    store, first, second, _ = _fixture(tmp_path)
+    ledger = QualityLedger(tmp_path / "quality", store)
+    ledger.sync()
+
+    def row():
+        return next(r for r in ledger.trust()["dimensions"]["skills"]["items"]
+                    if r["id"] == "book-studio-book-design@2")
+
+    def rate(edition, ratings, actor="operator"):
+        ledger.create_finding({"edition_id": edition, "ratings": ratings,
+                               "statement": "Review", "kind": "preference"}, actor=actor)
+
+    rate(first, {"cover": 1, "prose": 8})
+    rate(first, {"content": 9})
+    rate(second, {"overall": 10, "cover": 2})
+    rate(second, {"prose": 10}, actor="assistant")
+    skill = row()
+    assert skill["ratings"]["calibrated_average"] == 8.5
+    assert skill["ratings"]["critic_count"] == 1
+    assert skill["rated_briefs"] == 1
+    assert skill["trust_state"] == "experimental"
+    rate(second, {"prose": 7})
+    assert row()["trust_state"] == "verified"
+    snapshot = next(s for s in ledger.snapshots() if s["edition_id"] == second)
+    snapshot["guidance"]["skills"][0]["usage"] = "considered"
+    assert row()["editions"] == 2
+    assert row()["trust_state"] == "experimental"
+    facets = {r["id"]: r for r in ledger.trust()["dimensions"]["review_facets"]["items"]}
+    assert facets["cover"]["ratings"]["calibrated_average"] == 1.5
+    assert facets["prose"]["ratings"]["calibrated_average"] == 7.5
+
+
+def test_lean_trust_contract(tmp_path):
+    """Replay promotions and vetoes against the executable Lean specification."""
+    import shutil
+    import subprocess
+
+    lean = shutil.which("lean")
+    if not lean:
+        pytest.skip("Lean toolchain unavailable")
+    store, first, second, _ = _fixture(tmp_path)
+    ledger = QualityLedger(tmp_path / "quality", store)
+    ledger.sync()
+    policy = ledger.trust_policy
+    assert (policy["min_verified_editions"], policy["min_verified_briefs"],
+            policy["min_verified_ratings"], policy["verified_min_average"]) == (2, 2, 1, 7)
+    assert "cover" not in policy["skill_facets"]["book-studio-book-design"]
+    proof = Path(__file__).resolve().parents[2] / "proofs/Trust.lean"
+    commands = [proof.read_text(), "open BookStudio"]
+    total = 0
+
+    def compare():
+        row = ledger.trust()["dimensions"]["skills"]["items"][0]
+        evidence = [row["editions"], row["audit_passed"], row["open_blockers"],
+                    row["rated_briefs"], row["ratings"]["calibrated_count"], total]
+        negation = "" if row["trust_state"] == "verified" else "¬"
+        commands.append(f"example : {negation} verified ⟨{', '.join(map(str, evidence))}⟩ := by unfold verified; decide")
+
+    compare()
+    for edition, score in [(first, 8), (first, 9), (second, 7), (second, 0)]:
+        ledger.create_finding({"edition_id": edition, "ratings": {"content": score},
+                               "kind": "preference", "statement": "Review"})
+        total += score
+        compare()
+    replay = tmp_path / "Replay.lean"
+    replay.write_text("\n".join(commands))
+    subprocess.run([lean, str(replay)], check=True)

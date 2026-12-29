@@ -392,7 +392,7 @@
   },
   "dynamicSelectors": {
     "studio.sectionTab": {
-      "description": "Sidebar section tab by section id",
+      "description": "Sidebar section link by section id",
       "selectorPattern": "[data-testid=\"studio-section-${section}\"]",
       "testIdPattern": "studio-section-${section}",
       "params": [
@@ -402,6 +402,8 @@
           "values": [
             "concepts",
             "review",
+            "library",
+            "request",
             "bookshelf"
           ]
         }
@@ -418,8 +420,9 @@
           "values": [
             "concepts",
             "review",
-            "bookshelf",
-            "settings"
+            "library",
+            "request",
+            "bookshelf"
           ]
         }
       ]
@@ -482,6 +485,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "ccf860cbfbad3521349b32a6d4bf7990033b942ac29cd79445844ccfb336fefc"
+    "ui/src/consts/selectors.ts": "4297d957fc734d8659d7ac6fa7322c44a4fd823880cd1c21a47926c42725f288"
   }
 }

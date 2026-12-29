@@ -212,6 +212,43 @@ func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, qual
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	}
+	mux.HandleFunc("GET /api/quality/resources", noStore(func(w http.ResponseWriter, r *http.Request) {
+		args := []string{"resources"}
+		if proofs != nil && proofs.dir != "" {
+			args = append(args, "--proofs", proofs.dir)
+		}
+		qualityRoute(w, r, http.StatusInternalServerError, args...)
+	}))
+	mux.HandleFunc("GET /api/quality/requests", noStore(func(w http.ResponseWriter, r *http.Request) {
+		qualityRoute(w, r, http.StatusInternalServerError, "requests")
+	}))
+	mux.HandleFunc("POST /api/quality/requests", noStore(func(w http.ResponseWriter, r *http.Request) {
+		if quality == nil {
+			http.Error(w, "Quality ledger unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || media != "application/json" {
+			http.Error(w, "Expected application/json", http.StatusUnsupportedMediaType)
+			return
+		}
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+		if err != nil || !json.Valid(body) {
+			http.Error(w, "Expected JSON request", http.StatusBadRequest)
+			return
+		}
+		args := []string{"commission"}
+		if r.URL.Query().Get("save") == "true" {
+			args = append(args, "--save")
+		}
+		data, err := quality.worker(r.Context(), bytes.NewReader(body), args...)
+		if err != nil || !json.Valid(data) {
+			writeQualityFailure(w, err, http.StatusUnprocessableEntity, "Could not compose request")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(data)
+	}))
 	mux.HandleFunc("GET /api/quality/config", noStore(func(w http.ResponseWriter, r *http.Request) {
 		qualityRoute(w, r, http.StatusInternalServerError, "config")
 	}))
@@ -448,6 +485,34 @@ func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, qual
 	mux.HandleFunc("GET /api/quality/trust", noStore(func(w http.ResponseWriter, r *http.Request) {
 		qualityRoute(w, r, http.StatusInternalServerError, "trust")
 	}))
+	mux.HandleFunc("PUT /api/quality/credits/{edition}", noStore(func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("edition")
+		if !editionID.MatchString(id) {
+			http.NotFound(w, r)
+			return
+		}
+		if quality == nil {
+			http.Error(w, "Quality ledger unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || media != "application/json" {
+			http.Error(w, "Expected application/json", http.StatusUnsupportedMediaType)
+			return
+		}
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+		if err != nil || !json.Valid(body) {
+			http.Error(w, "Expected JSON credits", http.StatusBadRequest)
+			return
+		}
+		data, err := quality.worker(r.Context(), bytes.NewReader(body), "credits", id, "--actor", requestActor(r))
+		if err != nil || !json.Valid(data) {
+			writeQualityFailure(w, err, http.StatusUnprocessableEntity, "Could not record PDF credits")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(data)
+	}))
 	mux.HandleFunc("POST /api/quality/sync", func(w http.ResponseWriter, r *http.Request) {
 		if quality == nil {
 			http.Error(w, "Quality ledger unavailable", http.StatusServiceUnavailable)
@@ -520,14 +585,30 @@ func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, qual
 			http.Error(w, "Could not validate and retain PDF edition", http.StatusUnprocessableEntity)
 			return
 		}
+		// The portfolio reads the snapshot index. Make the retained edition
+		// discoverable even when the importer does not supply a credit sheet.
+		if quality != nil {
+			var receipt struct {
+				ID string `json:"edition_id"`
+			}
+			if json.Unmarshal(data, &receipt) != nil || !editionID.MatchString(receipt.ID) {
+				http.Error(w, "Invalid PDF intake receipt", http.StatusInternalServerError)
+				return
+			}
+			if _, err := quality.worker(r.Context(), nil, "snapshot", receipt.ID); err != nil {
+				http.Error(w, "PDF retained but indexing failed. Retry intake or run quality sync.", http.StatusInternalServerError)
+				return
+			}
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write(data)
 	})
+	mux.HandleFunc("GET /api/editions/{edition}/preview.jpg", previewHandler(worker))
 	mux.HandleFunc("GET /api/editions/{edition}/proof/{format}", noStore(func(w http.ResponseWriter, r *http.Request) {
 		id, format := r.PathValue("edition"), r.PathValue("format")
-		if !editionID.MatchString(id) || (format != "pdf" && format != "epub" && format != "publisher-epub" && format != "publisher-listing" && format != "publisher-packet" && format != "reader-sample" && format != "whole-book") {
+		if !editionID.MatchString(id) || (format != "pdf" && format != "epub" && format != "publisher-epub" && format != "publisher-listing" && format != "publisher-packet" && format != "reader-sample" && format != "whole-book" && format != "interactive") {
 			http.NotFound(w, r)
 			return
 		}
@@ -574,6 +655,10 @@ func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, qual
 		defer proof.Close()
 		contentType := "application/epub+zip"
 		switch format {
+		case "interactive":
+			contentType = "text/html; charset=utf-8"
+			w.Header().Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'")
+			w.Header().Set("Referrer-Policy", "no-referrer")
 		case "pdf", "reader-sample", "whole-book":
 			contentType = "application/pdf"
 		case "publisher-listing":
@@ -583,7 +668,7 @@ func reviewHandlerWithQuality(worker reviewWorker, renderer rendererConfig, qual
 		}
 		w.Header().Set("Content-Type", contentType)
 		disposition := "attachment"
-		if (format == "pdf" || format == "whole-book") && r.URL.Query().Get("view") == "inline" {
+		if format == "interactive" || (format == "pdf" || format == "whole-book") && r.URL.Query().Get("view") == "inline" {
 			disposition = "inline"
 		}
 		w.Header().Set("Content-Disposition", disposition+"; filename="+filename)

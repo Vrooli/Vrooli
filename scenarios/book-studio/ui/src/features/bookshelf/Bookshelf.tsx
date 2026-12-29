@@ -1,3 +1,4 @@
+import { BookPreview } from "../concepts/BookPreview";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -10,7 +11,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useBooks, useConcepts, usePortfolioConfig } from "../../hooks/useStudioData";
 import { useTranslation } from "../../i18n";
-import { initialOf } from "../../lib/bookFormat";
+
 import { ShelfStage } from "../motion/ShelfStage";
 import { layoutShelf, metricsForWidth, type Placement } from "./shelfLayout";
 import { useShelfItems } from "./useShelfItems";
@@ -160,9 +161,7 @@ export function Bookshelf() {
                       }}
                     >
                       <span className="shelf-book-art">
-                        {entry.cover
-                          ? <img src={entry.cover} alt="" loading="lazy" decoding="async" />
-                          : <span className="cover-blank" aria-hidden="true">{initialOf(entry.title)}</span>}
+                        <BookPreview title={entry.title} src={entry.cover} />
                         {entry.kind === "proof" && <span className="shelf-proof-band" aria-hidden="true">{t(strings.shelf.proofBand)}</span>}
                       </span>
                     </Link>

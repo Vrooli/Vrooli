@@ -51,7 +51,7 @@ export function proofAssetUrl(proofId: string, asset: string): string {
   return apiUrl(`/proofs/${proofId}/asset/${asset.split("/").map(encodeURIComponent).join("/")}`);
 }
 
-export type EditionFile = "pdf" | "whole-book" | "epub";
+export type EditionFile = "interactive" | "pdf" | "whole-book" | "epub";
 
 export function editionFileUrl(editionId: string, file: EditionFile, inline = false): string {
   return apiUrl(`/editions/${editionId}/proof/${file}${inline ? "?view=inline" : ""}`);
@@ -95,12 +95,14 @@ export interface ConceptReview {
 }
 
 export interface ConceptSummary {
+  preview_edition_id?: string | null;
   key: string;
   title: string;
   subtitle: string | null;
   book_type: string | null;
   template_id: string | null;
-  stage: "concept" | "book";
+  stage: "concept" | "book" | "showcase";
+  production_brief?: string | null;
   featured_edition_id: string;
   featured_version: string | null;
   /** Every edition grouped into this concept. */
@@ -123,6 +125,11 @@ export type Assessor = "operator" | "ai";
 export interface AssessedRating { value: number; assessor: Assessor }
 
 export interface ConceptVersion {
+  page_count?: number | null;
+  cover_group?: string | null;
+  cover_slug?: string | null;
+  pdf_only?: boolean;
+  interactive?: boolean;
   edition_id: string;
   version: string | null;
   template_id: string | null;
@@ -149,7 +156,7 @@ export interface ConceptDetail extends ConceptSummary {
 }
 
 export interface ConceptIndex {
-  counts: { concepts: number; awaiting: number; attention: number; books: number };
+  counts: { concepts: number; showcases?: number; awaiting: number; attention: number; books: number };
   concepts: ConceptSummary[];
 }
 
@@ -226,7 +233,7 @@ export interface BookDetail extends BookSummary {
   listings: BookListing[];
   analytics_sources: AnalyticsSource[];
   events: BookEvent[];
-  files: { pdf: boolean; epub: boolean; whole_book: boolean };
+  files: { interactive?: boolean; pdf: boolean; epub: boolean; whole_book: boolean };
   release: { production_ready: boolean | null; packet_prepared: boolean | null; quality_status: string | null };
   history: { at: string; actor: string; action: string; detail?: string }[];
 }
@@ -411,6 +418,7 @@ export interface Snapshot {
     forms: { role?: string; item?: string; style_id?: string; axes: FormAxis[] }[];
     routes: string[];
     models: string[];
+    credits?: { source: string; tasks: { task: string; agent: string; execution: string; model: string | null }[] };
     fonts: { role?: string; id?: string; family?: string; license?: string }[];
   };
   guidance: {

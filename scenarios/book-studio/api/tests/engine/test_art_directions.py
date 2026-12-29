@@ -61,6 +61,16 @@ class ArtDirectionBridgeTests(unittest.TestCase):
         self.assertIn("book-art-illustration", variant["image_tools"]["command"])
 
 
+    def test_unset_form_axes_are_sampled_once_across_scenes(self):
+        from art_directions import compose_illustration_plan
+        plan = compose_illustration_plan(
+            title="Rain", style="paper-cut-collage-illustration",
+            spreads=[{"id": str(i), "scene": f"scene {i}"} for i in range(4)],
+        )
+        forms = [{key: axis["option"] for key, axis in item["form"].items()} for item in plan["items"]]
+        self.assertTrue(forms[0])
+        self.assertTrue(all(form == forms[0] for form in forms))
+
     def test_illustration_plan_assigns_unique_scenes_with_stable_seeds_and_shared_style(self) -> None:
         from art_directions import compose_illustration_plan
         plan = compose_illustration_plan(

@@ -32,6 +32,8 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from . import releases
+from .editions import FIXED_PDF
+from . import companions
 from .library import build_catalog
 from .quality import ASSESSOR_OPERATOR, OVERALL, QualityLedger
 from .snapshot import EDITION_ID, summary as snapshot_summary
@@ -226,7 +228,28 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
     for row in config["groupings"]:
         if row.get("values_from") not in GROUP_SOURCES or not row.get("field"):
             raise RuntimeError(f"portfolio grouping {row.get('id')} needs a field and values_from in {sorted(GROUP_SOURCES)}")
+    briefs = config.get("production_briefs", {})
+    if not isinstance(briefs, dict) or any(not isinstance(text, str) or not text.strip() for text in briefs.values()):
+        raise RuntimeError("production_briefs must map concept keys to nonempty editorial briefs")
+    reviews = config.get("fixed_pdf_reviews", {})
+    if not isinstance(reviews, dict):
+        raise RuntimeError("fixed_pdf_reviews must be keyed by edition")
+    for key, review in reviews.items():
+        if (not EDITION_ID.fullmatch(key) or not isinstance(review, dict)
+                or (("cover_group" in review or "cover_slug" in review) and not (
+                    isinstance(review.get("cover_group"), str) and review["cover_group"].strip()
+                    and isinstance(review.get("cover_slug"), str) and KEY.fullmatch(review["cover_slug"])))
+                or not isinstance(review.get("version"), str) or not review["version"].strip()
+                or not isinstance(review.get("book_type"), str) or not KEY.fullmatch(review["book_type"])
+                or not isinstance(review.get("review_requested"), bool)):
+            raise RuntimeError("fixed PDF reviews need an edition ID, version, book type and review request flag")
     return config
+
+
+def pdf_review(config: dict[str, Any], snapshot: dict[str, Any]) -> dict[str, Any]:
+    if (snapshot.get("book") or {}).get("schema") != FIXED_PDF:
+        return {}
+    return config.get("fixed_pdf_reviews", {}).get(snapshot.get("edition_id"), {})
 
 
 class Portfolio:
@@ -355,6 +378,12 @@ class Portfolio:
         """Read the snapshot index, findings and flags once per call."""
         snapshots = {str(item.get("edition_id")): item for item in self.ledger.snapshots()}
         rows = self.ledger.snapshot_index()["snapshots"]
+        for row in rows:
+            review = pdf_review(self.config, snapshots[row["edition_id"]])
+            if review:
+                row.update(version=review["version"], book_type=review["book_type"],
+                           review_requested=review["review_requested"], fixed_pdf=True,
+                           cover_group=review.get("cover_group"), cover_slug=review.get("cover_slug"))
         findings = self.ledger.findings()
         flags = self.ledger.list_flags()
         reviewed: set[str] = set()
@@ -421,11 +450,13 @@ class Portfolio:
             key = slug_key(concept_base_title(title) or str(row.get("book_key") or "").strip() or title)
             if not key:
                 key = f"untitled-{str(row.get('edition_id'))[:12]}"
+            if not row.get("book_type"):
+                row["book_type"] = self.config.get("legacy_book_types", {}).get(key)
             grouped.setdefault(key, []).append(row)
         return grouped
 
     def _is_other(self, row: dict[str, Any], featured: dict[str, Any]) -> bool:
-        if row.get("edition_id") == featured.get("edition_id"):
+        if row.get("fixed_pdf") or row.get("edition_id") == featured.get("edition_id"):
             return False
         if str(row.get("edition_id")) in self._proofs():
             return bool(row.get("template_id") and featured.get("template_id")
@@ -439,23 +470,34 @@ class Portfolio:
         proof_rows = [row for row in ordered if str(row.get("edition_id")) in proofs]
         audited = [row for row in ordered
                    if row.get("audit_passed") is True and row.get("template_id") and not is_publisher_copy(row)]
-        featured = (proof_rows[:1] or audited[:1] or [row for row in ordered if row.get("is_latest")][:1] or ordered)[0]
+        requests = [row for row in ordered if row.get("fixed_pdf") and row.get("review_requested")]
+        featured = (requests[:1] or proof_rows[:1] or audited[:1] or [row for row in ordered if row.get("is_latest")][:1] or ordered)[0]
         featured_id = str(featured["edition_id"])
         has_proof = bool(proof_rows)
-        reviewable = has_proof or bool(audited)
+        reviewable = bool(requests) or has_proof or bool(audited)
         preferred = (concept_record or {}).get("preferred_cover")
         cover_edition = featured_id if self._proof_covers(featured_id) else next(
             (str(row["edition_id"]) for row in proof_rows if self._proof_covers(str(row["edition_id"]))), None)
         thumbnail = self.resolve_cover(cover_edition, preferred) if cover_edition else None
+        # A bound cover belongs to its PDF. Only carry a preference to a matching
+        # direction in the featured interior, never change the review target.
+        preview_id = None
+        if featured.get("cover_group"):
+            thumbnail = None
+            preview_id = next((row["edition_id"] for row in ordered
+                               if row.get("cover_group") == featured["cover_group"]
+                               and row.get("cover_slug") == (preferred or {}).get("cover_slug")), featured_id)
         facts = {str(row["edition_id"]): self._edition_facts(row, inputs) for row in ordered}
         review = self._review(featured, reviewable, inputs)
+        brief = self.config.get("production_briefs", {}).get(key)
         return {
             "key": key,
             "title": concept_base_title(str(featured.get("title") or "")) or key,
             "subtitle": facts[featured_id]["subtitle"],
             "book_type": featured.get("book_type") or None,
             "template_id": featured.get("template_id") or None,
-            "stage": "book" if self._on_shelf(book) else "concept",
+            "stage": "book" if self._on_shelf(book) else ("concept" if brief or book else "showcase"),
+            "production_brief": brief,
             "featured_edition_id": featured_id,
             "featured_version": featured.get("version"),
             "version_count": len(ordered),
@@ -467,6 +509,7 @@ class Portfolio:
             "audit_passed": featured.get("audit_passed"),
             "posture": featured.get("posture"),
             "thumbnail": thumbnail,
+            "preview_edition_id": preview_id,
             "preferred_cover": preferred or None,
             "review": review,
             "_rows": ordered,
@@ -549,7 +592,8 @@ class Portfolio:
         return {
             "schema_version": SCHEMA_VERSION,
             "counts": {
-                "concepts": len(summaries),
+                "concepts": sum(item["stage"] == "concept" for item in summaries),
+                "showcases": sum(item["stage"] == "showcase" for item in summaries),
                 "awaiting": sum(1 for item in summaries if item["review"]["state"] == "awaiting"),
                 "attention": sum(1 for item in summaries if item["review"]["state"] == "attention"),
                 "books": sum(1 for book in books.values() if self._on_shelf(book)),
@@ -584,6 +628,11 @@ class Portfolio:
                 "book_type": row.get("book_type") or None,
                 "kind": "other" if self._is_other(row, featured) else "primary",
                 "is_featured": edition_id == featured_id,
+                "page_count": concept["_facts"][edition_id]["page_count"],
+                "cover_group": row.get("cover_group"),
+                "cover_slug": row.get("cover_slug"),
+                "interactive": companions.available(self.store_dir, edition_id),
+                "pdf_only": inputs["snapshots"][edition_id].get("book", {}).get("schema") == FIXED_PDF,
                 "is_latest": bool(row.get("is_latest")),
                 "has_proof": edition_id in self._proofs(),
                 "audit_passed": row.get("audit_passed"),
@@ -617,7 +666,10 @@ class Portfolio:
                 raise _rejected("edition does not belong to this concept")
             cover = next((item for item in self._proof_covers(edition_id) if item["cover_slug"] == slug), None)
             if cover is None:
-                raise _rejected("the edition's proof has no cover with that slug")
+                row = next(item for item in concept["_rows"] if item["edition_id"] == edition_id)
+                if not row.get("cover_group") or row.get("cover_slug") != slug:
+                    raise _rejected("the edition has no cover with that slug")
+                cover = {"style_id": None}
             choice = {"style_id": cover["style_id"], "cover_slug": slug, "edition_id": edition_id, "chosen_at": _now()}
         with self._write_lock():
             record = self._concept_record(key)
@@ -636,6 +688,8 @@ class Portfolio:
             raise _invalid("edition_id must be a 64-character lowercase hexadecimal id")
         note = _check_text(body.get("note"), self.limits["note_chars"], "note") or ""
         concept, _book, _inputs = self._find_concept(key)
+        if concept["stage"] == "showcase":
+            raise _rejected("Register a production brief before completing a library example")
         row = next((item for item in concept["_rows"] if item["edition_id"] == edition_id), None)
         if row is None:
             raise _rejected("edition does not belong to this concept")
@@ -818,6 +872,7 @@ class Portfolio:
             names = list(names) if isinstance(names, dict) else []
             proof = self._proofs().get(edition_id)
             files = {
+                "interactive": companions.available(self.store_dir, edition_id),
                 "pdf": any(str(name).endswith(".pdf") for name in names),
                 "epub": any(str(name).endswith(".epub") for name in names),
                 "whole_book": bool(proof and proof.get("whole_book_asset")) if proof else None,

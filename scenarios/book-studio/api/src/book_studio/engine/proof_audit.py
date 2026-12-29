@@ -15,7 +15,7 @@ from pypdf import PdfReader
 
 from checks import rule
 from checks.composition import inspect_composition_pdf
-from checks.cover import inspect_cover_thumbnail
+from checks.cover import inspect_cover_thumbnail, read_lettering
 from checks.fonts import inspect_pdf_fonts
 from checks.image_bounds import inspect_pdf_images
 
@@ -76,13 +76,7 @@ def inspect_art_diversity(manifest: dict, edition_dir: Path | None = None) -> di
 
 
 def _ocr_blocks(path: Path) -> list[dict]:
-    result = subprocess.run(
-        ["image-tools", "analyze", "ocr", str(path), "--json"],
-        check=True, capture_output=True, text=True,
-    )
-    payload = json.loads(result.stdout)
-    body = payload.get("ocr") or payload.get("result", {}).get("ocr") or payload
-    return body.get("blocks", []) if isinstance(body, dict) else []
+    return read_lettering(path).get("blocks", [])
 
 
 def inspect_art_lettering(paths: list[Path], cache_path: Path | None = None) -> dict:
@@ -220,6 +214,52 @@ def _cover_report(covers_dir: Path | None, fronts_dir: Path | None, title: str, 
     }
 
 
+def inspect_continuity(edition: Path, manifest: dict, review: dict | None) -> dict:
+    """Bind visual observations to this exact sequence and final crop."""
+    pdf = edition / "interior.pdf"
+    expected = {
+        "interior_sha256": digest(pdf) if pdf.is_file() else None,
+        "spreads": {},
+    }
+    problems = []
+    for figure in manifest.get("figures", []):
+        if not isinstance(figure, dict) or not figure.get("id") or not figure.get("path"):
+            problems.append("missing spread id or art path")
+            continue
+        key = figure["id"]
+        asset = edition / figure["path"]
+        if key in expected["spreads"] or not asset.is_file():
+            problems.append(f"{key}: duplicate id or missing art")
+        expected["spreads"][key] = digest(asset) if asset.is_file() else None
+    if not expected["spreads"] or not expected["interior_sha256"]:
+        problems.append("missing spreads or interior")
+    if review is None:
+        return {"passed": None, "expected": expected, "problems": problems + ["visual review pending"]}
+    if not isinstance(review, dict):
+        raise ValueError("continuity review must be an object")
+    if review.get("edition") != expected:
+        problems.append("art or interior changed since visual review")
+    if "cover_sha256" in review and not any(
+        digest(path) == review["cover_sha256"] for path in (edition / "covers").glob("*.pdf")
+    ):
+        problems.append("reviewed cover absent or changed")
+    observations = review.get("observations")
+    if not isinstance(observations, dict) or observations.keys() != expected["spreads"].keys():
+        problems.append("review must cover every spread exactly")
+    else:
+        for key, row in observations.items():
+            if not isinstance(row, dict):
+                problems.append(f"{key}: missing observations")
+                continue
+            for dimension in ("cast", "material", "setting"):
+                note = row.get(dimension)
+                if not isinstance(note, str) or not note.strip():
+                    problems.append(f"{key}: missing {dimension}")
+            if row.get("decision") != "keep":
+                problems.append(f"{key}: revise or review")
+    return {"passed": not problems, "expected": expected, "problems": problems}
+
+
 def inspect_manifest(
     manifest_path: Path,
     *,
@@ -227,6 +267,7 @@ def inspect_manifest(
     covers_dir: Path | None = None,
     fronts_dir: Path | None = None,
     require_unique_art: bool = False,
+    continuity_review: Path | None = None,
     ocr_cache: Path | None = None,
 ) -> dict:
     manifest_path = manifest_path.resolve(strict=True)
@@ -261,6 +302,14 @@ def inspect_manifest(
     covers = _cover_report(covers_dir, fronts_dir, str(manifest.get("title") or ""), pdf)
 
     failures = []
+    continuity = None
+    if continuity_review or template_id == "picture-book":
+        review = json.loads(continuity_review.read_text()) if continuity_review else None
+        continuity = inspect_continuity(edition_dir, manifest, review)
+        if continuity_review and not continuity["passed"]:
+            failures.append("illustration continuity review incomplete or requires revision")
+        elif not continuity_review:
+            warnings.append("visual continuity unreviewed")
     if not file_report["passed"]:
         failures.append("file hashes do not match manifest")
     if not pdf_report.get("page_count_matches"):
@@ -299,6 +348,7 @@ def inspect_manifest(
             "composition": {"passed": composition_passed, "results": composition},
             "epub": epubs,
             "art_diversity": diversity,
+            "continuity": continuity,
             "ocr": ocr_report,
             "covers": covers,
         },
@@ -312,6 +362,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ocr", action="store_true", help="OCR retained art assets for accidental lettering")
     parser.add_argument("--covers-dir", type=Path, help="directory of cover PDFs and receipts to verify")
     parser.add_argument("--fronts-dir", type=Path, help="directory of rendered *-front.png covers to OCR-test")
+    parser.add_argument("--continuity-review", type=Path, help="require complete visual observations for this edition")
     parser.add_argument("--require-unique-art", action="store_true")
     parser.add_argument("--ocr-cache", type=Path, help="cache file keyed by asset SHA-256 for deterministic OCR reuse")
     parser.add_argument("--output", type=Path)
@@ -320,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
         report = inspect_manifest(
             args.manifest, check_ocr=args.ocr, covers_dir=args.covers_dir,
             fronts_dir=args.fronts_dir, require_unique_art=args.require_unique_art,
-            ocr_cache=args.ocr_cache,
+            ocr_cache=args.ocr_cache, continuity_review=args.continuity_review,
         )
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         print(f"proof audit failed: {error}", file=sys.stderr)

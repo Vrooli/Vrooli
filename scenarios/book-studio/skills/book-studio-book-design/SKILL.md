@@ -9,9 +9,9 @@ metadata:
   tags: ["book", "cover", "picture-book", "print", "workbook", "comic", "typesetting"]
   icon: "book-open"
   status: "active"
-  revision: 3
+  revision: 4
   createdAt: "2026-12-11T00:00:00Z"
-  updatedAt: "2026-12-20T00:00:00Z"
+  updatedAt: "2026-12-21T00:00:00Z"
   requires:
     scenarios: ["book-studio"]
     commands: []
@@ -38,6 +38,14 @@ Read `references/index.md` and the reference for the exact book type before desi
 3. Build the page plan first. Each spread/page has a page type, a text zone, a word budget, and a beat. Keep the template's sequence rules: vary page types, alternate calm/loud and text-heavy/light beats, protect page turns, and reserve the text zone before art.
 4. Reject the weak form immediately: one small centred picture with a caption band underneath, the same footprint on every page, or machine text laid over faces/detail. It is a blocker check (`small-picture-text-band`, `footprint-repeat-3`, `art-share-spread-floor`), not a style preference.
 5. Use the `template_book.py` path for template-driven picture-led books (one physical page per sheet, spread-level art, measured quiet zones, embedded fonts). Use the flow path for planners/journals/workbooks when that fits the template's page system. Do not hand-fix exported CSS or HTML.
+
+### Read from the cover to the first independent action
+
+Give a cold reader the front, back and opening in order. Ask what drew them in, what changes for them, where to start and how they will find their way back. Record the page that supplies each answer. A contents page or welcome heading alone answers none of those questions.
+
+For a field journal, try an intriguing sighting, a filled example and a short route from first visit to seasonal comparison before asking for a patch. For instruction, demonstrate a real problem through a worked scene before practice. For a story, let a character's need pull the reader through the turn.
+
+Compare the cover, strongest spread, first appearance, return after a scene change and ending side by side. Trace the cast silhouettes, relative scale, recurring landmarks, paper edges and light. Mark unexplained changes by spread, repair from the same references and repeat across the entire sequence. A preferred cover gives direction without approving the interior.
 
 ### Art direction and text placement
 

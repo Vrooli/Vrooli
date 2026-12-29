@@ -449,6 +449,11 @@ def _skill_digest(skill_id: str) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
 
 
+def skill_key(item: dict[str, Any]) -> str:
+    revision = item.get("revision")
+    return f"{item['id']}@{revision if revision is not None else item.get('digest') or 'unversioned'}"
+
+
 def default_guidance(template_id: str, *, source_label: str = "build", config: dict[str, Any] | None = None) -> dict[str, Any]:
     """Default launchpad guidance for builds without an explicit guidance block."""
     quality = config if config is not None else load_quality_config()
@@ -459,6 +464,7 @@ def default_guidance(template_id: str, *, source_label: str = "build", config: d
         "posture": quality.get("default_posture", "adaptive"),
         "skills": [skill for skill in _list(skills) if isinstance(skill, str) and skill],
         "deviations": [],
+        "source": "launchpad",
         "note": f"No explicit guidance block in {source_label} config; recorded default posture and launchpad skills.",
     }
 
@@ -595,7 +601,7 @@ def _flatten_feature_values(snapshot: dict[str, Any]) -> dict[str, Any]:
         "fonts": font_ids,
         "posture": guidance.get("posture"),
         "skills": sorted({
-            f"{item.get('id')}@{item.get('revision') if item.get('revision') is not None else (item.get('digest') or 'unversioned')}"
+            skill_key(item)
             for item in guidance.get("skills", [])
             if isinstance(item, dict) and item.get("id")
         }),

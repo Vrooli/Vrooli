@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import type { BookSummary, ConceptSummary, ShelfGrouping } from "../../api/studio";
-import { coverSrc, humanizeId } from "../../lib/bookFormat";
+import { coverSrc, humanizeId, pagePreviewSrc } from "../../lib/bookFormat";
 import { depthForPages, type ShelfGroup, type ShelfItem } from "./shelfLayout";
 
 /** One object standing on the shelf: a finished book, or a concept still in proof. */
@@ -72,7 +72,7 @@ export function useShelfItems(
       title: book.title,
       kind: "book" as const,
       href: `/bookshelf/${book.key}`,
-      cover: coverSrc(book.cover),
+      cover: coverSrc(book.cover) ?? pagePreviewSrc(book.edition_id),
       spine: book.cover?.palette?.accent ?? book.cover?.palette?.ink ?? null,
       group: groupValue(book, grouping) ?? UNSORTED_GROUP,
       depth: depthForPages(book.page_count),
@@ -84,7 +84,7 @@ export function useShelfItems(
           title: concept.title,
           kind: "proof" as const,
           href: `/concepts/${concept.key}`,
-          cover: coverSrc(concept.thumbnail),
+          cover: coverSrc(concept.thumbnail) ?? pagePreviewSrc(concept.featured_edition_id),
           spine: concept.thumbnail?.palette?.accent ?? concept.thumbnail?.palette?.ink ?? null,
           group: proofGroupValue(concept, grouping),
           depth: depthForPages(concept.page_count),

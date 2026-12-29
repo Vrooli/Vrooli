@@ -125,6 +125,13 @@ export function InputsPanel({ editionId, proof, config }: InputsPanelProps) {
                     )}
                 </div>
                 <div className="record-cell">
+                  {data.recipe.credits && <>
+                    <h4 className="studio-eyebrow">{t(strings.production.credits)}</h4>
+                    {data.recipe.credits.tasks.map((credit, index) => (
+                      <p key={index}><strong>{credit.task}</strong> · {credit.agent} · {credit.execution} · {credit.model ?? t(strings.production.modelUnknown)}</p>
+                    ))}
+                    <p className="studio-muted">{data.recipe.credits.source}</p>
+                  </>}
                   <h4 className="studio-eyebrow">{t(strings.production.models)}</h4>
                   <p className="studio-mono">{data.recipe.models.join(", ") || t(strings.production.none)}</p>
                   <h4 className="studio-eyebrow">{t(strings.production.routes)}</h4>

@@ -164,6 +164,8 @@ class PictureBookSourceTests(unittest.TestCase):
 
             text = subprocess.run(["pdftotext", "-layout", str(pdf_path), "-"], check=True, capture_output=True, text=True).stdout
             self.assertTrue(text.strip())
+            for page, matter in zip(text.rstrip("\f").split("\f")[-2:], self.source["back_matter"], strict=True):
+                self.assertEqual(_text(page), _text(matter["title"] + " " + matter["text"]))
             for index, spread in enumerate(compiled["spreads"]):
                 text_page = 4 + index * 2
                 page_text = subprocess.run(

@@ -23,7 +23,7 @@ func Register() cliapp.SubcommandGroup {
 		Name: "concepts", Description: "Browse concepts, work the review queue, choose covers and complete books", NeedsAPI: true,
 		Subcommands: []cliapp.Command{
 			{Name: "list", Description: "List concepts with featured edition, review state and cover", RunCtx: list, Args: cliapp.ArgSchema{
-				Flags: []cliapp.Flag{{Name: "queue", Bool: true, Description: "Only the review queue (awaiting or attention), highest priority first"}},
+				Flags: []cliapp.Flag{{Name: "library", Bool: true, Description: "Only example library entries"}, {Name: "queue", Bool: true, Description: "Only the review queue (awaiting or attention), highest priority first"}},
 			}},
 			{Name: "show", Description: "Show one concept with every version and its book record", RunCtx: show, Args: cliapp.ArgSchema{
 				Positionals: []cliapp.Positional{keyArg},
@@ -52,12 +52,13 @@ func Register() cliapp.SubcommandGroup {
 }
 
 type conceptSummary struct {
-	Key             string `json:"key"`
-	Title           string `json:"title"`
-	Stage           string `json:"stage"`
-	FeaturedVersion string `json:"featured_version"`
-	VersionCount    int    `json:"version_count"`
-	Thumbnail       *struct {
+	Key              string `json:"key"`
+	Title            string `json:"title"`
+	Stage            string `json:"stage"`
+	FeaturedVersion  string `json:"featured_version"`
+	VersionCount     int    `json:"version_count"`
+	PreviewEditionID string `json:"preview_edition_id"`
+	Thumbnail        *struct {
 		StyleName string `json:"style_name"`
 		Source    string `json:"source"`
 	} `json:"thumbnail"`
@@ -72,8 +73,13 @@ func (c conceptSummary) line() string {
 	cover := "no cover"
 	if c.Thumbnail != nil {
 		cover = c.Thumbnail.StyleName + " (" + c.Thumbnail.Source + ")"
+	} else if c.PreviewEditionID != "" {
+		cover = "bound PDF cover"
 	}
 	line := fmt.Sprintf("%s  %s · %s · %d version(s) · %s · %s", c.Key, c.Title, orDash(c.FeaturedVersion), c.VersionCount, c.Review.State, cover)
+	if c.Stage == "showcase" {
+		line += " · library"
+	}
 	if c.Stage == "book" {
 		line += " · book"
 	}
@@ -103,18 +109,36 @@ func list(ctx cliapp.RunContext) error {
 		return err
 	}
 	var payload struct {
-		Counts struct {
+		SchemaVersion json.RawMessage `json:"schema_version,omitempty"`
+		Counts        struct {
+			Showcases int `json:"showcases"`
 			Concepts  int `json:"concepts"`
 			Awaiting  int `json:"awaiting"`
 			Attention int `json:"attention"`
 			Books     int `json:"books"`
 		} `json:"counts"`
-		Concepts []conceptSummary `json:"concepts"`
+		Concepts []json.RawMessage `json:"concepts"`
 	}
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return fmt.Errorf("decode concepts: %w", err)
 	}
-	rows := payload.Concepts
+	rows := make([]conceptSummary, 0, len(payload.Concepts))
+	raw := map[string]json.RawMessage{}
+	for _, message := range payload.Concepts {
+		var row conceptSummary
+		if err := json.Unmarshal(message, &row); err != nil {
+			return err
+		}
+		if ctx.BoolFlag("library") {
+			if row.Stage != "showcase" {
+				continue
+			}
+		} else if !ctx.BoolFlag("queue") && row.Stage == "showcase" {
+			continue
+		}
+		rows = append(rows, row)
+		raw[row.Key] = message
+	}
 	if ctx.BoolFlag("queue") {
 		queue := rows[:0:0]
 		for _, row := range rows {
@@ -126,18 +150,19 @@ func list(ctx cliapp.RunContext) error {
 		rows = queue
 	}
 	if ctx.JSON() {
-		if !ctx.BoolFlag("queue") {
-			return cliapp.PrintJSON(ctx.Stdout(), json.RawMessage(data))
+		payload.Concepts = payload.Concepts[:0]
+		for _, row := range rows {
+			payload.Concepts = append(payload.Concepts, raw[row.Key])
 		}
-		return cliapp.PrintJSON(ctx.Stdout(), map[string]any{"counts": payload.Counts, "concepts": rows})
+		return cliapp.PrintJSON(ctx.Stdout(), payload)
 	}
 	results := make([]string, 0, len(rows))
 	for _, row := range rows {
 		results = append(results, row.line())
 	}
 	return ctx.RenderList(cliapp.ListReport{
-		Summary: []string{fmt.Sprintf("%d concept(s) · %d awaiting review · %d need attention · %d book(s)",
-			payload.Counts.Concepts, payload.Counts.Awaiting, payload.Counts.Attention, payload.Counts.Books)},
+		Summary: []string{fmt.Sprintf("%d concept(s) · %d library examples · %d awaiting review · %d need attention · %d book(s)",
+			payload.Counts.Concepts, payload.Counts.Showcases, payload.Counts.Awaiting, payload.Counts.Attention, payload.Counts.Books)},
 		Results: results, ListShaped: true, ResultCount: len(results),
 	})
 }

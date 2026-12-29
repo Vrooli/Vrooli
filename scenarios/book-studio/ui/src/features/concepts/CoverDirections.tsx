@@ -5,11 +5,13 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 
-import { proofAssetUrl, type ConceptDetail, type ProofCover, type ProofRecord } from "../../api/studio";
+import { proofAssetUrl, type ConceptDetail, type ConceptVersion, type ProofCover, type ProofRecord } from "../../api/studio";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { usePreferCover } from "../../hooks/useStudioData";
 import { useTranslation } from "../../i18n";
+import { humanizeId } from "../../lib/bookFormat";
+import { BookPreview } from "./BookPreview";
 import { Seal } from "../motion/Seal";
 import { coverLeafId } from "../feedback/leaves";
 import { useReviewSession } from "../feedback/session";
@@ -137,5 +139,46 @@ function CoverSheet({ cover, proof }: { cover: ProofCover; proof: ProofRecord })
         {cover.receipt_asset && <a className="studio-text-link" href={url(cover.receipt_asset)} target="_blank" rel="noreferrer">{t(strings.concepts.coverReceipt)}</a>}
       </p>
     </div>
+  );
+}
+
+/** Bound covers select a complete PDF for feedback. Preference is independent of navigation. */
+export function PdfCoverDirections({ concept, version, onSelect }: {
+  concept: ConceptDetail;
+  version: ConceptVersion;
+  onSelect: (editionId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const prefer = usePreferCover(concept.key);
+  const siblings = concept.versions.filter((item) => item.pdf_only && item.cover_group === version.cover_group && item.cover_slug);
+  if (siblings.length === 0) return null;
+  return (
+    <section className="studio-section" aria-labelledby="covers-heading" data-testid={selectors.concepts.covers}>
+      <h3 id="covers-heading">{t(strings.concepts.coversHeading)}</h3>
+      {prefer.isError && <p className="studio-notice" data-tone="error" role="alert">{t(strings.concepts.preferError)}</p>}
+      <ul className="cover-strip">
+        {siblings.map(({ edition_id: id, cover_slug: slug }) => {
+          const preferred = concept.preferred_cover?.cover_slug === slug;
+          const label = humanizeId(slug);
+          return (
+            <li key={id} className="cover-direction" data-testid={selectors.concepts.cover} data-preferred={preferred}>
+              <button type="button" className="cover-open pdf-choice" aria-current={id === version.edition_id}
+                onClick={() => { onSelect(id); }}>
+                <BookPreview title={concept.title} editionId={id} />
+                <span className="cover-caption">
+                  <span className="cover-name">{label}</span>
+                  <span className="cover-listed">{t(id === version.edition_id ? strings.concepts.versionCurrent : strings.studio.sections.review)}</span>
+                </span>
+              </button>
+              <Button shape="square" variant="secondary" size="sm" aria-pressed={preferred}
+                disabled={prefer.isPending} data-testid={selectors.concepts.coverPrefer}
+                onClick={() => { prefer.mutate({ editionId: id, coverSlug: preferred ? null : slug ?? null }); }}>
+                {t(preferred ? strings.concepts.preferred : strings.concepts.prefer)}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

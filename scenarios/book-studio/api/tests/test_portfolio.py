@@ -31,7 +31,9 @@ class PortfolioFixture:
         self.latest: list[dict] = []
 
     def portfolio(self) -> Portfolio:
-        return Portfolio(self.root / "portfolio", self.store, self.quality, self.proofs)
+        portfolio = Portfolio(self.root / "portfolio", self.store, self.quality, self.proofs)
+        portfolio.config["production_briefs"] = {"test-book": "Complete field guide"}
+        return portfolio
 
     def snapshot(self, edition_id: str, title: str, version: str | None, *, template: str | None = None,
                  audit: bool | None = None, requested: bool = False, latest: bool = False,
@@ -126,6 +128,29 @@ class FixtureCase(unittest.TestCase):
 
 
 class GroupingTests(FixtureCase):
+    def test_requested_pdf_features_the_latest_review_copy_without_claiming_an_audit(self):
+        self.fx.snapshot(_id(1), "Test Book", "1.0", template="interactive-lesson", audit=True)
+        portfolio = self.fx.portfolio()
+        for number in (2, 3):
+            self.fx.snapshot(_id(number), "Test Book", None)
+            path = self.fx.quality / "snapshots" / f"{_id(number)}.json"
+            snapshot = json.loads(path.read_text())
+            snapshot["book"]["schema"] = "book-studio.fixed-layout-pdf-review-handoff.v1"
+            path.write_text(json.dumps(snapshot))
+            portfolio.config["fixed_pdf_reviews"][_id(number)] = {
+                "cover_group": "pair", "cover_slug": f"variant-{number}",
+                "version": f"0.{number}", "book_type": "exercise-workbook", "review_requested": True}
+        concept = portfolio.show_concept("test-book")
+        self.assertEqual(concept["featured_edition_id"], _id(3))
+        self.assertEqual(concept["review"]["state"], "awaiting")
+        self.assertIsNone(concept["audit_passed"])
+        self.assertEqual(sum(v["pdf_only"] for v in concept["versions"]), 2)
+        portfolio.prefer_cover("test-book", {"edition_id": _id(2), "cover_slug": "variant-2"}, actor="test")
+        saved = portfolio.show_concept("test-book")
+        self.assertEqual(saved["preview_edition_id"], _id(2))
+        self.assertEqual(saved["featured_edition_id"], _id(3))
+        self.assertEqual(saved["preferred_cover"]["edition_id"], _id(2))
+
     def test_base_title_strips_only_copy_suffixes(self) -> None:
         self.assertEqual(concept_base_title("A Place Out of the Rain · Page 7 candidate"), "A Place Out of the Rain")
         self.assertEqual(concept_base_title("A Place Out of the Rain — current print proof · publisher packet"),
@@ -324,7 +349,7 @@ class ReviewStateTests(FixtureCase):
         self.assertEqual((concept["review"]["state"], concept["audit_passed"]), ("attention", False))
         self.assertIn("Audit failed", concept["review"]["reasons"])
         counts = self.fx.portfolio().list_concepts()["counts"]
-        self.assertEqual(counts, {"concepts": 1, "awaiting": 0, "attention": 1, "books": 0})
+        self.assertEqual(counts, {"concepts": 0, "showcases": 1, "awaiting": 0, "attention": 1, "books": 0})
 
 
 class BookTests(FixtureCase):
@@ -332,6 +357,17 @@ class BookTests(FixtureCase):
         super().setUp()
         self.first = self.fx.retained_edition("Test Book", "0.1.0")
         self.second = self.fx.retained_edition("Test Book", "0.2.0")
+
+    def test_library_preserves_editions_and_requires_brief_for_completion(self):
+        portfolio = self.fx.portfolio()
+        portfolio.config["production_briefs"].clear()
+        example = portfolio.show_concept("test-book")
+        self.assertEqual(example["stage"], "showcase")
+        self.assertEqual(set(example["edition_ids"]), {self.first, self.second})
+        with self.assertRaisesRegex(PortfolioError, "production brief"):
+            portfolio.complete("test-book", {"edition_id": self.first}, actor="test")
+        portfolio.config["production_briefs"]["test-book"] = "A full guide"
+        self.assertEqual(portfolio.show_concept("test-book")["stage"], "concept")
 
     def ready(self, edition_id: str) -> bool:
         rows = [row for book in readiness(self.fx.store)["books"] for row in book["editions"]]

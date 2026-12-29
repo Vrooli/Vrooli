@@ -105,7 +105,7 @@ details.concept-group[open] > summary::after { content: "−"; }
 .version-strip ul::-webkit-scrollbar { display: none; }
 .version-chip {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 0.4375rem;
   min-block-size: var(--control-height-sm);
   padding: 0 var(--space-xs);
@@ -233,3 +233,22 @@ details.concept-group[open] > summary::after { content: "−"; }
 .wall-item .state-line { flex-wrap: wrap; white-space: normal; }
 
 .cover-listed { font: 500 0.6875rem/1.3 var(--font-sans); color: var(--color-muted-foreground); white-space: nowrap; }
+
+.example-group h2 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-md);
+  font: 600 1.375rem/1.25 var(--font-book);
+}
+.example-group h2::after { content: ""; flex: 1; align-self: center; border-top: 1px solid var(--color-border); }
+.example-group .wall-grid { align-items: start; }
+.example-search { display: none; }
+@media (max-width: 47.999rem) {
+  .example-search { display: block; }
+  .example-group .wall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.pdf-choice { cursor: pointer; color: inherit; }
+.pdf-choice .cover-caption { margin-block-start: var(--space-sm); }
+.pdf-choice[aria-current="true"] .cover-object { outline: 2px solid var(--studio-stamp-text); outline-offset: 3px; }

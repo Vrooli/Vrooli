@@ -95,6 +95,15 @@ func TestEditionCommandsUseAuthenticatedExactProofRoute(t *testing.T) {
 			_, _ = io.WriteString(w, `{"edition_id":"`+id+`","findings":[],"saved":[]}`)
 			return
 		}
+		if r.URL.Path == "/api/quality/credits/"+id {
+			var sheet map[string]any
+			if r.Method != http.MethodPut || json.NewDecoder(r.Body).Decode(&sheet) != nil || sheet["source"] != "test run" {
+				http.Error(w, "Invalid credits", http.StatusBadRequest)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(sheet)
+			return
+		}
 		if r.URL.Path == "/api/editions/intake-pdf" {
 			var body map[string]string
 			if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&body) != nil {
@@ -168,6 +177,16 @@ func TestEditionCommandsUseAuthenticatedExactProofRoute(t *testing.T) {
 	}
 	if err := app.Run([]string{"--api-base", server.URL, "editions", "intake-pdf", inputPDF, "--json"}); err != nil {
 		t.Fatalf("PDF intake command failed: %v", err)
+	}
+	sheet := filepath.Join(t.TempDir(), "credits.json")
+	if err := os.WriteFile(sheet, []byte(`{"source":"test run","tasks":[{"task":"layout","agent":"Codex","execution":"ReportLab","model":null}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run("intake-pdf", inputPDF, "--credits", sheet); err != nil {
+		t.Fatal(err)
+	}
+	if err := run("credits", id, "--credits", sheet); err != nil {
+		t.Fatal(err)
 	}
 	if err := app.Run([]string{"--api-base", server.URL, "preflight", inputPDF, "--json"}); err != nil {
 		t.Fatalf("PDF preflight command failed: %v", err)

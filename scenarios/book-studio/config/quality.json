@@ -2,6 +2,14 @@
   "schema_version": 1,
   "owner": "scenarios/book-studio/config/quality.json",
   "note": "Data-driven vocabulary and policy for book review, production snapshots, propagation/risk checks, trust states and agent guidance posture. Skills, Python workers, the API and the UI read these definitions instead of duplicating enums or rules.",
+  "commission_routes": {
+    "auto": {"label":"Let the agent choose","skills":[],"task":"Compare viable methods against the reader task. State why the chosen one fits."},
+    "lesson": {"label":"Interactive lessons to print","skills":["book-studio-interactive-design"],"task":"Build the working lesson first. Compose web and print from one content source. Test wrong-answer recovery online and solo practice with the printed key. Preserve useful illustrations in both."},
+    "story": {"label":"Illustrated story","skills":["book-studio-illustration-design"],"task":"Make a character and setting sheet. Compare three distant spreads with the cover for proportions, materials, light and scene geography before completing art. Inspect the full sequence again."},
+    "field": {"label":"Guided field use","skills":["book-studio-book-design"],"task":"Open on a concrete discovery. Demonstrate one entry, explain the return rhythm and give a route through the pages before asking for work. Retrieve two observations later."},
+    "print": {"label":"Manuscript to print","skills":["book-studio-book-design"],"task":"Edit a complete manuscript. Test pacing at trim size, navigation, typography, opening promise and final payoff. Proof the wrap separately from interior pages."},
+    "experiment": {"label":"Compare two methods","skills":["book-studio-improve"],"task":"Predeclare one reader outcome. Hold copy and audience fixed. Compare two finished treatments blind, record failures, then replay the winner on a different subject before promoting guidance."}
+  },
   "default_posture": "adaptive",
   "facets": [
     {
@@ -256,10 +264,18 @@
     }
   },
   "trust_policy": {
+    "skill_facets": {
+      "book-studio-book-design": ["interior", "prose", "content", "typography"],
+      "book-studio-cover-design": ["cover"],
+      "book-studio-illustration-design": ["illustration"],
+      "book-studio-interactive-design": ["interactive"],
+      "book-studio-release": ["print"]
+    },
     "closed_statuses": ["fixed", "verified", "accepted", "wontfix", "duplicate"],
     "high_severities": ["blocker", "high"],
     "calibrated_scales": ["operator-0-10"],
     "min_verified_editions": 2,
+    "min_verified_briefs": 2,
     "min_verified_ratings": 1,
     "verified_min_average": 7.0,
     "require_all_audits_passed": true
@@ -327,6 +343,73 @@
     "No unsupported factual claims or fabricated sources; content accuracy checks remain blocking.",
     "Operator ratings bind to exact editions and outrank agent scores."
   ],
+  "library_studies": [
+    {
+      "book_type": "board-book",
+      "title": "The Missing Sock",
+      "task": "Pair household objects over six turns for toddlers. Test whether the final mismatch reads before the words do.",
+      "cover_style": "gouache-storybook-cover"
+    },
+    {
+      "book_type": "picture-book",
+      "title": "Shadow Takes the Bus",
+      "task": "Show one shadow losing its owner at three stops. Integrate type into street signs without losing read-aloud clarity.",
+      "cover_style": "cut-paper-collage-cover"
+    },
+    {
+      "book_type": "novel",
+      "title": "The Night Clerk",
+      "task": "Test a continuous scene and a time jump in two linked chapters. Compare running heads, chapter openings and the emotional turn.",
+      "cover_style": "quiet-nocturne-cover"
+    },
+    {
+      "book_type": "illustrated-nonfiction",
+      "title": "One Square of Moss",
+      "task": "Follow a single moss patch from roofline to microscope. Check scale cues, cited claims and labels at print size.",
+      "cover_style": "botanical-herbarium-cover"
+    },
+    {
+      "book_type": "early-reader",
+      "title": "One Last Lap",
+      "task": "Use an escalating refrain over a complete playground race. Test whether a beginning reader can decode the final variation.",
+      "cover_style": "bright-activity-cover"
+    },
+    {
+      "book_type": "exercise-workbook",
+      "title": "Budget a Block Party",
+      "task": "Progress from a worked example through a changed guest count to an independent budget. Recalculate every answer.",
+      "cover_style": "swiss-editorial-cover"
+    },
+    {
+      "book_type": "chapter-book",
+      "title": "Lost Property Radio",
+      "task": "A school broadcast reveals a clue. Plant it in a sketch and reward the reader two chapters later.",
+      "cover_style": "family-adventure-cover"
+    },
+    {
+      "book_type": "prompt-journal",
+      "title": "Listening Walks",
+      "task": "Compare three walks along the same route. Check writing space and whether later prompts use the first observations.",
+      "cover_style": "quiet-journal-cover"
+    },
+    {
+      "book_type": "interactive-lesson",
+      "title": "The Last Connection",
+      "task": "Let a traveler recover from a missed train. Check keyboard operation, changed schedules, retry and a final independent transfer.",
+      "cover_style": "modern-workbook-cover"
+    }
+  ],
+  "web_style_references": {
+    "botanical-herbarium-cover": "botanical",
+    "night-botanical-cover": "ethereal-night-glow",
+    "swiss-editorial-cover": "neo-swiss",
+    "risograph-zine-cover": "mood-print-looks-risograph",
+    "dark-deco-cover": "historic-movements-art-deco-1925-1940-dark-deco",
+    "cut-paper-collage-cover": "torn-paper-portrait",
+    "woodcut-folk-cover": "poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+    "natural-history-atlas-cover": "mood-print-looks-botanical-general",
+    "midcentury-modern-cover": "historic-movements-googie-mid-century-kitsch-1940-1960"
+  },
   "trust_states": [
     {"id": "verified", "label": "Verified", "meaning": "Passed current checks on multiple briefs with operator or calibrated critic evidence and no open blocker."},
     {"id": "audit-passed", "label": "Audit passed", "meaning": "Automated checks pass; no operator or calibrated critic judgement recorded yet."},

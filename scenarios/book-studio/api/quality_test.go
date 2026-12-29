@@ -35,7 +35,7 @@ func qualityReviewHandler(t *testing.T) (http.Handler, *[]string, *[]string) {
 			return []byte(`{"finding_id":"` + args[1] + `","status":"ready_for_review"}`), nil
 		case "compare":
 			return []byte(`{"from":"` + args[1] + `","to":"` + args[2] + `"}`), nil
-		case "finding", "create", "update":
+		case "finding", "create", "update", "credits":
 			return []byte(`{"id":"` + strings.Repeat("b", 32) + `"}`), nil
 		case "propagation":
 			return []byte(`{"finding_id":"` + args[1] + `","candidates":[]}`), nil
@@ -172,5 +172,16 @@ func TestQualityRoutesFailClosedWithoutSupport(t *testing.T) {
 	handler.ServeHTTP(res, qualityRequest("GET", "/api/quality/config", "", ""))
 	if res.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status=%d want=%d body=%s", res.Code, http.StatusServiceUnavailable, res.Body)
+	}
+}
+
+func TestPDFCreditsRoute(t *testing.T) {
+	handler, calls, inputs := qualityReviewHandler(t)
+	edition := strings.Repeat("a", 64)
+	body := `{"source":"run","tasks":[]}`
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, qualityRequest(http.MethodPut, "/api/quality/credits/"+edition, "application/json", body))
+	if response.Code != http.StatusOK || len(*calls) != 1 || !strings.HasPrefix((*calls)[0], "credits "+edition+" --actor ") || (*inputs)[0] != body {
+		t.Fatal(response.Code, *calls, *inputs)
 	}
 }

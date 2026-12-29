@@ -3,8 +3,12 @@ package main
 import (
 	"encoding/json"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -122,6 +126,9 @@ func TestQualityCommandsUseAuthenticatedRoutes(t *testing.T) {
 	if err := run("compare", edition, strings.Repeat("c", 64)); err != nil {
 		t.Fatal(err)
 	}
+	if err := run("batch", "--limit", "2", "--json"); err != nil {
+		t.Fatal(err)
+	}
 	if err := run("trust", "--json"); err != nil {
 		t.Fatal(err)
 	}
@@ -130,5 +137,52 @@ func TestQualityCommandsUseAuthenticatedRoutes(t *testing.T) {
 	}
 	if err := run("sync", "--json"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestQualityAttachUploadsToRootAttachmentRoute(t *testing.T) {
+	edition := strings.Repeat("a", 64)
+	content := []byte("review image bytes")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" {
+			_, _ = io.WriteString(w, `{"status":"ok"}`)
+			return
+		}
+		if r.Method != http.MethodPost || r.URL.Path != "/api/quality/attachments" || r.URL.Query().Get("edition") != edition {
+			http.Error(w, "wrong attachment route", http.StatusNotFound)
+			return
+		}
+		mediaType, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "multipart/form-data" {
+			http.Error(w, "not multipart", http.StatusBadRequest)
+			return
+		}
+		reader := multipart.NewReader(r.Body, params["boundary"])
+		part, err := reader.NextPart()
+		if err != nil || part.FormName() != "file" || part.FileName() != "review.png" {
+			http.Error(w, "wrong file part", http.StatusBadRequest)
+			return
+		}
+		got, err := io.ReadAll(part)
+		if err != nil || string(got) != string(content) {
+			http.Error(w, "wrong file content", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"attachment-1","edition_id":"`+edition+`","name":"review.png","media_type":"image/png","size":18,"sha256":"abc"}`)
+	}))
+	defer server.Close()
+
+	path := filepath.Join(t.TempDir(), "review.png")
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app, err := NewApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Run([]string{"--api-base", server.URL, "quality", "attach", edition, "--file", path}); err != nil {
+		t.Fatalf("quality attach: %v", err)
 	}
 }

@@ -1,4 +1,3 @@
-import { Settings } from "lucide-react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { BottomNav, type BottomNavItem } from "@vrooli/react-component-library/BottomNav/1";
@@ -7,7 +6,7 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useConcepts } from "../hooks/useStudioData";
 import { useTranslation } from "../i18n";
-import { SECTIONS, SETTINGS_PATH, sectionForPath } from "./sections";
+import { SECTIONS, sectionForPath } from "./sections";
 import "./studio.css";
 
 /**
@@ -23,27 +22,17 @@ export function StudioShell() {
   const current = sectionForPath(pathname);
   const waiting = (concepts.data?.counts.awaiting ?? 0) + (concepts.data?.counts.attention ?? 0);
 
-  const items: BottomNavItem[] = [
-    ...SECTIONS.map((section): BottomNavItem => ({
-      id: section.id,
-      label: t(section.labelKey),
-      icon: section.icon,
-      href: section.path,
-      active: current === section.id,
-      testId: selectors.studio.phoneTab({ section: section.id }),
-      badge: section.id === "review" && waiting > 0
-        ? { value: waiting, tone: "warning", label: t(strings.studio.reviewWaiting, { count: waiting }) }
-        : undefined,
-    })),
-    {
-      id: "settings",
-      label: t(strings.studio.settings),
-      icon: <Settings aria-hidden="true" />,
-      href: SETTINGS_PATH,
-      active: pathname === SETTINGS_PATH,
-      testId: selectors.studio.phoneTab({ section: "settings" }),
-    },
-  ];
+  const items = SECTIONS.map((section): BottomNavItem => ({
+    id: section.id,
+    label: t(section.labelKey),
+    icon: section.icon,
+    href: section.path,
+    active: current === section.id,
+    testId: selectors.studio.phoneTab({ section: section.id }),
+    badge: section.id === "review" && waiting > 0
+      ? { value: waiting, tone: "warning", label: t(strings.studio.reviewWaiting, { count: waiting }) }
+      : undefined,
+  }));
 
   return (
     <div className="studio-shell" data-testid={selectors.studio.shell}>

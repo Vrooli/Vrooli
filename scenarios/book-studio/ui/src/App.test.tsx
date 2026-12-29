@@ -40,12 +40,13 @@ describe("App composition", () => {
 
 // The application shell must remain navigable with the built-in controller.
 it("changes the theme when the focused setting receives gamepad Select", async () => {
+  let pressed = false;
   const controller = initSpatialNav({
     isVisible: () => true,
     getGamepads: () => [{ id: 'test-controller', index: 0, connected: true,
       timestamp: 0, mapping: 'standard', axes: [0, 0], vibrationActuator: { type: "dual-rumble", effects: [],
         playEffect: async () => "complete", reset: async () => "complete" },
-      buttons: [{ pressed: true, touched: true, value: 1 }],
+      buttons: [{ pressed, touched: pressed, value: Number(pressed) }],
     } as Gamepad],
   });
   stubStudioApi({ concepts: [] });
@@ -58,10 +59,13 @@ it("changes the theme when the focused setting receives gamepad Select", async (
     // focused trigger, then chooses the focused option.
     const trigger = screen.getByTestId(selectors.settingsPage.themeSelect);
     trigger.focus();
-    window.dispatchEvent(new Event("gamepadconnected"));
+    pressed = true;
     const dark = await screen.findByRole("option", { name: /dark/i });
+    // Let the bridge poll a release between the two Select presses.
+    pressed = false;
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     dark.focus();
-    window.dispatchEvent(new Event("gamepadconnected"));
+    pressed = true;
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "dark"));
   } finally {
     view.unmount();

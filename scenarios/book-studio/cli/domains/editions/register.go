@@ -31,7 +31,8 @@ func Register() cliapp.SubcommandGroup {
 		Subcommands: []cliapp.Command{
 			{Name: "list", Description: "List private proof editions", RunCtx: list},
 			{Name: "intake-pdf", Description: "Import a PDF as an immutable page-anchored review edition", RunCtx: intakePDF,
-				Args: cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "pdf", Required: true, Description: "PDF file to import"}}}},
+				Args: cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "pdf", Required: true, Description: "PDF file to import"}}, Flags: []cliapp.Flag{{Name: "credits", Description: "JSON production credit sheet to record after intake"}}}},
+			{Name: "credits", Description: "Record or correct production credits for an existing PDF edition", RunCtx: credits, Args: cliapp.ArgSchema{Positionals: []cliapp.Positional{editionArg}, Flags: []cliapp.Flag{{Name: "credits", Required: true, Description: "JSON file with source and task credits"}}}},
 			{Name: "anchors", Description: "List logical pages, mapped PDF pages, and note anchors", RunCtx: anchors,
 				Args: cliapp.ArgSchema{Positionals: []cliapp.Positional{editionArg}}},
 			{Name: "notes", Description: "List notes on an exact edition", RunCtx: notes,
@@ -75,7 +76,45 @@ func Register() cliapp.SubcommandGroup {
 	}
 }
 
+func creditSheet(ctx cliapp.RunContext) (json.RawMessage, error) {
+	data, err := os.ReadFile(ctx.Flag("credits"))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > 64<<10 || !json.Valid(data) {
+		return nil, fmt.Errorf("expected a JSON credit sheet up to 64 KiB")
+	}
+	return data, nil
+}
+
+func writeCredits(ctx cliapp.RunContext, id string, sheet json.RawMessage) (json.RawMessage, error) {
+	if !editionID.MatchString(id) {
+		return nil, fmt.Errorf("invalid edition ID")
+	}
+	return ctx.Core().RequestRoot(http.MethodPut, "/api/quality/credits/"+id, nil, sheet)
+}
+
+func credits(ctx cliapp.RunContext) error {
+	sheet, err := creditSheet(ctx)
+	if err != nil {
+		return err
+	}
+	result, err := writeCredits(ctx, ctx.Positional("edition"), sheet)
+	if err != nil {
+		return err
+	}
+	return cliapp.PrintJSON(ctx.Stdout(), result)
+}
+
 func intakePDF(ctx cliapp.RunContext) error {
+	var sheet json.RawMessage
+	if ctx.Flag("credits") != "" {
+		var err error
+		sheet, err = creditSheet(ctx)
+		if err != nil {
+			return err
+		}
+	}
 	path := ctx.Positional("pdf")
 	file, err := os.Open(path)
 	if err != nil {
@@ -98,6 +137,14 @@ func intakePDF(ctx cliapp.RunContext) error {
 	var receipt map[string]any
 	if err := json.Unmarshal(result, &receipt); err != nil {
 		return fmt.Errorf("decode intake receipt: %w", err)
+	}
+	if sheet != nil {
+		id, _ := receipt["edition_id"].(string)
+		credits, err := writeCredits(ctx, id, sheet)
+		if err != nil {
+			return fmt.Errorf("PDF retained as %s. Retry with editions credits %s --credits FILE: %w", id, id, err)
+		}
+		receipt["credits"] = credits
 	}
 	encoded, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {

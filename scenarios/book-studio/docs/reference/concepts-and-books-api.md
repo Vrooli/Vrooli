@@ -32,20 +32,24 @@ Concepts group every edition in the quality ledger's snapshot index.
 removed. "A Place Out of the Rain — Board Book" is therefore its own concept.
 Concepts are ordered with proofed concepts first, then by title.
 
-The **featured** edition is the newest edition with a proof, else the newest
+For an imported PDF set its document title to the concept title before running `book-studio editions intake-pdf file.pdf --json` and `book-studio quality sync`. Register the resulting exact edition ID in `config/portfolio.json` under `fixed_pdf_reviews` with `version`, `book_type` and boolean `review_requested`. This metadata only applies to fixed PDF handoffs. Registered PDFs stay in the primary comparison list. The newest requested one takes precedence until the request flags are cleared. This changes no audit or approval. A `pdf_only` version offers its source PDF and page review.
+
+Otherwise the **featured** edition is the newest edition with a proof, else the newest
 audited template edition that is not a publisher copy, else the newest edition
 marked latest, else the newest. "Newest" is a numeric-aware version comparison.
 
 A version is `primary` when it is the featured edition or a sibling an operator
 would compare with it; publisher packets, samples and unaudited legacy copies
 are `other`. Precisely: a proofed sibling is `other` only when its template
-differs from the featured edition's; an unproofed sibling is `primary` only
+differs from the featured edition's; an unregistered, unproofed sibling is `primary` only
 when its audit passed and it is not a publisher copy (version contains
 `publisher-packet`, `publisher-review` or `publisher-[packet-]sample`).
 
 ## Cover thumbnail
 
-`thumbnail` is the cover that represents a concept in lists.
+For a fixed PDF with an embedded cover, register a `cover_group` for each distinct interior and a `cover_slug` for each design in `fixed_pdf_reviews`. Only editions in the same concept and group appear side by side. Save a preference with that exact PDF edition ID and slug. The concept list uses page one of `preview_edition_id`, matching the preferred slug within the featured group or falling back to the featured edition. The choice leaves the review target and approved book unchanged.
+
+For standalone proof covers, `thumbnail` represents the concept in lists.
 
 1. The preferred cover, when the operator chose one and the featured edition
    has a cover with the same `style_id` (else the same `slug`). `source` is
@@ -90,6 +94,12 @@ finding counts, and one "Flagged by feedback on {source edition} · {facet + fac
 per distinct flag. The review queue is every concept in `awaiting` or
 `attention`, ordered by `review.priority` descending.
 
+## Example library
+
+The API returns one collection with disjoint stage counts. New groups default to `showcase` and open at `/library/:key`. Register an editorial commitment under the concept key in `config/portfolio.json` in `production_briefs` to promote the whole group to `concept`. Existing book records retain their lifecycle. A showcase can receive cover choices, findings and ratings. Completion rejects it with 422. Review counts include all stages. Production scope depends on the reader promise, never an inferred minimum page count.
+
+The CLI splits this collection with `concepts list` and `concepts list --library`. Use `--queue` alone for outstanding review across both. All counts remain global.
+
 ## Shapes
 
 ```jsonc
@@ -100,7 +110,8 @@ per distinct flag. The review queue is every concept in `awaiting` or
   "subtitle": "…",                      // null when unknown
   "book_type": "early-reader",          // null when unknown
   "template_id": "early-reader",        // null when unknown
-  "stage": "concept",                   // "concept" | "book"
+  "stage": "showcase",                  // "concept" | "showcase" | "book"
+  "production_brief": null,              // registered editorial commitment when available
   "featured_edition_id": "e02b…",
   "featured_version": "0.1.0-generated-proof",
   "version_count": 1,
@@ -206,7 +217,7 @@ per distinct flag. The review queue is every concept in `awaiting` or
 | Method and path | Body | Returns |
 |---|---|---|
 | `GET /api/portfolio/config` | | `PortfolioConfig` (below) |
-| `GET /api/concepts` | | `{schema_version, counts:{concepts, awaiting, attention, books}, concepts: ConceptSummary[]}` |
+| `GET /api/concepts` | | `{schema_version, counts:{concepts, showcases, awaiting, attention, books}, concepts: ConceptSummary[]}` |
 | `GET /api/concepts/{key}` | | `ConceptDetail` |
 | `PUT /api/concepts/{key}/preferred-cover` | `{edition_id, cover_slug}`; `cover_slug: null` clears it | `ConceptDetail` |
 | `POST /api/concepts/{key}/complete` | `{edition_id, note?}` | `ConceptDetail` with `stage: "book"` |
@@ -291,3 +302,14 @@ per request:
 `order` values are strings; compare a numeric `completed_year` with
 `String(value)`. The UI places values missing from `order` after it,
 alphabetically, and null values in a last group it labels itself.
+
+### First-page previews
+
+Cards prefer attached cover art. Without usable art, they request
+`GET /api/editions/{edition}/preview.jpg` for the featured edition. The API
+uses the verified PDF download and Poppler's `pdftoppm` to render page one
+at 640 pixels on the longest edge. A preview may show an interior page.
+It never enters cover selection or publishing. Edition IDs bind immutable
+content, so successful images may be cached privately for a day. Cards
+typeset the title if the proof is unavailable (404), rendering fails (422,
+including missing Poppler), or the browser cannot load the image.
