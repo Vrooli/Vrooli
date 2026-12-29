@@ -1,6 +1,7 @@
 import glob, json, collections
+from pathlib import Path
 
-root = '/home/matthalloran8/Vrooli/scenarios/react-component-library/library'; latest = {}
+root = str(Path(__file__).resolve().parents[2] / 'library'); latest = {}
 for path in glob.glob(root + '/**/story.json', recursive=True):
     asset = path.replace(root + '/', '').split('/versions/')[0]; version = path.split('/versions/')[1].split('/')[0]
     if asset not in latest or version > latest[asset][0]: latest[asset] = (version, path)

@@ -195,10 +195,10 @@ func TestStart_ExplicitMachineIDReusesDurableIdentity(t *testing.T) {
 	svc := &fakeOnboard{
 		preflightResp: &onboardv1.PreflightOnboardingResponse{
 			Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECONNECT, MachineId: "machine-existing",
-			Host: "minimouse.local", Port: 22, User: "matthalloran8", Message: "trusted",
+			Host: "minimouse.local", Port: 22, User: "operator", Message: "trusted",
 		},
 		startResp: &onboardv1.StartOnboardingResponse{
-			OpId: "op-existing", Host: "minimouse.local", Port: 22, User: "matthalloran8",
+			OpId: "op-existing", Host: "minimouse.local", Port: 22, User: "operator",
 		},
 	}
 	core := clitest.NewTestApp(t, connectAPI(svc))
@@ -214,9 +214,9 @@ func TestStart_ExplicitMachineIDReusesDurableIdentity(t *testing.T) {
 		Flags: map[string]string{
 			"host":       "minimouse.local",
 			"machine-id": "machine-existing",
-			"user":       "matthalloran8",
+			"user":       "operator",
 		},
-		RawArgs: []string{"--host", "minimouse.local", "--machine-id", "machine-existing", "--user", "matthalloran8"},
+		RawArgs: []string{"--host", "minimouse.local", "--machine-id", "machine-existing", "--user", "operator"},
 	})
 
 	require.NoError(t, h.start(ctx))
@@ -225,13 +225,13 @@ func TestStart_ExplicitMachineIDReusesDurableIdentity(t *testing.T) {
 }
 
 func terminalConnectResponse() *onboardv1.GetOnboardingResponse {
-	return &onboardv1.GetOnboardingResponse{Op: &onboardv1.OnboardingOp{Id: "op-connect", Host: "swarminator", Port: 22, User: "matthalloran8", State: onboardv1.OnboardingState_ONBOARDING_STATE_SUCCEEDED}}
+	return &onboardv1.GetOnboardingResponse{Op: &onboardv1.OnboardingOp{Id: "op-connect", Host: "swarminator", Port: 22, User: "operator", State: onboardv1.OnboardingState_ONBOARDING_STATE_SUCCEEDED}}
 }
 
 func TestConnect_FirstTouchPromptsOnceAndUsesResolvedMachine(t *testing.T) {
 	svc := &fakeOnboard{
-		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_FIRST_TOUCH, MachineId: "machine-first", Host: "swarminator", Port: 22, User: "matthalloran8", PasswordRequired: true, Message: "first touch"},
-		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-connect", Host: "swarminator", Port: 22, User: "matthalloran8"},
+		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_FIRST_TOUCH, MachineId: "machine-first", Host: "swarminator", Port: 22, User: "operator", PasswordRequired: true, Message: "first touch"},
+		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-connect", Host: "swarminator", Port: 22, User: "operator"},
 		waitResp:      &onboardv1.WaitOnboardingResponse{Op: terminalConnectResponse().Op},
 		getResps:      []*onboardv1.GetOnboardingResponse{terminalConnectResponse()},
 	}
@@ -239,7 +239,7 @@ func TestConnect_FirstTouchPromptsOnceAndUsesResolvedMachine(t *testing.T) {
 	h := newHandlers(core)
 	prompts := 0
 	h.password = passwordSource{lookupEnv: func(string) (string, bool) { return "", false }, isTerminal: func() bool { return true }, readSecret: func() ([]byte, error) { prompts++; return []byte("once-only"), nil }, prompt: io.Discard}
-	ctx, _ := cliapptest.NewCapturedRunContext(core, startSchema(), cliapptest.TestRunContextOptions{Flags: map[string]string{"host": "swarminator", "user": "matthalloran8"}})
+	ctx, _ := cliapptest.NewCapturedRunContext(core, startSchema(), cliapptest.TestRunContextOptions{Flags: map[string]string{"host": "swarminator", "user": "operator"}})
 	require.NoError(t, h.preflightConnect(ctx))
 	require.Equal(t, 1, prompts)
 	require.Equal(t, "machine-first", svc.startReq.MachineId)
@@ -248,8 +248,8 @@ func TestConnect_FirstTouchPromptsOnceAndUsesResolvedMachine(t *testing.T) {
 
 func TestConnect_UsesCredentialAuthorityOnlyAfterPasswordRequired(t *testing.T) {
 	svc := &fakeOnboard{
-		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECOVERY_REQUIRED, MachineId: "machine-minimouse", Host: "minimouse.local", Port: 22, User: "matthalloran8", PasswordRequired: true, Message: "SSH key recovery required"},
-		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-connect", Host: "minimouse.local", Port: 22, User: "matthalloran8"},
+		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECOVERY_REQUIRED, MachineId: "machine-minimouse", Host: "minimouse.local", Port: 22, User: "operator", PasswordRequired: true, Message: "SSH key recovery required"},
+		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-connect", Host: "minimouse.local", Port: 22, User: "operator"},
 		waitResp:      &onboardv1.WaitOnboardingResponse{Op: terminalConnectResponse().Op},
 		getResps:      []*onboardv1.GetOnboardingResponse{terminalConnectResponse()},
 	}
@@ -265,7 +265,7 @@ func TestConnect_UsesCredentialAuthorityOnlyAfterPasswordRequired(t *testing.T) 
 	}
 	stdout := new(bytes.Buffer)
 	ctx, _ := cliapptest.NewCapturedRunContext(core, startSchema(), cliapptest.TestRunContextOptions{
-		Flags:  map[string]string{"host": "minimouse.local", "user": "matthalloran8", "machine-id": "machine-minimouse", "password-credential": "vrooli/minimouse-login"},
+		Flags:  map[string]string{"host": "minimouse.local", "user": "operator", "machine-id": "machine-minimouse", "password-credential": "vrooli/minimouse-login"},
 		Stdout: stdout,
 	})
 
@@ -278,8 +278,8 @@ func TestConnect_UsesCredentialAuthorityOnlyAfterPasswordRequired(t *testing.T) 
 
 func TestConnect_DoesNotResolveCredentialWhenPreflightTrustsKey(t *testing.T) {
 	svc := &fakeOnboard{
-		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECONNECT, MachineId: "machine-trusted", Host: "minimouse.local", Port: 22, User: "matthalloran8", ClientKeyFingerprint: "SHA256:client", PasswordRequired: false, Message: "trusted"},
-		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-connect", Host: "minimouse.local", Port: 22, User: "matthalloran8"},
+		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECONNECT, MachineId: "machine-trusted", Host: "minimouse.local", Port: 22, User: "operator", ClientKeyFingerprint: "SHA256:client", PasswordRequired: false, Message: "trusted"},
+		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-connect", Host: "minimouse.local", Port: 22, User: "operator"},
 		waitResp:      &onboardv1.WaitOnboardingResponse{Op: terminalConnectResponse().Op},
 		getResps:      []*onboardv1.GetOnboardingResponse{terminalConnectResponse()},
 	}
@@ -299,15 +299,15 @@ func TestConnect_DoesNotResolveCredentialWhenPreflightTrustsKey(t *testing.T) {
 
 func TestConnect_TrustedReconnectDoesNotPrompt(t *testing.T) {
 	svc := &fakeOnboard{
-		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECONNECT, MachineId: "machine-trusted", Host: "swarminator", Port: 22, User: "matthalloran8", ClientKeyFingerprint: "SHA256:client", PasswordRequired: false, Message: "trusted"},
-		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-connect", Host: "swarminator", Port: 22, User: "matthalloran8"},
+		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECONNECT, MachineId: "machine-trusted", Host: "swarminator", Port: 22, User: "operator", ClientKeyFingerprint: "SHA256:client", PasswordRequired: false, Message: "trusted"},
+		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-connect", Host: "swarminator", Port: 22, User: "operator"},
 		waitResp:      &onboardv1.WaitOnboardingResponse{Op: terminalConnectResponse().Op},
 		getResps:      []*onboardv1.GetOnboardingResponse{terminalConnectResponse()},
 	}
 	core := clitest.NewTestApp(t, connectAPI(svc))
 	h := newHandlers(core)
 	h.password = passwordSource{lookupEnv: func(string) (string, bool) { return "", false }, isTerminal: func() bool { return true }, readSecret: func() ([]byte, error) { t.Fatal("trusted reconnect must not prompt"); return nil, nil }, prompt: io.Discard}
-	ctx, _ := cliapptest.NewCapturedRunContext(core, startSchema(), cliapptest.TestRunContextOptions{Flags: map[string]string{"host": "swarminator", "user": "matthalloran8", "capabilities": "host inventory,scenario-to-desktop"}})
+	ctx, _ := cliapptest.NewCapturedRunContext(core, startSchema(), cliapptest.TestRunContextOptions{Flags: map[string]string{"host": "swarminator", "user": "operator", "capabilities": "host inventory,scenario-to-desktop"}})
 	require.NoError(t, h.preflightConnect(ctx))
 	require.Equal(t, "machine-trusted", svc.startReq.MachineId)
 	require.Empty(t, svc.startReq.SshPassword)
@@ -316,8 +316,8 @@ func TestConnect_TrustedReconnectDoesNotPrompt(t *testing.T) {
 
 func TestConnect_EmitsProgressBeforeTheLongWait(t *testing.T) {
 	svc := &fakeOnboard{
-		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECONNECT, MachineId: "machine-trusted", Host: "minimouse.local", Port: 22, User: "matthalloran8", ClientKeyFingerprint: "SHA256:client", PasswordRequired: false, Message: "trusted"},
-		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-progress", Host: "minimouse.local", Port: 22, User: "matthalloran8"},
+		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECONNECT, MachineId: "machine-trusted", Host: "minimouse.local", Port: 22, User: "operator", ClientKeyFingerprint: "SHA256:client", PasswordRequired: false, Message: "trusted"},
+		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-progress", Host: "minimouse.local", Port: 22, User: "operator"},
 		waitResp:      &onboardv1.WaitOnboardingResponse{Op: terminalConnectResponse().Op},
 		getResps:      []*onboardv1.GetOnboardingResponse{terminalConnectResponse()},
 	}
@@ -326,7 +326,7 @@ func TestConnect_EmitsProgressBeforeTheLongWait(t *testing.T) {
 	h.password = passwordSource{lookupEnv: func(string) (string, bool) { return "", false }, isTerminal: func() bool { return false }, prompt: io.Discard}
 	stderr := new(bytes.Buffer)
 	ctx, _ := cliapptest.NewCapturedRunContext(core, startSchema(), cliapptest.TestRunContextOptions{
-		Flags:  map[string]string{"host": "minimouse.local", "user": "matthalloran8"},
+		Flags:  map[string]string{"host": "minimouse.local", "user": "operator"},
 		Stderr: stderr,
 	})
 
@@ -383,15 +383,15 @@ func TestResolveBreakGlassAcceptsExplicitSkip(t *testing.T) {
 
 func TestConnect_RejectsRetiredSetupPassphraseIntake(t *testing.T) {
 	svc := &fakeOnboard{
-		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECONNECT, MachineId: "machine-trusted", Host: "minimouse.local", Port: 22, User: "matthalloran8", ClientKeyFingerprint: "SHA256:client", PasswordRequired: false, Message: "trusted"},
-		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-connect", Host: "minimouse.local", Port: 22, User: "matthalloran8"},
+		preflightResp: &onboardv1.PreflightOnboardingResponse{Decision: onboardv1.ConnectDecision_CONNECT_DECISION_RECONNECT, MachineId: "machine-trusted", Host: "minimouse.local", Port: 22, User: "operator", ClientKeyFingerprint: "SHA256:client", PasswordRequired: false, Message: "trusted"},
+		startResp:     &onboardv1.StartOnboardingResponse{OpId: "op-connect", Host: "minimouse.local", Port: 22, User: "operator"},
 		waitResp:      &onboardv1.WaitOnboardingResponse{Op: terminalConnectResponse().Op},
 		getResps:      []*onboardv1.GetOnboardingResponse{terminalConnectResponse()},
 	}
 	core := clitest.NewTestApp(t, connectAPI(svc))
 	h := newHandlers(core)
 	h.password = passwordSource{stdin: strings.NewReader("store-passphrase\n"), lookupEnv: func(string) (string, bool) { return "", false }, isTerminal: func() bool { return false }, readSecret: func() ([]byte, error) { t.Fatal("trusted reconnect must not prompt"); return nil, nil }, prompt: io.Discard}
-	ctx, _ := cliapptest.NewCapturedRunContext(core, startSchema(), cliapptest.TestRunContextOptions{Flags: map[string]string{"host": "minimouse.local", "user": "matthalloran8", "setup-passphrase-stdin": "true"}})
+	ctx, _ := cliapptest.NewCapturedRunContext(core, startSchema(), cliapptest.TestRunContextOptions{Flags: map[string]string{"host": "minimouse.local", "user": "operator", "setup-passphrase-stdin": "true"}})
 
 	require.ErrorContains(t, h.preflightConnect(ctx), "retired")
 }

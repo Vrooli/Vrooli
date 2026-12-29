@@ -41,6 +41,7 @@ Set the deadline within seven days, leaving time for startup, the full 1–900 s
 | --- | --- |
 | `vrooli host inventory --json` | `vrooli:read` and `vrooli-bridge:read`, a working command catalog and at least look-only access |
 | `scenario-to-desktop validate-artifact` | Separate approval for `scenario-to-desktop:write` and `vrooli-bridge:write`, at least operate access, an installed validator and a previously placed and trusted Windows executable |
+| `scenario-to-desktop lifecycle qualify-windows` | Separate approval for `scenario-to-desktop:write` and `vrooli-bridge:write`, native Windows amd64, explicit operate limit, local disposable-lab marker, immutable guest case/digest/evidence/subject and installed read-only lifecycle owner; see [Read-Only Lifecycle Qualification](LIFECYCLE-QUALIFICATION.md) |
 
 Use the narrowest local limit for each job. The managed Windows connection reports `managed_profile=inventory` and retains a fixed look-only ceiling. It accepts only the inventory command above, without output files or injected credentials. That applies even to an owner's queued work. Desktop access, service management, transfers and delegated access changes are unavailable on this connection. Changing local settings or setting a desktop environment variable cannot turn it into a validator.
 
@@ -75,4 +76,7 @@ An ordinary owner job can wait offline. Before sending it, Bridge rechecks curre
 
 The validator checks the executable digest and attempts a launch. Its journey label cannot establish that anyone saw setup, finished onboarding or ran in the intended interactive session. Those claims require separate native evidence. Pause on an unexpected prompt, lost trust or a locked session.
 
-For an isolated controller exercise see `api/handlers/dispatch/case_integration_test.go`. It uses disposable SQLite, a local test issuer and a simulated node. It never contacts a paired computer.
+For read-only attended lifecycle qualification on an approved disposable worker see
+[Read-Only Lifecycle Qualification](LIFECYCLE-QUALIFICATION.md).
+
+For an isolated controller exercise see `api/handlers/dispatch/case_integration_test.go` and `api/handlers/dispatch/lifecycle_integration_test.go`. It uses disposable SQLite, a local test issuer and a simulated node. It never contacts a paired computer.

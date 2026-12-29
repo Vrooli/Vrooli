@@ -129,7 +129,19 @@ func allowsCase(health presence.HealthSnapshot, verb string) bool {
 	switch health.OwnLimit {
 	case nodestate.LevelLook:
 		return verb == jobcase.Inventory
-	case "", nodestate.LevelOperate:
+	case nodestate.LevelOperate:
+		if health.ReadingsOnly {
+			return false
+		}
+		switch verb {
+		case jobcase.Inventory, jobcase.Validate, jobcase.QualifyWindows:
+			return true
+		case jobcase.LifecycleQualify:
+			return health.Details[jobcase.LabProfile] == jobcase.DisposableLab && health.Details[jobcase.Capability] == jobcase.CapabilityVersion
+		default:
+			return false
+		}
+	case "":
 		return !health.ReadingsOnly && (verb == jobcase.Inventory || verb == jobcase.Validate || verb == jobcase.QualifyWindows)
 	default:
 		return false

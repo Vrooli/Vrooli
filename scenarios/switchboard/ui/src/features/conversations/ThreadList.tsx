@@ -10,6 +10,8 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { truncate } from "../../lib/identity";
 import { relativeTime } from "../../lib/time";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 const SELF_ADDRESSES = new Set(["owner", "browser"]);
 
@@ -52,7 +54,7 @@ export function ThreadList({ threads, agents, selectedId }: ThreadListProps) {
         <label className="relative block">
           <span className="sr-only">{t(strings.console.conversations.search)}</span>
           <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-app-muted-foreground" />
-          <input
+          <RclInput
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -89,7 +91,7 @@ export function ThreadList({ threads, agents, selectedId }: ThreadListProps) {
 
 function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
+    <RclButton
       type="button"
       aria-pressed={active}
       onClick={onClick}
@@ -99,7 +101,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
       ].join(" ")}
     >
       {children}
-    </button>
+    </RclButton>
   );
 }
 

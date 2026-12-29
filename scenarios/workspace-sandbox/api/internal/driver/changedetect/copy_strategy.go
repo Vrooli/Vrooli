@@ -124,6 +124,12 @@ func (s *CopyStrategy) DetectDeletions(opts WalkOpts, seen map[string]bool, now 
 		if isOverlayMarker(rel) {
 			return nil
 		}
+		if types.IsEphemeralPath(rel, opts.EphemeralPaths) {
+			if info.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
 		if seen[rel] {
 			return nil
 		}

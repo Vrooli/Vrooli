@@ -48,5 +48,5 @@
 ## 📎 Appendix
 - Governed plan: `tool-sites-owner-route` (Plan Manager) — Tool Sites owner route and LPBS buyer action.
 - Approved decision: `F19-TOOL-SITES-OWNER-ROUTE` build (operator, 2026-12-15) in the `freelance-workflow-readiness` research topic.
-- Owner-route brief: `/home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/work/F19-TOOL-SITES-OWNER-ROUTE/BRIEF.md`.
+- Owner-route brief: `/home/operator/.vrooli/research/topics/freelance-workflow-readiness/work/F19-TOOL-SITES-OWNER-ROUTE/BRIEF.md`.
 - Current status: foundation scaffold generated from `react-vite`; release domain, API/CLI/UI implementation and vertical-slice evidence remain future phases.

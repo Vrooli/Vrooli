@@ -134,6 +134,14 @@ func BuildBwrapArgs(s *types.Sandbox, cfg BwrapConfig) []string {
 	for _, src := range sortedKeys(cfg.ReadWriteBinds) {
 		args = append(args, "--bind", src, cfg.ReadWriteBinds[src])
 	}
+	// Owner-provisioned toolchain roots have fixed destinations below the
+	// builder root. The handler validates their registered source; launch
+	// re-validates before emitting the read-only bind and mount hierarchy.
+	for _, role := range sortedKeys(cfg.ToolchainRoots) {
+		target := driver.BuilderToolchainTarget(role)
+		addDirHierarchy(&args, target)
+		args = append(args, "--ro-bind", cfg.ToolchainRoots[role], target)
+	}
 	// Persisted per-sandbox authority wins over launch profiles. Apply it to
 	// every workspace alias, including the project path exposed by HOME.
 	if s.Behavior.WritePolicy != nil {

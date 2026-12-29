@@ -78,7 +78,7 @@
             "at": "2026-12-07T23:01:23Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-transition-table-internal-lifecycle-20261207T230123203833Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-transition-table-internal-lifecycle-20261207T230123203833Z.json",
               "sha256": "19723cfba073a5a8dbc0a0066f4837e13bf03f9d174c59e31838e619868e2c6e"
             },
             "regressed": false,
@@ -92,7 +92,7 @@
             "at": "2026-12-07T23:49:37Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-start-restart-replay-internal-lifecycle-20261207T234937798205Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-start-restart-replay-internal-lifecycle-20261207T234937798205Z.json",
               "sha256": "d6e36104583930fcea4ce0b995ba1b2528c6d99ba327d74afd70e69c29140e6f"
             },
             "regressed": false,
@@ -106,7 +106,7 @@
             "at": "2026-12-07T23:49:38Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-start-restart-replay-internal-scenarioruntime-20261207T234938417153Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-start-restart-replay-internal-scenarioruntime-20261207T234938417153Z.json",
               "sha256": "e18293dfda448a727be7b3f829c1bb8e8508a67f18fd9f918501b6449266e70f"
             },
             "regressed": false,
@@ -120,7 +120,7 @@
             "at": "2026-12-07T22:58:05Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-stop-terminal-record-internal-lifecycle-20261207T225805309154Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-stop-terminal-record-internal-lifecycle-20261207T225805309154Z.json",
               "sha256": "8ca2c23f17cca7e70fd5ce8e6630c448ed17e6aaed2f3137a500527a39dba0a9"
             },
             "regressed": false,
@@ -134,7 +134,7 @@
             "at": "2026-12-07T22:58:06Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-stop-terminal-record-internal-scenarioruntime-20261207T225806565202Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-stop-terminal-record-internal-scenarioruntime-20261207T225806565202Z.json",
               "sha256": "7a2a3a8cf465f8009e70031587327adbfe0345e0325408025a110f58c66a91d4"
             },
             "regressed": false,
@@ -148,7 +148,7 @@
             "at": "2026-12-07T23:35:25Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-lifecycle-20261207T233525912483Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-lifecycle-20261207T233525912483Z.json",
               "sha256": "58da302183c20cdf194680f6456b9b1e6fe5d8b910158932096ba87389bfb34a"
             },
             "regressed": false,
@@ -162,7 +162,7 @@
             "at": "2026-12-08T02:13:49Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-scenarioruntime-20261208T021349255454Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-scenarioruntime-20261208T021349255454Z.json",
               "sha256": "2f0b6028dc92a1e116d6ffcd83bc9326a2f3c2a18592bde8540fc8a38f09cf59"
             },
             "regressed": false,
@@ -176,7 +176,7 @@
             "at": "2026-12-07T23:35:29Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-app-scenario-20261207T233529398423Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-app-scenario-20261207T233529398423Z.json",
               "sha256": "5150fbd06f3a2a6809100af42cba948ea3c6b782e07dad828ab55e3036577760"
             },
             "regressed": false,
@@ -190,7 +190,7 @@
             "at": "2026-12-07T23:35:32Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-cli-scenariohandlers-20261207T233532689105Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-cli-scenariohandlers-20261207T233532689105Z.json",
               "sha256": "42d66efb0e635143dbf41dafc659ad97ee904b1f0f987e71cf0663fac58f7167"
             },
             "regressed": false,
@@ -204,7 +204,7 @@
             "at": "2026-12-08T00:00:22Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-api-20261208T000022345253Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-error-and-cancel-replay-internal-api-20261208T000022345253Z.json",
               "sha256": "53b01a636b71ad4627f36c67c8b070debfd5d5b27a079627444d47ff2126a814"
             },
             "regressed": false,
@@ -218,7 +218,7 @@
             "at": "2026-12-07T22:58:07Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-compatibility-internal-scenarioruntime-20261207T225807456270Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-compatibility-internal-scenarioruntime-20261207T225807456270Z.json",
               "sha256": "bbbf68ecda02f8a90aa4f6d013a9bda0931d2b1e311f86045b80d2c2ac2c8da7"
             },
             "regressed": false,
@@ -232,7 +232,7 @@
             "at": "2026-12-08T02:42:09Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
             },
             "regressed": false,
             "route": "results"
@@ -245,7 +245,7 @@
             "at": "2026-12-08T02:42:09Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
             },
             "regressed": false,
             "route": "results"
@@ -258,7 +258,7 @@
             "at": "2026-12-08T02:42:09Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
             },
             "regressed": false,
             "route": "results"
@@ -271,7 +271,7 @@
             "at": "2026-12-08T02:42:09Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
             },
             "regressed": false,
             "route": "results"
@@ -284,7 +284,7 @@
             "at": "2026-12-08T02:42:09Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
             },
             "regressed": false,
             "route": "results"
@@ -297,7 +297,7 @@
             "at": "2026-12-08T02:42:09Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
             },
             "regressed": false,
             "route": "results"
@@ -310,7 +310,7 @@
             "at": "2026-12-08T02:42:09Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
             },
             "regressed": false,
             "route": "results"
@@ -323,7 +323,7 @@
             "at": "2026-12-08T01:45:19Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-api-restart-readiness-internal-setup-20261208T014519745525Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-api-restart-readiness-internal-setup-20261208T014519745525Z.json",
               "sha256": "38298864514ed7ace8034f59707a15499a6a47f6b4055506811df541f8b788ea"
             },
             "regressed": false,
@@ -337,7 +337,7 @@
             "at": "2026-12-08T01:45:25Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-api-restart-readiness-internal-api-20261208T014525851711Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl1-api-restart-readiness-internal-api-20261208T014525851711Z.json",
               "sha256": "75295396fd37a1063aea858c44da8caac1e11c7240ca70da87c59d974805b9de"
             },
             "regressed": false,
@@ -473,7 +473,7 @@
             "at": "2026-12-07T23:01:22Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-projection-owner-internal-app-scenario-20261207T230122022863Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-projection-owner-internal-app-scenario-20261207T230122022863Z.json",
               "sha256": "4469b6039d22532ad9ec594fd3dc29a06638324aea0f68c90badb72b2fcae96a"
             },
             "regressed": false,
@@ -487,7 +487,7 @@
             "at": "2026-12-08T01:45:06Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-live-status-parity-internal-api-20261208T014506980848Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-live-status-parity-internal-api-20261208T014506980848Z.json",
               "sha256": "be43636781b3f98e7386a82302c47be2198507471dac9bd63b8a5a9adffec1ab"
             },
             "regressed": false,
@@ -501,7 +501,7 @@
             "at": "2026-12-08T01:44:59Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-live-status-parity-internal-app-scenario-20261208T014459814627Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-live-status-parity-internal-app-scenario-20261208T014459814627Z.json",
               "sha256": "deaa0d4473672aebac96119b2e0b16e2271f2ff246df909ddc4e7642d5d91df8"
             },
             "regressed": false,
@@ -515,7 +515,7 @@
             "at": "2026-12-08T01:45:12Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-live-status-parity-internal-cli-scenariohandlers-20261208T014512490244Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-live-status-parity-internal-cli-scenariohandlers-20261208T014512490244Z.json",
               "sha256": "4f0e208064b5dfb66c3c35c333d7bba2c0766503cce60d13fc0fa4dfbec91655"
             },
             "regressed": false,
@@ -529,7 +529,7 @@
             "at": "2026-12-07T23:35:38Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-failure-evidence-parity-internal-api-20261207T233538484871Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-failure-evidence-parity-internal-api-20261207T233538484871Z.json",
               "sha256": "b2a441adcecfbdd2cfe118616d6f8d36ced1c69ebc1767e0341109af81f2a239"
             },
             "regressed": false,
@@ -543,7 +543,7 @@
             "at": "2026-12-07T23:35:39Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-failure-evidence-parity-internal-app-scenario-20261207T233539714684Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-failure-evidence-parity-internal-app-scenario-20261207T233539714684Z.json",
               "sha256": "350a20d454b6f04baade8675e0dec0deb2f7d91e38f31e817057b2f04437fd14"
             },
             "regressed": false,
@@ -557,7 +557,7 @@
             "at": "2026-12-07T23:35:40Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-failure-evidence-parity-internal-cli-scenariohandlers-20261207T233540827965Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-failure-evidence-parity-internal-cli-scenariohandlers-20261207T233540827965Z.json",
               "sha256": "ac785b6b7eb82096884b9603c9dbcc71956087ef8b07deaca36cfda74a098473"
             },
             "regressed": false,
@@ -571,7 +571,7 @@
             "at": "2026-12-08T01:03:42Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-legacy-path-retired-internal-api-handlers-scenarios-go-20261208T010342737515Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl2-legacy-path-retired-internal-api-handlers-scenarios-go-20261208T010342737515Z.json",
               "sha256": "9b67cf33873b550d1304c1a104ce71d8c7c58e1950198be3ff94030b529fd796"
             },
             "regressed": false,
@@ -707,7 +707,7 @@
             "at": "2026-12-07T23:06:29Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-policy-owner-internal-lifecycle-dependencies-go-20261207T230629389365Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-policy-owner-internal-lifecycle-dependencies-go-20261207T230629389365Z.json",
               "sha256": "040c880bec025ca59e1be2645f713c49c579bb28f3c39ec896dd3bdce524ea6a"
             },
             "regressed": false,
@@ -721,7 +721,7 @@
             "at": "2026-12-08T02:13:47Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-policy-owner-scenario-manifests-20261208T021347803455Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-policy-owner-scenario-manifests-20261208T021347803455Z.json",
               "sha256": "02043a38ae5dc4167a7c3425f4f089e22086ec1f121dfcebe14104ed72e124a4"
             },
             "regressed": false,
@@ -735,7 +735,7 @@
             "at": "2026-12-07T23:35:43Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-structured-outcomes-internal-lifecycle-20261207T233543345065Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-structured-outcomes-internal-lifecycle-20261207T233543345065Z.json",
               "sha256": "63a4d83270a9ea97f6da4d4038f8e2a7b051bfd773cb14dc324d14be7e5312dc"
             },
             "regressed": false,
@@ -749,7 +749,7 @@
             "at": "2026-12-08T01:07:16Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-lifecycle-20261208T010716518863Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-lifecycle-20261208T010716518863Z.json",
               "sha256": "2853fd67d6c57317931f367c6e47cba97e007e98a1f727c8d7e0e12875c98a91"
             },
             "regressed": false,
@@ -763,7 +763,7 @@
             "at": "2026-12-08T01:07:17Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-resources-20261208T010717399239Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-resources-20261208T010717399239Z.json",
               "sha256": "f2b1d14228be593070444d296ebda02955261562c4145aed4b6ca9b45d231b8a"
             },
             "regressed": false,
@@ -777,7 +777,7 @@
             "at": "2026-12-08T01:07:17Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-resources-control-20261208T010717848852Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-resources-control-20261208T010717848852Z.json",
               "sha256": "2c186b0db51d7408c3b9a8ee0b117159db4ed129e13fedcb9dc3d91902e11c49"
             },
             "regressed": false,
@@ -791,7 +791,7 @@
             "at": "2026-12-08T01:07:18Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-runtime-20261208T010718876576Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-runtime-20261208T010718876576Z.json",
               "sha256": "0ae309fd2df44151934f5997ab5ba44676b0921a84ad6748d3248b4882e2cc00"
             },
             "regressed": false,
@@ -805,7 +805,7 @@
             "at": "2026-12-08T01:07:19Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-cliinstall-20261208T010719504250Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-dependency-cancellation-internal-cliinstall-20261208T010719504250Z.json",
               "sha256": "9608d7404346646879aec958883e82706c9987b7e75492372eee973d4d6f52a7"
             },
             "regressed": false,
@@ -819,7 +819,7 @@
             "at": "2026-12-07T23:35:44Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-internal-lifecycle-20261207T233544591031Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-internal-lifecycle-20261207T233544591031Z.json",
               "sha256": "56cba3b96e6a61fc22fb0e5756a42d42b19fb194ff3da67fbc15c0000e097ffc"
             },
             "regressed": false,
@@ -833,7 +833,7 @@
             "at": "2026-12-07T23:35:45Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-internal-process-20261207T233545876660Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-internal-process-20261207T233545876660Z.json",
               "sha256": "bcdc118d0cb987821b0aeb09a69d31d3a24323bfc7c79fb664366e4b26d5f5ba"
             },
             "regressed": false,
@@ -847,7 +847,7 @@
             "at": "2026-12-07T23:35:47Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-internal-scenarioruntime-20261207T233547211112Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-internal-scenarioruntime-20261207T233547211112Z.json",
               "sha256": "4908563284c1972b56baa96b3633c06367eeb4c2252b68a40628745dcf4045ef"
             },
             "regressed": false,
@@ -861,7 +861,7 @@
             "at": "2026-12-07T23:35:48Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-packages-platform-go-20261207T233548631938Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-generation-binding-packages-platform-go-20261207T233548631938Z.json",
               "sha256": "4b4c63bf49ea4791aec319cb35130a59d6950b5bdb4bc05cabb4bd71cc8944b8"
             },
             "regressed": false,
@@ -875,7 +875,7 @@
             "at": "2026-12-08T03:54:16Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL3/evidence/web-console-session-recovery-20261208.json#sha256=7f0dc3b4a58f5fc276f2cb2ae49161e72b76d9498719659209deb2eb731616f0"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL3/evidence/web-console-session-recovery-20261208.json#sha256=7f0dc3b4a58f5fc276f2cb2ae49161e72b76d9498719659209deb2eb731616f0"
             },
             "regressed": false,
             "route": "results"
@@ -888,7 +888,7 @@
             "at": "2026-12-08T03:54:16Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL3/evidence/web-console-session-recovery-20261208.json#sha256=7f0dc3b4a58f5fc276f2cb2ae49161e72b76d9498719659209deb2eb731616f0"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL3/evidence/web-console-session-recovery-20261208.json#sha256=7f0dc3b4a58f5fc276f2cb2ae49161e72b76d9498719659209deb2eb731616f0"
             },
             "regressed": false,
             "route": "results"
@@ -901,7 +901,7 @@
             "at": "2026-12-07T23:01:01Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-internal-lifecycle-20261207T230101472265Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-internal-lifecycle-20261207T230101472265Z.json",
               "sha256": "1bca291ac1f7066f371b301024fbc35147cc34f3dfdaa2cc17b5cb88d6a2f398"
             },
             "regressed": false,
@@ -915,7 +915,7 @@
             "at": "2026-12-07T23:01:19Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-packages-platform-go-20261207T230119248714Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-packages-platform-go-20261207T230119248714Z.json",
               "sha256": "3178e4f7afa654945b999c2bc5b7c3885489a07f179db6a1ba96aead9e9fd63c"
             },
             "regressed": false,
@@ -929,7 +929,7 @@
             "at": "2026-12-07T23:01:21Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-internal-clifreshness-20261207T230121051772Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-internal-clifreshness-20261207T230121051772Z.json",
               "sha256": "7812bea9de8dc2fb01d98aaa4de08d83600de2871986bbd86180e40e845c7378"
             },
             "regressed": false,
@@ -943,7 +943,7 @@
             "at": "2026-12-07T23:52:46Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-internal-setup-20261207T235246347848Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-startup-root-cause-prevented-internal-setup-20261207T235246347848Z.json",
               "sha256": "75f2c9b52f8a94372f5c988bfe4cb04b17ceb2763962acf1327c6150c7da1352"
             },
             "regressed": false,
@@ -977,7 +977,7 @@
             "at": "2026-12-08T02:42:09Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
             },
             "regressed": false,
             "route": "results"
@@ -990,7 +990,7 @@
             "at": "2026-12-08T02:42:09Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/work/SL1/evidence/lifecycle-owner-review-20261208.json#sha256=03fc3052d26792aaed00294435447e1ce38db62180ccdb6f687684ba42722458"
             },
             "regressed": false,
             "route": "results"
@@ -1003,7 +1003,7 @@
             "at": "2026-12-07T22:58:11Z",
             "source": {
               "kind": "checks",
-              "ref": "/home/matthalloran8/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-background-process-reaping-internal-lifecycle-20261207T225811065842Z.json",
+              "ref": "/home/operator/.vrooli/research/topics/scenario-lifecycle-reliability/model/receipts/check-sl3-background-process-reaping-internal-lifecycle-20261207T225811065842Z.json",
               "sha256": "aaf835c96abb8556c56203cf522c8fb1bcfc327712df2845d2447055b06c3f5e"
             },
             "regressed": false,

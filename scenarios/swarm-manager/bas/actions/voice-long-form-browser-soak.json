@@ -31,7 +31,7 @@
       "viewport_width": 1440,
       "viewport_height": 900,
       "fake_media": {
-        "microphone_wav": "/home/matthalloran8/Vrooli/scenarios/audio-tools/bas/fixtures/dictation-reference.wav"
+        "microphone_wav": "/home/operator/Vrooli/scenarios/audio-tools/bas/fixtures/dictation-reference.wav"
       }
     },
     "nodes": [

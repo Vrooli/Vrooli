@@ -22,6 +22,7 @@ func GetContainmentInfo(ctx context.Context, starter process.Starter) (*Containm
 			EnforcementFilesystemWriteContainment,
 			EnforcementWorkspaceWritePolicy,
 			EnforcementPolicyFiles,
+			EnforcementToolchainRoots,
 			EnforcementNetworkDeny,
 			EnforcementPIDNamespace,
 			EnforcementPathIllusion,

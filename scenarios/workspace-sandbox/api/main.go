@@ -569,16 +569,24 @@ func resolveSQLiteDSN() (string, error) {
 	return dsn, nil
 }
 
+// standalonePreflight reports whether this process was invoked in standalone
+// mode. Standalone invocations (the isolated source build and standalone skill)
+// must skip preflight's checkout staleness rebuild and lifecycle guard. This is
+// a pure read of the environment and is evaluated inside main's first statement
+// so no service setup can run before preflight.
+func standalonePreflight() bool {
+	return os.Getenv("WORKSPACE_SANDBOX_STANDALONE") == "1"
+}
+
 func main() {
-	standalone := os.Getenv("WORKSPACE_SANDBOX_STANDALONE") == "1"
 	// Preflight checks - must be first, before any initialization. The
 	// rlimit-exec self-exec shim intercepts in init() (rlimit_shim.go) and
 	// exec-replaces the process before this runs, so the shim never reaches
 	// preflight's staleness rebuild or lifecycle guard.
 	if preflight.Run(preflight.Config{
 		ScenarioName:          "workspace-sandbox",
-		DisableStaleness:      standalone,
-		DisableLifecycleGuard: standalone,
+		DisableStaleness:      standalonePreflight(),
+		DisableLifecycleGuard: standalonePreflight(),
 	}) {
 		return // Process was re-exec'd after rebuild
 	}

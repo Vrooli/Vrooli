@@ -195,7 +195,7 @@
       "targets": [
         "internal/lifecycle"
       ],
-      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^TestPlanStartDecisionTable$' -count=1"
+      "command": "cd /home/operator/Vrooli && go test ./internal/lifecycle -run '^TestPlanStartDecisionTable$' -count=1"
     },
     {
       "id": "sl1-start-restart-replay",
@@ -205,7 +205,7 @@
         "internal/lifecycle",
         "internal/scenarioruntime"
       ],
-      "command": "case '<target>' in internal/lifecycle) (cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^TestStartWritesOperationRecord$' -count=1);; internal/scenarioruntime) (cd /home/matthalloran8/Vrooli && go test ./internal/scenarioruntime -run '^TestStartOperationLifecycleAndSupersede$' -count=1);; esac"
+      "command": "case '<target>' in internal/lifecycle) (cd /home/operator/Vrooli && go test ./internal/lifecycle -run '^TestStartWritesOperationRecord$' -count=1);; internal/scenarioruntime) (cd /home/operator/Vrooli && go test ./internal/scenarioruntime -run '^TestStartOperationLifecycleAndSupersede$' -count=1);; esac"
     },
     {
       "id": "sl1-stop-terminal-record",
@@ -215,7 +215,7 @@
         "internal/lifecycle",
         "internal/scenarioruntime"
       ],
-      "command": "case '<target>' in internal/lifecycle) (cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^(TestStopWritesSucceededOperationRecord|TestStopWritesFailedOperationWithStageAndCategory|TestStopRequiresDurableOperationAdmissionBeforeCleanup|TestStopRetriesFailedTerminalWriteBeforeReturning)$' -count=1);; internal/scenarioruntime) (cd /home/matthalloran8/Vrooli && go test ./internal/scenarioruntime -run '^TestStartOperationLifecycleAndSupersede$' -count=1);; esac"
+      "command": "case '<target>' in internal/lifecycle) (cd /home/operator/Vrooli && go test ./internal/lifecycle -run '^(TestStopWritesSucceededOperationRecord|TestStopWritesFailedOperationWithStageAndCategory|TestStopRequiresDurableOperationAdmissionBeforeCleanup|TestStopRetriesFailedTerminalWriteBeforeReturning)$' -count=1);; internal/scenarioruntime) (cd /home/operator/Vrooli && go test ./internal/scenarioruntime -run '^TestStartOperationLifecycleAndSupersede$' -count=1);; esac"
     },
     {
       "id": "sl1-error-and-cancel-replay",
@@ -228,7 +228,7 @@
         "internal/cli/scenariohandlers",
         "internal/api"
       ],
-      "command": "case '<target>' in internal/lifecycle) (cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^(TestStopWritesFailedOperationWithStageAndCategory|TestStartOperationContextCancellationMarksAbandoned|TestOperationFailureClassifierUsesClosedStageAndCategoryVocabulary|TestFailedOperationStepAddsTypedEvidenceWithoutReplacingExistingEvidence|TestFailedStartWritesFailedOperationRecord)$' -count=1);; internal/scenarioruntime) (cd /home/matthalloran8/Vrooli && go test ./internal/scenarioruntime -run '^TestStartOperationAbandonAndTerminalPruning$' -count=1);; internal/app/scenario) (cd /home/matthalloran8/Vrooli && go test ./internal/app/scenario -run 'Status' -count=1);; internal/api) (cd /home/matthalloran8/Vrooli && go test ./internal/api -run '^(TestScenarioLifecycleRPCCancellationReachesOperation|TestScenarioStopRPCCancellationReachesOperation)$' -count=1);; internal/cli/scenariohandlers) (cd /home/matthalloran8/Vrooli && go test ./internal/cli/scenariohandlers -run '^TestStatusResponseFromPreservesFailedOperationAndRecovery$' -count=1);; esac"
+      "command": "case '<target>' in internal/lifecycle) (cd /home/operator/Vrooli && go test ./internal/lifecycle -run '^(TestStopWritesFailedOperationWithStageAndCategory|TestStartOperationContextCancellationMarksAbandoned|TestOperationFailureClassifierUsesClosedStageAndCategoryVocabulary|TestFailedOperationStepAddsTypedEvidenceWithoutReplacingExistingEvidence|TestFailedStartWritesFailedOperationRecord)$' -count=1);; internal/scenarioruntime) (cd /home/operator/Vrooli && go test ./internal/scenarioruntime -run '^TestStartOperationAbandonAndTerminalPruning$' -count=1);; internal/app/scenario) (cd /home/operator/Vrooli && go test ./internal/app/scenario -run 'Status' -count=1);; internal/api) (cd /home/operator/Vrooli && go test ./internal/api -run '^(TestScenarioLifecycleRPCCancellationReachesOperation|TestScenarioStopRPCCancellationReachesOperation)$' -count=1);; internal/cli/scenariohandlers) (cd /home/operator/Vrooli && go test ./internal/cli/scenariohandlers -run '^TestStatusResponseFromPreservesFailedOperationAndRecovery$' -count=1);; esac"
     },
     {
       "id": "sl1-compatibility",
@@ -237,7 +237,7 @@
       "targets": [
         "internal/scenarioruntime"
       ],
-      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/scenarioruntime -run '^(TestStartOperationLifecycleAndSupersede|TestStartOperationProvenanceMigrationIsIdempotent|TestStartOperationFenceLinkMigrationPreservesLegacyRows)$' -count=1"
+      "command": "cd /home/operator/Vrooli && go test ./internal/scenarioruntime -run '^(TestStartOperationLifecycleAndSupersede|TestStartOperationProvenanceMigrationIsIdempotent|TestStartOperationFenceLinkMigrationPreservesLegacyRows)$' -count=1"
     },
     {
       "id": "sl1-debt-friction-resolution",
@@ -286,7 +286,7 @@
       "targets": [
         "internal/app/scenario"
       ],
-      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/app/scenario -count=1"
+      "command": "cd /home/operator/Vrooli && go test ./internal/app/scenario -count=1"
     },
     {
       "id": "sl2-live-status-parity",
@@ -297,7 +297,7 @@
         "internal/app/scenario",
         "internal/cli/scenariohandlers"
       ],
-      "command": "case '<target>' in internal/api) (cd /home/matthalloran8/Vrooli && go test ./internal/api -run '^(TestNativeStatusRouteAdaptsCanonicalProjection|TestNativeStatusRoutePreservesFailedOperationProjection|TestScenarioStatusPreservesManagedBuildIdentityAcrossTypedProjection)$' -count=1);; internal/app/scenario) (cd /home/matthalloran8/Vrooli && go test ./internal/app/scenario -run '^TestProjectNextActionUsesDurableOperationAndObservedState$' -count=1);; internal/cli/scenariohandlers) (cd /home/matthalloran8/Vrooli && go test ./internal/cli/scenariohandlers -run '^(TestStatusResponseFromPreservesCanonicalHealthyStatus|TestStatusResponseFromPreservesFailedOperationAndRecovery)$' -count=1);; esac"
+      "command": "case '<target>' in internal/api) (cd /home/operator/Vrooli && go test ./internal/api -run '^(TestNativeStatusRouteAdaptsCanonicalProjection|TestNativeStatusRoutePreservesFailedOperationProjection|TestScenarioStatusPreservesManagedBuildIdentityAcrossTypedProjection)$' -count=1);; internal/app/scenario) (cd /home/operator/Vrooli && go test ./internal/app/scenario -run '^TestProjectNextActionUsesDurableOperationAndObservedState$' -count=1);; internal/cli/scenariohandlers) (cd /home/operator/Vrooli && go test ./internal/cli/scenariohandlers -run '^(TestStatusResponseFromPreservesCanonicalHealthyStatus|TestStatusResponseFromPreservesFailedOperationAndRecovery)$' -count=1);; esac"
     },
     {
       "id": "sl2-failure-evidence-parity",
@@ -308,7 +308,7 @@
         "internal/app/scenario",
         "internal/cli/scenariohandlers"
       ],
-      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/api -run '^TestNativeStatusRoutePreservesFailedOperationProjection$' -count=1"
+      "command": "cd /home/operator/Vrooli && go test ./internal/api -run '^TestNativeStatusRoutePreservesFailedOperationProjection$' -count=1"
     },
     {
       "id": "sl2-legacy-path-retired",
@@ -317,7 +317,7 @@
       "targets": [
         "internal/api/handlers_scenarios.go"
       ],
-      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/api -run '^TestNativeStatusRoute(AdaptsCanonicalProjection|PreservesFailedOperationProjection)$' -count=1"
+      "command": "cd /home/operator/Vrooli && go test ./internal/api -run '^TestNativeStatusRoute(AdaptsCanonicalProjection|PreservesFailedOperationProjection)$' -count=1"
     },
     {
       "id": "sl3-policy-owner",
@@ -327,7 +327,7 @@
         "internal/lifecycle/dependencies.go",
         "scenario manifests"
       ],
-      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run 'Test(DecideResourceDependencyActionCoversPolicyMatrix|AgentManagerRestartPreparesDependenciesBeforeStopping)$' -count=1"
+      "command": "cd /home/operator/Vrooli && go test ./internal/lifecycle -run 'Test(DecideResourceDependencyActionCoversPolicyMatrix|AgentManagerRestartPreparesDependenciesBeforeStopping)$' -count=1"
     },
     {
       "id": "sl3-structured-outcomes",
@@ -336,7 +336,7 @@
       "targets": [
         "internal/lifecycle"
       ],
-      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^(TestResourceDependencyFailureLogsCauseWhenDegraded|TestDecideResourceDependencyActionCoversPolicyMatrix|TestEnsureDependencies.*|TestEnsureResourceDependenciesPolicyOutcomes)$' -count=1"
+      "command": "cd /home/operator/Vrooli && go test ./internal/lifecycle -run '^(TestResourceDependencyFailureLogsCauseWhenDegraded|TestDecideResourceDependencyActionCoversPolicyMatrix|TestEnsureDependencies.*|TestEnsureResourceDependenciesPolicyOutcomes)$' -count=1"
     },
     {
       "id": "sl3-dependency-cancellation",
@@ -349,7 +349,7 @@
         "internal/runtime",
         "internal/cliinstall"
       ],
-      "command": "case '<target>' in internal/lifecycle) (cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^(TestEnsureDependenciesCancellationIsDistinctForRequiredAndOptional|TestEnsureDependenciesOptionalDeadlineDegradesWithoutCancellationOutcome|TestEnsureDependenciesLocalBestEffortDeadlineDoesNotEmitCancellationOutcome|TestDependencyCancellationOwnedByRequiresCallerContextTermination|TestEnsureResourceDependencyCancellationIsDistinctForRequiredAndOptional|TestDependencyCancellationPersistsStableOutcomeEvidence|TestResourceDependencyCommandsHonorCallerCancellationAndComplete|TestStartAndRestartCancelBlockedHostRequirementEnforcement|TestResourceDependencyCancelsBlockedStatusAndHostRequirementCalls)$' -count=1);; internal/resources) (cd /home/matthalloran8/Vrooli && go test ./internal/resources -run '^(TestRunResourceCLIContextCancelsChildAndPreservesNormalCompletion|TestExternalCLICommandFactoryRetainsOperationContext)$' -count=1);; internal/resources/control) (cd /home/matthalloran8/Vrooli && go test ./internal/resources/control -run '^TestStatusForResourceContextCancelsBlockedProbe$' -count=1);; internal/runtime) (cd /home/matthalloran8/Vrooli && go test ./internal/runtime -run '^TestEnforceContextCancelsHostRequirementApply$' -count=1);; internal/cliinstall) (cd /home/matthalloran8/Vrooli && go test ./internal/cliinstall -run '^TestEnsureResourceCLIContextCancelsRequiredInstall$' -count=1);; esac"
+      "command": "case '<target>' in internal/lifecycle) (cd /home/operator/Vrooli && go test ./internal/lifecycle -run '^(TestEnsureDependenciesCancellationIsDistinctForRequiredAndOptional|TestEnsureDependenciesOptionalDeadlineDegradesWithoutCancellationOutcome|TestEnsureDependenciesLocalBestEffortDeadlineDoesNotEmitCancellationOutcome|TestDependencyCancellationOwnedByRequiresCallerContextTermination|TestEnsureResourceDependencyCancellationIsDistinctForRequiredAndOptional|TestDependencyCancellationPersistsStableOutcomeEvidence|TestResourceDependencyCommandsHonorCallerCancellationAndComplete|TestStartAndRestartCancelBlockedHostRequirementEnforcement|TestResourceDependencyCancelsBlockedStatusAndHostRequirementCalls)$' -count=1);; internal/resources) (cd /home/operator/Vrooli && go test ./internal/resources -run '^(TestRunResourceCLIContextCancelsChildAndPreservesNormalCompletion|TestExternalCLICommandFactoryRetainsOperationContext)$' -count=1);; internal/resources/control) (cd /home/operator/Vrooli && go test ./internal/resources/control -run '^TestStatusForResourceContextCancelsBlockedProbe$' -count=1);; internal/runtime) (cd /home/operator/Vrooli && go test ./internal/runtime -run '^TestEnforceContextCancelsHostRequirementApply$' -count=1);; internal/cliinstall) (cd /home/operator/Vrooli && go test ./internal/cliinstall -run '^TestEnsureResourceCLIContextCancelsRequiredInstall$' -count=1);; esac"
     },
     {
       "id": "sl3-generation-binding",
@@ -361,7 +361,7 @@
         "internal/scenarioruntime",
         "packages/platform-go"
       ],
-      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^TestRecordRuntimeProcessRefRequiresCurrentRuntimeGeneration$' -count=1"
+      "command": "cd /home/operator/Vrooli && go test ./internal/lifecycle -run '^TestRecordRuntimeProcessRefRequiresCurrentRuntimeGeneration$' -count=1"
     },
     {
       "id": "sl3-session-preservation",
@@ -390,7 +390,7 @@
         "internal/clifreshness",
         "internal/setup"
       ],
-      "command": "case '<target>' in packages/platform-go) (cd /home/matthalloran8/Vrooli/packages/platform-go && go test ./... -count=1);; internal/lifecycle) (cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^TestAgentManagerAPIHandoffSurvivesOccupiedPreviousScopes$' -count=1);; internal/clifreshness) (cd /home/matthalloran8/Vrooli && go test ./internal/clifreshness -count=1);; internal/setup) (cd /home/matthalloran8/Vrooli && go test ./internal/setup -run '^TestResolveLocalCLIBuildPathsResolvesOutputAgainstSourceRoot$' -count=1);; esac"
+      "command": "case '<target>' in packages/platform-go) (cd /home/operator/Vrooli/packages/platform-go && go test ./... -count=1);; internal/lifecycle) (cd /home/operator/Vrooli && go test ./internal/lifecycle -run '^TestAgentManagerAPIHandoffSurvivesOccupiedPreviousScopes$' -count=1);; internal/clifreshness) (cd /home/operator/Vrooli && go test ./internal/clifreshness -count=1);; internal/setup) (cd /home/operator/Vrooli && go test ./internal/setup -run '^TestResolveLocalCLIBuildPathsResolvesOutputAgainstSourceRoot$' -count=1);; esac"
     },
     {
       "id": "sl3-cost-baseline",
@@ -425,7 +425,7 @@
       "targets": [
         "internal/lifecycle"
       ],
-      "command": "cd /home/matthalloran8/Vrooli && go test ./internal/lifecycle -run '^(TestBackgroundServiceIsReapedWhileRunnerRemainsAlive|TestStartTrackedProcessImmediateExitIncludesCauseAndLogTail)$' -count=1"
+      "command": "cd /home/operator/Vrooli && go test ./internal/lifecycle -run '^(TestBackgroundServiceIsReapedWhileRunnerRemainsAlive|TestStartTrackedProcessImmediateExitIncludesCauseAndLogTail)$' -count=1"
     },
     {
       "id": "sl1-api-restart-readiness",
@@ -435,7 +435,7 @@
         "internal/setup",
         "internal/api"
       ],
-      "command": "case '<target>' in internal/setup) (cd /home/matthalloran8/Vrooli && go test ./internal/setup -run '^(TestDevelopHealthTimeoutBoundsProjectAPIRecoveryGrace|TestRunDevelopAPIStartupStillUnhealthyReturnsBoundedFailure|TestWaitForHTTPHealthReturnsLastCriticalResponse)$' -count=1);; internal/api) (cd /home/matthalloran8/Vrooli && go test ./internal/api -run '^TestHealthCheckWarningStaysReachable$' -count=1);; esac"
+      "command": "case '<target>' in internal/setup) (cd /home/operator/Vrooli && go test ./internal/setup -run '^(TestDevelopHealthTimeoutBoundsProjectAPIRecoveryGrace|TestRunDevelopAPIStartupStillUnhealthyReturnsBoundedFailure|TestWaitForHTTPHealthReturnsLastCriticalResponse)$' -count=1);; internal/api) (cd /home/operator/Vrooli && go test ./internal/api -run '^TestHealthCheckWarningStaysReachable$' -count=1);; esac"
     },
     {
       "id": "sl4-each-cause-attributed",

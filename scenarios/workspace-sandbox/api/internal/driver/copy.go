@@ -177,7 +177,7 @@ func (d *CopyDriver) GetChangedFiles(ctx context.Context, s *types.Sandbox) ([]*
 		return nil, fmt.Errorf("sandbox workspace directory not set")
 	}
 	return changedetect.Walk(ctx,
-		changedetect.WalkOpts{Lower: s.LowerDir, Upper: s.UpperDir, SandboxID: s.ID, IgnoreMatcher: diff.NewGitIgnoreMatcher(s.ProjectRoot, diff.NewExecCommandRunner(d.starter))},
+		changedetect.WalkOpts{Lower: s.LowerDir, Upper: s.UpperDir, SandboxID: s.ID, IgnoreMatcher: diff.NewGitIgnoreMatcher(s.ProjectRoot, diff.NewExecCommandRunner(d.starter)), EphemeralPaths: s.Behavior.EphemeralPaths},
 		&changedetect.CopyStrategy{FileIDFn: StableFileID},
 		d.clock.Now(),
 	)

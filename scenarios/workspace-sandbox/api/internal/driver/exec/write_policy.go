@@ -141,3 +141,76 @@ func validateWorkspaceWritePolicy(s *types.Sandbox, cfg BwrapConfig) error {
 	}
 	return nil
 }
+
+// validateToolchainRoots re-checks owner-provisioned toolchain roots at every
+// launch. Roles are allowlisted, destinations are fixed, and sources must be
+// symlink-free directories below a registered sandbox root.
+func validateToolchainRoots(s *types.Sandbox, cfg BwrapConfig) error {
+	if len(cfg.ToolchainRoots) == 0 {
+		return nil
+	}
+	if cfg.SharePID {
+		return fmt.Errorf("toolchain roots require a private PID namespace")
+	}
+	roots := append([]string{s.ProjectRoot}, s.AuxiliaryRoots...)
+	for role, src := range cfg.ToolchainRoots {
+		if role != "go" && role != "node" {
+			return fmt.Errorf("unsupported toolchain root role %q", role)
+		}
+		if !filepath.IsAbs(src) || filepath.Clean(src) != src || src == "/" {
+			return fmt.Errorf("toolchain root source must be a clean absolute path")
+		}
+		resolved, err := filepath.EvalSymlinks(src)
+		if err != nil || resolved != src {
+			return fmt.Errorf("toolchain root source must exist without symlink components: %q", src)
+		}
+		info, err := os.Lstat(src)
+		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("toolchain root source must be a directory: %q", src)
+		}
+		registered := false
+		for _, root := range roots {
+			rootResolved, rootErr := filepath.EvalSymlinks(root)
+			if rootErr != nil {
+				rootResolved = filepath.Clean(root)
+			}
+			rel, relErr := filepath.Rel(rootResolved, src)
+			if relErr == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				registered = true
+				break
+			}
+		}
+		if !registered {
+			return fmt.Errorf("toolchain root source must be below a registered root: %q", src)
+		}
+		target := driver.BuilderToolchainTarget(role)
+		for _, root := range append(workspaceWritePolicyRoots(s), s.LowerDir, "/workspace-readonly", "/proc", "/dev") {
+			if pathsOverlap(target, root) || pathsOverlap(src, root) {
+				return fmt.Errorf("toolchain root overlaps workspace or runtime filesystem: %q", target)
+			}
+		}
+		for _, mask := range cfg.MaskPaths {
+			if pathsOverlap(target, mask) || pathsOverlap(src, mask) {
+				return fmt.Errorf("toolchain root overlaps masked path: %q", target)
+			}
+		}
+		for _, file := range cfg.PolicyFiles {
+			for _, p := range []string{file.Source, file.Target} {
+				if pathsOverlap(target, p) || pathsOverlap(src, p) {
+					return fmt.Errorf("toolchain root overlaps policy file: %q", target)
+				}
+			}
+		}
+		for s2, d2 := range cfg.ReadWriteBinds {
+			if pathsOverlap(target, s2) || pathsOverlap(target, d2) || pathsOverlap(src, s2) || pathsOverlap(src, d2) {
+				return fmt.Errorf("toolchain root overlaps writable bind: %q", target)
+			}
+		}
+		for s2, d2 := range cfg.ReadOnlyBinds {
+			if pathsOverlap(target, s2) || pathsOverlap(target, d2) || pathsOverlap(src, s2) || pathsOverlap(src, d2) {
+				return fmt.Errorf("toolchain root overlaps profile bind: %q", target)
+			}
+		}
+	}
+	return nil
+}

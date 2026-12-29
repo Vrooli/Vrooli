@@ -51,8 +51,10 @@ def parse_time(value: str, label: str) -> datetime:
 
 def source_inventory() -> dict:
     """Report discoverable source coverage; counts never imply unavailable=empty."""
+    project_root = Path(os.environ.get("VROOLI_PROJECT_ROOT", HOME / "Vrooli"))
+    project_slug = "-" + str(project_root).lstrip("/").replace("/", "-")
     paths = {
-        "claude": HOME / ".claude/projects/-home-matthalloran8-Vrooli",
+        "claude": HOME / ".claude/projects" / project_slug,
         "codex": HOME / ".codex/sessions/2026",
         "web-console": HOME / ".vrooli/data/vrooli/web-console/web-console.db",
         "agent-manager": HOME / ".vrooli/data/vrooli/agent-manager/legacy-history/agent-manager.db",

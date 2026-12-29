@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,7 +13,7 @@ const toolDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(toolDir, "../../..");
 const plannerUI = path.join(repoRoot, "scenarios/personal-planner/ui");
 const evidencePath = process.env.PARITY_EVIDENCE_PATH
-  ?? "/home/matthalloran8/.vrooli/research/topics/experience-engineering/work/EX15/evidence/personal-planner-button-parity-20261208.json";
+  ?? path.join(os.homedir(), ".vrooli/research/topics/experience-engineering/work/EX15/evidence/personal-planner-button-parity-20261208.json");
 const previewBase = process.env.RCL_PREVIEW_BASE ?? "http://127.0.0.1:17193";
 const plannerBase = process.env.PERSONAL_PLANNER_BASE ?? "http://127.0.0.1:20003";
 const expectedComponent = "react-component-library:Button@2.2.17";

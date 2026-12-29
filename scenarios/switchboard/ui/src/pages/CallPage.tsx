@@ -7,6 +7,7 @@ import { Quiet, Region } from "../components/console/Region";
 import { strings } from "../consts/strings";
 import { useSession } from "../features/session/SessionProvider";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 /**
  * Call mode is declared by the experience contract and deliberately deferred
@@ -28,14 +29,14 @@ export function CallPage() {
             <span className="font-medium text-app-foreground">{t(strings.console.call.signInTitle)}</span>{" "}
             <span className="text-app-muted-foreground">{t(strings.console.call.signInDetail)}</span>
           </p>
-          <button
+          <RclButton
             type="button"
             data-testid="call-signin-cta"
             onClick={() => void requireSession()}
             className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-control bg-app-primary px-3 text-sm font-medium text-app-primary-foreground hover:opacity-90 md:min-h-9"
           >
             {t(strings.console.session.signIn)}
-          </button>
+          </RclButton>
         </Panel>
       )}
       <Region surfaceId="transcript-region" testId="call-transcript-region" state="ready">

@@ -1,6 +1,7 @@
 import os, re
+from pathlib import Path
 
-root = '/home/matthalloran8/Vrooli/scenarios/react-component-library/ui/src'; native_select = []; raw_button = []
+root = str(Path(__file__).resolve().parents[2] / 'ui/src'); native_select = []; raw_button = []
 for directory, _, files in os.walk(root):
     if 'node_modules' in directory: continue
     for filename in files:

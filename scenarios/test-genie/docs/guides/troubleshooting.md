@@ -40,7 +40,7 @@ directory, but repo-relative validation was not given a logical placement.
 ```bash
 test-genie execute template-validation-react-vite-deep \
   --scenario-path /tmp/vrooli-template-deep-123/scenarios/template-validation-react-vite-deep \
-  --logical-repo-root /home/matthalloran8/Vrooli \
+  --logical-repo-root /home/operator/Vrooli \
   --logical-scenario-relpath scenarios/template-validation-react-vite-deep \
   --preset quick
 ```

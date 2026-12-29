@@ -2,6 +2,10 @@
 
 The operator answers decisions on a phone with no context (R9). Decisions travel up, friction down.
 
+## Words the operator reads
+
+Everything the operator reads — a decision, a chat explanation, a brief, a report — names a project, milestone or risk by its real title ("Aquila and Business Suite sales", "Pin the reviewed release version"). An internal identifier (`O5`, `M2e`, `F3164`), a run name or a path is never the operator's label. If the identifier is useful, put the title first and the code after it in parentheses. A sentence that only makes sense after looking up a code is a defect; the operator reads it on a phone with no context (R9).
+
 ## Levels
 
 | | Topic: `~/.vrooli/research/topics/<t>/` | Research home: `~/.vrooli/research/` | Steward: `~/.vrooli/portfolio/` |

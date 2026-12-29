@@ -294,9 +294,9 @@ completed work to [`../internal/PROGRESS.md`](../internal/PROGRESS.md).
 The 2026-09-09 remediation evidence is host-local and must not be treated as
 portable production state:
 
-- [`/home/matthalloran8/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/source-inventory.md`](/home/matthalloran8/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/source-inventory.md)
-- [`/home/matthalloran8/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/disk-investigation-evidence.md`](/home/matthalloran8/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/disk-investigation-evidence.md)
-- [`/home/matthalloran8/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/evidence-2026-09-09/`](/home/matthalloran8/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/evidence-2026-09-09/)
+- [`/home/operator/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/source-inventory.md`](/home/operator/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/source-inventory.md)
+- [`/home/operator/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/disk-investigation-evidence.md`](/home/operator/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/disk-investigation-evidence.md)
+- [`/home/operator/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/evidence-2026-09-09/`](/home/operator/.vrooli/plan-artifacts/storage-accountability-and-retention-remediation-qdrant/evidence-2026-09-09/)
 
 ## Cross-References
 

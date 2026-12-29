@@ -26,8 +26,7 @@
  * the parity assertions automatically include it.
  *
  * The same sentinel skip lives in `scripts/gen-strings.mjs` (so they
- * don't leak into `strings.generated.ts`) and `eslint-rules/no-unused-
- * keys.js` (so they don't get flagged as orphans). The convention is
+ * don't leak into `strings.generated.ts`) and `@vrooli/string-registry` (so they don't get flagged as orphans). The convention is
  * duplicated by intent — each consumer documents its own contract.
  */
 import { describe, it, expect } from "vitest";

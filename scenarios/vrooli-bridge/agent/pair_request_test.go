@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"log"
 	"net/http"
@@ -141,4 +142,81 @@ func TestPersistNodeIdentityCannotReplaceAnExistingPairing(t *testing.T) {
 	pin, err := os.ReadFile(filepath.Join(dir, "control_plane.pub"))
 	require.NoError(t, err)
 	require.Equal(t, "controller-first", string(pin))
+}
+
+func TestPairRequestJSONEventsBindControllerAndSurfaceRefusal(t *testing.T) {
+	stateDir := t.TempDir()
+	cpPublic, cpPrivate, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	cp := base64.StdEncoding.EncodeToString(cpPublic)
+	cred, err := nodecred.LoadOrCreate(filepath.Join(stateDir, "node_credential.key"))
+	require.NoError(t, err)
+	words, err := pairingwords.Derive(cp, cred.PublicKeyBase64())
+	require.NoError(t, err)
+	until := timestamppb.New(time.Now().UTC().Add(15 * time.Minute))
+	var status pairingv1.PairingRequestStatus = pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_APPROVED
+	var submitted atomic.Pointer[pairingv1.RequestPairingRequest]
+	mux := http.NewServeMux()
+	mux.Handle(pairingconnect.PairingServiceRequestPairingProcedure, connect.NewUnaryHandler(
+		pairingconnect.PairingServiceRequestPairingProcedure,
+		func(_ context.Context, req *connect.Request[pairingv1.RequestPairingRequest]) (*connect.Response[pairingv1.RequestPairingResponse], error) {
+			submitted.Store(req.Msg)
+			return connect.NewResponse(&pairingv1.RequestPairingResponse{
+				RequestId: "req-json", ConfirmationWords: words, KeyFingerprint: pairingwords.Fingerprint(cred.PublicKeyBase64()),
+				ExpiresAt: until, ControlPlanePublicKey: cp, Status: pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_PENDING,
+			}), nil
+		},
+	))
+	mux.Handle(pairingconnect.PairingServiceGetPairingRequestProcedure, connect.NewUnaryHandler(
+		pairingconnect.PairingServiceGetPairingRequestProcedure,
+		func(_ context.Context, req *connect.Request[pairingv1.GetPairingRequestRequest]) (*connect.Response[pairingv1.GetPairingRequestResponse], error) {
+			request := &pairingv1.PairingRequest{
+				Id: "req-json", Status: status, KeyFingerprint: pairingwords.Fingerprint(cred.PublicKeyBase64()),
+				ExpiresAt: until, ConfirmationWords: words,
+			}
+			response := &pairingv1.GetPairingRequestResponse{Request: request, ControlPlanePublicKey: cp}
+			if status == pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_APPROVED {
+				request.NodeId = "node-json"
+				proof, err := pairingwords.ApprovalProof("req-json", "node-json", submitted.Load(), until.AsTime(), req.Msg.ApprovalChallenge)
+				require.NoError(t, err)
+				response.ApprovalSignature = ed25519.Sign(cpPrivate, proof)
+			}
+			return connect.NewResponse(response), nil
+		},
+	))
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	cfg := config.Config{
+		ControlPlaneURL: server.URL, NodeName: "json-node", StateDir: stateDir,
+		ControlPlaneKeyPath: filepath.Join(stateDir, "control_plane.pub"), PairRequestEvents: true, ExpectedControllerKey: cp,
+	}
+	var stdout bytes.Buffer
+	require.NoError(t, runPairRequest(context.Background(), cfg, cred, log.New(io.Discard, "", 0), &stdout))
+	var events []map[string]any
+	for _, line := range strings.Split(strings.TrimSpace(stdout.String()), "\n") {
+		var event map[string]any
+		require.NoError(t, json.Unmarshal([]byte(line), &event), line)
+		events = append(events, event)
+	}
+	require.Len(t, events, 2)
+	require.Equal(t, "requested", events[0]["event"])
+	require.Equal(t, toStrings(anyOf(words)), toStrings(events[0]["confirmation_words"]))
+	require.Equal(t, cp, events[0]["control_plane_public_key"])
+	require.Equal(t, "approved", events[1]["event"])
+	require.Equal(t, "node-json", events[1]["node_id"])
+	require.NotContains(t, stdout.String(), "Pairing request:")
+}
+
+func toStrings(value any) []any {
+	raw, _ := value.([]any)
+	return raw
+}
+
+func anyOf(words []string) []any {
+	out := make([]any, len(words))
+	for i, word := range words {
+		out[i] = word
+	}
+	return out
 }

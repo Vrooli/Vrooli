@@ -427,6 +427,16 @@ Content-Type: application/json
 }
 ```
 
+Optional `toolchains` entries expose an owner-provisioned read-only toolchain
+directory under the fixed destination `/opt/deployment-manager-builder/<name>`.
+`name` is allowlisted to `go` or `node`; `source` must be a symlink-free
+directory below the sandbox's registered project or auxiliary roots. Callers
+cannot choose an arbitrary target, and the fixed destinations may not overlap
+the workspace, runtime paths, masks, policy files or other binds. Use
+`policyFiles` for the content-identified builder executable. The containment
+report advertises this capability as `read-only-toolchain-roots`; source builds
+refuse an older service up front as incompatible.
+
 **Response:**
 
 ```json

@@ -7,9 +7,9 @@ interactions:
   - sidebar-search-typing
   - backlog-tab-scroll
 traces:
-  before: /tmp/claude-1000/-home-matthalloran8-Vrooli/3454482f-f3ce-4c49-a38b-1aaee4682c65/scratchpad/baseline.json
-  after: /tmp/claude-1000/-home-matthalloran8-Vrooli/3454482f-f3ce-4c49-a38b-1aaee4682c65/scratchpad/after.json
-  capture_script: /tmp/claude-1000/-home-matthalloran8-Vrooli/3454482f-f3ce-4c49-a38b-1aaee4682c65/scratchpad/sidebar-perf.cjs
+  before: /tmp/claude-1000/-home-operator-Vrooli/3454482f-f3ce-4c49-a38b-1aaee4682c65/scratchpad/baseline.json
+  after: /tmp/claude-1000/-home-operator-Vrooli/3454482f-f3ce-4c49-a38b-1aaee4682c65/scratchpad/after.json
+  capture_script: /tmp/claude-1000/-home-operator-Vrooli/3454482f-f3ce-4c49-a38b-1aaee4682c65/scratchpad/sidebar-perf.cjs
 status: fixed
 related_skill_run: performance
 ---

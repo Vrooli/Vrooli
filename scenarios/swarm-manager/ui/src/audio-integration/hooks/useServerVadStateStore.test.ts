@@ -1,6 +1,6 @@
 // Tests for useServerVadStateStore — the external store carrying the latest
 // server-emitted VAD-state snapshot. See plan
-// /home/matthalloran8/.vrooli/plans/server-driven-mic-ring-streamvadstate-event.md
+// ~/.vrooli/plans/server-driven-mic-ring-streamvadstate-event.md
 // §9 item 4 for the contract this file enforces.
 
 import { describe, it, expect, beforeEach, vi } from "vitest";

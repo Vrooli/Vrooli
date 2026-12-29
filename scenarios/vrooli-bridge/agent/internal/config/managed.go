@@ -28,7 +28,7 @@ func checkManagedArguments(fs *flag.FlagSet, digest, state string) error {
 	var rejected string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "node-id", "node-name", "control-plane-url", "state-dir", "work-dir", "vrooli-bin", "service-user", "heartbeat-interval", "print-service-unit", "print-public-key", "pair-request", "discover":
+		case "node-id", "node-name", "control-plane-url", "state-dir", "work-dir", "vrooli-bin", "service-user", "heartbeat-interval", "print-service-unit", "print-public-key", "pair-request", "pair-request-events", "expected-controller-key", "discover":
 		default:
 			rejected = f.Name
 		}

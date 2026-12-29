@@ -89,6 +89,10 @@ type BwrapConfig struct {
 	// Both are populated by ApplyIsolationProfile from the active profile.
 	ReadOnlyBinds  map[string]string
 	ReadWriteBinds map[string]string
+	// ToolchainRoots maps a fixed toolchain role ("go" or "node") to a
+	// read-only host directory below a registered sandbox root. Destinations
+	// are fixed below driver.BuilderToolchainRoot, never caller-selected.
+	ToolchainRoots map[string]string
 	PolicyFiles    []types.PolicyFile
 
 	// MaskPaths lists absolute in-namespace paths hidden from the workload
@@ -140,6 +144,7 @@ func DefaultBwrapConfig() BwrapConfig {
 		Env:            map[string]string{},
 		ReadOnlyBinds:  map[string]string{},
 		ReadWriteBinds: map[string]string{},
+		ToolchainRoots: map[string]string{},
 	}
 }
 

@@ -555,9 +555,13 @@ func tokenFallbackFindings(step *visualpb.VisualStepArtifact, snap layoutSnapsho
 	// Index once per snapshot. Comparing CSS strings directly treats every
 	// computed rgb() value as distinct from its authored hex token.
 	tokens := make(map[string]bool, len(snap.Tokens))
+	fontTokens := make(map[string]bool, len(snap.Tokens))
 	for _, token := range snap.Tokens {
 		if key, ok := designvalue.Normalize(token); ok {
 			tokens[key] = true
+		}
+		if family, _ := leadingFontFamily(token); family != "" {
+			fontTokens[family] = true
 		}
 	}
 	var findings []*visualpb.VisualFinding
@@ -570,6 +574,14 @@ func tokenFallbackFindings(step *visualpb.VisualStepArtifact, snap layoutSnapsho
 			key, visible := designvalue.Normalize(value)
 			if !visible || strings.Contains(strings.ToLower(value), "var(") || tokens[key] {
 				continue
+			}
+			// A computed font stack appends generic fallbacks to the primary
+			// scenario family (for example "Arc, sans-serif"), so compare the
+			// leading family against scenario typography tokens as well.
+			if property == "fontFamily" {
+				if family, _ := leadingFontFamily(value); family != "" && fontTokens[family] {
+					continue
+				}
 			}
 			findings = append(findings, &visualpb.VisualFinding{
 				Code:        "visual_token_fallback_used",
@@ -584,6 +596,18 @@ func tokenFallbackFindings(step *visualpb.VisualStepArtifact, snap layoutSnapsho
 		}
 	}
 	return findings
+}
+
+func leadingFontFamily(value string) (string, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", false
+	}
+	if comma := strings.Index(value, ","); comma >= 0 {
+		value = value[:comma]
+	}
+	value = strings.TrimSpace(strings.Trim(value, "\"'"))
+	return designvalue.Normalize(value)
 }
 
 func adjacentTextFindings(step *visualpb.VisualStepArtifact, snap layoutSnapshot) []*visualpb.VisualFinding {

@@ -38,13 +38,13 @@
         {
           "kind": "resource",
           "name": "cloudflared",
-          "path": "/home/matthalloran8/Vrooli/resources/cloudflared/resource.json",
+          "path": "/home/operator/Vrooli/resources/cloudflared/resource.json",
           "source": "resources/cloudflared/resource.json"
         },
         {
           "kind": "resource",
           "name": "cloudflared",
-          "path": "/home/matthalloran8/Vrooli/resources/cloudflared/resource.json",
+          "path": "/home/operator/Vrooli/resources/cloudflared/resource.json",
           "source": "resources/cloudflared/resource.json"
         }
       ]
@@ -69,7 +69,7 @@
         {
           "kind": "resource",
           "name": "k6",
-          "path": "/home/matthalloran8/Vrooli/resources/k6/resource.json",
+          "path": "/home/operator/Vrooli/resources/k6/resource.json",
           "source": "resources/k6/resource.json"
         }
       ]
@@ -95,7 +95,7 @@
         {
           "kind": "resource",
           "name": "kopia",
-          "path": "/home/matthalloran8/Vrooli/resources/kopia/resource.json",
+          "path": "/home/operator/Vrooli/resources/kopia/resource.json",
           "source": "resources/kopia/resource.json"
         }
       ]
@@ -138,7 +138,7 @@
         {
           "kind": "root",
           "name": "vrooli",
-          "path": "/home/matthalloran8/Vrooli/.vrooli/service.json",
+          "path": "/home/operator/Vrooli/.vrooli/service.json",
           "source": ".vrooli/service.json"
         }
       ]
@@ -171,7 +171,7 @@
         {
           "kind": "root",
           "name": "vrooli",
-          "path": "/home/matthalloran8/Vrooli/.vrooli/service.json",
+          "path": "/home/operator/Vrooli/.vrooli/service.json",
           "source": ".vrooli/service.json"
         }
       ]
@@ -195,7 +195,7 @@
         "runtime supervisor unit matches its definition, is validated, enabled and active"
       ],
       "evidence": {
-        "executable": "/home/matthalloran8/.vrooli/bin/vrooli",
+        "executable": "/home/operator/.vrooli/bin/vrooli",
         "executable_is_canonical": true,
         "unit_state": {
           "ActiveState": "active",
@@ -212,7 +212,7 @@
         {
           "kind": "root",
           "name": "vrooli",
-          "path": "/home/matthalloran8/Vrooli/.vrooli/service.json",
+          "path": "/home/operator/Vrooli/.vrooli/service.json",
           "source": ".vrooli/service.json"
         }
       ]

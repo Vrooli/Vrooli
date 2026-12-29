@@ -24,6 +24,8 @@ import (
 
 var ErrRejected = errors.New("pairing request was rejected")
 var ErrExpired = errors.New("pairing request expired. Start a new request and compare the new request ID")
+var ErrControllerMismatch = errors.New("pairing: controller does not match the invitation")
+var ErrIdentityChanged = errors.New("pairing: request identity or deadline changed during approval. Start a new request")
 
 type Facts struct {
 	Name         string
@@ -94,14 +96,14 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 	ask := requested.Msg
 	controller := ask.GetControlPlanePublicKey()
 	if c.ExpectedControlPlaneKey != "" && controller != c.ExpectedControlPlaneKey {
-		return Result{}, errors.New("pairing: controller differs from the pinned key")
+		return Result{}, ErrControllerMismatch
 	}
 	if ask.GetStatus() != pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_PENDING || !ask.GetExpiresAt().IsValid() {
 		return Result{}, errors.New("pairing: controller must provide a pending request and its deadline. Check controller and worker versions")
 	}
 	words, err := pairingwords.Derive(controller, cred.PublicKeyBase64())
 	if err != nil || !sameWords(words, ask.GetConfirmationWords()) || ask.GetKeyFingerprint() != pairingwords.Fingerprint(cred.PublicKeyBase64()) {
-		return Result{}, errors.New("pairing: confirmation does not match the controller and local node keys")
+		return Result{}, ErrControllerMismatch
 	}
 	if !time.Now().Before(ask.GetExpiresAt().AsTime()) {
 		return Result{}, ErrExpired
@@ -111,6 +113,7 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 		KeyFingerprint:    requested.Msg.GetKeyFingerprint(),
 		ConfirmationWords: words,
 		ExpiresAt:         ask.GetExpiresAt().AsTime(),
+		ControlPlaneKey:   controller,
 	}
 	ctx, cancel := context.WithDeadlineCause(ctx, result.ExpiresAt, ErrExpired)
 	defer cancel()
@@ -148,7 +151,7 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 		if request.GetId() != result.RequestID || status.Msg.GetControlPlanePublicKey() != controller ||
 			request.GetKeyFingerprint() != result.KeyFingerprint || !sameWords(result.ConfirmationWords, request.GetConfirmationWords()) ||
 			!request.GetExpiresAt().IsValid() || !request.GetExpiresAt().AsTime().Equal(result.ExpiresAt) {
-			return Result{}, errors.New("pairing: request identity or deadline changed during approval. Start a new request")
+			return Result{}, ErrIdentityChanged
 		}
 		if err := context.Cause(ctx); err != nil {
 			return Result{}, err
@@ -156,7 +159,7 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 		switch request.GetStatus() {
 		case pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_APPROVED:
 			if strings.TrimSpace(request.GetNodeId()) == "" || (c.ExpectedNodeID != "" && request.GetNodeId() != c.ExpectedNodeID) {
-				return Result{}, errors.New("pairing: approval returned a missing or different node identity")
+				return Result{}, ErrIdentityChanged
 			}
 			proof, err := pairingwords.ApprovalProof(result.RequestID, request.GetNodeId(), submitted, result.ExpiresAt, challenge[:])
 			if err != nil {
@@ -164,7 +167,7 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 			}
 			key, err := base64.StdEncoding.DecodeString(controller)
 			if err != nil || len(key) != ed25519.PublicKeySize || !ed25519.Verify(key, proof, status.Msg.GetApprovalSignature()) {
-				return Result{}, errors.New("pairing: controller did not confirm this node and request. Check both versions and start a new request")
+				return Result{}, ErrControllerMismatch
 			}
 			result.NodeID = request.GetNodeId()
 			result.ControlPlaneKey = controller

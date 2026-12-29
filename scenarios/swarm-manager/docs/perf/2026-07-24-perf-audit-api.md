@@ -6,7 +6,7 @@ interactions:
   - next-action-feed
   - plan-board
 traces:
-  cpu_profile: /tmp/claude-1000/-home-matthalloran8-Vrooli/c0e584cf-87ad-4233-8584-705db1f06fd3/scratchpad/cpu-feed.pprof
+  cpu_profile: /tmp/claude-1000/-home-operator-Vrooli/c0e584cf-87ad-4233-8584-705db1f06fd3/scratchpad/cpu-feed.pprof
   sweep_script: scenarios/swarm-manager/scripts/perf-baseline.sh
 status: fixed
 related_skill_run: performance

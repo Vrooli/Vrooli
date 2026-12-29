@@ -1,6 +1,7 @@
 import glob, json, collections
+from pathlib import Path
 
-scenario = '/home/matthalloran8/Vrooli/scenarios/react-component-library'
+scenario = str(Path(__file__).resolve().parents[2])
 root = scenario + '/library'
 # The scenario-level declaration is the only claims authority; version folders
 # carry no contract of their own.

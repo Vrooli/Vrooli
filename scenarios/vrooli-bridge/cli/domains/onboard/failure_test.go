@@ -60,7 +60,7 @@ func TestFailureGuidance_ReusesMachineIdentityOnRetry(t *testing.T) {
 	msg := failureGuidance(&onboardv1.OnboardingOp{
 		FailureReason: failSSHSetup,
 		Host:          "minimouse.local",
-		User:          "matthalloran8",
+		User:          "operator",
 		MachineId:     "machine-existing",
 	})
 	require.Contains(t, msg, "onboard start --machine-id machine-existing")

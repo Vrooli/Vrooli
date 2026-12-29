@@ -141,7 +141,7 @@ func newCase(t *testing.T, j jobcase.Job) *caseFixture {
 		database.SchemaProviderFunc(runs.Schema), database.SchemaProviderFunc(audit.Schema), database.SchemaProviderFunc(artifacts.Schema)))
 	nodes := rmocks.NewFakeRepository()
 	scopes := []string{"vrooli:read", "vrooli-bridge:read"}
-	if j.Verb == jobcase.Validate || j.Verb == jobcase.QualifyWindows {
+	if j.Verb == jobcase.Validate || j.Verb == jobcase.QualifyWindows || j.Verb == jobcase.LifecycleQualify {
 		scopes = append(scopes, "vrooli-bridge:write", "scenario-to-desktop:write")
 	}
 	nodes.Seed(registry.Node{ID: j.NodeID, Kind: registry.KindAgent, OS: j.OS, Arch: j.Arch, Scopes: scopes})

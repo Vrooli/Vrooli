@@ -67,7 +67,7 @@ A failed precondition always outranks an undetermined one. Phase 11's nightly re
     {"name": "loop-preflight", "state": "ok", "reason": "6 preflight checks passed"},
     {"name": "unit-active", "state": "ok", "reason": "vrooli-autoheal.service, vrooli-runtime-supervisor.service active with zero restarts"},
     {"name": "loop-heartbeat", "state": "ok", "reason": "last tick 40s ago, running the on-disk binary"},
-    {"name": "lingering", "state": "ok", "reason": "lingering enabled for matthalloran8 (dedicated policy)"},
+    {"name": "lingering", "state": "ok", "reason": "lingering enabled for operator (dedicated policy)"},
     {"name": "validator", "state": "ok", "reason": "native validator accepted autoheal_watchdog, runtime_supervisor, emergency_watchdog"},
     {"name": "containment", "state": "ok", "reason": "vrooli-agents.slice applied with an accepted validator verdict; 0 live agent scope(s)"}
   ],

@@ -75,6 +75,14 @@ func buildStartOpts(starter process.Starter, s *types.Sandbox, level driver.Cont
 			return process.StartOpts{}, "", err
 		}
 	}
+	if len(cfg.ToolchainRoots) > 0 {
+		if level != driver.ContainmentRequired || runtime.GOOS != "linux" {
+			return process.StartOpts{}, "", fmt.Errorf("toolchain roots require the Linux required-containment backend")
+		}
+		if err := validateToolchainRoots(s, cfg); err != nil {
+			return process.StartOpts{}, "", err
+		}
+	}
 	direct := noneBackend{}
 	switch level {
 	case driver.ContainmentNone:

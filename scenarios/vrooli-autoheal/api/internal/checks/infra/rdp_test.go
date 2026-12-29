@@ -462,14 +462,14 @@ func TestRDPCheckPostureCorrelation(t *testing.T) {
 	}{
 		{
 			name:           "posture matched with credentials empty names the root cause",
-			autoLogin:      "matthalloran8",
+			autoLogin:      "operator",
 			keyringPresent: false,
 			grdctl:         "RDP:\n\tStatus: enabled\n\tUsername: (empty)\n\tPassword: (empty)\n",
 			wantStatus:     checks.StatusCritical,
 		},
 		{
 			name:           "posture matched with credentials present stays OK",
-			autoLogin:      "matthalloran8",
+			autoLogin:      "operator",
 			keyringPresent: false,
 			grdctl:         "RDP:\n\tStatus: enabled\n\tUsername: alice\n\tPassword: hunter2\n",
 			wantStatus:     checks.StatusOK,
@@ -696,7 +696,7 @@ func TestRaiseIncidentIsNonMutating(t *testing.T) {
 
 	check := NewRDPCheck(caps,
 		WithRDPExecutor(mockExec),
-		WithRDPAutoLoginUserProvider(func() string { return "matthalloran8" }),
+		WithRDPAutoLoginUserProvider(func() string { return "operator" }),
 	)
 	result := check.ExecuteAction(context.Background(), "raise-incident")
 

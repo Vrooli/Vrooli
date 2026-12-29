@@ -336,16 +336,69 @@
 
   function tokenValues(doc) {
     var values = [];
+    var seen = Object.create(null);
+    var visitedRules = 0;
+    var maxRules = 10000;
+    var maxTokens = 2048;
+    function addToken(raw) {
+      if (!raw || values.length >= maxTokens) { return; }
+      var value = String(raw).trim();
+      if (!value || value.length > 256 || seen[value]) { return; }
+      seen[value] = true;
+      values.push(value);
+    }
+    function addFontFamily(raw) {
+      var family = String(raw || '').trim().replace(/^["']|["']$/g, '');
+      if (family) { addToken(family); }
+    }
+    function collectRules(rules) {
+      for (var ri = 0; ri < rules.length && visitedRules < maxRules && values.length < maxTokens; ri++) {
+        visitedRules++;
+        var rule = rules[ri];
+        try {
+          if (rule.style) {
+            for (var si = 0; si < rule.style.length; si++) {
+              var property = rule.style[si];
+              if (property && property.indexOf('--') === 0) {
+                addToken(rule.style.getPropertyValue(property));
+              }
+            }
+            if (rule.type === 5 || (typeof CSSRule !== 'undefined' && rule.type === CSSRule.FONT_FACE_RULE)) {
+              addFontFamily(rule.style.getPropertyValue('font-family'));
+            }
+          }
+        } catch (e) {}
+        try {
+          if (rule.styleSheet && rule.styleSheet.cssRules) { collectRules(rule.styleSheet.cssRules); }
+          if (rule.cssRules) { collectRules(rule.cssRules); }
+        } catch (e) {}
+      }
+    }
+    // Root computed custom properties cover active theme variables and
+    // var() substitutions. Stylesheet declarations also cover scoped themes
+    // (for example a scenario's dark surface class) and @font-face families
+    // that are never bound on :root.
     try {
       var style = window.getComputedStyle(doc.documentElement);
       for (var i = 0; i < style.length; i++) {
         var name = style[i];
         if (name && name.indexOf('--') === 0) {
-          var value = style.getPropertyValue(name).trim();
-          if (value) { values.push(value); }
+          addToken(style.getPropertyValue(name));
         }
       }
     } catch (e) {}
+    var sheets = [];
+    try {
+      for (var si = 0; si < doc.styleSheets.length; si++) { sheets.push(doc.styleSheets[si]); }
+    } catch (e) {}
+    try {
+      if (doc.adoptedStyleSheets) {
+        for (var ai = 0; ai < doc.adoptedStyleSheets.length; ai++) { sheets.push(doc.adoptedStyleSheets[ai]); }
+      }
+    } catch (e) {}
+    for (var bi = 0; bi < sheets.length; bi++) {
+      try { collectRules(sheets[bi].cssRules); } catch (e) {}
+    }
     return values;
   }
 

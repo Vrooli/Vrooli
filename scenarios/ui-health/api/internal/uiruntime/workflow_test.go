@@ -26,6 +26,22 @@ func TestArtifactCaptureScriptEmitsComputedPatternCensus(t *testing.T) {
 	}
 }
 
+func TestArtifactCaptureScriptDiscoversScopedTokensAndFontFaces(t *testing.T) {
+	script := artifactCaptureScript()
+	for _, fragment := range []string{
+		"function tokenValues(doc)",
+		"rule.style.getPropertyValue(property)",
+		"CSSRule.FONT_FACE_RULE",
+		"getPropertyValue('font-family')",
+		"doc.adoptedStyleSheets",
+		"collectRules(sheets[bi].cssRules)",
+	} {
+		if !strings.Contains(script, fragment) {
+			t.Fatalf("artifact capture script missing scoped token discovery fragment %q", fragment)
+		}
+	}
+}
+
 func TestArtifactCaptureScriptKeepsLargeDeclaredTokenSets(t *testing.T) {
 	script := artifactCaptureScript()
 	for _, fragment := range []string{"function censusTokenValues(doc)", "var maxTokens = 512", "censusTokens: censusTokenValues(doc)"} {

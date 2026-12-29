@@ -78,7 +78,7 @@ func (s *Service) GetDiff(ctx context.Context, id uuid.UUID) (*types.DiffResult,
 	if err != nil {
 		return nil, types.NewDriverError("getChangedFiles", err)
 	}
-	changes = filterDiffChanges(changes)
+	changes = filterDiffChanges(sandbox, changes)
 	applyAcceptanceInfo(sandbox, changes)
 
 	var totalSizeBytes int64
@@ -113,11 +113,18 @@ func (s *Service) GetDiff(ctx context.Context, id uuid.UUID) (*types.DiffResult,
 	return gen.GenerateDiff(ctx, sandbox, changes, opts)
 }
 
-// filterDiffChanges drops any .git-relative entries from the change set.
-// .git/ files must never appear in diffs the operator approves.
-func filterDiffChanges(changes []*types.FileChange) []*types.FileChange {
+// filterDiffChanges drops .git-relative entries and sandbox-declared ephemeral
+// scratch from the change set. .git/ files must never appear in diffs the
+// operator approves; ephemeral scratch is disposable lifecycle data, not
+// reviewable source, and is excluded only when explicitly declared on this
+// sandbox.
+func filterDiffChanges(sandbox *types.Sandbox, changes []*types.FileChange) []*types.FileChange {
 	if len(changes) == 0 {
 		return changes
+	}
+	var ephemeral []string
+	if sandbox != nil {
+		ephemeral = sandbox.Behavior.EphemeralPaths
 	}
 	filtered := make([]*types.FileChange, 0, len(changes))
 	for _, change := range changes {
@@ -126,6 +133,9 @@ func filterDiffChanges(changes []*types.FileChange) []*types.FileChange {
 		}
 		cleanPath := filepath.Clean(change.FilePath)
 		if cleanPath == ".git" || strings.HasPrefix(cleanPath, ".git"+string(filepath.Separator)) {
+			continue
+		}
+		if types.IsEphemeralPath(cleanPath, ephemeral) {
 			continue
 		}
 		filtered = append(filtered, change)

@@ -1,9 +1,9 @@
 == before stop 2026-11-12T07:09:24Z
     PID                  STARTED COMMAND
-1713414 Thu Nov 12 01:01:11 2026 node /home/matthalloran8/.local/bin/codex --yolo -m gpt-6-luna -c model_reasoning_effort=medium
--rw-rw-r-- 1 matthalloran8 matthalloran8 3254 2026-11-12 01:46:57.291361890 -0500 /home/matthalloran8/.vrooli/research/cohorts/debt-crypto-models-20261112/LEDGER.md
--rw-r--r-- 1 matthalloran8 matthalloran8  537 2026-11-12 01:48:40.562165616 -0500 /home/matthalloran8/.vrooli/research/cohorts/debt-crypto-models-20261112/OPERATOR.md
--rw-rw-r-- 1 matthalloran8 matthalloran8 4650 2026-11-12 01:46:57.291071980 -0500 /home/matthalloran8/.vrooli/research/cohorts/debt-crypto-models-20261112/STATE.md
+1713414 Thu Nov 12 01:01:11 2026 node /home/operator/.local/bin/codex --yolo -m gpt-6-luna -c model_reasoning_effort=medium
+-rw-rw-r-- 1 operator operator 3254 2026-11-12 01:46:57.291361890 -0500 /home/operator/.vrooli/research/cohorts/debt-crypto-models-20261112/LEDGER.md
+-rw-r--r-- 1 operator operator  537 2026-11-12 01:48:40.562165616 -0500 /home/operator/.vrooli/research/cohorts/debt-crypto-models-20261112/OPERATOR.md
+-rw-rw-r-- 1 operator operator 4650 2026-11-12 01:46:57.291071980 -0500 /home/operator/.vrooli/research/cohorts/debt-crypto-models-20261112/STATE.md
 time=2026-11-12T02:09:24.553-05:00 level=INFO msg="Scenario stop requested" component=vrooli subsystem=lifecycle scenario=research-desk
 time=2026-11-12T02:09:26.665-05:00 level=INFO msg="Scenario stop completed" component=vrooli subsystem=lifecycle scenario=research-desk
 
@@ -14,7 +14,7 @@ Scenario: research-desk
 Display name: Research Desk
 Status: stopped
 Description: Configure, launch, watch, steer and review supervised research from a phone, without being in the research loop.
-Path: /home/matthalloran8/Vrooli/scenarios/research-desk
+Path: /home/operator/Vrooli/scenarios/research-desk
 desk api health http=000
 == while stopped 2026-11-12T07:09:37Z
 skill read research-coordination: ok
@@ -31,14 +31,14 @@ manual launch files: 2
 needs-you from file: 3
 supervisor process: alive
 == writes after the stop (2026-11-12T07:09:26Z), seen at 2026-11-12T07:10:28Z:
-2026-11-12T02:10:23 local  /home/matthalloran8/.vrooli/research/topics/debt-reduction/runs/debt-crypto-models-20261112/CHECKPOINT.md
+2026-11-12T02:10:23 local  /home/operator/.vrooli/research/topics/debt-reduction/runs/debt-crypto-models-20261112/CHECKPOINT.md
 desk still stopped: http=000
 supervisor process: alive
 == started again 2026-11-12T07:10:52Z
 desk api health http=200
 Summary:
   Commissions: 1 live, 1 paused, 2 stopped, 17 unknown, 4 ended.
-  Research home: /home/matthalloran8/.vrooli/research (read 2026-11-12 02:10)
+  Research home: /home/operator/.vrooli/research (read 2026-11-12 02:10)
   Courier: last pass 2026-11-12T07:10:52Z; answers read back 2026-11-12T07:10:52Z; last delivery 2026-11-12T06:48:40Z; the desk cannot withdraw an ask once sent; an answered or expired ask closes it
   Web Console access: local availability policy (no desk credential)
 Supervisor windows open (live, paused or limited):

@@ -1,6 +1,7 @@
 import glob, json, collections
+from pathlib import Path
 
-root = '/home/matthalloran8/Vrooli/scenarios/react-component-library/library'
+root = str(Path(__file__).resolve().parents[2] / 'library')
 files = glob.glob(root + '/**/story.json', recursive=True)
 roles = collections.Counter(); assets = {}; no_boundary = []; enum_boundaries = []; total = 0
 for path in files:

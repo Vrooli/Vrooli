@@ -500,7 +500,7 @@ func TestStart_ProvisionServiceUserThreadsToBootstrapArgs(t *testing.T) {
 	svc := newTestService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true})
 
 	in := validInput()
-	in.User = "matthalloran8"
+	in.User = "operator"
 	in.ProvisionServiceUser = "root"
 	dec, err := svc.Start(context.Background(), in)
 	require.NoError(t, err)

@@ -83,7 +83,7 @@ describe("ReviewDecisionCard", () => {
     decide.mockResolvedValue({});
     window.localStorage.clear();
     const first = renderWithProviders(<ReviewDecisionCard kind="execute" name="item-a" round={baseRound} onDecided={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Operator identity"), { target: { value: "matthalloran8" } });
+    fireEvent.change(screen.getByLabelText("Operator identity"), { target: { value: "operator" } });
     fireEvent.click(screen.getByLabelText("Agree with the review's assessment"));
     fireEvent.click(screen.getByRole("button", { name: /Accept/ }));
     await waitFor(() => expect(decide).toHaveBeenCalled());
@@ -92,7 +92,7 @@ describe("ReviewDecisionCard", () => {
     // A queue of hundreds of decisions must not demand the same keystrokes
     // each time; a retyped-and-typo'd actor splits one person's audit trail.
     renderWithProviders(<ReviewDecisionCard kind="execute" name="item-b" round={baseRound} onDecided={vi.fn()} />);
-    expect(screen.getByLabelText("Operator identity")).toHaveValue("matthalloran8");
+    expect(screen.getByLabelText("Operator identity")).toHaveValue("operator");
   });
 
   it("opens the prepared follow-up path only after saving Send back", async () => {

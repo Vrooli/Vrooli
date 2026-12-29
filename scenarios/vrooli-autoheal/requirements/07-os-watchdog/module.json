@@ -16,7 +16,7 @@
           "ref": "api/internal/watchdog/watchdog_test.go",
           "phase": "unit",
           "status": "failing",
-          "notes": "Covered by Go watchdog tests (api/internal/watchdog). Evidence tier: host-verified on Linux (/home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/verify-installed.txt); fixture-verified plus build-verified on macOS and Windows; no macOS or Windows host execution is claimed."
+          "notes": "Covered by Go watchdog tests (api/internal/watchdog). Evidence tier: host-verified on Linux (/home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/verify-installed.txt); fixture-verified plus build-verified on macOS and Windows; no macOS or Windows host execution is claimed."
         }
       ]
     },
@@ -51,10 +51,10 @@
         },
         {
           "type": "manual",
-          "ref": "/home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/verify-installed.txt",
+          "ref": "/home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/verify-installed.txt",
           "phase": "business",
           "status": "implemented",
-          "notes": "Evidence tier: host-verified on swarminator (Linux, systemd 255, user scope) 2026-09-02. Installed unit copied at /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/installed/vrooli-autoheal.service; unit state (ActiveState=active, UnitFileState=enabled, NRestarts=0) at /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/unit-state.txt; readiness after setup at /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/readiness-after-setup.json; loop ticked 19s after a unit restart at /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p03/proof/step1-restart-tick.txt. The plan text cites p06/verify.txt and p07/readiness.json; the files on disk are named verify-installed.txt and readiness-after-setup.json, cited here by their real names."
+          "notes": "Evidence tier: host-verified on swarminator (Linux, systemd 255, user scope) 2026-09-02. Installed unit copied at /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/installed/vrooli-autoheal.service; unit state (ActiveState=active, UnitFileState=enabled, NRestarts=0) at /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/unit-state.txt; readiness after setup at /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/readiness-after-setup.json; loop ticked 19s after a unit restart at /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p03/proof/step1-restart-tick.txt. The plan text cites p06/verify.txt and p07/readiness.json; the files on disk are named verify-installed.txt and readiness-after-setup.json, cited here by their real names."
         }
       ]
     },
@@ -82,10 +82,10 @@
         },
         {
           "type": "manual",
-          "ref": "/home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/verify-installed.txt",
+          "ref": "/home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/verify-installed.txt",
           "phase": "business",
           "status": "implemented",
-          "notes": "Evidence tier: host-verified on swarminator (Linux, systemd 255, user scope) 2026-09-02. All five installed units verified against their rendered definitions (/home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/verify-installed.txt); rendered copies at /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/rendered/. The plan text cites p06/verify.txt and p07/readiness.json; the files on disk are named verify-installed.txt and readiness-after-setup.json, cited here by their real names."
+          "notes": "Evidence tier: host-verified on swarminator (Linux, systemd 255, user scope) 2026-09-02. All five installed units verified against their rendered definitions (/home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/verify-installed.txt); rendered copies at /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p06/rendered/. The plan text cites p06/verify.txt and p07/readiness.json; the files on disk are named verify-installed.txt and readiness-after-setup.json, cited here by their real names."
         }
       ]
     },
@@ -231,10 +231,10 @@
         },
         {
           "type": "manual",
-          "ref": "/home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/unit-state.txt",
+          "ref": "/home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/unit-state.txt",
           "phase": "business",
           "status": "implemented",
-          "notes": "Evidence tier: host-verified on swarminator (Linux, systemd 255, user scope) 2026-09-02. Unit state after `vrooli setup`: vrooli-autoheal.service, vrooli-runtime-supervisor.service active+enabled, NRestarts=0; emergency-watchdog timer active+enabled (/home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/unit-state.txt). Readiness after setup: /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/readiness-after-setup.json."
+          "notes": "Evidence tier: host-verified on swarminator (Linux, systemd 255, user scope) 2026-09-02. Unit state after `vrooli setup`: vrooli-autoheal.service, vrooli-runtime-supervisor.service active+enabled, NRestarts=0; emergency-watchdog timer active+enabled (/home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/unit-state.txt). Readiness after setup: /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/readiness-after-setup.json."
         }
       ]
     },
@@ -251,7 +251,7 @@
           "ref": "../../internal/runtimesupervisor/service_test.go::TestServiceEnsureStartedRetiresDeadPredecessorWithLiveLease",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Registered from the id the code actually cites. The plan's phase-11 text describes BOOT-RECOVERY-002 as the nightly boot rehearsal; no test cites it with that meaning yet, so the rehearsal needs its own id when phase 11 lands. Failing-before capture: /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/failing-before-TestServiceEnsureStartedRetiresDeadPredecessorWithLiveLease.txt. Control-plane tests (`go test ./internal/safeguards/... ./internal/runtimesupervisor/`), all passing 2026-09-02. test-genie's scenario suite does not run them, so sync cannot earn this status. Phase 10/11 of the boot-recovery plan."
+          "notes": "Registered from the id the code actually cites. The plan's phase-11 text describes BOOT-RECOVERY-002 as the nightly boot rehearsal; no test cites it with that meaning yet, so the rehearsal needs its own id when phase 11 lands. Failing-before capture: /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p07/failing-before-TestServiceEnsureStartedRetiresDeadPredecessorWithLiveLease.txt. Control-plane tests (`go test ./internal/safeguards/... ./internal/runtimesupervisor/`), all passing 2026-09-02. test-genie's scenario suite does not run them, so sync cannot earn this status. Phase 10/11 of the boot-recovery plan."
         }
       ]
     },
@@ -268,7 +268,7 @@
           "ref": "api/internal/checks/system/system_test.go::TestHostPressureCheckUsesAuthoredSustain",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Sustain comes from internal/setpoint (one reader); failing-before capture: /home/matthalloran8/.vrooli/plan-artifacts/polite-host/evidence/p06/failing-before.txt"
+          "notes": "Sustain comes from internal/setpoint (one reader); failing-before capture: /home/operator/.vrooli/plan-artifacts/polite-host/evidence/p06/failing-before.txt"
         },
         {
           "type": "test",

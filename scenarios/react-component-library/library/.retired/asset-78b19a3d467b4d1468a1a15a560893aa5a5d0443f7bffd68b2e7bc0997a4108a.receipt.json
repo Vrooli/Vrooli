@@ -4,15 +4,15 @@
   "Preflight": {
     "Completed": true,
     "CatalogID": "navigation.top-bar",
-    "CatalogPath": "/home/matthalloran8/Vrooli/scenarios/react-component-library/catalog/assets/navigation/top-bar.json",
+    "CatalogPath": "/home/operator/Vrooli/scenarios/react-component-library/catalog/assets/navigation/top-bar.json",
     "RequiredBy": null,
     "SuggestedBy": null,
     "SourceReferences": null
   },
   "Archive": {
-    "SnapshotPath": "/home/matthalloran8/Vrooli/scenarios/react-component-library/library/.retired/asset-78b19a3d467b4d1468a1a15a560893aa5a5d0443f7bffd68b2e7bc0997a4108a.snapshot.json",
-    "SourceArchivePath": "/home/matthalloran8/Vrooli/scenarios/react-component-library/library/.retired/asset-78b19a3d467b4d1468a1a15a560893aa5a5d0443f7bffd68b2e7bc0997a4108a"
+    "SnapshotPath": "/home/operator/Vrooli/scenarios/react-component-library/library/.retired/asset-78b19a3d467b4d1468a1a15a560893aa5a5d0443f7bffd68b2e7bc0997a4108a.snapshot.json",
+    "SourceArchivePath": "/home/operator/Vrooli/scenarios/react-component-library/library/.retired/asset-78b19a3d467b4d1468a1a15a560893aa5a5d0443f7bffd68b2e7bc0997a4108a"
   },
-  "CatalogArchivePath": "/home/matthalloran8/Vrooli/scenarios/react-component-library/library/.retired/asset-78b19a3d467b4d1468a1a15a560893aa5a5d0443f7bffd68b2e7bc0997a4108a.catalog.json",
+  "CatalogArchivePath": "/home/operator/Vrooli/scenarios/react-component-library/library/.retired/asset-78b19a3d467b4d1468a1a15a560893aa5a5d0443f7bffd68b2e7bc0997a4108a.catalog.json",
   "Retired": true
 }

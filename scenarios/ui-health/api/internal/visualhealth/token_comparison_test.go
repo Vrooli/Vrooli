@@ -20,3 +20,20 @@ func TestTokenComparisonUsesVisibleComputedPaint(t *testing.T) {
 		}
 	}
 }
+
+func TestTokenComparisonAcceptsScopedTokenAndScenarioFontStack(t *testing.T) {
+	snap := layoutSnapshot{
+		Tokens: []string{"#f9efdb", "Arc"},
+		Elements: []layoutElement{{
+			Opacity: 1, Width: 120, Height: 44, Display: "block",
+			Color: "rgb(249, 239, 219)", FontFamily: "Arc, sans-serif",
+		}},
+	}
+	if got := len(tokenFallbackFindings(nil, snap)); got != 0 {
+		t.Fatalf("scoped token and scenario font stack should be silent: got %d findings", got)
+	}
+	snap.Elements[0].FontFamily = "Arial, sans-serif"
+	if got := len(tokenFallbackFindings(nil, snap)); got != 1 {
+		t.Fatalf("undeclared font family should still warn: got %d findings", got)
+	}
+}

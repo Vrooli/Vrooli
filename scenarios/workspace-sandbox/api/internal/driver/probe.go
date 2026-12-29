@@ -149,6 +149,7 @@ const (
 	EnforcementFilesystemWriteContainment = "filesystem-write-containment"
 	EnforcementWorkspaceWritePolicy       = "workspace-write-policy"
 	EnforcementPolicyFiles                = "read-only-policy-files"
+	EnforcementToolchainRoots             = "read-only-toolchain-roots"
 	EnforcementNetworkDeny                = "network-deny"
 	EnforcementPIDNamespace               = "pid-namespace"
 	EnforcementPathIllusion               = "path-illusion"

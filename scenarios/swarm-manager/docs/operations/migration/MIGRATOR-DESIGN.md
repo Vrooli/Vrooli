@@ -351,7 +351,7 @@ migrator refuses to `stage`/`promote` while the API port answers.
   locator `~/.vrooli/data/vrooli/swarm-manager`) is **already registered** —
   registered 2026-05-27, matches the live data root exactly.
 - Destination `elements-local` (kopia, AES256) at
-  `/media/matthalloran8/Elements/vrooli-backups` — drive mounted, 1.7 TB free.
+  `/media/operator/Elements/vrooli-backups` — drive mounted, 1.7 TB free.
 - The reserved **safety destination does not exist yet** — `safety
   ensure-destination` (idempotent) is step 1a of the runbook and must run at
   migration time; `safety register-targets --scenario swarm-manager` will

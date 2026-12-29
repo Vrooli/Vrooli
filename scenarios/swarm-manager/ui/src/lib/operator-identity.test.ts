@@ -12,13 +12,13 @@ describe("operator identity", () => {
   });
 
   it("round-trips a remembered identity", () => {
-    rememberOperatorIdentity("matthalloran8");
-    expect(readOperatorIdentity()).toBe("matthalloran8");
+    rememberOperatorIdentity("operator");
+    expect(readOperatorIdentity()).toBe("operator");
   });
 
   it("trims surrounding whitespace so one operator cannot become two", () => {
-    rememberOperatorIdentity("  matthalloran8  ");
-    expect(readOperatorIdentity()).toBe("matthalloran8");
+    rememberOperatorIdentity("  operator  ");
+    expect(readOperatorIdentity()).toBe("operator");
   });
 
   it("clears the stored value when given a blank identity", () => {

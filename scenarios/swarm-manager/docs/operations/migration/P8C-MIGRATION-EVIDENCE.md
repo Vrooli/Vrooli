@@ -12,12 +12,12 @@ Final state: **promoted** (epoch 1, 125/125 documents, 0 quarantined).
 
 | What | Value |
 |---|---|
-| Destination | `baseline-safety` (`979cbbc2-2994-4a17-8169-0ecb8265b645`), kopia repo `/home/matthalloran8/.vrooli/baseline-safety/repositories/baseline-safety.kopia` |
+| Destination | `baseline-safety` (`979cbbc2-2994-4a17-8169-0ecb8265b645`), kopia repo `/home/operator/.vrooli/baseline-safety/repositories/baseline-safety.kopia` |
 | Pre-mutation backup run | `967990ce-3542-4d94-913c-909744bcce39` COMPLETED 2026-07-15T19:33:10Z |
 | Pre-mutation snapshots | `429fa497bb5cf5d837ad6eadbb39ce1c` (target `daaeb35c` domain-data), `bc7dfe3b4582dd83b9ac4b560bbb9b93` (target `e48373c2` data) — both over `~/.vrooli/data/vrooli/swarm-manager` |
 | Restore-verify | `RESTORE_STATUS_VERIFIED` checksum `b2654265…`; full restore into scratch = 3376 files, sha256-identical to live on ALL non-events.db files |
 | Fenced backup run | `c7bc9d57-6d82-4925-b0a1-2f17aa2500d9` COMPLETED (API stopped, WAL checkpointed); snapshots `5a46a259fa10b54fe4e1cae7380e63cd`, `5512e42b28ead75f67bc0e5da7314288`; restore-verify VERIFIED checksum `5d220dbf…` |
-| Raw copies (state/cache/config — dbm covers only the data root) | `/home/matthalloran8/.vrooli/p8c-migration-backup/{state,cache,settings.json}` (pre-mutation) and `…/fenced/{state,cache,settings.json}` (post-quarantine-resolution, fenced) |
+| Raw copies (state/cache/config — dbm covers only the data root) | `/home/operator/.vrooli/p8c-migration-backup/{state,cache,settings.json}` (pre-mutation) and `…/fenced/{state,cache,settings.json}` (post-quarantine-resolution, fenced) |
 | Restore command | `data-backup-manager restores restore --target daaeb35c-38a8-486b-9926-eeff73b03ea5 --destination 979cbbc2-2994-4a17-8169-0ecb8265b645 --snapshot <id> --location <dest>` |
 
 Retain all snapshots until Phase 9 closeout (`--keep-latest 0` honored).
@@ -81,7 +81,7 @@ pre; anomalies 0; grep-proof 0 quoted `plan-manager-plan` tokens under live
 
 ## Staging / promote
 
-- Staging dir: `/home/matthalloran8/.vrooli/p8c-migration-staging` (staged tree
+- Staging dir: `/home/operator/.vrooli/p8c-migration-staging` (staged tree
   + `backup/` + `retired/` + `reports/{stage,verify,promote}-report.json`).
 - Staged content hash (pinned by stage, verify, promote):
   `sha256:76073c4399f0b2b208809b3895bda0ca0a72d0529c121ae17c54d46e45cb9454`.

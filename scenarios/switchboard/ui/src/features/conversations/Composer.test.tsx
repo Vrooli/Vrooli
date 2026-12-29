@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "../../test-utils";
@@ -37,12 +38,14 @@ describe("Composer", () => {
   });
 
   it("attaches a file, lets it be removed, and passes it on send", async () => {
+    const user = userEvent.setup();
     const onSend = vi.fn(() => true);
     renderWithProviders(<Composer onSend={onSend} />);
     const file = new File(["abc"], "notes.txt", { type: "text/plain" });
-    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(screen.getByRole("button", { name: "console.conversations.attachFile" })).toBeInTheDocument();
+    const fileInput = document.querySelector<HTMLInputElement>('[data-rcl-file-upload] input[type="file"]');
     expect(fileInput).not.toBeNull();
-    if (fileInput) fireEvent.change(fileInput, { target: { files: [file] } });
+    if (fileInput) await user.upload(fileInput, file);
     expect(screen.getByTestId("conversations-composer")).toHaveTextContent("notes.txt");
     fireEvent.click(screen.getByTestId("conversations-send"));
     await waitFor(() => expect(onSend).toHaveBeenCalledWith("", file));

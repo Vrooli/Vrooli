@@ -43,7 +43,9 @@ def candidate(text):
                for i in range(0, len(text), 500))
 
 def read_claude(include_all=False):
-    base = HOME / ".claude/projects/-home-matthalloran8-Vrooli"
+    project_root = Path(os.environ.get("VROOLI_PROJECT_ROOT", HOME / "Vrooli"))
+    project_slug = "-" + str(project_root).lstrip("/").replace("/", "-")
+    base = HOME / ".claude/projects" / project_slug
     for path in sorted(base.glob("*.jsonl")):
         try:
             with path.open(errors="replace") as f:

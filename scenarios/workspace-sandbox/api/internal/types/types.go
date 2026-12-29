@@ -165,6 +165,13 @@ type SandboxBehavior struct {
 	// Unlike Acceptance, it applies before a process starts, not only on apply.
 	WritePolicy *WorkspaceWritePolicy `json:"writePolicy,omitempty"`
 
+	// EphemeralPaths are workspace-relative disposable scratch paths declared
+	// at sandbox creation. They are excluded from change detection, diffs, and
+	// approval capture for this sandbox only, and are safely removed from the
+	// writable layer before terminal snapshot/teardown. Ordinary sandboxes
+	// leave this empty and retain normal diff behavior.
+	EphemeralPaths []string `json:"ephemeralPaths,omitempty"`
+
 	// ManualReview defers apply until an operator explicitly approves via
 	// one of the three viewing surfaces (GCT, agent-manager,
 	// workspace-sandbox). When true, the LifecycleReconciler enforces
@@ -225,6 +232,26 @@ type ProtectedConfig struct {
 	// Empty slice means "no allowlist enforcement" (tracking mode). To
 	// allow ALL git verbs, set the allowlist to ["*"] explicitly.
 	GitAllowlist []string `json:"gitAllowlist,omitempty"`
+}
+
+// IsEphemeralPath reports whether rel is one of the declared workspace-relative
+// ephemeral scratch paths or a descendant. Paths are matched after cleaning so
+// callers cannot accidentally match an unrelated sibling.
+func IsEphemeralPath(rel string, ephemeral []string) bool {
+	if rel == "" || len(ephemeral) == 0 {
+		return false
+	}
+	clean := filepath.Clean(rel)
+	for _, declared := range ephemeral {
+		base := filepath.Clean(declared)
+		if base == "" || base == "." {
+			continue
+		}
+		if clean == base || strings.HasPrefix(clean, base+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
 }
 
 // DefaultProtectedGitAllowlist returns the locked default allowlist for

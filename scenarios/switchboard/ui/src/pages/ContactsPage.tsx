@@ -17,6 +17,7 @@ import { useSession } from "../features/session/SessionProvider";
 import { useTranslation } from "../i18n";
 import { hueFor, initials } from "../lib/identity";
 import { relativeTime } from "../lib/time";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const TIER_EFFECT_KEY: Record<TrustTier, (typeof strings.console.tiers.effect)[TrustTier]> = {
   stranger: strings.console.tiers.effect.stranger,
@@ -161,9 +162,9 @@ function ContactPanel({ contactId }: { contactId: string }) {
   return (
     <Panel className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={() => navigate("/contacts")} aria-label={t(strings.console.common.back)} className="grid h-11 w-11 place-items-center rounded-control text-app-muted-foreground hover:bg-app-surface-muted lg:hidden">
+        <RclButton type="button" onClick={() => navigate("/contacts")} aria-label={t(strings.console.common.back)} className="grid h-11 w-11 place-items-center rounded-control text-app-muted-foreground hover:bg-app-surface-muted lg:hidden">
           <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-        </button>
+        </RclButton>
         <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-app-surface-muted text-sm font-semibold text-app-muted-foreground">
           {initials(name)}
         </span>
@@ -200,7 +201,7 @@ function ContactPanel({ contactId }: { contactId: string }) {
           {TRUST_TIERS.map((tier) => {
             const selected = nextTier === tier;
             return (
-              <button
+              <RclButton
                 key={tier}
                 type="button"
                 role="radio"
@@ -216,7 +217,7 @@ function ContactPanel({ contactId }: { contactId: string }) {
                     {t(TIER_EFFECT_KEY[tier])}
                   </span>
                 </span>
-              </button>
+              </RclButton>
             );
           })}
         </div>

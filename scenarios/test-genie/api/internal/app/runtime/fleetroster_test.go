@@ -59,7 +59,10 @@ func TestFleetRosterReportsAnErrorRatherThanAnEmptyFleet(t *testing.T) {
 // fleet of 121 — a roster that was resolving to the wrong place, not a roster
 // that was computing the wrong answer.
 func TestFleetRosterCoversTheRealFleet(t *testing.T) {
-	root := "/home/matthalloran8/Vrooli/scenarios"
+	root, err := filepath.Abs("../../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := os.Stat(root); err != nil {
 		t.Skip("probe requires the repo checkout")
 	}

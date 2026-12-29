@@ -9,6 +9,7 @@ import { consoleApi, consoleKeys, type Agent } from "../../api/console";
 import { AgentMark } from "../../components/console/AgentMark";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface StartConversationDialogProps {
   open: boolean;
@@ -64,7 +65,7 @@ export function StartConversationDialog({ open, onClose }: StartConversationDial
       {roster.data && agents.length === 0 ? <p className="text-sm text-app-muted-foreground">{t(strings.console.agents.empty)}</p> : null}
       <div role="radiogroup" aria-label={t(strings.console.agents.title)} className="flex max-h-72 flex-col gap-1 overflow-y-auto">
         {agents.map((agent: Agent) => (
-            <button
+            <RclButton
               key={agent.id}
               type="button"
               role="radio"
@@ -81,7 +82,7 @@ export function StartConversationDialog({ open, onClose }: StartConversationDial
                 <span className="block truncate text-sm font-medium text-app-foreground">{agent.display_name}</span>
                 {agent.description ? <span className="block truncate text-xs text-app-muted-foreground">{agent.description}</span> : null}
               </span>
-            </button>
+            </RclButton>
         ))}
       </div>
       {start.isError ? (

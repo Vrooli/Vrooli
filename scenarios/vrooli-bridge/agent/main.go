@@ -171,7 +171,9 @@ func runWithContext(ctx context.Context, args []string) (returnErr error) {
 		return fmt.Errorf("load node credential: %w", err)
 	}
 	if cfg.PairRequest {
-		discoverControlPlane(ctx, &cfg, logger)
+		if cfg.Discover {
+			cfg.Discover = false
+		}
 		return runPairRequest(ctx, cfg, cred, logger, os.Stdout)
 	}
 	// A managed inventory connection has only the pairing identity.
@@ -389,6 +391,12 @@ func joinPairing(ctx context.Context, cfg config.Config, cred *nodecred.Credenti
 	if controllerKey == "" && (err == nil || cfg.NodeID != "") {
 		return pairingclient.Result{}, errors.New("existing pairing has no controller key. Check the local pairing before trying again")
 	}
+	if expected := strings.TrimSpace(cfg.ExpectedControllerKey); expected != "" {
+		if controllerKey != "" && controllerKey != expected {
+			return pairingclient.Result{}, pairingclient.ErrControllerMismatch
+		}
+		controllerKey = expected
+	}
 	hostname, _ := os.Hostname()
 	name := strings.TrimSpace(cfg.NodeName)
 	if name == "" {
@@ -425,28 +433,77 @@ func runPairRequest(ctx context.Context, cfg config.Config, cred *nodecred.Crede
 	if strings.TrimSpace(cfg.ControlPlaneURL) == "" {
 		return errors.New("--pair-request requires --control-plane-url")
 	}
-	// Publish pairing state before waiting so local `vrooli node status` sees the
-	// pending request instead of an unknown node.
-	statusWriter := nodestate.NewWriter(cfg.StateDir, "", cfg.ControlPlaneURL)
-	_ = statusWriter.Set(nodestate.StatePairing, "waiting for owner approval")
-	joined, err := joinPairing(ctx, cfg, cred, logger, func(result pairingclient.Result) {
-		writePairRequestPrompt(stdout, result)
-		_ = statusWriter.Set(nodestate.StatePairing, "pairing request "+result.RequestID+" waiting for owner approval")
-	})
-	if err != nil {
-		_ = statusWriter.Disconnected("pairing request failed")
+	emit := func(event map[string]any) {
+		if !cfg.PairRequestEvents {
+			return
+		}
+		encoded, err := json.Marshal(event)
+		if err == nil {
+			_, _ = fmt.Fprintln(stdout, string(encoded))
+		}
+	}
+	failed := func(code string, err error) error {
+		emit(map[string]any{"event": "failed", "code": code, "detail": safePairingError(code)})
+		_ = nodestate.NewWriter(cfg.StateDir, "", cfg.ControlPlaneURL).Disconnected("pairing request failed")
 		if errors.Is(err, pairingclient.ErrRejected) {
 			return fmt.Errorf("pairing rejected: %w", err)
 		}
 		return fmt.Errorf("request pairing: %w", err)
 	}
+	// Publish pairing state before waiting so local `vrooli node status` sees the
+	// pending request instead of an unknown node.
+	statusWriter := nodestate.NewWriter(cfg.StateDir, "", cfg.ControlPlaneURL)
+	_ = statusWriter.Set(nodestate.StatePairing, "waiting for owner approval")
+	joined, err := joinPairing(ctx, cfg, cred, logger, func(result pairingclient.Result) {
+		if !cfg.PairRequestEvents {
+			writePairRequestPrompt(stdout, result)
+		}
+		emit(map[string]any{
+			"event": "requested", "request_id": result.RequestID, "key_fingerprint": result.KeyFingerprint,
+			"confirmation_words": result.ConfirmationWords, "expires_at": result.ExpiresAt.UTC().Format(time.RFC3339),
+			"control_plane_public_key": result.ControlPlaneKey,
+		})
+		_ = statusWriter.Set(nodestate.StatePairing, "pairing request "+result.RequestID+" waiting for owner approval")
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, pairingclient.ErrRejected):
+			return failed("rejected", err)
+		case errors.Is(err, pairingclient.ErrExpired):
+			return failed("expired", err)
+		case errors.Is(err, pairingclient.ErrControllerMismatch), errors.Is(err, pairingclient.ErrIdentityChanged):
+			return failed("mismatch", err)
+		case ctx.Err() != nil:
+			return failed("cancelled", ctx.Err())
+		default:
+			return failed("unavailable", err)
+		}
+	}
 	if err := persistNodeIdentity(cfg.StateDir, joined.NodeID, joined.ControlPlaneKey); err != nil {
-		return err
+		return failed("unavailable", err)
 	}
 	statusWriter.SetIdentity(joined.NodeID)
 	_ = statusWriter.Set(nodestate.StateStarting, "pairing approved; starting agent")
-	_, _ = fmt.Fprintf(stdout, "Paired as node %s; control-plane key pinned at %s\n", joined.NodeID, cfg.ControlPlaneKeyPath)
+	emit(map[string]any{"event": "approved", "node_id": joined.NodeID, "control_plane_public_key": joined.ControlPlaneKey})
+	if !cfg.PairRequestEvents {
+		_, _ = fmt.Fprintf(stdout, "Paired as node %s; control-plane key pinned at %s\n", joined.NodeID, cfg.ControlPlaneKeyPath)
+	}
 	return nil
+}
+
+func safePairingError(code string) string {
+	switch code {
+	case "rejected":
+		return "The owner on the other computer said no."
+	case "expired":
+		return "The request expired before it was approved."
+	case "mismatch":
+		return "The controller did not match this invitation."
+	case "cancelled":
+		return "The join was stopped."
+	default:
+		return "The join could not finish. Check the invitation and try again."
+	}
 }
 
 func writePairRequestPrompt(stdout io.Writer, result pairingclient.Result) {

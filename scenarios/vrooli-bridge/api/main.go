@@ -1095,9 +1095,10 @@ func main() {
 		server.Deps{Clock: clk, Logger: logger},
 		healthH.Module(db, "vrooli-bridge-api", "1.0.0"),
 		readinessH.Module(db, onboardSvc, endpointStore, true, readinessH.Dependencies{
-			Inspector:    internalonboard.NewUFWObserver(),
-			Broker:       hostbroker.NewSocketClient(),
-			PendingJoins: pairingPendingJoinSource{svc: pairingSvc},
+			Inspector:             internalonboard.NewUFWObserver(),
+			Broker:                hostbroker.NewSocketClient(),
+			PendingJoins:          pairingPendingJoinSource{svc: pairingSvc},
+			ControlPlanePublicKey: cpKeypair.PublicKeyBase64(),
 		}),
 		followH.Module(followSvc),
 		// identity: same-origin owner sign-in / registration facade. The browser

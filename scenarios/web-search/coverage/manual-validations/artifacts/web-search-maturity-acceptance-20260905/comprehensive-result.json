@@ -189,29 +189,29 @@
                 "count": 23,
                 "message": "command \"findings list\" is manifest/API-bound but declares no architecture.primitive, so renderer separation cannot be confirmed",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/disputes/commands/list",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/disputes/commands/resolve",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/add",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/count",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/edit",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/effectiveness",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/flag",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/gc",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/get",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/list",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/never-surfaced",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/prune",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/search",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/supersede",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/use",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/used-rate",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/answer",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/gather",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/l2",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/l3",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/status",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/wait",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/search/commands/search"
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/disputes/commands/list",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/disputes/commands/resolve",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/add",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/count",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/edit",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/effectiveness",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/flag",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/gc",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/get",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/list",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/never-surfaced",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/prune",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/search",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/supersede",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/use",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/used-rate",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/answer",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/gather",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/l2",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/l3",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/status",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/research/commands/wait",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/search/commands/search"
                 ],
                 "remediation": "declare architecture.primitive (proto_list/proto_mutation/operational/action) and build the handler with the matching cli-core primitive (cliapp.ProtoList/ProtoMutation/ProtoOperational)",
                 "fix_affordance": 2
@@ -234,9 +234,9 @@
                 "count": 3,
                 "message": "measure findings.count graded tier=full (1 params)",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/count/measure",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/never-surfaced/measure",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/used-rate/measure"
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/count/measure",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/never-surfaced/measure",
+                  "/home/operator/Vrooli/scenarios/web-search/cli/manifest.json#/groups/findings/commands/used-rate/measure"
                 ],
                 "fix_affordance": 2
               }
@@ -490,7 +490,7 @@
                 "count": 1,
                 "message": "web app manifest is missing id",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/public/site.webmanifest"
+                  "/home/operator/Vrooli/scenarios/web-search/ui/public/site.webmanifest"
                 ],
                 "remediation": "Add id to the web app manifest.",
                 "fix_affordance": 1
@@ -501,8 +501,8 @@
                 "count": 2,
                 "message": "UI source does not register a service worker",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src"
+                  "/home/operator/Vrooli/scenarios/web-search/ui",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src"
                 ],
                 "remediation": "Register a deterministic service worker for install/offline readiness.",
                 "fix_affordance": 1
@@ -529,8 +529,8 @@
                 "count": 2,
                 "message": "ui/src/components/ErrorBoundary.tsx uses h-screen viewport units resolve against the outer window inside the host frame; use container-relative sizing",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/components/ErrorBoundary.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/layout/AppShell.tsx"
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/components/ErrorBoundary.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/layout/AppShell.tsx"
                 ],
                 "remediation": "Replace h-screen with the container-relative equivalent (h-screen→h-full, w-screen→w-full, 100vh/100vw→100%)",
                 "fix_affordance": 3
@@ -541,7 +541,7 @@
                 "count": 1,
                 "message": "ui/vite.config.ts does not contain an INTEROP-CRITICAL comment",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/vite.config.ts"
+                  "/home/operator/Vrooli/scenarios/web-search/ui/vite.config.ts"
                 ],
                 "remediation": "Add // INTEROP-CRITICAL comments above interop-sensitive settings in ui/vite.config.ts",
                 "fix_affordance": 3
@@ -568,7 +568,7 @@
                 "count": 1,
                 "message": "slots \"shared-component\" and \"ui-component\" share dir \"ui/src/components\"",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/templates/scenarios/react-vite/ui/manifest.json"
+                  "/home/operator/Vrooli/templates/scenarios/react-vite/ui/manifest.json"
                 ],
                 "remediation": "Differentiate by dir or mark one slot multiFile",
                 "fix_affordance": 1
@@ -579,7 +579,7 @@
                 "count": 1,
                 "message": "scenario's UI does not conform to the template's slot layout (9 of 24 declared slot directories are missing on disk)",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search"
+                  "/home/operator/Vrooli/scenarios/web-search"
                 ],
                 "remediation": "Migrate the UI to the template's slot layout, or declare a .vrooli/ui-manifest.json overlay that remaps slot dirs to the scenario's actual structure",
                 "fix_affordance": 1
@@ -606,20 +606,20 @@
                 "count": 14,
                 "message": "ui/src/features/disputes/DisputeCard.tsx exports DisputeCard outside ui/src/components or ui/src/layout",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/disputes/DisputeCard.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/disputes/DisputesPanel.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/findings/AddFindingForm.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/findings/EffectivenessPanel.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/findings/FindingCard.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/findings/FindingsPanel.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/findings/StatusBadge.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/health/HealthCard.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/history/HistoryPanel.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/ops/OpsPanel.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/search/FindingHitList.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/search/SearchPanel.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/search/SnippetCard.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/search/SynthesisBlock.tsx"
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/disputes/DisputeCard.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/disputes/DisputesPanel.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/findings/AddFindingForm.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/findings/EffectivenessPanel.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/findings/FindingCard.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/findings/FindingsPanel.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/findings/StatusBadge.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/health/HealthCard.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/history/HistoryPanel.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/ops/OpsPanel.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/search/FindingHitList.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/search/SearchPanel.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/search/SnippetCard.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/search/SynthesisBlock.tsx"
                 ],
                 "remediation": "Move DisputeCard to ui/src/components or ui/src/layout so ui-health can audit the component inventory.",
                 "fix_affordance": 1
@@ -630,9 +630,9 @@
                 "count": 3,
                 "message": "ui/src/components/ErrorBoundary.tsx systematically bypasses design tokens: 5 raw styling signal(s), 0 token styling signal(s); examples: bg-slate-950, text-slate-50, border-red-500/40, bg-red-950/30, text-slate-300",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/components/ErrorBoundary.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/components/ui/input.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/components/ui/textarea.tsx"
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/components/ErrorBoundary.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/components/ui/input.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/components/ui/textarea.tsx"
                 ],
                 "remediation": "Replace raw palette utilities and inline literal colors with app-* token classes, rounded-control/panel/sheet/pill tokens, or CSS variables from the design-token layer.",
                 "fix_affordance": 1
@@ -643,13 +643,13 @@
                 "count": 7,
                 "message": "ui/src/features/disputes/DisputeCard.tsx hand-rolls 2 \u003cinput\u003e while governed counterpart(s) are available: Input@1.3.1",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/disputes/DisputeCard.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/findings/FindingsPanel.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/features/search/SearchPanel.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/layout/BottomNav.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/layout/Sidebar.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/layout/TopBar.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/pages/SettingsPage.tsx"
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/disputes/DisputeCard.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/findings/FindingsPanel.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/features/search/SearchPanel.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/layout/BottomNav.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/layout/Sidebar.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/layout/TopBar.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/pages/SettingsPage.tsx"
                 ],
                 "remediation": "Adopt Input@1.3.1 from react-component-library, or compose a local custom component with provenance if the raw markup is intentionally bespoke.",
                 "fix_affordance": 1
@@ -727,10 +727,10 @@
                 "title": "Unstructured API logging",
                 "message": "API runtime path uses fmt.Print or log.Print style operational logging",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/api/internal/httpx/errors.go:75",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/api/internal/httpx/errors.go:89",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/api/search_config.go:30",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/api/search_config.go:35"
+                  "/home/operator/Vrooli/scenarios/web-search/api/internal/httpx/errors.go:75",
+                  "/home/operator/Vrooli/scenarios/web-search/api/internal/httpx/errors.go:89",
+                  "/home/operator/Vrooli/scenarios/web-search/api/search_config.go:30",
+                  "/home/operator/Vrooli/scenarios/web-search/api/search_config.go:35"
                 ],
                 "remediation": "use structured logging such as slog/zap or a structured scenario logger for operational events",
                 "fix_affordance": 2
@@ -758,7 +758,7 @@
                 "title": "Unversioned REST feature endpoint",
                 "message": "REST feature endpoint \"/measures/\" is not under /api/vN",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/api/main.go:246"
+                  "/home/operator/Vrooli/scenarios/web-search/api/main.go:246"
                 ],
                 "remediation": "version public REST feature routes, or declare a rest_exception when the route is intentionally unversioned",
                 "fix_affordance": 2
@@ -1003,7 +1003,7 @@
                 "title": "MAKEFILE_QUALITY_GATES",
                 "message": "Makefile quality targets are incomplete",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/Makefile"
+                  "/home/operator/Vrooli/scenarios/web-search/Makefile"
                 ],
                 "remediation": "Set strict lint handlers in .vrooli/testing.json and ensure Makefile quality targets run real lint/type/format commands.",
                 "fix_affordance": 3
@@ -1031,7 +1031,7 @@
                 "title": "TS_DANGEROUS_PATTERNS",
                 "message": "Dangerous TypeScript suppression patterns found",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui"
+                  "/home/operator/Vrooli/scenarios/web-search/ui"
                 ],
                 "remediation": "Restore the strict config values, keep the required safety comments, and fix source code with null checks, optional chaining, nullish coalescing, and type guards.",
                 "fix_affordance": 1
@@ -1055,7 +1055,7 @@
                 "title": "QUALITY_COVERAGE_GAP",
                 "message": "surface runtime (language=unknown) discovered but no quality contract applies",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/runtime"
+                  "/home/operator/Vrooli/scenarios/web-search/runtime"
                 ],
                 "remediation": "File a capability-gap so a quality contract pack is added for language=unknown.",
                 "fix_affordance": 2
@@ -1141,25 +1141,25 @@
                 "severity": "FINDING_SEVERITY_WARNING",
                 "count": 17,
                 "title": "broken_command_snippet",
-                "message": "/home/matthalloran8/Vrooli/scenarios/web-search/README.md:11 broken command snippet \"test-genie runs wait --json web-search \\\"\u003crun-id\u003e\\\"\": verdict=invalid level=owner_identified; unknown_command: command path was not found in the CLI Health catalog; suggestion: test-genie runs abort; suggestion: test-genie runs artifact; suggestion: test-genie runs artifacts; Fix the command to a current catalog command, or use cli[future]/cli[old] only when the reference is intentionally not current.",
+                "message": "/home/operator/Vrooli/scenarios/web-search/README.md:11 broken command snippet \"test-genie runs wait --json web-search \\\"\u003crun-id\u003e\\\"\": verdict=invalid level=owner_identified; unknown_command: command path was not found in the CLI Health catalog; suggestion: test-genie runs abort; suggestion: test-genie runs artifact; suggestion: test-genie runs artifacts; Fix the command to a current catalog command, or use cli[future]/cli[old] only when the reference is intentionally not current.",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/README.md:11",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/bas/README.md:25",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/QUICKSTART.md:63",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/QUICKSTART.md:64",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:111",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:166",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:372",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:381",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:382",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:390",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:397",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/TESTING.md:1026",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:147",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:148",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:157",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:169",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:182"
+                  "/home/operator/Vrooli/scenarios/web-search/README.md:11",
+                  "/home/operator/Vrooli/scenarios/web-search/bas/README.md:25",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/QUICKSTART.md:63",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/QUICKSTART.md:64",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:111",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:166",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:372",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:381",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:382",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:390",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:397",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/TESTING.md:1026",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:147",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:148",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:157",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:169",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:182"
                 ],
                 "fix_affordance": 2
               },
@@ -1168,28 +1168,28 @@
                 "severity": "FINDING_SEVERITY_INFO",
                 "count": 20,
                 "title": "partial_command_snippet",
-                "message": "/home/matthalloran8/Vrooli/scenarios/web-search/README.md:9 partially validated command snippet \"vrooli scenario test web-search\": verdict=partial level=command_exists; argument_schema_unavailable: command exists, but argument shape cannot be validated from reliable metadata; CLI Health proved the command path exists, but not every flag or positional argument.",
+                "message": "/home/operator/Vrooli/scenarios/web-search/README.md:9 partially validated command snippet \"vrooli scenario test web-search\": verdict=partial level=command_exists; argument_schema_unavailable: command exists, but argument shape cannot be validated from reliable metadata; CLI Health proved the command path exists, but not every flag or positional argument.",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/README.md:9",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/QUICKSTART.md:50",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/QUICKSTART.md:62",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:120",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:174",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:26",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:28",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:52",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:74",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:77",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/operations/DEPLOYMENT.md:81",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:115",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:116",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:125",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:126",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:132",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/configuration.md:181",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/configuration.md:182",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/requirements/README.md:53",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/requirements/README.md:56"
+                  "/home/operator/Vrooli/scenarios/web-search/README.md:9",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/QUICKSTART.md:50",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/QUICKSTART.md:62",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:120",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:174",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:26",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:28",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:52",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:74",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:77",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/operations/DEPLOYMENT.md:81",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:115",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:116",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:125",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:126",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:132",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/configuration.md:181",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/configuration.md:182",
+                  "/home/operator/Vrooli/scenarios/web-search/requirements/README.md:53",
+                  "/home/operator/Vrooli/scenarios/web-search/requirements/README.md:56"
                 ],
                 "fix_affordance": 2
               }
@@ -1228,21 +1228,21 @@
                 "severity": "FINDING_SEVERITY_WARNING",
                 "count": 17,
                 "title": "placeholder_style",
-                "message": "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:360 command snippet \"react-component-library components draft-begin \u003ccomponent\u003e\": placeholder \u003ccomponent\u003e is unquoted; `\u003c` and `\u003e` are live shell operators when pasted verbatim — wrap the placeholder in double quotes",
+                "message": "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:360 command snippet \"react-component-library components draft-begin \u003ccomponent\u003e\": placeholder \u003ccomponent\u003e is unquoted; `\u003c` and `\u003e` are live shell operators when pasted verbatim — wrap the placeholder in double quotes",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:360",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:362",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:363",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:372",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:380",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:381",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:382",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:390",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:397",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/FLOWS.md:198",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/FLOWS.md:199",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:126",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/configuration.md:182"
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:360",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:362",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:363",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:372",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:380",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:381",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:382",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:390",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:397",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/FLOWS.md:198",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/FLOWS.md:199",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:126",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/configuration.md:182"
                 ],
                 "fix_affordance": 2
               },
@@ -1251,73 +1251,73 @@
                 "severity": "FINDING_SEVERITY_WARNING",
                 "count": 66,
                 "title": "unmarked_number",
-                "message": "/home/matthalloran8/Vrooli/scenarios/web-search/DESIGN.md:167 unmarked count \"two\" before \"kinds\" — counts in prose drift. Reword it out, point at the source of truth, or if it is owner-backed tag it as `num[\u003ccategory\u003e]:two` (category ∈ target/threshold/price/version/decision/sot).",
+                "message": "/home/operator/Vrooli/scenarios/web-search/DESIGN.md:167 unmarked count \"two\" before \"kinds\" — counts in prose drift. Reword it out, point at the source of truth, or if it is owner-backed tag it as `num[\u003ccategory\u003e]:two` (category ∈ target/threshold/price/version/decision/sot).",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/DESIGN.md:167",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/PRD.md:8",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/QUICKSTART.md:115",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:303",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/START-HERE.md:37",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/business/MONETIZATION.md:30",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:139",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:152",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:218",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:235",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:48",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:8",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/DATA.md:100",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/DATA.md:30",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/DOMAINS.md:152",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/DOMAINS.md:31",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/DOMAINS.md:50",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/concepts/FLOWS.md:142",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:135",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:150",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:203",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/DECISIONS.md:25",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/DECISIONS.md:37",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/DECISIONS.md:38",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/ERROR-HANDLING.md:9",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PERFORMANCE.md:22",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PERFORMANCE.md:44",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PERFORMANCE.md:76",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:135",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:148",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:162",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:171",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:200",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:57",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:98",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:99",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:113",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:16",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:23",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:38",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:60",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:65",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:84",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:86",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:97",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/SEAMS.md:211",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/SEAMS.md:221",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/SEAMS.md:350",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/SEAMS.md:38",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/SEAMS.md:91",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/TESTING.md:1016",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/TESTING.md:229",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/TESTING.md:536",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/internal/TESTING.md:65",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/operations/LIVE_VALIDATION.md:13",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/operations/LIVE_VALIDATION.md:15",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/operations/LIVE_VALIDATION.md:29",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/operations/LIVE_VALIDATION.md:37",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/api-endpoints.md:18",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:24",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/docs/reference/configuration.md:63",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/skills/web-search-improve/SKILL.md:40",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/skills/web-search-improve/SKILL.md:42",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/skills/web-search/SKILL.md:51",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/skills/web-search/SKILL.md:66"
+                  "/home/operator/Vrooli/scenarios/web-search/DESIGN.md:167",
+                  "/home/operator/Vrooli/scenarios/web-search/PRD.md:8",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/QUICKSTART.md:115",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:303",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/START-HERE.md:37",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/business/MONETIZATION.md:30",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:139",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:152",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:218",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:235",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:48",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/ARCHITECTURE.md:8",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/DATA.md:100",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/DATA.md:30",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/DOMAINS.md:152",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/DOMAINS.md:31",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/DOMAINS.md:50",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/concepts/FLOWS.md:142",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:135",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:150",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/guides/troubleshooting.md:203",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/DECISIONS.md:25",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/DECISIONS.md:37",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/DECISIONS.md:38",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/ERROR-HANDLING.md:9",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PERFORMANCE.md:22",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PERFORMANCE.md:44",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PERFORMANCE.md:76",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:135",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:148",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:162",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:171",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:200",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:57",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:98",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROBLEMS.md:99",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:113",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:16",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:23",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:38",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:60",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:65",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:84",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:86",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/PROGRESS.md:97",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/SEAMS.md:211",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/SEAMS.md:221",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/SEAMS.md:350",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/SEAMS.md:38",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/SEAMS.md:91",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/TESTING.md:1016",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/TESTING.md:229",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/TESTING.md:536",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/internal/TESTING.md:65",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/operations/LIVE_VALIDATION.md:13",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/operations/LIVE_VALIDATION.md:15",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/operations/LIVE_VALIDATION.md:29",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/operations/LIVE_VALIDATION.md:37",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/api-endpoints.md:18",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/cli-commands.md:24",
+                  "/home/operator/Vrooli/scenarios/web-search/docs/reference/configuration.md:63",
+                  "/home/operator/Vrooli/scenarios/web-search/skills/web-search-improve/SKILL.md:40",
+                  "/home/operator/Vrooli/scenarios/web-search/skills/web-search-improve/SKILL.md:42",
+                  "/home/operator/Vrooli/scenarios/web-search/skills/web-search/SKILL.md:51",
+                  "/home/operator/Vrooli/scenarios/web-search/skills/web-search/SKILL.md:66"
                 ],
                 "fix_affordance": 2
               }
@@ -1512,7 +1512,7 @@
                 "title": "MISSING_INJECTABLE_SEAM",
                 "message": "Production code calls a non-deterministic dependency directly and no injectable seam exists for it.",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/api"
+                  "/home/operator/Vrooli/scenarios/web-search/api"
                 ],
                 "remediation": "Introduce the missing seam (clock, env, http doer, or logger interface) and inject it (see seam-discovery-and-enforcement).",
                 "fix_affordance": 2
@@ -1536,7 +1536,7 @@
                 "title": "COVERAGE_ABSENT",
                 "message": "Workspace \"api\" ran a coverage command but no coverage artifact was found.",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/api"
+                  "/home/operator/Vrooli/scenarios/web-search/api"
                 ],
                 "remediation": "Ensure the adapter-declared coverage artifact is written to the workspace by the governed coverage command.",
                 "fix_affordance": 2
@@ -1548,14 +1548,14 @@
                 "title": "LOW_COVERAGE",
                 "message": "File web-search/cli/domains/disputes/handlers.go coverage 0.0% is below the 75.0% threshold.",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/cli",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/App.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/api/health.ts",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/app/routes.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/consts/strings.ts",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/lib/profiler.ts",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/pages/SettingsPage.tsx",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui/src/theme/themeContext.ts",
+                  "/home/operator/Vrooli/scenarios/web-search/cli",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/App.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/api/health.ts",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/app/routes.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/consts/strings.ts",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/lib/profiler.ts",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/pages/SettingsPage.tsx",
+                  "/home/operator/Vrooli/scenarios/web-search/ui/src/theme/themeContext.ts",
                   "web-search/cli/domains/disputes/handlers.go",
                   "web-search/cli/domains/disputes/register.go",
                   "web-search/cli/domains/domains.go",
@@ -1576,8 +1576,8 @@
                 "title": "TEST_NO_ASSERTION",
                 "message": "1 Go test(s) make no observable assertion.",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/api",
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/ui"
+                  "/home/operator/Vrooli/scenarios/web-search/api",
+                  "/home/operator/Vrooli/scenarios/web-search/ui"
                 ],
                 "remediation": "Add explicit assertions on the observable result of each test.",
                 "fix_affordance": 2
@@ -1589,7 +1589,7 @@
                 "title": "TEST_SKIPPED_OR_ONLY",
                 "message": "3 Go test(s) are skipped at runtime.",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/api"
+                  "/home/operator/Vrooli/scenarios/web-search/api"
                 ],
                 "remediation": "Remove the skip or gate it on a documented, temporary condition.",
                 "fix_affordance": 2
@@ -1611,7 +1611,7 @@
                 "severity": "FINDING_SEVERITY_WARNING",
                 "count": 3,
                 "title": "TEST_FLAKE_SUSPECTED",
-                "message": "Command \"/home/matthalloran8/.vrooli/opt/go/go/bin/go test -trimpath -covermode=atomic -coverprofile=coverage.out ./...\" flips between pass and fail across recent runs.",
+                "message": "Command \"/home/operator/.vrooli/opt/go/go/bin/go test -trimpath -covermode=atomic -coverprofile=coverage.out ./...\" flips between pass and fail across recent runs.",
                 "remediation": "Make the test deterministic (inject time/randomness, await real conditions) rather than relying on reruns.",
                 "fix_affordance": 2
               },
@@ -1622,7 +1622,7 @@
                 "title": "TEST_UNTAGGED_REQUIREMENT",
                 "message": "12 of 22 declared requirement ID(s) have no test reference.",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/requirements"
+                  "/home/operator/Vrooli/scenarios/web-search/requirements"
                 ],
                 "remediation": "Reference each listed REQ id in the name or a comment of the test that validates it.",
                 "fix_affordance": 2
@@ -3951,7 +3951,7 @@
                 "count": 1,
                 "message": "REST exception endpoint \"health\" has declarations but no code-facts implementation proof",
                 "locations": [
-                  "/home/matthalloran8/Vrooli/scenarios/web-search/.vrooli/endpoints.json"
+                  "/home/operator/Vrooli/scenarios/web-search/.vrooli/endpoints.json"
                 ],
                 "remediation": "implement the declared proto payload with generated helpers/types, or change the declaration if the endpoint is not proto-backed",
                 "fix_affordance": 2

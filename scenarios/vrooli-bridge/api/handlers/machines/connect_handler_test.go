@@ -114,7 +114,7 @@ func TestMachineRepairerUsesPersistedSSHTrust(t *testing.T) {
 	starter := &fakeEnrollmentStarter{}
 	repairer := machineRepairer{
 		service:  starter,
-		trust:    fakeTrustReader{trust: internalmachines.TrustRecord{SSHUser: "matthalloran8", SSHPort: 2222}},
+		trust:    fakeTrustReader{trust: internalmachines.TrustRecord{SSHUser: "operator", SSHPort: 2222}},
 		registry: &registrymocks.FakeService{GetOut: registry.Node{ID: "node-old", Scopes: []string{"vrooli-bridge:read", "scenario-to-cloud:read"}}},
 	}
 
@@ -128,7 +128,7 @@ func TestMachineRepairerUsesPersistedSSHTrust(t *testing.T) {
 	require.Equal(t, "attempt-1", attemptID)
 	require.Equal(t, "mini.local", starter.in.Host)
 	require.Equal(t, 2222, starter.in.Port)
-	require.Equal(t, "matthalloran8", starter.in.User)
+	require.Equal(t, "operator", starter.in.User)
 	require.Equal(t, "~/.vrooli/fleet/machines/m1", starter.in.CheckoutDir)
 	require.Equal(t, []string{"vrooli-bridge:read", "scenario-to-cloud:read"}, starter.in.PairingScopes)
 }
@@ -152,7 +152,7 @@ func TestMachineRepairerRejectsRegistryIdentityMismatchBeforePairing(t *testing.
 	starter := &fakeEnrollmentStarter{}
 	repairer := machineRepairer{
 		service: starter,
-		trust:   fakeTrustReader{trust: internalmachines.TrustRecord{SSHUser: "matthalloran8"}},
+		trust:   fakeTrustReader{trust: internalmachines.TrustRecord{SSHUser: "operator"}},
 		registry: &registrymocks.FakeService{GetOut: registry.Node{
 			ID: "unrelated-node", Scopes: []string{"unrelated:write"},
 		}},

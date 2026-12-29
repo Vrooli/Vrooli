@@ -827,6 +827,42 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "operations/LIFECYCLE-QUALIFICATION.md",
+          "docType": "guide",
+          "title": "Real Lifecycle Qualification on a Disposable Lab Worker",
+          "aliases": [
+            "lifecycle-qualification",
+            "disposable-lab-qualification"
+          ],
+          "description": "Reviewed synthetic Windows lifecycle qualification on an explicitly approved disposable operate worker",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "lifecycle-qualification",
+            "disposable-lab-qualification"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "What Bridge dispatches",
+              "Explicit disposable approval",
+              "Result and receipt",
+              "Refusal and lifetime",
+              "Verification"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
         }
       ]
     },

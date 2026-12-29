@@ -163,7 +163,7 @@ func (h *ConnectHandler) executeRepositoryTest(ctx context.Context, operationID 
 		return result, err
 	}
 	noLock := true
-	sandbox, err := h.Service.Create(ctx, &types.CreateRequest{Name: "Objective repository test " + req.CaseID, ProjectRoot: baseRoot, ScopePath: baseRoot, Owner: "lm22-repository-test/" + operationID, OwnerType: types.OwnerTypeSystem, Tags: []string{"lm22-repository-test"}, NoLock: &noLock, IdempotencyKey: "lm22-repository-test-" + operationID})
+	sandbox, err := h.Service.Create(ctx, &types.CreateRequest{Name: "Objective repository test " + req.CaseID, ProjectRoot: baseRoot, ScopePath: baseRoot, Owner: "lm22-repository-test/" + operationID, OwnerType: types.OwnerTypeSystem, Tags: []string{"lm22-repository-test"}, NoLock: &noLock, IdempotencyKey: "lm22-repository-test-" + operationID, Behavior: types.SandboxBehavior{EphemeralPaths: append([]string(nil), objectiveSuiteScratchPaths...)}})
 	if err != nil {
 		return result, fmt.Errorf("create isolated objective test sandbox: %w", err)
 	}
@@ -189,12 +189,10 @@ func (h *ConnectHandler) executeRepositoryTest(ctx context.Context, operationID 
 	if err != nil {
 		return result, fmt.Errorf("resolve isolated objective test workspace: %w", err)
 	}
-	for _, directory := range []string{".vrooli-test-cache", ".vrooli-test-tmp"} {
-		if err := os.MkdirAll(filepath.Join(workspaceRoot, directory), 0o700); err != nil {
-			return result, fmt.Errorf("create isolated test scratch directory: %w", err)
-		}
+	if err := prepareObjectiveScratch(workspaceRoot, objectiveSuiteScratchPaths); err != nil {
+		return result, err
 	}
-	requestBody, err := json.Marshal(ExecRequest{Command: suite.Command, Args: append([]string(nil), suite.Args...), Env: suiteEnv(suite.Env), WorkingDir: driver.NamespaceWorkspacePath, IsolationLevel: "full", ExecutionMode: "protected", AllowNetwork: boolPointer(false), DisableHostHome: true, TimeoutSec: int(req.TimeoutSeconds), MemoryLimitMB: 4096, CPUTimeSec: int(req.TimeoutSeconds), MaxProcesses: 128, MaxOpenFiles: 1024})
+	requestBody, err := json.Marshal(objectiveSuiteExecRequest(suite, req))
 	if err != nil {
 		return result, err
 	}
@@ -229,6 +227,32 @@ func (h *ConnectHandler) executeRepositoryTest(ctx context.Context, operationID 
 		result.SourceIntactAfter = true
 	}
 	return result, nil
+}
+
+// objectiveSuiteScratchPaths are the pinned Go suite's cache and temp roots.
+// They are declared ephemeral on the sandbox so diff/approval capture omits
+// them and teardown disposes only these exact paths before snapshotting.
+var objectiveSuiteScratchPaths = []string{".vrooli-test-cache", ".vrooli-test-tmp"}
+
+// prepareObjectiveScratch creates each scratch directory directly under the
+// sandbox workspace root without following symlinks and refuses to reuse a
+// pre-existing source path. This keeps sealed source content and any owner
+// files outside the disposable lifecycle.
+func prepareObjectiveScratch(workspaceRoot string, paths []string) error {
+	root, err := os.OpenRoot(workspaceRoot)
+	if err != nil {
+		return fmt.Errorf("open isolated objective test workspace: %w", err)
+	}
+	defer root.Close()
+	for _, path := range paths {
+		if err := root.Mkdir(path, 0o700); err != nil {
+			if errors.Is(err, os.ErrExist) {
+				return fmt.Errorf("isolated objective test scratch path already exists: %s", path)
+			}
+			return fmt.Errorf("create isolated test scratch directory: %w", err)
+		}
+	}
+	return nil
 }
 
 func verifyObjectiveSandboxPathsRemoved(sandbox *types.Sandbox) error {
@@ -280,6 +304,40 @@ func classifyRepositoryTest(exitCode int, output string) repositorytest.Outcome 
 		return repositorytest.Passed
 	}
 	return repositorytest.InfrastructureFailed
+}
+
+// The pinned Go suite keeps the executor's hard process budget. Go's default
+// build parallelism follows runtime.NumCPU(); under host contention that let
+// go test spawn enough compile/vet/link tasks to exceed RLIMIT_NPROC=128 and
+// fail fork/exec with EAGAIN. Apply the launch-policy concurrency bound here
+// at the protected executor so the pinned suite descriptor and its digest
+// remain unchanged for cross-scenario consumers.
+const (
+	objectiveSuiteMaxProcesses = 128
+	objectiveSuiteGoMaxProcs   = "2"
+)
+
+// objectiveSuiteExecRequest is the exact protected launch request for the
+// pinned objective suite. Process limits stay hard-bounded, while internal
+// Go tool concurrency is bounded to fit the same budget.
+func objectiveSuiteExecRequest(suite repositorytest.Descriptor, req repositorytest.Request) ExecRequest {
+	env := suiteEnv(suite.Env)
+	env["GOMAXPROCS"] = objectiveSuiteGoMaxProcs
+	return ExecRequest{
+		Command:         suite.Command,
+		Args:            append([]string(nil), suite.Args...),
+		Env:             env,
+		WorkingDir:      driver.NamespaceWorkspacePath,
+		IsolationLevel:  "full",
+		ExecutionMode:   "protected",
+		AllowNetwork:    boolPointer(false),
+		DisableHostHome: true,
+		TimeoutSec:      int(req.TimeoutSeconds),
+		MemoryLimitMB:   4096,
+		CPUTimeSec:      int(req.TimeoutSeconds),
+		MaxProcesses:    objectiveSuiteMaxProcesses,
+		MaxOpenFiles:    1024,
+	}
 }
 
 func suiteEnv(values []string) map[string]string {

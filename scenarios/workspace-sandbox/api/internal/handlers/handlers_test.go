@@ -482,7 +482,7 @@ func TestGetSandboxStampsWorkspaceLayout(t *testing.T) {
 		wantBackend      string
 		wantEnforcements []string
 	}{
-		{"contained-bwrap", driver.ContainmentRequired, true, "/workspace", true, "bwrap", []string{"filesystem-write-containment", "workspace-write-policy", "read-only-policy-files", "network-deny", "pid-namespace", "path-illusion"}},
+		{"contained-bwrap", driver.ContainmentRequired, true, "/workspace", true, "bwrap", []string{"filesystem-write-containment", "workspace-write-policy", "read-only-policy-files", "read-only-toolchain-roots", "network-deny", "pid-namespace", "path-illusion"}},
 		{"identity-none", driver.ContainmentNone, false, merged, false, "none", nil},
 	}
 

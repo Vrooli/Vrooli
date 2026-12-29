@@ -228,7 +228,7 @@
           "ref": "../../hello-mobile/ui/src/MobileFixture.test.tsx::persists deterministic fixture state",
           "phase": "integration",
           "status": "implemented",
-          "notes": "[REQ:S2A-P0-012] Focused fixture coverage passes. Final governed physical matrix run run-b556ab488cfe12f571be7379 on Galaxy A03s serial R9TT608Q6MH used the active device-control unlock profile, produced a 181.880000s decoded MP4 at /home/matthalloran8/.vrooli/data/vrooli/device-control/evidence/8f3b0858-d270-40da-a685-0d4c5479b2d3.bin, and retained logcat plus start/end clock evidence. ffprobe reports size 1370277 and sha256sum reports ae6dc338afa97442f30c295da8ba37406c662801140bd1d4ecfcda2f8ef2f440. All executable chapters completed; the offline_transition chapter is honestly unavailable because the target lacks network-control, so the required-cell gate remains closed."
+          "notes": "[REQ:S2A-P0-012] Focused fixture coverage passes. Final governed physical matrix run run-b556ab488cfe12f571be7379 on Galaxy A03s serial R9TT608Q6MH used the active device-control unlock profile, produced a 181.880000s decoded MP4 at /home/operator/.vrooli/data/vrooli/device-control/evidence/8f3b0858-d270-40da-a685-0d4c5479b2d3.bin, and retained logcat plus start/end clock evidence. ffprobe reports size 1370277 and sha256sum reports ae6dc338afa97442f30c295da8ba37406c662801140bd1d4ecfcda2f8ef2f440. All executable chapters completed; the offline_transition chapter is honestly unavailable because the target lacks network-control, so the required-cell gate remains closed."
         }
       ]
     },

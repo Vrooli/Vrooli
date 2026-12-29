@@ -85,11 +85,8 @@ func (h *connectHandler) evidence(ctx context.Context, c runaccess.Case) (jobcas
 			return result, errCaseEvidence
 		}
 		result.SourceDigest = fmt.Sprintf("sha256:%x", sha256.Sum256(log))
-	case jobcase.Validate, jobcase.QualifyWindows:
-		bundle := jobcase.Bundle
-		if j.Verb == jobcase.QualifyWindows {
-			bundle = jobcase.QualificationBundle
-		}
+	case jobcase.Validate, jobcase.QualifyWindows, jobcase.LifecycleQualify:
+		bundle := caseBundle(j.Verb)
 		ref := "bridge://run/" + r.ID + "/" + bundle
 		_, outputs, err := dispatch.BuildManifest()
 		if err != nil {
@@ -105,18 +102,25 @@ func (h *connectHandler) evidence(ctx context.Context, c runaccess.Case) (jobcas
 			file.CreatedAt.Before(r.StartedAt) || file.CreatedAt.After(r.FinishedAt) {
 			return result, errCaseEvidence
 		}
-		if j.Verb == jobcase.Validate {
+		switch j.Verb {
+		case jobcase.Validate:
 			v, err := j.Desktop()
 			if err != nil || !matchesLaunch(file.Data, v, result) {
 				return result, errCaseEvidence
 			}
 			result.Launch = &v
-		} else {
+		case jobcase.QualifyWindows:
 			q, ok := matchesQualification(file.Data, j, result)
 			if !ok {
 				return result, errCaseEvidence
 			}
 			result.Qualification = &q
+		case jobcase.LifecycleQualify:
+			q, ok := matchesLifecycleQualification(file.Data, j, result)
+			if !ok {
+				return result, errCaseEvidence
+			}
+			result.LifecycleQualification = &q
 		}
 		result.SourceDigest = fmt.Sprintf("sha256:%x", sha256.Sum256(file.Data))
 	default:
@@ -169,6 +173,8 @@ func caseBundle(verb string) string {
 		return jobcase.Bundle
 	case jobcase.QualifyWindows:
 		return jobcase.QualificationBundle
+	case jobcase.LifecycleQualify:
+		return jobcase.LifecycleBundle
 	default:
 		return ""
 	}
@@ -274,6 +280,60 @@ func matchesQualification(data []byte, job jobcase.Job, r jobcase.Evidence) (job
 	if !decodeStrictJSON(rawAssertion, &assertion) ||
 		assertion.SchemaVersion != jobcase.QualificationSchema || assertion.Status != r.Status ||
 		assertion.OS != r.OS || assertion.Architecture != r.Arch || !assertion.TargetOwned ||
+		assertion.ObservedAt.IsZero() ||
+		assertion.ResultDigest != fmt.Sprintf("sha256:%x", sha256.Sum256(rawResult)) {
+		return result, false
+	}
+	return result, true
+}
+
+// matchesLifecycleQualification accepts exactly the two strict JSON documents
+// written by the disposable lab worker for a real synthetic lifecycle. The
+// archive is read in memory with caps on both compressed and expanded bytes.
+func matchesLifecycleQualification(data []byte, job jobcase.Job, r jobcase.Evidence) (jobcase.LifecycleResult, bool) {
+	var result jobcase.LifecycleResult
+	const limit = jobcase.MaxLifecycleBytes
+	if len(data) == 0 || len(data) > limit {
+		return result, false
+	}
+	gz, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return result, false
+	}
+	defer gz.Close()
+	contents, err := io.ReadAll(io.LimitReader(gz, limit+1))
+	if err != nil || len(contents) > limit {
+		return result, false
+	}
+	tarball := tar.NewReader(bytes.NewReader(contents))
+	files := make(map[string][]byte, 2)
+	for {
+		header, err := tarball.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil || header.Typeflag != tar.TypeReg || header.Size <= 0 || header.Size > 64<<10 ||
+			(header.Name != "lifecycle-qualification-result.json" && header.Name != "machine-assertion.json") || files[header.Name] != nil {
+			return result, false
+		}
+		b, err := io.ReadAll(io.LimitReader(tarball, header.Size+1))
+		if err != nil || int64(len(b)) != header.Size {
+			return result, false
+		}
+		files[header.Name] = b
+	}
+	rawResult, rawAssertion := files["lifecycle-qualification-result.json"], files["machine-assertion.json"]
+	if rawResult == nil || rawAssertion == nil {
+		return result, false
+	}
+	if !decodeStrictJSON(rawResult, &result) ||
+		!result.Matches(job, r.Status, r.ExitCode, r.OS, r.Arch) {
+		return result, false
+	}
+	var assertion jobcase.LifecycleMachineAssertion
+	if !decodeStrictJSON(rawAssertion, &assertion) ||
+		assertion.SchemaVersion != jobcase.LifecycleSchema || assertion.Status != r.Status ||
+		assertion.OS != r.OS || assertion.Architecture != r.Arch || !assertion.TargetOwned || !assertion.DisposableWorker ||
 		assertion.ObservedAt.IsZero() ||
 		assertion.ResultDigest != fmt.Sprintf("sha256:%x", sha256.Sum256(rawResult)) {
 		return result, false

@@ -98,6 +98,12 @@ type Config struct {
 	// confirmation words, waits for owner approval, persists the node identity
 	// and pinned control-plane key, and exits without dialing.
 	PairRequest bool
+	// PairRequestEvents writes typed JSON lines for one receiving app instead
+	// of human text. It carries no secrets and changes no other behavior.
+	PairRequestEvents bool
+	// ExpectedControllerKey pins the controller identity from an explicit
+	// invitation before a request is displayed. Public key only.
+	ExpectedControllerKey string
 
 	// NodeName is the fleet label submitted with a pairing request. Empty falls
 	// back to the OS hostname.
@@ -197,6 +203,8 @@ func Load(args []string) (Config, error) {
 		findControlPlane = fs.Bool("find-control-plane", false, "Print the address of a Bridge found on the local network and exit")
 		printPublicKey   = fs.Bool("print-public-key", false, "Load-or-generate the node keypair, print its base64 public key, and exit (bootstrap helper)")
 		pairRequest      = fs.Bool("pair-request", lookup.envBoolOr("BRIDGE_PAIR_REQUEST", false), "Submit a no-code pairing request, print its approval details, persist identity on approval, and exit")
+		pairRequestEvents = fs.Bool("pair-request-events", false, "Emit pair-request progress as typed JSON lines")
+		expectedControllerKey = fs.String("expected-controller-key", "", "Controller Ed25519 public key delivered by an explicit invitation")
 		nodeName         = fs.String("node-name", lookup.envOr("BRIDGE_NODE_NAME", ""), "Fleet label for pairing requests (default: OS hostname)")
 		nodeEndpoint     = fs.String("node-endpoint", lookup.envOr("BRIDGE_NODE_ENDPOINT", ""), "Reachable address hint reported in pairing requests (default: inferred local IP toward the control plane)")
 		printServiceUnit = fs.Bool("print-service-unit", false, "Render this binary's platform-native background-service unit and exit (bootstrap helper)")
@@ -277,6 +285,8 @@ func Load(args []string) (Config, error) {
 		FindControlPlane:         *findControlPlane,
 		PrintPublicKey:           *printPublicKey,
 		PairRequest:              *pairRequest,
+		PairRequestEvents:        *pairRequestEvents,
+		ExpectedControllerKey:    *expectedControllerKey,
 		NodeName:                 strings.TrimSpace(*nodeName),
 		NodeEndpoint:             strings.TrimSpace(*nodeEndpoint),
 		PrintServiceUnit:         *printServiceUnit,

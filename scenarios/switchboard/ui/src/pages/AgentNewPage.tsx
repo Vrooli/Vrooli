@@ -13,6 +13,8 @@ import { Region } from "../components/console/Region";
 import { strings } from "../consts/strings";
 import { useSession } from "../features/session/SessionProvider";
 import { useTranslation } from "../i18n";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 /**
  * Assisted agent authoring: describe the job, review the typed draft, confirm.
@@ -64,7 +66,7 @@ export function AgentNewPage() {
           <form onSubmit={submit} className="flex flex-col gap-3 p-4">
             <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="agent-description">
               {t(strings.console.agents.descriptionLabel)}
-              <textarea
+              <RclTextarea
                 id="agent-description"
                 data-testid="agent-new-description"
                 value={description}
@@ -91,7 +93,7 @@ export function AgentNewPage() {
                   <AgentMark name={draft.display_name} size="lg" />
                   <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-app-muted-foreground">
                     {t(strings.console.agents.displayName)}
-                    <input
+                    <RclInput
                       data-testid="agent-new-name"
                       value={draft.display_name}
                       onChange={(event) => setDraft({ ...draft, display_name: event.target.value })}

@@ -1,11 +1,13 @@
 import { Paperclip, SendHorizontal, X } from "lucide-react";
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { FileUpload } from "@vrooli/react-component-library/FileUpload/0";
 
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { formatBytes } from "./Transcript";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 
 interface ComposerProps {
   /** When set the composer renders disabled with this reason instead of a textbox. */
@@ -24,7 +26,6 @@ export function Composer({ disabledReason, busy, onSend }: ComposerProps) {
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<File>();
   const [error, setError] = useState<string>();
-  const fileInput = useRef<HTMLInputElement>(null);
   const canSend = !disabledReason && !busy && (text.trim().length > 0 || attachment !== undefined);
 
   const submit = async (event?: FormEvent) => {
@@ -68,16 +69,16 @@ export function Composer({ disabledReason, busy, onSend }: ComposerProps) {
           <Paperclip aria-hidden="true" className="h-3.5 w-3.5 text-app-muted-foreground" />
           <span className="truncate font-medium">{attachment.name}</span>
           <span className="text-app-muted-foreground">{formatBytes(attachment.size)}</span>
-          <button type="button" aria-label={t(strings.console.conversations.removeAttachment)} onClick={() => setAttachment(undefined)} className="ml-auto grid h-11 w-11 place-items-center rounded-control text-app-muted-foreground hover:bg-app-surface-muted md:h-7 md:w-7">
+          <Button type="button" aria-label={t(strings.console.conversations.removeAttachment)} onClick={() => setAttachment(undefined)} className="ml-auto grid h-11 w-11 place-items-center rounded-control text-app-muted-foreground hover:bg-app-surface-muted md:h-7 md:w-7">
             <X aria-hidden="true" className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
       ) : null}
       <div className="flex items-end gap-2">
         <label className="sr-only" htmlFor="conversation-input">
           {t(strings.console.conversations.message)}
         </label>
-        <textarea
+        <RclTextarea
           id="conversation-input"
           data-testid="conversations-composer-input"
           value={text}
@@ -89,19 +90,10 @@ export function Composer({ disabledReason, busy, onSend }: ComposerProps) {
           className="max-h-40 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-6 text-app-foreground placeholder:text-app-muted-foreground focus:outline-none md:text-sm"
           style={{ height: `${Math.min(160, 24 * Math.max(1, text.split("\n").length) + 16)}px` }}
         />
-        <input
-          ref={fileInput}
-          type="file"
-          className="sr-only"
-          tabIndex={-1}
-          onChange={(event) => {
-            setAttachment(event.target.files?.[0]);
-            event.target.value = "";
-          }}
-        />
-        <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11 md:min-h-10 md:min-w-10" data-testid="conversations-attach" aria-label={t(strings.console.conversations.attachFile)} onClick={() => fileInput.current?.click()} disabled={busy}>
+        <FileUpload disabled={busy} onFiles={(files) => setAttachment(files[0])}>
           <Paperclip aria-hidden="true" className="h-4 w-4" />
-        </Button>
+          <span className="sr-only">{t(strings.console.conversations.attachFile)}</span>
+        </FileUpload>
         <Button type="submit" size="icon" className="min-h-11 min-w-11 md:min-h-10 md:min-w-10" data-testid="conversations-send" aria-label={t(strings.console.conversations.send)} disabled={!canSend} pending={busy}>
           <SendHorizontal aria-hidden="true" className="h-4 w-4" />
         </Button>

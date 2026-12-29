@@ -36,6 +36,9 @@ type WalkOpts struct {
 	// Nil deliberately means capture everything: dropping an agent edit is worse
 	// than retaining a noisy path when git inspection is unavailable.
 	IgnoreMatcher IgnoreMatcher
+	// EphemeralPaths are sandbox-declared disposable scratch paths excluded
+	// from the walk and deletion pass before any file inspection or diffing.
+	EphemeralPaths []string
 }
 
 // IgnoreMatcher returns repository-relative paths that must not be captured.
@@ -104,6 +107,12 @@ func Walk(ctx context.Context, opts WalkOpts, strategy Strategy, now time.Time) 
 			if err != nil {
 				return err
 			}
+			if types.IsEphemeralPath(rel, opts.EphemeralPaths) {
+				if info.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
 			paths = append(paths, rel)
 			return nil
 		}); err == nil {
@@ -127,6 +136,12 @@ func Walk(ctx context.Context, opts WalkOpts, strategy Strategy, now time.Time) 
 		rel, relErr := filepath.Rel(opts.Upper, path)
 		if relErr != nil {
 			return relErr
+		}
+		if types.IsEphemeralPath(rel, opts.EphemeralPaths) {
+			if info != nil && info.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
 		}
 		_, sharedSkip := ignored[rel]
 		if sharedSkip || strategy.ShouldSkip(rel) {
@@ -164,7 +179,11 @@ func Walk(ctx context.Context, opts WalkOpts, strategy Strategy, now time.Time) 
 	if delErr != nil {
 		return nil, fmt.Errorf("detect deletions: %w", delErr)
 	}
-	changes = append(changes, deletions...)
+	for _, change := range deletions {
+		if change != nil && !types.IsEphemeralPath(change.FilePath, opts.EphemeralPaths) {
+			changes = append(changes, change)
+		}
+	}
 
 	sort.SliceStable(changes, func(i, j int) bool {
 		return changes[i].FilePath < changes[j].FilePath

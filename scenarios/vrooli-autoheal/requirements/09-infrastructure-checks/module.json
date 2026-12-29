@@ -271,7 +271,7 @@
           "ref": "cli/loop/lifecycle_test.go::TestSigtermDuringLifecycleCancelsChildWithinWaitDelay",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Phase 8 of the boot-recovery plan; failing-before capture at /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p08/failing-before-TestSigtermDuringLifecycleCancelsChildWithinWaitDelay.txt. The plan's phase-12 step 3 attaches this test to WATCH-GRACEFUL-001 (graceful failure on unsupported platforms); it validates graceful shutdown, so it is registered under OT-P1-009 instead. Loop tests carry no [REQ:] tag yet."
+          "notes": "Phase 8 of the boot-recovery plan; failing-before capture at /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p08/failing-before-TestSigtermDuringLifecycleCancelsChildWithinWaitDelay.txt. The plan's phase-12 step 3 attaches this test to WATCH-GRACEFUL-001 (graceful failure on unsupported platforms); it validates graceful shutdown, so it is registered under OT-P1-009 instead. Loop tests carry no [REQ:] tag yet."
         },
         {
           "type": "test",

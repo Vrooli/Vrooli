@@ -115,6 +115,7 @@ type ExecRequest struct {
 	WorkingDir     string             `json:"workingDir,omitempty"`
 	SessionID      string             `json:"sessionId,omitempty"`
 	WritableMounts []WritableMount    `json:"writableMounts,omitempty"`
+	Toolchains     []ToolchainRoot    `json:"toolchains,omitempty"`
 	PolicyFiles    []types.PolicyFile `json:"policyFiles,omitempty"`
 
 	// IsolationLevel controls filesystem access.
@@ -247,6 +248,10 @@ func (h *Handlers) Exec(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := addPolicyFiles(&cfg, sb, req.PolicyFiles); err != nil {
+		h.JSONError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := addToolchainRoots(&cfg, sb, req.Toolchains); err != nil {
 		h.JSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}

@@ -1,6 +1,10 @@
 package driver
 
-import "workspace-sandbox/internal/types"
+import (
+	"path/filepath"
+
+	"workspace-sandbox/internal/types"
+)
 
 // NamespaceWorkspacePath is the agent-visible mount point onto which a
 // containment backend that provides a path illusion (bwrap on Linux)
@@ -9,6 +13,17 @@ import "workspace-sandbox/internal/types"
 // exec.BuildBwrapArgs) and DeriveWorkspaceLayout reports it. Do not
 // hard-code "/workspace" elsewhere.
 const NamespaceWorkspacePath = "/workspace"
+
+// BuilderToolchainRoot is the fixed parent for owner-provisioned read-only
+// toolchain roots used by deployment source builds. Callers select only an
+// allowlisted role below it, never an arbitrary destination.
+const BuilderToolchainRoot = "/opt/deployment-manager-builder"
+
+// BuilderToolchainTarget returns the fixed sandbox destination for one
+// allowlisted toolchain role.
+func BuilderToolchainTarget(role string) string {
+	return filepath.ToSlash(filepath.Join(BuilderToolchainRoot, role))
+}
 
 // backendNone is the backend id used when execution falls through to the
 // direct (uncontained) path.

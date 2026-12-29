@@ -127,7 +127,7 @@ func TestStartOnboarding_ValidatesExplicitMachineTarget(t *testing.T) {
 	_, err := h.StartOnboarding(ownerCtx, connect.NewRequest(&onboardv1.StartOnboardingRequest{
 		MachineId: "machine-existing",
 		Host:      "minimouse.local",
-		User:      "matthalloran8",
+		User:      "operator",
 	}))
 	require.Error(t, err)
 	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
@@ -155,7 +155,7 @@ func TestStartOnboardingRejectsLocatorMismatch(t *testing.T) {
 	_, err := h.StartOnboarding(ownerCtx, connect.NewRequest(&onboardv1.StartOnboardingRequest{
 		MachineId:      "machine-existing",
 		Host:           "another-host.local",
-		User:           "matthalloran8",
+		User:           "operator",
 		TargetRevision: "1111111111111111111111111111111111111111",
 	}))
 	require.Error(t, err)

@@ -525,7 +525,7 @@ API_PORT=17364  # ← From swarm-manager, not scenario-auditor!
 
 # Port 17364 belongs to swarm-manager
 $ lsof -i :17364
-ecosystem 100401 matthalloran8    7u  IPv6 298417      0t0  TCP *:17364 (LISTEN)
+ecosystem 100401 operator    7u  IPv6 298417      0t0  TCP *:17364 (LISTEN)
 ```
 
 ### Impact
@@ -539,7 +539,7 @@ ecosystem 100401 matthalloran8    7u  IPv6 298417      0t0  TCP *:17364 (LISTEN)
 3. ❌ **Modify service.json**: Configuration is correct, execution environment is wrong
 
 ### Solution Applied (2025-10-11)
-**Fixed in**: `/home/matthalloran8/Vrooli/scripts/lib/utils/lifecycle.sh:58-106`
+**Fixed in**: `/home/operator/Vrooli/scripts/lib/utils/lifecycle.sh:58-106`
 
 The lifecycle system now isolates environment variables when spawning scenario processes using `env -i`:
 

@@ -7,6 +7,7 @@ import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDial
 import { LoginError, login } from "../../api/session";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 interface SignInDialogProps {
   onSignedIn: () => void;
@@ -49,7 +50,7 @@ export function SignInDialog({ onSignedIn, onClose }: SignInDialogProps) {
         </p>
         <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="session-email">
           {t(strings.console.session.email)}
-          <input
+          <RclInput
             id="session-email"
             data-testid="session-email"
             type="email"
@@ -62,7 +63,7 @@ export function SignInDialog({ onSignedIn, onClose }: SignInDialogProps) {
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="session-password">
           {t(strings.console.session.password)}
-          <input
+          <RclInput
             id="session-password"
             data-testid="session-password"
             type="password"

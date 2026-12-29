@@ -35,7 +35,7 @@ func requireUnhealthy(t *testing.T, obs capabilityprobe.Observation, code string
 // swap, 130 onboarding folders using 6.8 GiB, 294 MiB of logs.
 func minimouseInputs() HealthInputs {
 	return HealthInputs{
-		DiskPath: "/Users/matthalloran8", DiskFree: 170 * gib, DiskTotal: 233 * gib,
+		DiskPath: "/Users/operator", DiskFree: 170 * gib, DiskTotal: 233 * gib,
 		Host: hostMetrics{
 			MemoryKnown: true, MemTotal: 8 * gib, PressureLevel: pressureNormal, PSISomeAvg60: -1,
 			SwapKnown: true, SwapTotal: 4 * gib, SwapUsed: 2800 << 20,

@@ -53,7 +53,7 @@ func (s *Service) applyAcceptedChanges(ctx context.Context, sandbox *types.Sandb
 		return nil, fmt.Errorf("failed to get changes: %w", err)
 	}
 
-	allChanges = filterDiffChanges(allChanges)
+	allChanges = filterDiffChanges(sandbox, allChanges)
 
 	if err := s.preflightConflicts(ctx, sandbox, allChanges, req.Force); err != nil {
 		return nil, err

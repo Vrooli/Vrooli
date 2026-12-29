@@ -44,7 +44,11 @@ func TestConnectHandlerListsProviderMetadataAndPolicy(t *testing.T) {
 }
 
 func TestRuntimeHomeProviderConfigsRegisterOnlyContractEligibleEntries(t *testing.T) {
-	configs := runtimeHomeProviderConfigs("/home/matthalloran8/Vrooli", t.TempDir())
+	repoRoot, err := filepath.Abs("../../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	configs := runtimeHomeProviderConfigs(repoRoot, t.TempDir())
 	for _, cfg := range configs {
 		if cfg.ID == "runtime-home-processes" {
 			t.Fatal("live process ownership authority registered for generic directory cleanup")

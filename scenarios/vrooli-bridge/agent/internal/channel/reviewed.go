@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"vrooli-bridge/agent/internal/lab"
 	agentplatform "vrooli-bridge/agent/internal/platform"
 
 	"connectrpc.com/connect"
@@ -45,6 +46,9 @@ func (c *Client) checkReview(review *channelv1.ReviewedJob, system string) (time
 	if err != nil {
 		return time.Time{}, err
 	}
+	if local.Verb == jobcase.LifecycleQualify && (c.cfg.ManagedConnection || !lab.Approved(c.cfg.StateDir)) {
+		return time.Time{}, jobcase.ErrInvalid
+	}
 	if local.Verb == jobcase.Inventory {
 		if len(job.Outputs) != 0 {
 			return time.Time{}, jobcase.ErrInvalid
@@ -62,9 +66,13 @@ func (c *Client) checkReview(review *channelv1.ReviewedJob, system string) (time
 	return until, nil
 }
 
+func disposableLab(stateDir string, managed bool, goos, goarch string) bool {
+	return !managed && goos == "windows" && goarch == "amd64" && lab.Approved(stateDir)
+}
+
 func reviewedLevel(verb, level string) bool {
 	return verb == jobcase.Inventory && level == nodestate.LevelLook ||
-		(verb == jobcase.Validate || verb == jobcase.QualifyWindows) && level == nodestate.LevelOperate
+		(verb == jobcase.Validate || verb == jobcase.QualifyWindows || verb == jobcase.LifecycleQualify) && level == nodestate.LevelOperate
 }
 
 func (c *Client) reviewDir() string {

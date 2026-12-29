@@ -318,6 +318,9 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 			return fmt.Errorf("stop disposable scenario instances before sandbox deletion: %w", err)
 		}
 	}
+	if err := s.disposeEphemeralPaths(ctx, sandbox); err != nil {
+		return fmt.Errorf("dispose ephemeral scratch before sandbox deletion: %w", err)
+	}
 
 	// Snapshot before teardown if we're deleting a sandbox that doesn't
 	// already have an archive. CanGenerateDiff captures the Active/
@@ -471,6 +474,19 @@ func normalizeBehavior(b types.SandboxBehavior) types.SandboxBehavior {
 func validateBehavior(b types.SandboxBehavior) error {
 	if err := b.WritePolicy.Validate(); err != nil {
 		return err
+	}
+	for i, path := range b.EphemeralPaths {
+		if path == "" || path == "." || !filepath.IsLocal(path) || filepath.Clean(path) != path || strings.ContainsAny(path, "\\*?[]") {
+			return types.NewValidationError("behavior.ephemeralPaths", "ephemeral paths must be clean workspace-relative literal paths")
+		}
+		if path == ".git" || strings.HasPrefix(path, ".git"+string(filepath.Separator)) {
+			return types.NewValidationError("behavior.ephemeralPaths", "ephemeral paths cannot target .git")
+		}
+		for _, other := range b.EphemeralPaths[:i] {
+			if path == other || strings.HasPrefix(path, other+string(filepath.Separator)) || strings.HasPrefix(other, path+string(filepath.Separator)) {
+				return types.NewValidationError("behavior.ephemeralPaths", "overlapping ephemeral paths are not allowed")
+			}
+		}
 	}
 	if b.Acceptance.Mode != "" && b.Acceptance.Mode != "allowlist" {
 		return types.NewValidationError("acceptance.mode", "unsupported acceptance mode")

@@ -236,7 +236,7 @@ func TestOutageOutputMatchesMissingSumSignature(t *testing.T) {
 const summaryOnlyOutput = `starting vrooli-autoheal...
 ✗ Failed to start 'vrooli-autoheal'
   Error: build component api: exit status 1
-  Full log: /home/matthalloran8/.vrooli/logs/vrooli-autoheal.log
+  Full log: ~/.vrooli/logs/vrooli-autoheal.log
 Runtime error: build component api: exit status 1`
 
 func TestSummaryOnlyOutputCarriesNoSignature(t *testing.T) {

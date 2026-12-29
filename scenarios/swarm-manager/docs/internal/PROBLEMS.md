@@ -319,7 +319,7 @@ documented in `SEAMS.md`.
   [`bas/cases/plan-workshop/open-policy.json`](../../bas/cases/plan-workshop/open-policy.json). It opened the Graph workspace
   settings drawer, selected Plan Workshop, and verified the explicit-review policy states that there are no automatic rounds
   or readiness controls. Screenshot evidence is stored at
-  `/home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio/recordings/3b484aad-32c9-4622-942a-45ffb99126b7/artifacts/screenshots/00001--adhoc--open-graph-workspace--ACTION_TYPE_NAVIGATE.png`.
+  `/home/operator/.vrooli/data/vrooli/browser-automation-studio/recordings/3b484aad-32c9-4622-942a-45ffb99126b7/artifacts/screenshots/00001--adhoc--open-graph-workspace--ACTION_TYPE_NAVIGATE.png`.
 - 2026-07-23: BAS execution `46403ad3-a14e-42e9-8c36-bf6cd4ac2b3a` captured `/goals/ai-image-generation-foundation` at 390x844 after a 5-second settle. The goal detail is visible with the sidebar collapsed and no console output. Desktop confirmation is `c57632af-5608-4527-835f-69199e1d7428` at 1440x900.
 
 ## Historical notes

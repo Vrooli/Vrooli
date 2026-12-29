@@ -16,6 +16,8 @@ import { strings } from "../consts/strings";
 import { initials } from "../lib/identity";
 import { useSession } from "../features/session/SessionProvider";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 const FRICTION_KEY = {
   none: strings.console.channels.friction.none,
@@ -251,7 +253,7 @@ function AttachDialog({ channel, onClose, onAttached }: { channel: ChannelListin
           {roster.isPending ? <p className="text-xs text-app-muted-foreground">{t(strings.console.region.loading)}</p> : null}
           <div role="radiogroup" aria-label={t(strings.console.channels.agent)} className="flex max-h-48 flex-col gap-1 overflow-y-auto">
             {agents.map((agent) => (
-              <button
+              <RclButton
                   key={agent.id}
                   type="button"
                   role="radio"
@@ -261,18 +263,18 @@ function AttachDialog({ channel, onClose, onAttached }: { channel: ChannelListin
                 >
                   <AgentMark name={agent.display_name} appearance={agent.appearance} size="xs" />
                   <span className="truncate">{agent.display_name}</span>
-                </button>
+                </RclButton>
             ))}
           </div>
         </fieldset>
         <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="binding-address">
           {t(strings.console.channels.address)}
-          <input id="binding-address" data-testid="channels-binding-address" value={address} onChange={(event) => setAddress(event.target.value)} required placeholder={t(strings.console.channels.addressPlaceholder)} className="min-h-10 rounded-control border border-app-border bg-app-surface px-3 text-base font-normal md:text-sm" />
+          <RclInput id="binding-address" data-testid="channels-binding-address" value={address} onChange={(event) => setAddress(event.target.value)} required placeholder={t(strings.console.channels.addressPlaceholder)} className="min-h-10 rounded-control border border-app-border bg-app-surface px-3 text-base font-normal md:text-sm" />
           <span className="text-xs font-normal text-app-muted-foreground">{t(strings.console.channels.addressHint)}</span>
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="binding-thread">
           {t(strings.console.channels.threadKey)}
-          <input id="binding-thread" value={threadKey} onChange={(event) => setThreadKey(event.target.value)} className="min-h-10 rounded-control border border-app-border bg-app-surface px-3 font-mono text-sm font-normal" />
+          <RclInput id="binding-thread" value={threadKey} onChange={(event) => setThreadKey(event.target.value)} className="min-h-10 rounded-control border border-app-border bg-app-surface px-3 font-mono text-sm font-normal" />
           <span className="text-xs font-normal text-app-muted-foreground">{t(strings.console.channels.threadKeyHint)}</span>
         </label>
         {attach.isError ? (

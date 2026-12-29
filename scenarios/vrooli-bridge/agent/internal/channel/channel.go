@@ -58,6 +58,7 @@ import (
 	"vrooli-bridge/agent/internal/exec"
 	"vrooli-bridge/agent/internal/foldercarry"
 	"vrooli-bridge/agent/internal/health"
+	"vrooli-bridge/agent/internal/lab"
 	"vrooli-bridge/agent/internal/limit"
 	"vrooli-bridge/agent/internal/managed"
 	"vrooli-bridge/agent/internal/nodecred"
@@ -1236,6 +1237,10 @@ func (c *Client) runJob(ctx context.Context, cancel context.CancelFunc, job *cha
 		c.refuseJob(base, reporter, job, errors.New("managed connection allows host inventory only"))
 		return
 	}
+	if reviewed && job.GetVerb() == jobcase.LifecycleQualify && !lab.Approved(c.cfg.StateDir) {
+		c.refuseJob(base, reporter, job, errors.New("local disposable lab approval is missing"))
+		return
+	}
 	need := c.limit.Command(job.GetScenario(), job.GetVerb(), job.GetArgs())
 	if reviewed {
 		// A reviewed job has to be declared locally even on a machine
@@ -2012,8 +2017,15 @@ func (c *Client) sendHeartbeat(ctx context.Context, seq *uint64) {
 		}
 		health.Details[jobcase.Capability] = jobcase.CapabilityVersion
 	}
-	if level := c.limit.Level(); level != nodestate.LevelFull {
+	level := c.limit.Level()
+	if level != nodestate.LevelFull {
 		health.OwnLimit, health.ReadingsOnly = level, level == nodestate.LevelLook
+	}
+	if level == nodestate.LevelOperate && disposableLab(c.cfg.StateDir, c.cfg.ManagedConnection, runtime.GOOS, c.machineArch) {
+		if health.Details == nil {
+			health.Details = map[string]string{}
+		}
+		health.Details[jobcase.LabProfile] = jobcase.DisposableLab
 	}
 	// Surface the count of rejected (unsigned/mis-signed) control-plane pushes so
 	// an operator sees a node being fed impostor frames (SECURITY.md boundary 2).

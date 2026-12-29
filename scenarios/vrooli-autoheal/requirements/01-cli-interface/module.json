@@ -124,7 +124,7 @@
           "ref": "../../internal/cli/rootcli/argv_contract_test.go::TestParseArgsNoColorConsumesOneToken",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence lives in the control plane (internal/cli/rootcli), verified by `go test ./internal/cli/rootcli/`; test-genie's scenario suite does not run it, so sync cannot earn this status. Phase 1 of the boot-recovery plan; failing-before capture at /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p01/failing-before.txt."
+          "notes": "Evidence lives in the control plane (internal/cli/rootcli), verified by `go test ./internal/cli/rootcli/`; test-genie's scenario suite does not run it, so sync cannot earn this status. Phase 1 of the boot-recovery plan; failing-before capture at /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p01/failing-before.txt."
         },
         {
           "type": "test",
@@ -147,7 +147,7 @@
           "ref": "../../internal/cli/rootcli/argv_contract_test.go::TestParseArgsRetiredGlobalIsToleratedWithWarning",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence lives in the control plane (internal/cli/rootcli), verified by `go test ./internal/cli/rootcli/`; test-genie's scenario suite does not run it, so sync cannot earn this status. Phase 1 of the boot-recovery plan; failing-before capture at /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p01/failing-before.txt."
+          "notes": "Evidence lives in the control plane (internal/cli/rootcli), verified by `go test ./internal/cli/rootcli/`; test-genie's scenario suite does not run it, so sync cannot earn this status. Phase 1 of the boot-recovery plan; failing-before capture at /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p01/failing-before.txt."
         },
         {
           "type": "test",
@@ -176,7 +176,7 @@
           "ref": "../../internal/cli/rootcli/argv_contract_test.go::TestResolveArgvAcceptsEveryRegisteredCommand",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence lives in the control plane (internal/cli/rootcli), verified by `go test ./internal/cli/rootcli/`; test-genie's scenario suite does not run it, so sync cannot earn this status. Phase 1 of the boot-recovery plan; failing-before capture at /home/matthalloran8/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p01/failing-before.txt."
+          "notes": "Evidence lives in the control plane (internal/cli/rootcli), verified by `go test ./internal/cli/rootcli/`; test-genie's scenario suite does not run it, so sync cannot earn this status. Phase 1 of the boot-recovery plan; failing-before capture at /home/operator/.vrooli/plan-artifacts/boot-recovery-readiness/evidence/p01/failing-before.txt."
         }
       ]
     },

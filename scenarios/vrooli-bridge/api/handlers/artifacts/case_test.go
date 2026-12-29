@@ -196,3 +196,101 @@ func TestCaseEventHistoryMustMatchTheTerminalRun(t *testing.T) {
 		})
 	}
 }
+
+func TestCaseLifecycleQualificationRequiresStrictResultAndDisposableAssertion(t *testing.T) {
+	job := jobcase.Job{EnrollmentKeyDigest: jobcase.KeyDigest(make([]byte, 32)), NodeID: "lab", OS: "windows", Arch: "amd64", Scenario: "scenario-to-desktop", Verb: jobcase.LifecycleQualify,
+		RequestID: "lifecycle-1", TimeoutSeconds: 300, Args: []string{
+			"--installer", "C:/Lab/setup.exe", "--installer-digest", "sha256:" + strings.Repeat("a", 64),
+			"--scenario", "hello-desktop", "--run-id", "lab-run-1", "--synthetic-profile", "disposable-synthetic",
+			"--guest-case", "C:/Lab/attended/case.json", "--guest-case-digest", "sha256:" + strings.Repeat("b", 64),
+			"--guest-evidence", "C:/Lab/attended/evidence", "--guest-subject", "guest-worker-1",
+		}}
+	result := jobcase.Evidence{OS: "windows", Arch: "amd64", Status: "passed", ExitCode: 0}
+	type member struct{ name, data string }
+	archive := func(items []member) []byte {
+		t.Helper()
+		var data bytes.Buffer
+		gz := gzip.NewWriter(&data)
+		tw := tar.NewWriter(gz)
+		for _, item := range items {
+			require.NoError(t, tw.WriteHeader(&tar.Header{Name: item.name, Size: int64(len(item.data))}))
+			_, err := tw.Write([]byte(item.data))
+			require.NoError(t, err)
+		}
+		require.NoError(t, tw.Close())
+		require.NoError(t, gz.Close())
+		return data.Bytes()
+	}
+	rawResult := `{"schema_version":"windows-lifecycle-qualification/v1","scenario":"hello-desktop","run_id":"lab-run-1","installer_sha256":"sha256:` + strings.Repeat("a", 64) + `","status":"passed","exit_code":0,"os":"windows","arch":"amd64","synthetic_profile":"disposable-synthetic","target":"windows-x64","authority":"disposable_lab_only","proof_authority":false,"phases":[{"phase":"install","status":"passed","exit_code":0,"duration_ms":1},{"phase":"launch","status":"passed","exit_code":0,"duration_ms":2},{"phase":"update","status":"passed","exit_code":0,"duration_ms":3},{"phase":"restore","status":"passed","exit_code":0,"duration_ms":4},{"phase":"removal","status":"passed","exit_code":0,"duration_ms":5}]}`
+	assertion := func(data string) string {
+		return fmt.Sprintf(`{"schema_version":"windows-lifecycle-qualification/v1","status":"passed","os":"windows","architecture":"amd64","target_owned":true,"disposable_worker":true,"observed_at":"2026-12-29T02:30:10Z","result_digest":"sha256:%x"}`, sha256.Sum256([]byte(data)))
+	}
+	valid := []member{
+		{"machine-assertion.json", assertion(rawResult)},
+		{"lifecycle-qualification-result.json", rawResult},
+	}
+	if _, ok := matchesLifecycleQualification(archive(valid), job, result); !ok {
+		t.Fatal("refused valid lifecycle qualification result")
+	}
+	for name, damage := range map[string]func([]member) []member{
+		"missing":   func(m []member) []member { return m[:1] },
+		"duplicate": func(m []member) []member { return append(m, m[0]) },
+		"traversal": func(m []member) []member { m[0].name = "../machine-assertion.json"; return m },
+		"not disposable": func(m []member) []member {
+			m[0].data = strings.Replace(m[0].data, `"disposable_worker":true`, `"disposable_worker":false`, 1)
+			return m
+		},
+		"wrong status": func(m []member) []member { m[0].data = strings.Replace(m[0].data, `"passed"`, `"failed"`, 1); return m },
+		"wrong result hash": func(m []member) []member {
+			m[0].data = strings.Replace(m[0].data, `"result_digest":"sha256:`, `"result_digest":"sha256:0`, 1)
+			return m
+		},
+		"proof authority": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, `"proof_authority":false`, `"proof_authority":true`, 1)
+			return m
+		},
+		"missing phase": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, `,{"phase":"removal","status":"passed","exit_code":0,"duration_ms":5}`, ``, 1)
+			return m
+		},
+		"duplicate phase": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, `"phase":"launch"`, `"phase":"install"`, 1)
+			return m
+		},
+		"out of order": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, `"phase":"install"`, `"phase":"update"`, 1)
+			return m
+		},
+		"unknown field": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, "{", `{"path":"private",`, 1)
+			return m
+		},
+		"duplicate key": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, "{", `{"scenario":"hello-desktop",`, 1)
+			return m
+		},
+		"capture field": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, "{", `{"recording":"private",`, 1)
+			return m
+		},
+		"wrong scenario": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, "hello-desktop", "other", 1)
+			return m
+		},
+		"wrong installer": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, strings.Repeat("a", 64), strings.Repeat("e", 64), 1)
+			return m
+		},
+		"wrong synthetic": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, "disposable-synthetic", "other", 1)
+			return m
+		},
+		"malformed": func(m []member) []member { m[1].data = "{}{"; return m },
+		"expansion": func(m []member) []member { m[1].data += strings.Repeat(" ", jobcase.MaxLifecycleBytes); return m },
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, ok := matchesLifecycleQualification(archive(damage(append([]member(nil), valid...))), job, result)
+			require.False(t, ok)
+		})
+	}
+}

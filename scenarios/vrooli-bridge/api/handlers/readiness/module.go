@@ -80,7 +80,8 @@ type firewall struct {
 
 type joinCommandResponse struct {
 	nodejoin.Resolved
-	OS string `json:"os,omitempty"`
+	OS                    string `json:"os,omitempty"`
+	ControlPlanePublicKey string `json:"control_plane_public_key,omitempty"`
 }
 
 // PendingJoinCandidate is the narrow view of the latest pending machine-initiated
@@ -104,6 +105,9 @@ type Dependencies struct {
 	Inspector    onboard.FirewallInspector
 	Broker       hostbroker.Client
 	PendingJoins PendingJoinSource
+	// ControlPlanePublicKey is the long-lived controller identity a receiving
+	// computer pins before approval. It is public, never credential material.
+	ControlPlanePublicKey string
 }
 
 // Module mounts a small owner-only readiness card data source. It reports the
@@ -325,7 +329,7 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		response := joinCommandResponse{Resolved: resolved}
+		response := joinCommandResponse{Resolved: resolved, ControlPlanePublicKey: deps.ControlPlanePublicKey}
 		if strings.TrimSpace(body.OS) != "" {
 			response.OS = string(target)
 		}

@@ -263,3 +263,82 @@ func TestReviewedExitDoesNotRetryARejectionOnEveryHeartbeat(t *testing.T) {
 		})
 	}
 }
+
+func lifecycleReviewedFixture(t *testing.T, marker bool) (*Client, *channelv1.ReviewedJob, time.Time) {
+	t.Helper()
+	c, _ := signedClient(t)
+	c.cfg.NodeID, c.cfg.StateDir, c.machineArch, c.now = "lab", t.TempDir(), "amd64", time.Now
+	key, err := nodecred.LoadOrCreate(filepath.Join(c.cfg.StateDir, "fixture"))
+	require.NoError(t, err)
+	c.cred = key
+	if marker {
+		require.NoError(t, os.WriteFile(filepath.Join(c.cfg.StateDir, jobcase.DisposableLabMarker),
+			[]byte(`{"schema_version":"vrooli-bridge-disposable-lab/v1","approved":true}`), 0o600))
+	}
+	pub, err := base64.StdEncoding.DecodeString(key.PublicKeyBase64())
+	require.NoError(t, err)
+	j := jobcase.Job{EnrollmentKeyDigest: jobcase.KeyDigest(pub), EnrollmentGeneration: 3, NodeID: c.cfg.NodeID, OS: "windows", Arch: c.machineArch,
+		RequestID: "lifecycle", Scenario: "scenario-to-desktop", Verb: jobcase.LifecycleQualify,
+		Args: []string{"--installer", "C:/Lab/setup.exe", "--installer-digest", "sha256:" + strings.Repeat("a", 64),
+			"--scenario", "hello-desktop", "--run-id", "lab-run-1", "--synthetic-profile", "disposable-synthetic",
+			"--guest-case", "C:/Lab/attended/case.json", "--guest-case-digest", "sha256:" + strings.Repeat("b", 64),
+			"--guest-evidence", "C:/Lab/attended/evidence", "--guest-subject", "guest-worker-1"}, TimeoutSeconds: 300}
+	outputs := []*channelv1.ArtifactOutput{{Name: jobcase.LifecycleBundle, MediaType: "application/gzip", OutputFlag: "--lifecycle-output", MaxBytes: jobcase.MaxLifecycleBytes}}
+	until := c.now().UTC().Truncate(time.Second).Add(10 * time.Minute)
+	scope, err := j.Scope("worker", until)
+	require.NoError(t, err)
+	return c, &channelv1.ReviewedJob{Scope: scope, Subject: "worker", RequestId: j.RequestID, EnrollmentGeneration: j.EnrollmentGeneration,
+		Job: &channelv1.JobPush{RunId: "run-1", Scenario: j.Scenario, Verb: j.Verb, Args: j.Args, TimeoutSeconds: j.TimeoutSeconds, Outputs: outputs}}, until
+}
+
+func TestLifecycleReviewRequiresLocalDisposableMarkerAndOperateCatalog(t *testing.T) {
+	c, review, end := lifecycleReviewedFixture(t, true)
+	got, err := c.checkReview(review, "windows")
+	require.NoError(t, err)
+	require.Equal(t, end, got)
+	without, _, _ := lifecycleReviewedFixture(t, false)
+	_, err = without.checkReview(review, "windows")
+	require.ErrorIs(t, err, jobcase.ErrInvalid)
+	managed := *c
+	managed.cfg.ManagedConnection = true
+	_, err = managed.checkReview(review, "windows")
+	require.ErrorIs(t, err, jobcase.ErrInvalid)
+	_, err = c.checkReview(review, "linux")
+	require.Error(t, err)
+	require.True(t, reviewedLevel(jobcase.LifecycleQualify, nodestate.LevelOperate))
+	require.False(t, reviewedLevel(jobcase.LifecycleQualify, nodestate.LevelLook))
+	require.True(t, disposableLab(c.cfg.StateDir, false, "windows", "amd64"))
+	require.False(t, disposableLab(c.cfg.StateDir, true, "windows", "amd64"))
+	require.False(t, disposableLab(c.cfg.StateDir, false, "windows", "arm64"))
+	require.False(t, disposableLab(c.cfg.StateDir, false, "linux", "amd64"))
+	// Removal withdraws approval before the next assignment or execution.
+	require.NoError(t, os.Remove(filepath.Join(c.cfg.StateDir, jobcase.DisposableLabMarker)))
+	_, err = c.checkReview(review, "windows")
+	require.ErrorIs(t, err, jobcase.ErrInvalid)
+	for name, mutate := range map[string]func(*channelv1.ReviewedJob){
+		"bundle": func(r *channelv1.ReviewedJob) {
+			r.Job.Outputs[0].Name = jobcase.QualificationBundle
+		},
+		"flag": func(r *channelv1.ReviewedJob) {
+			r.Job.Outputs[0].OutputFlag = "--qualification-output"
+		},
+		"capture": func(r *channelv1.ReviewedJob) {
+			r.Job.Outputs = append(r.Job.Outputs, &channelv1.ArtifactOutput{Name: "capture.mp4"})
+		},
+		"profile": func(r *channelv1.ReviewedJob) {
+			r.Job.Args[9] = "Other"
+		},
+		"missing subject": func(r *channelv1.ReviewedJob) {
+			r.Job.Args = r.Job.Args[:16]
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.NoError(t, os.WriteFile(filepath.Join(c.cfg.StateDir, jobcase.DisposableLabMarker),
+				[]byte(`{"schema_version":"vrooli-bridge-disposable-lab/v1","approved":true}`), 0o600))
+			input := proto.Clone(review).(*channelv1.ReviewedJob)
+			mutate(input)
+			_, err := c.checkReview(input, "windows")
+			require.Error(t, err)
+		})
+	}
+}
