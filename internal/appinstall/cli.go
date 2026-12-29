@@ -16,11 +16,13 @@ import (
 // Line is one line of what the vrooli command prints for another program.
 // Exactly one field is set. The last line has Outcome, Plan, Site or Failure.
 type Line struct {
-	Progress *Progress   `json:"progress,omitempty"`
-	Plan     *Plan       `json:"plan,omitempty"`
-	Outcome  *Outcome    `json:"outcome,omitempty"`
-	Site     *SiteStatus `json:"site,omitempty"`
-	Failure  *Failure    `json:"failure,omitempty"`
+	Progress   *Progress      `json:"progress,omitempty"`
+	Plan       *Plan          `json:"plan,omitempty"`
+	Outcome    *Outcome       `json:"outcome,omitempty"`
+	Site       *SiteStatus    `json:"site,omitempty"`
+	Source     *SourcePackage `json:"source,omitempty"`
+	Provenance *Provenance    `json:"provenance,omitempty"`
+	Failure    *Failure       `json:"failure,omitempty"`
 }
 
 // Failure carries an error across the two programs.
@@ -78,6 +80,7 @@ type CLI struct {
 }
 
 var _ Operator = CLI{}
+var _ SourceOperator = CLI{}
 
 // Refresh implements Operator.
 func (c CLI) Refresh(ctx context.Context) (SiteStatus, error) {
@@ -125,6 +128,40 @@ func (c CLI) Apply(ctx context.Context, wish Wish, digest string, report func(Pr
 
 var errUnexpected = errors.New("the vrooli command gave an answer that does not fit the question")
 
+// InspectSource implements SourceOperator through the same chosen vrooli
+// command that plans and applies the package. The locator only ever travels in
+// the request and CLI arguments, never in the answer or an error.
+func (c CLI) InspectSource(ctx context.Context, app, location string) (SourcePackage, error) {
+	args := []string{"source-inspect"}
+	if strings.TrimSpace(app) != "" {
+		args = append(args, strings.TrimSpace(app))
+	}
+	args = append(args, "--source", location)
+	last, err := c.run(ctx, nil, args...)
+	if err != nil {
+		return SourcePackage{}, err
+	}
+	if last.Source == nil {
+		return SourcePackage{}, errUnexpected
+	}
+	return *last.Source, nil
+}
+
+// Provenance implements SourceOperator for an installed package release.
+func (c CLI) Provenance(ctx context.Context, app string) (Provenance, error) {
+	if strings.TrimSpace(app) == "" || strings.HasPrefix(app, "-") {
+		return Provenance{}, errors.New("that is not the id of an app")
+	}
+	last, err := c.run(ctx, nil, "source-provenance", app)
+	if err != nil {
+		return Provenance{}, err
+	}
+	if last.Provenance == nil {
+		return Provenance{}, errUnexpected
+	}
+	return *last.Provenance, nil
+}
+
 // verbs are the command's words for each action.
 var verbs = map[Action]string{ActionAdd: "add", ActionUpdate: "update", ActionGoBack: "go-back", ActionRemove: "remove"}
 
@@ -163,6 +200,9 @@ func (w Wish) Flags() []string {
 	}
 	if w.DeleteCopy != "" {
 		flags = append(flags, "--delete-copy", w.DeleteCopy)
+	}
+	if w.Source != "" {
+		flags = append(flags, "--source", w.Source)
 	}
 	return flags
 }

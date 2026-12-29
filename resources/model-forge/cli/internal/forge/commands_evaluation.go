@@ -18,10 +18,33 @@ import (
 
 func evaluationCommands(deps Deps) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "evaluation", Description: "Generate suites, run held-out evaluations, and gate results", Subcommands: []cliapp.Command{
+		{Name: "graders", Description: "List the deterministic grader kinds a suite may use", Run: func(args []string) error { return runEvaluationGraders(deps, args) }},
 		{Name: "suite", Description: "Validate a suite, print its case-manifest digest, or generate one from a dataset split", Usage: "resource-model-forge evaluation suite (validate|digest|from-dataset) ...", Run: func(args []string) error { return runEvaluationSuite(deps, args) }},
 		{Name: "run", Description: "Evaluate a base and candidate, producing a gate-ready result", Usage: "resource-model-forge evaluation run --suite PATH --job ID --base-url URL --base-model NAME --candidate-url URL --candidate-model NAME --base-digest HEX --candidate-digest HEX --out PATH [--concurrency N] [--json]", Run: func(args []string) error { return runEvaluationRun(deps, args) }},
 		{Name: "gate", Description: "Apply the promotion gate without mutating a job", Usage: "resource-model-forge evaluation gate --plan PATH --result PATH [--policy PATH] [--fidelity PATH] [--json]", Run: func(args []string) error { return runEvaluationGate(deps, args) }},
 	}}
+}
+
+func runEvaluationGraders(deps Deps, args []string) error {
+	fs := flag.NewFlagSet("evaluation graders", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	asJSON := fs.Bool("json", false, "Emit JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return errors.New("positional arguments are not accepted")
+	}
+	graders := evalrun.GraderRegistry()
+	if *asJSON {
+		return writeJSON(deps.Stdout, graders)
+	}
+	for _, grader := range graders {
+		if _, err := fmt.Fprintf(deps.Stdout, "%s\t%s\n", grader.Kind, grader.Description); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func runEvaluationSuite(deps Deps, args []string) error {
@@ -78,7 +101,7 @@ func runEvaluationSuiteFromDataset(deps Deps, args []string) error {
 	split := fs.String("split", "heldout", "Dataset split to turn into cases")
 	outPath := fs.String("out", "", "Write the generated suite here")
 	id := fs.String("id", "", "Optional suite id (default derives from the dataset and split)")
-	grader := fs.String("grader", "contains", "Grader: exact, contains, regex, numeric, json_schema, command, slop, rewrite_v1")
+	grader := fs.String("grader", "contains", "Grader: exact, contains, regex, numeric, json_schema, command, slop, rewrite_v1, rewrite_v2")
 	graderValue := fs.String("grader-value", "", "Optional fixed grader value instead of the row's expected text")
 	schema := fs.String("schema", "", "JSON Schema for the json_schema grader")
 	tolerance := fs.Float64("tolerance", 0, "Numeric grader tolerance")

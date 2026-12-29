@@ -54,7 +54,8 @@ func (c *Client) checkReview(review *channelv1.ReviewedJob, system string) (time
 			return time.Time{}, jobcase.ErrInvalid
 		}
 		out := job.Outputs[0]
-		if maxBytes, ok := jobcase.BundleLimit(out.GetName(), out.GetMediaType(), out.GetOutputFlag(), out.GetMaxBytes()); !ok || maxBytes != out.GetMaxBytes() {
+		maxBytes, ok := jobcase.CaseOutputLimit(local.Verb, out.GetName(), out.GetMediaType(), out.GetOutputFlag(), out.GetMaxBytes())
+		if !ok || maxBytes != out.GetMaxBytes() {
 			return time.Time{}, jobcase.ErrInvalid
 		}
 	}
@@ -62,7 +63,8 @@ func (c *Client) checkReview(review *channelv1.ReviewedJob, system string) (time
 }
 
 func reviewedLevel(verb, level string) bool {
-	return verb == jobcase.Inventory && level == nodestate.LevelLook || verb == jobcase.Validate && level == nodestate.LevelOperate
+	return verb == jobcase.Inventory && level == nodestate.LevelLook ||
+		(verb == jobcase.Validate || verb == jobcase.QualifyWindows) && level == nodestate.LevelOperate
 }
 
 func (c *Client) reviewDir() string {

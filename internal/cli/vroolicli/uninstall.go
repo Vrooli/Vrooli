@@ -17,8 +17,8 @@ import (
 const uninstallHelpText = `vrooli uninstall - Remove only recorded Vrooli installation artifacts
 
 Usage:
-  vrooli uninstall --plan --scope agent|runtime|all --confirm-target <hostname>
-	  vrooli uninstall --apply <plan-id> --confirm-target <hostname> --break-glass-token-stdin < token
+  vrooli uninstall --plan --scope agent|runtime|all [--keep-data] --confirm-target <hostname>
+	  vrooli uninstall --apply <plan-id> [--scope agent|runtime|all] [--keep-data] --confirm-target <hostname> --break-glass-token-stdin < token
 
 Safety:
   Planning freezes the recorded inventory and disk fingerprints. Applying a plan
@@ -33,6 +33,7 @@ func uninstallArgSchema() commandtree.ArgSchema {
 		{Name: "--verify", ValueName: "plan-id", Description: "Read-only verification of a frozen plan"},
 		{Name: "--plan-id", ValueName: "plan-id", Description: "Use a caller-supplied safe plan id (Bridge helper only)"},
 		{Name: "--scope", ValueName: "scope", Description: "Removal scope: agent, runtime, or all"},
+		{Name: "--keep-data", Description: "Preserve customer work, keys and backups under the runtime home"},
 		{Name: "--confirm-target", ValueName: "hostname", Description: "Confirm the live hostname"},
 		{Name: "--break-glass-token", ValueName: "token", Description: "Signed destructive-operation credential (apply only)"},
 		{Name: "--break-glass-token-stdin", Description: "Read the signed destructive credential from stdin (apply only)"},
@@ -63,6 +64,7 @@ func (app *App) runUninstallCommand(ctx *AppContext, args []string) error {
 		OperationID:     parsed.FlagValue("--operation-id"),
 		PlanHash:        parsed.FlagValue("--plan-hash"),
 		AuthorizingUser: parsed.FlagValue("--operator-id"),
+		KeepData:        parsed.HasFlag("--keep-data"),
 	}
 	if parsed.HasFlag("--break-glass-token-stdin") {
 		if strings.TrimSpace(request.BreakGlass) != "" {

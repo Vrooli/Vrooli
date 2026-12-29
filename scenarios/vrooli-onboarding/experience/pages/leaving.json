@@ -8,26 +8,41 @@
     "routes": [
       "/rules/leaving"
     ],
-    "purpose": "What taking Vrooli off would do, and the line that does it.",
+    "purpose": "Review one frozen removal plan, what stays and what cannot be undone, then confirm the exact reviewed version and copy the guarded terminal lines.",
     "prd_refs": [
       "OT-P0-011"
     ]
   },
   "priorities": [
     {
-      "statement": "What goes, what is put back, what stays yours, what cannot be taken back."
+      "statement": "What goes, what is put back, what stays yours, what cannot be taken back, and what cannot be removed safely."
     },
     {
-      "statement": "A person says yes in their own terminal."
+      "statement": "A person chooses scope and keep-data, reviews one frozen plan, and types the computer name to recheck it before receiving the guarded lines."
+    },
+    {
+      "statement": "Cepheus never runs the removal, never mints a break-glass token, and sends a packaged desktop app to its own removal."
     }
   ],
   "states": [
     {
       "id": "default",
-      "description": "The lists and the line.",
+      "description": "The preview, scope and keep-data choices, and the control to plan removal.",
       "setup": {
         "route": "/rules/leaving"
       }
+    },
+    {
+      "id": "review",
+      "description": "One frozen plan with goes, stays, unsupported, recovery, reinstall, space, and the confirmation name field."
+    },
+    {
+      "id": "confirmed",
+      "description": "The plan was rechecked. The guarded apply and verify lines are shown with copy controls; nothing runs here."
+    },
+    {
+      "id": "blocked",
+      "description": "A packaged desktop app or an unreadable installation says why no platform plan can be prepared."
     },
     {
       "id": "loading",
@@ -85,6 +100,12 @@
       "id": "never-runs-it",
       "type": "custom",
       "statement": "There is no button that takes Vrooli off.",
+      "tier": "manual"
+    },
+    {
+      "id": "desktop-own-removal",
+      "type": "custom",
+      "statement": "A packaged desktop app is told to use its own removal and gets no platform plan.",
       "tier": "manual"
     }
   ],

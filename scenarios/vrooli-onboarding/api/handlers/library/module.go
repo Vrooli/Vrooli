@@ -96,6 +96,8 @@ var Endpoints = []module.EndpointDescriptor{
 	endpoint("library_apply_change", libraryconnect.LibraryServiceApplyChangeProcedure, "Make a planned change", "Accepts one exact plan. A plan that no longer matches is refused.", module.ErrorDesc{Status: 409, Code: "aborted", Description: "Something changed since the plan was made"}),
 	endpoint("library_get_change", libraryconnect.LibraryServiceGetChangeProcedure, "Follow a change", "Progress of each step, and the wishes that would undo it.", notFound),
 	endpoint("library_list_changes", libraryconnect.LibraryServiceListChangesProcedure, "List earlier changes", "What was changed here, newest first, and whether it can be undone."),
+	endpoint("library_inspect_package_source", libraryconnect.LibraryServiceInspectPackageSourceProcedure, "Inspect a package source", "Verifies one local package or HTTPS link and answers with its identity, compatibility and cost. The private location is never returned."),
+	endpoint("library_get_package_provenance", libraryconnect.LibraryServiceGetPackageProvenanceProcedure, "Read package provenance", "Where an installed package release came from: kind, publisher, version and an opaque fingerprint.", notFound),
 	{ID: "library_icon", Path: library.IconRoute + "{app}", Method: http.MethodGet, Summary: "Read an app's picture", Description: "The app's own icon as a PNG. `target` names another computer.", Category: "library",
 		RESTException: &module.RESTException{
 			Reason: module.RESTReasonThirdPartyShape,

@@ -39,6 +39,7 @@ func Library(rooms *house.Store) *library.Library {
 		Computer:     thisComputer,
 		Now:          installation.Now,
 		Installation: library.InstallationRoots{StateRoot: roots.StateRoot, Source: roots.Source},
+		Sources:      library.NewPackageSources(doors.Packages()),
 	}
 	if config.Files.Bundled {
 		config.Settings = installation.LoadSettings

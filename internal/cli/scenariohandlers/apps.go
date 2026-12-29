@@ -55,6 +55,58 @@ func buildAppHandlers[C any](deps rootcli.HandlerDeps[C]) map[scenariocli.Comman
 			}
 			return packageApp(deps, ctx, request)
 		},
+		scenariocli.CommandSourceInspect: func(ctx C, args []string) error {
+			request, err := scenariocli.ParseSourceInspectRequest(deps.Globals(ctx).JSON, args)
+			if err != nil {
+				return helpOr(deps.Stdout(ctx), err)
+			}
+			apps, err := openApps(deps, ctx)
+			if err != nil {
+				return err
+			}
+			operation := rootcli.ResolveOperationContext(deps, ctx)
+			offer, err := apps.InspectSource(operation, request.App, request.Location)
+			if err != nil {
+				if request.JSON {
+					failure := appinstall.NewFailure(err)
+					if encodeErr := json.NewEncoder(deps.Stdout(ctx)).Encode(appinstall.Line{Failure: &failure}); encodeErr != nil {
+						return encodeErr
+					}
+					return rootcli.ExitCodeError{Code: 1, Silent_: true}
+				}
+				return err
+			}
+			if request.JSON {
+				return json.NewEncoder(deps.Stdout(ctx)).Encode(appinstall.Line{Source: &offer})
+			}
+			return scenariocli.RenderSourceOffer(deps.Stdout(ctx), offer)
+		},
+		scenariocli.CommandSourceProvenance: func(ctx C, args []string) error {
+			request, err := scenariocli.ParseSourceProvenanceRequest(deps.Globals(ctx).JSON, args)
+			if err != nil {
+				return helpOr(deps.Stdout(ctx), err)
+			}
+			apps, err := openApps(deps, ctx)
+			if err != nil {
+				return err
+			}
+			operation := rootcli.ResolveOperationContext(deps, ctx)
+			provenance, err := apps.Provenance(operation, request.App)
+			if err != nil {
+				if request.JSON {
+					failure := appinstall.NewFailure(err)
+					if encodeErr := json.NewEncoder(deps.Stdout(ctx)).Encode(appinstall.Line{Failure: &failure}); encodeErr != nil {
+						return encodeErr
+					}
+					return rootcli.ExitCodeError{Code: 1, Silent_: true}
+				}
+				return err
+			}
+			if request.JSON {
+				return json.NewEncoder(deps.Stdout(ctx)).Encode(appinstall.Line{Provenance: &provenance})
+			}
+			return scenariocli.RenderSourceProvenance(deps.Stdout(ctx), provenance)
+		},
 	}
 	for id := range scenariocli.AppChangeCommands {
 		handlers[id] = func(ctx C, args []string) error {

@@ -31,7 +31,7 @@ type Spec struct {
 	ID               string                  `json:"id,omitempty"`
 	Revision         string                  `json:"revision,omitempty"`
 	Split            string                  `json:"split"`
-	Grader           string                  `json:"grader,omitempty"` // exact | contains | regex | numeric | json_schema | command
+	Grader           string                  `json:"grader,omitempty"` // exact | contains | regex | numeric | json_schema | command | slop | rewrite_v1 | rewrite_v2 | detector
 	GraderValue      string                  `json:"grader_value,omitempty"`
 	Schema           string                  `json:"schema,omitempty"`
 	Tolerance        float64                 `json:"tolerance,omitempty"`
@@ -158,7 +158,7 @@ func Build(manifest modelvariant.DatasetManifest, spec Spec, now time.Time) (eva
 			report.Skipped++
 			continue
 		}
-		if graderKind != "command" && graderKind != "slop" && graderKind != "rewrite_v1" && strings.TrimSpace(expected) == "" {
+		if !inputOnlyGrader(graderKind) && strings.TrimSpace(expected) == "" {
 			report.Skipped++
 			continue
 		}
@@ -174,7 +174,7 @@ func Build(manifest modelvariant.DatasetManifest, spec Spec, now time.Time) (eva
 		}
 		seen[key] = true
 		value := strings.TrimSpace(spec.GraderValue)
-		if value == "" && graderKind != "slop" && graderKind != "rewrite_v1" && graderKind != "command" {
+		if value == "" && !inputOnlyGrader(graderKind) {
 			value = expected
 		}
 		grader := evalrun.GraderSpec{
@@ -216,6 +216,17 @@ func Build(manifest modelvariant.DatasetManifest, spec Spec, now time.Time) (eva
 	}
 	report.Cases = len(suite.Cases)
 	return suite, report, nil
+}
+
+// inputOnlyGrader reports whether the grader judges an output without an
+// expected answer or fixed value. Keeping this list in one place prevents
+// generators from drifting when new graders are added.
+func inputOnlyGrader(kind string) bool {
+	switch kind {
+	case "command", "slop", "rewrite_v1", "rewrite_v2", "detector":
+		return true
+	}
+	return false
 }
 
 func readSplitRows(split modelvariant.Split) ([]map[string]any, error) {

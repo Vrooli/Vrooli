@@ -8,6 +8,7 @@ package appinstall
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	repocontract "github.com/vrooli/repo-contract-go"
@@ -110,6 +111,9 @@ type App struct {
 	Origin repocontract.AppOrigin `json:"origin,omitempty"`
 	// Installed is set for added apps.
 	Installed *Release `json:"installed,omitempty"`
+	// SourceKind and SourceFingerprint describe the installed copy's origin.
+	SourceKind        SourceKind `json:"source_kind,omitempty"`
+	SourceFingerprint string     `json:"source_fingerprint,omitempty"`
 	// Previous can be returned to.
 	Previous *Release `json:"previous,omitempty"`
 	// SetAside are the copies that a person changed and kept. The newest is
@@ -130,17 +134,22 @@ type App struct {
 // Release is one signed package of an app.
 type Release struct {
 	// ID is the release's folder name. Versions repeat; this does not.
-	ID            string    `json:"id"`
-	Version       string    `json:"version"`
-	Publisher     string    `json:"publisher"`
-	ReleasedAt    time.Time `json:"released_at"`
-	DownloadBytes uint64    `json:"download_bytes"`
-	ExpandedBytes uint64    `json:"expanded_bytes,omitempty"`
-	ArchiveBytes  uint64    `json:"archive_bytes,omitempty"`
-	Entries       uint64    `json:"entries,omitempty"`
-	Reused        bool      `json:"reused,omitempty"`
-	Included      bool      `json:"included,omitempty"`
-	Qualified     bool      `json:"qualified,omitempty"`
+	ID         string    `json:"id"`
+	Version    string    `json:"version"`
+	Publisher  string    `json:"publisher"`
+	ReleasedAt time.Time `json:"released_at"`
+	// SourceKind and SourceFingerprint say where a third-party release came
+	// from, without exposing a private path or URL. Official releases leave
+	// both empty; provenance reads them as official.
+	SourceKind        SourceKind `json:"source_kind,omitempty"`
+	SourceFingerprint string     `json:"source_fingerprint,omitempty"`
+	DownloadBytes     uint64     `json:"download_bytes"`
+	ExpandedBytes     uint64     `json:"expanded_bytes,omitempty"`
+	ArchiveBytes      uint64     `json:"archive_bytes,omitempty"`
+	Entries           uint64     `json:"entries,omitempty"`
+	Reused            bool       `json:"reused,omitempty"`
+	Included          bool       `json:"included,omitempty"`
+	Qualified         bool       `json:"qualified,omitempty"`
 }
 
 // SetAside is a release whose files were changed here. Only a person deletes
@@ -163,6 +172,10 @@ const (
 type Wish struct {
 	Action Action `json:"action"`
 	App    string `json:"app"`
+	// Source is a private local package stage path or HTTPS link for a
+	// third-party package. It is never serialized, logged, or returned; the
+	// plan digest binds only its kind and opaque fingerprint.
+	Source string `json:"-"`
 	// DeleteData is for ActionRemove.
 	DeleteData bool `json:"delete_data,omitempty"`
 	// SetMineAside is for ActionUpdate of an app that was changed here: the
@@ -186,9 +199,49 @@ type Wish struct {
 	DeleteCopy string `json:"delete_copy,omitempty"`
 }
 
+// MarshalPrivate encodes a wish for the server-side apply record, including
+// its private source locator. Never use it for plan output, logs, or errors.
+func (w Wish) MarshalPrivate() ([]byte, error) {
+	raw, err := json.Marshal(w)
+	if err != nil || w.Source == "" {
+		return raw, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, err
+	}
+	source, err := json.Marshal(w.Source)
+	if err != nil {
+		return nil, err
+	}
+	fields["source"] = source
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON restores a private source locator from a server-side apply
+// record. Plan output still omits Source because it is never marshaled.
+func (w *Wish) UnmarshalJSON(data []byte) error {
+	type plain Wish
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if raw, ok := fields["source"]; ok {
+		if err := json.Unmarshal(raw, &decoded.Source); err != nil {
+			return err
+		}
+	}
+	*w = Wish(decoded)
+	return nil
+}
+
 // needsPerson reports whether the wish says by itself what Plan.NeedsPerson says.
 func (w Wish) needsPerson() bool {
-	w.Action, w.App = "", ""
+	w.Action, w.App, w.Source = "", "", ""
 	return w != Wish{}
 }
 

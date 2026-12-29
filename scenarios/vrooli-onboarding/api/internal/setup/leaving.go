@@ -2,7 +2,9 @@ package setup
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup"
 )
@@ -24,12 +26,62 @@ type HostChange struct {
 	Known bool
 }
 
-// Leaving says what taking Vrooli off would do. It changes nothing.
+// LeavingItem is one line of a leaving plan. Bytes is set only when known.
+type LeavingItem struct {
+	Label, Detail string
+	Bytes         uint64
+	HasBytes      bool
+}
+
+// LeavingState is what can be said before a plan is frozen.
+type LeavingState struct {
+	DesktopOnly      bool
+	Blocked          string
+	Hostname, Scope  string
+	Retained         []LeavingItem
+	Unsupported      []LeavingItem
+	Recovery         []LeavingItem
+	Reinstall        []LeavingItem
+	ReclaimableBytes uint64
+	RetainedBytes    uint64
+}
+
+// LeavingPlan is one frozen removal plan and its guarded terminal lines.
+type LeavingPlan struct {
+	ID, Hash, ReviewVersion, Hostname, Scope string
+	KeepData                                 bool
+	Goes, PutBack, Stays                     []LeavingItem
+	Unsupported, Recovery, Reinstall         []LeavingItem
+	ReclaimableBytes, RetainedBytes          uint64
+	ApplyCommand, VerifyCommand              string
+	Recheck                                  string
+	DesktopOnly                              bool
+	Blocked                                  string
+}
+
+// Errors that a person can act on. They are never raw shell output.
+var (
+	ErrLeavingInvalid = errors.New("the removal request is not valid")
+	ErrLeavingStale   = errors.New("the removal plan is no longer valid")
+	ErrLeavingRefused = errors.New("the removal plan was refused")
+	ErrLeavingBlocked = errors.New("leaving cannot be prepared here")
+)
+
+// Leaving says what taking Vrooli off would do. It changes nothing. A frozen
+// plan carries an apply line for a person to run in their own terminal; this
+// service never runs it and never mints a credential.
 type Leaving interface {
 	Installed(ctx context.Context) (Installed, error)
 	HostChanges(ctx context.Context) ([]HostChange, error)
 	// Command is the line a person runs in their own terminal.
 	Command() string
+	// State describes the computer without freezing a plan.
+	State(ctx context.Context) (LeavingState, error)
+	// Plan freezes one removal plan. It writes the plan only, never removes.
+	Plan(ctx context.Context, scope string, keepData bool) (LeavingPlan, error)
+	// Confirm rechecks a reviewed plan and returns the guarded lines. Nothing is
+	// removed and no credential is minted.
+	Confirm(ctx context.Context, planID, reviewVersion, confirmName string, keepData bool) (LeavingPlan, error)
 }
 
 // GetLeaving lists what goes, what stays, and what nobody can take back from here.
@@ -38,7 +90,23 @@ func (s *Service) GetLeaving(ctx context.Context) (*setupv1.GetLeavingResponse, 
 	if err != nil {
 		return nil, fmt.Errorf("we cannot read what was installed: %w", err)
 	}
-	answer := &setupv1.GetLeavingResponse{Computer: s.Library.ThisComputer(), Command: s.Leaving.Command()}
+	state, err := s.Leaving.State(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("we cannot describe leaving this computer: %w", err)
+	}
+	answer := &setupv1.GetLeavingResponse{
+		Computer: s.Library.ThisComputer(), Command: s.Leaving.Command(),
+		DesktopOnly: state.DesktopOnly, Blocked: state.Blocked,
+		Retained: wireLeavingItems(state.Retained), Unsupported: wireLeavingItems(state.Unsupported),
+		Recovery: wireLeavingItems(state.Recovery), Reinstall: wireLeavingItems(state.Reinstall),
+		ReclaimableBytes: state.ReclaimableBytes, RetainedBytes: state.RetainedBytes,
+		Hostname: state.Hostname, Scope: state.Scope,
+	}
+	if answer.DesktopOnly || answer.Blocked != "" {
+		answer.Command = ""
+	} else if state.Scope != "" && !strings.Contains(answer.Command, "--scope") {
+		answer.Command = strings.Replace(answer.Command, "vrooli uninstall --plan ", "vrooli uninstall --plan --scope "+state.Scope+" ", 1)
+	}
 	add := func(list *[]*setupv1.LeavingItem, label, detail string) {
 		*list = append(*list, &setupv1.LeavingItem{Label: label, Detail: detail})
 	}
@@ -72,6 +140,97 @@ func (s *Service) GetLeaving(ctx context.Context) (*setupv1.GetLeavingResponse, 
 		add(&answer.CannotUndo, change.Name, detail)
 	}
 	return answer, nil
+}
+
+// PlanLeaving freezes one removal plan from recorded ownership. It removes
+// nothing and returns the exact review version that ConfirmLeaving must present.
+func (s *Service) PlanLeaving(ctx context.Context, request *setupv1.PlanLeavingRequest) (*setupv1.PlanLeavingResponse, error) {
+	scope, err := leavingScope(request.GetScope())
+	if err != nil {
+		return nil, err
+	}
+	plan, err := s.Leaving.Plan(ctx, scope, request.GetKeepData())
+	if err != nil {
+		return nil, err
+	}
+	answer := &setupv1.PlanLeavingResponse{
+		Computer: s.Library.ThisComputer(), PlanId: plan.ID, PlanHash: plan.Hash,
+		ReviewVersion: plan.ReviewVersion, Hostname: plan.Hostname, Scope: plan.Scope,
+		KeepData: plan.KeepData, Goes: wireLeavingItems(plan.Goes), PutBack: wireLeavingItems(plan.PutBack),
+		Stays: wireLeavingItems(plan.Stays), Unsupported: wireLeavingItems(plan.Unsupported),
+		Recovery: wireLeavingItems(plan.Recovery), Reinstall: wireLeavingItems(plan.Reinstall),
+		ReclaimableBytes: plan.ReclaimableBytes, RetainedBytes: plan.RetainedBytes,
+		ApplyCommand: plan.ApplyCommand, VerifyCommand: plan.VerifyCommand,
+		DesktopOnly: plan.DesktopOnly, Blocked: plan.Blocked,
+	}
+	if answer.DesktopOnly || answer.Blocked != "" {
+		return answer, nil
+	}
+	answer.CannotUndo = s.cannotUndo(ctx)
+	return answer, nil
+}
+
+// ConfirmLeaving rechecks a reviewed plan against the live ownership record,
+// disk state and options, then answers with the guarded lines. It removes
+// nothing and never mints a credential.
+func (s *Service) ConfirmLeaving(ctx context.Context, request *setupv1.ConfirmLeavingRequest) (*setupv1.ConfirmLeavingResponse, error) {
+	if strings.TrimSpace(request.GetPlanId()) == "" || strings.TrimSpace(request.GetReviewVersion()) == "" || strings.TrimSpace(request.GetConfirmName()) == "" {
+		return nil, fmt.Errorf("%w: a plan id, its review version and the computer name are required", ErrLeavingInvalid)
+	}
+	plan, err := s.Leaving.Confirm(ctx, request.GetPlanId(), request.GetReviewVersion(), request.GetConfirmName(), request.GetKeepData())
+	if err != nil {
+		return nil, err
+	}
+	return &setupv1.ConfirmLeavingResponse{
+		Computer: s.Library.ThisComputer(), PlanId: plan.ID, PlanHash: plan.Hash,
+		ReviewVersion: plan.ReviewVersion, Recheck: plan.Recheck,
+		ApplyCommand: plan.ApplyCommand, VerifyCommand: plan.VerifyCommand,
+		Goes: wireLeavingItems(plan.Goes), Stays: wireLeavingItems(plan.Stays),
+		Unsupported: wireLeavingItems(plan.Unsupported), Recovery: wireLeavingItems(plan.Recovery),
+		Reinstall: wireLeavingItems(plan.Reinstall), ReclaimableBytes: plan.ReclaimableBytes,
+	}, nil
+}
+
+func (s *Service) cannotUndo(ctx context.Context) []*setupv1.LeavingItem {
+	changes, err := s.Leaving.HostChanges(ctx)
+	if err != nil {
+		return []*setupv1.LeavingItem{{Label: "Changes to this computer", Detail: "We could not check which were made."}}
+	}
+	var items []*setupv1.LeavingItem
+	for _, change := range changes {
+		detail := change.Description
+		if !change.Known {
+			detail += " We could not check whether this was done."
+		}
+		items = append(items, &setupv1.LeavingItem{Label: change.Name, Detail: detail})
+	}
+	return items
+}
+
+func leavingScope(scope string) (string, error) {
+	scope = strings.TrimSpace(scope)
+	if scope == "" {
+		scope = "all"
+	}
+	switch scope {
+	case "all", "agent", "runtime":
+		return scope, nil
+	default:
+		return "", fmt.Errorf("%w: scope must be all, agent or runtime", ErrLeavingInvalid)
+	}
+}
+
+func wireLeavingItems(items []LeavingItem) []*setupv1.LeavingItem {
+	out := make([]*setupv1.LeavingItem, 0, len(items))
+	for _, item := range items {
+		one := &setupv1.LeavingItem{Label: item.Label, Detail: item.Detail}
+		if item.HasBytes {
+			bytes := item.Bytes
+			one.Bytes = &bytes
+		}
+		out = append(out, one)
+	}
+	return out
 }
 
 func count(number int, one, many string) string {

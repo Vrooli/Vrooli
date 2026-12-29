@@ -37,6 +37,8 @@ var Endpoints = []module.EndpointDescriptor{
 	endpoint("setup_practice_restore", setupconnect.SetupServiceStartPracticeRestoreProcedure, "Practise putting a copy back", "Puts a copy back in a safe place and compares it. Touches nothing in use.", module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "There is no copy, or a practice is running"}),
 	endpoint("setup_recovery_sheet", setupconnect.SetupServiceMakeRecoverySheetProcedure, "Make the recovery sheet", "Locks the saved keys into a new file that only the given words open. The file is in the answer only. For a person, never an agent.", module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "The key store gave no file that opens"}),
 	endpoint("setup_leaving", setupconnect.SetupServiceGetLeavingProcedure, "Read what leaving would do", "What goes, what stays, what cannot be undone from here, and the line a person runs. Changes nothing."),
+	endpoint("setup_plan_leaving", setupconnect.SetupServicePlanLeavingProcedure, "Plan leaving", "Freezes one removal plan from recorded ownership and returns its guarded lines. Removes nothing.", module.ErrorDesc{Status: 400, Code: "invalid_argument", Description: "The scope is not all, agent or runtime"}, module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "Leaving cannot be prepared on this computer"}),
+	endpoint("setup_confirm_leaving", setupconnect.SetupServiceConfirmLeavingProcedure, "Confirm leaving", "Rechecks a reviewed plan against live ownership and returns the guarded line a person runs. Removes nothing and mints no credential.", module.ErrorDesc{Status: 400, Code: "invalid_argument", Description: "The plan id, review version or computer name is missing"}, module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "The plan changed or the computer name does not match"}),
 }
 
 type connectHandler struct{ service *setup.Service }
@@ -90,6 +92,14 @@ func (h *connectHandler) GetLeaving(ctx context.Context, _ *connect.Request[setu
 	return answer(h.service.GetLeaving(ctx))
 }
 
+func (h *connectHandler) PlanLeaving(ctx context.Context, request *connect.Request[setupv1.PlanLeavingRequest]) (*connect.Response[setupv1.PlanLeavingResponse], error) {
+	return answer(h.service.PlanLeaving(ctx, request.Msg))
+}
+
+func (h *connectHandler) ConfirmLeaving(ctx context.Context, request *connect.Request[setupv1.ConfirmLeavingRequest]) (*connect.Response[setupv1.ConfirmLeavingResponse], error) {
+	return answer(h.service.ConfirmLeaving(ctx, request.Msg))
+}
+
 // wireError gives an error its code. The words stay: they are for a person.
 func wireError(err error) error {
 	if problem := module.CatalogError(err); problem != nil {
@@ -105,11 +115,12 @@ func wireError(err error) error {
 		code = connect.CodeCanceled
 	case errors.Is(err, context.DeadlineExceeded):
 		code = connect.CodeDeadlineExceeded
-	case errors.Is(err, setup.ErrWords), errors.Is(err, setup.ErrUnknownWant):
+	case errors.Is(err, setup.ErrWords), errors.Is(err, setup.ErrUnknownWant), errors.Is(err, setup.ErrLeavingInvalid):
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, setup.ErrCopiesSilent):
 		code = connect.CodeUnavailable
-	case errors.Is(err, setup.ErrNoSheet), errors.Is(err, setup.ErrOldVrooli), errors.Is(err, setup.ErrNoCopies), errors.Is(err, setup.ErrPractisingNow), errors.Is(err, setup.ErrPracticeDenied):
+	case errors.Is(err, setup.ErrNoSheet), errors.Is(err, setup.ErrOldVrooli), errors.Is(err, setup.ErrNoCopies), errors.Is(err, setup.ErrPractisingNow), errors.Is(err, setup.ErrPracticeDenied),
+		errors.Is(err, setup.ErrLeavingStale), errors.Is(err, setup.ErrLeavingRefused), errors.Is(err, setup.ErrLeavingBlocked):
 		code = connect.CodeFailedPrecondition
 	}
 	return connect.NewError(code, err)

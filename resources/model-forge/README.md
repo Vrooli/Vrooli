@@ -85,6 +85,10 @@ resource-model-forge jobs run --id job-1 --admit --verify-digests
 # Run when the machine has room: queue the job on the host instead of running it now
 resource-model-forge jobs run --id job-1 --defer --run-estimate 45m
 
+# For an English rewrite suite, use --input-field text --grader rewrite_v2. Older pinned suites retain rewrite_v1.
+# rewrite_v2 screens for changed wording, retained anchors and vocabulary, filler, menu paths,
+# emphasized labels, links and privacy/consent statements. It cannot confirm factual accuracy
+# or preference. Keep human review.
 # Generate a held-out suite from the built dataset, then evaluate
 resource-model-forge evaluation suite from-dataset --dataset out/dataset.json \
   --split heldout --id coding-heldout --grader contains --out suite.json

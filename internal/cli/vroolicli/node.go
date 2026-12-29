@@ -373,6 +373,7 @@ Options:
   --runtime-files DIR    Use local signed release files instead of --release-base-url
   --review-runtime       Return a JSON plan without installing anything
   --reviewed-sha256 HEX  Confirm the digest of that exact plan
+  --repair-runtime       Restore the selected fixed release if its installed bytes are damaged (review both times)
   --install-dir DIR      Install the CLI here (default: $VROOLI_INSTALL_DIR or ~/.vrooli/bin)
   --no-source            Install only binaries/artifacts, not the source archive
   --no-resources         Skip prebuilt managed-service resource artifacts

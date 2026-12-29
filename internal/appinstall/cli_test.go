@@ -106,3 +106,21 @@ func TestWhatTheSystemSaidIsOnlyInTheDetail(t *testing.T) {
 		t.Fatalf("failure = %+v", blocked)
 	}
 }
+
+func TestCLIForwardsPrivateSourceArgument(t *testing.T) {
+	cli, args := vrooliThatPrints(t, "0", Line{Plan: &Plan{Wish: Wish{Action: ActionAdd, App: "alpha"}, Digest: "abc"}})
+	wish := Wish{Action: ActionAdd, App: "alpha", Source: "/private/source/stage"}
+	plan, err := cli.Plan(t.Context(), wish)
+	if err != nil || plan.Digest != "abc" {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+	if got := args(); got != "scenario add alpha --source /private/source/stage --json\n" {
+		t.Fatalf("asked for %q", got)
+	}
+	if plan.Wish.Source != "" {
+		t.Fatalf("private source returned in plan: %q", plan.Wish.Source)
+	}
+	if encoded, _ := json.Marshal(plan); strings.Contains(string(encoded), "/private/source") {
+		t.Fatalf("plan JSON leaked source: %s", encoded)
+	}
+}

@@ -11,6 +11,8 @@ export interface Here {
   way?: WayBack;
   /** What somebody who may not say yes asks a person to look at, as it came. Not checked yet. */
   wishes?: string;
+  /** A short-lived local handle for a plan already planned on the server. It carries no private source. */
+  review?: string;
   /** The path that led here, when it was one of ours. */
   from?: string;
   /** What the step before handed over. It survives a reload. */
@@ -42,7 +44,7 @@ function read(): Here {
   const from = typeof entry.from === "string" && isPlace(entry.from) ? entry.from : undefined;
   const data = entry.data;
   const asked = new URLSearchParams(window.location.search);
-  return { path, target: asked.get("target") || LOCAL, way: readWayBack(window.location.search), wishes: asked.get("wishes") ?? undefined, from, data };
+  return { path, target: asked.get("target") || LOCAL, way: readWayBack(window.location.search), wishes: asked.get("wishes") ?? undefined, review: asked.get("review") ?? undefined, from, data };
 }
 
 let here: Here | undefined;

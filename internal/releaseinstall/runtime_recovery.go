@@ -106,6 +106,8 @@ func recoverRuntime(ctx context.Context, home, current, previous string, target 
 		return Result{}, err
 	}
 	defer unlock()
+	base := filepath.Dir(filepath.Dir(record.InstallDir))
+	reconcileRuntimeDirectory(filepath.Join(base, runtimeDirectory))
 	fresh, managed, err := runtimeRecord(home, target, anchor)
 	if err != nil {
 		return Result{}, err
@@ -114,7 +116,6 @@ func recoverRuntime(ctx context.Context, home, current, previous string, target 
 		return Result{}, errors.New("the installed release changed while waiting for recovery")
 	}
 
-	base := filepath.Dir(filepath.Dir(record.InstallDir))
 	o := Options{Home: home, InstallDir: base}
 	root := o.runtimeRoot(previous)
 	r, err := readGeneration(ctx, root, previous, target, anchor)

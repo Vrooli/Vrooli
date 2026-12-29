@@ -12,6 +12,10 @@ import (
 type AgreedPackage struct {
 	Wish   appinstall.Wish `json:"wish"`
 	Digest string          `json:"digest"`
+	// SourceReview is an opaque short-lived local handle that resolves a
+	// private package locator when the approved step runs. The locator itself
+	// is never written to the change journal.
+	SourceReview string `json:"source_review,omitempty"`
 }
 
 // Value is how a step carries it.

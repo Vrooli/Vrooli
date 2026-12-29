@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -112,6 +113,8 @@ type planning struct {
 	withoutCopy map[string]bool
 	// tryAgain are the ones they add although that release failed here before.
 	tryAgain map[string]bool
+	// sources are the private package locators asked for by add or update.
+	sources map[string]string
 	// left are the leaving apps, with the id of the step that stops them.
 	left map[string]string
 	// arriving are the apps that will work after this plan and do not now, with
@@ -130,7 +133,7 @@ func (p *Planner) Plan(ctx context.Context, wishes []*libraryv1.Wish) (Plan, err
 	}
 	made := &planning{
 		Planner: p, ctx: ctx, now: now, plan: Plan{Revision: now.revision}, total: now.memory.GetTotalBytes(),
-		leaving: map[string]bool{}, letGo: map[string]bool{}, dropping: map[string]bool{}, asked: map[string]libraryv1.Mode{}, withoutCopy: map[string]bool{}, tryAgain: map[string]bool{},
+		leaving: map[string]bool{}, letGo: map[string]bool{}, dropping: map[string]bool{}, asked: map[string]libraryv1.Mode{}, withoutCopy: map[string]bool{}, tryAgain: map[string]bool{}, sources: map[string]string{},
 		left: map[string]string{}, arriving: map[string]string{}, parts: map[string]string{},
 	}
 	if p.Library.Files.Bundled {
@@ -208,6 +211,12 @@ func (p *planning) lookAhead(wishes []*libraryv1.Wish) {
 				mode = libraryv1.Mode_MODE_WHEN_NEEDED
 			}
 			p.asked[add.GetAppId()], p.withoutCopy[add.GetAppId()], p.tryAgain[add.GetAppId()] = mode, add.GetWithoutCopy(), add.GetTryAgain()
+			if add.GetSource() != "" {
+				p.sources[add.GetAppId()] = add.GetSource()
+			}
+		}
+		if update := wish.GetUpdateApp(); update != nil && update.GetSource() != "" {
+			p.sources[update.GetAppId()] = update.GetSource()
 		}
 	}
 }
@@ -961,7 +970,7 @@ func (p *planning) warnDeleted(deleted bool, app *libraryv1.App) {
 
 func (p *planning) updateApp(wish *libraryv1.UpdateApp) error {
 	if app := p.app(wish.GetAppId()); app != nil {
-		_, _, err := p.changePackage(appinstall.Wish{Action: appinstall.ActionUpdate, SetMineAside: wish.GetSetMineAside(), WithoutCopy: wish.GetWithoutCopy(), TryAgain: wish.GetTryAgain()}, app, false)
+		_, _, err := p.changePackage(appinstall.Wish{Action: appinstall.ActionUpdate, Source: wish.GetSource(), SetMineAside: wish.GetSetMineAside(), WithoutCopy: wish.GetWithoutCopy(), TryAgain: wish.GetTryAgain()}, app, false)
 		return err
 	}
 	return nil
@@ -1019,6 +1028,9 @@ func WithoutLifts(wishes []*libraryv1.Wish) []*libraryv1.Wish {
 // that. The installer decides what it refuses, and says why.
 func (p *planning) changePackage(wish appinstall.Wish, app *libraryv1.App, along bool) (string, bool, error) {
 	wish.App = app.Id
+	if wish.Source == "" {
+		wish.Source = p.sources[app.Id]
+	}
 	if wish.Action == appinstall.ActionAdd {
 		app = p.Library.inspected(p.ctx, p.now, app)
 		if !p.mayAdd(app) {
@@ -1045,13 +1057,35 @@ func (p *planning) changePackage(wish appinstall.Wish, app *libraryv1.App, along
 		return "", false, nil
 	}
 	does := packageChanges[wish.Action]
-	agreed, err := apply.AgreedPackage{Wish: wish, Digest: planned.Digest}.Value()
+	agreedWish, err := wish.MarshalPrivate()
 	if err != nil {
 		return "", false, err
 	}
+	agreed, err := json.Marshal(struct {
+		Wish   json.RawMessage `json:"wish"`
+		Digest string          `json:"digest"`
+	}{Wish: agreedWish, Digest: planned.Digest})
+	if err != nil {
+		return "", false, err
+	}
+	change := &libraryv1.Change{Kind: does.kind, SubjectName: app.Name, Sentence: strings.Join(planned.Sentences, " "), BroughtAlong: along, KeptReleases: keptReleases(p.now.offers[app.Id].SetAside)}
+	if planned.To != nil {
+		change.SourceKind, change.SourceFingerprint, change.Publisher = wireSourceKind(planned.To.SourceKind), planned.To.SourceFingerprint, planned.To.Publisher
+	}
+	if wish.Source != "" && change.SourceFingerprint == "" {
+		// Bind the exact private source to this plan without ever exposing it.
+		sum := sha256.Sum256([]byte(wish.Source))
+		change.SourceFingerprint = hex.EncodeToString(sum[:])
+		if change.SourceKind == libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_UNSPECIFIED {
+			change.SourceKind = libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_LOCAL_FILE
+			if strings.HasPrefix(strings.ToLower(wish.Source), "https://") {
+				change.SourceKind = libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_HTTPS_LINK
+			}
+		}
+	}
 	step := Step{
-		Change: &libraryv1.Change{Kind: does.kind, SubjectName: app.Name, Sentence: strings.Join(planned.Sentences, " "), BroughtAlong: along, KeptReleases: keptReleases(p.now.offers[app.Id].SetAside)},
-		Action: does.action, Subject: app.Id, Value: agreed, Undo: p.packageUndo(wish, app),
+		Change: change,
+		Action: does.action, Subject: app.Id, Value: string(agreed), Undo: p.packageUndo(wish, app),
 	}
 	step.Final = step.Undo == nil
 	if wish.Action == appinstall.ActionRemove {
@@ -1093,6 +1127,19 @@ func (p *planning) packageUndo(wish appinstall.Wish, app *libraryv1.App) *librar
 		return update
 	}
 	return &libraryv1.Wish{Wish: &libraryv1.Wish_AddApp{AddApp: &libraryv1.AddApp{AppId: app.Id, Mode: app.Mode.Enum()}}}
+}
+
+func wireSourceKind(kind appinstall.SourceKind) libraryv1.PackageSourceKind {
+	switch kind {
+	case appinstall.SourceOfficial:
+		return libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_OFFICIAL
+	case appinstall.SourceLocalFile:
+		return libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_LOCAL_FILE
+	case appinstall.SourceHTTPSLink:
+		return libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_HTTPS_LINK
+	default:
+		return libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_UNSPECIFIED
+	}
 }
 
 func appData(data *appinstall.DataPlan) *libraryv1.AppData {

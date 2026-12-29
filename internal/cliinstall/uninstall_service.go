@@ -136,9 +136,10 @@ type RuntimeProviderProvenance struct {
 type UninstallMode string
 
 const (
-	UninstallPlanMode   UninstallMode = "plan"
-	UninstallApplyMode  UninstallMode = "apply"
-	UninstallVerifyMode UninstallMode = "verify"
+	UninstallPlanMode    UninstallMode = "plan"
+	UninstallApplyMode   UninstallMode = "apply"
+	UninstallVerifyMode  UninstallMode = "verify"
+	UninstallRecheckMode UninstallMode = "recheck"
 )
 
 type UninstallRequest struct {
@@ -152,6 +153,12 @@ type UninstallRequest struct {
 	NodeID          string
 	OperationID     string
 	PlanHash        string
+	// KeepData preserves customer work, keys and backups under the runtime
+	// home. It must match the reviewed plan on apply.
+	KeepData bool
+	// RunningHostPath is a running desktop host that must stay while it is
+	// running. It is never persisted and never authorizes removal.
+	RunningHostPath string
 }
 
 type DiskSnapshot struct {
@@ -173,14 +180,23 @@ type UninstallPlan struct {
 	Remove          []InstallEntry        `json:"remove"`
 	Keep            []UninstallDecision   `json:"keep"`
 	CannotAttribute []UninstallDecision   `json:"cannot_attribute"`
-	Disk            []DiskSnapshot        `json:"disk"`
-	Applied         []RemovalReceiptEntry `json:"applied,omitempty"`
-	Attempts        []RemovalAttempt      `json:"attempts,omitempty"`
+	// Retained lists customer work that stays on the computer.
+	Retained []UninstallDecision `json:"retained,omitempty"`
+	Disk     []DiskSnapshot      `json:"disk"`
+	// KeepData records the option the reviewed plan was frozen with.
+	KeepData bool `json:"keep_data,omitempty"`
+	// RunningHostPath records a running desktop host excluded from removal.
+	RunningHostPath  string                `json:"running_host_path,omitempty"`
+	ReclaimableBytes uint64                `json:"reclaimable_bytes,omitempty"`
+	RetainedBytes    uint64                `json:"retained_bytes,omitempty"`
+	Applied          []RemovalReceiptEntry `json:"applied,omitempty"`
+	Attempts         []RemovalAttempt      `json:"attempts,omitempty"`
 }
 
 type UninstallDecision struct {
 	InstallEntry
 	Reason string `json:"reason"`
+	Bytes  uint64 `json:"bytes,omitempty"`
 }
 
 // ComputePlanHash returns the stable digest of the resolved artifact
@@ -243,6 +259,9 @@ type RemovalAttempt struct {
 type Uninstaller interface {
 	Plan(UninstallRequest) (UninstallPlan, error)
 	Apply(UninstallRequest) (RemovalReceipt, error)
+	// Recheck verifies a frozen plan against the live ownership record, disk
+	// fingerprints and options without removing anything.
+	Recheck(UninstallRequest) (UninstallPlan, error)
 }
 
 // Remover has exactly one mutation operation. The entry carries enough typed
@@ -390,11 +409,12 @@ func runNativeRemovalCommand(name string, args ...string) error {
 }
 
 type uninstallService struct {
-	root     string
-	home     string
-	planDir  string
-	remover  Remover
-	verify   BoundBreakGlassVerifier
-	hostname func() (string, error)
-	now      func() time.Time
+	root      string
+	home      string
+	planDir   string
+	remover   Remover
+	verify    BoundBreakGlassVerifier
+	hostname  func() (string, error)
+	now       func() time.Time
+	protected []string
 }

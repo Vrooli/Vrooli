@@ -227,15 +227,15 @@ func (s *service) Dispatch(ctx context.Context, in DispatchInput) (Decision, err
 			s.auditReject(ctx, in, "case requires an online node")
 			return Decision{}, ErrNodeOffline{ID: node.ID}
 		}
-		if job.Verb == jobcase.Validate {
-			output, ok := CaseOutput(outputs)
+		if job.Verb == jobcase.Inventory {
+			outputs = nil // Inventory returns bounded JSON through the event path.
+		} else {
+			output, ok := CaseOutput(job.Verb, outputs)
 			if !ok {
 				s.auditReject(ctx, in, ErrCaseDenied.Error())
 				return Decision{}, ErrCaseDenied
 			}
 			outputs = []ArtifactOutput{output}
-		} else {
-			outputs = nil // Inventory returns bounded JSON through the event path.
 		}
 	}
 
@@ -354,15 +354,16 @@ func (job Job) Case(node TargetNode) jobcase.Job {
 		Scenario: job.Scenario, Verb: job.Verb, Args: job.Args, TimeoutSeconds: job.TimeoutSeconds}
 }
 
-// CaseOutput narrows the current manifest for the reviewed validator. Any
-// additional output or change of output flag needs a new approval contract.
-func CaseOutput(outputs []ArtifactOutput) (ArtifactOutput, bool) {
+// CaseOutput narrows the current manifest for a reviewed bundle-producing
+// verb. Any additional output or change of output flag needs a new approval
+// contract.
+func CaseOutput(verb string, outputs []ArtifactOutput) (ArtifactOutput, bool) {
 	if len(outputs) != 1 {
 		return ArtifactOutput{}, false
 	}
 	out := outputs[0]
 	var ok bool
-	out.MaxBytes, ok = jobcase.BundleLimit(out.Name, out.MediaType, out.OutputFlag, out.MaxBytes)
+	out.MaxBytes, ok = jobcase.CaseOutputLimit(verb, out.Name, out.MediaType, out.OutputFlag, out.MaxBytes)
 	return out, ok
 }
 

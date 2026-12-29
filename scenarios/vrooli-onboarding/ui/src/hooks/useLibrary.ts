@@ -155,6 +155,17 @@ export function useParts() {
 /** A plan runs out. Somebody who reads slowly still gets a yes that counts. */
 const planAgain = (plan: PlanChangeResponse | undefined): number | false => (plan?.expiresAt ? Math.max(timestampMs(plan.expiresAt) - Date.now() - PLAN_MARGIN_MS, PLAN_MARGIN_MS) : false);
 
+/** Where an installed package came from. Only asked for an app that came as a package. */
+export function usePackageProvenance(appId: string, enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: useKey("provenance", appId),
+    queryFn: ({ signal }) => api.provenance(appId, { signal }),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 /** A failed recheck leaves React Query's last good data in cache. That
  * result is no longer a price or a change the person can approve. */
 export function useReview(queryKey: unknown[], read: (signal: AbortSignal) => Promise<PlanChangeResponse>, enabled = true) {
@@ -173,6 +184,12 @@ export function useReview(queryKey: unknown[], read: (signal: AbortSignal) => Pr
 export function usePlan(wishes: Wish[], enabled = true) {
   const api = useApi();
   return useReview(useKey("plan", packWishes(wishes)), (signal) => api.plan(wishes, { signal }), enabled && wishes.length > 0);
+}
+
+/** Replan the exact wishes behind a short-lived server review handle. */
+export function usePlanReview(handle: string, enabled = true) {
+  const api = useApi();
+  return useReview(useKey("review", handle), (signal) => api.planReview(handle, { signal }), enabled && Boolean(handle));
 }
 
 /** How a change is going. Asked quickly while it runs, and never again once it is finished. */

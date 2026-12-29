@@ -79,7 +79,11 @@ var operationEffects = map[string]OperationEffect{
 	libraryconnect.LibraryServiceApplyChangeProcedure: OperationEffectMutation,
 	libraryconnect.LibraryServiceGetChangeProcedure:   OperationEffectRead,
 	libraryconnect.LibraryServiceListChangesProcedure: OperationEffectRead,
-	keysconnect.KeysServiceListKeysProcedure:          OperationEffectRead,
+	// Inspecting a local package or fetching a link is a sensitive read that a
+	// person starts. Agents may look at the library, never read its files.
+	libraryconnect.LibraryServiceInspectPackageSourceProcedure: OperationEffectMutation,
+	libraryconnect.LibraryServiceGetPackageProvenanceProcedure: OperationEffectRead,
+	keysconnect.KeysServiceListKeysProcedure:                   OperationEffectRead,
 	// Trying a key uses it, so it asks for as much as storing one.
 	keysconnect.KeysServiceCheckKeyProcedure:                                  OperationEffectMutation,
 	houseconnect.HouseServiceGetHouseProcedure:                                OperationEffectRead,
@@ -92,6 +96,8 @@ var operationEffects = map[string]OperationEffect{
 	setupconnect.SetupServiceStartPracticeRestoreProcedure:                    OperationEffectMutation,
 	setupconnect.SetupServiceMakeRecoverySheetProcedure:                       OperationEffectReveal,
 	setupconnect.SetupServiceGetLeavingProcedure:                              OperationEffectRead,
+	setupconnect.SetupServicePlanLeavingProcedure:                             OperationEffectRead,
+	setupconnect.SetupServiceConfirmLeavingProcedure:                          OperationEffectConfirm,
 	firstjobconnect.FirstJobServiceGetJobFormProcedure:                        OperationEffectRead,
 	firstjobconnect.FirstJobServiceStartJobProcedure:                          OperationEffectMutation,
 	firstjobconnect.FirstJobServiceGetJobRunProcedure:                         OperationEffectRead,

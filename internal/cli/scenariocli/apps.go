@@ -21,15 +21,19 @@ var AppChangeCommands = map[CommandID]appinstall.Action{
 }
 
 var appSummaries = map[CommandID]string{
-	CommandAdd:     "Add an app that vrooli.com offers; shows the plan until you say --yes",
-	CommandUpdate:  "Update an app to the release on offer; the old one stays until the new one answers",
-	CommandGoBack:  "Go back to the release an added app had before its update",
-	CommandRemove:  "Remove an added app; what was made with it stays unless --delete-data",
-	CommandOffers:  "Show added apps, apps on offer and what can be updated",
-	CommandPackage: "Make an app package from an app in this repository, ready to be signed",
+	CommandAdd:              "Add an app that vrooli.com offers; shows the plan until you say --yes",
+	CommandUpdate:           "Update an app to the release on offer; the old one stays until the new one answers",
+	CommandGoBack:           "Go back to the release an added app had before its update",
+	CommandRemove:           "Remove an added app; what was made with it stays unless --delete-data",
+	CommandOffers:           "Show added apps, apps on offer and what can be updated",
+	CommandPackage:          "Make an app package from an app in this repository, ready to be signed",
+	CommandSourceInspect:    "Verify a local package or HTTPS link and show its identity, cost and compatibility",
+	CommandSourceProvenance: "Show where the installed release of a package app came from",
 }
 
 var tryAgainOption = commandtree.OptionArg{Name: "--try-again", Description: "Use a release that was tried here before and did not work"}
+
+var sourceOption = commandtree.OptionArg{Name: "--source", ValueName: "path-or-url", Description: "A local signed package or HTTPS link, verified with this installation's release key"}
 
 var withoutCopyOption = commandtree.OptionArg{Name: "--without-copy", Description: "Go on although there is no room to copy what was made with it first"}
 
@@ -61,9 +65,9 @@ func appSpecs() []commandtree.Spec[CommandID] {
 		}
 		switch id {
 		case CommandAdd:
-			spec.Args.Options = append(spec.Args.Options, withoutCopyOption)
+			spec.Args.Options = append(spec.Args.Options, withoutCopyOption, sourceOption)
 		case CommandUpdate:
-			spec.Args.Options = append(spec.Args.Options, withoutCopyOption, tryAgainOption,
+			spec.Args.Options = append(spec.Args.Options, withoutCopyOption, tryAgainOption, sourceOption,
 				commandtree.OptionArg{Name: "--set-mine-aside", Description: "Update an app that was changed here too, and keep the changed copy beside the new one"})
 		case CommandGoBack:
 			spec.Args.Options = append(spec.Args.Options, withoutCopyOption,
@@ -78,7 +82,19 @@ func appSpecs() []commandtree.Spec[CommandID] {
 		}
 		specs = append(specs, spec)
 	}
-	return specs
+	return append(specs,
+		commandtree.Spec[CommandID]{Name: string(CommandSourceInspect), Handler: CommandSourceInspect, Summary: appSummaries[CommandSourceInspect], Suggestable: true, Group: appsGroup,
+			RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot},
+			Args: commandtree.ArgSchema{
+				Positionals: []commandtree.PositionalArg{{Name: "app id", Required: false}},
+				Options:     []commandtree.OptionArg{commandtree.JSONOption(), sourceOption},
+			}},
+		commandtree.Spec[CommandID]{Name: string(CommandSourceProvenance), Handler: CommandSourceProvenance, Summary: appSummaries[CommandSourceProvenance], Suggestable: true, Group: appsGroup,
+			RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot},
+			Args: commandtree.ArgSchema{
+				Positionals: []commandtree.PositionalArg{{Name: "app id", Required: true}},
+				Options:     []commandtree.OptionArg{commandtree.JSONOption()},
+			}})
 }
 
 // AppChangeRequest asks for one change to an added app.
@@ -98,12 +114,66 @@ func ParseAppChangeRequest(id CommandID, globalsJSON bool, args []string) (AppCh
 	}
 	request := AppChangeRequest{Wish: appinstall.Wish{Action: AppChangeCommands[id], App: parsed.Positionals[0], DeleteData: parsed.HasFlag("--delete-data"),
 		SetMineAside: parsed.HasFlag("--set-mine-aside"), Release: strings.TrimSpace(parsed.FlagValue("--copy")), DataCopy: strings.TrimSpace(parsed.FlagValue("--data")),
-		WithoutCopy: parsed.HasFlag("--without-copy"), TryAgain: parsed.HasFlag("--try-again"), DeleteCopy: strings.TrimSpace(parsed.FlagValue("--delete-copy"))},
+		WithoutCopy: parsed.HasFlag("--without-copy"), TryAgain: parsed.HasFlag("--try-again"), DeleteCopy: strings.TrimSpace(parsed.FlagValue("--delete-copy")),
+		Source: strings.TrimSpace(parsed.FlagValue("--source"))},
 		Digest: parsed.FlagValue("--plan"), Yes: parsed.HasFlag("--yes"), JSON: globalsJSON || parsed.HasFlag("--json")}
+	if parsed.HasFlag("--source") && request.Wish.Source == "" {
+		return AppChangeRequest{}, clipolicy.UsageErrorf(name, "--source needs a local package path or HTTPS link")
+	}
+	if request.Wish.Source != "" && id != CommandAdd && id != CommandUpdate {
+		return AppChangeRequest{}, clipolicy.UsageErrorf(name, "--source applies only to add and update")
+	}
 	if parsed.HasFlag("--plan") && (request.Yes || strings.TrimSpace(request.Digest) == "") {
 		return AppChangeRequest{}, clipolicy.UsageErrorf(name, "--plan needs the digest of a plan and does not go with --yes")
 	}
 	return request, nil
+}
+
+// SourceInspectRequest asks to verify one private package source.
+type SourceInspectRequest struct {
+	App, Location string
+	JSON          bool
+}
+
+func ParseSourceInspectRequest(globalsJSON bool, args []string) (SourceInspectRequest, error) {
+	parsed, err := commandtree.ParseArgs("scenario source-inspect", commandHelpText(CommandSourceInspect), commandSpec(CommandSourceInspect).Args, args)
+	if err != nil {
+		return SourceInspectRequest{}, err
+	}
+	request := SourceInspectRequest{App: "", Location: strings.TrimSpace(parsed.FlagValue("--source")), JSON: globalsJSON || parsed.HasFlag("--json")}
+	if len(parsed.Positionals) > 0 {
+		request.App = strings.TrimSpace(parsed.Positionals[0])
+	}
+	if request.Location == "" {
+		return SourceInspectRequest{}, clipolicy.UsageErrorf("scenario source-inspect", "--source needs a local package path or HTTPS link")
+	}
+	return request, nil
+}
+
+// SourceProvenanceRequest asks where an installed package app came from.
+type SourceProvenanceRequest struct {
+	App  string
+	JSON bool
+}
+
+func ParseSourceProvenanceRequest(globalsJSON bool, args []string) (SourceProvenanceRequest, error) {
+	parsed, err := commandtree.ParseArgs("scenario source-provenance", commandHelpText(CommandSourceProvenance), commandSpec(CommandSourceProvenance).Args, args)
+	if err != nil {
+		return SourceProvenanceRequest{}, err
+	}
+	return SourceProvenanceRequest{App: strings.TrimSpace(parsed.Positionals[0]), JSON: globalsJSON || parsed.HasFlag("--json")}, nil
+}
+
+// RenderSourceOffer shows a verified source without the private location.
+func RenderSourceOffer(w io.Writer, offer appinstall.SourcePackage) error {
+	_, err := fmt.Fprintf(w, "%s %s (%s) %q: compatible=%t proof=%t installed=%t can_update=%t\n", offer.AppID, offer.Version, offer.Publisher, offer.Fingerprint, offer.Compatible, offer.Proof, offer.Installed, offer.CanUpdate)
+	return err
+}
+
+// RenderSourceProvenance shows an installed release's verified origin.
+func RenderSourceProvenance(w io.Writer, provenance appinstall.Provenance) error {
+	_, err := fmt.Fprintf(w, "%s %s %s: installed=%t kind=%s fingerprint=%q release=%s\n", provenance.App, provenance.Version, provenance.Publisher, provenance.Installed, provenance.Kind, provenance.Fingerprint, provenance.ReleaseID)
+	return err
 }
 
 // OffersRequest asks for the list of apps.
@@ -171,7 +241,13 @@ func RenderAppPlan(w io.Writer, id CommandID, plan appinstall.Plan) error {
 	if plan.To != nil && plan.Wish.Action != appinstall.ActionGoBack {
 		size = fmt.Sprintf("Download: %s. ", appinstall.Size(plan.To.DownloadBytes))
 	}
-	command := append([]string{"vrooli", "scenario", string(id), plan.Wish.App, "--plan", plan.Digest}, plan.Wish.Flags()...)
+	flags := plan.Wish.Flags()
+	for i := range flags {
+		if flags[i] == "--source" && i+1 < len(flags) {
+			flags[i+1] = `"<same source>"`
+		}
+	}
+	command := append([]string{"vrooli", "scenario", string(id), plan.Wish.App, "--plan", plan.Digest}, flags...)
 	_, err := fmt.Fprintf(w, "\n%sNothing has been done yet. To do it: %s\n", size, strings.Join(command, " "))
 	return err
 }

@@ -18,6 +18,7 @@ import (
 // Changes plans a change, makes it, follows it, and remembers it.
 type Changes interface {
 	PlanChange(ctx context.Context, wishes []*libraryv1.Wish) (*libraryv1.PlanChangeResponse, error)
+	PlanReview(ctx context.Context, target, handle string) (*libraryv1.PlanChangeResponse, error)
 	ApplyChange(ctx context.Context, request *libraryv1.ApplyChangeRequest) (*libraryv1.ApplyChangeResponse, error)
 	GetChange(ctx context.Context, id string) (*libraryv1.GetChangeResponse, error)
 	ListChanges(ctx context.Context, request *libraryv1.ListChangesRequest) (*libraryv1.ListChangesResponse, error)
@@ -89,6 +90,12 @@ func (h *connectHandler) OpenApp(ctx context.Context, request *connect.Request[l
 }
 
 func (h *connectHandler) PlanChange(ctx context.Context, request *connect.Request[libraryv1.PlanChangeRequest]) (*connect.Response[libraryv1.PlanChangeResponse], error) {
+	if handle := strings.TrimSpace(request.Msg.GetReviewHandle()); handle != "" {
+		return answer(h.changes.PlanReview(ctx, request.Msg.GetTarget(), handle))
+	}
+	if len(request.Msg.GetWishes()) == 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("there is nothing to change"))
+	}
 	return answer(h.changes.PlanChange(ctx, request.Msg.GetWishes()))
 }
 

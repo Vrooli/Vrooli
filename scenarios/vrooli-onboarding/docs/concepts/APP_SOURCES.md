@@ -1,0 +1,64 @@
+# Verified third-party package sources
+
+Vrooli Onboarding can install and update an added app from a local signed
+package or an HTTPS link with the same plan/apply path as official offers.
+Sources are verification inputs, not a trust root: the signed package must
+verify with the installation's existing release key.
+
+## Accepted locations
+
+- A local directory containing `entry.signed.json`, `component.tar.gz` and an
+  optional `started.json`.
+- A local path to `entry.signed.json` or `component.tar.gz` with its sibling.
+- An HTTPS URL returning a JSON `SignedEntry` whose `artifact_url` is an HTTPS
+  URL for the archive.
+
+The plan/apply path refuses plain HTTP, URLs with credentials or fragments,
+symlinked sources, archives whose size or digest differs from the signed entry,
+archive path escapes, wrong app identity, incompatible OS/architecture or
+runtime, and desktop packages without signed startup proof. A local
+`started.json`, when present, must verify against the entry. Network errors
+and refusals use fixed sentences and never echo the private location.
+
+## Updates, provenance and recovery
+
+- Official-installed apps update only from the official list.
+- Third-party installed apps update only from an explicit source with the same
+  publisher. The usual changed-here consent applies.
+- Provenance is stored beside each third-party release as
+  `<release>.source.json`, holding only the source kind, opaque locator
+  fingerprint, release id and entry digest. Official releases have no record
+  and old installs read as official.
+- `InspectSource` reads an offer without changing anything and may learn the
+  app id from the signed entry. It reports compatibility/proof flags and
+  whether an installed app can be updated from that source.
+- Local sources never need the network. An unavailable HTTPS source blocks the
+  plan without changing the installation and succeeds again when it returns.
+- The private path or link never appears in plan JSON, plan IDs, CLI output,
+  progress, outcomes, errors, or the stored provenance record. The short-lived
+  server-side plan review record carries it only to finish the exact approved
+  plan, and the change journal holds only the opaque review handle. Expired
+  review records are cleared.
+
+## Go contract (Onboarding API)
+
+`scenarios/vrooli-onboarding/api/internal/library/packages.go` defines
+`PackageSourceKind`, `PackageSourceRequest`, `PackageSourceOffer`,
+`PackageProvenance` and the narrow `PackageSources` interface. `*Library`
+exposes `Sources PackageSources` (nil when this host has no source-capable
+package operator). `library.NewPackageSources(operator)` adapts an
+`appinstall.SourceOperator`.
+
+Onboarding transport RPCs (`InspectPackageSource`, `GetPackageProvenance`)
+serialize these types. `AddApp.source` / `UpdateApp.source` carry the private
+locator to `PlanChange`; the resulting plan shows only kind, fingerprint and
+publisher. `ApplyChange` replays the exact approved wish. CLI:
+`vrooli scenario add|update <app> --source <path-or-url>`, with the plan hint
+redacting the value as `<same source>`.
+
+## Tests
+
+- `go test ./internal/appinstall -run 'TestLocalSource|TestHTTPSLink|TestSource|TestPrivateWish|TestCLI'`
+- `go test ./internal/cli/scenariocli ./internal/cli/scenariohandlers -run TestApp`
+- From `scenarios/vrooli-onboarding/api`:
+  `go test ./internal/library ./handlers/library -run 'TestPackageSources|TestPlannerKeepsPrivateSource'`

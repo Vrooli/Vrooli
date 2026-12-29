@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -22,30 +23,13 @@ const (
 )
 
 func (s *uninstallService) Plan(request UninstallRequest) (UninstallPlan, error) {
-	if err := validatePlanRequest(request); err != nil {
-		return UninstallPlan{}, err
-	}
-	target, err := s.confirmTarget(request.ConfirmTarget)
+	plan, err := s.resolveLeaving(request)
 	if err != nil {
 		return UninstallPlan{}, err
 	}
-	record, err := LoadInstallRecord(s.home)
-	if err != nil {
-		return UninstallPlan{}, err
-	}
-	entries := filterEntries(record.Entries, request.Scope)
-	remove, keep, cannotAttribute := classifyEntries(entries)
-	for _, entry := range remove {
-		if err := validateEntry(entry, s.home); err != nil {
-			return UninstallPlan{}, err
-		}
-	}
-	sortEntries(remove)
-	disk := make([]DiskSnapshot, 0, len(remove))
-	existing := remove[:0]
-	for _, entry := range remove {
+	disk := make([]DiskSnapshot, 0, len(plan.Remove))
+	for _, entry := range plan.Remove {
 		if entry.Volatile || entry.Kind == EntryPackage || isContainerEntry(entry.Kind) {
-			existing = append(existing, entry)
 			continue
 		}
 		fingerprint, exists, snapshotErr := snapshotPath(entry.Path)
@@ -55,10 +39,9 @@ func (s *uninstallService) Plan(request UninstallRequest) (UninstallPlan, error)
 		if !exists {
 			continue
 		}
-		existing = append(existing, entry)
 		disk = append(disk, DiskSnapshot{Path: entry.Path, Exists: true, Fingerprint: fingerprint})
 	}
-	remove = existing
+	plan.Disk = disk
 	id, err := newPlanID()
 	if err != nil {
 		return UninstallPlan{}, err
@@ -69,19 +52,8 @@ func (s *uninstallService) Plan(request UninstallRequest) (UninstallPlan, error)
 		}
 		id = strings.TrimSpace(request.PlanID)
 	}
-	now := s.now().UTC()
-	plan := UninstallPlan{
-		Version:         planVersion,
-		ID:              id,
-		CreatedAt:       now.Format(time.RFC3339),
-		Target:          target,
-		Scope:           request.Scope,
-		RecordDigest:    digestRecord(record),
-		Remove:          remove,
-		Keep:            keep,
-		CannotAttribute: cannotAttribute,
-		Disk:            disk,
-	}
+	plan.ID = id
+	plan.CreatedAt = s.now().UTC().Format(time.RFC3339)
 	plan.PlanHash = ComputePlanHash(plan)
 	path, err := s.planPath(id)
 	if err != nil {
@@ -95,6 +67,79 @@ func (s *uninstallService) Plan(request UninstallRequest) (UninstallPlan, error)
 		return UninstallPlan{}, fmt.Errorf("write uninstall plan: %w", err)
 	}
 	return plan, nil
+}
+
+// Preview resolves the same ownership decisions as Plan without freezing or
+// writing a plan. It performs no content fingerprints and removes nothing.
+func (s *uninstallService) Preview(request UninstallRequest) (UninstallPlan, error) {
+	plan, err := s.resolveLeaving(request)
+	if err != nil {
+		return UninstallPlan{}, err
+	}
+	plan.PlanHash = ComputePlanHash(plan)
+	return plan, nil
+}
+
+func (s *uninstallService) resolveLeaving(request UninstallRequest) (UninstallPlan, error) {
+	if err := validatePlanRequest(request); err != nil {
+		return UninstallPlan{}, err
+	}
+	target, err := s.confirmTarget(request.ConfirmTarget)
+	if err != nil {
+		return UninstallPlan{}, err
+	}
+	record, err := LoadInstallRecord(s.home)
+	if err != nil {
+		return UninstallPlan{}, err
+	}
+	entries := filterEntries(record.Entries, request.Scope)
+	remove, keep, cannotAttribute := classifyEntriesWith(entries, request.KeepData, s.protected, request.RunningHostPath)
+	for _, entry := range remove {
+		if err := validateEntry(entry, s.home); err != nil {
+			return UninstallPlan{}, err
+		}
+	}
+	sortEntries(remove)
+	existing := remove[:0]
+	var reclaimable uint64
+	for _, entry := range remove {
+		if entry.Kind != EntryPackage && !isContainerEntry(entry.Kind) {
+			size, sizeErr := pathBytes(entry.Path)
+			if sizeErr != nil {
+				return UninstallPlan{}, sizeErr
+			}
+			reclaimable += size
+		}
+		if entry.Volatile || entry.Kind == EntryPackage || isContainerEntry(entry.Kind) {
+			existing = append(existing, entry)
+			continue
+		}
+		if _, statErr := os.Lstat(entry.Path); errors.Is(statErr, os.ErrNotExist) {
+			continue
+		} else if statErr != nil {
+			return UninstallPlan{}, fmt.Errorf("measure %s: %w", entry.Path, statErr)
+		}
+		existing = append(existing, entry)
+	}
+	remove = existing
+	retained, retainedBytes, err := s.retainedWork(remove, request.KeepData)
+	if err != nil {
+		return UninstallPlan{}, err
+	}
+	return UninstallPlan{
+		Version:          planVersion,
+		Target:           target,
+		Scope:            request.Scope,
+		RecordDigest:     digestRecord(record),
+		Remove:           remove,
+		Keep:             keep,
+		CannotAttribute:  cannotAttribute,
+		Retained:         retained,
+		KeepData:         request.KeepData,
+		RunningHostPath:  strings.TrimSpace(request.RunningHostPath),
+		ReclaimableBytes: reclaimable,
+		RetainedBytes:    retainedBytes,
+	}, nil
 }
 
 //nolint:gocyclo // uninstall applies ordered artifact ownership and rollback decisions across install records.
@@ -124,34 +169,10 @@ func (s *uninstallService) Apply(request UninstallRequest) (RemovalReceipt, erro
 	if err := s.verify(request.BreakGlass, request, plan, s.now()); err != nil {
 		return RemovalReceipt{}, &SafetyError{Code: "break_glass_required", Detail: err.Error()}
 	}
-	if plan.ID != request.PlanID || plan.Version != planVersion || plan.Target != target {
-		return RemovalReceipt{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "plan identity or target no longer matches"}
-	}
-	if plan.PlanHash == "" {
-		plan.PlanHash = ComputePlanHash(plan)
-	}
-	if plan.PlanHash != ComputePlanHash(plan) {
-		return RemovalReceipt{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "resolved artifact list hash changed"}
-	}
-	if request.Scope != "" && request.Scope != plan.Scope {
-		return RemovalReceipt{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "requested scope differs from frozen plan"}
-	}
-	record, err := LoadInstallRecord(s.home)
-	if err != nil {
+	if err := s.verifyFrozenPlan(plan, request, target, path); err != nil {
 		return RemovalReceipt{}, err
-	}
-	if digestRecord(record) != plan.RecordDigest {
-		return RemovalReceipt{}, &SafetyError{Code: "plan_stale", Path: mustInstallRecordPath(s.home), Detail: "install record changed since planning"}
 	}
 	entries := plan.Remove
-	for _, entry := range entries {
-		if err := validateEntry(entry, s.home); err != nil {
-			return RemovalReceipt{}, err
-		}
-	}
-	if err := verifyFrozenDisk(plan); err != nil {
-		return RemovalReceipt{}, err
-	}
 	attempt := RemovalAttempt{StartedAt: s.now().UTC().Format(time.RFC3339), Applied: make([]RemovalReceiptEntry, 0)}
 	for _, entry := range entries {
 		if receiptEntryApplied(plan.Applied, entry) {
@@ -182,6 +203,114 @@ func (s *uninstallService) Apply(request UninstallRequest) (RemovalReceipt, erro
 		return removalReceipt(plan, target, request.AuthorizingUser), err
 	}
 	return removalReceipt(plan, target, request.AuthorizingUser), nil
+}
+
+// Recheck verifies the reviewed plan against the live hostname, ownership
+// record, frozen disk fingerprints and reviewed options. It removes nothing
+// and never invokes the remover.
+func (s *uninstallService) Recheck(request UninstallRequest) (UninstallPlan, error) {
+	if request.Mode != UninstallRecheckMode || !isPlanID(request.PlanID) {
+		return UninstallPlan{}, &SafetyError{Code: "plan_required", Detail: "recheck requires a valid plan id"}
+	}
+	target, err := s.confirmTarget(request.ConfirmTarget)
+	if err != nil {
+		return UninstallPlan{}, err
+	}
+	path, err := s.planPath(request.PlanID)
+	if err != nil {
+		return UninstallPlan{}, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return UninstallPlan{}, &SafetyError{Code: "plan_unavailable", Path: path, Detail: err.Error()}
+	}
+	var plan UninstallPlan
+	if err := json.Unmarshal(data, &plan); err != nil {
+		return UninstallPlan{}, &SafetyError{Code: "plan_invalid", Path: path, Detail: err.Error()}
+	}
+	if err := s.verifyFrozenPlan(plan, request, target, path); err != nil {
+		return UninstallPlan{}, err
+	}
+	return plan, nil
+}
+
+// verifyFrozenPlan is the single recheck shared by confirmation and apply. It
+// refuses when the reviewed version, ownership record, disk fingerprints or
+// reviewed options changed.
+func (s *uninstallService) verifyFrozenPlan(plan UninstallPlan, request UninstallRequest, target, path string) error {
+	if plan.ID != request.PlanID || plan.Version != planVersion || plan.Target != target {
+		return &SafetyError{Code: "plan_stale", Path: path, Detail: "plan identity or target no longer matches"}
+	}
+	if plan.PlanHash == "" {
+		plan.PlanHash = ComputePlanHash(plan)
+	}
+	if plan.PlanHash != ComputePlanHash(plan) {
+		return &SafetyError{Code: "plan_stale", Path: path, Detail: "resolved artifact list hash changed"}
+	}
+	if request.Scope != "" && request.Scope != plan.Scope {
+		return &SafetyError{Code: "plan_stale", Path: path, Detail: "requested scope differs from frozen plan"}
+	}
+	if request.KeepData != plan.KeepData {
+		return &SafetyError{Code: "plan_stale", Path: path, Detail: "keep-data choice differs from frozen plan"}
+	}
+	if requested := strings.TrimSpace(request.RunningHostPath); requested != "" && requested != plan.RunningHostPath {
+		return &SafetyError{Code: "plan_stale", Path: path, Detail: "running-host exclusion differs from frozen plan"}
+	}
+	record, err := LoadInstallRecord(s.home)
+	if err != nil {
+		return err
+	}
+	if digestRecord(record) != plan.RecordDigest {
+		return &SafetyError{Code: "plan_stale", Path: mustInstallRecordPath(s.home), Detail: "install record changed since planning"}
+	}
+	for _, entry := range plan.Remove {
+		if err := validateEntry(entry, s.home); err != nil {
+			return err
+		}
+	}
+	if err := verifyFrozenDisk(plan); err != nil {
+		return err
+	}
+	entries := filterEntries(record.Entries, plan.Scope)
+	remove, keep, cannot := classifyEntriesWith(entries, plan.KeepData, s.protected, plan.RunningHostPath)
+	if !everyRemoveStillOwned(plan.Remove, remove) || !everyDecisionStillOwned(plan.Keep, keep) || !everyDecisionStillOwned(plan.CannotAttribute, cannot) {
+		return &SafetyError{Code: "plan_stale", Path: path, Detail: "ownership changed since planning"}
+	}
+	return nil
+}
+
+func everyRemoveStillOwned(frozen, current []InstallEntry) bool {
+	owned := make(map[string]bool, len(current))
+	for _, entry := range current {
+		owned[entryKey(entry)] = true
+	}
+	for _, entry := range frozen {
+		if !owned[entryKey(entry)] {
+			return false
+		}
+	}
+	return true
+}
+
+func everyDecisionStillOwned(frozen, current []UninstallDecision) bool {
+	owned := make(map[string]bool, len(current))
+	for _, decision := range current {
+		owned[decisionKey(decision)] = true
+	}
+	for _, decision := range frozen {
+		if !owned[decisionKey(decision)] {
+			return false
+		}
+	}
+	return true
+}
+
+func entryKey(entry InstallEntry) string {
+	return string(entry.Scope) + "\x00" + string(entry.Kind) + "\x00" + filepath.Clean(entry.Path)
+}
+
+func decisionKey(decision UninstallDecision) string {
+	return entryKey(decision.InstallEntry) + "\x00" + decision.Reason
 }
 
 // Verify reads a frozen plan and observes the artifact classes that can be
@@ -340,9 +469,14 @@ func isContainerEntry(kind InstallEntryKind) bool {
 // Explicit filesystem entries remain removable because their path itself is
 // the ownership record. Packages require complete provenance evidence.
 func classifyEntries(entries []InstallEntry) ([]InstallEntry, []UninstallDecision, []UninstallDecision) {
+	return classifyEntriesWith(entries, false, nil, "")
+}
+
+func classifyEntriesWith(entries []InstallEntry, keepData bool, protected []string, runningHost string) ([]InstallEntry, []UninstallDecision, []UninstallDecision) {
 	remove := make([]InstallEntry, 0, len(entries))
 	keep := make([]UninstallDecision, 0)
 	cannotAttribute := make([]UninstallDecision, 0)
+	running := strings.TrimSpace(runningHost)
 	for _, entry := range entries {
 		if isContainerEntry(entry.Kind) {
 			provenance := entry.Provenance
@@ -362,6 +496,14 @@ func classifyEntries(entries []InstallEntry) ([]InstallEntry, []UninstallDecisio
 			continue
 		}
 		if entry.Kind != EntryPackage {
+			if running != "" && pathsOverlap(entry.Path, running) {
+				keep = append(keep, UninstallDecision{InstallEntry: entry, Reason: "the running desktop host stays until it is closed"})
+				continue
+			}
+			if keepData && overlapsAny(entry.Path, protected) {
+				keep = append(keep, UninstallDecision{InstallEntry: entry, Reason: "kept because the person chose to keep their work and keys"})
+				continue
+			}
 			remove = append(remove, entry)
 			continue
 		}
@@ -389,6 +531,99 @@ func classifyEntries(entries []InstallEntry) ([]InstallEntry, []UninstallDecisio
 	return remove, keep, cannotAttribute
 }
 
+func pathsOverlap(a, b string) bool {
+	a, b = filepath.Clean(strings.TrimSpace(a)), filepath.Clean(strings.TrimSpace(b))
+	if a == "" || b == "" || a == "." || b == "." {
+		return false
+	}
+	return pathWithin(a, b) || pathWithin(b, a)
+}
+
+func pathWithin(path, root string) bool {
+	if path == root {
+		return true
+	}
+	return strings.HasPrefix(path, root+string(filepath.Separator))
+}
+
+func overlapsAny(path string, roots []string) bool {
+	for _, root := range roots {
+		if pathsOverlap(path, root) {
+			return true
+		}
+	}
+	return false
+}
+
+// retainedWork lists the customer work folders that stay, with the bytes they
+// hold. A folder overlapped by a frozen removal is not claimed as retained.
+func (s *uninstallService) retainedWork(remove []InstallEntry, keepData bool) ([]UninstallDecision, uint64, error) {
+	retained := make([]UninstallDecision, 0, len(s.protected))
+	var total uint64
+	for _, root := range s.protected {
+		overlapped := false
+		for _, entry := range remove {
+			if entry.Kind != EntryPackage && !isContainerEntry(entry.Kind) && pathsOverlap(entry.Path, root) {
+				overlapped = true
+				break
+			}
+		}
+		if overlapped {
+			continue
+		}
+		size, err := pathBytes(root)
+		if err != nil {
+			return nil, 0, err
+		}
+		if size == 0 {
+			if _, statErr := os.Lstat(root); errors.Is(statErr, os.ErrNotExist) {
+				continue
+			}
+		}
+		reason := "customer work stays because it was not recorded for removal"
+		if keepData {
+			reason = "customer work and keys stay because keep-data was chosen"
+		}
+		retained = append(retained, UninstallDecision{
+			InstallEntry: InstallEntry{Kind: EntryDirectory, Path: root, Prefix: filepath.Dir(root)},
+			Reason:       reason,
+			Bytes:        size,
+		})
+		total += size
+	}
+	return retained, total, nil
+}
+
+func pathBytes(path string) (uint64, error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("measure %s: %w", path, err)
+	}
+	if !info.IsDir() {
+		if info.Mode().IsRegular() {
+			return uint64(info.Size()), nil
+		}
+		return 0, nil
+	}
+	var total uint64
+	err = filepath.Walk(path, func(current string, fileInfo os.FileInfo, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if current != path && fileInfo.Mode().IsRegular() {
+			total += uint64(fileInfo.Size())
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("measure %s: %w", path, err)
+	}
+	return total, nil
+}
+
 func decisionLess(a, b UninstallDecision) bool {
 	if a.Path != b.Path {
 		return a.Path < b.Path
@@ -396,13 +631,16 @@ func decisionLess(a, b UninstallDecision) bool {
 	return a.Reason < b.Reason
 }
 
+// sortEntries puts removal in a safe order: stop services first, then release
+// container artifacts from the outside in, then host packages, then binaries,
+// files and finally directories so children are gone before their folders.
 func sortEntries(entries []InstallEntry) {
 	sort.Slice(entries, func(i, j int) bool {
-		if containerRemovalRank(entries[i].Kind) != containerRemovalRank(entries[j].Kind) {
-			return containerRemovalRank(entries[i].Kind) < containerRemovalRank(entries[j].Kind)
+		if removalRank(entries[i].Kind) != removalRank(entries[j].Kind) {
+			return removalRank(entries[i].Kind) < removalRank(entries[j].Kind)
 		}
-		if entries[i].Scope != entries[j].Scope {
-			return entries[i].Scope < entries[j].Scope
+		if scopeRank(entries[i].Scope) != scopeRank(entries[j].Scope) {
+			return scopeRank(entries[i].Scope) < scopeRank(entries[j].Scope)
 		}
 		if entries[i].Path != entries[j].Path {
 			return entries[i].Path < entries[j].Path
@@ -411,17 +649,40 @@ func sortEntries(entries []InstallEntry) {
 	})
 }
 
-func containerRemovalRank(kind InstallEntryKind) int {
+func removalRank(kind InstallEntryKind) int {
 	switch kind {
-	case EntryNetwork:
+	case EntryService:
 		return 0
-	case EntryContainer:
+	case EntryNetwork:
 		return 1
-	case EntryVolume:
+	case EntryContainer:
 		return uninstallPlanParameterB
-	case EntryImage:
+	case EntryVolume:
 		return uninstallPlanParameterC
-	default:
+	case EntryImage:
 		return uninstallPlanParameterD
+	case EntryPackage:
+		return 5
+	case EntryBinary:
+		return 6
+	case EntryFile:
+		return 7
+	case EntryDirectory:
+		return 8
+	default:
+		return 9
+	}
+}
+
+func scopeRank(scope InstallScope) int {
+	switch scope {
+	case ScopeAgent:
+		return 0
+	case ScopeRuntime:
+		return 1
+	case ScopeAll:
+		return 2
+	default:
+		return 3
 	}
 }

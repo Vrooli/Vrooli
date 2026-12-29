@@ -235,6 +235,8 @@ func TestRulesOfAppsThatDoNotRunAreLeftOut(t *testing.T) {
 
 func TestLeavingReadsWhatWasWrittenDown(t *testing.T) {
 	server, _ := setupFixture(t)
+	// The leaving planner reads the repository contract from this checkout.
+	t.Setenv("VROOLI_ROOT", testutil.Checkout())
 	home := os.Getenv("HOME")
 	t.Setenv("VROOLI_HOME", filepath.Join(home, ".vrooli"))
 	entry := func(kind, path string, more map[string]any) map[string]any {
@@ -326,5 +328,66 @@ func TestTheClocksCommandsAreInTheManifest(t *testing.T) {
 		if words := strings.Join(line, " "); !known[words] {
 			t.Errorf("the terminal does not have %q", words)
 		}
+	}
+}
+
+func TestLeavingPlansConfirmsRefusesStaleAndProtectsDesktop(t *testing.T) {
+	server, _ := setupFixture(t)
+	t.Setenv("VROOLI_ROOT", testutil.Checkout())
+	home := os.Getenv("HOME")
+	t.Setenv("VROOLI_HOME", filepath.Join(home, ".vrooli"))
+	t.Setenv("XDG_STATE_HOME", "")
+	hostname, err := os.Hostname()
+	if err != nil || strings.TrimSpace(hostname) == "" {
+		t.Fatal(err)
+	}
+	owned := filepath.Join(home, "owned", "file.txt")
+	testutil.Write(t, owned, "owned by vrooli")
+	work := filepath.Join(home, ".vrooli", "apps", "made.txt")
+	testutil.Write(t, work, "customer work")
+	record, err := json.Marshal(map[string]any{"version": 2, "prefix": filepath.Join(home, ".vrooli"), "entries": []any{
+		map[string]any{"scope": "runtime", "kind": "file", "path": owned, "prefix": filepath.Dir(owned)},
+		map[string]any{"scope": "runtime", "kind": "directory", "path": filepath.Dir(work), "prefix": filepath.Join(home, ".vrooli")},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.Write(t, filepath.Join(home, ".vrooli", "state", "install-record.json"), string(record))
+	code, plan := ask(t, server, setupService+"PlanLeaving", &setupv1.PlanLeavingRequest{Target: "local", Scope: "runtime", KeepData: true}, &setupv1.PlanLeavingResponse{})
+	if code != http.StatusOK || plan.GetPlanId() == "" || plan.GetReviewVersion() == "" || plan.GetHostname() != hostname {
+		t.Fatalf("PlanLeaving = %d, %v", code, plan)
+	}
+	if !strings.Contains(plan.GetApplyCommand(), "--keep-data") || !strings.Contains(plan.GetApplyCommand(), "--break-glass-token-stdin") || plan.GetReclaimableBytes() == 0 || plan.GetRetainedBytes() == 0 {
+		t.Fatalf("plan command/bytes = %v", plan)
+	}
+	if len(plan.GetStays()) == 0 || len(plan.GetRecovery()) == 0 || len(plan.GetReinstall()) == 0 {
+		t.Fatalf("plan guidance = %v", plan)
+	}
+	// Wrong computer name is refused.
+	bad := &setupv1.ConfirmLeavingRequest{Target: "local", PlanId: plan.GetPlanId(), ReviewVersion: plan.GetReviewVersion(), ConfirmName: "not-this-computer", KeepData: true}
+	if code, _ := ask(t, server, setupService+"ConfirmLeaving", bad, &setupv1.ConfirmLeavingResponse{}); code != http.StatusBadRequest {
+		t.Fatalf("wrong confirm name = %d", code)
+	}
+	good := &setupv1.ConfirmLeavingRequest{Target: "local", PlanId: plan.GetPlanId(), ReviewVersion: plan.GetReviewVersion(), ConfirmName: hostname, KeepData: true}
+	code, confirm := ask(t, server, setupService+"ConfirmLeaving", good, &setupv1.ConfirmLeavingResponse{})
+	if code != http.StatusOK || confirm.GetRecheck() == "" || !strings.Contains(confirm.GetApplyCommand(), "--keep-data") {
+		t.Fatalf("ConfirmLeaving = %d, %v", code, confirm)
+	}
+	// A changed file makes the reviewed plan stale.
+	if err := os.WriteFile(owned, []byte("changed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := ask(t, server, setupService+"ConfirmLeaving", good, &setupv1.ConfirmLeavingResponse{}); code != http.StatusBadRequest {
+		t.Fatalf("stale confirm = %d", code)
+	}
+	// A packaged desktop app owns its own removal and gets no platform plan.
+	t.Setenv("VROOLI_ROOT", "")
+	t.Setenv("BUNDLE_ROOT", t.TempDir())
+	code, desktop := ask(t, server, setupService+"PlanLeaving", &setupv1.PlanLeavingRequest{Target: "local"}, &setupv1.PlanLeavingResponse{})
+	if code != http.StatusOK || !desktop.GetDesktopOnly() || desktop.GetBlocked() == "" || desktop.GetPlanId() != "" || desktop.GetApplyCommand() != "" {
+		t.Fatalf("desktop PlanLeaving = %d, %v", code, desktop)
+	}
+	if code, _ := ask(t, server, setupService+"ConfirmLeaving", &setupv1.ConfirmLeavingRequest{Target: "local", PlanId: "none", ReviewVersion: "none", ConfirmName: hostname}, &setupv1.ConfirmLeavingResponse{}); code != http.StatusBadRequest {
+		t.Fatalf("desktop ConfirmLeaving = %d", code)
 	}
 }

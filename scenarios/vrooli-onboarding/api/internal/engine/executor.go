@@ -106,6 +106,13 @@ var changePackage = applyEffect{downloadTime, func(ctx context.Context, do Execu
 	if err != nil {
 		return err
 	}
+	if agreed.SourceReview != "" {
+		source, err := resolvePlanReviewSource(agreed.SourceReview, agreed.Wish.App, agreed.Wish.Action)
+		if err != nil {
+			return err
+		}
+		agreed.Wish.Source = source
+	}
 	return do.ChangePackage(ctx, agreed.Wish, agreed.Digest)
 }}
 

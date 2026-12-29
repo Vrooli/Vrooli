@@ -21,14 +21,14 @@ type runtimeFlags map[string]string
 func (f runtimeFlags) consume(arg string, next func(name string) (string, error)) (bool, error) {
 	name, _, inline := strings.Cut(arg, "=")
 	switch name {
-	case "--review-runtime", "--runtime-target", "--release-tag", "--runtime-files", "--reviewed-sha256":
+	case "--review-runtime", "--repair-runtime", "--runtime-target", "--release-tag", "--runtime-files", "--reviewed-sha256":
 	default:
 		return false, nil
 	}
 	if _, ok := f[name]; ok {
 		return true, clipolicy.UsageErrorf("node install-release", "duplicate %s", name)
 	}
-	if name == "--review-runtime" {
+	if name == "--review-runtime" || name == "--repair-runtime" {
 		if inline {
 			return true, clipolicy.UsageErrorf("node install-release", "%s takes no value", name)
 		}
@@ -54,6 +54,7 @@ func (f runtimeFlags) apply(o *releaseinstall.Options) error {
 	r := &releaseinstall.RuntimeSelection{
 		Target: publicbundle.Target{OS: goos, Arch: arch}, Version: f["--release-tag"], Files: f["--runtime-files"],
 		ReviewOnly: f["--review-runtime"] != "", ReviewedSHA256: f["--reviewed-sha256"],
+		Repair: f["--repair-runtime"] != "",
 	}
 	if !publicbundle.RuntimeTarget(r.Target) || r.Version == "" || r.ReviewOnly == (r.ReviewedSHA256 != "") {
 		return clipolicy.UsageErrorf("node install-release", "choose --runtime-target windows/amd64 and --release-tag vX.Y.Z with either --review-runtime or --reviewed-sha256")

@@ -84,7 +84,7 @@ A pasted or shown key lives in one field of one screen. It is never in the query
 | `/rules/recovery/sheet` | Makes the sheet at a press: words made in this window, and a file with every saved key that only they open. A sheet has its own record, so it changes nothing about the last export. Both are shown once, to save and print. On paper there is only the sheet | "Keep both away from this computer." |
 | `/rules/terminal` | The same product without a window. The lines come from the command list itself | "No windows needed." |
 | `/rules/copy` | This setup as a file, for another computer. Never a key | "The plan of this house." |
-| `/rules/leaving` | What goes, what is put back, what stays, and the line to run. The page never runs it | "Take Vrooli off Studio PC." |
+| `/rules/leaving` | Read what goes, what stays and what cannot be undone, choose scope and keep-data, review one frozen plan, then type the computer name to recheck it and copy the guarded terminal lines. The page never runs them. A packaged desktop app is told to use its own removal instead. | "Take Vrooli off Studio PC." |
 
 ## The rest
 | Address | Must do | May say |

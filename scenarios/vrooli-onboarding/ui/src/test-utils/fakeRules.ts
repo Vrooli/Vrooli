@@ -154,9 +154,48 @@ export class FakeRules {
         computer: computer(),
         goes: [{ label: "Starting with this computer", detail: "2 startup entries" }, { label: "The programs of Vrooli", detail: "14 programs" }],
         stays: [{ label: "What you made with your apps", detail: "It stays in your home folder" }],
+        retained: [{ label: "Your work apps", detail: "Kept in your home folder", bytes: BigInt(4096) }],
         cannotUndo: apps ? [{ label: "tcp tuning", detail: "Helps long downloads to finish" }] : [],
-        command: "vrooli uninstall --plan --confirm-target studio-pc",
+        unsupported: [{ label: "Left in place curl", detail: "Was here before Vrooli" }],
+        recovery: [{ label: "Close Vrooli and every app", detail: "Close apps before running the line." }],
+        reinstall: [{ label: "Install Vrooli again", detail: "Download it again from vrooli.com." }],
+        command: "vrooli uninstall --plan --scope all --confirm-target studio-pc",
+        hostname: "studio-pc",
+        scope: "all",
+        reclaimableBytes: BigInt(120000000),
+        retainedBytes: BigInt(4096),
       }),
+      planLeaving: ({ scope, keepData }) => {
+        const useScope = scope || "all";
+        const apply = `vrooli uninstall --apply plan-1 --scope ${useScope}${keepData ? " --keep-data" : ""} --confirm-target studio-pc --break-glass-token-stdin`;
+        return {
+          computer: computer(), planId: "plan-1", planHash: "hash-1", reviewVersion: "review-1", hostname: "studio-pc",
+          scope: useScope, keepData: Boolean(keepData),
+          goes: [{ label: "Vrooli program vrooli", detail: "/home/me/.vrooli/bin/vrooli" }],
+          putBack: [{ label: "Left in place curl", detail: "Was here before Vrooli" }],
+          stays: [{ label: "Your work apps", detail: "Kept in your home folder", bytes: BigInt(4096) }],
+          cannotUndo: [{ label: "tcp tuning", detail: "Helps long downloads to finish" }],
+          unsupported: [{ label: "Left in place curl", detail: "Was here before Vrooli" }],
+          recovery: [{ label: "Close Vrooli and every app", detail: "Close apps before running the line." }],
+          reinstall: [{ label: "Install Vrooli again", detail: "Download it again from vrooli.com." }],
+          reclaimableBytes: BigInt(120000000), retainedBytes: BigInt(4096),
+          applyCommand: apply,
+          verifyCommand: `vrooli uninstall --verify plan-1 --scope ${useScope} --confirm-target studio-pc`,
+        };
+      },
+      confirmLeaving: ({ planId, reviewVersion, confirmName, keepData }) => {
+        if (confirmName !== "studio-pc") throw new ConnectError("The name did not match the live hostname.", Code.FailedPrecondition);
+        const useScope = "all";
+        return {
+          computer: computer(), planId, planHash: "hash-1", reviewVersion, recheck: "The plan, ownership record, disk state and options still match.",
+          applyCommand: `vrooli uninstall --apply ${planId} --scope ${useScope}${keepData ? " --keep-data" : ""} --confirm-target studio-pc --break-glass-token-stdin`,
+          verifyCommand: `vrooli uninstall --verify ${planId} --scope ${useScope} --confirm-target studio-pc`,
+          goes: [{ label: "Vrooli program vrooli", detail: "/home/me/.vrooli/bin/vrooli" }],
+          stays: [{ label: "Your work apps", detail: "Kept in your home folder", bytes: BigInt(4096) }],
+          unsupported: [], recovery: [], reinstall: [{ label: "Install Vrooli again", detail: "Download it again from vrooli.com." }],
+          reclaimableBytes: BigInt(120000000),
+        };
+      },
     });
   };
 }

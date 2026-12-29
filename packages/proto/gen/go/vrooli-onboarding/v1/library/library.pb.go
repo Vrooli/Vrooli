@@ -5339,9 +5339,12 @@ func (x *KeptRelease) GetChangedFiles() uint32 {
 }
 
 type PlanChangeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	Wishes        []*Wish                `protobuf:"bytes,2,rep,name=wishes,proto3" json:"wishes,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Target string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Wishes []*Wish                `protobuf:"bytes,2,rep,name=wishes,proto3" json:"wishes,omitempty"`
+	// Opaque short-lived local review handle from a previous plan. Replans the
+	// same wishes on the same target; never contains a private path or link.
+	ReviewHandle  string `protobuf:"bytes,3,opt,name=review_handle,json=reviewHandle,proto3" json:"review_handle,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5388,6 +5391,13 @@ func (x *PlanChangeRequest) GetWishes() []*Wish {
 		return x.Wishes
 	}
 	return nil
+}
+
+func (x *PlanChangeRequest) GetReviewHandle() string {
+	if x != nil {
+		return x.ReviewHandle
+	}
+	return ""
 }
 
 type PlanChangeResponse struct {
@@ -6560,10 +6570,11 @@ const file_vrooli_onboarding_v1_library_library_proto_rawDesc = "" +
 	"\arelease\x18\x01 \x01(\tR\arelease\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x123\n" +
 	"\akept_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06keptAt\x12#\n" +
-	"\rchanged_files\x18\x04 \x01(\rR\fchangedFiles\"{\n" +
+	"\rchanged_files\x18\x04 \x01(\rR\fchangedFiles\"\xa8\x01\n" +
 	"\x11PlanChangeRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\x12N\n" +
-	"\x06wishes\x18\x02 \x03(\v2).vrooli.vrooli_onboarding.v1.library.WishB\v\xbaH\b\x92\x01\x05\b\x01\x10\xc8\x01R\x06wishes\"\xb4\x04\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12L\n" +
+	"\x06wishes\x18\x02 \x03(\v2).vrooli.vrooli_onboarding.v1.library.WishB\t\xbaH\x06\x92\x01\x03\x10\xc8\x01R\x06wishes\x12-\n" +
+	"\rreview_handle\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\freviewHandle\"\xb4\x04\n" +
 	"\x12PlanChangeResponse\x12I\n" +
 	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12\x17\n" +
 	"\aplan_id\x18\x02 \x01(\tR\x06planId\x12\x1f\n" +

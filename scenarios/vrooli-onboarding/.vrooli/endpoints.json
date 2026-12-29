@@ -851,6 +851,29 @@
       "category": "library"
     },
     {
+      "id": "library_inspect_package_source",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/InspectPackageSource",
+      "method": "POST",
+      "summary": "Inspect a package source",
+      "description": "Verifies one local package or HTTPS link and answers with its identity, compatibility and cost. The private location is never returned.",
+      "category": "library"
+    },
+    {
+      "id": "library_get_package_provenance",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/GetPackageProvenance",
+      "method": "POST",
+      "summary": "Read package provenance",
+      "description": "Where an installed package release came from: kind, publisher, version and an opaque fingerprint.",
+      "category": "library",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No app or part has this id"
+        }
+      ]
+    },
+    {
       "id": "library_icon",
       "path": "/api/v1/library/icons/{app}",
       "method": "GET",
@@ -1074,6 +1097,46 @@
       "category": "setup"
     },
     {
+      "id": "setup_plan_leaving",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/PlanLeaving",
+      "method": "POST",
+      "summary": "Plan leaving",
+      "description": "Freezes one removal plan from recorded ownership and returns its guarded lines. Removes nothing.",
+      "category": "setup",
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "The scope is not all, agent or runtime"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Leaving cannot be prepared on this computer"
+        }
+      ]
+    },
+    {
+      "id": "setup_confirm_leaving",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/ConfirmLeaving",
+      "method": "POST",
+      "summary": "Confirm leaving",
+      "description": "Rechecks a reviewed plan against live ownership and returns the guarded line a person runs. Removes nothing and mints no credential.",
+      "category": "setup",
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "The plan id, review version or computer name is missing"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "The plan changed or the computer name does not match"
+        }
+      ]
+    },
+    {
       "id": "firstjob_form",
       "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/GetJobForm",
       "method": "POST",
@@ -1121,7 +1184,7 @@
       "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/DecideJob",
       "method": "POST",
       "summary": "Keep, throw away or undo",
-      "description": "Undo is refused, with the names of the files, when they were changed after keeping.",
+      "description": "Keep and discard require the exact reviewed changes. Undo is refused when the saved files changed.",
       "category": "firstjob",
       "errors": [
         {
@@ -1133,6 +1196,11 @@
           "status": 400,
           "code": "failed_precondition",
           "description": "Something is missing, or the run is in another state. The message says what"
+        },
+        {
+          "status": 409,
+          "code": "aborted",
+          "description": "The decision cannot be applied to this review. Review the current changes or run the job again."
         }
       ]
     },

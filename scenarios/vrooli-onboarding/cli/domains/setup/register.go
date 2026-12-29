@@ -188,11 +188,17 @@ func leaving(ctx cliapp.OperationContext) (*setupv1.GetLeavingResponse, error) {
 }
 
 func leavingReport(_ cliapp.OperationContext, answer *setupv1.GetLeavingResponse) cliapp.ListReport {
-	report := cliapp.ListReport{Summary: []string{"What leaving would do. Nothing is done."}, ResultsHeading: "Leaving", RetrievalHints: []string{"To see every file first: " + answer.GetCommand()}}
+	report := cliapp.ListReport{Summary: []string{"What leaving would do. Nothing is done."}, ResultsHeading: "Leaving"}
+	if answer.GetBlocked() != "" {
+		report.Summary = append(report.Summary, answer.GetBlocked())
+	}
+	if answer.GetCommand() != "" {
+		report.RetrievalHints = []string{"To see every file first: " + answer.GetCommand()}
+	}
 	for _, part := range []struct {
 		heading string
 		items   []*setupv1.LeavingItem
-	}{{"Goes", answer.GetGoes()}, {"Is put back", answer.GetPutBack()}, {"Stays", answer.GetStays()}, {"Cannot be undone", answer.GetCannotUndo()}} {
+	}{{"Goes", answer.GetGoes()}, {"Is put back", answer.GetPutBack()}, {"Stays", answer.GetStays()}, {"Your work that stays", answer.GetRetained()}, {"Cannot be undone", answer.GetCannotUndo()}, {"Cannot be removed safely", answer.GetUnsupported()}, {"Before removal and if it stops", answer.GetRecovery()}, {"Installing again", answer.GetReinstall()}} {
 		for _, item := range part.items {
 			report.Results = append(report.Results, part.heading+": "+item.GetLabel()+". "+item.GetDetail())
 		}

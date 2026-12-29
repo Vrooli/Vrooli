@@ -732,6 +732,15 @@ type goodbye struct {
 func (g goodbye) Installed(context.Context) (Installed, error)      { return g.installed, nil }
 func (g goodbye) HostChanges(context.Context) ([]HostChange, error) { return g.changes, g.err }
 func (goodbye) Command() string                                     { return "vrooli uninstall --plan" }
+func (goodbye) State(context.Context) (LeavingState, error) {
+	return LeavingState{Hostname: "studio-pc", Scope: "all"}, nil
+}
+func (goodbye) Plan(context.Context, string, bool) (LeavingPlan, error) {
+	return LeavingPlan{ID: "plan-1", ReviewVersion: "review-1", Hostname: "studio-pc", Scope: "all", ApplyCommand: "vrooli uninstall --apply plan-1"}, nil
+}
+func (goodbye) Confirm(context.Context, string, string, string, bool) (LeavingPlan, error) {
+	return LeavingPlan{ID: "plan-1", ReviewVersion: "review-1", Hostname: "studio-pc", Scope: "all", Recheck: "still matches", ApplyCommand: "vrooli uninstall --apply plan-1"}, nil
+}
 
 func TestLeavingSaysWhatGoesWhatStaysAndWhatCannotBeUndone(t *testing.T) {
 	service, _ := newService(newHouse())
@@ -762,6 +771,24 @@ func TestLeavingSaysWhatGoesWhatStaysAndWhatCannotBeUndone(t *testing.T) {
 	service.Leaving = goodbye{err: errAway}
 	if answer, err := service.GetLeaving(context.Background()); err != nil || len(answer.GetCannotUndo()) != 1 {
 		t.Errorf("without the checks it says %v, %v", answer, err)
+	}
+}
+
+func TestLeavingPlansAndConfirmsThroughReviewedVersion(t *testing.T) {
+	service, _ := newService(newHouse())
+	service.Leaving = goodbye{}
+	plan, err := service.PlanLeaving(context.Background(), &setupv1.PlanLeavingRequest{Scope: "runtime", KeepData: true})
+	if err != nil || plan.GetPlanId() != "plan-1" || plan.GetReviewVersion() != "review-1" || plan.GetApplyCommand() == "" {
+		t.Fatalf("plan = %v, %v", plan, err)
+	}
+	if _, err := service.PlanLeaving(context.Background(), &setupv1.PlanLeavingRequest{Scope: "everything"}); !errors.Is(err, ErrLeavingInvalid) {
+		t.Errorf("bad scope error = %v", err)
+	}
+	if _, err := service.ConfirmLeaving(context.Background(), &setupv1.ConfirmLeavingRequest{PlanId: "plan-1", ReviewVersion: "review-1", ConfirmName: "studio-pc", KeepData: true}); err != nil {
+		t.Errorf("confirm: %v", err)
+	}
+	if _, err := service.ConfirmLeaving(context.Background(), &setupv1.ConfirmLeavingRequest{PlanId: "plan-1", ConfirmName: "studio-pc"}); !errors.Is(err, ErrLeavingInvalid) {
+		t.Errorf("missing review version = %v", err)
 	}
 }
 

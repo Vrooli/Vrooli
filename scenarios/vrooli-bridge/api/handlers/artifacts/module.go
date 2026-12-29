@@ -94,8 +94,8 @@ func (a runReaderAdapter) GetRunTarget(ctx context.Context, id string) (internal
 		target.Limit = &internalartifacts.RunOutputLimit{}
 		review, reviewErr := a.cases.Review(ctx, run, false)
 		_, outputs, manifestErr := dispatch.BuildManifest()
-		output, ok := dispatch.CaseOutput(outputs[run.Verb])
-		if reviewErr == nil && manifestErr == nil && ok && run.Verb == jobcase.Validate &&
+		output, ok := dispatch.CaseOutput(run.Verb, outputs[run.Verb])
+		if reviewErr == nil && manifestErr == nil && ok && (run.Verb == jobcase.Validate || run.Verb == jobcase.QualifyWindows) &&
 			run.Status == internalruns.StatusRunning && !run.PushedAt.IsZero() && run.CancelRequestedAt.IsZero() {
 			target.Limit = &internalartifacts.RunOutputLimit{Name: output.Name, MediaType: output.MediaType, MaxBytes: output.MaxBytes, Until: review.Until}
 		}

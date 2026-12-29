@@ -72,6 +72,103 @@ func TestCaseReceiptRequiresExactValidatorEvidence(t *testing.T) {
 	}
 }
 
+func TestCaseQualificationRequiresStrictResultAndAssertion(t *testing.T) {
+	job := jobcase.Job{EnrollmentKeyDigest: jobcase.KeyDigest(make([]byte, 32)), NodeID: "approved", OS: "windows", Arch: "amd64", Scenario: "scenario-to-desktop", Verb: jobcase.QualifyWindows,
+		RequestID: "attempt-1", TimeoutSeconds: 120, Args: []string{"--pack", "C:/Vrooli Test/run.zip", "--pack-digest", "sha256:" + strings.Repeat("a", 64), "--scenario", "hello-desktop", "--run-id", "install-run-1"}}
+	result := jobcase.Evidence{OS: "windows", Arch: "amd64", Status: "passed", ExitCode: 0}
+	type member struct{ name, data string }
+	archive := func(items []member) []byte {
+		t.Helper()
+		var data bytes.Buffer
+		gz := gzip.NewWriter(&data)
+		tw := tar.NewWriter(gz)
+		for _, item := range items {
+			require.NoError(t, tw.WriteHeader(&tar.Header{Name: item.name, Size: int64(len(item.data))}))
+			_, err := tw.Write([]byte(item.data))
+			require.NoError(t, err)
+		}
+		require.NoError(t, tw.Close())
+		require.NoError(t, gz.Close())
+		return data.Bytes()
+	}
+	rawResult := `{"schema_version":"windows-evidence-qualification/v1","scenario":"hello-desktop","run_id":"install-run-1","pack_sha256":"sha256:` + strings.Repeat("a", 64) + `","manifest_sha256":"sha256:` + strings.Repeat("b", 64) + `","status":"passed","exit_code":0,"os":"windows","arch":"amd64","synthetic_profile":"evidence-guest","target":"windows-x64","authority":"private_capture_only","proof_authority":false,"recordings":[{"recording_id":"install-1","kind":"install","checksum":"sha256:` + strings.Repeat("c", 64) + `","bytes":1024,"duration_ms":4200,"width":1280,"height":720}]}`
+	assertion := func(data string) string {
+		return fmt.Sprintf(`{"schema_version":"windows-evidence-qualification/v1","status":"passed","os":"windows","architecture":"amd64","target_owned":true,"observed_at":"2026-12-29T02:30:10Z","result_digest":"sha256:%x"}`, sha256.Sum256([]byte(data)))
+	}
+	valid := []member{
+		{"machine-assertion.json", assertion(rawResult)},
+		{"qualification-result.json", rawResult},
+	}
+	if _, ok := matchesQualification(archive(valid), job, result); !ok {
+		t.Fatal("refused valid qualification result")
+	}
+	for name, damage := range map[string]func([]member) []member{
+		"missing":   func(m []member) []member { return m[:1] },
+		"duplicate": func(m []member) []member { return append(m, m[0]) },
+		"traversal": func(m []member) []member { m[0].name = "../machine-assertion.json"; return m },
+		"wrong OS": func(m []member) []member {
+			m[0].data = strings.Replace(m[0].data, "windows", "linux", 1)
+			m[1].data = strings.Replace(m[1].data, "windows", "linux", 1)
+			return m
+		},
+		"wrong status": func(m []member) []member { m[1].data = strings.Replace(m[1].data, `"passed"`, `"failed"`, 1); return m },
+		"proof authority": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, `"proof_authority":false`, `"proof_authority":true`, 1)
+			return m
+		},
+		"wrong pack": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, strings.Repeat("a", 64), strings.Repeat("e", 64), 1)
+			return m
+		},
+		"wrong scenario": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, "hello-desktop", "other", 1)
+			return m
+		},
+		"wrong run": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, "install-run-1", "other-run-1", 1)
+			return m
+		},
+		"no install": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, `"kind":"install"`, `"kind":"update"`, 1)
+			return m
+		},
+		"duplicate kind": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, `"kind":"install"`, `"kind":"install","recording_id":"install-2"`, 1)
+			return m
+		},
+		"unknown field": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, "{", `{"path":"private",`, 1)
+			return m
+		},
+		"duplicate key": func(m []member) []member {
+			m[1].data = strings.Replace(m[1].data, "{", `{"scenario":"hello-desktop",`, 1)
+			return m
+		},
+		"stale assertion": func(m []member) []member { m[0].data = assertion(rawResult + " "); return m },
+		"malformed":       func(m []member) []member { m[1].data = "{}{"; return m },
+		"expansion":       func(m []member) []member { m[1].data += strings.Repeat(" ", jobcase.MaxQualificationBytes); return m },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, ok := matchesQualification(archive(damage(append([]member(nil), valid...))), job, result); ok {
+				t.Fatal("accepted invalid qualification result")
+			}
+		})
+	}
+	run := runs.Run{ID: "case", Verb: jobcase.QualifyWindows, ArtifactRefs: []string{"bridge://run/case/" + jobcase.QualificationBundle}}
+	events := []runs.RunEvent{
+		{RunID: run.ID, Sequence: 1, Kind: runs.EventStatus, Status: "running"},
+		{RunID: run.ID, Sequence: 2, Kind: runs.EventArtifactRef, ArtifactRef: run.ArtifactRefs[0]},
+		{RunID: run.ID, Sequence: 3, Kind: runs.EventExit},
+	}
+	if _, err := caseEvents(run, events); err != nil {
+		t.Fatalf("valid qualification history refused: %v", err)
+	}
+	events[1].ArtifactRef = "bridge://run/case/" + jobcase.Bundle
+	if _, err := caseEvents(run, events); err == nil {
+		t.Fatal("accepted the wrong bundle name for qualification")
+	}
+}
+
 func TestCaseEventHistoryMustMatchTheTerminalRun(t *testing.T) {
 	run := runs.Run{ID: "case", Verb: jobcase.Validate, ArtifactRefs: []string{"bridge://run/case/" + jobcase.Bundle}}
 	events := []runs.RunEvent{

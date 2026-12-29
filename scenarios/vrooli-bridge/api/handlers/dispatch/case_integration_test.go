@@ -141,7 +141,7 @@ func newCase(t *testing.T, j jobcase.Job) *caseFixture {
 		database.SchemaProviderFunc(runs.Schema), database.SchemaProviderFunc(audit.Schema), database.SchemaProviderFunc(artifacts.Schema)))
 	nodes := rmocks.NewFakeRepository()
 	scopes := []string{"vrooli:read", "vrooli-bridge:read"}
-	if j.Verb == jobcase.Validate {
+	if j.Verb == jobcase.Validate || j.Verb == jobcase.QualifyWindows {
 		scopes = append(scopes, "vrooli-bridge:write", "scenario-to-desktop:write")
 	}
 	nodes.Seed(registry.Node{ID: j.NodeID, Kind: registry.KindAgent, OS: j.OS, Arch: j.Arch, Scopes: scopes})
@@ -458,6 +458,118 @@ func TestCaseDesktopEvidence(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(body), "private path")
 	require.NotContains(t, string(body), "keep local")
+}
+
+func qualificationJob() jobcase.Job {
+	return jobcase.Job{NodeID: "win-trial", OS: "windows", Arch: "amd64", RequestID: "trial-evidence-1", Scenario: "scenario-to-desktop", Verb: jobcase.QualifyWindows,
+		Args: []string{"--pack", "C:/Vrooli Evidence/hello-desktop.zip", "--pack-digest", "sha256:" + strings.Repeat("c", 64), "--scenario", "hello-desktop", "--run-id", "install-run-1"}, TimeoutSeconds: 180}
+}
+
+func qualificationArchive(t *testing.T, job jobcase.Job, status string, exitCode int32) []byte {
+	t.Helper()
+	digest := "sha256:" + strings.Repeat("c", 64)
+	result := jobcase.QualificationResult{SchemaVersion: jobcase.QualificationSchema, Scenario: "hello-desktop", RunID: "install-run-1",
+		PackSHA256: digest, ManifestSHA256: "sha256:" + strings.Repeat("b", 64), Status: status, ExitCode: exitCode,
+		OS: "windows", Arch: "amd64", SyntheticProfile: "evidence-guest", Target: "windows-x64",
+		Authority: "private_capture_only", ProofAuthority: false,
+		Recordings: []jobcase.QualificationRecording{{RecordingID: "install-1", Kind: "install", Checksum: "sha256:" + strings.Repeat("d", 64),
+			Bytes: 1024, DurationMs: 4200, Width: 1280, Height: 720}}}
+	rawResult, err := json.Marshal(result)
+	require.NoError(t, err)
+	assertion := jobcase.MachineAssertion{SchemaVersion: jobcase.QualificationSchema, Status: status, OS: "windows", Architecture: "amd64",
+		TargetOwned: true, ObservedAt: time.Now().UTC(), ResultDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(rawResult))}
+	rawAssertion, err := json.Marshal(assertion)
+	require.NoError(t, err)
+	var bundle bytes.Buffer
+	gz := gzip.NewWriter(&bundle)
+	tw := tar.NewWriter(gz)
+	for name, data := range map[string][]byte{"qualification-result.json": rawResult, "machine-assertion.json": rawAssertion} {
+		require.NoError(t, tw.WriteHeader(&tar.Header{Name: name, Mode: 0600, Size: int64(len(data))}))
+		_, err := tw.Write(data)
+		require.NoError(t, err)
+	}
+	require.NoError(t, tw.Close())
+	require.NoError(t, gz.Close())
+	_ = job
+	return bundle.Bytes()
+}
+
+func TestCaseQualificationEvidence(t *testing.T) {
+	job := qualificationJob()
+	f := newCase(t, job)
+	ctx := t.Context()
+	push := f.start()
+	id := push.GetRunId()
+	f.report(id, &sharedv1.RunEvent{Kind: sharedv1.RunEventKind_RUN_EVENT_KIND_STATUS, Sequence: 1, Status: "running"})
+	require.Len(t, push.Outputs, 1)
+	require.Equal(t, jobcase.QualificationBundle, push.Outputs[0].Name)
+	require.Equal(t, "--qualification-output", push.Outputs[0].OutputFlag)
+	require.EqualValues(t, jobcase.MaxQualificationBytes, push.Outputs[0].MaxBytes)
+	bundle := qualificationArchive(t, job, "passed", 0)
+	uploads := artifactsconnect.NewArtifactsServiceClient(http.DefaultClient, f.url)
+	req := connect.NewRequest(&artifactsv1.UploadRunArtifactRequest{RunId: id, Name: jobcase.QualificationBundle, MediaType: "application/gzip", Data: bundle})
+	f.sign(req.Header(), "wrong-node")
+	_, err := uploads.UploadRunArtifact(ctx, req)
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	f.sign(req.Header(), job.NodeID)
+	req.Msg.Name = jobcase.Bundle
+	_, err = uploads.UploadRunArtifact(ctx, req)
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	req.Msg.Name = jobcase.QualificationBundle
+	req.Msg.Data = make([]byte, jobcase.MaxQualificationBytes+1)
+	_, err = uploads.UploadRunArtifact(ctx, req)
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	req.Msg.Data = bundle
+	reply, err := uploads.UploadRunArtifact(ctx, req)
+	require.NoError(t, err)
+	f.report(id, &sharedv1.RunEvent{Kind: sharedv1.RunEventKind_RUN_EVENT_KIND_ARTIFACT_REF, Sequence: 2, ArtifactRef: reply.Msg.ArtifactRef},
+		&sharedv1.RunEvent{Kind: sharedv1.RunEventKind_RUN_EVENT_KIND_EXIT, Sequence: 3})
+	req.Msg.Data = []byte("late replacement")
+	_, err = uploads.UploadRunArtifact(ctx, req)
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	receipt, err := f.client.CaseEvidence(ctx, id, time.Second)
+	require.NoError(t, err)
+	require.NoError(t, receipt.Check(f.job, "trial", f.scope, id))
+	require.Nil(t, receipt.Launch)
+	require.NotNil(t, receipt.Qualification)
+	require.Equal(t, "hello-desktop", receipt.Qualification.Scenario)
+	require.Equal(t, "install-run-1", receipt.Qualification.RunID)
+	require.Equal(t, jobcase.QualificationSchema, receipt.Qualification.SchemaVersion)
+	require.Equal(t, fmt.Sprintf("sha256:%x", sha256.Sum256(bundle)), receipt.SourceDigest)
+	for _, token := range []string{"another", "expired", "lapsed", "dispatch", "agent", "wildcard", "owner"} {
+		if token == "owner" {
+			continue
+		}
+		_, err := f.as(token).CaseEvidence(ctx, id, time.Second)
+		require.Error(t, err, token)
+	}
+	body, err := json.Marshal(receipt)
+	require.NoError(t, err)
+	require.NotContains(t, string(body), "Vrooli Evidence")
+	require.NotContains(t, string(body), "keep local")
+	_, err = f.nodes.Revoke(ctx, job.NodeID)
+	require.NoError(t, err)
+	_, err = f.client.CaseEvidence(ctx, id, time.Second)
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+}
+
+func TestCaseQualificationNeedsOperateWorkerNotManagedInventory(t *testing.T) {
+	for _, change := range []string{"look-only", "managed"} {
+		t.Run(change, func(t *testing.T) {
+			f := newCase(t, qualificationJob())
+			ctx := t.Context()
+			health := presence.HealthSnapshot{OwnLimit: "look", ReadingsOnly: true, Details: map[string]string{}}
+			if change == "managed" {
+				health.OwnLimit = "operate"
+				health.Details[jobcase.ManagedProfile] = jobcase.InventoryProfile
+			}
+			health.Details[jobcase.Capability] = jobcase.CapabilityVersion
+			f.hub.Heartbeat(f.job.NodeID, health)
+			_, err := f.client.Dispatch(ctx, nodereach.CaseRequest(f.job))
+			require.Error(t, err)
+			require.Empty(t, f.channel.Out())
+		})
+	}
 }
 
 func TestCaseReportBoundToReviewedAssignment(t *testing.T) {

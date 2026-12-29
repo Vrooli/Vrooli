@@ -15,12 +15,12 @@ function wordFor({ appId, kind }: Lift, wishes: Wish[]): string | undefined {
 }
 
 /** Something in the way that a person may allow. What that means for them, and one quiet button. */
-export function Allow({ lift, wishes, onAllow }: { lift: Lift; wishes: Wish[]; onAllow: (wishes: Wish[]) => void }) {
+export function Allow({ lift, wishes, onAllow }: { lift: Lift; wishes: Wish[]; onAllow?: (wishes: Wish[]) => void }) {
   const word = wordFor(lift, wishes);
   return (
     <div className="allow">
       <p className="fine">{sentence(lift.sentence)}</p>
-      {word ? <Press small onClick={() => { onAllow(wishes.map((one) => lifted(one, lift))); }}>{word}</Press> : null}
+      {word && onAllow ? <Press small onClick={() => { onAllow(wishes.map((one) => lifted(one, lift))); }}>{word}</Press> : null}
     </div>
   );
 }

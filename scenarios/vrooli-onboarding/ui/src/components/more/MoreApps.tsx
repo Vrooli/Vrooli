@@ -64,6 +64,7 @@ export function MoreApps() {
       <Find testId={selectors.apps.more} label={t("more.find")} value={find} onChange={search} />
       <CatalogCheck site={site} />
       {site?.viewOnly ? <CatalogExit onlyClose /> : null}
+      {!site?.viewOnly ? <div className="acts"><Go to="/apps/source" className="textbutton">{t("source.open")}</Go></div> : null}
       {site?.desktop && here?.apps.some((app) => app.eligibility?.nativeVerified) ? (
         <Go to="/welcome/want" className="textbutton">{t("want.revisit")}</Go>
       ) : null}

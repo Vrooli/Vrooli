@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	repocontract "github.com/vrooli/repo-contract-go"
@@ -39,24 +40,36 @@ func (o Options) planRuntime(ctx context.Context, r runtimeRelease, anchor []byt
 	if err != nil {
 		return p, err
 	}
+	var identityErr error
 	if found {
-		if current.Runtime == nil || current.Runtime.Binding != binding {
+		if current.Runtime == nil {
 			return p, errors.New("this account has a different installation. The managed connection cannot replace it")
 		}
-		prior, managed, err := verifiedRuntime(ctx, o.Home, target, anchor)
-		if err != nil {
+		if err := validateRuntimeRecord(o.Home, current, target, anchor); err != nil {
 			return p, err
 		}
-		if !managed || prior.Runtime.ManifestSHA256 != current.Runtime.ManifestSHA256 {
-			return p, errors.New("the installed release changed during review")
+		if o.Runtime.Repair && current.Runtime.ManifestSHA256 != r.digest {
+			return p, errors.New("Repair requires the exact release selected by this account. Review the selected fixed release")
 		}
-		p.PreviousSHA256 = prior.Runtime.ManifestSHA256
-		if prior.Runtime.ManifestSHA256 != r.digest && semver.Compare(r.info.Version, prior.Version) <= 0 {
-			return p, errors.New("this release would replace a newer or different build. Use a verified recovery copy instead")
+		identity, verifyErr := verifiedRuntimeIdentity(ctx, current, target, anchor)
+		if verifyErr == nil {
+			p.PreviousSHA256 = current.Runtime.ManifestSHA256
+			if p.PreviousSHA256 != r.digest && semver.Compare(r.info.Version, identity.Version) <= 0 {
+				return p, errors.New("this release would replace a newer or different build. Use a verified recovery copy instead")
+			}
+		} else {
+			if !o.Runtime.Repair || current.Runtime.ManifestSHA256 != r.digest {
+				return p, fmt.Errorf("the installed release is missing or damaged. Repair that same fixed release and review it again: %w", verifyErr)
+			}
+			if err := sameReleaseIdentity(current, r); err != nil {
+				return p, err
+			}
+			p.PreviousSHA256 = r.digest
+			identityErr = verifyErr
 		}
 	}
 
-	if p.PreviousSHA256 != r.digest {
+	if p.PreviousSHA256 != r.digest || identityErr != nil {
 		if err := r.checkDetached(o.Home); err != nil {
 			return p, err
 		}
@@ -87,11 +100,20 @@ func (o Options) planRuntime(ctx context.Context, r runtimeRelease, anchor []byt
 	}
 	if _, err := os.Lstat(root); err == nil {
 		if err := r.verifyDirectory(ctx, root); err != nil {
-			return p, err
+			if !o.Runtime.Repair {
+				return p, err
+			}
+			p.Repair = true
+		} else if identityErr != nil {
+			return p, identityErr
+		} else {
+			p.ReuseBytes, p.DownloadBytes, p.LocalBytes = p.RetainedBytes, 0, 0
+			p.Repair = false
 		}
-		p.ReuseBytes, p.DownloadBytes, p.LocalBytes = p.RetainedBytes, 0, 0
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return p, err
+	} else if identityErr != nil {
+		p.Repair = true
 	}
 	// Assets stream directly to their final names in a sibling staging
 	// directory. No unpack takes place. Include directories, per-file
@@ -133,6 +155,9 @@ func installRuntime(ctx context.Context, o Options, anchor []byte) (Result, erro
 		return result, err
 	}
 	defer unlock()
+	// Finish or discard an operation interrupted before publication. This
+	// runs under the account lock before the approved plan is rechecked.
+	reconcileRuntimeDirectory(filepath.Dir(o.runtimeRoot(r.digest)))
 	again, err := o.planRuntime(ctx, r, anchor)
 	if err != nil {
 		return result, err
@@ -144,7 +169,7 @@ func installRuntime(ctx context.Context, o Options, anchor []byte) (Result, erro
 		return result, err
 	}
 	if p.ReuseBytes == 0 {
-		if err := o.stageRuntime(ctx, r); err != nil {
+		if err := o.stageRuntime(ctx, r, p.Repair); err != nil {
 			return result, err
 		}
 	}
@@ -178,7 +203,7 @@ func runtimeLock(ctx context.Context, home string) (func(), error) {
 // only this invocation's private staging directory is discarded. A crash
 // after the rename leaves a complete generation which the next run checks
 // byte-for-byte before using. No source or data pointer is ever moved.
-func (o Options) stageRuntime(ctx context.Context, r runtimeRelease) error {
+func (o Options) stageRuntime(ctx context.Context, r runtimeRelease, replace bool) error {
 	final := o.runtimeRoot(r.digest)
 	parent := filepath.Dir(final)
 	if err := config.EnsurePrivateDirectory(parent, config.PrivatePathPolicy{}); err != nil {
@@ -240,10 +265,85 @@ func (o Options) stageRuntime(ctx context.Context, r runtimeRelease) error {
 	if err := r.verifyDirectory(ctx, stage); err != nil {
 		return err
 	}
-	if err := config.PublishOwnedDirectory(stage, final); err != nil {
+	if err := publishRuntimeStage(stage, final, replace); err != nil {
 		return fmt.Errorf("cannot stage this release. Check write access, close programs using its files and retry: %w", err)
 	}
 	return nil
+}
+
+const (
+	runtimeStagePrefix  = ".staging-"
+	runtimeRepairPrefix = ".repair-"
+)
+
+// publishRuntimeStage puts a complete stage in place. Repair may replace the
+// selected generation, but keeps the old tree until publication succeeds so a
+// failed or interrupted swap can restore it instead of leaving no program.
+func publishRuntimeStage(stage, final string, replace bool) error {
+	if !replace {
+		return config.PublishOwnedDirectory(stage, final)
+	}
+	quarantine := filepath.Join(filepath.Dir(final), runtimeRepairPrefix+filepath.Base(final))
+	moved := false
+	if _, err := os.Lstat(final); err == nil {
+		if err := os.RemoveAll(quarantine); err != nil {
+			return err
+		}
+		if err := os.Rename(final, quarantine); err != nil {
+			return err
+		}
+		moved = true
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := config.PublishOwnedDirectory(stage, final); err != nil {
+		if moved {
+			if restoreErr := os.Rename(quarantine, final); restoreErr != nil {
+				return errors.Join(err, fmt.Errorf("restore the previous generation: %w", restoreErr))
+			}
+		}
+		return err
+	}
+	if moved {
+		_ = os.RemoveAll(quarantine)
+	}
+	return nil
+}
+
+// reconcileRuntimeDirectory recovers unfinished repairs and removes abandoned
+// stages. Only private managed entries with our own prefixes are touched; no
+// installed generation, user work or receipt is removed.
+func reconcileRuntimeDirectory(parent string) {
+	entries, err := os.ReadDir(parent)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		path := filepath.Join(parent, name)
+		info, err := os.Lstat(path)
+		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(name, runtimeRepairPrefix):
+			digest := strings.TrimPrefix(name, runtimeRepairPrefix)
+			if !isHexSHA256(digest) {
+				continue
+			}
+			final := filepath.Join(parent, digest)
+			if _, err := os.Lstat(final); errors.Is(err, os.ErrNotExist) {
+				_ = os.Rename(path, final)
+			} else if err == nil {
+				_ = os.RemoveAll(path)
+			}
+		case strings.HasPrefix(name, runtimeStagePrefix):
+			if err := config.VerifyPrivatePath(path, info, config.PrivatePathPolicy{}); err != nil {
+				continue
+			}
+			_ = os.RemoveAll(path)
+		}
+	}
 }
 
 func copyBootstrap(from, to string, size int64) error {

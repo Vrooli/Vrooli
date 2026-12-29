@@ -19,11 +19,55 @@ import (
 // NewUninstallService builds the safe orchestration layer around an injected
 // remover. It does not construct or retain any production deletion primitive.
 func NewUninstallService(root, home string, remover Remover, verify BoundBreakGlassVerifier) (Uninstaller, error) {
-	if strings.TrimSpace(home) == "" {
-		return nil, errors.New("uninstall: home is required")
-	}
 	if remover == nil {
 		return nil, errors.New("uninstall: remover is required")
+	}
+	service, err := constructUninstallService(root, home, remover, verify)
+	if err != nil {
+		return nil, err
+	}
+	return service, nil
+}
+
+// UninstallPlanner is the read-only planning and confirmation seam. It can
+// resolve a frozen removal plan and recheck it, but it has no removal method and
+// never constructs a production remover.
+type UninstallPlanner interface {
+	Plan(UninstallRequest) (UninstallPlan, error)
+	Preview(UninstallRequest) (UninstallPlan, error)
+	Recheck(UninstallRequest) (UninstallPlan, error)
+}
+
+type uninstallPlanner struct {
+	service *uninstallService
+}
+
+func (p uninstallPlanner) Plan(request UninstallRequest) (UninstallPlan, error) {
+	return p.service.Plan(request)
+}
+
+func (p uninstallPlanner) Preview(request UninstallRequest) (UninstallPlan, error) {
+	return p.service.Preview(request)
+}
+
+func (p uninstallPlanner) Recheck(request UninstallRequest) (UninstallPlan, error) {
+	return p.service.Recheck(request)
+}
+
+// NewUninstallPlanner builds the safe planning layer without any deletion
+// primitive. It is the path used by a user interface that prepares a guarded
+// terminal command and never applies it itself.
+func NewUninstallPlanner(root, home string) (UninstallPlanner, error) {
+	service, err := constructUninstallService(root, home, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return uninstallPlanner{service: service}, nil
+}
+
+func constructUninstallService(root, home string, remover Remover, verify BoundBreakGlassVerifier) (*uninstallService, error) {
+	if strings.TrimSpace(home) == "" {
+		return nil, errors.New("uninstall: home is required")
 	}
 	root = filepath.Clean(strings.TrimSpace(root))
 	if root == "" || root == "." {
@@ -37,16 +81,56 @@ func NewUninstallService(root, home string, remover Remover, verify BoundBreakGl
 	if err != nil {
 		return nil, fmt.Errorf("uninstall: resolve state directory: %w", err)
 	}
+	protected, err := customerWorkPaths(contract, home)
+	if err != nil {
+		return nil, fmt.Errorf("uninstall: resolve customer work folders: %w", err)
+	}
 	service := &uninstallService{
-		root:     filepath.Clean(root),
-		home:     filepath.Clean(home),
-		planDir:  filepath.Join(state.AbsPath, "uninstall-plans"),
-		remover:  remover,
-		verify:   verify,
-		hostname: os.Hostname,
-		now:      time.Now,
+		root:      filepath.Clean(root),
+		home:      filepath.Clean(home),
+		planDir:   filepath.Join(state.AbsPath, "uninstall-plans"),
+		remover:   remover,
+		verify:    verify,
+		hostname:  os.Hostname,
+		now:       time.Now,
+		protected: protected,
 	}
 	return service, nil
+}
+
+// customerWorkKeys names the runtime-home entries that hold what a person
+// made, saved, or needs to open their copies. Keep-data preserves them.
+var customerWorkKeys = []string{
+	repocontract.HomeKeyApps,
+	repocontract.HomeKeyData,
+	repocontract.HomeKeyBackups,
+	repocontract.HomeKeyPlans,
+	repocontract.HomeKeyPlanArtifacts,
+	repocontract.HomeKeyPortfolio,
+	repocontract.HomeKeyResearch,
+	repocontract.HomeKeyEvidence,
+	repocontract.HomeKeyConfig,
+	repocontract.HomeKeySecrets,
+	repocontract.HomeKeySecretsEnc,
+	repocontract.HomeKeySecretsKey,
+}
+
+func customerWorkPaths(contract *repocontract.Contract, home string) ([]string, error) {
+	entries, err := contract.RuntimeHomeEntries(home)
+	if err != nil {
+		return nil, err
+	}
+	wanted := make(map[string]bool, len(customerWorkKeys))
+	for _, key := range customerWorkKeys {
+		wanted[key] = true
+	}
+	paths := make([]string, 0, len(customerWorkKeys))
+	for _, entry := range entries {
+		if wanted[entry.Key] {
+			paths = append(paths, filepath.Clean(entry.AbsPath))
+		}
+	}
+	return paths, nil
 }
 
 func InstallRecordPath(home string) (string, error) {

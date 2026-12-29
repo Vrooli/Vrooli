@@ -96,7 +96,7 @@ func testManifest(t *testing.T, dir, splitPath string, body []byte) modelvariant
 }
 
 func TestBuildInputOnlySuiteNeedsNoExpected(t *testing.T) {
-	for _, kind := range []string{"slop", "rewrite_v1"} {
+	for _, kind := range []string{"slop", "rewrite_v1", "rewrite_v2"} {
 		t.Run(kind, func(t *testing.T) {
 			dir := t.TempDir()
 			body := []byte(`{"id":"style","prompt":"Explain the bug plainly."}` + "\n")

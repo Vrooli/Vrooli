@@ -130,14 +130,26 @@ describe("if this computer dies", () => {
 });
 
 describe("the ways out", () => {
-  it("shows the plan of leaving and its line, and never runs it", async () => {
+  async function confirmThePlan(user: ReturnType<typeof renderAt>["user"]) {
+    await user.click(await button("Plan removal"));
+    expect(await title("Review the removal plan")).toBeInTheDocument();
+    expect(await button("Confirm and get the lines")).toBeDisabled();
+    await user.type(await screen.findByLabelText("Computer name"), "studio-pc");
+    await user.click(await button("Confirm and get the lines"));
+    expect(await screen.findByText("The plan, ownership record, disk state and options still match.")).toBeInTheDocument();
+  }
+
+  it("shows the plan of leaving, rechecks it, and never runs it", async () => {
     const write = copied();
     const { user } = renderAt("/rules/leaving");
     expect(await title("Take Vrooli off Studio PC.")).toBeInTheDocument();
     await user.click(await button(/^Cannot be taken back/));
     expect(await screen.findByText("Helps long downloads to finish.")).toBeInTheDocument();
-    await user.click(await button("Copy the line"));
-    expect(write).toHaveBeenCalledWith("vrooli uninstall --plan --confirm-target studio-pc");
+    await confirmThePlan(user);
+    await user.click(await button("Copy the removal line"));
+    expect(write).toHaveBeenCalledWith("vrooli uninstall --apply plan-1 --scope all --keep-data --confirm-target studio-pc --break-glass-token-stdin");
+    await user.click(await button("Copy the verify line"));
+    expect(write).toHaveBeenCalledWith("vrooli uninstall --verify plan-1 --scope all --confirm-target studio-pc");
     expect(await link("Stay")).toHaveAttribute("href", "/rules");
   });
 
@@ -177,7 +189,8 @@ describe("the ways out", () => {
   it("says when the browser does not allow copying", async () => {
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("no"));
     const { user } = renderAt("/rules/leaving");
-    await user.click(await button("Copy the line"));
+    await confirmThePlan(user);
+    await user.click(await button("Copy the removal line"));
     expect(await screen.findByText(/Mark the text and copy it yourself/)).toBeInTheDocument();
   });
 });

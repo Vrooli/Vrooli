@@ -300,6 +300,8 @@ type view struct {
 	listGood bool
 	// signed is the signed description of the release on offer, once it was read.
 	signed *component.SignedEntry
+	// source is set only when the wish came from a local file or HTTPS link.
+	source *resolvedSource
 	// downloads holds required tools the person agreed Vrooli could fetch.
 	downloads []Need
 	// changed is every file of the installed release that was changed here.
@@ -376,6 +378,12 @@ func (v *view) readInstalled(ctx context.Context) error {
 		return fmt.Errorf("the added app %q cannot be checked: %w", v.ID, err)
 	}
 	v.Installed = &v.installed.Release
+	if record, err := v.folder.provenanceFor(v.installed); err != nil {
+		return fmt.Errorf("the added app %q cannot be checked: %w", v.ID, err)
+	} else if record.Kind != SourceOfficial {
+		v.installed.SourceKind, v.installed.SourceFingerprint = record.Kind, record.Fingerprint
+		v.SourceKind, v.SourceFingerprint = record.Kind, record.Fingerprint
+	}
 	if v.changed, err = v.folder.changedFiles(ctx, v.installed); err != nil {
 		return fmt.Errorf("the added app %q cannot be checked: %w", v.ID, err)
 	}

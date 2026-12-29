@@ -85,27 +85,39 @@ func (h *connectHandler) evidence(ctx context.Context, c runaccess.Case) (jobcas
 			return result, errCaseEvidence
 		}
 		result.SourceDigest = fmt.Sprintf("sha256:%x", sha256.Sum256(log))
-	case jobcase.Validate:
-		ref := "bridge://run/" + r.ID + "/" + jobcase.Bundle
+	case jobcase.Validate, jobcase.QualifyWindows:
+		bundle := jobcase.Bundle
+		if j.Verb == jobcase.QualifyWindows {
+			bundle = jobcase.QualificationBundle
+		}
+		ref := "bridge://run/" + r.ID + "/" + bundle
 		_, outputs, err := dispatch.BuildManifest()
 		if err != nil {
 			return result, err
 		}
-		output, ok := dispatch.CaseOutput(outputs[j.Verb])
+		output, ok := dispatch.CaseOutput(j.Verb, outputs[j.Verb])
 		if !ok {
 			return result, errCaseEvidence
 		}
-		file, err := h.deps.Service.GetRunArtifact(ctx, r.ID, jobcase.Bundle)
-		if err != nil || file.RunID != r.ID || file.Name != jobcase.Bundle || file.ArtifactRef != ref || file.MediaType != output.MediaType ||
+		file, err := h.deps.Service.GetRunArtifact(ctx, r.ID, bundle)
+		if err != nil || file.RunID != r.ID || file.Name != bundle || file.ArtifactRef != ref || file.MediaType != output.MediaType ||
 			file.SizeBytes != int64(len(file.Data)) || file.SizeBytes > output.MaxBytes ||
 			file.CreatedAt.Before(r.StartedAt) || file.CreatedAt.After(r.FinishedAt) {
 			return result, errCaseEvidence
 		}
-		v, err := j.Desktop()
-		if err != nil || !matchesLaunch(file.Data, v, result) {
-			return result, errCaseEvidence
+		if j.Verb == jobcase.Validate {
+			v, err := j.Desktop()
+			if err != nil || !matchesLaunch(file.Data, v, result) {
+				return result, errCaseEvidence
+			}
+			result.Launch = &v
+		} else {
+			q, ok := matchesQualification(file.Data, j, result)
+			if !ok {
+				return result, errCaseEvidence
+			}
+			result.Qualification = &q
 		}
-		result.Launch = &v
 		result.SourceDigest = fmt.Sprintf("sha256:%x", sha256.Sum256(file.Data))
 	default:
 		return result, errCaseEvidence
@@ -139,16 +151,27 @@ func caseEvents(r runs.Run, events []runs.RunEvent) ([]byte, error) {
 				return nil, errCaseEvidence
 			}
 			log.WriteString(ev.LogChunk)
-		case ev.Kind == runs.EventArtifactRef && r.Verb == jobcase.Validate && len(refs) == 0:
+		case ev.Kind == runs.EventArtifactRef && caseBundle(r.Verb) != "" && len(refs) == 0:
 			refs = append(refs, ev.ArtifactRef)
 		default:
 			return nil, errCaseEvidence
 		}
 	}
-	if !slices.Equal(refs, r.ArtifactRefs) || (r.Verb == jobcase.Validate && (len(refs) != 1 || refs[0] != "bridge://run/"+r.ID+"/"+jobcase.Bundle)) {
+	if !slices.Equal(refs, r.ArtifactRefs) || (caseBundle(r.Verb) != "" && (len(refs) != 1 || refs[0] != "bridge://run/"+r.ID+"/"+caseBundle(r.Verb))) {
 		return nil, errCaseEvidence
 	}
 	return log.Bytes(), nil
+}
+
+func caseBundle(verb string) string {
+	switch verb {
+	case jobcase.Validate:
+		return jobcase.Bundle
+	case jobcase.QualifyWindows:
+		return jobcase.QualificationBundle
+	default:
+		return ""
+	}
 }
 
 // matchesLaunch accepts exactly the three JSON files written by the desktop
@@ -202,4 +225,123 @@ func matchesLaunch(data []byte, want jobcase.Validation, r jobcase.Evidence) boo
 		trace.Scenario == want.Scenario && trace.Journey == want.Journey && trace.Profile == want.Profile &&
 		trace.Digest == want.Digest && trace.DurationMs != nil && *trace.DurationMs >= 0 &&
 		trace.ExitCode != nil && (r.Status != "passed" || *trace.ExitCode == 0)
+}
+
+// matchesQualification accepts exactly the two strict JSON documents written
+// by the worker-side verifier for a pre-existing local recording pack. The
+// archive is read in memory with caps on both compressed and expanded bytes.
+func matchesQualification(data []byte, job jobcase.Job, r jobcase.Evidence) (jobcase.QualificationResult, bool) {
+	var result jobcase.QualificationResult
+	const limit = jobcase.MaxQualificationBytes
+	if len(data) == 0 || len(data) > limit {
+		return result, false
+	}
+	gz, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return result, false
+	}
+	defer gz.Close()
+	contents, err := io.ReadAll(io.LimitReader(gz, limit+1))
+	if err != nil || len(contents) > limit {
+		return result, false
+	}
+	tarball := tar.NewReader(bytes.NewReader(contents))
+	files := make(map[string][]byte, 2)
+	for {
+		header, err := tarball.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil || header.Typeflag != tar.TypeReg || header.Size <= 0 || header.Size > 64<<10 ||
+			(header.Name != "qualification-result.json" && header.Name != "machine-assertion.json") || files[header.Name] != nil {
+			return result, false
+		}
+		b, err := io.ReadAll(io.LimitReader(tarball, header.Size+1))
+		if err != nil || int64(len(b)) != header.Size {
+			return result, false
+		}
+		files[header.Name] = b
+	}
+	rawResult, rawAssertion := files["qualification-result.json"], files["machine-assertion.json"]
+	if rawResult == nil || rawAssertion == nil {
+		return result, false
+	}
+	if !decodeStrictJSON(rawResult, &result) ||
+		!result.Matches(job, r.Status, r.ExitCode, r.OS, r.Arch) {
+		return result, false
+	}
+	var assertion jobcase.MachineAssertion
+	if !decodeStrictJSON(rawAssertion, &assertion) ||
+		assertion.SchemaVersion != jobcase.QualificationSchema || assertion.Status != r.Status ||
+		assertion.OS != r.OS || assertion.Architecture != r.Arch || !assertion.TargetOwned ||
+		assertion.ObservedAt.IsZero() ||
+		assertion.ResultDigest != fmt.Sprintf("sha256:%x", sha256.Sum256(rawResult)) {
+		return result, false
+	}
+	return result, true
+}
+
+// decodeStrictJSON rejects unknown fields, duplicate keys, trailing values
+// and non-canonical secret-bearing additions before the typed fields are used.
+func decodeStrictJSON(data []byte, dst any) bool {
+	if !uniqueJSONKeys(data) {
+		return false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(dst) != nil {
+		return false
+	}
+	var extra any
+	return decoder.Decode(&extra) == io.EOF
+}
+
+func uniqueJSONKeys(data []byte) bool {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if !uniqueJSONValue(decoder) {
+		return false
+	}
+	_, err := decoder.Token()
+	return err == io.EOF
+}
+
+func uniqueJSONValue(decoder *json.Decoder) bool {
+	token, err := decoder.Token()
+	if err != nil {
+		return false
+	}
+	delim, ok := token.(json.Delim)
+	if !ok {
+		return true
+	}
+	switch delim {
+	case '{':
+		seen := make(map[string]bool)
+		for decoder.More() {
+			keyToken, err := decoder.Token()
+			if err != nil {
+				return false
+			}
+			key, ok := keyToken.(string)
+			if !ok || seen[key] {
+				return false
+			}
+			seen[key] = true
+			if !uniqueJSONValue(decoder) {
+				return false
+			}
+		}
+		end, err := decoder.Token()
+		return err == nil && end == json.Delim('}')
+	case '[':
+		for decoder.More() {
+			if !uniqueJSONValue(decoder) {
+				return false
+			}
+		}
+		end, err := decoder.Token()
+		return err == nil && end == json.Delim(']')
+	default:
+		return false
+	}
 }

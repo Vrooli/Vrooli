@@ -80,6 +80,8 @@ func TestReviewedJobChecksLocalIdentityAndEveryInput(t *testing.T) {
 	require.True(t, reviewedLevel(jobcase.Inventory, nodestate.LevelLook))
 	require.False(t, reviewedLevel(jobcase.Inventory, nodestate.LevelFull))
 	require.False(t, reviewedLevel(jobcase.Validate, nodestate.LevelLook))
+	require.False(t, reviewedLevel(jobcase.QualifyWindows, nodestate.LevelLook))
+	require.True(t, reviewedLevel(jobcase.QualifyWindows, nodestate.LevelOperate))
 	c, review, _ = reviewedFixture(t, true)
 	_, err = c.checkReview(review, "windows")
 	require.NoError(t, err)

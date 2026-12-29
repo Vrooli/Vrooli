@@ -7,6 +7,8 @@ import {
   type KeptApp,
   type KindInfo,
   type ListAppsResponse,
+  type PackageProvenance,
+  type PackageSourceOffer,
   type PlanChangeResponse,
   type Shelf,
   type Wish,
@@ -89,10 +91,17 @@ export function createApi(transport: Transport, target: string) {
     /** An app of this computer, also while another computer is looked at. */
     openHere: async (appId: string) => ownAnswer(LOCAL)(await library.openApp({ target: LOCAL, appId })),
     plan: async (wishes: Wish[], options?: CallOptions) => own(await library.planChange({ target, wishes }, options)),
+    /** Replan the exact wishes behind a short-lived opaque review handle. */
+    planReview: async (reviewHandle: string, options?: CallOptions) => own(await library.planChange({ target, reviewHandle }, options)),
     apply: async (plan: PlanChangeResponse, idempotencyKey: string) =>
       own(await library.applyChange({ target, planId: plan.planId, planDigest: plan.planDigest, idempotencyKey })),
     change: async (changeId: string, options?: CallOptions) => own(await library.getChange({ target, changeId }, options)),
     past: async (pageSize: number, pageToken: string, options?: CallOptions) => own(await library.listChanges({ target, pageSize, pageToken }, options)),
+    /** Verify one local package or HTTPS link. The location is never part of the answer. */
+    inspectSource: async (appId: string, location: string, options?: CallOptions): Promise<PackageSourceOffer> =>
+      own(await library.inspectPackageSource({ target, appId, location }, options)).offer ?? (() => { throw new Error("The package source answered with no details."); })(),
+    provenance: async (appId: string, options?: CallOptions): Promise<PackageProvenance> =>
+      own(await library.getPackageProvenance({ target, appId }, options)).provenance ?? (() => { throw new Error("The package source answered with no provenance."); })(),
     house: async (options?: CallOptions) => own(await house.getHouse({ target }, options)),
     setWorld: async (world: World, onlyTry: boolean) => own(await house.setWorld({ target, world, onlyTry })),
   };

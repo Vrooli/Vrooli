@@ -52,6 +52,8 @@ supplies a command grader.
 | `json_schema` | Output parses as JSON and satisfies the JSON Schema in `value`. Fenced code blocks are unwrapped. |
 | `numeric` | The first number in output is within `tolerance` of `value`. |
 | `command` | The argv exits 0 with output on stdin. A non-zero exit is a grading failure; a missing command is an execution error. |
+| `rewrite_v1` | Constrained English rewrite: changed wording, preserved numeric/date/qualification/code anchors in order, shared vocabulary, and no filler phrases. |
+| `rewrite_v2` | `rewrite_v1` plus preserved menu paths, emphasized labels, links and privacy/consent sentences. Use this for new rewrite suites. |
 | `slop` | Output contains no built-in filler/sycophancy phrase. `value` optionally adds comma-separated phrases. |
 
 The `slop` grader is a deterministic rubric, not a model judge. It also feeds a
@@ -216,10 +218,12 @@ Default row mapping:
 | `text` | `text` | none; supply `--expected-field` |
 
 Use `--input-field` and `--expected-field` for dotted custom fields. Use
-`--grader exact|contains|regex|numeric|json_schema|command|slop` to choose the
-grader. `--grader-value` overrides the expected text for regex/numeric/schema;
-`--command-json` supplies a command grader argv. The `slop` grader needs only an
-input; `--grader-value` adds comma-separated custom phrases.
+`--grader exact|contains|regex|numeric|json_schema|command|slop|rewrite_v1|rewrite_v2|detector`
+to choose the grader. `--grader-value` overrides the expected text for
+regex/numeric/schema; `--command-json` supplies a command grader argv. The
+`slop`, `rewrite_v1`, `rewrite_v2` and `detector` graders need only an input;
+`--grader-value` adds comma-separated custom phrases for `slop`. Pinned v1
+rewrite suites keep replaying with their original `rewrite_v1` rubric.
 
 Generation truncates long inputs/answers (`--max-input-chars`,
 `--max-expected-chars`), removes duplicate input/expected pairs, and caps the

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Place } from "./components/layout/AppShell";
 import { AppScreen } from "./components/apps/AppScreen";
+import { SourceInstall } from "./components/apps/SourceInstall";
 import { ChangedHere } from "./components/apps/ChangedHere";
 import { YourApps } from "./components/apps/YourApps";
 import { ChangeScreen } from "./components/change/ChangeScreen";
@@ -75,6 +76,7 @@ export const SCREENS: Screen[] = [
   { path: "/apps/more", title: "title.more", place: "apps", show: () => <MoreApps /> },
   { path: "/apps/parts", title: "title.parts", place: "apps", show: () => <Parts /> },
   { path: "/apps/parts/:part", title: "title.parts", place: "apps", show: ({ part }) => <Parts open={part} /> },
+  { path: "/apps/source", title: "title.source", place: "apps", show: () => <SourceInstall /> },
   { path: "/app/:id", title: "title.app", place: homeOrApps, show: ({ id = "" }) => <AppScreen id={id} /> },
   { path: "/app/:id/job", title: "title.job", place: homeOrApps, show: ({ id = "" }) => <JobForm appId={id} /> },
   { path: "/jobs/:id", title: "title.job", place: "home", show: ({ id = "" }) => <JobRun id={id} /> },

@@ -12,6 +12,7 @@ import (
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/appdata"
+	"github.com/vrooli/vrooli/internal/applist"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
 	"github.com/vrooli/vrooli/packages/desktop-component/offers"
 )
@@ -38,7 +39,12 @@ func (a *Apps) plan(ctx context.Context, wish Wish, approved string) (Plan, view
 	}
 	kept, err := a.site.Kept()
 	if err != nil {
-		return Plan{}, view{}, err
+		if wish.Source == "" {
+			return Plan{}, view{}, err
+		}
+		// A local file or HTTPS link brings its own signed entry, so a damaged
+		// site cache must not block planning it offline.
+		kept = applist.Status{}
 	}
 	v, err := a.look(ctx, wish.App, kept.List)
 	if err != nil {
@@ -51,14 +57,20 @@ func (a *Apps) plan(ctx context.Context, wish Wish, approved string) (Plan, view
 	}
 	removesMine := wish.Action == ActionRemove && (v.ChangedFileCount > 0 || len(v.SetAside) > 0)
 	plan := Plan{Wish: wish, From: v.Installed, NeedsPerson: wish.needsPerson() || removesMine}
-	switch wish.Action {
-	case ActionAdd:
+	var errSource error
+	if wish.Source != "" && (wish.Action == ActionAdd || wish.Action == ActionUpdate) {
+		errSource = a.configureSource(ctx, &v, wish)
+	}
+	switch {
+	case errSource != nil:
+		err = errSource
+	case wish.Action == ActionAdd:
 		err = a.planAdd(ctx, &plan, &v)
-	case ActionUpdate:
+	case wish.Action == ActionUpdate:
 		err = a.planUpdate(ctx, &plan, &v)
-	case ActionGoBack:
+	case wish.Action == ActionGoBack:
 		err = a.planGoBack(ctx, &plan, v)
-	case ActionRemove:
+	case wish.Action == ActionRemove:
 		switch {
 		case wish.Release != "":
 			err = planRemoveAside(&plan, v)
@@ -131,7 +143,7 @@ func (a *Apps) needs(ctx context.Context, plan *Plan, v *view) ([]Need, error) {
 // acquisition. Even an included or previously installed archive must match
 // today's offer. A private test catalog is never a download authority.
 func (a *Apps) pricePackage(ctx context.Context, plan *Plan, v *view) error {
-	if a.bundled {
+	if a.bundled && v.source == nil {
 		switch {
 		case !v.listGood:
 			return appdata.Refusal("An up-to-date verified app list is required to install this release.")
@@ -142,6 +154,9 @@ func (a *Apps) pricePackage(ctx context.Context, plan *Plan, v *view) error {
 		case !v.Offered.Included && a.catalog.Private:
 			return appdata.Refusal("This private build cannot download an app.")
 		}
+	}
+	if v.source != nil && a.bundled && !a.sourceQualified(v.source.signed.Entry) {
+		return appdata.Refusal("This package does not carry a signed startup check for this system.")
 	}
 	entry, err := a.packageEntry(ctx, v.Offered.ID, v)
 	if err != nil {
@@ -160,6 +175,13 @@ func (a *Apps) pricePackage(ctx context.Context, plan *Plan, v *view) error {
 	}
 	plan.To = &to
 	return nil
+}
+
+func (a *Apps) sourceQualified(entry component.Entry) bool {
+	if a.catalog.Included(entry.SHA256) {
+		return a.catalog.Qualified(entry.SHA256)
+	}
+	return entry.HasDesktopProof()
 }
 
 // packageEntry reads a signed description only once per plan.
@@ -181,7 +203,7 @@ func (a *Apps) packageEntry(ctx context.Context, id string, v *view) (component.
 		v.signed = &signed
 		entry = signed.Entry
 	}
-	if v.Offered != nil && v.Offered.ID == id {
+	if v.Offered != nil && v.Offered.ID == id && v.listed != nil && v.offered != nil {
 		if err := offers.MatchesEntry(v.listed, v.offered, entry); err != nil {
 			return entry, &DetailError{Sentence: "The copy here does not match the one on the list. Refresh the list and try again.", Detail: err}
 		}
@@ -225,8 +247,8 @@ func (p *Plan) sayNeeds(needs []Need) {
 // check refuses a wish that says more than its action can do.
 func (w Wish) check() error {
 	allowed := map[Action]Wish{
-		ActionAdd:    {WithoutCopy: w.WithoutCopy, TryAgain: w.TryAgain},
-		ActionUpdate: {SetMineAside: w.SetMineAside, WithoutCopy: w.WithoutCopy, TryAgain: w.TryAgain},
+		ActionAdd:    {Source: w.Source, WithoutCopy: w.WithoutCopy, TryAgain: w.TryAgain},
+		ActionUpdate: {Source: w.Source, SetMineAside: w.SetMineAside, WithoutCopy: w.WithoutCopy, TryAgain: w.TryAgain},
 		ActionGoBack: {Release: w.Release, DataCopy: w.DataCopy, WithoutCopy: w.WithoutCopy},
 		ActionRemove: {DeleteData: w.DeleteData, Release: w.Release, DataCopy: w.DataCopy, DeleteCopy: w.DeleteCopy},
 	}
@@ -273,16 +295,20 @@ func digestOf(plan Plan, v view, approved string) (string, error) {
 		data.Bytes, plan.Data = 0, &data
 	}
 	encoded, err := json.Marshal(struct {
-		Plan       Plan
-		Origin     repocontract.AppOrigin
-		Path       string
-		InstallDir string
-		Authority  [32]byte
-		Owner      appdata.DesktopOwner
-		Package    string
-		Changed    []string
-		Removal    *appdata.Removal `json:",omitempty"`
-	}{plan, v.Origin, v.location.Path, v.folder.dir, sha256.Sum256(v.folder.key), v.folder.owner, v.offered.GetSha256(), v.changed, plan.removal})
+		Plan              Plan
+		Origin            repocontract.AppOrigin
+		Path              string
+		InstallDir        string
+		Authority         [32]byte
+		Owner             appdata.DesktopOwner
+		Package           string
+		Changed           []string
+		SourceKind        SourceKind
+		SourceFingerprint string
+		SourceSignedEntry string
+		Removal           *appdata.Removal `json:",omitempty"`
+	}{plan, v.Origin, v.location.Path, v.folder.dir, sha256.Sum256(v.folder.key), v.folder.owner, v.offered.GetSha256(), v.changed,
+		sourceKindOf(v), sourceFingerprintOf(v), sourceSignedDigestOf(v), plan.removal})
 	if err != nil {
 		return "", err
 	}
@@ -314,7 +340,7 @@ func (a *Apps) planAdd(ctx context.Context, plan *Plan, v *view) error {
 		plan.Blocked = "You made an app with this name yourself, so this one cannot be added next to it."
 	case v.Origin != "":
 		plan.Blocked = "This app is already on this computer."
-	default:
+	case v.source == nil:
 		plan.Blocked = v.notOffered()
 	}
 	if err := v.triedBefore(plan); err != nil || plan.Blocked != "" {
@@ -323,7 +349,11 @@ func (a *Apps) planAdd(ctx context.Context, plan *Plan, v *view) error {
 	if err := a.pricePackage(ctx, plan, v); err != nil {
 		return err
 	}
-	plan.say(fmt.Sprintf("%s %s from %s is added.", v.title(), v.Offered.Version, v.Offered.Publisher))
+	if v.source != nil {
+		plan.say(fmt.Sprintf("%s %s from %s is added from %s.", v.title(), v.Offered.Version, v.Offered.Publisher, v.sourceWords()))
+	} else {
+		plan.say(fmt.Sprintf("%s %s from %s is added.", v.title(), v.Offered.Version, v.Offered.Publisher))
+	}
 	look, err := a.planData(ctx, plan, *v, v.Offered, nil)
 	if err != nil {
 		return err
@@ -336,23 +366,29 @@ func (a *Apps) planAdd(ctx context.Context, plan *Plan, v *view) error {
 
 func (a *Apps) planUpdate(ctx context.Context, plan *Plan, v *view) error {
 	mine := false
-	switch v.Update {
-	case UpdateAvailable:
-	case UpdateCurrent:
-		plan.Blocked = "You already have the newest one."
-	case UpdateChangedHere:
-		if mine = plan.Wish.SetMineAside; !mine {
-			plan.Blocked, plan.Allow = "You changed this one, so it is not replaced.", AllowSetMineAside
-		}
-	case UpdateWithdrawn:
-		plan.Blocked = "This app is no longer offered. It keeps working."
-	case UpdateOtherPublisher:
-		plan.Blocked = fmt.Sprintf("Yours is from %s and the one on offer is from %s, so it is not replaced.", v.publisherHere(), v.listed.GetPublisher())
-	default:
-		if v.Origin == "" {
-			plan.Blocked = "This app is not on this computer."
-		} else if plan.Blocked = v.notOffered(); plan.Blocked == "" {
-			plan.Blocked = "There is nothing newer."
+	if v.source == nil && v.installed != nil && v.installed.SourceKind != "" && v.installed.SourceKind != SourceOfficial {
+		plan.Blocked = "This app came from a separate source, so it is updated from that source again."
+	} else {
+		switch v.Update {
+		case UpdateAvailable:
+		case UpdateCurrent:
+			plan.Blocked = "You already have the newest one."
+		case UpdateChangedHere:
+			if mine = plan.Wish.SetMineAside; !mine {
+				plan.Blocked, plan.Allow = "You changed this one, so it is not replaced.", AllowSetMineAside
+			}
+		case UpdateWithdrawn:
+			plan.Blocked = "This app is no longer offered. It keeps working."
+		case UpdateOtherPublisher:
+			plan.Blocked = fmt.Sprintf("Yours is from %s and the one on offer is from %s, so it is not replaced.", v.publisherHere(), v.offeredPublisher())
+		default:
+			if v.Origin == "" {
+				plan.Blocked = "This app is not on this computer."
+			} else if v.source != nil {
+				plan.Blocked = "There is nothing newer."
+			} else if plan.Blocked = v.notOffered(); plan.Blocked == "" {
+				plan.Blocked = "There is nothing newer."
+			}
 		}
 	}
 	if plan.Blocked == "" {
@@ -370,7 +406,11 @@ func (a *Apps) planUpdate(ctx context.Context, plan *Plan, v *view) error {
 	if err := a.pricePackage(ctx, plan, v); err != nil {
 		return err
 	}
-	plan.say(fmt.Sprintf("%s is updated to %s of %s.", v.title(), v.Offered.Version, day(v.Offered.ReleasedAt)))
+	if v.source != nil {
+		plan.say(fmt.Sprintf("%s is updated to %s of %s from %s.", v.title(), v.Offered.Version, day(v.Offered.ReleasedAt), v.sourceWords()))
+	} else {
+		plan.say(fmt.Sprintf("%s is updated to %s of %s.", v.title(), v.Offered.Version, day(v.Offered.ReleasedAt)))
+	}
 	if mine {
 		plan.say(fmt.Sprintf("You changed %s of the one you have now. That copy is kept until you delete it yourself, and you can go back to it.", files(v.ChangedFileCount)))
 	} else {

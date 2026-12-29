@@ -192,6 +192,11 @@ func (c *change) fetch(ctx context.Context) (*placed, error) {
 	if signed == nil {
 		return nil, ErrPlanChanged
 	}
+	if c.source != nil {
+		if c.plan.To.SourceKind != c.source.kind || c.plan.To.SourceFingerprint != c.source.fingerprint {
+			return nil, ErrPlanChanged
+		}
+	}
 	if _, err := config.EnsureOwnedDir(c.folder.dir); err != nil {
 		return nil, err
 	}
@@ -207,6 +212,15 @@ func (c *change) fetch(ctx context.Context) (*placed, error) {
 			return nil, ErrPlanChanged
 		}
 		archive = filepath.Join(c.root, "packages", signed.Entry.SHA256+".tar.gz")
+	} else if c.source != nil {
+		if c.source.kind == SourceLocalFile {
+			if err := c.copySourceArchive(ctx, archive); err != nil {
+				return nil, err
+			}
+		} else if err := c.downloadSourceArchive(ctx, archive); err != nil {
+			return nil, err
+		}
+		c.step("downloaded")
 	} else {
 		if err := c.download(ctx, signed.Entry, archive); err != nil {
 			return nil, err
@@ -229,6 +243,13 @@ func (c *change) fetch(ctx context.Context) (*placed, error) {
 		return nil, err
 	}
 	c.step("entry written")
+	if c.source != nil {
+		record := sourceRecord{Kind: c.source.kind, Fingerprint: c.source.fingerprint, EntrySHA256: signed.Entry.SHA256}
+		if err := c.folder.writeProvenance(id, record); err != nil {
+			return nil, err
+		}
+		c.step("source recorded")
+	}
 	if err := c.folder.writeFiles(ctx, id, tree); err != nil {
 		return nil, err
 	}

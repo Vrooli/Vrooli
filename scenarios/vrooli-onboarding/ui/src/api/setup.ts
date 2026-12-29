@@ -21,6 +21,8 @@ export function setupApi(transport: Transport, target: string) {
     makeSheet: async (words: string) => own(await setup.makeRecoverySheet({ target, words })),
     practise: async () => (await setup.startPracticeRestore({ target })).started,
     leaving: async (options?: CallOptions) => own(await setup.getLeaving({ target }, options)),
+    planLeaving: async (scope: string, keepData: boolean, options?: CallOptions) => own(await setup.planLeaving({ target, scope, keepData }, options)),
+    confirmLeaving: async (planId: string, reviewVersion: string, confirmName: string, keepData: boolean) => own(await setup.confirmLeaving({ target, planId, reviewVersion, confirmName, keepData })),
     /** The changes to the computer itself that Vrooli knows how to make. */
     guards: async (options?: CallOptions) => own(await host.listHostRequirements({ target }, options)).safeguards,
     setGuard: async (name: string, key: string, value: string | number | boolean) => { await host.patchHostSafeguardConfig({ target, safeguardName: name, configKey: key, value: fromJson(ValueSchema, value) }); },

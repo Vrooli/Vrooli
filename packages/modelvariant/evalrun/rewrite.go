@@ -48,3 +48,30 @@ func retainsSubject(before, after []string) bool {
 	// token cannot cover more occurrences than the original contains.
 	return overlap*2 >= max(len(before), len(after))
 }
+
+// A new grader kind keeps the decision for an already pinned suite replayable.
+// Deliberately conservative for instructional text. These high-impact clauses
+// are copied as written, even when a paraphrase might have been harmless.
+var instructionLabels = regexp.MustCompile(`\[[^\]\n]+\]\([^)\n]+\)|https?://[^\s<>]+|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|[\p{L}\p{N}_.-]+(?:[ \t]*[→>›][ \t]*[\p{L}\p{N}_.-]+)+`)
+var privacyTerms = regexp.MustCompile(`(?i)\b(?:private|privacy|confidential|consent|permissions?|disclosure|redacted|encrypted)\b`)
+var statementBreak = regexp.MustCompile(`[.!?]+(?:\s+|$)|\n+`)
+
+func privacyStatements(text string) []string {
+	var protected []string
+	for _, sentence := range statementBreak.Split(text, -1) {
+		if privacyTerms.MatchString(sentence) {
+			protected = append(protected, strings.Join(strings.Fields(sentence), " "))
+		}
+	}
+	return protected
+}
+
+func instructionalRewriteGrade(input, output string) (bool, string, error) {
+	if !slices.Equal(instructionLabels.FindAllString(input, -1), instructionLabels.FindAllString(output, -1)) {
+		return false, "menu path, emphasized label or link changed", nil
+	}
+	if !slices.Equal(privacyStatements(input), privacyStatements(output)) {
+		return false, "privacy or consent statement changed", nil
+	}
+	return rewriteGrade(input, output)
+}

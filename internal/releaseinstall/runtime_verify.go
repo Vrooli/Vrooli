@@ -244,28 +244,40 @@ func runtimeRecord(home string, target publicbundle.Target, anchor []byte) (Rece
 	if err != nil || !found || receipt.Runtime == nil {
 		return Receipt{}, false, err
 	}
+	if err := validateRuntimeRecord(home, receipt, target, anchor); err != nil {
+		return Receipt{}, true, err
+	}
+	return receipt, true, nil
+}
 
+// validateRuntimeRecord authenticates the durable selection itself without
+// reading a generation. Repair uses it to approve replacing damaged bytes
+// only for the exact account, location and release the receipt selected.
+func validateRuntimeRecord(home string, receipt Receipt, target publicbundle.Target, anchor []byte) error {
+	if receipt.Runtime == nil {
+		return errors.New("this account has a different installation. The managed connection cannot replace it")
+	}
 	path := ReceiptPath(home)
 	if err := checkRuntimePath(filepath.Dir(path)); err != nil {
-		return Receipt{}, true, err
+		return err
 	}
 	for _, name := range []string{filepath.Dir(path), path} {
 		info, err := os.Lstat(name)
 		if err != nil {
-			return Receipt{}, true, err
+			return err
 		}
 		if err := config.VerifyPrivatePath(name, info, config.PrivatePathPolicy{}); err != nil {
-			return Receipt{}, true, err
+			return err
 		}
 	}
 	if _, err := os.Lstat(repocontract.SourceRootPointerPath(home)); !errors.Is(err, os.ErrNotExist) {
-		return Receipt{}, true, errors.New("conflicting source installation")
+		return errors.New("conflicting source installation")
 	}
 	record := receipt.Runtime
 	base := filepath.Dir(filepath.Dir(receipt.InstallDir))
 	binding, err := runtimeBinding(home, base, target, anchor)
 	if err != nil {
-		return Receipt{}, true, err
+		return err
 	}
 	cli, _, _ := publicbundle.Paths(target, false)
 	if !isHexSHA256(record.ManifestSHA256) || record.PreviousSHA256 != "" && (!isHexSHA256(record.PreviousSHA256) || record.ManifestSHA256 == record.PreviousSHA256) ||
@@ -273,9 +285,35 @@ func runtimeRecord(home string, target publicbundle.Target, anchor []byte) (Rece
 		receipt.InstallDir != filepath.Join(base, runtimeDirectory, record.ManifestSHA256) ||
 		receipt.BinaryPath != filepath.Join(receipt.InstallDir, cli) || receipt.RunsFrom != receipt.InstallDir ||
 		receipt.SourceRoot != "" || receipt.SourceDigest != "" || receipt.CLIOnly || receipt.SetupProfile != setupcontract.ProfileMinimal {
-		return Receipt{}, true, errors.New("this runtime record belongs to a different account, installation or profile")
+		return errors.New("this runtime record belongs to a different account, installation or profile")
 	}
-	return receipt, true, nil
+	return nil
+}
+
+func sameReleaseIdentity(receipt Receipt, r runtimeRelease) error {
+	if receipt.Runtime == nil || receipt.Version != r.info.Version || receipt.Revision != r.info.Revision ||
+		receipt.Channel != r.info.Channel || receipt.Dirty != r.info.Dirty || receipt.BuiltAt != r.info.BuiltAt {
+		return errors.New("repair requires the exact release selected by this account. Review the selected fixed release")
+	}
+	return nil
+}
+
+func verifiedRuntimeIdentity(ctx context.Context, receipt Receipt, target publicbundle.Target, anchor []byte) (RuntimeIdentity, error) {
+	if receipt.Runtime == nil {
+		return RuntimeIdentity{}, errors.New("this account has no managed runtime selection")
+	}
+	record := receipt.Runtime
+	r, err := readGeneration(ctx, receipt.InstallDir, record.ManifestSHA256, target, anchor)
+	if err != nil {
+		return RuntimeIdentity{}, err
+	}
+	if receipt.Version != r.info.Version || receipt.Revision != r.info.Revision || receipt.Channel != r.info.Channel || receipt.Dirty || receipt.BuiltAt != r.info.BuiltAt {
+		return RuntimeIdentity{}, errors.New("installed runtime and signed release identity do not match")
+	}
+	if err := repocontract.PinRuntimeHomeSnapshot(r.layout); err != nil {
+		return RuntimeIdentity{}, err
+	}
+	return RuntimeIdentity{Receipt: receipt, AgentSHA256: r.metadata.Assets[publicbundle.AgentAssetName(target)].SHA256}, nil
 }
 
 func verifiedRuntime(ctx context.Context, home string, target publicbundle.Target, anchor []byte) (RuntimeIdentity, bool, error) {
@@ -283,16 +321,9 @@ func verifiedRuntime(ctx context.Context, home string, target publicbundle.Targe
 	if err != nil || !found || receipt.Runtime == nil {
 		return RuntimeIdentity{}, false, err
 	}
-	record := receipt.Runtime
-	r, err := readGeneration(ctx, receipt.InstallDir, record.ManifestSHA256, target, anchor)
+	identity, err := verifiedRuntimeIdentity(ctx, receipt, target, anchor)
 	if err != nil {
 		return RuntimeIdentity{}, true, err
 	}
-	if receipt.Version != r.info.Version || receipt.Revision != r.info.Revision || receipt.Channel != r.info.Channel || receipt.Dirty || receipt.BuiltAt != r.info.BuiltAt {
-		return RuntimeIdentity{}, true, errors.New("installed runtime and signed release identity do not match")
-	}
-	if err := repocontract.PinRuntimeHomeSnapshot(r.layout); err != nil {
-		return RuntimeIdentity{}, true, err
-	}
-	return RuntimeIdentity{Receipt: receipt, AgentSHA256: r.metadata.Assets[publicbundle.AgentAssetName(target)].SHA256}, true, nil
+	return identity, true, nil
 }

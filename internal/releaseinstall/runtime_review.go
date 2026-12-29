@@ -31,6 +31,10 @@ type RuntimeSelection struct {
 	Files          string
 	ReviewOnly     bool
 	ReviewedSHA256 string
+	// Repair allows replacing the currently selected generation only when
+	// its verified bytes are missing or damaged. It never changes the
+	// selected release, version or binding.
+	Repair bool
 }
 
 // RuntimePlan counts what the bootstrap installer has acquired and what
@@ -50,6 +54,7 @@ type RuntimePlan struct {
 	DownloadBytes    uint64              `json:"download_bytes"`
 	RetainedBytes    uint64              `json:"retained_bytes"`
 	ReuseBytes       uint64              `json:"reuse_bytes"`
+	Repair           bool                `json:"repair,omitempty"`
 	Volumes          []RuntimeVolume     `json:"volumes"`
 	ReviewSHA256     string              `json:"review_sha256,omitempty"`
 }

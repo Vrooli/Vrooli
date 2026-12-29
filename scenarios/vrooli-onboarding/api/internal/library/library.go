@@ -50,6 +50,9 @@ type Config struct {
 	House    House
 	Meter    Meter
 	Offers   Offers
+	// Sources verifies local packages and HTTPS links and records provenance.
+	// It is nil when this computer has no source-capable package operator.
+	Sources PackageSources
 	// AskSite fetches a new list from the site. It may be nil.
 	AskSite func(context.Context) error
 	// Questions are the open questions of this computer, and Elsewhere those of the

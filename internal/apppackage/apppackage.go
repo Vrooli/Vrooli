@@ -34,6 +34,8 @@ import (
 const (
 	ArchiveFile = "component.tar.gz"
 	EntryFile   = "entry.json"
+	// SignedEntryFile is the existing signed package description beside a stage.
+	SignedEntryFile = "entry.signed.json"
 )
 
 // carried is what an app may read while it runs, besides its programs, its

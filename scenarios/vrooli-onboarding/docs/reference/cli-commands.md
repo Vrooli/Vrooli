@@ -101,8 +101,10 @@ is refused. `setup show` lists the answers. To review a rule change, run
 before coding agents run commands that look like payments. Provider charges
 for running models are separate. A temporary pause or unknown setting stays
 out of the exported file. `practice` puts a copy back in a safe place and touches
-nothing in use. `leaving` only describes: it prints the line that shows every file,
-and never runs it.
+nothing in use. `leaving` only describes: it prints what the removal record owns, what stays,
+what cannot be undone, and the line that freezes a plan. Pass `--keep-data` to
+`vrooli uninstall --plan` to keep customer work, keys and backups. The onboarding
+screen can freeze one plan and recheck it, but never removes anything itself.
 
 `update-apps` is what the clock runs for the rule "Updates". It updates one app after
 the other, and leaves an app alone that was changed here. An app that waits for a

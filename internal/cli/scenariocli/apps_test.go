@@ -2,6 +2,7 @@ package scenariocli
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -80,5 +81,46 @@ func TestOffersCannotWriteToTheTerminal(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "\x1b") || !strings.Contains(out.String(), "tide-notes") {
 		t.Fatalf("offers read %q", out.String())
+	}
+}
+
+func TestAppChangeRequestsCarrySourcePrivately(t *testing.T) {
+	for _, tc := range []struct {
+		id   CommandID
+		args []string
+		want appinstall.Wish
+	}{
+		{CommandAdd, []string{"tide-notes", "--source", "/private/pkg"}, appinstall.Wish{Action: appinstall.ActionAdd, App: "tide-notes", Source: "/private/pkg"}},
+		{CommandUpdate, []string{"tide-notes", "--source", "https://example.test/entry"}, appinstall.Wish{Action: appinstall.ActionUpdate, App: "tide-notes", Source: "https://example.test/entry"}},
+	} {
+		got, err := ParseAppChangeRequest(tc.id, false, tc.args)
+		if err != nil || got.Wish != tc.want {
+			t.Errorf("%s %v = %+v, %v", tc.id, tc.args, got, err)
+		}
+	}
+	for id, args := range map[CommandID][]string{
+		CommandGoBack: {"tide-notes", "--source", "/private/pkg"},
+		CommandRemove: {"tide-notes", "--source", "/private/pkg"},
+		CommandAdd:    {"tide-notes", "--source", " "},
+	} {
+		if _, err := ParseAppChangeRequest(id, false, args); err == nil {
+			t.Errorf("%s accepted %v", id, args)
+		}
+	}
+	plan := appinstall.Plan{Wish: appinstall.Wish{Action: appinstall.ActionAdd, App: "tide-notes", Source: "/private/pkg"}, Digest: "abc", Sentences: []string{"Added."}}
+	var out bytes.Buffer
+	if err := RenderAppPlan(&out, CommandAdd, plan); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	if strings.Contains(text, "/private/pkg") || !strings.Contains(text, "--source") || !strings.Contains(text, "<same source>") {
+		t.Fatalf("plan hint = %q", text)
+	}
+	encoded, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "/private/pkg") {
+		t.Fatalf("plan JSON leaked source: %s", encoded)
 	}
 }

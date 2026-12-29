@@ -33,7 +33,24 @@ func Tidy() error {
 	if err := cleanupApplyAdmissions(filepath.Join(root, "apply-admissions"), filepath.Join(root, "apply-runs"), now); err != nil {
 		return err
 	}
+	if err := cleanupPlanReviews(filepath.Join(root, "plan-reviews"), now); err != nil {
+		return err
+	}
 	return cleanupApplyRuns(filepath.Join(root, "apply-runs"), now)
+}
+
+func cleanupPlanReviews(dir string, now time.Time) error {
+	return cleanupJSONArtifacts(dir, "read plan reviews", "remove expired plan review", func(data []byte) bool {
+		var review planReviewRecord
+		if json.Unmarshal(data, &review) != nil {
+			return false
+		}
+		expires, err := time.Parse(time.RFC3339, review.ExpiresAt)
+		if err != nil {
+			return false
+		}
+		return !now.Before(expires)
+	})
 }
 
 func cleanupApplyReviews(dir, runsDir string, now time.Time) error {

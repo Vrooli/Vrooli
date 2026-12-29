@@ -312,7 +312,7 @@ func (f folder) dropRelease(id string) error {
 		return errors.New("invalid app release")
 	}
 	if _, err := os.Lstat(f.path(id + entrySuffix)); errors.Is(err, fs.ErrNotExist) {
-		for _, suffix := range []string{"", checkedSuffix, filesSuffix, asideSuffix} {
+		for _, suffix := range []string{"", checkedSuffix, filesSuffix, asideSuffix, sourceSuffix} {
 			if _, statErr := os.Lstat(f.path(id + suffix)); !errors.Is(statErr, fs.ErrNotExist) {
 				return errors.Join(errors.New("unrecognized files occupy this app release"), statErr)
 			}
@@ -327,7 +327,7 @@ func (f folder) dropRelease(id string) error {
 	if err := appdata.Discard(f.path(id)); err != nil {
 		return err
 	}
-	for _, suffix := range []string{checkedSuffix, filesSuffix, asideSuffix, entrySuffix} {
+	for _, suffix := range []string{checkedSuffix, filesSuffix, asideSuffix, sourceSuffix, entrySuffix} {
 		if err := removeFile(f.path(id + suffix)); err != nil {
 			return err
 		}

@@ -24,8 +24,12 @@ const addedAppsV3 = "eb4be83e5e5c45e0b44e1f091bcbd9c7747b63aae14103f4b8ce6468fb9
 
 // Version 4 checkpoints the removal inventory so that an interrupted
 // deletion cannot silently expand to newly saved content.
-const addedAppsSchemaDigest = "3990f6af652811871a03de4ee2f9a5c20cd3fd994d0d8b4a33d2c21a6d0b27f8"
-const addedAppsVersion = 4
+const addedAppsV4 = "3990f6af652811871a03de4ee2f9a5c20cd3fd994d0d8b4a33d2c21a6d0b27f8"
+
+// Version 5 records where a third-party release came from, without exposing
+// a private path or link. Official releases have no record.
+const addedAppsSchemaDigest = "ed3efb17c940a328bc4acbc47a2ffa5819ed8dec4bda87393086d1d7ad227ae2"
+const addedAppsVersion = 5
 
 // StateFormat describes the small files beside the releases in the apps folder.
 // The releases themselves are signed packages, and a copy of an app's data is
@@ -42,6 +46,7 @@ func StateFormat() (stateformat.Store, error) {
 		reflect.TypeFor[aside](),
 		reflect.TypeFor[checked](),
 		reflect.TypeFor[releaseFiles](),
+		reflect.TypeFor[sourceRecord](),
 	)
 	if err != nil {
 		return stateformat.Store{}, err
@@ -49,8 +54,8 @@ func StateFormat() (stateformat.Store, error) {
 	return stateformat.Store{
 		Name:    "added-apps",
 		Write:   addedAppsVersion,
-		Reads:   []stateformat.Version{1, 2, 3, addedAppsVersion},
-		Schemas: map[stateformat.Version]string{1: addedAppsV1, 2: addedAppsV2, 3: addedAppsV3, addedAppsVersion: digest},
+		Reads:   []stateformat.Version{1, 2, 3, 4, addedAppsVersion},
+		Schemas: map[stateformat.Version]string{1: addedAppsV1, 2: addedAppsV2, 3: addedAppsV3, 4: addedAppsV4, addedAppsVersion: digest},
 		StatePaths: []string{
 			"apps/*/" + repocontract.AppPointerFile,
 			"apps/*/" + appdata.DesktopOwnerFile,
@@ -62,6 +67,7 @@ func StateFormat() (stateformat.Store, error) {
 			"apps/*/*" + entrySuffix,
 			"apps/*/*" + checkedSuffix,
 			"apps/*/*" + filesSuffix,
+			"apps/*/*" + sourceSuffix,
 		},
 	}, nil
 }

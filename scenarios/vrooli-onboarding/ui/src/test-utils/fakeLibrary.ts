@@ -5,7 +5,7 @@ import { kinds as KINDS } from "@vrooli/house-world";
 import { HouseService, Light, type World, WorldSchema } from "@vrooli/proto-types/vrooli-onboarding/v1/house/house_pb";
 import {
   type App, AppSchema, AppState, type Attention, AttentionSchema, type Change, ChangeKind, ChangeSchema, ComputerSchema, KeptDataSchema, LibraryService, type Link, LiftKind, type LiftSchema, LinkSchema,
-  type Memory, MemorySchema, Mode, Origin, type Part, PartSchema, PartState, type PlanChangeResponse, PlanChangeResponseSchema, Shelf, type SiteStatusSchema, type Step, StepSchema, StepState, UpdateState, type Wish, WishSchema,
+  type Memory, MemorySchema, Mode, Origin, type Part, PartSchema, PartState, type PackageProvenance, PackageProvenanceSchema, type PackageSourceOffer, PackageSourceOfferSchema, type PlanChangeResponse, PlanChangeResponseSchema, Shelf, type SiteStatusSchema, type Step, StepSchema, StepState, UpdateState, type Wish, WishSchema,
 } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { Level } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { subjectOf } from "../api/wishes";
@@ -103,6 +103,12 @@ export interface FakeOptions extends FakeRulesOptions, FakeJobsOptions, FakeComp
   world?: MessageInitShape<typeof WorldSchema>;
   /** A look that stayed for the last night. */
   night?: MessageInitShape<typeof WorldSchema>;
+  /** The verified package a link or local file offers. */
+  sourceOffer?: MessageInitShape<typeof PackageSourceOfferSchema>;
+  /** Where an installed package came from. */
+  sourceProvenance?: MessageInitShape<typeof PackageProvenanceSchema>;
+  /** Inspecting any source is refused with this sentence. */
+  sourceRefusal?: string;
 }
 
 /** The library of another computer, as seen from here. It can be changed only when both computers allow it. */
@@ -449,10 +455,9 @@ export class FakeLibrary {
 
   private head = () => ({ computer: this.computer(), revision: String(this.revision) });
 
-  private answerPlan = (wishes: Wish[]): PlanChangeResponse => {
+  private answerPlan = (wishes: Wish[], planId = `plan-${this.plans.size + 1}`): PlanChangeResponse => {
     this.awake();
-    const planId = `plan-${this.plans.size + 1}`;
-    this.plans.set(planId, wishes);
+    if (!this.plans.has(planId)) this.plans.set(planId, wishes);
     return create(PlanChangeResponseSchema, { ...this.head(), planId, planDigest: planId, ...this.plan(wishes) });
   };
 
@@ -526,7 +531,14 @@ export class FakeLibrary {
         this.touch();
         return { computer: this.computer(), state: AppState.ON, url: `http://localhost:9/${appId}` };
       },
-      planChange: ({ wishes }) => this.answerPlan(wishes),
+      planChange: ({ wishes, reviewHandle }) => {
+        if (reviewHandle) {
+          const kept = this.plans.get(reviewHandle);
+          if (!kept) throw new ConnectError("This list of changes is not one we made. Ask for it again", Code.InvalidArgument);
+          return this.answerPlan(kept, reviewHandle);
+        }
+        return this.answerPlan(wishes);
+      },
       applyChange: ({ planId }) => {
         if (this.refuse) throw this.refuse;
         const wishes = this.plans.get(planId);
@@ -541,6 +553,19 @@ export class FakeLibrary {
         this.advance(run);
         const finished = isFinished(run);
         return { computer: this.computer(), changeId, finished, steps: run.steps, startedAt: run.startedAt, undo: finished ? run.undo : [] };
+      },
+      inspectPackageSource: ({ appId, location }) => {
+        this.awake();
+        if (this.options.sourceRefusal) throw new ConnectError(this.options.sourceRefusal, Code.FailedPrecondition);
+        if (!location) throw new ConnectError("Choose a local package or an HTTPS link.", Code.InvalidArgument);
+        const offer = this.options.sourceOffer ?? { appId: "paint-box", name: "Paint Box", publisher: "Vrooli", version: "1.4.0", kind: 2, fingerprint: "a".repeat(64), compatible: true, proof: true };
+        if (appId && appId !== offer.appId) throw new ConnectError("That package is for another app.", Code.FailedPrecondition);
+        return { ...head(), offer };
+      },
+      getPackageProvenance: ({ appId }) => {
+        this.awake();
+        if (appId === "missing") throw new ConnectError("There is no app by that name", Code.NotFound);
+        return { ...head(), provenance: this.options.sourceProvenance ?? { kind: 2, fingerprint: "b".repeat(64), publisher: "Vrooli", version: "1.4.0", releaseId: "release-1", installed: true } };
       },
       listChanges: ({ pageSize, pageToken }) => {
         const mine = [...this.runs].reverse().map(([changeId, run]) => ({

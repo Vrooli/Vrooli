@@ -242,8 +242,11 @@ summary::-webkit-details-marker { display: none; }
 [data-rcl-selection-row]:has(.switch) { margin-top: 20px; min-height: 64px; padding: 14px 16px; align-items: center; background: var(--color-surface-muted); border-radius: 16px; }
 
 .inner .field { margin-top: 20px; }
+.field > label { display: block; margin-bottom: 8px; font-size: 16px; font-weight: 600; color: var(--color-foreground); }
 .field [data-rcl-form-field-label] { font-size: 16px; font-weight: 600; color: var(--color-foreground); }
-.field [data-rcl-input-group] { min-height: 56px; border: 2px solid var(--color-border-strong); border-radius: 14px; background: none; }
+.field [data-rcl-input], .field [data-rcl-input-group] { min-height: 56px; border: 2px solid var(--color-border-strong); border-radius: 14px; background: none; }
+.field [data-rcl-input] { inline-size: 100%; padding-inline: 14px; font: 400 17px/1.4 var(--font-sans); color: var(--color-foreground); }
+.field [data-rcl-input]::placeholder { color: var(--color-muted-foreground); opacity: 1; }
 .secret { margin: 18px 0 0; padding: 16px; border-radius: 14px; background: var(--color-surface-muted); font: 15px/1.5 var(--font-mono); overflow-wrap: anywhere; user-select: all; }
 
 .settings { list-style: none; margin: 0; padding: 0; }

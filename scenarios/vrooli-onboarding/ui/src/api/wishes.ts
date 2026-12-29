@@ -6,10 +6,14 @@ import { isJson } from "../lib/values";
 export const wish = {
   mode: (appId: string, mode: Mode): Wish => create(WishSchema, { wish: { case: "setMode", value: { appId, mode } } }),
   add: (appId: string): Wish => create(WishSchema, { wish: { case: "addApp", value: { appId } } }),
+  /** Add an app from a verified local package or HTTPS link. The location stays private. */
+  addFrom: (appId: string, source: string): Wish => create(WishSchema, { wish: { case: "addApp", value: { appId, source } } }),
   remove: (appId: string): Wish => create(WishSchema, { wish: { case: "removeApp", value: { appId } } }),
   part: (partId: string, on: boolean): Wish => create(WishSchema, { wish: { case: "setPart", value: { partId, on } } }),
   /** An app that was changed here is only replaced when the changed copy is set aside. */
   update: (appId: string, setMineAside = false): Wish => create(WishSchema, { wish: { case: "updateApp", value: { appId, setMineAside } } }),
+  /** Update an installed app from an explicit signed source. */
+  updateFrom: (appId: string, source: string): Wish => create(WishSchema, { wish: { case: "updateApp", value: { appId, source } } }),
   /** This version is not offered again. A later one is. */
   keepMine: (appId: string, version: string): Wish => create(WishSchema, { wish: { case: "keepMine", value: { appId, version } } }),
   goBack: (appId: string): Wish => create(WishSchema, { wish: { case: "goBack", value: { appId } } }),

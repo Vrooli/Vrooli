@@ -9,6 +9,7 @@
   ],
   "bindings": [
     {"verb": "scenario-to-desktop validate-artifact", "scopes": ["vrooli-bridge:write", "vrooli:write"]},
+    {"verb": "scenario-to-desktop evidence qualify-windows", "scopes": ["vrooli-bridge:write", "scenario-to-desktop:write"]},
     {"verb": "host safeguard", "scopes": ["vrooli-bridge:write", "vrooli:write"]},
     {"verb": "host reboot", "scopes": ["vrooli-bridge:write", "vrooli:write"]}
   ],
@@ -19,6 +20,7 @@
     {"verb": "device-control device frames", "entries": [{"name": "frames.bin", "media_type": "application/vnd.vrooli.frame-bundle", "output_flag": "--bundle-out", "max_bytes": 67108864}]},
     {"verb": "device-control device media-pull", "entries": [{"name": "media.bin", "media_type": "application/vnd.vrooli.media-bundle", "output_flag": "--bundle-out", "max_bytes": 100663296}]},
     {"verb": "device-control flow run", "entries": [{"name": "flow-bundle.tar.gz", "media_type": "application/gzip", "output_flag": "--bundle-out", "max_bytes": 134217728}]},
-    {"verb": "scenario-to-desktop validate-artifact", "entries": [{"name": "evidence-bundle.tar.gz", "media_type": "application/gzip", "output_flag": "--evidence-output", "max_bytes": 67108864}]}
+    {"verb": "scenario-to-desktop validate-artifact", "entries": [{"name": "evidence-bundle.tar.gz", "media_type": "application/gzip", "output_flag": "--evidence-output", "max_bytes": 67108864}]},
+    {"verb": "scenario-to-desktop evidence qualify-windows", "entries": [{"name": "windows-evidence-qualification.tar.gz", "media_type": "application/gzip", "output_flag": "--qualification-output", "max_bytes": 67108864}]}
   ]
 }

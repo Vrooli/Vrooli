@@ -209,7 +209,7 @@ func TestWindowsManagedRuntimeInterruptedUpdateAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := next.stageRuntime(ctx, r); err != nil {
+	if err := next.stageRuntime(ctx, r, false); err != nil {
 		t.Fatal(err)
 	}
 	checkActive(a)
@@ -298,6 +298,128 @@ func TestWindowsManagedRuntimeBlockedReceiptDoesNotAdvertiseStagedCLI(t *testing
 	}
 	if result, err := installRuntime(ctx, next, f.anchor); err != nil || result.BinaryPath == "" {
 		t.Fatalf("retry did not activate the intact staged copy: %v", err)
+	}
+}
+
+func TestWindowsManagedRuntimeRepairAndReentry(t *testing.T) {
+	ctx := t.Context()
+	home := t.TempDir()
+	f := newRuntimeFixture(t)
+	o := f.optionsFor(t, home, "v1.0.0")
+	review := f.prepare(t, o)
+	digest := review.Plan.ManifestSHA256
+	first, err := installRuntime(ctx, o, f.anchor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixtureFile(t, first.BinaryPath, []byte("corrupt"), 0700)
+	noRepair := o
+	noRepairSelection := *o.Runtime
+	noRepair.Runtime = &noRepairSelection
+	noRepairSelection.ReviewOnly = true
+	noRepairSelection.ReviewedSHA256 = ""
+	f.requested = nil
+	if _, err := installRuntime(ctx, noRepair, f.anchor); err == nil || !strings.Contains(err.Error(), "Repair") {
+		t.Fatalf("damaged active release without repair: %v", err)
+	}
+
+	// Simulate a reboot after moving the selected generation aside but
+	// before publishing its replacement, plus an abandoned stage.
+	final := first.InstallDir
+	quarantine := filepath.Join(filepath.Dir(final), ".repair-"+digest)
+	if err := os.Rename(final, quarantine); err != nil {
+		t.Fatal(err)
+	}
+	stale := filepath.Join(filepath.Dir(final), ".staging-leftover")
+	if err := os.Mkdir(stale, 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFixtureFile(t, filepath.Join(stale, "partial"), []byte("partial"), 0600)
+
+	repairOptions := o
+	repairSelection := *o.Runtime
+	repairOptions.Runtime = &repairSelection
+	repairSelection.ReviewOnly = true
+	repairSelection.ReviewedSHA256 = ""
+	repairSelection.Repair = true
+	f.requested = nil
+	planned, err := installRuntime(ctx, repairOptions, f.anchor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !planned.Plan.Repair || planned.Plan.ReuseBytes != 0 || planned.Plan.ManifestSHA256 != digest ||
+		planned.Plan.PreviousSHA256 != digest || planned.Plan.RetainedBytes == 0 || planned.BinaryPath != "" {
+		t.Fatalf("repair review: %+v", planned.Plan)
+	}
+	if _, err := os.Lstat(stale); err != nil {
+		t.Fatalf("review changed interrupted staging: %v", err)
+	}
+	if _, err := os.Lstat(final); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("review changed the selected generation: %v", err)
+	}
+	repairSelection.ReviewOnly = false
+	repairSelection.ReviewedSHA256 = planned.Plan.ReviewSHA256
+	repaired, err := installRuntime(ctx, repairOptions, f.anchor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !repaired.Plan.Repair || repaired.BinaryPath != first.BinaryPath || repaired.Plan.ReviewSHA256 != planned.Plan.ReviewSHA256 {
+		t.Fatalf("repair result: %+v", repaired)
+	}
+	got, found, err := verifiedRuntime(ctx, home, o.Runtime.Target, f.anchor)
+	if err != nil || !found || got.Runtime.ManifestSHA256 != digest {
+		t.Fatalf("repaired active release: %v %v", found, err)
+	}
+	raw, err := os.ReadFile(repaired.BinaryPath)
+	if err != nil || string(raw) == "corrupt" {
+		t.Fatalf("repaired bytes were not restored: %q %v", raw, err)
+	}
+	for _, path := range []string{stale, quarantine} {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("interrupted state remains at %s: %v", path, err)
+		}
+	}
+	retry := f.prepare(t, o)
+	if retry.Plan.ReuseBytes != retry.Plan.RetainedBytes || retry.Plan.DownloadBytes != 0 || retry.Plan.Repair {
+		t.Fatalf("repaired generation was not reused: %+v", retry.Plan)
+	}
+}
+
+func TestWindowsManagedRuntimeRepairRequiresTheSelectedRelease(t *testing.T) {
+	ctx := t.Context()
+	home := t.TempDir()
+	f := newRuntimeFixture(t)
+	o := f.optionsFor(t, home, "v1.0.0")
+	review := f.prepare(t, o)
+	first, err := installRuntime(ctx, o, f.anchor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt, found, err := ReadReceipt(home)
+	if err != nil || !found || receipt.Runtime == nil || receipt.Runtime.ManifestSHA256 != review.Plan.ManifestSHA256 {
+		t.Fatal(receipt, found, err)
+	}
+	writeFixtureFile(t, receipt.BinaryPath, []byte("corrupt"), 0700)
+	other := f.optionsFor(t, home, "v1.0.1")
+	selection := *other.Runtime
+	selection.Repair = true
+	selection.ReviewOnly = true
+	selection.ReviewedSHA256 = ""
+	other.Runtime = &selection
+	if _, err := installRuntime(ctx, other, f.anchor); err == nil || !strings.Contains(err.Error(), "Repair") || !strings.Contains(err.Error(), "selected") {
+		t.Fatalf("repair accepted a different release: %v", err)
+	}
+	active, found, err := ReadReceipt(home)
+	if err != nil || !found || active.Runtime == nil || active.Runtime.ManifestSHA256 != receipt.Runtime.ManifestSHA256 ||
+		active.Version != receipt.Version || active.BinaryPath != receipt.BinaryPath {
+		t.Fatalf("failed repair changed selection: %+v %v %v", active, found, err)
+	}
+	if raw, err := os.ReadFile(receipt.BinaryPath); err != nil || string(raw) != "corrupt" {
+		t.Fatalf("failed repair changed the selected generation: %q %v", raw, err)
+	}
+	entries, err := os.ReadDir(filepath.Dir(first.InstallDir))
+	if err != nil || len(entries) != 1 || entries[0].Name() != review.Plan.ManifestSHA256 {
+		t.Fatalf("failed repair created another generation: %v %v", entries, err)
 	}
 }
 

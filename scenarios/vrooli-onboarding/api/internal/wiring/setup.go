@@ -6,17 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/trustposture"
-	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/controlplane"
 	agentinstall "github.com/vrooli/vrooli/packages/harness-lifecycle"
@@ -330,61 +327,6 @@ func lookAround(ctx context.Context) setup.Seen {
 	watching, err := supervisorRuns(ctx)
 	seen.Watching, seen.WatchingKnown = watching, err == nil
 	return seen
-}
-
-// leaving reads what Vrooli wrote down when it was installed. The full plan reads
-// every file to compare it, which takes minutes, so it is left to the command.
-type leaving struct{}
-
-func (leaving) Command() string {
-	name, err := os.Hostname()
-	if err != nil || name == "" {
-		name = "<name of this computer>"
-	}
-	return "vrooli uninstall --plan --scope all --confirm-target " + name
-}
-
-func (leaving) Installed(context.Context) (setup.Installed, error) {
-	home, err := config.HomeDir()
-	if err != nil {
-		return setup.Installed{}, err
-	}
-	folder, err := config.VrooliHome()
-	if err != nil {
-		return setup.Installed{}, err
-	}
-	record, err := cliinstall.LoadInstallRecord(home)
-	if err != nil {
-		return setup.Installed{}, err
-	}
-	there := setup.Installed{DataFolder: folder}
-	for _, entry := range record.Entries {
-		switch entry.Kind {
-		case cliinstall.EntryBinary:
-			there.Programs++
-		case cliinstall.EntryFile:
-			there.Files++
-		case cliinstall.EntryDirectory:
-			there.Folders++
-		case cliinstall.EntryService:
-			there.Services++
-		default:
-			name := entry.Provenance.PackageName
-			if name == "" {
-				name = filepath.Base(entry.Path)
-			}
-			// The command removes only what Vrooli itself put on an empty place.
-			if from := entry.Provenance; from.Attributable && !from.Shared && from.Action == cliinstall.ActionInstalled && from.ObservedBefore == cliinstall.ObservedAbsent {
-				there.Packages = append(there.Packages, name)
-			} else {
-				there.Kept = append(there.Kept, name)
-			}
-		}
-	}
-	slices.Sort(there.Packages)
-	slices.Sort(there.Kept)
-	there.Packages, there.Kept = slices.Compact(there.Packages), slices.Compact(there.Kept)
-	return there, nil
 }
 
 // lookTime is how long the checks of this computer's settings may take together.

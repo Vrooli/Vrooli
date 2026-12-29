@@ -18,19 +18,23 @@ import (
 )
 
 const (
-	Prefix            = "vrooli-bridge:case:v1:"
-	Inventory         = "host inventory"
-	Validate          = "scenario-to-desktop validate-artifact"
-	Bundle            = "evidence-bundle.tar.gz"
-	Receipt           = "evidence-receipt.json"
-	MaxBundleBytes    = 256 << 10
-	MaxInventoryBytes = 1 << 20
-	MaxRequestAge     = 7 * 24 * time.Hour
-	maxTimeoutSeconds = 900
-	Capability        = "reviewed_job"
-	CapabilityVersion = "1"
-	ManagedProfile    = "managed_profile"
-	InventoryProfile  = "inventory"
+	Prefix                = "vrooli-bridge:case:v1:"
+	Inventory             = "host inventory"
+	Validate              = "scenario-to-desktop validate-artifact"
+	QualifyWindows        = "scenario-to-desktop evidence qualify-windows"
+	Bundle                = "evidence-bundle.tar.gz"
+	QualificationBundle   = "windows-evidence-qualification.tar.gz"
+	Receipt               = "evidence-receipt.json"
+	MaxBundleBytes        = 256 << 10
+	MaxQualificationBytes = 256 << 10
+	QualificationSchema   = "windows-evidence-qualification/v1"
+	MaxInventoryBytes     = 1 << 20
+	MaxRequestAge         = 7 * 24 * time.Hour
+	maxTimeoutSeconds     = 900
+	Capability            = "reviewed_job"
+	CapabilityVersion     = "1"
+	ManagedProfile        = "managed_profile"
+	InventoryProfile      = "inventory"
 )
 
 // AllowsStart is the common controller and worker admission window. A
@@ -47,6 +51,27 @@ func BundleLimit(name, mediaType, flag string, maxBytes int64) (int64, bool) {
 		return 0, false
 	}
 	return min(maxBytes, MaxBundleBytes), true
+}
+
+// QualificationLimit validates the only worker-owned result path for native
+// Windows evidence qualification. Raw recordings never cross this boundary.
+func QualificationLimit(name, mediaType, flag string, maxBytes int64) (int64, bool) {
+	if name != QualificationBundle || mediaType != "application/gzip" || flag != "--qualification-output" || maxBytes <= 0 {
+		return 0, false
+	}
+	return min(maxBytes, MaxQualificationBytes), true
+}
+
+// CaseOutputLimit selects the exact reviewed output contract for a verb.
+func CaseOutputLimit(verb, name, mediaType, flag string, maxBytes int64) (int64, bool) {
+	switch verb {
+	case Validate:
+		return BundleLimit(name, mediaType, flag, maxBytes)
+	case QualifyWindows:
+		return QualificationLimit(name, mediaType, flag, maxBytes)
+	default:
+		return 0, false
+	}
 }
 
 // KeyDigest binds a review to the actual current paired key. A registry ID
@@ -84,17 +109,20 @@ type Job struct {
 }
 
 var (
-	identifier  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`)
-	digest      = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	windowsPath = regexp.MustCompile(`^[A-Za-z]:/[\p{L}\p{M}0-9 _./-]+\.[Ee][Xx][Ee]$`)
-	deviceName  = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])$`)
-	ErrInvalid  = errors.New("invalid Bridge case")
+	identifier       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`)
+	digest           = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	windowsPath      = regexp.MustCompile(`^[A-Za-z]:/[\p{L}\p{M}0-9 _./-]+\.[Ee][Xx][Ee]$`)
+	windowsZipPath   = regexp.MustCompile(`^[A-Za-z]:/[\p{L}\p{M}0-9 _./-]+\.[Zz][Ii][Pp]$`)
+	scenarioID       = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,63}$`)
+	qualificationRun = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{2,63}$`)
+	deviceName       = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])$`)
+	ErrInvalid       = errors.New("invalid Bridge case")
 )
 
 // A reviewed Windows path must name the same ordinary file from either
 // platform. Windows resolves trailing dots, spaces and device names specially.
-func validWindowsExecutable(value string) bool {
-	if len(value) > 1024 || !windowsPath.MatchString(value) || path.Clean(value) != value {
+func validWindowsFile(value string, pattern *regexp.Regexp) bool {
+	if len(value) > 1024 || !pattern.MatchString(value) || path.Clean(value) != value {
 		return false
 	}
 	for _, part := range strings.Split(value[3:], "/") {
@@ -104,6 +132,57 @@ func validWindowsExecutable(value string) bool {
 		}
 	}
 	return true
+}
+
+func validWindowsExecutable(value string) bool { return validWindowsFile(value, windowsPath) }
+func validWindowsZip(value string) bool        { return validWindowsFile(value, windowsZipPath) }
+
+// Qualification is the reviewed input for verifying one completed local
+// Windows lifecycle evidence pack. It never starts capture or chooses output.
+type Qualification struct {
+	Scenario   string `json:"scenario"`
+	RunID      string `json:"run_id"`
+	PackDigest string `json:"pack_digest"`
+}
+
+// Qualification accepts exactly the local pack path, its expected digest and
+// the scenario/run identity recorded in that pack.
+func (j Job) Qualification() (Qualification, error) {
+	if j.Scenario != "scenario-to-desktop" || j.Verb != QualifyWindows || j.Arch != "amd64" || len(j.Args) != 8 {
+		return Qualification{}, ErrInvalid
+	}
+	flags := make(map[string]string)
+	for i := 0; i < len(j.Args); i += 2 {
+		key, value := j.Args[i], j.Args[i+1]
+		if _, ok := flags[key]; ok {
+			return Qualification{}, ErrInvalid
+		}
+		switch key {
+		case "--pack":
+			if !validWindowsZip(value) {
+				return Qualification{}, ErrInvalid
+			}
+		case "--pack-digest":
+			if !digest.MatchString(value) {
+				return Qualification{}, ErrInvalid
+			}
+		case "--scenario":
+			if !scenarioID.MatchString(value) {
+				return Qualification{}, ErrInvalid
+			}
+		case "--run-id":
+			if !qualificationRun.MatchString(value) {
+				return Qualification{}, ErrInvalid
+			}
+		default:
+			return Qualification{}, ErrInvalid
+		}
+		flags[key] = value
+	}
+	if flags["--pack"] == "" || flags["--pack-digest"] == "" || flags["--scenario"] == "" || flags["--run-id"] == "" {
+		return Qualification{}, ErrInvalid
+	}
+	return Qualification{Scenario: flags["--scenario"], RunID: flags["--run-id"], PackDigest: flags["--pack-digest"]}, nil
 }
 
 // Validation is the expected identity in the desktop validator's evidence.
@@ -171,8 +250,17 @@ func (j Job) Scope(subject string, until time.Time) (string, error) {
 		return "", ErrInvalid
 	}
 	if !j.IsInventory() {
-		if _, err := j.Desktop(); err != nil {
-			return "", err
+		switch j.Verb {
+		case Validate:
+			if _, err := j.Desktop(); err != nil {
+				return "", err
+			}
+		case QualifyWindows:
+			if _, err := j.Qualification(); err != nil {
+				return "", err
+			}
+		default:
+			return "", ErrInvalid
 		}
 	}
 	payload, err := json.Marshal(struct {

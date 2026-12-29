@@ -86,7 +86,7 @@ func (p channelPusher) review(ctx context.Context, job queue.Job) ([]dispatch.Ar
 		if current.Verb == jobcase.Inventory {
 			return nil, nil
 		}
-		out, ok := dispatch.CaseOutput(outputs)
+		out, ok := dispatch.CaseOutput(job.Verb, outputs)
 		if !ok {
 			return nil, queue.ErrDeliveryRefused
 		}
@@ -130,7 +130,7 @@ func allowsCase(health presence.HealthSnapshot, verb string) bool {
 	case nodestate.LevelLook:
 		return verb == jobcase.Inventory
 	case "", nodestate.LevelOperate:
-		return !health.ReadingsOnly && (verb == jobcase.Inventory || verb == jobcase.Validate)
+		return !health.ReadingsOnly && (verb == jobcase.Inventory || verb == jobcase.Validate || verb == jobcase.QualifyWindows)
 	default:
 		return false
 	}

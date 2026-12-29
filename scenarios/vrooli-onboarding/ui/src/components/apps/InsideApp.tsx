@@ -1,9 +1,9 @@
-import { type App, type AppDetail, AppState, Mode, Origin, Shelf, UpdateState } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { type App, type AppDetail, AppState, Mode, Origin, PackageSourceKind, Shelf, UpdateState } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { useApi } from "../../api/context";
 import { wish } from "../../api/wishes";
 import { useChange } from "../../hooks/useChange";
 import { useCards } from "../../hooks/useComputers";
-import { useAppsHere, useOverview, usePast } from "../../hooks/useLibrary";
+import { useAppsHere, useOverview, usePackageProvenance, usePast } from "../../hooks/useLibrary";
 import { useOpenApp } from "../../hooks/useOpenApp";
 import { usePicture, useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
@@ -34,6 +34,9 @@ export function InsideApp({ app, detail }: { app: App; detail: AppDetail }) {
   useScene(hasRoom ? { view: { at: "room", id: app.id }, spot: [app.id] } : {});
 
   const { name } = app;
+  const provenance = usePackageProvenance(app.id, app.origin === Origin.PACKAGE);
+  const came = provenance.data;
+  const kindWord = came?.kind === PackageSourceKind.LOCAL_FILE ? t("source.kindLocal") : came?.kind === PackageSourceKind.HTTPS_LINK ? t("source.kindLink") : came?.kind === PackageSourceKind.OFFICIAL ? t("source.kindOfficial") : "";
   const busy = working(app.id);
   const mode = wished(app.id) ?? app.mode;
   const away = app.shelf === Shelf.PUT_AWAY;
@@ -78,6 +81,10 @@ export function InsideApp({ app, detail }: { app: App; detail: AppDetail }) {
             detail.version && [t("app.version"), detail.version],
             detail.platforms.length > 0 && [t("app.runsOn"), few(detail.platforms)],
             detail.keys.length > 0 && [t("app.keys"), few(detail.keys)],
+            came?.publisher && [t("source.publisher"), came.publisher],
+            Boolean(came?.kind) && [t("source.kind"), kindWord],
+            came?.fingerprint && [t("source.fingerprint"), <code key="fingerprint">{came.fingerprint}</code>],
+            came?.releaseId && [t("source.release"), came.releaseId],
           ]}
         />
         {detail.warnings.map((warning) => <p key={warning} className="fine">{sentence(warning)}</p>)}

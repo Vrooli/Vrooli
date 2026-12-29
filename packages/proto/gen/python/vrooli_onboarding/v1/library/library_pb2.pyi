@@ -1010,12 +1010,14 @@ class KeptRelease(_message.Message):
     def __init__(self, release: _Optional[str] = ..., version: _Optional[str] = ..., kept_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., changed_files: _Optional[int] = ...) -> None: ...
 
 class PlanChangeRequest(_message.Message):
-    __slots__ = ("target", "wishes")
+    __slots__ = ("target", "wishes", "review_handle")
     TARGET_FIELD_NUMBER: _ClassVar[int]
     WISHES_FIELD_NUMBER: _ClassVar[int]
+    REVIEW_HANDLE_FIELD_NUMBER: _ClassVar[int]
     target: str
     wishes: _containers.RepeatedCompositeFieldContainer[Wish]
-    def __init__(self, target: _Optional[str] = ..., wishes: _Optional[_Iterable[_Union[Wish, _Mapping]]] = ...) -> None: ...
+    review_handle: str
+    def __init__(self, target: _Optional[str] = ..., wishes: _Optional[_Iterable[_Union[Wish, _Mapping]]] = ..., review_handle: _Optional[str] = ...) -> None: ...
 
 class PlanChangeResponse(_message.Message):
     __slots__ = ("computer", "plan_id", "plan_digest", "revision", "expires_at", "changes", "blockers", "warnings", "page", "lifts", "desktop", "blocked_space")

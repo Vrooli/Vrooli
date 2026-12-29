@@ -2,11 +2,11 @@ package engine
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -14,7 +14,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/vrooli/internal/operatorstate"
-	"github.com/vrooli/vrooli/packages/proto/contracts/applibrary"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	applydomain "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/apply"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/doors"
@@ -46,6 +45,7 @@ type Changes struct {
 var (
 	errPlanMoved        = connect.NewError(connect.CodeAborted, errors.New("something changed since you were asked, so nothing was done. Look at the changes again"))
 	errPlanUnknown      = connect.NewError(connect.CodeInvalidArgument, errors.New("this list of changes is not one we made. Ask for it again"))
+	errPlanOtherActor   = connect.NewError(connect.CodePermissionDenied, errors.New("this review belongs to another person. Ask for a new plan"))
 	errPlanEmpty        = connect.NewError(connect.CodeInvalidArgument, errors.New("there is nothing to change"))
 	errChangeBusy       = connect.NewError(connect.CodeFailedPrecondition, errors.New("another change is still being made. Wait until it is done"))
 	errChangeUnreadable = connect.NewError(connect.CodeDataLoss, errors.New("the record of this change is damaged, so we cannot say how it went. Look whether everything works"))
@@ -53,14 +53,55 @@ var (
 )
 
 func (c Changes) PlanChange(ctx context.Context, wishes []*libraryv1.Wish) (*libraryv1.PlanChangeResponse, error) {
+	return c.planReview(ctx, wishes, "")
+}
+
+// PlanReview replans the wishes behind a short-lived local review handle on
+// the same computer. It never accepts or echoes a private locator from a
+// client.
+func (c Changes) PlanReview(ctx context.Context, target, handle string) (*libraryv1.PlanChangeResponse, error) {
+	target = strings.TrimSpace(target)
+	if target == "" {
+		target = localTarget
+	}
+	handle = strings.TrimSpace(handle)
+	if target != localTarget || handle == "" {
+		return nil, errPlanUnknown
+	}
+	record, err := loadPlanReview(handle)
+	if err != nil || record.Target != target {
+		return nil, errPlanUnknown
+	}
+	actorSource, actorSubject := planReviewActor(ctx)
+	if !planReviewActorMatches(record, actorSource, actorSubject) {
+		return nil, errPlanOtherActor
+	}
+	if err := planReviewExpiry(record, installation.Now()); err != nil {
+		return nil, err
+	}
+	wishes, err := decodePlanWishes(record.Wishes)
+	if err != nil {
+		return nil, err
+	}
+	return c.planReview(ctx, wishes, handle)
+}
+
+func (c Changes) planReview(ctx context.Context, wishes []*libraryv1.Wish, existingID string) (*libraryv1.PlanChangeResponse, error) {
 	plan, err := c.planner.Plan(ctx, wishes)
 	if err != nil {
 		return nil, err
 	}
 	expires := installation.Now().Add(libraryPlanTTL).UTC().Truncate(time.Second)
-	id, err := encodePlanID(wishes, expires)
-	if err != nil {
-		return nil, err
+	id := existingID
+	if len(wishes) > 0 {
+		if id == "" {
+			if id, err = newOpaqueID("plan"); err != nil {
+				return nil, err
+			}
+		}
+		if err := persistPlanReview(ctx, id, wishes, expires); err != nil {
+			return nil, err
+		}
 	}
 	answer := &libraryv1.PlanChangeResponse{
 		Computer: c.library.ThisComputer(), PlanId: id, PlanDigest: plan.Digest, Revision: plan.Revision, ExpiresAt: timestamppb.New(expires),
@@ -73,65 +114,32 @@ func (c Changes) PlanChange(ctx context.Context, wishes []*libraryv1.Wish) (*lib
 	return answer, nil
 }
 
-// planID carries the wishes themselves, so a plan needs no storage: the same
-// wishes are planned again, and must give the same digest.
-type planID struct {
-	Expires time.Time         `json:"expires"`
-	Wishes  []json.RawMessage `json:"wishes"`
-}
-
-func encodePlanID(wishes []*libraryv1.Wish, expires time.Time) (string, error) {
-	id := planID{Expires: expires}
-	for _, wish := range wishes {
-		data, err := protojson.Marshal(wish)
-		if err != nil {
-			return "", err
-		}
-		id.Wishes = append(id.Wishes, data)
-	}
-	data, err := json.Marshal(id)
-	return base64.RawURLEncoding.EncodeToString(data), err
-}
-
-func decodePlanID(text string) ([]*libraryv1.Wish, time.Time, error) {
-	var id planID
-	data, err := base64.RawURLEncoding.DecodeString(text)
-	if err != nil || json.Unmarshal(data, &id) != nil || id.Expires.IsZero() {
-		return nil, time.Time{}, errPlanUnknown
-	}
-	if len(id.Wishes) == 0 {
-		return nil, time.Time{}, errPlanEmpty
-	}
-	wishes := make([]*libraryv1.Wish, 0, len(id.Wishes))
-	for _, data := range id.Wishes {
-		wish := &libraryv1.Wish{}
-		if protojson.Unmarshal(data, wish) != nil {
-			return nil, time.Time{}, errPlanUnknown
-		}
-		wishes = append(wishes, wish)
-	}
-	return wishes, id.Expires, nil
-}
-
 // PageOf is the page of the screens that shows the same wishes to a person. They
 // are planned again there, so the yes is about what is true at that moment.
 func (Changes) PageOf(id string) (string, bool) {
-	wishes, _, err := decodePlanID(id)
+	record, err := loadPlanReview(strings.TrimSpace(id))
 	if err != nil {
 		return "", false
 	}
-	return applibrary.ReviewPage(wishes)
+	if err := planReviewExpiry(record, installation.Now()); err != nil {
+		return "", false
+	}
+	return "/plan?review=" + url.QueryEscape(record.PlanID), true
 }
 
 // ApplyChange is the yes to one exact plan. The digest covers every sentence the
 // person saw, so what is done is what was read.
 func (c Changes) ApplyChange(ctx context.Context, request *libraryv1.ApplyChangeRequest) (*libraryv1.ApplyChangeResponse, error) {
-	wishes, expires, err := decodePlanID(request.GetPlanId())
-	if err != nil {
-		return nil, err
+	target := strings.TrimSpace(request.GetTarget())
+	if target == "" {
+		target = localTarget
 	}
-	asked := applyAdmissionRecord{Target: localTarget, PlanID: request.GetPlanId(), PlanDigest: request.GetPlanDigest(), IdempotencyKey: request.GetIdempotencyKey()}
-	run, err := admitRun(ctx, asked, func(string, string) (applyRun, error) {
+	planID := strings.TrimSpace(request.GetPlanId())
+	if target != localTarget || planID == "" {
+		return nil, errPlanUnknown
+	}
+	asked := applyAdmissionRecord{Target: target, PlanID: planID, PlanDigest: request.GetPlanDigest(), IdempotencyKey: request.GetIdempotencyKey()}
+	run, err := admitRun(ctx, asked, func(actorSource, actorSubject string) (applyRun, error) {
 		earlier, err := readApplyRunJournals()
 		if err != nil {
 			return applyRun{}, err
@@ -139,8 +147,19 @@ func (c Changes) ApplyChange(ctx context.Context, request *libraryv1.ApplyChange
 		if _, busy := runningApply(earlier, localTarget); busy {
 			return applyRun{}, errChangeBusy
 		}
-		if now := installation.Now(); !now.Before(expires) || expires.After(now.Add(libraryPlanTTL)) {
-			return applyRun{}, errPlanMoved
+		record, err := loadPlanReview(planID)
+		if err != nil || record.Target != target {
+			return applyRun{}, errPlanUnknown
+		}
+		if !planReviewActorMatches(record, actorSource, actorSubject) {
+			return applyRun{}, errPlanOtherActor
+		}
+		if err := planReviewExpiry(record, installation.Now()); err != nil {
+			return applyRun{}, err
+		}
+		wishes, err := decodePlanWishes(record.Wishes)
+		if err != nil {
+			return applyRun{}, err
 		}
 		plan, err := c.planner.Plan(ctx, wishes)
 		if err != nil {
@@ -151,6 +170,9 @@ func (c Changes) ApplyChange(ctx context.Context, request *libraryv1.ApplyChange
 		}
 		if len(plan.Blockers) > 0 {
 			return applyRun{}, connect.NewError(connect.CodeFailedPrecondition, errors.New(strings.Join(plan.Blockers, " ")))
+		}
+		if err := sealPlanSources(&plan, planID); err != nil {
+			return applyRun{}, err
 		}
 		return libraryRun(plan)
 	})
@@ -163,6 +185,7 @@ func (c Changes) ApplyChange(ctx context.Context, request *libraryv1.ApplyChange
 	return &libraryv1.ApplyChangeResponse{Computer: c.library.ThisComputer(), ChangeId: run.ID}, nil
 }
 
+// libraryRun turns a plan into one change the engine can follow.
 func libraryRun(plan library.Plan) (applyRun, error) {
 	run := newApplyRun(applyFromLibrary, localTarget, plan.Digest)
 	for _, step := range plan.Steps {

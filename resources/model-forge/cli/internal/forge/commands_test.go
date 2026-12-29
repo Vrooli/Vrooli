@@ -596,6 +596,49 @@ func TestEvaluationSuiteFromDatasetCommand(t *testing.T) {
 	}
 }
 
+func TestEvaluationGradersAndRewriteV2Suite(t *testing.T) {
+	dir := t.TempDir()
+	rows := `{"id":"one","text":"Open Export on a piece. Briefs stay private."}` + "\n"
+	splitPath := filepath.Join(dir, "heldout.jsonl")
+	if err := os.WriteFile(splitPath, []byte(rows), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte(rows))
+	manifest := modelvariant.DatasetManifest{
+		Schema: modelvariant.DatasetSchema, ID: "rewrite-demo", Revision: strings.Repeat("b", 40),
+		CreatedAt: time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC),
+		Source:    "operator traces", License: "Apache-2.0", Rights: testRights(t, dir, "rewrite-rights.json"),
+		Splits: map[string]modelvariant.Split{
+			"heldout": {Files: []modelvariant.FilePin{{Path: splitPath, SHA256: hex.EncodeToString(sum[:]), Bytes: int64(len(rows))}}, Purpose: "qualification"},
+		},
+		Scrub:      modelvariant.ScrubPolicy{PIIRemoved: true, SecretsRemoved: true, Deduplicated: true, LicenseReviewed: true, Reviewer: "operator"},
+		Provenance: modelvariant.Provenance{SourceKind: "operator", Source: "test", Confidence: "high", ObservedAt: "2026-12-04"},
+	}
+	datasetPath := filepath.Join(dir, "dataset.json")
+	writeTestJSON(t, datasetPath, manifest)
+	suitePath := filepath.Join(dir, "suite.json")
+	var out, errOut bytes.Buffer
+	deps := defaultDeps(func(string) string { return "" }, &out, &errOut)
+	deps.Now = func() time.Time { return time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC) }
+	if err := runEvaluationGraders(deps, []string{"--json"}); err != nil {
+		t.Fatalf("evaluation graders: %v", err)
+	}
+	if !strings.Contains(out.String(), `"rewrite_v2"`) {
+		t.Fatalf("grader registry missing rewrite_v2: %s", out.String())
+	}
+	out.Reset()
+	if err := runEvaluationSuiteFromDataset(deps, []string{"--dataset", datasetPath, "--split", "heldout", "--id", "rewrite-suite", "--input-field", "text", "--grader", "rewrite_v2", "--out", suitePath, "--json"}); err != nil {
+		t.Fatalf("rewrite_v2 suite from-dataset: %v\nstderr: %s", err, errOut.String())
+	}
+	suite, err := readSuite(suitePath)
+	if err != nil {
+		t.Fatalf("generated rewrite suite is invalid: %v", err)
+	}
+	if len(suite.Cases) != 1 || suite.Cases[0].Grader.Kind != "rewrite_v2" || suite.Cases[0].Grader.Value != "" || suite.Cases[0].Expected != "" {
+		t.Fatalf("rewrite suite = %+v", suite)
+	}
+}
+
 func TestJobsRunAutoAdmits(t *testing.T) {
 	dir := t.TempDir()
 	root := filepath.Join(dir, "data")

@@ -113,7 +113,13 @@ func wayToYes(addresses Addresses, changes Changes) connect.Interceptor {
 				if err := readAs(response.Any(), plan); err != nil {
 					return nil, connect.NewError(connect.CodeInternal, err)
 				}
-				plan.Page = pageOf(changes, plan.GetPlanId(), asked.GetTarget())
+				if isHere(asked.GetTarget()) {
+					plan.Page = pageOf(changes, plan.GetPlanId(), asked.GetTarget())
+				} else if plan.GetPage() != "" {
+					plan.Page = withTarget(plan.GetPage(), asked.GetTarget())
+				} else {
+					plan.Page = pageOf(changes, plan.GetPlanId(), asked.GetTarget())
+				}
 				return connect.NewResponse(plan), nil
 			case *libraryv1.ApplyChangeRequest:
 				page := pageOf(changes, asked.GetPlanId(), asked.GetTarget())
@@ -141,7 +147,11 @@ func pageOf(changes Changes, plan, target string) string {
 	if !known {
 		return ""
 	}
-	if !isHere(target) {
+	return withTarget(page, target)
+}
+
+func withTarget(page, target string) string {
+	if !isHere(target) && page != "" {
 		page += "&target=" + url.QueryEscape(target)
 	}
 	return page
