@@ -8,11 +8,15 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
 )
 
-const sessionRequestLimit = 16 << 10
+const (
+	sessionRequestLimit  = 16 << 10
+	sessionRevokeTimeout = 5 * time.Second
+)
 
 // SessionModule mounts the shared device/token-paste subscription session
 // endpoints. It stores only the refresh credential through credential
@@ -162,4 +166,86 @@ func writeSessionJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+// SignedIn is true only when the stored session still refreshes. A revoked or
+// expired session counts as signed out so the person can connect again.
+func (m *SessionModule) SignedIn(ctx context.Context) (bool, error) {
+	if m == nil || m.Resolver == nil {
+		return false, credentialclient.ErrCredentialAuthorityUnavailable
+	}
+	_, err := m.Resolver.Resolve(ctx)
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, credentialclient.ErrCredentialAbsent), errors.Is(err, credentialclient.ErrSubscriptionUnauthorized):
+		return false, nil
+	}
+	return false, err
+}
+
+// Link stores an approved refresh token and rotates it once, which proves the
+// grant before the computer reports itself signed in. It replaces a session
+// that no longer works and never one that does.
+func (m *SessionModule) Link(ctx context.Context, refreshToken string) error {
+	err := m.Connect(ctx, refreshToken)
+	if errors.Is(err, ErrSessionConfigured) {
+		if on, statusErr := m.SignedIn(ctx); statusErr != nil || on {
+			return err
+		}
+		if err := m.Remove(ctx); err != nil {
+			return err
+		}
+		err = m.Connect(ctx, refreshToken)
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := m.Resolver.Resolve(ctx); err != nil {
+		if errors.Is(err, credentialclient.ErrSubscriptionUnauthorized) {
+			_ = m.Remove(ctx)
+		}
+		return err
+	}
+	return nil
+}
+
+// SignOut ends the session at the website, so a copied refresh token stops
+// working, then removes it from this computer. ended is false when the website
+// could not be told: the session there then lapses at its own expiry, or the
+// person ends it in Account security.
+func (m *SessionModule) SignOut(ctx context.Context) (ended bool, err error) {
+	ended = m.revoke(ctx)
+	return ended, m.Remove(ctx)
+}
+
+func (m *SessionModule) revoke(ctx context.Context) bool {
+	if m == nil || m.Resolver == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, sessionRevokeTimeout)
+	defer cancel()
+	base := strings.TrimRight(strings.TrimSpace(m.Resolver.LPBSBaseURL), "/")
+	access, err := m.Resolver.ResolveAt(ctx, base)
+	if errors.Is(err, credentialclient.ErrCredentialAbsent) || errors.Is(err, credentialclient.ErrSubscriptionUnauthorized) {
+		return true
+	}
+	if err != nil {
+		return false
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/v1/auth/logout", nil)
+	if err != nil {
+		return false
+	}
+	request.Header.Set("Authorization", "Bearer "+access.AccessToken)
+	client := http.Client{Timeout: sessionRevokeTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if m.Resolver.HTTPClient != nil {
+		client.Transport = m.Resolver.HTTPClient.Transport
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return false
+	}
+	_ = response.Body.Close()
+	return response.StatusCode < http.StatusMultipleChoices
 }

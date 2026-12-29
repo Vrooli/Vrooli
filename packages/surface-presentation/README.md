@@ -38,6 +38,8 @@ Coordinates are nonnegative integer pixels within the reported viewport. When th
 
 ## Motion and review
 
+The typing badge uses the most recent click, tap or focus position if typing begins while that cue is visible. Consecutive typing events keep the same anchor. An intervening action, viewport change or expired cue returns the badge to a corner. The position is a visual hint inferred from the preceding contact.
+
 Natural varies reach speed and curvature while preserving the destination. Demonstration slows travel and adds a brief tapered trail. Instant marks contacts in place. Auto uses Natural. The system's reduced-motion setting and the viewer's `reducedMotion` preference override animated modes. Off skips the subscription entirely.
 
 For a local review diagram only, set `retain: true` and supply sanitized geometry through `show`. Clear the diagram at hidden steps and before nonconsecutive seeks. A paused review uses Instant. The layer holds only the current selection while outside the visible area. Stream observations never retain a history.

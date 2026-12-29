@@ -78,6 +78,11 @@ type Payload struct {
 	BillingCycleStart int              `json:"billing_cycle_start,omitempty"`
 	Credits           any              `json:"credits,omitempty"`
 	Subscription      any              `json:"subscription,omitempty"`
+	// Supporter is how this account supports Vrooli: SupporterBySupport,
+	// SupporterByPlan, or empty when it does not.
+	Supporter string `json:"supporter,omitempty"`
+	// IssuedAt is when the authority looked. Sign sets it.
+	IssuedAt time.Time `json:"issued_at,omitzero"`
 }
 
 // LeaseBinding identifies the desktop context in which a lease may be used.
@@ -111,6 +116,9 @@ func Sign(payload Payload, keyID string, key *rsa.PrivateKey) (string, error) {
 	if err := validateAppEntitlements(payload.AppEntitlements); err != nil {
 		return "", fmt.Errorf("invalid app entitlements: %w", err)
 	}
+	if payload.IssuedAt.IsZero() {
+		payload.IssuedAt = time.Now().UTC()
+	}
 	header, err := json.Marshal(tokenHeader{Algorithm: algorithm, Type: "ENTITLEMENT_LEASE", KeyID: keyID})
 	if err != nil {
 		return "", fmt.Errorf("encode lease header: %w", err)
@@ -136,6 +144,25 @@ func Verify(token string, keys *consumeridentity.KeySet, now time.Time) (Payload
 // VerifyFor validates a lease and, when supplied, binds it to the expected
 // desktop installation, resource, audience, link, and exact scope set.
 func VerifyFor(token string, keys *consumeridentity.KeySet, now time.Time, binding LeaseBinding) (Payload, error) {
+	payload, err := verifySigned(token, keys)
+	if err != nil {
+		return Payload{}, err
+	}
+	if now.IsZero() {
+		now = time.Now()
+	}
+	if !now.UTC().Before(payload.NotAfter.UTC()) {
+		return Payload{}, ErrLeaseExpired
+	}
+	if err := validateLeaseBinding(payload, binding); err != nil {
+		return Payload{}, err
+	}
+	return payload, nil
+}
+
+// verifySigned checks everything about a lease except its age and binding,
+// which each reader decides for itself.
+func verifySigned(token string, keys *consumeridentity.KeySet) (Payload, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 || strings.TrimSpace(token) == "" {
 		return Payload{}, ErrLeaseMalformed
@@ -169,15 +196,6 @@ func VerifyFor(token string, keys *consumeridentity.KeySet, now time.Time, bindi
 	}
 	if validateAppEntitlements(payload.AppEntitlements) != nil {
 		return Payload{}, ErrLeaseMalformed
-	}
-	if now.IsZero() {
-		now = time.Now()
-	}
-	if !now.UTC().Before(payload.NotAfter.UTC()) {
-		return Payload{}, ErrLeaseExpired
-	}
-	if err := validateLeaseBinding(payload, binding); err != nil {
-		return Payload{}, err
 	}
 	return payload, nil
 }

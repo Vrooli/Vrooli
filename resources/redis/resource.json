@@ -22,6 +22,9 @@
     }
   },
   "display_name": "Redis Cache",
+  "plain_name": "Short-term memory",
+  "job": "store",
+  "sleeps_when_unused": true,
   "description": "Redis event bus and cache layer for project and scenario workflows.",
   "cli": {
     "enabled": true,

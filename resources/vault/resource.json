@@ -40,6 +40,8 @@
     }
   },
   "display_name": "HashiCorp Vault",
+  "plain_name": "Locked storage",
+  "job": "store",
   "description": "Optional managed Vault capability for explicitly Vault-backed workflows.",
   "credentials": {
     "descriptors": [

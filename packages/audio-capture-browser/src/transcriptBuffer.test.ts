@@ -2,6 +2,20 @@ import { describe, expect, it } from "vitest";
 import { TranscriptBuffer, insertTranscript, joinTranscriptText } from "./transcriptBuffer";
 
 describe("TranscriptBuffer", () => {
+  it("checks a provider's review text against settled speech once and clears the evidence on reset", () => {
+    const buffer = new TranscriptBuffer();
+    buffer.segmentFinal("Do not", 0);
+    buffer.segmentFinal("send 16.", 1);
+    buffer.partial("Send 60.");
+    expect(buffer.finishForReview("", "Send 60.")).toEqual({
+      text: "Send 60.", revision: { changedNegation: true, changedNumber: true },
+    });
+    expect(buffer.finishForReview("Late.")).toBeNull();
+    buffer.reset();
+    buffer.partial("Do not send 16.");
+    expect(buffer.finishForReview("Send 60.")).toEqual({ text: "Send 60.", revision: null });
+  });
+
   it("replaces partial revisions instead of appending them", () => {
     const buffer = new TranscriptBuffer();
 

@@ -174,6 +174,9 @@ func EvaluateFreshness(spec FreshnessSpec, manifest FreshnessManifest, keyInputs
 	for _, rel := range rels {
 		st := current[rel]
 		rec, ok := recorded[foldKey(rel)]
+		if isEngineNote(rel) && !rec.Explicit {
+			continue
+		}
 		if !ok {
 			return staleVerdict("new input file", rel), nil
 		}
@@ -205,7 +208,7 @@ func EvaluateFreshness(spec FreshnessSpec, manifest FreshnessManifest, keyInputs
 		// A manifest written before build outputs were excluded still lists them.
 		// Treating that as a removed input would declare every pre-existing
 		// manifest stale at once, so ignore entries the current rules exclude.
-		if isBuildOutput(rel) && !recorded[rel].Explicit {
+		if (isBuildOutput(rel) || isEngineNote(rel)) && !recorded[rel].Explicit {
 			continue
 		}
 		return staleVerdict("input file removed", rel), nil
@@ -530,6 +533,16 @@ var (
 
 	BuildOutputSkipSuffixes = []string{".log", ".test", ".tmp"}
 )
+
+// isEngineNote reports whether rel is a note the lifecycle engine keeps beside a
+// component. Notes differ from one computer to the next and never travel with
+// the source, so a check ignores them. Manifests still list them: an installed
+// vrooli that counts them would otherwise call every build of a newer installer
+// stale and build again without end.
+func isEngineNote(rel string) bool {
+	base := path.Base(rel)
+	return strings.HasPrefix(base, ".vrooli-closure-") || strings.HasPrefix(base, ".vrooli-install-")
+}
 
 // isBuildOutput reports whether rel names a build/test product.
 func isBuildOutput(rel string) bool {

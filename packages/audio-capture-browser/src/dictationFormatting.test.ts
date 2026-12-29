@@ -143,6 +143,73 @@ it.each([
   expect(suggestDictationEdit(source, terms)).toBeNull();
 });
 
+const emptyField = { value: "", start: 0, end: 0 };
+
+it.each([
+  ["OpenSRC slash pan dot ts.", "src/pan.ts", "Open src/pan.ts."],
+  ["opensrc slash pan.ts.", "src/pan.ts", "Open src/pan.ts."],
+  ["open-source-index.js.", "source/index.js", "Open source/index.js."],
+  ["open-source-index.js", "source/index.js", "Open source/index.js"],
+  ["readlib slash Test dot t s!", "lib/Test.ts", "Read lib/Test.ts!"],
+  ["Checksrc slash web slash app dot test dot js.", "src/web/app.test.js", "Check src/web/app.test.js."],
+  ["edit-docs-api-guide.md?", "docs/api-guide.md", "Edit docs/api-guide.md?"],
+])("only offers %s to a reviewer with a destination and the exact saved path", (source, term, expected) => {
+  const terms = [term, "Weather", "data/other.csv"];
+  expect(suggestDictationEdit(source, terms)).toBeNull();
+  const edit = suggestDictationEdit(source, terms, "en-US", emptyField)!;
+  expect(edit).toMatchObject({ before: source, after: expected, rule: "en-file-request" });
+  expect(isDirectDictatedPath(edit, terms)).toBe(false);
+  expect(applyDictationEdit(source, edit, terms, "en-US", emptyField)).toBe(expected);
+  expect(applyDictationEdit(source, edit, terms)).toBeNull();
+  expect(applyDictationEdit(source, edit, [], "en-US", emptyField)).toBeNull();
+  expect(applyDictationEdit(source, edit, terms, "ja", emptyField)).toBeNull();
+  expect(applyDictationEdit(source, { ...edit, after: "Other" }, terms, "en-US", emptyField)).toBeNull();
+});
+
+it.each([
+  ["open-source-index.js", ["source/index.js", "open-source-index.js"]],
+  ["open-source-index.js", ["source/index.js", "source-index.js"]],
+  ["open-source-index.js", ["source/index.js", "open-source/index.js"]],
+  ["open-source-index.js", ["source/index.js", "source/indexes.js"]],
+  ["open-source-index.js", ["source/index.js", "Source/index.js"]],
+  ["open-my-app-index.js", ["my/app/index.js", "my-app/index.js"]],
+  ["open-source-index.js.bak", ["source/index.js"]],
+  ["open-source-index.js scratch that.", ["source/index.js"]],
+  ["open-source-index.json", ["source/index.js"]],
+  ["open-source-index.js", []],
+  ["OpenSRC slash pan dot ts.", ["src/pan.ts", "src/pane.ts"]],
+  ["OpenSRC slash pan dot ts.", ["../src/pan.ts"]],
+  ["OpenSRC slash pan dot ts.", ["src/pan.ts", "SRC/Pan.ts"]],
+  ["OpenSRC slash pan dot ts, then run the test.", ["src/pan.ts"]],
+  ["OpenSRC slash pan dot ts before lunch.", ["src/pan.ts"]],
+  ["Do not OpenSRC slash pan dot ts.", ["src/pan.ts"]],
+  ["My filename is open-source-index.js", ["source/index.js"]],
+  ["https://open-source-index.js", ["source/index.js"]],
+  ["opensource.index.js", ["source/index.js"]],
+  ["OpenSRC.Pan.ts", ["src/pan.ts"]],
+  ["Read open-source-index.js.", ["source/index.js"]],
+  ["Open-source-index.js or the other file.", ["source/index.js"]],
+] as const)("does not split an uncertain verb in %s", (source, terms) => {
+  expect(suggestDictationEdit(source, terms, "en", emptyField)).toBeNull();
+});
+
+it("does not suggest a file inside another token or from ambient text", () => {
+  const source = "open-source-index.js";
+  const field = { value: "https://example.com", start: 8, end: 19 };
+  expect(suggestDictationEdit(source, ["source/index.js"], "en", field)).toBeNull();
+  expect(suggestDictationEdit(source, [], "en", { value: "source/index.js ", start: 16, end: 16 })).toBeNull();
+});
+
+it("shows both meanings of a joined filename without treating a hyphen as proof of a directory", () => {
+  const terms = ["source/cache.js"];
+  const edit = suggestDictationEdit("open-source-cache.js", terms, "en", emptyField)!;
+  expect(dictatedPathChoices(edit, terms)).toEqual(["Open source-cache.js", "Open source/cache.js"]);
+  expect(dictatedPathChoices(edit, [])).toEqual([]);
+  const explicit = suggestDictationEdit("Opensource slash cache dot js.", terms, "en", emptyField)!;
+  expect(dictatedPathChoices(explicit, terms)).toEqual([]);
+  expect(suggestDictationEdit("Open-source slash cache dot js.", terms, "en", emptyField)).toBeNull();
+});
+
 it("offers the dictated letters ahead of vocabulary and preserves the evidence", () => {
   const source = "🌿 Ask Clare, spelled C-L-A-I-R-E.";
   const edit = suggestDictationEdit(source, ["ASK CLARE"])!;
@@ -274,6 +341,13 @@ it.each([
   ["Joanne", "Jo Ann"],
   ["José Louis", "José Luis"],
   ["open ai", "OpenAI"],
+  ["node jay ess", "Node.js"],
+  ["dot net", ".NET"],
+  ["C plus plus", "C++"],
+  ["see sharp", "C#"],
+  ["F sharp", "F#"],
+  ["oh auth two", "OAuth2"],
+  ["gee pee tee four", "GPT-4"],
 ])("keeps the exact phrase %s local and rechecks approval", (heard, preferred) => {
   const terms = [heard + " → " + preferred, "TypeScript"];
   const source = "🌱 Ask " + heard + " tomorrow.";
@@ -295,6 +369,20 @@ it.each([
   ["Ask Mary Jane.", ["Mary Jane -> Mary\nJane"]],
   ["Ask Mary Jane.", ["Mary Jane -> Mary-Jane", "Mary Jane"]],
   ["Ask Mary Jane.", ["Mary Jane -> Mary-Jane", "Mary Jane -> Mary Jane Smith"]],
+  ["Use node jay ess.", ["node jay ess → Node.js", "node jay ess → Next.js"]],
+  ["Use node jay ess.", ["node jay ess → Node.js", "node jay ess"]],
+  ["Use Node jay ess.", ["node jay ess → Node.js"]],
+  ["Use node jay ess.org.", ["node jay ess → Node.js"]],
+  ["Use node jay ess literally.", ["node jay ess → Node.js"]],
+  ["Use node jay ess.", ["node jay ess → https://node.js"]],
+  ["Use node jay ess.", ["node jay ess → src/node.js"]],
+  ["Use node jay ess.", ["node jay ess → node..js"]],
+  ["Use C plus plus.", ["C plus plus → C#"]],
+  ["Use C.", ["C → C++"]],
+  ["Use a message.", ["a message → OAuth2"]],
+  ["Use dot net.", ["dot net → .env"]],
+  ["Use dot net.", ["dot net → 0.5"]],
+  ["Use see sharp.", ["see sharp → C#\nNext"]],
 ] as const)("declines conflicting or unsafe phrase %s", (source, terms) => {
   expect(suggestDictationEdit(source, terms)).toBeNull();
 });
@@ -538,5 +626,81 @@ it.each([
   "Meet me on Tuesday, sorry, Thursday?",
   "Meet me on Tuesday, sorry, Thursday. Cancel it.",
 ])("leaves ambiguous or unsupported dates alone in %s", source => {
+  expect(suggestDictationEdit(source)).toBeNull();
+});
+
+it.each([
+  ["Let's get lunch at 2, actually 3.", "Let's get lunch at 3."],
+  ["Let's meet at two. Actually, three!", "Let's meet at three!"],
+  ["Call me at 4 pm, make that 5 PM.", "Call me at 5 PM."],
+  ["Meet me at 9:15 am, actually 10:45 AM.", "Meet me at 10:45 AM."],
+  ["Please reserve sixty places, actually sixteen places.", "Please reserve sixteen places."],
+  ["Don't ship fifty units. Scratch that, fifteen units.", "Don't ship fifteen units."],
+  ["Meet me on Friday, actually Saturday at noon.", "Meet me on Saturday at noon."],
+  ["Use the red folder. Scratch that. Use the blue folder.", "Use the blue folder."],
+  ["Use the red folder, scratch that, use the blue folder.", "Use the blue folder."],
+  ["📝 Keep $12.50. Send the note to Jo. Never mind. Send the note to Kim.", "📝 Keep $12.50. Send the note to Kim."],
+  ["I will book Friday. Actually, I will book Monday.", "I will book Monday."],
+  ["Don't ship the red boxes. Scratch that. Don't ship the blue boxes.", "Don't ship the blue boxes."],
+])("proposes an explicit self-correction in %s", (source, expected) => {
+  const edit = suggestDictationEdit(source);
+  expect(edit).not.toBeNull();
+  expect(applyDictationEdit(source, edit!)).toBe(expected);
+  expect(applyDictationEdit(source + " Wait.", edit!)).toBeNull();
+  expect(applyDictationEdit(source, { ...edit!, after: "wrong" })).toBeNull();
+});
+
+it.each([
+  "I actually enjoyed the movie.", "I said never mind at lunch.", "Scratch that itch.",
+  "Keep this. Scratch that.", "Let's meet at two, actually.", "Meet me at 2 actually 18.",
+  "Meet me at 3 pm actually 4.", "Let's meet at 2 actually 3 or 4.",
+  "Use the red folder. Scratch that. Use the blue folder or the green one.",
+  "Use the red folder. Scratch that. Never mind, use the green folder.",
+  "Use the red folder. Scratch that. Use the green folder?",
+  "Do not send the note. Scratch that. Do send the note.",
+  "Do not ship red boxes. Scratch that. Please ship blue boxes.",
+  "Send the red folder. Scratch that. Delete the red folder.",
+  "Use the red folder if ready. Scratch that. Use the blue folder if ready.",
+  "Use the red folder. Scratch that. Use the blue folder. Send another.",
+  "Do not send $10. Scratch that. Send $15.", "Change x_id to RED. Actually, change x_id to BLUE.",
+  "Use the red folder. Scratch that. Use the red folder.",
+  "She said, use the red folder. Scratch that. Use the blue folder.",
+  "«Use the red folder. Scratch that. Use the blue folder.»",
+  "Spell red. Scratch that. Spell blue.", "The phrase scratch that means stop.",
+  "They said to meet at 2, actually 3.", "Let's meet at 2, actually 2.",
+  "Let's meet at 2, actually 4, actually 6.", "Call me at 2, actually 5 if possible.",
+  "Tell me the time at 3, actually 5.", "Meet me at two actually three dollars.",
+])("keeps incomplete, literal, conflicting and protected speech in %s", source => {
+  expect(suggestDictationEdit(source)).toBeNull();
+});
+
+it.each([
+  ["Don't ship 50 units.\n Sorry, 15 units.", "en-quantity-repair", "Don't ship 15 units."],
+  ["📝 Ready? Please print 40 copies. Make that,\r\n\t14 copies.", "en-quantity-repair", "📝 Ready? Please print 14 copies."],
+  ["Meet me on Monday.\r\n I mean Friday at noon.", "en-weekday-repair", "Meet me on Friday at noon."],
+  ["We should meet tomorrow.\n Actually, we should meet Friday.", "en-restart", "We should meet Friday."],
+  ["📂 Ready? Use the red folder. Scratch that.\r\nUse the blue folder.", "en-restart", "📂 Ready? Use the blue folder."],
+])("preserves the original span around a wrapped correction in %s", (source, rule, result) => {
+  const edit = suggestDictationEdit(source)!;
+  expect(edit?.rule).toBe(rule);
+  expect(edit.before).toBe(source.slice(edit.start, edit.end));
+  expect(applyDictationEdit(source, edit)).toBe(result);
+  expect(applyDictationEdit(source.replace("\n", " "), edit)).toBeNull();
+});
+
+it.each([
+  "Please print 40 copies.\n \nSorry, 14 copies.",
+  "Please print 40 copies.\nSorry,\n14 copies.",
+  "Please print 40 copies.\nSorry, 14 pages.",
+  "Please print 40 copies.\nSorry, not 14 copies.",
+  "She said. Print 40 copies.\nSorry, 14 copies.",
+  "Meet me on Monday. I mean Friday\nat noon.",
+  "Meet me at 930.\nSorry, 10.",
+  "Use the red folder.\nScratch that. Use the blue folder or the green folder.",
+  "Use the red folder.\nScratch that. Actually, use the blue folder.",
+  "Do not send the note.\nActually, do send the note.",
+  "I can send it.\nActually, I cannot send it.",
+  "“Use the red folder.\nActually, use the blue folder.”",
+])("declines a partial or ambiguous correction in %s", source => {
   expect(suggestDictationEdit(source)).toBeNull();
 });

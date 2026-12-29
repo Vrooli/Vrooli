@@ -37,6 +37,32 @@ function matrixDistance(a: number[][], b: number[][], ratio: number, startCoeff:
 }
 
 describe("wake-word DTW scoring", () => {
+  it("follows unequal syllable lengths without hiding a wrong opening or ending", () => {
+    const edges = { fraction: 0.4, fullWeight: 0.85, steps: new Uint8Array(64) };
+    const aligned = (values: number[], other: number[]) =>
+      dtwDistance(values.map(x => [0, x]), other.map(x => [0, x]), undefined, undefined,
+        edges);
+    const spoken = [1, 1, 1, 1, 2, 3, 3, 3];
+    const shifted = [1, 1, 2, 2, 2, 3, 3, 3];
+    expect(aligned(spoken, shifted)).toBe(0);
+    expect(aligned(spoken, [...shifted, 3])).toBe(Infinity);
+    expect(aligned(spoken, [0, ...shifted.slice(1)])).toBeCloseTo(2 / 7);
+    expect(aligned(spoken, [...shifted.slice(0, -1), 4])).toBeGreaterThanOrEqual(1 / 7);
+  });
+
+  it("scores growing prefixes exactly like fresh alignments as the band narrows and widens", () => {
+    const input = sequence(90);
+    const reference = sequence(65, 11);
+    const edges = { fraction: 0.4, fullWeight: 0.85, steps: new Uint8Array(input.length * reference.length) };
+    const reused = { ...edges, steps: edges.steps.slice(), prefix: { tail: 2 } };
+    for (let count = 2; count <= input.length; count++) {
+      // Endpoint padding replaces the last two values on every extension.
+      const query = [...input.slice(0, count - 2), frame(count * 3), frame(count * 5)];
+      expect(dtwDistance(query, reference, undefined, undefined, reused))
+        .toBe(dtwDistance(query, reference, undefined, undefined, edges));
+    }
+  });
+
   it("is symmetric, time-warp tolerant, and rejects empty input", () => {
     const input = sequence(24);
     const stretched = input.flatMap((item) => [item, item]);

@@ -77,6 +77,9 @@
     }
   },
   "display_name": "Whisper",
+  "plain_name": "Speech",
+  "job": "speech",
+  "sleeps_when_unused": true,
   "description": "Managed native whisper.cpp speech-to-text service with checksum-pinned server and model artifacts.",
   "cli": {
     "enabled": true,
@@ -143,7 +146,7 @@
       "layout": "dir",
       "entry_path": "whisper-bin-ubuntu-x64/whisper-server",
       "sha256_by_platform": {
-        "linux-amd64": "d6cc0fd540ecd2b29c3eb2307cd9cdddbc4fff87e1e95626b03d4a99843dd8e7",
+        "linux-amd64": "c6234dfbdb4f3b5c4a4ed81df27047243b7e93c90b47dc839a78573649020415",
         "linux-arm64": "8a970c63a3b630fdb642cec7364517f42fc07aa0cd50c30e5f4aa519caae3811",
         "windows-amd64": "b2bbecf44cb279d42c7b14435ed2bb421e22fb0090b18771fbeb857729e70eb1"
       },
@@ -165,7 +168,7 @@
           },
           "kind": "oci-image",
           "image": "ghcr.io/ggml-org/whisper.cpp@sha256:4ebde8b234bbca79f304ffd482cbb252c55f8eb0bce18c5d502adcc78047419e",
-          "artifact_sha256": "d6cc0fd540ecd2b29c3eb2307cd9cdddbc4fff87e1e95626b03d4a99843dd8e7",
+          "artifact_sha256": "c6234dfbdb4f3b5c4a4ed81df27047243b7e93c90b47dc839a78573649020415",
           "layout": "dir",
           "bin_path": "/app/build/bin/whisper-server",
           "mode": "0755",
@@ -476,6 +479,19 @@
       ]
     },
     "vulkan": {},
+    "capacity": {
+      "tunables": [
+        {
+          "name": "whisper_model",
+          "env": "WHISPER_MODEL",
+          "type": "string",
+          "default": "small-model",
+          "enum": ["small-model", "medium-model"],
+          "description": "Pinned local Whisper weights. Install the selected data group before restarting the worker.",
+          "scales_footprint": true
+        }
+      ]
+    },
     "claim": {
       "resource_kind": "vram",
       "default_preferred_bytes": 1073741824,

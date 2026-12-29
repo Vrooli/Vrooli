@@ -443,6 +443,10 @@ func TestOpenCodeWindowUsesFreshProviderQualifiedEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, want := range map[string]int64{"plan/org/model": 123456, "org/model": 0, "other/org/model": 0} {
+		context, output := d.TokenLimits(id)
+		if context != want || (want == 0 && output != 0) || (want > 0 && output != 4000) {
+			t.Fatalf("%s limits = %d/%d", id, context, output)
+		}
 		if got := d.ContextWindowTokens(id); got != want {
 			t.Errorf("%s = %d, want %d", id, got, want)
 		}
@@ -451,7 +455,7 @@ func TestOpenCodeWindowUsesFreshProviderQualifiedEvidence(t *testing.T) {
 	if err := os.Chtimes(file, stale, stale); err != nil {
 		t.Fatal(err)
 	}
-	if d.ContextWindowTokens("plan/org/model") != 0 {
+	if context, output := d.TokenLimits("plan/org/model"); context != 0 || output != 0 {
 		t.Fatal("stale cached evidence accepted")
 	}
 }

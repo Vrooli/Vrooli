@@ -19,6 +19,9 @@ type ExtensionInterface struct {
 }
 
 type BuiltInExtension struct {
+	Popup           bool                `json:"popup"`
+	BuildID         string              `json:"-"`
+	ArtifactSHA256  string              `json:"-"`
 	ID              string              `json:"id"`
 	Name            string              `json:"name"`
 	Description     string              `json:"description,omitempty"`

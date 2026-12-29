@@ -8,7 +8,6 @@ import (
 	"github.com/vrooli/vrooli/resources/opencode/cli/internal/localmodel"
 	"github.com/vrooli/vrooli/resources/opencode/cli/internal/permissionscli"
 
-	"github.com/vrooli/agentharness"
 	"github.com/vrooli/cli-core/cliapp"
 	agentinstall "github.com/vrooli/vrooli/packages/resource-agent-install"
 )
@@ -45,7 +44,7 @@ func newApp() (*cliapp.ResourceApp, error) {
 			return install
 		},
 		EnsureSteps: []agentapp.EnsureStep{ensurecli.Step(ensurecli.Default())},
-		Posture:     agentharness.EnforcementPosture{Permissions: "hook_unverified", Caveats: []string{"OpenCode native permission rules are projected alongside tool.execute.before; plugin firing and refusal require a live canary on the installed version."}},
+		Posture:     permissionscli.PermissionPosture,
 		Groups: func(install agentinstall.Spec) ([]cliapp.SubcommandGroup, error) {
 			return []cliapp.SubcommandGroup{
 				configcli.Commands(configcli.Default()),

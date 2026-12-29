@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { checkFleetSourceInvariants } from "./fleet-source-invariants.mjs";
 
-const emptyRegistry = { rules: ["duplicate-source", "unreachable-route", "non-rcl-control"], exceptions: [] };
+const emptyRegistry = { rules: ["duplicate-source", "unreachable-route", "dead-link", "non-rcl-control"], exceptions: [] };
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "rcl-source-invariants-"));
@@ -34,6 +34,9 @@ const plantViolation = {
     await writeFile(join(src, "App.tsx"), `export const App = () => <Route path="/hidden" />;\n`);
     await writeFile(join(src, "layout", "navigation.ts"), `export const items = [{ path: "/home" }];\n`);
   },
+  "dead-link": async (src) => {
+    await writeFile(join(src, "App.tsx"), `import { Link } from "react-router-dom";\nexport const App = () => <><Route path="/home" /><Link to="/missing">x</Link></>;\n`);
+  },
   "non-rcl-control": async (src) => writeFile(join(src, "App.tsx"), `export const App = () => <button onClick={() => {}}>Go</button>;\n`),
 };
 
@@ -46,6 +49,7 @@ for (const rule of emptyRegistry.rules) test(`${rule} rejects its planted violat
   assert.ok(finding?.path);
   if (rule === "duplicate-source") assert.match(finding.message, /copy-a\.tsx/);
   if (rule === "unreachable-route") assert.match(finding.message, /\/hidden/);
+  if (rule === "dead-link") assert.match(finding.message, /\/missing/);
   if (rule === "non-rcl-control") assert.match(finding.message, /button at line 1/);
 });
 

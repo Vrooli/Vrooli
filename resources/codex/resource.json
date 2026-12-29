@@ -42,6 +42,7 @@
     "hook_surface": "native-permissions"
   },
   "harness": {
+    "sign_in_args": ["login", "--device-auth"],
     "sign_in_probe": {
       "args": ["login", "status"],
       "signed_in_prefixes": ["Logged in using "],

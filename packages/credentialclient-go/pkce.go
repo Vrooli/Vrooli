@@ -100,7 +100,7 @@ func MatchesS256(verifier, challenge string) bool {
 // ExchangeAuthorizationCode exchanges a one-time code for the same short-
 // lived access and durable-refresh shape used by ConsumerSessionResolver.
 func ExchangeAuthorizationCode(ctx context.Context, httpClient *http.Client, authority, clientID, redirectURI, code string, challenge PKCEChallenge) (ConsumerAccess, error) {
-	access, _, err := exchangeAuthorizationCode(ctx, httpClient, authority, clientID, redirectURI, code, challenge)
+	access, _, err := RedeemAuthorizationCode(ctx, httpClient, authority, clientID, redirectURI, code, challenge)
 	return access, err
 }
 
@@ -129,7 +129,7 @@ func (r *ConsumerSessionResolver) CompleteAuthorizationCode(ctx context.Context,
 	r.refreshMu.Lock()
 	version := r.sessionVersion
 	r.refreshMu.Unlock()
-	access, refreshToken, err := exchangeAuthorizationCode(ctx, r.HTTPClient, authority, clientID, redirectURI, code, challenge)
+	access, refreshToken, err := RedeemAuthorizationCode(ctx, r.HTTPClient, authority, clientID, redirectURI, code, challenge)
 	if err != nil {
 		return ConsumerAccess{}, err
 	}
@@ -149,7 +149,9 @@ func (r *ConsumerSessionResolver) CompleteAuthorizationCode(ctx context.Context,
 	return access, nil
 }
 
-func exchangeAuthorizationCode(ctx context.Context, httpClient *http.Client, authority, clientID, redirectURI, code string, challenge PKCEChallenge) (ConsumerAccess, string, error) {
+// RedeemAuthorizationCode also returns the refresh token, for a caller that
+// decides itself whether to keep it. Store it only in credential authority.
+func RedeemAuthorizationCode(ctx context.Context, httpClient *http.Client, authority, clientID, redirectURI, code string, challenge PKCEChallenge) (ConsumerAccess, string, error) {
 	if err := ValidateLoopbackRedirect(redirectURI); err != nil {
 		return ConsumerAccess{}, "", err
 	}

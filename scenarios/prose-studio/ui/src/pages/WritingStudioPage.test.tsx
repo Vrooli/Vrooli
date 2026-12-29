@@ -70,6 +70,7 @@ describe("WritingStudioPage", () => {
     fireEvent.change(screen.getByLabelText(en.workspace.writingBrief), {
       target: { value: "A thank you note" },
     });
+    fireEvent.click(screen.getByRole("button", { name: en.workspace.research }));
     fireEvent.click(screen.getByRole("button", { name: "Write two drafts" }));
     const first = await screen.findByLabelText(en.workspace.editFirstDraft);
     await waitFor(() => expect(first).toHaveValue("Draft one"));
@@ -98,6 +99,7 @@ describe("WritingStudioPage", () => {
     });
     renderWithProviders(<WritingStudioPage />);
     fireEvent.change(screen.getByLabelText(en.workspace.writingBrief), { target: { value: "Current brief" } });
+    fireEvent.click(screen.getByRole("button", { name: en.workspace.research }));
     fireEvent.click(screen.getByRole("button", { name: "Write two drafts" }));
     await waitFor(() => expect(screen.getByLabelText(en.workspace.editFirstDraft)).toHaveValue("Draft one"));
     fireEvent.click(screen.getByText(/Compare claims with source material/));
@@ -429,7 +431,6 @@ describe("Writing workspace actions", () => {
     await screen.findByRole("button", { name: "Email" });
     input(en.workspace.writingBrief, "Write a project update");
     input(en.workspace.editFirstDraft, "Existing sample.");
-    fireEvent.click(button(en.workspace.research));
     fireEvent.click(screen.getByText(en.workspace.voiceTitle));
     const add = await screen.findByRole("button", {
       name: en.workspace.newVoice,
@@ -461,7 +462,11 @@ describe("Writing workspace actions", () => {
     const requests = setup();
     await screen.findByRole("button", { name: "Email" });
     input(en.workspace.writingBrief, "Private client request");
-    fireEvent.click(button(en.workspace.research));
+    expect(button(en.workspace.research)).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(button(en.workspace.writeTwo));
+    expect(screen.getByRole("alert")).toHaveTextContent(en.workspace.queryHint);
+    expect(requests.some((r) => r.path.endsWith("/write"))).toBe(false);
+    input("Creative freedom", "open");
     input(en.workspace.publicQuestion, "Public topic");
     fireEvent.click(screen.getByLabelText(en.workspace.usePages));
     fireEvent.click(button(en.workspace.writeTwo));
@@ -474,6 +479,7 @@ describe("Writing workspace actions", () => {
     fireEvent.click(button(en.workspace.writeTwo));
     const request = requests.find((r) => r.path.endsWith("/write"))?.body;
     expect(request).toMatchObject({
+      creativeFreedom: "open",
       research: true,
       sourceUrls: ["https://example.org/a", "https://example.net/b"],
     });
@@ -787,6 +793,7 @@ describe("Writing workspace actions", () => {
     await screen.findByText(/Added notes.md/);
     expect(screen.getByLabelText(en.workspace.backgroundAndSourceMaterial)).toHaveValue("Existing facts\n\nAudience: \n\nLocal notes");
     input(en.workspace.writingBrief, "Write a note");
+    fireEvent.click(button(en.workspace.research));
     fireEvent.click(button("Write two drafts"));
     await waitFor(() => expect(requests.find((x) => x.path.endsWith("/write"))?.body).toMatchObject({ context: "Existing facts\n\nAudience: \n\nLocal notes" }));
   });
@@ -935,7 +942,7 @@ describe("Run recovery", () => {
     click(en.workspace.research);
     expect(
       screen.getByRole("button", { name: en.workspace.localOnly }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     click(en.workspace.writeTwo);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /Operation offline/,
@@ -963,6 +970,7 @@ describe("Run recovery", () => {
       .mockImplementationOnce(() =>
         json(run({ status: "failed", error: "Interrupted by restart" })),
       );
+    click(en.workspace.research);
     click(en.workspace.writeTwo);
     expect(
       await screen.findByRole("alert", {}, { timeout: 3000 }),

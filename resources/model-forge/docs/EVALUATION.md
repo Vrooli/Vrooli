@@ -80,7 +80,7 @@ and makes the evaluation result `decision: fail`.
 The plan's evaluation pin is the source of truth:
 
 - `min_delta` is the required improvement on the primary metric.
-- `min_primary` is an absolute floor on the primary metric. It prevents
+- `min_primary` is a ceiling for lower-is-better metrics and a floor otherwise. It prevents
   promoting a candidate that improved but is still unusable for the role. A
   relative win alone is not adoption proof.
 - `tolerance` replaces `min_delta` with a non-inferiority check for preservation
@@ -100,6 +100,54 @@ The quantized fidelity receipt uses the same schema as the F16 receipt, with
 cosine floor. `verify-gguf --allow-quantized` accepts either a safetensors
 directory or a GGUF file as the source, so a quantize step is checked against
 its immediate source rather than a re-derived tree.
+
+### Speech transfer checks
+
+New plans built with the embedded `wav2vec2-ctc-lora` recipe inherit
+three zero-regression limits and a zero-insertion ceiling before the plan
+digest is computed. Provide
+recorded whisper, ordinary speech and background control metrics even if
+the primary measure comes from a simulated stress test. The resolved
+evaluation pin includes these guardrails alongside the suite identity.
+
+```json
+{
+  "primary_metric": "word_error_rate",
+  "speech_rate_ceilings": {"false_insertion_rate.background": 0},
+  "guardrails": {
+    "word_error_rate.whisper": 0,
+    "word_error_rate.ordinary": 0,
+    "false_insertion_rate.background": 0
+  }
+}
+```
+
+Each `speech_rate_ceilings` entry sets an absolute maximum for a speech
+metric also listed in `guardrails`. A zero maximum rejects any positive
+rate, even when the base failed more often. For example, reducing unwanted
+text from 26 background trials to one still fails the zero-insertion rule.
+Compute this rate from the unrounded count and use the same processing
+stage on both sides. Raw decoder outputs cannot establish editor behavior.
+Zero observed failures on a finite set do not imply a zero population rate.
+
+A plan can add other checks or tighten a recipe limit. Removing or
+weakening an inherited limit fails validation. Gate policy overrides must
+also preserve the plan's speech limits. Experiments check their cohort
+requirements when attaching and ranking jobs. Existing plans retain
+their embedded recipe and evaluation pin. Rebuild from the current
+recipe for the new checks. Custom catalogs define their own requirements.
+
+The speech grader supplies each named value in both metric maps. Report
+word edits divided by reference words within each speech cohort, and
+nonempty deliveries divided by no-target trials for background controls.
+Missing guardrail values fail the gate. The shared gate recognizes
+`word_error_rate`, `wer`, `character_error_rate`, `cer` and
+`false_insertion_rate` with an optional dot followed by a cohort name as
+lower-is-better. Use `guardrails` for these rates. The gate rejects
+`guardrail_cases` for them because a rate alone cannot identify newly
+failing recordings. Keep generated and recorded cases separately labeled
+in the pinned manifest. A passing diagnostic still needs independent
+qualification on the intended serving path.
 
 ## Targets
 

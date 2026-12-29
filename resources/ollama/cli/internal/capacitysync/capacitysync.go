@@ -11,10 +11,12 @@ package capacitysync
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,6 +25,7 @@ import (
 	broker "github.com/vrooli/vrooli/internal/capacity"
 	hostconfig "github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/operatorstate"
+	resourceowner "github.com/vrooli/vrooli/internal/resources"
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
@@ -53,7 +56,8 @@ type Handlers struct {
 	NewClient func() psClient
 	// Exec runs the lifecycle status command that tells a stopped runtime
 	// from an unreachable one.
-	Exec companion.Exec
+	Exec    companion.Exec
+	Refresh func(context.Context, string, bool) (resourceowner.CapacitySyncRefresh, error)
 	// Ledger is the host capacity ledger the companion keeps the claim in. nil
 	// is the host's.
 	Ledger          companion.Ledger
@@ -62,6 +66,7 @@ type Handlers struct {
 	ReservationFile string
 	Now             func() time.Time
 	AdmitModel      func(context.Context, int64, int64, int64) (string, int64, bool, error)
+	AdmitResource   func(context.Context, broker.AdmitOptions) (broker.AdmissionResult, error)
 	// SizeModel sizes a model's reservation from the ledger's evidence. nil
 	// reads the host ledger.
 	SizeModel func(ctx context.Context, model string, estimate int64) (broker.SizedRung, string, error)
@@ -75,6 +80,7 @@ func Default() *Handlers {
 		GetEnv:    os.Getenv,
 		NewClient: func() psClient { return ensure.NewClient() },
 		Exec:      companion.DefaultExec,
+		Refresh:   resourceowner.RefreshOllamaCapacitySync,
 		Ledger:    &companion.HostLedger{},
 		Claims:    HostClaims{},
 	}
@@ -87,14 +93,38 @@ func Command(h *Handlers) cliapp.Command {
 	}
 	return cliapp.Command{
 		Name:        "capacity-sync",
-		Description: "Run ollama's footprint-tracking companion: poll /api/ps and keep a capacity claim while models are loaded",
-		Usage:       "ollama capacity-sync [--interval 15s] [--once]",
+		Description: "Poll /api/ps for loaded model memory or refresh the managed reporter after a CLI update",
+		Usage:       "resource-ollama capacity-sync --parent-pid PID [--interval 15s] [--once] | resource-ollama capacity-sync refresh [--check]",
 		Run:         h.Run,
 	}
 }
 
-// Run drives the shared companion loop.
+// Run delegates refresh to the lifecycle owner. Only a polling invocation
+// may reach the ledger. Reject misplaced refresh arguments because the
+// shared flag parser stops at its first positional argument.
 func (h *Handlers) Run(args []string) error {
+	if slices.Contains(args, "refresh") {
+		check := len(args) == 2 && args[1] == "--check"
+		if args[0] != "refresh" || (!check && len(args) != 1) {
+			return fmt.Errorf("usage: resource-ollama capacity-sync refresh [--check]")
+		}
+		if h.Refresh == nil || h.Stdout == nil {
+			return fmt.Errorf("capacity-sync refresh requires the managed owner and output")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		// Use the local client's canonical loopback address. The shell may
+		// spell it localhost while the owner declares a literal IP.
+		client, err := ensure.NewLoopbackClient()
+		if err != nil {
+			return err
+		}
+		result, err := h.Refresh(ctx, client.BaseURL+"/api/ps", check)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(h.Stdout).Encode(result)
+	}
 	return companion.Run(companion.CommandOptions{Config: h.config(), Stderr: h.Stderr}, args)
 }
 
@@ -108,15 +138,37 @@ func (h *Handlers) admitModelReservation(ctx context.Context, claimBytes, admiss
 	if h.AdmitModel != nil {
 		return h.AdmitModel(ctx, claimBytes, admissionBytes, observedResidentBytes)
 	}
-	root, err := buildinfo.ResolveSourceRoot()
-	if err != nil {
-		return "", 0, false, fmt.Errorf("resolve Ollama capacity manifest root: %w", err)
+	return h.admit(ctx, claimBytes, admissionBytes, observedResidentBytes, false, nil)
+}
+
+// ReconcileResident is called under LockSync. /api/ps omits CUDA runtime
+// allocations. Ask the broker for the actual attributed total instead of
+// guessing at the overhead, or treating future model bytes as resident.
+func (h *Handlers) ReconcileResident(ctx context.Context, observed companion.Footprint) error {
+	observedBytes := observed.ObservedBytes
+	if observedBytes <= 0 {
+		return fmt.Errorf("resident correction requires a positive Ollama footprint")
 	}
-	result, err := broker.AdmitResource(ctx, broker.AdmitOptions{
-		Root: root, ResourceName: resourceName, NoReclaim: true,
+	_, _, _, err := h.admit(ctx, observedBytes, 0, observedBytes, !observed.AdmissionRequired, observed.RungDeparted)
+	return err
+}
+
+func (h *Handlers) admit(ctx context.Context, claimBytes, admissionBytes, observedResidentBytes int64, allowIdleShrink bool, departed func(string) bool) (string, int64, bool, error) {
+	opts := broker.AdmitOptions{
+		ResourceName: resourceName, NoReclaim: true,
 		PreferredBytesOverride: claimBytes, AdmissionBytesOverride: admissionBytes,
-		ObservedResidentBytes: observedResidentBytes, Log: h.Stderr,
-	})
+		ObservedResidentBytes: observedResidentBytes, AllowIdleResidentShrink: allowIdleShrink, ResidentRungDeparted: departed, Log: h.Stderr,
+	}
+	admit := h.AdmitResource
+	if admit == nil {
+		root, err := buildinfo.ResolveSourceRoot()
+		if err != nil {
+			return "", 0, false, fmt.Errorf("resolve Ollama capacity manifest root: %w", err)
+		}
+		opts.Root = root
+		admit = broker.AdmitResource
+	}
+	result, err := admit(ctx, opts)
 	if err != nil {
 		return "", 0, false, err
 	}
@@ -193,64 +245,32 @@ func (h *Handlers) Observe(ctx context.Context) (companion.Footprint, error) {
 	if err != nil {
 		return companion.Footprint{}, err
 	}
-	var observed int64
-	for _, model := range running {
-		observed, err = addVRAM(observed, model.SizeVRAM)
-		if err != nil {
-			return companion.Footprint{}, err
-		}
+	observed, err := residentModelBytes(running)
+	if err != nil {
+		return companion.Footprint{}, err
 	}
-	total := observed
 	reservation, err := h.reservationStore().Read()
 	if err != nil {
 		return companion.Footprint{}, err
 	}
-	activity := ""
-	admissionRequired := false
-	claimPreferred := int64(0)
-	claimFloor := int64(0)
-	if reservation != nil {
-		activity = companion.ActivityActive
-		var targetResident int64
-		for _, model := range running {
-			if sameModel(model.Name, reservation.Model) && model.SizeVRAM > 0 {
-				targetResident, err = addVRAM(targetResident, model.SizeVRAM)
-				if err != nil {
-					return companion.Footprint{}, err
+	if reservation == nil {
+		return companion.Footprint{Bytes: observed, ObservedBytes: observed, RungDeparted: func(label string) bool {
+			for _, model := range running {
+				if strings.TrimSpace(model.Name) == "" || sameModel(model.Name, label) {
+					return false
 				}
 			}
-		}
-		held, err := addVRAM(total, reservation.RequestedBytes)
-		if err != nil {
-			return companion.Footprint{}, err
-		}
-		if targetResident > 0 {
-			otherResident := total - targetResident
-			if reservation.RequestedBytes > targetResident {
-				held, err = addVRAM(otherResident, reservation.RequestedBytes)
-				if err != nil {
-					return companion.Footprint{}, err
-				}
-			} else {
-				held = total
-			}
-		}
-		if reservation.CapacityBytes > 0 {
-			if reservation.CapacityBytes > held {
-				held = reservation.CapacityBytes
-			}
-		}
-		admissionRequired = true
-		if total < held {
-			total = held
-		}
-		claimPreferred = total
-		claimFloor = total
+			return len(running) > 0
+		}}, nil
 	}
+	need, err := reservationCapacityNeed(*reservation, running)
+	if err != nil {
+		return companion.Footprint{}, err
+	}
+	total := max(need, reservation.CapacityBytes)
 	return companion.Footprint{
-		Bytes: total, Activity: activity, AdmissionRequired: admissionRequired,
-		ClaimPreferredBytes: claimPreferred, ClaimFloorBytes: claimFloor,
-		ObservedBytes: observed,
+		Bytes: total, Activity: companion.ActivityActive, AdmissionRequired: true,
+		ClaimPreferredBytes: total, ClaimFloorBytes: total, ObservedBytes: observed,
 	}, nil
 }
 

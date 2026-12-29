@@ -3,6 +3,8 @@ package repocontract
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/vrooli/repo-contract-go/repocontracttest"
 )
 
 func TestScenarioDocsManifestPath(t *testing.T) {
@@ -172,5 +174,23 @@ func TestSchemaPathRejectsBadName(t *testing.T) {
 		if _, err := SchemaPath("/repo", name); err == nil {
 			t.Errorf("expected error for schema name %q", name)
 		}
+	}
+}
+
+func TestScenarioManifestFallbackIgnoresWorkingDirectory(t *testing.T) {
+	root := fixtureRoot(t, repocontracttest.WithScenarioDir("apps"))
+	doc := mustLoadDefault(t, root).doc
+	doc.Scenario.WellKnownPaths[string(ScenarioPathCLIManifest)] = "cli/changed.json"
+	writeContractFile(t, root, doc)
+	t.Chdir(root)
+
+	if rel, err := ScenarioCLIManifestRel(""); err != nil || rel != defaultCLIManifestRel {
+		t.Errorf("empty root read the current manifest location: %q, %v", rel, err)
+	}
+	if rel, err := ScenarioCLIManifestRepoRel("", "sample"); err != nil || rel != "scenarios/sample/"+defaultCLIManifestRel {
+		t.Errorf("empty root read the current layout: %q, %v", rel, err)
+	}
+	if rel, err := ScenarioCLIManifestRepoRel(".", "sample"); err != nil || rel != "apps/sample/cli/changed.json" {
+		t.Errorf("explicit working directory did not use the configured layout: %q, %v", rel, err)
 	}
 }

@@ -3,12 +3,12 @@
 package platform
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 func nativeLaunchctl(options NativeServiceOptions, action string) ([]byte, error) {
@@ -112,113 +112,65 @@ func installService(options ServiceInstallOptions) (ServiceInstallResult, error)
 	if !options.User {
 		return installDarwinSystemBroker(options)
 	}
-	home, err := resolvedHome(options.HomeDir)
-	if err != nil {
-		return ServiceInstallResult{}, err
-	}
 	executable := options.Executable
 	if executable == "" {
-		executable, err = os.Executable()
-		if err != nil {
+		var err error
+		if executable, err = os.Executable(); err != nil {
 			return ServiceInstallResult{}, fmt.Errorf("platform: resolve executable: %w", err)
 		}
 	}
-	path := RuntimeSupervisorUnitPath("darwin", home)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return ServiceInstallResult{}, err
-	}
-	definition, err := RuntimeSupervisorDefinition("darwin", RuntimeSupervisorOptions{Home: home, Executable: executable, SourceRoot: options.SourceRoot, LogPath: options.LogPath})
+	service, err := supervisorMacService(options.HomeDir)
 	if err != nil {
 		return ServiceInstallResult{}, err
 	}
-	if err := os.MkdirAll(filepath.Dir(definition.Logs.Stdout), 0o755); err != nil {
+	service.Definition, err = RuntimeSupervisorDefinition("darwin", RuntimeSupervisorOptions{Home: service.Account.Home, Executable: executable, SourceRoot: options.SourceRoot, LogPath: options.LogPath})
+	if err != nil {
+		return ServiceInstallResult{}, err
+	}
+	if err := os.MkdirAll(filepath.Dir(service.Definition.Logs.Stdout), 0o755); err != nil {
 		return ServiceInstallResult{}, fmt.Errorf("platform: create supervisor log dir: %w", err)
 	}
-	artifact, err := RenderLaunchd(definition)
-	if err != nil {
-		return ServiceInstallResult{}, err
-	}
-	result := ServiceInstallResult{UnitName: runtimeSupervisorLabel, UnitPath: path, Scope: "user"}
-	result.Verdict = ValidateLaunchd(artifact)
-	if result.Verdict.Rejected() {
-		return result, fmt.Errorf("platform: plutil rejected the rendered %s: %s", runtimeSupervisorLabel, result.Verdict.Output)
-	}
-	if err := os.WriteFile(path, []byte(artifact.Primary().Content), 0o644); err != nil {
-		return result, err
-	}
-	domain := launchdDomain(os.Getuid())
-	target := domain + "/" + runtimeSupervisorLabel
-	_ = exec.Command("launchctl", "bootout", target).Run()
-	if output, err := exec.Command("launchctl", "bootstrap", domain, path).CombinedOutput(); err != nil {
-		return result, fmt.Errorf("platform: launchctl bootstrap: %w: %s", err, strings.TrimSpace(string(output)))
-	}
-	if output, err := exec.Command("launchctl", "enable", target).CombinedOutput(); err != nil {
-		return result, fmt.Errorf("platform: launchctl enable: %w: %s", err, strings.TrimSpace(string(output)))
-	}
-	// Prove the agent is actually running rather than merely bootstrapped:
-	// a plist launchd accepts but cannot execute leaves the install looking
-	// successful while nothing supervises the fleet.
-	if state := awaitLaunchdRunning(target); state != ServiceStateRunning {
-		output, _ := exec.Command("launchctl", "print", target).CombinedOutput()
-		return result, fmt.Errorf("platform: installed %s but it is %s, not running:\n%s", runtimeSupervisorLabel, state, strings.TrimSpace(string(output)))
-	}
-	result.Active = true
-	return result, nil
+	state, err := NewMacServiceHost(nil).Install(context.Background(), service)
+	return ServiceInstallResult{UnitName: runtimeSupervisorLabel, UnitPath: state.Path, Scope: state.Place.Scope(), Active: state.Running}, err
 }
 
 const runtimeSupervisorLabel = "com.vrooli.runtime-supervisor"
 
-// awaitLaunchdRunning polls launchctl print until the agent settles, reporting
-// the last observation so a start-then-crash is not mistaken for a start.
-func awaitLaunchdRunning(target string) ServiceState {
-	state := ServiceStateUnknown
-	for attempt := 0; attempt < 8; attempt++ {
-		if attempt > 0 {
-			time.Sleep(250 * time.Millisecond)
-		}
-		output, err := exec.Command("launchctl", "print", target).CombinedOutput()
-		state = ParseNativeServiceState("macos", string(output), err != nil)
+// supervisorMacService names the supervisor and the person it runs for.
+func supervisorMacService(home string) (MacService, error) {
+	home, err := resolvedHome(home)
+	if err != nil {
+		return MacService{}, err
 	}
-	return state
+	account, err := CurrentMacAccount(home)
+	return MacService{Definition: ServiceDefinition{Label: runtimeSupervisorLabel}, Account: account}, err
 }
 
 func uninstallService(options ServiceInstallOptions) (ServiceInstallResult, error) {
 	if !options.User {
 		return uninstallDarwinSystemBroker(options)
 	}
-	home, err := resolvedHome(options.HomeDir)
+	service, err := supervisorMacService(options.HomeDir)
 	if err != nil {
 		return ServiceInstallResult{}, err
 	}
-	path := RuntimeSupervisorUnitPath("darwin", home)
-	target := launchdDomain(os.Getuid()) + "/" + runtimeSupervisorLabel
-	_ = exec.Command("launchctl", "bootout", target).Run()
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		return ServiceInstallResult{}, err
+	host := NewMacServiceHost(nil)
+	state, err := host.find(context.Background(), service)
+	if err == nil {
+		err = host.Uninstall(context.Background(), service)
 	}
-	return ServiceInstallResult{UnitName: runtimeSupervisorLabel, UnitPath: path, Scope: "user", Active: false}, nil
+	return ServiceInstallResult{UnitName: runtimeSupervisorLabel, UnitPath: state.Path, Scope: state.Place.Scope()}, err
 }
 
 func startInstalledService(options ServiceInstallOptions) (bool, error) {
 	if !options.User {
 		return startDarwinSystemBroker(options)
 	}
-	home, err := resolvedHome(options.HomeDir)
+	service, err := supervisorMacService(options.HomeDir)
 	if err != nil {
 		return false, err
 	}
-	path := RuntimeSupervisorUnitPath("darwin", home)
-	if _, err := os.Stat(path); err != nil {
-		return false, nil
-	}
-	target := launchdDomain(os.Getuid()) + "/" + runtimeSupervisorLabel
-	if output, err := exec.Command("launchctl", "kickstart", target).CombinedOutput(); err != nil {
-		return false, fmt.Errorf("platform: launchctl kickstart: %w: %s", err, strings.TrimSpace(string(output)))
-	}
-	if state := awaitLaunchdRunning(target); state != ServiceStateRunning {
-		return false, fmt.Errorf("platform: started %s but it is %s, not running", runtimeSupervisorLabel, state)
-	}
-	return true, nil
+	return NewMacServiceHost(nil).Start(context.Background(), service)
 }
 
 func supportsService(user bool) bool {
@@ -238,5 +190,8 @@ func launchdDomain(uid int) string {
 }
 
 func serviceStartHint() string {
+	if _, err := os.Stat(filepath.Join(macSystemServiceDir, runtimeSupervisorLabel+".plist")); err == nil {
+		return "sudo launchctl kickstart system/" + runtimeSupervisorLabel
+	}
 	return fmt.Sprintf("launchctl kickstart gui/%d/%s", os.Getuid(), runtimeSupervisorLabel)
 }

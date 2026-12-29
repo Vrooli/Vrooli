@@ -15,7 +15,7 @@ import {
   type WireStreamConfig,
 } from "./voiceConfig";
 import type { RetainedTranscriptionRoute } from "../transport";
-import { readTranscriptionReply, retainedTranscriptionOptions, retryTranscription, type TranscriptionReply } from "./voiceTranscription";
+import { directTranscript, readTranscriptionReply, retainedTranscriptionOptions, retryTranscription, type TranscriptionReply } from "./voiceTranscription";
 
 // A persisted wake-word sample as it lives on the wire: RAW audio bytes plus
 // enough metadata to rehydrate a playable Blob and re-derive MFCC features on
@@ -254,13 +254,13 @@ export function createRelayTranscription(runtime: RelayVoiceRuntime) {
   return {
     transcribeAudioWithRetryDetailed,
     async transcribeAudio(blob: Blob, language?: string, route?: RetainedTranscriptionRoute) {
-      return (await transcribe(blob, language, false, route)).text;
+      return directTranscript(await transcribe(blob, language, false, route));
     },
     async transcribeAudioBypassFilter(blob: Blob, language?: string) {
-      return (await transcribe(blob, language, true)).text;
+      return directTranscript(await transcribe(blob, language, true));
     },
     async transcribeAudioWithRetry(blob: Blob, attempts = 2, language?: string, route?: RetainedTranscriptionRoute) {
-      return (await transcribeAudioWithRetryDetailed(blob, attempts, language, route)).text;
+      return directTranscript(await transcribeAudioWithRetryDetailed(blob, attempts, language, route));
     },
   };
 }

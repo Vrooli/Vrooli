@@ -56,12 +56,19 @@ func (r Runtime) evaluate(event ToolEvent) (Decision, error) {
 		return Decision{}, fmt.Errorf("unsupported rollout profile %q", profile)
 	}
 	risk := ClassifyToolEvent(event)
-	if match := detectHardStop(event); match.Class != "" {
-		// A guard the operator relaxed, or one an approved grant covers, lets
-		// the event continue to the remaining checks (deletion, providers).
+	// A guard that is off never judges the event. One the operator relaxed, or
+	// an approved grant covers, lets it continue to the other guards and then
+	// to the remaining checks (deletion, providers).
+	skip := r.guardsOff()
+	for {
+		match := detectHardStop(event, func(class HardStopClass) bool { return skip[class] })
+		if match.Class == "" {
+			break
+		}
 		if decision, stopped := r.hardStopDecision(event, risk, match, now); stopped {
 			return decision, nil
 		}
+		skip[match.Class] = true
 	}
 	if reasons := operatorOnlyReasons(event, r.operatorEnv(event)); len(reasons) > 0 {
 		decision := operatorOnlyDecision(event, reasons)

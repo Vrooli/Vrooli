@@ -2,6 +2,16 @@ package main
 
 import "testing"
 
+func TestCapacityRequiresManagedEdgeOnlyForCPU(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if err := requireManagedCPUPlacement(t.Context(), "cpu"); err == nil {
+		t.Fatal("CPU callback allowed without a managed edge")
+	}
+	if err := requireManagedCPUPlacement(t.Context(), "gpu"); err != nil {
+		t.Fatalf("ordinary GPU recovery blocked by CPU guard: %v", err)
+	}
+}
+
 func TestNewAppConfiguresResourceApp(t *testing.T) {
 	app, err := newApp()
 	if err != nil {

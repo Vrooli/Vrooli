@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,12 @@ import (
 	"github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/packages/capacity/companion"
 )
+
+// ResidentRetryAfter is the delay advertised by the edge on temporary
+// admission, drain and connection failures.
+const ResidentRetryAfter = 2 * time.Second
+
+var residentRetryHeader = strconv.Itoa(int(ResidentRetryAfter / time.Second))
 
 // ResidentAdmissionEnv selects controller enrollment. Without it a private
 // resource CLI can use its own supervised placement resolver.

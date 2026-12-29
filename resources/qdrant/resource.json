@@ -65,6 +65,9 @@
     }
   },
   "display_name": "Qdrant Vector Database",
+  "plain_name": "Search by meaning",
+  "job": "store",
+  "sleeps_when_unused": true,
   "description": "Vector database for embeddings and semantic search workloads, supervised from a checksum-verified native binary.",
   "cli": {
     "enabled": true,

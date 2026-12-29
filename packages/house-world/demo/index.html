@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>house-world demo (development only)</title>
+<style>
+html,body{margin:0;height:100%;background:#17132F;font:14px system-ui,sans-serif;color:#fff}
+#stage{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#panel{position:absolute;background:#FFF9F0ee;border-radius:24px;display:none}
+#bar{position:fixed;right:8px;top:8px;display:flex;gap:6px;z-index:3}
+body.bare #bar{display:none}
+</style>
+<div id="stage"><canvas id="c"></canvas><div id="panel"></div></div>
+<div id="bar">
+  <select id="n"><option>6</option><option>100</option><option>500</option></select>
+  <select id="v"><option>front</option><option>cellar</option><option>street</option><option>near</option></select>
+  <select id="h"></select><select id="p"></select><select id="l"><option>night</option><option>dusk</option><option>day</option></select>
+</div>
+<script type="module">
+import { createWorld, houses, places, kinds, jobs } from '../dist/index.js';
+
+/* Made-up apps: the package knows none. */
+export function fixture(n, house = 'town', place = 'hills', light = 'night') {
+  const rooms = Array.from({ length: n }, (_, i) => ({ id: `app${i}`, name: `App ${i + 1}`, kind: kinds[(i * 7) % kinds.length].id, glow: i % 11 === 5 ? 'asleep' : 'on' }));
+  const parts = jobs.slice(0, n > 6 ? 7 : 4).map((j, i) => ({ id: `part${i}`, name: j.short, job: j.id, glow: i % 3 === 2 ? 'asleep' : 'awake', users: rooms.filter((_, k) => k % (i + 2) === 0).map((r) => r.id), needs: ['app0'] }));
+  const islands = [0, 1, 2].map((i) => ({ id: `pc${i}`, name: `Computer ${i + 1}`, world: { house: houses[i + 1].id, place: places[i + 1].id, light }, glow: i === 2 ? 'asleep' : 'on', rooms: 4 + i * 5 }));
+  return { shape: 'house', world: { house, place, light }, rooms, parts, islands };
+}
+
+const canvas = document.getElementById('c');
+const panel = document.getElementById('panel');
+window.picks = [];
+let world;
+window.start = (options = {}) => {
+  world?.dispose();
+  world = createWorld(canvas, { onPick: (p) => window.picks.push(p), ...options });
+  window.world = world;
+  return world;
+};
+/* scene: { spec, view, panel, highlight, dimOthers } */
+window.show = (scene) => {
+  const p = scene.panel ?? { left: 0, bottom: 0 };
+  Object.assign(panel.style, scene.box ? { display: 'block', left: scene.box[0] + 'px', top: scene.box[1] + 'px', width: scene.box[2] + 'px', height: scene.box[3] + 'px' } : { display: 'none' });
+  world.setPanel(p);
+  world.setHouse(scene.spec);
+  world.look(scene.view ?? { at: 'front' });
+  world.highlight(scene.highlight ?? [], { dimOthers: scene.dimOthers });
+};
+window.fixture = fixture;
+window.start();
+
+const $ = (id) => document.getElementById(id);
+for (const h of houses) $('h').add(new Option(h.name, h.id));
+for (const p of places) $('p').add(new Option(p.name, p.id));
+const redraw = () => window.show({ spec: fixture(+$('n').value, $('h').value, $('p').value, $('l').value), view: { at: $('v').value } });
+for (const id of ['n', 'v', 'h', 'p', 'l']) $(id).onchange = redraw;
+if (!location.search.includes('bare')) redraw();
+else document.body.className = 'bare';
+document.documentElement.dataset.ready = '1';
+</script>

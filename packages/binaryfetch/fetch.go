@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -43,8 +44,9 @@ type Target struct {
 	MaxEntries         int64
 	RejectArchiveLinks bool
 	// ScratchDir places temporary downloads and extraction under a path covered
-	// by the caller's capacity admission. Bounded fetches default to the
-	// destination filesystem. Unbounded fetches default to the platform temp directory.
+	// by the caller's capacity admission. Whole folders and bounded fetches default
+	// to the destination filesystem, a single unbounded file to the platform temp
+	// directory. For a whole folder it must be on the destination filesystem.
 	ScratchDir string
 }
 
@@ -57,6 +59,99 @@ func makeFetchScratch(spec Target, destinationParent, pattern string) (string, e
 		}
 	}
 	return os.MkdirTemp(root, pattern)
+}
+
+// A tree fetch is serialized by the caller's destination lock. Keep the
+// rollback copy next to its destination even if the caller supplied a separate
+// download directory. That way a retry can recover it without knowing the
+// previous download directory.
+type treeStage struct {
+	work, publication string
+}
+
+func (s treeStage) cleanup() {
+	if s.work != s.publication {
+		_ = os.RemoveAll(s.work)
+	}
+	// Failed rollback is recoverable. Never discard the only complete copy.
+	if _, err := os.Lstat(filepath.Join(s.publication, "before")); os.IsNotExist(err) {
+		_ = os.RemoveAll(s.publication)
+	}
+}
+
+func scratchBeside(spec Target, dest string) (treeStage, error) {
+	dest = filepath.Clean(dest)
+	parent, prefix := filepath.Dir(dest), "."+filepath.Base(dest)+".binaryfetch-"
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return treeStage{}, err
+	}
+	entries, err := os.ReadDir(parent)
+	if err != nil {
+		return treeStage{}, err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), prefix) {
+			continue
+		}
+		dir := filepath.Join(parent, entry.Name())
+		// A similar name alone does not make this our directory.
+		marker := filepath.Join(dir, "destination")
+		info, err := os.Lstat(marker)
+		if err != nil || !info.Mode().IsRegular() || info.Size() != int64(len(filepath.Base(dest))) {
+			continue
+		}
+		if name, err := os.ReadFile(marker); err != nil || string(name) != filepath.Base(dest) {
+			continue
+		}
+		if _, err := os.Lstat(dest); os.IsNotExist(err) {
+			previous := filepath.Join(dir, "before")
+			if err := os.Rename(previous, dest); err != nil && !os.IsNotExist(err) {
+				return treeStage{}, fmt.Errorf("restore previous tree from %s: %w", previous, err)
+			}
+		} else if err != nil {
+			return treeStage{}, err
+		}
+		_ = os.RemoveAll(dir)
+	}
+	dir, err := os.MkdirTemp(parent, prefix+"*")
+	if err != nil {
+		return treeStage{}, err
+	}
+	stage := treeStage{work: dir, publication: dir}
+	if err := os.WriteFile(filepath.Join(dir, "destination"), []byte(filepath.Base(dest)), 0o600); err != nil {
+		stage.cleanup()
+		return treeStage{}, err
+	}
+	if spec.ScratchDir != "" {
+		work, err := os.MkdirTemp(spec.ScratchDir, "binaryfetch-*")
+		if err != nil {
+			stage.cleanup()
+			return treeStage{}, err
+		}
+		stage.work = work
+	}
+	return stage, nil
+}
+
+// placeTree gives a finished folder its name. What had that name moves away
+// whole first, so a stop in the middle never leaves a part of either there.
+func placeTree(staged, dest, scratch string) error {
+	before := filepath.Join(scratch, "before")
+	err := os.Rename(dest, before)
+	replaced := err == nil
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if err := os.Rename(staged, dest); err != nil {
+		if replaced {
+			return errors.Join(err, os.Rename(before, dest))
+		}
+		return err
+	}
+	if replaced {
+		_ = os.RemoveAll(before)
+	}
+	return nil
 }
 
 func targetExtractOptions(ctx context.Context, spec Target) ExtractOptions {
@@ -99,12 +194,12 @@ func FetchTree(ctx context.Context, spec Target, destDir string, onProgress Prog
 	if format == "" {
 		return fmt.Errorf("binaryfetch: tree target requires a supported archive")
 	}
-	tmpDir, err := makeFetchScratch(spec, filepath.Dir(destDir), "binaryfetch-tree-*")
+	stage, err := scratchBeside(spec, destDir)
 	if err != nil {
 		return fmt.Errorf("binaryfetch: tree temp dir: %w", err)
 	}
-	defer os.RemoveAll(tmpDir)
-	downloadPath := filepath.Join(tmpDir, "download")
+	defer stage.cleanup()
+	downloadPath := filepath.Join(stage.work, "download")
 	if err := downloadTarget(ctx, spec, downloadPath, onProgress); err != nil {
 		return err
 	}
@@ -113,17 +208,11 @@ func FetchTree(ctx context.Context, spec Target, destDir string, onProgress Prog
 		return err
 	}
 	onProgress.emit(Progress{Stage: StageExtracting})
-	stageDir := filepath.Join(tmpDir, "extracted")
+	stageDir := filepath.Join(stage.work, "extracted")
 	if err := extractTargetArchive(ctx, spec, downloadPath, format, stageDir); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(destDir); err != nil {
-		return fmt.Errorf("binaryfetch: clean tree destination: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(destDir), 0o755); err != nil {
-		return fmt.Errorf("binaryfetch: create tree parent: %w", err)
-	}
-	if err := os.Rename(stageDir, destDir); err != nil {
+	if err := placeTree(stageDir, destDir, stage.publication); err != nil {
 		return fmt.Errorf("binaryfetch: place tree: %w", err)
 	}
 	onProgress.emit(Progress{Stage: StageInstalling})
@@ -427,13 +516,13 @@ func FetchDir(ctx context.Context, spec Target, optDir string, onProgress Progre
 		return "", fmt.Errorf("binaryfetch: dir-layout install requires an archive (got none)")
 	}
 
-	tmpDir, err := makeFetchScratch(spec, filepath.Dir(optDir), "binaryfetch-*")
+	stage, err := scratchBeside(spec, optDir)
 	if err != nil {
 		return "", fmt.Errorf("binaryfetch: temp dir: %w", err)
 	}
-	defer os.RemoveAll(tmpDir)
+	defer stage.cleanup()
 
-	downloadPath := filepath.Join(tmpDir, "download")
+	downloadPath := filepath.Join(stage.work, "download")
 	if err := downloadTarget(ctx, spec, downloadPath, onProgress); err != nil {
 		return "", err
 	}
@@ -446,7 +535,7 @@ func FetchDir(ctx context.Context, spec Target, optDir string, onProgress Progre
 	onProgress.emit(Progress{Stage: StageExtracting})
 	// Extract into a fresh staging dir, validate the entry binary, then swap the
 	// staging dir into optDir so a failed extraction never leaves a partial opt.
-	stageDir := filepath.Join(tmpDir, "extracted")
+	stageDir := filepath.Join(stage.work, "extracted")
 	if err := extractTargetArchive(ctx, spec, downloadPath, format, stageDir); err != nil {
 		return "", err
 	}
@@ -465,13 +554,7 @@ func FetchDir(ctx context.Context, spec Target, optDir string, onProgress Progre
 	}
 
 	onProgress.emit(Progress{Stage: StageInstalling})
-	if err := os.RemoveAll(optDir); err != nil {
-		return "", fmt.Errorf("binaryfetch: clean opt dir: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(optDir), 0o755); err != nil {
-		return "", fmt.Errorf("binaryfetch: create opt parent: %w", err)
-	}
-	if err := os.Rename(stageDir, optDir); err != nil {
+	if err := placeTree(stageDir, optDir, stage.publication); err != nil {
 		return "", fmt.Errorf("binaryfetch: place opt dir: %w", err)
 	}
 	return filepath.Join(optDir, filepath.Clean(binPath)), nil

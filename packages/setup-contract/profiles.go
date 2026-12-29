@@ -35,6 +35,10 @@ const (
 	SelectionSchemaVersion = "v1"
 )
 
+// FullToolFloor covers source operations, Go generators and the Node builds
+// that invoke pnpm directly. It also applies when no profile was chosen.
+func FullToolFloor() []string { return []string{"git", "go", "node", "pnpm"} }
+
 // Profile describes one canonical setup posture. Fields with empty strings
 // mean "leave the existing default/selector alone". BootstrapTools is the
 // explicit toolchain floor setup must materialize before any requirement can
@@ -58,13 +62,13 @@ var profiles = map[string]Profile{
 		Name:           ProfileDevelopment,
 		Description:    "Full local development host: development environment, default workload selection, and repository generation.",
 		Environment:    EnvironmentDevelopment,
-		BootstrapTools: []string{"git", "go"},
+		BootstrapTools: FullToolFloor(),
 	},
 	ProfileProduction: {
 		Name:           ProfileProduction,
 		Description:    "Managed production host: production environment and selected workloads.",
 		Environment:    EnvironmentProduction,
-		BootstrapTools: []string{"git", "go"},
+		BootstrapTools: FullToolFloor(),
 	},
 	ProfileMinimal: {
 		Name:                  ProfileMinimal,

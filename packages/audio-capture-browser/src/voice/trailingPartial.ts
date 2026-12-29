@@ -6,9 +6,10 @@ const compactStart = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]
 const compactEnd = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、。，！？：；）】」』]$/u;
 
 /** Share segment spacing between preview, final delivery and field insertion. */
-export function transcriptSeparator(left: string, right: string): string {
+export function transcriptSeparator(left: string, right: string, boundary: "segment" | "field" = "segment"): string {
   if (!left || !right || /\s$/u.test(left) || /^\s/u.test(right) || closingPunctuation.test(right)) return "";
-  if (compactStart.test(right) && compactEnd.test(left)) return "";
+  if (boundary === "field" && (/[\p{Ps}\p{Pi}]$/u.test(left) || /^[\p{Pe}\p{Pf}]/u.test(right))) return "";
+  if ((boundary === "field" || compactStart.test(right)) && compactEnd.test(left)) return "";
   if (listItem.test(right) && listItem.test(left.slice(left.lastIndexOf("\n") + 1))) return "\n";
   return " ";
 }

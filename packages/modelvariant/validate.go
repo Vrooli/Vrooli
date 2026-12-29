@@ -77,6 +77,9 @@ func ValidateRecipe(r Recipe) error {
 		if r.Evaluation.MinPrimary < 0 || r.Evaluation.MinPrimary > 1 {
 			return fmt.Errorf("%w: recipe %q evaluation min_primary must be between 0 and 1", ErrInvalidPlan, r.ID)
 		}
+		if err := RequireSpeechLimits(nil, nil, GatePolicy{Guardrails: r.Evaluation.Guardrails, SpeechRateCeilings: r.Evaluation.SpeechRateCeilings}); err != nil {
+			return fmt.Errorf("recipe %q: %w", r.ID, err)
+		}
 		for metric, budget := range r.Evaluation.GuardrailCases {
 			if strings.TrimSpace(metric) == "" || budget < 0 {
 				return fmt.Errorf("%w: recipe %q has an invalid guardrail case budget", ErrInvalidPlan, r.ID)
@@ -458,6 +461,9 @@ func ValidatePlan(p Plan) error {
 	}
 	if p.Evaluation.MinPrimary < 0 || p.Evaluation.MinPrimary > 1 {
 		return fmt.Errorf("%w: evaluation min_primary must be between 0 and 1", ErrInvalidPlan)
+	}
+	if err := RequireSpeechLimits(p.Recipe.Evaluation.Guardrails, p.Recipe.Evaluation.SpeechRateCeilings, GatePolicyFor(p)); err != nil {
+		return err
 	}
 	for metric, budget := range p.Evaluation.GuardrailCases {
 		if strings.TrimSpace(metric) == "" || budget < 0 {

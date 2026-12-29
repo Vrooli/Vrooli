@@ -12,7 +12,7 @@ export OMP_NUM_THREADS=2 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$PWD/server:$runtime/wheels"
 "$runtime/runtime/bin/python3.12" -B -c '
 import server, unittest
-suite = unittest.defaultTestLoader.discover("test", pattern="test_profiles.py")
+suite = unittest.defaultTestLoader.discover("test", pattern="test_*.py")
 result = unittest.TextTestRunner().run(suite)
 raise SystemExit(int(not result.testsRun or not result.wasSuccessful() or bool(result.skipped)))
 '

@@ -107,7 +107,9 @@ type SignInProbe struct {
 // Descriptor is one harness. Resource comes from the manifest's name, which is
 // also the runner name; ID is the launcher agent ID.
 type Descriptor struct {
-	SignInProbe         *SignInProbe              `json:"sign_in_probe,omitempty"`
+	SignInProbe *SignInProbe `json:"sign_in_probe,omitempty"`
+	// SignInArgs follow the binary to sign a person in, in a terminal of theirs.
+	SignInArgs          []string                  `json:"sign_in_args,omitempty"`
 	NativeArtifacts     map[string]NativeArtifact `json:"native_artifacts,omitempty"`
 	Resource            string                    `json:"resource"`
 	ID                  string                    `json:"id"`
@@ -206,6 +208,11 @@ func validate(d Descriptor) error {
 	}
 	if strings.TrimSpace(d.DisplayName) == "" || strings.TrimSpace(d.Icon) == "" {
 		errs = append(errs, errors.New("display_name and icon are required"))
+	}
+	for _, arg := range d.SignInArgs {
+		if !argKey.MatchString(arg) && !flagName.MatchString(arg) {
+			errs = append(errs, fmt.Errorf("sign_in_args %q must be a plain word or option", arg))
+		}
 	}
 	for _, window := range d.UsageWindows {
 		if window.ID == "" || window.Minutes <= 0 {

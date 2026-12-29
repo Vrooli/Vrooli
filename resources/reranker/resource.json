@@ -31,6 +31,9 @@
     }
   },
   "display_name": "Reranker",
+  "plain_name": "Best match first",
+  "job": "think",
+  "sleeps_when_unused": true,
   "description": "Managed cross-encoder reranking service using the checksum-verified Hugging Face Text-Embeddings-Inference server. Scores query/passage relevance for the second stage of hybrid retrieval; consumed by aisearch-go and search-hub.",
   "cli": {
     "enabled": true,
@@ -148,7 +151,9 @@
       "--model-id=${RERANKER_MODEL}",
       "--revision=${RERANKER_REVISION}",
       "--tokenization-workers=${RERANKER_TOKENIZATION_WORKERS}",
-      "--max-concurrent-requests=${RERANKER_MAX_CONCURRENT_REQUESTS}",
+      "--max-concurrent-requests=128",
+      "--max-client-batch-size=32",
+      "--max-batch-requests=${RERANKER_MAX_CONCURRENT_REQUESTS}",
       "--port=${RESOURCE_PORT_UPSTREAM}",
       "--prometheus-port=${RESOURCE_PORT_METRICS}",
       "--hostname=127.0.0.1",
@@ -272,13 +277,6 @@
         "upstream-bridge"
       ],
       "required": true
-    },
-    {
-      "name": "capacity-sync",
-      "command": "resource-reranker",
-      "args": [
-        "capacity-sync"
-      ]
     }
   ],
   "category": "ai",

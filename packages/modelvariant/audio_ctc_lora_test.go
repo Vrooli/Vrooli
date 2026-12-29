@@ -196,3 +196,34 @@ func TestAudioCTCCapacityScalesWithDuration(t *testing.T) {
 		t.Fatalf("audio capacity failed to scale with duration: short=%+v long=%+v", shortEstimate, longEstimate)
 	}
 }
+
+func TestSpeechErrorGate(t *testing.T) {
+	for _, metric := range []string{"word_error_rate", "wer", "character_error_rate", "cer"} {
+		t.Run(metric, func(t *testing.T) {
+			pin := EvaluationPin{SuiteID: "speech", SuiteRevision: "1", CaseManifestSHA: strings.Repeat("1", 64), GraderRevision: "1", Split: "heldout", PrimaryMetric: metric}
+			plan := Plan{JobID: "speech", Evaluation: pin}
+			ev := EvaluationResult{Schema: EvaluationSchema, JobID: plan.JobID, SuiteID: pin.SuiteID, SuiteRevision: pin.SuiteRevision, CaseManifestSHA: pin.CaseManifestSHA, GraderRevision: pin.GraderRevision, Split: pin.Split, BaseDigest: strings.Repeat("b", 64), CandidateDigest: strings.Repeat("c", 64), Decision: "pass", RecordedAt: time.Now().UTC()}
+			for _, tc := range []struct {
+				base, candidate, limit float64
+				pass                   bool
+			}{
+				{.3543, .2784, 0, true}, {.2784, .3543, 0, false}, {.3543, .2784, .28, true}, {.3543, .2784, .27, false},
+			} {
+				ev.BaseMetrics = map[string]float64{metric: tc.base, "accuracy": .9}
+				ev.CandidateMetrics = map[string]float64{metric: tc.candidate, "accuracy": .91}
+				policy := GatePolicyFor(plan)
+				policy.MinPrimary = tc.limit
+				d, err := Gate(ev, plan, policy)
+				if err != nil || d.Pass != tc.pass {
+					t.Errorf("primary %+v got %+v err %v", tc, d, err)
+				}
+				if tc.limit == 0 {
+					d, err = Gate(ev, plan, GatePolicy{PrimaryMetric: "accuracy", Guardrails: map[string]float64{metric: 0}})
+					if err != nil || d.Pass != tc.pass {
+						t.Errorf("guardrail %+v got %+v err %v", tc, d, err)
+					}
+				}
+			}
+		})
+	}
+}

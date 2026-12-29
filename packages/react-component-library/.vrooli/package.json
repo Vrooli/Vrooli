@@ -22,6 +22,7 @@
     },
     "lifecycle": {
       "requires": [
+        "api-base",
         "audio-capture-browser"
       ],
       "build": [

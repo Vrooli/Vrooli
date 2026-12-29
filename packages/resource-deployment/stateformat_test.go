@@ -26,6 +26,9 @@ func TestStateFormatPinsItsShape(t *testing.T) {
 			"deploymentOSDarwin",
 			"deploymentOSMac",
 			"deploymentOSWin",
+			// Names in a bundle's list of tools. The artifact cache doesn't store them.
+			"BlenderToolID",
+			"FFmpegToolID",
 		},
 	})
 }

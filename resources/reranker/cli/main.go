@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/vrooli/vrooli/resources/reranker/cli/internal/capacitysync"
 	"github.com/vrooli/vrooli/resources/reranker/cli/internal/gateway"
 	"github.com/vrooli/vrooli/resources/reranker/cli/internal/models"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/vrooli/internal/tuning"
 	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 	"github.com/vrooli/vrooli/packages/capacity/companion"
+	"github.com/vrooli/vrooli/packages/capacity/residentcli"
 )
 
 const (
@@ -51,7 +52,7 @@ func newApp() (*cliapp.ResourceApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	edge, err := activityedge.ForResource(appName)
+	edge, err := residentcli.Edge(appName)
 	if err != nil {
 		return nil, err
 	}
@@ -60,19 +61,17 @@ func newApp() (*cliapp.ResourceApp, error) {
 			Title: "Capacity",
 			Commands: []cliapp.Command{{
 				Name:        "capacity-sync",
-				Description: "Keep the reranker VRAM capacity claim alive",
-				Usage:       "resource-reranker capacity-sync [--interval 15s] [--once]",
-				Run:         capacitysync.Command(nil),
+				Description: "Renew an existing reranker claim (legacy companion)",
+				Usage:       "resource-reranker capacity-sync --parent-pid pid [--interval 15s] [--once]",
+				Run: func(args []string) error {
+					return companion.Run(companion.CommandOptions{Config: companion.Config{
+						Resource: appName, RenewOnly: true,
+						Interval: companion.PollInterval(os.Getenv, "RERANKER_CAPACITY_SYNC_INTERVAL", tuning.CompanionCapacitySyncInterval()),
+					}}, args)
+				},
 			}, activityedge.Command(edge), activityedge.BridgeCommand()},
 		}),
-		[]cliapp.SubcommandGroup{gateway.Commands(nil), models.Commands(nil), companion.LifecycleCapacityCommands(companion.LifecycleVerbsConfig{Resource: appName, Steps: capacitySteps()})},
+		[]cliapp.SubcommandGroup{gateway.Commands(nil), models.Commands(nil), residentcli.Commands(appName, nil)},
 	)
 	return app, nil
-}
-
-func capacitySteps() []companion.LifecycleStep {
-	return []companion.LifecycleStep{
-		{Label: "gpu", Action: "restart", Env: []string{"VROOLI_GPU=on"}, Description: "Run on the accelerator, holding its declared VRAM"},
-		{Label: "unloaded", Action: "stop", Env: []string{"VROOLI_CAPACITY_UNLOAD=1"}, Description: "Stop the idle reranker and release its GPU reservation"},
-	}
 }

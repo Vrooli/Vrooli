@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/lpbsidentity"
 	authority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	credentials "github.com/vrooli/vrooli/packages/credentialclient-go"
 	"github.com/vrooli/vrooli/packages/credentialclient-go/hostedaccount"
@@ -88,7 +89,7 @@ func CheckInstallation(t *testing.T, installation hostedaccount.Installation, hu
 			t.Fatal(err)
 		}
 		if action == "review" {
-			if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&review) != nil || review.Client != installation.Product || review.Scope != "account:read" || review.Installation != machine || review.Workspace != installation.Workspace || review.Revision == "" {
+			if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&review) != nil || review.Client != installation.Product || review.Scope != lpbsidentity.HostedScopeRead || review.Installation != machine || review.Workspace != installation.Workspace || review.Revision == "" {
 				t.Fatal("wrong destination")
 			}
 		} else if resp.StatusCode != 204 {

@@ -18,7 +18,7 @@ and target evidence exist.
 | Operator surface | 2 | `resource-reranker` and `vrooli resource ... reranker` own install, lifecycle, status, logs, health, gateway reranking, info, and capacity operations. |
 | Configuration | 2 | Typed manifest environment and relocation metadata preserve the model cache; the model policy and gateway keep the served model and endpoint explicit. |
 | Runtime and health | 2 | TEI `1.7.4` is checksum-pinned and `/health` is a readiness probe that waits for the model-serving process. GPU/CPU behavior is reported as a runtime capability, not inferred from a scheduler hint. |
-| Tests | 2 | `resources/reranker/Makefile` Go gates pass; client, gateway, config, CLI, and capacity-sync tests pass; Search Hub exercises the shared consumer path. |
+| Tests | 2 | `resources/reranker/Makefile` Go gates pass; client, gateway, config, CLI, and managed admission tests pass; Search Hub exercises the shared consumer path. |
 | Portability | 2 | Linux amd64 is conditional with an explicit CUDA/CPU limitation; macOS and Windows are explicitly unsupported because no native bundle is staged. |
 | Legacy debt | 2 | No resource Bash layer, Docker runtime, or fallback shim exists in the manifest or normal operator path. |
 | Deployment readiness | 2 | The profile names the pinned artifact, architecture, readiness evidence, host limitation, and clear unsupported reasons for every desktop target. |
@@ -77,7 +77,7 @@ continuity.
 | Manifest and artifact | Fleet manifest validation; pinned TEI artifact metadata and checksum tests. |
 | Unit/type/lint | `make check` in `resources/reranker`. |
 | Runtime | Managed-service readiness on `/health`, gateway health/info, and model-serving contract. |
-| Capacity | `vrooli capacity reconcile`; multi-step VRAM profile and capacity-sync tests. |
+| Capacity | `vrooli capacity reconcile`; GPU/unloaded profile, request admission and renewal tests. |
 | Consumer | Search Hub server-owned suite and reranker gateway contract tests. |
 | Platform gates | Explicit Linux amd64 conditional profile and unsupported macOS/Windows gates. |
 

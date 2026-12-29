@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeft, Check, FileText, FolderOpen, Loader2, MoreHorizontal, Maximize2, Minimize2, PanelRightOpen, RotateCw, Search } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronLeft, ChevronRight, FileText, FolderOpen, Loader2, LockKeyhole, MoreHorizontal, Maximize2, Minimize2, PanelRightOpen, PencilLine, RotateCw, Search } from "lucide-react";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { Popover, PopoverParts } from "@vrooli/react-component-library/Popover/1";
 import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
 
@@ -14,6 +15,7 @@ import { PreviewActions } from "../preview/renderers/shared.js";
 import { rendererForKind } from "../preview/renderers/index.js";
 import { ViewerButton, ViewerIconButton } from "../preview/renderers/ViewerControls.js";
 import type { PreviewModel, PreviewSource, PreviewTextContent } from "../source/types.js";
+import { FileEditor } from "./FileEditor.js";
 import type { FilePreviewController } from "./useFilePreviewController.js";
 
 /** What a host's header actions can act on: the open target and its loaded text. */
@@ -34,6 +36,12 @@ export interface FileViewerProps {
    */
   renderHeaderActions?: (context: ViewerActionContext) => ReactNode;
   /**
+   * Host actions that belong inside the viewer's own actions menu, so a file
+   * shows one overflow button rather than a second row of buttons. Receives the
+   * same context as `renderHeaderActions`. Return null for none.
+   */
+  renderMenuItems?: (context: ViewerActionContext) => ReactNode;
+  /**
    * A host band under the preview: an attachment strip, a comment bar. It
    * does not scroll, sits above the bottom safe-area inset in the drawer, and
    * receives the open target so it can act on, or pin notes to, that file.
@@ -41,6 +49,13 @@ export interface FileViewerProps {
    */
   renderFooter?: (context: ViewerActionContext) => ReactNode;
   onClose: () => void;
+  /**
+   * Where the location row's leading arrow goes when there is no in-viewer
+   * navigation history. A host that shows the viewer inside a larger pane uses
+   * this to return to that pane's own options instead of leaving the button
+   * disabled at the root.
+   */
+  onBack?: () => void;
   /** "drawer" (default) is a full-page drawer; "dock" is a resizable side panel. */
   presentation?: "drawer" | "dock";
   focusMode?: boolean;
@@ -74,8 +89,10 @@ export function FileViewer({
   source,
   controller,
   renderHeaderActions,
+  renderMenuItems,
   renderFooter,
   onClose,
+  onBack,
   presentation = "drawer",
   focusMode = false,
   showFocusToggle = true,
@@ -101,9 +118,21 @@ export function FileViewer({
     navigateArchiveFolder: onArchiveFolder,
     navigateArchiveEntry: onArchiveEntry,
     setArchiveView: onArchiveViewChange,
+    navigateSibling: onNavigateSibling,
+    siblings,
+    beginEdit: onBeginEdit,
+    setEditContent: onEditContentChange,
+    saveEdit: onSaveEdit,
+    cancelEdit: onCancelEdit,
+    reloadEdit: onReloadEdit,
+    confirmDiscard,
+    cancelDiscard,
+    guardDiscard,
   } = controller;
   const { t, dir } = useFileViewerText();
   const { open, status, model, text, listing, error, requestedPath, stack, loadingMore } = state;
+  const editState = state.edit ?? null;
+  const editing = Boolean(editState);
   // basisLabel names the base a candidate resolved against, for the ambiguity
   // picker. Bases the package does not know fall through to the raw value.
   const basisLabel = (basis: string): string => {
@@ -139,6 +168,8 @@ export function FileViewer({
   const isLoading = status === "idle" || (busy && !navigating);
   const paneState = !open ? "closed" : status === "error" ? "error" : isLoading ? "loading" : status === "choosing" ? "blocked" : status === "unsupported" ? "unsupported" : "ready";
   const Renderer = model ? rendererForKind(model.kind) : null;
+  const canEditFile = Boolean(model && source.capabilities.edit && source.writeText && model.canEdit && text && !text.truncated && model.kind !== "directory" && model.kind !== "archive" && !model.archiveMember);
+  const readOnlyText = Boolean(!editing && model && source.capabilities.edit && source.writeText && !model.canEdit && model.textContentAvailable && model.kind !== "directory" && model.kind !== "archive" && !model.archiveMember && (model.kind === "markdown" || model.kind === "code" || model.kind === "text" || model.kind === "csv"));
   const canGoBack = stack.length > 0;
   const navigationRef = useRef<HTMLDivElement>(null), backFocusPending = useRef(false);
 
@@ -157,9 +188,18 @@ export function FileViewer({
     [stack],
   );
 
-  const showBack = Boolean(canGoBack || model?.kind === "directory" || model?.kind === "archive");
+  const showBack = Boolean(canGoBack || onBack || model?.kind === "directory" || model?.kind === "archive");
   const backButton = showBack ? (
-    <ViewerIconButton type="button" onClick={() => { backFocusPending.current = true; onNavigateBack(); }} disabled={!canGoBack} data-testid="file-preview-back" aria-label={t(strings.documentPreview.back)} title={t(strings.documentPreview.back)}><ArrowLeft className="rtl:rotate-180" /></ViewerIconButton>
+    <ViewerIconButton type="button" onClick={() => { if (canGoBack) { backFocusPending.current = true; onNavigateBack(); } else { onBack?.(); } }} disabled={!canGoBack && !onBack} data-testid="file-preview-back" aria-label={t(strings.documentPreview.back)} title={t(strings.documentPreview.back)}><ArrowLeft className="rtl:rotate-180" /></ViewerIconButton>
+  ) : null;
+
+  // Step between files that sit beside this one in the folder it opened from.
+  // The controls only appear when the open target has siblings.
+  const siblingControls = siblings ? (
+    <>
+      <ViewerIconButton type="button" data-testid="file-preview-previous" disabled={!siblings.hasPrevious} onClick={() => { onNavigateSibling(-1); }} aria-label={t(strings.viewer.previousFile)} title={t(strings.viewer.previousFile)}><ChevronLeft className="rtl:rotate-180" /></ViewerIconButton>
+      <ViewerIconButton type="button" data-testid="file-preview-next" disabled={!siblings.hasNext} onClick={() => { onNavigateSibling(1); }} aria-label={t(strings.viewer.nextFile)} title={t(strings.viewer.nextFile)}><ChevronRight className="rtl:rotate-180" /></ViewerIconButton>
+    </>
   ) : null;
 
   const fileLocation = showPath && displayPath ? (
@@ -222,8 +262,30 @@ export function FileViewer({
 
   const actionContext: ViewerActionContext = { path: displayPath, model, text };
   const extraActions = renderHeaderActions?.(actionContext);
+  const menuItems = renderMenuItems?.(actionContext);
   const footerContent = renderFooter?.(actionContext);
   const footer = footerContent ? <div className="min-w-0 flex-1" data-testid="file-preview-footer">{footerContent}</div> : null;
+
+  const requestClose = () => { guardDiscard(onClose); };
+  const editReturnFocusRef = useRef(false);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const wasEditingRef = useRef(editing);
+  useEffect(() => {
+    const wasEditing = wasEditingRef.current;
+    wasEditingRef.current = editing;
+    if (wasEditing && !editing && editReturnFocusRef.current) {
+      editReturnFocusRef.current = false;
+      const frame = requestAnimationFrame(() => { editButtonRef.current?.focus(); });
+      return () => { cancelAnimationFrame(frame); };
+    }
+    return undefined;
+  }, [editing]);
+  useEffect(() => {
+    if (!editing || !editState || editState.content === editState.baseline) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => { window.removeEventListener("beforeunload", warn); };
+  }, [editing, editState?.content, editState?.baseline]);
 
   useEffect(() => {
     if (!backFocusPending.current || isLoading || navigating) return;
@@ -236,16 +298,49 @@ export function FileViewer({
   const showDetails = useFileViewerHost().fileInfo !== "host" && model && status === "ready" && model.kind !== "directory";
   const rendererCopiesSource = model?.kind === "markdown" || model?.kind === "diff" || (model?.kind === "code" && isStructuredPath(displayPath));
   const genericSourceText = rendererCopiesSource ? null : text;
-  const actions = <>
+  const showActionsMenu = Boolean(model && (showDetails || menuItems || (showFocusToggle && (onFocus || onRestore))));
+  const actions = editing ? <>{extraActions}</> : <>
+    {siblingControls}
     {extraActions}
-    {showDetails && <Popover key={model.previewId} placement="bottom-end">
+    {readOnlyText && (
+      <span data-testid="file-preview-readonly" title={t(strings.editor.readOnly)} className="inline-flex size-9 shrink-0 items-center justify-center text-fv-text-faint">
+        <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="sr-only">{t(strings.editor.readOnly)}</span>
+      </span>
+    )}
+    {canEditFile && (
+      <ViewerIconButton
+        ref={editButtonRef}
+        type="button"
+        data-testid="file-preview-edit"
+        aria-label={t(strings.editor.editFile)}
+        title={t(strings.editor.editFile)}
+        onClick={() => { editReturnFocusRef.current = true; onBeginEdit(); }}
+      >
+        <PencilLine />
+      </ViewerIconButton>
+    )}
+    {showActionsMenu && model && <Popover key={model.previewId} placement="bottom-end">
       <PopoverParts.Trigger asChild>
         <ViewerIconButton aria-label={t(strings.artifactPreview.actions)} title={t(strings.artifactPreview.actions)} data-testid="file-preview-actions">
           <MoreHorizontal />
         </ViewerIconButton>
       </PopoverParts.Trigger>
       <PopoverParts.Content role="dialog" aria-label={t(strings.artifactPreview.actions)} className="fv-viewer w-[min(17rem,calc(100vw-2rem))] space-y-1 p-1.5">
-        <PreviewActions menu model={model} text={genericSourceText} copyPath={!showPath && model.kind !== "archive"} />
+        {showDetails && <PreviewActions menu model={model} text={genericSourceText} copyPath={!showPath && model.kind !== "archive"} />}
+        {menuItems}
+        {showFocusToggle && (onFocus || onRestore) && (
+          <button
+            type="button"
+            onClick={() => { if (focusMode) onRestore?.(); else onFocus?.(); }}
+            className="fv-menu-link flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm"
+          >
+            <span data-testid="file-preview-focus-toggle" className="flex items-center gap-2">
+              {focusMode ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              {focusMode ? t(strings.viewer.restoreSplit) : t(strings.viewer.focusViewer)}
+            </span>
+          </button>
+        )}
         <div ref={setDetailsTarget} className="flex flex-col gap-0.5 empty:hidden" />
       </PopoverParts.Content>
     </Popover>}
@@ -330,18 +425,54 @@ export function FileViewer({
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-hidden">
-            <Suspense fallback={<LoadingPreview />}>
-              <Renderer parentNavigationInHeader archive={state.archive} archiveView={state.archiveView} onArchiveFolder={onArchiveFolder} onArchiveEntry={onArchiveEntry} onArchiveViewChange={onArchiveViewChange} model={model} text={text} listing={listing} listingRefreshing={listingRefreshing} onReopen={onReopen} onError={onRendererError} onNavigate={onNavigate} onLoadMore={onLoadMore} onListOptionsChange={onListOptionsChange} loadingMore={loadingMore} source={source} anchor={state.anchor} />
-            </Suspense>
+            {editState ? (
+              <FileEditor
+                key={model.previewId}
+                model={model}
+                edit={editState}
+                onContentChange={onEditContentChange}
+                onSave={() => { void onSaveEdit(); }}
+                onCancel={onCancelEdit}
+                onReload={onReloadEdit}
+              />
+            ) : (
+              <Suspense fallback={<LoadingPreview />}>
+                <Renderer parentNavigationInHeader archive={state.archive} archiveView={state.archiveView} onArchiveFolder={onArchiveFolder} onArchiveEntry={onArchiveEntry} onArchiveViewChange={onArchiveViewChange} model={model} text={text} listing={listing} listingRefreshing={listingRefreshing} onReopen={onReopen} onError={onRendererError} onNavigate={onNavigate} onLoadMore={onLoadMore} onListOptionsChange={onListOptionsChange} loadingMore={loadingMore} source={source} anchor={state.anchor} />
+              </Suspense>
+            )}
           </div>
         </div>
       )}
     </FileDetailsTarget.Provider>
   );
 
+  const discardPrompt = state.discard ?? null;
+  const discardDialog = (
+    <AlertDialog
+      open={Boolean(discardPrompt)}
+      title={t(discardPrompt === "reload" ? strings.editor.reloadTitle : strings.editor.discardTitle)}
+      description={t(discardPrompt === "reload" ? strings.editor.reloadDescription : strings.editor.discardDescription, { name: basename })}
+      cancelLabel={t(discardPrompt === "reload" ? strings.editor.reloadCancel : strings.editor.discardCancel)}
+      confirmLabel={t(discardPrompt === "reload" ? strings.editor.reloadConfirm : strings.editor.discardConfirm)}
+      destructive={discardPrompt !== "reload"}
+      closeLabel={t(discardPrompt === "reload" ? strings.editor.reloadTitle : strings.editor.discardTitle)}
+      onCancel={cancelDiscard}
+      onConfirm={confirmDiscard}
+      testIdPrefix={discardPrompt === "reload" ? "file-editor-reload" : "file-editor-discard"}
+    />
+  );
+
   if (presentation === "dock") {
     return (
-      <aside aria-label={basename} data-testid="file-preview-dock" data-fv-viewer data-state={paneState} data-focus-mode={focusMode ? "true" : "false"} className="fv-viewer relative flex h-full min-h-0 min-w-0 flex-col border-s border-fv-default bg-fv-surface-base">
+      <>
+      <aside aria-label={basename} data-testid="file-preview-dock" data-fv-viewer data-state={paneState} data-focus-mode={focusMode ? "true" : "false"} className="fv-viewer relative flex h-full min-h-0 min-w-0 flex-col border-s border-fv-default bg-fv-surface-base"
+        onKeyDown={(event) => {
+          if (!siblings || event.defaultPrevented) return;
+          // Image and other media stages swallow their own arrow keys (panning),
+          // so a handled event never reaches this handler.
+          if (event.key === "ArrowLeft" && siblings.hasPrevious) { event.preventDefault(); onNavigateSibling(-1); }
+          else if (event.key === "ArrowRight" && siblings.hasNext) { event.preventDefault(); onNavigateSibling(1); }
+        }}>
         {(onResizeStart || resizeValue) && <div
           role="separator"
           aria-orientation="vertical"
@@ -369,27 +500,29 @@ export function FileViewer({
           <header data-testid="file-preview-header" data-fv-chrome-row="header" className="flex min-h-11 shrink-0 items-center gap-1 border-b border-fv-default bg-fv-surface-raised px-2">
             <h2 data-testid="file-preview-title" className="sr-only">{basename}</h2>
             {locationRow}
-            <div data-testid="file-preview-header-actions" className="flex shrink-0 items-center gap-1 border-s border-fv-default ps-1.5">
+            <div data-testid="file-preview-header-actions" className="flex shrink-0 items-center gap-1 ps-1.5">
               {actions}
-              {showFocusToggle && <ViewerIconButton onClick={focusMode ? onRestore : onFocus} data-testid="file-preview-focus-toggle" aria-label={focusMode ? t(strings.viewer.restoreSplit) : t(strings.viewer.focusViewer)} title={focusMode ? t(strings.viewer.restoreSplit) : t(strings.viewer.focusViewer)}>{focusMode ? <Minimize2 /> : <Maximize2 />}</ViewerIconButton>}
-              <ViewerIconButton onClick={onClose} data-testid="file-preview-dock-close" aria-label={t(strings.viewer.closeAriaLabel)} title={t(strings.viewer.closeAriaLabel)}><PanelRightOpen /></ViewerIconButton>
+              <ViewerIconButton onClick={requestClose} data-testid="file-preview-dock-close" aria-label={t(strings.viewer.closeAriaLabel)} title={t(strings.viewer.closeAriaLabel)}><PanelRightOpen /></ViewerIconButton>
             </div>
           </header>
           <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
           {footer && <div className="shrink-0 border-t border-fv-default">{footer}</div>}
         </div>
       </aside>
+      {discardDialog}
+      </>
     );
   }
 
   return (
+    <>
     <FullPageDrawer
       // Sized to the app's viewport like every overlay. No text entry, so the
       // keyboard never moves it.
       avoidKeyboard
       dismissAffordance="close"
       open={open}
-      onClose={onClose}
+      onClose={requestClose}
       closeLabel={t(strings.viewer.closeAriaLabel)}
       ariaLabel={basename}
       title={<span className="sr-only">{basename}</span>}
@@ -402,6 +535,8 @@ export function FileViewer({
     >
       <div data-fv-viewer className="fv-viewer flex h-full min-h-0 min-w-0 flex-col">{content}</div>
     </FullPageDrawer>
+    {discardDialog}
+    </>
   );
 }
 

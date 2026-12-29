@@ -100,7 +100,8 @@ func TestObserveKeepsReservationClaimedUntilModelResidency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if footprint.Bytes != 12<<30 || footprint.Activity != "active" {
+	wantReservation := int64(12 << 30)
+	if footprint.Bytes != wantReservation || footprint.Activity != "active" {
 		t.Fatalf("footprint while target is not loaded = %+v", footprint)
 	}
 	if !footprint.AdmissionRequired {
@@ -112,7 +113,7 @@ func TestObserveKeepsReservationClaimedUntilModelResidency(t *testing.T) {
 	}})
 	h.ReservationFile = path
 	footprint, err = h.Observe(context.Background())
-	if err != nil || footprint.Bytes != 12<<30 || footprint.Activity != "active" {
+	if err != nil || footprint.Bytes != wantReservation || footprint.Activity != "active" {
 		t.Fatalf("footprint after target load = %+v err=%v", footprint, err)
 	}
 }
@@ -166,7 +167,8 @@ func TestConfirmedReservationNeverLetsOtherResidentModelsFallOutOfClaim(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if footprint.Bytes != 14<<30 || footprint.ObservedBytes != 14<<30 || !footprint.AdmissionRequired || footprint.ClaimPreferredBytes != 14<<30 {
-		t.Fatalf("observed over-estimate footprint = %+v, want a guarded 14 GiB aggregate", footprint)
+	want := int64(14 << 30)
+	if footprint.Bytes != want || footprint.ObservedBytes != 14<<30 || !footprint.AdmissionRequired || footprint.ClaimPreferredBytes != want {
+		t.Fatalf("observed over-estimate footprint = %+v, want a guarded 14 GiB aggregate without a second runtime margin", footprint)
 	}
 }

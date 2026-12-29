@@ -1,7 +1,10 @@
 {
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "cloudflared",
+  "restore_first": true,
   "display_name": "Cloudflare Tunnel",
+  "plain_name": "The way in from outside",
+  "job": "link",
   "description": "Vrooli-supervised Cloudflare Tunnel connector using an authority-backed token file.",
   "cli": {
     "enabled": true,

@@ -66,4 +66,7 @@ export {
   READER_FONT_MIN,
   useTypographyPinch,
 } from "./lib/typography.js";
+
+// Selection scope for reading surfaces: Ctrl/⌘-A selects the surface, not the page.
+export { isTextEntryTarget, selectNodeContents, useSelectAllWithin } from "./lib/selection.js";
 export { MarkdownActions } from "./markdown/components/CodeBlock.js";

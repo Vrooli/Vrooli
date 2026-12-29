@@ -20,6 +20,9 @@
     }
   },
   "display_name": "Kyutai STT",
+  "plain_name": "Live listening",
+  "job": "speech",
+  "sleeps_when_unused": true,
   "description": "Managed Kyutai streaming speech-to-text service. Wraps the Kyutai delayed-streams-modeling model behind a stable FastAPI + WebSocket contract consumed by the audio-tools scenario without a container runtime.",
   "cli": {
     "enabled": true,

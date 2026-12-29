@@ -46,6 +46,28 @@ describe("unary Whisper recorder lifecycle", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it.each(["degraded", "unrecognized", "rejected"])("keeps %s speech out of a text-only host", async speakerPolicy => {
+    const transcribe = vi.fn().mockResolvedValueOnce({ text: "Send it", speakerPolicy, speakerPolicyCause: "insufficient_speech" })
+      .mockResolvedValueOnce({ text: "Next turn", speakerPolicy: "applied" });
+    const provider = new UnaryWhisperProvider(transcribe);
+    provider.onResult = vi.fn();
+    provider.onError = vi.fn();
+    await provider.start();
+    provider.stop();
+    await RecorderFixture.instance.finish("first");
+    expect(provider.onResult).not.toHaveBeenCalled();
+    expect(provider.onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      code: speakerPolicy === "rejected" ? "speaker_rejected" : "speaker_review_required", retry: false,
+    }));
+    expect(vi.mocked(provider.onError).mock.calls[0]![0].speakerPolicyCause)
+      .toBe(speakerPolicy === "unrecognized" ? undefined : "insufficient_speech");
+    expect(provider.getLastTurnAudio()?.blob.size).toBeGreaterThan(0);
+    await provider.start();
+    provider.stop();
+    await RecorderFixture.instance.finish("second");
+    expect(provider.onResult).toHaveBeenCalledExactlyOnceWith("Next turn");
+  });
+
   it("keeps repetition status only on the filtered turn", async () => {
     const transcribe = vi.fn()
       .mockResolvedValueOnce({ text: "", repetitionSuppressed: true })
@@ -74,7 +96,7 @@ describe("unary Whisper recorder lifecycle", () => {
       frame(new Float32Array(4800).fill(0.5), 48000);
       return { stop };
     });
-    const transcribe = vi.fn(async (_blob: Blob) => "speech");
+    const transcribe = vi.fn(async (_blob: Blob) => ({ text: "speech" }));
     const provider = new UnaryWhisperProvider(transcribe);
     await provider.start();
     provider.stop();
@@ -120,7 +142,7 @@ describe("unary Whisper recorder lifecycle", () => {
     const transcribe = vi.fn(async (blob: Blob) => {
       expect(blob.type).toBe("audio/webm");
       expect(blob.size).toBe(4);
-      return " received ";
+      return { text: " received " };
     });
     const provider = new UnaryWhisperProvider(transcribe);
     provider.onResult = vi.fn();
@@ -143,8 +165,8 @@ describe("unary Whisper recorder lifecycle", () => {
 
   it.each(["success", "failure"])("ignores late transcription %s after disposal", async (outcome) => {
     let settle!: () => void;
-    const transcribe = vi.fn(() => new Promise<string>((resolve, reject) => {
-      settle = () => outcome === "success" ? resolve("stale") : reject(new Error("stale"));
+    const transcribe = vi.fn(() => new Promise<{ text: string }>((resolve, reject) => {
+      settle = () => outcome === "success" ? resolve({ text: "stale" }) : reject(new Error("stale"));
     }));
     const provider = new UnaryWhisperProvider(transcribe, { discardOnDispose: true });
     provider.onResult = vi.fn();
@@ -162,7 +184,7 @@ describe("unary Whisper recorder lifecycle", () => {
   });
 
   it("settles an empty recorder only for the host that requests it", async () => {
-    const transcribe = vi.fn(async () => "unexpected");
+    const transcribe = vi.fn(async () => ({ text: "unexpected" }));
     const legacy = new UnaryWhisperProvider(transcribe);
     legacy.onResult = vi.fn();
     await legacy.start();
@@ -180,7 +202,7 @@ describe("unary Whisper recorder lifecycle", () => {
   });
 
   it("discards deferred recorder callbacks on teardown only for the host that requests it", async () => {
-    const transcribe = vi.fn(async () => "received");
+    const transcribe = vi.fn(async () => ({ text: "received" }));
     const discarding = new UnaryWhisperProvider(transcribe, { discardOnDispose: true });
     await discarding.start();
     let recorder = RecorderFixture.instance;
@@ -204,7 +226,7 @@ describe("unary Whisper recorder lifecycle", () => {
   ] as const)("classifies microphone startup %s without exposing browser details", async (name, code, category, retry) => {
     const getUserMedia = vi.fn().mockRejectedValue(Object.assign(new Error("private browser detail"), { name }));
     vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
-    const provider = new UnaryWhisperProvider(vi.fn(async () => ""));
+    const provider = new UnaryWhisperProvider(vi.fn(async () => ({ text: "" })));
     provider.onError = vi.fn();
 
     await provider.start();
@@ -221,7 +243,7 @@ describe("unary Whisper recorder lifecycle", () => {
 
   it("classifies an unavailable microphone API as a secure-context failure", async () => {
     vi.stubGlobal("navigator", { mediaDevices: undefined });
-    const provider = new UnaryWhisperProvider(vi.fn(async () => ""));
+    const provider = new UnaryWhisperProvider(vi.fn(async () => ({ text: "" })));
     provider.onError = vi.fn();
 
     await provider.start();

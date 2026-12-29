@@ -45,7 +45,41 @@ ECAPA. The approach is swappable behind the `/v1/extract` contract.
 | `SPEAKER_EXTRACTION_SAMPLE_RATE` | `8000` | The 2-speaker SepFormer checkpoints run at 8 kHz; the 16 kHz checkpoints are *enhancement* (single-source denoise), not separation. Audio is resampled 16k→8k for separation and each source 8k→16k for embedding/return. |
 | `SPEAKER_EXTRACTION_MATCH_THRESHOLD` | `0.25` | `X-Speaker-Matched` is `score >= threshold`. |
 
-## Status — implemented, pending empirical tuning
+## Compare offline CPU separators
+
+Build one [pinned panel](frame-stability.md#pin-the-recordings) with separate
+enrollment, target and outside recordings. Include clean speech and overlap.
+For a streaming probe use 24,000 samples at 16 kHz. From the resource directory,
+run the following with `panel` pointing to that manifest. The default uses
+the local SepFormer snapshot.
+
+```bash
+runtime=$(vrooli resource status speaker-verification --json |
+    jq -er '.resource | select(.artifact_verification == "verified") | .raw.artifact_path')
+export PYTHONNOUSERSITE=1 PYTHONPATH="$runtime/wheels"
+hf="$HOME/.local/share/vrooli/resources/speaker-verification/model-cache/hf"
+"$runtime/runtime/bin/python" -B test/measure_separation.py "$panel" --hf-home "$hf"
+```
+
+For a second run, append `--conv-tasnet /path/to/conv_tasnet_base_libri2mix.pt`.
+The [offline tool](../test/measure_separation.py) checks the SHA-256 of the
+[TorchAudio weights](https://download.pytorch.org/torchaudio/models/conv_tasnet_base_libri2mix.pt)
+before loading them. No model downloads, service calls or saved enrollment
+changes occur. Both runs use the checkout's source ranking, duration floor
+and verifier. Use the same `--threshold` and `--budget-ms` on both runs.
+
+The JSON records model loading separately. `cold` measures first inference on
+the first target. `rows` repeats it and measures all remaining probes. Each
+time covers decoding the WAV, separating, selecting and rechecking the chosen
+audio. `separated: null` means no source reached the selection cutoff.
+`original` independently checks the mixture outside that time.
+The default budget is 500 ms. A late match fails. Every target must match
+after separation. Outside speech must be rejected on the original and must
+never match on the selected audio. Exit 0 passes these checks, 1 reports a
+miss and 2 reports an input or execution error. Check exact words, especially
+negations, and field writes separately before considering any deployment.
+
+## Remaining evaluation
 
 The endpoint is fully implemented. What still needs a GPU + real two-speaker
 audio (the "spike" the plan calls for) is **empirical tuning**:
@@ -62,8 +96,8 @@ audio (the "spike" the plan calls for) is **empirical tuning**:
 
 - **Fixed 2-source separation.** The default checkpoint assumes two speakers;
   3+ overlapping speakers are out of scope for v1.
-- **Window-level, not frame-streaming.** audio-tools buffers ~3 s windows and
-  extracts each; true frame-by-frame streaming extraction is a non-goal.
+- **Window buffering.** Audio Tools normally separates 1.5 s windows.
+  The separate whole-segment experiment waits for complete speech spans.
 - **Speaker-permutation across windows.** Independent per-window separation can
   swap which output index is the target; ECAPA-select per window mitigates this
   (it picks by identity, not index), but boundary artifacts are possible.

@@ -198,6 +198,11 @@ resource-kopia policy list --repo offsite --json
 
 Any `--keep-*` flag you omit is left untouched on the repository's policy.
 
+By default Kopia obeys a `.kopiaignore` it finds in the folder, and skips
+folders that mark themselves as caches with a `CACHEDIR.TAG`, such as Cargo's
+`target`. Set `--everything` on a source that has to come back complete. It
+also stops inheriting the global policy, so name `--compression` with it.
+
 ## Maintenance (`maintenance`)
 
 ```bash
@@ -207,9 +212,12 @@ resource-kopia maintenance set --repo offsite --enable-full true --full-interval
 resource-kopia maintenance info --repo offsite          # owner, schedule, recent runs
 ```
 
-Kopia runs due maintenance automatically after snapshot writes, but only when
-the writing `user@host` is the repository's maintenance owner (the identity
-that created it). Expired snapshots free blob space only after two full cycles
+Only `maintenance run` cleans up. Kopia by itself would do it at the end of any
+command that writes, so every call passes `--no-auto-maintenance`, and the
+schedule of `maintenance set` has no effect. Without a regular `maintenance run`
+a repository only grows, and opens more slowly. Only the repository's maintenance
+owner (the `user@host` that created it) can run it. Data Backup Manager does so
+once cleaning up is switched on there. Expired snapshots free blob space only after two full cycles
 because kopia holds a safety delay before deleting unreferenced blobs.
 
 ## Where state lives

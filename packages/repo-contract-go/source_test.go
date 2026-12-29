@@ -15,6 +15,8 @@ import (
 func TestWalkSourceVisitsSourceAndSkipsDocumentationTrees(t *testing.T) {
 	root := fixtureRoot(t)
 	for rel, body := range map[string]string{
+		"scenarios/test-genie/vrooli-build-123/api/generated.go":         "",
+		"scenarios/test-genie/api/vrooli-build-code/source.go":           "",
 		"scenarios/test-genie/api/handlers/docs/module.go":               "package docs\n",
 		"scenarios/test-genie/docs/internal/evidence/preimage/broken.go": "",
 		"scenarios/test-genie/ui/node_modules/dep/index.js":              "",
@@ -39,12 +41,12 @@ func TestWalkSourceVisitsSourceAndSkipsDocumentationTrees(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WalkSource() error = %v", err)
 	}
-	for _, want := range []string{"scenarios/test-genie/api/handlers/docs/module.go", "internal/app/service.go", "packages/repo-contract-go/load.go", "cmd/vrooli/main.go"} {
+	for _, want := range []string{"scenarios/test-genie/api/vrooli-build-code/source.go", "scenarios/test-genie/api/handlers/docs/module.go", "internal/app/service.go", "packages/repo-contract-go/load.go", "cmd/vrooli/main.go"} {
 		if !slices.Contains(visited, want) {
 			t.Errorf("WalkSource did not visit source file %s", want)
 		}
 	}
-	for _, unwanted := range []string{"scenarios/test-genie/docs/internal/evidence/preimage/broken.go", "scenarios/test-genie/ui/node_modules/dep/index.js", "docs/internal/research/sources/bundle/index.js", "resources/postgres/docs/snippet.go"} {
+	for _, unwanted := range []string{"scenarios/test-genie/vrooli-build-123/api/generated.go", "scenarios/test-genie/docs/internal/evidence/preimage/broken.go", "scenarios/test-genie/ui/node_modules/dep/index.js", "docs/internal/research/sources/bundle/index.js", "resources/postgres/docs/snippet.go"} {
 		if slices.Contains(visited, unwanted) {
 			t.Errorf("WalkSource visited non-source file %s", unwanted)
 		}

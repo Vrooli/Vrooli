@@ -81,6 +81,17 @@ describe('a panel', () => {
 });
 
 describe('planning', () => {
+  it('takes a free plan back with Undo', async () => {
+    const fixture = await show('plan');
+    const tasks = async () => (await fixture.clients.tasks.listTasks({})).tasks.map(task => task.id).sort();
+    const before = await tasks();
+    await fixture.user.click(await button(en.plan.planOn('Studio PC')));
+    const undo = await button(en.common.undo);
+    expect(await tasks()).toHaveLength(before.length + 1);
+    await fixture.user.click(undo);
+    await waitFor(async () => { expect(await tasks()).toEqual(before); });
+  });
+
   it('never chooses to rent for someone whose computers are only short of memory for a moment', async () => {
     const { user } = await show('plan-held');
     expect(await screen.findByText(/short of memory right now, so nothing new starts there/, { selector: '[role=status] *' })).toBeInTheDocument();
@@ -485,6 +496,34 @@ describe('a task whose computer is on and may not run it', () => {
     expect(within(panel).getByText(/^Can’t start on .+ yet$/)).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: en.task.move })).toBeEnabled();
     expect(panel).not.toHaveTextContent(/isn’t answering|come back/);
+  });
+});
+
+describe('a running task with something to say', () => {
+  it('says it, such as that it started over from a computer that isn’t answering', async () => {
+    const why = 'It started over. The old run on attic is ended when attic answers';
+    await show({ path: '/', panels: [{ kind: 'task', id: 'tag' }], world: w => { for (const j of w.jobs) if (j.id === 'tag') Object.assign(j, { why }); } });
+    const panel = await screen.findByRole('dialog');
+    expect(await within(panel).findByText(why)).toBeInTheDocument();
+  });
+});
+
+describe('a task that ran out of memory', () => {
+  it('says what it reached and where its saved work is, and offers a bigger computer', async () => {
+    await show('scene-a-task-runs-out-of-memory');
+    const panel = await screen.findByRole('dialog');
+    expect(await within(panel).findByText(en.task.filesHome('Studio PC'))).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: en.task.bigger })).toBeEnabled();
+  });
+
+  it('can rent the bigger one: more memory is asked for, and an offer is taken as a new task', async () => {
+    const { user, controls } = await show('scene-a-task-runs-out-of-memory');
+    await user.click(await screen.findByRole('button', { name: en.task.bigger }));
+    const panel = await screen.findByRole('dialog');
+    expect(await within(panel).findByText(en.plan.moreThanLast)).toBeInTheDocument();
+    await user.click(await within(panel).findByRole('button', { name: /^Rent Graphics 24.*New, from/, pressed: false }));
+    await user.click(await within(panel).findByRole('button', { name: /^Rent for / }));
+    await waitFor(() => { expect(controls.calls).toContain('PlanTask'); });
   });
 });
 

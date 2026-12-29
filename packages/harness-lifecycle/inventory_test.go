@@ -30,7 +30,7 @@ func TestPrunePreviewMatchesDeletionAndRetainsCurrentPlusRollback(t *testing.T) 
 	if err := os.WriteFile(found, []byte(foundBytes), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", home)
+	setHarnessHome(t, home)
 	t.Setenv("PATH", foundDir+string(os.PathListSeparator)+"/usr/bin:/bin")
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -136,7 +136,7 @@ func writeReceiptOwnedInstall(t *testing.T, h Harness, home, version string) {
 
 func TestCleanupPreviewMatchesRemovalAndLeavesFoundCopyUntouched(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	setHarnessHome(t, home)
 	bin := filepath.Join(home, ".local", "bin")
 	foundDir := filepath.Join(home, "tools")
 	if err := os.MkdirAll(bin, 0o755); err != nil {

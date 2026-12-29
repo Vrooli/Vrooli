@@ -17,6 +17,33 @@ except Exception:  # noqa: BLE001 -- resource dependencies are optional on host
 
 @unittest.skipUnless(_HAVE, "torch/server unavailable on host")
 class ModelRevisionTest(unittest.TestCase):
+    def test_only_pinned_cpu_separator_skips_unused_attention_weights(self):
+        torch = server.torch
+        signal = torch.tensor([[[0.5, 1.0], [1.0, -0.5]]])
+        for device, source, revision, skip in [
+            ("cpu", server.EXTRACTION_MODEL, server.EXTRACTION_MODEL_REVISION, True),
+            ("cpu", "custom", server.EXTRACTION_MODEL_REVISION, False),
+            ("cpu", server.EXTRACTION_MODEL, "another-revision", False),
+            ("cuda", server.EXTRACTION_MODEL, server.EXTRACTION_MODEL_REVISION, False),
+        ]:
+            attention = torch.nn.MultiheadAttention(2, 1, batch_first=True).eval()
+            model = types.SimpleNamespace(mods=types.SimpleNamespace(masknet=attention))
+            package = types.SimpleNamespace(SepformerSeparation=types.SimpleNamespace(from_hparams=lambda **_: model))
+            with (
+                self.subTest(device=device, source=source, revision=revision),
+                patch.dict(sys.modules, {"speechbrain.inference.separation": package}),
+                patch.object(server, "_separator", None),
+                patch.object(server, "DEVICE", device),
+                patch.object(server, "EXTRACTION_MODEL", source),
+                patch.object(server, "EXTRACTION_MODEL_REVISION", revision),
+                torch.no_grad(),
+            ):
+                expected, _ = attention(signal, signal, signal, need_weights=True)
+                self.assertIs(server._load_separator(), model)
+                actual, weights = attention(signal, signal, signal, need_weights=True)
+                torch.testing.assert_close(actual, expected)
+                self.assertEqual(weights is None, skip)
+
     def test_encoder_load_uses_configured_immutable_revision(self):
         calls = []
 
@@ -53,7 +80,9 @@ class ModelRevisionTest(unittest.TestCase):
             @staticmethod
             def from_hparams(**kwargs):
                 calls.append(kwargs)
-                return object()
+                return types.SimpleNamespace(
+                    mods=types.SimpleNamespace(masknet=server.torch.nn.Identity())
+                )
 
         modules = {
             "speechbrain": types.ModuleType("speechbrain"),

@@ -85,11 +85,11 @@ func TestConfiguredModelRootUsesResourceStorageAndRejectsCallerDataDir(t *testin
 	managedData := filepath.Join(home, "custom-data")
 	callerData := filepath.Join(home, "scenario-data")
 	values := map[string]string{
-		"XDG_DATA_HOME":     managedData,
-		"RESOURCE_DATA_DIR": callerData,
+		"VROOLI_RESOURCE_STORAGE_ROOT": managedData,
+		"RESOURCE_DATA_DIR":            callerData,
 	}
 	getenv := func(key string) string { return values[key] }
-	want := filepath.Join(managedData, "vrooli", "resources", "ollama", "models")
+	want := filepath.Join(managedData, "data", "vrooli", "resources", "ollama", "models")
 	got, err := configuredModelRoot(getenv, home, "linux", false)
 	if err != nil {
 		t.Fatal(err)

@@ -24,7 +24,8 @@ import (
 // queueOwner is the owner of Model Forge's jobs in the host queue.
 const queueOwner = "model-forge"
 
-// queueJobID is the id the job has in the host queue.
+// queueJobID is the id the job has in the host queue. The queue remembers an id
+// for good, so each time the job is queued again it is the id's next round.
 func queueJobID(jobID string) string { return "model-forge:" + jobID }
 
 // deferRequest is what `jobs run --defer` hands the host queue.
@@ -54,7 +55,7 @@ func queueRequest(request deferRequest, home string) capacityapp.DeferRequest {
 		argv = append(argv, "--verify-digests")
 	}
 	return capacityapp.DeferRequest{
-		ID: queueJobID(plan.JobID), Owner: queueOwner, Tier: admission.DefaultPriority,
+		ID: queueJobID(plan.JobID), NextRound: true, Owner: queueOwner, Tier: admission.DefaultPriority,
 		Demand: admission.Demand(plan), Run: request.RunEstimate, After: request.After, By: request.By,
 		SelfAdmits: true, Argv: argv, HomeDir: home,
 	}
@@ -118,6 +119,10 @@ func deferJob(ctx context.Context, deps Deps, request deferRequest, asJSON bool)
 	}
 	if asJSON {
 		return writeJSON(deps.Stdout, queued)
+	}
+	if !queued.Created {
+		fmt.Fprintf(deps.Stdout, "%s is already in the queue (%s)\n", queued.Job.ID, queued.Job.State)
+		return nil
 	}
 	fmt.Fprintln(deps.Stdout, queued.Job.ID)
 	for _, wait := range queued.Waits {

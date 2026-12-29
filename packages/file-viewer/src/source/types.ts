@@ -67,6 +67,8 @@ export interface PreviewModel {
   canDownload: boolean;
   /** True when {@link PreviewSource.readText} serves this target's content. */
   textContentAvailable: boolean;
+  /** True when writeText() can save edits to this target. */
+  canEdit?: boolean;
   /** True for directories, whose contents come from {@link PreviewSource.listDirectory}. */
   listingAvailable: boolean;
   /** True for a member opened inside an archive (it has no host parent folder). */
@@ -115,6 +117,39 @@ export interface PreviewTextContent {
   /** True when the source cut the content at its inline limit. */
   truncated: boolean;
   line?: number;
+  /** Opaque revision of these exact bytes, required by writeText() saves. */
+  revision?: string;
+}
+
+export type PreviewWriteFailureCode =
+  | "conflict"
+  | "permission"
+  | "not_found"
+  | "too_large"
+  | "invalid"
+  | "unsupported";
+
+/** A save failure with a stable code the viewer can localize. */
+export class PreviewWriteError extends Error {
+  readonly code: PreviewWriteFailureCode;
+  constructor(code: PreviewWriteFailureCode, message: string) {
+    super(message);
+    this.name = "PreviewWriteError";
+    this.code = code;
+  }
+}
+
+export interface PreviewWriteOptions {
+  expectedRevision?: string;
+  signal?: AbortSignal;
+}
+
+export interface PreviewWriteResult {
+  resolvedPath: string;
+  kind: PreviewKind;
+  mimeType: string;
+  sizeBytes: number;
+  revision: string;
 }
 
 /** One child of a listed directory. */
@@ -184,6 +219,8 @@ export interface ResolveOptions {
 export interface PreviewCapabilities {
   /** {@link PreviewSource.thumbnailHref}: image thumbnails in directory rows. */
   thumbnails: boolean;
+  /** {@link PreviewSource.writeText}: editable text kinds show an editor. */
+  edit?: boolean;
   /** {@link PreviewSource.listArchive} and `openArchiveEntry`: archives open as folders. */
   archives: boolean;
   /** `model.runtimeHref` is honoured: HTML pages load their own sub-resources. */
@@ -222,6 +259,9 @@ export interface PreviewSource {
   /** The content of a target whose `textContentAvailable` is true. */
   readText(model: PreviewModel, signal?: AbortSignal): Promise<PreviewTextContent>;
 
+  /** Save new text for an editable target. Required when `capabilities.edit` is true. */
+  writeText?(model: PreviewModel, content: string, options?: PreviewWriteOptions): Promise<PreviewWriteResult>;
+
   /** One page of a target whose `listingAvailable` is true. */
   listDirectory(model: PreviewModel, options: DirectoryListOptions): Promise<PreviewListing>;
 
@@ -245,4 +285,12 @@ export function supportsArchives(source: PreviewSource | undefined | null): sour
 /** True only when the source declares thumbnails and can build their URLs. */
 export function supportsThumbnails(source: PreviewSource | undefined | null): boolean {
   return Boolean(source?.capabilities.thumbnails && source.thumbnailHref);
+}
+
+/** A source with the save operation its edit capability promises. */
+export type EditCapableSource = PreviewSource & Required<Pick<PreviewSource, "writeText">>;
+
+/** Narrowing guard: true only when the source declares edit and implements it. */
+export function supportsEditing(source: PreviewSource | undefined | null): source is EditCapableSource {
+  return Boolean(source?.capabilities.edit && source.writeText);
 }

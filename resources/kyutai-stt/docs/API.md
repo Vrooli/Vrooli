@@ -74,7 +74,11 @@ tighter.
 
 **GET** `/ready`
 
-Returns the same metadata with HTTP `200` only after model weights are loaded.
+Returns the health metadata with HTTP `200` after model weights are loaded.
+The additional `decoder_busy` flag is true while a stream owns the decoder,
+including when an in-flight CPU operation is finishing after disconnect.
+Other clients may join the queue. Only the WebSocket `ready` event grants
+permission to send audio.
 While starting it returns HTTP `503` and `{ "status": "starting", "model_loaded": false }`.
 Use this endpoint for dependency admission and orchestration; keep `/health`
 for process liveness and diagnostics.
@@ -170,6 +174,12 @@ async def transcribe(path):
     assert wf.getframerate() == 16000 and wf.getnchannels() == 1
     async with websockets.connect("ws://localhost:8094/v1/stream") as ws:
         await ws.send(json.dumps({"type": "start", "sample_rate": 16000, "language": "en"}))
+        while True:
+            status = json.loads(await ws.recv())
+            if status["type"] == "ready":
+                break
+            if status["type"] != "queued":
+                raise RuntimeError(status)
 
         async def sender():
             chunk = wf.readframes(1600)  # ~100ms

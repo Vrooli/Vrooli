@@ -1,4 +1,5 @@
 import type { StreamMessage } from "./streamMessages";
+import type { SpeakerPolicyCause } from "./speakerPolicy";
 
 export interface VoiceProviderIdentity {
   readonly providerId?: string;
@@ -16,6 +17,7 @@ export interface RetainedTranscriptionRoute extends VoiceProviderIdentity {
 export interface RetainedTranscription {
   readonly repetitionSuppressed?: true;
   readonly speakerPolicy?: string;
+  readonly speakerPolicyCause?: SpeakerPolicyCause;
   readonly text: string;
   readonly providerIdentity?: VoiceProviderIdentity;
 }

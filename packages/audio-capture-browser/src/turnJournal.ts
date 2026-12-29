@@ -98,6 +98,18 @@ export class TurnJournal {
   get nextSequence(): bigint { return this.snapshot.nextSequence; }
   get nextSample(): bigint { return this.snapshot.nextSample; }
 
+  /** Batch recovery cannot use the unacknowledged suffix of a stream. */
+  get hasWholeTurn(): boolean {
+    const { chunks, nextSample, retainedBytes } = this.snapshot;
+    if (!chunks.length || BigInt(retainedBytes) !== nextSample * 2n) return false;
+    let cursor = 0n;
+    for (const chunk of chunks) {
+      if (chunk.startSample !== cursor || (chunk.endSample - cursor) * 2n !== BigInt(chunk.audio.byteLength)) return false;
+      cursor = chunk.endSample;
+    }
+    return cursor === nextSample;
+  }
+
   /** Start a fresh identity after expiry; never move retained audio to a new owner. */
   rebindAfterExpiry(sessionId: string, generation: bigint): void {
     if (!this.expiredOnRestore || this.snapshot.retainedBytes !== 0 || this.snapshot.chunks.length !== 0) {
@@ -254,12 +266,14 @@ export class TurnJournal {
     });
   }
 
-  /** Keep the original audio and its deadline after automatic resume ends. */
-  async retire(pcm?: Int16Array | null): Promise<void> {
+  /** Fence automatic resume and report whether the complete turn was saved. */
+  async retire(pcm?: Int16Array | null): Promise<boolean> {
     const store = this.store as Partial<ExpiringTurnJournalStore>;
     const mark = store.markRetired;
-    if (!mark) return;
+    if (!mark) return false;
+    let saved = false;
     await this.serialize(async () => {
+      saved = this.hasWholeTurn;
       const { sessionId, generation, nextSample } = this.snapshot;
       const key = TurnJournal.key(sessionId, generation);
       // Never replace a longer journal with a resumed turn's partial copy.
@@ -272,11 +286,13 @@ export class TurnJournal {
         await mark.call(store, key, {
           ...this.snapshot, chunks: [chunk], nextSequence: 1n, retainedBytes: audio.byteLength,
         });
+        saved = true;
       } catch {
         // A full copy may exceed quota. Still fence the existing tail from resume.
         await mark.call(store, key);
       }
     });
+    return saved;
   }
 
   /** Capture the storage identity without retaining the PCM in this journal. */

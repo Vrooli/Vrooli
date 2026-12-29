@@ -15,6 +15,7 @@ import io
 import json
 import threading
 import unittest
+import wave
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -53,15 +54,122 @@ class InferenceAdmissionTest(unittest.IsolatedAsyncioTestCase):
 
         await asyncio.wait_for(wait(), timeout=2)
 
-    def test_info_reports_effective_silero_threshold(self):
+    def test_info_reports_effective_silero_threshold_and_extraction_limits(self):
         with patch.object(
             server,
             "_get_vad",
             return_value=SimpleNamespace(name="silero", threshold=0.20),
         ):
-            payload = server.info()
+            payload = server.info(server.BackgroundTasks())
         self.assertEqual(payload["vad"], "silero")
         self.assertEqual(payload["vad_threshold"], 0.20)
+        self.assertIs(payload["stream_extraction_batch"], True)
+        self.assertIs(type(payload["extraction_batch_max_total_samples"]), int)
+        self.assertEqual(payload["extraction_batch_max_total_samples"], 1_440_000)
+
+    async def test_only_requested_idle_cuda_prepares_separation_after_response(self):
+        queue = server._InferenceQueue(1)
+        with (
+            patch.object(server, "_get_vad", return_value=SimpleNamespace(name="silero")),
+            patch.object(server, "_separator", None),
+            patch.object(server, "_extraction_queue", queue),
+            patch.object(server, "_load_separator") as load,
+            patch.object(server, "DEVICE", "cuda"),
+        ):
+            async def request(prepare):
+                tasks = server.BackgroundTasks()
+                server.info(tasks, prepare_extraction=prepare)
+                load.assert_not_called()
+                await tasks()
+
+            await request(False)
+            with patch.object(server, "DEVICE", "cpu"):
+                await request(True)
+            with patch.object(server, "_separator", object()):
+                await request(True)
+            # An in-progress verification owns the only accelerator slot.
+            async with queue.worker:
+                await asyncio.wait_for(asyncio.create_task(request(True)), timeout=1)
+            load.assert_not_called()
+            await request(True)
+            load.assert_called_once_with()
+            self.assertEqual(queue.worker.borrowed_tokens, 0)
+
+    async def test_preparation_failure_keeps_inference_available(self):
+        queue = server._InferenceQueue(1)
+        with (
+            patch.object(server, "_extraction_queue", queue),
+            patch.object(server, "_separator", None),
+            patch.object(server, "_load_separator", side_effect=RuntimeError("load failed")),
+        ):
+            await server._prepare_separator()
+            self.assertIsNone(server._separator)
+            self.assertEqual(await queue.run(self.request(), lambda: "ready"), "ready")
+
+    async def extract_wav(self, ids, frames, rate=16_000):
+        from httpx import ASGITransport, AsyncClient
+
+        audio = io.BytesIO()
+        with wave.open(audio, "wb") as wav:
+            wav.setparams((2, 2, rate, 0, "NONE", ""))
+            wav.writeframes(bytes(frames * 2 * 2))
+        async with AsyncClient(transport=ASGITransport(app=server.app), base_url="http://test") as client:
+            return await client.post("/v1/extract-batch", data={"profile_ids": json.dumps(ids)},
+                                     files={"audio": ("test.wav", audio.getvalue(), "audio/wav")})
+
+    async def test_full_extraction_response_fits_json_client_after_resampling(self):
+        # 32 slots x 45,000 canonical samples = the exact limit. Use 250-byte
+        # profile IDs with JSON control escapes to exercise metadata overhead.
+        ids = ["\x01" * 247 + f"{i:03}" for i in range(32)]
+        with (
+            patch.object(server, "_load_profile", return_value={"clips": [{"embedding": [1.]}]}),
+            patch.object(server, "_load_separator") as separator,
+            patch.object(server, "_embed_waveform", return_value=[1.]) as embed,
+        ):
+            split = separator.return_value.separate_batch
+            split.side_effect = lambda mix: server.torch.ones_like(mix).unsqueeze(-1)
+            response = await self.extract_wav(ids, frames=22_500, rate=8_000)
+        self.assertEqual(response.status_code, 200)
+        split.assert_called_once()
+        embed.assert_called_once()
+        self.assertEqual(embed.call_args.args[0].shape, (1, 45_000))
+        self.assertLess(len(response.content), 4 * 1024 * 1024)
+        rows = response.json()["results"]
+        self.assertEqual([row["profile_id"] for row in rows], ids)
+        self.assertTrue(all(row["matched"] and len(base64.b64decode(row["audio"])) == 90_000
+                            for row in rows))
+
+    async def test_extraction_budget_counts_missing_and_duplicate_slots_before_inference(self):
+        ids = ["gone", "a", "a", ""] * 8
+        profiles = {"a": {"clips": [{"embedding": [1.]}]}}
+        with (
+            patch.object(server, "_load_profile", side_effect=profiles.get),
+            patch.object(server, "_separated_sources") as split,
+        ):
+            response = await self.extract_wav(ids, frames=45_001)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("sample limit", response.json()["error"])
+        split.assert_not_called()
+
+    async def test_two_second_stream_keeps_existing_wire_format_at_max_profile_count(self):
+        ids = ["a", "gone", "other", "empty"] * 8
+        profiles = {"a": {"clips": [{"embedding": [1., 0.]}]},
+                    "other": {"clips": [{"embedding": [0., 1.]}]},
+                    "empty": {"clips": []}}
+        with (
+            patch.object(server, "_load_profile", side_effect=profiles.get) as load,
+            patch.object(server, "_decode_to_waveform", return_value=(server.torch.zeros(1, 32_000), 2.)),
+            patch.object(server, "_separated_sources", return_value=[(b"pcm", [1., 0.])]) as split,
+        ):
+            response = await server.extract_batch(self.request(), json.dumps(ids), self.upload())
+        self.assertEqual(load.call_count, 4)
+        split.assert_called_once()
+        self.assertEqual(response, {"results": [
+            {"profile_id": "a", "matched": True, "audio": "cGNt"},
+            None,
+            {"profile_id": "other", "matched": False, "audio": ""},
+            None,
+        ] * 8})
 
     async def test_shared_queue_limit_and_abandoned_waiters_keep_single_worker(self):
         queue = server._InferenceQueue(5)
@@ -117,6 +225,88 @@ class InferenceAdmissionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(queue.requests.borrowed_tokens, 0)
         self.assertEqual(queue.worker.borrowed_tokens, 0)
 
+    async def test_extraction_disconnect_ends_work_without_reusing_active_model(self):
+        for batch in (False, True):
+            with self.subTest(batch=batch):
+                await self.extraction_interruption(batch, disconnect=True)
+
+    async def test_cancelled_extraction_keeps_admission_until_torch_stops(self):
+        await self.extraction_interruption(batch=False, disconnect=False)
+
+    async def extraction_interruption(self, batch, disconnect):
+        queue = server._InferenceQueue(2)
+        left, observed = asyncio.Event(), asyncio.Event()
+        entered, release = threading.Event(), threading.Event()
+        calls = []
+
+        async def receive():
+            await left.wait()
+            observed.set()
+            return {"type": "http.disconnect"}
+
+        # A single in-flight kernel cannot be interrupted. The following
+        # attention layer and both source embeddings must be skipped.
+        torch = server.torch
+        attention = torch.nn.MultiheadAttention(2, 1, batch_first=True)
+
+        def separate(mix):
+            calls.append("start")
+            if not entered.is_set():
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError("test did not release first stage")
+            x = torch.ones((1, 1, 2))
+            attention(x, x, x)
+            calls.append("complete")
+            return torch.stack([mix, mix], dim=-1)
+
+        model = SimpleNamespace(mods=SimpleNamespace(masknet=attention), separate_batch=separate)
+        package = SimpleNamespace(SepformerSeparation=SimpleNamespace(from_hparams=lambda **_: model))
+
+        async def send(request):
+            if batch:
+                return await server.extract_batch(request, '["profile","other"]', self.upload())
+            return await server.extract(request, "profile", audio=self.upload())
+
+        with (
+            patch.dict("sys.modules", {"speechbrain.inference.separation": package}),
+            patch.object(server, "_extraction_queue", queue),
+            patch.object(server, "_separator", None),
+            patch.object(server, "EXTRACTION_SAMPLE_RATE", server.SAMPLE_RATE),
+            patch.object(server, "_load_profile", return_value={"clips": [{"embedding": [1.]}]}),
+            patch.object(server, "_decode_to_waveform", return_value=(torch.ones(1, 16000), 1.0)),
+            patch.object(server, "_embed_waveform", return_value=[1.]) as embed,
+        ):
+            running = asyncio.create_task(send(server.Request({"type": "http"}, receive)))
+            pending = None
+            try:
+                await self.wait_for(entered.is_set)
+                if disconnect:
+                    left.set()
+                    await self.wait_for(observed.is_set)
+                else:
+                    running.cancel()
+                pending = asyncio.create_task(send(self.request()))
+                await self.wait_for(lambda: queue.requests.borrowed_tokens == 2)
+                self.assertEqual(calls, ["start"])
+            finally:
+                release.set()
+                first, *rest = await asyncio.gather(
+                    running, *([pending] if pending else []), return_exceptions=True
+                )
+            if disconnect:
+                self.assertEqual(first.status_code, 499)
+            else:
+                self.assertIsInstance(first, asyncio.CancelledError)
+            if batch:
+                self.assertEqual([r["matched"] for r in rest[0]["results"]], [True, True])
+            else:
+                self.assertEqual(rest[0].status_code, 200)
+            self.assertEqual(calls, ["start", "start", "complete"])
+            self.assertEqual(embed.call_count, 2)
+            self.assertEqual(queue.requests.borrowed_tokens, 0)
+            self.assertEqual(queue.worker.borrowed_tokens, 0)
+
     async def test_cpu_verification_has_room_during_extract_overload(self):
         if server.DEVICE != "cpu":
             self.skipTest("CPU overlap gate")
@@ -161,6 +351,40 @@ class InferenceAdmissionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(extraction.requests.borrowed_tokens, 0)
         self.assertEqual(embedding.requests.borrowed_tokens, 0)
 
+    async def test_insufficient_audio_skips_encoder_at_each_configured_minimum(self):
+        rate = server.SAMPLE_RATE
+        wave = server.torch.zeros(1, rate * 3)
+        clips = [{"embedding": [1.0]}]
+        # Make the enrollment and verification limits different from defaults.
+        # The first clip misses verification by one sample. The second meets it.
+        for samples in (rate + 3999, rate + 4000):
+            seconds = samples / rate
+            vad = SimpleNamespace(name="fixture", trim=lambda *_: (wave[:, :samples], seconds))
+            with (
+                self.subTest(samples=samples),
+                patch.object(server, "MIN_VERIFY_VOICED_SECONDS", 1.25),
+                patch.object(server, "MIN_ENROLL_VOICED_SECONDS", 2.0),
+                patch.object(server, "_get_vad", return_value=vad),
+                patch.object(server, "_decode_to_waveform", return_value=(wave, 3.0)),
+                patch.object(server, "_load_profile", return_value={"clips": clips}),
+                patch.object(server, "_embed_waveform", return_value=[1.0]) as encode,
+            ):
+                response = await server.enroll(self.request(), "reader", audio=self.upload())
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(json.loads(response.body)["voiced_seconds"], seconds)
+                encode.assert_not_called()
+
+                batch = await server.verify_batch(self.request(), '["a","b"]', "0.4", self.upload())
+                self.assertEqual(batch.status_code, 200)
+                expected = seconds >= 1.25
+                for result in json.loads(batch.body)["results"]:
+                    self.assertEqual(result["sufficient"], expected)
+                    self.assertEqual(result["matched"], expected)
+                    self.assertEqual(result["voiced_seconds"], seconds)
+                    self.assertEqual(result["audio_seconds"], 3.0)
+                    self.assertEqual(result["score"], float(expected))
+                self.assertEqual(encode.call_count, int(expected))
+
     async def test_batch_matches_single_with_one_embedding_and_keeps_slots(self):
         clips = [
             {"embedding": [0.0, 1.0], "label": "other", "clip_id": "b"},
@@ -183,7 +407,7 @@ class InferenceAdmissionTest(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(results[2])
                 self.assertEqual(results[3], results[4])
                 self.assertEqual([call.args[0] for call in load.call_args_list], ["empty", "missing", "target"])
-                embed.assert_called_once_with(b"fixture upload")
+                embed.assert_called_once_with(b"fixture upload", server.MIN_VERIFY_VOICED_SECONDS)
                 for index, profile_id in ((0, "empty"), (3, "target")):
                     single = await server.verify(self.request(), profile_id, "0.5", self.upload())
                     self.assertEqual(single.status_code, 200)
@@ -256,6 +480,16 @@ class InferenceAdmissionTest(unittest.IsolatedAsyncioTestCase):
 
 @unittest.skipUnless(_HAVE, "torch/server unavailable on host")
 class BestMatchTest(unittest.TestCase):
+    def test_zero_cutoff_requires_an_enrolled_embedding(self):
+        voice = (_unit(1.0, 0.0), 2.0, 2.0)
+        with patch.object(server, "_get_vad", return_value=SimpleNamespace(name="silero")):
+            for clips in ([], [{"embedding": []}], [{"embedding": _unit(0.0, 1.0)}]):
+                with self.subTest(clips=clips):
+                    result = server._verification_result("reader", clips, voice, 0.0, 0.0)
+                    self.assertTrue(result["sufficient"])
+                    self.assertEqual(result["score"], 0.0)
+                    self.assertEqual(result["matched"], result["n_clips"] > 0)
+
     def test_empty_profile_returns_negative(self):
         score, label, clip_id = server._best_match(_unit(1.0, 0.0), [])
         self.assertEqual(score, -1.0)

@@ -102,7 +102,7 @@ func TestManagedOllamaJoinedOwnerReadsPublishedChildEnvironment(t *testing.T) {
 	root := t.TempDir()
 	stateHome := t.TempDir()
 	tmp := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", stateHome)
+	t.Setenv("VROOLI_RESOURCE_STORAGE_ROOT", stateHome)
 	t.Setenv("SUDO_UID", "")
 	t.Setenv("SUDO_GID", "")
 	t.Setenv("SUDO_USER", "")
@@ -156,7 +156,7 @@ func TestManagedOllamaJoinedOwnerReadsPublishedChildEnvironment(t *testing.T) {
 		PID: owner.Process.Pid, Incarnation: incarnation, InstanceID: "fixture",
 		OwnershipTokenHash: fmt.Sprintf("%x", sha256.Sum256([]byte(token))),
 	}
-	stateDir := filepath.Join(stateHome, "vrooli", "resources", "ollama")
+	stateDir := filepath.Join(stateHome, "state", "vrooli", "resources", "ollama")
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		t.Fatal(err)
 	}

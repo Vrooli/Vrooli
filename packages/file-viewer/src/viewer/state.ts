@@ -1,4 +1,4 @@
-import type { ArchiveSource, PreviewArchive, PreviewCandidate, PreviewListing, PreviewModel, PreviewTextContent } from "../source/types.js";
+import type { ArchiveSource, PreviewArchive, PreviewCandidate, PreviewListing, PreviewModel, PreviewTextContent, PreviewWriteFailureCode } from "../source/types.js";
 import type { ArchiveView } from "../preview/types.js";
 
 /**
@@ -47,6 +47,19 @@ export interface PreviewFrame {
   listing: PreviewListing | null;
 }
 
+export interface PreviewEditState {
+  /** Current editor draft. */
+  content: string;
+  /** Content at the last load or successful save; equality means no unsaved changes. */
+  baseline: string;
+  /** Revision the draft must save against. */
+  revision: string;
+  saving: boolean;
+  error: string | null;
+  errorCode: PreviewWriteFailureCode | "unknown" | null;
+  savedAt: number | null;
+}
+
 export interface PreviewState {
   archive?: PreviewArchive | null;
   archiveView?: ArchiveView;
@@ -60,6 +73,10 @@ export interface PreviewState {
   error: string | null;
   /** True while an additional page is being appended to `listing`. */
   loadingMore: boolean;
+  /** Active in-place editor session; absent outside editing. */
+  edit?: PreviewEditState | null;
+  /** User must confirm discarding unsaved edits before the pending action runs. */
+  discard?: "discard" | "reload" | null;
   /** Frames below the current one; empty when this is the first target. */
   stack: PreviewFrame[];
   /** Ambiguous relative-path matches, present only in the "choosing" status. */

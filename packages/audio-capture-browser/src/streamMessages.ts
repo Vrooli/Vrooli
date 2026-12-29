@@ -1,3 +1,5 @@
+import { parseSpeakerPolicyCause, speakerPolicyCauseFor, type SpeakerPolicyCause } from "./speakerPolicy";
+
 /** Provider-neutral messages emitted by Audio Tools' replay-safe stream. */
 export interface StreamMessage {
   type: string;
@@ -12,10 +14,11 @@ export interface StreamMessage {
   modelId?: string;
   providerTier?: "local" | "byok" | "vrooli" | string;
   segmentId?: string;
-	segmentIndex?: number;
-	startSample?: number;
-	endSample?: number;
-	speakerPolicy?: "applied" | "degraded" | "rejected" | string;
+  segmentIndex?: number;
+  startSample?: number;
+  endSample?: number;
+  speakerPolicy?: "applied" | "degraded" | "rejected" | string;
+  speakerPolicyCause?: SpeakerPolicyCause;
   score?: number;
   threshold?: number;
   enabled?: boolean;
@@ -51,9 +54,9 @@ export interface StreamMessageHandlers {
   onStatus(code: string, text: string, processedSequence?: bigint, providerIdentity?: { providerId?: string; modelId?: string; providerTier?: string }): void;
   onProviderIdentity?(identity: { providerId?: string; modelId?: string; providerTier?: string }): void;
   onPartial(text: string, segmentLocal?: boolean): void;
-	onSegmentFinal(text: string, index: number, speakerPolicy?: string, endSample?: number): void;
+  onSegmentFinal(text: string, index: number, speakerPolicy?: string, endSample?: number, cause?: SpeakerPolicyCause): void;
   onSegmentAccepted(index: number, score: number, threshold: number): void;
-  onSegmentRejected(index: number, score: number, threshold: number): void;
+  onSegmentRejected(index: number, score: number, threshold: number, cause?: SpeakerPolicyCause): void;
   onSpeakerStatus(enabled: boolean, profileConfigured: boolean): void;
   onVadState(state: { voiced: boolean; silenceElapsedMs: number; silenceTimeoutMs: number; tickSeq: number; silenceTimedOut: boolean }): void;
   onFinal(text: string, coverage?: { endSample: number; sequence?: number; reviewText?: string; noSpeechDetected?: boolean }): void;
@@ -103,21 +106,26 @@ export function dispatchStreamEvent(message: StreamMessage, handlers: StreamMess
       if (message.segmentLocal === true) handlers.onPartial(message.text, true);
       else handlers.onPartial(message.text);
       return;
-    case "segment-final":
+    case "segment-final": {
       if (message.providerId || message.modelId || message.providerTier) {
         handlers.onProviderIdentity?.({ providerId: message.providerId, modelId: message.modelId, providerTier: message.providerTier });
       }
       if (message.text === undefined) return;
       if (message.segmentId && deliveredSegmentIDs.has(message.segmentId)) return;
       if (message.segmentId) deliveredSegmentIDs.add(message.segmentId);
-      handlers.onSegmentFinal(message.text, message.segmentIndex ?? (message.segmentId ? deliveredSegmentIDs.size - 1 : 0), message.speakerPolicy, message.endSample);
+      const index = message.segmentIndex ?? (message.segmentId ? deliveredSegmentIDs.size - 1 : 0);
+      const cause = speakerPolicyCauseFor(message.speakerPolicy, message.speakerPolicyCause);
+      handlers.onSegmentFinal(message.text, index, message.speakerPolicy, message.endSample, ...(cause ? [cause] : []));
       return;
+    }
     case "segment-accepted":
       handlers.onSegmentAccepted(message.segmentIndex ?? 0, message.score ?? 0, message.threshold ?? 0);
       return;
-    case "segment-rejected":
-      handlers.onSegmentRejected(message.segmentIndex ?? 0, message.score ?? 0, message.threshold ?? 0);
+    case "segment-rejected": {
+      const cause = parseSpeakerPolicyCause(message.speakerPolicyCause);
+      handlers.onSegmentRejected(message.segmentIndex ?? 0, message.score ?? 0, message.threshold ?? 0, ...(cause ? [cause] : []));
       return;
+    }
     case "speaker-status":
       handlers.onSpeakerStatus(Boolean(message.enabled), Boolean(message.profileConfigured));
       return;

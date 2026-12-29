@@ -1,4 +1,5 @@
 import { providerTierLabel } from "./api/protomap";
+import { parseSpeakerPolicyCause, speakerPolicyCauseFor } from "./speakerPolicy";
 import { safeSampleNumber, type StreamMessage } from "./streamMessages";
 
 interface RouteIdentity {
@@ -9,8 +10,8 @@ interface RouteIdentity {
 
 type StreamEvent =
   | { case: "partial"; value: { text: string; segmentLocal?: boolean } }
-  | { case: "segment"; value: RouteIdentity & { text: string; segmentId: string; startSample?: bigint; endSample?: bigint; speakerPolicy: string } }
-  | { case: "speakerRejection"; value: { score: number; threshold: number } }
+  | { case: "segment"; value: RouteIdentity & { text: string; segmentId: string; startSample?: bigint; endSample?: bigint; speakerPolicy: string; speakerPolicyCause?: string } }
+  | { case: "speakerRejection"; value: { score: number; threshold: number; speakerPolicyCause?: string } }
   | { case: "error"; value: { code: string; message: string } }
   | { case: "vadState"; value: { voiced: boolean; silenceElapsedMs: bigint; silenceTimeoutMs: bigint; tickSeq: bigint; silenceTimedOut: boolean } }
   | { case: "acknowledgement"; value: { processedSequence: bigint } }
@@ -33,15 +34,20 @@ export function voiceProtobufEvent({ event }: { event: StreamEvent }): StreamMes
       return { type: "partial", text: event.value.text, segmentLocal: event.value.segmentLocal };
     case "segment": {
       const segment = event.value;
+      const cause = speakerPolicyCauseFor(segment.speakerPolicy, segment.speakerPolicyCause);
       return {
         type: "segment-final", text: segment.text,
         segmentId: segment.segmentId || `${segment.startSample}:${segment.endSample}`,
         endSample: safeSampleNumber(segment.endSample), speakerPolicy: segment.speakerPolicy,
+        ...(cause && { speakerPolicyCause: cause }),
         ...identity(segment),
       };
     }
-    case "speakerRejection":
-      return { type: "segment-rejected", score: event.value.score, threshold: event.value.threshold };
+    case "speakerRejection": {
+      const { score, threshold, speakerPolicyCause } = event.value;
+      const cause = parseSpeakerPolicyCause(speakerPolicyCause);
+      return { type: "segment-rejected", score, threshold, ...(cause && { speakerPolicyCause: cause }) };
+    }
     case "error":
       return { type: "error", code: event.value.code, text: event.value.message };
     case "vadState": {

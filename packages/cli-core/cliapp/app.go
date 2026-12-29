@@ -253,6 +253,10 @@ type AppOptions struct {
 	// command shapes. It is advisory only; the dispatcher still returns an
 	// unknown-command error and never executes a replacement command.
 	UnknownCommandHint func(args []string) string
+	// RoutesNode says this app carries a global --node to that computer itself,
+	// for every command it has. Without it --node is refused before any command
+	// runs, so this computer never answers in another one's name.
+	RoutesNode bool
 }
 
 // GlobalOptions holds parsed global flags that all scenario CLIs share.
@@ -266,9 +270,9 @@ type GlobalOptions struct {
 	// VROOLI_SHADOW_SCENARIOS, else live). An explicit "live" forces live even
 	// when the scenario is ambiently shadowed.
 	Instance string
-	// Node selects a connected node explicitly. Empty always means local; no
-	// environment variable or ambient routing signal can select a node.
-	// When an addressed command also contains a node/ prefix, that prefix wins.
+	// Node names another computer. It is only ever set for an app that declares
+	// AppOptions.RoutesNode; every other app refuses the option. Empty always
+	// means this computer, and no environment variable can set it.
 	Node string
 }
 
@@ -341,6 +345,9 @@ func (a *App) run(args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := a.refuseUnroutedNode(); err != nil {
+		return err
+	}
 	a.applyColor()
 	// Scope the --instance selection to this CLI's own scenario so its API-base
 	// port detector (Case A) routes to the chosen variant, without affecting how
@@ -405,6 +412,24 @@ func (a *App) run(args []string) error {
 	}
 
 	return a.dispatchCommand(a.opts.Name, cmd, remaining[1:])
+}
+
+// refuseUnroutedNode stops a command meant for another computer. It runs before
+// help, lookup and Preflight, because default subcommands reach their handler
+// without either.
+func (a *App) refuseUnroutedNode() error {
+	node := a.global.Node
+	if node == "" || a.opts.RoutesNode {
+		return nil
+	}
+	// The App may run another command in this process; the refused name must not
+	// stick to it.
+	a.global.Node = ""
+	refusal := fmt.Sprintf("%s only answers for this computer, so %q was not asked. ", a.opts.Name, node)
+	if a.scenario != nil {
+		refusal += fmt.Sprintf("'vrooli scenario status %[1]s/%[2]s' checks it over there; start, stop, restart and wait work the same way. ", node, a.opts.Name)
+	}
+	return errors.New(refusal + "For anything else, run this command on that computer")
 }
 
 // runSubcommand handles dispatch within a subcommand group.
@@ -605,7 +630,9 @@ func (a *App) PrintHelp() {
 	fmt.Fprint(w, "Global Options (must be placed BEFORE the command):\n")
 	fmt.Fprintln(w, "  --api-base <url>   Override API base URL (default: auto-detected)")
 	fmt.Fprintln(w, "  --instance <name>  Target a scenario variant (e.g. shadow); default: live")
-	fmt.Fprintln(w, "  --node <name>      Target a connected node; address prefix wins; never selected implicitly")
+	if a.opts.RoutesNode {
+		fmt.Fprintln(w, "  --node <name>      Ask another connected computer; default: this one")
+	}
 	fmt.Fprintln(w, "  --auto-start       Auto-start the scenario if not running")
 	fmt.Fprintln(w, "  --dry-run          Request dry-run only for commands that explicitly declare global support")
 	fmt.Fprintln(w, "  --no-color         Disable ANSI color output (or set NO_COLOR)")
@@ -780,10 +807,12 @@ func ParseGlobalFlags(args []string, global *GlobalOptions, apiOverrideTarget *s
 			global.Instance = args[i+1]
 			i++
 		case "--node":
-			if i+1 >= len(args) {
+			// A blank name is a mistake, such as an unset shell variable. Reading
+			// it as "this computer" would answer for the wrong one.
+			if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
 				return nil, errors.New("missing value for --node")
 			}
-			global.Node = args[i+1]
+			global.Node = strings.TrimSpace(args[i+1])
 			i++
 		case "--auto-start":
 			global.AutoStart = true

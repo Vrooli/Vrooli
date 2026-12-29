@@ -636,6 +636,18 @@ export function createFixtureServices(world: World, { pace = 1, loading = false 
     agentId: id, name, enabled: on,
     ...(limit === undefined || above === undefined ? {} : { weekly: usd(limit), askAbove: usd(above), spentThisWeek: usd(spent) }),
   });
+  /** The rent behind a computer that never started, with the next best one the server names for it. */
+  const neverStartedOf = (m: Machine): Operation => {
+    const tasks = world.jobs.filter(j => j.on === m.id).map(j => j.id);
+    // Like the server: never one that is sold out, or that something stands in the way of.
+    const best = OFFERS.find(o => !world.soldOut.has(o.id) && gateOf(world, o.provider) === Gate.UNSPECIFIED && o.vram >= m.vram && o.mem >= m.mem);
+    return create(OperationSchema, {
+      id: `never-${m.id}`, computerId: m.id, state: OperationState.REFUSED,
+      change: { action: { case: 'rent', value: { offerId: 'g24', name: m.name, term: tasks.length ? { case: 'forTasks', value: { taskIds: tasks, expected: lasts(180) } } : { case: 'duration', value: lasts(180) } } } },
+      ...(best ? { nextBest: toOffer(world, best, 180) } : {}),
+    });
+  };
+
   const operationOf = (ask: AskData): Operation => {
     const states = { waiting: OperationState.WAITING_FOR_ANSWER, yes: OperationState.WORKING, no: OperationState.REFUSED, late: OperationState.REFUSED };
     const reasons = { waiting: ask.reason, yes: '', no: 'A person said no.', late: LATE };
@@ -771,7 +783,7 @@ export function createFixtureServices(world: World, { pace = 1, loading = false 
         if (!operation) throw missing('change');
         return { operation };
       },
-      listOperations: ({ computerId }) => ({ operations: [...world.asks.filter(ask => ask.state === 'waiting').map(operationOf), ...[...open.values()].map(live => live.operation)].filter(o => !computerId || o.computerId === computerId) }),
+      listOperations: ({ computerId }) => ({ operations: [...world.asks.filter(ask => ask.state === 'waiting').map(operationOf), ...[...open.values()].map(live => live.operation), ...world.machines.filter(m => m.state === 'failed').map(neverStartedOf)].filter(o => !computerId || o.computerId === computerId) }),
       cancelOperation: ({ id }) => {
         const live = open.get(id);
         if (!live || live.operation.state !== OperationState.HELD) throw refuse('It has already begun.');

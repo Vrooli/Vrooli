@@ -123,6 +123,28 @@ The scaffold ships one fully worked CRUD command group as a copyable
 reference (see the fenced example below); `template-manager detemplate
 <scenario>` removes it once your real domains are green.
 
+### Document operations
+
+Use the CLI for the document lifecycle and durable deliverables. Each command
+is bound to its typed Prose Studio RPC in `cli/manifest.json`:
+
+```bash
+prose-studio prose document-list --limit 20 --json
+prose-studio prose document-show --id <document-id> --json
+prose-studio prose document-create --request-json '<CreateDocumentRequest JSON>' --json
+prose-studio prose document-assemble --request-json '{"id":"<document-id>"}' --json
+prose-studio prose document-resume --request-json '{"id":"<document-id>"}' --json
+prose-studio prose document-asset-add --id <document-id> --asset-file figure.json --json
+prose-studio prose document-asset-remove --id <document-id> --asset-id <figure-id> --json
+prose-studio prose document-render --id <document-id> --pdf --json
+```
+
+`document-create`, `document-assemble`, and `document-resume` accept proto JSON
+request bodies. `document-asset-add` accepts either `--asset-json` or
+`--asset-file`; the latter avoids shell quoting for charts and base64 images.
+The render result reports the durable output paths. See the
+[deliverables guide](../guides/deliverables.md) for an end-to-end example.
+
 ## Output contracts
 
 Every scenario command should render through one of three human

@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import type { SpeakerPolicyCause } from "../speakerPolicy";
 import type { TranscriptionProvider, VoiceInputState, VoiceRejection } from "./types";
 
 const REJECTION_RETENTION_TTL_MS = 5 * 60 * 1000;
@@ -19,7 +20,7 @@ export interface VoiceRejectionControllerOptions {
 /** Owns retained turn-audio notices and their retry/expiry lifecycle. */
 export class VoiceRejectionController {
   private readonly options: VoiceRejectionControllerOptions;
-  private pending: { score: number; threshold: number } | null = null;
+  private pending: { score: number; threshold: number; speakerPolicyCause?: SpeakerPolicyCause } | null = null;
   private current: VoiceRejection | null = null;
   private deliverRecovery?: (text: string) => boolean;
   private ttl: ReturnType<typeof setTimeout> | null = null;
@@ -32,8 +33,9 @@ export class VoiceRejectionController {
     return this.pending !== null;
   }
 
-  markPending(score: number, threshold: number): void {
-    this.pending = { score, threshold };
+  markPending(score: number, threshold: number, cause?: SpeakerPolicyCause): void {
+    const common = this.pending && this.pending.speakerPolicyCause !== cause ? undefined : cause;
+    this.pending = { score, threshold, ...(common && { speakerPolicyCause: common }) };
   }
 
   clearPending(): void {
@@ -67,8 +69,7 @@ export class VoiceRejectionController {
           blob: audio.blob,
           mimeType: audio.mimeType,
           durationMs: audio.durationMs,
-          score: pending.score,
-          threshold: pending.threshold,
+          ...pending,
           createdAt,
           status: "idle",
         }
@@ -76,8 +77,7 @@ export class VoiceRejectionController {
           kind: "explanatory",
           id,
           reason: "This provider does not retain audio; please record again to retry.",
-          score: pending.score,
-          threshold: pending.threshold,
+          ...pending,
           createdAt,
         };
     this.show(rejection, deliver);
@@ -136,6 +136,9 @@ export class VoiceRejectionController {
     this.updateCurrent(current.id, attempt);
     const langSetting = this.options.getLanguage();
     const lang = langSetting === "auto" ? "" : (langSetting.split("-")[0] ?? "en");
+    const fail = (errorMessage: string) => {
+      if (this.current === attempt) this.updateCurrent(current.id, { ...current, status: "failed", errorMessage });
+    };
 
     try {
       const text = current.cause === "empty-transcript"
@@ -143,27 +146,15 @@ export class VoiceRejectionController {
         : await this.options.transcribeAudioBypassFilter(current.blob, lang);
       const trimmed = text.trim();
       if (this.current !== attempt) return;
-      if (trimmed) {
-        if (this.deliverRecovery) {
-          if (!this.deliverRecovery(trimmed)) {
-            throw new Error("Return to the original draft to retry this recording.");
-          }
-        } else {
-          this.options.onTranscript(trimmed);
-        }
-        if (this.current === attempt) this.dismiss();
+      if (!trimmed) return fail("No speech detected in audio");
+      if (this.deliverRecovery) {
+        if (!this.deliverRecovery(trimmed)) return fail("Return to the original draft to retry this recording.");
       } else {
-        this.updateCurrent(current.id, {
-          ...current,
-          status: "failed",
-          errorMessage: "No speech detected in audio",
-        });
+        this.options.onTranscript(trimmed);
       }
-    } catch (err) {
-      if (this.current !== attempt) return;
-      const raw = err instanceof Error ? err.message : "Network error";
-      const msg = raw.length > 200 ? raw.slice(0, 197) + "…" : raw;
-      this.updateCurrent(current.id, { ...current, status: "failed", errorMessage: msg });
+      if (this.current === attempt) this.dismiss();
+    } catch {
+      fail("Could not transcribe the recording. Try again.");
     }
   }
 

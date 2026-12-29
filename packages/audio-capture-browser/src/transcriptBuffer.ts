@@ -1,4 +1,5 @@
 import { closingPunctuation, transcriptSeparator, uncommittedRemainder } from "./voice/trailingPartial";
+import { transcriptRevisionWarnings, type RevisionWarnings } from "./transcriptRevision";
 
 export interface TranscriptBufferSnapshot {
   /** Text that has crossed a segment-final or turn-end boundary. */
@@ -100,6 +101,17 @@ export class TranscriptBuffer {
     return this.finish(text, "whole");
   }
 
+  /** Compare the accepted segments before the terminal replaces them.
+   * A provider's review-only text takes precedence over the segment echo.
+   */
+  finishForReview(text: string, review?: string): { text: string; revision: RevisionWarnings | null } | null {
+    const settled = this.committed;
+    const draft = this.finishTurn(text);
+    if (draft === null) return null;
+    const suggestion = review || draft;
+    return { text: suggestion, revision: transcriptRevisionWarnings(settled, suggestion) };
+  }
+
   /** Incremental consumers have already delivered committed segments. */
   result(text: string): string | null {
     return this.finish(text, "incremental") || null;
@@ -149,7 +161,7 @@ export function insertTranscript(target: TranscriptTarget, current: string, tran
   let words = mode === "review" ? transcript : transcript.trim();
   if (right && closingPunctuation.test(right) && words.endsWith(right[0]!)) words = words.slice(0, -1).trimEnd();
   if (!words.trim()) return null;
-  const prefix = left + (/^\s/.test(words) || /[([{]$/.test(left) ? "" : transcriptSeparator(left, words)) + words;
-  const gap = /^[\s)\]}]/.test(right) ? "" : transcriptSeparator(prefix, right);
+  const prefix = left + transcriptSeparator(left, words, "field") + words;
+  const gap = transcriptSeparator(prefix, right, "field");
   return { value: prefix + gap + right, caret: prefix.length };
 }

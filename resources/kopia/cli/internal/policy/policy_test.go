@@ -117,3 +117,15 @@ func TestPolicySetRequiresPath(t *testing.T) {
 		t.Fatal("expected --path required error")
 	}
 }
+
+func TestPolicySetEverythingTurnsOffWhatLeavesFilesOut(t *testing.T) {
+	s, run := newSvc(t)
+	if err := s.Set(context.Background(), []string{"--repo", "offsite", "--path", "dbm@kept:/folders", "--everything", "--compression", "zstd"}); err != nil {
+		t.Fatalf("Set error = %v", err)
+	}
+	call, _ := run.LastCall()
+	want := []string{"--config-file", cfg, "policy", "set", "dbm@kept:/folders", "--inherit=false", "--ignore-cache-dirs=false", "--compression", "zstd"}
+	if !eq(call.Args, want) {
+		t.Fatalf("argv = %v want %v", call.Args, want)
+	}
+}

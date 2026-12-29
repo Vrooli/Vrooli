@@ -158,6 +158,7 @@ type ManifestOmission struct {
 	Service     string               `json:"service"`
 	Method      string               `json:"method"`
 	Reason      string               `json:"reason"`
+	Effect      string               `json:"effect,omitempty"`
 	ProgramOnly *ManifestProgramOnly `json:"program_only,omitempty"`
 }
 

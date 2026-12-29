@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { FilesFactSchema, Gate, OperationSchema, RefusalDetailSchema, ReviewSchema } from '@vrooli/proto-types/compute-manager/v1/rental/rental_pb';
 import { describe, expect, it } from 'vitest';
-import { explain } from './apply.js';
+import { explain, explainTask } from './apply.js';
 import { createFormat } from './format.js';
 import { filesWhy, operationWhy, reviewWhy } from './why.js';
 import { ar } from './words/ar.js';
@@ -35,6 +35,13 @@ describe('a reason', () => {
     const error = new ConnectError('this is not on', Code.FailedPrecondition, undefined, [{ desc: RefusalDetailSchema, value: { code: 'not_on' } }]);
     expect(explain(error, ar)).toBe(ar.why.not_on);
     expect(explain(new ConnectError('this is not on', Code.FailedPrecondition), ar)).toBe('This is not on');
+  });
+
+  it('that System Monitor gave for a press on a task is shown, not blamed on Compute Manager', () => {
+    const away = new ConnectError('Attic has only just stopped answering. Try again in a minute', Code.Unavailable);
+    expect(explainTask(away, en)).toBe('Attic has only just stopped answering. Try again in a minute');
+    expect(explainTask(new ConnectError('HTTP 503', Code.Unavailable), en)).toBe(en.common.monitorSilent);
+    expect(explainTask(new ConnectError('this is not on', Code.FailedPrecondition), en)).toBe('This is not on');
   });
 
   it('on a receipt says how old the copy is and what went wrong', () => {

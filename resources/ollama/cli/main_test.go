@@ -59,6 +59,18 @@ func TestPolicyCommandRegistered(t *testing.T) {
 	}
 }
 
+func TestOllamaCapacitySyncRefreshRefusesJoinedNamespace(t *testing.T) {
+	t.Setenv("VROOLI_ACTIVITY_NETWORK_JOINED", "1")
+	app, err := newApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = app.CLI.Run([]string{"capacity-sync", "refresh", "--check"})
+	if err == nil || !strings.Contains(err.Error(), "host network") {
+		t.Fatalf("expected host-only refresh refusal, got %v", err)
+	}
+}
+
 func TestAuthorizeOllamaWithWakeRequiresInstalledAllowedArtifactBeforeStart(t *testing.T) {
 	tests := []struct {
 		name         string

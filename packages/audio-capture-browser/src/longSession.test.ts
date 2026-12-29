@@ -133,12 +133,14 @@ describe("shared PCM long-session recovery harness", () => {
     expect(loadUnfinishedSession()).toBeNull();
   });
 
-  it.each(["degraded", "rejected", "unrecognized", ""].flatMap(policy =>
-    [true, false].map(withReview => ({ policy, withReview })),
-  ))("withholds HTTP recovery for '$policy' with review=$withReview", async ({ policy, withReview }) => {
+  it.each([
+    ...["degraded", "rejected", "unrecognized", ""].flatMap(policy =>
+      [true, false].map(withReview => ({ policy, withReview, text: "Unconfirmed words." }))),
+    { policy: "degraded", withReview: true, text: "" },
+  ])("withholds HTTP recovery for '$policy' with review=$withReview and text='$text'", async ({ policy, withReview, text }) => {
     const transport = Object.assign(new FakeWebSocket(transcribeRetained), {
       transcribeRetainedWithIdentity: async () => readTranscriptionReply({
-        text: "Unconfirmed words.", policyDetails: { speaker_policy: policy },
+        text, policyDetails: { speaker_policy: policy, speaker_policy_cause: "verification_unavailable" },
       }),
     });
     provider = fixture.createProvider({ transport, dictation: true, journalFactory: () => journal });
@@ -160,18 +162,58 @@ describe("shared PCM long-session recovery harness", () => {
     await settleLong();
     socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "", processedEndSample: 800, processedSequence: 0 }) });
     await settleLong();
-    if (withReview && policy !== "rejected") {
-      expect(review).toHaveBeenCalledExactlyOnceWith("Unconfirmed words.", "degraded");
+    if (withReview && text && policy !== "rejected") {
+      if (policy === "degraded") {
+        expect(review).toHaveBeenCalledExactlyOnceWith("Unconfirmed words.", "degraded", "verification_unavailable");
+      } else {
+        expect(review).toHaveBeenCalledExactlyOnceWith("Unconfirmed words.", "degraded");
+      }
       expect(failure).not.toHaveBeenCalled();
     } else {
       expect(failure).toHaveBeenCalledWith(expect.objectContaining({
         code: policy === "rejected" ? "speaker_rejected" : "speaker_review_required",
       }));
+      expect(failure.mock.calls[0]![0].speakerPolicyCause)
+        .toBe(policy === "degraded" || policy === "rejected" ? "verification_unavailable" : undefined);
       expect(loadUnfinishedSession()).toBeNull();
       expect(journal.retainedBytes).toBeGreaterThan(0);
       expect(review).not.toHaveBeenCalled();
     }
     expect(result).not.toHaveBeenCalled();
+  });
+
+  it.each(["failed", "verified but suppressed"])("requires a new verdict when retrying a %s HTTP request", async prior => {
+    const detailed = vi.fn();
+    if (prior === "failed") {
+      detailed.mockRejectedValueOnce(new Error("transport unavailable"))
+        .mockResolvedValueOnce({ text: "Review only.", speakerPolicy: "degraded", speakerPolicyCause: "insufficient_speech" });
+    } else {
+      detailed.mockResolvedValueOnce({ text: "", repetitionSuppressed: true, speakerPolicy: "applied" })
+        .mockResolvedValueOnce({ text: "Check this.", speakerPolicyCause: "speaker_mismatch" });
+    }
+    provider = fixture.createProvider({ transport: new FakeWebSocket(transcribeRetained, detailed) });
+    const review = vi.fn();
+    provider.onReview = review;
+    provider.onResult = result;
+    await provider.start();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(1600).fill(0.5), 16000);
+    provider.stop();
+    await settleLong();
+    socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "" }) });
+    await settleLong();
+    expect(provider.retryRetained()).toBe(true);
+    await settleLong();
+    expect(detailed).toHaveBeenCalledTimes(2);
+    expect(detailed.mock.calls[1]![2]).toEqual(detailed.mock.calls[0]![2]);
+    if (prior === "failed") {
+      expect(review).toHaveBeenCalledExactlyOnceWith("Review only.", "degraded", "insufficient_speech");
+    } else {
+      expect(review).toHaveBeenCalledExactlyOnceWith("Check this.", "degraded");
+    }
+    expect(result).not.toHaveBeenCalled();
+    expect(provider.retryRetained()).toBe(false);
   });
 
   it("keeps a local dictionary out of preconnect and diagnostics and pins it through recovery", async () => {
@@ -228,6 +270,80 @@ describe("shared PCM long-session recovery harness", () => {
     expect(provider.getDiagnostic().captureReadyAtMs).not.toBeNull();
     expect(provider.getDiagnostic().startToCaptureReadyMs).not.toBeNull();
     expect(readStreamDiagnosticTelemetry()?.latest.state).toBe("recording");
+  });
+
+  it.each(["stop", "record", "cancel"])("keeps the first phrase across a cold admission timeout (%s)", async (action) => {
+    FakeWebSocket.autoOpen = false;
+    const failed = vi.fn();
+    provider.onError = failed;
+    await provider.start();
+    const first = FakeWebSocket.instances[0]!;
+    fixture.onFrame?.(new Float32Array(3200).fill(.5), 16000);
+    if (action !== "record") provider.stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    const error = voiceProtobufEvent({ event: { case: "error", value: {
+      code: "stream_deadline_exceeded", message: "stream request failed",
+    } } });
+    first.onmessage?.({ data: JSON.stringify(error) });
+    first.onclose?.();
+    expect(failed).not.toHaveBeenCalled();
+    expect(first.send).not.toHaveBeenCalled();
+    if (action === "cancel") provider.dispose();
+    // The server already waited through the first backoff. Reconnect on
+    // the next tick, still allowing same-turn disposal to cancel replay.
+    await vi.advanceTimersByTimeAsync(1);
+    if (action === "cancel") {
+      expect(FakeWebSocket.instances).toHaveLength(1);
+      expect(result).not.toHaveBeenCalled();
+      return;
+    }
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    const second = FakeWebSocket.instances[1]!;
+    expect(second.start).toEqual(first.start);
+    if (action === "record") {
+      fixture.onFrame?.(new Float32Array(1600).fill(.25), 16000);
+      provider.stop();
+    }
+    await vi.advanceTimersByTimeAsync(5399);
+    expect(second.send).not.toHaveBeenCalled();
+    second.open();
+    await settleLong();
+    const saved = journal.read().chunks;
+    expect(saved.at(-1)?.endSample).toBe(action === "record" ? 4800n : 3200n);
+    expect(second.sendAudio.mock.calls.map(([c]) => [c.sequence, c.startSample, c.endSample, c.audio]))
+      .toEqual(saved.map(c => [c.sequence, c.startSample, c.endSample, new Uint8Array(c.audio)]));
+    expect(second.end).toHaveBeenCalledOnce();
+    second.onmessage?.({data: JSON.stringify({type: "final", text: "First phrase", processedSequence: saved.length - 1,
+      processedEndSample: Number(saved.at(-1)!.endSample)})});
+    await settleLong();
+    expect(result).toHaveBeenCalledExactlyOnceWith("First phrase");
+    expect(failed).not.toHaveBeenCalled();
+    expect(transcribeRetained).not.toHaveBeenCalled();
+  });
+
+  it("credits only explicit admission deadlines and keeps the consecutive retry budget", async () => {
+    FakeWebSocket.autoOpen = false;
+    await provider.start();
+    fixture.onFrame?.(new Float32Array(3200).fill(.5), 16000);
+    await vi.advanceTimersByTimeAsync(5000);
+    // An ordinary network close still gets the full first delay.
+    FakeWebSocket.instances[0]!.onclose?.();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    const second = FakeWebSocket.instances[1]!;
+    await vi.advanceTimersByTimeAsync(750);
+    second.onmessage?.({ data: JSON.stringify({ type: "error", code: "stream_deadline_exceeded", message: "timeout" }) });
+    second.onclose?.();
+    await vi.advanceTimersByTimeAsync(1249);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWebSocket.instances).toHaveLength(3);
+    FakeWebSocket.instances[2]!.onclose?.();
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(FakeWebSocket.instances).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWebSocket.instances).toHaveLength(4);
   });
 
   it("reconnects when admission fails before an asynchronous capture graph is installed", async () => {
@@ -395,6 +511,7 @@ describe("shared PCM long-session recovery harness", () => {
     identifyLocalRoute(firstSocket);
     fixture.onFrame?.(new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5), 16_000);
     await settleLong();
+    provider.stop();
     FakeWebSocket.autoOpen = false;
 
     firstSocket.readyState = FakeWebSocket.CLOSED;
@@ -500,7 +617,7 @@ describe("shared PCM long-session recovery harness", () => {
     expect(diagnostics).toHaveBeenCalled();
   });
 
-  it("exhausts exactly five consecutive reconnect attempts and falls back", async () => {
+  it("keeps recording through five failed reconnects and recovers the entire turn on release", async () => {
     await provider.start();
     await settle();
     identifyLocalRoute(FakeWebSocket.instances.at(-1)!);
@@ -519,8 +636,76 @@ describe("shared PCM long-session recovery harness", () => {
     exhausted.onclose?.();
     await settle();
     expect(status).toHaveBeenCalledWith(expect.objectContaining({ code: "reconnect_exhausted" }));
+    expect(transcribeRetained).not.toHaveBeenCalled();
+    expect(result).not.toHaveBeenCalled();
+    expect(provider.getStream()).not.toBeNull();
+    fixture.onFrame?.(new Float32Array(912).fill(-0.25), 16_000);
+    provider.stop();
+    await settleLong();
+    expect(transcribeRetained.mock.calls[0]?.[0].size).toBe(44 + 2 * (128 + 912));
     expect(transcribeRetained).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(result).toHaveBeenCalledWith("recovered"));
+  });
+
+  it("never transcribes a journal suffix as the whole turn after compaction", async () => {
+    const failure = vi.fn();
+    provider = fixture.createProvider({
+      maxRetainedTurnAudioBytes: PCM_WIRE_BATCH_SAMPLES * 2,
+      journalFactory: () => journal, onError: failure, onResult: result,
+    });
+    await provider.start();
+    await settle();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(3200).fill(0.5), 16000);
+    await settleLong();
+    await journal.acknowledgeProcessed(0n);
+    expect(journal.read().chunks[0]?.startSample).toBe(1600n);
+    provider.stop();
+    socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "" }) });
+    await settleLong();
+    expect(transcribeRetained).not.toHaveBeenCalled();
+    expect(result).not.toHaveBeenCalled();
+    expect(failure).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: "incomplete_coverage" }));
+    expect(provider.getDiagnostic().state).toBe("failed");
+    expect(journal.retainedBytes).toBe(3200);
+  });
+
+  it("seals once even if Stop is repeated before a terminal and disposal", async () => {
+    await provider.start();
+    await settle();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    fixture.onFrame?.(new Float32Array(3200).fill(0.5), 16000);
+    provider.stop();
+    const turn = provider.getLastTurnAudio();
+    provider.stop();
+    expect(provider.getLastTurnAudio()).toBe(turn);
+    await settleLong();
+    expect(socket.end).toHaveBeenCalledOnce();
+    socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "once" }) });
+    await settleLong();
+    provider.dispose();
+    await vi.advanceTimersByTimeAsync(12000);
+    expect(result).toHaveBeenCalledExactlyOnceWith("once");
+    expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ code: "final_pending" }));
+  });
+
+  it("never resumes a cancelled turn during the next capture", async () => {
+    await provider.start();
+    await settle();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    fixture.onFrame?.(new Float32Array(123).fill(0.5), 16000);
+    provider.stop();
+    provider.dispose({ cancel: true });
+    expect(loadUnfinishedSession()).toBeNull();
+    const next = fixture.createProvider();
+    next.preConnect("en");
+    await next.start();
+    await settleLong();
+    expect(FakeWebSocket.instances.at(-1)!.start.sessionId).not.toBe(socket.start.sessionId);
+    socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "stale" }) });
+    expect(socket.end).not.toHaveBeenCalled();
+    expect(result).not.toHaveBeenCalled();
   });
 
   it("recovers the unacknowledged journal tail after the bounded full-turn copy overflows", async () => {
@@ -560,6 +745,7 @@ describe("shared PCM long-session recovery harness", () => {
     await settle();
     expect(partial).toHaveBeenCalledWith("first visible partial");
 
+    provider.stop();
     FakeWebSocket.autoOpen = false;
     for (const delay of [1_000, 2_000, 4_000, 8_000, 8_000]) {
       const socket = FakeWebSocket.instances.at(-1)!;
@@ -715,6 +901,7 @@ describe("shared PCM long-session recovery harness", () => {
     fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
 
+    provider.stop();
     FakeWebSocket.autoOpen = false;
     for (const delay of [1_000, 2_000, 4_000, 8_000, 8_000]) {
       const active = FakeWebSocket.instances.at(-1)!;
@@ -995,6 +1182,115 @@ describe("shared PCM long-session recovery harness", () => {
     },
   );
 
+  it.each([true, false])("holds the whole revised final when a speaker needs review (review remains mounted=%s)", async mounted => {
+    const review = vi.fn();
+    const failure = vi.fn();
+    provider.onReview = review;
+    provider.onError = failure;
+    provider.onSegmentFinal = vi.fn();
+    await provider.start();
+    await settle();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    fixture.onFrame?.(new Float32Array(1600).fill(0.5), 16000);
+    await settleLong();
+    const send = (data: object) => socket.onmessage?.({ data: JSON.stringify(data) });
+    send({ type: "segment-final", text: "Do not", segmentId: "one", speakerPolicy: "degraded" });
+    send({ type: "segment-final", text: "send.", segmentId: "two", speakerPolicy: "applied" });
+    if (!mounted) provider.onReview = null;
+    provider.stop();
+    await settle();
+    send({ type: "final", text: "Do not send it.", processedEndSample: 1600, processedSequence: 0 });
+    await settleLong();
+    expect(result).not.toHaveBeenCalled();
+    expect(provider.onSegmentFinal).not.toHaveBeenCalled();
+    expect(transcribeRetained).not.toHaveBeenCalled();
+    if (mounted) {
+      expect(review).toHaveBeenCalledExactlyOnceWith("Do not send it.", "degraded");
+      expect(failure).not.toHaveBeenCalled();
+    } else {
+      expect(review).not.toHaveBeenCalled();
+      expect(failure).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: "speaker_review_required" }));
+    }
+  });
+
+  it.each([
+    ["speaker_mismatch", "speaker_mismatch", "speaker_mismatch"],
+    ["speaker_mismatch", "separation_unavailable", undefined],
+    ["speaker_mismatch", "unexpected details", undefined],
+    [undefined, "speaker_mismatch", undefined],
+  ])("only reports a common cause for withheld segments (%j, %j)", async (first, second, expected) => {
+    const review = vi.fn();
+    provider.onReview = review;
+    provider.onSegmentFinal = vi.fn();
+    await provider.start();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    const send = (data: object) => socket.onmessage?.({ data: JSON.stringify(data) });
+    fixture.onFrame?.(new Float32Array(1600).fill(0.5), 16000);
+    const withheld = { type: "segment-final", text: "Do", segmentId: "one", speakerPolicy: "degraded" };
+    send({ ...withheld, speakerPolicyCause: first });
+    send({ ...withheld, speakerPolicyCause: "verification_unavailable" }); // Replayed ID.
+    send({ ...withheld, text: "not", segmentId: "two", speakerPolicyCause: second });
+    send({ ...withheld, text: "ever", segmentId: "three", speakerPolicyCause: "speaker_mismatch" });
+    send({ type: "segment-final", text: "send.", segmentId: "four", speakerPolicy: "applied" });
+    provider.stop();
+    await settleLong();
+    send({ type: "final", text: "Do not ever send.", processedEndSample: 1600, processedSequence: 0 });
+    await settleLong();
+    expect(provider.onSegmentFinal).not.toHaveBeenCalled();
+    expect(result).not.toHaveBeenCalled();
+    expect(review).toHaveBeenCalledExactlyOnceWith("Do not ever send.", "degraded", ...(expected ? [expected] : []));
+  });
+
+  it("clears a prior cause and treats a missing verdict after verification as generic review", async () => {
+    const review = vi.fn();
+    provider.onReview = review;
+    for (const policy of ["degraded", undefined]) {
+      journal = new TurnJournal(new MemoryTurnJournalStore(), "turn-" + policy, 0n, 16000, "memory");
+      await provider.start();
+      const socket = FakeWebSocket.instances.at(-1)!;
+      const send = (data: object) => socket.onmessage?.({ data: JSON.stringify(data) });
+      fixture.onFrame?.(new Float32Array(1600).fill(0.5), 16000);
+      send({ type: "speaker-status", enabled: true, profileConfigured: true });
+      send({ type: "segment-final", text: "Check", segmentId: "one", speakerPolicy: policy, speakerPolicyCause: "speaker_mismatch" });
+      provider.stop();
+      await settleLong();
+      send({ type: "final", text: "Check.", processedEndSample: 1600, processedSequence: 0 });
+      await settleLong();
+    }
+    expect(review.mock.calls).toEqual([["Check.", "degraded", "speaker_mismatch"], ["Check.", "degraded"]]);
+    expect(result).not.toHaveBeenCalled();
+  });
+
+  it("keeps an early empty degraded interval through reconnect and holds any revised words for review", async () => {
+    const review = vi.fn();
+    provider.onReview = review;
+    provider.onSegmentFinal = vi.fn();
+    provider.preConnect("en");
+    await settle();
+    const first = FakeWebSocket.instances.at(-1)!;
+    first.onmessage?.({ data: JSON.stringify({
+      type: "segment-final", text: "", segmentId: "one", speakerPolicy: "degraded", speakerPolicyCause: "insufficient_speech",
+    }) });
+    await provider.start();
+    fixture.onFrame?.(new Float32Array(1600).fill(0.5), 16000);
+    await settleLong();
+    expect(loadUnfinishedSession()).toBeNull();
+    first.onclose?.();
+    await vi.advanceTimersByTimeAsync(1000);
+    const next = FakeWebSocket.instances.at(-1)!;
+    expect(next).not.toBe(first);
+    expect(next.start.sessionId).toBe(first.start.sessionId);
+    provider.stop();
+    await settleLong();
+    next.onmessage?.({ data: JSON.stringify({
+      type: "final", text: "Check.", processedEndSample: 1600, processedSequence: 0,
+    }) });
+    await settleLong();
+    expect(provider.onSegmentFinal).not.toHaveBeenCalled();
+    expect(review).toHaveBeenCalledExactlyOnceWith("Check.", "degraded", "insufficient_speech");
+    expect(result).not.toHaveBeenCalled();
+  });
+
   it("archives withheld speech before another provider can resume the old turn", async () => {
     class Store extends MemoryTurnJournalStore {
       markRetired = vi.fn(async (_key: string, _complete?: unknown) => {});
@@ -1044,14 +1340,14 @@ describe("shared PCM long-session recovery harness", () => {
     await settle();
     provider.stop();
     await settle();
-    socket.onmessage?.({ data: JSON.stringify({ type: "segment-rejected" }) });
+    socket.onmessage?.({ data: JSON.stringify({ type: "segment-rejected", speakerPolicyCause: "verification_unavailable" }) });
     socket.onmessage?.({ data: JSON.stringify({
       type: "final", text, processedEndSample: 1600, processedSequence: 0,
     }) });
     await settleLong();
     expect(review).not.toHaveBeenCalled();
     expect(transcribeRetained).not.toHaveBeenCalled();
-    expect(excluded).toHaveBeenCalledOnce();
+    expect(excluded).toHaveBeenCalledExactlyOnceWith(0, 0, 0, "verification_unavailable");
     expect(excluded).toHaveBeenCalledBefore(result);
     expect(result).toHaveBeenCalledExactlyOnceWith(text);
   });
@@ -1406,6 +1702,7 @@ describe("shared PCM long-session recovery harness", () => {
     identifyLocalRoute(FakeWebSocket.instances.at(-1)!);
     fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
+    provider.stop();
     FakeWebSocket.autoOpen = false;
     for (const delay of [1_000, 2_000, 4_000, 8_000, 8_000]) {
       const socket = FakeWebSocket.instances.at(-1)!;
@@ -1493,6 +1790,7 @@ describe("shared PCM long-session recovery harness", () => {
   it("terminates with mic_source_lost while retaining the recovery journal when reacquisition fails", async () => {
     await provider.start();
     await settle();
+    fixture.onFrame?.(new Float32Array(301).fill(0.5), 48000);
     getUserMedia.mockRejectedValueOnce(new Error("permission revoked"));
     const track = provider.getStream()!.getTracks()[0] as unknown as FakeTrack;
     const onError = vi.fn();
@@ -1503,6 +1801,11 @@ describe("shared PCM long-session recovery harness", () => {
     expect(status).toHaveBeenCalledWith(expect.objectContaining({ code: "mic_reacquiring" }));
     expect(status).toHaveBeenCalledWith(expect.objectContaining({ code: "mic_source_lost" }));
     expect(onError).toHaveBeenCalledOnce();
+    await settleLong();
+    expect(provider.getLastTurnAudio()?.blob.size).toBe(44 + 101 * 2);
+    expect(journal.nextSample).toBe(101n);
+    expect(loadUnfinishedSession()).toBeNull();
+    expect(FakeWebSocket.instances[0]!.sendAudio).not.toHaveBeenCalled();
     expect(provider.getDiagnostic()).toMatchObject({ state: "failed", terminalReason: "mic_source_lost" });
   });
 

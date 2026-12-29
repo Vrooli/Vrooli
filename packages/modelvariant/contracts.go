@@ -204,7 +204,7 @@ type EvaluationPin struct {
 	GraderRevision  string  `json:"grader_revision"`
 	PrimaryMetric   string  `json:"primary_metric"`
 	MinDelta        float64 `json:"min_delta"`
-	// MinPrimary is the absolute production floor the candidate must meet on
+	// MinPrimary sets minimum quality (a ceiling for lower-is-better metrics) on
 	// the primary metric. A relative improvement alone is not adoption proof.
 	MinPrimary float64 `json:"min_primary,omitempty"`
 	// Tolerance switches the primary check to non-inferiority: the candidate
@@ -219,6 +219,8 @@ type EvaluationPin struct {
 	// use this instead: for example, allow one additional refusal case.
 	GuardrailCases map[string]int     `json:"guardrail_cases,omitempty"`
 	Guardrails     map[string]float64 `json:"guardrails,omitempty"`
+	// SpeechRateCeilings bounds candidate error rates independently of baseline.
+	SpeechRateCeilings map[string]float64 `json:"speech_rate_ceilings,omitempty"`
 }
 
 // FidelityEvidence is the artifact-level parity proof attached to an
@@ -386,8 +388,8 @@ type RecipeEvaluation struct {
 	SuiteKinds    []string `json:"suite_kinds,omitempty"`
 	PrimaryMetric string   `json:"primary_metric,omitempty"`
 	MinDelta      float64  `json:"min_delta,omitempty"`
-	// MinPrimary is an absolute floor for the primary metric. It prevents
-	// promoting a candidate that improved but is still unusable for the role.
+	// MinPrimary pins minimum quality (a ceiling for lower-is-better metrics),
+	// preventing promotion of an improved but still unusable candidate.
 	MinPrimary float64 `json:"min_primary,omitempty"`
 	// Tolerance is the allowed non-inferiority regression for preservation
 	// recipes. When set, MinDelta is ignored: the primary metric must stay
@@ -398,6 +400,8 @@ type RecipeEvaluation struct {
 	RequireFidelity bool               `json:"require_fidelity,omitempty"`
 	GuardrailCases  map[string]int     `json:"guardrail_cases,omitempty"`
 	Guardrails      map[string]float64 `json:"guardrails,omitempty"`
+	// SpeechRateCeilings bounds candidate error rates independently of baseline.
+	SpeechRateCeilings map[string]float64 `json:"speech_rate_ceilings,omitempty"`
 }
 
 // RecipeRights declares the rights handling a recipe requires.

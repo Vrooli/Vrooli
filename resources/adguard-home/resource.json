@@ -35,6 +35,8 @@
     }
   },
   "display_name": "AdGuard Home",
+  "plain_name": "Ad blocking",
+  "job": "link",
   "description": "Managed AdGuard Home DNS filtering and resolver service",
   "cli": {
     "enabled": true,
@@ -124,7 +126,7 @@
       }
     }
   },
-  "category": "dns",
+  "category": "network",
   "requirements": {
     "ram_mb": 512,
     "disk_mb": 1024,

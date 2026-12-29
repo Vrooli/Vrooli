@@ -13,11 +13,13 @@ export class ReconnectBackoff {
     this.attempts = 0;
   }
 
-  nextDelay(): number | null {
+  // A server deadline spent waiting for admission already paced this attempt.
+  // Still consume a retry, even when the entire delay has elapsed.
+  nextDelay(admissionWaitMs = 0): number | null {
     if (this.attempts >= MAX_CONSECUTIVE_RECONNECTS) return null;
     const delay = RECONNECT_BACKOFF_MS[this.attempts] ?? RECONNECT_BACKOFF_MS.at(-1)!;
     this.attempts += 1;
-    return delay;
+    return Math.max(0, delay - Math.max(0, admissionWaitMs));
   }
 
   get attemptCount(): number {

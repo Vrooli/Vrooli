@@ -726,6 +726,7 @@
     "./Presence/1.0.6": {"types": "./dist/exports/Presence/1.0.6.d.ts", "import": "./dist/exports/Presence/1.0.6.js"},
     "./Presence/1.0.7": {"types": "./dist/exports/Presence/1.0.7.d.ts", "import": "./dist/exports/Presence/1.0.7.js"},
     "./Presence/1.0.8": {"types": "./dist/exports/Presence/1.0.8.d.ts", "import": "./dist/exports/Presence/1.0.8.js"},
+    "./Presence/1.0.9": {"types": "./dist/exports/Presence/1.0.9.d.ts", "import": "./dist/exports/Presence/1.0.9.js"},
     "./Pressable": {"types": "./dist/exports/Pressable.d.ts", "import": "./dist/exports/Pressable.js"},
     "./Pressable/1": {"types": "./dist/exports/Pressable/1.d.ts", "import": "./dist/exports/Pressable/1.js"},
     "./Pressable/1.0.3": {"types": "./dist/exports/Pressable/1.0.3.d.ts", "import": "./dist/exports/Pressable/1.0.3.js"},

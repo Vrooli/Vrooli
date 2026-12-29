@@ -34,7 +34,7 @@ func TestResolveRendersExactCopyableCommands(t *testing.T) {
 	}
 }
 
-func TestResolveDefaultsToMinimalAndCanonicalBase(t *testing.T) {
+func TestResolveSetsAComputerUpToRunAppsUnlessChosenOtherwise(t *testing.T) {
 	resolved, err := Resolve(Request{ControlPlaneURL: "https://bridge.example.test"})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
@@ -45,7 +45,7 @@ func TestResolveDefaultsToMinimalAndCanonicalBase(t *testing.T) {
 	if strings.Contains(resolved.Commands.Unix, "--node-name") || strings.Contains(resolved.Commands.Windows, "-NodeName") {
 		t.Fatal("blank node name emitted a node-name flag")
 	}
-	if !strings.Contains(resolved.Commands.Unix, "--profile 'minimal'") || !strings.Contains(resolved.Commands.Windows, "-Profile 'minimal'") {
+	if !strings.Contains(resolved.Commands.Unix, "--profile 'production'") || !strings.Contains(resolved.Commands.Windows, "-Profile 'production'") {
 		t.Fatal("default profile was not rendered into both commands")
 	}
 }
@@ -119,8 +119,8 @@ func TestParseTargetAcceptsOperatorSpellings(t *testing.T) {
 }
 
 func TestApprovalCommandQuotesUnsafeTokens(t *testing.T) {
-	got := ApprovalCommand("req one", []string{"amber", "two"}, "operate")
-	want := "vrooli-bridge pair approve 'req one' --preset operate --confirm amber --confirm two"
+	got := ApprovalCommand("req one", []string{"amber", "two"})
+	want := "vrooli-bridge pair approve 'req one' --confirm amber --confirm two"
 	if got != want {
 		t.Fatalf("ApprovalCommand = %q, want %q", got, want)
 	}

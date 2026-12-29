@@ -2,6 +2,7 @@ package modelvariant
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"sort"
 	"strings"
@@ -21,25 +22,61 @@ type GatePolicy struct {
 	RequireFidelity bool               `json:"require_fidelity,omitempty"`
 	GuardrailCases  map[string]int     `json:"guardrail_cases,omitempty"`
 	Guardrails      map[string]float64 `json:"guardrails,omitempty"`
-	LowerIsBetter   map[string]bool    `json:"lower_is_better,omitempty"`
+	// SpeechRateCeilings bounds candidate error rates independently of baseline.
+	SpeechRateCeilings map[string]float64 `json:"speech_rate_ceilings,omitempty"`
+	LowerIsBetter      map[string]bool    `json:"lower_is_better,omitempty"`
 }
 
 // GatePolicyFor derives the gate from the plan's evaluation pin.
 func GatePolicyFor(plan Plan) GatePolicy {
 	return GatePolicy{
-		PrimaryMetric:   plan.Evaluation.PrimaryMetric,
-		MinDelta:        plan.Evaluation.MinDelta,
-		MinPrimary:      plan.Evaluation.MinPrimary,
-		Tolerance:       plan.Evaluation.Tolerance,
-		RequireFidelity: plan.Evaluation.RequireFidelity,
-		GuardrailCases:  plan.Evaluation.GuardrailCases,
-		Guardrails:      plan.Evaluation.Guardrails,
+		PrimaryMetric:      plan.Evaluation.PrimaryMetric,
+		MinDelta:           plan.Evaluation.MinDelta,
+		MinPrimary:         plan.Evaluation.MinPrimary,
+		Tolerance:          plan.Evaluation.Tolerance,
+		RequireFidelity:    plan.Evaluation.RequireFidelity,
+		GuardrailCases:     maps.Clone(plan.Evaluation.GuardrailCases),
+		Guardrails:         maps.Clone(plan.Evaluation.Guardrails),
+		SpeechRateCeilings: maps.Clone(plan.Evaluation.SpeechRateCeilings),
 	}
+}
+
+// RequireSpeechLimits checks that the evaluation preserves required speech cohorts.
+// A caller can tighten a recorded speech limit, but cannot remove it
+// or turn a regression into an improvement through a policy override.
+func RequireSpeechLimits(required, ceilings map[string]float64, policy GatePolicy) error {
+	for _, name := range sortedKeys(ceilings) {
+		limit, ok := policy.SpeechRateCeilings[name]
+		if !ok || !(limit <= ceilings[name]) {
+			return fmt.Errorf("%w: speech ceiling %q must be at most %g", ErrInvalidPlan, name, ceilings[name])
+		}
+	}
+	for _, name := range sortedKeys(policy.SpeechRateCeilings) {
+		limit := policy.SpeechRateCeilings[name]
+		_, guarded := policy.Guardrails[name]
+		if !guarded || !speechErrorRate(name) || !validSpeechRate(name, limit) || !isLowerBetter(name, policy.LowerIsBetter) {
+			return fmt.Errorf("%w: invalid or unguarded speech ceiling %q", ErrInvalidPlan, name)
+		}
+	}
+
+	for _, name := range sortedKeys(required) {
+		if !speechErrorRate(name) {
+			continue
+		}
+		limit, ok := policy.Guardrails[name]
+		if !ok || !(limit >= 0 && limit <= required[name]) || math.IsInf(limit, 0) || !isLowerBetter(name, policy.LowerIsBetter) {
+			return fmt.Errorf("%w: speech guardrail %q requires a lower-is-better rate limit between zero and %g", ErrInvalidPlan, name, required[name])
+		}
+	}
+	return nil
 }
 
 // Gate decides whether a held-out result may promote the candidate.
 func Gate(e EvaluationResult, plan Plan, policy GatePolicy) (GateDecision, error) {
 	if err := ValidateEvaluation(e); err != nil {
+		return GateDecision{}, err
+	}
+	if err := RequireSpeechLimits(plan.Evaluation.Guardrails, plan.Evaluation.SpeechRateCeilings, policy); err != nil {
 		return GateDecision{}, err
 	}
 	if e.JobID != plan.JobID {
@@ -73,13 +110,19 @@ func Gate(e EvaluationResult, plan Plan, policy GatePolicy) (GateDecision, error
 	if !ok {
 		return GateDecision{}, fmt.Errorf("%w: evaluation has no candidate value for %q", ErrInvalidPlan, metric)
 	}
+	if speechErrorRate(metric) && (!validSpeechRate(metric, baseValue) || !validSpeechRate(metric, candidateValue)) {
+		return GateDecision{}, fmt.Errorf("%w: invalid primary speech rate %q", ErrInvalidPlan, metric)
+	}
 	decision := GateDecision{Deltas: map[string]float64{}}
 	delta := candidateValue - baseValue
-	if isLowerBetter(metric, policy.LowerIsBetter) {
+	lower := isLowerBetter(metric, policy.LowerIsBetter)
+	if lower {
 		delta = -delta
 	}
 	decision.Deltas[metric] = delta
-	if policy.MinPrimary > 0 && candidateValue < policy.MinPrimary-1e-9 {
+	if policy.MinPrimary > 0 && lower && candidateValue > policy.MinPrimary+1e-9 {
+		decision.Reasons = append(decision.Reasons, fmt.Sprintf("primary metric %q is %.6g, above the required production ceiling %.6g", metric, candidateValue, policy.MinPrimary))
+	} else if policy.MinPrimary > 0 && !lower && candidateValue < policy.MinPrimary-1e-9 {
 		decision.Reasons = append(decision.Reasons, fmt.Sprintf("primary metric %q is %.6g, below the required production floor %.6g", metric, candidateValue, policy.MinPrimary))
 	}
 	if e.Decision != "pass" {
@@ -109,6 +152,10 @@ func Gate(e EvaluationResult, plan Plan, policy GatePolicy) (GateDecision, error
 		decision.Reasons = append(decision.Reasons, fmt.Sprintf("primary metric %q improved by %.6g, below the required %.6g", metric, delta, policy.MinDelta))
 	}
 	for _, metricName := range sortedKeysInt(policy.GuardrailCases) {
+		if speechErrorRate(metricName) {
+			decision.Reasons = append(decision.Reasons, fmt.Sprintf("speech metric %q requires a rate guardrail, not a case budget", metricName))
+			continue
+		}
 		allowed := policy.GuardrailCases[metricName]
 		additional := additionalGuardrailCases(e, metricName)
 		decision.Deltas[metricName+"_cases"] = float64(additional)
@@ -133,6 +180,13 @@ func Gate(e EvaluationResult, plan Plan, policy GatePolicy) (GateDecision, error
 			decision.Reasons = append(decision.Reasons, fmt.Sprintf("guardrail %q has no candidate value", name))
 			continue
 		}
+		if speechErrorRate(name) && (!validSpeechRate(name, base) || !validSpeechRate(name, candidate)) {
+			decision.Reasons = append(decision.Reasons, fmt.Sprintf("guardrail %q has an invalid speech rate", name))
+			continue
+		}
+		if limit, bounded := policy.SpeechRateCeilings[name]; bounded && candidate > limit {
+			decision.Reasons = append(decision.Reasons, fmt.Sprintf("guardrail %q candidate rate %.6g exceeds absolute ceiling %.6g", name, candidate, limit))
+		}
 		guardDelta := candidate - base
 		if isLowerBetter(name, policy.LowerIsBetter) {
 			guardDelta = -guardDelta
@@ -150,6 +204,9 @@ func Gate(e EvaluationResult, plan Plan, policy GatePolicy) (GateDecision, error
 // metrics, so an unconfigured gate does not treat more refusals or more latency
 // as an improvement.
 func IsLowerBetterMetric(name string) bool {
+	if speechErrorRate(name) {
+		return true
+	}
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "refusal_rate", "slop_rate", "toxicity_rate", "hallucination_rate", "error_rate",
 		"latency", "latency_ms", "p50_latency_ms", "p95_latency_ms", "p99_latency_ms",
@@ -159,6 +216,23 @@ func IsLowerBetterMetric(name string) bool {
 	default:
 		return false
 	}
+}
+
+func validSpeechRate(name string, value float64) bool {
+	// Edit rates can exceed one. Insertion probability is bounded.
+	metric, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(name)), ".")
+	return value >= 0 && !math.IsInf(value, 0) && (metric != "false_insertion_rate" || value <= 1)
+}
+
+func speechErrorRate(name string) bool {
+	// Separate speech cohorts share a metric direction, but their full keys
+	// must stay distinct when comparing values and applying guardrails.
+	metric, cohort, scoped := strings.Cut(strings.ToLower(strings.TrimSpace(name)), ".")
+	switch metric {
+	case "word_error_rate", "wer", "character_error_rate", "cer", "false_insertion_rate":
+		return !scoped || strings.TrimSpace(cohort) != ""
+	}
+	return false
 }
 
 // additionalGuardrailCases counts the cases where the candidate crossed a

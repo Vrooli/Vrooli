@@ -25,8 +25,10 @@ const SchemaVersion = "v1"
 // an explicit readiness install base.
 const DefaultInstallBaseURL = "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install"
 
-// DefaultProfile is the low-resource posture used when no profile is named.
-const DefaultProfile = setupcontract.ProfileMinimal
+// DefaultProfile is what a joining computer is set up for when nobody chooses:
+// to run apps, so that the first computer can do everything with it. The minimal
+// profile only connects it.
+const DefaultProfile = setupcontract.ProfileProduction
 
 // Target is the machine-side host family used to pick the bootstrap wrapper.
 type Target string
@@ -182,13 +184,9 @@ func windowsJoinCommand(endpoint, profile, nodeName, base, pairingCode string) s
 }
 
 // ApprovalCommand renders the exact owner-side command for a pending pairing
-// request. The three confirmation words come from the joining machine; the
-// preset resolves to catalog scopes server-side.
-func ApprovalCommand(requestID string, words []string, preset string) string {
+// request. The three confirmation words come from the joining machine.
+func ApprovalCommand(requestID string, words []string) string {
 	parts := []string{"vrooli-bridge", "pair", "approve", shellToken(strings.TrimSpace(requestID))}
-	if selected := strings.TrimSpace(preset); selected != "" {
-		parts = append(parts, "--preset", shellToken(selected))
-	}
 	for _, word := range words {
 		if trimmed := strings.TrimSpace(word); trimmed != "" {
 			parts = append(parts, "--confirm", shellToken(trimmed))

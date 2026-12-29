@@ -122,10 +122,17 @@ export function canRememberSpelling(from: string, to: string) {
   return draftPhrase.test(from) && draftPhrase.test(to) && letters(from) === letters(to);
 }
 
-/** Experimental whole-draft review. No prompt hints, persistence or automatic
- * application. Explicitly keeping the source counts as a conflicting vote. */
+const properName = /^\p{Lu}[\p{Ll}\p{M}]{1,39}$/u;
+
+export function canRememberName(from: string, to: string) {
+  return properName.test(from) && properName.test(to);
+}
+
+/** Session-only review. A confirmed name can recur in a new sentence.
+ * Spacing and capitalization still require the exact same draft. */
 export function createDraftSpellingMemory(scope: SpellingScope) {
   const { controls, approvals } = approvalSession(scope, (from, to) => {
+    if (canRememberName(from, to)) return { from, to };
     if (!draftPhrase.test(from)) return null;
     // A different request invalidates prior evidence for this exact draft.
     // Never retain or propose the replacement as a spelling correction.
@@ -134,9 +141,22 @@ export function createDraftSpellingMemory(scope: SpellingScope) {
   });
 
   function reviewTerms(scope: SpellingScope, text: string, terms: readonly string[]) {
-    const to = agreed(approvals(scope).get(text));
-    if (!to || to === text || suggestDictationEdit(text, terms)) return null;
-    return [...terms, text.slice(0, -1) + " → " + to.slice(0, -1)];
+    const groups = approvals(scope);
+    if (!groups.size || suggestDictationEdit(text, terms)) return null;
+    const to = agreed(groups.get(text));
+    if (to && draftPhrase.test(text)) {
+      return to === text ? null : [...terms, text.slice(0, -1) + " → " + to.slice(0, -1)];
+    }
+    // Reuse the dictionary's literal, overlap and context checks. A
+    // correction involving another disputed spelling cannot form a chain.
+    const aliases: string[] = [];
+    for (const [heard, votes] of groups) {
+      const spelling = agreed(votes);
+      if (spelling && canRememberName(heard, spelling) && !groups.has(spelling)) {
+        aliases.push(heard + " → " + spelling);
+      }
+    }
+    return aliases.length ? [...terms, ...aliases] : null;
   }
   return {
     ...controls,

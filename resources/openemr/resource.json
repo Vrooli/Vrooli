@@ -2,6 +2,8 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "openemr",
   "display_name": "OpenEMR",
+  "plain_name": "Patient records",
+  "job": "whole",
   "description": "Owner-managed isolated OpenEMR instances with a private MariaDB database, local recovery points, and pinned upgrade path.",
   "category": "healthcare",
   "driver": "managed-service",

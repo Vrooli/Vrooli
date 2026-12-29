@@ -40,6 +40,29 @@ func TestSubcommandGroups(t *testing.T) {
 	}
 }
 
+// TestDocumentOperationsHaveCLICommands prevents agents from falling back to
+// direct HTTP calls for document lifecycle and deliverable operations. Each
+// command must be declared in the manifest and resolve to a registered RPC
+// handler, which SubcommandGroups validates while loading the manifest.
+func TestDocumentOperationsHaveCLICommands(t *testing.T) {
+	groups, err := SubcommandGroups(&cliapp.ScenarioApp{}, readManifestForTest(t))
+	require.NoError(t, err)
+
+	commands := make(map[string]bool)
+	for _, group := range groups {
+		for _, command := range group.Subcommands {
+			commands[command.Name] = true
+		}
+	}
+
+	for _, name := range []string{
+		"document-list", "document-show", "document-create", "document-assemble",
+		"document-resume", "document-asset-add", "document-asset-remove", "document-render",
+	} {
+		require.True(t, commands[name], "prose-studio prose %s must be available", name)
+	}
+}
+
 // readManifestForTest reads cli/manifest.json from the parent cli/ directory
 // (this test runs in cli/domains/). Mirrors what the embed in main does,
 // but at test time the embed isn't available since this package is not main.

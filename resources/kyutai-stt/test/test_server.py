@@ -101,7 +101,7 @@ def test_readiness_distinguishes_live_process_from_loaded_model():
         ready = asyncio.run(server.ready())
         assert ready.status_code == 200
         assert json.loads(ready.body) == {
-            "status": "ok", "model_loaded": True, "device": server.MODEL.device,
+            "status": "ok", "model_loaded": True, "device": server.MODEL.device, "decoder_busy": False,
         }
     finally:
         server.MODEL.loaded = old_loaded
@@ -607,3 +607,94 @@ def test_disconnect_vs_end_divergence():
         "a trailing segment leaked without an explicit flush; the divergence "
         "between disconnect and end must be that only end/flush delivers the tail"
     )
+
+
+@pytest.mark.parametrize("departure", ["disconnect", "cancel", "end"])
+def test_stalled_cpu_decode_keeps_admission_live_and_exclusive(monkeypatch, departure):
+    """One slow native frame must not stall health, consume abandoned PCM, or race its successor."""
+    import threading
+
+    entered = threading.Event()
+    resume = threading.Event()
+    calls = []
+    steps = []
+
+    class Decoder:
+        def streaming(self, _):
+            return contextlib.nullcontext()
+
+        def encode(self, frame):
+            calls.append(threading.get_ident())
+            entered.set()
+            resume.wait(1)
+            return frame
+
+        def step(self, _):
+            steps.append(threading.get_ident())
+            return None
+
+    class Frames:
+        def __getitem__(self, _):
+            return self
+
+        def unsqueeze(self, _):
+            return self
+
+    class Torch:
+        no_grad = staticmethod(contextlib.nullcontext)
+
+    async def feed(session, _):
+        await session._run_frames(Frames(), 3)
+
+    model = server.Model()
+    model.device = "cpu"
+    model.loaded = True
+    model._torch = Torch()
+    model._mimi = model._lm_gen = Decoder()
+    model.audio_delay_seconds = 0
+    monkeypatch.setattr(server, "MODEL", model)
+    monkeypatch.setattr(server.StreamSession, "feed", feed)
+
+    async def scenario():
+        async with asyncio.timeout(3):
+            active, successor = AdmissionWS(), AdmissionWS()
+            first = asyncio.create_task(server.stream(active))
+            assert (await active.outgoing.get())["type"] == "ready"
+            for _ in range(2):
+                active.incoming.put_nowait({"type": "websocket.receive", "bytes": b"\0\0"})
+            active.end()
+            try:
+                while not entered.is_set():
+                    await asyncio.sleep(0.001)
+                assert len(calls) == 1 and calls[0] != threading.get_ident()
+                busy = await server.ready()
+                assert busy.status_code == 200
+                assert json.loads(busy.body)["decoder_busy"] is True
+                second = asyncio.create_task(server.stream(successor))
+                assert (await successor.outgoing.get())["type"] == "queued"
+                if departure == "disconnect":
+                    active.incoming.put_nowait({"type": "websocket.disconnect", "code": 1001})
+                elif departure == "cancel":
+                    first.cancel()
+                await asyncio.sleep(0.01)
+                assert model.lock.locked() and not first.done()
+                assert successor.outgoing.empty()
+            finally:
+                resume.set()
+            await first
+            assert (await successor.outgoing.get())["type"] == "ready"
+            successor.end()
+            await second
+            assert len(set(calls)) == 1
+            if departure == "end":
+                assert len(calls) == 6 and calls == steps
+                assert active.sent[-2:] == [
+                    {"type": "processed", "processed_batches": 2}, {"type": "done"},
+                ]
+            else:
+                assert len(calls) == 1 and not steps
+                assert active.sent == [{"type": "ready"}]
+            assert not model.lock.locked()
+            assert not json.loads((await server.ready()).body).get("decoder_busy", False)
+
+    asyncio.run(scenario())

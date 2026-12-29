@@ -42,17 +42,15 @@ type Endpoint struct {
 // process directly instead of a container runtime.
 type processRunner struct {
 	timeout time.Duration
-	// lookPath resolves the psql client; injected in tests.
-	lookPath func() (string, error)
 }
 
 // NewProcessRunner returns the default production runner with a sane timeout.
 func NewProcessRunner() Runner {
-	return &processRunner{timeout: tuning.ResourceHTTPTimeout(), lookPath: LookupPSQL}
+	return &processRunner{timeout: tuning.ResourceHTTPTimeout()}
 }
 
 func (p *processRunner) Run(ctx context.Context, endpoint Endpoint, args []string, stdin io.Reader, env []string) ([]byte, []byte, error) {
-	executable, err := p.lookPath()
+	executable, stagedRoot, err := lookupPSQL()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -65,10 +63,15 @@ func (p *processRunner) Run(ctx context.Context, endpoint Endpoint, args []strin
 	// caller's own -U/-d/-c arguments follow and win where psql allows it.
 	invocation := append([]string{"--host", endpoint.Host, "--port", endpoint.Port}, args...)
 	// #nosec G204 -- executing the psql client is this runner's whole purpose.
-	// The path comes from LookupPSQL, which accepts only an operator-set
-	// override or a file inside the staged artifact tree, and validates that it
-	// is a regular executable file before it is used.
+	// lookupPSQL checks an explicit override, staged executable or PATH.
 	command := exec.CommandContext(ctx, executable, invocation...)
+	if stagedRoot != "" && runtime.GOOS == "linux" {
+		loader, err := stagedClientLibraries(executable, stagedRoot)
+		if err != nil {
+			return nil, nil, err
+		}
+		env = append(env, loader...)
+	}
 	command.Env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.Resource, envkit.Env(env))
 	if stdin != nil {
 		command.Stdin = stdin
@@ -100,15 +103,22 @@ func psqlName() string {
 // macOS and Windows), and that variation is declared per target in
 // resource.json rather than duplicated here.
 func LookupPSQL() (string, error) {
+	path, _, err := lookupPSQL()
+	return path, err
+}
+
+// lookupPSQL returns a search root only for clients from the managed tree.
+// Explicit overrides and PATH clients retain the host loader configuration.
+func lookupPSQL() (path, stagedRoot string, err error) {
 	if override := strings.TrimSpace(os.Getenv(psqlExecutableEnv)); override != "" {
 		if err := executableAt(override); err != nil {
-			return "", fmt.Errorf("%s=%q is not usable: %w", psqlExecutableEnv, override, err)
+			return "", "", fmt.Errorf("%s=%q is not usable: %w", psqlExecutableEnv, override, err)
 		}
-		return override, nil
+		return override, "", nil
 	}
 	if root := strings.TrimSpace(os.Getenv("RESOURCE_ARTIFACT_DIR")); root != "" {
 		if found, err := findPSQL(root); err == nil {
-			return found, nil
+			return found, root, nil
 		}
 	}
 	// A scenario setup step runs this CLI directly, without the resource
@@ -117,13 +127,51 @@ func LookupPSQL() (string, error) {
 	// secrets-manager's create-database step failed on it (2026-09-15).
 	if root := stagedArtifactRoot(); root != "" {
 		if found, err := findPSQL(root); err == nil {
-			return found, nil
+			return found, root, nil
 		}
 	}
 	if found, err := exec.LookPath(psqlName()); err == nil {
-		return found, nil
+		return found, "", nil
 	}
-	return "", fmt.Errorf("psql client not found: set %s, or start the postgres resource so its artifact tree is staged", psqlExecutableEnv)
+	return "", "", fmt.Errorf("psql client not found: set %s, or start the postgres resource so its artifact tree is staged", psqlExecutableEnv)
+}
+
+// The server and its bundled psql link to the same pinned libraries. Resolve
+// the unpacked directory from the selected binary, since discovery can start
+// several version or architecture directories above it.
+func stagedClientLibraries(client, searchRoot string) ([]string, error) {
+	manifest, err := postgresManifest()
+	if err != nil {
+		return nil, err
+	}
+	if manifest.ManagedService == nil || manifest.ManagedService.Acquisition == nil {
+		return nil, nil
+	}
+	target, err := manifest.ManagedService.Acquisition.Resolve(map[string]string{"os": runtime.GOOS, "arch": runtime.GOARCH})
+	if err != nil {
+		return nil, err
+	}
+	suffix := filepath.Join(filepath.Dir(target.BinPath), psqlName())
+	root, ok := strings.CutSuffix(filepath.Clean(client), string(filepath.Separator)+suffix)
+	if !ok || root == "" {
+		return nil, nil
+	}
+	rel, err := filepath.Rel(searchRoot, root)
+	if err != nil || !filepath.IsLocal(rel) {
+		return nil, nil
+	}
+	root, err = filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	render := strings.NewReplacer("${RESOURCE_ARTIFACT_DIR}", root, "$RESOURCE_ARTIFACT_DIR", root)
+	var loader []string
+	for _, key := range []string{"LD_PRELOAD", "LD_LIBRARY_PATH"} {
+		if value := target.RuntimeEnv[key]; value != "" {
+			loader = append(loader, key+"="+render.Replace(value))
+		}
+	}
+	return loader, nil
 }
 
 // findPSQL locates the client beside the server executable inside the staged

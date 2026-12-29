@@ -317,7 +317,7 @@ def build_vad(name: Optional[str] = None) -> "VoiceActivityDetector":
             return SileroVAD()
         except Exception as exc:  # noqa: BLE001 -- never fatal at construction
             print(
-                f"[speaker-verification] WARNING: Silero VAD load failed ({exc}); "
+                f"[speaker-verification] WARNING: Silero VAD load failed ({type(exc).__name__}); "
                 "falling back to energy VAD. Audio quality may degrade on phone "
                 "codec / low-SNR clips. Set SPEAKER_VAD=energy to silence this.",
                 flush=True,

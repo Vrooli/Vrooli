@@ -35,6 +35,14 @@ export function explain(error: unknown, w: Words): string {
   }
 }
 
+/** A press on a task that got no yes. System Monitor says why it can't act now, such as a computer that has only just stopped answering. */
+export function explainTask(error: unknown, w: Words): string {
+  if (!(error instanceof ConnectError) || error.code !== Code.Unavailable) return explain(error, w);
+  // A bare status is what stood in front of System Monitor, not what it said.
+  const said = /^HTTP \d/.test(error.rawMessage) ? '' : error.rawMessage;
+  return said ? said.charAt(0).toUpperCase() + said.slice(1) : w.common.monitorSilent;
+}
+
 /** What went wrong with the last press. A sign-in since then settles it. */
 export function useProblem(): [string, (text: string) => void] {
   const proven = useCompute().session?.state === 'proven';

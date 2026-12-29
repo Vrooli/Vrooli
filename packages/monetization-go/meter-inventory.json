@@ -26,7 +26,8 @@
       ],
       "bundle_keys": [
         "business_suite"
-      ]
+      ],
+      "byok": true
     },
     {
       "limit_key": "workflow_executions",

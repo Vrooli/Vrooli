@@ -1,6 +1,8 @@
 {
   "name": "pumpkin",
   "display_name": "Pumpkin",
+  "plain_name": "Block worlds",
+  "job": "whole",
   "description": "Private Rust Minecraft Java server for scripted worlds and production capture.",
   "driver": "managed-service",
   "bundling": "host-required",

@@ -27,3 +27,22 @@ Governed by `.vrooli/package.json`; see [package governance](../../docs/package-
 ## Delivery incidents
 
 Use the [offline outbox recovery runbook](docs/OUTBOX-RECOVERY.md) to count pending events and inspect retry timing without disclosing payloads or contacting a billing authority.
+
+## Signing this computer in
+
+`Supporter.Account(clientID)` signs the computer in to vrooli.com on the one
+shared customer session. Cepheus (Vrooli Onboarding) is the screen for it;
+other apps link there and do not sign in themselves.
+
+- `Start(ctx, false)` gets a short code (RFC 8628). The person opens the
+  website's `/auth/device` page on any device, types the code, and sees the
+  computer's name and where it asks from before saying yes. The computer asks
+  at most every five seconds and collects its session once.
+- `Start(ctx, true)` sends the person's browser, on this computer, to the
+  website and back to a one-attempt listener on `127.0.0.1`. A website without
+  the code step gets this way too.
+- Either attempt lasts ten minutes and counts once. `State` follows it,
+  `Standing` says who is signed in, `SignOut` ends the session on the website
+  and here. The supporter record stays.
+- `SessionModule.Link`, `SignedIn` and `SignOut` are the same steps for an app
+  that receives a refresh token another way (Web Console).

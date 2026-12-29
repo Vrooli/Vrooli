@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -179,11 +180,16 @@ func resolveAgentCredentialsWithRequest(ctx context.Context, socket, inherited, 
 		req.Header.Set(HeaderAgentIdentityToken, inherited)
 	}
 	var resp *http.Response
-	for _, timeout := range agentCredentialBrokerTimeouts {
+	for attempt, timeout := range agentCredentialBrokerTimeouts {
 		resp, err = (&http.Client{Transport: transport, Timeout: timeout}).Do(req)
 		var netErr net.Error
 		if err == nil || !errors.As(err, &netErr) || !netErr.Timeout() {
-			break
+			if err == nil || !isRetryableAgentCredentialBrokerError(err) {
+				break
+			}
+		}
+		if err != nil && attempt+1 < len(agentCredentialBrokerTimeouts) {
+			time.Sleep(agentCredentialBrokerRetryDelay)
 		}
 	}
 	if err != nil {
@@ -330,6 +336,18 @@ func sameStringMap(a, b map[string]string) bool {
 // Manager (many concurrent writes) can take longer than the first bound; one
 // longer retry keeps the operation grant instead of silently dropping it.
 var agentCredentialBrokerTimeouts = []time.Duration{5 * time.Second, 15 * time.Second}
+
+// A broker can briefly be unreachable while Agent Manager replaces its Unix
+// socket during restart. Retry that narrow race once before degrading.
+const agentCredentialBrokerRetryDelay = 20 * time.Millisecond
+
+func isRetryableAgentCredentialBrokerError(err error) bool {
+	var opErr *net.OpError
+	if !errors.As(err, &opErr) {
+		return false
+	}
+	return errors.Is(opErr.Err, syscall.ECONNREFUSED) || errors.Is(opErr.Err, syscall.ENOENT)
+}
 
 func inheritedBaselineOnUnavailableBroker(inherited string) (AgentCredentials, error) {
 	if inherited == "" {

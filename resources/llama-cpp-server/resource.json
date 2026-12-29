@@ -2,6 +2,9 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "llama-cpp-server",
   "display_name": "llama.cpp Server",
+  "plain_name": "Small local AI",
+  "job": "think",
+  "sleeps_when_unused": true,
   "description": "Managed local SenseNova CPU server with an owner-built, digest-pinned llama.cpp runtime.",
   "driver": "managed-service",
   "bundling": "host-required",
@@ -95,7 +98,7 @@
   "category": "ai",
   "requirements": { "ram_mb": 12288, "disk_mb": 8192, "cpu_cores": 4, "network": "optional", "bucket": "large", "source": "estimated", "confidence": "low", "class": "ai", "weight": 3 },
   "platforms": { "linux": "supported", "macos": "unsupported", "windows": "unsupported" },
-  "ports": [{ "name": "http", "container": 0, "host": 11435 }],
+  "ports": [{ "name": "http", "container": 0, "host": 11437 }],
   "health_checks": [
     { "type": "command", "kind": "readiness", "command": ["resource-llama-cpp-server", "runtime", "doctor", "--json"], "interval_seconds": 10, "timeout_seconds": 10 },
     { "type": "http", "kind": "liveness", "target": "http://127.0.0.1:${RESOURCE_PORT_HTTP}/health", "interval_seconds": 30, "timeout_seconds": 10 }

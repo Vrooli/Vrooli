@@ -248,3 +248,4 @@ function attach(
     },
   };
 }
+export { openBrowserHistory, startHistoryPress, type BrowserHistory } from "./history.js";

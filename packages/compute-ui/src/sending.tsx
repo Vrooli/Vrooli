@@ -4,8 +4,8 @@ import { AlsoKnow } from './consequences.js';
 import { Button, Note, Spinner } from './primitives.js';
 
 /** What to know before the button: what else it costs or does, why it can't be done, and what became of the last press. */
-export function SendingNote({ of }: { of: Agreement }) {
-  return <><AlsoKnow items={of.review?.consequences ?? []} /><Sent of={of} /></>;
+export function SendingNote({ of, worded }: { of: Agreement; worded?: readonly string[] }) {
+  return <><AlsoKnow items={of.review?.consequences ?? []} worded={worded} /><Sent of={of} /></>;
 }
 
 function Sent({ of: { sending, looked, cannot } }: { of: Agreement }) {

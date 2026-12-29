@@ -287,6 +287,9 @@ func (s *Store) Compare(ctx context.Context, id string, jobs modelvariant.Store,
 	}
 	for _, arm := range manifest.Arms {
 		record, err := jobs.Get(ctx, arm.JobID)
+		if err == nil {
+			err = checkComparable(manifest, record)
+		}
 		if err != nil {
 			comparison.Arms = append(comparison.Arms, ArmResult{
 				JobID: arm.JobID, ArmID: arm.ArmID, State: "", Error: err.Error(),
@@ -465,6 +468,9 @@ func checkComparable(manifest Manifest, job modelvariant.JobRecord) error {
 		got.CaseManifestSHA != expected.CaseManifestSHA || got.GraderRevision != expected.GraderRevision ||
 		got.Split != expected.Split || got.PrimaryMetric != expected.PrimaryMetric {
 		return errors.New("job evaluation suite or primary metric does not match the experiment")
+	}
+	if err := modelvariant.RequireSpeechLimits(expected.Guardrails, expected.SpeechRateCeilings, modelvariant.GatePolicyFor(plan)); err != nil {
+		return err
 	}
 	if plan.ArmID == "" {
 		return errors.New("job has no arm id")

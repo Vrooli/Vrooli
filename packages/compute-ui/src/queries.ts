@@ -245,6 +245,16 @@ export function useOperations(enabled = true) {
   });
 }
 
+/** Every change asked for about one computer, finished ones too. */
+export function useComputerOperations(computerId: string) {
+  const { clients } = useCompute();
+  return useQuery({
+    // Under the same key, so whatever refreshes operations refreshes these.
+    queryKey: [...keys.operations, computerId],
+    queryFn: ({ signal }) => clients.rental.listOperations({ computerId }, { signal }),
+  });
+}
+
 export function useEnded(enabled = true) {
   const { clients } = useCompute();
   return useQuery({ queryKey: keys.ended, queryFn: ({ signal }) => clients.rental.listEnded({ limit: 200 }, { signal }), enabled });

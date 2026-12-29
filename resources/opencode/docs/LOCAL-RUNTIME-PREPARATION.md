@@ -41,6 +41,15 @@ A failed admission no longer strands its reservation: the release path validates
 the existing owner claim against what is actually resident instead of the full
 unadmitted reservation, so a retry can start clean.
 
+## Preparing a model for one session
+
+`local-model prepare --role <role>` runs the Ollama transaction up to and
+including the capability checks and stops before step 6: it selects nothing. Its
+receipt names the model and the session's `model_source`. Agent Manager calls it
+before a run and before a follow-up of the role `code.default.local`, refuses to
+start when the receipt names another model than the run, and never sends such a
+run elsewhere. llama.cpp still goes through `select`.
+
 ## Local agent projection
 
 When an admitted local model is selected, the same config write projects the

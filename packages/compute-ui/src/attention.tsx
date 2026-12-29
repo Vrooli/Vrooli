@@ -14,7 +14,7 @@ import { useCompute } from './context.js';
 import { amountOf, toDate } from './format.js';
 import { Button, IconButton } from './primitives.js';
 import type { AttentionItem } from './problems.js';
-import { AttentionRow, neverStarted, notAnswering } from './problems.js';
+import { AttentionEntry, neverStarted, notAnswering } from './problems.js';
 import { useActivity, useComputers, useOperations, useTasks } from './queries.js';
 import { isAgents, isCutShort, isLong, isWaiting, taskStatus, titleOf } from './task.js';
 
@@ -140,7 +140,7 @@ export function useAttention(): AttentionItem[] {
 
 /** Every open item, as the Activity panel shows them. */
 export function AllAttention({ items }: { items: readonly AttentionItem[] }) {
-  return <ul className="vc-heads vc-in">{items.map(item => <AttentionRow key={item.id} item={item} />)}</ul>;
+  return <ul className="vc-heads vc-in">{items.map(item => <AttentionEntry key={item.id} item={item} />)}</ul>;
 }
 
 const SHOWN = 3;
@@ -153,7 +153,7 @@ export function AttentionStrip(props: Omit<HTMLAttributes<HTMLUListElement>, 'ch
   const rest = items.length > SHOWN ? items.length - (SHOWN - 1) : 0;
   return (
     <ul aria-label={w.activity.needs} {...props} className="vc-heads">
-      {items.slice(0, rest ? SHOWN - 1 : SHOWN).map(item => <AttentionRow key={item.id} item={item} />)}
+      {items.slice(0, rest ? SHOWN - 1 : SHOWN).map(item => <AttentionEntry key={item.id} item={item} />)}
       {rest > 0 && (
         <li>
           <Bell size={20} aria-hidden="true" />

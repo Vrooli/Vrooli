@@ -22,7 +22,7 @@ those operations in a scenario-local shell workflow.
 | Lifecycle | Managed through `vrooli resource install|start|stop|restart|status postgres` and the standard `resource-postgres` CLI. |
 | Runtime | Native PostgreSQL executable from the staged artifact; no runtime Docker dependency. |
 | Port | The manifest declares PostgreSQL on host port 5433. |
-| Credentials | Managed resource credentials provide `POSTGRES_USER`, `POSTGRES_PASSWORD`, and database connection exports. Keep secret values out of logs and health output. |
+| Credentials | Managed resource credentials provide `POSTGRES_USER`, `POSTGRES_PASSWORD`, and database connection exports. Keep secret values out of logs and health output. The password is generated when the database is first set up; a database set up earlier keeps its own. A private copy in the resource credential directory serves restarts while the credential store cannot be reached. `resource-postgres content change-password` gives an older database a password of its own. Data copied to another computer needs the recovery bundle. |
 | Storage | Resource state and database files use control-plane-resolved resource storage paths. |
 | Readiness and liveness | Readiness performs a PostgreSQL startup handshake on `127.0.0.1:5433` and succeeds once the server requests authentication or reports ready. Liveness separately checks TCP reachability. Neither check proves application credentials or a query work. |
 

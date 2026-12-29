@@ -303,6 +303,7 @@ type ResultChecker interface {
 }
 
 type tierCache struct {
+	flight chan struct{}
 	states []State
 	at     time.Time
 }
@@ -389,8 +390,6 @@ type Registry struct {
 	mu               sync.RWMutex
 	full             tierCache
 	liveness         tierCache
-	fullFlight       chan struct{}
-	livenessFlight   chan struct{}
 	cacheTTL         time.Duration
 	now              func() time.Time
 }
@@ -410,6 +409,7 @@ func (r *Registry) SetLivenessCheckers(checkers map[string]Checker) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.livenessCheckers = cloneCheckers(checkers)
+	r.liveness = tierCache{}
 }
 
 func (r *Registry) Validate() error {
@@ -504,35 +504,64 @@ func (r *Registry) Describe(ctx context.Context) ([]byte, error) {
 }
 
 func (r *Registry) Resolve(ctx context.Context) []State {
-	r.mu.Lock()
-	if r.full.states != nil && (r.cacheTTL <= 0 || r.now().Sub(r.full.at) < r.cacheTTL) {
-		out := append([]State(nil), r.full.states...)
-		r.mu.Unlock()
-		return out
-	}
-	if r.fullFlight != nil {
-		flight := r.fullFlight
-		r.mu.Unlock()
-		select {
-		case <-flight:
-			return r.Resolve(ctx)
-		case <-ctx.Done():
+	return r.resolveTier(ctx, &r.full, false)
+}
+
+func (r *Registry) ResolveForce(ctx context.Context) []State {
+	return r.resolveTier(ctx, &r.full, true)
+}
+
+func (r *Registry) ResolveLiveness(ctx context.Context) []State {
+	return r.resolveTier(ctx, &r.liveness, false)
+}
+
+// Each tier coalesces its own probes. A cancelled request can return partial
+// evidence to its caller, but must leave the next caller free to retry.
+func (r *Registry) resolveTier(ctx context.Context, cache *tierCache, force bool) []State {
+	for {
+		r.mu.Lock()
+		if !force && cache.states != nil && (r.cacheTTL <= 0 || r.now().Sub(cache.at) < r.cacheTTL) {
+			out := append([]State(nil), cache.states...)
+			r.mu.Unlock()
+			return out
+		}
+		if flight := cache.flight; flight != nil {
+			r.mu.Unlock()
+			select {
+			case <-flight:
+				force = false
+				continue
+			case <-ctx.Done():
+				return r.unknownStates(ctx, r.defs)
+			}
+		}
+		if ctx.Err() != nil {
+			r.mu.Unlock()
 			return r.unknownStates(ctx, r.defs)
 		}
+		checkers, budget := r.checkers, fullCheckerBudget
+		if cache == &r.liveness {
+			checkers, budget = r.livenessCheckers, livenessCheckerBudget
+		}
+		flight := make(chan struct{})
+		*cache = tierCache{flight: flight}
+		r.mu.Unlock()
+
+		// Definitions and the selected checker map are immutable snapshots.
+		states, complete := resolveStates(ctx, r.defs, checkers, budget, r.now)
+		r.mu.Lock()
+		// Invalidate or a checker replacement can retire a running probe.
+		if cache.flight == flight {
+			cache.flight = nil
+			if complete {
+				cache.states = append([]State(nil), states...)
+				cache.at = r.now()
+			}
+		}
+		close(flight)
+		r.mu.Unlock()
+		return states
 	}
-	r.fullFlight = make(chan struct{})
-	flight := r.fullFlight
-	defs := append([]Def(nil), r.defs...)
-	checkers := cloneCheckers(r.checkers)
-	r.mu.Unlock()
-	states := resolveStates(ctx, defs, checkers, fullCheckerBudget, r.now)
-	r.mu.Lock()
-	r.full = tierCache{states: states, at: r.now()}
-	close(flight)
-	r.fullFlight = nil
-	out := append([]State(nil), states...)
-	r.mu.Unlock()
-	return out
 }
 
 // ResolveOne evaluates one declared dependency without spending time checking
@@ -578,67 +607,6 @@ func (r *Registry) ResolveOne(ctx context.Context, id string) (State, bool) {
 	return state, true
 }
 
-func (r *Registry) ResolveLiveness(ctx context.Context) []State {
-	r.mu.Lock()
-	fresh := r.liveness.states != nil && (r.cacheTTL <= 0 || r.now().Sub(r.liveness.at) < r.cacheTTL)
-	cached := append([]State(nil), r.liveness.states...)
-	if fresh {
-		r.mu.Unlock()
-		return cached
-	}
-	if r.livenessFlight != nil {
-		flight := r.livenessFlight
-		r.mu.Unlock()
-		select {
-		case <-flight:
-			return r.ResolveLiveness(ctx)
-		case <-ctx.Done():
-			return r.unknownStates(ctx, r.defs)
-		}
-	}
-	r.livenessFlight = make(chan struct{})
-	flight := r.livenessFlight
-	defs := append([]Def(nil), r.defs...)
-	checkers := cloneCheckers(r.livenessCheckers)
-	r.mu.Unlock()
-	states := resolveStates(ctx, defs, checkers, livenessCheckerBudget, r.now)
-	r.mu.Lock()
-	r.liveness = tierCache{states: states, at: r.now()}
-	close(flight)
-	r.livenessFlight = nil
-	out := append([]State(nil), states...)
-	r.mu.Unlock()
-	return out
-}
-
-func (r *Registry) ResolveForce(ctx context.Context) []State {
-	r.mu.Lock()
-	if r.fullFlight != nil {
-		flight := r.fullFlight
-		r.mu.Unlock()
-		select {
-		case <-flight:
-			return r.Resolve(ctx)
-		case <-ctx.Done():
-			return r.unknownStates(ctx, r.defs)
-		}
-	}
-	r.full = tierCache{}
-	r.fullFlight = make(chan struct{})
-	flight := r.fullFlight
-	defs := append([]Def(nil), r.defs...)
-	checkers := cloneCheckers(r.checkers)
-	r.mu.Unlock()
-	states := resolveStates(ctx, defs, checkers, fullCheckerBudget, r.now)
-	r.mu.Lock()
-	r.full = tierCache{states: states, at: r.now()}
-	close(flight)
-	r.fullFlight = nil
-	out := append([]State(nil), states...)
-	r.mu.Unlock()
-	return out
-}
-
 func (r *Registry) unknownStates(ctx context.Context, defs []Def) []State {
 	checkedAt := r.now().UTC().Format(time.RFC3339)
 	out := make([]State, len(defs))
@@ -652,7 +620,7 @@ func (r *Registry) unknownStates(ctx context.Context, defs []Def) []State {
 	return out
 }
 
-func resolveStates(ctx context.Context, defs []Def, checkers map[string]Checker, budget time.Duration, now func() time.Time) []State {
+func resolveStates(ctx context.Context, defs []Def, checkers map[string]Checker, budget time.Duration, now func() time.Time) ([]State, bool) {
 	resolveCtx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	checkedAt := now().UTC().Format(time.RFC3339)
@@ -679,7 +647,7 @@ func resolveStates(ctx context.Context, defs []Def, checkers map[string]Checker,
 		clearRecoveryActionWhenAvailable(&state)
 		states[i] = state
 	}
-	return states
+	return states, resolveCtx.Err() == nil
 }
 
 func cloneCheckers(in map[string]Checker) map[string]Checker {

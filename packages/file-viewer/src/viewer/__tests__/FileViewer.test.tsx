@@ -54,6 +54,45 @@ describe("FileViewer over a manifest source", () => {
     expect(await screen.findByText(strings.viewer.openFailed)).toBeInTheDocument();
     expect(screen.queryByTestId("file-preview-search-banner")).not.toBeInTheDocument();
   });
+
+  it("routes the leading arrow to the host when there is no in-viewer history", async () => {
+    const onBack = vi.fn();
+    await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("# Plan") }), "plan.md", { onBack });
+    const back = await screen.findByTestId("file-preview-back");
+    expect(back).toBeEnabled();
+    fireEvent.click(back);
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the leading arrow disabled at the root when the host offers no back handler", async () => {
+    await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("# Plan") }), "plan.md");
+    expect(screen.queryByTestId("file-preview-back")).not.toBeInTheDocument();
+  });
+
+  it("steps to sibling files with the arrow keys while the dock has focus", async () => {
+    const shots: ManifestFile[] = [
+      { path: "shots/a.png", url: "/blob/a", kind: "image", mimeType: "image/png", sizeBytes: 10 },
+      { path: "shots/b.png", url: "/blob/b", kind: "image", mimeType: "image/png", sizeBytes: 10 },
+    ];
+    await openFile(createManifestPreviewSource({ scope: "ask:1", files: shots, fetch: fetchText("") }), "shots");
+    await screen.findByTestId("file-preview-directory");
+    fireEvent.click(screen.getAllByTestId("directory-entry")[0]!);
+    await screen.findByTestId("file-preview-image");
+
+    expect(screen.getByTestId("file-preview-next")).toBeEnabled();
+    fireEvent.keyDown(screen.getByTestId("file-preview-dock"), { key: "ArrowRight" });
+    await waitFor(() => { expect(screen.getByTestId("file-preview-next")).toBeDisabled(); });
+  });
+
+  it("opens the path search prefilled with the current path, selected", async () => {
+    await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("x") }), "notes.ts");
+    await screen.findByTestId("file-preview-path");
+    fireEvent.click(screen.getByTestId("file-preview-path-search-toggle"));
+    const input = screen.getByTestId("file-preview-path-input") as HTMLInputElement;
+    expect(input.value).toContain("notes.ts");
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(input.value.length);
+  });
 });
 
 describe("opening at a heading", () => {
@@ -181,8 +220,16 @@ describe("FileViewer chrome", () => {
     }
   });
 
-  it("offers copy and recent files from the path trigger", async () => {
-    const onSelect = vi.fn();
+  it("keeps the focus control inside the file actions menu", async () => {
+    const onFocus = vi.fn();
+    await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("x") }), "notes.ts", { onFocus });
+    expect(screen.queryByTestId("file-preview-focus-toggle")).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId("file-preview-actions"));
+    fireEvent.click(await screen.findByTestId("file-preview-focus-toggle"));
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers copy and recent files from the path trigger", async () => {    const onSelect = vi.fn();
     await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("const a = 1;") }), "notes.ts", {
       recentFiles: [{ id: "recent-1", path: "/workspace/plan.md", name: "plan.md", meta: "/workspace", onSelect }],
     });

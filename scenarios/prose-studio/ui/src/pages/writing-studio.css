@@ -1456,3 +1456,57 @@
 .context-import-label { position: relative; overflow: hidden; }
 .context-import-label:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
 .context-import-label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+
+.showcase details, .showcase article {
+  border-top: 1px solid var(--line);
+  padding-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.showcase summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.showcase article, .showcase label {
+  display: grid;
+  gap: 0.6rem;
+}
+.showcase small {
+  display: block;
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+.showcase p {
+  white-space: pre-wrap;
+  font: 1.05rem/1.65 Georgia, serif;
+}
+.showcase textarea, .showcase select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.5rem;
+  width: 100%;
+}
+
+.studio .studio-inspector.showcase-open {
+  width: min(100%, 600px);
+}
+.studio .showcase-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  margin: 0 0.4rem 0.5rem 0;
+  padding-inline: 0.85rem;
+  background: var(--mint);
+  color: var(--green-dark);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.studio .showcase-action:hover:not(:disabled) {
+  background: var(--green);
+  color: white;
+}
+.showcase p.inspector-intro {
+  font: inherit;
+  margin-block: 0.5rem 1rem;
+}

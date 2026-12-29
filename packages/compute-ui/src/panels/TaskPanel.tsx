@@ -9,7 +9,7 @@ import { TaskState, WhenSchema } from '@vrooli/proto-types/system-monitor/v1/tas
 import { ArrowRightLeft, ChevronRight, Clock, ExternalLink, FolderInput, FolderOutput, Play, RotateCcw } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { explain, useAgreement, useProblem, wasMoved } from '../apply.js';
+import { explain, explainTask, useAgreement, useProblem, wasMoved } from '../apply.js';
 import type { Agreement } from '../apply.js';
 import { hereName, seen, terms } from '../computer.js';
 import { useSay } from '../computers.js';
@@ -50,7 +50,7 @@ function useTaskChange(task: Task | undefined) {
       await refresh();
       return changed ?? task;
     } catch (error) {
-      if (!paid || !wasMoved(error)) setProblem(explain(error, w));
+      if (!paid || !wasMoved(error)) setProblem(explainTask(error, w));
       paid?.turnedDown(error);
       return undefined;
     } finally {
@@ -212,6 +212,13 @@ export function TaskPanel({ id, startAt, goOn }: { id: string; startAt?: Date | 
 
   let story: ReactNode;
   let actions: ReactNode;
+  // Where what it made is, however it ended.
+  const returned = spec?.files?.returnPath ? (
+    <p className="vc-files">
+      <FolderOutput size={18} aria-hidden="true" />
+      <span><b>{task.spec?.files?.state === 'home' ? w.task.filesHome(here) : w.task.filesWait(spec.files.place || place_)}</b>{spec.files.returnPath}</span>
+    </p>
+  ) : undefined;
   if (task.state === TaskState.FAILED) {
     const ran = task.startedAt && task.finishedAt ? f.span(toDate(task.finishedAt).getTime() - toDate(task.startedAt).getTime()) : '';
     const outOf = ['out_of_gpu_memory', 'out_of_memory'].includes(task.failure?.kind ?? '');
@@ -221,6 +228,7 @@ export function TaskPanel({ id, startAt, goOn }: { id: string; startAt?: Date | 
         <p className="vc-big">{failureWord(task, w)}</p>
         {outOf && had ? <p>{w.task.reached(f.bytes(had), ran)}</p> : task.failure?.detail && <p>{task.failure.detail}</p>}
         {task.failure?.saved && <p>{w.task.savedWork(task.failure.saved)}</p>}
+        {returned}
       </>
     );
     actions = (
@@ -237,12 +245,7 @@ export function TaskPanel({ id, startAt, goOn }: { id: string; startAt?: Date | 
       <>
         <p className="vc-big">{task.finishedAt ? (task.state === TaskState.STOPPED ? w.task.stopped : w.task.finished)(f.when(task.finishedAt)) : w.common.done}</p>
         {took > 0 && <p>{w.task.itTook(f.span(took))}</p>}
-        {spec?.files?.returnPath && (
-          <p className="vc-files">
-            <FolderOutput size={18} aria-hidden="true" />
-            <span><b>{task.spec?.files?.state === 'home' ? w.task.filesHome(here) : w.task.filesWait(spec.files.place || place_)}</b>{spec.files.returnPath}</span>
-          </p>
-        )}
+        {returned}
         {spec?.files?.copyGoesAt && <p>{w.files.copyGoes(place_, f.when(spec.files.copyGoesAt))}</p>}
       </>
     );
@@ -454,6 +457,7 @@ export function TaskPanel({ id, startAt, goOn }: { id: string; startAt?: Date | 
     >
       {computer && <WhereItIs computer={computer} />}
       {story}
+      {(running || over) && task.holdDetail && <Note>{task.holdDetail}</Note>}
       {task.ownerApp && <Note>{w.task.ownedElsewhere(task.ownerApp)}</Note>}
       {skipped.length > 0 && (
         <ul className="vc-skipped">

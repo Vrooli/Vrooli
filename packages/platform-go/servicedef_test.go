@@ -209,6 +209,20 @@ func TestAutohealLoopUnitSupervisionContract(t *testing.T) {
 	}
 }
 
+func TestSupervisorStartWaitsForItsExecutable(t *testing.T) {
+	d, err := RuntimeSupervisorDefinition("linux", RuntimeSupervisorOptions{Home: "/home/tester", Executable: "/opt/vrooli"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifact, err := RenderSystemd(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(artifact.Primary().Content, "\nType=exec\n") {
+		t.Fatalf("the supervisor must exec before setup checks its process image:\n%s", artifact.Primary().Content)
+	}
+}
+
 func TestSystemdRenderQuotesPerDirective(t *testing.T) {
 	d, err := RuntimeSupervisorDefinition("linux", RuntimeSupervisorOptions{Home: "/home/my tester", Executable: "/opt/vrooli bin/vrooli", SourceRoot: "/srv/my vrooli", LogPath: "/home/my tester/.vrooli/logs/runtime-supervisor.log"})
 	if err != nil {

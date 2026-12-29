@@ -224,3 +224,97 @@ describe("MarkdownRenderer document structure", () => {
     expect(open).toHaveBeenCalledWith("/home/operator/wiring.png");
   });
 });
+
+describe("MarkdownRenderer copy as markdown", () => {
+  const CONTENT = [
+    "A paragraph with **bold** text.",
+    "",
+    "| Name | Value |",
+    "| --- | --- |",
+    "| alpha | 1 |",
+    "",
+    "```js",
+    "const x = 1;",
+    "```",
+    "",
+    "![Diagram](./diagram.png)",
+  ].join("\n");
+
+  function selectNode(node: Node): void {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  }
+
+  function copySelection(): { handled: boolean; text: string | null } {
+    const setData = vi.fn();
+    const handled = !fireEvent.copy(document, { clipboardData: { setData } });
+    const call = setData.mock.calls.find(([type]) => type === "text/plain");
+    return { handled, text: call ? (call[1] as string) : null };
+  }
+
+  it("copies the markdown source of a selected table, not the rendered text", () => {
+    const { container } = render(<MarkdownRenderer content={CONTENT} />);
+    const table = container.querySelector("table")!;
+    selectNode(table.parentElement!);
+
+    const { handled, text } = copySelection();
+    expect(handled).toBe(true);
+    expect(text).toBe("| Name | Value |\n| --- | --- |\n| alpha | 1 |");
+  });
+
+  it("copies a fenced block with its fence so it pastes as code", () => {
+    const { container } = render(<MarkdownRenderer content={CONTENT} />);
+    const pre = container.querySelector("pre")!;
+    selectNode(pre);
+    const { text } = copySelection();
+    expect(text).toContain("```js");
+    expect(text).toContain("const x = 1;");
+  });
+
+  it("copies each selected block in order, separated by a blank line", () => {
+    const { container } = render(<MarkdownRenderer content={CONTENT} />);
+    const markdown = container.querySelector(".markdown-content")!;
+    selectNode(markdown);
+    const { text } = copySelection();
+    expect(text).toContain("A paragraph with **bold** text.");
+    expect(text).toContain("| Name | Value |");
+    expect(text).toContain("```js");
+    expect(text).toContain("![Diagram](./diagram.png)");
+  });
+
+  it("copies the whole document when the reading surface selects the renderer's own block", () => {
+    const { container } = render(<MarkdownRenderer content={CONTENT} />);
+    const markdown = container.querySelector(".markdown-content")!;
+    // What a reading surface's Ctrl/⌘-A does: select the wrapper the renderer fills.
+    const wrapper = markdown.parentElement!;
+    const range = document.createRange();
+    range.selectNodeContents(wrapper);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+
+    const { handled, text } = copySelection();
+    expect(handled).toBe(true);
+    expect(text).toContain("| Name | Value |");
+    expect(text).toContain("```js");
+  });
+
+  it("leaves a page-wide copy to the browser instead of hijacking it", () => {
+    render(<MarkdownRenderer content={CONTENT} />);
+    selectNode(document.body);
+    const { handled, text } = copySelection();
+    expect(handled).toBe(false);
+    expect(text).toBeNull();
+  });
+});
+
+it("does not navigate to local files without a preview host or expose remote file URLs", () => {
+  const { container } = render(
+    <MarkdownRenderer content="[Recording](file:///tmp/clip.mp4) [Remote](file://other/share/clip.mp4) ![Photo](file:///tmp/photo.jpg)" />,
+  );
+  expect(container).toHaveTextContent("Recording");
+  expect(container.querySelector("a[href], img[src^='file:']")).toBeNull();
+});

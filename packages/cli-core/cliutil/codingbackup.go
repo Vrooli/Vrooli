@@ -32,6 +32,9 @@ type CodingBackupConsent struct {
 	MaxCredits int64     `json:"max_credits"`
 	ExpiresAt  time.Time `json:"expires_at"`
 	Automatic  bool      `json:"automatic"`
+	// FromStart says that the person also chose credits for work that starts on
+	// them, not only for work that reached the limit of a plan.
+	FromStart bool `json:"from_start,omitempty"`
 }
 
 func (c CodingBackupConsent) Valid(now time.Time) bool {

@@ -51,6 +51,7 @@ func (s Service) Set(ctx context.Context, args []string) error {
 	keepAnnual := fs.Int("keep-annual", -1, "Annual snapshots to keep")
 	compression := fs.String("compression", "", "Compression algorithm (e.g. zstd)")
 	frequency := fs.String("snapshot-interval", "", "Snapshot frequency hint (kopia interval, e.g. 1h)")
+	everything := fs.Bool("everything", false, "Leave no file out: no ignore files, no cache-folder rule, nothing inherited")
 	if err := cmdutil.Parse(fs, args); err != nil {
 		return err
 	}
@@ -75,6 +76,11 @@ func (s Service) Set(ctx context.Context, args []string) error {
 		if *k.value >= 0 {
 			argv = append(argv, k.name, strconv.Itoa(*k.value))
 		}
+	}
+	if *everything {
+		// Kopia takes a .kopiaignore from the folder itself and skips folders
+		// that call themselves caches. Both rules come from the global policy.
+		argv = append(argv, "--inherit=false", "--ignore-cache-dirs=false")
 	}
 	if strings.TrimSpace(*compression) != "" {
 		argv = append(argv, "--compression", *compression)

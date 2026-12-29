@@ -176,7 +176,7 @@ func runServe(args []string, getEnv func(string) string, stderr io.Writer) error
 	}
 	port := strings.TrimSpace(getEnv("RESOURCE_PORT_HTTP"))
 	if port == "" {
-		port = "11435"
+		port = "11437"
 	}
 	if _, err := strconv.Atoi(port); err != nil {
 		return errors.New("RESOURCE_PORT_HTTP must be a valid TCP port")
@@ -640,7 +640,7 @@ func observeManagedProcess(getEnv func(string) string, model modelruntime.ModelR
 	}
 	port := strings.TrimSpace(getEnv("RESOURCE_PORT_HTTP"))
 	if port == "" {
-		port = "11435"
+		port = "11437"
 	}
 	return pin, modelruntime.Observation{
 		Process:  modelruntime.ProcessIdentity{PID: child.ChildPID, Incarnation: childIncarnation, ExecutablePath: childExe, ExecutableSHA256: pin.ExecutableSHA256, Running: true},

@@ -241,13 +241,53 @@ reservation owner asks the shared capacity broker for strict no-reclaim
 admission before startup. The reserved amount is the ledger's sized amount for
 the model: the model tag is its rung, the declared figure is that rung's amount
 in `resource.json` (or the policy's `vram_gb_estimate` for a model the ladder
-does not list), and a settled footprint sets it. The managed resource starts with that same exact
-reservation. After the handoff the capacity companion keeps the claim while
-`/api/ps` shows models loaded and releases it when none are; it never resizes
-the claim to the observed residency. Use above the claim is still counted as
-occupied, and the measured footprint sizes the claim when it is next admitted.
-Reservations expire automatically if the preparing client exits before
-cleanup.
+does not list), and a settled footprint sets it. Confirmation admits any
+remaining target bytes even when the target is already partially resident.
+The managed resource starts with the confirmed claim. An abandoned
+reservation expires automatically.
+
+The capacity companion treats the sum of `/api/ps` model sizes as a lower
+bound. The broker independently verifies GPU processes on the device and
+includes their runtime overhead when correcting the claim. A dynamic claim
+can shrink only after Ollama reports idle for the full grace period, with
+complete owner attribution and no pending reservation. A verified zero
+releases the claim. An unavailable API or missing measurement preserves it.
+If a named placement leaves while other models stay loaded, the reporter
+checks all matching labels against that same inventory. A degraded claim
+can return to measured usage only when every matching model is gone,
+the server is idle and the placement has held its budget for the full
+grace period since admission or its last size change. Work on remaining
+models does not extend a departed model’s reservation. An unnamed model prevents this correction.
+Polling never grants space for a future model load.
+
+After updating the installed CLI on Linux, check the running capacity reporter
+from the host. A long-lived reporter can still be running the old executable.
+
+```bash
+resource-ollama capacity-sync refresh --check
+resource-ollama capacity-sync refresh
+resource-ollama capacity-sync refresh --check
+```
+
+The first check reports `would_refresh` for an outdated reporter. Refresh
+verifies the managed parent, reporter records, service scope, executable and
+arguments before replacing that reporter alone. It leaves the daemon, loaded
+models, activity edge and bridge running. On `refreshed`, only the reporter
+`pid` should differ from `previous_pid`. Confirm the same `parent_pid` across
+all three results and `current` on the last check. An already current reporter
+keeps its PID. Missing or conflicting ownership evidence stops the refresh.
+
+Verify accounting separately with the returned `parent_pid` and inspect the
+active claim after the next poll.
+
+```bash
+parent_pid=$(resource-ollama capacity-sync refresh --check | jq -er 'select(.action == "current") | .parent_pid')
+resource-ollama capacity-sync --once --parent-pid "$parent_pid"
+vrooli capacity list --owner ollama --active --json
+```
+
+A failed observation, ledger operation or GPU attribution check exits nonzero.
+The managed polling loop logs the failure and retries on the next interval.
 
 Use the planner before adding a new Ollama dependency or when reviewing model
 churn across scenarios:

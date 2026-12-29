@@ -27,6 +27,9 @@ const MFCC_SAMPLE_RATE = 16000;
 const TICK_THROTTLE_MS = 66;
 /** Give the wake phrase a short pause before forwarding the following command. */
 const COMMAND_WAKE_PAUSE_MS = 100;
+// A pause within speech exposes extra opportunities to match a common
+// prefix. Require a stronger match before handing the microphone over.
+const COMMAND_MIN_SCORE = 0.95;
 // Keep the onset and the pause while the last permitted phrase drains.
 const RING_BUFFER_SECONDS = Math.ceil((PRE_ROLL_MS + MAX_CAPTURE_MS + COMMAND_WAKE_PAUSE_MS + TICK_THROTTLE_MS) / 1000);
 
@@ -443,7 +446,8 @@ export class PassiveListener {
     if (captured.length === 0) return false;
     const downsampled = this.seams.downsample(captured, ring.sampleRate, MFCC_SAMPLE_RATE);
     const candidate = this.engine.extractFeatures(downsampled, MFCC_SAMPLE_RATE);
-    return this.engine.compareBest(candidate, this.template.samples, this.template.threshold, this.template.calibration).isMatch;
+    const threshold = this.captureCommand ? Math.max(this.template.threshold, COMMAND_MIN_SCORE) : this.template.threshold;
+    return this.engine.compareBest(candidate, this.template.samples, threshold, this.template.calibration).isMatch;
   }
 
   private commandHandoff(startMark: number): WakeWordCaptureHandoff {

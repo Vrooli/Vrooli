@@ -53,10 +53,18 @@ type harnessFixture struct {
 	writeErr error
 }
 
+// A caller may redirect managed releases independently of HOME. Each test
+// needs its own release history, including when run in a shared test sandbox.
+func setHarnessHome(t *testing.T, home string) {
+	t.Helper()
+	t.Setenv("HOME", home)
+	t.Setenv("VROOLI_RESOURCE_STORAGE_ROOT", filepath.Join(home, "resources"))
+}
+
 func newHarnessFixture(t *testing.T, resource, binary string) *harnessFixture {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	setHarnessHome(t, home)
 	t.Setenv("XDG_DATA_HOME", "")
 	binDir := filepath.Join(home, ".local", "bin")
 	nodeDir := filepath.Join(home, "tools")
@@ -914,7 +922,7 @@ func TestInsecureReleaseURLIsRefused(t *testing.T) {
 
 func TestRootOwnedHarnessPathsSeesOnlyRootOwnedHarnessFiles(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	setHarnessHome(t, home)
 	writeScript(t, filepath.Join(home, ".local", "bin", "agy"), "echo 1")
 	owned, err := RootOwnedHarnessPaths(home)
 	if err != nil {
@@ -1047,7 +1055,7 @@ func TestLoadHarnessReadsTheManifests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", t.TempDir())
+	setHarnessHome(t, t.TempDir())
 	cases := map[string]struct{ binary, pkg, reviewed string }{
 		"claude-code": {"claude", "@anthropic-ai/claude-code", "2.1.185"},
 		"grok":        {"grok", "@xai-official/grok", "0.2.72"},
@@ -1440,7 +1448,7 @@ func TestArchiveAcceptsOnlyARegularFileAsTheExecutable(t *testing.T) {
 
 func TestSafeguardScopeIgnoresGrokHome(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	setHarnessHome(t, home)
 	shared := t.TempDir()
 	t.Setenv("GROK_HOME", shared)
 	candidates, err := harnessFileCandidates(home)
@@ -1466,7 +1474,7 @@ func TestSafeguardScopeRefusesAParentThatResolvesOutsideHome(t *testing.T) {
 		t.Skip("needs a root-owned /usr/bin")
 	}
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	setHarnessHome(t, home)
 	if err := os.Symlink("/usr", filepath.Join(home, ".local")); err != nil {
 		t.Fatal(err)
 	}

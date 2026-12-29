@@ -12,6 +12,21 @@
 // function takes as its first argument.
 
 export const strings = {
+  showcase: {
+    feedback: "showcase.feedback",
+    library: "showcase.library",
+    history: "showcase.history",
+    draft: "showcase.draft",
+    rated: "showcase.rated",
+    score: "showcase.score",
+    note: "showcase.note",
+    save: "showcase.save",
+    saved: "showcase.saved",
+    empty: "showcase.empty",
+    unknown: "showcase.unknown",
+    read: "showcase.read",
+    refresh: "showcase.refresh",
+  },
   contextReview: {
     title: "contextReview.title",
     limitation: "contextReview.limitation",
@@ -213,6 +228,10 @@ export const strings = {
     qualifiedForgeJobId: "workspace.qualifiedForgeJobId",
     modelForgeQueuesQualifiedPlansWithA: "workspace.modelForgeQueuesQualifiedPlansWithA",
     publicQuestion: "workspace.publicQuestion",
+    creativeFreedom: "workspace.creativeFreedom",
+    strictFreedom: "workspace.strictFreedom",
+    adaptiveFreedom: "workspace.adaptiveFreedom",
+    openFreedom: "workspace.openFreedom",
     queryHint: "workspace.queryHint",
     usePages: "workspace.usePages",
     pageList: "workspace.pageList",

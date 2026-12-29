@@ -1,6 +1,15 @@
 {
   "schema": "rcl-fleet-source-invariants/v1",
   "scope": "scenario UI source under scenarios/*/ui/src",
-  "rules": ["duplicate-source", "unreachable-route", "non-rcl-control"],
-  "exceptions": []
+  "rules": ["duplicate-source", "unreachable-route", "dead-link", "non-rcl-control"],
+  "exceptions": [
+    {
+      "id": "PORTAL-TV-VOICE-OVERLAY",
+      "rule": "unreachable-route",
+      "scenario": "portal",
+      "path": "portal/ui/src/app/routes.tsx",
+      "selector": "/tv-voice",
+      "reason": "Transparent TV voice overlay opened by the Android TV shell at ?tvVoice=1; intentionally not a sidebar destination."
+    }
+  ]
 }

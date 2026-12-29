@@ -1,6 +1,7 @@
 {
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "opencode",
+  "restore_first": true,
   "storage": {
     "entries": {
       "config": {
@@ -427,7 +428,7 @@
   "version_args": [
     "--version"
   ],
-  "category": "development",
+  "category": "developer-tooling",
   "requirements": {
     "ram_mb": 1024,
     "disk_mb": 2048,

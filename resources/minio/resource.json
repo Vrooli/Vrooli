@@ -35,6 +35,9 @@
     }
   },
   "display_name": "MinIO",
+  "plain_name": "File storage",
+  "job": "store",
+  "sleeps_when_unused": true,
   "description": "Managed MinIO object storage service supervised from a checksum-verified native binary.",
   "cli": {
     "enabled": true,

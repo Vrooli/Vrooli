@@ -22,6 +22,8 @@ metadata:
 
 Choose the smallest writing request that lets a reader decide or act. Keep the evidence behind each claim available for review. Prose Studio stops at draft and document preparation. The channel owner handles delivery and publication.
 
+Research before drafting. For public topics use a public question or exact pages. For private work inspect supplied evidence locally. Record gaps and how the evidence changed the draft. In `--request-json`, choose `creativeFreedom` as `strict` for close edits, `adaptive` (default) for reader-led decisions or `open` for a fresh angle. For online research include `research: true` and either `researchQuery` or `sourceUrls`.
+
 ### Choose an audience format
 
 - [S1] Pass `--situation social-post` for X posts and threads, `hooks` for opening tests, `directory-page` for find-and-compare pages, `ai-ugc` for creator-style scripts or `launch-video` for product films. Give a reader, decision, proof, constraint and destination. Use `--count 2` to compare. Reuse the strongest opening as the next brief's first line with its supporting evidence.

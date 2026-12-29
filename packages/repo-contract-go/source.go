@@ -18,6 +18,13 @@ func (l Layout) SourceRoots() []string {
 // source: version control metadata and installed third-party dependencies.
 var sourceWalkSkippedDirs = map[string]bool{".git": true, "node_modules": true, "vendor": true}
 
+// IsScenarioBuildDir identifies the generated snapshot classified by the
+// repository's /scenarios/*/vrooli-build-*/ ignore rule. A matching name
+// deeper inside the scenario does not exempt application source.
+func IsScenarioBuildDir(scenarioRoot, dir string) bool {
+	return filepath.Dir(dir) == filepath.Clean(scenarioRoot) && strings.HasPrefix(filepath.Base(dir), "vrooli-build-")
+}
+
 // WalkSource walks every source root with fs.WalkDir semantics, so fn may
 // return fs.SkipDir to prune further. Paths passed to fn are absolute.
 //
@@ -54,7 +61,7 @@ func (c *Contract) WalkSource(repoRoot string, fn fs.WalkDirFunc) error {
 				if sourceRoot == c.doc.Layout.ScenarioDir {
 					if relative, relErr := filepath.Rel(absoluteSourceRoot, current); relErr == nil {
 						parts := strings.Split(filepath.ToSlash(relative), "/")
-						if len(parts) == 2 && strings.HasPrefix(parts[1], "vrooli-build-") {
+						if len(parts) == 2 && IsScenarioBuildDir(filepath.Join(absoluteSourceRoot, parts[0]), current) {
 							// The root .gitignore classifies these captured scenario roots
 							// as generated build state, not live source surfaces.
 							return fs.SkipDir

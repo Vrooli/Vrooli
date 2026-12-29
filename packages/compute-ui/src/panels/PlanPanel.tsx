@@ -7,14 +7,14 @@ import { NeedBasis, NeedSchema, RepeatRule, RepeatSchema, TaskSpecSchema, TaskSt
 import { ChevronDown, ChevronUp, CircleCheck, Clock, FolderInput, FolderOutput, Gauge, Lock, Server, ShieldCheck, Wallet } from 'lucide-react';
 import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { explain, useAgreement, useProblem, wasMoved } from '../apply.js';
+import { explain, explainTask, useAgreement, useProblem, wasMoved } from '../apply.js';
 import { LookAgain, SendingNote } from '../sending.js';
 import type { Agreement } from '../apply.js';
 import { splitCommand } from '../command.js';
 import { hereName } from '../computer.js';
 import type { Say } from '../computer.js';
 import { useSay } from '../computers.js';
-import type { PanelRequest } from '../context.js';
+import type { PanelRequest, ToastUndo } from '../context.js';
 import { useCompute } from '../context.js';
 import { amountOf, toDate } from '../format.js';
 import { doorFor } from '../gate.js';
@@ -157,7 +157,7 @@ function Planner({ request, kinds, old }: { request: PlanRequest; kinds: readonl
   const [when, setWhen] = useState<Soon>(planned ? 'at' : 'soon');
   const [at, setAt] = useState<Date>(() => planned ?? usualTime(now, f.startOfDay));
   const [rule, setRule] = useState<RepeatRule>(old?.spec?.repeat?.rule ?? RepeatRule.UNSPECIFIED);
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState(request.offerId);
   const [others, setOthers] = useState(request.rent === true);
   const [tune, setTune] = useState(false);
   const [sending, setSending] = useState(false);
@@ -266,19 +266,20 @@ function Planner({ request, kinds, old }: { request: PlanRequest; kinds: readonl
   const overLimit = review?.gate === Gate.OVER_LIMIT;
 
   /** One press, sent once. The task and its computer are made together or not at all. */
-  const send = async (work: () => Promise<string>) => {
+  const send = async (work: () => Promise<string | [string, ToastUndo | undefined]>) => {
     if (busy.current) return;
     busy.current = true;
     setSending(true);
     setProblem('');
     try {
-      const said = await work();
+      const done = await work();
+      const [said, undo] = typeof done === 'string' ? [done, undefined] : done;
       await refresh();
       close();
-      tell(said);
+      tell(said, undo);
     } catch (error) {
       const known = error instanceof CannotRemember || wasRefused(error) || wasTurnedAway(error);
-      if (!paid || !wasMoved(error)) setProblem(known ? explain(error, w) : w.change.unsureStill);
+      if (!paid || !wasMoved(error)) setProblem(known ? explainTask(error, w) : w.change.unsureStill);
       agreement.turnedDown(error);
       void refresh();
     } finally {
@@ -305,6 +306,8 @@ function Planner({ request, kinds, old }: { request: PlanRequest; kinds: readonl
         if (operation?.state === OperationState.REFUSED) return operationWhy(operation, w) || w.change.refused;
         return w.plan.approved(agent?.name ?? '');
       }
+      // Only a plan that cost nothing is taken back with one press.
+      let undo: ToastUndo | undefined;
       if (old && !failed) {
         await sendOnce(`task:${old.id}:move`, key => clients.tasks.updateTask({
           id: old.id,
@@ -313,13 +316,16 @@ function Planner({ request, kinds, old }: { request: PlanRequest; kinds: readonl
           action: { case: 'move', value: { computerId, when: always ? undefined : start, need } },
         }));
       } else {
-        await sendOnce(`plan:${spec.title}:${chosen.id}`, key => clients.tasks.planTask({ idempotencyKey: key, spec, computerId, rentalDigest: digest }));
+        const { task } = await sendOnce(`plan:${spec.title}:${chosen.id}`, key => clients.tasks.planTask({ idempotencyKey: key, spec, computerId, rentalDigest: digest }));
+        if (task && !paid) {
+          undo = { undo: () => sendOnce(`task:${task.id}:cancel`, key => clients.tasks.updateTask({ id: task.id, idempotencyKey: key, action: { case: 'cancel', value: true } })) };
+        }
       }
       if (chosen.offer) {
         if (always) return w.plan.rentedKept(placeName);
         return starts.getTime() > now.getTime() + HOUR / 4 ? w.plan.rentedLater(placeName, f.when(starts)) : w.plan.rented(placeName);
       }
-      return old && !failed ? w.task.didMove(titleOf(old), placeName) : w.plan.planned(placeName, always || starts <= now ? w.plan.startingNow : f.when(starts));
+      return old && !failed ? w.task.didMove(titleOf(old), placeName) : [w.plan.planned(placeName, always || starts <= now ? w.plan.startingNow : f.when(starts)), undo];
     });
   };
 
@@ -379,7 +385,7 @@ function Planner({ request, kinds, old }: { request: PlanRequest; kinds: readonl
   } else if (chosen.offer && most) {
     foot = (
       <Note icon={ShieldCheck}>
-        <b>{sayMost}</b> {rounds > 0 && total && `${w.plan.rounds(rounds, f.number(rounds), total)} `}{w.plan.endsWithTask}{!watched && ` ${w.plan.onlyWhileOn(here)}`}
+        <b>{sayMost}</b> {rounds > 0 && total && `${w.plan.rounds(rounds, f.number(rounds), total)} `}{w.plan.endsWithTask}{!watched && !review?.consequences.some(item => item.kind === 'only_while_on') && ` ${w.plan.onlyWhileOn(here)}`}
       </Note>
     );
   } else if (paid && most) {

@@ -23,6 +23,7 @@ import {
   type SpatialNavOptions,
 } from './spatialNav.js';
 import { emitShortcutIntent } from './shortcutIntent.js';
+import { initTvDisplay, type TvDisplayController } from './tvDisplay.js';
 // Activation overlay is available as a standalone export for scenarios that
 // want an explicit "press any button" prompt.  It is NOT wired into
 // initSpatialNav — see `showActivationOverlay` in './activationOverlay.js'.
@@ -68,12 +69,21 @@ export interface SpatialNavBridgeOptions extends Omit<GamepadInputOptions, 'onAc
    */
   hostRelay?: boolean;
   /**
-   * Treat unmodified arrow keys like a directional pad. Disabled by default
-   * because arrows ordinarily scroll documents and operate native widgets.
+   * Treat unmodified arrow keys like a directional pad. Defaults to on when
+   * this document resolves to television display mode (a `?display=tv` host or
+   * launcher signal), because a TV remote is the only pointer there; otherwise
+   * off, since arrows ordinarily scroll documents and operate native widgets.
+   * Set explicitly to force it on or off.
    */
   directionalKeys?: boolean;
   /** Let an embedding shell handle Back outside a modal after action handlers. */
   onUnhandledBack?: () => void;
+  /**
+   * Activate the shared TV (10-foot) display scale for this document.
+   * Default `true`; harmless on desktop (a no-op unless a host or URL signal
+   * selects TV). Pass `false` to opt a surface out entirely.
+   */
+  tvDisplay?: boolean;
 }
 
 export interface SpatialNavController {
@@ -169,6 +179,15 @@ export function initSpatialNav(options?: SpatialNavBridgeOptions): SpatialNavCon
     return applicationController;
   }
   const hostRelay = options?.hostRelay ?? true;
+  // Shared TV display scale. Every scenario already initializes spatial nav at
+  // boot, so this is where the 10-foot layer turns on without per-app wiring.
+  const tvDisplay: TvDisplayController | undefined =
+    options?.tvDisplay === false ? undefined : initTvDisplay();
+  // A television's remote is the only pointer, so unmodified arrows drive
+  // focus there by default. The host forwards `display=tv` into embedded owner
+  // documents, so an embedded app gets D-pad navigation without its own wiring.
+  // An explicit option still wins for a surface that needs different behavior.
+  const directionalKeys = options?.directionalKeys ?? tvDisplay?.isTv() ?? false;
   const handlers: { element: HTMLElement; handler: GamepadActionHandler }[] = [];
 
   const spatialNav = new SpatialNavManager({
@@ -279,7 +298,7 @@ export function initSpatialNav(options?: SpatialNavBridgeOptions): SpatialNavCon
     spatialNav.enterSpatialMode();
     if (spatialNav.moveFocus(direction)) event.preventDefault();
   };
-  if (options?.directionalKeys) document.addEventListener('keydown', onDirectionalKey);
+  if (directionalKeys) document.addEventListener('keydown', onDirectionalKey);
 
   if (options?.autoActivate !== false) {
     gamepadInput.start();
@@ -291,7 +310,8 @@ export function initSpatialNav(options?: SpatialNavBridgeOptions): SpatialNavCon
       if (disposed) return;
       disposed = true;
       handlers.length = 0;
-      if (options?.directionalKeys) document.removeEventListener('keydown', onDirectionalKey);
+      if (directionalKeys) document.removeEventListener('keydown', onDirectionalKey);
+      tvDisplay?.dispose();
       gamepadInput.dispose();
       spatialNav.dispose();
       if (applicationController === controller) {

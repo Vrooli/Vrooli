@@ -1,0 +1,18 @@
+{
+  "id": "website",
+  "name": "Your website",
+  "building": "awning",
+  "reviewer": "You",
+  "accepts": ["linux","windows","mac"],
+  "papers": [],
+  "limits": {"name": 100,"short": 160},
+  "required": ["name","short","help","privacy"],
+  "questions": {},
+  "small_start": "Everyone at first release. Try updates with ten people before offering them to everyone.",
+  "stop": "Pause updates. People can still download the app.",
+  "back": "Restore the previous verified files.",
+  "review_time": "Immediate",
+  "fee": "Payment provider fees",
+  "checked_on": "2026-12-25",
+  "human_jobs": []
+}

@@ -68,7 +68,6 @@ for ((sample = 1; sample <= scenario_samples; sample++)); do
   printf 'scenario sample %s: %s words\n' "$sample" "$(wc -w < "$work/scenario-$sample.txt")" >&2
 done
 document="$(jq -c '.[0]' <<<"$documents")"
-cp "$work/scenario-1.txt" "$work/assembled.txt"
 cp "$evidence_path" "$work/evidence.txt"
 
 # The control set is read from disk, never regenerated here, so the comparison
@@ -161,7 +160,8 @@ for claim in spec.get("evidence_claims", []):
         "best_score": round(best_score, 4),
         "covered": best_score >= 0.6,
         "sentence": best,
-        "span": best_span,
+        # Content Desk anchors are byte offsets into the original UTF-8 body.
+        "span": [len(text[:pos].encode("utf-8")) for pos in best_span] if best_span else None,
     })
 
 # Adjacent novelty: the share of a paragraph's content words that did not
@@ -232,35 +232,17 @@ measurements="$(jq -c '{
 # ---------------------------------------------------------------------------
 # Content Desk remains the claim authority for the declared evidence claims.
 # ---------------------------------------------------------------------------
-content_desk_base="${CONTENT_DESK_API_BASE_URL:-http://localhost:19812}"
-draft_id=""
-claim_coverage="{}"
+claim_coverage='[]'
 if [[ "$(jq -r '.mechanical_gates.evidence_claim_coverage_required // false' "$spec")" == "true" ]]; then
-  assembled="$(cat "$work/assembled.txt")"
-  campaign="$(curl --fail-with-body --silent --show-error -X POST "$content_desk_base/vrooli.content_desk.v1.campaigns.CampaignsService/CreateCampaign" -H 'content-type: application/json' -d "$(jq -nc --arg reference "$evidence_path" '{name:("Prose Studio eval "+(now|tostring)),evidence_refs:[$reference],slots:[{channel:"eval",format:"essay",capacity:1}]}')" || true)"
-  campaign_id="$(jq -r '.campaign.id // .campaignId // ""' <<<"$campaign" 2>/dev/null || echo "")"
-  if [[ -n "$campaign_id" ]]; then
-    curl --fail-with-body --silent --show-error -X POST "$content_desk_base/vrooli.content_desk.v1.campaigns.CampaignsService/ActivateCampaign" -H 'content-type: application/json' -d "$(jq -nc --arg id "$campaign_id" '{id:$id}')" >/dev/null
-    draft="$(curl --fail-with-body --silent --show-error -X POST "$content_desk_base/vrooli.content_desk.v1.artifacts.ArtifactsService/CreateDraft" -H 'content-type: application/json' -d "$(jq -nc --arg campaign "$campaign_id" --arg body "$assembled" '{campaign_id:$campaign,body:$body,post_type_id:"dev-log",format:"essay",channel:"eval"}')")"
-    draft_id="$(jq -r '.draft.id // .draftId // ""' <<<"$draft")"
-    if [[ -n "$draft_id" ]]; then
-      # One claim per DECLARED evidence claim, cited at the span the article
-      # actually used for it. The statement is the evidence claim, never the
-      # generated sentence, so the article cannot certify itself.
-      while read -r claim_json; do
-        statement="$(jq -r '.claim' <<<"$claim_json")"
-        covered="$(jq -r '.covered' <<<"$claim_json")"
-        [[ "$covered" != "true" ]] && continue
-        start="$(jq -r '.span[0]' <<<"$claim_json")"
-        end="$(jq -r '.span[1]' <<<"$claim_json")"
-        claim="$(curl --fail-with-body --silent --show-error -X POST "$content_desk_base/vrooli.content_desk.v1.claims.ClaimsService/CreateClaim" -H 'content-type: application/json' -d "$(jq -nc --arg statement "$statement" --arg reference "$evidence_path" '{statement:$statement,kind:"capability",evidence_kind:"citation",reference:$reference}')")"
-        claim_id="$(jq -r '.claim.id // .claimId // ""' <<<"$claim")"
-        [[ -z "$claim_id" ]] && continue
-        curl --fail-with-body --silent --show-error -X POST "$content_desk_base/vrooli.content_desk.v1.claims.ClaimsService/CiteClaim" -H 'content-type: application/json' -d "$(jq -nc --arg draft "$draft_id" --arg claim "$claim_id" --arg body "$assembled" --argjson start "$start" --argjson end "$end" '{draft_id:$draft,claim_id:$claim,span_start:$start,span_end:$end,body:$body}')" >/dev/null
-      done < <(jq -c '.evidence_claims[]' "$work/measurements.json")
-      claim_coverage="$(curl --fail-with-body --silent --show-error -X POST "$content_desk_base/vrooli.content_desk.v1.claims.ClaimsService/GetClaimCoverage" -H 'content-type: application/json' -d "$(jq -nc --arg draft "$draft_id" --arg body "$assembled" '{draft_id:$draft,body:$body}')")"
-    fi
-  fi
+  # Never write evaluation material to a campaign board. Each sample gets
+  # its own in-memory claims library, with the exact body used for spans.
+  go -C "$root/../content-desk/api" build -o "$work/eval-claims" ./cmd/eval-claims
+  for ((sample = 1; sample <= scenario_samples; sample++)); do
+    coverage="$(jq -c --argjson i "$((sample-1))" --rawfile body "$work/scenario-$sample.txt" \
+      --arg reference "$evidence_path" '.[$i] | {evidence_claims, body:$body, reference:$reference}' \
+      <<<"$sample_measurements" | "$work/eval-claims")"
+    claim_coverage="$(jq -c --argjson result "$coverage" '. + [$result]' <<<"$claim_coverage")"
+  done
 fi
 
 # ---------------------------------------------------------------------------
@@ -430,6 +412,7 @@ section_count_max="$(jq '[.[] | (.outline // []) | length] | max' <<<"$documents
 gates="$(jq -nc \
   --argjson spec "$(jq '.mechanical_gates' "$spec")" \
   --argjson range "$(jq '.section_count_range' "$spec")" \
+  --argjson citations "$claim_coverage" \
   --argjson m "$measurements" \
   --argjson coherence "$coherence" \
   --argjson sections "$section_count" \
@@ -447,7 +430,9 @@ gates="$(jq -nc \
   distinct_artifacts_used: ($m.distinct_artifacts_used >= $spec.min_distinct_artifacts_used),
   required_claim_terms: (([$m.samples[].required_terms_present[] | select(. == false)] | length) == 0),
   evidence_grounding: (($m.unsupported_numbers | length) == 0),
-  evidence_claim_coverage: ($m.evidence_claim_coverage >= 1.0),
+  evidence_claim_coverage: ($m.evidence_claim_coverage >= 1.0 and
+    (($spec.evidence_claim_coverage_required != true) or
+      (($citations | length) == ($m.samples | length) and all($citations[]; .allDeclaredCited == true)))),
   semantic_measured: (($coherence.semantic_measured // false) == true),
   semantic_section_repetition: (($coherence.semantic_measured // false) == true and ($coherence.semantic_section_repetition // 1) <= $spec.max_semantic_section_repetition),
   coherence: ($coherence.verdict.coherent // false),
@@ -460,8 +445,8 @@ jq -n \
   --argjson generated_texts "$(for ((i=1;i<=scenario_samples;i++)); do jq -Rs . < "$work/scenario-$i.txt"; done | jq -sc .)" \
   --argjson baseline_texts "$(for b in "${baseline_paths[@]}"; do jq -Rs . < "$b"; done | jq -sc .)" \
   --argjson documents "$documents" \
+  --argjson coherence "$coherence" \
   --arg evidence_source "$evidence_path" \
-  --arg draft_id "$draft_id" \
   --argjson probe "$probe" \
   --argjson provenance "$provenance" \
   --argjson measurements "$measurements" \
@@ -485,7 +470,7 @@ jq -n \
   generated_texts: $generated_texts,
   baseline_texts: $baseline_texts,
   evidence_source: $evidence_source,
-  content_desk_draft_id: $draft_id,
+  content_desk_draft_id: null,
   documents: $documents,
   coherence: $coherence,
   document_provenance: $provenance,

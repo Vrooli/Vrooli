@@ -1,15 +1,13 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os"
-	"os/exec"
 
 	"github.com/vrooli/cli-core/cliapp"
 
 	"github.com/vrooli/vrooli/packages/capacity/activityedge"
-	"github.com/vrooli/vrooli/packages/capacity/companion"
+	"github.com/vrooli/vrooli/packages/capacity/residentcli"
 	"github.com/vrooli/vrooli/resources/whisper/cli/internal/recommend"
 )
 
@@ -52,32 +50,14 @@ func newApp() (*cliapp.ResourceApp, error) {
 		return nil, err
 	}
 	groups := app.StandardLifecycleCommands()
-	edge, err := activityedge.ForResource(appName)
+	edge, err := residentcli.Edge(appName)
 	if err != nil {
 		return nil, err
-	}
-	edge.Wake = func(ctx context.Context) error {
-		cmd := exec.CommandContext(ctx, "vrooli", "resource", "start", appName, "--no-reclaim")
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		return cmd.Run()
 	}
 	groups = append(groups, cliapp.CommandGroup{
 		Title:    "Capability",
 		Commands: []cliapp.Command{recommend.Commands(nil), activityedge.Command(edge), activityedge.BridgeCommand()},
 	})
-	steps := companion.DeviceSteps("vulkan")
-	steps = append(steps, companion.LifecycleStep{
-		Label:       "unloaded",
-		Action:      "stop",
-		Env:         []string{"VROOLI_CAPACITY_UNLOAD=1"},
-		Description: "Stop the model server after a durable, drained, verified residency transition",
-	})
-	app.SetCommandsWithSubgroups(groups, []cliapp.SubcommandGroup{
-		companion.LifecycleCapacityCommands(companion.LifecycleVerbsConfig{
-			Resource: appName,
-			Steps:    steps,
-		}),
-	})
+	app.SetCommandsWithSubgroups(groups, []cliapp.SubcommandGroup{residentcli.Commands(appName, nil)})
 	return app, nil
 }

@@ -38,6 +38,13 @@ func (s ReservationStore) Create(role, model string, bytes int64, ttl time.Durat
 	if role == "" || model == "" || bytes <= 0 || ttl <= 0 {
 		return ModelReservation{}, errors.New("model reservation requires role, model, positive VRAM bytes, and TTL")
 	}
+	// An idle correction must not race the creation of a reservation. Take
+	// the same locks in the same order as confirmation and release.
+	releaseSync, err := s.LockSync(context.Background())
+	if err != nil {
+		return ModelReservation{}, err
+	}
+	defer releaseSync()
 	unlock, err := s.lock()
 	if err != nil {
 		return ModelReservation{}, err

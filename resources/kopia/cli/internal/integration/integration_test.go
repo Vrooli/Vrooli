@@ -489,8 +489,20 @@ func TestIntegrationFilesystemStoragePolicy(t *testing.T) {
 		t.Fatalf("rebind repository and cache: %v", err)
 	}
 	entry, _, err = r.repo.Registry.Get("legacy")
-	if err != nil || entry.Path != externalRepo || entry.CacheDir != r.repo.Env.RepoCacheDir("legacy") {
+	if err != nil || entry.Path != externalRepo || filepath.Dir(entry.CacheDir) != filepath.Join(externalCache, "beside-repository") {
 		t.Fatalf("rebind did not publish external paths: %+v, %v", entry, err)
+	}
+	// Beside the repository, a copy of its contents is only one more thing for
+	// every command to look through.
+	var connected struct {
+		Caching struct {
+			Contents int64 `json:"maxCacheSize"`
+			Metadata int64 `json:"maxMetadataCacheSize"`
+		} `json:"caching"`
+	}
+	if raw, err := os.ReadFile(entry.ConfigFile); err != nil || json.Unmarshal(raw, &connected) != nil ||
+		connected.Caching.Contents <= 0 || connected.Caching.Contents > 2<<20 || connected.Caching.Metadata < 100<<20 {
+		t.Fatalf("cache limits after rebind = %+v (%v)", connected.Caching, err)
 	}
 	if err := r.repo.Status(ctx, []string{"--name", "legacy"}); err != nil {
 		t.Fatalf("status after rebind: %v", err)

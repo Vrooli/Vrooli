@@ -62,6 +62,9 @@ type Footprint struct {
 	// ObservedBytes carries current residency when Bytes also includes a
 	// pre-load reservation. Zero means there is no current model residency.
 	ObservedBytes int64
+	// RungDeparted is a membership check against the same locked inventory.
+	// Unknown identities cannot prove that a named placement is gone.
+	RungDeparted func(string) bool
 	// Activity is "active" or "idle". Empty leaves the ledger's current
 	// activity state alone: idleness is the work-owner's truth to report, and
 	// an observer that cannot tell must not guess.
@@ -88,7 +91,7 @@ type SyncLocker interface {
 // is never requested across a reservation handoff.
 type ResidentReconciler interface {
 	SyncLocker
-	ReconcileResident(ctx context.Context, observedBytes int64, allowIdleShrink bool) error
+	ReconcileResident(ctx context.Context, observed Footprint) error
 }
 
 // ObserverFunc adapts a function to Observer.
@@ -398,6 +401,9 @@ func needsResidentCheck(f Footprint, active *LedgerClaim) bool {
 	if active == nil {
 		return true
 	}
+	if active.Status == "degraded" {
+		return f.RungDeparted != nil && !f.AdmissionRequired && active.ActivityState == ActivityIdle && active.AmountBytes > f.ObservedBytes
+	}
 	if active.Status != "granted" {
 		return false
 	}
@@ -414,7 +420,7 @@ func (r *Runner) syncResident(ctx context.Context, owner ResidentReconciler, f F
 	var correctionErr error
 	if needsResidentCheck(f, active) {
 		r.invalidateActiveClaim()
-		if err := owner.ReconcileResident(ctx, f.ObservedBytes, !f.AdmissionRequired); err != nil {
+		if err := owner.ReconcileResident(ctx, f); err != nil {
 			correctionErr = fmt.Errorf("resident correction unavailable: %w", err)
 		} else {
 			current, err := r.activeClaim(ctx)

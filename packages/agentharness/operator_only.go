@@ -50,6 +50,9 @@ func rootUpdateOperatorCommand(args []string) string {
 	}
 	switch words[2] {
 	case "rebaseline":
+		if len(args) == 5 && args[2] == "rebaseline" && !strings.HasPrefix(args[3], "-") && args[4] == "--dry-run" {
+			return ""
+		}
 		// A forced rebaseline is an explicitly supported recoverable operation:
 		// the CLI requires compensating controls before effects and restores the
 		// snapshot on failure. Keep the removed Hub syntax out of that path.

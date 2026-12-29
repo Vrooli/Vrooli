@@ -136,9 +136,8 @@ func (h *Handlers) ConfirmModelReservation(args []string) error {
 		} else if current == nil || current.ID != strings.TrimSpace(*id) {
 			err = errors.New("Ollama model capacity reservation changed or expired before capacity handoff")
 		} else {
-			// Reservation creation uses its own file lock. Revalidate the exact ID
-			// after acquiring the companion lock so a queued confirmation cannot
-			// admit capacity for an expired or replaced reservation.
+			// Revalidate after locking. A queued confirmation cannot admit
+			// capacity for an expired or replaced reservation.
 			reservation = current
 		}
 		if err == nil {
@@ -165,7 +164,7 @@ func (h *Handlers) ConfirmModelReservation(args []string) error {
 					err = admissionBytesErr
 				}
 				targetLoaded := targetModelResident(*reservation, running)
-				if err == nil && targetLoaded && claim.AmountBytes >= need {
+				if err == nil && targetLoaded && admissionBytes == 0 && claim.AmountBytes >= need {
 					// The complete target footprint is already resident and covered by
 					// an active claim. Reuse it without charging that VRAM twice.
 					admissionBytes = 0
@@ -286,16 +285,10 @@ func (h *Handlers) ReleaseModelReservation(args []string) error {
 		}
 		running = nil
 	}
-	loaded := false
-	var residentBytes int64
-	for _, model := range running {
-		residentBytes, err = addVRAM(residentBytes, model.SizeVRAM)
-		if err != nil {
-			return err
-		}
-		if sameModel(model.Name, reservation.Model) && model.SizeVRAM > 0 {
-			loaded = true
-		}
+	loaded := targetModelResident(*reservation, running)
+	residentBytes, err := residentModelBytes(running)
+	if err != nil {
+		return err
 	}
 	if residentBytes > 0 {
 		claim, err := h.ollamaClaim(context.Background())
@@ -391,36 +384,37 @@ func (h *Handlers) ollamaOwnerClaim(ctx context.Context) (sharedcapacity.ClaimIn
 }
 
 func isOllamaVRAMClaim(claim sharedcapacity.ClaimInfo) bool {
-	return claim.OwnerKind == "resource" && claim.OwnerID == resourceName && claim.ResourceKind == "vram"
+	return claim.OwnerKind == "resource" && claim.OwnerID == resourceName && claim.ResourceKind == "vram" && (claim.GPUIndex == nil || *claim.GPUIndex == 0)
 }
 
 func reservationCapacityNeed(reservation ModelReservation, running []ensure.RunningModel) (int64, error) {
 	if reservation.RequestedBytes <= 0 {
 		return 0, fmt.Errorf("Ollama model reservation must request positive bytes")
 	}
+	resident, err := residentModelBytes(running)
+	if err != nil {
+		return 0, err
+	}
+	increment, err := reservationAdmissionBytes(reservation, running)
+	if err != nil {
+		return 0, err
+	}
+	return addVRAM(resident, increment)
+}
+
+func residentModelBytes(running []ensure.RunningModel) (int64, error) {
 	var resident int64
-	var targetResident int64
 	for _, model := range running {
+		if model.SizeVRAM == 0 && !model.SizeVRAMKnown {
+			return 0, fmt.Errorf("Ollama model %q omitted size_vram", model.Name)
+		}
 		var err error
 		resident, err = addVRAM(resident, model.SizeVRAM)
 		if err != nil {
 			return 0, err
 		}
-		if sameModel(model.Name, reservation.Model) && model.SizeVRAM > 0 {
-			targetResident, err = addVRAM(targetResident, model.SizeVRAM)
-			if err != nil {
-				return 0, err
-			}
-		}
 	}
-	if targetResident > 0 {
-		otherResident := resident - targetResident
-		if reservation.RequestedBytes > targetResident {
-			return addVRAM(otherResident, reservation.RequestedBytes)
-		}
-		return resident, nil
-	}
-	return addVRAM(resident, reservation.RequestedBytes)
+	return resident, nil
 }
 
 func reservationAdmissionBytes(reservation ModelReservation, running []ensure.RunningModel) (int64, error) {

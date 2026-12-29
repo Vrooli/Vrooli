@@ -96,7 +96,7 @@ func TestStudioManualPreviewAndFailure(t *testing.T) {
 	require.NoError(t, s.next(ctx))
 	got, err := s.Run(ctx, r.ID)
 	require.NoError(t, err)
-	require.Equal(t, []string{"Be direct"}, got.Guidance)
+	require.Equal(t, []string{"Be direct", creativeDirections["adaptive"]}, got.Guidance)
 	s.skills = func(context.Context, []string) ([]string, error) { return nil, errors.New("missing skill") }
 	failed, err := s.Submit(ctx, b, false)
 	require.NoError(t, err)
@@ -442,4 +442,72 @@ func TestNamedTwoDraftUsesSingleCompleteFieldPerCall(t *testing.T) {
 		require.Contains(t, call.SchemaJSON, `"completeDraft"`)
 		require.NotContains(t, call.SchemaJSON, "alternativeDraft")
 	}
+}
+
+func TestShowcase(t *testing.T) {
+	ctx := context.Background()
+	service, _ := newTestService(t)
+	s := NewStudio(service)
+	private, err := s.Submit(ctx, Brief{Draft: "private"}, true)
+	require.NoError(t, err)
+	_, err = s.Submit(ctx, Brief{Draft: "example", Showcase: true}, true)
+	require.Error(t, err)
+	example, err := s.Submit(ctx, Brief{Draft: "example", Situation: "email", Showcase: true}, true)
+	require.NoError(t, err)
+	example.Drafts = append(example.Drafts, "other")
+	example.Steps = []WritingStep{{Name: "draft", Provider: "provider", Model: "writer"}}
+	require.NoError(t, s.persist(ctx, example))
+	for _, bad := range []Rating{{Run: private.ID, Version: 1, Score: 4}, {Run: example.ID, Version: 3, Score: 4}, {Run: example.ID, Version: 1, Score: 6}} {
+		require.Error(t, s.Rate(ctx, bad))
+	}
+	for _, score := range []int{2, 5} {
+		require.NoError(t, s.Rate(ctx, Rating{Run: example.ID, Version: 1, Score: score, Note: "specific"}))
+	}
+	all, err := s.Showcase(ctx)
+	require.NoError(t, err)
+	var email *Collection
+	for _, c := range all {
+		if c.Situation == "email" {
+			email = c
+		}
+	}
+	require.NotNil(t, email)
+	require.Len(t, email.Examples, 2)
+	require.Equal(t, 1, email.Rated)
+	require.Equal(t, 5., email.Mean)
+	require.Equal(t, "writer", email.Examples[0].Steps[0].Model)
+	require.Equal(t, "specific", email.Examples[0].Note)
+	for _, tc := range []struct {
+		id          string
+		local, want bool
+	}{{"email", true, true}, {"email", false, false}, {"other", true, false}} {
+		r := Run{Situation: &Situation{ID: tc.id}, Request: Brief{Preview: true, LocalOnly: tc.local}}
+		require.NoError(t, s.compose(ctx, &r))
+		require.Equal(t, tc.want, strings.Contains(strings.Join(r.Guidance, " "), "specific"))
+	}
+	history, err := s.History(ctx)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	runs, err := s.Runs(ctx)
+	require.NoError(t, err)
+	require.Equal(t, private.ID, runs[0].ID)
+	require.Len(t, runs, 1)
+}
+
+func TestCreativeFreedomPreview(t *testing.T) {
+	ctx := context.Background()
+	service, _ := newTestService(t)
+	s := NewStudio(service)
+	v, err := s.PutSituation(ctx, Situation{Title: "Article", Instructions: "Be precise"})
+	require.NoError(t, err)
+	for _, mode := range []string{"strict", "open"} {
+		r, err := s.Submit(ctx, Brief{Situation: v.ID, Message: "Edit", Preview: true, CreativeFreedom: mode}, false)
+		require.NoError(t, err)
+		require.NoError(t, s.next(ctx))
+		r, err = s.Run(ctx, r.ID)
+		require.NoError(t, err)
+		require.Contains(t, r.Guidance, creativeDirections[mode])
+	}
+	_, err = s.Submit(ctx, Brief{Situation: v.ID, Message: "Edit", Preview: true, CreativeFreedom: "unknown"}, false)
+	require.Error(t, err)
 }

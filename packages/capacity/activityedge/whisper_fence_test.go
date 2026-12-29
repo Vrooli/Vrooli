@@ -57,10 +57,11 @@ func TestWhisperFenceDiscardsBufferedOldWorkerBodyAndReplacesPool(t *testing.T) 
 			return context.WithValue(ctx, connectionKey{}, connections.Add(1))
 		},
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get(WhisperGenerationHeader) != "" {
+			if r.Header.Get(WhisperExpectedOwnerHeader) != "" || r.Header.Get(WhisperGenerationHeader) != "" || r.Header.Get(WhisperSequenceHeader) != "" {
 				t.Error("untrusted caller identity reached native backend")
 			}
 			w.Header().Set(WhisperGenerationHeader, "untrusted-upstream")
+			w.Header().Set(WhisperSequenceHeader, "9000")
 			w.Header().Set(WhisperModelDigestHeader, "untrusted-upstream")
 			used <- r.Context().Value(connectionKey{}).(int32)
 			index := calls.Add(1)
@@ -90,15 +91,19 @@ func TestWhisperFenceDiscardsBufferedOldWorkerBodyAndReplacesPool(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := func() *httptest.ResponseRecorder {
+	request := func(expected ...string) *httptest.ResponseRecorder {
 		out := httptest.NewRecorder()
 		in := httptest.NewRequest(http.MethodPost, "/inference", strings.NewReader("fixture"))
 		in.Header.Set(WhisperGenerationHeader, "injected-caller")
+		in.Header.Set(WhisperSequenceHeader, "999")
+		for _, value := range expected {
+			in.Header.Add(WhisperExpectedOwnerHeader, value)
+		}
 		edge.Handler.ServeHTTP(out, in)
 		return out
 	}
 	first := request()
-	if first.Code != 200 || first.Header().Get(WhisperGenerationHeader) != owner.Generation ||
+	if first.Code != 200 || first.Header().Get(WhisperSequenceHeader) != "1" || first.Header().Get(WhisperGenerationHeader) != owner.Generation ||
 		first.Header().Get(WhisperModelDigestHeader) != owner.ModelSHA256 ||
 		first.Header().Get(WhisperRuntimeDigestHeader) != owner.RuntimeSHA256 {
 		t.Fatalf("first response lacked owner proof: status=%d headers=%v", first.Code, first.Header())
@@ -125,12 +130,54 @@ func TestWhisperFenceDiscardsBufferedOldWorkerBodyAndReplacesPool(t *testing.T) 
 		stale.Header().Get(WhisperGenerationHeader) != "" {
 		t.Fatalf("stale worker bytes escaped: %+v %q", stale.Header(), stale.Body.String())
 	}
-	next := request()
-	if next.Code != 200 || next.Header().Get(WhisperGenerationHeader) != replacement.Generation || len(used) != 1 {
+	// The edge outlived the launch. No speech pinned by the client before
+	// the replacement can be forwarded to the new private bridge.
+	for _, pins := range [][]string{{owner.dispatchToken()}, {replacement.dispatchToken(), owner.dispatchToken()}} {
+		if rejected := request(pins...); rejected.Code != http.StatusServiceUnavailable || calls.Load() != 2 {
+			t.Fatalf("stale or ambiguous owner reached worker: status=%d calls=%d", rejected.Code, calls.Load())
+		}
+	}
+	next := request(replacement.dispatchToken())
+	if next.Code != 200 || next.Header().Get(WhisperSequenceHeader) != "1" || next.Header().Get(WhisperGenerationHeader) != replacement.Generation || len(used) != 1 {
 		t.Fatalf("fresh owner did not get an independent pool: status=%d headers=%v connections=%d", next.Code, next.Header(), connections.Load())
 	}
 	if nextConnection := <-used; nextConnection == firstConnection {
 		t.Fatal("fresh generation reused the previous generation's HTTP connection")
+	}
+}
+
+func TestWhisperSequenceRequiresProvenWorkerHistory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "owner.json")
+	owner := WhisperInferenceOwner{Generation: strings.Repeat("a", 64)}
+	f := whisperInferenceFence{path: path, bound: owner}
+	if n := f.verifiedSequence(owner, f.reserveSequence(owner)); n != 1 {
+		t.Fatalf("first inference sequence = %d", n)
+	}
+	restarted := whisperInferenceFence{path: path, bound: owner}
+	if n := restarted.verifiedSequence(owner, restarted.reserveSequence(owner)); n != 2 {
+		t.Fatalf("edge restart lost verified history, got %d", n)
+	}
+	owner.Generation = strings.Repeat("b", 64)
+	restarted.bound = owner
+	first, second := restarted.reserveSequence(owner), restarted.reserveSequence(owner)
+	if restarted.verifiedSequence(owner, second) != 0 || restarted.verifiedSequence(owner, first) != 0 {
+		t.Fatal("overlapping initial requests claimed a phase")
+	}
+	if n := restarted.verifiedSequence(owner, restarted.reserveSequence(owner)); n != 3 {
+		t.Fatalf("request after verified success = %d", n)
+	}
+	owner.Generation = strings.Repeat("c", 64)
+	restarted.bound = owner
+	restarted.reserveSequence(owner) // No successful response.
+	if n := restarted.verifiedSequence(owner, restarted.reserveSequence(owner)); n != 0 {
+		t.Fatalf("abandoned first request proved a phase, got %d", n)
+	}
+	if err := os.WriteFile(path+".sequence", []byte("broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	broken := whisperInferenceFence{path: path, bound: owner}
+	if n := broken.verifiedSequence(owner, broken.reserveSequence(owner)); n != 0 {
+		t.Fatalf("corrupt counter claimed a phase, got %d", n)
 	}
 }
 

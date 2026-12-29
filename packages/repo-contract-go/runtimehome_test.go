@@ -200,9 +200,9 @@ func TestRuntimeHomeKeyConstantsResolve(t *testing.T) {
 	home := filepath.Join(string(filepath.Separator), "tmp", "vrooli-home")
 	for _, key := range []string{
 		HomeKeyPlans, HomeKeyPlanArtifacts, HomeKeyState, HomeKeyConfig, HomeKeyData,
-		HomeKeyRuntimeDB, HomeKeySecrets, HomeKeySecretsEnc, HomeKeyBin, HomeKeyShims,
+		HomeKeyRuntimeDB, HomeKeySecrets, HomeKeySecretsEnc, HomeKeySecretsKey, HomeKeyBin, HomeKeyShims,
 		HomeKeyCache, HomeKeyLogs, HomeKeyMetrics, HomeKeyProcesses, HomeKeyBuild,
-		HomeKeyTestRuns, HomeKeyBackups, HomeKeyArtifacts, HomeKeyEvidence, HomeKeyResearch, HomeKeyPortfolio, HomeKeyGoWork,
+		HomeKeyTestRuns, HomeKeyBackups, HomeKeyArtifacts, HomeKeyEvidence, HomeKeyResearch, HomeKeyPortfolio, HomeKeyGoWork, HomeKeyApps,
 	} {
 		if _, err := c.RuntimeHomeEntry(home, key); err != nil {
 			t.Errorf("RuntimeHomeEntry(%q): %v", key, err)

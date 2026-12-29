@@ -89,3 +89,53 @@ test("a swipe travels between measured contacts and becomes a stationary inspect
   assert.equal(still.frame(30).nextIn, 1200);
   assert.deepEqual(still.frame(30).at, frame.gesture.finish);
 });
+
+test("click pulse starts with the press, even on a long demonstration reach", () => {
+  const motion = new Motion("demonstration");
+  motion.present({ kind: "move", at: { x: 5, y: 5 } }, wide, 0);
+  motion.present(contact, wide, 100);
+  const arrival = motion.frame(100).contacts[0].when;
+  assert.ok(arrival > 100);
+  assert.equal(motion.frame(arrival - 1).pressed, false);
+  assert.equal(motion.frame(arrival).pressed, true);
+  assert.equal(motion.frame(arrival + 434).contacts.length, 1);
+  assert.equal(motion.frame(arrival + 435).contacts.length, 0);
+});
+
+test("an interrupted reach cannot pulse later over a different action", () => {
+  const motion = new Motion("natural");
+  motion.present({ kind: "move", at: { x: 0, y: 0 } }, wide, 0);
+  motion.present(contact, wide, 100);
+  motion.present({ kind: "typing" }, wide, 120);
+  assert.equal(motion.frame(120).contacts[0].when, 120);
+});
+
+test("typing stays beside the latest confirmed field without drawing a pointer", () => {
+  for (const kind of ["click", "focus", "tap"]) {
+    const motion = new Motion("natural");
+    motion.present(contact, wide, 0);
+    motion.present({ kind, at: { x: 320, y: 360 } }, wide, 500);
+    for (const now of [550, 1500, 2300]) {
+      motion.present({ kind: "typing" }, wide, now);
+      assert.deepEqual(motion.frame(now).typingAnchor, { x: 0.25, y: 0.5 });
+      assert.equal(motion.frame(now).at, undefined);
+    }
+  }
+});
+
+test("unknown, stale and interrupted typing targets fall back to the corner", () => {
+  for (const kind of ["clear", "scroll", "move", "key", "navigate", "focus", "click"]) {
+    const motion = new Motion("instant");
+    motion.present(contact, wide, 0);
+    motion.present({ kind }, wide, 100);
+    motion.present({ kind: "typing" }, wide, 200);
+    assert.equal(motion.frame(200).typingAnchor, undefined);
+  }
+  const motion = new Motion("instant");
+  motion.present(contact, wide, 0);
+  motion.present({ kind: "typing" }, wide, 2000);
+  assert.equal(motion.frame(2000).typingAnchor, undefined);
+  motion.present(contact, wide, 2100);
+  motion.present({ kind: "typing" }, { width: 720, height: 1280 }, 2200);
+  assert.equal(motion.frame(2200).typingAnchor, undefined);
+});

@@ -10,6 +10,7 @@ import { isLogPath, searchSource, selectedSource, sourceLines, SOURCE_PAGE_SIZE,
 import { useViewPreference } from "../useViewPreference.js";
 import { InspectionHeader, InspectionOptions, InspectionSetting, InspectionJump, PreviewButton, previewSelectClass } from "./ArtifactChrome.js";
 import { ViewerCopyButton, ViewerSearch } from "./ViewerControls.js";
+import { useSelectAllWithin } from "../../lib/selection.js";
 import { PreviewNotice } from "./shared.js";
 
 // Every source embedding shares the same bounded reader. It never mutates the
@@ -28,6 +29,9 @@ export function CodeLinePreview({ content, path, highlightLine, truncated = fals
   const [jump, setJump] = useState(0), [activeLine, setActiveLine] = useState(highlightLine ?? 1);
   const focusJump = useRef(false);
   const frame = useRef<HTMLDivElement>(null);
+  const linesRef = useRef<HTMLDivElement>(null);
+  // Ctrl/⌘-A in the source selects the code, not the whole console.
+  useSelectAllWithin(linesRef);
   useEffect(() => {
     if (!searchOpen) return;
     const raf = requestAnimationFrame(() => { frame.current?.querySelector<HTMLInputElement>(`[data-testid="${selectors.inspectionPreview.sourceSearch}"]`)?.focus(); });
@@ -119,7 +123,7 @@ export function CodeLinePreview({ content, path, highlightLine, truncated = fals
       {query && <p role="status" className="px-2 py-1 text-xs text-fv-text-muted" title={t(c.searchScope)}>{t(c.matches, { current: currentMatch ? Math.min(matchIndex + 1, search.matches.length) : 0, total: search.matches.length })}{search.limited ? ` · ${t(c.matchLimit)}` : ""}</p>}
 </div>}
     {truncated && <PreviewNotice message={t(strings.viewer.truncatedNotice)} tone="info" />}
-    <div dir="ltr" role="region" aria-label={t(c.controls)} tabIndex={0} data-testid={selectors.inspectionPreview.sourceLines} className="min-h-0 min-w-0 flex-1 overflow-auto bg-fv-surface-base py-2 font-mono leading-relaxed" style={{ fontSize }}>
+    <div ref={linesRef} dir="ltr" role="region" aria-label={t(c.controls)} tabIndex={0} data-testid={selectors.inspectionPreview.sourceLines} className="min-h-0 min-w-0 flex-1 overflow-auto bg-fv-surface-base py-2 font-mono leading-relaxed" style={{ fontSize }}>
       {visible.map((line) => <div key={line.number} data-source-line={line.number} className={cn("flex min-w-full items-start", first <= line.number && last >= line.number && "bg-fv-accent/10", target === line.number && "ring-1 ring-inset ring-fv-accent/40")}>
         <button type="button" aria-label={t(c.selectLine, { line: line.number })} aria-pressed={first <= line.number && last >= line.number} tabIndex={line.number === activeLine || !activeVisible && line.number === visible[0]?.number ? 0 : -1} onFocus={() => { setActiveLine(line.number); }} onKeyDown={(event) => { moveLine(event, line.number); }} onClick={(event) => { setActiveLine(line.number); setSelection({ anchor: event.shiftKey && selection ? selection.anchor : line.number, end: line.number }); }}
           className={cn("fv-source-line-number sticky left-0 flex shrink-0 self-stretch items-start justify-end border-e border-fv-default bg-fv-surface-raised/60 px-3 text-xs tabular-nums text-fv-text-muted outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-fv-accent", plainText ? "min-h-7 py-0.5 leading-6" : "min-h-11 py-2")} style={{ minWidth: `${String(String(all.length).length + 3)}ch` }}>{line.number}</button>

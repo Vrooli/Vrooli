@@ -10,6 +10,7 @@ function harness() {
     disposeLastTurn: vi.fn(),
   };
   const onTranscript = vi.fn();
+  const bypass = vi.fn(async () => " recovered ");
   const controller = new VoiceRejectionController({
     getProvider: () => provider as never,
     setState: (update) => {
@@ -17,15 +18,42 @@ function harness() {
     },
     getLanguage: () => "en-US",
     transcribeAudio: vi.fn(async () => " recovered "),
-    transcribeAudioBypassFilter: vi.fn(async () => " recovered "),
+    transcribeAudioBypassFilter: bypass,
     onTranscript,
   });
-  return { controller, provider, onTranscript, get state() { return state; } };
+  return { controller, provider, onTranscript, bypass, get state() { return state; } };
 }
 
 afterEach(() => vi.useRealTimers());
 
 describe("VoiceRejectionController", () => {
+  it("keeps known causes through a failed retry without exposing service details", async () => {
+    vi.useFakeTimers();
+    const h = harness();
+    h.controller.markPending(0, 0, "verification_unavailable");
+    h.controller.surfacePending();
+    h.bypass.mockRejectedValueOnce(new Error("private backend detail"));
+    await h.controller.retry();
+    expect(h.state.rejectedAudio).toMatchObject({
+      speakerPolicyCause: "verification_unavailable", status: "failed",
+      errorMessage: "Could not transcribe the recording. Try again.",
+    });
+    expect(h.onTranscript).not.toHaveBeenCalled();
+    h.controller.dismiss();
+  });
+
+  it("never labels an entire recording as a mismatch after a mixed rejection", () => {
+    vi.useFakeTimers();
+    const h = harness();
+    h.controller.markPending(0, 0, "insufficient_speech");
+    h.controller.markPending(0.2, 0.5, "speaker_mismatch");
+    h.controller.markPending(0.1, 0.5, "speaker_mismatch");
+    h.controller.surfacePending();
+    expect(h.state.rejectedAudio).toMatchObject({ score: 0.1, threshold: 0.5 });
+    expect(h.state.rejectedAudio?.speakerPolicyCause).toBeUndefined();
+    h.controller.dismiss();
+  });
+
   it("surfaces retained audio and expires only the currently displayed rejection", () => {
     vi.useFakeTimers();
     const h = harness();

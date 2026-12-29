@@ -34,6 +34,8 @@ export type PanelRequest =
     needs?: { cores: number; memoryGb: number; graphicsGb: number; minutes: number };
     /** Start with a rented one chosen. */
     rent?: boolean;
+    /** Start with this offer chosen. */
+    offerId?: string;
   }
   /** With startAt, opens on that new time, to be agreed to. */
   /** With goOn, asks whether a task that rents each time goes on next month. */

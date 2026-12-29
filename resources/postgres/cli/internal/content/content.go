@@ -2,6 +2,7 @@ package content
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -19,6 +20,10 @@ import (
 
 	"github.com/lib/pq"
 	"github.com/vrooli/cli-core/cliapp"
+	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/artifactlock"
+	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
+	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 )
 
 type DatabaseEnsureRequest struct {
@@ -89,9 +94,13 @@ func (h *Handlers) Ensure(args []string) error {
 	if ensurer == nil {
 		ensurer = ensureManagedDatabase
 	}
+	password, err := h.resolvePassword()
+	if err != nil {
+		return err
+	}
 	created, err := ensurer(context.Background(), DatabaseEnsureRequest{
 		Host: h.resolveHost(defaultInstance), Port: h.resolvePort(), User: owner,
-		Password: h.resolvePassword(), Database: database, Owner: owner,
+		Password: password, Database: database, Owner: owner,
 	})
 	if err != nil {
 		return err
@@ -144,22 +153,26 @@ func dropManagedDatabase(parent context.Context, req DatabaseEnsureRequest) erro
 }
 
 func openManagedAdminDatabase(ctx context.Context, req DatabaseEnsureRequest) (*sql.DB, error) {
+	return openManagedDatabase(ctx, req, "postgres")
+}
+
+func openManagedDatabase(ctx context.Context, req DatabaseEnsureRequest, database string) (*sql.DB, error) {
 	dsn := (&url.URL{
 		Scheme: "postgres",
 		User:   url.UserPassword(req.User, req.Password),
 		Host:   net.JoinHostPort(req.Host, req.Port),
-		Path:   "postgres",
+		Path:   "/" + database,
 		RawQuery: url.Values{
 			"sslmode": []string{"disable"},
 		}.Encode(),
 	}).String()
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open PostgreSQL admin connection: %w", err)
+		return nil, fmt.Errorf("open PostgreSQL database %q: %w", database, err)
 	}
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("connect to PostgreSQL admin database: %w", err)
+		return nil, fmt.Errorf("connect to PostgreSQL database %q: %w", database, err)
 	}
 	return db, nil
 }
@@ -169,26 +182,81 @@ const defaultInstance = "main"
 // Handlers owns the runtime dependencies (Runner, env lookup, stdout) for the
 // content subcommand group. Tests inject fakes.
 type Handlers struct {
-	Runner         Runner
+	Runner Runner
+	// Tool runs pg_dump and pg_restore. Nil means the staged ones.
+	Tool           ToolRunner
 	EnsureDatabase DatabaseEnsurer
 	DropDatabase   DatabaseDropper
 	GetEnv         func(string) string
-	Stdout         io.Writer
-	Stderr         io.Writer
-	Stdin          io.Reader
-	LookupDir      func(path string) ([]string, error) // hook for listing .sql files
+	// OwnerPassword answers the database password when the environment does
+	// not carry it: the CLI was run by hand.
+	OwnerPassword func() (string, error)
+	// StoreOwnerPassword saves a changed password where Vrooli looks for it.
+	StoreOwnerPassword func(value string) error
+	// PendingPassword and SetPendingPassword keep the password of a change that
+	// is under way, so that a change that is cut off can be finished.
+	PendingPassword    func() (string, error)
+	SetPendingPassword func(value string) error
+	// Lock keeps a change of password and its settling from running beside
+	// each other.
+	Lock      func() (func(), error)
+	Stdout    io.Writer
+	Stderr    io.Writer
+	Stdin     io.Reader
+	LookupDir func(path string) ([]string, error) // hook for listing .sql files
 }
 
 // Default returns Handlers wired to the real host and the staged psql client.
 func Default() *Handlers {
 	return &Handlers{
-		Runner:    NewProcessRunner(),
-		GetEnv:    os.Getenv,
+		Runner: NewProcessRunner(),
+		GetEnv: os.Getenv,
+		OwnerPassword: func() (string, error) {
+			root, err := repocontract.ResolveRepoRoot()
+			if err != nil {
+				return "", err
+			}
+			report, err := resourceenv.ResolveResource(root, "", "postgres", resourceenv.ResolveOptions{})
+			if err != nil {
+				return "", err
+			}
+			return report.Values["POSTGRES_PASSWORD"], nil
+		},
+		StoreOwnerPassword: func(value string) error {
+			manifest, err := postgresManifest()
+			if err != nil {
+				return err
+			}
+			return resourceenv.StoreServicePassword("", manifest, value)
+		},
+		Lock: func() (func(), error) { return artifactlock.Acquire("password-change:postgres") },
+		PendingPassword: func() (string, error) {
+			manifest, err := postgresManifest()
+			if err != nil {
+				return "", err
+			}
+			return resourceenv.PendingServicePassword(manifest)
+		},
+		SetPendingPassword: func(value string) error {
+			manifest, err := postgresManifest()
+			if err != nil {
+				return err
+			}
+			return resourceenv.SetPendingServicePassword(manifest, value)
+		},
 		Stdout:    os.Stdout,
 		Stderr:    os.Stderr,
 		Stdin:     os.Stdin,
 		LookupDir: listSQLFiles,
 	}
+}
+
+func postgresManifest() (manifestpkg.ResourceManifest, error) {
+	root, err := repocontract.ResolveRepoRoot()
+	if err != nil {
+		return manifestpkg.ResourceManifest{}, err
+	}
+	return manifestpkg.Load(manifestpkg.DefaultPath(root, "postgres"))
 }
 
 // Commands returns the `content` subcommand group for registration with
@@ -236,6 +304,18 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 				Description: "Drop a database",
 				Usage:       "resource-postgres content remove [--instance <name>] <db-name>",
 				Run:         h.Remove,
+			},
+			{
+				Name:        "change-password",
+				Description: "Give the database a new random password of its own and save it; restart your apps afterwards",
+				Usage:       "resource-postgres content change-password",
+				Run:         h.ChangePassword,
+			},
+			{
+				Name:        "settle-password",
+				Description: "Finish a change of password that was cut off; every start does this",
+				Usage:       "resource-postgres content settle-password",
+				Run:         h.SettlePassword,
 			},
 		},
 	}
@@ -392,7 +472,10 @@ func (h *Handlers) Get(args []string) error {
 	}
 	db := h.resolveDatabase(*database)
 	user := h.resolveUser()
-	password := h.resolvePassword()
+	password, err := h.resolvePassword()
+	if err != nil {
+		return err
+	}
 	host := h.resolveHost(*instance)
 	port := h.resolvePort()
 	connStr := fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", user, password, host, port, db)
@@ -456,9 +539,13 @@ func (h *Handlers) Remove(args []string) error {
 	if dropper == nil {
 		dropper = dropManagedDatabase
 	}
+	password, err := h.resolvePassword()
+	if err != nil {
+		return err
+	}
 	if err := dropper(context.Background(), DatabaseEnsureRequest{
 		Host: h.resolveHost(*instance), Port: h.resolvePort(), User: owner,
-		Password: h.resolvePassword(), Database: dbName, Owner: owner,
+		Password: password, Database: dbName, Owner: owner,
 	}); err != nil {
 		return err
 	}
@@ -466,16 +553,166 @@ func (h *Handlers) Remove(args []string) error {
 	return nil
 }
 
+// --- ChangePassword ----------------------------------------------------------
+
+// ChangePassword gives the managed database a new random password. Nobody types
+// or sees it. The new value is saved before the database is told, so wherever
+// this is cut off, the database's password is one that is saved; the next command
+// that signs in finds out which and settles it.
+func (h *Handlers) ChangePassword(args []string) error {
+	if len(args) != 0 {
+		return fmt.Errorf("usage: change-password")
+	}
+	unlock, err := h.Lock()
+	if err != nil {
+		return fmt.Errorf("the password was not changed: %w", err)
+	}
+	defer unlock()
+	old, err := h.password(true)
+	if err != nil {
+		return err
+	}
+	unfinished, err := h.PendingPassword()
+	if err != nil {
+		return fmt.Errorf("the password was not changed: the credential store cannot be read: %w", err)
+	}
+	if unfinished != "" {
+		// Writing another would lose what may be the database's password.
+		return errors.New("an earlier change is not settled; start postgres and run this again")
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return err
+	}
+	value := base64.RawURLEncoding.EncodeToString(raw)
+	if err := h.SetPendingPassword(value); err != nil {
+		return fmt.Errorf("the password was not changed: the new one cannot be saved: %w", err)
+	}
+	// Whether a failed statement took effect is not known, so the saved value
+	// stays for the next command to settle.
+	if err := h.setRolePassword(old, value); err != nil {
+		return err
+	}
+	if err := h.StoreOwnerPassword(value); err != nil {
+		if undo := h.setRolePassword(value, old); undo != nil {
+			return errors.Join(err, fmt.Errorf("the database kept the new password; it is saved, and the next command finishes the change: %w", undo))
+		}
+		h.forgetPendingPassword()
+		return fmt.Errorf("the password was not changed: %w", err)
+	}
+	h.forgetPendingPassword()
+	fmt.Fprintln(h.Stdout, "The database has a new password. Restart your apps so that they use it.")
+	return nil
+}
+
+func (h *Handlers) forgetPendingPassword() {
+	if err := h.SetPendingPassword(""); err != nil {
+		fmt.Fprintf(h.Stderr, "warning: the saved copy of the change could not be removed: %v\n", err)
+	}
+}
+
+// SettlePassword is what a start of the database runs: it finishes a change
+// that was cut off, and says so when it cannot.
+func (h *Handlers) SettlePassword(args []string) error {
+	if len(args) != 0 {
+		return fmt.Errorf("usage: settle-password")
+	}
+	// Keep the final pending check inside the same lock. Another change can
+	// otherwise begin between settlement and deciding whether it succeeded.
+	unlock, err := h.Lock()
+	if err != nil {
+		return fmt.Errorf("cannot settle the password change: %w", err)
+	}
+	defer unlock()
+	if _, err := h.password(true); err != nil {
+		return err
+	}
+	pending, err := h.PendingPassword()
+	if err == nil && pending != "" {
+		err = errors.New("the database took neither saved password; both stay saved")
+	}
+	return err
+}
+
+// settlePassword finishes a change of password that was cut off: it asks the
+// database which of the two values it takes. While it answers to neither, both
+// stay saved.
+// The caller says whether it already holds the lock.
+func (h *Handlers) settlePassword(active string, locked bool) string {
+	if h.PendingPassword == nil {
+		return active
+	}
+	pending, err := h.PendingPassword()
+	if err != nil || pending == "" {
+		return active
+	}
+	if !locked {
+		unlock, err := h.Lock()
+		if err != nil {
+			fmt.Fprintf(h.Stderr, "warning: a cut-off change of password was not settled: %v\n", err)
+			return active
+		}
+		defer unlock()
+		// Whoever held the lock may have finished the change.
+		if h.OwnerPassword != nil {
+			if value, err := h.OwnerPassword(); err == nil && value != "" {
+				active = value
+			}
+		}
+		if pending, err = h.PendingPassword(); err != nil || pending == "" {
+			return active
+		}
+	}
+	signsIn := func(password string) bool {
+		if password == "" {
+			return false
+		}
+		_, _, err := h.Runner.Run(context.Background(), Endpoint{Host: h.resolveHost(""), Port: h.resolvePort()},
+			[]string{"-U", h.resolveUser(), "-d", "postgres", "--no-psqlrc", "-w", "-q", "-c", "SELECT 1"}, nil, []string{"PGPASSWORD=" + password})
+		return err == nil
+	}
+	switch {
+	case signsIn(active):
+		h.forgetPendingPassword()
+	case signsIn(pending):
+		if err := h.StoreOwnerPassword(pending); err != nil {
+			fmt.Fprintf(h.Stderr, "warning: the database has a new password that is not yet recorded for apps: %v\n", err)
+		} else {
+			h.forgetPendingPassword()
+		}
+		return pending
+	}
+	return active
+}
+
+func (h *Handlers) setRolePassword(current, next string) error {
+	user := h.resolveUser()
+	if err := validateIdentifier(user); err != nil {
+		return err
+	}
+	// The statement travels on standard input, and the server is told not to
+	// write it to its log, so the value appears in neither.
+	statement := "SET log_statement = 'none'; SET log_min_error_statement = 'panic'; ALTER ROLE " +
+		pq.QuoteIdentifier(user) + " WITH PASSWORD " + pq.QuoteLiteral(next) + ";\n"
+	return h.runPSQLAs(current, "", "postgres", []string{"-q"}, strings.NewReader(statement))
+}
+
 // --- shared ------------------------------------------------------------------
 
 func (h *Handlers) runPSQL(instance, database string, psqlArgs []string, stdin io.Reader) error {
+	password, err := h.resolvePassword()
+	if err != nil {
+		return err
+	}
+	return h.runPSQLAs(password, instance, database, psqlArgs, stdin)
+}
+
+func (h *Handlers) runPSQLAs(password, instance, database string, psqlArgs []string, stdin io.Reader) error {
 	endpoint := Endpoint{Host: h.resolveHost(instance), Port: h.resolvePort()}
 	user := h.resolveUser()
 	// The password travels in the child environment, never in argv, so it does
 	// not appear in a process listing.
-	env := []string{
-		"PGPASSWORD=" + h.resolvePassword(),
-	}
+	env := []string{"PGPASSWORD=" + password}
 	args := []string{"-U", user, "-d", database, "-v", "ON_ERROR_STOP=1", "--no-psqlrc", "-w"}
 	args = append(args, psqlArgs...)
 	stdout, stderr, err := h.Runner.Run(context.Background(), endpoint, args, stdin, env)
@@ -528,11 +765,24 @@ func (h *Handlers) resolveUser() string {
 	return "vrooli"
 }
 
-func (h *Handlers) resolvePassword() string {
-	if v := h.GetEnv("POSTGRES_PASSWORD"); v != "" {
-		return v
+func (h *Handlers) resolvePassword() (string, error) { return h.password(false) }
+
+func (h *Handlers) password(locked bool) (string, error) {
+	value := h.GetEnv("POSTGRES_PASSWORD")
+	var err error
+	if value == "" && h.OwnerPassword != nil {
+		value, err = h.OwnerPassword()
 	}
-	return "vrooli"
+	if err == nil {
+		value = h.settlePassword(value, locked)
+	}
+	if err == nil && value == "" {
+		err = errors.New("no database password is available")
+	}
+	if err != nil {
+		return "", fmt.Errorf("%w; start postgres first, or run `vrooli credentials doctor` if the credential store cannot be reached", err)
+	}
+	return value, nil
 }
 
 func (h *Handlers) resolveHost(instance string) string {

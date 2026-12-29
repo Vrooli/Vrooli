@@ -39,6 +39,21 @@ func TestProfilesAreSortedAndIncludeToolFloors(t *testing.T) {
 	}
 }
 
+// A fresh Node installation does not supply pnpm. Full profiles must be
+// able to build a UI even when the first consumer arrives after setup.
+func TestProfilesThatGeneratePackagesBringTheToolsForIt(t *testing.T) {
+	for _, profile := range All() {
+		if profile.SkipGeneratedPackages {
+			continue
+		}
+		for _, tool := range []string{"go", "node", "pnpm"} {
+			if !slices.Contains(profile.BootstrapTools, tool) {
+				t.Errorf("%s generates packages without %s: %v", profile.Name, tool, profile.BootstrapTools)
+			}
+		}
+	}
+}
+
 func TestMinimalProfileIsLowResourceNodePosture(t *testing.T) {
 	profile, err := Resolve("presence")
 	if err != nil {

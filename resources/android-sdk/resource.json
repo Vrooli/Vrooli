@@ -34,7 +34,7 @@
   "version_args": [
     "version"
   ],
-  "category": "development",
+  "category": "developer-tooling",
   "platforms": {
     "linux": "supported",
     "macos": "supported",

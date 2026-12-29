@@ -2,6 +2,8 @@
 //
 // Shared types, constants, and interfaces for the voice input system.
 
+import type { QuietRetryPlan } from "../pcm";
+import { parseSpeakerPolicyCause, type SpeakerPolicyCause } from "../speakerPolicy";
 import type { StreamTurnDiagnostic } from "../streamDiagnostic";
 import type { WakeWordCaptureHandoff } from "./wakeword/passiveListener";
 
@@ -32,8 +34,8 @@ const voiceProviderFailurePolicy = {
   repetition_suppressed: { source: "transcription", category: "validation", retry: true, message: "Recovery stopped because the transcript repeated a phrase. No replacement was inserted." },
   incomplete_coverage: { source: "transcription", category: "dependency", retry: true, message: "The speech service could not confirm the complete captured turn. Try again." },
   retained_route_unavailable: { source: "transcription", category: "dependency", retry: false, message: "Retained audio could not be sent because the exact recovery route is unavailable." },
-  speaker_review_required: { source: "transcription", category: "dependency", retry: false, message: "The speaker could not be verified. Recovered text was withheld." },
-  speaker_rejected: { source: "transcription", category: "dependency", retry: false, message: "Speaker verification rejected part of this recording. Whole-recording recovery is unavailable." },
+  speaker_review_required: { source: "transcription", category: "dependency", retry: false, message: "The speaker could not be verified. No text was inserted." },
+  speaker_rejected: { source: "transcription", category: "dependency", retry: false, message: "Speaker verification rejected this recording. No text was inserted." },
   no_recoverable_audio: { source: "transcription", category: "dependency", retry: false, message: "Streaming ended without recoverable audio. Start a new turn and try again." },
   http_fallback_failed: { source: "transcription", category: "dependency", retry: true, message: "Streaming transcription and retained-audio recovery both failed." },
   journal_restore_failed: { source: "capture", category: "internal", retry: true, message: "The previous voice session's recovery journal is unavailable. New audio could not be saved; check browser storage and retry." },
@@ -41,16 +43,18 @@ const voiceProviderFailurePolicy = {
 
 export type VoiceProviderFailureCode = keyof typeof voiceProviderFailurePolicy;
 export type VoiceProviderFailure = {
-  [Code in VoiceProviderFailureCode]: Readonly<{ code: Code } & typeof voiceProviderFailurePolicy[Code]>;
+  [Code in VoiceProviderFailureCode]: Readonly<{ code: Code; speakerPolicyCause?: SpeakerPolicyCause } & typeof voiceProviderFailurePolicy[Code]>;
 }[VoiceProviderFailureCode];
 
 /** Construct the curated, privacy-safe error record emitted by a provider. */
-export function createVoiceProviderFailure(code: VoiceProviderFailureCode): VoiceProviderFailure {
-  return { code, ...voiceProviderFailurePolicy[code] } as VoiceProviderFailure;
+export function createVoiceProviderFailure(code: VoiceProviderFailureCode, cause?: SpeakerPolicyCause): VoiceProviderFailure {
+  const speakerPolicyCause = code === "speaker_review_required" || code === "speaker_rejected"
+    ? parseSpeakerPolicyCause(cause) : undefined;
+  return { code, ...voiceProviderFailurePolicy[code], ...(speakerPolicyCause && { speakerPolicyCause }) } as VoiceProviderFailure;
 }
 
 /** Map service codes through the allowlist; unrecognized values never escape. */
-export function classifyVoiceProviderFailure(code: string): VoiceProviderFailure {
+export function classifyVoiceProviderFailure(code: string, cause?: SpeakerPolicyCause): VoiceProviderFailure {
   if (code === "retained_audio_budget_exceeded") {
     return createVoiceProviderFailure(code);
   }
@@ -58,7 +62,7 @@ export function classifyVoiceProviderFailure(code: string): VoiceProviderFailure
     ? voiceProviderFailurePolicy[code as VoiceProviderFailureCode]
     : undefined;
   return policy?.source === "transcription"
-    ? createVoiceProviderFailure(code as VoiceProviderFailureCode)
+    ? createVoiceProviderFailure(code as VoiceProviderFailureCode, cause)
     : createVoiceProviderFailure("transcription_failed");
 }
 
@@ -145,7 +149,7 @@ export interface VoiceSegment {
 export interface LastTurnAudio {
   repetitionSuppressed?: true;
   /** Optional amplified local copy, never the original or recovery payload. */
-  quietRetry?: Int16Array;
+  quietRetry?: QuietRetryPlan;
   /** Original local recognition hints for the in-memory quiet copy only. */
   initialPrompt?: string;
   blob: Blob;
@@ -183,6 +187,7 @@ export type VoiceRejection =
       kind: "retryable";
       /** What produced this banner — drives both the copy and the retry path. */
       cause: VoiceRejectionCause;
+      speakerPolicyCause?: SpeakerPolicyCause;
       repetitionSuppressed?: true;
       id: string;
       blob: Blob;
@@ -196,6 +201,7 @@ export type VoiceRejection =
     }
   | {
       kind: "explanatory";
+      speakerPolicyCause?: SpeakerPolicyCause;
       id: string;
       reason: string;
       score: number;

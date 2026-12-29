@@ -196,12 +196,6 @@ func (d Descriptor) modelWindows() map[string]int64 {
 			}
 		}
 		return windows
-	case WindowSourceOpenCodeModelsCache:
-		dir, err := os.UserCacheDir()
-		if err != nil {
-			return nil
-		}
-		return openCodeModelWindows(filepath.Join(dir, "opencode", "models.json"))
 	case WindowSourceCodexModelsCache:
 		path, err := codexModelsCachePath()
 		if err != nil {
@@ -226,13 +220,33 @@ func freshWindowEvidence(observed, now time.Time) bool {
 // ID must match exactly, because claude-opus-5-5[1m] and claude-opus-5-5 can
 // differ.
 func (d Descriptor) ContextWindowTokens(modelIDs ...string) int64 {
+	context, _ := d.TokenLimits(modelIDs...)
+	return context
+}
+
+// TokenLimits returns context and output capacities for the same exact model
+// from one catalog revision. A zero capacity means the limit is unknown.
+func (d Descriptor) TokenLimits(modelIDs ...string) (context, output int64) {
+	if d.Features.ContextWindowSource == WindowSourceOpenCodeModelsCache {
+		dir, err := os.UserCacheDir()
+		if err != nil {
+			return 0, 0
+		}
+		limits := openCodeModelWindows(filepath.Join(dir, "opencode", "models.json"))
+		for _, id := range modelIDs {
+			if limit, ok := limits[id]; ok {
+				return limit.Context, max(0, limit.Output)
+			}
+		}
+		return 0, 0
+	}
 	windows := d.modelWindows()
 	for _, id := range modelIDs {
 		if tokens := windows[id]; tokens > 0 {
-			return tokens
+			return tokens, 0
 		}
 	}
-	return 0
+	return 0, 0
 }
 
 // ContextLimitOptions filters candidates to the limits this harness accepts for
@@ -253,16 +267,21 @@ func (d Descriptor) ContextLimitOptions(windowTokens int64, candidates []int64) 
 	return options
 }
 
+type openCodeLimits struct {
+	Context int64
+	Output  int64
+}
+
 // The provider catalog can be several MB. Share one immutable projection per
 // observed file revision. An absent catalog (including v2-only installs) is
 // unknown and says nothing about model availability.
 var openCodeWindows struct {
 	sync.Mutex
 	info    os.FileInfo
-	windows map[string]int64
+	windows map[string]openCodeLimits
 }
 
-func openCodeModelWindows(path string) map[string]int64 {
+func openCodeModelWindows(path string) map[string]openCodeLimits {
 	openCodeWindows.Lock()
 	defer openCodeWindows.Unlock()
 	info, err := os.Stat(path)
@@ -277,16 +296,16 @@ func openCodeModelWindows(path string) map[string]int64 {
 		return nil
 	}
 	var providers map[string]struct {
-		Models map[string]struct{ Limit struct{ Context int64 } }
+		Models map[string]struct{ Limit openCodeLimits }
 	}
 	if json.Unmarshal(data, &providers) != nil {
 		return nil
 	}
-	windows := map[string]int64{}
+	windows := map[string]openCodeLimits{}
 	for provider, p := range providers {
 		for id, m := range p.Models {
 			if provider != "" && id != "" && m.Limit.Context > 0 {
-				windows[provider+"/"+id] = m.Limit.Context
+				windows[provider+"/"+id] = m.Limit
 			}
 		}
 	}

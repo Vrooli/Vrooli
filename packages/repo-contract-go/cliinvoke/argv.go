@@ -47,6 +47,11 @@ func RuntimeSupervisorRun() []string {
 	return []string{"runtime", "supervisor", "run"}
 }
 
+// RuntimeInstanceInspect returns the argv that reads one lifecycle instance.
+func RuntimeInstanceInspect(instance string) []string {
+	return []string{"runtime", "instance", "inspect", instance, "--json"}
+}
+
 // AgentRecover returns the argv the autoheal API uses to hand a scenario to
 // the recovery broker.
 func AgentRecover(scenario, reason, requester string) []string {

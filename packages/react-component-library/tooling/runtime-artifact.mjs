@@ -1,7 +1,7 @@
-import { cp, link, mkdir, open, readFile, readdir, rm, stat, writeFile, rename } from "node:fs/promises";
+import { cp, link, mkdir, mkdtemp, open, readFile, readdir, rm, stat, writeFile, rename } from "node:fs/promises";
 import { constants } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
-import { join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 
 const manifestName = ".rcl-artifact.json";
@@ -365,19 +365,24 @@ export class ArtifactStore {
       if (!verification.valid) throw new Error("cannot materialize artifact " + id + ": " + verification.reason);
       const destination = resolve(targetRoot);
       const source = this.artifactPath(id);
-      const temporary = destination + ".rcl-materialize-" + randomUUID();
-      await rm(temporary, { recursive: true, force: true });
-      await copyCandidate(source, temporary);
-      await mkdir(destination, { recursive: true });
-      const oldDist = join(destination, "dist");
-      const retired = join(destination, "dist.previous");
-      await rm(retired, { recursive: true, force: true });
-      if (await exists(oldDist)) await rename(oldDist, retired);
-      await rename(join(temporary, "dist"), oldDist);
-      await rename(join(temporary, "package.json"), join(destination, "package.json"));
-      await rm(retired, { recursive: true, force: true });
-      await rm(temporary, { recursive: true, force: true });
-      return verification;
+      // A hidden sibling keeps renames on one filesystem and stays out of
+      // package discovery even when a build is interrupted.
+      await mkdir(dirname(destination), { recursive: true });
+      const temporary = await mkdtemp(join(dirname(destination), ".rcl-materialize-"));
+      try {
+        await copyCandidate(source, temporary);
+        await mkdir(destination, { recursive: true });
+        const oldDist = join(destination, "dist");
+        const retired = join(destination, "dist.previous");
+        await rm(retired, { recursive: true, force: true });
+        if (await exists(oldDist)) await rename(oldDist, retired);
+        await rename(join(temporary, "dist"), oldDist);
+        await rename(join(temporary, "package.json"), join(destination, "package.json"));
+        await rm(retired, { recursive: true, force: true });
+        return verification;
+      } finally {
+        await rm(temporary, { recursive: true, force: true });
+      }
     });
   }
 }

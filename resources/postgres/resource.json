@@ -2,6 +2,9 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "postgres",
   "display_name": "PostgreSQL Database",
+  "plain_name": "Records",
+  "job": "store",
+  "sleeps_when_unused": true,
   "description": "Managed PostgreSQL service for project and scenario storage.",
   "storage": {
     "entries": {
@@ -94,10 +97,9 @@
         "field": "password",
         "env": "POSTGRES_PASSWORD",
         "label": "PostgreSQL password",
-        "provisioning": "operator",
-        "description": "Password for the managed PostgreSQL service account.",
-        "required": true,
-        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/resources/postgres"
+        "provisioning": "generated",
+        "description": "Password for the managed PostgreSQL service account. Vrooli makes it when it first sets up the database; a database set up before that keeps its own.",
+        "required": true
       }
     ],
     "consumers": [

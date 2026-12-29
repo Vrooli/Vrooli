@@ -66,6 +66,9 @@
     }
   },
   "display_name": "Unstructured IO",
+  "plain_name": "Reading documents",
+  "job": "read",
+  "sleeps_when_unused": true,
   "description": "Managed Unstructured API service for document partitioning and OCR-backed extraction.",
   "cli": {
     "enabled": true,

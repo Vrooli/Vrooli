@@ -282,6 +282,95 @@ describe('SpatialNavManager', () => {
     });
   });
 
+  describe('navigation skip contract', () => {
+    function positioned(
+      id: string,
+      rect: { top: number; left: number; width: number; height: number },
+    ): HTMLElement {
+      const el = document.createElement('div');
+      el.id = id;
+      el.dataset.mockTop = String(rect.top);
+      el.dataset.mockLeft = String(rect.left);
+      el.dataset.mockWidth = String(rect.width);
+      el.dataset.mockHeight = String(rect.height);
+      return el;
+    }
+
+    function build(children: HTMLElement[]): HTMLDivElement {
+      const container = document.createElement('div');
+      container.dataset.mockTop = '0';
+      container.dataset.mockLeft = '0';
+      container.dataset.mockWidth = '1000';
+      container.dataset.mockHeight = '1000';
+      for (const child of children) container.appendChild(child);
+      document.body.appendChild(container);
+      return container;
+    }
+
+    function manager(root: HTMLElement): SpatialNavManager {
+      return new SpatialNavManager({
+        rootElement: root,
+        getBoundingClientRect: mockGetRect,
+        injectDefaultFocusStyle: false,
+        isVisible: () => true,
+      });
+    }
+
+    it('skips a keyboard-focusable role="separator" resize handle', () => {
+      const a = makeButton('a', { top: 100, left: 100, width: 80, height: 40 });
+      const sep = positioned('resize', { top: 0, left: 200, width: 8, height: 1000 });
+      sep.setAttribute('role', 'separator');
+      sep.tabIndex = 0; // keyboard reachable, so it matches FOCUSABLE_SELECTOR
+      const b = makeButton('b', { top: 100, left: 300, width: 80, height: 40 });
+      root = build([a, sep, b]);
+
+      const mgr = manager(root);
+      mgr.enterSpatialMode();
+      expect(document.activeElement).toBe(a);
+
+      // Moving right skips the resize handle and lands on b.
+      expect(mgr.moveFocus('right')).toBe(true);
+      expect(document.activeElement).toBe(b);
+
+      mgr.dispose();
+    });
+
+    it('skips every descendant of a data-spatial-skip subtree', () => {
+      const a = makeButton('a', { top: 100, left: 100, width: 80, height: 40 });
+      const rail = document.createElement('div');
+      rail.setAttribute('data-spatial-skip', '');
+      const hidden = makeButton('hidden', { top: 100, left: 300, width: 80, height: 40 });
+      rail.appendChild(hidden);
+      const b = makeButton('b', { top: 100, left: 500, width: 80, height: 40 });
+      root = build([a, rail, b]);
+
+      const mgr = manager(root);
+      mgr.enterSpatialMode();
+      expect(document.activeElement).toBe(a);
+
+      expect(mgr.moveFocus('right')).toBe(true);
+      expect(document.activeElement).toBe(b);
+
+      mgr.dispose();
+    });
+
+    it('lets a skipped role opt back in with data-spatial-focusable', () => {
+      const a = makeButton('a', { top: 100, left: 100, width: 80, height: 40 });
+      const sep = positioned('resize', { top: 100, left: 300, width: 8, height: 40 });
+      sep.setAttribute('role', 'separator');
+      sep.setAttribute('data-spatial-focusable', '');
+      sep.tabIndex = 0;
+      root = build([a, sep]);
+
+      const mgr = manager(root);
+      mgr.enterSpatialMode();
+      expect(mgr.moveFocus('right')).toBe(true);
+      expect(document.activeElement).toBe(sep);
+
+      mgr.dispose();
+    });
+  });
+
   describe('focus ring management', () => {
     it('sets and clears data-spatial-focus attribute', () => {
       const a = makeButton('a', { top: 100, left: 100, width: 80, height: 40 });

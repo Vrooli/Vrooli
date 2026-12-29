@@ -12,6 +12,7 @@ const MAX_CLIENT_MESSAGE_BYTES = 2 * 1024 * 1024;
 const MAX_AUDIO_RESPONSES = 1024;
 
 export interface GPTLiveOpenRequest {
+  readonly route_id?: string;
   readonly voice: string;
   readonly language: string;
   readonly model: string;
@@ -101,6 +102,7 @@ export class GPTLiveSessionClient {
   private startupTimer: ReturnType<typeof setTimeout> | null = null;
   private sequence = 0;
   private openSent = false;
+  private requestedRoute?: Pick<GPTLiveOpenRequest, "route_id" | "provider_id" | "model">;
   private responseScopedPlayback = false;
   private responseCancelSupported = false;
   private responseContextSupported = false;
@@ -126,8 +128,13 @@ export class GPTLiveSessionClient {
   /** Call directly from the microphone gesture so browser audio can unlock. */
   async start(request: GPTLiveOpenRequest): Promise<void> {
     if (this.state !== "idle") throw new Error("GPT-Live session can only be started once");
-    if (!Number.isSafeInteger(request.budget_micros) || request.budget_micros <= 0) {
+    const local = request.route_id && request.remote_allowed === false && request.consent === false &&
+      request.consent_receipt === "" && request.budget_micros === 0;
+    if (!local && (!Number.isSafeInteger(request.budget_micros) || request.budget_micros <= 0)) {
       throw new Error("GPT-Live session budget must be a positive safe integer");
+    }
+    if (request.route_id) {
+      this.requestedRoute = { route_id: request.route_id, provider_id: request.provider_id, model: request.model };
     }
     this.state = "starting";
     let socket: GPTLiveSocket;
@@ -179,7 +186,7 @@ export class GPTLiveSessionClient {
       await Promise.race([Promise.all([socketOpened, mediaFailure]), ready]);
       this.socketOpenReject = null;
       if (!this.isStarting()) throw new Error("GPT-Live session ended before admission");
-      this.sendJSON({ type: "open", ...request });
+      this.sendJSON({ type: "open", ...request, playback_sample_rate: this.requestedRoute ? 24_000 : undefined });
       this.openSent = true;
       const timeout = this.options.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS;
       this.startupTimer = setTimeout(() => this.fail(new Error("GPT-Live admission timed out")), timeout);
@@ -203,6 +210,10 @@ export class GPTLiveSessionClient {
       if (!isRecord(value)) throw new Error("GPT-Live server frame must be an object");
       if (value.type === "ready") {
         if (this.state !== "starting" || !this.openSent) throw new Error("Unexpected GPT-Live admission acknowledgment");
+        const route = this.requestedRoute;
+        if (route && (value.route_id !== route.route_id || value.provider_id !== route.provider_id || value.model !== route.model)) {
+          throw new Error("The admitted audio route does not match the selected route");
+        }
         this.responseCancelSupported = value.playback_mode === "response_scoped_cancel";
         this.responseContextSupported = value.playback_mode === "response_scoped_context";
         this.sessionEndOnInterrupt = value.playback_mode === "session_end_on_interrupt";

@@ -32,6 +32,12 @@ func runStudioCommand(core *cliapp.ScenarioApp, args []string) error {
 		return documentCommand(core, verb, args[1:])
 	}
 	args = args[1:]
+	if verb == "showcase" {
+		if len(args) == 0 || (len(args) == 1 && args[0] == "--json") {
+			return doStudioRequest(core, "GET", studioPath+"/showcase", nil, true, 0)
+		}
+		return errors.New("usage: prose-studio write showcase [--json]")
+	}
 	known := map[string]bool{"recover": true, "handoff": true, "voices": true, "facts": true, "openings": true, "status": true, "history": true, "preview": true, "save": true, "situations": true, "write": true}
 	if !known[verb] {
 		args = append([]string{verb}, args...)
@@ -65,6 +71,7 @@ func runStudioCommand(core *cliapp.ScenarioApp, args []string) error {
 	openingID := fs.String("opening", "", "Saved job opening ID")
 	var factIDs []string
 	fs.Func("fact", "Reusable evidence ID. Repeat to include several facts", func(id string) error { factIDs = append(factIDs, id); return nil })
+	showcase := fs.Bool("showcase", false, "Store a writing example separately from history")
 	situation := fs.String("situation", "", "Situation slug")
 	draft := fs.String("draft", "", "Draft text (save command)")
 	contextText := fs.String("context", "", "Additional context")
@@ -107,6 +114,9 @@ func runStudioCommand(core *cliapp.ScenarioApp, args []string) error {
 		*localOnly = true
 	}
 	positionals := fs.Args()
+	if *showcase && ((verb != "write" && verb != "save") || *situation == "" || *preview) {
+		return errors.New("--showcase requires writing or saving with --situation")
+	}
 	if *requestJSON != "" && (verb == "write" || verb == "preview" || verb == "save") {
 		if len(positionals) != 0 {
 			return errors.New("put the message inside --request-json; positional text would be ignored")
@@ -301,6 +311,9 @@ func runStudioCommand(core *cliapp.ScenarioApp, args []string) error {
 		}
 		if len(factIDs) > 0 {
 			body.(map[string]any)["factIds"] = factIDs
+		}
+		if *showcase {
+			body.(map[string]any)["showcase"] = true
 		}
 		if *situation != "" {
 			body.(map[string]any)["situation"] = *situation
@@ -509,6 +522,8 @@ Commands:
   review <run-id|->  Review saved draft [--version 1|2] [--wait] or stdin plain text
                      Use --situation email for stdin. Local by default. --json includes text.
                      External scans require --detector NAME (repeatable) and --consent-external
+  showcase           List example coverage, ratings and model receipts as JSON
+  --showcase         File a new example separately with --situation
   history            List recent runs. Use --summary --json for compact records
   models             List writing roles and current local model candidates
   receipt <run-id>   Show model calls and reported usage without printing the draft

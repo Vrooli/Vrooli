@@ -78,6 +78,30 @@ describe("GPTLiveSessionClient", () => {
     expect(JSON.parse(h.socket.sent[1] ?? "{}")).toMatchObject({ type: "audio", audio_base64: "AQI=", format: "pcm_s16le", sample_rate: 24_000, sequence: 0 });
   });
 
+  it("requires exact local admission with zero spend before releasing microphone audio", async () => {
+    const local = { ...request, route_id: "local", provider_id: "local-duplex", model: "local-chain-v1",
+      remote_allowed: false, consent: false, consent_receipt: "", budget_micros: 0 };
+    const h = harness();
+    const started = h.client.start(local);
+    h.socket.open();
+    await waitUntil(() => h.socket.sent.length > 0);
+    expect(JSON.parse(h.socket.sent[0] ?? "{}")).toEqual({ type: "open", ...local, playback_sample_rate: 24_000 });
+    expect(h.media.ready).not.toHaveBeenCalled();
+    h.socket.message({ type: "ready", route_id: "local", provider_id: local.provider_id, model: local.model });
+    await started;
+    expect(h.media.ready).toHaveBeenCalledOnce();
+    h.client.close();
+
+    const wrong = harness();
+    const opening = wrong.client.start(local);
+    wrong.socket.open();
+    await waitUntil(() => wrong.socket.sent.length > 0);
+    wrong.socket.message({ type: "ready", route_id: "local", provider_id: request.provider_id, model: request.model });
+    await expect(opening).rejects.toThrow("selected route");
+    expect(wrong.media.ready).not.toHaveBeenCalled();
+    await expect(harness().client.start({ ...local, remote_allowed: true })).rejects.toThrow("positive safe integer");
+  });
+
   it("rejects provider events received before admission readiness", async () => {
     const h = harness();
     const started = h.client.start(request);

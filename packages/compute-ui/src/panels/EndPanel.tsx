@@ -115,6 +115,9 @@ function Ending({ computer, here, startParked }: { computer: Computer; here: str
   };
 
   const copies = copy && !parks && !planned && !noCopy;
+  const filesShown = rented && !parks && !planned && review !== undefined && !agreement.cannot;
+  // What this screen says in its own place, so it isn't said again above the button.
+  const worded = ['website_offline', 'tasks_unknown', 'no_tasks', 'deployment_ends', 'watcher_lost', ...(filesShown ? ['files_copied', 'files_erased'] : [])];
   const label = planned ? w.end.cancelIt
     : !rented ? (waits ? w.end.removeWhenDone : w.end.removeIt)
       : waits ? (parks ? w.end.parkWhenDone : w.end.endWhenDone)
@@ -130,7 +133,7 @@ function Ending({ computer, here, startParked }: { computer: Computer; here: str
       footer={(
         <>
           {problem && <div role="alert"><Note hot>{problem}</Note></div>}
-          <SendingNote of={agreement} />
+          <SendingNote of={agreement} worded={worded} />
           {agreement.error && <div role="alert"><Note hot>{explain(agreement.error, w)}</Note></div>}
           {rented && (
             <Note icon={ReceiptText}>
@@ -215,7 +218,7 @@ function Ending({ computer, here, startParked }: { computer: Computer; here: str
           <ul className="vc-fate">{inTheWay.map(t => <li key={t.id}><b>{t.title}</b>{t.alwaysOn ? w.task.allTheTime : t.state === 'running' ? w.state.busy : t.startsAt && f.when(t.startsAt)}</li>)}</ul>
         </>
       )}
-      {rented && !parks && !planned && review && !agreement.cannot && (
+      {filesShown && (
         <>
           <h3>{w.end.files}</h3>
           {erases ? (

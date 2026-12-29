@@ -20,6 +20,7 @@ builds one from a list of files and URLs.
 - [A hand-written source](#a-hand-written-source)
 - [Showing a file](#showing-a-file)
 - [Capabilities](#capabilities)
+- [Editing](#editing)
 - [Strings, locale and host settings](#strings-locale-and-host-settings)
 - [Optional engines: spreadsheets and diagrams](#optional-engines-spreadsheets-and-diagrams)
 - [Markdown outside the viewer](#markdown-outside-the-viewer)
@@ -49,6 +50,7 @@ interface PreviewModel {
   canPreview: boolean;          // false: no renderer can show it, the viewer offers download
   canDownload: boolean;
   textContentAvailable: boolean; // readText() serves this target
+  canEdit?: boolean;             // writeText() can save edits to this target
   listingAvailable: boolean;     // listDirectory() serves this target (directories)
   archiveMember?: boolean;
   blobHref: string;             // URL of the bytes; fetched with credentials: "same-origin"; used by <img>, <video>, workers
@@ -76,6 +78,8 @@ interface PreviewSource {
 
   resolve(path: string, options?: { context?: "message_link" | "inline_code" | "cli"; signal?: AbortSignal }): Promise<ResolveOutcome>;
   readText(model: PreviewModel, signal?: AbortSignal): Promise<PreviewTextContent>;
+  /** Required when capabilities.edit is true. */
+  writeText?(model: PreviewModel, content: string, options?: { expectedRevision?: string; signal?: AbortSignal }): Promise<PreviewWriteResult>;
   listDirectory(model: PreviewModel, options: {
     sort: "dirs_first_name" | "name" | "size_desc" | "mtime_desc";
     showHidden: boolean;
@@ -196,7 +200,8 @@ function AttachmentViewer({ source, path, onClose }: { source: PreviewSource; pa
 | Prop | Meaning |
 |---|---|
 | `presentation` | `"drawer"` (full-page drawer, default) or `"dock"` (a side panel; add `focusMode`, `onFocus`, `onRestore`, `onResizeStart`) |
-| `renderHeaderActions` | `(context) => ReactNode`: extra buttons beside the title (Web Console's Hand off and Run live here). Context carries the model, loaded text and path. |
+| `renderHeaderActions` | `(context) => ReactNode`: extra controls beside the title that are not menu entries (Web Console uses it for the pane status line). Context carries the model, loaded text and path. |
+| `renderMenuItems` | `(context) => ReactNode`: host actions that belong inside the viewer's single actions menu (the "…"), so a file shows one overflow button rather than a second row of buttons. Same context as `renderHeaderActions`. Web Console's Hand off and Run live here. |
 | `renderFooter` | `(context) => ReactNode`: a host band under the preview (an attachment strip, a "Comment here" bar). Same context as `renderHeaderActions`, so it can pin notes to the open file. In the drawer it sits above the bottom safe-area inset; it does not scroll. Return `null` for none. |
 | `showPath` | `false` hides the location row and shows only the file name (default `true`). Files render a compact path whose name never truncates; folders render breadcrumbs. |
 | `recentFiles` | Files the host remembers opening. The path menu (click the path) offers them beside **Copy path**. Each entry takes `{ id, path, name, meta?, active?, onSelect }`; a host that has no history simply omits it. |
@@ -230,6 +235,19 @@ picker does): `PreviewBreadcrumbs`, `DirectoryPreview`, `DirectorySelection`,
 | `htmlRuntime` | renders HTML pages inert (no sub-resource loading) even if `runtimeHref` is set |
 | `locate` | turns `ambiguous` and `unresolved` outcomes into an ordinary "unavailable" error (an ambiguous match opens its first candidate) |
 | `parentFolders` | omits "open containing folder" |
+| `edit` | hides the editor even when a model sets `canEdit` |
+
+## Editing
+
+A source that declares `capabilities.edit` and implements `writeText` lets
+text kinds (`markdown`, `code`, `text`, `csv`) enter the viewer's in-place
+editor when the resolved model sets `canEdit: true`. The viewer owns the
+editor chrome, unsaved-change guard, keyboard shortcuts (`Ctrl/⌘+S`, `Tab`
+indent, auto-indent on Enter), conflict recovery, and read-only cue. The source
+owns the actual save and returns a content-bound revision; the viewer never
+guesses whether a file is safe to overwrite. Without the capability, hosts like
+Notification Hub keep every preview read-only. Editing copy lives in the
+viewer catalog (`editor.*`) and is translated in EN, AR, and JA.
 
 ## Strings, locale and host settings
 
@@ -356,6 +374,14 @@ import { MarkdownRenderer } from "@vrooli/file-viewer";
 ```
 
 Syntax highlighting (Shiki) loads on first use. Mermaid diagrams need `loaders.diagram` (above); without it the block shows its source.
+
+Copying a selection copies the **Markdown that produced it**: a highlighted
+table, image reference or fenced block pastes back as Markdown instead of the
+stripped text a browser copies by default. Granularity is the top-level block,
+so a partial selection within a paragraph copies that paragraph. The exported
+`useSelectAllWithin(ref)` scopes Ctrl/⌘-A to a reading surface (the rendered
+document, a source block, a host's message reader) instead of the whole page; it
+leaves the browser's select-this-field behavior alone inside inputs.
 
 ## Consumer setup
 

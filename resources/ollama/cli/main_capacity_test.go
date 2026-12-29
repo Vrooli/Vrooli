@@ -22,7 +22,7 @@ func TestOllamaPrivateAdminCommandsJoinTheOwnerNamespace(t *testing.T) {
 			t.Errorf("%s must enter the managed daemon's private namespace", command)
 		}
 	}
-	for _, command := range []string{"gateway", "models", "health-ready"} {
+	for _, command := range []string{"gateway", "models", "health-ready", "capacity-sync"} {
 		if activityNetworkRequiredForOllamaCommand([]string{command}) {
 			t.Errorf("%s must use the public activity edge", command)
 		}

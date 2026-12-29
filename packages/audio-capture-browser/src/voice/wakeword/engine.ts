@@ -4,9 +4,9 @@
 // This is the single point of change for swapping to a neural engine later.
 
 import type { AudioFeatures, EngineCalibration, MatchResult, WakeWordEngine, WakeWordTemplate } from "./types";
-import { FRAME_HOP_MS, FRAME_LENGTH_MS, MAX_ENROLLMENT_SAMPLES, SIGMA_FLOOR } from "./types";
-import { extractMfcc } from "./mfcc";
-import { calibratedScore, dtwDistance, uncalibratedScore } from "./dtw";
+import { FRAME_HOP_MS, FRAME_LENGTH_MS, MAX_ENROLLMENT_SAMPLES, MIN_ENROLLMENT_SAMPLES, SIGMA_FLOOR } from "./types";
+import { extractMfcc, validSampleRate } from "./mfcc";
+import { dtwDistance, uncalibratedScore, type AlignmentEdges } from "./dtw";
 import { speechBounds, trimSilence } from "./trim";
 
 /** Variance floor for CMVN — avoids divide-by-zero on a silent/constant coeff. */
@@ -16,63 +16,122 @@ const CMVN_STD_FLOOR = 1e-6;
 const MAX_ANALYSIS_SECONDS = 6;
 const MAX_ANALYSIS_FRAMES = MAX_ANALYSIS_SECONDS * 1_000 / FRAME_HOP_MS;
 const MIN_SIGNAL_PEAK = 1e-4;
-// Compare overlapping portions so a shared greeting cannot dominate the score
-// when the distinguishing word differs.
-const PHRASE_SECTION_FRACTION = 0.6;
+const SMOOTH_RADIUS = 2;
+// The complete alignment preserves the middle of the phrase. Give each
+// edge its own veto so a shared greeting cannot mask a different last word.
+const EDGE_FRACTION = 0.4;
+const FULL_WEIGHT = 0.85;
+const MIN_TEMPO_RATIO = 0.55;
+// The search tests multiple possible end points for one candidate.
 const PREFIX_TEMPO_RANGE = 0.18;
 const PREFIX_MAX_COMPARISONS = 18;
-const PREFIX_MIN_SCORE = 0.95;
+const PREFIX_MIN_SCORE = 0.992;
 // One feature frame covers this boundary. Keep it ahead of the selected
 // endpoint so the first command consonant survives frame quantization.
 const COMMAND_BOUNDARY_MARGIN_MS = FRAME_LENGTH_MS;
 
-interface PhraseSections {
+interface Phrase {
+  frames: number[][];
   start: number[][];
   end: number[][];
+  centroid: number[];
+  variance: number;
 }
 
-function phraseDistance(candidate: PhraseSections, template: PhraseSections): number {
-  return Math.max(dtwDistance(candidate.start, template.start), dtwDistance(candidate.end, template.end));
+// Smooth five adjacent frames. Keep spectral shape and the differences
+// between sounds in the word. Per-coefficient variance normalization can
+// amplify almost constant bands until they dominate a short utterance.
+function smooth(frame: number[], i: number, data: number[][]): number[] {
+  return frame.map((_, j) => {
+    if (j === 0) return 0; // c0 is gain
+    let sum = 0;
+    for (let k = -SMOOTH_RADIUS; k <= SMOOTH_RADIUS; k++) {
+      sum += (data[i + k] ?? data[k < 0 ? 0 : data.length - 1])![j]!;
+    }
+    return sum / (2 * SMOOTH_RADIUS + 1);
+  });
 }
 
-/**
- * Apply Cepstral Mean and Variance Normalization (CMVN) to MFCC features.
- * Subtracts the per-coefficient mean AND divides by the per-coefficient standard
- * deviation across frames. The mean term removes channel/loudness offsets; the
- * variance term puts all 13 coefficients on a comparable scale so the DTW
- * Euclidean is no longer dominated by a few high-variance coefficients (notably
- * c0, the log-energy). This replaces the old mean-only CMS.
- */
+function describe(data: number[][], shared?: number[][]): Phrase {
+  const n = data.length;
+  const centroid = data[0]!.map(() => 0);
+  let variance = 0;
+  const frames = data.map((frame, i) => {
+    const values = shared && i < n - SMOOTH_RADIUS
+      ? (shared[i] ??= smooth(frame, i, data))
+      : smooth(frame, i, data);
+    for (let j = 1; j < values.length; j++) {
+      const value = values[j]!;
+      centroid[j] = centroid[j]! + value / n;
+      variance += value * value / n;
+    }
+    return values;
+  });
+  for (const mean of centroid) variance -= mean * mean;
+  const edge = Math.ceil(n * EDGE_FRACTION);
+  return { frames, start: frames.slice(0, edge), end: frames.slice(-edge), centroid, variance };
+}
+
+function phraseDistance(a: Phrase, b: Phrase, edges?: AlignmentEdges): number {
+  const tempo = a.frames.length / b.frames.length;
+  if (tempo < MIN_TEMPO_RATIO || tempo > 1 / MIN_TEMPO_RATIO || a.centroid.length !== b.centroid.length) return Infinity;
+  // Expected squared distance between two independently sampled frames.
+  // Require a closer alignment when the sounds have little variation.
+  let contrast = a.variance + b.variance;
+  for (let i = 1; i < a.centroid.length; i++) contrast += (a.centroid[i]! - b.centroid[i]!) ** 2;
+  // With a provisional endpoint, a fixed fraction can cut through a
+  // different syllable on each side. Score both edges on the winning
+  // alignment when multiple enrollment takes corroborate the match.
+  // Keep independent edge tests at known boundaries or for single takes.
+  const distance = edges
+    ? dtwDistance(a.frames, b.frames, undefined, undefined, edges)
+    : Math.max(
+        dtwDistance(a.frames, b.frames) * FULL_WEIGHT,
+        dtwDistance(a.start, b.start),
+        dtwDistance(a.end, b.end),
+      );
+  // Stationary hum can repeat extremely closely. Penalize matches
+  // whose individual takes exhibit little spectral movement.
+  const movement = Math.min(a.variance, b.variance);
+  const shape = Math.max(0.01, Math.min(1, movement / 12));
+  return distance / (Math.pow(Math.max(0.1, contrast / 36), 1 / 8) * Math.sqrt(shape));
+}
+
+function typicalDuration(samples: AudioFeatures[]): number {
+  const durations = samples.map(sample => sample.durationSec)
+    .filter(duration => Number.isFinite(duration) && duration > 0)
+    .sort((a, b) => a - b);
+  return durations[Math.floor(durations.length / 2)] ?? 0;
+}
+
+// A single accidental near neighbor is weak evidence. Combine the nearest
+// and median enrollment distances, bounding the effect of inconsistent
+// enrollment. Distances are in smoothed cepstral units.
+function enrollmentScore(distances: number[], durationSec: number, calibration?: EngineCalibration | null): number {
+  distances.sort((a, b) => a - b);
+  const best = distances[0];
+  if (best == null || !Number.isFinite(best)) return 0;
+  let distance = best;
+  if (calibration && distances.length >= MIN_ENROLLMENT_SAMPLES && best > 0) {
+    const typical = distances[Math.floor(distances.length / 2)]!;
+    const spread = Math.max(0.85, Math.min(1.4, calibration.mu / 2));
+    distance = Math.pow(best, 0.6) * Math.pow(typical, 0.4) / Math.cbrt(spread);
+  }
+  // A short vowel alone can match a longer word with a different
+  // consonant. Tighten the radius for less than 550 ms of evidence.
+  const durationWeight = Math.max(0.8, Math.min(1, durationSec / 0.55));
+  return uncalibratedScore(distance / (1.7 * durationWeight));
+}
+
+/** Public CMVN utility for callers comparing normalized coefficient arrays. */
 export function normalizeFeatures(mfccs: number[][]): number[][] {
-  const first = mfccs[0];
-  if (!first) return mfccs;
-  const numCoeffs = first.length;
-  const numFrames = mfccs.length;
-
-  // Per-coefficient mean.
-  const means = new Array<number>(numCoeffs).fill(0);
-  for (const frame of mfccs) {
-    for (let c = 0; c < numCoeffs; c++) {
-      means[c] = (means[c] ?? 0) + (frame[c] ?? 0);
-    }
+  const centered = applyCms(mfccs);
+  const variance = centered[0]?.map(() => 0) ?? [];
+  for (const frame of centered) {
+    frame.forEach((v, c) => { variance[c] = (variance[c] ?? 0) + v * v; });
   }
-  for (let c = 0; c < numCoeffs; c++) {
-    means[c] = (means[c] ?? 0) / numFrames;
-  }
-
-  // Per-coefficient standard deviation (population), floored.
-  const stds = new Array<number>(numCoeffs).fill(0);
-  for (const frame of mfccs) {
-    for (let c = 0; c < numCoeffs; c++) {
-      const d = (frame[c] ?? 0) - (means[c] ?? 0);
-      stds[c] = (stds[c] ?? 0) + d * d;
-    }
-  }
-  for (let c = 0; c < numCoeffs; c++) {
-    stds[c] = Math.max(Math.sqrt((stds[c] ?? 0) / numFrames), CMVN_STD_FLOOR);
-  }
-
-  return mfccs.map(frame => frame.map((v, c) => (v - (means[c] ?? 0)) / (stds[c] ?? 1)));
+  const std = variance.map(v => Math.max(Math.sqrt(v / centered.length), CMVN_STD_FLOOR));
+  return centered.map(frame => frame.map((v, c) => v / (std[c] ?? 1)));
 }
 
 /** Cepstral mean subtraction used by the original enrollment fixtures. */
@@ -86,33 +145,27 @@ export function applyCms(mfccs: number[][]): number[][] {
   return mfccs.map((frame) => frame.map((value, index) => value - (means[index] ?? 0) / mfccs.length));
 }
 
-/**
- * MFCC + DTW wake word engine.
- *
- * Extracts 13-coefficient MFCCs from (silence-trimmed) audio and compares frame
- * sequences using Dynamic Time Warping with a Sakoe-Chiba band constraint.
- * CMVN normalization is applied at comparison time; c0 (log-energy) is excluded
- * from the distance; scores are mapped relative to the enrollment set's own
- * consistency via an EngineCalibration.
- */
+/** Template matching over cached, locally computed speech features. */
 export class MfccDtwEngine implements WakeWordEngine {
-  private readonly sectionsByFeatures = new WeakMap<AudioFeatures, PhraseSections>();
+  private readonly phrases = new WeakMap<AudioFeatures, Phrase>();
 
-  private phraseSections(features: AudioFeatures): PhraseSections | null {
-    if (features.kind !== "mfcc-v1" || features.data.length === 0 || features.data.length > MAX_ANALYSIS_FRAMES) return null;
-    const previous = this.sectionsByFeatures.get(features);
-    if (previous) return previous;
-    const frames = normalizeFeatures(features.data as number[][]);
-    const sectionSize = Math.ceil(frames.length * PHRASE_SECTION_FRACTION);
-    const sections = { start: frames.slice(0, sectionSize), end: frames.slice(-sectionSize) };
-    this.sectionsByFeatures.set(features, sections);
-    return sections;
+  private phrase(features: AudioFeatures, shared?: number[][]): Phrase | null {
+    if (features.kind !== "mfcc-v1" || !features.data.length || features.data.length > MAX_ANALYSIS_FRAMES
+      || !Number.isFinite(features.durationSec) || features.durationSec <= 0 || features.durationSec > MAX_ANALYSIS_SECONDS) return null;
+    const cached = this.phrases.get(features);
+    if (cached) return cached;
+    const data = features.data as number[][];
+    const columns = data[0]?.length;
+    if (!columns || columns < 2 || data.some(f => !Array.isArray(f) || f.length !== columns || !f.every(Number.isFinite))) return null;
+    const phrase = describe(data, shared);
+    if (!shared) this.phrases.set(features, phrase);
+    return phrase;
   }
 
   extractFeatures(audio: Float32Array, sampleRate: number): AudioFeatures {
     // Trim endpoint silence uniformly here so every consumer (enrollment, test,
     // load, passive) gets identically-bounded features from one seam.
-    const valid = Number.isFinite(sampleRate) && sampleRate > 0 && audio.length <= sampleRate * MAX_ANALYSIS_SECONDS;
+    const valid = validSampleRate(sampleRate) && audio.length <= sampleRate * MAX_ANALYSIS_SECONDS;
     const trimmed = valid && audio.some((sample) => Math.abs(sample) >= MIN_SIGNAL_PEAK)
       ? trimSilence(audio, sampleRate)
       : audio.subarray(0, 0);
@@ -126,11 +179,9 @@ export class MfccDtwEngine implements WakeWordEngine {
   }
 
   matchPrefix(audio: Float32Array, sampleRate: number, template: WakeWordTemplate, complete = false): number | null | undefined {
-    const durations = template.samples.slice(0, MAX_ENROLLMENT_SAMPLES)
-      .map(({ durationSec }) => durationSec)
-      .filter((duration) => Number.isFinite(duration) && duration > 0)
-      .sort((a, b) => a - b);
-    const nominal = durations[Math.floor(durations.length / 2)];
+    if (!validSampleRate(sampleRate)) return null;
+    const samples = template.samples.slice(0, MAX_ENROLLMENT_SAMPLES);
+    const nominal = typicalDuration(samples);
     if (!nominal) return null;
 
     const hop = Math.round(sampleRate * FRAME_HOP_MS / 1_000);
@@ -144,14 +195,41 @@ export class MfccDtwEngine implements WakeWordEngine {
     if (!complete && audio.length - start < windowLength) return undefined;
     const frames = extractMfcc(audio.subarray(start, start + windowLength), sampleRate);
     maxFrames = Math.min(maxFrames, frames.length);
+    if (maxFrames < minFrames) return null;
     const step = Math.max(1, Math.ceil((maxFrames - minFrames) / (PREFIX_MAX_COMPARISONS - 1)));
-    const threshold = Math.max(template.threshold, PREFIX_MIN_SCORE);
-    let best: { score: number; end: number } | null = null;
+    // Padding at a provisional end changes the last SMOOTH_RADIUS frames.
+    // All earlier frames are identical across candidate lengths.
+    const shared: number[][] = [];
+    const candidates: { end: number; query: Phrase; distances: number[] }[] = [];
     for (let count = minFrames; count <= maxFrames; count += step) {
       const end = (count - 1) * hop + frameLength;
       const candidate: AudioFeatures = { kind: "mfcc-v1", data: frames.slice(0, count), sampleRate, durationSec: end / sampleRate };
-      const result = this.compareBest(candidate, template.samples, threshold, template.calibration);
-      if (result.isMatch && (!best || result.score > best.score)) best = { score: result.score, end };
+      const query = this.phrase(candidate, shared);
+      if (query) candidates.push({ end, query, distances: [] });
+    }
+    if (!candidates.length) return null;
+
+    // Advance through the endpoints of one take before reusing the path
+    // buffer for the next. Each take starts a fresh alignment.
+    const longest = Math.min(MAX_ANALYSIS_FRAMES, Math.max(...samples.map(s => s.data.length)));
+    const steps = samples.length >= MIN_ENROLLMENT_SAMPLES ? new Uint8Array(maxFrames * longest) : undefined;
+    for (const sample of samples) {
+      const ref = this.phrase(sample);
+      const edges = steps ? {
+        fraction: EDGE_FRACTION, fullWeight: FULL_WEIGHT, steps,
+        prefix: { tail: SMOOTH_RADIUS },
+      } : undefined;
+      for (const { query, distances } of candidates) {
+        distances.push(ref ? phraseDistance(query, ref, edges) : Infinity);
+      }
+    }
+
+    const threshold = Math.max(template.threshold, PREFIX_MIN_SCORE);
+    const calibration = template.calibration === undefined ? this.calibrate(samples) : template.calibration;
+    let best: { score: number; end: number } | null = null;
+    for (const { end, distances } of candidates) {
+      const score = enrollmentScore(distances, Math.min(end / sampleRate, nominal), calibration);
+      if (score >= threshold && (!best || score > best.score)) best = { score, end };
     }
     return best ? start + best.end - Math.round(sampleRate * COMMAND_BOUNDARY_MARGIN_MS / 1_000) : null;
   }
@@ -165,36 +243,26 @@ export class MfccDtwEngine implements WakeWordEngine {
     templates: AudioFeatures[],
     threshold: number,
     calibration?: EngineCalibration | null,
+    edges?: AlignmentEdges,
   ): MatchResult {
-    if (templates.length === 0) return { score: 0, isMatch: false };
-    const candidateSections = this.phraseSections(candidate);
-    if (!candidateSections) return { score: 0, isMatch: false };
-
-    // The best match is the template with the SMALLEST distance to the
-    // candidate. Both score maps are monotonically decreasing in distance, so
-    // picking min-distance is equivalent to picking max-score — and lets us map
-    // exactly once, after the loop.
-    let bestDistance = Infinity;
-    for (const template of templates.slice(0, MAX_ENROLLMENT_SAMPLES)) {
-      const templateSections = this.phraseSections(template);
-      if (!templateSections) continue;
-      const distance = phraseDistance(candidateSections, templateSections);
-      if (distance < bestDistance) bestDistance = distance;
-    }
-    if (!isFinite(bestDistance)) return { score: 0, isMatch: false };
-
+    const query = this.phrase(candidate);
+    if (!query || !templates.length) return { score: 0, isMatch: false };
+    const samples = templates.slice(0, MAX_ENROLLMENT_SAMPLES);
+    const duration = Math.min(candidate.durationSec, typicalDuration(samples));
+    const distances = samples.map(sample => {
+      const ref = this.phrase(sample);
+      return ref ? phraseDistance(query, ref, edges) : Infinity;
+    });
     const enrollment = calibration === undefined ? this.calibrate(templates) : calibration;
-    const score = enrollment
-      ? calibratedScore(bestDistance, enrollment)
-      : uncalibratedScore(bestDistance);
-    return { score, isMatch: score >= threshold };
+    const score = enrollmentScore(distances, duration, enrollment);
+    return { score, isMatch: score > 0 && score >= threshold };
   }
 
   calibrate(samples: AudioFeatures[]): EngineCalibration | null {
     if (samples.length < 2) return null;
 
     const sections = samples.slice(0, MAX_ENROLLMENT_SAMPLES)
-      .map((sample) => this.phraseSections(sample))
+      .map((sample) => this.phrase(sample))
       .filter((sections) => sections !== null);
     if (sections.length < 2) return null;
 

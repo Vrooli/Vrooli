@@ -26,6 +26,7 @@ const (
 	HomeKeyRuntimeDB     = "runtime_db"
 	HomeKeySecrets       = "secrets"
 	HomeKeySecretsEnc    = "secrets_enc"
+	HomeKeySecretsKey    = "secrets_key"
 	HomeKeyBin           = "bin"
 	HomeKeyShims         = "shims"
 	HomeKeyCache         = "cache"
@@ -40,6 +41,7 @@ const (
 	HomeKeyResearch      = "research"
 	HomeKeyPortfolio     = "portfolio"
 	HomeKeyGoWork        = "go_work"
+	HomeKeyApps          = "apps"
 
 	// Scoped (parameterized) runtime-home path keys.
 	ScopedScenarioSecrets  = "scenario_secrets"

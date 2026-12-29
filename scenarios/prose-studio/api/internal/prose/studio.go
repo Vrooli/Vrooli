@@ -35,26 +35,28 @@ type Situation struct {
 	Sources        []string `json:"sources,omitempty"`
 }
 type Brief struct {
-	MaterialFrom   string          `json:"materialFrom,omitempty"`
-	Passage        *string         `json:"passage,omitempty"`
-	RevisionOf     string          `json:"revisionOf,omitempty"`
-	Version        int             `json:"version,omitempty"`
-	Voice          string          `json:"voice,omitempty"`
-	BrowserSources []BrowserSource `json:"browserSources,omitempty"`
-	OpeningID      string          `json:"openingId,omitempty"`
-	FactIDs        []string        `json:"factIds,omitempty"`
-	Message        string          `json:"message"`
-	Situation      string          `json:"situation,omitempty"`
-	Draft          string          `json:"draft,omitempty"`
-	Context        string          `json:"context,omitempty"`
-	Model          string          `json:"model,omitempty"`
-	LocalOnly      bool            `json:"localOnly,omitempty"`
-	ResearchQuery  string          `json:"researchQuery,omitempty"`
-	SourceURLs     []string        `json:"sourceUrls,omitempty"`
-	Research       bool            `json:"research,omitempty"`
-	Count          int             `json:"count,omitempty"`
-	Mode           string          `json:"mode,omitempty"`
-	Preview        bool            `json:"preview,omitempty"`
+	Showcase        bool            `json:"showcase,omitempty"`
+	MaterialFrom    string          `json:"materialFrom,omitempty"`
+	Passage         *string         `json:"passage,omitempty"`
+	RevisionOf      string          `json:"revisionOf,omitempty"`
+	Version         int             `json:"version,omitempty"`
+	Voice           string          `json:"voice,omitempty"`
+	BrowserSources  []BrowserSource `json:"browserSources,omitempty"`
+	OpeningID       string          `json:"openingId,omitempty"`
+	FactIDs         []string        `json:"factIds,omitempty"`
+	Message         string          `json:"message"`
+	Situation       string          `json:"situation,omitempty"`
+	Draft           string          `json:"draft,omitempty"`
+	Context         string          `json:"context,omitempty"`
+	Model           string          `json:"model,omitempty"`
+	LocalOnly       bool            `json:"localOnly,omitempty"`
+	CreativeFreedom string          `json:"creativeFreedom,omitempty"`
+	ResearchQuery   string          `json:"researchQuery,omitempty"`
+	SourceURLs      []string        `json:"sourceUrls,omitempty"`
+	Research        bool            `json:"research,omitempty"`
+	Count           int             `json:"count,omitempty"`
+	Mode            string          `json:"mode,omitempty"`
+	Preview         bool            `json:"preview,omitempty"`
 }
 type Run struct {
 	OriginalBrief string                `json:"originalBrief,omitempty"`
@@ -192,7 +194,7 @@ func (s *Studio) Run(ctx context.Context, id string) (Run, error) {
 	return r, err
 }
 func (s *Studio) Runs(ctx context.Context) ([]Run, error) {
-	rows, err := s.service.db.QueryContext(ctx, "SELECT payload FROM studio_runs ORDER BY created DESC LIMIT 100")
+	rows, err := s.service.db.QueryContext(ctx, "SELECT payload FROM studio_runs WHERE coalesce(json_extract(payload,'$.request.showcase'),0)=0 ORDER BY created DESC LIMIT 100")
 	if err != nil {
 		return nil, err
 	}
@@ -220,6 +222,9 @@ func (s *Studio) persist(ctx context.Context, r Run) error {
 	return err
 }
 func (s *Studio) Submit(ctx context.Context, b Brief, manual bool) (Run, error) {
+	if b.Showcase && (b.Situation == "" || b.RevisionOf != "" || b.Preview) {
+		return Run{}, errors.New("start a showcase example with an explicit situation and no preview or revision. Revisions inherit the source collection")
+	}
 	if b.MaterialFrom != "" {
 		if b.RevisionOf != "" || b.OpeningID != "" || len(b.FactIDs) != 0 || b.Research {
 			return Run{}, errors.New("materialFrom reuses a saved selection locally. Omit revisionOf, openingId, factIds and research")
@@ -251,6 +256,12 @@ func (s *Studio) submit(ctx context.Context, b Brief, manual bool, parent *Run) 
 		}
 	} else if strings.TrimSpace(b.Message) == "" {
 		return r, ErrEmptyQuery
+	}
+	if b.CreativeFreedom == "" {
+		b.CreativeFreedom = "adaptive"
+	}
+	if _, ok := creativeDirections[b.CreativeFreedom]; !ok {
+		return r, errors.New("choose strict, adaptive or open creative freedom")
 	}
 	if b.Count == 0 {
 		b.Count = 2

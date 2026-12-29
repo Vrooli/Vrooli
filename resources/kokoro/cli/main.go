@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/vrooli/internal/resources"
 	"github.com/vrooli/vrooli/packages/capacity/activityedge"
-	"github.com/vrooli/vrooli/packages/capacity/companion"
+	"github.com/vrooli/vrooli/packages/capacity/residentcli"
 )
 
 const (
@@ -49,16 +51,22 @@ func newApp() (*cliapp.ResourceApp, error) {
 	}
 	// Every accelerated resource answers the broker the same way. What a rung
 	// means here is this resource's; how the broker asks is the fleet's.
-	edge, err := activityedge.ForResource(appName)
+	edge, err := residentcli.Edge(appName)
 	if err != nil {
 		return nil, err
 	}
 	app.SetCommandsWithSubgroups(
-		append(app.StandardLifecycleCommands(), cliapp.CommandGroup{Title: "Capacity", Commands: []cliapp.Command{activityedge.Command(edge)}}),
-		[]cliapp.SubcommandGroup{companion.LifecycleCapacityCommands(companion.LifecycleVerbsConfig{
-			Resource: "kokoro",
-			Steps:    companion.DeviceSteps("gpu"),
-		})},
+		append(app.StandardLifecycleCommands(), cliapp.CommandGroup{Title: "Capacity", Commands: []cliapp.Command{activityedge.Command(edge), activityedge.BridgeCommand()}}),
+		[]cliapp.SubcommandGroup{residentcli.Commands(appName, requireManagedCPUPlacement)},
 	)
 	return app, nil
+}
+
+// Independent admission shares the GPU without authorizing an older
+// controller to restage the service for a CPU handoff.
+func requireManagedCPUPlacement(ctx context.Context, label string) error {
+	if label == "cpu" {
+		return resources.RequireManagedResidentEdge(ctx, appName)
+	}
+	return nil
 }

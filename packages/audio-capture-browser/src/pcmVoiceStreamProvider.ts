@@ -3,10 +3,12 @@ import { concatInt16, encodeWavFromPcm16, QuietPcmRetry, StreamingPcm16Resampler
 import { createCanonicalPcmCapture, type PcmCapture } from "./pcmCapture";
 import { digestAudio, newSessionIdentity } from "./streamIdentity";
 import { IndexedDBTurnJournalStore, MemoryTurnJournalStore, TurnJournal } from "./turnJournal";
-import { forgetUnfinishedSession, loadUnfinishedSession, rememberUnfinishedSession } from "./sessionIdentity";
-import { dispatchStreamEvent } from "./streamMessages";
+import { forgetUnfinishedSession, loadUnfinishedSession, rememberUnfinishedSession, type RecoverableSessionIdentity } from "./sessionIdentity";
+import { speakerDeliveryFailure } from "./api/voiceTranscription";
+import { speakerPolicyCauseFor, type SpeakerPolicyCause } from "./speakerPolicy";
+import { dispatchStreamEvent, type StreamMessageHandlers } from "./streamMessages";
 import { requireVoiceTransport, type VoiceAudioChunk, type VoiceStreamConnection, type VoiceStreamStart, type VoiceTransport, type VoiceTransportStatus } from "./transport";
-import { publishStreamDiagnostic, readStreamDiagnosticTelemetry, StreamDiagnosticRecorder, type StreamTurnDiagnostic } from "./streamDiagnostic";
+import { monotonicNowMs, publishStreamDiagnostic, readStreamDiagnosticTelemetry, StreamDiagnosticRecorder, type StreamTurnDiagnostic } from "./streamDiagnostic";
 import { RetainedPcmBuffer } from "./retainedPcmBuffer";
 import { classifyPcmWriteFailure } from "./pcmWriteFailurePolicy";
 import { ReconnectBackoff } from "./reconnectBackoff";
@@ -35,7 +37,7 @@ export interface SharedPcmVoiceStreamProviderOptions {
   readonly onResult?: (text: string) => void;
   readonly onError?: (failure: VoiceProviderFailure) => void;
   readonly onPartial?: (text: string, segmentLocal?: boolean) => void;
-  readonly onSegmentFinal?: (text: string, index: number, speakerPolicy?: string, endSample?: number) => void;
+  readonly onSegmentFinal?: StreamMessageHandlers["onSegmentFinal"];
   readonly captureFactory?: SharedPcmCaptureFactory;
   readonly journalFactory?: (sessionId: string) => TurnJournal;
   readonly retainStream?: boolean;
@@ -61,8 +63,8 @@ const CAPTURE_DIAGNOSTIC_INTERVAL_MS = 100;
  * Whole-turn audio is retained only for the bounded unary recovery/retry path.
  * The streaming journal has the same 16 MiB ceiling; keeping a second,
  * unbounded PCM copy would make a long native-streaming turn grow with its
- * duration even when the server is healthy. Once the whole-turn copy reaches
- * its ceiling, recovery uses the journal's unacknowledged tail instead.
+ * duration even when the server is healthy. Replay may use a suffix. Batch recovery
+ * and downloads require the entire captured interval.
  */
 export const MAX_RETAINED_TURN_AUDIO_BYTES = 16 * 1024 * 1024;
 
@@ -125,6 +127,7 @@ export class PcmVoiceStreamProvider {
   private lastRecoveryProgressSequence = -1n;
   private sample = 0n;
   private readonly reconnectBackoff = new ReconnectBackoff();
+  private recoverOnStop = false;
   private stopped = false;
   private turnPrompt?: string;
   private finalReceived = false;
@@ -135,13 +138,9 @@ export class PcmVoiceStreamProvider {
   private reacquiringGeneration: number | null = null;
   private speakerRejected = false;
   private withheldSegment: "speaker_rejected" | "speaker_review_required" | null = null;
+  private speakerPolicyCause?: SpeakerPolicyCause;
   private speakerPolicyExpected = false;
 
-  // An empty policy is normal on routes with isolation disabled. Once the
-  // stream reports verification, recovery must carry its own verdict.
-  private speakerNeedsReview(policy?: string): boolean {
-    return policy ? policy !== "applied" && policy !== "rejected" : this.speakerPolicyExpected;
-  }
   private readonly deliveredSegments = new Set<string>();
   private allStartedAt = 0;
   private tailDropArmed = false;
@@ -170,14 +169,14 @@ export class PcmVoiceStreamProvider {
   onLocalCaptureReady: ((stream: MediaStream, stopInput: () => void) => void) | null = null;
   onResult: ((text: string) => void) | null = null;
   /** Explicit opt-in. A suggestion must never enter the commit callback. */
-  onReview: ((text: string, speakerPolicy?: "degraded") => void) | null = null;
+  onReview: ((text: string, speakerPolicy?: "degraded", cause?: SpeakerPolicyCause) => void) | null = null;
   onError: ((error: VoiceProviderFailure) => void) | null = null;
   onStatus: ((status: VoiceTransportStatus) => void) | null = null;
   onDiagnostic: ((diagnostic: StreamTurnDiagnostic) => void) | null = null;
   onPartial: ((text: string, segmentLocal?: boolean) => void) | null = null;
-	onSegmentFinal: ((text: string, index: number, speakerPolicy?: string, endSample?: number) => void) | null = null;
+  onSegmentFinal: StreamMessageHandlers["onSegmentFinal"] | null = null;
   onSegmentAccepted: ((segmentIndex: number, score: number, threshold: number) => void) | null = null;
-  onSegmentRejected: ((segmentIndex: number, score: number, threshold: number) => void) | null = null;
+  onSegmentRejected: StreamMessageHandlers["onSegmentRejected"] | null = null;
   onSpeakerStatus: ((enabled: boolean, profileConfigured: boolean) => void) | null = null;
   onVadState: ((snapshot: { voiced: boolean; silenceElapsedMs: number; silenceTimeoutMs: number; tickSeq: number; silenceTimedOut: boolean }) => void) | null = null;
 
@@ -216,7 +215,7 @@ export class PcmVoiceStreamProvider {
   exportDiagnostic(): string { return this.diagnostic.exportJSON(); }
   /** Preserve the consumer's user-action timestamp across asynchronous startup. */
   markStartRequested(atMs?: number): void {
-    const now = typeof globalThis.performance?.now === "function" ? globalThis.performance.now() : Date.now();
+    const now = monotonicNowMs();
     this.startRequestedAtMs = Number.isFinite(atMs) && atMs! >= 0 ? atMs! : now;
   }
   /** Records one transcript revision after the consuming UI committed it. */
@@ -301,19 +300,22 @@ export class PcmVoiceStreamProvider {
     return (this.journal?.retainedBytes ?? 0) > 0;
   }
 
-  /**
-   * Choose the safest bounded recovery source. Short turns keep a complete
-   * retry copy for speaker-policy/empty-result UX. Once that deliberately
-   * bounded copy overflows during a long healthy session, the durable journal
-   * still contains every frame the server has not acknowledged; recovering
-   * that tail is safer than declaring the turn unrecoverable.
-   */
+  // A restored journal can begin after an acknowledged prefix. Audio
+  // acquired since reload is then only a suffix, even within the copy budget.
+  private hasWholeTurn(): boolean {
+    return this.retainedPcm.hasCompleteAudio && BigInt(this.retainedPcm.byteLength / 2) === this.sample;
+  }
+
+  private wholeTurn(): Int16Array | null {
+    return this.hasWholeTurn() ? this.retainedPcm.snapshot() : null;
+  }
+
   private recoveryPcm(): Int16Array | null {
-    const completeCopy = this.retainedPcm.snapshot();
-    if (completeCopy) return completeCopy;
-    const chunks = this.journal?.read().chunks ?? [];
-    if (chunks.length === 0) return null;
-    return concatInt16(chunks.map((chunk) => new Int16Array(chunk.audio)));
+    const copy = this.wholeTurn();
+    if (copy) return copy;
+    const journal = this.journal;
+    if (!journal?.hasWholeTurn || journal.nextSample !== this.sample) return null;
+    return concatInt16(journal.read().chunks.map(chunk => new Int16Array(chunk.audio)));
   }
 
   private deliverTerminal(text: string, reason: "final" | "http_fallback", review?: string): void {
@@ -328,8 +330,9 @@ export class PcmVoiceStreamProvider {
     this.diagnostic.terminal("completed", reason);
     this.publishDiagnostic();
     if (journal && reason === "http_fallback") publishTemporaryReview(journal.key);
-    if (review && reason === "http_fallback") this.onReview?.(review, "degraded");
-    else if (review) this.onReview?.(review);
+    if (review && (reason === "http_fallback" || this.withheldSegment === "speaker_review_required")) {
+      this.onReview?.(review, "degraded", ...(this.speakerPolicyCause ? [this.speakerPolicyCause] : []));
+    } else if (review) this.onReview?.(review);
     else this.onResult?.(text);
     if (!journal) return;
     void Promise.all([writes, acknowledgements])
@@ -351,16 +354,44 @@ export class PcmVoiceStreamProvider {
       });
   }
 
-  private withholdSegment(code: "speaker_rejected" | "speaker_review_required"): void {
-    if (this.withheldSegment !== "speaker_rejected") this.withheldSegment = code;
+  private selectSession(recovered: RecoverableSessionIdentity | null): void {
+    // A warmed socket can already have received decisions for this session.
+    // Only a different turn (including expiry) can clear them.
+    if (!recovered || recovered.sessionId !== this.sessionId) {
+      this.deliveredSegments.clear();
+      this.speakerRejected = false;
+      this.withheldSegment = null;
+      this.speakerPolicyCause = undefined;
+      this.speakerPolicyExpected = false;
+    }
+    this.sessionId = recovered?.sessionId ?? newSessionIdentity();
+    this.resumeToken = recovered?.resumeToken ?? newSessionIdentity();
+  }
+
+  private recordSpeakerGap(decision: "excluded" | "speaker_rejected" | "speaker_review_required", cause?: SpeakerPolicyCause): void {
+    // A final can rewrite any interval. Give it a single reason only when
+    // every affected interval agrees, including across reconnects.
+    const hadGap = this.speakerRejected || this.withheldSegment;
+    this.speakerPolicyCause = hadGap && cause !== this.speakerPolicyCause ? undefined : cause;
+    // A standalone rejection already excludes its interval from the final.
+    // A verdict on actual words also blocks subsequent incremental delivery.
+    if (decision !== "speaker_review_required") this.speakerRejected = true;
+    if (decision !== "excluded" && this.withheldSegment !== "speaker_rejected") this.withheldSegment = decision;
     // A reload loses the in-memory policy. Never resume this turn as trusted.
     if (loadUnfinishedSession()?.sessionId === this.sessionId) forgetUnfinishedSession();
+  }
+
+  private clearTurnTimers(): void {
+    for (const timer of [this.preconnectTimer, this.serverAckTimer, this.finalPendingTimer, this.fallbackTimer]) {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   private failRecovery(code: string): void {
     if (this.finalReceived || this.terminalFailure) return;
     this.terminalFailure = true;
-    this.publishRecoveryFailure(code);
+    this.clearTurnTimers();
+    void this.publishRecoveryFailure(code);
   }
 
   private async publishRecoveryFailure(code: string): Promise<void> {
@@ -372,7 +403,7 @@ export class PcmVoiceStreamProvider {
       if (this.captureGeneration !== generation) return;
       if (code === "repetition_suppressed") this.retryableGeneration = generation;
     }
-    const failure = classifyVoiceProviderFailure(code);
+    const failure = classifyVoiceProviderFailure(code, this.speakerPolicyCause);
     this.diagnostic.error(failure.code);
     this.diagnostic.terminal("failed", failure.code);
     this.publishDiagnostic();
@@ -489,8 +520,8 @@ export class PcmVoiceStreamProvider {
       // The lease is installed before makeCapture(), which may reject while
       // constructing the worklet/ScriptProcessor graph. A failed recovery is
       // terminal, so release any newly acquired stream before reporting it.
-      this.releaseOwnStream("provider-error");
-      this.terminalFailure = true;
+      this.interruptInput("provider-error");
+      void this.retireLocalTurn("interruption");
       this.diagnostic.error("mic_source_lost");
       this.diagnostic.terminal("failed", "mic_source_lost");
       this.publishDiagnostic();
@@ -509,14 +540,14 @@ export class PcmVoiceStreamProvider {
     const generation = this.captureGeneration;
     const sourceGeneration = ++this.captureSourceGeneration;
     return captureFactory(stream, (samples, rate) => {
-      const callbackStartedAtMs = typeof globalThis.performance?.now === "function" ? globalThis.performance.now() : Date.now();
+      const callbackStartedAtMs = monotonicNowMs();
       if (generation !== this.captureGeneration
         || sourceGeneration !== this.captureSourceGeneration
         || this.stopped
         || this.terminalFailure) return;
       this.diagnostic.captureRate(rate);
       onPcm(this.pcmResampler.process(samples, rate), callbackStartedAtMs);
-      const callbackEndedAtMs = typeof globalThis.performance?.now === "function" ? globalThis.performance.now() : Date.now();
+      const callbackEndedAtMs = monotonicNowMs();
       this.diagnostic.captureCallbackCost(callbackEndedAtMs - callbackStartedAtMs, samples.length * 1_000 / rate);
     });
   }
@@ -644,6 +675,8 @@ export class PcmVoiceStreamProvider {
     // Closing the event stream and accepting a turn are distinct. A final
     // may still fail coverage validation and require retained-audio recovery.
     let streamEnded = false;
+    const openedAt = monotonicNowMs();
+    let admissionTimedOut = false;
     const connectionIsCurrent = () => slot.connection !== null && this.connection === slot.connection;
     const handlers = {
       onReady: () => {
@@ -663,27 +696,21 @@ export class PcmVoiceStreamProvider {
           onPartial: (...partial) => {
             if (!this.withheldSegment) this.onPartial?.(...partial);
           },
-          onSegmentFinal: (text, index, speakerPolicy, endSample) => {
+          onSegmentFinal: (...segment) => {
+            const [, , speakerPolicy, endSample, cause] = segment;
             this.diagnostic.committed(endSample);
             this.publishDiagnostic();
             this.speakerPolicyExpected ||= Boolean(speakerPolicy);
-            const policy = this.speakerNeedsReview(speakerPolicy) ? "degraded" : speakerPolicy;
-            // A later segment or final may repeat earlier text. Once a segment
-            // is withheld, keep the rest of the turn out of command/text sinks.
-            if (policy === "rejected") {
-              this.speakerRejected = true;
-              this.withholdSegment("speaker_rejected");
-            } else if (policy === "degraded" && !this.onReview && text.trim()) {
-              this.withholdSegment("speaker_review_required");
-            }
-            if (!this.withheldSegment) this.onSegmentFinal?.(text, index, policy, endSample);
+            const failure = speakerDeliveryFailure(speakerPolicy, this.speakerPolicyExpected);
+            // A later segment or final can repeat or rewrite earlier words.
+            // Only the complete final can go to a mounted review handler.
+            if (failure) this.recordSpeakerGap(failure, cause);
+            if (!this.withheldSegment) this.onSegmentFinal?.(...segment);
           },
           onSegmentAccepted: (index, score, threshold) => this.onSegmentAccepted?.(index, score, threshold),
-          onSegmentRejected: (index, score, threshold) => {
-            this.speakerRejected = true;
-            // A rejected interval can coexist with accepted words in a filtered final.
-            if (loadUnfinishedSession()?.sessionId === this.sessionId) forgetUnfinishedSession();
-            this.onSegmentRejected?.(index, score, threshold);
+          onSegmentRejected: (...rejection) => {
+            this.recordSpeakerGap("excluded", rejection[3]);
+            this.onSegmentRejected?.(...rejection);
           },
           onProviderIdentity: (identity) => {
             this.diagnostic.providerIdentity(identity.providerId, identity.modelId, identity.providerTier);
@@ -736,7 +763,9 @@ export class PcmVoiceStreamProvider {
             }
             void this.writes.then(() => {
               if (generation !== this.captureGeneration || this.terminalFailure || this.finalReceived || this.inputInterrupted) return;
-              if (this.withheldSegment) {
+              const speakerReview = this.withheldSegment === "speaker_review_required" && this.onReview
+                ? text.trim() : undefined;
+              if (this.withheldSegment && !speakerReview) {
                 this.failRecovery(this.withheldSegment);
                 return;
               }
@@ -750,8 +779,7 @@ export class PcmVoiceStreamProvider {
                 }
               }
               const emptyTurn = !text.trim() && !this.deliveredSegments.size && !this.speakerRejected;
-              const review = this.onReview && emptyTurn
-                ? coverage?.reviewText?.trim() : undefined;
+              const review = speakerReview || (this.onReview && emptyTurn ? coverage?.reviewText?.trim() : undefined);
               // No recognizer ran on a covered, unvoiced turn. Without an
               // identified model there is no exact route to retry. Preserve
               // normal recovery for unknown empty finals and pinned models.
@@ -767,8 +795,7 @@ export class PcmVoiceStreamProvider {
               this.finalReceived = true;
               this.diagnostic.streamingFinalReceived(emptyTurn && !review && unvoiced);
               this.unbindTracks();
-              if (this.finalPendingTimer) clearTimeout(this.finalPendingTimer);
-              if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
+              this.clearTurnTimers();
               this.deliverTerminal(text, "final", review);
             });
           },
@@ -782,13 +809,20 @@ export class PcmVoiceStreamProvider {
               this.failRecovery(code);
               return;
             }
+            // Admission timed out before this socket could accept PCM. The
+            // close callback owns bounded reconnect and journal replay.
+            if (!this.connectionReady && code === "stream_deadline_exceeded") {
+              admissionTimedOut = true;
+              this.status(code, "Still waiting for the speech service. Recording retained locally.");
+              return;
+            }
             if (code === "backend_restart") {
               this.diagnostic.status(code);
               this.publishDiagnostic();
               this.status(code, "Speech backend restarted; reconnecting.");
               return;
             }
-            if (this.stopped && this.retainedPcm.hasCompleteAudio &&
+            if (this.stopped && this.hasWholeTurn() &&
                 ["backend_starting", "backend_unavailable", "backend_degraded", "stt_busy", "provider_failure", "incomplete_coverage"].includes(code)) {
               const primary = this.diagnostic.read();
               // A failed terminal may be the first message naming the decoder.
@@ -805,12 +839,7 @@ export class PcmVoiceStreamProvider {
                 return;
               }
             }
-            const failure = classifyVoiceProviderFailure(code);
-            this.diagnostic.error(failure.code);
-            this.diagnostic.terminal("failed", failure.code);
-            this.publishDiagnostic();
-            if (code === "incomplete_coverage") this.terminalFailure = true;
-            this.onError?.(failure);
+            this.failRecovery(code);
           },
         }, this.deliveredSegments);
       },
@@ -825,7 +854,7 @@ export class PcmVoiceStreamProvider {
         if (failedBeforeAdmission && !this.terminalFailure) {
           this.status("stream_admission_failed", "The speech server did not accept the streaming session; retained audio is protected while automatic recovery retries.");
         }
-        this.handleConnectionClosed();
+        this.handleConnectionClosed(admissionTimedOut ? monotonicNowMs() - openedAt : 0);
       },
     };
     const connection = this.transport.openStream(this.streamStart(), handlers);
@@ -896,7 +925,7 @@ export class PcmVoiceStreamProvider {
     this.fallbackTimer = setTimeout(() => { void this.fallback(); }, fallbackDelayMs(this.sample, this.pendingWriteCount));
   }
 
-  private handleConnectionClosed(): void {
+  private handleConnectionClosed(admissionWaitMs: number): void {
     if (!this.journalReady) return;
     const reconnectAfterStop = this.stopped && !this.finalReceived && !this.terminalFailure && this.hasRetainedTurnAudio();
     if (this.finalReceived || this.terminalFailure || (!this.capture && !reconnectAfterStop)) {
@@ -913,10 +942,14 @@ export class PcmVoiceStreamProvider {
       clearTimeout(this.fallbackTimer);
       this.fallbackTimer = null;
     }
-    const delay = this.reconnectBackoff.nextDelay();
+    const delay = this.reconnectBackoff.nextDelay(admissionWaitMs);
     if (delay === null) {
-      this.status("reconnect_exhausted", "Streaming recovery attempts were exhausted; using retained-audio recovery.");
-      void this.fallback();
+      // Reaching a network limit is not permission to end a live turn.
+      this.recoverOnStop = !this.stopped;
+      this.status("reconnect_exhausted", this.stopped
+        ? "Streaming recovery attempts were exhausted. Recovering retained audio."
+        : "Connection lost. Recording continues locally until you stop.");
+      if (this.stopped) void this.fallback();
       return;
     }
     this.status("reconnecting", "Connection interrupted; replaying retained audio.");
@@ -941,9 +974,7 @@ export class PcmVoiceStreamProvider {
     this.language = language;
     const recovered = loadUnfinishedSession();
     this.preconnectResumedSession = recovered !== null;
-    if (!recovered) this.speakerPolicyExpected = false;
-    this.sessionId = recovered?.sessionId ?? newSessionIdentity();
-    this.resumeToken = recovered?.resumeToken ?? newSessionIdentity();
+    this.selectSession(recovered);
     // A warm socket can identify its decoder before microphone startup.
     this.diagnostic.reset(this.sessionId, 0, "reduced");
     this.preconnectWarmed = true;
@@ -980,7 +1011,7 @@ export class PcmVoiceStreamProvider {
   // A journal suffix cannot safely replace the entire draft.
   canRetryRetained(): boolean {
     return this.retryableGeneration === this.captureGeneration && this.stopped &&
-      !this.inputInterrupted && !this.terminalFailure && this.retainedPcm.hasCompleteAudio;
+      !this.inputInterrupted && !this.terminalFailure && this.hasWholeTurn();
   }
 
   retryRetained(): boolean {
@@ -991,27 +1022,16 @@ export class PcmVoiceStreamProvider {
     return true;
   }
 
-	private async fallback(): Promise<void> {
-		if (this.finalReceived || this.terminalFailure || this.inputInterrupted) return;
+  private async fallback(): Promise<void> {
+    if (!this.stopped || this.finalReceived || this.terminalFailure || this.inputInterrupted) return;
     const generation = this.captureGeneration;
-		if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
-		this.fallbackTimer = null;
-    this.sealCapture();
-    this.unbindTracks();
-		this.releaseOwnStream("provider-error");
-		// Make bounded recovery an explicit lifecycle state immediately. The
-		// native stream can have acknowledged every captured interval while its
-		// empty terminal is being recovered through the configured batch engine;
-		// leaving the diagnostic in recording hides processed coverage and makes
-		// the voice control appear stuck during a legitimate recovery.
-		this.diagnostic.state("recovering");
-		this.publishDiagnostic();
-		if (!this.hasRetainedTurnAudio()) {
-			this.failRecovery(
-				this.retainedPcm.isOverflowed ? "retained_audio_budget_exceeded" : "no_recoverable_audio",
-			);
-			return;
-		}
+    this.clearTurnTimers();
+    this.diagnostic.state("recovering");
+    this.publishDiagnostic();
+    if (!this.hasRetainedTurnAudio()) {
+      this.failRecovery(this.retainedPcm.isOverflowed ? "retained_audio_budget_exceeded" : "no_recoverable_audio");
+      return;
+    }
     let requesting = false;
     try {
       await this.writes;
@@ -1022,6 +1042,11 @@ export class PcmVoiceStreamProvider {
         this.failRecovery(this.speakerRejected ? "speaker_rejected" : this.withheldSegment!);
         return;
       }
+      const pcm = this.recoveryPcm();
+      if (!pcm) {
+        this.failRecovery("incomplete_coverage");
+        return;
+      }
       // Claim terminal delivery before starting HTTP. Fence the old socket
       // so a late result cannot race the retry or mutate the selected route.
       this.finalReceived = true;
@@ -1030,13 +1055,6 @@ export class PcmVoiceStreamProvider {
       connection?.close();
       if (this.finalPendingTimer) clearTimeout(this.finalPendingTimer);
       this.status("buffered_recovery", "Streaming degraded; recovering retained audio through bounded batch transcription.");
-      const pcm = this.recoveryPcm();
-      if (!pcm || pcm.length === 0) {
-        this.failRecovery(
-				this.retainedPcm.isOverflowed ? "retained_audio_budget_exceeded" : "no_recoverable_audio",
-			);
-        return;
-      }
       const retained = encodeWavFromPcm16(pcm, TARGET_SAMPLE_RATE);
       const primary = this.diagnostic.read();
       if (this.transport.retainedRoutePolicy !== "exact-model"
@@ -1063,18 +1081,15 @@ export class PcmVoiceStreamProvider {
       if (!primaryIdentity.providerId && !primaryIdentity.modelId) {
         this.diagnostic.providerIdentity(recovered.providerIdentity?.providerId, recovered.providerIdentity?.modelId);
       }
-      if (recovered.speakerPolicy === "rejected") {
-        this.publishRecoveryFailure("speaker_rejected");
-        return;
-      }
+      this.speakerPolicyExpected ||= Boolean(recovered.speakerPolicy);
+      const failure = speakerDeliveryFailure(recovered.speakerPolicy, this.speakerPolicyExpected);
+      this.speakerPolicyCause = speakerPolicyCauseFor(recovered.speakerPolicy, recovered.speakerPolicyCause);
       const transcript = recovered.text.trim();
-      const review = this.speakerNeedsReview(recovered.speakerPolicy) ? transcript : undefined;
-      // A text-only client cannot review this turn. Preserve the unfinished
-      // journal and never send uncertain words to its editor or command sink.
-      if (review && !this.onReview) {
-        this.publishRecoveryFailure("speaker_review_required");
+      if (failure && (failure === "speaker_rejected" || !this.onReview || !transcript)) {
+        this.publishRecoveryFailure(failure);
         return;
       }
+      const review = failure ? transcript : undefined;
       // Silence can legitimately yield an empty turn. Policy suppression
       // or earlier accepted words rule out committing silence and erasing the journal.
       if (!transcript && (recovered.repetitionSuppressed || this.deliveredSegments.size > 0)) {
@@ -1112,13 +1127,12 @@ export class PcmVoiceStreamProvider {
     }
     this.micAcquisition?.abort();
     this.inputInterrupted = false;
+    this.recoverOnStop = false;
+    this.lastTurn = null;
     this.captureGeneration += 1;
     const startGeneration = this.captureGeneration;
     this.journalReady = false;
-    if (this.preconnectTimer) clearTimeout(this.preconnectTimer);
-    if (this.serverAckTimer) clearTimeout(this.serverAckTimer);
-    if (this.finalPendingTimer) clearTimeout(this.finalPendingTimer);
-    if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
+    this.clearTurnTimers();
 	let warmedConnection = this.preconnectWarmed ? this.connection : null;
 	this.preconnectWarmed = false;
 	const preconnectResumedSession = this.preconnectResumedSession;
@@ -1138,28 +1152,17 @@ export class PcmVoiceStreamProvider {
     this.reducedJournalRetirement = undefined;
 	this.quietRetry = this.options.quietRetry && !input ? new QuietPcmRetry() : undefined;
     this.pcmResampler = new StreamingPcm16Resampler(this.quietRetry);
-	if (!preconnected) {
-		this.sessionId = "";
-		this.resumeToken = "";
-		this.sequence = 0n;
-		this.sample = 0n;
-	}
     const recovered = loadUnfinishedSession();
     const requiresRecoveredJournal = preconnected ? preconnectResumedSession : recovered !== null;
-    if (!requiresRecoveredJournal) {
-      this.deliveredSegments.clear();
-      this.speakerRejected = false;
-      this.withheldSegment = null;
-      if (!preconnected) this.speakerPolicyExpected = false;
+    if (!preconnected) {
+      this.selectSession(recovered);
+      this.sequence = 0n;
+      this.sample = 0n;
     }
     // A restored journal predates the current editor. Never attach a new
     // dictionary to old audio, a passive handoff, or a generic transport.
     this.turnPrompt = !requiresRecoveredJournal && !input && this.options.dictation &&
       this.transport.localDictationVocabulary ? this.options.vocabulary : undefined;
-    if (!preconnected) {
-      this.sessionId = recovered?.sessionId ?? newSessionIdentity();
-      this.resumeToken = recovered?.resumeToken ?? newSessionIdentity();
-    }
     // Publish the session before touching browser microphone APIs. A denied,
     // busy, or disappeared device must leave a machine-readable terminal
     // diagnostic; otherwise hosts can remain in "preparing" with no evidence
@@ -1168,7 +1171,7 @@ export class PcmVoiceStreamProvider {
     this.captureReadyReported = false;
     this.lastCaptureDiagnosticAtMs = -Infinity;
     if (this.startRequestedAtMs == null) {
-      this.startRequestedAtMs = typeof globalThis.performance?.now === "function" ? globalThis.performance.now() : Date.now();
+      this.startRequestedAtMs = monotonicNowMs();
     }
     this.diagnostic.startRequested(this.startRequestedAtMs);
     this.diagnostic.status("capture_starting");
@@ -1309,8 +1312,7 @@ export class PcmVoiceStreamProvider {
         preconnected = false;
         this.preconnectWarmed = false;
         forgetUnfinishedSession();
-        this.sessionId = newSessionIdentity();
-        this.resumeToken = newSessionIdentity();
+        this.selectSession(null);
         rememberUnfinishedSession({ sessionId: this.sessionId, resumeToken: this.resumeToken });
         persistent.rebindAfterExpiry(this.sessionId, 0n);
         this.diagnostic.reset(this.sessionId, 0, "reduced");
@@ -1326,6 +1328,10 @@ export class PcmVoiceStreamProvider {
       this.sequence = snapshot.nextSequence;
       this.sample = snapshot.nextSample;
       this.batchStartSample = snapshot.nextSample;
+      // Seed the bounded copy before new audio or acknowledgements arrive.
+      if (persistent.hasWholeTurn) {
+        for (const chunk of snapshot.chunks) this.retainPcm(new Int16Array(chunk.audio));
+      }
     } else {
       this.journal = new TurnJournal(new MemoryTurnJournalStore(), this.sessionId, 0n, 16 * 1024 * 1024, "reduced");
       this.status("durability_reduced", "Persistent audio recovery is unavailable in this browser.");
@@ -1333,7 +1339,7 @@ export class PcmVoiceStreamProvider {
     if (this.stopped || startGeneration !== this.captureGeneration) return;
     // The transport can open early, but an abandoned start must not leave a
     // resumable identity until both microphone ownership and journal readiness.
-    if (!requiresRecoveredJournal) {
+    if (!requiresRecoveredJournal && !this.withheldSegment && !this.speakerRejected) {
       rememberUnfinishedSession({ sessionId: this.sessionId, resumeToken: this.resumeToken });
     }
     this.journalReady = true;
@@ -1360,12 +1366,12 @@ export class PcmVoiceStreamProvider {
   }
 
   stop(): void {
-    if (this.inputInterrupted) return;
+    if (this.stopped || this.inputInterrupted) return;
     this.micAcquisition?.abort();
     if (this.serverAckTimer) clearTimeout(this.serverAckTimer);
     this.sealCapture();
 	const stoppedAt = Date.now();
-	const fullTurnRecovery = this.retainedPcm.snapshot();
+	const fullTurnRecovery = this.wholeTurn();
 	this.lastTurn = this.tailDropArmed || !fullTurnRecovery
 		? null
 	  : { blob: encodeWavFromPcm16(fullTurnRecovery, TARGET_SAMPLE_RATE), mimeType: "audio/wav", durationMs: stoppedAt - this.allStartedAt, capturedAt: stoppedAt };
@@ -1373,10 +1379,15 @@ export class PcmVoiceStreamProvider {
       const retry = this.quietRetry.take(fullTurnRecovery);
       if (retry) {
         this.lastTurn.quietRetry = retry;
-        this.lastTurn.initialPrompt = this.recoveryPrompt(retry.length);
+        this.lastTurn.initialPrompt = this.recoveryPrompt(retry.amplified.length);
       }
     }
     this.quietRetry?.clear();
+    this.releaseOwnStream("manual-stop");
+    if (this.recoverOnStop) {
+      void this.fallback();
+      return;
+    }
     // PCM frames are appended through `writes`; sending `done` synchronously
     // here can overtake the final frame when the encoder callback and stop
     // button land in the same turn. Drain the write chain first so the server
@@ -1387,10 +1398,9 @@ export class PcmVoiceStreamProvider {
       this.finishConnection(connection, generation);
     }
 	if (this.hasRetainedTurnAudio() && !this.finalReceived && !this.terminalFailure) {
-      this.finalPendingTimer = setTimeout(() => this.status("final_pending", "Speech audio was sent; waiting for the backend to finish transcription."), 3_000);
+      this.finalPendingTimer = setTimeout(() => this.status("final_pending", "Waiting for the speech service to finish transcription."), 3_000);
       this.scheduleStoppedFallback();
     }
-    this.releaseOwnStream("manual-stop");
   }
 
   /** End this microphone turn without dispatching further audio or replay. */
@@ -1404,8 +1414,8 @@ export class PcmVoiceStreamProvider {
     this.onError?.(failure);
   }
 
-  private retireLocalTurn(reason: "permission" | "review", offerDownload = false): Promise<void> {
-    const complete = reason === "review" && !this.tailDropArmed ? this.retainedPcm.snapshot() : null;
+  private retireLocalTurn(reason: "permission" | "interruption" | "review", offerDownload = false): Promise<void> {
+    const complete = reason !== "permission" && !this.tailDropArmed ? this.wholeTurn() : null;
     const sessionId = this.sessionId;
     const journal = this.journal;
     const retireReduced = this.reducedJournalRetirement;
@@ -1416,7 +1426,10 @@ export class PcmVoiceStreamProvider {
     };
     if (retireReduced || journal) {
       this.writes = Promise.allSettled([this.writes, this.journalAcks])
-        .then(() => retireReduced ? retireReduced() : journal?.retire(complete))
+        .then(async () => {
+          if (retireReduced) await retireReduced();
+          else await journal?.retire(complete);
+        })
         .then(() => {
           if (offerDownload && (retireReduced || !journal?.retirementForCurrentKey())) offerTemporary();
           if (reason === "review" && (retireReduced || journal?.retirementForCurrentKey())) {
@@ -1445,12 +1458,14 @@ export class PcmVoiceStreamProvider {
     if (generation !== this.captureGeneration || this.terminalFailure || !journal ||
         journal !== this.journal || !journal.retirementForCurrentKey() ||
         this.sample === 0n || journal.nextSample !== this.sample) return false;
-    await journal.retire();
+    // Compaction may already have dropped the entire acknowledged prefix.
+    // A retained tail is useful, but cannot confirm a saved recording.
+    const saved = await journal.retire(journal.hasWholeTurn ? null : this.wholeTurn());
     if (generation !== this.captureGeneration) return false;
     if (loadUnfinishedSession()?.sessionId === sessionId) forgetUnfinishedSession();
-    this.diagnostic.terminal("cancelled", "saved_for_departure");
+    this.diagnostic.terminal("cancelled", saved ? "saved_for_departure" : "incomplete_coverage");
     this.publishDiagnostic();
-    return true;
+    return saved;
   }
 
   private interruptInput(reason: MicReleaseReason): void {
@@ -1464,18 +1479,29 @@ export class PcmVoiceStreamProvider {
     // Keep the complete accepted interval local after input is interrupted.
     this.sealCapture();
     this.releaseOwnStream(reason);
-    for (const timer of [this.preconnectTimer, this.serverAckTimer, this.finalPendingTimer, this.fallbackTimer]) {
-      if (timer) clearTimeout(timer);
-    }
+    this.clearTurnTimers();
     this.pending = [];
-    const retained = this.retainedPcm.snapshot();
+    const retained = this.wholeTurn();
     const stoppedAt = Date.now();
     this.lastTurn = retained
       ? { blob: encodeWavFromPcm16(retained, TARGET_SAMPLE_RATE), mimeType: "audio/wav", durationMs: stoppedAt - this.allStartedAt, capturedAt: stoppedAt }
       : null;
   }
 
-  dispose(): void {
+  dispose({ cancel = false }: { cancel?: boolean } = {}): void {
+    // Explicit cancellation retires the identity synchronously. A plain
+    // teardown still supports automatic resume after an unexpected reload.
+    if (cancel && this.journal && !this.inputInterrupted) {
+      const generation = this.captureGeneration;
+      this.interruptInput("manual-stop");
+      const retired = this.retireLocalTurn("interruption");
+      this.diagnostic.terminal("cancelled", "cancelled");
+      this.publishDiagnostic();
+      void retired.then(() => {
+        if (generation === this.captureGeneration) this.dispose();
+      });
+      return;
+    }
     this.quietRetry?.clear();
     this.stop();
     if ((this.speakerRejected || this.withheldSegment) && !this.finalReceived && !this.terminalFailure && !this.inputInterrupted) {
@@ -1487,9 +1513,7 @@ export class PcmVoiceStreamProvider {
       forgetUnfinishedSession();
     }
     this.captureGeneration += 1;
-    if (this.serverAckTimer) clearTimeout(this.serverAckTimer);
-    if (this.finalPendingTimer) clearTimeout(this.finalPendingTimer);
-    if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
+    this.clearTurnTimers();
     this.unbindTracks();
     this.connection?.close();
     this.connection = null;

@@ -235,6 +235,7 @@ type Geometry struct {
 }
 
 type JourneyStep struct {
+	Decision        *WalkDecision       `json:"decision,omitempty"`
 	ID              string              `json:"id,omitempty"`
 	ChapterID       string              `json:"chapter_id,omitempty"`
 	Name            string              `json:"name"`
@@ -331,6 +332,7 @@ type ProviderObservation struct {
 }
 
 type JourneyResult struct {
+	Walk                         *WalkEvidence               `json:"walk,omitempty"`
 	SchemaVersion                int                         `json:"schema_version"`
 	EvidenceVersion              string                      `json:"evidence_version"`
 	SmokeTestID                  string                      `json:"smoke_test_id"`

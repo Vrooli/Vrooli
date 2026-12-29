@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { dispatchStreamMessage, safeSampleNumber, type StreamMessageHandlers } from "./streamMessages";
+import { voiceProtobufEvent } from "./voiceProtobufEvent";
 
 /**
  * Regression guard for a warning banner that appeared and vanished several
@@ -30,6 +31,35 @@ function handlers(): StreamMessageHandlers {
     onError: vi.fn(),
   };
 }
+
+describe("stream speaker policy", () => {
+  it("decodes segment and rejection causes without forwarding service messages", () => {
+    const target = handlers();
+    const segment = voiceProtobufEvent({ event: { case: "segment", value: {
+      text: "Review", segmentId: "a", speakerPolicy: "degraded", endSample: 1600n,
+      speakerPolicyCause: "insufficient_speech",
+    } } });
+    const rejection = voiceProtobufEvent({ event: { case: "speakerRejection", value: {
+      score: 0.2, threshold: 0.6, speakerPolicyCause: "speaker_mismatch",
+    } } });
+    for (const message of [segment, rejection]) dispatchStreamMessage(JSON.stringify(message), target, new Set());
+    expect(target.onSegmentFinal).toHaveBeenCalledExactlyOnceWith("Review", 0, "degraded", 1600, "insufficient_speech");
+    expect(target.onSegmentRejected).toHaveBeenCalledExactlyOnceWith(0, 0.2, 0.6, "speaker_mismatch");
+  });
+
+  it.each([undefined, "", "private backend details"])("preserves legacy callback arity for %j", speakerPolicyCause => {
+    const target = handlers();
+    const rejection = { score: 0.1, threshold: 0.4, speakerPolicyCause, reason: "private backend details" };
+    const segment = { text: "Held", segmentId: "a", speakerPolicy: "degraded", speakerPolicyCause };
+    expect(voiceProtobufEvent({ event: { case: "speakerRejection", value: rejection } }))
+      .toEqual({ type: "segment-rejected", score: 0.1, threshold: 0.4 });
+    expect(voiceProtobufEvent({ event: { case: "segment", value: segment } })?.speakerPolicyCause).toBeUndefined();
+    dispatchStreamMessage(JSON.stringify({ type: "segment-final", ...segment }), target, new Set());
+    dispatchStreamMessage(JSON.stringify({ type: "segment-rejected", ...rejection }), target, new Set());
+    expect(target.onSegmentFinal).toHaveBeenCalledExactlyOnceWith("Held", 0, "degraded", undefined);
+    expect(target.onSegmentRejected).toHaveBeenCalledExactlyOnceWith(0, 0.1, 0.4);
+  });
+});
 
 describe("stream status copy", () => {
   it("preserves safe committed coverage cursors and rejects rounded int64 values", () => {

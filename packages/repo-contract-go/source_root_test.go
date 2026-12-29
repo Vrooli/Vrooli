@@ -1,6 +1,8 @@
 package repocontract
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -44,5 +46,42 @@ func TestContractPath(t *testing.T) {
 	}
 	if got := ContractPath("   "); got != "" {
 		t.Fatalf("ContractPath(blank) = %q, want empty", got)
+	}
+}
+
+func TestInReleaseSourceKnowsReleasesFromCheckouts(t *testing.T) {
+	home, chosen, checkout := t.TempDir(), t.TempDir(), t.TempDir()
+	write := func(content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(home, ".vrooli"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, ".vrooli", ReleaseReceiptFile), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := filepath.Join("scenarios", "demo")
+	if !InReleaseSource(home, filepath.Join(SourceRootInCache(home, "abc"), app)) {
+		t.Error("the release cache is not known as a release")
+	}
+	if InReleaseSource(home, filepath.Join(chosen, app)) {
+		t.Error("a folder without a receipt was called a release")
+	}
+	receipt, err := json.Marshal(map[string]string{"source_root": chosen})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(string(receipt))
+	if !InReleaseSource(home, filepath.Join(chosen, app)) {
+		t.Error("a release in a chosen folder is not known")
+	}
+	for name, path := range map[string]string{"checkout": filepath.Join(checkout, app), "sibling": chosen + "-other", "runtime home": filepath.Join(home, ".vrooli", "data"), "empty": ""} {
+		if InReleaseSource(home, path) {
+			t.Errorf("%s was called a release", name)
+		}
+	}
+	write("not json")
+	if InReleaseSource(home, filepath.Join(chosen, app)) {
+		t.Error("a damaged receipt named a release")
 	}
 }

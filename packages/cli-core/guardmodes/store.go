@@ -96,7 +96,7 @@ func (s *Store) now() time.Time {
 
 // SetLogOnly temporarily converts one check into an audited observation. Floor
 // checks (operator-only commands and filesystem deletion) are relaxable exactly
-// like a guard, when the operator decides. Expiries are limited to seven days.
+// like a guard, when the operator decides. Expiries are limited to MaxModeTTL.
 func (s *Store) SetLogOnly(check CheckID, expiresAt time.Time, reason, actor string) error {
 	return s.setLogOnly(check, expiresAt, reason, actor, "")
 }
@@ -421,11 +421,17 @@ func (s *Store) writeLocked(state guardModeState) error {
 	if state.ConsumedAnswers == nil {
 		state.ConsumedAnswers = map[string]AnswerConsumption{}
 	}
-	data, err := json.MarshalIndent(state, "", "  ")
+	return s.replaceFileLocked(guardModeStateFile, state)
+}
+
+// replaceFileLocked swaps in one whole JSON file, synced before and after the
+// rename, so a reader sees the old or the new content and never a part.
+func (s *Store) replaceFileLocked(name string, content any) error {
+	data, err := json.MarshalIndent(content, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(s.Dir, fmt.Sprintf(".%s.%d.tmp", guardModeStateFile, time.Now().UnixNano()))
+	tmp := filepath.Join(s.Dir, fmt.Sprintf(".%s.%d.tmp", name, time.Now().UnixNano()))
 	file, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
@@ -444,7 +450,7 @@ func (s *Store) writeLocked(state guardModeState) error {
 		_ = os.Remove(tmp)
 		return err
 	}
-	if err := os.Rename(tmp, filepath.Join(s.Dir, guardModeStateFile)); err != nil {
+	if err := os.Rename(tmp, filepath.Join(s.Dir, name)); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}

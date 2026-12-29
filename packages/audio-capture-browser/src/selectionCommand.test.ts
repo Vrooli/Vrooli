@@ -52,3 +52,17 @@ it.each([
 ])("preserves explicit amounts for %s with %s", (value, spoken, expected) => {
   expect(proposeSelectionEdit({value,start:0,end:value.length}, spoken)?.after).toBe(expected);
 });
+
+it.each([
+  ["no comma more tests period", "Format selection as a message.", "No, more tests."],
+  ["Hi Jo new paragraph wait new paragraph Thanks Asha", "Format selection as email.", "Hi Jo,\n\nWait.\n\nThanks,\nAsha"],
+  ["Check API_KEY\nDo not spend $15", "Format selection as a numbered list.", "1. Check API_KEY\n2. Do not spend $15"],
+  ["check\nkeep 12:30", "Format selection as bullet list", "- check\n- keep 12:30"],
+  ["check\n\nkeep", "Format selection as bullet list", undefined],
+  ["Wait.", "Format selection as bullet list", undefined],
+  ["Wait.\nKeep.", "Format selection as bullet list and send", undefined],
+  ["- first\n- second", "Format selection as numbered list", undefined],
+])("formats only an explicit selection under %s", (value, spoken, expected) => {
+  const target = { value: "🌿[" + value + "]", start: 3, end: 3 + value.length };
+  expect(proposeSelectionEdit(target, spoken)?.after).toBe(expected);
+});

@@ -54,12 +54,18 @@ an artifact that cannot start.
 
 The resource remains optional. Consumers fall back to the LLM reranker or fused
 retrieval order when no validated reranker target is available. The capacity
-profile therefore degrades from GPU directly to `unloaded`; it does not advertise
-or attempt the unsupported CPU target. The idle capacity callback uses the
-managed resource stop operation and releases the GPU reservation. A future CPU
-target must be shipped as a checksum-pinned executable tree (or a self-
-contained executable) and pass runtime-closure and startup smoke tests before
-the manifest can advertise CPU support.
+profile moves directly from GPU to `unloaded`. A managed capacity unload drains
+requests and stops the model while the [private edge](../../packages/capacity/activityedge/README.md)
+keeps listening. The broker records zero bytes against the original generation.
+The next rerank request must regain capacity through the resource lifecycle.
+An ordinary operator stop also stops the edge and releases the claim.
+
+The edge owns renewal while the verified worker is alive. There is no parallel
+poller to recreate a missing claim. The legacy `capacity-sync` command can
+only renew an existing claim.
+
+See [request and queue limits](docs/README.md#configuration) for the two-client
+limit and the separate TEI work queue.
 
 ## CLI gateway
 

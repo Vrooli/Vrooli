@@ -20,11 +20,8 @@ type RuntimeSupervisorOptions struct {
 	LogPath string
 }
 
-// RuntimeSupervisorDefinition builds the runtime supervisor's definition for
-// a target. The argv comes from the cliinvoke catalog with no leading global
-// flags, so a CLI that retires a flag cannot strand the unit the way
-// Older supervisor definitions may carry obsolete freshness options; current
-// definitions leave freshness decisions to the lifecycle engine.
+// RuntimeSupervisorDefinition uses the cliinvoke catalog without global
+// freshness flags. The lifecycle engine owns refresh decisions.
 func RuntimeSupervisorDefinition(target string, options RuntimeSupervisorOptions) (ServiceDefinition, error) {
 	target, err := NormalizeTarget(target)
 	if err != nil {
@@ -56,11 +53,14 @@ func RuntimeSupervisorDefinition(target string, options RuntimeSupervisorOptions
 		// SourceRoot is an optional source-operation hint, not a boot directory.
 		WorkingDirectory: options.Home,
 		Kind:             KindDaemon,
-		Restart:          RestartPolicy{Mode: RestartAlways, Delay: 5 * time.Second, BurstLimit: 5, BurstWindow: 300 * time.Second},
-		Scope:            ScopeUser,
-		Protections:      Protections{Containment: Containment{CPUWeight: 400, ManagedOOMAvoid: true}, MemoryMin: "128M", OOMScoreAdjust: -500},
-		StopTimeout:      30 * time.Second,
-		Logs:             LogPaths{Stdout: logPath, Stderr: logPath},
+		// Setup compares /proc/<MainPID>/exe to the installed CLI as soon as
+		// the start returns. A fork alone can still show systemd's image.
+		WaitForExec: target == "linux",
+		Restart:     RestartPolicy{Mode: RestartAlways, Delay: 5 * time.Second, BurstLimit: 5, BurstWindow: 300 * time.Second},
+		Scope:       ScopeUser,
+		Protections: Protections{Containment: Containment{CPUWeight: 400, ManagedOOMAvoid: true}, MemoryMin: "128M", OOMScoreAdjust: -500},
+		StopTimeout: 30 * time.Second,
+		Logs:        LogPaths{Stdout: logPath, Stderr: logPath},
 	}
 	return d, nil
 }

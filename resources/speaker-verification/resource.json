@@ -104,11 +104,11 @@
     },
     "artifact": {
       "path": "server/speaker-verification",
-      "version": "2026.12.27-cpu-window",
+      "version": "2026.12.28-attention",
       "layout": "dir",
       "entry_path": "runtime/bin/python3.12",
       "sha256_by_platform": {
-        "linux-amd64": "5e9009e7f712def21bfa5f56e26ca76730c5cfebb95d92a605a6455f7c2bea2f"
+        "linux-amd64": "ed86d2bdab454ebe0858ed9c4eac1ddd61d14710fec233fbc312a42609edf1c5"
       },
       "bundle_artifact": "speaker-verification_${os}_${arch}"
     },
@@ -125,7 +125,7 @@
             "arch": "amd64"
           },
           "layout": "dir",
-          "artifact_sha256": "5e9009e7f712def21bfa5f56e26ca76730c5cfebb95d92a605a6455f7c2bea2f",
+          "artifact_sha256": "ed86d2bdab454ebe0858ed9c4eac1ddd61d14710fec233fbc312a42609edf1c5",
           "compose": [
             {
               "role": "runtime",
@@ -758,6 +758,7 @@
       "-m",
       "uvicorn",
       "server:app",
+      "--no-access-log",
       "--host",
       "127.0.0.1",
       "--port",

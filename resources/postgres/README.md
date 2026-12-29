@@ -24,6 +24,14 @@ because the upstreams genuinely differ:
 - **Linux (amd64, arm64)** extracts binaries, libraries, and the share tree from
   a digest-pinned official OCI source and launches them directly. The image is
   used because it carries the shared libraries the server links against.
+  Before publishing a staged tree, the resource verifier reads the ELF
+  names of the libraries that the selected target preloads. This lets a host
+  with a different system ICU release use the pinned ICU build. A preload
+  satisfies only its declared SONAME. Other files in the same directory
+  still need a runtime search path or their own preload declaration.
+  The bundled `psql` client uses the same target's loader settings when
+  running SQL, so a clean host needs no system copy of `libpq`. Clients
+  chosen through `POSTGRES_PSQL` or found on PATH keep their own settings.
 - **macOS (amd64, arm64)** and **Windows (amd64)** stage a checksum-pinned
   upstream archive from `theseus-rs/postgresql-binaries`. The macOS archives are
   built from source on GitHub runners and load OpenSSL through `@loader_path`;

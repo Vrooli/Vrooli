@@ -2,6 +2,9 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "ollama",
   "display_name": "Ollama",
+  "plain_name": "Local AI",
+  "job": "think",
+  "sleeps_when_unused": true,
   "description": "Managed Ollama model-serving runtime for local inference workloads.",
   "execution": {
     "install_only": true,

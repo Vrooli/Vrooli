@@ -40,6 +40,7 @@ import tempfile
 import threading
 import time
 import uuid
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -47,7 +48,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torchaudio
 from anyio import CapacityLimiter, WouldBlock, to_thread
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
 from vad import build_vad
@@ -107,6 +109,9 @@ EMBED_DENOISE = _env_bool("SPEAKER_EMBED_DENOISE", False)
 # scenarios/audio-tools/docs/reference/configuration.md.
 DEFAULT_VERIFY_THRESHOLD = os.environ.get("SPEAKER_DEFAULT_THRESHOLD", "0.5")
 MAX_VERIFY_BATCH_PROFILES = 32
+# Budget every response slot as a match. At 90 seconds of s16le across
+# profiles, base64 uses ~3.84 MB and leaves room in the client's 4 MiB JSON cap.
+EXTRACTION_BATCH_MAX_TOTAL_SAMPLES = 90 * SAMPLE_RATE
 
 # Target-speaker extraction = source separation (split the mixture into N voices)
 # + ECAPA target-selection (pick the separated source whose embedding best
@@ -114,12 +119,11 @@ MAX_VERIFY_BATCH_PROFILES = 32
 # separation checkpoints (wsj02mix / libri2mix, 2 speakers) run at 8 kHz; the
 # 16 kHz checkpoints are enhancement (single-source denoise), not separation. So
 # the default is the 8 kHz 2-speaker model and audio is resampled 16k<->8k.
-EXTRACTION_MODEL = os.environ.get(
-    "SPEAKER_EXTRACTION_MODEL", "speechbrain/sepformer-wsj02mix"
-)
+DEFAULT_SEPARATOR = "speechbrain/sepformer-wsj02mix"
+DEFAULT_SEPARATOR_REVISION = "3a2826343a10e2d2e8a75f79aeab5ff3a2473531"
+EXTRACTION_MODEL = os.environ.get("SPEAKER_EXTRACTION_MODEL", DEFAULT_SEPARATOR)
 EXTRACTION_MODEL_REVISION = os.environ.get(
-    "SPEAKER_EXTRACTION_MODEL_REVISION",
-    "3a2826343a10e2d2e8a75f79aeab5ff3a2473531",
+    "SPEAKER_EXTRACTION_MODEL_REVISION", DEFAULT_SEPARATOR_REVISION
 )
 EXTRACTION_SAMPLE_RATE = int(
     os.environ.get("SPEAKER_EXTRACTION_SAMPLE_RATE", "8000")
@@ -181,12 +185,45 @@ _vad_load_lock = threading.Lock()
 _encoder_lock = threading.Lock()
 
 
+# to_thread copies the request context. The shared separator never retains a
+# request, and background preparation and offline callers have no stop signal.
+_extraction_stop: ContextVar[Optional[threading.Event]] = ContextVar("extraction_stop", default=None)
+
+
+def _check_extraction(*_args) -> None:
+    stop = _extraction_stop.get()
+    if stop is not None and stop.is_set():
+        raise HTTPException(status_code=499, detail="client disconnected")
+
+
+async def _connected_extraction(request: Request, fn, *args):
+    stop = threading.Event()
+
+    async def watch_disconnect():
+        # FastAPI has already consumed the entire multipart request.
+        if (await request.receive())["type"] == "http.disconnect":
+            stop.set()
+
+    watcher = asyncio.create_task(watch_disconnect())
+    token = _extraction_stop.set(stop)
+    work = asyncio.create_task(to_thread.run_sync(fn, *args))
+    try:
+        return await asyncio.shield(work)
+    finally:
+        _extraction_stop.reset(token)
+        stop.set()
+        watcher.cancel()
+        # Keep the admission slot until the current Torch kernel returns,
+        # including when the server task itself was cancelled.
+        await asyncio.gather(work, watcher, return_exceptions=True)
+
+
 class _InferenceQueue:
     def __init__(self, capacity: int) -> None:
         self.worker = CapacityLimiter(1)
         self.requests = CapacityLimiter(capacity)
 
-    async def run(self, request: Request, fn, *args):
+    async def run(self, request: Request, fn, *args, extraction=False):
         try:
             self.requests.acquire_nowait()
         except WouldBlock:
@@ -195,7 +232,8 @@ class _InferenceQueue:
             async with self.worker:
                 if await request.is_disconnected():
                     raise HTTPException(status_code=499, detail="client disconnected")
-                # Keep the slot until Torch finishes if the caller stops waiting.
+                if extraction:
+                    return await _connected_extraction(request, fn, *args)
                 return await to_thread.run_sync(fn, *args)
         finally:
             self.requests.release()
@@ -257,8 +295,16 @@ def _warm_models() -> None:
         _get_vad()
         _model_warm_error = None
     except Exception as exc:  # noqa: BLE001 -- expose readiness failure safely
-        _model_warm_error = str(exc)
-        print(f"[speaker-verification] model warmup failed: {exc}", flush=True)
+        _model_warm_error = type(exc).__name__
+        print(f"[speaker-verification] model warmup failed: {_model_warm_error}", flush=True)
+
+
+def _cpu_separator_attention(_layer, args, kwargs):
+    _check_extraction()
+    # The pinned SpeechBrain SBTransformerBlock consumes only the encoder
+    # output. Let PyTorch compute it without materializing attention maps.
+    kwargs["need_weights"] = False
+    return args, kwargs
 
 
 def _load_separator():
@@ -273,12 +319,23 @@ def _load_separator():
         return _separator
     from speechbrain.inference.separation import SepformerSeparation
 
-    _separator = SepformerSeparation.from_hparams(
+    separator = SepformerSeparation.from_hparams(
         source=EXTRACTION_MODEL,
         revision=EXTRACTION_MODEL_REVISION,
         savedir=str(MODEL_CACHE_DIR / "sepformer-extraction"),
         run_opts={"device": DEVICE},
     )
+    # Other checkpoints may consume attention weights. Keep their original
+    # computation and check cancellation at the same layer boundaries.
+    skip_weights = (DEVICE == "cpu" and EXTRACTION_MODEL == DEFAULT_SEPARATOR
+                    and EXTRACTION_MODEL_REVISION == DEFAULT_SEPARATOR_REVISION)
+    for layer in separator.mods.masknet.modules():
+        if isinstance(layer, torch.nn.MultiheadAttention):
+            if skip_weights:
+                layer.register_forward_pre_hook(_cpu_separator_attention, with_kwargs=True)
+            else:
+                layer.register_forward_pre_hook(_check_extraction)
+    _separator = separator
     return _separator
 
 
@@ -399,13 +456,14 @@ def _denoise_waveform(waveform: "torch.Tensor") -> "torch.Tensor":
                 pass
 
 
-def _voiced_embedding(raw: bytes) -> Tuple[Optional[List[float]], float, float]:
-    """Decode -> (optional denoise) -> VAD-trim to the voiced span -> embed.
+def _voiced_embedding(
+    raw: bytes, minimum_seconds: float = 0.0
+) -> Tuple[Optional[List[float]], float, float]:
+    """Return (embedding, audio seconds, voiced seconds) for the trimmed signal.
 
-    The single embedding path for both enrollment and verification, so they stay
-    symmetric. Returns (embedding, audio_seconds, voiced_seconds). When the clip
-    has no voiced audio the embedding is None and voiced_seconds is 0.0; callers
-    treat that as "insufficient voiced audio".
+    Enrollment and verification each supply their duration floor. Below it,
+    keep the measured duration but skip ECAPA. Offline measurements can still
+    request an embedding without an admission threshold.
     """
     waveform, audio_seconds = _decode_to_waveform(raw)
     if EMBED_DENOISE:
@@ -414,6 +472,8 @@ def _voiced_embedding(raw: bytes) -> Tuple[Optional[List[float]], float, float]:
     voiced, voiced_seconds = vad.trim(waveform, SAMPLE_RATE)
     if voiced_seconds <= 0.0 or int(voiced.size(-1)) == 0:
         return None, audio_seconds, 0.0
+    if voiced_seconds < minimum_seconds:
+        return None, audio_seconds, voiced_seconds
     return _embed_waveform(voiced), audio_seconds, voiced_seconds
 
 
@@ -466,8 +526,10 @@ def _extract_target(
 
 
 def _separated_sources(waveform):
-    """Compute profile-independent candidates once per uploaded window."""
+    """Compute profile-independent candidates once per recording."""
+    _check_extraction()
     separator = _load_separator()
+    _check_extraction()
 
     mix = waveform  # (1, n) @ SAMPLE_RATE
     if EXTRACTION_SAMPLE_RATE != SAMPLE_RATE:
@@ -486,6 +548,7 @@ def _separated_sources(waveform):
 
     sources = []
     for i in range(n_sources):
+        _check_extraction()
         src = est[:, i].unsqueeze(0)  # (1, time) @ EXTRACTION_SAMPLE_RATE
         # Separators attenuate sources; renormalize so amplitude/embedding are
         # comparable to enrollment.
@@ -603,6 +666,26 @@ def _public_profile(record: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+@app.exception_handler(RequestValidationError)
+async def _invalid_request(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    # FastAPI's default error includes rejected form values, even audio.
+    details = [
+        {
+            "loc": issue["loc"],
+            "type": issue["type"],
+            "msg": "Field required" if issue["type"] == "missing" else "Invalid value",
+        }
+        for issue in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": details})
+
+
+@app.exception_handler(OSError)
+async def _storage_error(_request: Request, _exc: OSError) -> JSONResponse:
+    # An unhandled filesystem error would log the profile path in a traceback.
+    return JSONResponse(status_code=500, content={"error": "storage operation failed"})
+
+
 @app.on_event("startup")
 async def warm_models_on_startup() -> None:
     """Start model warmup without making the liveness listener unavailable."""
@@ -631,9 +714,28 @@ def ready() -> JSONResponse:
     return JSONResponse(status_code=200 if model_loaded and profile_store_ok and temp_dir_ok else 503, content=payload)
 
 
+async def _prepare_separator() -> None:
+    """Fill the accelerator cache only if no inference is waiting for the slot."""
+    try:
+        _extraction_queue.worker.acquire_nowait()
+    except WouldBlock:
+        return
+    try:
+        if _separator is None:
+            await to_thread.run_sync(_load_separator)
+    except Exception as exc:
+        # Optional preparation cannot fail readiness. The actual extraction
+        # retries through normal admission and reports any persistent error.
+        print(f"[speaker-verification] separator preparation failed: {type(exc).__name__}", flush=True)
+    finally:
+        _extraction_queue.worker.release()
+
+
 @app.get("/v1/info")
-def info() -> Dict[str, Any]:
+def info(background_tasks: BackgroundTasks, prepare_extraction: bool = False) -> Dict[str, Any]:
     vad = _get_vad()
+    if prepare_extraction and DEVICE == "cuda" and _separator is None:
+        background_tasks.add_task(_prepare_separator)
     return {
         "backend": "speechbrain",
         "model": MODEL_NAME,
@@ -656,6 +758,7 @@ def info() -> Dict[str, Any]:
         "default_threshold": float(DEFAULT_VERIFY_THRESHOLD),
         "extraction_model": EXTRACTION_MODEL,
         "stream_extraction_batch": True,
+        "extraction_batch_max_total_samples": EXTRACTION_BATCH_MAX_TOTAL_SAMPLES,
         "extraction_model_revision": EXTRACTION_MODEL_REVISION,
         "extraction_sample_rate": EXTRACTION_SAMPLE_RATE,
         "extraction_match_threshold": EXTRACTION_MATCH_THRESHOLD,
@@ -718,14 +821,12 @@ async def enroll(
 
     try:
         embedding, audio_seconds, voiced_seconds = await _embedding_queue.run(
-            request, _voiced_embedding, raw
+            request, _voiced_embedding, raw, MIN_ENROLL_VOICED_SECONDS
         )
     except HTTPException as exc:
         return _inference_refusal(exc)
-    except Exception as exc:  # noqa: BLE001 -- surface decode/model failures
-        return JSONResponse(
-            status_code=400, content={"error": f"failed to embed audio: {exc}"}
-        )
+    except Exception:  # noqa: BLE001 -- backend errors can include private paths
+        return JSONResponse(status_code=400, content={"error": "failed to embed audio"})
 
     if embedding is None or voiced_seconds < MIN_ENROLL_VOICED_SECONDS:
         return JSONResponse(
@@ -846,7 +947,7 @@ def _verification_result(
 
     result = {
         "profile_id": profile_id,
-        "matched": bool(sufficient and score >= threshold),
+        "matched": bool(sufficient and n_clips > 0 and score >= threshold),
         "score": score,
         "threshold": threshold,
         "sufficient": sufficient,
@@ -864,34 +965,28 @@ def _verification_result(
     }
     if not sufficient:
         result["min_voiced_seconds"] = MIN_VERIFY_VOICED_SECONDS
-    else:
-        print(
-            "[speaker-verification] verify "
-            f"profile={profile_id} score={score:.4f} threshold={threshold:.4f} "
-            f"voiced_seconds={voiced_seconds:.3f} audio_seconds={audio_seconds:.3f} "
-            f"vad={result['vad_model']} n_clips={n_clips} best_clip_id={best_id} "
-            f"best_clip_label={best_label!r}",
-            flush=True,
-        )
     return result
+
+
+def _batch_profiles(profile_ids: List[str]) -> Dict[str, Optional[Dict[str, Any]]]:
+    # Load each current profile once after worker admission, including on retries.
+    return {
+        profile_id: _load_profile(profile_id)
+        for profile_id in dict.fromkeys(profile_ids)
+        if profile_id
+    }
 
 
 def _verify_audio(
     raw: bytes, profile_ids: List[str], threshold: float, start: float
 ) -> List[Optional[Dict[str, Any]]]:
-    # Load each current profile once after worker admission, including on retries.
-    records = {
-        profile_id: _load_profile(profile_id)
-        for profile_id in dict.fromkeys(profile_ids)
-        if profile_id
-    }
     results = {}
     voiced_embedding = None
-    for profile_id, record in records.items():
+    for profile_id, record in _batch_profiles(profile_ids).items():
         if record is None:
             continue
         if voiced_embedding is None:
-            voiced_embedding = _voiced_embedding(raw)
+            voiced_embedding = _voiced_embedding(raw, MIN_VERIFY_VOICED_SECONDS)
         results[profile_id] = _verification_result(
             profile_id, record.get("clips") or [], voiced_embedding, threshold, start
         )
@@ -918,8 +1013,8 @@ async def _verify_upload(
         )
     except HTTPException:
         raise
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=400, detail=f"failed to embed audio: {exc}") from exc
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="failed to embed audio") from None
 
 
 @app.post("/v1/verify")
@@ -986,15 +1081,14 @@ def _extract_windows(raw, ids):
     # should never cause a model load, even when every ID has been deleted.
     results = {}
     sources = None
-    for profile_id in dict.fromkeys(ids):
-        record = _load_profile(profile_id) if profile_id else None
+    for profile_id, record in _batch_profiles(ids).items():
         clips = (record or {}).get("clips") or []
         if not any(c.get("embedding") for c in clips):
             continue
         if sources is None:
             waveform, _ = _decode_to_waveform(raw)
-            if waveform.shape[-1] > 2 * SAMPLE_RATE:
-                raise HTTPException(status_code=400, detail="expected a short stream window")
+            if waveform.size(-1) * len(ids) > EXTRACTION_BATCH_MAX_TOTAL_SAMPLES:
+                raise HTTPException(status_code=400, detail="extraction batch exceeds total sample limit")
             sources = _separated_sources(waveform)
         pcm, score = _select_source(sources, clips, waveform)
         matched = score >= EXTRACTION_MATCH_THRESHOLD
@@ -1011,9 +1105,11 @@ async def extract_batch(request: Request, profile_ids: str = Form(...), audio: U
         raw = await audio.read()
         if not raw:
             raise HTTPException(status_code=400, detail="empty audio upload")
-        return await _extraction_queue.run(request, _extract_windows, raw, ids)
+        return await _extraction_queue.run(request, _extract_windows, raw, ids, extraction=True)
     except HTTPException as exc:
         return _inference_refusal(exc)
+    except Exception:  # noqa: BLE001 -- preserve batch failure status without a traceback
+        return JSONResponse(status_code=500, content={"error": "extraction failed"})
 
 
 def _extract_audio(raw: bytes, profile_id: str) -> Tuple[bytes, float, float]:
@@ -1055,14 +1151,12 @@ async def extract(
     start = time.perf_counter()
     try:
         cleaned_pcm, score, audio_seconds = await _extraction_queue.run(
-            request, _extract_audio, raw, profile_id
+            request, _extract_audio, raw, profile_id, extraction=True
         )
     except HTTPException as exc:
         return _inference_refusal(exc)
-    except Exception as exc:  # noqa: BLE001 -- surface decode/model failures
-        return JSONResponse(
-            status_code=400, content={"error": f"extraction failed: {exc}"}
-        )
+    except Exception:  # noqa: BLE001
+        return JSONResponse(status_code=400, content={"error": "extraction failed"})
     duration_ms = (time.perf_counter() - start) * 1000.0
 
     return Response(
@@ -1092,10 +1186,8 @@ def delete_clip(profile_id: str, clip_id: str) -> JSONResponse:
         # Deleting the last clip removes the (now-empty) identity.
         try:
             _profile_path(profile_id.strip()).unlink()
-        except OSError as exc:
-            return JSONResponse(
-                status_code=500, content={"error": f"failed to delete profile: {exc}"}
-            )
+        except OSError:
+            return JSONResponse(status_code=500, content={"error": "failed to delete profile"})
         return JSONResponse(
             status_code=200,
             content={
@@ -1128,8 +1220,6 @@ def delete_profile(profile_id: str) -> JSONResponse:
         return JSONResponse(status_code=404, content={"error": "profile not found"})
     try:
         path.unlink()
-    except OSError as exc:
-        return JSONResponse(
-            status_code=500, content={"error": f"failed to delete profile: {exc}"}
-        )
+    except OSError:
+        return JSONResponse(status_code=500, content={"error": "failed to delete profile"})
     return JSONResponse(status_code=200, content={})

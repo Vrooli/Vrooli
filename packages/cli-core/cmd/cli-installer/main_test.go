@@ -42,11 +42,11 @@ func main() { fmt.Print(buildSourceRoot) }
 
 	cmd := exec.Command("go", "run", ".", "--module", moduleDir, "--manifest", manifestPath, "--install-dir", installDir, "--name", "demo-cli", "--quiet")
 	cmd.Dir = "."
-	// The demo module lives in a temporary directory that may sit inside an
-	// unrelated git work tree (for example a home directory under version
-	// control), where Go's VCS stamping fails. The installer stamps its own
-	// build identity through ldflags, so VCS stamping is irrelevant here.
-	cmd.Env = append(os.Environ(), "GOFLAGS=-buildvcs=false")
+	// Somebody's broken git folder above the source is none of its business.
+	if err := os.Mkdir(filepath.Join(filepath.Dir(moduleDir), ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd.Env = append(os.Environ(), "GOFLAGS=")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("go run cli-installer failed: %v\n%s", err, output)

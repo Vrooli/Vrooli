@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
+	"strings"
 
 	"github.com/vrooli/binaryfetch"
 )
@@ -81,6 +84,11 @@ func AcquisitionSchema() map[string]any {
 									"extra_index_url":    map[string]any{"type": "array", "items": map[string]any{"type": "string", "format": "uri"}},
 									"module_only":        map[string]any{"type": "boolean"},
 									"allow_sdists":       map[string]any{"type": "boolean"},
+									"wheels": map[string]any{
+										"type":        "array",
+										"description": "Complete digest-pinned wheel catalog used by the python-wheels compose step. The executor does not resolve these packages from an index.",
+										"items":       wheelSchema(),
+									},
 								},
 							},
 						},
@@ -100,6 +108,28 @@ func AcquisitionSchema() map[string]any {
 			},
 		},
 	}
+}
+
+// wheelSchema takes its fields from the Go type: every one is required, a
+// string or a positive integer. Only what a type cannot say is written here.
+func wheelSchema() map[string]any {
+	patterns := map[string]map[string]any{
+		"url":    {"format": "uri", "pattern": `^https://[^/@?#]+(?:/[^#]*)?(?:\?[^#]*)?$`},
+		"sha256": {"pattern": "^[a-fA-F0-9]{64}$"},
+	}
+	properties := map[string]any{}
+	var required []string
+	for _, field := range reflect.VisibleFields(reflect.TypeFor[binaryfetch.WheelArtifact]()) {
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		property := map[string]any{"type": "string"}
+		if field.Type.Kind() == reflect.Int64 {
+			property = map[string]any{"type": "integer", "minimum": 1}
+		}
+		maps.Copy(property, patterns[name])
+		properties[name] = property
+		required = append(required, name)
+	}
+	return map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties}
 }
 
 func knownFactNames() []string {

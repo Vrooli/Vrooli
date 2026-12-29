@@ -81,6 +81,44 @@ func TestDynamicCredentialAdoptionAndRefusalDoNotChangeEnvironment(t *testing.T)
 	}
 }
 
+func TestCredentialBrokerRestartRaceRetriesMissingSocket(t *testing.T) {
+	directory, err := os.MkdirTemp("", "acbr-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(directory) })
+	path := filepath.Join(directory, "identity.sock")
+	// Model the brief gap while the replacement broker binds its socket.
+	old, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	inherited := credentialRoleTestToken(nil)
+	go func() {
+		time.Sleep(5 * time.Millisecond)
+		_ = os.Remove(path)
+		listener, listenErr := net.Listen("unix", path)
+		if listenErr != nil {
+			return
+		}
+		server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]string{"baseline_token": inherited, "operation_token": "current-approved-grant"})
+		})}
+		_ = server.Serve(listener)
+	}()
+	previousTimeouts := agentCredentialBrokerTimeouts
+	agentCredentialBrokerTimeouts = []time.Duration{time.Second, 2 * time.Second}
+	t.Cleanup(func() { agentCredentialBrokerTimeouts = previousTimeouts })
+	credentials, err := resolveAgentCredentials(context.Background(), path, inherited)
+	if err != nil || credentials.BaselineToken != inherited || credentials.OperationToken != "current-approved-grant" {
+		t.Fatalf("broker restart race lost current credentials: %+v err=%v", credentials, err)
+	}
+}
+
 func TestProcessBindingRefusesPIDReuseAndAnotherSession(t *testing.T) {
 	root, err := ObserveProcessBinding(os.Getpid())
 	if err != nil {

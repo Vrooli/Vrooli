@@ -99,10 +99,34 @@ describe('what is wrong with one computer', () => {
     expect(within(box).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('offers the next best for one that never started', async () => {
-    const { user } = await show('one-failed');
+  it('offers the next best for one that never started, by name and with its price, and the task goes with it', async () => {
+    const { user, clients, controls } = await show('one-failed');
+    const press = await screen.findByRole('button', { name: /^Try .+, at most \$[\d.]+$/ });
+    await user.click(press);
+    await waitFor(() => { expect(controls.calls).toContain('UpdateTask'); });
+    await waitFor(async () => {
+      const { task } = await clients.tasks.getTask({ id: 'voice' });
+      expect(task?.computerId).toMatch(/^new2$|^new[3-9]/);
+    });
+  });
+
+  it('opens that offer with its price, not every choice, when one press can’t rent it', async () => {
+    const { user, clients } = await show('one-failed', ({ clients }) => {
+      const list = clients.rental.listOperations.bind(clients.rental);
+      clients.rental.listOperations = async (...asked) => {
+        const answer = await list(...asked);
+        for (const { change } of answer.operations) {
+          // Two tasks were for it, so no one press can move them.
+          if (change?.action.case === 'rent' && change.action.value.term.case === 'forTasks') change.action.value.term.value.taskIds.push('another');
+        }
+        return answer;
+      };
+    });
+    const { operations } = await clients.rental.listOperations({ computerId: 'new1', open: false });
+    const offered = operations.find(one => one.nextBest)?.nextBest?.name ?? '';
     await user.click(await screen.findByRole('button', { name: en.alert.failedDo }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const panel = await screen.findByRole('dialog');
+    await waitFor(() => { expect(within(panel).getByRole('button', { pressed: true, name: new RegExp(offered) })).toBeInTheDocument(); });
   });
 
   it('warns only the rental that ends by itself that nothing keeps watch', async () => {

@@ -32,6 +32,18 @@ function euclidean(a: number[], b: number[], startCoeff: number = FEATURE_START_
   return Math.sqrt(sum);
 }
 
+/** One byte per possible step, reused across the entire prefix search. */
+export interface AlignmentEdges {
+  fraction: number;
+  fullWeight: number;
+  steps: Uint8Array;
+  /** For growing prefixes of the same utterance against one fixed take. */
+  prefix?: {
+    tail: number;
+    saved?: { bandWidth: number; count: number; row: Float64Array };
+  };
+}
+
 /**
  * Compute DTW distance between two MFCC frame sequences.
  *
@@ -50,6 +62,7 @@ function euclidean(a: number[], b: number[], startCoeff: number = FEATURE_START_
  * @param bandRatio - Band width as fraction of the longer sequence (default: DTW_BAND_RATIO).
  * @param startCoeff - First MFCC coefficient included in the per-frame Euclidean
  *   (default FEATURE_START_COEFF, i.e. c0 excluded).
+ * @param edges Optionally rescore both edges along the same time alignment.
  * @returns Normalized DTW distance (total weighted cost / (n+m)). Lower = more similar.
  */
 export function dtwDistance(
@@ -57,6 +70,7 @@ export function dtwDistance(
   seq2: number[][],
   bandRatio: number = DTW_BAND_RATIO,
   startCoeff: number = FEATURE_START_COEFF,
+  edges?: AlignmentEdges,
 ): number {
   const n = seq1.length;
   const m = seq2.length;
@@ -72,25 +86,31 @@ export function dtwDistance(
   const seq2Zero = seq2[0];
   if (!seq1Zero || !seq2Zero) return Infinity;
 
-  // The band's right edge advances monotonically, so new columns still have
-  // their initial Infinity. Track the current left and previous diagonal
-  // costs in scalars as each previous-row value is overwritten.
-  const row = new Float64Array(m).fill(Infinity);
+  // Only the bounded wake prefix search needs the winning path.
+  const steps = edges?.steps;
+  if (edges && (edges.steps.length < n * m || !(edges.fraction > 0 && edges.fraction <= 0.5))) return Infinity;
 
-  // Initialize (0,0). The origin is reached by a diagonal step, so it carries
-  // the diagonal weight of 2× under the symmetric pattern.
-  row[0] = 2 * euclidean(seq1Zero, seq2Zero, startCoeff);
-
-  // Fill first row within band — only horizontal moves are available here, each
-  // weighted 1×.
-  for (let j = 1; j < m && j <= bandWidth; j++) {
-    const seq2j = seq2[j];
-    if (!seq2j) continue;
-    row[j] = row[j - 1] + euclidean(seq1Zero, seq2j, startCoeff);
+  // The path to any cell depends only on earlier rows and columns inside
+  // this exact band. A width change requires starting from the origin.
+  const prefix = edges?.prefix;
+  const resume = prefix?.saved?.bandWidth === bandWidth ? prefix.saved : undefined;
+  const row = resume?.row ?? new Float64Array(m).fill(Infinity);
+  if (!resume) {
+    // The origin is a diagonal step. Only horizontal moves follow in row 0.
+    row[0] = 2 * euclidean(seq1Zero, seq2Zero, startCoeff);
+    for (let j = 1; j < m && j <= bandWidth; j++) {
+      const seq2j = seq2[j];
+      if (!seq2j) continue;
+      row[j] = row[j - 1] + euclidean(seq1Zero, seq2j, startCoeff);
+    }
   }
 
-  // Fill remaining rows
-  for (let i = 1; i < n; i++) {
+  for (let i = resume?.count ?? 1; i < n; i++) {
+    // Stop just before the endpoint-dependent tail. The earlier steps
+    // stay in the same buffer so both edges can still be traced exactly.
+    if (prefix && i === n - prefix.tail) {
+      prefix.saved = { bandWidth, count: i, row: row.slice() };
+    }
     const seq1i = seq1[i];
     if (!seq1i) continue;
     const jMin = Math.max(0, i - bandWidth);
@@ -107,6 +127,7 @@ export function dtwDistance(
       if (seq2j) {
         const cost = euclidean(seq1i, seq2j, startCoeff);
         left = Math.min(above + cost, left + cost, diagonal + 2 * cost);
+        if (steps) steps[i * m + j] = left === diagonal + 2 * cost ? 2 : left === above + cost ? 1 : 0;
       } else {
         left = Infinity;
       }
@@ -117,7 +138,27 @@ export function dtwDistance(
 
   // Normalize by total step weight (n + m), which the symmetric pattern above
   // makes exact regardless of how many diagonal vs. straight moves the path took.
-  return row[m - 1] / (n + m);
+  const whole = row[m - 1] / (n + m);
+  if (!edges || !steps || !Number.isFinite(whole)) return whole;
+
+  // Position along a symmetric path is the number of consumed frames
+  // across both takes. A diagonal step can straddle an edge by one frame.
+  const edge = Math.ceil((n + m) * edges.fraction);
+  let opening = 0;
+  let closing = 0;
+  let i = n - 1;
+  let j = m - 1;
+  while (i >= 0 && j >= 0) {
+    const step = i === 0 ? (j === 0 ? 2 : 0) : j === 0 ? 1 : steps[i * m + j];
+    const weight = step === 2 ? 2 : 1;
+    const cost = euclidean(seq1[i]!, seq2[j]!, startCoeff);
+    const position = i + j + 2;
+    opening += cost * Math.max(0, Math.min(weight, edge - position + weight));
+    closing += cost * Math.max(0, Math.min(weight, position - (n + m - edge)));
+    if (step !== 0) i--;
+    if (step !== 1) j--;
+  }
+  return Math.max(whole * edges.fullWeight, opening / edge, closing / edge);
 }
 
 /** Use enrollment consistency as a bounded adjustment to absolute acoustic similarity. */

@@ -64,6 +64,14 @@ func handler(s *prose.Studio, op string) http.HandlerFunc {
 			if err = decode(&v); err == nil {
 				result, err = s.PutSituation(ctx, v)
 			}
+		case "studio_showcase":
+			result, err = s.Showcase(ctx)
+		case "studio_rate":
+			var v prose.Rating
+			if err = decode(&v); err == nil {
+				err = s.Rate(ctx, v)
+				result = v
+			}
 		case "studio_history":
 			switch r.URL.Query().Get("view") {
 			case "summary":
@@ -141,6 +149,8 @@ var Endpoints = []module.EndpointDescriptor{
 	endpoint("studio_upsert", "PUT", "studio/situations", "Save a reusable writing situation"),
 	endpoint("studio_write", "POST", "studio/write", "Queue a draft, revision or guidance preview"),
 	endpoint("studio_save", "POST", "studio/save", "Save a manual draft"),
+	endpoint("studio_showcase", "GET", "studio/showcase", "Browse writing examples by situation"),
+	endpoint("studio_rate", "PUT", "studio/showcase/rating", "Rate one example draft"),
 	endpoint("studio_history", "GET", "studio/runs", "Read recent writing history"),
 	endpoint("studio_handoff", "GET", "studio/runs/{id}/handoff", "Read research recovery instructions without the writing brief"),
 	endpoint("studio_recover", "POST", "studio/runs/{id}/recover", "Queue a new draft from permitted browser observations"),

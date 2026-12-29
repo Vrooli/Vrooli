@@ -2,6 +2,8 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "bahmni-lite",
   "display_name": "Bahmni Lite",
+  "plain_name": "Clinic records",
+  "job": "whole",
   "description": "Owner-managed isolated Bahmni Lite evaluation instances using the pinned clinic EMR and billing profile.",
   "category": "healthcare",
   "driver": "managed-service",

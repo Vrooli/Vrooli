@@ -6,9 +6,11 @@ import { acquireMicStream, releaseMicLease, type MicLease, type MicReleaseReason
 import { ensureRunningSharedAudioContext, holdSharedAudioContext } from "./sharedAudioContext";
 import { AUDIO_BITRATE, classifyMicFailure, createVoiceProviderFailure, type LastTurnAudio, type TranscriptionProvider } from "./types";
 import type { WakeWordCaptureHandoff } from "./wakeword/passiveListener";
+import { speakerDeliveryFailure } from "../api/voiceTranscription";
+import { speakerPolicyCauseFor } from "../speakerPolicy";
 import type { RetainedTranscription } from "../transport";
 
-type TranscribeTurn = (blob: Blob, attempts: number, language: string) => Promise<string | RetainedTranscription>;
+type TranscribeTurn = (blob: Blob, attempts: number, language: string) => Promise<RetainedTranscription>;
 
 interface UnaryWhisperOptions {
   /** Host-owned raw microphone acquisition with support for pre-warmed streams. */
@@ -166,8 +168,13 @@ export class UnaryWhisperProvider implements TranscriptionProvider {
     try {
       const reply = await this.transcribe(blob, 2, this.language);
       if (this.lastTurn !== turn) return;
-      const text = (typeof reply === "string" ? reply : reply.text).trim();
-      if (!text && typeof reply !== "string" && reply.repetitionSuppressed) {
+      const failure = speakerDeliveryFailure(reply.speakerPolicy);
+      if (failure) {
+        this.onError?.(createVoiceProviderFailure(failure, speakerPolicyCauseFor(reply.speakerPolicy, reply.speakerPolicyCause)));
+        return;
+      }
+      const text = reply.text.trim();
+      if (!text && reply.repetitionSuppressed) {
         turn.repetitionSuppressed = true;
       }
       console.info("[voice] WhisperHTTP: transcription took %dms, %d chars", Date.now() - startedAt, text.length);

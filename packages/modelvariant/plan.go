@@ -2,6 +2,7 @@ package modelvariant
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 )
@@ -121,6 +122,9 @@ func BuildPlan(in BuildInput) (Plan, error) {
 		DatasetRights:       datasetRights,
 		CreatedAt:           now,
 	}
+	// Resolve speech transfer requirements before computing the plan digest.
+	plan.Evaluation.Guardrails = inheritSpeechLimits(in.Evaluation.Guardrails, recipe.Evaluation.Guardrails)
+	plan.Evaluation.SpeechRateCeilings = inheritSpeechLimits(in.Evaluation.SpeechRateCeilings, recipe.Evaluation.SpeechRateCeilings)
 	plan.Steps = buildSteps(plan, in.Seed)
 	plan.Tools = toolsForPlan(plan, in.ToolPins)
 	plan.RuntimeTargets = runtimeTargets(recipe, in.RuntimeTargets)
@@ -135,6 +139,22 @@ func BuildPlan(in BuildInput) (Plan, error) {
 		return Plan{}, err
 	}
 	return plan, nil
+}
+
+func inheritSpeechLimits(supplied, defaults map[string]float64) map[string]float64 {
+	limits := maps.Clone(supplied)
+	for name, limit := range defaults {
+		if !speechErrorRate(name) {
+			continue
+		}
+		if limits == nil {
+			limits = make(map[string]float64)
+		}
+		if _, exists := limits[name]; !exists {
+			limits[name] = limit
+		}
+	}
+	return limits
 }
 
 func withParams(recipe Recipe, params RecipeParameters) Recipe {

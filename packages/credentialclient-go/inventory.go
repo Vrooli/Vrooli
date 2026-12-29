@@ -417,3 +417,71 @@ func firstNonEmpty(values ...string) string {
 	}
 	return ""
 }
+
+func tierApplies(descriptor credentialspec.Descriptor, tier string) bool {
+	if len(descriptor.Tiers) == 0 {
+		return true
+	}
+	for _, candidate := range descriptor.Tiers {
+		if strings.TrimSpace(candidate) == tier {
+			return true
+		}
+	}
+	return false
+}
+
+func tierAppliesToConsumer(consumer credentialspec.Consumer, tier string) bool {
+	if len(consumer.Tiers) == 0 {
+		return true
+	}
+	for _, candidate := range consumer.Tiers {
+		if strings.TrimSpace(candidate) == tier {
+			return true
+		}
+	}
+	return false
+}
+
+func descriptorKind(descriptor credentialspec.Descriptor) string {
+	if strings.TrimSpace(descriptor.Kind) != "" {
+		return descriptor.EffectiveKind()
+	}
+	switch strings.TrimSpace(descriptor.Provisioning) {
+	case credentialspec.ProvisioningGenerated:
+		return "generated"
+	case credentialspec.ProvisioningDerived:
+		return "dynamic"
+	default:
+		if descriptor.Injectable() {
+			return "environment"
+		}
+		return "authority"
+	}
+}
+
+// matchesAddressPattern supports the deliberately small pattern language used
+// by credentialspec.Consumer: an exact address or a {name} placeholder for a
+// dynamic logical-id segment. Patterns never become regular expressions, so a
+// manifest cannot accidentally broaden a consumer registration through regex
+// syntax.
+func matchesAddressPattern(pattern, address string) bool {
+	pattern = strings.TrimSpace(pattern)
+	address = strings.TrimSpace(address)
+	if pattern == "" || address == "" {
+		return false
+	}
+	if pattern == address {
+		return true
+	}
+	const placeholder = "{name}"
+	index := strings.Index(pattern, placeholder)
+	if index < 0 {
+		return false
+	}
+	prefix, suffix := pattern[:index], pattern[index+len(placeholder):]
+	if !strings.HasPrefix(address, prefix) || !strings.HasSuffix(address, suffix) {
+		return false
+	}
+	value := strings.TrimSuffix(strings.TrimPrefix(address, prefix), suffix)
+	return value != "" && !strings.ContainsAny(value, "{}")
+}

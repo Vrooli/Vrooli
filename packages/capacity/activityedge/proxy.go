@@ -571,7 +571,12 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 		return nil, nil, fmt.Errorf("parse upstream %q: %w", upstream, err)
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
-	transport := http.DefaultTransport.(*http.Transport).Clone()
+	// Local resource traffic must stay on the selected worker. The process
+	// default can be a forwarding wrapper or carry an environment proxy.
+	transport := &http.Transport{
+		DialContext:     (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		IdleConnTimeout: 90 * time.Second,
+	}
 	if unixUpstream {
 		privateURL, _ := url.Parse(upstream)
 		socketPath := privateURL.Path
@@ -622,7 +627,7 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 		}
 		if RequiresResidentAdmission(h.resource()) && r.Context().Value(wakeRequestKey{}) == true {
 			h.errorf("activity-edge worker connection (%s): %v\n", h.resource(), err)
-			w.Header().Set("Retry-After", "2")
+			w.Header().Set("Retry-After", residentRetryHeader)
 			http.Error(w, h.resource()+" worker disconnected. Check resource status before retrying.", http.StatusServiceUnavailable)
 			return
 		}
@@ -711,12 +716,12 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 			allowWake := work
 			if !tr.begin() {
 				if !work {
-					w.Header().Set("Retry-After", "2")
+					w.Header().Set("Retry-After", residentRetryHeader)
 					http.Error(w, "resource is draining", http.StatusServiceUnavailable)
 					return
 				}
 				if err := h.recoverDrainedDemand(r.Context()); err != nil {
-					w.Header().Set("Retry-After", "2")
+					w.Header().Set("Retry-After", residentRetryHeader)
 					if errors.Is(err, errDrainInProgress) {
 						http.Error(w, "resource is finishing active work. Retry shortly.", http.StatusServiceUnavailable)
 						return
@@ -726,7 +731,7 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 				}
 				allowWake = false
 				if !tr.begin() {
-					w.Header().Set("Retry-After", "2")
+					w.Header().Set("Retry-After", residentRetryHeader)
 					http.Error(w, "resource remains unavailable after placement recovery", http.StatusServiceUnavailable)
 					return
 				}
@@ -737,7 +742,7 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 				placement, err := h.admitResidentRequest(r.Context(), tr, allowWake)
 				if err != nil {
 					h.errorf("activity-edge request admission (%s): %v\n", h.resource(), err)
-					w.Header().Set("Retry-After", "2")
+					w.Header().Set("Retry-After", residentRetryHeader)
 					http.Error(w, residentRequestError(h.resource(), err), http.StatusServiceUnavailable)
 					return
 				}
@@ -872,6 +877,17 @@ func adaptNativeRequest(r *http.Request) (*http.Request, error) {
 	// query parameters, and native names win within the same source.
 	form := url.Values(r.MultipartForm.Value)
 	query := r.URL.Query()
+	// A short audio_ctx can change later full-context transcripts on the
+	// same Vulkan worker. A generation must have one encoder configuration,
+	// including direct native requests and readiness probes.
+	if values := form["audio_ctx"]; len(r.MultipartForm.File["audio_ctx"]) > 0 ||
+		(len(values) != 0 && (len(values) != 1 || values[0] != "0")) {
+		return nil, errors.New("audio_ctx overrides require an isolated Whisper worker")
+	}
+	direct := strings.EqualFold(strings.TrimSuffix(r.URL.Path, "/"), "/inference")
+	if direct {
+		query = nil // Native clients use multipart options and native defaults.
+	}
 	prompt := cmp.Or(form.Get("prompt"), form.Get("initial_prompt"), query.Get("prompt"), query.Get("initial_prompt"))
 	if prompt != "" {
 		if err := writer.WriteField("prompt", prompt); err != nil {
@@ -911,7 +927,7 @@ func adaptNativeRequest(r *http.Request) (*http.Request, error) {
 			}
 		}
 	}
-	if _, ok := r.MultipartForm.Value["response_format"]; !ok {
+	if _, ok := r.MultipartForm.Value["response_format"]; !ok && !direct {
 		format := nativeResponseFormat(query.Get("output"))
 		if err := writer.WriteField("response_format", format); err != nil {
 			return nil, fmt.Errorf("set native response format: %w", err)
@@ -1042,6 +1058,9 @@ func isNativeWhisperRequest(r *http.Request) bool {
 		return false
 	}
 	p := strings.ToLower(strings.TrimSuffix(r.URL.Path, "/"))
+	if p == "/inference" {
+		return strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/form-data")
+	}
 	return p == "/asr" || strings.HasPrefix(p, "/asr/") || p == "/detect-language" || strings.HasPrefix(p, "/detect-language/")
 }
 

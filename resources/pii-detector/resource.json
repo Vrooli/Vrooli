@@ -26,6 +26,9 @@
     }
   },
   "display_name": "PII Detector",
+  "plain_name": "Finding personal details",
+  "job": "read",
+  "sleeps_when_unused": true,
   "description": "Managed CPU ONNX-Runtime service that detects personally-identifiable information in text. Combines a deterministic regex+checksum pass (email, phone, SSN, credit-card via Luhn, IBAN via mod-97) with an NER token-classification model; exposes POST /detect. Consumed via ai-gateway (REQUEST_KIND_DETECT_PII / detect.pii.default) and, as a follow-up, by agent-manager's redact action.",
   "cli": {
     "enabled": true,

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+
+	"github.com/vrooli/cli-core/guardmodes"
 )
 
 // hard_stops.json is the single source of the agent-guard policy: what each
@@ -18,10 +20,13 @@ var hardStopsJSON []byte
 
 // guardInfo is one guard as the agent, the operator and the steward see it.
 type guardInfo struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	Why     string   `json:"why"`
-	Instead []string `json:"instead"`
+	ID string `json:"id"`
+	// OnByDefault is required, so a guard is never off because a line was
+	// forgotten. The operator's switch on this machine wins over it.
+	OnByDefault *bool    `json:"on_by_default"`
+	Name        string   `json:"name"`
+	Why         string   `json:"why"`
+	Instead     []string `json:"instead"`
 }
 
 type hardStopVocabulary struct {
@@ -125,12 +130,34 @@ func requireFilled(value reflect.Value, path string) error {
 				return err
 			}
 		}
+	case reflect.Pointer:
+		if value.IsNil() {
+			return fmt.Errorf("hard_stops.json: %s is missing", path)
+		}
 	case reflect.String, reflect.Slice:
 		if value.Len() == 0 {
 			return fmt.Errorf("hard_stops.json: %s is empty", path)
 		}
 	}
 	return nil
+}
+
+// guardsOff names the guards that judge nothing on this machine: the operator's
+// switch when there is one, otherwise the shipped default. Switches that can't
+// be read leave every guard at its default.
+func (r Runtime) guardsOff() map[HardStopClass]bool {
+	off := map[HardStopClass]bool{}
+	if hardStopsErr != nil {
+		return off
+	}
+	var switches map[string]guardmodes.Switch
+	if store := r.guardModeStore(); store != nil {
+		switches, _ = store.core().Switches()
+	}
+	for _, class := range guardClasses {
+		off[class] = !stateOf(guardFor(class), switches).On
+	}
+	return off
 }
 
 // guardFor returns the guard a hard-stop class belongs to.

@@ -139,7 +139,7 @@ func (b *Browser) Browse(ctx context.Context, service string) ([]ServiceInstance
 		}(iface)
 	}
 	if started == 0 {
-		return nil, errors.New("mDNS browse has no usable multicast interface")
+		return nil, errNoUsableInterfaceSentinel
 	}
 
 	merged := map[string]ServiceInstance{}

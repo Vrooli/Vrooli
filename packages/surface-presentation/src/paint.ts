@@ -95,6 +95,9 @@ function tip(ctx: Context, point: Point, box: Size, frame: Frame) {
   ctx.save();
   const x = point.x * box.width, y = point.y * box.height;
   ctx.translate(x, y);
+  ctx.shadowColor = "#001d2566";
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
   const scale = (frame.pace === "demonstration" ? 1.18 : 1) * (frame.pressed ? 0.88 : 1);
   ctx.scale(scale, scale);
   if (frame.kind === "tap" || frame.kind === "swipe") {
@@ -144,10 +147,10 @@ function indicator(ctx: Context, frame: Frame, color: string, cx: number, cy: nu
 // Pick a side from the verified destination once for the whole reach. A
 // label that flips sides mid-flight is harder to track than the pointer.
 // On phones dock it along a free edge so it cannot cover the tapped result.
-export function labelPosition(box: Size, label: Size, rtl: boolean, at?: Point, destination = at): Point {
+export function labelPosition(box: Size, label: Size, rtl: boolean, at?: Point, destination = at, typing = false): Point {
   const end = box.width - label.width;
   const bottom = box.height - label.height;
-  if (!at || !destination || box.width < 420 || box.height < 144) {
+  if (!at || !destination || (!typing && box.width < 420) || box.height < 144) {
     const nearTop = destination && destination.y * box.height < label.height + 30;
     return {
       x: rtl ? Math.min(9, end - 4) : Math.max(4, end - 9),
@@ -158,8 +161,9 @@ export function labelPosition(box: Size, label: Size, rtl: boolean, at?: Point, 
   const y = at.y * box.height;
   const targetX = destination.x * box.width;
   const left = rtl ? targetX > label.width + 23 : targetX > end - 23;
-  const dx = left ? -label.width - 19 : 19;
-  const dy = destination.y > 0.65 ? -label.height - 16 : 21;
+  const dx = typing ? -label.width / 2 : left ? -label.width - 19 : 19;
+  const gap = typing ? 32 : 18;
+  const dy = destination.y * box.height >= label.height + gap + 6 ? -label.height - gap : Math.max(24, gap);
   return {
     x: Math.max(5, Math.min(end - 5, Math.round(x + dx))),
     y: Math.max(4, Math.min(bottom - 4, Math.round(y + dy))),
@@ -168,19 +172,19 @@ export function labelPosition(box: Size, label: Size, rtl: boolean, at?: Point, 
 
 function badge(ctx: Context, box: Size, frame: Frame, title: string, family: string) {
   const demo = frame.pace === "demonstration";
-  const textSize = demo ? 14 : 12;
-  const h = demo ? 31 : 26;
+  const textSize = demo ? 14 : 13;
+  const h = demo ? 31 : 28;
   if (box.width < 56 || box.height < (frame.at ? 2 * h + 56 : h + 8)) return;
   const leading = frame.kind === "typing" ? 33 : 22;
   const rtl = ctx.direction === "rtl";
   ctx.font = `600 ${textSize}px ${family}`;
   const label = fit(ctx, title, Math.min(232, box.width - leading - 24));
   const w = leading + Math.ceil(ctx.measureText(label).width) + 11;
-  const position = labelPosition(box, { width: w, height: h }, rtl, frame.at, frame.destination);
+  const position = labelPosition(box, { width: w, height: h }, rtl, frame.typingAnchor ?? frame.at, frame.destination, !!frame.typingAnchor);
   ctx.save();
   ctx.translate(position.x, position.y);
   ctx.beginPath();
-  ctx.roundRect(0, 0, w, h, demo ? h / 2 : 9);
+  ctx.roundRect(0, 0, w, h, h / 2);
   ctx.shadowColor = "#06222755";
   ctx.shadowOffsetY = 2;
   ctx.shadowBlur = 5;
@@ -203,6 +207,7 @@ export function paint(ctx: Context, box: Size, frame: Frame, title: string, fami
   ctx.lineCap = "round";
   if (frame.tail) trail(ctx, box, frame.tail, frame.now);
   for (const marker of frame.contacts) {
+    if (frame.now < marker.when) continue;
     const progress = frame.pace === "instant" ? 0.35 : Math.min(1, (frame.now - marker.when) / 435);
     ripple(ctx, box, marker, progress);
   }

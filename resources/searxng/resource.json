@@ -38,6 +38,9 @@
     }
   },
   "display_name": "SearXNG",
+  "plain_name": "Web search",
+  "job": "read",
+  "sleeps_when_unused": true,
   "description": "Managed, checksum-pinned SearXNG metasearch service composed from a portable Python runtime, locked wheels, and the reviewed SearXNG source tree.",
   "cli": {
     "enabled": true,

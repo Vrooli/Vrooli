@@ -94,6 +94,9 @@ describe("selected journal acceptance", () => {
     expect(socket.sendAudio).toHaveBeenNthCalledWith(2, expect.objectContaining({
       sequence: 1n, startSample: 2n, endSample: 4n, audio: new Uint8Array([0, 64, 0, 192]),
     }));
+    await journal.acknowledgeProcessed(1n);
+    provider.stop();
+    expect(provider.getLastTurnAudio()?.blob.size).toBe(44 + 4 * 2);
   });
   it.each(["restore rejection", "missing durable snapshot"])("fails closed for an unfinished identity when restore has %s", async (failure) => {
     const restore = deferred<JournalSnapshot | undefined>();
@@ -438,6 +441,32 @@ describe("selected journal acceptance", () => {
     ]);
     expect(loadUnfinishedSession()).toBeNull();
     expect(provider.getDiagnostic().terminalReason).toBe("saved_for_departure");
+  });
+
+  it.each([true, false])("saves a compacted prefix and the last frame on departure, quota available=%s", async available => {
+    const stored: JournalSnapshot[] = [];
+    const store = Object.assign(new MemoryTurnJournalStore(), {
+      async markRetired(_key: string, complete?: JournalSnapshot) {
+        if (complete && !available) throw new DOMException("full", "QuotaExceededError");
+        if (complete) stored.push(complete);
+      },
+    });
+    const journal = new TurnJournal(store, "departure", 0n, 128, "persistent");
+    provider = fixture.createProvider({ journalFactory: () => journal, wireBatchSamples: 2 });
+    await provider.start();
+    fixture.onFrame!(new Float32Array([0.25, -0.5, 0.125]), 16_000);
+    await settle();
+    await journal.acknowledgeProcessed(0n);
+    expect(journal.retainedBytes).toBe(0);
+    expect(await provider.retainForDeparture()).toBe(available);
+    expect(loadUnfinishedSession()).toBeNull();
+    expect(provider.getLastTurnAudio()?.blob.size).toBe(44 + 3 * 2);
+    if (available) {
+      expect(stored).toHaveLength(1);
+      expect(new Int16Array(stored[0]!.chunks[0]!.audio)).toEqual(Int16Array.of(8192, -16384, 4096));
+    } else {
+      expect(provider.getDiagnostic().terminalReason).toBe("incomplete_coverage");
+    }
   });
 
   it("leaves the unsaved recovery pointer when departure persistence is unavailable", async () => {

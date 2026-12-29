@@ -2,6 +2,9 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "ollaya",
   "display_name": "Ollaya",
+  "plain_name": "Quick decisions",
+  "job": "think",
+  "sleeps_when_unused": true,
   "description": "Managed decision-model service. Runs the checksum-pinned Ollaya daemon (open, non-generative decision models such as Laya and Winnow behind a TypeSafe-compatible API) and owns the System One wire client for credential-gated hosted decision upstreams (TypeSafe Jev directly, Jev through Eden AI, Cloudflare Clef). Consumed by ai-gateway's decide.* roles.",
   "storage": {
     "entries": {

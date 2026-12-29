@@ -15,6 +15,7 @@ import (
 // Device Control and Web Console. It carries only catalog facts plus the
 // resolved, current entry point for the extension's real owner interface.
 type OwnerCatalogEntry struct {
+	Popup           bool     `json:"popup"`
 	ID              string   `json:"id"`
 	Name            string   `json:"name"`
 	Description     string   `json:"description,omitempty"`
@@ -35,6 +36,7 @@ func OwnerCatalog(ctx context.Context, repoRoot string, resolveUI func(context.C
 	entries := make([]OwnerCatalogEntry, 0, len(InHouseExtensions))
 	for _, extension := range InHouseExtensions {
 		entry := OwnerCatalogEntry{
+			Popup:           extension.Popup,
 			ID:              extension.ID,
 			Name:            extension.Name,
 			Description:     extension.Description,

@@ -147,8 +147,12 @@ func TestJobsRunDeferQueuesTheJobOnTheHostQueue(t *testing.T) {
 		t.Fatalf("job = %s, %v; want planned", record.State, err)
 	}
 	// A job that is already waiting is not queued twice.
-	if err := runJobsRun(deps, []string{"--id", testPlanJobID, "--defer", "--run-estimate", "30m"}); err == nil || !strings.Contains(err.Error(), "already in the queue") {
-		t.Fatalf("second defer error = %v", err)
+	out.Reset()
+	if err := runJobsRun(deps, []string{"--id", testPlanJobID, "--defer", "--run-estimate", "5m"}); err != nil || !strings.Contains(out.String(), "already in the queue") {
+		t.Fatalf("second defer = %q, %v", out.String(), err)
+	}
+	if job, err = queuedJob(t, deps, id); err != nil || job.Estimate.Seconds != 1800 {
+		t.Fatalf("the waiting job changed: %+v, %v", job, err)
 	}
 }
 

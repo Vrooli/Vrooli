@@ -50,3 +50,13 @@ not a hint to an index resolver. Regenerate it whenever the lock changes, for
 the target interpreter and platform; review each URL, lock-associated digest,
 compressed size, expanded size and entry count together. `module_only` must be
 explicit when script and data installation schemes are intentionally omitted.
+
+## Replacing a tree
+
+Hold the destination lock through the entire fetch. The replacement is verified
+before the current tree moves. The previous tree stays beside the destination
+during publication, even with a separate download scratch directory. If the
+process stops between the two renames, the next fetch for the same destination
+restores that tree before attempting a download. Cleanup checks the directory's
+destination marker before touching leftovers. A failed rollback preserves the
+previous tree for recovery.

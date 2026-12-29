@@ -1,12 +1,15 @@
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import type { Entry } from '@vrooli/proto-types/compute-manager/v1/activity/activity_pb';
 import type { Computer } from '@vrooli/proto-types/compute-manager/v1/computers/computers_pb';
 import { ComputerState, Tenure } from '@vrooli/proto-types/compute-manager/v1/computers/computers_pb';
+import type { ChangeSchema } from '@vrooli/proto-types/compute-manager/v1/rental/rental_pb';
 import { WatchState } from '@vrooli/proto-types/compute-manager/v1/watch/watch_pb';
 import type { LucideIcon } from 'lucide-react';
 import { FolderSync, Hand, ServerCrash, ShieldCheck, TriangleAlert, WifiOff } from 'lucide-react';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { explain, useAgreement } from './apply.js';
+import { useState } from 'react';
+import { explain, explainTask, useAgreement, useProblem, wasMoved } from './apply.js';
 import { askTitle, askedFor } from './asked.js';
 import { hereName, isRented, providerOf } from './computer.js';
 import type { Say } from './computer.js';
@@ -15,9 +18,10 @@ import type { Compute } from './context.js';
 import { useCompute } from './context.js';
 import { amountOf, toDate } from './format.js';
 import { doorFor } from './gate.js';
-import { addsLine, agreedMost } from './price.js';
+import { sendOnce } from './press.js';
+import { addsLine, agreedMonthly, agreedMost } from './price.js';
 import { Button, Note, cx } from './primitives.js';
-import { useActivity, useComputers, useOperations, useReceipt, useWatcher } from './queries.js';
+import { useActivity, useComputerOperations, useComputers, useOperations, useReceipt, useRefresh, useWatcher } from './queries.js';
 import { LookAgain, SendingNote } from './sending.js';
 
 type Ways = Pick<Compute, 'open' | 'go'>;
@@ -32,6 +36,8 @@ export interface AttentionItem {
   title: string;
   text: string;
   action?: { label: string; run: () => void };
+  /** The computer whose rent never got going. Its row offers the next best one by name. */
+  neverStarted?: string;
 }
 
 interface RowProps {
@@ -60,9 +66,85 @@ export function AttentionRow({ item, button, children }: RowProps) {
 export function neverStarted({ id, name, provider, tasks }: Known, { w }: Say, { open, go }: Ways): AttentionItem {
   const task = tasks[0];
   return {
-    id: `failed-${id}`, hot: true, icon: ServerCrash, title: w.alert.failed(name), text: w.alert.failedText(provider),
+    id: `failed-${id}`, hot: true, icon: ServerCrash, title: w.alert.failed(name), text: w.alert.failedText(provider), neverStarted: id,
     action: { label: w.alert.failedDo, run: () => { if (task) open({ kind: 'plan', taskId: task.id }); else go({ to: 'more' }); } },
   };
+}
+
+/**
+ * The next best one, rented for the same thing with one press and its price on
+ * the button. A task it was for goes with it. When one press can't do it, the
+ * row's own button opens that offer with its price instead.
+ */
+function NeverStartedRow({ item, computerId }: { item: AttentionItem; computerId: string }) {
+  const { f, w } = useSay();
+  const compute = useCompute();
+  const { clients, say } = compute;
+  const refresh = useRefresh();
+  const [problem, setProblem] = useProblem();
+  const [moving, setMoving] = useState(false);
+  const failed = useComputerOperations(computerId).data?.operations.find(one => one.nextBest !== undefined && one.change?.action.case === 'rent');
+  const offer = failed?.nextBest;
+  const was = failed?.change?.action.case === 'rent' ? failed.change.action.value : undefined;
+  const taskIds = was?.term.case === 'forTasks' ? was.term.value.taskIds : [];
+  // Several tasks are moved one by one, where each can be seen.
+  const change: MessageInitShape<typeof ChangeSchema> | undefined = offer && was && taskIds.length < 2
+    ? { action: { case: 'rent', value: { offerId: offer.id, name: offer.name, term: was.term, ...(was.copyFiles === undefined ? {} : { copyFiles: was.copyFiles }) } } }
+    : undefined;
+  const agreement = useAgreement(change);
+  const { review } = agreement;
+  const door = offer && (review || agreement.locked)
+    ? doorFor({ review, locked: agreement.locked, gate: offer.gate, providerId: offer.providerId, providerName: offer.providerName, toRent: true }, compute)
+    : undefined;
+  const monthly = agreedMonthly(review);
+  const most = agreedMost(review);
+  const label = !offer ? '' : monthly ? w.alert.tryMonthly(offer.name, f.money(monthly)) : most ? w.alert.tryAtMost(offer.name, f.money(most)) : '';
+
+  const press = async () => {
+    const [taskId] = taskIds;
+    if (!offer) return;
+    if (!taskId) {
+      if (await agreement.agree()) say(w.offers.renting(offer.name));
+      return;
+    }
+    setMoving(true);
+    setProblem('');
+    try {
+      await sendOnce(`task:${taskId}:move`, key => clients.tasks.updateTask({
+        id: taskId, idempotencyKey: key, rentalDigest: review?.digest ?? '', action: { case: 'move', value: { computerId: '' } },
+      }));
+      await refresh();
+      say(w.offers.renting(offer.name));
+    } catch (error) {
+      if (!wasMoved(error)) setProblem(explainTask(error, w));
+      agreement.turnedDown(error);
+    } finally {
+      setMoving(false);
+    }
+  };
+
+  let button: ReactNode;
+  if (change && !agreement.cannot && (agreement.locked || label)) {
+    button = agreement.again ? <LookAgain of={agreement} />
+      : door ? <Button look="go" onClick={door.open}>{door.action}</Button>
+        : <Button look="go" disabled={!review?.digest} busy={agreement.busy || moving} onClick={() => { void press(); }}>{label}</Button>;
+  }
+  const [taskId] = taskIds;
+  const shown = offer && taskId && item.action
+    ? { ...item, action: { ...item.action, run: () => { compute.open({ kind: 'plan', taskId, offerId: offer.id }); } } }
+    : item;
+  return (
+    <AttentionRow item={shown} button={button}>
+      {button !== undefined && door && <Note hot>{door.text}</Note>}
+      {problem && <div role="alert"><Note hot>{problem}</Note></div>}
+      {button !== undefined && <SendingNote of={agreement} />}
+    </AttentionRow>
+  );
+}
+
+/** One thing that needs the person, with what can be done about it right there. */
+export function AttentionEntry({ item }: { item: AttentionItem }) {
+  return item.neverStarted === undefined ? <AttentionRow item={item} /> : <NeverStartedRow item={item} computerId={item.neverStarted} />;
 }
 
 /** Nothing is heard from it. Its tasks are the only thing a person can still help. */
@@ -216,7 +298,7 @@ export function ComputerProblems({ computer, ...props }: { computer: Computer } 
   const known = { ...computer, provider: providerOf(computer, say.w) };
   const rows = [
     state === ComputerState.STILL_CHARGING && <StillCharging key="stuck" computer={computer} />,
-    state === ComputerState.NEVER_STARTED && <AttentionRow key="failed" item={neverStarted(known, say, compute)} />,
+    state === ComputerState.NEVER_STARTED && <AttentionEntry key="failed" item={neverStarted(known, say, compute)} />,
     // A computer you own may sleep. It matters when work waits on it.
     state === ComputerState.NOT_ANSWERING && (isRented(computer) || computer.tasks.length > 0) && <AttentionRow key="away" item={notAnswering(known, say, compute)} />,
     losesFiles(computer) && <FilesAtRisk key="files" computer={computer} />,

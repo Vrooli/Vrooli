@@ -15,7 +15,7 @@ fresh install acquires only the default:
 ```bash
 # accuracy tier (1.6 GB)
 vrooli resource acquisition data whisper --group turbo-model
-# rollback/comparison tier (1.5 GB)
+# optional managed accuracy candidate (1.5 GB)
 vrooli resource acquisition data whisper --group medium-model
 # constrained hosts
 vrooli resource acquisition data whisper --group base-model
@@ -37,6 +37,22 @@ returns `small` by default and `--quality` opts into the largest model that
 fits.
 
 `whisper` is organized as a checksum-verified `managed-service` resource.
+
+## Managed worker model selection
+
+The private worker reads the effective operator setting
+`/resources/whisper/capacity/tunables/whisper_model` at start and restart.
+The supported values are `small-model` (default) and `medium-model`. Medium
+requires the installed on-demand group above. The recommendation pin does
+not change the worker. A changed selection requires a restart. A regular
+start refuses to relabel an existing worker.
+
+Both launch and GPU admission use the selected artifact digest. Medium starts
+with an estimated 2,487 MiB GPU budget including 1 GiB of workspace. The
+broker keeps measurements separate by model. The CPU rung still uses zero
+GPU bytes and may have substantially higher latency. For rollback, restore
+`small-model` and restart. Use the worker's selected data and generation to
+verify the switch. The preference alone cannot prove what is running.
 
 ## On-demand model retention
 
@@ -65,9 +81,10 @@ Keep responsibilities split cleanly:
 - `cli/` owns the binary entrypoint, wiring, and delegated command registration.
 - `cli/internal/` owns Whisper-specific Go logic that cannot be expressed through the manifest or shared control-plane packages.
 
-Do not turn `cli/main.go` into the implementation surface. The native
-compatibility and capacity edge belongs in `cli/internal/activityproxy`; model
-and server delivery belongs in the managed-service acquisition contract.
+Do not turn `cli/main.go` into the implementation surface. The shared
+[`activityedge` package](../../../packages/capacity/activityedge/README.md) owns
+request compatibility and admission. The managed-service acquisition contract
+owns the model and server.
 
 ## Operator Checklist
 
@@ -101,13 +118,14 @@ resident in host memory. A fresh `vrooli resource start whisper --no-reclaim`
 uses this rung if the broker refuses the preferred VRAM placement. Set
 `VROOLI_GPU=off` on the start invocation to select CPU directly. The resource
 status reports the resulting CPU placement alongside the Vulkan preference.
-The required `activity-edge` companion owns the local endpoint and tracks
-transcription demand for `/asr`. `/detect-language` is a compatibility probe.
+The Linux edge reserves the full Vulkan budget before forwarding work. The
+broker can reduce that budget to measured residency plus a safety margin after
+the last request. A new request must reacquire any difference. HTTP 503 with
+`Retry-After` means the edge could not verify placement or admit work.
 
-The edge counts both the historical `/asr` and native `/inference`
-paths as transcription demand. The public edge rejects native in-place model
-replacement. Use the existing managed lifecycle to change installed model
-tiers, so workload placement and resource ownership follow the new worker.
+Both `/asr` and `/inference` count as transcription demand. Language detection
+on a running worker shares the same GPU check. The public edge rejects native
+in-place model replacement. Select model tiers through the managed lifecycle.
 
 The activity edge now owns a private Unix control socket beside its runtime-home
 companion record. The managed-service restart path drains accepted work through
@@ -142,8 +160,3 @@ edge only after the restarted service passes health and placement checks. The
 Unix control socket cleanup accepts only a stale socket belonging to the
 recorded dead companion; live sockets, symlinks, regular files, and uncertain
 listeners remain untouched.
-
-These paths are source-tested only. No physical start, placement change, unload,
-or wake journey was run in this delivery; actual serving placement, measured
-freed bytes, timing, and recovery against host process/device inventory remain
-unproven until an exact current operation admission exists.

@@ -48,10 +48,13 @@ func systemdService(d ServiceDefinition) string {
 		fmt.Fprintf(&b, "StartLimitIntervalSec=%s\nStartLimitBurst=%d\n", systemdSeconds(d.Restart.BurstWindow), d.Restart.BurstLimit)
 	}
 	b.WriteString("\n[Service]\n")
-	if d.Kind == KindDaemon {
-		b.WriteString("Type=simple\n")
-	} else {
+	switch {
+	case d.Kind != KindDaemon:
 		b.WriteString("Type=oneshot\n")
+	case d.WaitForExec:
+		b.WriteString("Type=exec\n")
+	default:
+		b.WriteString("Type=simple\n")
 	}
 	if d.Scope == ScopeSystem && d.Username != "" {
 		fmt.Fprintf(&b, "User=%s\n", d.Username)

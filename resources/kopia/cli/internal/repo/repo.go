@@ -91,7 +91,7 @@ func (s Service) Create(ctx context.Context, args []string) error {
 		return err
 	}
 	cfg := s.Env.RepoConfigFile(*name)
-	cache := s.Env.RepoCacheDir(*name)
+	cache := s.cacheDir(*name)
 	if err := s.Env.StoragePolicy.CheckCachePath(cache); err != nil {
 		return err
 	}
@@ -205,7 +205,7 @@ func (s Service) Create(ctx context.Context, args []string) error {
 		return err
 	}
 	secretEnv[repoctx.EnvPassword] = passphrase
-	verbArgs = append(verbArgs, "--cache-directory", cache)
+	verbArgs = append(verbArgs, s.cacheArgs(cache)...)
 
 	out, err := s.Runner.Run(ctx, kexec.Call{Args: verbArgs, Env: secretEnv})
 	if err != nil {
@@ -277,7 +277,7 @@ func (s Service) Connect(ctx context.Context, args []string) error {
 		if !found {
 			return fmt.Errorf("unknown repository %q; create or connect it first", *name)
 		}
-		entry.CacheDir = s.Env.RepoCacheDir(*name)
+		entry.CacheDir = s.cacheDir(*name)
 		resolved, err := s.Resolver.ResolveEntry(ctx, entry)
 		if err != nil {
 			return err
@@ -335,7 +335,7 @@ func (s Service) Connect(ctx context.Context, args []string) error {
 		return fmt.Errorf("repository %q has unknown backend %q", *name, target.Entry.Backend)
 	}
 	if target.Entry.CacheDir != "" {
-		verbArgs = append(verbArgs, "--cache-directory", target.Entry.CacheDir)
+		verbArgs = append(verbArgs, s.cacheArgs(target.Entry.CacheDir)...)
 	}
 
 	out, err := s.Runner.Run(ctx, kexec.Call{Args: verbArgs, Env: target.Env})
@@ -362,6 +362,29 @@ func (s Service) Connect(ctx context.Context, args []string) error {
 		return err
 	}
 	return s.report(*jsonOut, out, fmt.Sprintf("connected to repository %q", *name))
+}
+
+// cacheDir is where a repository's cache belongs. A storage policy puts it on
+// the repository's own disk, which Guard proves for both paths, and there it is
+// kept small; see cacheArgs. It has a folder of its own, because the first
+// command after a new limit looks through everything the folder already holds.
+func (s Service) cacheDir(name string) string {
+	if s.Env.StoragePolicy.Enabled() {
+		return filepath.Join(s.Env.CacheRoot, "beside-repository", name)
+	}
+	return s.Env.RepoCacheDir(name)
+}
+
+// cacheArgs keeps the cache small on the repository's own disk. Contents are no
+// faster to read from there, and every command looks up each cached file before
+// it begins, which takes a slow disk many minutes. The second limit also holds
+// for the indexes, which every command needs, so it leaves them room.
+func (s Service) cacheArgs(dir string) []string {
+	args := []string{"--cache-directory", dir}
+	if s.Env.StoragePolicy.Enabled() {
+		args = append(args, "--content-cache-size-mb", "1", "--metadata-cache-size-mb", "1000")
+	}
+	return args
 }
 
 // commitConnection publishes the staged config only after Kopia accepts it.
@@ -1767,7 +1790,17 @@ func (s Service) List(_ context.Context, args []string) error {
 		return err
 	}
 	if *jsonOut {
-		return cmdutil.WriteJSON(s.out(), entries)
+		type listed struct {
+			registry.Entry
+			// Reconnect says that `repo connect` would change where the cache is.
+			Reconnect bool `json:"reconnect,omitempty"`
+		}
+		all := make([]listed, 0, len(entries))
+		for _, entry := range entries {
+			outdated := s.Env.StoragePolicy.Enabled() && entry.CacheDir != s.cacheDir(entry.Name)
+			all = append(all, listed{Entry: entry, Reconnect: outdated})
+		}
+		return cmdutil.WriteJSON(s.out(), all)
 	}
 	if len(entries) == 0 {
 		_, err := fmt.Fprintln(s.out(), "No repositories registered.")
@@ -1845,7 +1878,7 @@ func (s Service) connectEntry(ctx context.Context, name, backend, path, bucket, 
 	entry := registry.Entry{
 		Name:       name,
 		ConfigFile: s.Env.RepoConfigFile(name),
-		CacheDir:   s.Env.RepoCacheDir(name),
+		CacheDir:   s.cacheDir(name),
 	}
 	switch strings.ToLower(strings.TrimSpace(backend)) {
 	case registry.BackendFilesystem:

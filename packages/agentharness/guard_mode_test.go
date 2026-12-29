@@ -283,9 +283,9 @@ func TestLogOnlyGuardLetsTheActionThroughAndLogsIt(t *testing.T) {
 	if events := guardEvents(t, modes.Dir); len(events) != 1 || events[0].Outcome != "log_only" {
 		t.Fatalf("logged events = %+v", events)
 	}
-	money := ToolEvent{Runner: "codex", Tool: "stripe", Arguments: []string{"charge"}}
-	if decision, _ := runtime.Evaluate(money); decision.Action != ActionDeny {
-		t.Fatalf("money guard was relaxed too: %+v", decision)
+	read := ToolEvent{Runner: "claude-code", Tool: "Read", Target: "/repo/.env"}
+	if decision, _ := runtime.Evaluate(read); decision.Action != ActionDeny {
+		t.Fatalf("the credentials guard was relaxed too: %+v", decision)
 	}
 	if _, active, err := modes.ModeFor("agent-guard:outside-message", now); err != nil || !active {
 		t.Fatalf("relaxation was withdrawn: active=%t err=%v", active, err)

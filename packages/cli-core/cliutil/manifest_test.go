@@ -3,6 +3,7 @@ package cliutil
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -57,6 +58,40 @@ func TestComputeAndEvaluateFreshnessFresh(t *testing.T) {
 	}
 	if v.Stale {
 		t.Fatalf("expected fresh, got stale: %+v", v)
+	}
+}
+
+// A program built on one computer must count as fresh beside the same source on
+// another. The engine's notes stay behind when source is copied.
+func TestEvaluateFreshnessIgnoresTheEnginesOwnNotes(t *testing.T) {
+	root := t.TempDir()
+	base := time.Now().Add(-2 * time.Hour)
+	writeFile(t, filepath.Join(root, "main.go"), "package main", base)
+	notes := []string{".vrooli-install-go_module.json", ".vrooli-closure-go_module.json", ".vrooli-closure-go_module-1f.json"}
+	for _, name := range notes {
+		writeFile(t, filepath.Join(root, name), "{}", base)
+	}
+	spec := goModuleSpec(root)
+	m, err := ComputeFreshnessManifest(spec, "binaries", nil, manifestWrittenAfter(base))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An installed vrooli that still counts the notes has to find them recorded.
+	if !slices.ContainsFunc(m.Files, func(f FileManifestEntry) bool { return f.Rel == notes[0] }) {
+		t.Fatalf("the manifest leaves out the notes: %+v", m.Files)
+	}
+	writeFile(t, filepath.Join(root, ".vrooli-install-pnpm_vite.json"), "{}", time.Now())
+	writeFile(t, filepath.Join(root, notes[0]), "changed", time.Now())
+	if v, err := EvaluateFreshness(spec, m, nil); err != nil || v.Stale {
+		t.Fatalf("a new or changed note counts as a change: %+v %v", v, err)
+	}
+	for _, name := range notes {
+		if err := os.Remove(filepath.Join(root, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if v, err := EvaluateFreshness(spec, m, nil); err != nil || v.Stale {
+		t.Fatalf("the same source without the notes counts as changed: %+v %v", v, err)
 	}
 }
 

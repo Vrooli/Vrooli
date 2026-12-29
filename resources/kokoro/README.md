@@ -57,7 +57,11 @@ Default endpoint:
 
 - Keep `cli/main.go` thin. Do not treat it as the implementation surface for synthesis or voice workflows.
 - Keep runtime state rooted in `${RESOURCE_*_DIR}` paths rather than repo-local mutable directories.
-- Use [docs/OPERATIONS.md](/home/matthalloran8/Vrooli/resources/kokoro/docs/OPERATIONS.md) as the architecture boundary for future migrations.
+- Use [docs/OPERATIONS.md](docs/OPERATIONS.md) as the architecture boundary for future migrations.
+- The manifest declares a 4 GiB CUDA work budget and an 8-thread CPU fallback.
+  The managed edge can retain a smaller measured idle reservation. The artifact tree is
+  launched read-only (`python -B`, `PYTHONPYCACHEPREFIX`) and wheel composition
+  is `module_only` so its pinned digest is reproducible.
 ## Maturity
 
 M4 (2026-08-05): lifecycle, health, platform gates, and Go CLI test evidence are covered by the fleet contract.

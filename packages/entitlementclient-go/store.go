@@ -100,11 +100,17 @@ func (s *FileLeaseStore) Save(identity string, record LeaseRecord) error {
 	if record.Lease == "" {
 		return errors.New("signed lease is required")
 	}
+	return writeLeaseRecord(path, record)
+}
+
+// writeLeaseRecord replaces path with record in one step, readable only by its
+// owner.
+func writeLeaseRecord(path string, record LeaseRecord) error {
 	body, err := json.Marshal(record)
 	if err != nil {
 		return fmt.Errorf("encode cached lease: %w", err)
 	}
-	tmp, err := os.CreateTemp(s.dir, ".lease-*.tmp")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".lease-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create cached lease temporary file: %w", err)
 	}

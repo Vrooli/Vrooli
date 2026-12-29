@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -120,9 +121,10 @@ func newHandlers(t *testing.T, runner Runner, env map[string]string) (*Handlers,
 			}
 			return env[k]
 		},
-		Stdout:    stdout,
-		Stderr:    stderr,
-		LookupDir: listSQLFiles,
+		OwnerPassword: func() (string, error) { return "owner-secret", nil },
+		Stdout:        stdout,
+		Stderr:        stderr,
+		LookupDir:     listSQLFiles,
 	}, stdout, stderr
 }
 
@@ -608,4 +610,164 @@ func TestRunnerFindsTheStagedClientWithoutTheResourceEnvironment(t *testing.T) {
 	if found != staged {
 		t.Fatalf("LookupPSQL = %q, want the staged client %q", found, staged)
 	}
+}
+
+// Run by hand, without the environment a scenario gets, the CLI asks the owner
+// of the password; it never guesses one.
+func TestPasswordWithoutEnvironmentComesFromItsOwner(t *testing.T) {
+	out := &bytes.Buffer{}
+	h := &Handlers{Stdout: out, Stderr: out, GetEnv: func(string) string { return "" }}
+	h.OwnerPassword = func() (string, error) { return "from-owner", nil }
+	if err := h.Get([]string{"--as-env"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "export POSTGRES_PASSWORD='from-owner'") {
+		t.Fatalf("output lacks the owner's password:\n%s", out.String())
+	}
+	h.OwnerPassword = func() (string, error) { return "", nil }
+	if err := h.Get(nil); err == nil || !strings.Contains(err.Error(), "vrooli credentials doctor") {
+		t.Fatalf("Get() without a password = %v, want an error that says what to do", err)
+	}
+}
+
+// passwordWorld is a database, the credential store and the field a change
+// under way is kept in. kill names a step after which the process ends.
+type passwordWorld struct {
+	lock                            sync.Mutex
+	at                              func(step string)
+	database, active, pending, kill string
+	storeRefuses                    bool
+}
+
+func (w *passwordWorld) done(step string) {
+	if w.at != nil {
+		w.at(step)
+	}
+	if w.kill == step {
+		w.kill = ""
+		panic(step)
+	}
+}
+
+func (w *passwordWorld) Run(_ context.Context, _ Endpoint, _ []string, stdin io.Reader, env []string) ([]byte, []byte, error) {
+	if env[0] != "PGPASSWORD="+w.database {
+		return nil, []byte("password authentication failed"), errors.New("exit status 2")
+	}
+	if stdin != nil {
+		sql, _ := io.ReadAll(stdin)
+		if _, after, ok := strings.Cut(string(sql), "WITH PASSWORD '"); ok {
+			w.database, _, _ = strings.Cut(after, "'")
+			w.done("database told")
+		}
+	}
+	return nil, nil, nil
+}
+
+func (w *passwordWorld) handlers() *Handlers {
+	return &Handlers{
+		Runner:        w,
+		GetEnv:        func(string) string { return "" },
+		OwnerPassword: func() (string, error) { return w.active, nil },
+		StoreOwnerPassword: func(value string) error {
+			if w.storeRefuses {
+				return errors.New("store unreachable")
+			}
+			w.active = value
+			w.done("stored")
+			return nil
+		},
+		PendingPassword: func() (string, error) { return w.pending, nil },
+		SetPendingPassword: func(value string) error {
+			w.pending = value
+			if value != "" {
+				w.done("saved")
+			}
+			return nil
+		},
+		Lock: func() (func(), error) {
+			w.lock.Lock()
+			return w.lock.Unlock, nil
+		},
+		Stdout: io.Discard, Stderr: io.Discard,
+	}
+}
+
+func TestChangePasswordCutOffAnywhereLosesNoPassword(t *testing.T) {
+	for _, step := range []string{"saved", "database told", "stored", ""} {
+		for name, next := range map[string]func(*Handlers) error{
+			"then another command": func(h *Handlers) error { _, err := h.resolvePassword(); return err },
+			"then another change":  func(h *Handlers) error { return h.ChangePassword(nil) },
+			"then a start":         func(h *Handlers) error { return h.SettlePassword(nil) },
+		} {
+			t.Run(step+" "+name, func(t *testing.T) {
+				world := &passwordWorld{database: "first", active: "first", kill: step}
+				func() {
+					defer func() { _ = recover() }()
+					if err := world.handlers().ChangePassword(nil); err != nil {
+						t.Fatal(err)
+					}
+				}()
+				if err := next(world.handlers()); err != nil {
+					t.Fatal(err)
+				}
+				if world.database != world.active || world.pending != "" {
+					t.Fatalf("database and store differ (%t), change left over %t", world.database != world.active, world.pending != "")
+				}
+			})
+		}
+	}
+	t.Run("a start beside a change waits for it", func(t *testing.T) {
+		world := &passwordWorld{database: "first", active: "first", kill: "database told"}
+		started := make(chan error, 1)
+		world.at = func(step string) {
+			if step != "saved" {
+				return
+			}
+			world.at = nil
+			waiting := make(chan struct{})
+			start := world.handlers()
+			lock := start.Lock
+			start.Lock = func() (func(), error) {
+				close(waiting)
+				return lock()
+			}
+			go func() { started <- start.SettlePassword(nil) }()
+			select {
+			case <-started:
+				t.Fatal("settlement returned while the password change held the lock")
+			case <-waiting:
+			}
+		}
+		func() {
+			defer func() { _ = recover() }()
+			_ = world.handlers().ChangePassword(nil)
+		}()
+		if err := <-started; err != nil {
+			t.Fatal(err)
+		}
+		if world.database != world.active || world.pending != "" {
+			t.Fatal("the start lost the password of the change beside it")
+		}
+	})
+	t.Run("a start says when it cannot settle", func(t *testing.T) {
+		world := &passwordWorld{database: "neither", active: "first", pending: "second"}
+		if err := world.handlers().SettlePassword(nil); err == nil || world.pending != "second" {
+			t.Fatalf("pending kept %t, %v", world.pending == "second", err)
+		}
+	})
+	t.Run("the store refuses", func(t *testing.T) {
+		world := &passwordWorld{database: "first", active: "first", storeRefuses: true}
+		if err := world.handlers().ChangePassword(nil); err == nil {
+			t.Fatal("no error")
+		}
+		if world.database != "first" || world.pending != "" {
+			t.Fatal("the database did not get its old password back")
+		}
+	})
+	t.Run("a database that does not answer keeps both", func(t *testing.T) {
+		world := &passwordWorld{database: "neither", active: "first", pending: "second"}
+		if err := world.handlers().ChangePassword(nil); err == nil || world.pending != "second" {
+			t.Fatalf("the saved value was lost: %v", err)
+		}
+	})
 }

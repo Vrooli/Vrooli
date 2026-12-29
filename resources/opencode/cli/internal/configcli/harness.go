@@ -7,6 +7,9 @@ import (
 	"github.com/vrooli/cli-core/harnesscontract"
 )
 
+// LocalModelAdmitter answers whether a local model may do an agent's work here.
+func LocalModelAdmitter() func(model string) (bool, string) { return localModelAdmitter(nil, nil) }
+
 // localModelAdmitter builds the capability gate used by `config ensure`. The
 // contract is the single authority: it joins the deterministic probe gate, the
 // model's durable production measurement, and the declared measurement mode.

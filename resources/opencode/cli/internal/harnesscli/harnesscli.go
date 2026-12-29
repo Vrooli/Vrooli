@@ -1949,6 +1949,9 @@ func (h *Handlers) Measure(args []string) error {
 	if err != nil {
 		return fmt.Errorf("parse --until: %w", err)
 	}
+	if until.IsZero() {
+		until = now
+	}
 	data, err := telemetry.Read(context.Background(), telemetry.Options{
 		Path: path, Since: since, Until: until, SessionID: *sessionID, Limit: *limit,
 	})
@@ -2036,6 +2039,9 @@ func (h *Handlers) Reconcile(args []string) error {
 	until, err := parseWindow(*rangeEnd, now)
 	if err != nil {
 		return fmt.Errorf("parse --until: %w", err)
+	}
+	if until.IsZero() {
+		until = now
 	}
 	data, err := telemetry.Read(context.Background(), telemetry.Options{
 		Path: path, Since: since, Until: until, SessionID: *sessionID, Limit: *limit,

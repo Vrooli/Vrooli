@@ -220,7 +220,11 @@ export function PathPill({
   useEffect(() => { setActiveIndex(0); }, [query, editing]);
 
   const options = useMemo<PillOption[]>(() => {
-    const needle = trimmed.toLowerCase();
+    // The field opens prefilled with the current path so it can be edited in
+    // place. While it still holds exactly that path the lists stay unfiltered;
+    // typing replaces the selection and then narrows the suggestions.
+    const prefilled = trimmed !== "" && trimmed === path.trim();
+    const needle = prefilled ? "" : trimmed.toLowerCase();
     const matchesNeedle = (label: string, meta?: string) => !needle || label.toLowerCase().includes(needle) || (meta ?? "").toLowerCase().includes(needle);
     const result: PillOption[] = [];
     const seen = new Set<string>();
@@ -234,7 +238,7 @@ export function PathPill({
     const target = trimmed ? (absolute || !baseDirectory ? trimmed : joinPath(baseDirectory, trimmed)) : "";
 
     const entries = listing?.entries ?? [];
-    const entryMatches = trimmed
+    const entryMatches = trimmed && !prefilled
       ? entries.filter((entry) => entry.name.toLowerCase().includes(needle)).slice(0, 8).map((entry) => {
         const entryPath = joinPath(baseDirectory, entry.name);
         const isDirectory = entry.entryType === "directory" || entry.kind === "directory";
@@ -287,7 +291,7 @@ export function PathPill({
 
     if (parentSuggestion && matchesNeedle(parentSuggestion.label, parentSuggestion.meta)) add(parentSuggestion);
     const hasExactEntry = entryMatches.some((match) => match.path === target);
-    if (trimmed && target && !hasExactEntry) {
+    if (trimmed && !prefilled && target && !hasExactEntry) {
       add({
         id: `typed:${target}`,
         label: t(strings.viewer.pathSearchOpenPath, { path: target }),
@@ -330,8 +334,11 @@ export function PathPill({
     }
     if (event.key === "Enter") {
       event.preventDefault();
+      // While the field still holds the current path, Enter keeps the operator
+      // on that path (submit) instead of accepting a suggestion they did not pick.
+      const prefilled = trimmed !== "" && trimmed === path.trim();
       const active = options[activeIndex];
-      if (active) choose(active);
+      if (!prefilled && active) choose(active);
       else submitTyped();
       return;
     }
@@ -391,7 +398,7 @@ export function PathPill({
               data-testid="file-preview-path-search-toggle"
               aria-label={t(strings.viewer.pathSearchAria)}
               title={t(strings.viewer.pathSearchAria)}
-              onClick={() => { setEditing(true); setQuery(""); }}
+              onClick={() => { setEditing(true); setQuery(path); }}
               className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-fv-text-muted outline-none transition hover:bg-fv-surface-input hover:text-fv-text-primary focus-visible:ring-2 focus-visible:ring-fv-accent"
             >
               <Search aria-hidden="true" className="h-3.5 w-3.5" />

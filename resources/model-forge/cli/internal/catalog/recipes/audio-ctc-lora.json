@@ -52,7 +52,12 @@
     "suite_kinds": ["heldout"],
     "primary_metric": "word_error_rate",
     "min_delta": 0,
-    "guardrails": {}
+    "speech_rate_ceilings": {"false_insertion_rate.background": 0},
+    "guardrails": {
+      "word_error_rate.whisper": 0,
+      "word_error_rate.ordinary": 0,
+      "false_insertion_rate.background": 0
+    }
   },
   "rights": {
     "redistribution": "review-required",

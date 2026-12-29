@@ -30,10 +30,24 @@ func UploadFile(app *ScenarioApp, path string, fields map[string]string, file Up
 	if app == nil {
 		return nil, fmt.Errorf("scenario app is nil")
 	}
+	return uploadFile(app, app.APIBase, path, fields, file)
+}
+
+// UploadRootFile posts multipart/form-data to a root-level API path and
+// returns the raw response body. Use it for REST endpoints that intentionally
+// sit outside a scenario's versioned API prefix.
+func UploadRootFile(app *ScenarioApp, path string, fields map[string]string, file UploadedFile) ([]byte, error) {
+	if app == nil {
+		return nil, fmt.Errorf("scenario app is nil")
+	}
+	return uploadFile(app, app.APIRootBase, path, fields, file)
+}
+
+func uploadFile(app *ScenarioApp, resolveBase func() string, path string, fields map[string]string, file UploadedFile) ([]byte, error) {
 	if file.Reader == nil {
 		return nil, fmt.Errorf("uploaded file reader is nil")
 	}
-	base := strings.TrimRight(strings.TrimSpace(app.APIBase()), "/")
+	base := strings.TrimRight(strings.TrimSpace(resolveBase()), "/")
 	if base == "" {
 		return nil, fmt.Errorf("api base URL is empty; configure an API base or set an API port")
 	}

@@ -2,6 +2,9 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "kale-tts",
   "display_name": "Kale TTS Nano (experimental)",
+  "plain_name": "Speaking, small voice",
+  "job": "speech",
+  "sleeps_when_unused": true,
   "description": "Experimental local CPU text-to-speech service using the public Apache-2.0 Kale TTS Nano int8 ONNX model; product quality and lifecycle qualification remain open.",
   "storage": {
     "entries": {

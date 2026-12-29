@@ -26,6 +26,9 @@
     }
   },
   "display_name": "Kokoro",
+  "plain_name": "Speaking",
+  "job": "speech",
+  "sleeps_when_unused": true,
   "description": "Managed Kokoro text-to-speech service composed from a checksum-pinned Python runtime, locked wheels, and the reviewed upstream source tree.",
   "cli": {
     "enabled": true,
@@ -90,9 +93,9 @@
       "path": "server/kokoro",
       "version": "0.8.1-d5d1a695",
       "layout": "dir",
-      "entry_path": "runtime/bin/python",
+      "entry_path": "runtime/bin/python3.12",
       "sha256_by_platform": {
-        "linux-amd64": "e0539b979f28d3254fb3fd1e8578cea1b3a099a8a90b8ead8ec785a36c0cebb9"
+        "linux-amd64": "0a7f6c7777b750853289c285cfa572023dc47ce732380632207483e91a177152"
       },
       "bundle_artifact": "kokoro_${os}_${arch}"
     },
@@ -111,10 +114,10 @@
             "operator.accel_preference": "!force_cpu"
           },
           "layout": "dir",
-          "artifact_sha256": "e0539b979f28d3254fb3fd1e8578cea1b3a099a8a90b8ead8ec785a36c0cebb9",
+          "artifact_sha256": "0a7f6c7777b750853289c285cfa572023dc47ce732380632207483e91a177152",
           "runtime_env": {
             "USE_GPU": "true",
-            "DEVICE": "gpu"
+            "DEVICE_TYPE": "cuda"
           },
           "compose": [
             {
@@ -131,6 +134,7 @@
               "kind": "python-wheels",
               "dest": "wheels",
               "lockfile": "requirements-gpu.lock",
+              "module_only": true,
               "index_url": "https://download.pytorch.org/whl/cu126",
               "extra_index_url": [
                 "https://pypi.org/simple",
@@ -155,10 +159,11 @@
             "arch": "amd64"
           },
           "layout": "dir",
-          "artifact_sha256": "a5c816fb99745fd373124fbafe3182d9184f19af67bec40bd64cf0258f7a68be",
+          "artifact_sha256": "c73938ae71afeeb7b42069fdbc7b341451ddeb9da2e23fd49bb8f78307deece7",
           "runtime_env": {
             "USE_GPU": "false",
-            "DEVICE": "cpu"
+            "DEVICE_TYPE": "cpu",
+            "CUDA_VISIBLE_DEVICES": "-1"
           },
           "compose": [
             {
@@ -175,6 +180,7 @@
               "kind": "python-wheels",
               "dest": "wheels",
               "lockfile": "requirements.lock",
+              "module_only": true,
               "index_url": "https://download.pytorch.org/whl/cpu",
               "extra_index_url": [
                 "https://pypi.org/simple",
@@ -255,6 +261,7 @@
       }
     ],
     "arguments": [
+      "-B",
       "-m",
       "uvicorn",
       "api.src.main:app",
@@ -269,9 +276,12 @@
       "PYTHONPATH": "${RESOURCE_ARTIFACT_DIR}/source:${RESOURCE_ARTIFACT_DIR}/wheels",
       "PYTHONNOUSERSITE": "1",
       "PYTHONDONTWRITEBYTECODE": "1",
-      "OMP_NUM_THREADS": "2",
-      "MKL_NUM_THREADS": "2",
-      "OPENBLAS_NUM_THREADS": "2",
+      "PYTHONPYCACHEPREFIX": "${RESOURCE_CACHE_DIR}/pycache",
+      "TMPDIR": "${RESOURCE_CACHE_DIR}/voices-v1_0-${DEVICE_TYPE}",
+      "OMP_NUM_THREADS": "8",
+      "MKL_NUM_THREADS": "8",
+      "OPENBLAS_NUM_THREADS": "8",
+      "DEFAULT_VOICE": "af_bella",
       "MODEL_DIR": "${RESOURCE_DATA_DIR}/models",
       "VOICES_DIR": "${RESOURCE_ARTIFACT_DIR}/source/api/src/voices/v1_0",
       "PHONEMIZER_ESPEAK_PATH": "/usr/bin",
@@ -321,7 +331,8 @@
     "cpu": {
       "env": {
         "USE_GPU": "false",
-        "DEVICE": "cpu"
+        "DEVICE_TYPE": "cpu",
+        "CUDA_VISIBLE_DEVICES": "-1"
       }
     },
     "claim": {
@@ -375,21 +386,31 @@
   "ports": [
     {
       "name": "http",
-      "container": 8880,
+      "container": 0,
       "host": 8880
     },
     {
       "name": "upstream",
-      "container": 8880,
-      "host": 18880
+      "container": 18880,
+      "host": 0
     }
   ],
+  "activity_network": {
+    "edge_port": "http",
+    "upstream_port": "upstream"
+  },
   "companions": [
     {
       "name": "activity-edge",
       "command": "resource-kokoro",
       "args": ["activity-edge"],
       "port": 8880,
+      "required": true
+    },
+    {
+      "name": "upstream-bridge",
+      "command": "resource-kokoro",
+      "args": ["upstream-bridge"],
       "required": true
     }
   ],

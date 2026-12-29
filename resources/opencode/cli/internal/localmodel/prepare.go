@@ -23,6 +23,8 @@ import (
 	"time"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
+	"github.com/vrooli/cli-core/harnesscontract"
 	"github.com/vrooli/vrooli/resources/opencode/cli/internal/configcli"
 )
 
@@ -65,8 +67,16 @@ type Hooks struct {
 	// owner identity receipt and exact pins OpenCode checks before tool probes
 	// or model selection.
 	RuntimeIdentity func(context.Context, string, string) (RuntimeIdentity, RuntimeIdentityExpectation, error)
-	Progress        io.Writer
+	// EvidencePath is where the tool probe's verdict is kept, and Admitted reads
+	// it: whether this model may do an agent's work.
+	EvidencePath string
+	Admitted     func(model string) bool
+	Progress     io.Writer
 }
+
+// ollamaSessionURL is the managed activity edge in the form that OpenCode's
+// OpenAI-compatible provider speaks. It checks the model's rights on every call.
+const ollamaSessionURL = "http://127.0.0.1:11434/v1"
 
 type Receipt struct {
 	Status                 string                `json:"status"`
@@ -82,8 +92,10 @@ type Receipt struct {
 	AdmissionBytes         int64                 `json:"admission_bytes,omitempty"`
 	Identity               *RuntimeIdentity      `json:"runtime_identity,omitempty"`
 	ToolReadiness          *ToolReadinessReceipt `json:"tool_readiness,omitempty"`
-	Stage                  string                `json:"stage,omitempty"`
-	Error                  string                `json:"error,omitempty"`
+	// Source is set by PrepareSession: how one session uses the model.
+	Source *cliutil.ModelSource `json:"model_source,omitempty"`
+	Stage  string               `json:"stage,omitempty"`
+	Error  string               `json:"error,omitempty"`
 }
 
 type ToolReadinessReceipt struct {
@@ -100,7 +112,9 @@ type ToolReadinessReceipt struct {
 }
 
 type roleResolution struct {
-	Model string `json:"model"`
+	Model         string `json:"model"`
+	ContextTokens int    `json:"context_window_tokens"`
+	MaxTokens     int    `json:"max_tokens"`
 }
 
 type reservationReceipt struct {
@@ -173,22 +187,37 @@ func SelectInstalled(ctx context.Context, model string, hooks Hooks) (Receipt, e
 	if hooks.Runner == nil {
 		hooks.Runner = execRunner{}
 	}
-	installedBytes, err := hooks.Runner.Run(ctx, "resource-ollama", []string{"models", "list", "--json"}, nil)
+	if stage, err := installedAndAllowed(ctx, hooks.Runner, model); err != nil {
+		return failed(receipt, stage, err)
+	}
+	if err := hooks.CommitSelection(ctx, model); err != nil {
+		return failed(receipt, "select", err)
+	}
+	receipt.Status = "ready"
+	receipt.Stage = "ready"
+	receipt.SelectedModel = "ollama/" + model
+	return receipt, nil
+}
+
+// installedAndAllowed checks that Ollama has the model and that it may be used
+// here. It names the stage that failed.
+func installedAndAllowed(ctx context.Context, runner CommandRunner, model string) (string, error) {
+	installedBytes, err := runner.Run(ctx, "resource-ollama", []string{"models", "list", "--json"}, nil)
 	if err != nil {
-		return failed(receipt, "installed-check", err)
+		return "installed-check", (err)
 	}
 	var installed struct {
 		Models []string `json:"models"`
 	}
 	if err := json.Unmarshal(installedBytes, &installed); err != nil {
-		return failed(receipt, "installed-check", fmt.Errorf("decode installed Ollama models: %w", err))
+		return "installed-check", (fmt.Errorf("decode installed Ollama models: %w", err))
 	}
 	if !containsInstalledModel(installed.Models, model) {
-		return failed(receipt, "installed-check", fmt.Errorf("Ollama model %q is not installed; run `resource-opencode local-model select --role <role>` to provision it", model))
+		return "installed-check", (fmt.Errorf("Ollama model %q is not installed; run `resource-opencode local-model select --role <role>` to provision it", model))
 	}
-	rightsBytes, err := hooks.Runner.Run(ctx, "resource-ollama", []string{"policy", "models", "--require-local-inference", "--json"}, nil)
+	rightsBytes, err := runner.Run(ctx, "resource-ollama", []string{"policy", "models", "--require-local-inference", "--json"}, nil)
 	if err != nil {
-		return failed(receipt, "rights-check", err)
+		return "rights-check", (err)
 	}
 	var rights struct {
 		Models []struct {
@@ -200,7 +229,7 @@ func SelectInstalled(ctx context.Context, model string, hooks Hooks) (Receipt, e
 		} `json:"models"`
 	}
 	if err := json.Unmarshal(rightsBytes, &rights); err != nil {
-		return failed(receipt, "rights-check", fmt.Errorf("decode Ollama local-inference decisions: %w", err))
+		return "rights-check", (fmt.Errorf("decode Ollama local-inference decisions: %w", err))
 	}
 	allowed := false
 	for _, entry := range rights.Models {
@@ -208,22 +237,67 @@ func SelectInstalled(ctx context.Context, model string, hooks Hooks) (Receipt, e
 			continue
 		}
 		if entry.RightsDecision == nil {
-			return failed(receipt, "rights-check", fmt.Errorf("Ollama model %q has no local-inference rights decision", model))
+			return "rights-check", (fmt.Errorf("Ollama model %q has no local-inference rights decision", model))
 		}
 		allowed = strings.EqualFold(strings.TrimSpace(entry.RightsDecision.Status), "allowed") &&
 			strings.EqualFold(strings.TrimSpace(entry.RightsDecision.Use), "local_inference")
 		break
 	}
 	if !allowed {
-		return failed(receipt, "rights-check", fmt.Errorf("Ollama model %q is not authorized for local inference", model))
+		return "rights-check", (fmt.Errorf("Ollama model %q is not authorized for local inference", model))
 	}
-	if err := hooks.CommitSelection(ctx, model); err != nil {
-		return failed(receipt, "select", err)
+	return "", nil
+}
+
+// PrepareSession makes a role's model ready for one session and says how that
+// session reaches it. Nothing is written into the user's own OpenCode settings.
+// A model that is here and has passed the tool probe is used as it is; any other
+// goes through the whole preparation, which may download it.
+func PrepareSession(ctx context.Context, role string, hooks Hooks) (Receipt, error) {
+	if hooks.Runner == nil {
+		hooks.Runner = execRunner{}
 	}
-	receipt.Status = "ready"
-	receipt.Stage = "ready"
-	receipt.SelectedModel = "ollama/" + model
+	receipt := Receipt{Status: "preparing", Role: strings.TrimSpace(role), Runtime: "ollama"}
+	if receipt.Role == "" {
+		return failed(receipt, "validate", errors.New("--role is required"))
+	}
+	resolved, err := resolveRole(ctx, hooks.Runner, receipt.Role)
+	if err != nil {
+		return failed(receipt, "resolve", err)
+	}
+	receipt.Model, receipt.Status, receipt.Stage = resolved.Model, "ready", "ready"
+	ready := hooks.Admitted != nil && hooks.Admitted(resolved.Model)
+	if ready {
+		_, err := installedAndAllowed(ctx, hooks.Runner, resolved.Model)
+		ready = err == nil
+	}
+	if !ready {
+		hooks.CommitSelection = func(context.Context, string) error { return nil }
+		if receipt, err = prepareOllama(ctx, receipt.Role, hooks); err != nil {
+			return receipt, err
+		}
+		receipt.SelectedModel = ""
+	}
+	receipt.Source = &cliutil.ModelSource{
+		ID: "Ollama", Kind: "local", Model: resolved.Model, BaseURL: ollamaSessionURL,
+		ContextTokens: resolved.ContextTokens, MaxOutputTokens: resolved.MaxTokens,
+	}
 	return receipt, nil
+}
+
+func resolveRole(ctx context.Context, runner CommandRunner, role string) (roleResolution, error) {
+	var resolved roleResolution
+	raw, err := runner.Run(ctx, "resource-ollama", []string{"policy", "resolve", "--role", role, "--json"}, nil)
+	if err != nil {
+		return resolved, err
+	}
+	if err := json.Unmarshal(raw, &resolved); err != nil {
+		return resolved, fmt.Errorf("decode Ollama role resolution: %w", err)
+	}
+	if resolved.Model = strings.TrimSpace(resolved.Model); resolved.Model == "" {
+		return resolved, errors.New("Ollama policy returned an empty model")
+	}
+	return resolved, nil
 }
 
 func containsInstalledModel(values []string, target string) bool {
@@ -268,18 +342,11 @@ func prepareOllama(ctx context.Context, role string, hooks Hooks) (receipt Recei
 		fmt.Fprintf(hooks.Progress, "[%s] running %s\n", stage, name)
 		return hooks.Runner.Run(ctx, name, args, hooks.Progress)
 	}
-	resolved, err := hooks.Runner.Run(ctx, "resource-ollama", []string{"policy", "resolve", "--role", role, "--json"}, nil)
+	resolved, err := resolveRole(ctx, hooks.Runner, role)
 	if err != nil {
 		return failed(receipt, "resolve", err)
 	}
-	var roleInfo roleResolution
-	if err := json.Unmarshal(resolved, &roleInfo); err != nil {
-		return failed(receipt, "resolve", fmt.Errorf("decode Ollama role resolution: %w", err))
-	}
-	receipt.Model = strings.TrimSpace(roleInfo.Model)
-	if receipt.Model == "" {
-		return failed(receipt, "resolve", errors.New("Ollama policy returned an empty model"))
-	}
+	receipt.Model = resolved.Model
 	receipt.Runtime = "ollama"
 
 	reservationBytes, err := run("capacity-reserve", "resource-ollama", "capacity", "reserve-model", "--role", role, "--ttl-seconds", strconv.Itoa(reservationTTLSeconds(ctx)), "--json")
@@ -374,7 +441,11 @@ func prepareOllama(ctx context.Context, role string, hooks Hooks) (receipt Recei
 		receipt.Identity = &identity
 	}
 
-	toolBytes, err := run("tool-check", "resource-ollama", "models", "probe-tools", "--role", role, "--json")
+	probe := []string{"models", "probe-tools", "--role", role, "--json"}
+	if hooks.EvidencePath != "" {
+		probe = append(probe, "--write-evidence", hooks.EvidencePath)
+	}
+	toolBytes, err := run("tool-check", "resource-ollama", probe...)
 	if err != nil {
 		return failed(receipt, "tool-check", err)
 	}
@@ -529,8 +600,53 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 			Description: "Admit capacity, prepare, verify, and select one managed local runtime role, or select an already-installed model",
 			Usage:       "resource-opencode local-model select --role <policy-role> [--runtime ollama|llama-cpp] | --model <ollama-model> [--timeout-seconds <seconds>] [--json]",
 			Run:         h.Select,
+		}, {
+			Name:        "prepare",
+			Description: "Make one managed local role ready for a session, downloading its model if needed, without changing the user's OpenCode settings",
+			Usage:       "resource-opencode local-model prepare --role <policy-role> [--timeout-seconds <seconds>] [--json]",
+			Run:         h.Prepare,
 		}},
 	}
+}
+
+// Prepare is the command for a launcher that owns its session.
+func (h *Handlers) Prepare(args []string) error {
+	fs := flag.NewFlagSet("local-model prepare", flag.ContinueOnError)
+	fs.SetOutput(h.Stderr)
+	role := fs.String("role", "", "resource policy role to prepare")
+	timeoutSeconds := fs.Int("timeout-seconds", int(defaultTimeout.Seconds()), "Total operation timeout")
+	asJSON := fs.Bool("json", false, "Emit a machine-readable final receipt")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	if *timeoutSeconds <= 0 || *timeoutSeconds > int(maxTimeout.Seconds()) {
+		return fmt.Errorf("--timeout-seconds must be between 1 and %d", int(maxTimeout.Seconds()))
+	}
+	hooks := h.Hooks
+	hooks.EvidencePath = harnesscontract.EvidencePath(nil)
+	if hooks.Admitted == nil {
+		admit := configcli.LocalModelAdmitter()
+		hooks.Admitted = func(model string) bool { admitted, _ := admit(model); return admitted }
+	}
+	if hooks.Progress = h.Stdout; *asJSON {
+		hooks.Progress = h.Stderr
+	}
+	signalCtx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+	ctx, cancel := context.WithTimeout(signalCtx, time.Duration(*timeoutSeconds)*time.Second)
+	defer cancel()
+	receipt, err := PrepareSession(ctx, *role, hooks)
+	if *asJSON {
+		if encodeErr := json.NewEncoder(h.Stdout).Encode(receipt); encodeErr != nil {
+			return encodeErr
+		}
+	} else if err == nil {
+		fmt.Fprintf(h.Stdout, "Ready: %s\n", receipt.Model)
+	}
+	return err
 }
 
 func (h *Handlers) Select(args []string) error {
@@ -569,6 +685,7 @@ func (h *Handlers) Select(args []string) error {
 		h.Hooks.Runner = execRunner{}
 	}
 	h.Hooks.Runtime = *runtimeName
+	h.Hooks.EvidencePath = harnesscontract.EvidencePath(nil)
 	progress := h.Stdout
 	if *asJSON {
 		progress = h.Stderr

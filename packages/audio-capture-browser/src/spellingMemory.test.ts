@@ -148,3 +148,43 @@ it("withdraws pending review when the session cannot track another conflict", ()
   expect(memory.record({ ...draft, turn: "overflow", after: draft.before })).toBe(false);
   expect(memory.approve(scope, draft.before, edit, [])).toBeNull();
 });
+
+it.each([
+  ["a", "one", false, "Call Ayrin."],
+  ["b", "one", false, "Call Erin."],
+  ["a", "other", false, "Call Erin."],
+  ["a", "one", true, "Call Erin."],
+] as const)("reviews confirmed names in new sentences only for profile %s and project %s (forget=%s)", (profile, project, forget, expected) => {
+  const owner = { profile: "a", project: "one" };
+  const memory = createDraftSpellingMemory(owner);
+  for (let i = 0; i < 5; i++) {
+    expect(memory.record({ ...event, ...owner, turn: String(i), before: "Erin", after: "Ayrin" })).toBe(true);
+    if (i === 0) expect(memory.preview(owner, "Call Erin.", [])).toBeNull();
+  }
+  if (forget) memory.forget(owner, "Ayrin");
+  const caller = { profile, project };
+  const source = "Call Erin.";
+  const edit = memory.preview(caller, source, []);
+  expect(edit ? memory.approve(caller, source, edit, []) : source).toBe(expected);
+  expect("terms" in memory).toBe(false);
+});
+
+it("requires fresh approval after a conflict, rejects literal uses and does not override a dictionary", () => {
+  const memory = createDraftSpellingMemory(scope);
+  for (const turn of ["a","b"]) memory.record({ ...event, turn });
+  const text = "Ask Shawn to keep $15.";
+  const edit = memory.preview(scope, text, [])!;
+  expect(memory.approve(scope, text, edit, [])).toBe("Ask Sean to keep $15.");
+  expect(memory.approve(scope, text, edit, ["Shawn → Shaun"])).toBeNull();
+  for (const literal of ["Ask shawn.", "Say “Ask Shawn today.”", "Shawn and Shawn.", "Check Shawn.ts"]) {
+    expect(memory.preview(scope, literal, [])).toBeNull();
+  }
+  memory.record({ ...event, turn: "c", after: "Shaun" });
+  expect(memory.approve(scope, text, edit, [])).toBeNull();
+  memory.undo(scope, "c");
+  expect(memory.preview(scope, text, [])).toEqual(edit);
+  memory.record({ ...event, turn: "d", before: "Sean", after: "Shawn" });
+  expect(memory.preview(scope, text, [])).toBeNull();
+  memory.close();
+  expect(memory.preview(scope, text, [])).toBeNull();
+});

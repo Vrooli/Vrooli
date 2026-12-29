@@ -49,8 +49,7 @@ Configuration stays in the V1 `opencode.json` shape. OpenCode 2 normalizes those
 fields in memory, so both versions read the same generated file and provider
 blocks; do not maintain a second V2-only config. Native `permission` rules still
 apply after V2 normalization, and the adapter projects a V2 plugin through
-`ctx.permission.hook("evaluate")` so ask and deny remain distinct. The posture
-stays `hook_unverified` until a live V2 canary proves the plugin fires.
+`ctx.permission.hook("evaluate")` so ask and deny remain distinct. The projected posture is `hook_unverified`. See the [installed V2 policy canary](#installed-v2-policy-canary) to check local behavior.
 
 The manifest declares both release lines. The default channel is V1
 (`opencode-ai`); the `v2` channel is `@opencode/cli`. Each channel has its own
@@ -103,7 +102,10 @@ syncs the OpenRouter key into `auth.json`.
 
 - **OpenRouter** is the wired cloud default
   (`openrouter/x-ai/grok-code-fast-1`); the key is injected by the credential
-  authority and written to `auth.json`.
+  authority and written to `auth.json`. OpenCode 2 reads that file once, when
+  its own database is new; a later key does not reach it that way. Runs of Agent
+  Manager do not depend on it: each one starts with the key that is in the
+  credential store at that moment.
 - **OrcaRouter**, **Abliteration**, and **SubQ** are written as
   OpenAI-compatible provider blocks when their optional credentials
   (`ORCAROUTER_API_KEY`, `ABLIT_KEY`, `SUBQ_API_KEY`) are present. Each block
@@ -258,6 +260,23 @@ decision, then projects and selects the model. It never reserves capacity,
 starts the daemon, or downloads weights; use `--role` when any of those are
 needed. Both modes print the same receipt shape.
 
+### Prepare a local model for one session
+
+A launcher that wants the local model for one run, such as Agent Manager, uses:
+
+```bash
+resource-opencode local-model prepare --role code.local --json
+```
+
+It takes the same steps as `select --role` (rights, reservation, start,
+download, doctor, tool probe, chat) and then leaves OpenCode's own settings as
+they are. The receipt carries `model_source`; the launcher passes it to the
+session as `VROOLI_MODEL_SOURCE`, and cli-core turns that into the session's
+configuration with the compact agent. The role is `code.local` in both
+policies: Ollama's says which model it is, and `model-policy.json` here names
+the same one for Agent Manager's role `code.default.local`. A test keeps the two
+equal.
+
 ## Coding-role policy
 
 OpenCode owns its concrete coding-role inventory in `model-policy.json`. Use
@@ -321,9 +340,29 @@ blocked. V2 writes `plugins/vrooli-policy-v2.js` and uses
 the plugin for the installed major is present; switching majors removes the
 incompatible module so a rollback cannot load the wrong format.
 
-The CLI reports `hook_unverified` until an installed-version live canary proves
-that the plugin loads and the decision path fires; a plugin file by itself is
-not evidence.
+### Installed V2 policy canary
+
+From the repository root, run the installed CLI and policy runner against a
+loopback provider. Point the variable at the installed V2 executable. The
+test checks that the installed plugin matches the resource projection and
+uses the standard `vrooli-policy-runner` on PATH.
+
+```bash
+VROOLI_TEST_OPENCODE_BINARY="$HOME/.local/bin/opencode" \
+  go -C resources test ./opencode/cli/internal/permissions \
+  -run '^TestInstalledOpenCodeV2Policy$' -count=1 -v
+```
+
+Check for three passing cases. Each runs the same `printf` command under a
+temporary home and policy bundle. Allow prints the marker, deny returns the
+Vrooli refusal, and ask reports that the noninteractive run cannot prompt.
+The fixture provides all model responses locally and passes no account
+credentials. A skipped test provides no evidence.
+
+The CLI retains `hook_unverified` for ordinary projections. A passing canary
+proves the tested version and plugin can enforce these decisions. It cannot
+certify the policy bundle, rollout mode or plugin discovery of another session.
+Repeat after changing the CLI, plugin or runner.
 
 Upstream docs: <https://opencode.ai/docs/permissions/>.
 

@@ -19,40 +19,30 @@ function floatSampleTo16Bit(value: number, retry?: QuietPcmRetry): number {
 }
 
 const quietPeakLimit = 2048;
+const maxQuietSamples = 30 * TARGET_SAMPLE_RATE;
+const width = TARGET_SAMPLE_RATE / 20; // 50 ms level windows
 
-/** Gain for a local second opinion. Preserve the original very-low-peak
- * range, and admit higher transients only on low-RMS recordings. */
-export function quietRetryGain(pcm: Int16Array): number {
-  let peak = 0;
-  let energy = 0;
-  for (const sample of pcm) {
-    peak = Math.max(peak, Math.abs(sample));
-    if (peak > quietPeakLimit) return 0;
-    energy += sample * sample;
-  }
-  if (!peak || (peak > 256 && energy > pcm.length * 128 ** 2)) return 0;
-  return Math.min(32, Math.floor(8192 / peak));
+/** A local-only review copy. The wire, journal and download keep the original. */
+export interface QuietRetryPlan {
+  readonly amplified: Int16Array;
+  readonly automatic: boolean;
 }
 
-/** Avoid automatically decoding steady background noise. Keep manual
- * review available when the signal has little variation or is too short. */
-export function shouldAutoRetryQuiet(pcm: Int16Array): boolean {
-  if (pcm.length < TARGET_SAMPLE_RATE / 2 || pcm.length > 30 * TARGET_SAMPLE_RATE) return false;
-  // Compare the quiet and loud deciles of 50 ms windows. A single click
-  // or a dropped callback must not qualify a steady recording.
-  const width = TARGET_SAMPLE_RATE / 20;
-  const energy = new Float64Array(Math.floor(pcm.length / width));
-  const changes = new Float64Array(energy.length);
-  let total = 0;
-  let difference = 0;
-  let previous = pcm[0]!;
-  let lastDelta = 0;
-  let curvature = 0;
-  for (let i = 0; i < energy.length; i++) {
-    let sum = 0;
-    let delta = 0;
+/** Measure peak, RMS and modulation together. Incomplete windows contribute
+ * to the gain limit but never count as evidence of speech. */
+function assessSignal(pcm: Int16Array) {
+  const windows = pcm.length >= TARGET_SAMPLE_RATE / 2 && pcm.length <= maxQuietSamples
+    ? Math.floor(pcm.length / width) : 0;
+  const energy = new Float64Array(windows);
+  const changes = new Float64Array(windows);
+  let peak = 0, total = 0, difference = 0, curvature = 0;
+  let previous = pcm[0]!, lastDelta = 0;
+  for (let i = 0; i < windows; i++) {
+    let sum = 0, delta = 0;
     for (let j = i * width; j < (i + 1) * width; j++) {
       const sample = pcm[j]!;
+      peak = Math.max(peak, Math.abs(sample));
+      if (peak > quietPeakLimit) return;
       sum += sample * sample;
       const step = sample - previous;
       delta += step * step;
@@ -65,25 +55,39 @@ export function shouldAutoRetryQuiet(pcm: Int16Array): boolean {
     total += sum;
     difference += delta;
   }
+  let fullEnergy = total;
+  for (let i = windows * width; i < pcm.length; i++) {
+    const sample = pcm[i]!;
+    peak = Math.max(peak, Math.abs(sample));
+    if (peak > quietPeakLimit) return;
+    fullEnergy += sample * sample;
+  }
+  if (!peak || (peak > 256 && fullEnergy > pcm.length * 128 ** 2)) return;
+  const gain = Math.min(32, Math.floor(8192 / peak));
+  const automatic = windows > 0 && hasSpeechContrast(energy, changes, total, difference, curvature);
+  return { gain, automatic };
+}
+
+function hasSpeechContrast(energy: Float64Array, changes: Float64Array, total: number, difference: number, curvature: number): boolean {
   // A changing envelope alone can be mechanical rumble. At 16 kHz a
   // sinusoid below about 76 Hz has less than 3% first-difference RMS.
   // Keep the original audio available for manual retry in this range.
   if (difference <= 0.03 ** 2 * total) return false;
-  if (hasLevelContrast(energy, width, "signal")) {
+  if (hasLevelContrast(energy, "signal")) {
     // Footfalls can modulate the low end while a steady broadband floor
     // accounts for the higher frequencies. Require modulation there too.
     // Second differences distinguish that floor from a smooth voiced tone.
     const rumbleWithNoise = difference <= 0.15 ** 2 * total && curvature > 0.5 ** 2 * difference;
-    return !rumbleWithNoise || hasLevelContrast(changes, width, "background");
+    return !rumbleWithNoise || hasLevelContrast(changes, "background");
   }
 
   // Steady low-frequency rumble can mask the level changes of quiet speech.
   // Only consider first differences when their RMS is small relative to the
   // original. Require stronger modulation for this second route to review.
-  return difference <= 0.35 ** 2 * total && hasLevelContrast(changes, width, "difference");
+  return difference <= 0.35 ** 2 * total && hasLevelContrast(changes, "difference");
 }
 
-function hasLevelContrast(energy: Float64Array, width: number, kind: "signal" | "difference" | "background"): boolean {
+function hasLevelContrast(energy: Float64Array, kind: "signal" | "difference" | "background"): boolean {
   // Digital padding and dropped frames provide no evidence of modulation.
   // Keep the original minimum support even when most windows are silent.
   energy.sort();
@@ -92,11 +96,12 @@ function hasLevelContrast(energy: Float64Array, width: number, kind: "signal" | 
   const upper = energy.length - 1 - trim;
   // A background veto needs sustained noise. Sparse edges in otherwise
   // constant samples cannot establish a floor.
-  if (kind === "background" && (first < 0 || first >= energy.length / 2)) return true;
-  if (first < 0 || first + trim >= upper) return false;
+  if (first < 0 || first + trim >= upper) return kind === "background";
   const low = energy[first + trim]!;
   const high = energy[upper]!;
-  if (kind === "background") return high > 2 ** 2 * low;
+  // A moving noise floor can exceed the ordinary 4x power threshold
+  // even without speech. Require 5x here (about 7 dB) for automatic review.
+  if (kind === "background") return high > 5 * low;
   if (kind === "difference") return high > 4 ** 2 * Math.max(width, low);
   if (high > 2 ** 2 * Math.max(width, low)) return true;
   // Near the PCM rounding floor, require 4x RMS contrast against both
@@ -128,17 +133,27 @@ export function quietReviewSamples(pcm: Int16Array): Int16Array | undefined {
   return quietReviewPlan(pcm)?.body;
 }
 
+// Preserve the single-purpose probes used by existing diagnostics.
+export function quietRetryGain(pcm: Int16Array): number {
+  return assessSignal(pcm)?.gain ?? 0;
+}
+
+export function shouldAutoRetryQuiet(pcm: Int16Array): boolean {
+  return assessSignal(pcm)?.automatic ?? false;
+}
+
 function quietReviewPlan(pcm: Int16Array) {
-  const gain = quietRetryGain(pcm);
-  if (gain) return { body: pcm, gain, cuts: [] as number[] };
-  if (pcm.length < TARGET_SAMPLE_RATE / 2 + frame || pcm.length > 30 * TARGET_SAMPLE_RATE) return;
+  const signal = assessSignal(pcm);
+  if (signal) return { ...signal, body: pcm, cuts: [] as number[] };
+  if (pcm.length < TARGET_SAMPLE_RATE / 2 + frame || pcm.length > maxQuietSamples) return;
   const cuts = [tapFrame(pcm, false), tapFrame(pcm, true)].filter((n): n is number => n !== undefined);
   if (!cuts.length) return;
   const body = withoutTaps(pcm, cuts);
   // Any additional peak rules out recovery. With both edges removed, also
   // require the retained signal to pass the quiet speech contrast check.
-  if (quietRetryGain(body) !== 32 || (cuts.length === 2 && !shouldAutoRetryQuiet(body))) return;
-  return { body, gain: 32, cuts };
+  const trimmed = assessSignal(body);
+  if (trimmed?.gain !== 32 || (cuts.length === 2 && !trimmed.automatic)) return;
+  return { ...trimmed, body, cuts };
 }
 
 function withoutTaps(pcm: Int16Array, cuts: readonly number[]): Int16Array {
@@ -153,6 +168,29 @@ function withoutTaps(pcm: Int16Array, cuts: readonly number[]): Int16Array {
   return body;
 }
 
+/** Prepare the review once, using only precision samples that round back to
+ * the exact retained take. A digital-only source needs no parallel capture. */
+export function prepareQuietRetry(pcm: Int16Array, precision?: Float32Array): QuietRetryPlan | undefined {
+  const plan = quietReviewPlan(pcm);
+  if (!plan) return;
+  const { body, gain, automatic, cuts } = plan;
+  if (!precision) return { amplified: body.map(sample => sample * gain), automatic };
+  if (precision.length !== pcm.length) return;
+  const amplified = new Int16Array(body.length);
+  let skipped = 0;
+  for (let i = 0; i < pcm.length; i++) {
+    if (i === cuts[skipped]) {
+      i += frame - 1;
+      skipped++;
+      continue;
+    }
+    const sample = precision[i]!;
+    if (!Number.isFinite(sample) || floatSampleTo16Bit(sample) !== pcm[i]) return;
+    amplified[i - skipped * frame] = floatSampleTo16Bit(sample * gain);
+  }
+  return { amplified, automatic };
+}
+
 /** In-memory retry only. Never replace journal, archive or wire samples. */
 export class QuietPcmRetry {
   private samples = new Float32Array(1024);
@@ -161,19 +199,18 @@ export class QuietPcmRetry {
 
   append(value: number): void {
     if (this.length < 0) return;
-    const limit = 30 * TARGET_SAMPLE_RATE;
     // A loud sample outside the leading edge can only be a release
     // tap while it is still within the final 100 ms of the recording.
     if (this.length >= boundary && this.possibleRelease < 0 && Math.abs(value) > (quietPeakLimit + 1) / 32768) {
       this.possibleRelease = this.length;
     }
-    if (!Number.isFinite(value) || this.length >= limit ||
+    if (!Number.isFinite(value) || this.length >= maxQuietSamples ||
         (this.possibleRelease >= 0 && this.length - this.possibleRelease >= boundary)) {
       this.clear();
       return;
     }
     if (this.length === this.samples.length) {
-      const larger = new Float32Array(Math.min(limit, this.length * 2));
+      const larger = new Float32Array(Math.min(maxQuietSamples, this.length * 2));
       larger.set(this.samples);
       this.samples = larger;
     }
@@ -185,18 +222,10 @@ export class QuietPcmRetry {
     this.length = -1;
   }
 
-  take(original: Int16Array): Int16Array | undefined {
+  take(original: Int16Array): QuietRetryPlan | undefined {
     try {
       if (this.length !== original.length) return;
-      const plan = quietReviewPlan(original);
-      if (!plan) return;
-      const copy = new Int16Array(this.length);
-      for (let i = 0; i < this.length; i++) {
-        const value = this.samples[i]!;
-        if (floatSampleTo16Bit(value) !== original[i]) return;
-        copy[i] = floatSampleTo16Bit(value * plan.gain);
-      }
-      return withoutTaps(copy, plan.cuts);
+      return prepareQuietRetry(original, this.samples.subarray(0, this.length));
     } finally {
       this.clear();
     }

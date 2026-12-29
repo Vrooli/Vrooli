@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/cli-core/agentcatalog/harness"
+	"github.com/vrooli/cli-core/harnesscontract"
 )
 
 // ModelSource describes a deliberate selection, not permission to spend. The
@@ -22,6 +23,10 @@ type ModelSource struct {
 	Model     string `json:"model,omitempty"`
 	BaseURL   string `json:"base_url,omitempty"`
 	SecretEnv string `json:"secret_env,omitempty"`
+	// ContextTokens and MaxOutputTokens are what a local model can hold and may
+	// say in one turn. Zero means that its owner did not say.
+	ContextTokens   int `json:"context_tokens,omitempty"`
+	MaxOutputTokens int `json:"max_output_tokens,omitempty"`
 }
 
 const ModelSourceEnvironment = "VROOLI_MODEL_SOURCE"
@@ -87,14 +92,21 @@ func ResolveModelSource(runner string, source ModelSource, args, environment []s
 		if source.SecretEnv != "" {
 			options["apiKey"] = "{env:" + source.SecretEnv + "}"
 		}
-		config, err := json.Marshal(map[string]any{
+		model := map[string]any{"name": source.Model}
+		settings := map[string]any{
 			"model": "vrooli-source/" + source.Model,
 			"provider": map[string]any{"vrooli-source": map[string]any{
 				"npm": "@ai-sdk/openai-compatible", "name": source.ID,
 				"options": options,
-				"models":  map[string]any{source.Model: map[string]any{"name": source.Model}},
+				"models":  map[string]any{source.Model: model},
 			}},
-		})
+		}
+		if source.Kind == "local" {
+			if err := openCodeLocalSession(source, settings, model); err != nil {
+				return nil, nil, err
+			}
+		}
+		config, err := json.Marshal(settings)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -141,6 +153,30 @@ func ResolveModelSource(runner string, source ModelSource, args, environment []s
 		return nil, nil, fmt.Errorf("%s has no qualified model source adapter", runner)
 	}
 	return out, env, nil
+}
+
+// openCodeLocalSession fits a session to a local model's small window: the
+// compact agent that the harness contract declares, and a bounded answer. A local
+// server may ignore the newer name of that bound, so the older one goes along.
+func openCodeLocalSession(source ModelSource, settings, model map[string]any) error {
+	contract, err := harnesscontract.Load("")
+	if err != nil {
+		return fmt.Errorf("load the profile for local models: %w", err)
+	}
+	profile, ok := contract.AgentProfile("local-compact")
+	if !ok {
+		return errors.New("the harness contract declares no profile for local models")
+	}
+	agent := map[string]any{"description": profile.Description, "mode": profile.Mode, "prompt": profile.Prompt, "tools": profile.Tools, "model": settings["model"]}
+	if profile.Steps > 0 {
+		agent["steps"] = profile.Steps
+	}
+	settings["small_model"], settings["default_agent"], settings["agent"] = settings["model"], "local", map[string]any{"local": agent}
+	if source.ContextTokens > 0 && source.MaxOutputTokens > 0 {
+		model["limit"] = map[string]any{"context": source.ContextTokens, "output": source.MaxOutputTokens}
+		model["options"] = map[string]any{"max_tokens": source.MaxOutputTokens}
+	}
+	return nil
 }
 
 func validSourceEnv(name string) bool {

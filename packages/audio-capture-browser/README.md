@@ -24,6 +24,33 @@ are package-owned; install dependency changes through
 `scenario-dependency-analyzer deps install` and keep scenario consumers on the
 governed `file:` adoption boundary.
 
+## Replay wake commands offline
+
+Run [the command comparison](test/wakeReplay.test.ts) from the repository
+root with a local reference plan. Use a new output path for each run.
+Omit `WAKE_REPLAY_OUT` to print the summary alone.
+
+```bash
+WAKE_REPLAY_PLAN=/absolute/path/to/plan.json WAKE_REPLAY_OUT=/absolute/path/to/results.json \
+  pnpm --dir packages/audio-capture-browser exec vitest run --dir test wakeReplay
+```
+
+The plan is a JSON array of profiles. Give each a `cohort`, an `id`, an
+`enroll` array of audio digests and an `examples` array. Each example has
+an `id`, an `audio` digest, a boolean `command` and four reference `cuts`.
+Store mono 16 kHz signed little-endian PCM16 as `<sha256>.s16le` beside
+the plan, using the lowercase SHA-256 of the file bytes. Include commands
+and negative controls for every profile. Keep recordings outside Git.
+
+The listener receives 70 ms frames with 840 ms of initial silence plus
+offsets of 0, 17, 35 and 52 ms in that order. Each cut counts samples
+from the start of the clip to the handoff. Use `null` for a miss and
+for every negative control. A lost match, changed start or false activation
+fails the comparison. Inspect the recorded start and the SHA-256 of the
+forwarded Float32 samples before reusing a transcript. A passing comparison
+can still contain misses. It checks regressions, without measuring the
+accuracy of the following speech recognizer. No device or service is needed.
+
 ## Journal acceptance before transport
 
 AUTH option A source contract (2026-10-05): each original PCM interval is eligible for wire transmission only after its selected journal mode accepts it. Persistent IndexedDB acceptance means transaction completion, not provisional request success, physical fsync or guaranteed browser retention. Explicit bounded memory/reduced mode also accepts before transport and reports reduced durability. If persistent storage fails, the existing reduced-mode compatibility path seeds only committed chunks and accepts the failed interval once in bounded memory before sending. Failed memory acceptance ends capture visibly; no successful frame/done follows it.

@@ -1,15 +1,13 @@
 package credentialauthority
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
-	"sync"
 )
-
-var resolveOrMintMu sync.Mutex
 
 // Witness testifies whether a deployment has history. Implementations must
 // store that history with the data protected by the credential, never in the
@@ -99,10 +97,11 @@ func (a *Authority) InjectExpected(identity Identity, field, env string, target 
 	return a.inner.InjectExpected(identity, field, env, target, expectedVersion)
 }
 
-// ResolveOrMint resolves a generated credential or creates it exactly once in
-// this process. Provider failures always fail closed. A witness turns a clean
-// "not configured" response into an explicit credential-loss refusal when the
-// deployment has history.
+// ResolveOrMint resolves a generated credential or creates it exactly once for
+// this installation, whichever processes ask at the same time: it is stored
+// only while absent, and the stored value is the answer. Provider failures
+// always fail closed. A witness turns a clean "not configured" response into an
+// explicit credential-loss refusal when the deployment has history.
 func (a *Authority) ResolveOrMint(identity Identity, field string, witness Witness, mint func() (string, error)) (string, error) {
 	return a.resolveOrMint(identity, field, witness, mint, false)
 }
@@ -128,16 +127,15 @@ func (a *Authority) resolveOrMint(identity Identity, field string, witness Witne
 		return "", &ResolutionError{Identity: identity, Field: field, Err: ErrProviderAbsent}
 	}
 
-	// Default returns a fresh public wrapper around a process-wide internal
-	// authority. Resolve and Put are individually synchronized by that internal
-	// authority, but the read-check-write sequence must also be indivisible
-	// across distinct wrappers or two startup paths can both mint.
-	resolveOrMintMu.Lock()
-	defer resolveOrMintMu.Unlock()
-
-	value, err := a.Resolve(identity, field)
-	if err == nil && strings.TrimSpace(value) == "" {
-		err = ErrUnconfigured
+	value, err := a.stored(identity, field)
+	if errors.Is(err, ErrUnconfigured) {
+		// Look again once no other process can be making it.
+		release, claimErr := a.inner.ClaimGeneration(context.Background())
+		if claimErr != nil {
+			return "", &ResolutionError{Identity: identity, Field: field, Err: claimErr}
+		}
+		defer release()
+		value, err = a.stored(identity, field)
 	}
 	switch {
 	case err == nil:
@@ -154,10 +152,13 @@ func (a *Authority) resolveOrMint(identity Identity, field string, witness Witne
 				}
 			}
 		}
+		// A choice that cannot be written down does not withhold a value that
+		// was found; reaching another store than the recorded one does.
+		if err := a.inner.KeepStoreChoice(); errors.Is(err, ErrProviderUnavailable) {
+			return "", &ResolutionError{Identity: identity, Field: field, Err: err}
+		}
 		return value, nil
-	case errors.Is(err, ErrUnconfigured):
-		// Continue to the witness gate.
-	default:
+	case !errors.Is(err, ErrUnconfigured):
 		return "", &ResolutionError{Identity: identity, Field: field, Err: err}
 	}
 
@@ -181,6 +182,14 @@ func (a *Authority) resolveOrMint(identity Identity, field string, witness Witne
 	if err := a.Put(identity, field, generated); err != nil {
 		return "", fmt.Errorf("store generated %s:%s: %w", identity, field, err)
 	}
+	// What the store holds is the answer, not what was handed to it.
+	value, err = a.stored(identity, field)
+	if err != nil {
+		return "", &ResolutionError{Identity: identity, Field: field, Err: err}
+	}
+	if err := a.inner.KeepStoreChoice(); err != nil {
+		return "", &ResolutionError{Identity: identity, Field: field, Err: err}
+	}
 	if witness != nil {
 		if err := witness.RecordMint(identity, field); err != nil {
 			// The stored value remains recoverable. A subsequent call observes it
@@ -188,7 +197,16 @@ func (a *Authority) resolveOrMint(identity Identity, field string, witness Witne
 			return "", fmt.Errorf("record mint %s:%s: %w", identity, field, err)
 		}
 	}
-	return generated, nil
+	return value, nil
+}
+
+// stored is the value the store holds now; an empty one is none.
+func (a *Authority) stored(identity Identity, field string) (string, error) {
+	value, err := a.Resolve(identity, field)
+	if err == nil && strings.TrimSpace(value) == "" {
+		err = ErrUnconfigured
+	}
+	return value, err
 }
 
 // RandomBase64 returns n cryptographically random bytes encoded without

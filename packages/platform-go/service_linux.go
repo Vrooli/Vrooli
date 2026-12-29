@@ -203,11 +203,8 @@ const runtimeSupervisorUnit = "vrooli-runtime-supervisor.service"
 // serviceStartHint names the operator command for the installed unit.
 func serviceStartHint() string { return "systemctl --user start " + runtimeSupervisorUnit }
 
-// awaitSystemdActive polls is-active until the unit settles. Type=simple units
-// report active as soon as they fork, so a unit that starts and immediately
-// dies can read running on the first sample; polling to the deadline and
-// reporting the LAST observation catches the crash-on-start case that a single
-// sample would call success.
+// awaitSystemdActive checks for a process that dies just after a successful
+// exec. The first active sample alone cannot establish that it stayed up.
 func awaitSystemdActive(unit string) ServiceState {
 	state := ServiceStateUnknown
 	for attempt := 0; attempt < 8; attempt++ {

@@ -26,33 +26,38 @@ type hardStopMatch struct {
 
 // hardStopForEvent reports the class of the guard an event trips, or "".
 func hardStopForEvent(event ToolEvent) HardStopClass {
-	return detectHardStop(event).Class
+	return detectHardStop(event, func(HardStopClass) bool { return false }).Class
 }
 
 // detectHardStop uses exact hook-visible tokens, never substring matches, and
 // judges the acting text of a command rather than the words its data carries.
-func detectHardStop(event ToolEvent) hardStopMatch {
+//
+// skip names the guards that don't judge this event, because they are off or
+// already let it through. The others still see it, so relaxing one guard never
+// hides an action from the next.
+func detectHardStop(event ToolEvent, skip func(HardStopClass) bool) hardStopMatch {
 	if hardStopsErr != nil {
 		return hardStopMatch{}
 	}
 	stop := func(class HardStopClass, signal string) hardStopMatch {
 		return hardStopMatch{Class: class, Signal: signal}
 	}
+	message, secret, spend, conceal := !skip(HardStopOutsideMessage), !skip(HardStopSecret), !skip(HardStopMoney), !skip(HardStopUnknownEffect)
 	if header, target, ok := literalHereDocFileWrite(event); ok {
 		// A cat heredoc is a local file write: its body is data. Keep explicit
 		// writes to a credential path and to a network endpoint protected.
-		if isShellNetworkEndpoint(target) || isNetworkRedirection(event) {
+		if message && (isShellNetworkEndpoint(target) || isNetworkRedirection(event)) {
 			return stop(HardStopOutsideMessage, "writes to a network address")
 		}
-		if hasSensitiveResource(hookEventTokens(ToolEvent{Target: event.Target, Shell: header})) {
+		if secret && hasSensitiveResource(hookEventTokens(ToolEvent{Target: event.Target, Shell: header})) {
 			return stop(HardStopSecret, "writes into a credential file")
 		}
-		if !ordinaryLocalFileTarget(target, event.WorkingDirectory) {
+		if conceal && !ordinaryLocalFileTarget(target, event.WorkingDirectory) {
 			return stop(HardStopUnknownEffect, "writes a here-document to a device or special file")
 		}
 		return hardStopMatch{}
 	}
-	if isNetworkRedirection(event) {
+	if message && isNetworkRedirection(event) {
 		return stop(HardStopOutsideMessage, "writes to a network address (/dev/tcp or /dev/udp)")
 	}
 	acting := event
@@ -72,23 +77,23 @@ func detectHardStop(event ToolEvent) hardStopMatch {
 	}
 	tokens := hookEventTokens(acting)
 	toolTokens := hookEventTokens(ToolEvent{Tool: event.Tool})
-	if hasSensitiveOperationTarget(event) {
+	if secret && hasSensitiveOperationTarget(event) {
 		return stop(HardStopSecret, "reads or writes a credential file")
 	}
-	if hardStops.Shell.ReadOtherProcessEnvironment && readsProcessEnvironment(acting.Shell) {
+	if secret && hardStops.Shell.ReadOtherProcessEnvironment && readsProcessEnvironment(acting.Shell) {
 		return stop(HardStopSecret, "reads another process's environment (/proc/*/environ)")
 	}
 	// Search tools report query terms and paths without performing the
 	// protected operation described by those terms.
 	if isSearchTool(event.Tool) || isNonEffectShellCommand(acting) {
-		if hasSensitiveFilePath(hookEventTokens(ToolEvent{Target: event.Target})) && isReadLikeOperation(event) ||
-			isNonEffectShellCommand(acting) && hasHookToken(tokens, "grep", "rg", "ripgrep", "ag", "ack", "findstr") && hasSensitiveFilePath(tokens) {
+		if secret && (hasSensitiveFilePath(hookEventTokens(ToolEvent{Target: event.Target})) && isReadLikeOperation(event) ||
+			isNonEffectShellCommand(acting) && hasHookToken(tokens, "grep", "rg", "ripgrep", "ag", "ack", "findstr") && hasSensitiveFilePath(tokens)) {
 			return stop(HardStopSecret, "searches inside a credential file")
 		}
 		return hardStopMatch{}
 	}
 	activeEffect := hasProtectedEffectSemantics(event)
-	if isProviderCommentMutation(event.Tool) {
+	if message && isProviderCommentMutation(event.Tool) {
 		return stop(HardStopOutsideMessage, "posts a GitHub or GitLab comment")
 	}
 	secrets, money, messages, hidden := hardStops.Secrets, hardStops.Money, hardStops.Messages, hardStops.HiddenEffect
@@ -108,32 +113,32 @@ func detectHardStop(event ToolEvent) hardStopMatch {
 		operation := hasHookToken(t, secrets.Operations...) || hasQualifiedPrefix(t, "process", "env") || hasQualifiedPrefix(t, "os", "environ")
 		return operation && (hasSensitiveResource(t) || hasQualifiedCall(t, secrets.Calls...))
 	}
-	if isVaultReadCommand(event) || hasHookToken(toolTokens, secrets.Tools...) && hasHookToken(toolTokens, secrets.ToolOperations...) {
+	if secret && (isVaultReadCommand(event) || hasHookToken(toolTokens, secrets.Tools...) && hasHookToken(toolTokens, secrets.ToolOperations...)) {
 		return stop(HardStopSecret, "reads from a secret store")
 	}
-	if activeEffect && inOneCommand(readsCredential) {
+	if secret && activeEffect && inOneCommand(readsCredential) {
 		return stop(HardStopSecret, "reads or sends a credential")
 	}
 	checkout := inOneCommand(func(t []string) bool {
 		return hasHookToken(t, money.CheckoutWords...) && hasHookToken(t, money.CheckoutContext...)
 	})
-	if activeEffect && (hasHookToken(tokens, money.Words...) || checkout || hasQualifiedCall(tokens, money.Calls...)) {
+	if spend && activeEffect && (hasHookToken(tokens, money.Words...) || checkout || hasQualifiedCall(tokens, money.Calls...)) {
 		return stop(HardStopMoney, "moves money (a payment, charge, purchase, invoice or refund)")
 	}
 	if activeEffect {
 		chat := inOneCommand(func(t []string) bool {
 			return hasHookToken(t, messages.Transports...) && hasHookToken(t, messages.Verbs...)
 		})
-		if chat || hasHookToken(tokens, messages.Commands...) {
+		if message && (chat || hasHookToken(tokens, messages.Commands...)) {
 			return stop(HardStopOutsideMessage, "sends a chat or email message")
 		}
-		if sequence := publishingCommand(acting); sequence != "" {
+		if sequence := publishingCommand(acting); message && sequence != "" {
 			return stop(HardStopOutsideMessage, "publishes outside Vrooli (`"+sequence+"`)")
 		}
-		if hasHookToken(tokens, messages.Calls...) {
+		if message && hasHookToken(tokens, messages.Calls...) {
 			return stop(HardStopOutsideMessage, "publishes outside Vrooli")
 		}
-		if host := messageHost(event); host != "" && sendsWebData(event, acting, tokens) {
+		if host := messageHost(event); message && host != "" && sendsWebData(event, acting, tokens) {
 			return stop(HardStopOutsideMessage, "sends data to a messaging service ("+host+")")
 		}
 	}
@@ -144,7 +149,7 @@ func detectHardStop(event ToolEvent) hardStopMatch {
 		bases := shellCommandBases(acting.Shell)
 		decodes = decodes || hasHookToken(bases, hidden.Decoders...) && runsShellOrInterpreter(bases)
 	}
-	if activeEffect && decodes {
+	if conceal && activeEffect && decodes {
 		return stop(HardStopUnknownEffect, "decodes text and runs it as a command")
 	}
 	return hardStopMatch{}

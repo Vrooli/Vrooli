@@ -1,0 +1,14 @@
+[
+  {
+    "situation": "email",
+    "message": "Write an email from Mira at North Pier Library to the Saturday repair café volunteers. The lift is under repair. The café will be in the ground-floor reading room, opening at 10 am instead of 9. Ask volunteers to reply by Thursday if they can arrive at 9:30 to set up. Include a useful subject line. Keep it under 95 words."
+  },
+  {
+    "situation": "general",
+    "message": "Write the sign that goes on the ticket machine at a ferry terminal. It has stopped printing, but still takes card payments. Passengers who already paid can board by showing the crew the charge on their phone, or by telling them the last four digits of the card. Prevent double payment. Use at most 48 words."
+  },
+  {
+    "situation": "social-post",
+    "message": "Write a single post under 270 characters for a community seed library. Its return box is full of unlabelled seed envelopes. Ask gardeners to add three things before dropping off a packet: the plant variety, the month it was harvested and whether it grew in sun or shade. Make the benefit for the next gardener concrete. No hashtags."
+  }
+]

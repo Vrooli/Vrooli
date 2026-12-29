@@ -235,6 +235,14 @@ type RecoveryStatus struct {
 	Status                   string   `json:"status"`
 	AgeSeconds               int64    `json:"age_seconds,omitempty"`
 	FreshnessReason          string   `json:"freshness_reason,omitempty"`
+	// Sheet is the last recovery sheet a person made, when one was.
+	Sheet *RecoverySheet `json:"sheet,omitempty"`
+}
+
+// RecoverySheet says when a person's sheet was made and which keys are newer.
+type RecoverySheet struct {
+	ExportedAt string   `json:"exported_at"`
+	Uncovered  []string `json:"uncovered"`
 }
 
 type DoctorResponse struct {

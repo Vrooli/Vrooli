@@ -544,7 +544,7 @@ func runResolve(args []string, getEnv func(string) string, stdout, stderr io.Wri
 	}
 	port := strings.TrimSpace(getEnv("RESOURCE_PORT_HTTP"))
 	if port == "" {
-		port = "11435"
+		port = "11437"
 	}
 	portNumber, err := strconv.Atoi(port)
 	if err != nil || portNumber < 1 || portNumber > 65535 {

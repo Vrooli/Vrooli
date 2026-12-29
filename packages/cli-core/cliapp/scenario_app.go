@@ -80,6 +80,8 @@ type ScenarioOptions struct {
 	// APIRecoveryHint optionally adds a command-specific next step when API discovery or transport fails.
 	APIRecoveryHint    func(command string) string
 	UnknownCommandHint func(args []string) string
+	// RoutesNode is forwarded to AppOptions.RoutesNode.
+	RoutesNode         bool
 	BuildFingerprint   string
 	BuildTimestamp     string
 	BuildSourceRoot    string
@@ -124,6 +126,8 @@ type StandardScenarioOptions struct {
 	Preflight               func(cmd Command, global GlobalOptions, app *ScenarioApp) error
 	APIRecoveryHint         func(command string) string
 	UnknownCommandHint      func(args []string) string
+	// RoutesNode is forwarded to AppOptions.RoutesNode.
+	RoutesNode              bool
 	BuildFingerprint        string
 	BuildTimestamp          string
 	BuildSourceRoot         string
@@ -265,6 +269,7 @@ func NewStandardScenarioApp(opts StandardScenarioOptions) (*ScenarioApp, error) 
 		Preflight:             opts.Preflight,
 		APIRecoveryHint:       opts.APIRecoveryHint,
 		UnknownCommandHint:    opts.UnknownCommandHint,
+		RoutesNode:            opts.RoutesNode,
 		BuildFingerprint:      opts.BuildFingerprint,
 		BuildTimestamp:        opts.BuildTimestamp,
 		BuildSourceRoot:       opts.BuildSourceRoot,
@@ -362,6 +367,7 @@ func (a *ScenarioApp) SetCommandsWithSubgroups(commands []CommandGroup, subcomma
 		StaleChecker:       a.StaleChecker,
 		Preflight:          preflight,
 		UnknownCommandHint: a.options.UnknownCommandHint,
+		RoutesNode:         a.options.RoutesNode,
 	})
 	a.CLI.AttachScenario(a)
 }

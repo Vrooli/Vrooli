@@ -37,7 +37,7 @@ func startContainedSleep(t *testing.T, scope string) *Contained {
 		Path:        "/bin/sleep",
 		Args:        []string{"30"},
 		Scope:       scope,
-		Containment: Containment{Slice: testSlice, CPUWeight: 50, MemoryMax: "200M", TasksMax: 64},
+		Containment: Containment{Slice: testSlice, CPUWeight: 50, MemoryMax: "200M", MemorySwapMax: "50M", TasksMax: 64},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -73,8 +73,9 @@ func TestContainedCommandLandsInScopeOnLinux(t *testing.T) {
 	root := filepath.Join(cgroupMount, got)
 	pids, _ := os.ReadFile(filepath.Join(root, "pids.max"))
 	mem, _ := os.ReadFile(filepath.Join(root, "memory.max"))
-	if strings.TrimSpace(string(pids)) != "64" || strings.TrimSpace(string(mem)) != "209715200" {
-		t.Fatalf("limits not applied: pids.max=%q memory.max=%q", pids, mem)
+	swap, _ := os.ReadFile(filepath.Join(root, "memory.swap.max"))
+	if strings.TrimSpace(string(pids)) != "64" || strings.TrimSpace(string(mem)) != "209715200" || strings.TrimSpace(string(swap)) != "52428800" {
+		t.Fatalf("limits not applied: pids.max=%q memory.max=%q memory.swap.max=%q", pids, mem, swap)
 	}
 }
 
@@ -113,7 +114,7 @@ func TestContainedCommandFallsBackToCgroupWriteWithoutSystemdRun(t *testing.T) {
 		Path:        filepath.Join(dir, "sleep"),
 		Args:        []string{"30"},
 		Scope:       fmt.Sprintf("vrooli-test-fallback-%d", os.Getpid()),
-		Containment: Containment{Slice: testSlice, MemoryMax: "200M", TasksMax: 64},
+		Containment: Containment{Slice: testSlice, MemoryMax: "200M", MemorySwapMax: "50M", TasksMax: 64},
 	})
 	if err != nil {
 		if strings.Contains(err.Error(), "undetermined") {
@@ -142,6 +143,9 @@ func TestContainedCommandFallsBackToCgroupWriteWithoutSystemdRun(t *testing.T) {
 	pids, _ := os.ReadFile(filepath.Join(cgroupMount, got, "pids.max"))
 	if strings.TrimSpace(string(pids)) != "64" {
 		t.Fatalf("pids.max = %q", pids)
+	}
+	if swap, _ := os.ReadFile(filepath.Join(cgroupMount, got, "memory.swap.max")); strings.TrimSpace(string(swap)) != "52428800" {
+		t.Fatalf("memory.swap.max = %q", swap)
 	}
 }
 
@@ -185,12 +189,16 @@ func TestContainSelfAdoptsCallingProcess(t *testing.T) {
 	userManagerReachable(t)
 	if os.Getenv("PLATFORM_GO_CONTAIN_SELF_HELPER") == "1" {
 		scope := fmt.Sprintf("vrooli-test-self-%d", os.Getpid())
-		ref, method, err := ContainSelf(scope, Containment{Slice: testSlice, TasksMax: 64, MemoryMax: "200M", ManagedOOMOmit: true})
+		ref, method, err := ContainSelf(scope, Containment{Slice: testSlice, TasksMax: 64, MemoryMax: "200M", MemorySwapMax: "50M", ManagedOOMOmit: true})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "contain-self:", err)
 			os.Exit(3)
 		}
 		got, _ := ProcessScope(os.Getpid())
+		if swap, _ := os.ReadFile(filepath.Join(cgroupMount, got, "memory.swap.max")); strings.TrimSpace(string(swap)) != "52428800" {
+			fmt.Fprintf(os.Stderr, "contain-self: memory.swap.max=%q\n", swap)
+			os.Exit(5)
+		}
 		var attr [1]byte
 		n, err := unix.Getxattr(filepath.Join(cgroupMount, got), "user.oomd_omit", attr[:])
 		if err != nil || n != 1 || attr[0] != '1' {

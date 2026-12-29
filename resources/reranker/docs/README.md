@@ -52,15 +52,21 @@ Environment values exported by the resource and supplied to the supervised proce
 | `RERANKER_PORT` | `11453` | supervised service port |
 | `RERANKER_MODEL` | `BAAI/bge-reranker-v2-m3` | served model |
 | `RERANKER_TOKENIZATION_WORKERS` | `4` | tokenizer worker count, independent of GPU batch-token limits |
-| `RERANKER_MAX_CONCURRENT_REQUESTS` | `2` | maximum in-flight TEI requests |
+| `RERANKER_MAX_CONCURRENT_REQUESTS` | `2` | maximum pairs per native GPU batch |
 | `RAYON_NUM_THREADS` | `4` | cap for the Rust Rayon worker pool |
 | `RESOURCE_DATA_DIR` | platform-specific | resource-owned model cache root |
 
 The manifest reserves 3072 MiB RAM and 2 CPU cores. Tokenization and Rayon
-worker pools are capped at four threads, and TEI accepts at most two requests
-at once. These are separate controls: the request limit bounds active inference
-work while the worker settings prevent thread pools from scaling to all host
-cores.
+worker pools have four threads each. The public edge admits two simultaneous
+client requests and returns HTTP 429 with `Retry-After` on overload. Each client
+can send up to 32 documents. The native GPU batch defaults to two pairs.
+
+TEI 1.7.4 uses `--max-concurrent-requests` internally. Setting that limit to
+two repeatedly aborted the worker at `core/src/queue.rs:87` with `Full(..)`,
+even for a single two-document query. The internal limit of 128 leaves room
+for two full client batches plus scheduling. Inspect the effective settings
+with `resource-reranker gateway info --json`. Check `max_batch_requests`,
+`max_client_batch_size` and `max_concurrent_requests` separately.
 
 The HF model cache lives under the relocatable `model_cache` storage entry; it
 persists across restarts and is measured by Storage Manager.

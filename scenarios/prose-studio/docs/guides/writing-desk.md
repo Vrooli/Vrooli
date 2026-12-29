@@ -289,11 +289,12 @@ the review explicitly reports that spelling was unavailable. This is not a
 grammar checker, and a clean spelling result does not establish correctness.
 
 Inspection also attempts a separate local English grammar and style check using
-`harper-cli` on the server PATH. It sends reader text to the local process via
+`harper-cli`. It sends reader text to the local process via
 standard input, shows up to 20 suggestions with line numbers, and reports
-when the checker cannot run. Install the free [Harper CLI](https://github.com/Automattic/harper)
-on the host to enable it; it is not bundled with Prose Studio. Suggestions may
-be wrong, and a clean result does not guarantee correct grammar.
+when the checker cannot run. Run `vrooli scenario setup prose-studio` to install
+or repair the [local checker](../reference/configuration.md). The API can also
+use a separately installed Harper CLI on its PATH. Review suggestions in
+context. A clean result does not guarantee correct grammar.
 For résumés, recognizable date ranges inside an Experience section can also
 surface possible gaps of at least six months. Dates and section headings may
 be missed or misread; a gap is not necessarily a problem, and this check does

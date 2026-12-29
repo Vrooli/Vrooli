@@ -484,11 +484,13 @@ func groupValuesFor(payload map[string]any, source Source, fallback string) []st
 	return values
 }
 
-// coalesceGroups closes transitive overlap across independent grouping
+// OverlapGroups closes transitive overlap across independent grouping
 // dimensions. Composite keys alone allow one speaker in two environments,
 // or one environment with two speakers, to leak across splits. Connected
 // components keep every row sharing any declared identity together.
-func coalesceGroups(rows []inputRow) {
+// Pass one list of nonempty, field-qualified identities per input row.
+// Each returned index is the first input row in its connected component.
+func OverlapGroups(rows [][]string) []int {
 	parent := make([]int, len(rows))
 	for i := range parent {
 		parent[i] = i
@@ -502,7 +504,7 @@ func coalesceGroups(rows []inputRow) {
 	}
 	first := map[string]int{}
 	for i, row := range rows {
-		for _, value := range row.GroupValues {
+		for _, value := range row {
 			if previous, ok := first[value]; ok {
 				a, b := find(i), find(previous)
 				if a != b {
@@ -518,7 +520,17 @@ func coalesceGroups(rows []inputRow) {
 		}
 	}
 	for i := range rows {
-		root := find(i)
+		parent[i] = find(i)
+	}
+	return parent
+}
+
+func coalesceGroups(rows []inputRow) {
+	keys := make([][]string, len(rows))
+	for i := range rows {
+		keys[i] = rows[i].GroupValues
+	}
+	for i, root := range OverlapGroups(keys) {
 		rows[i].Group = "component=" + rows[root].ID
 	}
 }

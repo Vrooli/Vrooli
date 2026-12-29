@@ -137,3 +137,53 @@ func TestModelSourceReplacesNativeModelOverride(t *testing.T) {
 		}
 	}
 }
+
+// A local model has a small window, so its session brings the compact agent and a
+// bounded answer along. Nothing of that reaches a hosted model.
+func TestOnlyALocalModelBringsTheCompactAgent(t *testing.T) {
+	type session struct {
+		Default string `json:"default_agent"`
+		Agent   map[string]struct {
+			Prompt string          `json:"prompt"`
+			Tools  map[string]bool `json:"tools"`
+		} `json:"agent"`
+		Provider map[string]struct {
+			Options map[string]any `json:"options"`
+			Models  map[string]struct {
+				Limit   map[string]int `json:"limit"`
+				Options map[string]any `json:"options"`
+			} `json:"models"`
+		} `json:"provider"`
+	}
+	resolve := func(source ModelSource, env ...string) session {
+		t.Helper()
+		args, got, err := ResolveModelSource("opencode", source, []string{"run", "-m", "ollama/small:1b"}, env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []string{"run", "--model", "vrooli-source/" + source.Model}; !reflect.DeepEqual(args, want) {
+			t.Errorf("args = %v, want %v", args, want)
+		}
+		var config session
+		if err := json.Unmarshal([]byte(environmentValue(got, "OPENCODE_CONFIG_CONTENT")), &config); err != nil {
+			t.Fatal(err)
+		}
+		return config
+	}
+	local := resolve(ModelSource{ID: "Ollama", Kind: "local", Model: "small:1b", BaseURL: "http://127.0.0.1:11434/v1", ContextTokens: 16384, MaxOutputTokens: 4096})
+	agent := local.Agent["local"]
+	if local.Default != "local" || agent.Prompt == "" || !agent.Tools["edit"] || agent.Tools["websearch"] {
+		t.Errorf("the compact agent is %+v", local)
+	}
+	model := local.Provider["vrooli-source"].Models["small:1b"]
+	if model.Limit["context"] != 16384 || model.Limit["output"] != 4096 || model.Options["max_tokens"] != float64(4096) {
+		t.Errorf("the limits are %+v", model)
+	}
+	if _, keyed := local.Provider["vrooli-source"].Options["apiKey"]; keyed {
+		t.Error("a local model asks for a key")
+	}
+	hosted := resolve(ModelSource{ID: "Vrooli credits", Kind: "vrooli_credits", Model: "coding", BaseURL: "https://example.invalid/v1", SecretEnv: "SESSION_KEY"}, "SESSION_KEY=x")
+	if hosted.Default != "" || len(hosted.Agent) != 0 {
+		t.Errorf("a hosted model got the compact agent: %+v", hosted)
+	}
+}

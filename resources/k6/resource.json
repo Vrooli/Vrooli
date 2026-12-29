@@ -120,7 +120,7 @@
   "version_args": [
     "version"
   ],
-  "category": "development",
+  "category": "developer-tooling",
   "requirements": {
     "ram_mb": 512,
     "disk_mb": 1024,

@@ -15,8 +15,10 @@ import {
   type PreviewModel,
   type PreviewSource,
   type PreviewSourceContext,
+  type PreviewWriteFailureCode,
 } from "../source/types.js";
 import { IDLE_PREVIEW_STATE, type PreviewFrame, type PreviewSearch, type PreviewState } from "./state.js";
+import { basename as pathBasename, joinPath } from "../lib/paths.js";
 
 // MAX_STACK_DEPTH bounds the navigation history. A long walk keeps working;
 // the oldest frame is dropped rather than growing without limit.
@@ -38,6 +40,22 @@ function rememberedArchiveView(preferences: Parameters<typeof readViewPreference
   const sort = readViewPreference(preferences, VIEW_PREFERENCE_KEYS.archiveSort, view.sort, (value): value is ArchiveView["sort"] => value === "name" || value === "size");
   const showHidden = readViewPreference(preferences, VIEW_PREFERENCE_KEYS.archiveShowHidden, view.showHidden, (value): value is boolean => typeof value === "boolean");
   return sort === view.sort && showHidden === view.showHidden ? view : { ...view, sort, showHidden, page: 1 };
+}
+
+function hasUnsavedChanges(state: PreviewState): boolean {
+  return Boolean(state.edit && state.edit.content !== state.edit.baseline);
+}
+
+function writeFailureCode(err: unknown): PreviewWriteFailureCode | "unknown" {
+  if (err && typeof err === "object" && "code" in err) {
+    const code = (err as { code?: unknown }).code;
+    if (code === "conflict" || code === "permission" || code === "not_found" || code === "too_large" || code === "invalid" || code === "unsupported") return code;
+  }
+  return "unknown";
+}
+
+function canEditModel(source: PreviewSource, model: PreviewModel | null, text: PreviewState["text"]): boolean {
+  return Boolean(source.capabilities.edit && source.writeText && model?.canEdit && text && !text.truncated && model.kind !== "directory" && model.kind !== "archive" && !model.archiveMember);
 }
 
 // useFilePreviewController owns the file-preview viewer's state machine over a
@@ -70,6 +88,8 @@ export function useFilePreviewController(source: PreviewSource) {
   const [state, setState] = useState<PreviewState>(IDLE_PREVIEW_STATE);
   const reqIdRef = useRef(0);
   const requestAbortRef = useRef<AbortController | null>(null);
+  const editSaveSeqRef = useRef(0);
+  const pendingDiscardRef = useRef<(() => void | Promise<void>) | null>(null);
 
   const cancelRequest = useCallback(() => { requestAbortRef.current?.abort(); reqIdRef.current++; }, []);
   const initialScopeRef = useRef(scope);
@@ -291,39 +311,202 @@ export function useFilePreviewController(source: PreviewSource) {
     [apply, messageFromError, probeMatch, t],
   );
 
+  // guardThen runs an action immediately unless the editor has unsaved
+  // changes. A dirty edit stores the action and surfaces one discard prompt in
+  // the viewer; confirming clears the edit and runs the action, cancelling
+  // leaves both the editor and its draft untouched.
+  const guardThen = useCallback(
+    (action: () => void | Promise<void>, kind: "discard" | "reload" = "discard"): void | Promise<void> => {
+      if (hasUnsavedChanges(stateRef.current)) {
+        pendingDiscardRef.current = () => {
+          editSaveSeqRef.current++;
+          return action();
+        };
+        apply((s) => ({ ...s, discard: kind }));
+        return;
+      }
+      return action();
+    },
+    [apply],
+  );
+
+  const confirmDiscard = useCallback(() => {
+    const action = pendingDiscardRef.current;
+    pendingDiscardRef.current = null;
+    editSaveSeqRef.current++;
+    apply((s) => ({ ...s, edit: null, discard: null }));
+    void action?.();
+  }, [apply]);
+
+  const cancelDiscard = useCallback(() => {
+    pendingDiscardRef.current = null;
+    apply((s) => ({ ...s, discard: null }));
+  }, [apply]);
+
+  const beginEdit = useCallback(() => {
+    const current = stateRef.current;
+    if (current.edit || current.status !== "ready") return;
+    if (!canEditModel(sourceRef.current, current.model, current.text) || !current.text) return;
+    editSaveSeqRef.current++;
+    const content = current.text.content;
+    apply((s) => ({
+      ...s,
+      discard: null,
+      edit: {
+        content,
+        baseline: content,
+        revision: current.text?.revision ?? "",
+        saving: false,
+        error: null,
+        errorCode: null,
+        savedAt: null,
+      },
+    }));
+  }, [apply]);
+
+  const setEditContent = useCallback((content: string) => {
+    apply((s) => s.edit ? { ...s, edit: { ...s.edit, content, savedAt: null } } : s);
+  }, [apply]);
+
+  const saveEdit = useCallback(async (): Promise<boolean> => {
+    const current = stateRef.current;
+    const edit = current.edit;
+    const model = current.model;
+    const src = sourceRef.current;
+    if (!edit || !model || !src.writeText || edit.saving) return false;
+    if (edit.content === edit.baseline) return true;
+    const seq = ++editSaveSeqRef.current;
+    apply((s) => s.edit ? { ...s, edit: { ...s.edit, saving: true, error: null, errorCode: null } } : s);
+    try {
+      const result = await src.writeText(model, edit.content, { expectedRevision: edit.revision });
+      if (seq !== editSaveSeqRef.current) return false;
+      apply((s) => {
+        if (!s.edit || !s.model) return s;
+        const savedContent = s.edit.content;
+        return {
+          ...s,
+          model: {
+            ...s.model,
+            resolvedPath: result.resolvedPath || s.model.resolvedPath,
+            mimeType: result.mimeType || s.model.mimeType,
+            sizeBytes: result.sizeBytes,
+            canEdit: true,
+          },
+          text: s.text ? {
+            ...s.text,
+            resolvedPath: result.resolvedPath || s.text.resolvedPath,
+            kind: result.kind ?? s.text.kind,
+            mimeType: result.mimeType || s.text.mimeType,
+            content: savedContent,
+            truncated: false,
+            revision: result.revision,
+          } : s.text,
+          edit: {
+            ...s.edit,
+            content: savedContent,
+            baseline: savedContent,
+            revision: result.revision,
+            saving: false,
+            error: null,
+            errorCode: null,
+            savedAt: Date.now(),
+          },
+        };
+      });
+      return true;
+    } catch (err) {
+      if (seq !== editSaveSeqRef.current) return false;
+      const errorCode = writeFailureCode(err);
+      const message = errorCode === "conflict" ? t(strings.editor.saveConflict)
+        : errorCode === "permission" ? t(strings.editor.savePermission)
+        : errorCode === "not_found" ? t(strings.editor.saveNotFound)
+        : errorCode === "too_large" ? t(strings.editor.saveTooLarge)
+        : errorCode === "invalid" ? t(strings.editor.saveInvalid)
+        : errorCode === "unsupported" ? t(strings.editor.saveUnsupported)
+        : err instanceof Error && err.message ? err.message : t(strings.editor.saveFailed);
+      apply((s) => s.edit ? { ...s, edit: { ...s.edit, saving: false, error: message, errorCode } } : s);
+      return false;
+    }
+  }, [apply, t]);
+
+  const clearEdit = useCallback(() => {
+    editSaveSeqRef.current++;
+    apply((s) => ({ ...s, edit: null, discard: null }));
+  }, [apply]);
+
+  const cancelEdit = useCallback(() => {
+    guardThen(clearEdit);
+  }, [clearEdit, guardThen]);
+
+  const reloadEditNow = useCallback(async () => {
+    const current = stateRef.current;
+    if (!current.requestedPath) return;
+    const path = current.requestedPath;
+    const stack = current.stack;
+    const anchor = current.anchor;
+    editSaveSeqRef.current++;
+    apply((s) => ({ ...s, edit: null, discard: null }));
+    await load(path, stack, { anchor });
+    const after = stateRef.current;
+    if (after.status !== "ready" || !canEditModel(sourceRef.current, after.model, after.text) || !after.model || !after.text) return;
+    const content = after.text.content;
+    editSaveSeqRef.current++;
+    apply((s) => ({
+      ...s,
+      edit: {
+        content,
+        baseline: content,
+        revision: after.text?.revision ?? "",
+        saving: false,
+        error: null,
+        errorCode: null,
+        savedAt: null,
+      },
+    }));
+  }, [apply, load]);
+
+  const reloadEdit = useCallback(() => {
+    guardThen(() => reloadEditNow(), "reload");
+  }, [guardThen, reloadEditNow]);
+
   // openPreview starts a fresh viewing session from a message link or chip,
   // optionally scrolled to a heading.
   // It clears any navigation history: the new target is the new root.
   const openPreview = useCallback(
     (path: string, source?: PreviewSourceContext, options?: OpenPreviewOptions) => {
       const target = source === "message_link" ? splitHtmlFileReference(path) : { path };
-      return load(target.path, [], { context: source, anchor: options?.anchor ?? target.anchor });
+      return guardThen(() => load(target.path, [], { context: source, anchor: options?.anchor ?? target.anchor })) as Promise<void>;
     },
-    [load],
+    [guardThen, load],
   );
 
   // navigateTo opens a path from inside the viewer (a directory row, or a
   // breadcrumb segment), pushing the current target onto the history.
   const navigateTo = useCallback(
     (path: string) => {
-      const current = stateRef.current;
-      const frame = frameFrom(current);
-      const stack = frame ? [...current.stack, frame].slice(-MAX_STACK_DEPTH) : current.stack;
-      const searchCtx = current.search ? { relPath: current.search.relPath } : null;
-      const target = splitHtmlFileReference(path);
-      void load(target.path, stack, { searchCtx, anchor: searchCtx ? current.anchor : target.anchor });
+      void guardThen(() => {
+        const current = stateRef.current;
+        const frame = frameFrom(current);
+        const stack = frame ? [...current.stack, frame].slice(-MAX_STACK_DEPTH) : current.stack;
+        const searchCtx = current.search ? { relPath: current.search.relPath } : null;
+        const target = splitHtmlFileReference(path);
+        return load(target.path, stack, { searchCtx, anchor: searchCtx ? current.anchor : target.anchor });
+      });
     },
-    [load],
+    [guardThen, load],
   );
 
   // chooseCandidate opens one of the ambiguous matches the picker offered.
-  const chooseCandidate = useCallback((path: string) => { void load(path, [], { anchor: stateRef.current.anchor }); }, [load]);
+  const chooseCandidate = useCallback((path: string) => { void guardThen(() => load(path, [], { anchor: stateRef.current.anchor })); }, [guardThen, load]);
 
   // openFoundMatch opens the file located during a folder-browse search.
   const openFoundMatch = useCallback(() => {
-    const found = stateRef.current.search?.foundPath;
-    if (found) void load(found, [], { anchor: stateRef.current.anchor });
-  }, [load]);
+    if (!stateRef.current.search?.foundPath) return;
+    void guardThen(() => {
+      const found = stateRef.current.search?.foundPath;
+      if (found) return load(found, [], { anchor: stateRef.current.anchor });
+    });
+  }, [guardThen, load]);
 
   // cancelSearch keeps the folder browser open but dismisses the locate banner.
   const cancelSearch = useCallback(() => { apply((s) => ({ ...s, search: null })); }, [apply]);
@@ -332,38 +515,39 @@ export function useFilePreviewController(source: PreviewSource) {
   // preview id is still live; once expired the path is re-resolved so Back
   // never lands on a dead blob href or a stale listing token.
   const navigateBack = useCallback(() => {
-    const current = stateRef.current;
-    const previous = current.stack[current.stack.length - 1];
-    if (!previous) return;
-    const stack = current.stack.slice(0, -1);
+    void guardThen(() => {
+      const current = stateRef.current;
+      const previous = current.stack[current.stack.length - 1];
+      if (!previous) return;
+      const stack = current.stack.slice(0, -1);
 
-    const listOptions = previous.listing ? persistedDirectoryView(viewPreferencesRef.current, previous.listing) : undefined;
-    if (isExpired(previous.model) || (previous.listing && listOptions &&
-      (previous.listing.sort !== listOptions.sort || previous.listing.showHidden !== listOptions.showHidden))) {
-      void load(previous.requestedPath, stack, { ...previous, listOptions });
-      return;
-    }
+      const listOptions = previous.listing ? persistedDirectoryView(viewPreferencesRef.current, previous.listing) : undefined;
+      if (isExpired(previous.model) || (previous.listing && listOptions &&
+        (previous.listing.sort !== listOptions.sort || previous.listing.showHidden !== listOptions.showHidden))) {
+        return load(previous.requestedPath, stack, { ...previous, listOptions });
+      }
 
-    requestAbortRef.current?.abort();
-    // Invalidate anything still in flight so it cannot land on the frame we
-    // are restoring.
-    reqIdRef.current++;
-    apply({
-      status: "ready",
-      open: true,
-      requestedPath: previous.requestedPath,
-      anchor: previous.anchor,
-      model: previous.model,
-      text: previous.text,
-      listing: previous.listing,
-      archive: previous.archive,
-      archiveView: previous.archiveView && rememberedArchiveView(viewPreferencesRef.current, previous.archiveView),
-      archiveSource: previous.archiveSource,
-      error: null,
-      loadingMore: false,
-      stack,
+      requestAbortRef.current?.abort();
+      // Invalidate anything still in flight so it cannot land on the frame we
+      // are restoring.
+      reqIdRef.current++;
+      apply({
+        status: "ready",
+        open: true,
+        requestedPath: previous.requestedPath,
+        anchor: previous.anchor,
+        model: previous.model,
+        text: previous.text,
+        listing: previous.listing,
+        archive: previous.archive,
+        archiveView: previous.archiveView && rememberedArchiveView(viewPreferencesRef.current, previous.archiveView),
+        archiveSource: previous.archiveSource,
+        error: null,
+        loadingMore: false,
+        stack,
+      });
     });
-  }, [apply, load]);
+  }, [apply, guardThen, load]);
 
   // loadMore appends the next page of the open directory. It carries the
   // request id so a page that lands after the user has navigated away is
@@ -437,25 +621,31 @@ export function useFilePreviewController(source: PreviewSource) {
   // the directory's ordering. It is the recovery action for both an error card
   // and the "directory changed" notice.
   const reopen = useCallback(() => {
-    const current = stateRef.current;
-    if (!current.requestedPath) return;
-    void load(current.requestedPath, current.stack, { ...current, listOptions: listOptionsOf(current.listing) });
-  }, [load]);
+    void guardThen(() => {
+      const current = stateRef.current;
+      if (!current.requestedPath) return;
+      return load(current.requestedPath, current.stack, { ...current, listOptions: listOptionsOf(current.listing) });
+    });
+  }, [guardThen, load]);
 
 
   const navigateArchiveFolder = useCallback((folder: string) => {
-    const current = stateRef.current, frame = frameFrom(current);
-    if (!frame || !current.archive || !current.archiveView || current.archiveView.folder === folder) return;
-    reqIdRef.current++;
-    apply({ ...current, archiveView: { ...current.archiveView, folder, query: "", page: 1 }, stack: [...current.stack, frame].slice(-MAX_STACK_DEPTH) });
-  }, [apply]);
-  const navigateArchiveEntry = useCallback((entry: { id: string; name: string; }) => {
-    const current = stateRef.current, frame = frameFrom(current);
-    if (!frame || !current.model || !current.archive) return;
-    void load(`${current.model.resolvedPath}!/${entry.name}`, [...current.stack, frame].slice(-MAX_STACK_DEPTH), {
-      archiveSource: { previewId: current.model.previewId, entryId: entry.id },
+    void guardThen(() => {
+      const current = stateRef.current, frame = frameFrom(current);
+      if (!frame || !current.archive || !current.archiveView || current.archiveView.folder === folder) return;
+      reqIdRef.current++;
+      apply({ ...current, archiveView: { ...current.archiveView, folder, query: "", page: 1 }, stack: [...current.stack, frame].slice(-MAX_STACK_DEPTH) });
     });
-  }, [load]);
+  }, [apply, guardThen]);
+  const navigateArchiveEntry = useCallback((entry: { id: string; name: string; }) => {
+    void guardThen(() => {
+      const current = stateRef.current, frame = frameFrom(current);
+      if (!frame || !current.model || !current.archive) return;
+      return load(`${current.model.resolvedPath}!/${entry.name}`, [...current.stack, frame].slice(-MAX_STACK_DEPTH), {
+        archiveSource: { previewId: current.model.previewId, entryId: entry.id },
+      });
+    });
+  }, [guardThen, load]);
   const setArchiveView = useCallback((view: Partial<ArchiveView>) => {
     apply(current => current.archiveView ? { ...current, archiveView: { ...current.archiveView, ...view } } : current);
   }, [apply]);
@@ -468,10 +658,29 @@ export function useFilePreviewController(source: PreviewSource) {
   );
 
   const close = useCallback(() => {
-    requestAbortRef.current?.abort();
-    reqIdRef.current++;
-    apply(IDLE_PREVIEW_STATE);
-  }, [apply]);
+    void guardThen(() => {
+      requestAbortRef.current?.abort();
+      reqIdRef.current++;
+      apply(IDLE_PREVIEW_STATE);
+    });
+  }, [apply, guardThen]);
+
+  // navigateSibling steps to the previous or next file that sits beside the
+  // open target in the folder it was opened from. The history is untouched, so
+  // Back still returns to that folder.
+  const navigateSibling = useCallback((direction: -1 | 1) => {
+    void guardThen(() => {
+      const current = stateRef.current;
+      const found = siblingFiles(current);
+      if (!found) return;
+      const target = found.files[found.index + direction];
+      if (!target) return;
+      return load(target, current.stack, {});
+    });
+  }, [guardThen, load]);
+
+  const sibling = siblingFiles(state);
+  const siblings = sibling ? { hasPrevious: sibling.index > 0, hasNext: sibling.index < sibling.files.length - 1 } : null;
 
   return {
     state,
@@ -479,6 +688,8 @@ export function useFilePreviewController(source: PreviewSource) {
     navigateArchiveFolder, navigateArchiveEntry, setArchiveView,
     navigateTo,
     navigateBack,
+    navigateSibling,
+    siblings,
     loadMore,
     setListOptions,
     reopen,
@@ -487,7 +698,31 @@ export function useFilePreviewController(source: PreviewSource) {
     chooseCandidate,
     openFoundMatch,
     cancelSearch,
+    guardDiscard: guardThen,
+    beginEdit,
+    setEditContent,
+    saveEdit,
+    cancelEdit,
+    reloadEdit,
+    confirmDiscard,
+    cancelDiscard,
   };
+}
+
+// siblingFiles lists the previewable files in the folder the current target was
+// opened from, with the current file's index, so the viewer can step through
+// them. It returns null unless there is a directory frame beneath the open file.
+function siblingFiles(state: PreviewState): { files: string[]; index: number } | null {
+  const model = state.model;
+  if (!model || model.kind === "directory" || model.kind === "archive" || model.archiveMember) return null;
+  const frame = state.stack[state.stack.length - 1];
+  if (!frame || frame.model.kind !== "directory" || !frame.listing) return null;
+  const base = pathBasename(model.resolvedPath);
+  const files = frame.listing.entries
+    .filter((entry) => entry.canPreview && entry.entryType !== "directory" && entry.kind !== "directory")
+    .map((entry) => joinPath(frame.model.resolvedPath, entry.name));
+  const index = files.findIndex((path) => pathBasename(path) === base);
+  return index >= 0 ? { files, index } : null;
 }
 
 // frameFrom snapshots the current target as a history frame, or null when

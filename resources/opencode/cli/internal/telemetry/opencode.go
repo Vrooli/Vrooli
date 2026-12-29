@@ -74,13 +74,16 @@ func Read(ctx context.Context, options Options) (harnesscontract.Telemetry, erro
 	}
 	until := options.Until
 	if until.IsZero() {
-		until = time.Now().Add(24 * time.Hour)
+		until = time.Now()
 	}
 	since := options.Since
 	if since.IsZero() {
 		since = until.AddDate(0, 0, -30)
 	}
 
+	if since.After(until) {
+		return harnesscontract.Telemetry{}, fmt.Errorf("OpenCode window start is after its end")
+	}
 	db, err := sql.Open("sqlite", readOnlyDSN(path))
 	if err != nil {
 		return harnesscontract.Telemetry{}, fmt.Errorf("open OpenCode session database: %w", err)
@@ -92,7 +95,7 @@ func Read(ctx context.Context, options Options) (harnesscontract.Telemetry, erro
 	if err := readTurns(ctx, db, options, since, until, limit, &telemetry); err != nil {
 		return harnesscontract.Telemetry{}, err
 	}
-	if err := readSessions(ctx, db, options, since, limit, &telemetry); err != nil {
+	if err := readSessions(ctx, db, options, since, until, limit, &telemetry); err != nil {
 		return harnesscontract.Telemetry{}, err
 	}
 	return telemetry, nil
@@ -116,13 +119,13 @@ func readTurns(ctx context.Context, db *sql.DB, options Options, since, until ti
 	// actually paid for it instead of an "unknown" bucket.
 	query := `SELECT m.session_id, m.type, m.data, s.agent, s.model
 		FROM session_message m
-		LEFT JOIN session_v2 s ON s.id = m.session_id
+		LEFT JOIN session_v2 s ON s.id = m.session_id AND s.time_updated <= ?
 		WHERE m.type IN ('assistant', 'compaction')
-		  AND m.time_created >= ? AND m.time_created <= ?
+		  AND m.time_created >= ? AND m.time_created <= ? AND m.time_updated <= ?
 		  AND (? = '' OR m.session_id = ?)
 		ORDER BY m.time_created DESC
 		LIMIT ?`
-	rows, err := db.QueryContext(ctx, query, since.UnixMilli(), until.UnixMilli(), strings.TrimSpace(options.SessionID), strings.TrimSpace(options.SessionID), limit)
+	rows, err := db.QueryContext(ctx, query, until.UnixMilli(), since.UnixMilli(), until.UnixMilli(), until.UnixMilli(), strings.TrimSpace(options.SessionID), strings.TrimSpace(options.SessionID), limit)
 	if err != nil {
 		return fmt.Errorf("read OpenCode session messages: %w", err)
 	}
@@ -155,19 +158,18 @@ func readTurns(ctx context.Context, db *sql.DB, options Options, since, until ti
 	return nil
 }
 
-func readSessions(ctx context.Context, db *sql.DB, options Options, since time.Time, limit int, telemetry *harnesscontract.Telemetry) error {
-	// Sessions are selected by creation time so a session's lifetime cost is not
-	// attributed to a window that only observed its recent activity. Turns are
-	// selected independently by their own timestamps.
+func readSessions(ctx context.Context, db *sql.DB, options Options, since, until time.Time, limit int, telemetry *harnesscontract.Telemetry) error {
+	// A session row contains lifetime totals. Only include snapshots fully
+	// inside the window. Individual turns are selected independently.
 	query := `SELECT id, parent_id, agent, model, cost,
 			tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write,
 			time_created, time_updated
 		FROM session_v2
-		WHERE time_created >= ?
+		WHERE time_created >= ? AND time_created <= ? AND time_updated <= ?
 		  AND (? = '' OR id = ?)
 		ORDER BY time_updated DESC
 		LIMIT ?`
-	rows, err := db.QueryContext(ctx, query, since.UnixMilli(), strings.TrimSpace(options.SessionID), strings.TrimSpace(options.SessionID), limit)
+	rows, err := db.QueryContext(ctx, query, since.UnixMilli(), until.UnixMilli(), until.UnixMilli(), strings.TrimSpace(options.SessionID), strings.TrimSpace(options.SessionID), limit)
 	if err != nil {
 		return fmt.Errorf("read OpenCode sessions: %w", err)
 	}
@@ -243,6 +245,9 @@ type part struct {
 	Text  string `json:"text"`
 	Name  string `json:"name"`
 	State *struct {
+		Metadata struct {
+			Exit json.RawMessage `json:"exit"`
+		} `json:"metadata"`
 		Status string      `json:"status"`
 		Error  *messageErr `json:"error"`
 	} `json:"state"`
@@ -299,6 +304,15 @@ func (m sessionMessage) turn(sessionID string) harnesscontract.TurnRecord {
 				}
 				call.Error = errorMessage(content.State.Error)
 				call.ErrorType = errorType(content.State.Error)
+				// OpenCode marks a finished shell invocation completed even
+				// when the process failed. Keep provider errors distinct.
+				if call.Status == "completed" && content.State.Error == nil && (call.Name == "shell" || call.Name == "bash") {
+					var code int
+					if json.Unmarshal(content.State.Metadata.Exit, &code) == nil && code != 0 {
+						call.Status, call.ErrorType = "error", "shell_exit"
+						call.Error = fmt.Sprintf("%s exited with code %d", call.Name, code)
+					}
+				}
 			}
 			if duration, start, end := content.toolWindow(); duration > 0 {
 				call.DurationMS = duration

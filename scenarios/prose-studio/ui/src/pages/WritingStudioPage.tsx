@@ -1,4 +1,5 @@
 /* eslint-disable no-restricted-syntax -- Context entry copy is scoped to this page; the shared string registry is outside this change. */
+import { Showcase } from "./Showcase";
 import { ApplicationLinks } from "../features/material/ApplicationLinks";
 import { SavedMaterial } from "../features/material/SavedMaterial";
 import { RunReceipt } from "../features/models/RunReceipt";
@@ -51,7 +52,7 @@ import { Inspection } from "../features/inspection/index";
 import { readerText } from "../features/inspection/client";
 
 const DEFAULT_MODEL = "write.default";
-type SidePanel = "situations" | "history" | "guidance" | "tools" | null;
+type SidePanel = "showcase" | "situations" | "history" | "guidance" | "tools" | null;
 
 export function WritingStudioPage({
   application,
@@ -100,7 +101,8 @@ export function WritingStudioPage({
   const [browserSources, setBrowserSources] = useState<BrowserSource[]>([]);
   const [sourceURLs, setSourceURLs] = useState("");
   const [exactSources, setExactSources] = useState(false);
-  const [research, setResearch] = useState(false);
+  const [research, setResearch] = useState(!application);
+  const [freedom, setFreedom] = useState("adaptive");
   const [localOnly, setLocalOnly] = useState(!!application);
   const [tool, setTool] = useState<"review" | "files" | "models">("review");
   const [panel, setPanel] = useState<SidePanel>(null);
@@ -253,7 +255,8 @@ export function WritingStudioPage({
     ...(context.trim() ? { context } : {}),
     model,
     localOnly,
-    research,
+    creativeFreedom: freedom,
+    research: research && !!(exactSources ? sourceURLs.trim() : researchQuery.trim()),
     ...(research && exactSources
       ? {
           sourceUrls: sourceURLs
@@ -273,6 +276,10 @@ export function WritingStudioPage({
       previous.map((draft, index) => (index === activeDraft ? value : draft)),
     );
   const generate = async () => {
+    if (research && !exactSources && !researchQuery.trim()) {
+      setError(t(strings.workspace.queryHint));
+      return;
+    }
     if (research && exactSources && !sourceURLs.trim()) {
       setError(t(strings.workspace.addSource));
       return;
@@ -396,6 +403,7 @@ export function WritingStudioPage({
     setSituation(run.request.situation ?? "");
     setModel(run.request.model ?? DEFAULT_MODEL);
     setMode(run.request.mode ?? "completion");
+    setFreedom(run.request.creativeFreedom ?? "adaptive");
     setResearch(run.request.research ?? false);
     setResearchQuery(run.request.researchQuery ?? "");
     setBrowserSources(run.request.browserSources ?? []);
@@ -583,7 +591,9 @@ export function WritingStudioPage({
               onClick={() => {
                 if (onNewPage) return onNewPage();
                 setMessage("");
-                setResearch(false);
+                setResearch(!application);
+                setLocalOnly(!!application);
+                setFreedom("adaptive");
                 setExactSources(false);
                 setResearchQuery("");
                 setSourceURLs("");
@@ -770,6 +780,14 @@ export function WritingStudioPage({
               local={localOnly}
               disabled={busy}
             />
+            <label className="context-entry">
+              {t(strings.workspace.creativeFreedom)}
+              <select value={freedom} disabled={busy} onChange={(e) => setFreedom(e.target.value)}>
+                <option value="strict">{t(strings.workspace.strictFreedom)}</option>
+                <option value="adaptive">{t(strings.workspace.adaptiveFreedom)}</option>
+                <option value="open">{t(strings.workspace.openFreedom)}</option>
+              </select>
+            </label>
             {research && (
               <ResearchFields
                 exact={exactSources}
@@ -858,13 +876,16 @@ export function WritingStudioPage({
                 <button
                   className="option-toggle"
                   aria-pressed={localOnly}
-                  disabled={research || !!voice || !!selection.materialFrom}
+                  disabled={!!voice || !!selection.materialFrom}
                   title={
                     research
                       ? "Research and local-only mode cannot be combined"
                       : "Keep all writing and routing on this machine"
                   }
-                  onClick={() => setLocalOnly(!localOnly)}
+                  onClick={() => {
+                    if (!localOnly) setResearch(false);
+                    setLocalOnly(!localOnly);
+                  }}
                 >
                   <span className={localOnly ? "toggle-on" : "toggle"} />
                   <span>{t(strings.workspace.localOnly)}</span>
@@ -1106,7 +1127,7 @@ export function WritingStudioPage({
         </section>
 
         <aside
-          className={`studio-inspector ${panel ? "inspector-open" : ""} ${panel === "tools" ? "tools-open" : ""}`}
+          className={`studio-inspector ${panel ? "inspector-open" : ""} ${panel === "tools" ? "tools-open" : panel === "showcase" ? "tools-open showcase-open" : ""}`}
           aria-label={t(strings.workspace.writingContext)}
         >
           <div className="inspector-heading">
@@ -1115,7 +1136,7 @@ export function WritingStudioPage({
               <h2>
                 {panel === "situations"
                   ? t(strings.workspace.situations)
-                  : panel === "history"
+                  : panel === "showcase" ? t(strings.showcase.library) : panel === "history"
                     ? t(strings.workspace.yourHistory)
                     : panel === "guidance"
                       ? t(strings.workspace.writingGuidance)
@@ -1143,8 +1164,13 @@ export function WritingStudioPage({
                 setPanel(null);
               }}
             />
+          ) : panel === "showcase" ? (
+            <Showcase back={() => setPanel("history")} />
           ) : panel === "history" ? (
             <div className="inspector-content">
+              <button className="showcase-action" onClick={() => setPanel("showcase")}>
+                <BookOpen size={15} /> {t(strings.showcase.library)}
+              </button>
               <p className="inspector-intro">
                 {t(strings.workspace.savedDraftsAndWritingRunsNewestFirst)}{" "}
               </p>

@@ -182,6 +182,20 @@ test("materialization leaves the file dependency facade coherent", async () => {
   assert.equal(await readFile(join(target, "dist", "exports", "Button", "1.0.0.js"), "utf8"), "export const Button = () => null;\n");
 });
 
+test("a failed materialization leaves no sibling package or scratch files", async () => {
+  const root = await mkdtemp(join(tmpdir(), "rcl-artifacts-"));
+  const packages = await mkdtemp(join(tmpdir(), "rcl-packages-"));
+  const target = join(packages, "react-component-library");
+  const store = new ArtifactStore(root);
+  const published = await store.publish(await candidateRoot(), {
+    sourceDigest: digest("a"), packageLockDigest: digest("b"), toolchainDigest: digest("c"),
+  });
+  await writeFile(target, "occupied");
+  await assert.rejects(store.materialize(published.id, target));
+  assert.deepEqual(await readdir(packages), ["react-component-library"]);
+  assert.equal(await readFile(target, "utf8"), "occupied");
+});
+
 test("a build waiting on a held store lock fails with a clear, attributable error", async () => {
   const root = await mkdtemp(join(tmpdir(), "rcl-artifacts-lock-"));
   const store = new ArtifactStore(root, { lockTimeoutMs: 150 });

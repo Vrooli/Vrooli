@@ -41,6 +41,9 @@ type ServiceDefinition struct {
 	// Kind decides the unit shape: a long-lived daemon, a run-to-completion
 	// oneshot, or a timer that runs a oneshot on a schedule.
 	Kind ServiceKind
+	// WaitForExec asks systemd to finish a daemon start only after execve
+	// succeeds. Callers that verify the running executable need this boundary.
+	WaitForExec bool
 	// Schedule is required when Kind is KindTimer and ignored otherwise.
 	Schedule *Schedule
 	// Restart is the supervision policy for daemons.

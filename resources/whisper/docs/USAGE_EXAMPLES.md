@@ -58,40 +58,27 @@ curl -X POST "http://localhost:8090/asr?output=srt" \
 
 ## Model Selection
 
-### Use Different Model Sizes
+Use the [acquisition groups](OPERATIONS.md#streaming-transcription-cpu-tuning)
+to obtain another model size. Capacity transitions change device placement
+or unload the managed model.
 
 ```bash
-# The active model is a capacity rung, not an install flag: the broker asks
-# Whisper to move between them, and an operator can ask directly.
-vrooli resource run whisper -- capacity degrade --to small
-vrooli resource run whisper -- capacity upshift --to large-v3
-
-# See which rungs this resource declares
-vrooli resource acceleration explain whisper
+# Preview the managed placement callbacks without changing the server
+resource-whisper capacity degrade --to cpu --dry-run
+resource-whisper capacity degrade --to unloaded --dry-run
+resource-whisper capacity upshift --to vulkan --dry-run
 ```
 
 ## GPU Acceleration
 
-Acceleration is declared, not requested per install. Whisper declares
-`backends: ["cuda", "cpu"]` with `require: preferred` in its `resource.json`,
-so the control plane selects CUDA when the host can reach it and falls back to
-the CPU when it cannot — and reports which one happened either way:
+Whisper prefers Vulkan. The CPU placement runs with `--no-gpu`. Check the
+selected backend and reservation independently.
 
 ```bash
-# Which backend did it ask for, which did it get, and why
 vrooli resource acceleration explain whisper
-
-# The same answer as a status field
-vrooli resource status whisper --json | jq '{declared_mode, observed_mode, mode_drift}'
+vrooli resource status whisper --json
+vrooli capacity list --owner whisper --active
 ```
-
-A resource running below its declared backend reports `mode_drift: true` with
-`healthy: false` and `serving: true`. It is degraded, not down.
-
-> **Linux note.** whisper.cpp v1.9.2 publishes no Linux CUDA release asset, so
-> on Linux this resource currently selects the CPU target and reports
-> `mode_drift: true`. That is accurate, not a fault: see
-> [whisper-cpp-managed-service-assessment.md](whisper-cpp-managed-service-assessment.md).
 
 ## Integration Examples
 

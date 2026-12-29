@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"prose-studio/internal/harper"
 )
 
 // grammarFindings sends reader text only to the locally installed Harper CLI.
@@ -15,7 +17,7 @@ func grammarFindings(ctx context.Context, text string) []Finding {
 	unavailable := []Finding{{ID: "grammar-unavailable", Label: "Grammar check unavailable", Detail: "The local English grammar checker could not complete. Grammar has not been checked.", Severity: "info"}}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "harper-cli", "lint", "--format", "json", "--quiet")
+	cmd := exec.CommandContext(ctx, harper.Binary(), "lint", "--format", "json", "--quiet")
 	cmd.Stdin = strings.NewReader(text)
 	output, err := cmd.Output()
 	if ctx.Err() != nil {

@@ -116,7 +116,8 @@
       "steps": [
         {
           "name": "install-harper",
-          "exec": ["bash", "scripts/install-harper.sh"],
+          "exec": ["go", "run", "./cmd/install-harper"],
+          "cwd": "api",
           "timeout": 180000,
           "on_error": "continue",
           "description": "Install the pinned local Harper CLI; inspection reports unavailable if it cannot run."
@@ -217,11 +218,7 @@
         "dir": "api"
       },
       "run": {
-        "argv": [
-          "bash",
-          "../scripts/run-api.sh",
-          "{{bin.api}}"
-        ],
+        "argv": ["{{bin.api}}"],
         "port": "api",
         "cwd": "api"
       }

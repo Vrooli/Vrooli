@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { concatInt16, shouldAutoRetryQuiet, quietRetryGain, QuietPcmRetry, StreamingPcm16Resampler } from "./pcm";
+import { concatInt16, prepareQuietRetry, quietReviewSamples, shouldAutoRetryQuiet, quietRetryGain, QuietPcmRetry, StreamingPcm16Resampler } from "./pcm";
 import { createPcmProviderFixture } from "../test/pcmProviderFixture";
 import { FakeVoiceTransport } from "../test/fakeVoiceTransport";
 
@@ -20,7 +20,7 @@ it("preserves sub-step speech only in the retry, across rate changes and tails",
   expected.push(amplified.finish());
   const original = concatInt16(raw);
   expect(original[0]).toBe(0);
-  expect(retry.take(original)).toEqual(concatInt16(expected));
+  expect(retry.take(original)?.amplified).toEqual(concatInt16(expected));
   expect(retry.take(original)).toBeUndefined();
 });
 
@@ -49,7 +49,7 @@ it.each([true, false])("leaves transport unchanged with quiet retry enabled = %s
     provider.stop();
     const packet = FakeVoiceTransport.instances[0]!.sendAudio.mock.calls[0]![0].audio;
     expect(new Int16Array(packet.buffer, packet.byteOffset, 800)).toEqual(new Int16Array(800).fill(-1));
-    expect(provider.getLastTurnAudio()?.quietRetry).toEqual(quietRetry ? new Int16Array(800).fill(-40) : undefined);
+    expect(provider.getLastTurnAudio()?.quietRetry?.amplified).toEqual(quietRetry ? new Int16Array(800).fill(-40) : undefined);
   } finally {
     fixture.dispose();
   }
@@ -73,7 +73,7 @@ it.each([
     if (tap) audio.fill(.25, 0, 240);
     fixture.onFrame?.(audio, 16000);
     provider.stop();
-    expect(provider.getLastTurnAudio()?.quietRetry).toHaveLength(samples);
+    expect(provider.getLastTurnAudio()?.quietRetry?.amplified).toHaveLength(samples);
     expect(provider.getLastTurnAudio()?.initialPrompt).toBe(expected);
     expect(provider.exportDiagnostic()).not.toContain("Vrooli.");
   } finally {
@@ -87,7 +87,7 @@ it.each([[256, 32], [257, 31], [1036, 7], [2048, 4], [2049, 0]])("bounds recover
   const retry = new QuietPcmRetry();
   const original = new StreamingPcm16Resampler(retry).process(x, 16000);
   expect(quietRetryGain(original)).toBe(gain);
-  const copy = retry.take(original);
+  const copy = retry.take(original)?.amplified;
   if (!gain) expect(copy).toBeUndefined();
   else {
     expect(copy?.[10]).toBe(-peak * gain);
@@ -170,7 +170,7 @@ it.each([{positions:[635]}, {positions:[15360]}, {positions:[635, 15360]}])("pre
   for (const start of positions) x.fill(.2, start, start + 240);
   const original = new StreamingPcm16Resampler(retry).process(x, 16000);
   const saved = original.slice();
-  const copy = retry.take(original);
+  const copy = retry.take(original)?.amplified;
   expect(copy?.length).toBe(x.length - 320 * positions.length);
   expect(copy?.every(v => Math.abs(v) === 104 || Math.abs(v) === 1448)).toBe(true);
   expect(original).toEqual(saved);
@@ -187,17 +187,98 @@ it("requires strong contrast for speech near the PCM rounding floor", () => {
   expect(shouldAutoRetryQuiet(signal(32, 1))).toBe(false);
 });
 
-it("keeps steady broadband noise under changing footfall pressure manual", () => {
+it.each([0, 3])("keeps broadband noise with footfall modulation %i manual", modulation => {
   let seed = 73;
   const noise = Int16Array.from({ length: 32000 }, (_, i) => {
     const phase = 2 * Math.PI * i / 16000;
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return Math.round((100 + 70 * Math.sin(3 * phase)) * Math.sin(50 * phase)
-      + 8 * (seed / 2 ** 32 - 0.5));
+      + (8 + modulation * Math.sin(3 * phase)) * (seed / 2 ** 32 - 0.5));
   });
   expect(quietRetryGain(noise)).toBeGreaterThan(0);
   expect(shouldAutoRetryQuiet(noise)).toBe(false);
-  expect(shouldAutoRetryQuiet(concatInt16([new Int16Array(8000), noise]))).toBe(false);
+  for (const padding of [8000, 40000]) {
+    expect(shouldAutoRetryQuiet(concatInt16([new Int16Array(padding), noise]))).toBe(false);
+  }
   const voice = noise.map((v, i) => v + (i % 3200 < 1600 ? 12 * Math.sin(i) : 0));
   expect(shouldAutoRetryQuiet(voice)).toBe(true);
+});
+
+it("accepts only precision samples from the original recording", () => {
+  const pcm = Int16Array.of(-1, 0);
+  expect(prepareQuietRetry(pcm)?.amplified).toEqual(Int16Array.of(-32, 0));
+  expect(prepareQuietRetry(pcm, Float32Array.of(-1.25/32768, .25/32768))?.amplified).toEqual(Int16Array.of(-40, 8));
+  for (const mismatch of [Float32Array.of(500/32768, 0), Float32Array.of(-1/32768), Float32Array.of(-1/32768, NaN)]) {
+    expect(prepareQuietRetry(pcm, mismatch)).toBeUndefined();
+  }
+});
+
+it("excludes digital silence and peaks outside the safe range", () => {
+  expect(quietReviewSamples(new Int16Array(16000))).toBeUndefined();
+  expect(quietReviewSamples(Int16Array.of(0, -256))).toBeDefined();
+  expect(quietReviewSamples(Int16Array.of(5, 257))).toBeUndefined();
+  expect(quietReviewSamples(Int16Array.of(-32768))).toBeUndefined();
+});
+
+
+it.each([0, 15999])("keeps a tap at sample %i out of the review copy only", index => {
+  const pcm = new Int16Array(16000).fill(42);
+  pcm[index] = -32768;
+  const saved = pcm.slice();
+  const body = quietReviewSamples(pcm);
+  expect(body).toEqual(new Int16Array(15680).fill(42));
+  expect(pcm).toEqual(saved);
+  pcm[8000] = 3000;
+  expect(quietReviewSamples(pcm)).toBeUndefined();
+});
+
+it("does not trim two edges, short taps, or an already eligible recording", () => {
+  const pcm = new Int16Array(16000).fill(42);
+  expect(quietReviewSamples(pcm)).toBe(pcm);
+  pcm[0] = pcm[15999] = 5000;
+  expect(quietReviewSamples(pcm)).toBeUndefined();
+  expect(quietReviewSamples(pcm.subarray(0, 8000))).toBeUndefined();
+  expect(quietReviewSamples(new Int16Array(16000).fill(5000, 0, 50))).toBeUndefined();
+});
+
+it.each([635, 15360])("removes one off-grid button tap at %i while preserving both ends", start => {
+  const pcm = new Int16Array(16007).fill(40);
+  pcm[0] = 60;
+  pcm[16006] = 80;
+  pcm.fill(9000, start, start + 40);
+  const review = quietReviewSamples(pcm);
+  expect(review?.length).toBe(pcm.length - 320);
+  expect(review?.[0]).toBe(60);
+  expect(review?.[pcm.length - 321]).toBe(80);
+  expect(review?.includes(9000)).toBe(false);
+  expect(pcm[start]).toBe(9000);
+});
+
+it("leaves longer bursts and mid-utterance peaks out of local recovery", () => {
+  const pcm = new Int16Array(16000).fill(80);
+  pcm[1600] = 5000;
+  expect(quietReviewSamples(pcm)).toBeUndefined();
+  pcm[1600] = 80;
+  pcm.fill(5000, 20, 341);
+  expect(quietReviewSamples(pcm)).toBeUndefined();
+});
+
+it("recovers quiet, varying speech between press and release taps without changing the take", () => {
+  const pcm = new Int16Array(24007);
+  for (let i = 2400; i < 20000; i++) {
+    pcm[i] = Math.round((i < 9000 ? 120 : 24) * Math.sin(i * 0.15));
+  }
+  pcm.fill(9000, 635, 675);
+  pcm.fill(-12000, pcm.length - 675, pcm.length - 635);
+  const original = pcm.slice();
+  const retry = quietReviewSamples(pcm);
+  expect(retry?.length).toBe(pcm.length - 640);
+  expect(retry?.subarray(2080, 19680)).toEqual(pcm.subarray(2400, 20000));
+  expect(pcm).toEqual(original);
+
+  pcm[12000] = 300;
+  expect(quietReviewSamples(pcm)).toBeUndefined();
+  pcm[12000] = 0;
+  pcm.fill(10000, 1000, 1100);
+  expect(quietReviewSamples(pcm)).toBeUndefined();
 });

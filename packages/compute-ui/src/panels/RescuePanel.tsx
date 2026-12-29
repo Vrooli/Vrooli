@@ -2,7 +2,7 @@ import type { Computer } from '@vrooli/proto-types/compute-manager/v1/computers/
 import type { Placement, Task } from '@vrooli/proto-types/system-monitor/v1/tasks/tasks_pb';
 import { useQueries } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { explain, useProblem } from '../apply.js';
+import { explainTask, useProblem } from '../apply.js';
 import { seen } from '../computer.js';
 import { useSay } from '../computers.js';
 import { useCompute } from '../context.js';
@@ -67,7 +67,7 @@ function Rescue({ computer, tasks }: { computer: Computer; tasks: readonly Task[
         }));
         moved++;
       } catch (error) {
-        failure = explain(error, w);
+        failure = explainTask(error, w);
       }
     }
     await refresh();

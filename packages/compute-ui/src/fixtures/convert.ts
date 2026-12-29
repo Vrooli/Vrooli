@@ -153,7 +153,7 @@ export function toTask(world: World, j: Job): Task {
       title: j.name, kindId: j.kindId, alwaysOn: j.always === true, ...(j.command ? { command: { argv: j.command } } : {}),
       need: { cores: j.cpu, memoryBytes: gb(j.mem), gpuMemoryBytes: gb(j.vram), ...(j.always ? {} : { expected: lasts(j.dur) }), basis: NeedBasis.LAST_RUNS, runs: 0 },
       ...(j.repeats ? { repeat: { rule: RULES[j.repeats], timeZone: ZONE, skipped: j.skipped.map(stamp) } } : {}),
-      files: { sendPath: j.takes ?? '', returnPath: j.gives ?? '', state: j.over === 'done' ? 'home' : live ? 'sent' : 'none', place: world.here?.name ?? '' },
+      files: { sendPath: j.takes ?? '', returnPath: j.gives ?? '', state: j.over ? 'home' : live ? 'sent' : 'none', place: world.here?.name ?? '' },
     },
     who: j.who === 'You' ? { kind: 'person', id: 'me', name: '' } : { kind: 'agent', id: j.who.toLowerCase(), name: j.who },
     computerId: j.on, computerName: m?.name ?? '', state, holdDetail: j.why ?? '', hold: j.kept ? 'permission' : j.rents?.needsYes && !j.over ? 'needs_yes' : state === TaskState.PLANNED ? 'not_due' : '', stale: away,

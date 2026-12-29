@@ -106,3 +106,47 @@ it.each([
 ])("does not invent a signature from %s", ending => {
   expect(structureDictation("Hi Sam new paragraph please wait new paragraph " + ending, "email")).toBeNull();
 });
+
+it.each([
+  ["no comma more tests period", "No, more tests."],
+  ["let's eat comma Grandma exclamation point.", "Let's eat, Grandma!"],
+  ["hi Ben comma please check $12.50 period new line can you call me question mark?", "Hi Ben, please check $12.50.\nCan you call me?"],
+  ["status colon do not ship semicolon wait for me full stop", "Status: do not ship; wait for me."],
+  ["check API_KEY em dash not API_ID new paragraph can you confirm", "Check API_KEY — not API_ID\n\nCan you confirm?"],
+  ["config.json new line iOS is ready", "config.json\niOS is ready"],
+  ["please keep 10:15 pm comma not 9:30 am", "Please keep 10:15 pm, not 9:30 am"],
+  ["can you call me.", "Can you call me?"],
+  ["Mañana comma check the API.", "Mañana, check the API."],
+  ["مرحبا new line thanks Zoë", "مرحبا\nThanks Zoë"],
+])("previews a message while preserving facts in %s", (source, expected) => {
+  const edit = structureDictation(source, "message")!;
+  expect(edit?.rule).toBe("en-message");
+  expect(applyDictationEdit(source, edit)).toBe(expected);
+  expect(applyDictationEdit(source + "!", edit)).toBeNull();
+  expect(applyDictationEdit(source, { ...edit, after: "Changed." })).toBeNull();
+  expect(structureDictation(source, "plain")).toBeNull();
+});
+
+it.each([
+  "Say comma again.", "End the trial period tomorrow.", "Type new line here.",
+  "The question mark is missing.", "period", "Do not send! question mark",
+  "He said «no comma more tests period»", "「check new paragraph please」",
+  "Keep `my_var` new line unchanged.", "I need a new paragraph please",
+  "I said 'new line' yesterday.", "Wait.\nDo not change this.",
+  "Do not merge 12 period 50.", "Do not merge 9 colon 30.",
+])("leaves ambiguous punctuation untouched in %s", source => {
+  expect(structureDictation(source, "message")).toBeNull();
+});
+
+it.each(["«new paragraph»", "「new paragraph」", "『new paragraph』"])("preserves quoted layouts around %s", quote => {
+  expect(structureDictation("Show " + quote + " new paragraph now", "layout")).toBeNull();
+});
+
+it("does not capitalize an identifier starting a paragraph", () => {
+  expect(structureDictation("config.json is valid new paragraph use main.ts", "layout")?.after)
+    .toBe("config.json is valid.\n\nUse main.ts.");
+});
+
+it.each(["12 .50", "2 ,500", "10\n.4"])("does not fuse ambiguous numeric spans %s in an automatic list", value => {
+  expect(structureDictation("Numbered list. First, verify " + value + ". Second, report.", "layout")).toBeNull();
+});

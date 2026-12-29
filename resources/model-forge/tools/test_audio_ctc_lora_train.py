@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 import wave
 from types import SimpleNamespace
 from pathlib import Path
@@ -206,6 +207,52 @@ class AudioAndVocabularyTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temp.cleanup()
+
+    def test_training_rejects_cross_split_audio_before_loading_weights(self) -> None:
+        import numpy as np
+        import torch
+
+        root = self.path.parent
+        base = root / "base"
+        base.mkdir()
+        (base / "config.json").write_text("{}")
+        copy = root / "renamed.wav"
+        manifest = root / "clips.jsonl"
+        manifest.write_text("".join(json.dumps({
+            "audio": path.name, "speaker_id": f"speaker-{i}", "environment_id": f"room-{i}",
+            "text": text,
+        }) + "\n" for i, (path, text) in enumerate([(self.path, "a"), (copy, "b")])))
+        args = ctc.parse_args([
+            "--base", str(base), "--base-model-id", "local", "--base-revision", "revision",
+            "--dataset", f"{manifest},{self.path},{copy}", "--dataset-id", "speech",
+            "--dataset-revision", "revision", "--output", str(root / "out"),
+            "--work-dir", str(root / "work"),
+        ])
+        processor = Mock()
+        processor.feature_extractor.sampling_rate = 16000
+        processor.tokenizer.pad_token_id = 0
+        processor.tokenizer.get_vocab.return_value = {"pad": 0, "a": 1, "b": 2}
+        processor.tokenizer.return_value = {"input_ids": [1]}
+        weights, loader = Mock(), Mock()
+        loader.from_pretrained.return_value = processor
+        weights.from_pretrained.side_effect = RuntimeError("reached weight loading")
+        runtime = (np, torch, (None, None), (weights, loader))
+        with patch.object(ctc, "_require_training_runtime", return_value=runtime):
+            copy.write_bytes(self.path.read_bytes())
+            with self.assertRaisesRegex(ctc.TrainingError, "train/dev.*identical decoded audio"):
+                ctc.train(args)
+            # Mono PCM decodes to the same input as the original stereo file.
+            with wave.open(str(copy), "wb") as out:
+                out.setparams((1, 2, 16000, 0, "NONE", ""))
+                out.writeframes(b"\x00\x10" * 8)
+            with self.assertRaisesRegex(ctc.TrainingError, "train/dev.*identical decoded audio"):
+                ctc.train(args)
+            weights.from_pretrained.assert_not_called()
+            with wave.open(str(copy), "wb") as out:
+                out.setparams((1, 2, 16000, 0, "NONE", ""))
+                out.writeframes(b"\x01\x10" * 8)
+            with self.assertRaisesRegex(ctc.TrainingError, "reached weight loading"):
+                ctc.train(args)
 
     def test_invalid_processor_sample_rates_are_rejected(self) -> None:
         import numpy as np

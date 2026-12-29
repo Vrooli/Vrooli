@@ -106,8 +106,10 @@ function Deal({ id, offer, keep, durationMs }: { id: string; offer: Offer; keep:
   const door = doorFor({ review, locked: agreement.locked, gate: offer.gate, providerId: offer.providerId, providerName: offer.providerName, toRent: true }, compute);
   const over = (review?.gate ?? offer.gate) === Gate.OVER_LIMIT;
   const fullHour = !keep && review?.consequences.some(item => item.kind === 'billed_by_full_hour');
+  // The review says this itself, above the button.
+  const onlyWhileOn = review?.consequences.some(item => item.kind === 'only_while_on') === true;
   const notes = [
-    keep ? w.offers.bills(offer.providerName) : watched ? w.offers.onTime(here) : w.offers.onlyWhileOn(here),
+    keep ? w.offers.bills(offer.providerName) : onlyWhileOn ? '' : watched ? w.offers.onTime(here) : w.offers.onlyWhileOn(here),
     fullHour && w.offers.fullHour,
     offer.price?.taxBasis === 'before tax' && w.offers.beforeTax,
   ].filter(Boolean).join(' ');
@@ -133,7 +135,7 @@ function Deal({ id, offer, keep, durationMs }: { id: string; offer: Offer; keep:
           <FilesNotes plan={review.files} here={here} />
         </>
       )}
-      <SendingNote of={agreement} />
+      <SendingNote of={agreement} worded={['billed_by_full_hour']} />
       <div className="vc-acts">
         <p>{door ? door.text : notes}</p>
         {agreement.again ? <LookAgain of={agreement} /> : door

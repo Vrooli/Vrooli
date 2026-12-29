@@ -2,6 +2,8 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "n8n",
   "display_name": "n8n Workflow Rehearsal Runtime",
+  "plain_name": "Workflow practice",
+  "job": "whole",
   "description": "Task-scoped n8n containers for isolated workflow rehearsal against declared synthetic companion services.",
   "cli": {
     "enabled": false

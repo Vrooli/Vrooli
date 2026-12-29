@@ -32,6 +32,9 @@
   },
   "description": "Local-first, capacity-admitted audio analysis and source separation for Music Tools; outputs stay private and preserve provenance and competing estimates.",
   "display_name": "Music MIR",
+  "plain_name": "Listening to music",
+  "job": "make",
+  "sleeps_when_unused": true,
   "driver": "managed-service",
   "platforms": {
     "linux": "supported",

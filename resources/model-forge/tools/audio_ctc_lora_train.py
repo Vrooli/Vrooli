@@ -445,9 +445,8 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
 
     try:
         processor = Wav2Vec2Processor.from_pretrained(str(base), local_files_only=True)
-        model = Wav2Vec2ForCTC.from_pretrained(str(base), local_files_only=True)
     except Exception as exc:
-        raise TrainingError(f"cannot load local Wav2Vec2 CTC base and processor: {exc}") from exc
+        raise TrainingError(f"cannot load local Wav2Vec2 CTC processor: {exc}") from exc
     sample_rate = processor.feature_extractor.sampling_rate
     if isinstance(sample_rate, bool) or not isinstance(sample_rate, int) or sample_rate <= 0:
         raise TrainingError("processor sample rate must be a positive integer")
@@ -456,10 +455,12 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
         raise TrainingError("processor must define a valid CTC blank/pad token")
     target_ids: list[list[int]] = []
     audio_hashes: list[str] = []
+    dev_set = set(dev_ids)
+    decoded_partition: dict[bytes, bool] = {}
     pins_by_path = {path: (digest, size) for path, digest, size in pinned}
-    for row in rows:
+    for index, row in enumerate(rows):
         target_ids.append(validate_vocab(row.text, processor))
-        _audio(row, sample_rate, np, args.max_audio_seconds)
+        samples = _audio(row, sample_rate, np, args.max_audio_seconds)
         expected_digest, expected_size = pins_by_path[row.audio_path]
         if row.audio_path.stat().st_size != expected_size:
             raise TrainingError(f"audio file does not match its pinned byte length: {row.audio_path.name}")
@@ -467,6 +468,16 @@ def train(args: argparse.Namespace) -> dict[str, Any]:
         if actual_digest != expected_digest:
             raise TrainingError(f"audio file does not match its exact Model Forge pin: {row.audio_path.name}")
         audio_hashes.append(actual_digest)
+        # Different WAV containers can yield identical mono float32 samples.
+        # Compare the actual input across the trainer's internal split.
+        pcm_digest = hashlib.sha256(samples).digest()
+        is_dev = index in dev_set
+        if decoded_partition.setdefault(pcm_digest, is_dev) != is_dev:
+            raise TrainingError("train/dev split contains identical decoded audio")
+    try:
+        model = Wav2Vec2ForCTC.from_pretrained(str(base), local_files_only=True)
+    except Exception as exc:
+        raise TrainingError(f"cannot load local Wav2Vec2 CTC base: {exc}") from exc
     vocab_size = len(processor.tokenizer.get_vocab())
     if int(model.config.vocab_size) != vocab_size:
         raise TrainingError(f"base CTC head vocab size {model.config.vocab_size} != processor vocab size {vocab_size}")

@@ -2,6 +2,8 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "x402-facilitator-local-test",
   "display_name": "X402 Facilitator Local Test",
+  "plain_name": "Practice payments",
+  "job": "link",
   "description": "Lifecycle-isolated pinned x402 facilitator for test-key settlement on a loopback Base fork only.",
   "driver": "managed-service",
   "credentials": {

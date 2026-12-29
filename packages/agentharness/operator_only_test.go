@@ -142,8 +142,11 @@ func TestOperatorOnlyCommandsAskTheOperatorUnderEveryProfile(t *testing.T) {
 }
 
 func TestOrdinaryCommandsAreNotOperatorOnly(t *testing.T) {
+	withFloorDefaultsDisabled(t)
 	for _, shell := range []string{
 		"make install",
+		"make rebaseline-dry-run",
+		"vrooli runtime update rebaseline ./candidate --dry-run",
 		"make help",
 		`grep -n "make rebaseline" docs/resources/deployment-contract.md`,
 		"vrooli runtime update status --json",

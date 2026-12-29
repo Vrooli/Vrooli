@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import * as dtw from "./dtw";
 import { MfccDtwEngine, normalizeFeatures } from "./engine";
 import type { AudioFeatures } from "./types";
 
@@ -46,6 +47,8 @@ function concat(...parts: Float32Array[]): Float32Array {
 }
 
 describe("package-owned wake-word engine", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it("normalizes each coefficient without changing frame shape", () => {
     const normalized = normalizeFeatures([
       [1, 10, 4],
@@ -84,6 +87,42 @@ describe("package-owned wake-word engine", () => {
     expect(engine.compareBest(candidate, [], 0.5)).toEqual({ score: 0, isMatch: false });
   });
 
+  it("rejects a stationary background with a similar oscillation but a different spectral shape", () => {
+    const engine = new MfccDtwEngine();
+    const hum = (offset: number) => features(Array.from({ length: 60 }, (_, i) =>
+      [0, 3 + offset + Math.cos(i) / 10, 1.2 + Math.sin(i) / 10]));
+    expect(engine.compareBest(hum(0.5), [hum(0), hum(0.1), hum(-0.1)], 0.7).isMatch).toBe(false);
+  });
+
+  it("keeps the whole phrase through an echo and rejects individual syllable substitutions", () => {
+    const engine = new MfccDtwEngine();
+    const enrollment = [1, 2, 3].map(seed => engine.extractFeatures(synthWord(WORD_A, seed), SAMPLE_RATE));
+    const accepts = (audio: Float32Array) =>
+      engine.compareBest(engine.extractFeatures(audio, SAMPLE_RATE), enrollment, 0.7).isMatch;
+    const quiet = synthWord(WORD_A, 34, 0.32);
+    const echo = quiet.map((value, i) => value + 0.2 * (quiet[i - 180] ?? 0));
+    expect(accepts(echo)).toBe(true);
+    for (const index of [0, 1, 2]) {
+      const other = WORD_A.map((syllable, i) => i === index ? WORD_B[i]! : syllable);
+      expect(accepts(synthWord(other, 4))).toBe(false);
+    }
+  });
+
+  it("rejects unusable frame lengths, non-finite coefficients and inconsistent dimensions", () => {
+    const engine = new MfccDtwEngine();
+    const good = features([[0, 2], [0, 3]]);
+    const template = { samples: [good], label: "wake", threshold: 0.7, updatedAt: "" };
+    for (const rate of [NaN, Infinity, 0, 20, 2 ** 40]) {
+      const pcm = Float32Array.of(1, 0, 1);
+      expect(engine.extractFeatures(pcm, rate).data).toEqual([]);
+      expect(engine.matchPrefix(pcm, rate, template, true)).toBeNull();
+    }
+    for (const sample of [features([[0, NaN]]), features([[0, 2], [0]]), features([[0, 2, 1], [0, 3, 1]]),
+      { ...good, durationSec: NaN }, { ...good, data: [0, 2] }]) {
+      expect(engine.compare(sample, good, 0)).toEqual({ isMatch: false, score: 0 });
+    }
+  });
+
   it("calibrates from multiple non-empty enrollment samples", () => {
     const engine = new MfccDtwEngine();
     const first = features([[0, 1], [1, 2], [2, 3]]);
@@ -118,15 +157,39 @@ describe("package-owned wake-word engine", () => {
     const following = synthWord(WORD_B, 14);
     const samples = [11, 12, 13].map((seed) => engine.extractFeatures(synthWord(WORD_A, seed), SAMPLE_RATE));
     const template = { samples, label: "wake", threshold: 0.7, updatedAt: "", calibration: engine.calibrate(samples) };
-    const comparisons = vi.spyOn(engine, "compareBest");
+    const comparisons = vi.spyOn(dtw, "dtwDistance");
 
     expect(engine.matchPrefix(wake, SAMPLE_RATE, template)).toBeUndefined();
     expect(comparisons).not.toHaveBeenCalled();
     const boundary = engine.matchPrefix(concat(wake, following), SAMPLE_RATE, template);
-    expect(boundary).toBeGreaterThan(wake.length - SAMPLE_RATE * 0.08);
-    expect(boundary).toBeLessThanOrEqual(wake.length);
-    expect(comparisons.mock.calls.length).toBeLessThanOrEqual(18);
+    // The independent search retained the command starting at this exact sample.
+    expect(boundary).toBe(11_040);
+    const lengths = new Set(comparisons.mock.calls.map(([query]) => query.length));
+    expect(lengths.size).toBeGreaterThan(1);
+    expect(lengths.size).toBeLessThanOrEqual(18);
+    expect(comparisons.mock.calls).toHaveLength(samples.length * lengths.size);
     expect(engine.matchPrefix(concat(following, wake), SAMPLE_RATE, template)).toBeNull();
+  });
+
+  it("skips alignment for invalid audio and incompatible enrollment frames", () => {
+    const engine = new MfccDtwEngine();
+    const audio = concat(synthWord(WORD_A, 13), synthWord(WORD_B, 14));
+    const samples = [11, 12, 13].map(seed => engine.extractFeatures(synthWord(WORD_A, seed), SAMPLE_RATE));
+    const template = { samples, label: "wake", threshold: 0.7, updatedAt: "" };
+    const broken = audio.slice();
+    broken[100] = NaN;
+    const comparisons = vi.spyOn(dtw, "dtwDistance");
+    expect(engine.matchPrefix(broken, SAMPLE_RATE, template, true)).toBeNull();
+    expect(comparisons).not.toHaveBeenCalled();
+
+    const frames = samples[0]!.data as number[][];
+    const malformed = [
+      features(frames.map((row, i) => i === 10 ? row.map(() => NaN) : row)),
+      features(frames.map((row, i) => i === 10 ? row.slice(1) : row)),
+      features(frames.map(row => row.slice(1))),
+    ];
+    expect(engine.matchPrefix(audio, SAMPLE_RATE, { ...template, samples: malformed })).toBeNull();
+    expect(comparisons).not.toHaveBeenCalled();
   });
 
   it("locates a quiet command before the full prefix search window is available", () => {

@@ -259,3 +259,9 @@
   background: transparent;
 }
 .fv-menu-copy > span { pointer-events: none; }
+
+/* Source editor shares the viewer's font-size preference and stays readable on
+ * phones: touch browsers zoom a focused field below 16px, so the editor raises
+ * its floor there while keeping the gutter and text on one line rhythm. */
+.fv-editor-input, .fv-editor-gutter { font-size: var(--fv-editor-font-size, 13px); line-height: 1.6; tab-size: 2; }
+@media (max-width: 639px) { .fv-editor-input, .fv-editor-gutter { font-size: max(16px, var(--fv-editor-font-size, 16px)); } }

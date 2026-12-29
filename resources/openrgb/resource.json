@@ -28,6 +28,8 @@
   },
   "description": "Opt-in, locally bound OpenRGB SDK backend for enrolled lighting controllers.",
   "display_name": "OpenRGB",
+  "plain_name": "Lights",
+  "job": "link",
   "driver": "managed-service",
   "platforms": {
     "linux": "supported",

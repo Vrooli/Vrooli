@@ -3,6 +3,7 @@ package kexec
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -41,5 +42,45 @@ func TestBinaryRunnerMaterializesAuthorityKeyAsPrivateTemporaryFile(t *testing.T
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, "leaked-env")); len(got) != 0 {
 		t.Fatal("private key was passed into child environment")
+	}
+}
+
+// Kopia adds a due clean-up to the end of a command that writes. On a store of
+// 250 GB that took nine minutes after a backup of two seconds.
+func TestABackupNeverCleansUpAndMaintenanceRunDoes(t *testing.T) {
+	kopia, err := exec.LookPath("kopia")
+	if err != nil {
+		t.Skip("kopia is not installed here")
+	}
+	dir := t.TempDir()
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := NewBinaryRunner(kopia).Run(t.Context(), Call{
+			Args: append([]string{"--config-file", filepath.Join(dir, "config"), "--log-dir", filepath.Join(dir, "log")}, args...),
+			Env:  map[string]string{"KOPIA_PASSWORD": "only-for-this-test", "KOPIA_CHECK_FOR_UPDATES": "false"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+	source, store := filepath.Join(dir, "source"), filepath.Join(dir, "store")
+	for _, folder := range []string{source, store} {
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("repository", "create", "filesystem", "--path", store, "--cache-directory", filepath.Join(dir, "cache"), "--no-persist-credentials", "--no-use-keyring")
+	run("maintenance", "set", "--full-interval", "1ns", "--quick-interval", "1ns")
+	history := func() string { return run("maintenance", "info", "--json") }
+	before := history()
+	run("snapshot", "create", source)
+	run("policy", "set", source, "--keep-latest", "1")
+	if after := history(); after != before {
+		t.Fatalf("a backup cleaned up:\n%s", after)
+	}
+	run("maintenance", "run", "--full")
+	if history() == before {
+		t.Fatal("maintenance run cleaned nothing up")
 	}
 }

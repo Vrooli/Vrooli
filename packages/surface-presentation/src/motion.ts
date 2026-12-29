@@ -70,6 +70,7 @@ export interface Frame {
   age: number;
   at?: Point;
   destination?: Point;
+  typingAnchor?: Point;
   gesture?: Travel;
   tail?: Travel;
   contacts: Contact[];
@@ -84,6 +85,7 @@ export interface Frame {
 export class Motion {
   private reach?: Travel;
   private last?: Point;
+  private typingAnchor?: Point;
   private stroke?: Travel;
   private contacts: Contact[] = [];
   private kind: ActivityKind = "clear";
@@ -96,6 +98,7 @@ export class Motion {
   clear() {
     this.kind = "clear";
     this.contacts = [];
+    this.typingAnchor = undefined;
     this.last = this.origin = this.reach = this.stroke = undefined;
   }
 
@@ -118,7 +121,7 @@ export class Motion {
     const path = at && travel(previous ?? at, at, viewport, now, this.pace);
     // High-rate provider movement already contains a trajectory. Match its
     // cadence rather than restarting a long ease on every small delta.
-    if (path && this.kind === "move" && now - this.started < 90) {
+    if (path && (this.kind === "move" || this.kind === "click" && event.kind === "click") && now - this.started < 90) {
       path.duration = Math.min(path.duration, Math.max(12, (now - this.started) * 1.35));
     }
     const contact = now + (path?.duration ?? 0);
@@ -127,11 +130,22 @@ export class Motion {
     const stroke = at && to && travel(at, to, viewport, contact, this.pace, () => 0.5);
     if (stroke && this.pace !== "instant") stroke.duration = Math.max(155, stroke.duration);
     this.contacts = this.contacts.filter(marker => now - marker.when < 435);
+    // If another action interrupts a reach, show the confirmed contact
+    // immediately instead of leaving a delayed pulse on the next action.
+    for (const marker of this.contacts) marker.when = Math.min(marker.when, now);
     if (at && ["click", "tap", "focus", "drag", "swipe"].includes(event.kind)) {
-      this.contacts.push({ kind: event.kind, at, when: now });
+      this.contacts.push({ kind: event.kind, at, when: contact });
       this.contacts = this.contacts.slice(-3);
     }
-    // Consecutive key/typing signals extend a single generic indicator.
+    // Typing carries no coordinates. Keep the badge at the last confirmed
+    // contact through a continuous burst, without fabricating a pointer.
+    // Any intervening action (including scroll or Tab) breaks the association.
+    if (event.kind === "click" || event.kind === "focus" || event.kind === "tap") {
+      this.typingAnchor = at;
+    } else if (event.kind !== "typing" || now >= this.until) {
+      this.typingAnchor = undefined;
+    }
+    // Consecutive typing signals extend a single generic indicator.
     if (event.kind !== "typing" || this.kind !== "typing" || now >= this.until) this.started = now;
     this.last = to ?? at ?? this.last;
     this.kind = event.kind;
@@ -157,6 +171,7 @@ export class Motion {
     return {
       kind: this.kind, now, age: now - this.started,
       at: this.point(now), destination: this.stroke?.finish ?? this.reach?.finish,
+      typingAnchor: this.kind === "typing" ? this.typingAnchor : undefined,
       tail, gesture: elapsed >= 0 ? this.stroke : undefined, contacts,
       pressed: !instant && pressed, opacity: instant ? 1 : clamp(remaining / fade),
       pace: this.pace, nextIn: animated ? 0 : next,

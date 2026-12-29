@@ -11,6 +11,7 @@ export * from "./gptLiveSession";
 export * from "./sessionIdentity";
 export * from "./streamDiagnostic";
 export * from "./streamMessages";
+export { parseSpeakerPolicyCause, type SpeakerPolicyCause } from "./speakerPolicy";
 export * from "./transport";
 export * from "./pushableAsyncIterable";
 export * from "./webSocketVoiceTransport";
@@ -18,6 +19,7 @@ export * from "./connectVoiceTransport";
 export { voiceProtobufEvent } from "./voiceProtobufEvent";
 export * from "./pcmVoiceStreamProvider";
 export * from "./useVoiceCore";
+export * from "./useTranscriptDelivery";
 export * from "./voice/types";
 export { VOICE_CAPTURE_AUDIO_CONSTRAINTS } from "./voice/audioConstraints";
 export { UnaryWhisperProvider } from "./voice/unaryWhisperProvider";
@@ -44,9 +46,10 @@ export * from "./voice/autoStopDecision";
 export * from "./voice/passiveArmDecision";
 export * from "./voice/trailingPartial";
 export * from "./transcriptBuffer";
+export type { RevisionWarnings } from "./transcriptRevision";
 export * from "./voice/useServerVadStateStore";
 export * from "./voice/wakeword";
-export { loadWakeWordTemplate } from "./voice/wakeWordTemplateLoader";
+export { loadWakeWordTemplate, prepareWakeWordTemplate } from "./voice/wakeWordTemplateLoader";
 export { installVoiceHistoryDeparture, installVoicePageLifecycle } from "./voice/pageLifecycle";
 export * from "./voice/services";
 export { prepareColdVoiceCapture } from "./voice/coldCapture";
@@ -54,7 +57,7 @@ export { RetainedPcmBuffer } from "./retainedPcmBuffer";
 export * from "./tts/types";
 export * from "./api/protomap";
 export * from "./api/relayVoiceApi";
-export { readTranscriptionReply, retainedTranscriptionOptions, retryTranscription } from "./api/voiceTranscription";
+export { directTranscript, readTranscriptionReply, retainedTranscriptionOptions, retryTranscription } from "./api/voiceTranscription";
 export {
   decodeSpeakerVerificationConfig,
   decodeVoiceStreamConfig,

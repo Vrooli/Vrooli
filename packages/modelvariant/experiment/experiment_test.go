@@ -223,3 +223,34 @@ func testCatalog(primary string) modelvariant.Catalog {
 		},
 	}}
 }
+
+func TestSpeechComparisonRequiresRecordedCohorts(t *testing.T) {
+	ctx := context.Background()
+	const cohort = "word_error_rate.whisper"
+	original := testJob(t, "exp-speech", "arm-a", "job-a", "word_error_rate", .6, .45, true)
+	original.Plan.Evaluation.Guardrails = map[string]float64{cohort: 0}
+	original.Plan.PlanSHA256, _ = modelvariant.PlanDigest(original.Plan)
+	original.Result.Evaluation.BaseMetrics[cohort] = .3
+	original.Result.Evaluation.CandidateMetrics[cohort] = .29
+	store, _ := NewStore(t.TempDir())
+	if _, err := store.Create(ctx, original, "", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	shortcut := testJob(t, "exp-speech", "arm-b", "job-b", "word_error_rate", .6, .1, true)
+	if _, err := store.AddArm(ctx, "exp-speech", shortcut); err == nil || !strings.Contains(err.Error(), cohort) {
+		t.Fatalf("missing cohort should prevent attachment: %v", err)
+	}
+	// Recheck persisted arms when ranking, including those attached before the guard.
+	stale := original
+	stale.Plan.Evaluation.Guardrails = nil
+	stale.Plan.PlanSHA256, _ = modelvariant.PlanDigest(stale.Plan)
+	for _, job := range []modelvariant.JobRecord{original, stale} {
+		comparison, err := store.Compare(ctx, "exp-speech", fakeJobs{jobs: map[string]modelvariant.JobRecord{"job-a": job}}, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (comparison.Winner == "job-a") != (job.Plan.Evaluation.Guardrails != nil) {
+			t.Fatalf("unexpected cohort eligibility: %+v", comparison)
+		}
+	}
+}

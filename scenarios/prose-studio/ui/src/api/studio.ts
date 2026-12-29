@@ -48,6 +48,7 @@ export type WriteRequest = WritingSelection & {
   context?: string;
   model?: string;
   localOnly?: boolean;
+  creativeFreedom?: string;
   research?: boolean;
   researchQuery?: string;
   sourceUrls?: string[];
@@ -124,6 +125,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const studioApi = {
+  showcase: () => request<Collection[]>("/api/v1/studio/showcase"),
+  rate: (body: Rating) => request<Rating>("/api/v1/studio/showcase/rating", {
+    method: "PUT", body: JSON.stringify(body),
+  }),
   voices: () => request<VoiceVersion[]>("/api/v1/studio/voices"),
   voice: (key: string) =>
     request<Voice>("/api/v1/studio/voices?key=" + encodeURIComponent(key)),
@@ -170,4 +175,18 @@ export const studioApi = {
   runs: () => request<Run[]>("/api/v1/studio/runs?view=summary"),
   run: (id: string) =>
     request<Run>(`/api/v1/studio/runs/${encodeURIComponent(id)}`),
+};
+
+type Rating = { run: string; version: number; score: number; note: string };
+export type Example = Rating & {
+  status: string;
+  created: string;
+  steps?: Array<{ name: string; model: string; provider: string }>;
+};
+export type Collection = {
+  situation: string;
+  title: string;
+  examples: Example[];
+  rated: number;
+  mean?: number;
 };

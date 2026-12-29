@@ -25,7 +25,7 @@ export { addsLine, agreedMonthly, agreedMost } from './price.js';
 export { EndControl } from './until.js';
 export { OfferList } from './offers.js';
 export { KindChips, NeedSteppers } from './needs.js';
-export { Consequences, useFate } from './consequences.js';
+export { AlsoKnow, Consequences, useFate } from './consequences.js';
 export { doorFor } from './gate.js';
 export { operationWhy, reviewWhy } from './why.js';
 export type { Door } from './gate.js';

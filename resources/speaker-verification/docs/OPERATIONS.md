@@ -41,6 +41,15 @@ The [managed edge](../../../packages/capacity/activityedge/README.md) owns
 the host endpoint. It checks admission before enrollment, verification or
 extraction. Only a verified CPU placement may work without a GPU reservation.
 
+The pinned CPU SepFormer model discards attention maps. The worker asks
+PyTorch to omit those outputs and checks for caller disconnects between
+layers. Other model names, revisions and GPU workers retain their normal
+attention settings. When changing the model or runtime, compare the selected
+audio, speaker decisions and transcription on identical recordings. Start
+each recognizer comparison in a fresh process with the same input order.
+Measure short streaming windows and complete uploads separately. Faster
+uploads do not establish that a stream meets its 500 ms budget.
+
 ## Operator Checklist
 
 - Keep ports, storage, native acquisition, and health checks declared in `resource.json`.
@@ -59,10 +68,14 @@ resource-speaker-verification status
 cd cli && RESOURCE_LIVE_TEST=1 go test ./... -run TestSpeakerVerificationLive
 ```
 
-## Native profile regression tests
+## Native worker regression tests
 
 Run `make test-native` here with a verified local Linux runtime. It imports
 the checkout against the installed wheels on CPU, uses scratch profile and
-cache directories, and fails on skipped tests. Keep bytecode writes disabled
+cache directories, and fails on skipped tests. This covers model revisions,
+voice detection, cancellation, privacy and profile handling. Keep bytecode writes disabled
 (`-B`) for any interpreter probe. Writing caches inside the pinned tree
 changes its launch digest.
+
+Run the [offline frame stability sweep](frame-stability.md) to check whether
+shifting digital silence changes speaker decisions on pinned recordings.

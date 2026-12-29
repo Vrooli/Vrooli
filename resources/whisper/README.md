@@ -26,7 +26,7 @@ This resource uses the `managed-service` structure.
 
 - `resource.json` is the declarative authority for lifecycle, checksum-pinned native acquisition, ports, exports, health, and freshness metadata.
 - `cli/` is the thin binary entrypoint and delegated command wiring surface.
-- `cli/internal/` contains the activity edge and its native `/asr` compatibility adapter.
+- The [shared activity edge](../../packages/capacity/activityedge/README.md) owns capacity admission and the native `/asr` compatibility adapter.
 
 The intended escalation path is:
 
@@ -37,8 +37,7 @@ The intended escalation path is:
 
 Current internal package boundaries:
 
-- `cli/internal/activityproxy`: canonical port, capacity activity, and native request adaptation
-- `cli/internal/recommend`: resource sizing and capacity-degrade policy
+- `cli/internal/recommend` provides model sizing and recommendations.
 
 ## Usage
 

@@ -723,6 +723,30 @@
       }
     },
     {
+      "id": "studio_showcase",
+      "path": "/api/v1/studio/showcase",
+      "method": "GET",
+      "summary": "Browse writing examples by situation",
+      "description": "Browse writing examples by situation",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+      }
+    },
+    {
+      "id": "studio_rate",
+      "path": "/api/v1/studio/showcase/rating",
+      "method": "PUT",
+      "summary": "Rate one example draft",
+      "description": "Rate one example draft",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+      }
+    },
+    {
       "id": "studio_history",
       "path": "/api/v1/studio/runs",
       "method": "GET",

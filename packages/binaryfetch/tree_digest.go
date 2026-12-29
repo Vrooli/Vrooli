@@ -29,9 +29,36 @@ func TreeDigestContext(ctx context.Context, root string) (string, error) {
 	return treeDigestContext(ctx, root, treeDigestWorkers, FileDigestContext)
 }
 
+// TreeFile is one record of TreeDigest's canonical format: a slash-separated
+// relative path with the digest of the file's content, or of a safe link.
+type TreeFile struct {
+	Path   string
+	SHA256 string
+}
+
+// TreeFiles returns the records that TreeDigest hashes, in walk order. Keep
+// them to say later which files of a tree are different.
+func TreeFiles(ctx context.Context, root string) ([]TreeFile, error) {
+	return treeFiles(ctx, root, treeDigestWorkers, FileDigestContext)
+}
+
+// DigestTreeFiles returns what TreeDigest returns for a tree with exactly these
+// files, so a kept list can be held against a digest that is trusted.
+func DigestTreeFiles(ctx context.Context, files []TreeFile) (string, error) {
+	return hashTreeFiles(ctx, files)
+}
+
 func treeDigestContext(ctx context.Context, root string, workerCount int, digestFile func(context.Context, string) (string, error)) (string, error) {
-	if err := ctx.Err(); err != nil {
+	files, err := treeFiles(ctx, root, workerCount, digestFile)
+	if err != nil {
 		return "", err
+	}
+	return hashTreeFiles(ctx, files)
+}
+
+func treeFiles(ctx context.Context, root string, workerCount int, digestFile func(context.Context, string) (string, error)) ([]TreeFile, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	type entry struct {
 		path string
@@ -48,17 +75,17 @@ func treeDigestContext(ctx context.Context, root string, workerCount int, digest
 	}
 	root = filepath.Clean(root)
 	if info, err := os.Lstat(root); err != nil {
-		return "", fmt.Errorf("binaryfetch: stat tree: %w", err)
+		return nil, fmt.Errorf("binaryfetch: stat tree: %w", err)
 	} else if !info.IsDir() {
-		return "", fmt.Errorf("binaryfetch: tree root %q is not a directory", root)
+		return nil, fmt.Errorf("binaryfetch: tree root %q is not a directory", root)
 	}
 	root, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		return "", fmt.Errorf("binaryfetch: resolve tree root: %w", err)
+		return nil, fmt.Errorf("binaryfetch: resolve tree root: %w", err)
 	}
 	root, err = filepath.Abs(root)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	jobs := make(chan *entry, workerCount)
 	var workers sync.WaitGroup
@@ -134,36 +161,27 @@ func treeDigestContext(ctx context.Context, root string, workerCount int, digest
 		// failures discovered by the workers.
 		for _, item := range entries {
 			if item.err != nil && item.seq < sequence {
-				return "", fmt.Errorf("binaryfetch: walk tree: %w", item.err)
+				return nil, fmt.Errorf("binaryfetch: walk tree: %w", item.err)
 			}
 		}
-		return "", fmt.Errorf("binaryfetch: walk tree: %w", err)
+		return nil, fmt.Errorf("binaryfetch: walk tree: %w", err)
 	}
 	for _, item := range entries {
 		if item.err != nil {
-			return "", fmt.Errorf("binaryfetch: walk tree: %w", item.err)
+			return nil, fmt.Errorf("binaryfetch: walk tree: %w", item.err)
 		}
 	}
 
-	leaves := make([]treeLeafDigest, len(entries))
+	files := make([]TreeFile, len(entries))
 	for i, item := range entries {
-		leaves[i] = treeLeafDigest{Path: item.path, SHA256: item.sum}
+		files[i] = TreeFile{Path: item.path, SHA256: item.sum}
 	}
-	return hashTreeLeafDigestsContext(ctx, leaves)
+	return files, nil
 }
 
-// treeLeafDigest is a canonical tree-format record, not filesystem evidence.
-// SHA256 represents actual regular-file bytes or the canonical symlink record.
-type treeLeafDigest struct {
-	Path   string
-	SHA256 string
-}
-
-// hashTreeLeafDigestsContext serializes the content/safe-link digests already
-// read by TreeDigest, preserving its canonical sorted record format.
-
-func hashTreeLeafDigestsContext(ctx context.Context, leaves []treeLeafDigest) (string, error) {
-	records := append([]treeLeafDigest(nil), leaves...)
+// hashTreeFiles serializes records in the canonical sorted format.
+func hashTreeFiles(ctx context.Context, files []TreeFile) (string, error) {
+	records := append([]TreeFile(nil), files...)
 	sort.Slice(records, func(i, j int) bool { return records[i].Path < records[j].Path })
 	hash := sha256.New()
 	previous := ""

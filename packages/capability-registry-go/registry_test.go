@@ -559,3 +559,57 @@ func TestConsumerUseRequiresPurposeAndUniqueIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestInterruptedRefreshDoesNotCacheUnreachedProviders(t *testing.T) {
+	for _, mode := range []string{"ready", "force", "live"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var calls atomic.Int32
+			checkers := map[string]Checker{
+				"first": checkerFunc(func(context.Context) (Status, string) {
+					if calls.Add(1) == 1 {
+						cancel()
+					}
+					return StatusUnavailable, "offline"
+				}),
+				"next": checkerFunc(func(context.Context) (Status, string) { return StatusAvailable, "ok" }),
+			}
+			reg := New([]Def{{ID: "first"}, {ID: "next"}}, checkers, 30*time.Second)
+			reg.SetLivenessCheckers(checkers)
+			refresh, read := reg.Resolve, reg.Resolve
+			switch mode {
+			case "force":
+				refresh = reg.ResolveForce
+			case "live":
+				refresh, read = reg.ResolveLiveness, reg.ResolveLiveness
+			}
+			if got := refresh(ctx)[1].Status; got != StatusUnknown {
+				t.Fatalf("interrupted result = %s", got)
+			}
+			for range 2 {
+				result := read(t.Context())
+				if result[0].Status != StatusUnavailable || result[1].Status != StatusAvailable {
+					t.Fatalf("incomplete snapshot cached: %s, %s", result[0].Status, result[1].Status)
+				}
+			}
+			if calls.Load() != 2 {
+				t.Fatalf("expected completed negative result to be cached, calls=%d", calls.Load())
+			}
+		})
+	}
+}
+
+func TestLivenessReplacementDuringRefreshCannotRestoreOldResult(t *testing.T) {
+	reg := New([]Def{{ID: "provider"}}, nil, time.Minute)
+	reg.SetLivenessCheckers(map[string]Checker{"provider": checkerFunc(func(context.Context) (Status, string) {
+		reg.SetLivenessCheckers(map[string]Checker{"provider": checkerFunc(func(context.Context) (Status, string) { return StatusAvailable, "recovered" })})
+		return StatusUnavailable, "old worker"
+	})})
+	if reg.ResolveLiveness(t.Context())[0].Status != StatusUnavailable {
+		t.Fatal("first caller should receive its own observation")
+	}
+	if reg.ResolveLiveness(t.Context())[0].Status != StatusAvailable {
+		t.Fatal("old provider state outlived its checker")
+	}
+}

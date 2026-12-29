@@ -35,6 +35,26 @@ situations, sources, inspection, documents, training and verification.
 human-voice lane, model rights and capacity fallbacks.
 The existing dashboard remains at `/overview`.
 
+## Compare writing examples
+
+Open **History → Example library** to browse writing situations, inspect model receipts and rate each version from 1 to 5. A new rating replaces the previous score and note for that version. The mean includes only rated drafts. A missing receipt means authorship is unknown.
+
+```bash
+prose-studio write showcase --json
+prose-studio write "Tell library volunteers the Saturday shift moved to 10 am. Ask them to confirm by Thursday." --situation email --showcase --count 2 --wait --json
+```
+
+For a batch, run these commands from the scenario directory. The first checks every situation and prints the plan. The second queues two versions per brief and prints one receipt per submission. Keep those IDs and check each with `prose-studio write status ID --wait --json`. If interrupted, reconcile accepted IDs against the catalog before submitting the remaining rows. Each submission creates new examples.
+
+```bash
+scripts/showcase-batch.py evals/showcase/reader-decisions.json
+scripts/showcase-batch.py evals/showcase/reader-decisions.json --submit
+```
+
+New local-only requests and previews use the six most recent rated versions in the same situation as editorial context. Each note contributes up to 350 characters. Avoid sensitive information in feedback. The model sees scores and notes, without the examples or their briefs. Revisions preserve the original guidance. Hosted requests omit this automatic feedback.
+
+Use fictional material. Examples stay in the same local database, separate from ordinary writing history. Revisions inherit the collection. Existing runs stay in history. The catalog returns feedback and step receipts without the brief or prose. The reader loads text for the selected version on demand.
+
 ## Schedule draft reviews
 
 Open **Settings → Draft reviews** to set one to three daily Personal Planner

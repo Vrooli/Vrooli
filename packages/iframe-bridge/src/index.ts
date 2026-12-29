@@ -53,3 +53,16 @@ export {
   type ActivationOverlayHandle,
   type DismissReason,
 } from './spatialNavBridge.js';
+
+// TV (10-foot) display mode — shared, host-signalled display scale.
+export {
+  initTvDisplay,
+  resolveDisplayMode,
+  removeTvDisplayStyles,
+  DISPLAY_ATTRIBUTE,
+  TV_DISPLAY_VALUE,
+  TV_DISPLAY_CSS,
+  type DisplayMode,
+  type TvDisplayOptions,
+  type TvDisplayController,
+} from './tvDisplay.js';

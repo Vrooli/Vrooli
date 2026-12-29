@@ -68,6 +68,25 @@ export const FOCUSABLE_SELECTOR =
 const ATTR_ACTIVE = 'data-spatial-active';
 const ATTR_FOCUS = 'data-spatial-focus';
 const ATTR_GROUP = 'data-spatial-group';
+/**
+ * Opt-out contract: any element (and its descendants) carrying
+ * `data-spatial-skip` is removed from D-pad/gamepad navigation while staying
+ * focusable for pointer/keyboard users. Use it for chrome that is meaningful to
+ * a mouse but never a console navigation stop (resize handles, decorative
+ * rails, drag affordances, …).
+ */
+const ATTR_SKIP = 'data-spatial-skip';
+/** Opt-in override for an element that would otherwise be skipped by role. */
+const ATTR_FOCUSABLE = 'data-spatial-focusable';
+
+/**
+ * Roles that describe decorative or non-interactive chrome. A window splitter
+ * (`role="separator"`) is legitimately keyboard-focusable for assistive
+ * technology, but it is a one-dimensional drag affordance, not a console
+ * navigation target; focusing it strands a D-pad user. These roles are skipped
+ * by default and may opt back in with `data-spatial-focusable`.
+ */
+const NON_NAVIGABLE_ROLES = new Set(['separator', 'presentation', 'none']);
 
 /**
  * Overlap tolerance in pixels.  When filtering candidates by direction we
@@ -577,12 +596,35 @@ export class SpatialNavManager {
     const result: HTMLElement[] = [];
 
     for (const node of nodes) {
+      if (this.isSkipped(node)) continue;
       if (this.isVisible(node)) {
         result.push(node);
       }
     }
 
     return result;
+  }
+
+  /**
+   * Whether `el` is excluded from D-pad/gamepad navigation while remaining a
+   * normal DOM focus target.
+   *
+   * - `data-spatial-skip` on the element or any ancestor removes its subtree.
+   * - Non-interactive chrome roles are skipped unless the element opts in with
+   *   `data-spatial-focusable`.
+   */
+  private isSkipped(el: HTMLElement): boolean {
+    if (el.hasAttribute(ATTR_FOCUSABLE)) return false;
+
+    const role = el.getAttribute('role');
+    if (role && NON_NAVIGABLE_ROLES.has(role)) return true;
+
+    let node: HTMLElement | null = el;
+    while (node && node !== document.body) {
+      if (node.hasAttribute(ATTR_SKIP)) return true;
+      node = node.parentElement;
+    }
+    return false;
   }
 
   private isVisible(el: HTMLElement): boolean {

@@ -145,7 +145,9 @@ func run() error {
 			return err
 		}
 
-		cmd := exec.Command("go", "build", "-ldflags", flags, "-o", tmpPath, buildTarget)
+		// The stamps below say what was built. Go's own would come from whatever
+		// .git lies above the source, and a broken one there stops the build.
+		cmd := exec.Command("go", "build", "-buildvcs=false", "-ldflags", flags, "-o", tmpPath, buildTarget)
 		cmd.Dir = buildModulePath
 		cmd.Env = envkit.Toolchain(envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, nil), envkit.ToolchainOptions{})
 		cmd.Stdout = os.Stdout

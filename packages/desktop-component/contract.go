@@ -1,5 +1,7 @@
-// Package desktopcomponent owns the signed, engine-independent optional desktop
-// component contract shared by release production, LPBS delivery and runtime admission.
+// Package desktopcomponent owns the one signed package format for code that is
+// added after Vrooli itself: an optional component of a desktop app, and a full
+// app. Release production, LPBS delivery and every installer verify a package
+// against this one definition.
 package desktopcomponent
 
 import (
@@ -63,8 +65,25 @@ func loopbackHostname(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// Entry kinds. An empty kind is a component, which is what every entry signed
+// before full apps existed says.
+const (
+	KindComponent = ""
+	KindApp       = "app"
+)
+
+// State classes say where a package keeps what a person made with it.
+const (
+	StateStateless  = "stateless"   // It keeps nothing.
+	StateOwnStorage = "own-storage" // In its own Vrooli storage, never in the package.
+)
+
+// MaxPackageBytes bounds a package file and, separately, what it unpacks to.
+const MaxPackageBytes = 2 << 30
+
 type Entry struct {
 	SchemaVersion int             `json:"schema_version"`
+	Kind          string          `json:"kind,omitempty"`
 	ID            string          `json:"id"`
 	Owner         string          `json:"owner"`
 	Slice         string          `json:"slice,omitempty"`
@@ -81,6 +100,11 @@ type Entry struct {
 	TreeSHA256    string          `json:"tree_sha256"`
 	Size          int64           `json:"size"`
 	Manifest      json.RawMessage `json:"manifest"`
+	// Publisher and ReleasedAt are facts of an app. Two apps with the same id
+	// from different publishers never replace each other, and the release time
+	// decides which of two releases is newer. Version numbers cannot.
+	Publisher  string `json:"publisher,omitempty"`
+	ReleasedAt string `json:"released_at,omitempty"`
 }
 
 type Feature struct {
@@ -111,7 +135,7 @@ func (e Entry) CanonicalBytes() ([]byte, error) {
 	if e.SchemaVersion != 1 || !ValidID(e.ID) || !ValidID(e.Owner) || (e.Slice != "" && !ValidID(e.Slice)) {
 		return nil, fmt.Errorf("invalid component identity")
 	}
-	if e.Version == "" || strings.TrimSpace(e.HostRange) == "" || (!digest.MatchString(e.SHA256) || !digest.MatchString(e.TreeSHA256)) || e.Size <= 0 || e.Size > 2<<30 {
+	if e.Version == "" || (!digest.MatchString(e.SHA256) || !digest.MatchString(e.TreeSHA256)) || e.Size <= 0 || e.Size > MaxPackageBytes {
 		return nil, fmt.Errorf("invalid component release bounds")
 	}
 	if e.OS != "linux" && e.OS != "darwin" && e.OS != "windows" {
@@ -120,8 +144,8 @@ func (e Entry) CanonicalBytes() ([]byte, error) {
 	if e.Arch != "amd64" && e.Arch != "arm64" {
 		return nil, fmt.Errorf("unsupported component architecture")
 	}
-	if e.StateClass != "stateless" {
-		return nil, fmt.Errorf("stateful standalone components require their own governed data contract")
+	if err := e.validateKind(); err != nil {
+		return nil, err
 	}
 	for _, raw := range []string{e.ArtifactURL, e.StandaloneURL} {
 		if raw == "" {
@@ -132,11 +156,8 @@ func (e Entry) CanonicalBytes() ([]byte, error) {
 			return nil, fmt.Errorf("invalid component URL")
 		}
 	}
-	if e.ArtifactURL == "" || e.License == "" || len(e.Provides) == 0 || !json.Valid(e.Manifest) {
+	if e.ArtifactURL == "" || e.License == "" || !json.Valid(e.Manifest) {
 		return nil, fmt.Errorf("incomplete component metadata")
-	}
-	if err := e.ValidateFeatures(); err != nil {
-		return nil, err
 	}
 	var serviceManifest any
 	decoder := json.NewDecoder(bytes.NewReader(e.Manifest))
@@ -150,6 +171,26 @@ func (e Entry) CanonicalBytes() ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(e)
+}
+
+func (e Entry) validateKind() error {
+	switch e.Kind {
+	case KindComponent:
+		if e.StateClass != StateStateless {
+			return fmt.Errorf("stateful standalone components require their own governed data contract")
+		}
+		if strings.TrimSpace(e.HostRange) == "" || e.Publisher != "" || e.ReleasedAt != "" {
+			return fmt.Errorf("invalid component release bounds")
+		}
+		if len(e.Provides) == 0 || !json.Valid(e.Manifest) {
+			return fmt.Errorf("incomplete component metadata")
+		}
+		return e.ValidateFeatures()
+	case KindApp:
+		return e.validateApp()
+	default:
+		return fmt.Errorf("unknown package kind %q", e.Kind)
+	}
 }
 
 // ValidateFeatures binds each exported feature to this release's own projected
@@ -260,6 +301,11 @@ func (e SignedEntry) Verify(publicKeyPEM string) error {
 	return resourcedeployment.VerifyReleaseSignature(canonical, e.Signature, []byte(publicKeyPEM))
 }
 
+// Compatible reports whether the package runs on this system and host version.
+// An app without a host range runs on every Vrooli version.
 func (e Entry) Compatible(version, osName, arch string) bool {
-	return e.OS == osName && e.Arch == arch && versionrange.Satisfies(version, e.HostRange)
+	if e.OS != osName || e.Arch != arch {
+		return false
+	}
+	return e.Kind == KindApp && e.HostRange == "" || versionrange.Satisfies(version, e.HostRange)
 }

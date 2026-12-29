@@ -1,12 +1,30 @@
-import type { VoiceCoreServices } from "./services";
-import { DEFAULT_WAKE_WORD_THRESHOLD, MAX_ENROLLMENT_SAMPLES, type AudioFeatures, type WakeWordEngine, type WakeWordTemplate } from "./wakeword";
+import type { VoiceCoreServices, VoiceCoreWakeWordConfig } from "./services";
+import { bytesToFeatures, DEFAULT_WAKE_WORD_THRESHOLD, MAX_ENROLLMENT_SAMPLES, type AudioFeatures, type WakeWordEngine, type WakeWordTemplate } from "./wakeword";
 
 export interface WakeWordTemplateLoad {
   engine: WakeWordEngine | null;
   template: WakeWordTemplate | null;
 }
 
-/** Rebuild persisted raw-audio samples into the current engine's features. */
+/** The saved listener and a local recording check must use the same decoder and calibration. */
+export async function prepareWakeWordTemplate(
+  source: NonNullable<VoiceCoreWakeWordConfig["template"]>,
+  engine: WakeWordEngine,
+  decode = bytesToFeatures,
+): Promise<WakeWordTemplate | null> {
+  const decoded = await Promise.all(source.samples.slice(0, MAX_ENROLLMENT_SAMPLES)
+    .map(sample => decode(sample.audio, engine).catch(() => null)));
+  const samples = decoded.filter((f): f is AudioFeatures => !!f?.data.length);
+  if (!samples.length) return null;
+  return {
+    samples,
+    label: source.label,
+    threshold: source.threshold ?? DEFAULT_WAKE_WORD_THRESHOLD,
+    updatedAt: source.updatedAt,
+    calibration: engine.calibrate?.(samples) ?? null,
+  };
+}
+
 export async function loadWakeWordTemplate(
   services: Pick<VoiceCoreServices, "getWakeWordConfig" | "createWakeWordEngine" | "bytesToFeatures">,
   currentEngine: WakeWordEngine | null,
@@ -18,22 +36,6 @@ export async function loadWakeWordTemplate(
 
   const engine = currentEngine ?? services.createWakeWordEngine();
   onEngine(engine);
-  const samples = (
-    await Promise.all(
-      config.template.samples.slice(0, MAX_ENROLLMENT_SAMPLES)
-        .map((sample) => services.bytesToFeatures(sample.audio, engine).catch(() => null)),
-    )
-  ).filter((features): features is AudioFeatures => features !== null && features.data.length > 0);
-  if (samples.length === 0) return { engine, template: null };
-
-  return {
-    engine,
-    template: {
-      samples,
-      label: config.template.label,
-      threshold: threshold ?? config.template.threshold ?? DEFAULT_WAKE_WORD_THRESHOLD,
-      updatedAt: config.template.updatedAt,
-      calibration: engine.calibrate?.(samples) ?? null,
-    },
-  };
+  const source = { ...config.template, threshold: threshold ?? config.template.threshold };
+  return { engine, template: await prepareWakeWordTemplate(source, engine, services.bytesToFeatures) };
 }

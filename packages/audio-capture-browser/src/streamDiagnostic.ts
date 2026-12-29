@@ -135,7 +135,7 @@ export const STREAM_DIAGNOSTIC_GLOBAL = "__VROOLI_AUDIO_STREAM_DIAGNOSTIC__" as 
 
 // Latency milestones are local durations/offsets. Keep them on the monotonic
 // performance clock so NTP or manual wall-clock changes cannot skew latency.
-function monotonicNowMs(): number {
+export function monotonicNowMs(): number {
   return typeof globalThis.performance?.now === "function" ? globalThis.performance.now() : Date.now();
 }
 

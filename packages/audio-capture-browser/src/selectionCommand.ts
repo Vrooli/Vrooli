@@ -1,3 +1,4 @@
+import { structureDictation } from "./dictationFormatting";
 import { smallDollarAmount, units } from "./englishNumbers";
 import { validTranscriptTarget, type TranscriptTarget } from "./transcriptBuffer";
 
@@ -7,7 +8,7 @@ export interface SelectionProposal {
   readonly spoken: string;
   readonly before: string;
   readonly after: string;
-  readonly rule: "case" | "replace";
+  readonly rule: "case" | "replace" | "format";
 }
 
 const phrase = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}'’_-]*(?: [\p{L}\p{N}][\p{L}\p{M}\p{N}'’_-]*)*$/u;
@@ -17,6 +18,18 @@ export function proposeSelectionEdit(target: TranscriptTarget, spoken: string): 
   const before = target.value.slice(target.start, target.end);
   if (!before.trim()) return null;
   const words = spoken.trim().replace(/\.$/, "");
+  const format = /^format selection as (?:an? )?(message|email|bullet list|numbered list)$/i.exec(words)?.[1].toLowerCase();
+  if (format) {
+    let after: string | undefined;
+    if (format === "message" || format === "email") {
+      after = structureDictation(before, format)?.after;
+    } else {
+      const lines = before.split("\n");
+      if (lines.length < 2 || lines.some(line => !line.trim() || /^(?:\s|(?:[-*•]|\d+[.)]) )/.test(line))) return null;
+      after = lines.map((line, i) => (format === "bullet list" ? "- " : `${i + 1}. `) + line).join("\n");
+    }
+    return after ? { target, spoken, before, after, rule: "format" } : null;
+  }
   const casing = /^(upper|lower) ?case selection$/i.exec(words);
   let after: string;
   if (casing) {

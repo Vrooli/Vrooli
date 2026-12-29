@@ -115,6 +115,10 @@ export interface UseVoiceCoreOptions {
   // What today comes from web-console's commandParser:
   /** Optional. Defaults to `() => null` (no command detection). */
   parseCommand?: (text: string) => CommandSuggestion | null;
+  /** Whole-turn hosts preview segment finals and commit once after drain. */
+  deliveryMode?: "turn" | "incremental";
+  /** Synchronous, before starting capture, including passive starts. */
+  onTurnStart?: () => void;
   // Callbacks:
   onTranscript: (text: string) => void;
   /** Bound at capture start. Return false to keep the retry when its draft is unavailable. */
@@ -138,7 +142,6 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     wakeWordEnabled,
     wakeWordThreshold = 0.7,
     segmentSilenceMs,
-    onTranscript,
   } = opts;
   // Stable refs for callbacks/options so async paths see the latest without
   // re-creating effects on every render.
@@ -196,16 +199,12 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     });
   }
   const controller = captureControllerRef.current;
-  const recoveryRef = useRef(opts.onRecoveredTranscript);
-  recoveryRef.current = opts.onRecoveredTranscript;
-  const onTranscriptRef = useRef(onTranscript);
-  onTranscriptRef.current = onTranscript;
-  const onProviderFailureRef = useRef(opts.onProviderFailure);
-  onProviderFailureRef.current = opts.onProviderFailure;
+  const host = useRef(opts);
+  host.current = opts;
   const reportProviderFailure = (failure: VoiceProviderFailure) => {
     try {
-      if (onProviderFailureRef.current) {
-        onProviderFailureRef.current(failure);
+      if (host.current.onProviderFailure) {
+        host.current.onProviderFailure(failure);
       } else {
         console.warn(JSON.stringify({
           event: "audio_provider_failure",
@@ -234,7 +233,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       getLanguage: () => voiceLanguageRef.current,
       transcribeAudio: (audio, language) => services.transcribeAudio(audio, language),
       transcribeAudioBypassFilter: (audio, language) => services.transcribeAudioBypassFilter(audio, language),
-      onTranscript: (text) => onTranscriptRef.current(text),
+      onTranscript: (text) => host.current.onTranscript(text),
     });
   }
   const rejectionController = rejectionControllerRef.current;
@@ -449,7 +448,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     // segment ordering is the only context required, and it lives here.
     const delivered =
       segmentIndex > 0 && !/^[\s,.!?;:]/.test(finalText) ? ` ${finalText}` : finalText;
-    onTranscriptRef.current(delivered);
+    host.current.onTranscript(delivered);
   }, [cancelPartialRender, rejectionController, suggestCommand]);
 
   /** Session counter for diagnostic logging — helps correlate log lines
@@ -623,6 +622,14 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     const startRequestedAtMs = typeof globalThis.performance?.now === "function"
       ? globalThis.performance.now()
       : Date.now();
+    const { onTurnStart, deliveryMode, onRecoveredTranscript: deliverRecovery } = host.current;
+    try {
+      onTurnStart?.();
+    } catch {
+      setState(s => ({ ...s, error: "Dictation target unavailable" }));
+      return;
+    }
+    const wholeTurn = deliveryMode === "turn";
     startingRef.current = true;
     stopRequestedRef.current = undefined;
     stopPreparingInputRef.current = undefined;
@@ -632,7 +639,6 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     // entering the recording state. DOC: plan Phase 6 — preparing/start cancel.
     const startToken = controller.beginStart();
     rejectionController.beginTurn();
-    const deliverRecovery = recoveryRef.current;
     sessionCountRef.current++;
     // New turn: no text delivered yet. Drives the silent-loss guard in onResult.
     turnDeliveredTextRef.current = false;
@@ -813,13 +819,15 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       // Once speaker filtering is in play a later gap can invalidate the
       // entire instruction. Keep the verified prefix reversible until final.
       // Never switch to whole-turn delivery after any incremental insertion.
-      let holdTurn = false;
+      let holdTurn = wholeTurn;
       const holdVerifiedTurn = () => {
         if (!turnDeliveredTextRef.current) holdTurn = true;
       };
+      const activeTurn = () => controller.isCurrentStart(startToken) && providerRef.current === provider;
       if (isStreamingProvider(provider)) {
         provider.onLocalCaptureReady = showLocalInput;
         provider.onSegmentFinal = (text, index, policy) => {
+          if (!activeTurn()) return;
           if (policy === "applied") holdVerifiedTurn();
           handleSegmentFinal(text, index, holdTurn);
         };
@@ -828,6 +836,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         // near-miss is accepted — the user only sees a notice when action
         // is available (rejection → retry).
         provider.onSegmentAccepted = (_segmentIndex, _score, _threshold) => {
+          if (!activeTurn()) return;
           holdVerifiedTurn();
           setState((s) => ({
             ...s,
@@ -841,8 +850,9 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         // snapshot retained audio until `stop()` completes. Multiple
         // rejections in one turn collapse into the last one's score —
         // single-slot retention, one blob per turn.
-        provider.onSegmentRejected = (_segmentIndex, score, threshold) => {
-          rejectionController.markPending(score, threshold);
+        provider.onSegmentRejected = (_segmentIndex, score, threshold, cause) => {
+          if (!activeTurn()) return;
+          rejectionController.markPending(score, threshold, cause);
           cancelPartialRender();
           setState((s) => ({
             ...s,
@@ -853,9 +863,11 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           }));
         };
         provider.onVadState = (snapshot) => {
+          if (!activeTurn()) return;
           setServerVadState(snapshot);
         };
         provider.onSpeakerStatus = (enabled, profileConfigured) => {
+          if (!activeTurn()) return;
           if (enabled && profileConfigured) holdVerifiedTurn();
           setState((s) => ({
             ...s,
@@ -866,6 +878,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       }
 
       provider.onResult = (text) => {
+        if (!activeTurn()) return;
         console.info("[voice] S%d onResult: %d chars, vadActive=%s, vadState=%s, delivered=%s",
           sessionCountRef.current, text.length, vadActiveRef.current, vadRef.current.state, turnDeliveredTextRef.current);
         // Capture before surfacePendingRejection() consumes the pending flag:
@@ -909,7 +922,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           : staged ? buffer.finishTurn(text) : buffer.result(text);
         if (deliveredResult) {
           turnDeliveredTextRef.current = true;
-          if (!staged || !suggestCommand(deliveredResult, "")) onTranscriptRef.current(deliveredResult);
+          if (!staged || !suggestCommand(deliveredResult, "")) host.current.onTranscript(deliveredResult);
         }
 
         // Silent-loss guard: the turn ended but nothing was ever delivered
@@ -927,6 +940,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         controller.shutdown("manual-stop");
       };
       provider.onError = (failure) => {
+        if (!activeTurn()) return;
         // Errors are not normal recording stops, so the "done" chime would
         // misreport the outcome — but silence misreports it worse. The mic has
         // stopped and the countdown ring is gone; a speaker who is not watching
@@ -980,6 +994,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       };
       if (provider.onPartial !== undefined) {
         provider.onPartial = (text, segmentLocal) => {
+          if (!activeTurn()) return;
           if (rejectionController.hasPending) return;
           streamNoticeController.clearDismissed();
           const transcript = transcriptBufferRef.current.partial(text, segmentLocal);
@@ -993,11 +1008,13 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       }
       if (provider.onStatus !== undefined) {
         provider.onStatus = ({ code, message }: { code: string; message: string }) => {
+          if (!activeTurn()) return;
           streamNoticeController.handleStatus(code, message);
         };
       }
       if (provider.onDiagnostic !== undefined) {
         provider.onDiagnostic = (diagnostic) => {
+          if (!activeTurn()) return;
           setState((s) => ({ ...s, turnDiagnostic: diagnostic }));
         };
       }

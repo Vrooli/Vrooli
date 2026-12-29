@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useVoiceCore } from "./useVoiceCore";
+import type { StreamMessageHandlers } from "./streamMessages";
 import { createVoiceProviderFailure, type VoiceProviderFailure } from "./voice/types";
 import type { VoiceCoreServices } from "./voice/services";
 import type { TranscriptionProvider } from "./voice/types";
@@ -59,6 +60,58 @@ function services(provider: StartFailProvider): VoiceCoreServices {
 
 describe("useVoiceCore provider startup", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it("recovers before opening the microphone when a host cannot snapshot its target", async () => {
+    const provider = new StartFailProvider();
+    const onTurnStart = vi.fn().mockImplementationOnce(() => { throw Error("stale field"); });
+    const { result } = renderHook(() => useVoiceCore({
+      services: services(provider),
+      capabilityCheck: async () => ({ whisperHealthy: true, streamingAvailable: true }),
+      voiceEnabled: true, voiceLanguage: "en", vadSilenceTimeoutMs: 900,
+      persistentMode: false, wakeWordEnabled: false, segmentSilenceMs: 900,
+      deliveryMode: "turn", onTranscript: vi.fn(), onTurnStart,
+    }));
+    await waitFor(() => expect(result.current.supported).toBe(true));
+    await act(async () => result.current.startRecording());
+    expect(result.current.error).toBe("Dictation target unavailable");
+    expect(provider.start).not.toHaveBeenCalled();
+    await act(async () => result.current.startRecording());
+    expect(provider.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("previews pause boundaries, commits a revised whole turn once, and ignores superseded callbacks", async () => {
+    const provider = Object.assign(new StartFailProvider(), {
+      isStreamConnected: () => true, preConnect: vi.fn(),
+      recordVisibleTranscriptRevision: vi.fn(),
+      onSegmentFinal: null as ((text: string, index: number) => void) | null,
+    });
+    provider.start.mockResolvedValue(undefined);
+    const onTranscript = vi.fn(), onTurnStart = vi.fn();
+    const { result } = renderHook(() => useVoiceCore({
+      services: services(provider),
+      capabilityCheck: async () => ({ whisperHealthy: true, streamingAvailable: true }),
+      voiceEnabled: true, voiceLanguage: "en", vadSilenceTimeoutMs: 900,
+      persistentMode: true, wakeWordEnabled: false, segmentSilenceMs: 900,
+      deliveryMode: "turn", onTranscript, onTurnStart,
+    }));
+    await waitFor(() => expect(result.current.supported).toBe(true));
+    await act(async () => result.current.startRecording());
+    const prior = provider.onResult;
+    const segment = provider.onSegmentFinal;
+    act(() => { segment?.("He hurt", 0); segment?.("his REST", 1); });
+    expect(result.current.partialTranscript).toBe("He hurt his REST");
+    expect(onTranscript).not.toHaveBeenCalled();
+    act(() => { prior?.("He hurt his wrist."); prior?.("duplicate"); });
+    expect(onTranscript).toHaveBeenCalledExactlyOnceWith("He hurt his wrist.");
+    await act(async () => result.current.startRecording());
+    act(() => {
+      segment?.("stale", 0);
+      prior?.("previous");
+      provider.onResult?.("He hurt his wrist.");
+    });
+    expect(onTurnStart).toHaveBeenCalledTimes(2);
+    expect(onTranscript.mock.calls).toEqual([["He hurt his wrist."], ["He hurt his wrist."]]);
+  });
 
   it.each(["reject", "complete", "rewrite", "echo", "status", "accepted"])("holds verified segments until the turn can commit once (%s)", async outcome => {
     const audio = { blob: new Blob(["turn"]), durationMs: 800, mimeType: "audio/webm", capturedAt: Date.now() };
@@ -119,7 +172,7 @@ describe("useVoiceCore provider startup", () => {
       isStreamConnected: () => true,
       preConnect: vi.fn(),
       getLastTurnAudio: vi.fn(() => audio),
-      onSegmentRejected: null as ((index: number, score: number, threshold: number) => void) | null,
+      onSegmentRejected: null as StreamMessageHandlers["onSegmentRejected"] | null,
       onSegmentFinal: null as ((text: string, index: number) => void) | null,
     });
     provider.start.mockResolvedValue(undefined);
@@ -140,7 +193,7 @@ describe("useVoiceCore provider startup", () => {
     vi.stubGlobal("cancelAnimationFrame", cancel);
     act(() => {
       provider.onPartial?.("Do not");
-      provider.onSegmentRejected?.(0, 0.1, 0.4);
+      provider.onSegmentRejected?.(0, 0.1, 0.4, "speaker_mismatch");
       provider.onPartial?.("Send");
       queued?.(0);
     });
@@ -154,7 +207,9 @@ describe("useVoiceCore provider startup", () => {
     expect(onTranscript).not.toHaveBeenCalled();
     expect(parseCommand).not.toHaveBeenCalled();
     expect(result.current.partialTranscript).toBe("");
-    expect(result.current.rejectedAudio).toMatchObject({ cause: "speaker-rejected", blob: audio.blob });
+    expect(result.current.rejectedAudio).toMatchObject({
+      cause: "speaker-rejected", speakerPolicyCause: "speaker_mismatch", blob: audio.blob,
+    });
     await act(async () => { await result.current.startRecording(); });
     act(() => provider.onResult?.("New turn."));
     expect(onTranscript).toHaveBeenCalledExactlyOnceWith("New turn.");

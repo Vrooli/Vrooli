@@ -71,6 +71,10 @@ func (r *BinaryRunner) Run(ctx context.Context, c Call) ([]byte, error) {
 		callEnv[key] = value
 	}
 	args := append([]string(nil), c.Args...)
+	// Kopia would add a clean-up to the end of any command that writes: a
+	// backup of seconds then takes minutes, and data is deleted that nobody
+	// asked to delete. "maintenance run" cleans up all the same.
+	defaults := []string{"--no-auto-maintenance"}
 	if r.StoragePolicy.Enabled() {
 		release, err := r.guardStorage(ctx, args, c.ReadOnlyFilesystemInventory)
 		if err != nil {
@@ -84,12 +88,13 @@ func (r *BinaryRunner) Run(ctx context.Context, c Call) ([]byte, error) {
 				return nil, fmt.Errorf("create Kopia runtime directory: %w", err)
 			}
 		}
-		args = append([]string{"--log-dir", logDir, "--no-persist-credentials", "--no-use-keyring"}, args...)
+		defaults = append(defaults, "--log-dir", logDir, "--no-persist-credentials", "--no-use-keyring")
 		callEnv["TMPDIR"] = tempDir
 	}
 	if c.ReadOnlyFilesystemInventory && !r.StoragePolicy.Enabled() {
-		args = append([]string{"--no-persist-credentials", "--no-use-keyring"}, args...)
+		defaults = append(defaults, "--no-persist-credentials", "--no-use-keyring")
 	}
+	args = append(defaults, args...)
 	if privateKey, ok := callEnv[SFTPPrivateKeyEnv]; ok {
 		delete(callEnv, SFTPPrivateKeyEnv)
 		needsKeyFile := false

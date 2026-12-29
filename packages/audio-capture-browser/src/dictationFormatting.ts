@@ -1,18 +1,12 @@
 import { smallDollarAmount, units, tens, wholeQuantity } from "./englishNumbers";
+import { localizedProse } from "./dictationLocale";
+import { contextualProse } from "./dictationContext";
+import type { TranscriptTarget } from "./transcriptBuffer";
+import { type DictationEdit, span, quoted } from "./dictationEdit";
+import { suggestDictionaryEdit, reviewFileRequest } from "./dictationDictionary";
 
-/** UTF-16 spans in the original draft. Keep these in memory only. */
-export interface DictationEdit {
-  readonly source: string;
-  readonly start: number;
-  readonly end: number;
-  readonly before: string;
-  readonly after: string;
-  readonly rule: "en-leading-hesitation" | "en-scheduled-time" | "en-weekday-repair" | "en-list" | "en-item-list" | "en-paragraphs" | "en-email" | "en-quantity-repair" | "dictionary" | "en-explicit-spelling";
-}
-
-function span(source: string, start: number, before: string, after: string, rule: DictationEdit["rule"]): DictationEdit {
-  return { source, start, end: start + before.length, before, after, rule };
-}
+export type { DictationEdit } from "./dictationEdit";
+export { dictionaryPrompt, dictatedPathChoices, isDirectDictatedPath, suggestDictionaryEdit } from "./dictationDictionary";
 
 export function tidyHesitation(source: string): DictationEdit | null {
   const match = /^(?:[Uu]m+|[Uu]h+),[ \t]+(?=\S)/u.exec(source);
@@ -44,33 +38,53 @@ function clock(value: string, hasPeriod: boolean): string | null {
 // A proposal for one complete line only. Never automatically rewrite a number.
 // Reject quote/code contexts and competing interpretations across lines.
 const meeting = /(?:move|reschedule|schedule) (?:my|the) (?:appointment|meeting) (?:to|for)/.source;
-const requestPrefix = `(?:please )?(?:${meeting}|(?:meet|call) me at|set an alarm for) `;
+const requestPrefix = `(?:please )?(?:${meeting}|(?:meet|call) me at|set an alarm for|let['’]s (?:meet|(?:do|have|get|grab) (?:coffee|lunch|dinner|breakfast)) at) `;
 const timeValue = /\d{1,2}[. ]?\d{2}|[a-z]+(?:[ -][a-z]+){1,2}?/.source;
 const schedule = new RegExp(String.raw`^(${requestPrefix})(${timeValue})( [ap]m)?[.!]?\r?$`, "gim");
 
 // Only the speaker's explicit correction can replace a complete time.
 // Keep the final period marker verbatim and never infer a missing AM/PM.
 const repairValue = String.raw`(?:${timeValue}|\d{1,2}:\d{2})`;
-const repairCue = /[,.]? +(?:sorry|i mean|make that)[,.]? +/.source;
+const repairWords = /(?:sorry|i mean|make that|actually|scratch that|never mind)/.source;
+const repairCue = String.raw`[,.]? +${repairWords}[,.]? +`;
+const repairPattern = new RegExp(String.raw`(?<=\S)${repairCue}`, "gi");
+const competingCorrection = new RegExp(String.raw`\b${repairWords}\b`, "i");
+
+// Whisper can split a correction immediately before or after its cue.
+// Keep UTF-16 offsets identical, including CRLF and any indentation, so
+// approval and undo always use the original transcript.
+function repairLine(source: string): string {
+  const at = source.search(/[\r\n]/);
+  if (at < 0) return source;
+  const line = source.replace(/\r?\n[ \t]*/, gap => " ".repeat(gap.length));
+  if (/[\r\n]/.test(line)) return "";
+  const [cue] = line.matchAll(repairPattern);
+  return cue && at >= cue.index! && at < cue.index! + cue[0].length ? line : "";
+}
+
+const timeOrHour = String.raw`(?:${repairValue}|[a-z]+|\d{1,2})`;
 const scheduleRepair = new RegExp(
-  String.raw`^(${requestPrefix})(${repairValue})( [ap]m)?${repairCue}(${repairValue})( [ap]m)?[.!]?$`, "i",
+  String.raw`^(${requestPrefix})(${timeOrHour})( [ap]m)?${repairCue}(${timeOrHour})( [ap]m)?[.!]?$`, "i",
 );
+
+function hourOnly(text: string) {
+  const value = /^\d{1,2}$/.test(text) ? Number(text) : units.indexOf(text.toLowerCase());
+  return value >= 1 && value <= 12 ? value : null;
+}
 
 const weekday = /Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday/.source;
 const weekdayRepair = new RegExp(
-  String.raw`^((?:please )?(?:${meeting}|(?:meet me|let['’]s meet|call me) on) )((${weekday})${repairCue}(${weekday}))(?: at (${repairValue}|[a-z]+|\d{1,2})( [ap]m)?)?[.!]?$`, "i",
+  String.raw`^((?:please )?(?:${meeting}|(?:meet me|let['’]s meet|call me) on) )((${weekday})${repairCue}(${weekday}))(?: at (${timeOrHour})( [ap]m)?)?[.!]?$`, "i",
 );
 
-// A single ASR line break counts as one space. Keep any trailing time verbatim.
+// Keep any trailing time verbatim.
 function correctedWeekday(source: string): DictationEdit | null {
-  const match = weekdayRepair.exec(source.replace("\n", " "));
+  const match = weekdayRepair.exec(repairLine(source));
   if (!match) return null;
   const [, prefix, phrase, first, last, time, period] = match;
   if (first.toLowerCase() === last.toLowerCase()) return null;
-  if (time && !clock(time.replace(":", ""), Boolean(period))) {
-    const hour = /^\d+$/.test(time) ? Number(time) : units.indexOf(time.toLowerCase());
-    if (hour < 1 || hour > 12) return null;
-  }
+  if (time && !clock(time.replace(":", ""), Boolean(period)) && !hourOnly(time) &&
+      (period || !/^(?:noon|midnight)$/i.test(time))) return null;
   const before = source.slice(prefix.length, prefix.length + phrase.length);
   return span(source, prefix.length, before, last[0].toUpperCase() + last.slice(1).toLowerCase(), "en-weekday-repair");
 }
@@ -80,11 +94,12 @@ function correctedTime(source: string): DictationEdit | null {
   if (!match) return null;
   const [, prefix, original, period, replacement, finalPeriod] = match;
   if (period && !finalPeriod) return null;
-  const from = clock(original.replace(":", ""), Boolean(period));
-  const to = clock(replacement.replace(":", ""), Boolean(finalPeriod));
+  const from = clock(original.replace(":", ""), Boolean(period)) ?? hourOnly(original);
+  const to = clock(replacement.replace(":", ""), Boolean(finalPeriod)) ?? hourOnly(replacement);
+  if (typeof from !== typeof to) return null;
   if (!from || !to || (from === to && period?.toLowerCase() === finalPeriod?.toLowerCase())) return null;
   const before = source.slice(prefix.length).replace(/[.!]$/, "");
-  return span(source, prefix.length, before, to + (finalPeriod ?? ""), "en-scheduled-time");
+  return span(source, prefix.length, before, (typeof to === "number" ? replacement : to) + (finalPeriod ?? ""), "en-scheduled-time");
 }
 
 // ASR can wrap an alternative or a correction onto its own line. A second
@@ -107,6 +122,7 @@ export function suggestTime(source: string): DictationEdit | null {
   if (/["“”‘`]|(?:^|\s)'|^[ \t]*~~~/m.test(source)) return null;
   const repair = correctedTime(source);
   if (repair) return repair;
+  if (competingCorrection.test(source)) return null;
   let result: DictationEdit | null = null;
   for (const match of source.matchAll(schedule)) {
     if (result) return null;
@@ -118,11 +134,11 @@ export function suggestTime(source: string): DictationEdit | null {
   return result;
 }
 
-export type DictationLayout = "plain" | "layout" | "email";
+export type DictationLayout = "plain" | "layout" | "email" | "message";
 
 function capitalize(text: string) {
   // Leave mixed-case names like iOS and identifiers like my_Flag intact.
-  return text.replace(/^[a-z](?=[a-z']*(?:\s|[.!?,]|$))/, first => first.toUpperCase());
+  return text.replace(/^[a-z](?=[a-z']*[.!?,;:]?(?:\s|$))/, first => first.toUpperCase());
 }
 
 const ordinals = "first second third fourth fifth sixth seventh eighth ninth tenth".split(" ");
@@ -161,6 +177,41 @@ function ordinalParts(body: string): string[] | null {
 // Leave compound sentences, abbreviations and emphatic punctuation intact.
 const directQuestion = /^(?:(?:can|could|would|will|should|do|did|are) (?:you|we)|(?:where|when|why|how|what|who) (?:is|are|do|does|did|can|will|has)|(?:where|when|how|what|who)['’]s) [^.!?;:,]+\.?$/i;
 
+const marks = new Map([
+  ["comma", ","], ["period", "."], ["full stop", "."], ["colon", ":"], ["semicolon", ";"],
+  ["question mark", "?"], ["exclamation mark", "!"], ["exclamation point", "!"],
+  ["em dash", " —"], ["new line", "\n"], ["new paragraph", "\n\n"],
+]);
+
+const markCue = new RegExp(`(?:^|(?<=\\S)[ \\t]+)(${[...marks.keys()].join("|")})[.!?,]?(?=[ \\t]|$)`, "gi");
+
+// Message mode only proposes a draft. A comma or sentence boundary may
+// change the meaning even when the writer asked for spoken punctuation.
+function message(source: string): string | null {
+  if (/[\r\n]/.test(source) || source.trim() !== source) return null;
+  let text = "";
+  let end = 0;
+  for (const match of source.matchAll(markCue)) {
+    if (match.index === 0) return null;
+    const part = source.slice(end, match.index);
+    const mark = marks.get(match[1].toLowerCase())!;
+    end = match.index! + match[0].length;
+    if (/\b(?:a|the|this|that|type|say|write|literal|word|phrase|trial|time|grace|probation)\s*$/i.test(part) ||
+        (/\d$/.test(part) && /^\s+\d/.test(source.slice(end)))) return null;
+    if (mark.startsWith("\n")) {
+      if ((!text && !part.trim()) || end === source.length) return null;
+    } else if (!part.trim() || /[.!?,;:]$/.test(part)) return null;
+    text += part + mark;
+  }
+  text += source.slice(end);
+  // No forced period on chat fragments. Preserve mixed-case names, amounts
+  // and technical tokens. Only a simple direct question gets an inferred mark.
+  return text.split(/(\n+|(?<=[.!?]) +)/).map(part => {
+    const line = capitalize(part.trimStart());
+    return directQuestion.test(line) ? line.replace(/\.?$/, "?") : line || part;
+  }).join("");
+}
+
 function paragraph(text: string, email: boolean, inferQuestion = email) {
   let body = capitalize(text);
   if (inferQuestion && directQuestion.test(body)) return body.replace(/\.?$/, "?");
@@ -198,8 +249,14 @@ function paragraphs(source: string, email: boolean) {
 
 /** English layout cues are inert unless explicitly enabled for a manual turn. */
 export function structureDictation(source: string, mode: DictationLayout): DictationEdit | null {
-  if (mode === "plain" || /["“”‘`]|(?:^|\s)'/.test(source)) return null;
+  if (mode === "plain" || quoted.test(source)) return null;
+  if (mode === "message") {
+    const after = message(source);
+    return after && after !== source ? span(source, 0, source, after, "en-message") : null;
+  }
   const email = mode === "email";
+  // Removing spaces around punctuation must not silently join two values.
+  if (/\d\s+[.,]\d/.test(source)) return null;
 
   const input = source.replace(/\r?\n/g, " ").replace(/[ \t]+/g, " ").replace(/ +([.,!?])/g, "$1");
   const list = !email && listCue.exec(input);
@@ -220,19 +277,48 @@ export function structureDictation(source: string, mode: DictationLayout): Dicta
 }
 
 /** Recompute the edit so a stale target or modified suggestion cannot change the draft. */
-export function applyDictationEdit(source: string, edit: DictationEdit, terms: readonly string[] = []): string | null {
+export function applyDictationEdit(source: string, edit: DictationEdit, terms: readonly string[] = [], locale = "en", target?: TranscriptTarget): string | null {
   if (source !== edit.source) return null;
-  const current = edit.rule === "en-leading-hesitation" ? tidyHesitation(source)
+  const current = edit.rule === "locale" || edit.rule === "context" || edit.rule === "en-file-request"
+    ? suggestDictationEdit(source, terms, locale, target)
+    : edit.rule === "en-leading-hesitation" ? tidyHesitation(source)
+    : edit.rule === "en-restart" ? correctedRestart(source)
     : edit.rule === "en-weekday-repair" ? correctedWeekday(source)
     : edit.rule === "en-scheduled-time" ? suggestTime(source)
     : edit.rule === "en-quantity-repair" ? suggestQuantityRepair(source)
     : edit.rule === "en-explicit-spelling" ? suggestExplicitSpelling(source)
     : edit.rule === "dictionary" ? suggestDictionaryEdit(source, terms)
-    : structureDictation(source, edit.rule === "en-email" ? "email" : "layout");
+    : structureDictation(source, edit.rule === "en-email" ? "email" : edit.rule === "en-message" ? "message" : "layout");
   if (!current || current.rule !== edit.rule || current.start !== edit.start || current.end !== edit.end ||
       current.before !== edit.before || current.after !== edit.after) return null;
   return source.slice(0, current.start) + current.after + source.slice(current.end);
 }
+
+// A repeated clause gives both sides of a correction. Require one changed
+// word after the same opening, with no other cue or change in polarity.
+// Never apply a restart automatically, even with automatic layout enabled.
+function correctedRestart(source: string): DictationEdit | null {
+  if (source.length > 4096 || quoted.test(source) ||
+      /\b(?:if|unless|or|either|might|maybe|possibly|whether|said|says|quote|literal|spell)\b/i.test(source)) return null;
+  const [cue, extra] = repairLine(source).matchAll(repairPattern);
+  if (!cue || extra) return null;
+  const earlier = source.slice(0, cue.index);
+  const first = /(?:^|[.!?] +)([\p{L}’'-]+(?: [\p{L}’'-]+){2,31})$/u.exec(earlier)?.[1];
+  const last = source.slice(cue.index! + cue[0].length);
+  if (!first || !/^[\p{L}’'-]+(?: [\p{L}’'-]+){2,31}[.!]?$/u.test(last)) return null;
+  const words = first.split(" ");
+  const next = last.replace(/[.!]$/, "").split(" ");
+  if (words.length !== next.length || words[0].toLowerCase() !== next[0].toLowerCase()) return null;
+  const changed = words.findIndex((word, i) => i > 0 && word !== next[i]);
+  if (changed < 0 || words.slice(changed + 1).join(" ") !== next.slice(changed + 1).join(" ")) return null;
+  const protectedWord = /^(?:no|not|never|without|only|can|cannot|could|must|should|would|may|will|do|did|don't|won't|can't)$/i;
+  if ([words[changed], next[changed]].some(word => !/^(?:\p{Lu}\p{Ll}+|\p{Ll}{2,})$/u.test(word) || protectedWord.test(word))) return null;
+  const start = earlier.length - first.length;
+  return span(source, start, source.slice(start), words[0] + last.slice(next[0].length), "en-restart");
+}
+
+const quantity = /(?:[a-z]+(?:[ -][a-z]+)?|\d{1,2})/.source;
+const quantityRepair = new RegExp(String.raw`^(${quantity}) ([a-z]+s)${repairCue}(${quantity}) \2[.,]$`, "i");
 
 /** Review only. Preserve the verb, qualifiers and polarity verbatim. */
 export function suggestQuantityRepair(source: string): DictationEdit | null {
@@ -247,311 +333,17 @@ export function suggestQuantityRepair(source: string): DictationEdit | null {
   // Earlier prose is outside the editable span. Decline quoted examples,
   // reported instructions and competing corrections in the same draft.
   const context = source.slice(0, start);
-  if (/["“”‘`]|(?:^|\s)'|\b(?:said|says|quote|sorry|i mean|make that)\b/i.test(context)) return null;
+  if (quoted.test(context) || /\b(?:said|says|quote)\b/i.test(context) || competingCorrection.test(context)) return null;
   const before = source.slice(start);
   // Separate decodes may end the cue with a period or leave a final
   // comma. Only propose a complete request ending in the repeated unit.
-  const match = /^([a-z]+(?:[ -][a-z]+)?|\d{1,2}) ([a-z]+s)[.,]? (?:sorry|i mean|make that)[.,]? ([a-z]+(?:[ -][a-z]+)?|\d{1,2}) \2[.,]$/i.exec(before);
+  const match = quantityRepair.exec(repairLine(before));
   if (!match) return null;
   const [, first, unit, last] = match;
   const from = wholeQuantity(first);
   const to = wholeQuantity(last);
   if (from === null || to === null || from === to || from === 1 || to === 1) return null;
   return span(source, start, before, last.toLowerCase() + " " + unit + ".", "en-quantity-repair");
-}
-
-const spellingArrow = /->|→/u;
-
-function spellingPhrase(value: string): boolean {
-  return value.split(" ").every(word => /^\p{L}[\p{L}\p{M}’'-]*\p{L}$/u.test(word));
-}
-
-// ASCII case folding preserves UTF-16 offsets for selection and approval.
-function fold(text: string): string {
-  return text.replace(/[A-Z]/g, letter => letter.toLowerCase());
-}
-
-function* phraseStarts(source: string, key: string) {
-  for (let i = source.indexOf(key); i >= 0; i = source.indexOf(key, i + 1)) {
-    if ((!i || /\s/.test(source[i - 1])) && /^(?:[.,!?;:]?(?:\s|$))/.test(source.slice(i + key.length))) yield i;
-  }
-}
-
-const dictionaryPath = /^(?:[a-z0-9]+(?:[-_][a-z0-9]+)*\/)+[a-z0-9]+(?:[-_.][a-z0-9]+)*\.[a-z0-9]+$/i;
-
-/** Spelling pairs belong to review. Spoken hints are only for paths where
- * the editor can ask which spelling was intended. Preserve the original
- * dictionary for every other entry and for oversized expansions. */
-export function dictionaryPrompt(terms: readonly string[], reviewPaths = false): string | undefined {
-  const hints = terms.filter(term => !spellingArrow.test(term));
-  if (!hints.length) return undefined;
-  const original = hints.join(", ") + ".";
-  if (!reviewPaths) return original;
-  const expanded = hints.map(term => dictionaryPath.test(term) && competingPaths(term, hints).size > 1
-    ? term.replace(/\//g, " slash ").replace(/_/g, " underscore ").replace(/-/g, " dash ").replace(/\./g, " dot ")
-    : term).join(", ") + ".";
-  return expanded.length <= 512 ? expanded : original;
-}
-
-/** Never infer files from ambient text. Only preview a unique listed spelling. */
-export function suggestDictionaryEdit(source: string, terms: readonly string[]): DictationEdit | null {
-  if (source.length > 4096 || /["“”‘«»「」『』`]|(?:^|[^\p{L}\p{N}])['’]/u.test(source)) return null;
-  const normalized = source.normalize();
-  const edit = matchDictionary(normalized, terms);
-  if (!edit || normalized === source) return edit;
-
-  // A composed letter can occupy several UTF-16 units in the textarea.
-  // Map only the selected span back, leaving every other character intact.
-  const start = originalOffset(source, normalized.slice(0, edit.start));
-  const end = originalOffset(source, normalized.slice(0, edit.end));
-  const before = source.slice(start, end);
-  if (before.normalize() !== edit.before) return null;
-  return span(source, start, before, edit.after, "dictionary");
-}
-
-function originalOffset(source: string, prefix: string): number {
-  // Canonical decomposition has the same length in either representation.
-  let remaining = prefix.normalize("NFD").length;
-  let offset = 0;
-  for (const point of source) {
-    if (!remaining) break;
-    remaining -= point.normalize("NFD").length;
-    offset += point.length;
-  }
-  return offset;
-}
-
-// Common English file vocabulary with indistinguishable spoken spellings.
-// This list can veto automatic edits, never introduce a dictionary entry.
-const pathHomophones = [
-  ["cache", "cash"], ["write", "right"], ["site", "sight", "cite"], ["queue", "cue"],
-  ["byte", "bite"], ["pair", "pear", "pare"], ["sync", "sink"], ["serial", "cereal"],
-  ["plain", "plane"], ["root", "route"],
-];
-
-const fileRequest = /^(?:please +)?(?:open|read|check|edit|show)(?: +(?:the +)?file)? +(.+?)[.!?]?$/i;
-
-/** Flattened filenames can name another file. Only explicit spoken separators
- * in a standalone path or a direct request qualify for automatic formatting. */
-function directPath(edit: DictationEdit): boolean {
-  if (edit.rule !== "dictionary" || !edit.after.includes("/") || !/ slash /i.test(edit.before)) return false;
-  const text = edit.source.trim();
-  return text.replace(/[.!?]$/, "") === edit.before || fileRequest.exec(text)?.[1] === edit.before;
-}
-
-function competingPaths(path: string, terms: readonly string[]) {
-  const file = path.slice(path.lastIndexOf("/") + 1);
-  const directory = path.slice(0, -file.length);
-  const parts = fold(file).split(/([-_.])/);
-  const choices = new Set([path]);
-  for (const term of terms) {
-    if (!term.startsWith(directory) || term === path) continue;
-    const name = term.slice(directory.length);
-    if (!/^[a-z0-9]+(?:[-_.][a-z0-9]+)*$/i.test(name)) continue;
-    const other = fold(name).split(/([-_.])/);
-    if (other.length !== parts.length || other[other.length - 1] !== parts[parts.length - 1]) continue;
-    const i = parts.findIndex((part, index) => part !== other[index]);
-    if (i < 0 || i % 2 !== 0 || parts.some((part, j) => j !== i && part !== other[j])) continue;
-    const similar = parts[i].length >= 2 && parts[i].slice(0, 2) === other[i].slice(0, 2);
-    if (similar || pathHomophones.some(group => group.includes(parts[i]) && group.includes(other[i]))) choices.add(term);
-  }
-  return choices;
-}
-
-/** Return complete, selectable drafts only for competing saved paths.
- * Keep directory, extension and separators fixed. Vary one name component. */
-export function dictatedPathChoices(edit: DictationEdit, terms: readonly string[]): string[] {
-  if (!directPath(edit) || !terms.includes(edit.after)) return [];
-  const choices = competingPaths(edit.after, terms);
-  if (choices.size === 1) return [];
-  return [...choices].sort().map(path => edit.source.slice(0, edit.start) + path + edit.source.slice(edit.end));
-}
-
-export function isDirectDictatedPath(edit: DictationEdit, terms: readonly string[]): boolean {
-  return directPath(edit) && terms.includes(edit.after) &&
-    !fold(edit.after).split(/[^a-z0-9]+/).some(word => pathHomophones.some(group => group.includes(word))) &&
-    !dictatedPathChoices(edit, terms).length;
-}
-
-// Review only full letter runs. A short entry must not consume the tail
-// of a longer spelling, a spoken filename, or a literal spelling example.
-function* spelledTerms(source: string) {
-  const runs = /(?:^|\s)([a-z](?:(?:[ -]|\. ?)[a-z]){2,}|[a-z] [a-z]{2,})(?=[.,!?;:]?(?:\s|$))/g;
-  for (const match of source.matchAll(runs)) {
-    const spoken = match[1];
-    const splitPrefix = /^[a-z] [a-z]{2,}$/.test(spoken);
-    if (!splitPrefix && !/^[a-z]([ -]|\. ?)[a-z](?:\1[a-z])+$/.test(spoken)) continue;
-    const end = match.index! + match[0].length;
-    const prefix = source.slice(0, end - spoken.length);
-    if (/(?:^|\s)(?:[a-z]\.?|dot|slash|dash|underscore|hyphen)\s+$/.test(prefix) ||
-        /^\.?\s+(?:[a-z]\b|dot\b|slash\b|dash\b|underscore\b|hyphen\b)/.test(source.slice(end))) continue;
-    yield { spoken, splitPrefix, key: spoken.replace(/[ .-]/g, "") };
-  }
-}
-
-// A missing doubled letter can also be a real word. Only propose it for
-// review beside a different, explicitly listed word in the same list.
-function* listSpellings(text: string, terms: readonly string[]) {
-  const words = new Set(terms.filter(t => /^[a-z]{4,40}$/i.test(t)).map(fold));
-  const candidates = new Set<string>();
-  const pairs = /(?:^|\s)([a-z]+)(?=(?:,\s+(?:and\s+)?|\s+and\s+)([a-z]+)(?:[.,!?;:]?(?:\s|$)))/g;
-  for (const [, left, right] of text.matchAll(pairs)) {
-    if (words.has(left)) candidates.add(right);
-    if (words.has(right)) candidates.add(left);
-  }
-  if (!candidates.size) return;
-  for (const term of terms) {
-    if (!/^[a-z]{5,40}$/i.test(term)) continue;
-    const key = fold(term);
-    for (const match of key.matchAll(/([a-z])\1/g)) {
-      const short = key.slice(0, match.index) + key.slice(match.index! + 1);
-      if (!candidates.has(short) || words.has(short) || !phraseStarts(text, key).next().done) continue;
-      yield { short, term };
-    }
-  }
-}
-
-function matchDictionary(source: string, terms: readonly string[]): DictationEdit | null {
-  const folded = fold(source);
-  const matches: DictationEdit[] = [];
-  const keys = new Map<string, string | null>();
-  const literalWords = new Set<string>();
-  const aliases = new Map<string, string>();
-  const destinations = new Set<string>();
-  function register(spoken: string, term: string) {
-    const key = fold(spoken);
-    keys.set(key, keys.has(key) && keys.get(key) !== term ? null : term);
-  }
-  // A decoder can flatten distinct separators into hyphens. This is a
-  // review candidate only for explicit file requests, never ordinary prose.
-  const file = fileRequest.exec(source.trim())?.[1];
-  const flattened = file && /^[a-z0-9.-]+$/i.test(file) ? file : undefined;
-  const reserved = flattened && terms.some(term => fold(term) === fold(flattened));
-  const spellings = new Map<string, string | null>();
-  for (const raw of terms) {
-    const term = raw.normalize();
-    // A saved dotted or hyphenated spelling can veto a compact form.
-    // Only an unambiguous, letter-only entry can supply the replacement.
-    if (/^[a-z](?:[ .-]?[a-z]){2,}\.?$/i.test(term)) {
-      const key = fold(term.replace(/[ .-]/g, ""));
-      spellings.set(key, spellings.has(key) && spellings.get(key) !== term ? null : term);
-    }
-    if (spellingArrow.test(term)) {
-      const pair = term.split(spellingArrow).map(word => word.trim());
-      if (pair.length !== 2) continue;
-      const [heard, preferred] = pair;
-      if (!pair.every(spellingPhrase)) {
-        // Split prefixes such as I OS require the same surrounding-word
-        // checks as bare entries. Never accept an ordinary “a message”.
-        if (!/^[a-z][A-Z]{2,}$/.test(preferred) || !/^[a-z] [a-z]{2,}$/i.test(heard) ||
-            fold(heard.replace(" ", "")) !== fold(preferred)) continue;
-        const runs = [...spelledTerms(folded)].filter(run => run.spoken === fold(heard));
-        if (runs.length !== 1 || [...phraseStarts(folded, fold(heard))].length !== 1) continue;
-      }
-      if (heard === preferred) continue;
-      register(heard, preferred);
-      const key = fold(heard);
-      if (aliases.has(key) && aliases.get(key) !== heard) keys.set(key, null);
-      aliases.set(key, heard);
-      if (key !== fold(preferred)) destinations.add(fold(preferred));
-      continue;
-    }
-    if (dictionaryPath.test(term)) {
-      // Keep the number of variants bounded even for deeply nested paths.
-      if (flattened && !reserved && term.includes("_") &&
-          fold(term.replace(/[\/_]/g, "-")) === fold(flattened)) register(flattened, term);
-      const path = term.replace(/\//g, " slash ");
-      const extension = path.slice(path.lastIndexOf(".") + 1);
-      const stem = path.slice(0, path.lastIndexOf("."));
-      const spoken = stem.replace(/_/g, " underscore ").replace(/\./g, " dot ");
-      for (const form of new Set([stem, spoken.replace(/-/g, " dash "), spoken.replace(/-/g, " hyphen ")])) {
-        register(form + "." + extension, term);
-        register(form + " dot " + extension, term);
-        if (/^[a-z]{2,4}$/i.test(extension)) {
-          register(form + " dot " + extension.split("").join(" "), term);
-        }
-      }
-    } else if (/^[a-z0-9]+(?: [a-z0-9]+)+$/i.test(term)) {
-      register(term, term);
-    } else if (/^[a-z0-9]+$/i.test(term)) {
-      // A bare acronym such as REST can also be an ordinary word. Only
-      // internal capitals license a preview, but other entries can conflict.
-      if (/[a-z][A-Z]/.test(term)) {
-        register(term, term);
-        const parts = term.split(/(?<=[a-z])(?=[A-Z])/);
-        if (parts.every(part => part.length >= 2)) register(parts.join(" "), term);
-      } else {
-        literalWords.add(term.toLowerCase());
-      }
-    }
-  }
-  for (const { short, term } of listSpellings(folded, terms)) {
-    if (!aliases.has(short)) register(short, term);
-  }
-  for (const { spoken, splitPrefix, key } of spelledTerms(folded)) {
-    const term = spellings.get(key);
-    // A separated prefix is valid for gRPC and iOS, never "a message".
-    if (!term || fold(term) !== key || (splitPrefix && !/^[a-z][A-Z]{2,}$/.test(term))) continue;
-    register(spoken, term);
-  }
-  // Protect actual preferred phrases, without reserving each of their
-  // component words everywhere else in the draft.
-  const protectedText = new Map<string, number[]>();
-  for (const key of destinations) {
-    protectedText.set(key, [...phraseStarts(folded, key)]);
-  }
-  for (const [key, term] of keys) {
-    for (const start of phraseStarts(folded, key)) {
-      const end = start + key.length;
-      // A rule may itself shorten a name to part of the original.
-      let protectedMatch = false;
-      for (const [preferred, offsets] of protectedText) {
-        if (term && preferred === fold(term) && preferred.length < key.length) continue;
-        if (offsets.some(pos => pos < end && pos + preferred.length > start)) {
-          protectedMatch = true;
-          break;
-        }
-      }
-      if (protectedMatch) continue;
-      if (!term || literalWords.has(key)) return null;
-      // A listed path can be a fragment of a longer spoken path or extension.
-      if (term.includes("/") && (/(?:^|\s)(?:slash|dot|dash|hyphen|underscore)\s+$/.test(folded.slice(0, start)) ||
-          /^\s+(?:slash|dot|dash|hyphen|underscore|[a-z0-9])\b/.test(folded.slice(end)))) return null;
-      const before = source.slice(start, end);
-      const heard = aliases.get(key);
-      // A case mismatch still participates in overlap detection.
-      matches.push(span(source, start, before, heard && heard !== before ? before : term, "dictionary"));
-    }
-  }
-  // Keep already-correct phrases in the overlap check. A shorter spelling
-  // must never rewrite part of a listed phrase that the speaker got right.
-  matches.sort((a, b) => a.start - b.start);
-  const corrections = new Set<string>();
-  let first: DictationEdit | null = null;
-  for (const [i, match] of matches.entries()) {
-    if (i && match.start < matches[i - 1].end) return null;
-    if (match.before === match.after) continue;
-    if (corrections.has(match.after)) return null;
-    corrections.add(match.after);
-    first ??= match;
-  }
-  if (!first) return null;
-  // Spoken paths still need manual review in a literal sentence.
-  if (!dictionaryPath.test(first.after) && /\b(?:literal(?:ly)?|spell(?:ed|ing)?|letter by letter)\b/.test(folded)) return null;
-  if (!dictionaryPath.test(first.after) && /\b(?:(?:upper|lower)[ -]?case|all[ -]caps|capitali[sz](?:e[ds]?|ing|ation))\b/.test(folded)) return null;
-  // Check the proposed text in context. Adjacent words can turn a safe
-  // replacement into the start or end of a different dictionary rule.
-  const next = source.slice(0, first.start) + first.after + source.slice(first.end);
-  const nextFolded = fold(next);
-  const limit = first.start + first.after.length;
-  for (const [key, term] of keys) {
-    for (const start of phraseStarts(nextFolded, key)) {
-      const end = start + key.length;
-      if (end <= first.start || start >= limit) continue;
-      if (term !== next.slice(start, end)) return null;
-    }
-  }
-  return first;
 }
 
 /** Preview only. Preserve the dictated letters so the proposal is auditable. */
@@ -566,6 +358,21 @@ export function suggestExplicitSpelling(source: string): DictationEdit | null {
   return span(source, first.index + first[0].length - before.length, before, after, "en-explicit-spelling");
 }
 
-export function suggestDictationEdit(source: string, terms: readonly string[] = []): DictationEdit | null {
-  return suggestExplicitSpelling(source) ?? suggestQuantityRepair(source) ?? correctedWeekday(source) ?? suggestTime(source) ?? suggestDictionaryEdit(source, terms);
+export function suggestDictationEdit(source: string, terms: readonly string[] = [], locale = "en", target?: TranscriptTarget): DictationEdit | null {
+  const english = locale === "en" || locale.startsWith("en-");
+  if (english) {
+    const edit = suggestExplicitSpelling(source) ?? correctedRestart(source) ?? suggestQuantityRepair(source) ?? correctedWeekday(source) ?? suggestTime(source);
+    if (edit) return edit;
+  }
+  const dictionary = suggestDictionaryEdit(source, terms);
+  if (dictionary) return dictionary;
+  if (english && target) {
+    const request = reviewFileRequest(source, terms, target);
+    if (request) return request;
+  }
+  const after = locale !== "en" && localizedProse(source, locale, terms);
+  if (after && after !== source) return span(source, 0, source, after, "locale");
+  // A leading hesitation has its own reversible cleanup in the editor.
+  const local = english && target && !quoted.test(source) && !tidyHesitation(source) && contextualProse(source, target, terms);
+  return local && local !== source ? span(source, 0, source, local, "context") : null;
 }

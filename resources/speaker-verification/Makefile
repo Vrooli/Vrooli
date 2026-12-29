@@ -10,7 +10,7 @@ help: ## Show the supported resource quality entrypoints
 	@printf "  make lint                       Lint Go code\n"
 	@printf "  make type                       Compile-check Go packages without running tests\n"
 	@printf "  make test                       Run Go tests\n"
-	@printf "  make test-native                Run isolated Python profile tests with verified runtime\n"
+	@printf "  make test-native                Run the isolated worker suite with the verified runtime\n"
 	@printf "  make check                      Run lint, type, and test quality gates\n"
 
 fmt: fmt-go ## Format Go code

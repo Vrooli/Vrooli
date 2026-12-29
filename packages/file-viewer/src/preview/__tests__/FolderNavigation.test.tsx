@@ -49,6 +49,27 @@ describe('folder navigation within the drawer', () => {
     fireEvent.click(back); expect(close).not.toHaveBeenCalled();
     expect(screen.getByTestId('messages-file-viewer-panel')).toHaveAttribute('data-state', 'open');
   });
+  it('steps between sibling files with the arrow controls', async () => {
+    setup();
+    const first = { name: 'child.txt', kind: 'text', entryType: 'file', canPreview: true, sizeBytes: 10, mtimeMs: 0, symlinkTarget: '', symlinkBroken: false, mode: '', childCount: null };
+    const second = { ...first, name: 'second.txt' };
+    listDirectory.mockImplementationOnce(() => Promise.resolve({
+      resolvedPath: '/root', parentPath: '/', entries: [first, second], totalEntries: 2, truncated: false,
+      nextPageToken: '', effectiveSort: 'dirs_first_name', sort: 'dirs_first_name', showHidden: false, warnings: [],
+    }));
+    fireEvent.click(screen.getByText('Open folder'));
+    await screen.findByTestId('file-preview-directory');
+    fireEvent.click(screen.getAllByTestId('directory-entry')[0]!);
+    await screen.findByTestId('file-preview-code');
+
+    expect(screen.getByTestId('file-preview-previous')).toBeDisabled();
+    expect(screen.getByTestId('file-preview-next')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('file-preview-next'));
+    await waitFor(() => { expect(screen.getByTestId('file-preview-next')).toBeDisabled(); });
+    expect(screen.getByTestId('file-preview-previous')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('file-preview-previous'));
+    await waitFor(() => { expect(screen.getByTestId('file-preview-previous')).toBeDisabled(); });
+  });
   it('keeps the current folder mounted while the next folder loads', async () => {
     const close = setup();
     const child = { name: 'child.txt', kind: 'text', entryType: 'file', canPreview: true, sizeBytes: 10, mtimeMs: 0, symlinkTarget: '', symlinkBroken: false, mode: '', childCount: null };

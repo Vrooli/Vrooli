@@ -162,3 +162,54 @@ func mustExec(t *testing.T, db *sql.DB, query string, args ...any) {
 		t.Fatal(err)
 	}
 }
+
+func TestHistoricalWindowExcludesLaterEvidence(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "opencode.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	mustExec(t, db, `CREATE TABLE session_v2 (id text PRIMARY KEY,parent_id text,agent text,model text,cost real,tokens_input integer,tokens_output integer,tokens_reasoning integer,tokens_cache_read integer,tokens_cache_write integer,time_created integer,time_updated integer);
+ CREATE TABLE session_message (id text PRIMARY KEY,session_id text,type text,seq integer,time_created integer,time_updated integer,data text);`)
+	for _, row := range []struct {
+		id               string
+		created, updated int
+	}{
+		{"in", 100, 200}, {"later", 201, 201}, {"changed", 150, 201}, {"prior", 99, 99},
+	} {
+		mustExec(t, db, `INSERT INTO session_v2 VALUES (?,NULL,'build','{}',1,0,0,0,0,0,?,?)`, row.id, row.created, row.updated)
+		mustExec(t, db, `INSERT INTO session_message VALUES (?,?,'assistant',1,?,?,'{}')`, row.id, row.id, row.created, row.updated)
+	}
+	options := Options{Path: path, Since: time.UnixMilli(100), Until: time.UnixMilli(200)}
+	got, err := Read(context.Background(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Sessions) != 1 || got.Sessions[0].ID != "in" || len(got.Turns) != 1 || got.Turns[0].SessionID != "in" {
+		t.Fatalf("sessions=%d turns=%d", len(got.Sessions), len(got.Turns))
+	}
+	options.Since = options.Until.Add(time.Second)
+	if _, err := Read(context.Background(), options); err == nil {
+		t.Fatal("reversed window accepted")
+	}
+}
+
+func TestCompletedShellCanHaveNonzeroExit(t *testing.T) {
+	var m sessionMessage
+	if err := json.Unmarshal([]byte(`{"content":[
+ {"type":"tool","name":"shell","state":{"status":"completed","metadata":{"exit":7}}},
+ {"type":"tool","name":"bash","state":{"status":"completed","metadata":{"exit":1}}},
+ {"type":"tool","name":"shell","state":{"status":"completed","metadata":{"exit":0}}},
+ {"type":"tool","name":"edit","state":{"status":"completed","metadata":{"exit":7}}},
+ {"type":"tool","name":"shell","state":{"status":"error","error":{"type":"denied"},"metadata":{"exit":7}}}
+ ]}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	calls := m.turn("test").ToolCalls
+	for i, want := range []string{"shell_exit", "shell_exit", "", "", "denied"} {
+		if calls[i].ErrorType != want || (calls[i].Status == "error") != (want != "") {
+			t.Errorf("call %d=%+v", i, calls[i])
+		}
+	}
+}

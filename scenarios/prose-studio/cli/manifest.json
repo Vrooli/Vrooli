@@ -684,6 +684,21 @@
           }
         },
         {
+          "name": "showcase",
+          "description": "Inspect example coverage, ratings and model receipts by situation",
+          "binding": {
+            "kind": "local",
+            "handler": "write-showcase"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "handoff",
           "description": "Read research recovery instructions without the private brief",
           "binding": {

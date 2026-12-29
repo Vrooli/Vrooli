@@ -1,6 +1,6 @@
 import { MarkdownActions } from "./components/CodeBlock.js";
 import { Component, createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode, type ErrorInfo } from "react";
-import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { remarkProsePaths } from "./utils/remarkProsePaths.js";
 import { CodeBlock } from "./components/CodeBlock.js";
@@ -24,7 +24,12 @@ import { strings } from "../i18n/strings.js";
 // data:, and other unsafe schemes remain neutralized.
 const EXTRA_SAFE_SCHEME = /^webapp:/i;
 
-function markdownUrlTransform(url: string): string {
+// Preserve local file references only for MarkdownLink. Never give a browser
+// a file URL as a navigation target or as an image source.
+const LOCAL_FILE = /^file:\/\/(?:localhost)?\/(?![\/\\])/i;
+
+function markdownUrlTransform(url: string, key: string): string {
+  if (key === "href" && LOCAL_FILE.test(url)) return url;
   return EXTRA_SAFE_SCHEME.test(url.trim()) ? url : defaultUrlTransform(url);
 }
 
@@ -113,6 +118,34 @@ function resolveImageSrc(src: string, baseDir?: string): string {
 // Context delivers the latest callbacks without replacing the rendered links.
 type MarkdownCallbacks = Pick<MarkdownRendererProps, "onLinkClick" | "onFileReferenceClick" | "onMermaidOpen" | "imageSource" | "imageBasePath">;
 const MarkdownCallbacksContext = createContext<MarkdownCallbacks>({});
+
+// The source text of the chunk a block was parsed from, plus that chunk's
+// index. Each block records the range of the markdown that produced it, so a
+// selection can be resolved back to the markdown rather than to the rendered
+// text a browser would copy by default (which drops tables, images and fences).
+interface MarkdownChunkSource {
+  source: string;
+  index: number;
+}
+const MarkdownSourceContext = createContext<MarkdownChunkSource | null>(null);
+
+/**
+ * Source-range attributes for a block element. Rendered text keeps the whole
+ * markdown tree in the DOM; these let the copy handler recover the exact
+ * substring that produced each block. Absent positions (synthesized nodes) and
+ * chunked renders without a source simply omit the attributes.
+ */
+function useMarkdownSourceAttrs(node: ExtraProps["node"]): Record<string, string> {
+  const chunk = useContext(MarkdownSourceContext);
+  const start = node?.position?.start?.offset;
+  const end = node?.position?.end?.offset;
+  if (!chunk || start == null || end == null || end <= start) return {};
+  return {
+    "data-md-chunk": String(chunk.index),
+    "data-md-start": String(start),
+    "data-md-end": String(end),
+  };
+}
 
 // A rough height held for an inline image that has never been on screen, so the
 // document starts near its true length instead of collapsing and growing as
@@ -208,7 +241,7 @@ const markdownComponents = {
     return <CodeBlock code={codeContent} className={codeClassName} onFileReferenceClick={onFileReferenceClick} {...props} />;
   },
 
-  pre: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  pre: ({ children, node }: ExtraProps & { children?: ReactNode }) => <div className="contents" {...useMarkdownSourceAttrs(node)}>{children}</div>,
 
   a: function MarkdownLink({ href, children, ...props }: ComponentPropsWithoutRef<"a"> & { "data-prose-path"?: string }) {
     const { onLinkClick } = useContext(MarkdownCallbacksContext);
@@ -219,13 +252,14 @@ const markdownComponents = {
     // remains responsible for file links.
     const { rewriteHref } = useFileViewerHost();
     const proxyHref = rewriteHref?.(safeHref) ?? null;
+    if (LOCAL_FILE.test(safeHref) && !proxyHref) return <span>{children}</span>;
     const external = isExternalHref(safeHref);
     // Auto-detected bare paths get a quieter treatment than authored
     // links: dotted underline, solid on hover.
     const isProsePath = props["data-prose-path"] === "true";
     return (
       <a
-        href={proxyHref ?? safeHref}
+        href={proxyHref ?? (safeHref || undefined)}
         target={external ? "_blank" : undefined}
         rel={external ? "noopener noreferrer" : undefined}
         className={
@@ -242,48 +276,50 @@ const markdownComponents = {
     );
   },
 
-  h1: ({ children }: { children?: ReactNode }) => (
-    <h1 className="text-2xl font-bold mt-6 mb-4 text-fv-text-primary">{children}</h1>
+  h1: ({ children, node }: ExtraProps & { children?: ReactNode }) => (
+    <h1 className="text-2xl font-bold mt-6 mb-4 text-fv-text-primary" {...useMarkdownSourceAttrs(node)}>{children}</h1>
   ),
-  h2: ({ children }: { children?: ReactNode }) => (
-    <h2 className="text-xl font-bold mt-5 mb-3 text-fv-text-primary">{children}</h2>
+  h2: ({ children, node }: ExtraProps & { children?: ReactNode }) => (
+    <h2 className="text-xl font-bold mt-5 mb-3 text-fv-text-primary" {...useMarkdownSourceAttrs(node)}>{children}</h2>
   ),
-  h3: ({ children }: { children?: ReactNode }) => (
-    <h3 className="text-lg font-semibold mt-4 mb-2 text-fv-text-primary">{children}</h3>
+  h3: ({ children, node }: ExtraProps & { children?: ReactNode }) => (
+    <h3 className="text-lg font-semibold mt-4 mb-2 text-fv-text-primary" {...useMarkdownSourceAttrs(node)}>{children}</h3>
   ),
-  h4: ({ children }: { children?: ReactNode }) => (
-    <h4 className="text-base font-semibold mt-3 mb-2 text-fv-text-secondary">{children}</h4>
-  ),
-
-  p: ({ children }: { children?: ReactNode }) => (
-    <p className="my-2 leading-relaxed break-words [overflow-wrap:anywhere]">{children}</p>
+  h4: ({ children, node }: ExtraProps & { children?: ReactNode }) => (
+    <h4 className="text-base font-semibold mt-3 mb-2 text-fv-text-secondary" {...useMarkdownSourceAttrs(node)}>{children}</h4>
   ),
 
-  ul: ({ children }: { children?: ReactNode }) => (
-    <ul className="list-disc list-inside my-2 space-y-1">{children}</ul>
+  p: ({ children, node }: ExtraProps & { children?: ReactNode }) => (
+    <p className="my-2 leading-relaxed break-words [overflow-wrap:anywhere]" {...useMarkdownSourceAttrs(node)}>{children}</p>
   ),
-  ol: ({ children }: { children?: ReactNode }) => (
-    <ol className="list-decimal list-inside my-2 space-y-1">{children}</ol>
+
+  ul: ({ children, node }: ExtraProps & { children?: ReactNode }) => (
+    <ul className="list-disc list-inside my-2 space-y-1" {...useMarkdownSourceAttrs(node)}>{children}</ul>
+  ),
+  ol: ({ children, node }: ExtraProps & { children?: ReactNode }) => (
+    <ol className="list-decimal list-inside my-2 space-y-1" {...useMarkdownSourceAttrs(node)}>{children}</ol>
   ),
   li: ({ children }: { children?: ReactNode }) => (
     <li className="leading-relaxed break-words [overflow-wrap:anywhere]">{children}</li>
   ),
 
-  blockquote: function Quote({ children, node }: import("react-markdown").ExtraProps & { children?: ReactNode }) {
+  blockquote: function Quote({ children, node }: ExtraProps & { children?: ReactNode }) {
     const action = useContext(MarkdownActions);
     // Only literal quotes. Flattening links or nested code can change shell syntax.
     const paragraph = node?.children.length === 3 ? node.children[1] : node?.children[0];
     const literal = paragraph?.type === "element" && paragraph.tagName === "p" && paragraph.children.length === 1 ? paragraph.children[0] : undefined;
-    return <blockquote className="border-l-4 border-fv-accent ps-4 my-3 italic text-fv-text-secondary">
+    return <blockquote className="border-l-4 border-fv-accent ps-4 my-3 italic text-fv-text-secondary" {...useMarkdownSourceAttrs(node)}>
       {children}
       {literal?.type === "text" && action?.(literal.value, "", "quote")}
     </blockquote>;
   },
 
-  hr: () => <hr className="my-6 border-fv-default" />,
+  hr: ({ node }: ExtraProps) => <hr className="my-6 border-fv-default" {...useMarkdownSourceAttrs(node)} />,
 
-  table: ({ children }: { children?: ReactNode }) => (
-    <ResizableMarkdownTable>{children}</ResizableMarkdownTable>
+  table: ({ children, node }: ExtraProps & { children?: ReactNode }) => (
+    <div className="contents" {...useMarkdownSourceAttrs(node)}>
+      <ResizableMarkdownTable>{children}</ResizableMarkdownTable>
+    </div>
   ),
   thead: ({ children }: { children?: ReactNode }) => (
     <thead className="bg-fv-surface-raised">{children}</thead>
@@ -309,17 +345,76 @@ const markdownComponents = {
 
 // One parsed slice of the document. Memoized by its text so that, as later
 // chunks stream in, the chunks already on screen are not re-parsed.
-const MarkdownChunk = memo(function MarkdownChunk({ content }: { content: string }) {
+const MarkdownChunk = memo(function MarkdownChunk({ content, index }: { content: string; index: number }) {
+  const source = useMemo<MarkdownChunkSource>(() => ({ source: content, index }), [content, index]);
   return (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm, remarkProsePaths, remarkTimeMentions]}
-      components={markdownComponents}
-      urlTransform={markdownUrlTransform}
-    >
-      {content}
-    </ReactMarkdown>
+    <MarkdownSourceContext.Provider value={source}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkProsePaths, remarkTimeMentions]}
+        components={markdownComponents}
+        urlTransform={markdownUrlTransform}
+      >
+        {content}
+      </ReactMarkdown>
+    </MarkdownSourceContext.Provider>
   );
 });
+
+/**
+ * Copies the markdown source behind a selection instead of the rendered text.
+ * A browser's default copy of a selection drops the structure a paste needs —
+ * tables, images and fenced code arrive as stripped text. Each block records
+ * the source range that produced it, so a selection is resolved back to the
+ * markdown that will paste and re-render.
+ *
+ * Granularity is the top-level block: selecting part of a paragraph copies the
+ * paragraph's whole markdown. A selection spanning siblings copies each block
+ * in document order, separated by a blank line. Ranges enclosed by a block
+ * already copied (a paragraph inside a quote, a nested list) are skipped so
+ * nothing is duplicated.
+ */
+function copySelectionAsMarkdown(event: ClipboardEvent, root: HTMLElement, chunks: readonly string[]): void {
+  const clipboard = event.clipboardData;
+  const selection = typeof window === "undefined" ? null : window.getSelection();
+  if (!clipboard || !selection || selection.isCollapsed || selection.rangeCount === 0) return;
+  const range = selection.getRangeAt(0);
+  // The selection is the renderer's own when it sits inside the rendered
+  // content, or when a reading surface selected exactly this content block
+  // (Ctrl/⌘-A on the wrapper the renderer fills). A wider selection — the whole
+  // page — is left to the browser so this never hijacks a global copy.
+  const withinContent = root.contains(range.commonAncestorContainer);
+  const wholeSurface = range.startContainer === root.parentElement
+    && range.endContainer === root.parentElement
+    && range.startOffset === 0;
+  if (!withinContent && !wholeSurface) return;
+  const byChunk = new Map<number, { start: number; end: number }[]>();
+  for (const element of root.querySelectorAll<HTMLElement>("[data-md-chunk]")) {
+    if (!range.intersectsNode(element)) continue;
+    const chunkIndex = Number(element.dataset.mdChunk);
+    const start = Number(element.dataset.mdStart);
+    const end = Number(element.dataset.mdEnd);
+    if (!Number.isFinite(chunkIndex) || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    const list = byChunk.get(chunkIndex);
+    if (list) list.push({ start, end });
+    else byChunk.set(chunkIndex, [{ start, end }]);
+  }
+  if (byChunk.size === 0) return;
+  const parts: string[] = [];
+  for (const chunkIndex of [...byChunk.keys()].sort((a, b) => a - b)) {
+    const chunk = chunks[chunkIndex];
+    if (chunk == null) continue;
+    const ranges = byChunk.get(chunkIndex)!.sort((a, b) => a.start - b.start || b.end - a.end);
+    let coveredTo = -1;
+    for (const { start, end } of ranges) {
+      if (start < coveredTo) continue;
+      parts.push(chunk.slice(start, end));
+      coveredTo = end;
+    }
+  }
+  if (parts.length === 0) return;
+  event.preventDefault();
+  clipboard.setData("text/plain", parts.join("\n\n"));
+}
 
 /** Renders markdown content with syntax highlighting, mermaid diagrams, and GFM support. */
 export const MarkdownRenderer = memo(function MarkdownRenderer({
@@ -342,6 +437,17 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   // the first renders now and the rest are revealed one per idle frame, turning
   // a single long parse into several short ones that never freeze the thread.
   const chunks = useMemo(() => (progressive ? splitMarkdownChunks(safeContent) : [safeContent]), [progressive, safeContent]);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  // The copy event is dispatched on the focused element, which for a reader is
+  // often an ancestor of this content rather than inside it, so a listener here
+  // is the only reliable place to observe a copy of the selection.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const onCopy = (event: ClipboardEvent) => { copySelectionAsMarkdown(event, root, chunks); };
+    document.addEventListener("copy", onCopy);
+    return () => { document.removeEventListener("copy", onCopy); };
+  }, [chunks]);
   const [revealed, setRevealed] = useState(1);
   useEffect(() => { setRevealed(1); }, [chunks]);
   useEffect(() => {
@@ -363,8 +469,8 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
     <MarkdownCallbacksContext.Provider value={callbacks}>
       <MarkdownErrorBoundary content={safeContent}>
         <TimeMentionProvider anchor={timeAnchor}>
-          <div className={`markdown-content min-w-0 max-w-full break-words [overflow-wrap:anywhere] ${className || ""}`}>
-            {chunks.slice(0, revealed).map((chunk, index) => <MarkdownChunk key={index} content={chunk} />)}
+          <div ref={rootRef} className={`markdown-content min-w-0 max-w-full break-words [overflow-wrap:anywhere] ${className || ""}`}>
+            {chunks.slice(0, revealed).map((chunk, index) => <MarkdownChunk key={index} content={chunk} index={index} />)}
           </div>
         </TimeMentionProvider>
       </MarkdownErrorBoundary>

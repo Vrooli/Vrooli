@@ -25,6 +25,14 @@ outreach, proposals, posts and scripts — live in the deliverable records under
 `~/.vrooli/research/topics/outreach-and-email`); `tools/assessment` turns their judgements into one number and a
 worklist routed to the owner to change. Read [the assessment model](../../../../tools/assessment/README.md) once.
 
+### Review writing examples separately
+
+Run `prose-studio write showcase --json` before planning a practice batch. Choose a situation with no completed examples, repeated low scores or feedback that names a specific weakness. Use a fictional brief with a concrete reader, facts and a decision. Run `prose-studio write "BRIEF" --situation ID --showcase --local-only --count 2 --wait --json`. For several situations, prepare a JSON array of `situation` and `message` pairs like `evals/showcase/reader-decisions.json` in the scenario. Run `scripts/showcase-batch.py FILE` to validate all rows, then append `--submit` to queue the local batch. Capture every run ID. Use `prose-studio write status ID --wait --json` to inspect the result and saved guidance, which includes recent same-situation ratings and feedback when available. Keep the run ID and compare both versions against the same reader need. Inspect actual provider and model per step. A requested role alone does not establish authorship.
+
+For source fidelity, run `evals/showcase/field-observations.json` through the same batch command. Compare the two entries with each source, checking who saw or heard what, where and when, and what remains unknown. Reverse the order of sight and sound in the transfer case. Reject a draft that preserves the facts separately but invents a link in its conclusion. Check the direct manuscript on the same criteria. Keep both drafts for inspection.
+
+Leave scoring to the operator in History → Example library. Read the latest version scores and notes before the next batch. Compare like situations and check the number rated alongside the mean. An unrated draft is unknown. After changing guidance, repeat the brief and test a fresh one. Cite the original and new run IDs, the change and any remaining weakness. Keep example text out of production prompts unless explicitly approved for reuse. A showcase run never counts as delivery of a real commission.
+
 ### Focus and scope
 
 Change the owner a finding names: a `style` or `profile` declaration, the `prose-studio` engine, a critic brief, or the

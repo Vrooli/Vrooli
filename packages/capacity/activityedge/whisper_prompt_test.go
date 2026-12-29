@@ -53,3 +53,45 @@ func TestWhisperPromptPrecedence(t *testing.T) {
 		})
 	}
 }
+
+func TestSharedWhisperPreservesEncoderContext(t *testing.T) {
+	for _, route := range []string{"/asr", "/detect-language", "/inference"} {
+		for _, tc := range []struct {
+			values        []string
+			file, wantErr bool
+		}{
+			{nil, false, false}, {[]string{"0"}, false, false},
+			{[]string{"512"}, false, true}, {[]string{"0", "512"}, false, true},
+			{nil, true, true},
+		} {
+			var body bytes.Buffer
+			w := multipart.NewWriter(&body)
+			for _, value := range tc.values {
+				if err := w.WriteField("audio_ctx", value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.file {
+				if _, err := w.CreateFormFile("audio_ctx", "override"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := w.Close(); err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodPost, route, &body)
+			req.Header.Set("Content-Type", w.FormDataContentType())
+			got, err := adaptNativeRequest(req)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("%s values %v file %t got %v", route, tc.values, tc.file, err)
+			}
+			if err == nil && route == "/inference" {
+				native := httptest.NewRequest(http.MethodPost, route, got.Body)
+				native.Header = got.Header
+				if native.FormValue("response_format") != "" {
+					t.Fatal("direct native defaults changed")
+				}
+			}
+		}
+	}
+}

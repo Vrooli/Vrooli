@@ -56,6 +56,26 @@ Its far-field outline and separation halo use `--spatial-focus-outline`,
 scenario token layer when its TV design needs different sizing. Apps may opt
 out of injected styles and provide their own rules for `[data-spatial-focus]`.
 
+## Choosing what the D-pad can focus
+
+Spatial navigation only stops on elements a console user can actually operate.
+Two rules decide this, so a scenario does not have to branch on input type:
+
+- **Non-navigable chrome is skipped by default.** Elements with
+  `role="separator"`, `role="presentation"`, or `role="none"` are never D-pad
+  stops, even when they carry `tabindex="0"` for a keyboard/pointer user.
+  Window splitters and resize handles are the canonical case: they are
+  one-dimensional drag affordances that strand a gamepad when focused.
+- **Anything can opt out with `data-spatial-skip`.** Put the attribute on an
+  element (or any ancestor) to remove that subtree from D-pad navigation while
+  keeping it fully focusable for pointer and keyboard users. Use it for
+  draggable rails, toolbars, and other mouse-only affordances.
+
+A skipped control can opt back in with `data-spatial-focusable` when it is
+genuinely a D-pad target. Prefer fixing focus order with `SpatialGroup`
+(`spatial`, `grid`, `passthrough`, `modal`) over per-element opt-outs; the skip
+contract is for controls that should never be reached, not for ordering.
+
 ## Built-in gamepad navigation
 
 Initialize navigation once in each application entry point. The shared

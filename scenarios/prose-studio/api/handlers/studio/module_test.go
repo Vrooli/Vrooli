@@ -41,6 +41,14 @@ func TestMountedWorkspace(t *testing.T) {
 	require.NotContains(t, call("GET", "studio/runs", "", 200), "Confidential style sample")
 	require.Contains(t, call("GET", "studio/situations", "", 200), "educational-video")
 	call("PUT", "studio/situations", `{"id":"referral","title":"Referral","instructions":"Mention referral"}`, 200)
+	var example prose.Run
+	require.NoError(t, json.Unmarshal([]byte(call("POST", "studio/save", `{"showcase":true,"situation":"email","draft":"sample copy","context":"private context"}`, 200)), &example))
+	call("PUT", "studio/showcase/rating", `{"run":"`+example.ID+`","version":1,"score":4,"note":"clear ask"}`, 200)
+	catalog := call("GET", "studio/showcase", "", 200)
+	require.Contains(t, catalog, "clear ask")
+	require.NotContains(t, catalog, "sample copy")
+	require.NotContains(t, catalog, "private context")
+	require.NotContains(t, call("GET", "studio/runs", "", 200), example.ID)
 	var saved prose.Run
 	require.NoError(t, json.Unmarshal([]byte(call("POST", "studio/save", `{"situation":"referral","draft":"My referral"}`, 200)), &saved))
 	require.Contains(t, call("GET", "studio/runs/"+saved.ID, "", 200), "My referral")

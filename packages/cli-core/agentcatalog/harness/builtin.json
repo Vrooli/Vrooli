@@ -19,6 +19,23 @@
     "model_source_protocol": "gemini-generate-content"
   },
   {
+    "sign_in_probe": {
+      "args": [
+        "auth",
+        "status"
+      ],
+      "signed_in_prefixes": [
+        "\"loggedIn\": true"
+      ],
+      "signed_out_lines": [
+        "\"loggedIn\": false,",
+        "\"loggedIn\": false"
+      ]
+    },
+    "sign_in_args": [
+      "auth",
+      "login"
+    ],
     "native_artifacts": {
       "darwin_amd64": {
         "dependency": "@anthropic-ai/claude-code-darwin-x64",
@@ -97,6 +114,10 @@
         "Not logged in"
       ]
     },
+    "sign_in_args": [
+      "login",
+      "--device-auth"
+    ],
     "native_artifacts": {
       "darwin_amd64": {
         "dependency": "@openai/codex-darwin-x64",
@@ -161,6 +182,10 @@
     "model_source_protocol": "openai-responses"
   },
   {
+    "sign_in_args": [
+      "login",
+      "--device-auth"
+    ],
     "native_artifacts": {
       "darwin_amd64": {
         "dependency": "@xai-official/grok-darwin-x64",

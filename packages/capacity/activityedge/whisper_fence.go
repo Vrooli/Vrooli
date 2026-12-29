@@ -3,6 +3,7 @@ package activityedge
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 
 	"github.com/vrooli/cli-core/cliutil"
@@ -19,9 +21,11 @@ import (
 const (
 	WhisperInferenceOwnerEnv   = "WHISPER_ACTIVITY_EDGE_INFERENCE_OWNER"
 	WhisperInferenceOwnerFile  = "whisper-inference-owner.json"
+	WhisperExpectedOwnerHeader = "X-Vrooli-Whisper-Expected-Owner"
 	WhisperGenerationHeader    = "X-Vrooli-Whisper-Generation"
 	WhisperModelDigestHeader   = "X-Vrooli-Whisper-Selected-Model-Sha256"
 	WhisperRuntimeDigestHeader = "X-Vrooli-Whisper-Runtime-Sha256"
+	WhisperSequenceHeader      = "X-Vrooli-Whisper-Sequence"
 	maxWhisperFencedResponse   = 32 << 20
 )
 
@@ -81,6 +85,10 @@ func digestString(value string) bool {
 }
 
 func WriteWhisperInferenceOwner(path string, record WhisperInferenceOwner) error {
+	return writeWhisperRecord(path, record)
+}
+
+func writeWhisperRecord(path string, record any) error {
 	data, err := json.Marshal(record)
 	if err != nil {
 		return err
@@ -108,6 +116,62 @@ type whisperInferenceFence struct {
 	ownerKnown bool
 	bound      WhisperInferenceOwner
 	pool       *http.Transport
+	sequence   whisperSequence
+}
+
+// The position is reserved before dispatch, including probes and abandoned
+// requests. Only an uncontested first request or one dispatched after a
+// verified success can establish a phase. Keep the counter across edge-only
+// restarts so the same worker cannot appear cold twice.
+type whisperSequence struct {
+	Generation string
+	Requests   uint64
+	Warm       bool
+}
+
+func (f *whisperInferenceFence) reserveSequence(owner WhisperInferenceOwner) uint64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.bound != owner {
+		return 0
+	}
+	path := f.path + ".sequence"
+	s := &f.sequence
+	if s.Generation != owner.Generation {
+		var saved whisperSequence
+		data, err := os.ReadFile(path)
+		if err != nil && !os.IsNotExist(err) || err == nil && json.Unmarshal(data, &saved) != nil {
+			return 0
+		}
+		if saved.Generation != owner.Generation {
+			saved = whisperSequence{Generation: owner.Generation}
+		}
+		*s = saved
+	}
+	s.Requests++
+	if writeWhisperRecord(path, *s) != nil || !s.Warm && s.Requests > 1 {
+		return 0
+	}
+	return s.Requests
+}
+
+func (f *whisperInferenceFence) verifiedSequence(owner WhisperInferenceOwner, reserved uint64) uint64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s := &f.sequence
+	if f.bound != owner || s.Generation != owner.Generation {
+		return 0
+	}
+	if !s.Warm {
+		s.Warm = true
+		if writeWhisperRecord(f.path+".sequence", *s) != nil {
+			return 0
+		}
+	}
+	if reserved == 1 && s.Requests != 1 {
+		return 0
+	}
+	return reserved
 }
 
 func (f *whisperInferenceFence) currentOwner() (WhisperInferenceOwner, error) {
@@ -146,10 +210,20 @@ func (f *whisperInferenceFence) transportFor(owner WhisperInferenceOwner) *http.
 	return f.pool
 }
 
+// A request constraint, never an identity assertion. Bind the full owner
+// including its process bindings, without passing metadata on to the worker.
+func (o WhisperInferenceOwner) dispatchToken() string {
+	data, _ := json.Marshal(o)
+	digest := sha256.Sum256(data)
+	return hex.EncodeToString(digest[:])
+}
+
 func clearWhisperIdentity(h http.Header) {
+	h.Del(WhisperExpectedOwnerHeader)
 	h.Del(WhisperGenerationHeader)
 	h.Del(WhisperModelDigestHeader)
 	h.Del(WhisperRuntimeDigestHeader)
+	h.Del(WhisperSequenceHeader)
 }
 
 func (f *whisperInferenceFence) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -171,12 +245,18 @@ func (f *whisperInferenceFence) RoundTrip(r *http.Request) (*http.Response, erro
 			return nil, errWhisperWorkerChanged
 		}
 	}
+	if len(r.Header.Values(WhisperExpectedOwnerHeader)) != 0 &&
+		(owner.Generation == "" || !exactHeader(r.Header, WhisperExpectedOwnerHeader, owner.dispatchToken())) {
+		return nil, errWhisperWorkerChanged
+	}
 	transport := f.base
+	var sequence uint64
 	if owner.Generation != "" {
 		if err := owner.VerifyListener(); err != nil {
 			return nil, errWhisperWorkerChanged
 		}
 		transport = f.transportFor(owner)
+		sequence = f.reserveSequence(owner)
 	}
 	response, err := transport.RoundTrip(request)
 	if err != nil {
@@ -207,6 +287,9 @@ func (f *whisperInferenceFence) RoundTrip(r *http.Request) (*http.Response, erro
 		response.Header.Set(WhisperGenerationHeader, owner.Generation)
 		response.Header.Set(WhisperModelDigestHeader, owner.ModelSHA256)
 		response.Header.Set(WhisperRuntimeDigestHeader, owner.RuntimeSHA256)
+		if sequence = f.verifiedSequence(owner, sequence); sequence != 0 {
+			response.Header.Set(WhisperSequenceHeader, strconv.FormatUint(sequence, 10))
+		}
 	}
 	return response, nil
 }

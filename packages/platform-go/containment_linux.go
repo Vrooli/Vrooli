@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +19,10 @@ import (
 // cgroupMount is the cgroup v2 mount point. It is a variable so the
 // occupancy readers can be exercised against a fixture tree.
 var cgroupMount = "/sys/fs/cgroup"
+
+// systemdMark is there exactly when systemd started this system. It is a
+// variable so both kinds of system can be tested on one.
+var systemdMark = "/run/systemd/system"
 
 const (
 	scopeSuffix     = ".scope"
@@ -96,6 +101,9 @@ func systemdProperties(c Containment) []string {
 	if c.MemoryMax != "" {
 		out = append(out, "MemoryMax="+c.MemoryMax)
 	}
+	if c.MemorySwapMax != "" {
+		out = append(out, "MemorySwapMax="+c.MemorySwapMax)
+	}
 	if c.TasksMax > 0 {
 		out = append(out, "TasksMax="+strconv.Itoa(c.TasksMax))
 	}
@@ -112,43 +120,45 @@ func systemdOOMPreference(c Containment) string {
 	return ""
 }
 
-// resolveSystemdScope asks the user manager for the scope's cgroup after
-// systemd-run started it. The child is the systemd-run process's target;
-// its own /proc entry is authoritative once it exists, and the manager's
-// answer is the fallback while it is still being placed.
 func resolveSystemdScope(c *Contained) error {
 	return resolveSystemdScopeContext(context.Background(), c)
 }
 
 func resolveSystemdScopeContext(ctx context.Context, c *Contained) error {
-	scope := scopeNameFromArgs(c.Cmd.Args)
 	ctx, cancel := context.WithTimeout(ctx, scopeResolveBudget)
 	defer cancel()
+	ref, err := waitForSystemdScope(ctx, scopeNameFromArgs(c.Cmd.Args), c.Cmd)
+	if err == nil {
+		c.Scope = ref
+	}
+	return err
+}
+
+// Both systemd-run and StartTransientUnit can return before the manager
+// publishes ControlGroup. Wait for the queued job within the original budget.
+// Only a child launched through systemd-run can use its short-lived exit path.
+// An adopted process always needs a cgroup reported by the manager.
+func waitForSystemdScope(ctx context.Context, scope string, launcher *exec.Cmd) (ScopeRef, error) {
 	for {
 		if err := ctx.Err(); err != nil {
-			return err
+			return ScopeRef{}, err
 		}
 		if path := systemdScopeCgroupContext(ctx, scope); path != "" {
-			c.Scope = ScopeRef{Name: scope, Kind: ScopeKindCgroup, Path: path}
-			return nil
+			return ScopeRef{Name: scope, Kind: ScopeKindCgroup, Path: path}, nil
 		}
-		if c.Cmd.ProcessState != nil || !pidIsAlive(c.Cmd.Process.Pid) {
-			// A short-lived child finished before the manager answered; the
-			// scope was created and is gone. Its path is still determined by
-			// the manager's root and the slice, so the ref is exact.
+		if launcher != nil && (launcher.ProcessState != nil || !pidIsAlive(launcher.Process.Pid)) {
 			root := userManagerRootContext(ctx)
 			if root == "" {
-				return fmt.Errorf("platform: systemd-run exited before the user manager reported a cgroup for %s%s", scope, scopeSuffix)
+				return ScopeRef{}, fmt.Errorf("platform: systemd-run exited before the user manager reported a cgroup for %s%s", scope, scopeSuffix)
 			}
-			slice := scopeSliceFromArgs(c.Cmd.Args)
-			c.Scope = ScopeRef{Name: scope, Kind: ScopeKindCgroup, Path: root + "/" + slice + "/" + scope + scopeSuffix}
-			return nil
+			slice := scopeSliceFromArgs(launcher.Args)
+			return ScopeRef{Name: scope, Kind: ScopeKindCgroup, Path: root + "/" + slice + "/" + scope + scopeSuffix}, nil
 		}
 		timer := time.NewTimer(scopeResolvePoll)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return ctx.Err()
+			return ScopeRef{}, ctx.Err()
 		case <-timer.C:
 		}
 	}
@@ -352,7 +362,7 @@ func writeCgroupLimits(dir string, c Containment) error {
 	if c.TasksMax > 0 {
 		writes["pids.max"] = strconv.Itoa(c.TasksMax)
 	}
-	for file, value := range map[string]string{"memory.high": c.MemoryHigh, "memory.max": c.MemoryMax} {
+	for file, value := range map[string]string{"memory.high": c.MemoryHigh, "memory.max": c.MemoryMax, "memory.swap.max": c.MemorySwapMax} {
 		bytes, err := memoryCeilingBytes(value, physical)
 		if err != nil {
 			return err
@@ -406,7 +416,7 @@ func containSelf(scope string, c Containment) (ScopeRef, string, error) {
 		if c.CPUWeight > 0 {
 			properties = append(properties, [3]string{"CPUWeight", "t", strconv.Itoa(c.CPUWeight)})
 		}
-		for _, ceiling := range []struct{ name, value string }{{"MemoryHigh", c.MemoryHigh}, {"MemoryMax", c.MemoryMax}} {
+		for _, ceiling := range []struct{ name, value string }{{"MemoryHigh", c.MemoryHigh}, {"MemoryMax", c.MemoryMax}, {"MemorySwapMax", c.MemorySwapMax}} {
 			bytes, err := memoryCeilingBytes(ceiling.value, physical)
 			if err != nil {
 				return ScopeRef{Kind: ScopeKindNone}, MethodNone, err
@@ -692,7 +702,14 @@ func scopeChildren(ref ScopeRef) ([]ScopeRef, error) {
 // reachable bus the pid is written into a cgroup made by hand under the
 // slice, which the kernel enforces just the same; the method is reported so a
 // caller can record which one happened.
+//
+// A system that systemd did not start (many WSL and container set-ups) has
+// nobody to ask, and answers as macOS and Windows do. With systemd there, a
+// failed adoption stays a failure: the process would run uncontained unnoticed.
 func adoptIntoScope(spec AdoptSpec) (ScopeRef, string, error) {
+	if _, err := os.Stat(systemdMark); errors.Is(err, fs.ErrNotExist) {
+		return ScopeRef{Kind: ScopeKindNone}, MethodNone, ErrUnsupported
+	}
 	unit := spec.Scope
 	if !strings.HasSuffix(unit, scopeSuffix) {
 		unit += scopeSuffix
@@ -773,11 +790,11 @@ func adoptThroughManager(spec AdoptSpec, unit string) (ScopeRef, error) {
 		}
 		return ScopeRef{}, callErr
 	}
-	path := systemdScopeCgroupContext(ctx, strings.TrimSuffix(unit, scopeSuffix))
-	if path == "" {
-		return ScopeRef{}, fmt.Errorf("platform: the user manager reported no cgroup for %s", unit)
+	ref, err := waitForSystemdScope(ctx, strings.TrimSuffix(unit, scopeSuffix), nil)
+	if err != nil {
+		return ScopeRef{}, fmt.Errorf("platform: the user manager reported no cgroup for %s: %w", unit, err)
 	}
-	return ScopeRef{Name: strings.TrimSuffix(unit, scopeSuffix), Kind: ScopeKindCgroup, Path: path}, nil
+	return ref, nil
 }
 
 // transientPropertyType is the D-Bus signature of a unit property systemd
@@ -785,7 +802,7 @@ func adoptThroughManager(spec AdoptSpec, unit string) (ScopeRef, error) {
 // memory ceilings are byte counts of the same width.
 func transientPropertyType(key string) string {
 	switch key {
-	case "CPUWeight", "TasksMax", "MemoryHigh", "MemoryMax":
+	case "CPUWeight", "TasksMax", "MemoryHigh", "MemoryMax", "MemorySwapMax":
 		return "t"
 	default:
 		return "s"

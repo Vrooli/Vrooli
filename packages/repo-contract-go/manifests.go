@@ -62,13 +62,13 @@ func ScenarioCLIManifestRepoRel(repoRoot, scenario string) (string, error) {
 }
 
 // ScenarioWellKnownRel returns the slash-normalized scenario-relative path for
-// a well-known scenario path key.
+// a well-known scenario path key. An empty root requests the canonical
+// default. Pass "." to consult the current working directory.
 func ScenarioWellKnownRel(repoRoot string, key ScenarioWellKnownPath) (string, error) {
 	fallback, err := defaultScenarioWellKnownRel(key)
 	if err != nil {
 		return "", err
 	}
-	repoRoot = filepath.Clean(repoRoot)
 	if contract, err := LoadDefault(repoRoot); err == nil {
 		if rel, ok := contract.doc.Scenario.WellKnownPaths[string(key)]; ok && strings.TrimSpace(rel) != "" {
 			return rel, nil
@@ -90,7 +90,6 @@ func ScenarioWellKnownRepoRel(repoRoot, scenario string, key ScenarioWellKnownPa
 		return "", err
 	}
 	scenarioDir := "scenarios"
-	repoRoot = filepath.Clean(repoRoot)
 	if contract, err := LoadDefault(repoRoot); err == nil && strings.TrimSpace(contract.doc.Layout.ScenarioDir) != "" {
 		scenarioDir = contract.doc.Layout.ScenarioDir
 	}

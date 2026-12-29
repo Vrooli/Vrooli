@@ -21,6 +21,9 @@ a clip with its own embedding. Both enroll and verify embed only the **voiced**
 span of the clip (Silero VAD by default, automatic fallback to energy VAD when
 the model load fails — see `SPEAKER_VAD`) and enforce a minimum voiced duration
 (`SPEAKER_MIN_ENROLL_VOICED_SECONDS` / `SPEAKER_MIN_VERIFY_VOICED_SECONDS`).
+The worker checks the measured duration before running ECAPA. Short clips
+still report their voiced duration. Enrollment returns HTTP 422 and verification
+returns `sufficient: false`. Audio exactly at the configured minimum qualifies.
 Silero uses a 0.20 speech-probability threshold. A matched threshold sweep on
 16 whispered and 10 non-speech clips admitted 14/16 whispered enrollments while
 rejecting all 10 controls; 0.25 admitted 13/16, while 0.15 admitted all 16 but
@@ -77,9 +80,16 @@ On CPU, enrollment and verification share one serial queue while extraction
 uses a separate serial queue. Each queue admits up to four requests, including
 the active one. Both queues share one speaker encoder and use it one at a
 time. On other devices, all three operations share a serial queue with eight
-slots. A full queue returns HTTP 503. A disconnected client still waiting
-for its turn skips inference. Verification and extraction read the current
-profile when the request reaches the model worker.
+slots. A full queue returns HTTP 503. Verification and extraction read the
+current profile when the request reaches the model worker. A client that
+disconnects in the queue skips inference. For both extraction endpoints,
+the worker also checks for disconnects between SepFormer attention layers
+and before encoding each separated source. It keeps the slot until the
+active operation returns. Cancellation never returns a partial source.
+
+The managed worker disables HTTP access logs because paths can contain
+profile and clip identifiers. Match details stay in the caller's response.
+Validation errors identify the field without echoing the rejected input.
 Readiness and profile metadata remain available while model work runs. The
 reported request duration includes time waiting for inference.
 
@@ -109,6 +119,14 @@ saturation does not change readiness.
 
 **GET** `/v1/info`
 
+Live clients using target separation can send `?prepare_extraction=true` on
+their initial metadata request. After the reply, an idle CUDA worker can
+start loading the separator while the client captures the first window.
+Busy workers skip this hint. CPU workers and ordinary metadata reads leave
+the separator unloaded until extraction. The response makes no readiness
+promise for separation. Extraction still checks enrollment and retries the
+normal load if necessary.
+
 ```json
 {
   "backend": "speechbrain",
@@ -129,6 +147,8 @@ saturation does not change readiness.
   "self_consistency_threshold": 0.5,
   "default_threshold": 0.5,
   "extraction_model": "speechbrain/sepformer-wsj02mix",
+  "stream_extraction_batch": true,
+  "extraction_batch_max_total_samples": 1440000,
   "extraction_sample_rate": 8000,
   "extraction_match_threshold": 0.25
 }
@@ -249,8 +269,9 @@ array (`clip_id`, `label`, `voiced_seconds`, `audio_seconds`,
 
 `score` and `best_clip_score` are identical — both are the max cosine across
 the profile's clips. `best_clip_id` / `best_clip_label` identify which
-enrollment clip won. `n_clips` is the number of clips actually compared
-against; `vad_model` is the detector that produced the voiced span (`silero`
+enrollment clip won. `n_clips` counts enrollment clips with embeddings.
+An empty profile cannot match, even at a threshold of zero.
+`vad_model` is the detector that produced the voiced span (`silero`
 when the model is loaded, `energy` when it fell back).
 
 When the clip carries too little voiced audio, the response is still `200` but
@@ -276,22 +297,32 @@ or NUL. Malformed arrays, invalid IDs or thresholds, empty audio, and decode
 errors return HTTP 400. A full inference queue returns HTTP 503.
 
 The resource reads profiles when the request begins inference and computes the
-voiced embedding once. When every ID is missing or blank, it returns only nulls
+voiced embedding once. All non-null results share `sufficient`, `voiced_seconds`
+and `audio_seconds`. Clients should discard a batch that disagrees about the
+same audio. When every ID is missing or blank, it returns only nulls
 without decoding or embedding audio. Each non-null entry's `duration_ms`
 measures elapsed request work, including the shared inference.
 
-### Shared separation for streaming
+### Shared separation for streams and uploads
 
 When `/v1/info` advertises `stream_extraction_batch`, send a multipart POST to
 `/v1/extract-batch` with `profile_ids` in the verification batch format and one
-`audio` file of at most two seconds. Separation and source embeddings run once
-per request. The ordered `results` array contains null for unavailable profiles
-and otherwise returns `profile_id`, `matched` and `audio`. Duplicate IDs share
-a decision. If every enrollment is unavailable, the service returns nulls
-without decoding or separating the window. Audio is base64
-canonical PCM for matches and an empty string for nonmatches. Every candidate
-still requires verification against the requested profile and policy threshold.
-No source audio or embeddings are cached across requests.
+`audio` file. Older workers that advertise only this flag accept up to two
+seconds. For longer recordings, check `extraction_batch_max_total_samples`.
+Multiply the sample count after decoding to mono 16 kHz by the number of
+requested IDs, including duplicate, blank and missing IDs. The current limit
+of 1,440,000 permits 45 seconds for two profiles or 30 seconds for three.
+The worker returns HTTP 400 before separation if the product exceeds the
+limit. Use individual `/v1/extract` requests for longer recordings.
+
+The worker separates the recording once and embeds each source once. The
+ordered `results` array contains `null` for unavailable profiles. If all are
+unavailable the worker skips decoding and inference. Every other entry
+contains `profile_id`, `matched` and `audio`. Duplicate IDs share a decision.
+Audio is base64-encoded mono 16 kHz signed 16-bit little-endian PCM for
+matches and an empty string for nonmatches. Each candidate still requires
+verification against the requested profile and policy threshold. The worker
+retains no source audio or source embeddings across requests.
 
 ### Extract (Target-Speaker Extraction)
 

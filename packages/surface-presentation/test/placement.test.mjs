@@ -30,3 +30,19 @@ test("the actor label never flips sides while the pointer reaches a verified pix
     previous = p;
   }
 });
+
+test("typing stays clear of the field on mobile and desktop and flips below the top edge", () => {
+  const label = { width: 140, height: 28 };
+  for (const width of [320, 950]) {
+    const box = { width, height: 600 };
+    for (const rtl of [false, true]) {
+      const field = { x: 0.5, y: 0.5 };
+      const above = labelPosition(box, label, rtl, field, undefined, true);
+      assert.equal(above.x + label.width / 2, width / 2);
+      assert.equal(above.y + label.height, 300 - 32);
+      const below = labelPosition(box, label, rtl, { x: 0.5, y: 0.05 }, undefined, true);
+      assert.equal(below.y, 30 + 32);
+      assert.equal(labelPosition(box, label, rtl).y, 9);
+    }
+  }
+});

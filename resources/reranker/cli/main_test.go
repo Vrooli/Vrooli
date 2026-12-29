@@ -2,10 +2,15 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
+	"github.com/vrooli/vrooli/packages/capacity/companion"
 )
 
 func TestResourceManifestDeclaresAuditedResidencyAndThreadBudgets(t *testing.T) {
@@ -38,6 +43,9 @@ func TestResourceManifestDeclaresAuditedResidencyAndThreadBudgets(t *testing.T) 
 			Name string `json:"name"`
 			Host int    `json:"host"`
 		} `json:"ports"`
+		Companions []struct {
+			Name string `json:"name"`
+		} `json:"companions"`
 	}
 	if err := json.Unmarshal(body, &manifest); err != nil {
 		t.Fatalf("decode resource manifest: %v", err)
@@ -48,8 +56,31 @@ func TestResourceManifestDeclaresAuditedResidencyAndThreadBudgets(t *testing.T) 
 	if manifest.ManagedService.Environment["RERANKER_TOKENIZATION_WORKERS"] != "4" || manifest.ManagedService.Environment["RAYON_NUM_THREADS"] != "4" || manifest.ManagedService.Environment["RERANKER_MAX_CONCURRENT_REQUESTS"] != "2" {
 		t.Fatalf("reranker worker limits = %v, want tokenizer/Rayon 4 and concurrency 2", manifest.ManagedService.Environment)
 	}
+	edge, err := activityedge.ForResource(appName)
+	if err != nil || edge.MaxConcurrentWork != 2 {
+		t.Fatalf("expected a two-client HTTP budget: %v", err)
+	}
+	// TEI v1.7.4 enqueues pairs and scheduler commands on the same
+	// bounded queue. Setting it to two caused even a two-document query
+	// to abort the process at core/src/queue.rs:87 with Full(..).
+	argNumber := func(key string) int {
+		for _, arg := range manifest.ManagedService.Arguments {
+			if v, ok := strings.CutPrefix(arg, key+"="); ok {
+				n, err := strconv.Atoi(v)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return n
+			}
+		}
+		return 0
+	}
+	pairs, queue := argNumber("--max-client-batch-size"), argNumber("--max-concurrent-requests")
+	if pairs != 32 || queue < 2*pairs*edge.MaxConcurrentWork {
+		t.Fatalf("TEI queue %d lacks room for %d concurrent %d-document requests and scheduling", queue, edge.MaxConcurrentWork, pairs)
+	}
 	joinedArgs := strings.Join(manifest.ManagedService.Arguments, " ")
-	if !strings.Contains(joinedArgs, "--max-concurrent-requests=${RERANKER_MAX_CONCURRENT_REQUESTS}") {
+	if !strings.Contains(joinedArgs, "--max-batch-requests=${RERANKER_MAX_CONCURRENT_REQUESTS}") {
 		t.Fatalf("TEI arguments do not apply the declared concurrency budget: %v", manifest.ManagedService.Arguments)
 	}
 	if got := manifest.Acceleration.Claim; got.IdleGraceSeconds != 900 || got.IdleUnloadTTLSeconds != 900 {
@@ -58,6 +89,11 @@ func TestResourceManifestDeclaresAuditedResidencyAndThreadBudgets(t *testing.T) 
 	steps := manifest.Acceleration.Claim.Profile.Steps
 	if len(steps) != 2 || steps[0].Label != "gpu" || steps[1].Label != "unloaded" || steps[1].DefaultAmountBytes != 0 {
 		t.Fatalf("capacity profile = %+v, want GPU and zero-byte unloaded steps (CPU target is unsupported)", steps)
+	}
+	for _, c := range manifest.Companions {
+		if c.Name == "capacity-sync" {
+			t.Fatal("the private edge owns renewal; a second companion can race worker unload")
+		}
 	}
 	for _, port := range manifest.Ports {
 		if port.Name == "upstream" {
@@ -71,12 +107,17 @@ func TestResourceManifestDeclaresAuditedResidencyAndThreadBudgets(t *testing.T) 
 }
 
 func TestCapacityStepsUseSupportedUnloadLifecycleAction(t *testing.T) {
-	steps := capacitySteps()
-	if len(steps) != 2 || steps[0].Label != "gpu" || steps[0].Action != "restart" || steps[1].Label != "unloaded" || steps[1].Action != "stop" {
-		t.Fatalf("capacity lifecycle steps = %+v, want GPU restart and managed unload stop", steps)
+	root, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(steps[1].Env) != 1 || steps[1].Env[0] != "VROOLI_CAPACITY_UNLOAD=1" {
-		t.Fatalf("unloaded step environment = %v, want VROOLI_CAPACITY_UNLOAD=1", steps[1].Env)
+	t.Setenv("RESOURCE_ROOT", root)
+	command := companion.ResidentCapacityCommands(appName).Subcommands[0]
+	if err := command.Run([]string{"--to", "unloaded", "--dry-run"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := command.Run([]string{"--to", "cpu", "--dry-run"}); !errors.Is(err, companion.ErrUnknownStep) {
+		t.Fatalf("unsupported CPU step accepted: %v", err)
 	}
 }
 

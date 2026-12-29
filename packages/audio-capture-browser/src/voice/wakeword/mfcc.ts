@@ -194,8 +194,41 @@ function getHammingWindow(size: number): Float64Array {
 // MFCC extraction — main entry point
 // ---------------------------------------------------------------------------
 
-/** Cached filterbank keyed by `${numFilters}-${fftSize}-${sampleRate}`. */
-const filterbankCache = new Map<string, Float64Array[]>();
+// Each triangular filter spans only a small part of the spectrum. Store
+// its nonzero bins once and accumulate those in the original bin order.
+interface MelBand { first: number; weights: Float64Array }
+let bank: { rate: number; bands: MelBand[] } | undefined;
+
+function melBands(sampleRate: number, fftSize: number): MelBand[] {
+  if (bank?.rate === sampleRate) return bank.bands;
+  const bands = buildMelFilterbank(MEL_FILTER_COUNT, fftSize, sampleRate, MEL_LOW_HZ, MEL_HIGH_HZ)
+    .map((filter) => {
+      let first = 0, end = filter.length;
+      while (first < end && !filter[first]) first++;
+      while (end > first && !filter[end - 1]) end--;
+      return { first, weights: filter.slice(first, end) };
+    });
+  bank = { rate: sampleRate, bands };
+  return bands;
+}
+
+// Keep external recordings within PCM audio rates. In particular a zero
+// hop or an overflowing FFT size must never enter the frame loop.
+export function validSampleRate(rate: number): boolean {
+  return Number.isInteger(rate) && rate >= 8_000 && rate <= 384_000;
+}
+
+const PRE_EMPHASIS = 0.97;
+// Add the expected spectrum of white noise 20 dB below this utterance.
+// This bounds the log of empty bands under a bandwidth change without
+// injecting random samples into the recording.
+function spectralFloor(audio: Float32Array, window: Float64Array, fftSize: number): Float64Array {
+  const meanPower = audio.reduce((sum, v) => sum + v * v, 0) / audio.length;
+  const windowPower = window.reduce((sum, w) => sum + w * w, 0) / fftSize;
+  const floor = 0.01 * meanPower * windowPower;
+  return Float64Array.from({ length: (fftSize >> 1) + 1 }, (_, k) =>
+    floor * (1 + PRE_EMPHASIS ** 2 - 2 * PRE_EMPHASIS * Math.cos(2 * Math.PI * k / fftSize)));
+}
 
 /**
  * Extract MFCC features from mono PCM Float32 audio.
@@ -205,7 +238,7 @@ const filterbankCache = new Map<string, Float64Array[]>();
  * @returns 2D array of shape [numFrames][NUM_MFCC_COEFFICIENTS].
  */
 export function extractMfcc(audio: Float32Array, sampleRate: number): number[][] {
-  if (audio.length === 0) return [];
+  if (!validSampleRate(sampleRate) || audio.length === 0) return [];
 
   const frameLenSamples = Math.round((FRAME_LENGTH_MS / 1000) * sampleRate);
   const frameHopSamples = Math.round((FRAME_HOP_MS / 1000) * sampleRate);
@@ -216,19 +249,13 @@ export function extractMfcc(audio: Float32Array, sampleRate: number): number[][]
   const emphasized = new Float32Array(audio.length);
   emphasized[0] = audio[0] ?? 0;
   for (let i = 1; i < audio.length; i++) {
-    emphasized[i] = (audio[i] ?? 0) - 0.97 * (audio[i - 1] ?? 0);
+    emphasized[i] = (audio[i] ?? 0) - PRE_EMPHASIS * (audio[i - 1] ?? 0);
   }
 
-  // Get or build mel filterbank
-  const fbKey = `${MEL_FILTER_COUNT}-${fftSize}-${sampleRate}`;
-  let filterbank = filterbankCache.get(fbKey);
-  if (!filterbank) {
-    filterbank = buildMelFilterbank(MEL_FILTER_COUNT, fftSize, sampleRate, MEL_LOW_HZ, MEL_HIGH_HZ);
-    filterbankCache.set(fbKey, filterbank);
-  }
-
+  const filterbank = melBands(sampleRate, fftSize);
   const hammingWin = getHammingWindow(frameLenSamples);
   const numFrames = Math.max(0, Math.floor((audio.length - frameLenSamples) / frameHopSamples) + 1);
+  const floor = spectralFloor(audio, hammingWin, fftSize);
   const mfccs: number[][] = [];
 
   // Reusable buffers
@@ -254,7 +281,7 @@ export function extractMfcc(audio: Float32Array, sampleRate: number): number[][]
     for (let k = 0; k < numBins; k++) {
       const re = real[k] ?? 0;
       const im = imag[k] ?? 0;
-      powerSpectrum[k] = (re * re + im * im) / fftSize;
+      powerSpectrum[k] = (re * re + im * im) / fftSize + (floor[k] ?? 0);
     }
 
     // Apply mel filterbank
@@ -262,8 +289,9 @@ export function extractMfcc(audio: Float32Array, sampleRate: number): number[][]
       let energy = 0;
       const filter = filterbank[m];
       if (!filter) continue;
-      for (let k = 0; k < numBins; k++) {
-        energy += (powerSpectrum[k] ?? 0) * (filter[k] ?? 0);
+      const { first, weights } = filter;
+      for (let k = 0; k < weights.length; k++) {
+        energy += powerSpectrum[first + k]! * weights[k]!;
       }
       // Log with floor to avoid log(0)
       melEnergies[m] = Math.log(Math.max(energy, 1e-22));

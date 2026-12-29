@@ -12,6 +12,7 @@ import { formatBytes } from "../format.js";
 import { findHeading, useMarkdownReader, useRevealAnchor } from "../useMarkdownReader.js";
 import { useReaderFontSize } from "../useReaderFontSize.js";
 import { useTypographyPinch } from "../../lib/typography.js";
+import { useSelectAllWithin } from "../../lib/selection.js";
 import type { PreviewRendererProps } from "../types.js";
 import { ArtifactFooter, ArtifactFrame, ReaderSearch, InspectionOptions, InspectionSetting, PreviewButton, PreviewToolbar } from "./ArtifactChrome.js";
 import { viewerSelectClass } from "./ViewerControls.js";
@@ -37,6 +38,8 @@ function MarkdownReader({ model, text, onNavigate, source: imageSource, anchor }
   const wide = (rect?.width ?? 0) >= 760;
   const reader = useMarkdownReader(content, query, source);
   useRevealAnchor(anchor, reader);
+  // Ctrl/⌘-A in the document selects the rendered markdown, not the whole console.
+  useSelectAllWithin(reader.articleRef);
   const readerRef = useRef(reader); readerRef.current = reader;
   useEffect(() => { if (search) input.current?.focus(); }, [search]);
   useEffect(() => {

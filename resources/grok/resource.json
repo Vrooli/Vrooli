@@ -42,6 +42,7 @@
     "hook_surface": "native-permissions"
   },
   "harness": {
+    "sign_in_args": ["login", "--device-auth"],
     "native_artifacts": {
       "linux_amd64": {
         "dependency": "@xai-official/grok-linux-x64",

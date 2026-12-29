@@ -55,6 +55,8 @@ import math
 import os
 import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, asynccontextmanager
 from pathlib import Path
 from typing import Awaitable, Callable, Deque, List, Optional
 
@@ -539,9 +541,12 @@ async def ready() -> JSONResponse:
             {"status": "starting", "model_loaded": False, "device": MODEL.device},
             status_code=503,
         )
-    return JSONResponse(
-        {"status": "ok", "model_loaded": True, "device": MODEL.device}
-    )
+    # The lifecycle probe also checks liveness. An occupied decoder can still
+    # admit FIFO waiters, but callers should not expect an immediate start.
+    return JSONResponse({
+        "status": "ok", "model_loaded": True, "device": MODEL.device,
+        "decoder_busy": MODEL.lock.locked(),
+    })
 
 
 @app.get("/v1/info")
@@ -575,6 +580,8 @@ class StreamSession:
 
     def __init__(self, ws: WebSocket) -> None:
         self.ws = ws
+        self._cpu_worker: Optional[ThreadPoolExecutor] = None
+        self._disconnected = False
         self.pcm_tail = b""  # leftover odd byte across binary frames
         self.remainder = None  # torch tensor of un-framed model-rate samples
         # Stateful 16 kHz -> model-rate resampling. Resampling each inbound
@@ -620,6 +627,77 @@ class StreamSession:
         self._wake = asyncio.Event()  # signals the send worker
         self._closed = False  # no more events will be enqueued
         self._sender_task: "Optional[asyncio.Task]" = None
+
+    @asynccontextmanager
+    async def decoder(self):
+        """Keep slow CPU model calls off the ASGI loop, under the session lock."""
+        if MODEL.device != "cpu":
+            with MODEL._mimi.streaming(1), MODEL._lm_gen.streaming(1):
+                yield self.ws.receive
+            return
+
+        # Read through the adapter's eight-batch credit window and End so
+        # disconnect is visible even while a native step is paging in.
+        inbox = asyncio.Queue(maxsize=9)
+
+        async def watch_peer():
+            try:
+                while True:
+                    message = await self.ws.receive()
+                    if message.get("type") == "websocket.disconnect":
+                        break
+                    await inbox.put(message)
+            except (WebSocketDisconnect, OSError):
+                pass
+            finally:
+                self._disconnected = True
+                if inbox.empty():
+                    inbox.put_nowait({"type": "websocket.disconnect"})
+
+        async def receive():
+            message = await inbox.get()
+            if self._disconnected:
+                raise WebSocketDisconnect()
+            return message
+
+        stack = ExitStack()
+
+        def enter():
+            stack.enter_context(MODEL._mimi.streaming(1))
+            stack.enter_context(MODEL._lm_gen.streaming(1))
+
+        # A single worker owns the whole streaming context. Cancellation
+        # cannot interrupt a native step. Queue teardown behind it and wait
+        # before allowing the next session to touch either model.
+        loop = asyncio.get_running_loop()
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="kyutai") as worker:
+            self._cpu_worker = worker
+            reader = asyncio.create_task(watch_peer())
+            try:
+                await self._model_call(enter)
+                yield receive
+            finally:
+                self._disconnected = True
+                reader.cancel()
+                cleanup = asyncio.gather(reader, loop.run_in_executor(worker, stack.close),
+                                         return_exceptions=True)
+                try:
+                    _, error = await asyncio.shield(cleanup)
+                except asyncio.CancelledError:
+                    await cleanup
+                    raise
+                if error is not None:
+                    raise error
+
+    async def _model_call(self, operation, *args):
+        if self._cpu_worker is None:
+            return operation(*args)
+        if self._disconnected:
+            raise WebSocketDisconnect()
+        result = await asyncio.get_running_loop().run_in_executor(self._cpu_worker, operation, *args)
+        if self._disconnected:
+            raise WebSocketDisconnect()
+        return result
 
     # -- timing -----------------------------------------------------------
 
@@ -708,32 +786,18 @@ class StreamSession:
         """
         if self.next_stream_reset_frame <= 0 or self.frames_consumed < self.next_stream_reset_frame:
             return
+        await self._model_call(self._reset_decoder)
+        for frame in self._recent_frames:
+            await self._model_call(self._decode_frame, frame, True)
+        while self.next_stream_reset_frame <= self.frames_consumed:
+            self.next_stream_reset_frame += STREAM_RESET_INTERVAL_FRAMES
+
+    @staticmethod
+    def _reset_decoder() -> None:
         for component in (MODEL._mimi, MODEL._lm_gen):
             reset_streaming = getattr(component, "reset_streaming", None)
             if callable(reset_streaming):
                 reset_streaming()
-        await self._replay_recent_frames()
-        while self.next_stream_reset_frame <= self.frames_consumed:
-            self.next_stream_reset_frame += STREAM_RESET_INTERVAL_FRAMES
-
-    async def _replay_recent_frames(self) -> None:
-        """Warm a freshly reset decoder with a bounded acoustic tail.
-
-        The frames are detached copies captured before the reset, so replay
-        cannot retain the full turn or alias a mutable input tensor. No token
-        is passed through ``_step_token``: replay is state warm-up only.
-        """
-        if not self._recent_frames or MODEL._torch is None:
-            return
-        torch = MODEL._torch
-        mimi = MODEL._mimi
-        lm_gen = MODEL._lm_gen
-        if mimi is None or lm_gen is None:
-            return
-        for frame in tuple(self._recent_frames):
-            with torch.no_grad():
-                audio_tokens = mimi.encode(frame)
-                lm_gen.step(audio_tokens)
 
     def enqueue_error(self, message: str, code: Optional[str] = None) -> None:
         obj = {"type": "error", "message": message}
@@ -846,27 +910,27 @@ class StreamSession:
             self.last_text_frame = self.frames_consumed
             await self._emit_partial()
 
-    async def _run_frames(self, framed, n_frames: int) -> None:
-        torch = MODEL._torch
-        mimi = MODEL._mimi
-        lm_gen = MODEL._lm_gen
-        fs = MODEL.frame_size
+    def _decode_frame(self, chunk, replay: bool = False) -> Optional[int]:
+        with MODEL._torch.no_grad():
+            audio_tokens = MODEL._mimi.encode(chunk)
+            if self._disconnected:
+                return None
+            text_tokens = MODEL._lm_gen.step(audio_tokens)
+        if replay or text_tokens is None:
+            return None
+        return int(text_tokens[0, 0, 0].cpu().item())
 
+    async def _run_frames(self, framed, n_frames: int) -> None:
+        fs = MODEL.frame_size
         for i in range(n_frames):
             chunk = framed[:, i * fs:(i + 1) * fs].unsqueeze(0)  # [1,1,fs]
             if STREAM_RESET_REPLAY_FRAMES > 0 and hasattr(chunk, "detach"):
                 self._recent_frames.append(chunk.detach().clone())
-            with torch.no_grad():
-                audio_tokens = mimi.encode(chunk)
-                text_tokens = lm_gen.step(audio_tokens)
+            token = await self._model_call(self._decode_frame, chunk)
             self.frames_consumed += 1
             MODEL.current_session_last_activity = time.monotonic()
-            if text_tokens is None:
-                if DECODE_YIELD_FRAMES > 0 and (i + 1) % DECODE_YIELD_FRAMES == 0:
-                    await asyncio.sleep(0)
-                continue
-            token = int(text_tokens[0, 0, 0].cpu().item())
-            await self._step_token(token)
+            if token is not None:
+                await self._step_token(token)
             if DECODE_YIELD_FRAMES > 0 and (i + 1) % DECODE_YIELD_FRAMES == 0:
                 await asyncio.sleep(0)
 
@@ -1180,15 +1244,13 @@ async def stream(ws: WebSocket) -> None:
     # Start the send worker so decode can enqueue events without ever blocking
     # on the consumer (event-durability contract).
     session.start_sender()
-    mimi = MODEL._mimi
-    lm_gen = MODEL._lm_gen
     try:
         close_reason = "disconnect"
-        with mimi.streaming(1), lm_gen.streaming(1):
+        async with session.decoder() as receive:
             await ws.send_text(json.dumps({"type": "ready"}))
             while True:
                 if pending_end is None:
-                    msg = await ws.receive()
+                    msg = await receive()
                 else:
                     msg, pending_end = pending_end, None
                 if msg.get("type") == "websocket.disconnect":

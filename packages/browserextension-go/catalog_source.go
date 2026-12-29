@@ -52,11 +52,22 @@ func BuildInHouseCatalog(repoRoot string) ([]BuiltInExtension, error) {
 		// scenario-to-extension at release time. Read the released identity when
 		// present so the catalog still reflects the exact shipped name/version.
 		var release struct {
-			Name    string `json:"name"`
-			Version string `json:"version"`
+			ReleaseManifest
+			BuildID string `json:"build_id"`
 		}
 		if rawRelease, releaseErr := os.ReadFile(filepath.Join(directory, "release.json")); releaseErr == nil {
-			_ = json.Unmarshal(rawRelease, &release)
+			if err := json.Unmarshal(rawRelease, &release); err != nil {
+				return nil, fmt.Errorf("%s: invalid extension release: %w", scenario, err)
+			}
+			if release.ArtifactSHA256 != "" && strings.TrimSpace(release.BuildID) == "" {
+				return nil, fmt.Errorf("%s: release.json needs build_id to provision its pinned artifact", scenario)
+			}
+			if release.BuildID != "" {
+				if err := ValidateReleaseManifest(release.ReleaseManifest); err != nil {
+					return nil, fmt.Errorf("%s: %w", scenario, err)
+				}
+			}
+
 		}
 		if strings.Contains(manifest.Name, "{{") && strings.TrimSpace(release.Name) != "" {
 			manifest.Name = release.Name
@@ -83,6 +94,7 @@ func BuildInHouseCatalog(repoRoot string) ([]BuiltInExtension, error) {
 		seenIDs[id] = scenario
 		seenScenarios[scenario] = directory
 		entry := BuiltInExtension{
+			Popup:           strings.TrimSpace(manifest.Action.DefaultPopup) != "",
 			ID:              id,
 			Name:            strings.TrimSpace(manifest.Name),
 			Description:     strings.TrimSpace(manifest.Description),
@@ -90,6 +102,13 @@ func BuildInHouseCatalog(repoRoot string) ([]BuiltInExtension, error) {
 			Scenario:        scenario,
 			Permissions:     orderedUnique(append(append([]string(nil), manifest.Permissions...), manifest.OptionalPermissions...)),
 			HostPermissions: orderedUnique(append(append([]string(nil), manifest.HostPermissions...), manifest.OptionalHostPermissions...)),
+		}
+		if release.BuildID != "" {
+			if release.ExtensionID != id || release.Version != entry.Version || release.Name != entry.Name {
+				return nil, fmt.Errorf("%s: release identity differs from extension", scenario)
+			}
+			entry.BuildID = release.BuildID
+			entry.ArtifactSHA256 = release.ArtifactSHA256
 		}
 		if strings.Contains(entry.Description, "{{") {
 			entry.Description = ""

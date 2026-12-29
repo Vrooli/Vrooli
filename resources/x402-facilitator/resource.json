@@ -2,6 +2,8 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "x402-facilitator",
   "display_name": "X402 Facilitator",
+  "plain_name": "Payments",
+  "job": "link",
   "description": "Self-hosted x402 v2 verification and settlement service, supervised from a digest-pinned upstream OCI artifact without a container daemon on Linux.",
   "cli": {
     "enabled": true,
