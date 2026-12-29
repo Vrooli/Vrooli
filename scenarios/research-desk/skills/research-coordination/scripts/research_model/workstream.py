@@ -7,7 +7,7 @@ from .shapes import answer_measure, check_cells, reach_measure, run_measure
 from .context import higher_better, rule
 from .moves import moves_summary
 from .next_move import conditions, finish_state, finish_why, first_rung, rung_move, stopped_by, why
-from .quantities import attempt_moves, fq, iso, num, q
+from .quantities import attempt_moves, fq, iso, num, parse_time, q
 from .readings import cheap_reading, debt, fast_reading, limit_pairs, reading_table
 from .rules import BAR_DEFAULT, KINDS, TERMINAL
 
@@ -70,7 +70,14 @@ def evaluate_case(ctx, ws: dict, case) -> tuple[dict, dict, bool]:
     shape = ws["shape"]
     previous = next((w for w in (ctx.topic.previous or {}).get("workstreams", []) if w.get("id") == ws["id"]), None)
     m = unmeasured(ws) if case.decided == "landed" else MEASURES[shape](ctx, ws, rs, previous)
-    cheap, fast, sound = cheap_reading(ctx, ws, rs), fast_reading(ctx, ws, rs), debt(ws, rs)
+    cheap, fast = cheap_reading(ctx, ws, rs), fast_reading(ctx, ws, rs)
+    samples = ctx.open_windows.get(ws["id"], [])
+    sound = debt(ws, rs)
+    if samples and case.decided not in TERMINAL:
+        # Never dilute a measured retry rate with unpaired historical hours.
+        paired = rs if sound["share"] is not None else []
+        sound = debt(ws, sorted(paired + samples, key=lambda row: parse_time(row["at"])))
+        sound["provisional"] = True
     guards, guard_cells, _ = check_cells(ctx, ws, rs) if shape != "reach" else ([], [], [])
     blockers = ws.get("blocked_by", [])
     m["decided"] = case.decided

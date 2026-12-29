@@ -135,6 +135,20 @@ func newWiring(getenv func(string) string) *wiring {
 			return paths.SupervisionEpisodeIDs(ctx, runner, commissionID, actorRunID)
 		}
 	}
+	resolver := capabilities.DefaultResolver()
+	w.resolver = resolver
+	w.registry = w.loadRegistry(resolver)
+	agentManagerTokens := newPageWriterTokens(authorityPageWriterCredential)
+	agentManagerBaseURL := capabilities.Reach(w.registry, resolver, "agent-manager")
+	w.managed = &launch.ManagedHTTP{
+		VerifyHandoff: w.reachReceipts.VerifyHandoff,
+		BaseURL:       agentManagerBaseURL,
+		Authorization: agentManagerTokens.Authorization,
+	}
+	w.runTrees = &runhierarchy.Reader{Peer: &peer.Peer{
+		Name: "agent-manager", BaseURL: agentManagerBaseURL, Credential: agentManagerTokens.Authorization,
+	}}
+	deps.OpenCodeManager = w.runTrees.OpenCodeManager
 	w.reader = home.NewReader(w.homeConfig, deps)
 	limits := func() (*skillscripts.Limits, error) {
 		if paths.Skills == "" {
@@ -153,9 +167,6 @@ func newWiring(getenv func(string) string) *wiring {
 	if err := liveInstance(getenv); err != nil {
 		w.writer.ReadOnly(err.Error())
 	}
-	resolver := capabilities.DefaultResolver()
-	w.resolver = resolver
-	w.registry = w.loadRegistry(resolver)
 	pageWriter := newPageWriter(w.registry, resolver)
 	w.courier = &courier.Courier{
 		Reader: w.reader,
@@ -163,8 +174,11 @@ func newWiring(getenv func(string) string) *wiring {
 		Hub: &courier.EventHub{
 			Events: capabilities.Reach(w.registry, resolver, "vrooli-events"),
 			Hub:    &peer.Peer{Name: "notification-hub", BaseURL: capabilities.Reach(w.registry, resolver, "notification-hub")},
-			// Notification Hub shows the desk its own asks to its ask-reader service identity only.
-			AskReader: askreader.NewTokens(courier.Source, askReaderCredential),
+			// The ask-reader identity is attribution, not a gate: when the
+			// credential is not issued or cannot be exchanged, the desk still
+			// reads its asks (the Hub admits the caller and governs it by the
+			// permission policy) instead of failing the whole courier pass.
+			AskReader: askreader.NewTokens(courier.Source, askReaderCredential, askreader.WithBestEffort()),
 		},
 		PageWriter:  pageWriter,
 		PageChecker: pageWriter.Checker,
@@ -172,15 +186,6 @@ func newWiring(getenv func(string) string) *wiring {
 		Logger:      log.Default(),
 	}
 	w.webConsole = &peer.Peer{Name: "web-console", BaseURL: capabilities.Reach(w.registry, resolver, "web-console"), Credential: webConsoleAuthorization(newWebConsoleTokens(authorityWebConsoleCredential))}
-	agentManagerTokens := newPageWriterTokens(authorityPageWriterCredential)
-	agentManagerBaseURL := capabilities.Reach(w.registry, resolver, "agent-manager")
-	w.managed = &launch.ManagedHTTP{
-		BaseURL:       agentManagerBaseURL,
-		Authorization: agentManagerTokens.Authorization,
-	}
-	w.runTrees = &runhierarchy.Reader{Peer: &peer.Peer{
-		Name: "agent-manager", BaseURL: agentManagerBaseURL, Credential: agentManagerTokens.Authorization,
-	}}
 	w.launch = &launch.Service{
 		Reader:                    w.reader,
 		Writer:                    w.writer,

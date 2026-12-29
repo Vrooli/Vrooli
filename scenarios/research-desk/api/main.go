@@ -32,9 +32,9 @@ func main() {
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthapi.Module(healthapi.Deps{ResearchHome: w.researchHomeReadable, WebConsoleAccess: w.webConsoleAccess, Service: "research-desk-api", Version: w.version}),
 		capabilitiesapi.Module(w.registry),
-		activityapi.Module(activityapi.Deps{Reader: w.reader, Looks: w.writer, Routes: w.routes, WebConsoleAccess: w.webConsoleAccess, EntryChars: w.entryChars, RunTrees: w.runTrees, RunResults: w.runTrees, ReachReceipts: w.reachReceipts, RunArtifacts: w.runTrees, LandingDimensions: w.landingDimensions, ReadSupervisionEpisode: w.readSupervisionEpisode, ListSupervisionEpisodeIDs: w.listSupervisionEpisodeIDs, Logger: log.Default()}),
+		activityapi.Module(activityapi.Deps{Reader: w.reader, ManagedReview: w.launch.ManagedReview, Looks: w.writer, Routes: w.routes, WebConsoleAccess: w.webConsoleAccess, EntryChars: w.entryChars, RunTrees: w.runTrees, RunResults: w.runTrees, ReachReceipts: w.reachReceipts, RunArtifacts: w.runTrees, LandingDimensions: w.landingDimensions, ReadSupervisionEpisode: w.readSupervisionEpisode, ListSupervisionEpisodeIDs: w.listSupervisionEpisodeIDs, Logger: log.Default()}),
 		operatorapi.Module(operatorapi.Deps{ResearchDir: w.homeConfig.ResearchDir, Reader: w.reader, Writer: w.writer, Courier: w.courier, Clock: schedule.System()}),
-		launchapi.Module(launchapi.Deps{ResearchDir: w.homeConfig.ResearchDir, Service: w.launch, ManagedApproval: w.managed.Approval, Automatic: w.automaticLaunch, Logger: log.Default()}),
+		launchapi.Module(launchapi.Deps{ResearchDir: w.homeConfig.ResearchDir, Service: w.launch, ManagedApproval: w.managed.Approval, ManagedHandoff: w.managed.Handoff, Automatic: w.automaticLaunch, Logger: log.Default()}),
 	)
 
 	stop := w.start()
@@ -43,6 +43,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("authentication configuration failed: %v", err)
 	}
+	// Verify the reverse dispatch callback with the Desk audience even on local hosts.
+	authConfig = authConfig.WithScenarioAuthenticator("research-desk")
 	// Even without external providers, the passive middleware converts the
 	// verified agent provenance and its separate operation proof to the shared
 	// principal contract. Skipping it makes approved agent grants unusable.

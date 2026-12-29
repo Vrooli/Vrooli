@@ -34,6 +34,7 @@ import argparse
 import datetime as dt
 import json
 import re
+import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
@@ -463,6 +464,143 @@ def render_markdown(reports: list[TopicReport]) -> str:
     return "\n".join(lines)
 
 
+def goalhome_topic(destination_ref: str, goalhome_path: str, home: Path) -> str | None:
+    """Return a topic only for an explicit research-topic path in an Agent Manager row."""
+    candidates = (destination_ref.removeprefix("path:"), goalhome_path)
+    root = home.resolve()
+    for raw in candidates:
+        if not raw:
+            continue
+        path = Path(raw)
+        if not path.is_absolute():
+            path = root / path
+        try:
+            rel = path.resolve(strict=False).relative_to(root)
+        except (OSError, ValueError, RuntimeError):
+            continue
+        if len(rel.parts) >= 2 and rel.parts[0] == "topics":
+            return rel.parts[1]
+    return None
+
+
+def _value(obj: dict, *names):
+    for name in names:
+        if name in obj:
+            return obj[name]
+    return None
+
+
+def score_report(home: Path, board_pages: list[dict]) -> dict:
+    """Project topic score fields from Agent Manager's effort board, preserving absent facts as unknown."""
+    topics_here = topics(home, None)
+    by_topic: dict[str, list[dict]] = {p.name: [] for p in topics_here}
+    for page in board_pages:
+        for row in page.get("rows", []):
+            if not isinstance(row, dict):
+                continue
+            enrollment = row.get("enrollment") or {}
+            goal = row.get("goalHome") or row.get("outcome") or {}
+            topic = goalhome_topic(str(enrollment.get("destinationRef") or ""),
+                                   str(goal.get("path") or ""), home)
+            if topic in by_topic:
+                by_topic[topic].append(row)
+    output = []
+    for topic in topics_here:
+        matches = by_topic[topic.name]
+        if not matches:
+            output.append({"topic": topic.name, "today": None, "target": None, "trend": None,
+                           "source": "Agent Manager effort board", "gaps": [
+                               "no Agent Manager effort is explicitly enrolled against this research topic",
+                               "current measurement and target are unavailable",
+                               "trend history is not exposed by the effort board"],
+                           "next_owner": "Agent Manager / Research Desk instrumentation: enroll the topic GoalHome and expose epoch history"})
+            continue
+        row = matches[-1]
+        goal = row.get("goalHome") or row.get("outcome") or {}
+        destination = goal.get("destination") or {}
+        current = goal.get("current") or {}
+        today = _value(current, "value", "Value")
+        if today is None:
+            today = _value(goal, "currentValue", "current_value")
+        target_value = _value(destination, "target", "Target", "value", "Value")
+        if target_value is None:
+            target_value = _value(goal, "destinationTarget", "destination_target")
+        metric = _value(destination, "metric", "Metric") or _value(goal, "destinationMetric", "destination_metric")
+        op = _value(destination, "op", "Op", "operator", "Operator") or _value(goal, "destinationOp", "destination_op")
+        trend = goal.get("trend")
+        gaps = []
+        if today is None:
+            gaps.append("GoalHome current value is unknown")
+        if target_value is None:
+            gaps.append("GoalHome destination target is unknown")
+        if trend is None:
+            gaps.append("Agent Manager effort board exposes no historical trend")
+        output.append({"topic": topic.name, "today": today,
+                       "target": ({"metric": metric, "op": op, "value": target_value}
+                                  if target_value is not None or metric is not None or op is not None else None),
+                       "trend": trend,
+                       "source": {"effort_ref": (row.get("enrollment") or {}).get("effortRef"),
+                                  "goalhome_path": goal.get("path"), "state": goal.get("state")},
+                       "gaps": gaps,
+                       "next_owner": "Agent Manager / Research Desk instrumentation" if gaps else None})
+    return {"schema": "research-desk.topic-score/v1", "source": "Agent Manager effort board",
+            "topic_count": len(topics_here), "topics": output,
+            "limitations": ["unknown fields are retained as null; no elapsed time or topic value is inferred"]}
+
+
+def load_effort_board(command="agent-manager", run=subprocess.run) -> list[dict]:
+    """Read every board page through the supported Agent Manager CLI."""
+    pages, token = [], None
+    while True:
+        args = [command, "effort", "board", "--json", "--page-size", "100"]
+        if token:
+            args.extend(("--page-token", token))
+        proc = run(args, capture_output=True, text=True, check=False, timeout=60)
+        if proc.returncode:
+            raise RuntimeError(f"Agent Manager effort board exited {proc.returncode}: {proc.stderr.strip()}")
+        try:
+            page = json.loads(proc.stdout)
+        except ValueError as exc:
+            raise RuntimeError(f"Agent Manager effort board returned invalid JSON: {exc}") from exc
+        if not isinstance(page, dict) or not isinstance(page.get("rows"), list):
+            raise RuntimeError("Agent Manager effort board response has no rows array")
+        pages.append(page)
+        token = page.get("nextPageToken") or page.get("next_page_token")
+        if not token:
+            return pages
+
+
+def render_score(home: Path, run=subprocess.run) -> dict:
+    return score_report(home, load_effort_board(run=run))
+
+
+def score_report_problems(report: dict, expected_topics: list[str]) -> list[str]:
+    """Require complete topic enumeration and provenance-shaped unknowns before a score check passes."""
+    rows = report.get("topics") if isinstance(report, dict) else None
+    if report.get("source") != "Agent Manager effort board" or not isinstance(rows, list):
+        return ["score report has no Agent Manager source or topic rows"]
+    names = [row.get("topic") for row in rows if isinstance(row, dict)]
+    if len(names) != len(rows) or len(names) != len(expected_topics) or set(names) != set(expected_topics):
+        return [f"score report topic coverage mismatch: expected {len(expected_topics)}, got {len(names)}"]
+    problems = []
+    for row in rows:
+        if not all(key in row for key in ("today", "target", "trend", "source", "gaps", "next_owner")):
+            problems.append(f"{row.get('topic')}: missing score/provenance fields")
+            continue
+        if not isinstance(row["gaps"], list):
+            problems.append(f"{row['topic']}: gaps must be a list")
+            continue
+        if isinstance(row["source"], dict):
+            if not row["source"].get("effort_ref") or not row["source"].get("goalhome_path"):
+                problems.append(f"{row['topic']}: matched score lacks effort_ref or GoalHome path")
+        elif row["source"] != "Agent Manager effort board":
+            problems.append(f"{row['topic']}: unknown score lacks source route")
+        for field_name in ("today", "target", "trend"):
+            if row[field_name] is None and not row["gaps"]:
+                problems.append(f"{row['topic']}: unknown {field_name} lacks a named gap")
+    return problems
+
+
 PORTFOLIO_START = "<!-- portfolio:start (generated by mission_check.py --write-readme) -->"
 PORTFOLIO_END = "<!-- portfolio:end -->"
 
@@ -520,11 +658,43 @@ def check_verdicts(home: Path, reports: list["TopicReport"]) -> None:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("home", type=Path)
+    ap.add_argument("home", type=Path, nargs="?", default=Path.home() / ".vrooli" / "research")
     ap.add_argument("--topic")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--score", action="store_true", help="render today, target and trend from Agent Manager GoalHome")
+    ap.add_argument("--strict-score", action="store_true", help="fail when any real topic lacks a computed value, target or trend")
     ap.add_argument("--write-readme", action="store_true", help="regenerate the portfolio block in README.md")
     args = ap.parse_args(argv)
+
+    if args.score:
+        if args.topic:
+            ap.error("--score covers every real topic; omit --topic")
+        try:
+            result = render_score(args.home)
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+            print(f"ERROR score source: {exc}", file=sys.stderr)
+            return 1
+        problems = score_report_problems(result, [p.name for p in topics(args.home, None)])
+        if args.strict_score:
+            incomplete = [row["topic"] for row in result["topics"]
+                          if row.get("today") is None or row.get("target") is None or row.get("trend") is None]
+            if incomplete:
+                problems.append(f"{len(incomplete)} topics lack a computed value, target or trend (first: {', '.join(incomplete[:5])})")
+        if problems:
+            print("ERROR score report: " + "; ".join(problems), file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+        else:
+            print("| Topic | Today | Target | Trend | Gaps |")
+            print("|---|---:|---|---|---|")
+            for row in result["topics"]:
+                print(f"| {row['topic']} | {row['today'] if row['today'] is not None else 'unknown'} | "
+                      f"{json.dumps(row['target'], ensure_ascii=False) if row['target'] is not None else 'unknown'} | "
+                      f"{row['trend'] if row['trend'] is not None else 'unknown'} | "
+                      f"{' ; '.join(row['gaps']) if row['gaps'] else '—'} |")
+            print(f"\n{result['topic_count']} real topics; unknowns are explicit; no score is inferred.")
+        return 0
 
     reports = portfolio(args.home, args.topic)
     if args.write_readme:

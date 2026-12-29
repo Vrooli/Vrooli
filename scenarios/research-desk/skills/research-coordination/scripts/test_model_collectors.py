@@ -248,6 +248,35 @@ class AgentTimeTest(FixtureHome):
         self.assertEqual(agent_time.collect(topic_dir(DEVICE, research), model_of(DEVICE), None), [])
         self.assertEqual(failures.collect(topic_dir(DEVICE, research), model_of(DEVICE), None), [])
 
+    def test_status_measures_open_retry_time_without_finalizing_the_window(self):
+        from research_model.status import evaluate
+        research = self.copy_home()
+        settlement = research / "cohorts" / COMMISSION / "SETTLEMENT.json"
+        settlement.unlink()
+        topic = model.Topic(research, DEVICE)
+        now = dt.datetime(2026, 12, 3, 18, tzinfo=dt.timezone.utc)
+        status, _ = evaluate(topic, now)
+        row = next(w for w in status["workstreams"] if w["id"] == "DC5")
+        self.assertEqual(row["readings"]["sound"]["state"], "known")
+        self.assertIn("open commission", row["readings"]["sound"]["unit"])
+        self.assertAlmostEqual(row["debt"]["hours"], 0.204, places=3)
+        self.assertAlmostEqual(row["debt"]["interest_h"], 0.004, places=3)
+        self.assertEqual(model.Topic(research, DEVICE).readings, topic.readings)
+        with unittest.mock.patch.object(_rollouts, "threads", side_effect=FileNotFoundError):
+            unavailable, _ = evaluate(topic, now)
+            row = next(w for w in unavailable["workstreams"] if w["id"] == "DC5")
+            self.assertIsNone(row["debt"]["interest_h"])
+        settlement.write_text("{}")
+        self.assertEqual(failures.open_windows(topic.dir.parent, topic.model, set()), {})
+        self.assertTrue(failures.collect(topic.dir.parent, topic.model, None))
+
+    def test_no_tool_results_do_not_establish_zero_retry_time(self):
+        with unittest.mock.patch.object(_rollouts, "threads") as read:
+            thread = _rollouts.Thread("owner", None, 1, "/root/dc5_owner")
+            thread.times = [dt.datetime(2026, 12, 3, 18), dt.datetime(2026, 12, 3, 18, 1)]
+            read.return_value = {"owner": thread}
+            self.assertEqual(failures.collect(topic_dir(DEVICE), model_of(DEVICE), None), [])
+
     def test_contracted_closeout_and_resolution_commission_is_collectable(self):
         research = self.copy_home()
         commission = research / "cohorts" / COMMISSION

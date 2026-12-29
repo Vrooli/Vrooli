@@ -4,11 +4,12 @@
 `write TOPIC ID --receipt SPEC.json` is the one preparation step a window needs before it can bind a topic. The spec
 names the portfolio gate, next task, owner, a one-sentence landing test, and exactly what the evidence must show:
   {"portfolio_gate", "next_task", "owner", "landing_test",
-   "checks": {check_id: {"command": regex the exact command must fullmatch, "expect": "pass" | "fail",
+   "checks": {check_id: {"command": exact shell command text (compared literally after trimming surrounding whitespace),
+                         "expect": "pass" | "fail",
                          "require": [regexes its retained log must show: named tests, counts, report lines]}},
    "artifacts": {role: {"path": path in the workstream folder, "require": [content regexes], "min_bytes": N}}}
-Nothing generic passes: a command pattern that admits `true` or anything, or a log or content pattern that a hollow
-log ("ok", "PASS", "1 passed") satisfies, is refused. It writes verify_landing.py from templates/landing_verifier.py,
+Command text is literal, so regex metacharacters are ordinary characters. `checks[].require` and
+`artifacts[].require` are regular expressions. It writes verify_landing.py from templates/landing_verifier.py,
 pins its SHA-256 in LANDING.json, and proves the verifier refuses absent evidence and a hollow receipt (command `true`,
 logs that say only "ok", placeholder artifacts) for a commission bound to it.
 `check [TOPIC ID]` reruns those proofs for one contract or every contract in the home (symlinked topic aliases are
@@ -246,7 +247,7 @@ def verify_dimension_binding(home, binding, artifact_sha256, expected_commission
     if not launched:
         return unknown
     try:
-        result, _, _ = CO.observe_target(home, target_spec, launched, CO.dt.datetime.now(CO.dt.timezone.utc))
+        result, _, _ = CO.observe_target(home, target_spec, launched, CO.dt.datetime.now(CO.dt.timezone.utc), commission_id=commission_id)
     except (OSError, ValueError, CO.subprocess.TimeoutExpired):
         return unknown
     return {"state": "verified", "reason": "", "result": result}
@@ -258,6 +259,16 @@ def contracts(home):
         topic_dir, work_dir = path.parents[2], path.parent
         if not topic_dir.is_symlink() and not work_dir.is_symlink() and not path.is_symlink():
             yield path.parts[-4], path.parts[-2]
+
+
+def _command_text(value, label):
+    """Normalize a literal shell command and reject exact known hollow no-ops."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label} must be a non-empty literal shell command")
+    command = value.strip()
+    if command in HOLLOW_COMMANDS:
+        raise ValueError(f"{label} {command!r} is a hollow no-op command; name the exact command")
+    return command
 
 
 def _pattern(value, label, hollow, *, full=False):
@@ -290,7 +301,7 @@ def rules(spec):
         if not isinstance(require, list) or not require:
             raise ValueError(f"check {ident}: require must list what its log shows (named tests, counts, report lines)")
         out["checks"][ident] = {
-            "command": _pattern(rule.get("command"), f"check {ident}: command", HOLLOW_COMMANDS, full=True),
+            "command": _command_text(rule.get("command"), f"check {ident}: command"),
             "expect": expect,
             "require": [_pattern(p, f"check {ident}: require", HOLLOW_TEXTS) for p in require]}
     for role, rule in artifacts.items():

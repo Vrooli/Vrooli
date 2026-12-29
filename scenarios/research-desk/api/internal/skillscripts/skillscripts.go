@@ -45,41 +45,32 @@ func (p Paths) Packet() string { return filepath.Join(p.Coordination(), "scripts
 // SupervisionReview reads the earliest retained deadline, its subjects and the separate overdue scope.
 func (p Paths) SupervisionReview(ctx context.Context, runner Runner, commissionDir string) (home.ReviewDeadline, error) {
 	var due home.ReviewDeadline
-	history := filepath.Join(commissionDir, home.SupervisionFile)
-	args := []string{"query", "--home", commissionDir, "--open-only"}
+	commission, err := filepath.Abs(commissionDir)
+	if err != nil {
+		return due, err
+	}
+	args := []string{"query", "--home", commission, "--open-only"}
+	var actors string
 	if p.ResearchDir != "" {
 		root, err := filepath.Abs(p.ResearchDir)
 		if err != nil {
-			return due, fmt.Errorf("resolve Research Desk home: %w", err)
+			return due, err
 		}
-		commission, err := filepath.Abs(commissionDir)
-		if err != nil {
-			return due, fmt.Errorf("resolve commission home: %w", err)
-		}
-		if filepath.Dir(filepath.Dir(commission)) != root || filepath.Base(filepath.Dir(commission)) != "cohorts" {
+		if filepath.Dir(commission) != filepath.Join(root, "cohorts") {
 			return due, errors.New("supervision review home is outside the canonical commission root")
 		}
 		if resolved, err := filepath.EvalSymlinks(commission); err != nil || resolved != commission {
 			return due, errors.New("supervision review home is missing or uses symlink paths")
 		}
 		args = append(args, "--goal-home", root, "--commission-id", filepath.Base(commission))
-		if managedRunID, ok, err := managedCommissionRootRun(commission); err != nil {
+		// The same read-only selector as the steward owns launch identity.
+		// Legacy homes without a launch retain their local ledger.
+		if _, err := os.Lstat(filepath.Join(commission, home.LaunchFile)); err == nil {
+			args = append(args, "--commission-history")
+			actors = filepath.Join(root, "actors")
+		} else if !errors.Is(err, os.ErrNotExist) {
 			return due, err
-		} else if ok {
-			actorHome := filepath.Join(root, "actors", managedRunID)
-			if resolved, err := filepath.EvalSymlinks(actorHome); err != nil || resolved != actorHome {
-				return due, errors.New("managed supervision actor home is missing or uses symlink paths")
-			}
-			history = filepath.Join(actorHome, home.SupervisionFile)
-			args = append(args, "--history-actor-run-id", managedRunID)
 		}
-	}
-	info, err := os.Lstat(history)
-	if err != nil {
-		return due, err
-	}
-	if !info.Mode().IsRegular() {
-		return due, fmt.Errorf("%s is not a managed regular file", home.SupervisionFile)
 	}
 	script := filepath.Join(p.Coordination(), "scripts", "supervision.py")
 	result, err := runner.Run(ctx, script, args, nil)
@@ -90,6 +81,11 @@ func (p Paths) SupervisionReview(ctx context.Context, runner Runner, commissionD
 		return due, fmt.Errorf("supervision.py exited %d: %s", result.ExitCode, firstLine(result.Stderr))
 	}
 	var view struct {
+		Home            string `json:"home"`
+		WithoutDecision []struct {
+			Subject string `json:"subject"`
+			Goal    string `json:"goal"`
+		} `json:"without_decision"`
 		HistoryState string          `json:"history_state"`
 		NextReview   json.RawMessage `json:"next_review_by"`
 		Subjects     []string        `json:"next_review_subjects"`
@@ -98,9 +94,29 @@ func (p Paths) SupervisionReview(ctx context.Context, runner Runner, commissionD
 	if err := json.Unmarshal(result.Stdout, &view); err != nil {
 		return due, fmt.Errorf("unreadable supervision query: %w", err)
 	}
+	if view.Home != commission {
+		id := filepath.Base(view.Home)
+		if parsed, err := uuid.Parse(id); actors == "" || err != nil || parsed.String() != id || view.Home != filepath.Join(actors, id) {
+			return due, errors.New("invalid supervision ledger home")
+		}
+		due.ActorRunID = id
+	}
+	history := filepath.Join(view.Home, home.SupervisionFile)
+	due.Ledger.Source = history
+	for _, assignment := range view.WithoutDecision {
+		due.WithoutDecision = append(due.WithoutDecision, assignment.Subject+" ("+assignment.Goal+")")
+	}
 	if view.HistoryState != "observed" || len(view.NextReview) == 0 {
 		return due, errors.New("no observed supervision history")
 	}
+	info, err := os.Lstat(history)
+	if err != nil {
+		return due, err
+	}
+	if !info.Mode().IsRegular() {
+		return due, fmt.Errorf("%s is not a regular file", home.SupervisionFile)
+	}
+	due.Ledger = home.From(history, info.ModTime())
 	if err := json.Unmarshal(view.NextReview, &due.At); err != nil {
 		return due, fmt.Errorf("invalid retained review deadline: %w", err)
 	}
@@ -108,56 +124,11 @@ func (p Paths) SupervisionReview(ctx context.Context, runner Runner, commissionD
 		return due, nil
 	}
 	if len(view.Subjects) == 0 {
-		return home.ReviewDeadline{}, errors.New("no direct report for the retained deadline")
+		return due, errors.New("no direct report for the retained deadline")
 	}
 	due.Subjects = view.Subjects
 	due.DueSubjects = view.DueSubjects
 	return due, nil
-}
-
-// managedCommissionRootRun returns the launch's exact managed root ID. A
-// missing launch preserves legacy/native commission-ledger reads; malformed
-// canonical files remain an error rather than selecting another ledger.
-func managedCommissionRootRun(commissionDir string) (string, bool, error) {
-	packetPath := filepath.Join(commissionDir, "PACKET.json")
-	launchPath := filepath.Join(commissionDir, "LAUNCH.json")
-	packetBytes, err := os.ReadFile(packetPath)
-	if errors.Is(err, os.ErrNotExist) {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, fmt.Errorf("read commission packet: %w", err)
-	}
-	var packet struct {
-		Schema       string `json:"schema"`
-		CommissionID string `json:"commission_id"`
-	}
-	if err := json.Unmarshal(packetBytes, &packet); err != nil || packet.Schema != "research-desk.packet/v1" || packet.CommissionID != filepath.Base(commissionDir) {
-		return "", false, errors.New("commission packet identity is invalid")
-	}
-	launchBytes, err := os.ReadFile(launchPath)
-	if errors.Is(err, os.ErrNotExist) {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, fmt.Errorf("read commission launch: %w", err)
-	}
-	var launch struct {
-		Schema       string `json:"schema"`
-		CommissionID string `json:"commission_id"`
-		ManagedRunID string `json:"managed_run_id"`
-	}
-	if err := json.Unmarshal(launchBytes, &launch); err != nil || launch.Schema != "research-desk.launch/v1" || launch.CommissionID != packet.CommissionID {
-		return "", false, errors.New("commission launch identity is invalid")
-	}
-	if launch.ManagedRunID == "" {
-		return "", false, nil
-	}
-	parsed, err := uuid.Parse(launch.ManagedRunID)
-	if err != nil || parsed.String() != launch.ManagedRunID {
-		return "", false, errors.New("commission managed root is not a canonical UUID")
-	}
-	return launch.ManagedRunID, true, nil
 }
 
 // SupervisionEpisode is the retained identity and observed time window for one

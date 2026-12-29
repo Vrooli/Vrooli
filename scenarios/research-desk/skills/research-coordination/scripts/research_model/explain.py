@@ -11,6 +11,7 @@ from .cli import one_topic, Verb
 from .decisions import (commissions, link_courier, link_decisions, print_answer_recovery_reference,
                         recorded_answer_holds, resolution_label)
 from .status import blocking, compute, explain_lines
+from .interventions import owner_direction
 from .tiers import corpus_text
 
 
@@ -46,16 +47,32 @@ def cmd_explain(home: Path, args) -> tuple[int, dict]:
     if status is None:
         return 1, result | {"problems": blocking(topic)}
     try:
-        result["deliverable_feedback"] = deliverables.operator_feedback(topic.dir.parent, topic.model)
+        feedback = deliverables.operator_feedback(topic.dir.parent, topic.model)
+        if args.focused:
+            current = [row for row in feedback if row.get("problem", {}).get("state") in ("open", "revising")]
+            result["deliverable_feedback"] = [
+                {"deliverable_id": row["deliverable_id"], "version": row["version"],
+                 "ref": row.get("ref"), "state": row["problem"]["state"]}
+                for row in current[:10]
+            ]
+            result["deliverable_feedback_summary"] = {
+                "open_or_revising": len(current), "shown": min(len(current), 10),
+                "omitted": max(0, len(current) - 10),
+            }
+        else:
+            result["deliverable_feedback"] = feedback
     except (OSError, RuntimeError, ValueError) as exc:
         result["feedback_problem"] = f"Cannot read deliverable feedback: {exc}"
     briefs = {w["id"]: str(topic.dir.parent / w["brief"])
               for w in topic.model["workstreams"] if w.get("brief")}
     targets = {w["id"]: w["measure"]["name"] for w in topic.model["workstreams"]
                if (w.get("measure") or {}).get("name")}
+    definitions = {w["id"]: w for w in topic.model["workstreams"]}
+    directions = {w["id"]: owner_direction(w, definitions[w["id"]]) for w in status["workstreams"]}
     lines = [
         line + (f" · measure {targets[w['id']]}" if w["next"]["move"] == "measure" and w["id"] in targets else "")
         + (f" · brief {briefs[w['id']]}" if w["id"] in briefs else "")
+        + (f" · owner request {direction}" if (direction := directions[w["id"]]) else "")
         for w, line in zip(status["workstreams"], explain_lines(status))
     ] + [f"{w['id']} phase {phase['id']} · gate "
          f"{'passed' if phase['gate_passed'] is True else 'failed' if phase['gate_passed'] is False else 'not run'} · "
@@ -64,13 +81,22 @@ def cmd_explain(home: Path, args) -> tuple[int, dict]:
     lines += [corpus_text(c) for c in status["corpora"] if c["state"] != "current"]
     lines = operator.explain_lines(status) + lines  # Operator (L6): his latest stance first
     cert, cert_lines = certificate.explain_reading(topic.dir)
-    return 0, result | {"certificate": cert, "lines": lines + cert_lines, "corpora": status["corpora"], "workstreams": [
+    output = result | {"certificate": cert, "lines": lines + cert_lines, "corpora": status["corpora"], "workstreams": [
         {"id": w["id"], "shape": w["shape"], "measure": w["measure"], "next": w["next"], "pace": w["pace"],
-         "finish": w["finish"], "gaps": w["gaps"], "brief": briefs.get(w["id"]), "measure_target": targets.get(w["id"])} for w in status["workstreams"]]}
+         "owner_request": directions[w["id"]], "finish": w["finish"], "gaps": w["gaps"], "brief": briefs.get(w["id"]), "measure_target": targets.get(w["id"])} for w in status["workstreams"]]}
+    if args.focused:
+        output["workstreams"] = [
+            {key: workstream[key] for key in ("id", "next", "owner_request", "brief", "measure_target")}
+            for workstream in output["workstreams"]
+        ]
+    return 0, output
 
 
 def show_explain(result: dict) -> None:
     print("\n".join(result.get("lines") or result.get("problems", [])))
+    if summary := result.get("deliverable_feedback_summary"):
+        print(f"Deliverable feedback · {summary['open_or_revising']} open or revising · "
+              f"showing {summary['shown']} references · {summary['omitted']} omitted")
     for effect in result.get("recent_answer_effects", []):
         label = "Answer closed" if effect.get("disposition") == "inapplicable" else "Recorded effect"
         print(f"{label} for {effect['id']} · {effect['detail']} · {effect['source']}")
@@ -84,6 +110,10 @@ def show_explain(result: dict) -> None:
     if problem := result.get("feedback_problem"):
         print(problem)
     for review in result.get("deliverable_feedback", []):
+        if "problem" not in review:
+            print(f"Deliverable feedback · {review['deliverable_id']}@{review['version']} · "
+                  f"{review['state']} · verdict {review['ref']}")
+            continue
         detail = review["problem"]
         destination = f" · applied in {detail['applied_version']}" if detail.get("applied_version") else ""
         artifact = review.get("applied_artifact", {}).get("path")
@@ -130,4 +160,9 @@ def show_explain(result: dict) -> None:
         print(f"Answers arrive in {result['answer_inbox']}.")
 
 
-VERBS = (Verb("explain", one_topic, cmd_explain, show_explain),)
+def explain_arguments(parser) -> None:
+    one_topic(parser)
+    parser.add_argument("--focused", action="store_true", help="Keep explain output compact; show at most 10 feedback references without notes")
+
+
+VERBS = (Verb("explain", explain_arguments, cmd_explain, show_explain),)

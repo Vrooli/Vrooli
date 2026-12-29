@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import shlex
 import stat
 import subprocess
 import sys
@@ -24,6 +25,7 @@ from uuid import UUID, uuid4
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from managed_run_tree import verified_run_tree
 from supervision_policy import MODES, assess, authorize_dwell
 import model_checks
 import model_verify
@@ -109,7 +111,7 @@ def commission_context_path(value: Path, configured_research_home: Path) -> Path
     return candidate
 
 
-def actor_history_home(research_home: Path, verified_run_id: str) -> Path:
+def actor_history_home(research_home: Path, verified_run_id: str, *, create: bool = True) -> Path:
     """Resolve the one Research Desk history directory for a verified Agent Manager UUID."""
     run_id = canonical_uuid(verified_run_id)
     root = research_home.expanduser().resolve()
@@ -122,8 +124,9 @@ def actor_history_home(research_home: Path, verified_run_id: str) -> Path:
         raise ValueError("actor history namespace is not canonical")
     if target.exists() and (not target.is_dir() or target.resolve() != target):
         raise ValueError("actor history home is not canonical")
-    actors.mkdir(parents=True, exist_ok=True)
-    target.mkdir(exist_ok=True)
+    if create:
+        actors.mkdir(parents=True, exist_ok=True)
+        target.mkdir(exist_ok=True)
     if actors.resolve() != actors or target.resolve() != target:
         raise ValueError("actor history home escaped the configured Research Desk root")
     validate_history_files(target)
@@ -142,63 +145,10 @@ def validate_history_files(home: Path) -> None:
 
 
 def verify_nested_actor_membership(root_run_id: str, actor_run_id: str) -> None:
-    """Require Agent Manager's complete run tree to prove one exact nested actor membership."""
-    executable = shutil.which("agent-manager")
-    if executable is None:
-        raise ValueError("cannot verify nested actor lineage: agent-manager CLI is unavailable")
-    try:
-        result = subprocess.run(
-            [executable, "run", "tree", root_run_id, "--json"],
-            text=True, capture_output=True, check=False, timeout=30,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ValueError("cannot verify nested actor lineage through Agent Manager") from exc
-    if result.returncode != 0:
-        raise ValueError("Agent Manager refused to verify the commission run tree")
-    try:
-        tree = json.loads(result.stdout)
-        root = tree["root"]
-        if not isinstance(root, dict) or root.get("run_id") != root_run_id:
-            raise ValueError("tree root does not match launch root")
-        if tree.get("truncated", False) is not False:
-            raise ValueError("tree is truncated")
-        expected_count = tree.get("node_count")
-        if type(expected_count) is not int or expected_count < 1:
-            raise ValueError("tree node count is invalid")
-        matches = 0
-        count = 0
-        seen = set()
-
-        def visit(node: dict, expected_parent: str | None, expected_depth: int) -> None:
-            nonlocal count, matches
-            if not isinstance(node, dict):
-                raise ValueError("tree node is invalid")
-            run_id = node.get("run_id")
-            if not isinstance(run_id, str) or str(UUID(run_id)) != run_id:
-                raise ValueError("tree node run ID is not a canonical UUID")
-            parent_id = node.get("parent_run_id") or None
-            depth = node.get("depth", 0 if expected_depth == 0 else None)
-            if parent_id != expected_parent or depth != expected_depth:
-                raise ValueError("tree parent edge or depth is inconsistent")
-            if run_id in seen:
-                raise ValueError("tree contains a duplicate run ID")
-            seen.add(run_id)
-            count += 1
-            matches += run_id == actor_run_id
-            children = node.get("children", [])
-            if not isinstance(children, list):
-                raise ValueError("tree children are invalid")
-            for child in children:
-                visit(child, run_id, expected_depth + 1)
-
-        visit(root, None, 0)
-        if count != expected_count or matches != 1 or actor_run_id == root_run_id:
-            raise ValueError(f"tree count or actor match is wrong ({count}/{expected_count}, {matches})")
-    except (KeyError, TypeError, ValueError) as exc:
-        reason = str(exc)
-        if reason:
-            raise ValueError("Agent Manager run tree is incomplete or does not prove unique nested actor membership: " + reason) from None
-        raise ValueError("Agent Manager run tree is incomplete or does not prove unique nested actor membership") from None
+    """Require one exact descendant, excluding the commission manager itself."""
+    nodes = verified_run_tree(root_run_id)
+    if actor_run_id == root_run_id or actor_run_id not in nodes:
+        raise ValueError("Agent Manager run tree does not prove unique nested actor membership")
 
 
 def history_home_for_actor(
@@ -223,11 +173,40 @@ def history_home_for_actor(
     return actor_history_home(configured_research_home, actor_run_id), "managed_run"
 
 
+def ledger_actor(home: Path, requested: str | None) -> str | None:
+    """An attached console identity proves the native root, not a managed child."""
+    actor = verified_actor_run_id(requested)
+    binding = runtime_binding(home)
+    if actor is None or binding["state"] != "exact_native_thread":
+        return actor
+    session = binding["web_console_session_id"]
+    thread = binding["thread_id"]
+    if os.environ.get("CODEX_THREAD_ID") != thread:
+        raise ValueError("active thread differs from the native commission launch")
+    try:
+        result = subprocess.run(["agent-manager", "run", "get", actor, "--json"],
+                                text=True, capture_output=True, check=True, timeout=15)
+        run = json.loads(result.stdout)["run"]
+        if (run["id"] != actor or run["execution_mode"] != "EXECUTION_MODE_ATTACHED"
+                or run["web_console_session_id"] != session):
+            raise ValueError("attached actor differs from the native commission session")
+        result = subprocess.run(["web-console", "session", "native-thread-state", session,
+                                 "--threads", thread, "--json"],
+                                text=True, capture_output=True, check=True, timeout=15)
+        threads = json.loads(result.stdout)["threads"]
+        if len(threads) != 1 or threads[0]["thread_id"] != thread:
+            raise ValueError("Web Console did not confirm the native launch thread")
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError, KeyError, TypeError, IndexError) as exc:
+        raise ValueError("cannot verify attached native commission identity") from exc
+    # Native episodes are keyed by session and thread across attached run changes.
+    return None
+
+
 def operation_history_home(
     commission_home: Path, args: argparse.Namespace, *, require_managed_identity: bool = True,
 ) -> Path:
     """Select the same ledger for authenticated record, query, review, and close operations."""
-    actor_run_id = verified_actor_run_id(None)
+    actor_run_id = ledger_actor(commission_home, None)
     if runtime_binding(commission_home).get("state") == "exact_managed_run" and actor_run_id is None:
         if require_managed_identity:
             raise ValueError("managed commission supervision operation requires a verified Agent Manager actor identity")
@@ -242,6 +221,8 @@ def runtime_binding(home: Path) -> dict:
         return {"state": "unknown", "reason": "manager_home_not_commission"}
     commission_id = home.name
     packet_path, launch_path = home / "PACKET.json", home / "LAUNCH.json"
+    if packet_path.is_symlink() or launch_path.is_symlink():
+        raise ValueError("commission packet and launch must not be symlinks")
     if not packet_path.is_file():
         return {"state": "unknown", "commission_id": commission_id, "reason": "packet_missing"}
     try:
@@ -267,7 +248,9 @@ def runtime_binding(home: Path) -> dict:
     managed_run_id = launch.get("managed_run_id")
     session_id, thread_id = launch.get("web_console_session_id"), launch.get("thread_id")
     binding["launch"] = str(launch_path)
-    if isinstance(managed_run_id, str) and managed_run_id.strip():
+    if managed_run_id not in (None, "") and (not isinstance(managed_run_id, str) or not managed_run_id.strip()):
+        raise ValueError("commission has an invalid managed root UUID")
+    if managed_run_id:
         binding.update(state="exact_managed_run", managed_run_id=managed_run_id)
     elif isinstance(session_id, str) and session_id.strip() and isinstance(thread_id, str) and thread_id.strip():
         binding.update(state="exact_native_thread", web_console_session_id=session_id, thread_id=thread_id)
@@ -320,7 +303,14 @@ def verified_actor_run_id(requested: str | None) -> str | None:
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError("cannot authenticate actor run ID through Agent Manager") from exc
     if result.returncode != 0:
-        raise ValueError("Agent Manager refused to verify the active actor identity")
+        detail = (result.stderr or "").lower()
+        if any(marker in detail for marker in (
+                "connection refused", "connection reset", "no running runtime ports",
+                "service unavailable", "deadline exceeded", "api error (503)")):
+            raise ValueError("Agent Manager unavailable during identity verification. "
+                             "Keep the recorded review deadline and retry after recovery.")
+        raise ValueError("Agent Manager could not verify the active actor identity. "
+                         "Check agent-manager run identity before recording a decision.")
     try:
         payload = json.loads(result.stdout)
         run_id = payload["claims"]["run_id"]
@@ -352,6 +342,16 @@ def writer(home: Path):
     finally:
         if descriptor >= 0:
             os.close(descriptor)
+
+
+def used_progress_decisions(episodes: dict) -> set[str]:
+    """Only measured renewals consume a progress receipt."""
+    return {
+        progress["decision"]
+        for episode in episodes.values()
+        for renewal in episode.get("renewals", [])
+        if (progress := (renewal.get("dwell") or {}).get("progress"))
+    }
 
 
 def load(home: Path) -> tuple[str, dict, dict]:
@@ -422,6 +422,14 @@ def load(home: Path) -> tuple[str, dict, dict]:
                             raise ValueError("decision changes an episode's retained actor binding kind")
                     if not episode_new and episode.get("commission_id") != event.get("commission_id"):
                         raise ValueError("decision changes its retained commission ID")
+                    # Follow-ups may advance the wake even after the individual
+                    # decision closes. Only a renewal can extend the window.
+                    if not episode_new and event.get("dwell") and (
+                        parse_time(event["review_by"]) < parse_time(episode["review_by"])
+                    ):
+                        episode["review_by"] = event["review_by"]
+                        episode["dwell"] = event["dwell"]
+                        episode["next_observation"] = event["next_observation"]
                     episode["policy_bound"] |= "policy" in event
                     decisions[key] = {**event, "receipt": None}
                 case "outcome" if key in decisions and decisions[key]["receipt"] is None:
@@ -445,11 +453,7 @@ def load(home: Path) -> tuple[str, dict, dict]:
                                            if episode["renewals"] else episode["started_at"])
                             if parse_time(progress["verified_at"]) <= parse_time(previous_at):
                                 raise ValueError("Optimize renewal progress receipt is stale")
-                            used = {
-                                (renewal.get("dwell") or {}).get("progress", {}).get("decision")
-                                for prior in episodes.values() for renewal in prior.get("renewals", [])
-                            }
-                            if progress["decision"] in used:
+                            if progress["decision"] in used_progress_decisions(episodes):
                                 raise ValueError("Optimize renewal progress receipt was already used")
                         if "dwell" in event and episode.get("dwell"):
                             for field in ("goal", "mode", "result_contract_revision_sha256", "packet_contract_sha256"):
@@ -674,23 +678,28 @@ def bind_packet_result_contract(home: Path, goal: dict) -> None:
     if len(matches) != 1 or result_contracts.validate(matches[0]):
         raise ValueError("commission PACKET.json has no valid exact result contract for this workstream")
     contract = matches[0]
-    if contract["revision_sha256"] != goal["result_contract"]["revision_sha256"]:
+    if not result_contracts.same_assignment(contract, goal["result_contract"], home=Path(goal["research_home"])):
         raise ValueError("commission packet result contract differs from the current Research Model; do not substitute it")
+    goal["result_contract"] = contract
     goal["packet_contract_sha256"] = contract["snapshot_sha256"]
 
 
 def validate_goal_contract_history(decisions: dict, goal: dict) -> None:
     """A source revision change has no relation schema yet; fail closed instead of rebinding old work."""
-    current = goal["result_contract"]["revision_sha256"]
+    frozen = goal.get("packet_contract_sha256") is not None
     for row in decisions.values():
         dwell = row.get("dwell") or {}
         if dwell.get("goal") != goal["goal"]:
             continue
-        prior = dwell.get("result_contract_revision_sha256")
-        if prior is None:
+        prior = dwell.get("result_contract")
+        if not prior or dwell.get("result_contract_revision_sha256") != prior.get("revision_sha256"):
             raise ValueError("prior goal decision has no result-contract revision; contract continuity is unknown")
-        if prior != current:
+        if not result_contracts.same_assignment(prior, goal["result_contract"], home=Path(goal["research_home"])):
             raise ValueError("parent result-contract revision changed; route for an explicit relation or stop")
+        if not frozen:
+            # Without a packet the first decision owns the frozen baseline.
+            goal["result_contract"] = prior
+            frozen = True
 
 
 def parent_state_bounds(home: Path) -> dict:
@@ -699,22 +708,20 @@ def parent_state_bounds(home: Path) -> dict:
     if not path.is_file():
         raise ValueError(f"missing finite parent/observation bound: {path} is absent")
     content = path.read_bytes()
-    text = content.decode("utf-8")
-    allowance = re.search(
-        r"(?im)^\s*(?:[-*]\s*)?allowance end(?:s)?:\s*(\d{4}-\d\d-\d\dT[^\s;)]+)", text,
-    )
-    next_review = re.search(
-        r"(?im)^\s*(?:[-*]\s*)?next review:\s*(\d{4}-\d\d-\d\dT[^\s;(]+)", text,
-    )
-    last_sweep = re.search(
-        r"(?im)^\s*(?:[-*]\s*)?last sweep:\s*(\d{4}-\d\d-\d\dT[^\s;(]+)", text,
-    )
+    text = content.decode("utf-8").split("\n## ", 1)[0]
+
+    def field(label):
+        return re.search(rf"(?im)(?:^[ \t]*(?:[-*][ \t]*)?|;[ \t]*){label}:[ \t]*(\d{{4}}-\d\d-\d\dT[^\s;()]+)", text)
+
+    allowance = field(r"allowance[ _]ends?")
+    next_review = field("next review")
+    last_sweep = field("last sweep")
     if not allowance or not next_review or not last_sweep:
         raise ValueError("missing finite allowance, last sweep, or next review in the manager STATE.md header")
     try:
-        allowance_end = parse_time(allowance.group(1))
-        next_observation = parse_time(next_review.group(1))
-        last_sweep_at = parse_time(last_sweep.group(1))
+        allowance_end = parse_time(allowance.group(1).removesuffix("."))
+        next_observation = parse_time(next_review.group(1).removesuffix("."))
+        last_sweep_at = parse_time(last_sweep.group(1).removesuffix("."))
     except ValueError as exc:
         raise ValueError(f"invalid parent STATE.md dwell deadline: {exc}") from exc
     if next_observation > last_sweep_at + timedelta(hours=1):
@@ -751,7 +758,7 @@ def goal_mode_history(
     fallback_used = False
     for episode in selected:
         dwell = episode.get("dwell") or {}
-        fallback_used |= dwell.get("fallback_window", False)
+        fallback_used |= dwell.get("fallback_used", False) or dwell.get("fallback_window", False)
         end = parse_time(episode["exit"]["recorded_at"]) if episode["exit"] else now_at
         start = parse_time(episode["started_at"])
         elapsed += max(0, int((end - start).total_seconds()))
@@ -761,10 +768,8 @@ def goal_mode_history(
             "active_episodes": active, "episodes": len(selected)}
 
 
-def progress_receipt(decisions: dict, decision_id: str, *, goal: dict, after: datetime) -> dict:
-    row = decisions.get(decision_id)
-    if row is None or row.get("receipt") is None:
-        raise ValueError("progress continuation needs a closed decision with a verified receipt")
+def rechecked_gate(row: dict, *, goal: dict, after: datetime, checked_at: datetime) -> dict:
+    """Recheck the original source before relying on a retained pass or failure."""
     gate, verification = row.get("gate"), row["receipt"].get("verification", {})
     if (not gate or (gate.get("topic"), gate.get("workstream")) != (goal["topic"], goal["workstream"])
             or Path(gate.get("research_home", "")).resolve() != Path(goal["research_home"]).resolve()):
@@ -778,19 +783,68 @@ def progress_receipt(decisions: dict, decision_id: str, *, goal: dict, after: da
     if not isinstance(receipt_paths, list) or len(receipt_paths) != 1:
         raise ValueError("continuation requires one independently verified Reach receipt")
     try:
-        independently_checked = check_gate_receipt(row, Path(receipt_paths[0]), now())
+        independently_checked = check_gate_receipt(row, Path(receipt_paths[0]), checked_at)
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
         raise ValueError(f"continuation receipt is no longer independently verifiable: {exc}") from exc
     if verification != independently_checked:
         raise ValueError("continuation receipt verification changed or is stale")
-    if verification.get("kind") != "research-desk-reach" or verification.get("state") != "pass" \
-            or verification.get("progress") is not True \
-            or parse_time(verification["measured_at"]) <= after \
-            or parse_time(row["receipt"]["recorded_at"]) <= after:
+    if (verification.get("kind") != "research-desk-reach" or verification.get("state") not in ("pass", "fail")
+            or not after < parse_time(verification["measured_at"]) <= checked_at
+            or not after < parse_time(row["receipt"]["recorded_at"]) <= checked_at):
+        raise ValueError("continuation requires a new, verified relevant gate receipt")
+    return verification
+
+
+def progress_receipt(decisions: dict, decision_id: str, *, goal: dict, after: datetime) -> dict:
+    row = decisions.get(decision_id)
+    if row is None or row.get("receipt") is None:
+        raise ValueError("progress continuation needs a closed decision with a verified receipt")
+    verification = rechecked_gate(row, goal=goal, after=after, checked_at=now())
+    if verification["state"] != "pass" or verification.get("progress") is not True:
         raise ValueError("continuation requires a new, verified relevant progress receipt")
+    gate = row["gate"]
     return {"decision": decision_id, "receipt_sha256": verification["receipt_sha256"],
             "check": gate["check"], "target": gate["target"],
             "verified_at": row["receipt"]["recorded_at"], "progress": True}
+
+
+def resolve_step(episode: dict, decisions: dict, research_home: Path, checked_at: datetime) -> dict | None:
+    """Apply the last promised decision using only this episode's fresh, bound receipts."""
+    if not episode["renewals"]:
+        return None
+    renewal = episode["renewals"][-1]
+    dwell = renewal.get("dwell") or {}
+    step = dwell.get("next_step")
+    if not step:
+        return None
+    after = parse_time(renewal["recorded_at"])
+    key = (step["check"], step["target"])
+    result = {"check": key[0], "target": key[1], "state": "unknown", "action": step["outcomes"]["unknown"]}
+    candidates = []
+    for row in decisions.values():
+        if row["episode"] != episode["episode"] or row.get("commission_id") != episode.get("commission_id"):
+            continue
+        gate = row.get("gate") or {}
+        if (gate.get("check"), gate.get("target")) != key or not row.get("receipt"):
+            continue
+        closed = parse_time(row["receipt"]["recorded_at"])
+        if after < closed <= checked_at:
+            candidates.append((closed, row))
+    if not candidates:
+        if checked_at < parse_time(episode["review_by"]):
+            return {**result, "state": "pending", "action": "wait", "on_unknown": step["outcomes"]["unknown"]}
+        return result
+    # Never fall back to an older pass if the latest proof has disappeared.
+    closed, row = max(candidates, key=lambda candidate: candidate[0])
+    result["closed_at"] = closed.isoformat()
+    goal = {**dwell, "research_home": str(research_home.resolve())}
+    try:
+        proof = rechecked_gate(row, goal=goal, after=after, checked_at=checked_at)
+    except (KeyError, ValueError, TypeError, OSError):
+        return result
+    state = proof["state"]
+    return {**result, "state": state, "action": step["outcomes"][state], "decision": row["id"],
+            "receipt_sha256": proof["receipt_sha256"], "measured_at": proof["measured_at"]}
 
 
 def contract_names_gate(contract: dict, check_id: object, target: object) -> bool:
@@ -827,6 +881,15 @@ def continuation_step(goal: dict, check_id: str | None, target: str | None,
             "result_contract_revision_sha256": goal["result_contract"]["revision_sha256"]}
 
 
+def review_sources(parent_state: dict, goal: dict) -> dict:
+    return {
+        "parent_state": parent_state["path"], "parent_state_sha256": parent_state["sha256"],
+        "parent_allowance": parent_state["allowance_end"].isoformat(),
+        "next_observation": parent_state["next_observation"].isoformat(),
+        "goal_deadline": goal["goal_deadline"].isoformat() if goal["goal_deadline"] else None,
+    }
+
+
 def authorize_goal_dwell(
     home: Path, decisions: dict, episodes: dict, *, goal: dict, mode: str, now_at: datetime,
     requested_deadline: datetime | None, parent_state: dict,
@@ -834,15 +897,6 @@ def authorize_goal_dwell(
     actor_scope: str | None,
     current_episode: str | None = None,
 ) -> dict:
-    for prior in decisions.values():
-        prior_dwell = prior.get("dwell") or {}
-        if prior_dwell.get("goal") != goal["goal"]:
-            continue
-        prior_revision = prior_dwell.get("result_contract_revision_sha256")
-        if prior_revision is None:
-            raise ValueError("prior goal decision has no result-contract revision; contract continuity is unknown")
-        if prior_revision != goal["result_contract"]["revision_sha256"]:
-            raise ValueError("parent result-contract revision changed; route for an explicit relation or stop")
     history = goal_mode_history(decisions, episodes, goal=goal["goal"], mode=mode,
                                 actor_scope=actor_scope, now_at=now_at, current_episode=current_episode)
     if any(episode != current_episode for episode in history["active_episodes"]):
@@ -876,10 +930,7 @@ def authorize_goal_dwell(
         "allocation_seconds": goal["allocation_seconds"],
         "cumulative_seconds": history["elapsed_seconds"],
         "pace": goal["pace"], "progress": progress, "next_step": discriminator,
-        "parent_state": parent_state["path"], "parent_state_sha256": parent_state["sha256"],
-        "parent_allowance": parent_state["allowance_end"].isoformat(),
-        "next_observation": parent_state["next_observation"].isoformat(),
-        "goal_deadline": goal["goal_deadline"].isoformat() if goal["goal_deadline"] else None,
+        **review_sources(parent_state, goal),
     })
     result["review_by"] = result["review_by"].isoformat()
     result["fallback_used"] = history["fallback_used"] or result.get("fallback_used", False)
@@ -992,13 +1043,13 @@ def check_gate_receipt(decision: dict, path: Path, checked_at: datetime) -> dict
     if type(value) is not int or value not in (0, 1) or receipt.get("state") != ("pass" if value else "fail"):
         raise ValueError("check receipt needs a known pass or fail")
     reading = model_checks.receipt_reading(receipt, path)
-    if reading is None or receipt.get("recorded_at") != model.iso(recorded_at):
+    if reading is None or not model_checks.receipt_clock_matches(receipt, recorded_at):
         raise ValueError("invalid check receipt schema or clock")
     decided_at = parse_time(decision["recorded_at"])
     deadline = parse_time(decision["review_by"])
     measured_at = parse_time(reading["at"])
-    # Reach records measured times to the second. The filename independently pins the run's recording time.
-    lower = decided_at.replace(microsecond=0)
+    # Legacy receipts use whole seconds. The filename independently pins the recording time.
+    lower = decided_at if "." in reading["at"] else decided_at.replace(microsecond=0)
     if not (decided_at <= recorded_at <= min(deadline, checked_at)
             and lower <= measured_at <= recorded_at):
         raise ValueError("check receipt fell outside the decision review window")
@@ -1011,9 +1062,11 @@ def check_gate_receipt(decision: dict, path: Path, checked_at: datetime) -> dict
     if binding["method"] == "command":
         code = receipt.get("exit_code")
         started = receipt.get("started_at")
+        if "verified_inputs_sha256" in receipt and not model_checks.verified_inputs_current(
+                topic.dir.parent, receipt["verified_inputs_sha256"]):
+            raise ValueError("command receipt inputs changed or are unavailable")
         if (receipt.get("command") != model_checks.command_line(check["command"], binding["target"])
-                or type(code) is not int or code in (*model_checks.EXIT_ERROR, model_checks.EXIT_UNRUN)
-                or int(code == 0) != value or not isinstance(started, str)
+                or model_checks.command_result_value(code) != value or not isinstance(started, str)
                 or not lower <= parse_time(started) <= measured_at or receipt.get("finished_at") != reading["at"]):
             raise ValueError("check receipt does not prove an observation from the bound command")
     else:
@@ -1027,6 +1080,8 @@ def check_gate_receipt(decision: dict, path: Path, checked_at: datetime) -> dict
         source = result["files"][0]
         collected = {**reading, "source": {"kind": "checks", "ref": f"{source['path']}#sha256={source['sha256']}"}}
         equivalent |= latest == collected
+    if model_checks.receipt_superseded(research_home, topic.name, path, binding["check"], binding["target"]):
+        raise ValueError("check receipt was superseded by a later check")
     if not equivalent:
         raise ValueError("check receipt was superseded by a later gate reading")
     return {"kind": "research-desk-reach", "state": receipt["state"], "measured_at": reading["at"],
@@ -1034,7 +1089,7 @@ def check_gate_receipt(decision: dict, path: Path, checked_at: datetime) -> dict
 
 
 def record(home: Path, args: argparse.Namespace) -> dict:
-    requested_actor_run_id = verified_actor_run_id(args.actor_run_id)
+    requested_actor_run_id = ledger_actor(home, args.actor_run_id)
     commission_home = home
     configured_root = model.research_home(args.goal_home)
     history_home, resolved_actor_kind = history_home_for_actor(
@@ -1198,10 +1253,16 @@ def record(home: Path, args: argparse.Namespace) -> dict:
             actor_scope = supervisor_actor_scope(actor_kind, actor_run_id, binding)
             if retained.get("actor_scope") != actor_scope:
                 raise ValueError("episode supervisor actor identity changed or is unknown")
-            deadline = parse_time(existing_episode["review_by"])
-            if deadline <= recorded_at:
+            active_deadline = parse_time(existing_episode["review_by"])
+            if active_deadline <= recorded_at:
                 raise ValueError("episode review deadline passed; review and renew or exit before another decision")
-            dwell = existing_episode["dwell"]
+            # Keep the original allocation and fallback receipt. This action
+            # spends the existing window and cannot authorize another one.
+            deadline = min(active_deadline, deadline, parent_state["next_observation"],
+                           parent_state["allowance_end"], goal["goal_deadline"] or active_deadline)
+            if deadline <= recorded_at:
+                raise ValueError("follow-up observation, parent allowance or goal deadline expired")
+            dwell = {**retained, **review_sources(parent_state, goal), "review_by": deadline.isoformat()}
         else:
             dwell = authorize_goal_dwell(
                 history_home, decisions, episodes, goal=goal, mode=mode, now_at=recorded_at,
@@ -1325,7 +1386,17 @@ def review_episode(home: Path, args: argparse.Namespace) -> dict:
             )
             if previous_dwell.get("actor_scope") != actor_scope:
                 raise ValueError("episode supervisor actor identity changed or is unknown")
+            step_result = resolve_step(episode, decisions, Path(goal["research_home"]), assessed_at)
+            if step_result:
+                action = step_result["action"]
+                if action != "continue":
+                    raise ValueError(f"previous gate {step_result['check']}/{step_result['target']} "
+                                     f"is {step_result['state']}; {action} before further optimization")
+                event["step_result"] = step_result
             if args.progress_decision:
+                source = decisions.get(args.progress_decision)
+                if source and (source["episode"], source.get("commission_id")) != (args.episode, episode.get("commission_id")):
+                    raise ValueError("progress receipt belongs to another episode or commission")
                 previous_check = max(
                     [parse_time(episode["started_at"]), *[
                         parse_time(row["recorded_at"]) for row in episode["renewals"]
@@ -1341,11 +1412,15 @@ def review_episode(home: Path, args: argparse.Namespace) -> dict:
             if episode["mode"] == "optimize":
                 if bool(progress) == bool(discriminator):
                     raise ValueError("Optimize continuation requires exactly one fresh progress receipt or a decision-discriminating next step")
-                if progress and any(
-                    (row.get("dwell") or {}).get("progress", {}).get("decision") == args.progress_decision
-                    for prior_episode in episodes.values()
-                    for row in prior_episode.get("renewals", [])
-                ):
+                if discriminator:
+                    for previous in reversed(episode["renewals"]):
+                        prior = previous.get("dwell") or {}
+                        if prior.get("progress"):
+                            break
+                        step = prior.get("next_step")
+                        if step and (step["check"], step["target"]) == (discriminator["check"], discriminator["target"]):
+                            raise ValueError("gate already tested; supply verified progress or a different gate or target")
+                if progress and args.progress_decision in used_progress_decisions(episodes):
                     raise ValueError("progress receipt was already used for a continuation")
             elif progress or discriminator:
                 raise ValueError("progress continuation and discriminators are only valid for Optimize episodes")
@@ -1380,16 +1455,60 @@ def review_episode(home: Path, args: argparse.Namespace) -> dict:
         return event
 
 
+def missing_assignment_decisions(home: Path, decisions: dict) -> list[dict]:
+    """Compare planned owners with decisions on this exact commission and contract.
+
+    An assignment alone proves neither launch nor progress. Give the manager the
+    fixed arguments and leave the judgment and evidence to the actual actor.
+    """
+    packet = json.loads((home / "PACKET.json").read_text(encoding="utf-8"))
+    if packet.get("commission_id") != home.name or packet.get("schema") != "research-desk.packet/v1":
+        raise ValueError("commission PACKET.json identity does not match its home")
+    covered = {(row.get("subject"), (row.get("dwell") or {}).get("goal"),
+                (row.get("dwell") or {}).get("packet_contract_sha256"))
+               for row in decisions.values() if row.get("commission_id") == home.name}
+    missing = []
+    for row in packet.get("plan", {}).get("rows", []):
+        owner, topic, ws = row.get("owner"), row.get("topic"), row.get("ws")
+        if not all(isinstance(item, str) and IDENTIFIER.fullmatch(item) for item in (owner, topic, ws)):
+            continue
+        contract = row.get("result_contract") or {}
+        key = (owner, f"topic:{topic}/{ws}", contract.get("snapshot_sha256"))
+        if key in covered and key[2]:
+            continue
+        missing.append({"subject": owner, "goal": key[1],
+                        "record_args": ["--subject", owner, "--goal-topic", topic, "--goal-workstream", ws]})
+    return missing
+
+
 def query(home: Path, args: argparse.Namespace) -> dict:
     commission_home = home
-    if args.history_actor_run_id is not None:
-        home = actor_history_home(model.research_home(args.goal_home), args.history_actor_run_id)
+    root_read = getattr(args, "commission_history", False)
+    if root_read:
+        if args.last_sweep or args.history_actor_run_id or home.parent.name != "cohorts":
+            raise ValueError("commission history requires a cohort without a live sweep or actor override")
+        root = home.parent.parent.resolve()
+        if args.goal_home and model.research_home(args.goal_home).resolve() != root:
+            raise ValueError("commission history belongs to a different research home")
+        binding = runtime_binding(home)
+        if binding["state"] == "exact_managed_run":
+            try:
+                home = actor_history_home(root, binding["managed_run_id"], create=False)
+            except argparse.ArgumentTypeError as exc:
+                raise ValueError("commission has an invalid managed root UUID") from exc
+        elif binding["state"] != "exact_native_thread":
+            raise ValueError("commission history requires an exact launch binding")
+    elif args.history_actor_run_id is not None:
+        home = actor_history_home(model.research_home(args.goal_home), args.history_actor_run_id, create=False)
     else:
         home = operation_history_home(home, args, require_managed_identity=False)
-    commission_id = args.commission_id
+    commission_id = args.commission_id or (commission_home.name if root_read else None)
     if commission_id is not None and commission_id != commission_home.name:
         raise ValueError("query commission ID does not match its commission context")
-    if commission_id is None and args.episode is not None and commission_home.parent.name == "cohorts":
+    # The charter's wake query belongs to its commission. Keep actor-wide
+    # accounting for dwell, including work in other commissions.
+    if (commission_id is None and commission_home.parent.name == "cohorts"
+            and (args.episode is not None or args.last_sweep is not None)):
         commission_id = commission_home.name
     _, decisions, episodes = load(home)
     checked_at = now()
@@ -1398,13 +1517,17 @@ def query(home: Path, args: argparse.Namespace) -> dict:
     all_views = {}
     views = {}
     selected_keys = []
+    observed = False
     filters = {"subject": args.subject, "mode": args.mode, "role": args.role}
     for key, episode in episodes.items():
         selected = not any(value and value != episode[key] for key, value in filters.items())
         selected &= not args.episode or episode["episode"] == args.episode
-        selected &= commission_id is None or episode.get("commission_id") in (
-            commission_id, None if home == commission_home else "",
-        )
+        # Actor ledgers span commissions. Only evidence in the requested
+        # commission establishes coverage, before display filters apply.
+        in_scope = (commission_id is None or episode.get("commission_id") == commission_id
+                    or (home == commission_home and episode.get("commission_id") is None))
+        observed |= in_scope
+        selected &= in_scope
         exit_event = episode["exit"]
         exited_at = exit_event["recorded_at"] if exit_event else None
         started_at = episode["started_at"]
@@ -1433,6 +1556,10 @@ def query(home: Path, args: argparse.Namespace) -> dict:
             "overdue": exit_event is None and parse_time(episode["review_by"]) <= checked_at,
         }
         if selected:
+            if not exit_event and episode["renewals"]:
+                result = resolve_step(episode, decisions, model.research_home(args.goal_home), checked_at)
+                if result:
+                    all_views[key]["step_result"] = result
             selected_keys.append(key)
     views = {key: all_views[key] for key in selected_keys if key in all_views}
     for row in decisions.values():
@@ -1456,8 +1583,16 @@ def query(home: Path, args: argparse.Namespace) -> dict:
             "overdue": receipt is None and parse_time(row["review_by"]) <= checked_at,
         })
     pending = [(parse_time(row["review_by"]), row["subject"]) for row in rows if row["receipt"] is None]
-    pending.extend((parse_time(episode["review_by"]), episode["subject"]) for episode in views.values()
-                   if episode["status"] == "active")
+    for episode in views.values():
+        if episode["status"] != "active":
+            continue
+        deadline = parse_time(episode["review_by"])
+        step = episode.get("step_result")
+        # Wake the manager on a closed branch, without moving the retained
+        # deadline used for renewal and lag accounting. Pending is not a stop.
+        if step and step.get("closed_at") and step["action"] in ("route", "stop"):
+            deadline = min(deadline, parse_time(step["closed_at"]))
+        pending.append((deadline, episode["subject"]))
     next_review = min((deadline for deadline, _ in pending), default=None)
     due_subjects = sorted({subject for deadline, subject in pending if deadline <= checked_at})
     visible_episodes = [episode for episode in views.values()
@@ -1465,7 +1600,7 @@ def query(home: Path, args: argparse.Namespace) -> dict:
     result = {
         "home": str(home),
         "checked_at": checked_at.isoformat(),
-        "history_state": "observed" if decisions else "unobserved",
+        "history_state": "observed" if observed else "unobserved",
         "next_review_by": next_review.isoformat() if next_review else None,
         "next_review_subjects": sorted({subject for deadline, subject in pending if deadline == next_review}),
         "due_subjects": due_subjects,
@@ -1478,6 +1613,9 @@ def query(home: Path, args: argparse.Namespace) -> dict:
             cause: len(ids) for cause, ids in sorted(cause_episodes.items()) if len(ids) > 1
         },
     }
+    if root_read and not any(filters.values()) and not args.episode:
+        result["without_decision"] = [{"subject": r["subject"], "goal": r["goal"]}
+                                      for r in missing_assignment_decisions(commission_home, decisions)]
     if args.last_sweep:
         if args.last_sweep > checked_at:
             raise ValueError("last sweep is in the future")
@@ -1488,7 +1626,61 @@ def query(home: Path, args: argparse.Namespace) -> dict:
             "wake_by": min(sweep_at, next_review or sweep_at).isoformat(),
             "due_subjects": due_subjects,
         }
+        if (commission_home.parent.name == "cohorts" and not args.history_actor_run_id
+                and not any(filters.values()) and not args.episode):
+            binding = runtime_binding(commission_home)
+            if ((home == commission_home and binding["state"] == "exact_native_thread")
+                    or home.name == binding.get("managed_run_id")):
+                missing = missing_assignment_decisions(commission_home, decisions)
+                if missing:
+                    result["review_schedule"]["without_decision"] = missing
+                    prefix = shlex.join(["python3", "-I", str(Path(__file__).resolve()), "record",
+                                         "--home", str(commission_home), "--goal-home", str(commission_home.parent.parent)])
+                    result["review_schedule"]["record_template"] = (
+                        prefix + ' --role research-manager <record_args> [--subject-run-id UUID]'
+                        ' --episode <stable-id> --id <decision-id> --cause <cause-id> --mode <mode>'
+                        ' --reason "<gap>" --evidence "<source>" --action "<direction given>"'
+                        ' --next-observation "<test of effect>" --exit-condition "<observable result>" --review-by <UTC>'
+                    )
+        # Historical reads cannot offer a live manager action. The arm
+        # operation rechecks the full, unfiltered schedule before parking.
+        if (not args.history_actor_run_id and home != commission_home and next_review
+                and min(next_review, sweep_at) > checked_at and not any(filters.values()) and not args.episode):
+            import closeout
+
+            launch, _ = closeout.read_record(commission_home / "LAUNCH.json")
+            if (closeout.managed_goal_step(launch, commission_id, "opencode")
+                    and launch["managed_run_id"] == home.name):
+                command = shlex.join(["python3", "-I", str(Path(__file__).resolve()), "arm-review",
+                                      "--home", str(commission_home), "--goal-home", str(commission_home.parent.parent)])
+                result["review_schedule"]["when_idle"] = {
+                    "command": command, "confirmation": "park_confirmed",
+                }
     return result
+
+
+def wake_brief(view: dict) -> dict:
+    """Keep actionable open work and its exact drill-down keys without copying proof histories."""
+    def select(row, fields):
+        return {key: row[key] for key in fields if row.get(key) is not None}
+
+    shared = ("commission_id", "episode", "subject", "subject_run_id", "mode", "review_by", "overdue")
+    episodes = []
+    for episode in view["episodes"]:
+        row = select(episode, shared + ("actor_run_id", "role", "status", "open_decisions", "renewal_count",
+                                        "step_result", "next_observation", "exit_condition"))
+        row.update(select(episode.get("dwell") or {}, ("goal", "result_contract_revision_sha256")))
+        episodes.append(row)
+    decisions = []
+    for decision in view["decisions"]:
+        row = select(decision, shared + ("id", "cause", "action", "next_observation", "exit_condition"))
+        if decision.get("gate"):
+            row["gate"] = select(decision["gate"], ("topic", "workstream", "check", "target"))
+        decisions.append(row)
+    summary = select(view, ("history_state", "checked_at", "home", "review_schedule", "next_review_by",
+                            "next_review_subjects", "due_subjects", "mode_dwell", "repeated_mode_dwell",
+                            "repeated_causes"))
+    return {**summary, "episodes": episodes, "decisions": decisions}
 
 
 def mode_dwell_metrics(episodes: list, checked_at: datetime, research_home: Path) -> list:
@@ -1725,6 +1917,12 @@ def render_query(view: dict) -> str:
                 f"{row['review_lag_seconds_sum'] / 60:.1f} / {rendered}"
             )
         lines.append("Repeated groups use the episode's primary cause (its first decision); active time is measured closed-decision effort.")
+    for episode in view["episodes"]:
+        if result := episode.get("step_result"):
+            outcome = f"{result['state']} → {result['action']}"
+            if result["state"] == "pending":
+                outcome = f"pending (unknown → {result['on_unknown']} at review)"
+            lines.append(f"{episode['episode']} · {result['check']}/{result['target']} {outcome}")
     lines.append(f"Next review   {view['next_review_by'] or 'none pending'}")
     overdue = sorted({row["subject"] for section in ("decisions", "episodes") for row in view[section]
                       if row["overdue"]})
@@ -1733,14 +1931,77 @@ def render_query(view: dict) -> str:
     return "\n".join(lines)
 
 
+def arm_review(home: Path, args: argparse.Namespace) -> dict:
+    """Park the authenticated OpenCode manager on its next retained review."""
+    import closeout
+
+    root = model.research_home(args.goal_home).resolve()
+    actor = verified_actor_run_id(None)
+    binding = runtime_binding(home)
+    if not actor or binding.get("managed_run_id") != actor:
+        raise ValueError("only the authenticated commission manager can arm its review")
+    spec = closeout.packet_spec(root, home.name)
+    launch, _ = closeout.read_record(home / "LAUNCH.json")
+    if (spec.get("manager_runner") != "opencode" or spec.get("manager_runtime") != "agent-manager"
+            or not closeout.managed_goal_step(launch, home.name, "opencode")
+            or launch.get("managed_run_id") != actor or launch.get("superseded_by")
+            or any((home / name).exists() for name in ("CLOSEOUT.json", "SETTLEMENT.json"))):
+        raise ValueError("expected an open, verified managed OpenCode launch")
+    commission = {"id": home.name}
+    started, end = closeout.launch_boundary(root, commission, spec)
+    if not started or not end:
+        raise ValueError("launch has no verified allowance")
+    bounds = parent_state_bounds(home)
+    view = query(home, argparse.Namespace(
+        history_actor_run_id=actor, commission_id=home.name, goal_home=root,
+        subject=None, mode=None, role=None, episode=None, open_only=True, last_sweep=bounds["last_sweep"],
+    ))
+    if view["history_state"] != "observed" or not view["next_review_by"]:
+        return {"state": "no_pending"}
+    lead = timedelta(minutes=30)
+    if spec.get("closeout"):
+        lead = min(lead, (end - started) / 4)
+    wake = min(parse_time(view["review_schedule"]["wake_by"]), bounds["next_observation"],
+               min(end, bounds["allowance_end"]) - lead)
+    if spec.get("closeout"):
+        midpoint, _ = closeout.midpoint_boundary(started, end)
+        targets = spec.get("landing_targets")
+        if (now() < midpoint or not isinstance(targets, list) or not targets
+                or not all(isinstance(t, dict) and closeout.midpoint_passed(root, commission, spec, t)
+                           for t in targets)):
+            wake = min(wake, midpoint)
+    if wake <= now():
+        return {"state": "review_due", "wake_by": wake.isoformat(), "subjects": view["due_subjects"]}
+
+    # The key is the review instant. The expiry only bounds the waiter's
+    # failure path. Agent Manager owns turn shutdown and restart recovery.
+    key = wake.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    command = ["agent-manager", "run", "park", actor, "--producer", "review-timer", "--key", key,
+               "--deadline-unix", str(math.ceil((wake + lead).timestamp())), "--json"]
+    try:
+        result = subprocess.run(command, text=True, capture_output=True, check=True, timeout=30)
+        reply = json.loads(result.stdout)
+        run = reply["run"]
+        handle = run["await_handle"]
+        if (reply.get("success") is True and not reply.get("refused") and run["id"] == actor
+                and run["status"] == "RUN_STATUS_PARKED" and run["session_id"] == launch["managed_session_id"]
+                and handle["producer"] == "review-timer"
+                and handle["key"] == key):
+            return {"state": "park_confirmed", "run_id": actor, "producer": "review-timer", "key": key}
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        pass
+    raise ValueError(f"park unconfirmed; check agent-manager run get {actor} --json before any retry")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for name, handler in (("record", record), ("close", close), ("query", query),
-                          ("renew", review_episode), ("exit", review_episode)):
+                          ("renew", review_episode), ("exit", review_episode), ("arm-review", arm_review)):
         command = commands.add_parser(name)
         command.add_argument("--home", type=Path, required=True, help="acting manager's home")
         command.set_defaults(handler=handler)
+    commands.choices["arm-review"].add_argument("--goal-home", type=Path, help="Research Desk root")
     decision = commands.choices["record"]
     decision.add_argument("--id", type=identifier, help="stable retry key, generated when omitted")
     decision.add_argument("--subject-run-id", type=canonical_uuid,
@@ -1809,6 +2070,8 @@ def main() -> int:
     exit_command.add_argument("--proof", action="append", type=nonempty, required=True,
                               help="reference to evidence verified by the manager")
     view = commands.choices["query"]
+    view.add_argument("--commission-history", action="store_true",
+                      help="read the exact launch root history without selecting or acting as the ambient writer")
     view.add_argument("--history-actor-run-id", type=canonical_uuid,
                       help="read the canonical per-run actor ledger selected by UUID")
     view.add_argument("--commission-id", type=identifier,
@@ -1820,14 +2083,19 @@ def main() -> int:
     view.add_argument("--mode", choices=MODES)
     view.add_argument("--open-only", action="store_true")
     view.add_argument("--last-sweep", type=parse_time, help="last full commission sweep from STATE.md")
+    view.add_argument("--brief", action="store_true", help="compact JSON for the open manager review schedule")
     view.add_argument("--human", action="store_true", help="render the operator summary instead of JSON")
     args = parser.parse_args()
+    if getattr(args, "brief", False) and (not args.open_only or not args.last_sweep or args.human):
+        parser.error("--brief requires --open-only and --last-sweep in JSON mode")
     try:
         configured_root = model.research_home(getattr(args, "goal_home", None))
         output = args.handler(commission_context_path(args.home, configured_root), args)
     except (OSError, ValueError) as exc:
         print(f"supervision: {exc}", file=sys.stderr)
         return 1
+    if getattr(args, "brief", False):
+        output = wake_brief(output)
     print(render_query(output) if getattr(args, "human", False)
           else json.dumps(output, ensure_ascii=False, indent=2))
     return 0

@@ -21,6 +21,9 @@ func Module(deps Deps) module.Module {
 			if deps.ManagedApproval != nil {
 				r.HandleFunc(launch.ManagedApprovalPath, deps.ManagedApproval).Methods("POST")
 			}
+			if deps.ManagedHandoff != nil {
+				r.HandleFunc(launch.ManagedHandoffPath, deps.ManagedHandoff).Methods("POST")
+			}
 		},
 		Endpoints: Endpoints,
 	}

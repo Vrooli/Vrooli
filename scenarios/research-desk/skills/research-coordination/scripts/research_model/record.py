@@ -7,11 +7,11 @@ from pathlib import Path
 
 from .cli import one_topic, topic_choice, topics_arg, Verb
 from .moves import move_problems
-from .quantities import iso
+from .quantities import receipt_time
 from .rules import KINDS
 from .schema import validate
 from .status import blocking, compute
-from .topic import Topic, UsageError
+from .topic import Topic, UsageError, file_sha
 
 COLLECTORS = Path(__file__).resolve().parents[1] / "model_collectors"
 DEDUPE_KEY = ("metric", "ws", "version", "target", "check", "option", "input", "kept", "unit")
@@ -32,7 +32,7 @@ def cmd_move(home: Path, args) -> tuple[int, dict]:
     said = ws["next"]["move"]
     if said is None:
         raise UsageError(f"{args.ws} is {ws['finish']['state']}; the rule has no move to record against")
-    row = {"at": iso(dt.datetime.now(dt.timezone.utc)), "ws": args.ws, "said": said, "did": args.did, "by": args.by}
+    row = {"at": receipt_time(dt.datetime.now(dt.timezone.utc)), "ws": args.ws, "said": said, "did": args.did, "by": args.by}
     for key in ("reason", "hours", "window"):
         if getattr(args, key) is not None:
             row[key] = getattr(args, key)
@@ -46,15 +46,21 @@ def cmd_move(home: Path, args) -> tuple[int, dict]:
 def cmd_reading(home: Path, args) -> tuple[int, dict]:
     topic = Topic(home, args.topic)
     source = Path(args.source).expanduser().absolute()
-    if not source.is_file():
+    try:
+        digest = file_sha(source)
+    except OSError as exc:
+        raise UsageError(f"refused: cannot read --source {source}: {exc}") from exc
+    if digest is None:
         raise UsageError(f"refused: --source {args.source} is not an existing file")
     ref = str(source.relative_to(home.absolute())) if source.is_relative_to(home.absolute()) else str(source)
     value = None if args.value == "unknown" else float(args.value)
-    row = {"at": iso(dt.datetime.now(dt.timezone.utc)), "ws": args.ws, "reading": args.reading, "metric": args.metric,
+    row = {"at": receipt_time(dt.datetime.now(dt.timezone.utc)), "ws": args.ws, "reading": args.reading, "metric": args.metric,
            "value": int(value) if value is not None and value.is_integer() else value, "unit": args.unit,
-           "source": {"kind": "manual", "ref": ref}}
+           "source": {"kind": "manual", "ref": ref, "sha256": digest}}
     for item in args.field:
-        key, _, text = item.partition("=")
+        key, separator, text = item.partition("=")
+        if not separator or key in row:
+            raise UsageError(f"refused: --field requires a distinct additional KEY=VALUE, got {key!r}")
         try:
             row[key] = json.loads(text)
         except json.JSONDecodeError:

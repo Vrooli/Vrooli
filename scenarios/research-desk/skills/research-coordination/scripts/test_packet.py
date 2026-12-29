@@ -8,9 +8,7 @@ import datetime as dt
 import hashlib
 import io
 import json
-import os
 import re
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -26,8 +24,9 @@ from test_mission_check import mission, topic_model, write_topic, ws  # noqa: E4
 CONTRACT_LINES = (
     "`STATE.md` is a header.",
     "Read entries of `OPERATOR.md` beside this file that are newer than the last one you acted on, at every unit start; they are the operator's words and win over this charter",
-    "Write each decision as a needs-you item in its topic's `DECISIONS.md` (grammar in the research-coordination skill); research-desk delivers it, or you do by the fallback below.",
-    "its row in `research-desk needs-you` says why; fix that so the\ndesk sends it, never by hand.",
+    "Write each decision as a needs-you item in its topic's `DECISIONS.md`. Research Desk delivers it.",
+    "needs_you.py preflight <ID> --level <owner> --json",
+    "Never send by hand.",
     "`stat -c %Y` on `OPERATOR.md`; act now on new steering",
     "`Commission: programme-five-20261112`",
     "### <UTC> · delivered <ID> · via desk",
@@ -130,6 +129,8 @@ class PacketTest(unittest.TestCase):
         self.assertNotIn("{{", charter + stance + kernel)
         self.assertIn("`FILMS.md`", charter)
         self.assertIn(f"{packet.PATHS['supervision_query']} query --home . --goal-home {self.home} --open-only --last-sweep", charter)
+        self.assertIn("--last-sweep <Last sweep UTC> --brief", charter)
+        self.assertIn("omit `--brief` and `--open-only`", charter)
         self.assertIn("review_schedule.wake_by", charter)
         self.assertIn("A desk `review-due` entry", charter)
         self.assertIn("copy its returned `run_id` into `--subject-run-id`", charter)
@@ -159,11 +160,11 @@ class PacketTest(unittest.TestCase):
         self.assertIn(packet.PLAN_LABEL, alpha)
         self.assertRegex(alpha, r"(?s)\*\*A1\*\* .*gather check evidence: No finish check result is recorded\."
                                 r" Bind or cite evidence for A1-C on host first\..*"
-                                r"Also: good reading \(check\) is unknown; sound reading \(interest_h\) is unknown\.")
+                                r"Also: good reading \(check\) is unknown\.")
         self.assertIn("**A4** (reach, 12 h, `a4_owner`)", alpha)
         self.assertNotIn("A3", alpha)  # landed: neither planned nor carried
         self.assertNotIn("Carries over", alpha)
-        self.assertIn("- **Carries over** (an owner whose workstream finishes takes the first): B4, B5", beta)
+        self.assertIn("- **Carries over** (first ready after a slot opens): B4, B5", beta)
         # A bright line the operator owns is an ask; a blocker another workstream owns is not this card's gap.
         self.assertIn("- **Needs you** (check named decisions in the topic before filing; continue independent work): "
                       "B3: Buy the API key (money) — decision `API-KEY-APPROVAL`.", beta)
@@ -252,6 +253,48 @@ class PacketTest(unittest.TestCase):
                                     order={"alpha": ["A1"]})
         self.assertEqual(code, 2)
         self.assertIn("canonical LANDING.json is missing or invalid", result["errors"][0]["message"])
+
+    def test_unbound_dimension_warning_survives_build_and_check(self):
+        self.bind_landing_dimension()
+        spec = dict(topics=["alpha"], allowance_hours=6, manager_runtime="agent-manager", order={"alpha": ["A1"]})
+        code, preview = self.preview(**spec)
+        self.assertEqual(code, 0, preview["errors"])
+        self.assertFalse(packet.dimension_warnings(preview["plan"]))
+        path = self.home / "topics" / "alpha" / "model" / "MODEL.json"
+        model = json.loads(path.read_text())
+        del model["dimensions"][0]["evidence_owner"]
+        path.write_text(json.dumps(model))
+        code, built = self.build(**spec)
+        self.assertEqual(code, 0, built["errors"])
+        code, checked = self.run_cli("check", "--home", str(self.home), built["commission_id"])
+        self.assertEqual(code, 0, checked["errors"])
+        for result in (built, checked):
+            self.assertTrue(any(w["code"] == "dimension_has_no_supported_owner_rule"
+                                and "A1 (D1)" in w["message"] for w in result["warnings"]))
+        row = built["plan"]["rows"][0]
+        self.assertIn("Carried work", packet.dimension_warnings({"carried": [row]})[0]["message"])
+
+    def test_shared_dimension_never_borrows_a_sibling_landing_rule(self):
+        self.bind_landing_dimension()
+        path = self.home / "topics/alpha/model/MODEL.json"
+        data = json.loads(path.read_text())
+        first, second = data["workstreams"][:2]
+        del data["dimensions"][0]["evidence_owner"]
+        second["dimensions"] = ["D1"]
+        first["dimension_roles"] = {"D1": "result"}
+        path.write_text(json.dumps(data))
+        code, out = self.preview(topics=["alpha"], allowance_hours=6, manager_runtime="agent-manager",
+                                 order={"alpha": ["A1", "A2"]})
+        self.assertEqual(code, 0, out["errors"])
+        topic = packet.model.Topic(self.home, "alpha")
+        contracts = [packet.result_contracts.snapshot(topic, {}, stream) for stream in (first, second)]
+        original, sibling = [row["required_result"]["dimensions"][0] for row in contracts]
+        self.assertEqual(original["target"], sibling["target"])
+        self.assertEqual(original["evidence_rule"]["workstream"], "A1")
+        self.assertNotIn("evidence_rule", sibling)
+        first["dimension_roles"]["D2"] = "result"
+        path.write_text(json.dumps(data))
+        self.assertTrue(any("undeclared dimension" in e for e in packet.model.Topic(self.home, "alpha").problems))
 
     def test_multiple_same_topic_dimension_owners_keep_unique_target_selectors(self):
         self.bind_landing_dimension()
@@ -404,7 +447,7 @@ class PacketTest(unittest.TestCase):
         self.assertEqual(code, 0, res["errors"])
         self.assertRegex(self.card(res["texts"]["charter"], 1),
                          r"(?s)\*\*G1\*\* .*gather check evidence: No finish check result is recorded\..*"
-                         r"Also: good reading \(check\) is unknown; sound reading \(interest_h\) is unknown; "
+                         r"Also: good reading \(check\) is unknown; "
                          r"blocked: Rebuild rig 1; blocked: Rebuild rig 2; blocked: Rebuild rig 3\.")
 
     def test_build_collects_writes_status_and_records_the_certified_plan(self):
@@ -422,6 +465,90 @@ class PacketTest(unittest.TestCase):
                           "move": "measure", "urgency": None, "asks": []})
         self.assertFalse((self.home / "topics" / "beta" / "model" / "moves.jsonl").exists())  # owners record moves, not the build
 
+    def handoff_fixture(self):
+        path = self.home / "topics/alpha/model/MODEL.json"
+        data = json.loads(path.read_text())
+        for check in data["checks"][:2]:
+            check["command"] = "true"
+        data["checks"].append(dict(data["checks"][0], id="extra"))
+        data["workstreams"][0]["finish"]["checks"].append("extra")
+        path.write_text(json.dumps(data))
+        return {"topic": "alpha", "producer": "A1", "consumers": ["A2", "A4"], "checks": ["A1-C", "extra"]}
+
+    def test_packet_handoffs_freeze_and_render_all_checks(self):
+        item = self.handoff_fixture()
+        code, result = self.build(handoffs=[item])
+        self.assertEqual(code, 0, result["errors"])
+        folder = Path(result["folder"])
+        packet_path = folder / "PACKET.json"
+        stored = json.loads(packet_path.read_text())
+        self.assertEqual(stored["spec"]["handoffs"], [item])
+        charter = (folder / "README.md").read_text()
+        self.assertIn("alpha · A1 → A2, A4 · A1-C, extra", charter)
+        self.assertIn(f"`python3 -I {packet.PATHS['model_checks']} handoff --home {self.home} "
+                      f"--commission {folder.name} --topic alpha --ws A1 --check A1-C --check extra --json`", charter)
+        self.assertEqual(self.run_cli("check", "--home", str(self.home), folder.name)[0], 0)
+        stored["spec"]["handoffs"][0]["checks"].pop()
+        packet_path.write_text(json.dumps(stored))
+        code, result = self.run_cli("check", "--home", str(self.home), folder.name)
+        self.assertNotEqual(code, 0)
+        self.assertIn("charter handoffs", str(result["errors"]))
+
+    def test_one_handoff_command_per_producer_covers_distinct_consumer_needs(self):
+        item = self.handoff_fixture()
+        handoffs = [dict(item, consumers=["A2"], checks=["A1-C"]), dict(item, consumers=["A4"])]
+        code, result = self.build(handoffs=handoffs)
+        self.assertEqual(code, 0, result["errors"])
+        charter = (Path(result["folder"]) / "README.md").read_text()
+        self.assertEqual(charter.count("--ws A1 --check"), 1)
+        self.assertIn("--ws A1 --check A1-C --check extra --json", charter)
+        self.assertEqual(packet.handoff_dependencies({"handoffs": handoffs}, "alpha", "A2"), {"A1": ["A1-C"]})
+        for targets in ([], [""], ["host", "host"]):
+            result["plan"]["rows"][0]["result_contract"]["quality_gates"]["checks"][0]["targets"] = targets
+            with self.assertRaisesRegex(ValueError, "targets"):
+                packet.validate_handoffs({"topics": ["alpha"], "handoffs": handoffs}, result["plan"])
+
+    def test_handoff_release_filenames_must_identify_one_producer(self):
+        item = self.handoff_fixture()
+        code, result = self.preview(handoffs=[item])
+        self.assertEqual(code, 0, result["errors"])
+        rows = result["plan"]["rows"]
+        rows[0]["ws"] = "part--A1"
+        rows.append(dict(rows[0], topic="alpha--part", ws="A1"))
+        spec = {"topics": ["alpha", "alpha--part"],
+                "handoffs": [dict(item, producer="part--A1"), dict(item, topic="alpha--part")]}
+        with self.assertRaisesRegex(ValueError, "handoff filename"):
+            packet.validate_handoffs(spec, result["plan"])
+
+    def test_handoffs_reject_unplanned_unrunnable_or_cyclic_dependencies(self):
+        item = self.handoff_fixture()
+        reverse = dict(item, producer="A2", consumers=["A1"], checks=["A2-C"])
+        for invalid in (None, {}, [[]], [dict(item, extra=True)], [dict(item, consumers=[])],
+                        [dict(item, checks=[])], [dict(item, checks=["extra", "extra"])],
+                        [dict(item, consumers=["A3"])], [dict(item, consumers=["B2"])],
+                        [dict(item, producer="B2")], [dict(item, topic="beta")],
+                        [dict(item, checks=["A2-C"])], [dict(reverse, producer="A4", checks=["A4-C"])],
+                        [dict(item, consumers=["A1"])], [item, reverse], [item, dict(item, consumers=["A4"])]):
+            with self.subTest(invalid=invalid):
+                code, result = self.preview(handoffs=invalid)
+                self.assertEqual(code, 2, result["errors"])
+                self.assertIn("handoffs", str(result["errors"]))
+
+    def test_managed_opencode_preserves_engine_route(self):
+        self.assertEqual(self.preview(manager_runner="opencode")[0], 2)
+        code, result = self.build(manager_runtime="agent-manager", manager_runner="opencode")
+        self.assertEqual(code, 0, result)
+        folder = Path(result["folder"])
+        self.assertEqual(json.loads((folder / "PACKET.json").read_text())["spec"]["manager_runner"], "opencode")
+        charter = (folder / "README.md").read_text()
+        self.assertIn("engine goal loop", charter)
+        self.assertIn("arm-review --home . --goal-home", charter)
+        self.assertIn("Only `park_confirmed` transfers the wait", charter)
+        self.assertIn("--role-ref code.research", charter)
+        self.assertIn(f"--idempotency-key {folder.name}/<topic>/<workstream>", charter)
+        self.assertIn("Retain the task UUID", charter)
+        self.assertNotIn("arm_managed_review_timer", charter)
+
     def test_build_retains_required_manager_runtime(self):
         code, rejected = self.preview(manager_runtime="unrecognized")
         self.assertEqual(code, 2, rejected)
@@ -438,10 +565,10 @@ class PacketTest(unittest.TestCase):
             contract["child_result_schema"]["json_schema"]))
         self.assertIn(f"--parent-contract-id research:{row['topic']}:{row['ws']}", charter)
         self.assertIn(f"--result-schema-file {schema_path}", charter)
-        self.assertIn("Start 5 managed Agent Manager child runs", charter)
+        self.assertIn("For each ready row start one managed Agent Manager child", charter)
         self.assertIn("agent-manager task create --title <topic/workstream> --scope-path <topic folder>", charter)
         self.assertIn("--prompt <workstream brief plus the child protocol above>", charter)
-        self.assertNotIn("Start 5 native owners", charter)
+        self.assertNotIn("start one native owner", charter)
         self.assertIn("agent-manager run artifact <file> --type validation --json", charter)
         for field in ("contract_revision_sha256", "dimension_artifacts", "gate_receipts"):
             self.assertIn(f"`{field}`", charter)
@@ -534,7 +661,7 @@ class PacketTest(unittest.TestCase):
         self.assertIn(notes, card)
         self.assertLess(card.index("**A4**"), card.index("**A1**"))
         self.assertIn("**A4** (reach, 12 h, `a4_owner`)", card)  # an ordered row holds an owner for the allowance
-        self.assertIn("- **Carries over** (an owner whose workstream finishes takes the first): A2", card)
+        self.assertIn("- **Carries over** (first ready after a slot opens): A2", card)
         self.assertIn(f"**Read first:** `{read}`", charter)
 
     def test_cards_carry_what_the_mission_states(self):
@@ -548,7 +675,7 @@ class PacketTest(unittest.TestCase):
         _, res = self.preview(order={"alpha": ["A1"]})
         charter = res["texts"]["charter"]
         alpha_card, beta_card = self.card(charter, 1), self.card(charter, 2)
-        self.assertIn("first): A2, A4; then Later: A9", alpha_card)
+        self.assertIn("first ready after a slot opens): A2, A4; then Later: A9", alpha_card)
         self.assertIn("- **Return:** the mission's \"Return in this window\".", alpha_card)
         self.assertIn("- **Hand-off:** the mission names Card 2 (`beta`).", alpha_card)
         self.assertNotIn("Hand-off", beta_card)
@@ -781,7 +908,7 @@ class PacketTest(unittest.TestCase):
             f"### {stamp} · from operator · answer\nA9: keep — Keep.\nPacket: {brief / 'BRIEF.md'}\nSource: hub ask a1\n")
         _, res = self.preview()
         start = res["texts"]["charter"].split("1. **Start.**", 1)[1].split("2. **The unit loop**", 1)[0]
-        self.assertIn("`research-desk model explain --topic <topic>`", start)
+        self.assertIn("`research-desk model explain --topic <topic> --focused`", start)
         self.assertIn("Start ready answer executors from that view and start independent work.", start)
         quiet_start = quiet["texts"]["charter"].split("1. **Start.**", 1)[1].split("2. **The unit loop**", 1)[0]
         self.assertEqual(start, quiet_start)
@@ -800,7 +927,7 @@ class PacketTest(unittest.TestCase):
                       " ".join(start.split()))
         review = charter.split("4. From this commission's home", 1)[1].split("5. Repeat the query", 1)[0]
         for step in (f"{packet.PATHS['model']} collect --topic <topic>`, then `status --topic <topic>`",
-                     "`research-desk model explain --topic <topic>`", "act on `behind`",
+                     "`research-desk model explain --topic <topic> --focused`", "act on `behind`",
                      f"Use `{packet.PATHS['supervision']}` to select one mode", "`optimize`, `monitor`, `recover` or",
                      "waits only to capped `review_by`", "open receipts and deadlines",
                      "review every card", "`due_subjects` or the wake event",
@@ -816,29 +943,19 @@ class PacketTest(unittest.TestCase):
         for rel, ceiling in limits["ceilings"]["skill_bytes"].items():
             self.assertLessEqual((skills / rel).stat().st_size, ceiling, rel)
 
-    def test_the_model_check_rests_on_the_launch_command_and_still_starts_owners(self):
-        _, res = self.preview()
-        start = res["texts"]["charter"].split("1. **Start.**", 1)[1].split("2. **The unit loop**", 1)[0]
-        self.assertIn("never from your self-description", start)
-        self.assertIn("No output: record `unknown`, no item.", start)
-        self.assertIn("Neither stops the start.", start)
-        self.assertIn("for the steward to reconcile", start)
-        self.assertNotIn("needs-you item recommending a restart", start)
-        self.assertIn("owners inherit this session's model", start)
-        self.assertNotIn("start no owner", start)
-        probe = re.search(r"^   `(p=\$\$; .+)`$", start, re.MULTILINE).group(1)
-        # Model a process tree ending at PID 1 without a Codex launch, regardless of the
-        # test runner's own ancestors. Keep grep and the shell real.
-        fake_ps = self.home / "ps"
-        fake_ps.write_text('#!/bin/sh\nif [ "$1" = "-o" ]; then echo 1; else echo "sh -c probe"; fi\n')
-        fake_ps.chmod(0o755)
-        env = {**os.environ, "PATH": f"{self.home}:{os.defpath}"}
-        plain = subprocess.run(["sh", "-c", probe], capture_output=True, text=True, timeout=10, env=env)
-        self.assertEqual(plain.stdout, "")
-        # Under a process launched as `codex ... --model X`, the probe prints that launch command.
-        codex = subprocess.run(["codex", "-c", probe, "--model", "gpt-test"], executable="/bin/sh",
-                               capture_output=True, text=True, timeout=10)
-        self.assertRegex(codex.stdout, r"^codex .*--model gpt-test$")
+    def test_start_checks_readiness_and_uses_runner_receipts(self):
+        for runtime in (None, "agent-manager"):
+            code, result = self.preview(order={"beta": ["B2", "B4"]},
+                                        **({"manager_runtime": runtime} if runtime else {}))
+            self.assertEqual(code, 0, result["errors"])
+            self.assertIn("Requires B2 — Wait for the corpus.", result["texts"]["charter"])
+            charter = result["texts"]["charter"]
+            self.assertIn("A row is ready only after its prerequisites have verified receipts", charter)
+            self.assertIn("Reconcile existing runs before dispatch", charter)
+            self.assertIn("from the run receipt", charter)
+            self.assertNotIn("ps -", charter)
+            self.assertNotRegex(charter, r"Start [0-9]+ (native|managed)")
+            self.assertIn("For each ready row start one", charter)
 
 
 class NeedsYouGrammarTest(unittest.TestCase):

@@ -17,8 +17,9 @@ import (
 )
 
 func TestManagedHTTPAuthenticatesAndClosesCallback(t *testing.T) {
-	request := ManagedRequest{CommissionID: "one-window", Revision: strings.Repeat("a", 64)}
+	request := ManagedRequest{HandoffContract: handoffContractID, CommissionID: "one-window", Revision: strings.Repeat("a", 64)}
 	transport := &ManagedHTTP{
+		VerifyHandoff: func(context.Context, string, string, string, string) error { return nil },
 		Authorization: func(context.Context) (string, error) { return "Bearer desk-service", nil },
 	}
 	desk := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -98,7 +99,7 @@ func TestManagedHTTPAuthenticatesAndClosesCallback(t *testing.T) {
 	}))
 	defer manager.Close()
 	transport.BaseURL = func(context.Context) (string, error) { return manager.URL, nil }
-	if err := transport.Ready(context.Background()); err != nil {
+	if err := transport.ReadyFor(context.Background(), "", ""); err != nil {
 		t.Fatal(err)
 	}
 	receipt, err := transport.Run(context.Background(), request, func(_ context.Context, value ManagedRequest) (ManagedApproval, error) {
@@ -114,7 +115,7 @@ func TestManagedHTTPAuthenticatesAndClosesCallback(t *testing.T) {
 		t.Fatalf("closed callback replay HTTP %d", code)
 	}
 	ready.Store(false)
-	if err := transport.Ready(context.Background()); err == nil {
+	if err := transport.ReadyFor(context.Background(), "", ""); err == nil {
 		t.Fatal("false readiness admitted a managed launch")
 	}
 }
@@ -132,10 +133,64 @@ func TestManagedHTTPRefusesRedirectOutsideService(t *testing.T) {
 		BaseURL:       func(context.Context) (string, error) { return manager.URL, nil },
 		Authorization: func(context.Context) (string, error) { return "Bearer desk-service", nil },
 	}
-	if err := transport.Ready(context.Background()); err == nil {
+	if err := transport.ReadyFor(context.Background(), "", ""); err == nil {
 		t.Fatal("redirect reported ready")
 	}
 	if err := decodeManagedJSON(strings.NewReader(`{"ready":true} {"ready":false}`), &struct{ Ready bool }{}); err == nil {
 		t.Fatal("trailing JSON was accepted")
+	}
+}
+
+func TestManagedHTTPReadinessDiagnostics(t *testing.T) {
+	for _, tc := range []struct{ body, hint string }{
+		{`{"ready":false,"reason":"goal_loop_disabled","error":"private"}`, "goalLoop.enabled"},
+		{`{"ready":false,"reason":"callback_unavailable"}`, "agent-manager-research-desk"},
+		{`{"ready":false,"reason":"goal_loop_disabled","reasons":["goal_loop_disabled","callback_unavailable","private"]}`, "goalLoop.enabled is false). Check Research Desk discovery"},
+		{`{"ready":false,"reason":"native_loopback_unsupported"}`, "localhost-only"},
+		{`{"ready":false,"reason":"private"}`, "HTTP 503"},
+		{`{"ready":false}`, "HTTP 503"},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("manager_runner") != "opencode" {
+				t.Error("missing runner")
+			}
+			w.WriteHeader(http.StatusServiceUnavailable)
+			w.Write([]byte(tc.body))
+		}))
+		transport := ManagedHTTP{BaseURL: func(context.Context) (string, error) { return server.URL, nil }, Authorization: func(context.Context) (string, error) { return "Bearer desk-service", nil }}
+		err := transport.ReadyFor(context.Background(), "opencode", "")
+		server.Close()
+		if err == nil || !strings.Contains(err.Error(), tc.hint) || strings.Count(err.Error(), "goalLoop.enabled") > 1 || strings.Contains(err.Error(), "private") {
+			t.Errorf("body %s yielded %v", tc.body, err)
+		}
+	}
+}
+
+func TestHandoffPreflightRequiresMatchingWorkerAdmission(t *testing.T) {
+	_, spec := readSpec([]byte(`{"manager_runner":"opencode","handoffs":[{"consumers":["AU2"]}]}`))
+	for _, tc := range []struct {
+		body string
+		ok   bool
+	}{
+		{`{"ready":true}`, false},
+		{`{"ready":true,"handoff_contract":"other"}`, false},
+		{`{"ready":true,"handoff_contract":"research-handoffs:v1"}`, true},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("handoff_contract") != "research-handoffs:v1" || r.URL.Query().Get("manager_runner") != "opencode" {
+				t.Error("missing route or contract")
+			}
+			w.Write([]byte(tc.body))
+		}))
+		transport := ManagedHTTP{BaseURL: func(context.Context) (string, error) { return server.URL, nil }, Authorization: func(context.Context) (string, error) { return "Bearer desk-service", nil }}
+		if err := transport.ReadyFor(t.Context(), spec.ManagerRunner, spec.HandoffContract); err == nil {
+			t.Fatal("missing local verifier admitted")
+		}
+		transport.VerifyHandoff = func(context.Context, string, string, string, string) error { return nil }
+		err := transport.ReadyFor(t.Context(), spec.ManagerRunner, spec.HandoffContract)
+		server.Close()
+		if (err == nil) != tc.ok {
+			t.Fatalf("%s: %v", tc.body, err)
+		}
 	}
 }

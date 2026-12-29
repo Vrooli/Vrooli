@@ -155,7 +155,8 @@
             "reconcile": true,
             "profileMode": "update_if_unmodified",
             "sources": [
-              ".vrooli/agent-manager/commission-manager.json"
+              ".vrooli/agent-manager/commission-manager.json",
+              ".vrooli/agent-manager/commission-manager-opencode.json"
             ]
           }
         },

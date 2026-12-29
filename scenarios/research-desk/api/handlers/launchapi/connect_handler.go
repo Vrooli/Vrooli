@@ -16,7 +16,7 @@ import (
 
 	"research-desk/internal/home"
 	"research-desk/internal/launch"
-	"research-desk/internal/skillscripts"
+
 	"research-desk/internal/wire"
 
 	launchv1 "github.com/vrooli/vrooli/packages/proto/gen/go/research-desk/v1/launch"
@@ -28,6 +28,7 @@ type Deps struct {
 	ResearchDir     string
 	Service         *launch.Service
 	ManagedApproval http.HandlerFunc
+	ManagedHandoff  http.HandlerFunc
 	// Automatic says how a launch reaches Web Console (the access, in
 	// words), or why it cannot.
 	Automatic func(ctx context.Context) (string, error)
@@ -141,7 +142,7 @@ func (h *handler) Preflight(ctx context.Context, req *connect.Request[launchv1.P
 		return nil, h.fail("preflight", err)
 	}
 	resp := &launchv1.PreflightResponse{
-		Packet: packet(p.Packet), Topics: verdicts(p.Verdicts), Launchable: p.Launchable(),
+		Packet: packet(p), Topics: verdicts(p.Verdicts), Launchable: p.Launchable(),
 		Blockers: p.Blockers, OwnerReading: wire.ReadSets(p.OwnerReading), LaunchAuthority: launchAuthority(id, p.Authority),
 	}
 	if e := p.PacketState; e != nil {
@@ -193,7 +194,7 @@ func (h *handler) Build(ctx context.Context, req *connect.Request[launchv1.Build
 	if err != nil {
 		return nil, h.fail("build", err)
 	}
-	return connect.NewResponse(&launchv1.BuildResponse{Packet: packet(p.Packet), Topics: verdicts(p.Verdicts)}), nil
+	return connect.NewResponse(&launchv1.BuildResponse{Packet: packet(p), Topics: verdicts(p.Verdicts)}), nil
 }
 
 func (h *handler) RegisterManagedComparison(ctx context.Context, req *connect.Request[launchv1.RegisterManagedComparisonRequest]) (*connect.Response[launchv1.RegisterManagedComparisonResponse], error) {
@@ -233,7 +234,7 @@ func (h *handler) GetLaunchMessages(ctx context.Context, req *connect.Request[la
 	if err != nil {
 		return nil, h.fail("launch messages", err)
 	}
-	return connect.NewResponse(&launchv1.GetLaunchMessagesResponse{CharterPath: m.CharterPath, Stance: m.Stance, Kernel: m.Kernel}), nil
+	return connect.NewResponse(&launchv1.GetLaunchMessagesResponse{ManagerRoute: managerRoute(m.ManagerRuntime, m.ManagerRunner), CharterPath: m.CharterPath, Stance: m.Stance, Kernel: m.Kernel}), nil
 }
 
 func (h *handler) GetLaunch(ctx context.Context, req *connect.Request[launchv1.GetLaunchRequest]) (*connect.Response[launchv1.GetLaunchResponse], error) {
@@ -296,11 +297,25 @@ func testReport(r launch.TestReport) *launchv1.LaunchTestReport {
 	}
 }
 
-func packet(r *skillscripts.PacketResult) *launchv1.PacketResult {
+func managerRoute(runtime, runner string) launchv1.ManagerRoute {
+	switch {
+	case runtime == "" && runner == "":
+		return launchv1.ManagerRoute_MANAGER_ROUTE_WEB_CONSOLE
+	case runtime == "agent-manager" && runner == "":
+		return launchv1.ManagerRoute_MANAGER_ROUTE_MANAGED_CODEX
+	case runtime == "agent-manager" && runner == "opencode":
+		return launchv1.ManagerRoute_MANAGER_ROUTE_MANAGED_OPENCODE
+	default:
+		return launchv1.ManagerRoute_MANAGER_ROUTE_UNSPECIFIED
+	}
+}
+
+func packet(p launch.Preflight) *launchv1.PacketResult {
+	r := p.Packet
 	if r == nil {
 		return nil
 	}
-	out := &launchv1.PacketResult{Ok: r.OK, CommissionId: r.CommissionID, Folder: r.Folder, Written: r.Written, ExitCode: int32(r.ExitCode)}
+	out := &launchv1.PacketResult{ManagerRoute: managerRoute(p.ManagerRuntime, p.ManagerRunner), Ok: r.OK, CommissionId: r.CommissionID, Folder: r.Folder, Written: r.Written, ExitCode: int32(r.ExitCode)}
 	for _, g := range r.Gates {
 		out.Gates = append(out.Gates, &launchv1.Gate{Name: g.Name, Value: string(g.Value), Limit: string(g.Limit), Ok: g.OK})
 	}
@@ -309,6 +324,9 @@ func packet(r *skillscripts.PacketResult) *launchv1.PacketResult {
 	}
 	if r.Texts != nil {
 		out.Texts = &launchv1.Texts{Charter: r.Texts.Charter, Stance: r.Texts.Stance, Kernel: r.Texts.Kernel}
+	}
+	for _, w := range r.Warnings {
+		out.Warnings = append(out.Warnings, &launchv1.PacketError{Code: w.Code, Message: w.Message})
 	}
 	for _, e := range r.Errors {
 		out.Errors = append(out.Errors, &launchv1.PacketError{Code: e.Code, Message: e.Message})
@@ -345,6 +363,8 @@ func (h *handler) record(id string, r *home.LaunchRecord, running bool) *launchv
 	}
 	out.Path = filepath.Join(h.deps.ResearchDir, "cohorts", id, home.LaunchFile)
 	out.LaunchedBy, out.WebConsoleSessionId, out.ThreadId, out.Steps = r.LaunchedBy, r.WebConsoleSessionID, r.ThreadID, steps(r.Steps)
+	out.ManagerRoute = managerRoute(r.ManagerRuntime, r.ManagerRunner)
+	out.ManagedRunId, out.ManagedSessionId, out.GoalDelivery = r.ManagedRunID, r.ManagedSessionID, r.GoalDelivery
 	out.Authority = effectAuthority(r.Authority)
 	if r.Failed != nil {
 		out.FailedStep, out.FailedReason = r.Failed.Step, r.Failed.Reason

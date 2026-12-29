@@ -126,6 +126,73 @@ class MissionCheckTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             return mc.main([str(self.home), *extra])
 
+    def test_score_projects_today_target_and_keeps_trend_unknown(self):
+        self.topic("score-a")
+        board = [{"rows": [{"enrollment": {"effortRef": "effort:a", "destinationRef": "path:topics/score-a/GOAL.md"},
+                            "outcome": {"path": "topics/score-a", "state": "available",
+                                        "currentValue": 7, "destinationMetric": "accepted checks",
+                                        "destinationOp": ">=", "destinationTarget": 10}}]}]
+        result = mc.score_report(self.home, board)
+        row = result["topics"][0]
+        self.assertEqual((row["today"], row["target"]),
+                         (7, {"metric": "accepted checks", "op": ">=", "value": 10}))
+        self.assertIsNone(row["trend"])
+        self.assertIn("no historical trend", row["gaps"][0])
+
+    def test_score_empty_history_is_unknown_not_zero_or_flatline(self):
+        self.topic("score-a")
+        board = [{"rows": [{"enrollment": {"effortRef": "effort:a", "destinationRef": "path:topics/score-a/GOAL.md"},
+                            "goalHome": {"path": "topics/score-a", "state": "partial",
+                                         "destinationMetric": "accepted checks", "destinationOp": ">=",
+                                         "destinationTarget": 10}}]}]
+        row = mc.score_report(self.home, board)["topics"][0]
+        self.assertIsNone(row["today"])
+        self.assertIsNone(row["trend"])
+        self.assertIn("GoalHome current value is unknown", row["gaps"])
+        self.assertIn("Agent Manager effort board exposes no historical trend", row["gaps"])
+
+    def test_score_covers_every_real_topic_and_reports_missing_measurements(self):
+        self.topic("score-a")
+        self.topic("score-b")
+        result = mc.score_report(self.home, [{"rows": []}])
+        self.assertEqual({r["topic"] for r in result["topics"]}, {"score-a", "score-b"})
+        for row in result["topics"]:
+            self.assertEqual((row["today"], row["target"], row["trend"]), (None, None, None))
+            self.assertTrue(any("no Agent Manager effort" in gap for gap in row["gaps"]))
+            self.assertEqual(row["next_owner"], "Agent Manager / Research Desk instrumentation: enroll the topic GoalHome and expose epoch history")
+
+    def test_score_ignores_a_known_fault_with_non_topic_destination(self):
+        self.topic("score-a")
+        result = mc.score_report(self.home, [{"rows": [{"enrollment": {"effortRef": "effort:fault",
+                            "destinationRef": "path:.vrooli/work/delivery/fault"},
+                            "goalHome": {"path": ".vrooli/work/delivery/fault", "current": {"value": 999},
+                                         "destination": {"metric": "wrong", "target": 1}}}]}])
+        row = result["topics"][0]
+        self.assertIsNone(row["today"])
+        self.assertIn("no Agent Manager effort", row["gaps"][0])
+
+    def test_score_source_failure_is_nonzero_and_explicit(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            with unittest.mock.patch.object(mc, "render_score", side_effect=RuntimeError("Agent Manager effort board exited 2: known fault")):
+                rc = mc.main(["--score"])
+        self.assertEqual(rc, 1)
+        self.assertIn("known fault", err.getvalue())
+
+    def test_score_gate_rejects_incomplete_topic_coverage_or_unexplained_unknowns(self):
+        row = {"topic": "score-a", "today": None, "target": None, "trend": None,
+               "source": "Agent Manager effort board", "gaps": [], "next_owner": "instrumentation"}
+        report = {"source": "Agent Manager effort board", "topics": [row]}
+        self.assertTrue(any("coverage mismatch" in x for x in mc.score_report_problems(report, ["score-a", "score-b"])))
+        self.assertTrue(any("unknown today lacks" in x for x in mc.score_report_problems(report, ["score-a"])))
+
+    def test_strict_score_fails_when_a_topic_is_unknown(self):
+        self.topic("score-a")
+        report = {"topics": [{"topic": "score-a", "today": None, "target": None, "trend": None,
+                              "source": "Agent Manager effort board", "gaps": ["unavailable"]}]}
+        with unittest.mock.patch.object(mc, "render_score", return_value=report), \
+             unittest.mock.patch("sys.stdout"):
+            self.assertEqual(mc.main(["--score", "--strict-score"]), 1)
+
     def test_status_words_come_from_the_model_and_its_finish_lines(self):
         self.topic("t", model=topic_model("t", [ws("A1"), ws("A2"), ws("A3", "landed"), ws("A4", "paused"),
                                                 ws("A5", "proposed"), ws("A6", "declined"), ws("A7", "retired")]))

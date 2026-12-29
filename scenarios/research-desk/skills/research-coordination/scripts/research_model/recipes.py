@@ -135,16 +135,35 @@ def part_value(choice: dict | None, what: str) -> Fraction | None:
     return q(x["value"]) if x else None
 
 
+LIVE_STATES = ("open", "active", "proposed")
+
+
 def capability_gaps(ctx) -> list[dict]:
-    """The owner is the route's tool (its collector), else the workstream using it."""
+    """The owner is the route's tool (its collector), else the workstream using it.
+
+    Routes on a topic with no live workstream (all paused, landed, later or retired) are not gaps: nothing is
+    waiting on their measurement until the work resumes. A capability named by deliverables is skipped when
+    every one of those deliverables belongs to a non-live workstream.
+    """
     out = []
-    users = {c: d.get("workstream") for d in ctx.model.get("deliverables", []) for c in d.get("uses", [])}
+    live = {w["id"] for w in ctx.model.get("workstreams", []) if w.get("state") in LIVE_STATES}
+    if not live:
+        return out
+    users: dict[str, set[str]] = {}
+    for d in ctx.model.get("deliverables", []):
+        if d.get("workstream"):
+            for c in d.get("uses", []):
+                users.setdefault(c, set()).add(d["workstream"])
     for cap in capabilities(ctx):
+        cap_users = users.get(cap["id"], set())
+        if cap_users and not (cap_users & live):
+            continue
+        user = next((u for u in users.get(cap["id"], set()) if u in live), None)
         for route in cap["routes"]:
             missing = [k for k in ("quality", "hours_per_unit", "tries_per_kept") if route[k] is None]
             if not route["cost_per_unit"]:
                 missing.append("cost_per_unit")
             if missing and not route["blocked_by"]:
-                out.append({"ws": users.get(cap["id"]), "what": f"route {cap['id']}/{route['id']} has no {', '.join(missing)}",
-                            "owner": route["tool"] or users.get(cap["id"]) or ctx.topic.name})
+                out.append({"ws": user, "what": f"route {cap['id']}/{route['id']} has no {', '.join(missing)}",
+                            "owner": route["tool"] or user or ctx.topic.name})
     return out

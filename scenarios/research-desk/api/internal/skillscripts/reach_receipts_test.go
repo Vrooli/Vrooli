@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 
 	"research-desk/internal/childresult"
@@ -57,5 +59,22 @@ func TestReachReceiptOwnerRefusesMismatchedOwnerResultSelectors(t *testing.T) {
 	owner := ReachReceiptOwner{Paths: Paths{Skills: "/repo/scenarios/research-desk/skills"}, Runner: runner, ResearchDir: "/research"}
 	if _, err := owner.VerifyChildReceipts(context.Background(), []byte(`{}`), revision, []childresult.GateReceiptRef{ref}); err == nil {
 		t.Fatal("owner accepted a result for a different child receipt selector")
+	}
+}
+
+func TestVerifyHandoff(t *testing.T) {
+	hash := strings.Repeat("b", 64)
+	ready := []byte(`{"ready":true,"packet_sha256":"` + hash + `"}`)
+	runner := &episodeRunner{}
+	owner := ReachReceiptOwner{Paths: Paths{Skills: "/skills"}, ResearchDir: "/research", Runner: runner}
+	for i, result := range []Result{{Stdout: ready}, {Stdout: ready, ExitCode: 1}, {Stdout: []byte(`{"ready":true}`)}, {Stdout: []byte(`{"ready":false}`)}, {}} {
+		runner.result = result
+		err := owner.VerifyHandoff(context.Background(), "window", "a", "A2", hash)
+		if (err == nil) != (i == 0) {
+			t.Fatalf("result %d error %v", i, err)
+		}
+		if !slices.Equal(runner.args, []string{"verify-handoff", "--home", "/research", "--commission", "window", "--topic", "a", "--ws", "A2", "--packet-sha256", hash, "--json"}) {
+			t.Fatalf("wrong selectors %v", runner.args)
+		}
 	}
 }

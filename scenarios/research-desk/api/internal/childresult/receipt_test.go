@@ -9,6 +9,7 @@ import (
 
 	apiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
@@ -22,7 +23,7 @@ func contractFixture(t *testing.T) ([]byte, string, string) {
 	return contractFixtureWithRule(t, nil)
 }
 
-func contractFixtureWithRule(t *testing.T, rule *DimensionEvidenceRule) ([]byte, string, string) {
+func contractFixtureWithRule(t *testing.T, rule *DimensionEvidenceRule, extraTargets ...string) ([]byte, string, string) {
 	t.Helper()
 	dimension := map[string]any{"id": "dimension", "target": "target text"}
 	if rule != nil {
@@ -41,7 +42,7 @@ func contractFixtureWithRule(t *testing.T, rule *DimensionEvidenceRule) ([]byte,
 		"source_model":    map[string]any{"path": "topics/topic/MODEL.json", "sha256": string(repeat('a', 64))},
 		"required_result": map[string]any{"state": "known", "dimensions": []any{dimension}},
 		"quality_gates": map[string]any{"state": "known", "checks": []any{map[string]any{
-			"id": "gate-1", "name": "Gate one", "state": "known", "targets": []any{"target-a"},
+			"id": "gate-1", "name": "Gate one", "state": "known", "targets": append([]string{"target-a"}, extraTargets...),
 			"method": map[string]any{"kind": "command", "command": "check <target>"}, "observations": []any{},
 		}}},
 		"needed_by":     map[string]any{"state": "unknown", "value": nil, "source": nil, "references": []any{}},
@@ -88,9 +89,9 @@ func repeat(value byte, n int) []byte {
 	return result
 }
 
-func fixture(t *testing.T) (*apiv1.RunTree, *domainv1.Run, []byte, string, string) {
+func fixture(t *testing.T, extraTargets ...string) (*apiv1.RunTree, *domainv1.Run, []byte, string, string) {
 	t.Helper()
-	rawContract, digest, revision := contractFixture(t)
+	rawContract, digest, revision := contractFixtureWithRule(t, nil, extraTargets...)
 	parent := rootID
 	parentNode := &apiv1.RunTreeNode{
 		RunId:              rootID,
@@ -110,7 +111,7 @@ func fixture(t *testing.T) (*apiv1.RunTree, *domainv1.Run, []byte, string, strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := &domainv1.Run{Id: childID, ParentRunId: &parent, Result: &domainv1.RunResult{
+	run := &domainv1.Run{Id: childID, Status: domainv1.RunStatus_RUN_STATUS_COMPLETE, ParentRunId: &parent, Result: &domainv1.RunResult{
 		Selection:  &domainv1.FinalOutputSelection{Status: domainv1.FinalOutputSelectionStatus_FINAL_OUTPUT_SELECTION_STATUS_SELECTED},
 		Structured: &domainv1.StructuredResult{Status: domainv1.StructuredResultStatus_STRUCTURED_RESULT_STATUS_SUCCESS, Value: report},
 	}}
@@ -144,24 +145,14 @@ func TestManagedChildResultRequiresExactFrozenStructuredSchemaDigest(t *testing.
 	tree, run, _, _, _ := fixture(t)
 	base := InspectBinding("commission-1", tree, childID, contractID)
 
-	missing := *run
-	missingResult := *run.Result
-	missingStructured := *run.Result.Structured
-	missingStructured.SchemaDigest = ""
-	missingResult.Structured = &missingStructured
-	missing.Result = &missingResult
-	got := EvaluateRun(base, &missing)
+	run.Result.Structured.SchemaDigest = ""
+	got := EvaluateRun(base, run)
 	if got.ResultState != StateUnknown || got.ReportValid != nil || !containsReason(got.Reasons, "agent_manager_structured_result_schema_digest_missing") {
 		t.Fatalf("missing schema digest must remain unknown: %+v", got)
 	}
 
-	mismatch := *run
-	mismatchResult := *run.Result
-	mismatchStructured := *run.Result.Structured
-	mismatchStructured.SchemaDigest = "sha256:" + strings.Repeat("0", 64)
-	mismatchResult.Structured = &mismatchStructured
-	mismatch.Result = &mismatchResult
-	got = EvaluateRun(base, &mismatch)
+	run.Result.Structured.SchemaDigest = "sha256:" + strings.Repeat("0", 64)
+	got = EvaluateRun(base, run)
 	if got.ResultState != StateInvalid || got.ReportValid != nil || !containsReason(got.Reasons, "agent_manager_structured_result_schema_digest_mismatch") {
 		t.Fatalf("mismatched schema digest must be rejected: %+v", got)
 	}
@@ -343,19 +334,15 @@ func TestGateReceiptVerificationsArePerReferenceAndAggregateOnlyCompleteCoverage
 
 func TestManagedChildRequiresCompleteUniqueTreeMembership(t *testing.T) {
 	tree, _, _, _, _ := fixture(t)
-	truncated := *tree
+	truncated := proto.Clone(tree).(*apiv1.RunTree)
 	truncated.Truncated = true
-	if got := InspectBinding("commission-1", &truncated, childID, contractID); got.LineageState != StateUnknown {
+	if got := InspectBinding("commission-1", truncated, childID, contractID); got.LineageState != StateUnknown {
 		t.Fatalf("truncated tree lineage = %+v", got)
 	}
-	duplicate := *tree
+	duplicate := proto.Clone(tree).(*apiv1.RunTree)
 	duplicate.NodeCount = 3
-	duplicate.Root = &apiv1.RunTreeNode{
-		RunId:              rootID,
-		AdmissionContracts: tree.GetRoot().GetAdmissionContracts(),
-		Children:           append(append([]*apiv1.RunTreeNode{}, tree.GetRoot().GetChildren()...), tree.GetRoot().GetChildren()[0]),
-	}
-	if got := InspectBinding("commission-1", &duplicate, childID, contractID); got.LineageState != StateAmbiguous {
+	duplicate.Root.Children = append(duplicate.Root.Children, duplicate.Root.Children[0])
+	if got := InspectBinding("commission-1", duplicate, childID, contractID); got.LineageState != StateAmbiguous {
 		t.Fatalf("duplicate child lineage = %+v", got)
 	}
 	if got := InspectBinding("commission-1", tree, "a2b3", contractID); got.LineageState != StateUnknown {
@@ -591,5 +578,51 @@ func TestDuplicateIdentityKeysAreRejectedAsAmbiguousJSON(t *testing.T) {
 	digest := sha256.Sum256([]byte(duplicateContract))
 	if _, err := ParseContract([]byte(duplicateContract), hex.EncodeToString(digest[:])); err == nil || !strings.Contains(err.Error(), "duplicate object key") {
 		t.Fatalf("duplicate contract identity key accepted: %v", err)
+	}
+}
+
+func TestPartialReportSeparatesPartitionEvidenceFromPlannedCoverage(t *testing.T) {
+	tree, run, _, _, revision := fixture(t, "target-b", "target-c")
+	bound := InspectBinding("commission-1", tree, childID, contractID)
+	r := EvaluateRun(bound, run)
+	if r.ReportValid == nil || !*r.ReportValid || len(r.SubmittedPairs) != 1 {
+		t.Fatalf("partial report rejected or expanded: %+v", r)
+	}
+	ref := r.SubmittedGateReceipts[0]
+	check := GateReceiptVerification{CheckID: ref.CheckID, Target: ref.Target, Ref: ref.Ref, SHA256: ref.SHA256, ContractRevisionSHA256: revision, State: StateVerified, Result: "pass"}
+	got := ApplyGateReceiptVerifications(r, []GateReceiptVerification{check})
+	if got.GateEvidenceState != StateVerified || !containsReason(got.Reasons, `planned_gate_not_in_partition check_id="gate-1" target="target-b"`) || !containsReason(got.Reasons, `planned_gate_not_in_partition check_id="gate-1" target="target-c"`) {
+		t.Fatalf("partial verified partition = %+v", got)
+	}
+	var report Report
+	if err := json.Unmarshal(run.Result.Structured.Value, &report); err != nil {
+		t.Fatal(err)
+	}
+	report.Partition = append(report.Partition, GateTarget{CheckID: "gate-1", Target: "target-b"})
+	raw, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run.Result.Structured.Value = raw
+	got = ApplyGateReceiptVerifications(EvaluateRun(bound, run), []GateReceiptVerification{check})
+	if got.GateEvidenceState != StateUnknown || !containsReason(got.Reasons, `gate_receipt_missing check_id="gate-1" target="target-b"`) {
+		t.Fatalf("missing reference = %+v", got)
+	}
+}
+
+func TestRepairCannotPresentPriorReportAsCurrent(t *testing.T) {
+	tree, run, _, _, _ := fixture(t)
+	bound := InspectBinding("commission-1", tree, childID, contractID)
+	for _, status := range []domainv1.RunStatus{domainv1.RunStatus_RUN_STATUS_RUNNING, domainv1.RunStatus_RUN_STATUS_PARKED, domainv1.RunStatus_RUN_STATUS_UNKNOWN, domainv1.RunStatus_RUN_STATUS_UNSPECIFIED} {
+		run.Status = status
+		got := EvaluateRun(bound, run)
+		if got.ReportValid != nil || got.ResultState != StateUnknown || len(got.SubmittedPairs) != 0 {
+			t.Fatalf("%s presented a historical report: %+v", status, got)
+		}
+	}
+	run.Status = domainv1.RunStatus_RUN_STATUS_FAILED
+	got := EvaluateRun(bound, run)
+	if got.ReportValid == nil || !*got.ReportValid || !strings.Contains(strings.Join(got.Reasons, " "), "child_attempt_incomplete_retained_evidence_only") {
+		t.Fatalf("lost retained evidence or failure: %+v", got)
 	}
 }

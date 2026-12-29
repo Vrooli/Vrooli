@@ -80,7 +80,7 @@ def read_packets(model_dir: Path, ws_id: str) -> tuple[list[dict], list[str]]:
         packet["ask"] = json.loads(ask.read_text(encoding="utf-8")) if ask.is_file() else None
         packet["path"] = str(folder)
         out.append(packet)
-    return sorted(out, key=lambda p: p["built_at"]), problems
+    return sorted(out, key=lambda p: parse_time(p["built_at"])), problems
 
 
 # --- one workstream's closure ---------------------------------------------------------------------------------------

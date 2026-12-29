@@ -48,6 +48,16 @@ command; a command-line next step travels beside it (`shared.CommandHint` on an 
 
 ## 3. Recognition
 
+For a managed native launch, the run receipt binds the Web Console session and
+thread. Other goals naming the charter appear as related, even if newer.
+OpenCode uses the verified launch receipt and the matching Agent Manager root
+run, session and charter. A completed process needs a matching engine stop
+event before the Desk reports it stopped. A closure or settlement then marks
+the commission ended. If the runtime cannot confirm the binding or stop, the
+state remains unknown and the verified start and deadline stay visible.
+
+The following recognition rules apply to Codex sessions without a managed binding.
+
 **exact**: `LAUNCH.json` names the session, or the commission's absolute charter path appears
 in a `thread_goals.objective` (any status; `goals_1.sqlite` opened `?mode=ro`) or a
 `history.jsonl` entry starting `/goal ` in any Codex home. An objective that points at
@@ -259,10 +269,14 @@ appends verdicts to `VERDICTS.md`.
 
 **Who may act.** Reads, `Preflight`, `Build` and `GetLaunchMessages` are open to every
 verified caller, so an agent's `Build` writes a packet folder into the real home. `Launch`
-and `Control` take an agent only with an approved `research-management` grant
-(`research.launch` or `research.control` on `research-desk:commission/<id>`), checked for
-every superseded commission before any effect and again in the background run; without one
-the shared `vrooli agent authorize` request is returned. `AddEntry` permits an agent to add
+and `Control` accept a verified agent during the temporary commissioning window.
+Ownerless, zero-scope requests use Desk ownership. Owner-delegated requests
+require matching provenance and `research-desk:write`. After expiry the grant
+requirement resumes. The Desk rechecks each superseded
+commission and the background action. A caller presenting a restricted grant or
+paired proof remains bound to its terms. For an exact grant use `research-management`
+on `research-desk:commission/<id>`. Stopping requires separate closeout authority.
+See [commissioning policy](../DECISIONS.md). `AddEntry` permits an agent to add
 only the fixed wind-down entry under a `research-wind-down` grant for that exact commission;
 the entry records the grant attribution. Freeform directions and every other operator action
 remain operator-only. A failed verification never falls back to operator access; a local caller

@@ -22,6 +22,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.CommandGroup, e
 		service + "ListCommissions":                          cliapp.ProtoList(h.commissionsCall, h.commissionsReport),
 		service + "GetCommission":                            cliapp.ProtoList(h.commissionCall, h.commissionReport),
 		service + "GetCommissionRunTree":                     cliapp.ProtoList(h.runTreeCall, h.runTreeReport),
+		service + "GetManagedChildResult":                    cliapp.ProtoList(h.childResultCall, h.childResultReport),
 		service + "GetCommissionSupervisionHierarchy":        cliapp.ProtoList(h.supervisionHierarchyCall, h.supervisionHierarchyReport),
 		service + "GetCommissionRunTreeEffortWindow":         cliapp.ProtoList(h.runTreeEffortWindowCall, h.runTreeEffortWindowReport),
 		service + "GetSupervisionEpisodeManagerEffortWindow": cliapp.ProtoList(h.supervisionEpisodeEffortCall, h.supervisionEpisodeEffortReport),

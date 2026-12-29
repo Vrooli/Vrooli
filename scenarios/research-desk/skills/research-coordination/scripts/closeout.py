@@ -136,13 +136,25 @@ def verifier_file(home, target):
     return path, digest
 
 
-def observe_target(home, target, launched, checked):
+def receipt_matches_commission(path, commission_id):
+    """A reusable workstream path can already hold the next window's receipt."""
+    if path.suffix != ".json":
+        return True
+    record, _ = read_record(path)
+    if not record or not str(record.get("schema", "")).startswith("research-landing-receipt/"):
+        return True
+    return record.get("commission_id") == commission_id
+
+
+def observe_target(home, target, launched, checked, *, commission_id=None):
     """Run the packet's pinned verifier against the exact artifact and return what it reported."""
     path, digest = verifier_file(home, target)
     fact = evidence_fact(home, target, launched, checked)
     if fact is None:
         raise ValueError(f"{target['topic']}: the exact nonempty post-launch evidence file is required for a tested result")
     artifact = home / target["evidence_path"]
+    if commission_id and not receipt_matches_commission(artifact, commission_id):
+        raise ValueError(f"{target['topic']}: landing receipt does not belong to commission {commission_id}")
     try:
         completed = subprocess.run([sys.executable, "-I", str(path), str(artifact)], cwd=path.parent,
                                    env={"PATH": os.defpath, "LANG": "C.UTF-8"}, stdin=subprocess.DEVNULL,
@@ -159,18 +171,18 @@ def observe_target(home, target, launched, checked):
     return observed, fact, {"sha256": digest, "exit_code": code}
 
 
-def verify_target(home, target, launched, checked, result):
+def verify_target(home, target, launched, checked, result, *, commission_id=None):
     """Run the pinned verifier and require it to agree with the receipt's claimed result."""
-    observed, fact, receipt = observe_target(home, target, launched, checked)
+    observed, fact, receipt = observe_target(home, target, launched, checked, commission_id=commission_id)
     if result != observed:
         raise ValueError(f"{target['topic']}: verifier reported {observed}, receipt claims {result}")
     return fact, receipt
 
 
-def observe_or_untested(home, target, launched, checked):
+def observe_or_untested(home, target, launched, checked, *, commission_id=None):
     """What the pinned test says now: (result, evidence, receipt); missing or unknown when it cannot run."""
     try:
-        return observe_target(home, target, launched, checked)
+        return observe_target(home, target, launched, checked, commission_id=commission_id)
     except ValueError:
         return ("missing" if evidence_fact(home, target, launched, checked) is None else "unknown"), None, None
 
@@ -233,19 +245,23 @@ def packet_spec(home, commission_id):
     return spec if isinstance(spec, dict) else {}
 
 
-def launch_boundary(home, commission, spec):
-    """Use the same verified Desk launch on the host, with or without the API."""
-    cid = commission.get("id")
-    folder = cohort_path(home, cid)
-    record, _ = read_record(folder / "LAUNCH.json") if folder else (None, "invalid")
+def launch_times(record, cid):
     steps = (record or {}).get("steps")
-    launched = None
     if isinstance(steps, list) and record.get("commission_id") == cid:
         times = {row.get("step"): stamp(row.get("at")) for row in steps
                  if isinstance(row, dict) and isinstance(row.get("step"), str)}
         sent, verified = times.get("goal_sent"), times.get("goal_verified")
         if sent and verified and sent <= verified:
-            launched = sent
+            return sent, verified
+    return None, None
+
+
+def launch_boundary(home, commission, spec):
+    """Use the same verified Desk launch on the host, with or without the API."""
+    cid = commission.get("id")
+    folder = cohort_path(home, cid)
+    record, _ = read_record(folder / "LAUNCH.json") if folder else (None, "invalid")
+    launched, _ = launch_times(record, cid)
     launched = launched or stamp(commission.get("launched_at"))
     if not launched:
         return None, None
@@ -350,6 +366,8 @@ def read_closeout(home, commission, now=None, *, resolve=True):
     contract = spec.get("closeout")
     if not contract or not folder:
         return []
+    if settlement_record(home, cid)[0]:
+        return []
     launched, deadline = launch_boundary(home, commission, spec)
     record, problem = read_record(folder / "CLOSEOUT.json")
     ended = stamp(commission.get("ended_at"))
@@ -419,8 +437,15 @@ def read_closeout(home, commission, now=None, *, resolve=True):
                 if not verification_matches(row, target):
                     raise ValueError("The exact target has no valid verifier receipt for the reported result.")
                 fact = evidence_fact(home, target, launched, recorded)
-                if fact is None or row.get("evidence") != fact:
-                    raise ValueError("Evidence file is absent, empty, outside the target or differs from the reviewed artifact.")
+                if (fact is None or row.get("evidence") != fact
+                        or not receipt_matches_commission(home / target["evidence_path"], cid)):
+                    missing = pending(target, "invalid", "Evidence file is absent, empty, outside the target or differs from the reviewed artifact.")
+                    if resolve and (row["outcome"], row["disposition"], row["landing_test_result"]) == ("negative", "stop", "failed"):
+                        stop = retained_stop(folder, cid, target, row, launched, recorded, now)
+                        if stop:
+                            missing["recorded_stop"] = stop
+                    results.append(missing)
+                    continue
             elif row.get("evidence") is not None or row.get("verification_receipt") is not None:
                 raise ValueError("An untested outcome cannot carry reviewed evidence.")
             if row["outcome"] == "positive" and not midpoint_passed(home, commission, spec, target, recorded):
@@ -497,6 +522,33 @@ def check_resolution_fields(fields, at, result="passed"):
     validate_decision(dict(fields, outcome=outcome, landing_test_result=result), at)
 
 
+def retained_stop(folder, cid, target, prior, launched, recorded, now):
+    """Two matching negative records can prove a decision, never a missing measurement.
+
+    Only called after the original closeout identity, target, times, decision and
+    failed verifier receipt were validated. Keep the evidence hold intact.
+    """
+    path = folder / f"RESOLUTION.{target['topic']}.json"
+    record, _ = read_record(path)
+    if not record:
+        return None
+    at = stamp(record.get("resolved_at"))
+    if (record.get("schema") != RESOLUTION or record.get("commission_id") != cid
+            or not at or not recorded <= at <= now or stamp(record.get("launched_at")) != launched
+            or record.get("prior_sha256") != prior_fingerprint(folder)
+            or record.get("disposition") != "stop" or record.get("landing_test_result") != "failed"
+            or any(record.get(k) != v for k, v in binding(target).items())
+            or not verification_matches(record, target) or record.get("evidence") != prior["evidence"]):
+        return None
+    fields = resolution_fields(record)
+    try:
+        check_resolution_fields(fields, at, "failed")
+    except ValueError:
+        return None
+    return dict(fields, resolved_at=at.isoformat(), receipt_path=f"cohorts/{cid}/{path.name}",
+                reason="Recorded stop. Historical evidence cannot be verified. " + fields["reason"])
+
+
 def apply_resolution(home, folder, cid, target, row, launched, now):
     path = folder / f"RESOLUTION.{target['topic']}.json"
     record, _ = read_record(path)
@@ -513,7 +565,8 @@ def apply_resolution(home, folder, cid, target, row, launched, now):
         result = record["landing_test_result"]
         if result in {"passed", "failed"}:
             if (not verification_matches(record, target)
-                    or evidence_fact(home, target, launched, at) != record["evidence"]):
+                    or evidence_fact(home, target, launched, at) != record["evidence"]
+                    or not receipt_matches_commission(home / target["evidence_path"], cid)):
                 return
         elif record.get("evidence") is not None or record.get("verification_receipt") is not None:
             return
@@ -551,9 +604,9 @@ def write_resolution(home, commission, draft, now=None):
     if fields.get("disposition") == "continue":
         result = "passed"
         check_resolution_fields(fields, now, result)
-        evidence, receipt = verify_target(home, target, launched, now, result)
+        evidence, receipt = verify_target(home, target, launched, now, result, commission_id=cid)
     else:
-        result, evidence, receipt = observe_or_untested(home, target, launched, now)
+        result, evidence, receipt = observe_or_untested(home, target, launched, now, commission_id=cid)
         check_resolution_fields(fields, now, result)
     if prior_fingerprint(folder) != prior:
         raise ValueError("the prior closeout changed during resolution")
@@ -616,7 +669,7 @@ def settlement_record(home, cid):
         return None, problem
     status, evidence = record.get("status"), record.get("evidence")
     start, end = stamp(record.get("activity_start")), stamp(record.get("activity_end"))
-    if (record.get("schema") != SETTLEMENT or record.get("commission_id") != cid or status not in SETTLED_AS
+    if (record.get("schema") != SETTLEMENT or record.get("commission_id") != cid or not isinstance(status, str) or status not in SETTLED_AS
             or not stamp(record.get("as_of")) or not stamp(record.get("recorded_at"))
             or not text(record.get("recorded_by")) or not text(record.get("reason"))
             or not isinstance(evidence, list) or not evidence or not all(historical_citation(home, e) for e in evidence)
@@ -636,6 +689,10 @@ def ended(home, commission, spec, now):
     stopped_at = stamp(commission.get("ended_at"))
     if state in TERMINAL or (stopped_at and stopped_at <= now):
         return True
+    # Engine managers can keep running past the Desk allowance. Only the
+    # Desk snapshot can attest a stop against the original run and session.
+    if spec.get("manager_runner") == "opencode":
+        return False
     _, deadline = launch_boundary(home, commission, spec)
     return bool(deadline and now >= deadline + SWEEP_GRACE)
 
@@ -666,33 +723,52 @@ def disposition(home, commission, now=None):
            "topics": [t for t in topics if isinstance(t, str)], "contracted": spec.get("closeout") == CLOSEOUT}
     if not folder or not folder.is_dir():
         return dict(out, reason="no readable cohort folder")
+    launch, _ = read_record(folder / "LAUNCH.json")
+    launch = launch if isinstance(launch, dict) and launch.get("commission_id") in (None, cid) else {}
+    discarded = launch.get("discarded") if isinstance(launch.get("discarded"), dict) else None
+    state = commission.get("state")
+    engine = spec.get("manager_runner") == "opencode" or launch.get("manager_runner") == "opencode"
+    if (engine and state in (None, "unknown", "quiet") and not discarded and not launch.get("superseded_by")
+            and ((folder / "LAUNCH.json").exists() or stamp(commission.get("launched_at")))):
+        # A disposition settles the work. Even a valid settlement cannot prove process exit.
+        run_id = launch.get("managed_run_id")
+        run = f" {run_id}" if text(run_id) else ""
+        out["runtime_hold"] = out["alert"] = (
+            f"awaiting confirmation of the OpenCode run{run} and session. "
+            "Refresh the original run in Research Desk before closing or retrying")
     rows = read_closeout(home, commission, now) if spec.get("closeout") else []
-    if rows and all(row["verified"] or row.get("resolution") for row in rows):
+    def decision(row):
+        return row.get("resolution") or row.get("recorded_stop") or row
+
+    if rows and all(row["verified"] or row.get("resolution") or row.get("recorded_stop") for row in rows):
         pending = [row for row in rows if not _row_landed(row)]
         first = (pending or rows)[0]
-        decided = first.get("resolution") or first
+        decided = decision(first)
         return dict(out, disposition="incomplete" if pending else "landed", source=decided["receipt_path"],
                     recorded_at=decided.get("resolved_at", first["recorded_at"]), owner=decided.get("owner"), next_date=decided.get("next_date"),
-                    reason=" ".join(f"{row['topic']}: {(row.get('resolution') or row)['reason']}" for row in pending or rows),
-                    next=("; ".join(f"{row['topic']}/{row['workstream_id']}: {(row.get('resolution') or row)['disposition']} "
-                                    f"by {(row.get('resolution') or row)['owner']} from {(row.get('resolution') or row)['next_date']}"
+                    reason=" ".join(f"{row['topic']}: {decision(row)['reason']}" for row in pending or rows),
+                    next=("; ".join(f"{row['topic']}/{row['workstream_id']}: {decision(row)['disposition']} "
+                                    f"by {decision(row)['owner']} from {decision(row)['next_date']}"
                                     for row in pending) or None),
                     evidence=[row["evidence_path"] for row in rows if row["evidence_verified"] or
                               (row.get("resolution") or {}).get("landing_test_result") in {"passed", "failed"}])
-    record, _ = settlement_record(home, cid)
+    record, settlement_problem = settlement_record(home, cid)
     if record:
         return dict(out, disposition=SETTLED_AS[record["status"]], source=f"cohorts/{cid}/SETTLEMENT.json",
                     reason=record["reason"], next=record.get("next"), owner=record.get("owner"),
                     evidence=[historical_citation(home, e) for e in record["evidence"]], recorded_at=record["recorded_at"])
-    launch, _ = read_record(folder / "LAUNCH.json")
-    launch = launch if isinstance(launch, dict) and launch.get("commission_id") in (None, cid) else {}
-    discarded = launch.get("discarded") if isinstance(launch.get("discarded"), dict) else None
     if launch.get("superseded_by") or discarded:
         why = (f"superseded by {launch['superseded_by']}" if launch.get("superseded_by")
                else f"discarded: {discarded.get('reason') or 'no reason recorded'}")
         return dict(out, disposition="superseded", source=f"cohorts/{cid}/LAUNCH.json", reason=why,
                     recorded_at=(discarded or {}).get("at"))
+    if out.get("runtime_hold"):
+        return dict(out, reason=out["runtime_hold"])
     if ended(home, commission, spec, now):
+        if settlement_problem == "invalid":
+            return dict(out, disposition="undisposed", settlement_invalid=True,
+                        reason="invalid SETTLEMENT.json or missing cited evidence",
+                        next=f"Reconcile the original records and cited evidence for {cid} before settlement. Preserve the existing receipt.")
         unresolved = [r for r in rows if not r["verified"] and not r.get("resolution")]
         missing = [f"{r['topic']}/{r['workstream_id']} ({r['state']})" for r in unresolved]
         command = f"python3 -I {Path(__file__).resolve()} --home {home}"
@@ -701,23 +777,211 @@ def disposition(home, commission, now=None):
             return dict(out, disposition="undisposed",
                         reason="Unverified record for " + ", ".join(missing) + ". " + unresolved[0]["reason"],
                         next=f"{command} check {cid} then reconcile the pinned evidence with its owner before resolving")
+        settlement = f"{command} settle {cid} --receipt DRAFT.json"
+        if not spec.get("closeout") and spec.get("manager_runtime") == "agent-manager":
+            settlement = (f"Recheck with `{command} check {cid} --summary`. Confirm the original stop and "
+                          f"review independent evidence before recording one disposition with `{settlement}`.")
         return dict(out, disposition="undisposed",
                     reason=("ended without a structured closeout for " + ", ".join(missing)) if missing
                     else "ended with no CLOSEOUT.json, SETTLEMENT.json or supersession",
-                    next=(f"{command} sweep {cid}" if spec.get("closeout") and launch_boundary(home, commission, spec)[0]
-                          else f"{command} settle {cid} --receipt DRAFT.json"))
-    state = commission.get("state")
+                    next=("Check the Research Desk closeout sweep against the confirmed OpenCode stop"
+                          if spec.get("manager_runner") == "opencode" and spec.get("closeout")
+                          else f"{command} sweep {cid}" if spec.get("closeout") and launch_boundary(home, commission, spec)[0]
+                          else settlement))
     alert = None
     late = [row for row in rows if row["state"] == "midpoint-missing"]
-    if late:
+    if spec.get("manager_runner") == "opencode":
+        launched, deadline = launch_boundary(home, commission, spec)
+        if deadline and now >= deadline:
+            alert = ("past its allowance without a confirmed OpenCode stop. "
+                     "Check the original Agent Manager run and wind down before retrying")
+    if alert and late:
+        alert += ". Missing midpoint evidence for " + ", ".join(f"{r['topic']}/{r['workstream_id']}" for r in late)
+    elif late:
         alert = "past its midpoint with no passing receipt for " + ", ".join(f"{r['topic']}/{r['workstream_id']}" for r in late)
-    elif state in LIVE and not spec.get("closeout"):
+    elif not alert and state in LIVE and not spec.get("closeout"):
         launched, deadline = launch_boundary(home, commission, spec)
         end = deadline or stamp(commission.get("allowance_end"))
         if launched and end and now >= launched + (end - launched) / 2:
             alert = "past its midpoint with no landing contract"
     return dict(out, disposition="prepared" if state == "prepared" else "open" if state in LIVE else "unknown",
                 alert=alert, reason=alert)
+
+
+def gap_label(cell):
+    return f"{cell['check']}/{cell['target']} ({cell.get('reason') or cell['state']})"
+
+
+def managed_packet(folder, cid, expected_revision=None):
+    """Read the exact planned scope bound by api/internal/launch/revision.go."""
+    launch, problem = read_record(folder / "LAUNCH.json")
+    revision = (launch or {}).get("input_revision")
+    if problem == "invalid" or (expected_revision and revision != expected_revision):
+        raise ValueError("restore the original launch receipt before verification")
+    if not revision and (launch or {}).get("idempotency_key") != cid + "#2":
+        return read_record(folder / "PACKET.json")[0]  # legacy, before revision binding
+    digest = hashlib.sha256(f"research-desk.launch-inputs/v1\0{cid}\0".encode())
+    for name in ("PACKET.json", "README.md", "STANCE-MESSAGE.txt", "KERNEL.txt"):
+        path = regular_path(folder, Path(name))
+        if not path or path.stat().st_size > 4 << 20:
+            raise ValueError(f"restore the original {name} before verification")
+        data = path.read_bytes()
+        digest.update(f"{name}\0true\0{len(data)}\0".encode())
+        digest.update(data)
+        if name == "PACKET.json":
+            packet = json.loads(data)
+    if digest.hexdigest() != revision:
+        raise ValueError("launch inputs changed. Restore the frozen packet and manager instructions before verification")
+    return packet
+
+
+def managed_finish_rows(home, cid, *, end=None, expected_revision=None):
+    """Evaluate the exact scheduled rows of an uncontracted managed packet."""
+    # Import the same evaluator used to render the portfolio, including under -I.
+    scripts = str(Path(__file__).resolve().parent)
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import mission_check as mc
+
+    folder = cohort_path(home, cid)
+    packet = managed_packet(folder, cid, expected_revision) if folder else None
+    if not isinstance(packet, dict) or packet.get("commission_id") != cid:
+        raise ValueError("cannot verify the planned workstreams without the matching packet")
+    plan, spec = packet.get("plan"), packet.get("spec")
+    rows = plan.get("rows") if isinstance(plan, dict) else None
+    topics = spec.get("topics") if isinstance(spec, dict) else None
+    if not isinstance(rows, list) or not rows or not isinstance(topics, list):
+        raise ValueError("managed settlement needs explicit planned workstreams")
+    pairs = mc.planned(packet)
+    if len(pairs) != len(rows) or len(set(pairs)) != len(rows) or any(topic not in topics or not NAME.fullmatch(topic) or not text(ws)
+                                      for topic, ws in pairs):
+        raise ValueError("invalid workstream in the managed packet plan")
+    import model_checks
+    import result_contract
+
+    reports, result = {}, []
+    for (topic, ws), assignment in zip(pairs, rows):
+        row = {"topic": topic, "workstream_id": ws, "finish": "unknown", "blocking": True, "checks": []}
+        result.append(row)
+        if text(assignment.get("owner")):
+            row["owner"] = assignment["owner"]
+        try:
+            row["unsupported_dimensions"] = result_contract.unsupported_dimensions(assignment["result_contract"])
+            if topic not in reports:
+                reports[topic] = mc.model.compute(home, topic, certify=False)
+            source, status, _ = reports[topic]
+            if status is None:
+                raise ValueError("; ".join(mc.model.blocking(source)))
+            definition = next((w for w in source.model["workstreams"] if w["id"] == ws), None)
+            stream = next((w for w in status["workstreams"] if w["id"] == ws), None)
+            if not definition or not stream:
+                raise ValueError("workstream missing from model")
+            if definition["state"] == "landed":
+                raise ValueError("historical landing cannot verify this window")
+            row["finish"] = stream["finish"]["state"]
+            row["reason"] = stream["next"]["why"] or stream["finish"]["why"]
+            row["checks"] = model_checks.verify_finish_cells(home, packet, definition, stream, topic, end=end)
+            row["currently_verified"] = sum(c["state"] == "verified" for c in row["checks"])
+            for cell in row["checks"]:
+                if cell["state"] == "verified" and end:
+                    measured = stamp(cell["measured_at"])
+                    if not measured or measured > end:
+                        cell.update(state="unknown", reason="measurement time missing" if not measured
+                                    else "measured after the claimed activity end")
+            gaps = [cell for cell in row["checks"] if cell["state"] != "verified"]
+            if gaps:
+                row["reason"] = (f"{len(gaps)} of {len(row['checks'])} automated targets unresolved. "
+                                 f"Check {gap_label(gaps[0])}.")
+            row["blocking"] = bool(gaps) or row["finish"] not in mc.FINISHED
+        except (mc.model.UsageError, OSError, ValueError, KeyError, TypeError) as exc:
+            row["reason"] = f"finish verification unavailable: {exc}"
+    return result
+
+
+def desk_instant(value):
+    """Keep the final three digits of Desk's RFC3339Nano timestamps across Python's microsecond cut."""
+    match = re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,9}))?(?:Z|[+-]\d{2}:\d{2})",
+                         value) if isinstance(value, str) else None
+    instant = stamp(value) if match else None
+    return (instant, (match.group(1) or "").ljust(9, "0")[6:]) if instant else None
+
+
+def managed_goal_step(launch, cid, runner, *, now=None):
+    """Bind a managed goal receipt to the original dispatch, including after a lost reply."""
+    if not isinstance(launch, dict) or not text(cid) or runner not in ("", "opencode"):
+        return None
+    authority, checks, steps = launch.get("authority"), launch.get("managed_checks"), launch.get("steps")
+    if (launch.get("schema") != "research-desk.launch/v1" or launch.get("commission_id") != cid
+            or launch.get("launched_by") != "desk" or launch.get("manager_runtime") != "agent-manager"
+            or launch.get("manager_runner", "") != runner or not text(launch.get("managed_run_id"))
+            or launch.get("failed") is not None or launch.get("discarded") is not None
+            or not isinstance(authority, dict) or not isinstance(checks, list) or authority not in checks
+            or not text(authority.get("source")) or authority.get("operation") != "research.launch"
+            or authority.get("target") != f"research-desk:commission/{cid}" or not isinstance(steps, list)):
+        return None
+    web, thread = launch.get("web_console_session_id"), launch.get("thread_id")
+    session, delivery = launch.get("managed_session_id"), launch.get("goal_delivery")
+    if runner == "opencode":
+        if web or thread or not text(session) or delivery != "prompt_carried":
+            return None
+    elif session or delivery or not text(web) or not text(thread):
+        return None
+    sent = [s for s in steps if isinstance(s, dict) and s.get("step") == "goal_sent"]
+    verified = [s for s in steps if isinstance(s, dict) and s.get("step") == "goal_verified"]
+    if len(sent) != 1 or len(verified) != 1:
+        return None
+    accepted, confirmed = desk_instant(sent[0].get("at")), desk_instant(verified[0].get("at"))
+    if (not accepted or not confirmed or accepted != desk_instant(authority.get("checked_at"))
+            or confirmed < accepted or confirmed[0] > (now or dt.datetime.now(dt.timezone.utc))):
+        return None
+    return verified[0]
+
+
+def desk_commission(cid):
+    """Obtain the current runtime observation directly, never from a settlement draft."""
+    try:
+        result = subprocess.run(["research-desk", "commission", cid, "--json"], capture_output=True,
+                                timeout=45, check=True)
+        response = json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        raise ValueError(f"Cannot confirm the OpenCode stop. Recheck research-desk commission {cid} --json") from exc
+    return response.get("commission") if isinstance(response, dict) else None
+
+
+def observed_stop(folder, cid, launch, end, now):
+    if not managed_goal_step(launch, cid, "opencode", now=end):
+        raise ValueError("Restore the original verified OpenCode launch before settlement")
+    current = desk_commission(cid)
+    if (not isinstance(current, dict) or current.get("id") != cid or current.get("folder") != str(folder)
+            or current.get("state") not in ("COMMISSION_STATE_STOPPED", "COMMISSION_STATE_ENDED")):
+        raise ValueError("Research Desk has not confirmed the OpenCode stop for this commission folder")
+    observed = current.get("observed_manager")
+    run, session = launch["managed_run_id"], launch["managed_session_id"]
+    if not isinstance(observed, dict) or observed.get("run_id") != run or observed.get("session_id") != session:
+        raise ValueError("Research Desk must confirm the original OpenCode run and session before settlement")
+    ended = current.get("ended")
+    evidence = ended.get("evidence") if isinstance(ended, dict) else None
+    if (not isinstance(evidence, dict) or evidence.get("known") is not True or ended.get("at_least")
+            or evidence.get("source") != f"agent-manager:run/{run}"
+            or not (stopped := stamp(ended.get("value"))) or not end <= stopped <= now):
+        raise ValueError("The activity interval must end by the confirmed OpenCode run end")
+    return {"run_id": run, "session_id": session, "ended_at": ended["value"]}
+
+
+def verify_managed_landing(home, cid, evidence, end, spec):
+    launch, _ = read_record(cohort_path(home, cid) / "LAUNCH.json")
+    if not managed_goal_step(launch, cid, spec.get("manager_runner", ""), now=end):
+        raise ValueError("landed needs a verified Desk launch before the activity ends")
+    rows = managed_finish_rows(home, cid, end=end, expected_revision=launch.get("input_revision"))
+    gaps = [f"{row['topic']}/{row['workstream_id']} ({row['finish']}): {row['reason']}"
+            for row in rows if row["blocking"]]
+    if gaps:
+        raise ValueError("planned workstreams unfinished. Record incomplete with owner and next: " + "; ".join(gaps))
+    for topic in sorted({row["topic"] for row in rows}):
+        if not any(path.startswith(f"topics/{topic}/") and regular_path(home, Path(path)) for path in evidence):
+            raise ValueError(f"landed needs topic evidence for {topic}")
+    return [dict(cell, topic=row["topic"], workstream_id=row["workstream_id"])
+            for row in rows for cell in row["checks"]]
 
 
 def write_settlement(home, commission, draft, now=None):
@@ -762,7 +1026,30 @@ def write_settlement(home, commission, draft, now=None):
     for key in ("owner", "next", "superseded_by"):
         if text(draft.get(key)):
             record[key] = draft[key].strip()
-    return publish_record(folder / "SETTLEMENT.json", record, ("recorded_at",))
+    path = folder / "SETTLEMENT.json"
+    if path.exists():
+        return existing_record(path, record, ("recorded_at",))
+    # The sweep skips settled commissions. Never let a generic disposition
+    # replace the pinned test or release a verified run's scope.
+    if not spec and ((folder / "PACKET.json").exists() or (folder / "LAUNCH.json").exists()):
+        raise ValueError("restore the commission packet before settling this run")
+    if spec.get("closeout") and (status == "landed" or launch_boundary(home, commission, spec)[0]):
+        raise ValueError("this commission requires structured closeout. Use write or the Research Desk sweep")
+    launch, problem = read_record(folder / "LAUNCH.json")
+    if not unrun and (spec.get("manager_runner") == "opencode" or
+                      launch and (launch.get("manager_runner") == "opencode" or launch.get("managed_session_id"))):
+        if spec.get("manager_runtime") != "agent-manager" or spec.get("manager_runner") != "opencode":
+            raise ValueError("reconcile the original packet and launch before OpenCode settlement")
+        record["observed_manager"] = observed_stop(folder, cid, launch, end, now)
+    if status == "landed" and spec.get("manager_runtime") != "agent-manager":
+        if (problem == "invalid" or launch and (launch.get("commission_id") != cid or launch.get("managed_run_id")
+                                                or launch.get("manager_runtime") == "agent-manager")):
+            raise ValueError("reconcile the original packet and launch before claiming a landing")
+    if status == "landed" and spec.get("manager_runtime") == "agent-manager":
+        verified = verify_managed_landing(home, cid, evidence, end, spec)
+        if verified:
+            record["verified_gates"] = verified
+    return publish_record(path, record, ("recorded_at",))
 
 
 def sweep(home, commissions, now=None):
@@ -782,7 +1069,13 @@ def sweep(home, commissions, now=None):
         if not folder or not folder.is_dir():
             continue
         spec = packet_spec(home, cid)
-        if not ended(home, commission, spec, now) or (folder / "SETTLEMENT.json").exists():
+        if not ended(home, commission, spec, now):
+            continue
+        settlement, problem = settlement_record(home, cid)
+        if settlement:
+            continue
+        if problem != "missing":
+            out.append({"commission_id": cid, "message": "invalid SETTLEMENT.json. Reconcile the record and its evidence before closeout"})
             continue
         if not spec.get("closeout"):
             launch, _ = read_record(folder / "LAUNCH.json")
@@ -803,7 +1096,7 @@ def sweep(home, commissions, now=None):
             continue
         returns = []
         for topic, target in targets.items():
-            result, _, _ = observe_or_untested(home, target, launched, now)
+            result, _, _ = observe_or_untested(home, target, launched, now, commission_id=cid)
             midpoint = result == "passed" and midpoint_passed(home, commission, spec, target, now)
             outcome, decision = (("positive", "accept") if midpoint else ("partial", "continue")
                                  if result in {"passed", "failed"} else ("unknown", "hold"))
@@ -847,11 +1140,80 @@ def admission_topics(row, targets, topics):
     return [topic for topic in topics if (overlaps(row, by_topic[topic]) if exact and topic in by_topic else row["topic"] == topic)]
 
 
+def dimension_review(rows):
+    gaps = [f"{r['topic']}/{r['workstream_id']} ({', '.join(r['unsupported_dimensions'])})"
+            for r in rows if r.get("unsupported_dimensions")]
+    if gaps:
+        return ["Check these outcomes independently because they lack frozen evidence rules. " + ", ".join(gaps)]
+    return []
+
+
+def check_summary(rows):
+    blocked = sum(r["blocking"] for r in rows)
+    lines = [f"{blocked} of {len(rows)} workstreams blocked"]
+    for row in rows:
+        scope = f"{row['topic'] or '?'}/{row['workstream_id'] or '?'}"
+        state = row.get("finish") or row.get("state") or "unknown"
+        checks = row.get("checks")
+        if checks:
+            verified = sum(c["state"] == "verified" for c in checks)
+            state += f" · {verified}/{len(checks)} automated targets verified"
+        reason = row.get("reason") if row["blocking"] else None
+        if checks and verified < len(checks):
+            reason = gap_label(next(c for c in checks if c["state"] != "verified"))
+        lines.append(f"{scope} · {state}" + (f" · {reason}" if reason else ""))
+    return "\n".join(lines + dimension_review(rows))
+
+
+def managed_review(home, commission):
+    """Describe remaining work on a stopped run without changing its disposition."""
+    cid = commission["id"]
+    spec = packet_spec(home, cid)
+    if (commission.get("state") not in ("ended", "stopped") or spec.get("closeout")
+            or spec.get("manager_runtime") != "agent-manager"):
+        raise ValueError("review requires a stopped managed commission without structured closeout")
+    record, problem = settlement_record(home, cid)
+    if record:
+        return []
+    if problem != "missing":
+        return ["Invalid SETTLEMENT.json. Reconcile the original record and its evidence."]
+    end = stamp(commission.get("ended_at"))
+    try:
+        rows = managed_finish_rows(home, cid, end=end, expected_revision=commission.get("input_revision"))
+    except (OSError, ValueError) as exc:
+        return [f"Finish evidence unavailable. {exc}"]
+    messages = [f"{row['topic']}/{row['workstream_id']} needs review. {row['reason']}"
+                for row in rows if row["blocking"]]
+    if messages:
+        messages.append("Record incomplete work with its owner and next measurement before recommissioning.")
+    else:
+        messages.append("Model checks passed. Independently review topic evidence and the original run before settlement.")
+    for row in rows:
+        if not row["checks"]:
+            continue
+        verified = sum(c["state"] == "verified" for c in row["checks"])
+        total = len(row["checks"])
+        owner = f" · {row['owner']}" if row.get("owner") else ""
+        timing = f", {verified}/{total} measured by the run end" if end else ""
+        reconfirmed = sum("current_pass" in c for c in row["checks"])
+        if reconfirmed:
+            timing += f" ({reconfirmed} original receipts independently matched to later passes)"
+        messages.append(f"{row['topic']}/{row['workstream_id']}{owner} · "
+                        f"{row['currently_verified']}/{total} automated targets verified now{timing}")
+    messages.extend(dimension_review(rows))
+    if not end:
+        messages.append("Confirm the original run end before accepting measurement times.")
+    return messages
+
+
 def lifecycle(home, request):
     """Serve batched read-only admission and midpoint decisions to Research Desk."""
     now = stamp(request.get("now"))
     if now is None:
         raise ValueError("lifecycle request needs an exact observation time")
+    if request.get("managed_review"):
+        return [{"commission_id": c["id"], "message": message} for c in request["commissions"]
+                for message in managed_review(home, c)]
     if request.get("sweep"):
         return sweep(home, request["commissions"])
     if request.get("midpoint"):
@@ -930,7 +1292,7 @@ def write_record(home, commission, draft, *, midpoint=False, now=None):
             if row["outcome"] == "positive" and not midpoint_passed(home, commission, spec, target, now):
                 raise ValueError(f"{topic}: a positive closeout requires a passing exact midpoint receipt")
         if result in {"passed", "failed"}:
-            row["evidence"], row["verification_receipt"] = verify_target(home, target, launched, now, result)
+            row["evidence"], row["verification_receipt"] = verify_target(home, target, launched, now, result, commission_id=cid)
         rows.append(row)
     recorded = dt.datetime.now(dt.timezone.utc) if wall_clock else now
     if midpoint and recorded > review_end:
@@ -939,6 +1301,13 @@ def write_record(home, commission, draft, *, midpoint=False, now=None):
               "launched_at": launched.isoformat(), "deadline": deadline.isoformat(),
               "reviewed_at" if midpoint else "recorded_at": recorded.isoformat(), key: rows}
     return publish_record(path, record, ("reviewed_at" if midpoint else "recorded_at",))
+
+
+def existing_record(path, record, time_fields):
+    existing, _ = read_record(path)
+    if existing and all(existing.get(k) == v for k, v in record.items() if k not in time_fields):
+        return existing
+    raise ValueError(f"an authoritative {path.name} already exists for this commission") from None
 
 
 def publish_record(path, record, time_fields):
@@ -954,10 +1323,7 @@ def publish_record(path, record, time_fields):
             try:
                 os.link(temp_path, path)
             except FileExistsError:
-                existing, _ = read_record(path)
-                if existing and all(existing.get(k) == v for k, v in record.items() if k not in time_fields):
-                    return existing
-                raise ValueError(f"an authoritative {path.name} already exists for this commission") from None
+                return existing_record(path, record, time_fields)
         finally:
             temp_path.unlink(missing_ok=True)
     directory = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
@@ -975,7 +1341,10 @@ def main():
     parser.add_argument("action", choices=("midpoint", "write", "check", "resolve", "settle", "disposition", "sweep", "lifecycle"))
     parser.add_argument("commission_id", nargs="?")
     parser.add_argument("--receipt", type=Path, help="JSON draft for midpoint, closeout, resolution or settlement")
+    parser.add_argument("--summary", action="store_true", help="show a concise check report instead of JSON")
     args = parser.parse_args()
+    if args.summary and args.action != "check":
+        parser.error("--summary only applies to check")
     args.home = args.home.expanduser().absolute()
     commission = {"id": args.commission_id, "launched_at": args.launched_at}
     try:
@@ -988,13 +1357,21 @@ def main():
         elif not args.commission_id:
             raise ValueError("commission id is required")
         elif args.action == "check":
-            rows = read_closeout(args.home, dict(commission, state="ended"))
-            print(json.dumps(rows, indent=2))
+            spec = packet_spec(args.home, args.commission_id)
+            if spec.get("manager_runtime") == "agent-manager" and not spec.get("closeout"):
+                rows = managed_finish_rows(args.home, args.commission_id)
+            else:
+                rows = read_closeout(args.home, dict(commission, state="ended"))
+            if not rows:
+                raise ValueError("No checkable closeout rows. Verify the packet and inspect disposition before proceeding.")
+            print(check_summary(rows) if args.summary else json.dumps(rows, indent=2))
             if any(row["blocking"] for row in rows):
                 parser.exit(1)
         elif args.action == "disposition":
             print(json.dumps(disposition(args.home, commission), indent=2, ensure_ascii=False))
         elif args.action == "sweep":
+            if packet_spec(args.home, args.commission_id).get("manager_runner") == "opencode":
+                raise ValueError("Use the Research Desk closeout sweep with a confirmed OpenCode stop")
             print(json.dumps(sweep(args.home, [dict(commission, state="ended")]), indent=2, ensure_ascii=False))
         else:
             draft, _ = read_record(args.receipt) if args.receipt else (None, "missing")

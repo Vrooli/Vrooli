@@ -18,10 +18,10 @@ from pathlib import Path
 from . import closure
 from .cli import Verb
 from .context import Context
-from .quantities import iso, parse_time
+from .quantities import receipt_time, parse_time
 from .rules import ASK_DEFAULT_DAYS, ASK_PUSH_SHARE
 from .status import blocking, evaluate, write_atomic
-from .topic import Topic, UsageError
+from .topic import Topic, UsageError, file_sha
 
 CHOICES = {"land": "Accept it as done", "handover": "Hand it over to everyday operations",
            "continue": "Keep going toward a new target you name", "abandon": "Stop it without landing it"}
@@ -30,10 +30,6 @@ SECTION = "Needs you"
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-def file_sha(path: Path) -> str | None:
-    return sha(path.read_bytes()) if path.is_file() else None
 
 
 def tree_state(root: Path) -> dict[str, str]:
@@ -224,8 +220,8 @@ def build(home: Path, name: str, ws_id: str, args, now: dt.datetime | None = Non
             files.append({"what": "showcase", "path": str(path), "sha256": digest})
             showcase = ""
     packet = {"schema": closure.PACKET_SCHEMA, "topic": name, "ws": ws_id, "shape": ws["shape"],
-              "packet_id": built.strftime("%Y%m%dT%H%M%SZ"), "built_at": iso(built),
-              "events_at_build": len(case.times), "newest_event_at": iso(case.times[-1]) if case.times else None,
+              "packet_id": built.strftime("%Y%m%dT%H%M%S%fZ"), "built_at": receipt_time(built),
+              "events_at_build": len(case.times), "newest_event_at": receipt_time(case.times[-1]) if case.times else None,
               "entry": row["closure"]["entry"], "gates": gates, "gates_pass": all(g["state"] != "fail" for g in gates),
               "inputs": slots, "measure": row["measure"], "progress_move": row["next"]["move"],
               "cost": row["readings"]["cheap"], "time": row["readings"]["fast"], "limits": known_limits(row, gates),
@@ -331,7 +327,7 @@ def ask_texts(name: str, ask_id: str, batch: list[tuple[dict, dict]], now: dt.da
     }
     brief = "\n".join([
         f"# {ask_id} — closure ask for {name}", "",
-        f"Checked: {iso(now)} model.py prove re-ran every gate of {', '.join(p['ws'] for _, p in batch)} and built "
+        f"Checked: {receipt_time(now)} model.py prove re-ran every gate of {', '.join(p['ws'] for _, p in batch)} and built "
         "the proof packets below; each packet's hash covers its results and card.", "",
         "## Destination", "", "The operator decides whether each workstream ends. Nothing ends without that answer.", "",
         "## What changes", "", *[f"- {p['ws']} · {row['title']}: {p['entry']['why']}; recommended {p['recommendation']['choice']}. "
@@ -371,6 +367,7 @@ def file_ask(home: Path, name: str, now: dt.datetime, dry: bool) -> dict | None:
     item, brief, page = ask_texts(name, ask_id, batch, now, silent_on, folder)
     draft = f"## {SECTION}\n\n{item}"
     out = {"id": ask_id, "workstreams": [p["ws"] for _, p in batch], "item": item, "brief": brief, "page": page,
+           "packet_hashes": {p["ws"]: p["packet_hash"] for _, p in batch},
            "filed": False}
     if dry:
         return out
@@ -391,7 +388,7 @@ def file_ask(home: Path, name: str, now: dt.datetime, dry: bool) -> dict | None:
     first = min((parse_time(p["ask"]["asked_at"]) for _, p in batch if (p.get("ask") or {}).get("ask") == ask_id),
                 default=now)
     for row, p in batch:
-        record = {"ask": ask_id, "asked_at": iso(first), "default_on": silent_on, "item_sha256": sha(item.encode()),
+        record = {"ask": ask_id, "asked_at": receipt_time(first), "default_on": silent_on, "item_sha256": sha(item.encode()),
                   "decisions": str(target)}
         write_atomic(Path(row["closure"]["packet"]["path"]) / "ASK.json", json.dumps(record, indent=2) + "\n")
     return {**out, "filed": True, "decisions": str(target)}
@@ -402,7 +399,12 @@ def file_ask(home: Path, name: str, now: dt.datetime, dry: bool) -> dict | None:
 def cmd_prove(home: Path, args) -> tuple[int, dict]:
     built = [build(home, args.topic, ws_id.strip(), args) for ws_id in args.ws.split(",") if ws_id.strip()]
     ask = file_ask(home, args.topic, dt.datetime.now(dt.timezone.utc), args.no_ask)
-    ready = all(b["complete"] and b["gates_pass"] and b["entry"]["holds"] for b in built)
+    selected = (ask or {}).get("packet_hashes", {})
+    for packet in built:
+        packet["ready"] = selected.get(packet["ws"]) == packet["packet_hash"]
+        if not packet["ready"] and packet["complete"] and packet["gates_pass"] and packet["entry"]["holds"]:
+            packet["missing"].append("packet no longer eligible at ask time; recheck status and newer events")
+    ready = bool(built) and all(packet["ready"] for packet in built)
     return (0 if ready else 1), {"topic": args.topic, "packets": built, "ask": ask}
 
 
@@ -418,7 +420,7 @@ def prove_arguments(parser) -> None:
 
 def show_prove(result: dict) -> None:
     for b in result["packets"]:
-        state = "ready to ask" if b["complete"] and b["gates_pass"] and b["entry"]["holds"] else "not ready"
+        state = "ready to ask" if b["ready"] else "not ready"
         print(f"{b['ws']}: {b['gates']} · {state} · closure {b['closure']} · {b['path']} · sha256 {b['packet_hash'][:16]}")
         for m in b["missing"]:
             print(f"  missing: {m}")

@@ -8,6 +8,8 @@ from .quantities import fq, latest, num, parse_time, plain_attempts, q
 
 def check_cells(ctx, ws: dict, rs: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
     """The latest reading per check x target decides a cell; one that passed before and fails now regressed."""
+    import model_checks
+
     checks = [c for c in ctx.model.get("checks", []) if c["workstream"] == ws["id"]]
     finish = set(ws.get("finish", {}).get("checks", []))
     runs = [r for r in rs if r["metric"] == "check" and r["value"] is not None]
@@ -17,11 +19,14 @@ def check_cells(ctx, ws: dict, rs: list[dict]) -> tuple[list[dict], list[dict], 
         for t in c["targets"]:
             hist = [r for r in runs if r["check"] == c["id"] and r["target"] == t]
             state = "unrun" if not hist else ("pass" if hist[-1]["value"] == 1 else "fail")
+            if (state == "pass" and route == "command" and hist[-1].get("judge") == "checks"
+                    and not model_checks.current_command_pass(ctx.topic, c, hist[-1])):
+                state = "unrun"
             ever = any(r["value"] == 1 for r in hist[:-1])
             cells.append({"check": c["id"], "name": c["name"], "target": t, "state": state,
                           "at": hist[-1]["at"] if hist else None, "source": hist[-1]["source"] if hist else None,
                           "regressed": state == "fail" and ever, "route": route})
-            lean_cells.append({"in_finish": c["id"] in finish, "now": None if not hist else hist[-1]["value"] == 1,
+            lean_cells.append({"in_finish": c["id"] in finish, "now": None if state == "unrun" else state == "pass",
                                "ever_passed": ever})
     return cells, lean_cells, runs
 

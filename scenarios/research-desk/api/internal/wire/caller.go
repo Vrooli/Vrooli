@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -117,6 +118,11 @@ func researchEffect(ctx context.Context, p identity.Principal, grant *identity.O
 	}
 	if grant != nil {
 		out.GrantID = grant.ID
+	} else if p.Kind == identity.ActorAgent {
+		out.ApprovalPolicy = "owner-delegation/v1"
+		if p.Owner == "" {
+			out.ApprovalPolicy = "desk-window/v1"
+		}
 	}
 	return out
 }
@@ -135,6 +141,14 @@ func AdmitManagedResearchLaunch(ctx context.Context, id string, now func() time.
 	owner, expires := "", p.ExpiresAt
 	if effect.ActorKind == string(identity.ActorHuman) && grant == nil {
 		owner = p.Subject
+	} else if effect.ApprovalPolicy == "desk-window/v1" {
+		// This is a commission-specific service namespace. No account is borrowed.
+		if end, ok := authority.DeskWindow(operation, checked); ok && p.ExpiresAt.After(checked) {
+			owner = target
+			expires = end
+		}
+	} else if effect.ActorKind == string(identity.ActorAgent) && effect.ApprovalPolicy != "" {
+		owner = p.Owner
 	} else if effect.ActorKind == string(identity.ActorAgent) && grant != nil {
 		owner = grant.Approver
 		if grant.ExpiresAt.Before(expires) {
@@ -191,6 +205,20 @@ func admitResearchOperation(ctx context.Context, operation, target string) (iden
 	if !ok || !p.IsVerified() || p.IsHuman() {
 		return identity.Principal{}, nil, operationFailure(OutsideScope, operation, target, authn.NewOperationRefusal(operation, target))
 	}
+	// Restricted credentials and paired proofs retain their own exact limits.
+	if p.Kind == identity.ActorAgent && p.Source == identity.SourceAgentProvenance && attribution.IsVerifiedAgent() &&
+		p.Subject != "" && p.Subject == attribution.RunID && p.Owner == attribution.Subject &&
+		p.Grant == nil && !provenance.OperationProofOffered(ctx) && p.ExpiresAt.After(time.Now()) &&
+		authority.AllowsBaseline(operation, time.Now()) {
+		if _, custom := authn.RequestOperationAuthorityFromContext(ctx); !custom {
+			if _, window := authority.DeskWindow(operation, time.Now()); window && p.Owner == "" && len(p.Scopes) == 0 {
+				return p, nil, nil
+			}
+			if _, err := authn.RequireCapability(ctx, "research-desk:write"); err == nil && strings.TrimSpace(p.Owner) != "" {
+				return p, nil, nil
+			}
+		}
+	}
 	admitted, grant, err := authn.AdmitOperation(ctx, "research-desk:write", operation, target)
 	if err != nil {
 		reason := OutsideScope
@@ -215,6 +243,12 @@ func delegation(a provenance.Provenance, p identity.Principal, grant *identity.O
 	who := a.RunID
 	if who == "" {
 		who = p.Subject
+	}
+	if grant == nil {
+		if p.Owner == "" {
+			return "agent run " + who + " under temporary Desk commissioning policy"
+		}
+		return "agent run " + who + " under owner delegation"
 	}
 	text := "agent run " + who + " under the operator's operation grant"
 	if grant != nil && grant.ID != "" {

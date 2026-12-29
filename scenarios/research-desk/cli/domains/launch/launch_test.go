@@ -231,7 +231,7 @@ func TestPreflightPrintsOwnerReadingAndThePacketsOwnState(t *testing.T) {
 
 func TestPreflightPrintsPacketReadinessWithDeniedAuthority(t *testing.T) {
 	r := preflightReport(nil, &launchv1.PreflightResponse{
-		Launchable: true,
+		Launchable: true, Packet: &launchv1.PacketResult{Ok: true, CommissionId: "one"},
 		LaunchAuthority: &launchv1.LaunchAuthority{
 			State: launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_DENIED, Operation: "research.control",
 			Target: "research-desk:commission/old", Cause: "outside_scope",
@@ -253,4 +253,51 @@ func TestLaunchStatusAndControlPrintRetainedAuthority(t *testing.T) {
 	require.Contains(t, strings.Join(status.Results, "\n"), "run-launch · grant launch-grant · research.launch on research-desk:commission/one")
 	control := controlReport(nil, &launchv1.ControlResponse{Launch: r})
 	require.Contains(t, strings.Join(control.Summary, "\n"), "run-control · grant control-grant · research.control on research-desk:commission/one")
+}
+
+func TestPacketReportsWarnings(t *testing.T) {
+	lines := packetLines(&launchv1.PacketResult{Ok: true, Warnings: []*launchv1.PacketError{{Code: "collector_failed", Message: "unavailable"}}})
+	require.Contains(t, lines, "Warning [collector_failed] unavailable")
+}
+
+func TestPreflightHintsRequireBothPacketAndCaller(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		ready  bool
+		target string
+		state  launchv1.LaunchAuthorityState
+		offer  bool
+	}{
+		{"blocked runtime", false, "one", launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_ADMITTED, false},
+		{"missing grant", true, "one", launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_DENIED, false},
+		{"different commission", true, "other", launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_ADMITTED, false},
+		{"ready", true, "one", launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_ADMITTED, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := &launchv1.PreflightResponse{Launchable: tc.ready, Packet: &launchv1.PacketResult{Ok: true, CommissionId: "one"},
+				LaunchAuthority: &launchv1.LaunchAuthority{State: tc.state, Operation: "research.launch", Target: "research-desk:commission/" + tc.target}}
+			if !tc.ready {
+				msg.Blockers = []string{"runtime unavailable"}
+			}
+			report := preflightReport(nil, msg)
+			hints := strings.Join(report.RetrievalHints, " ")
+			require.Equal(t, tc.offer, strings.Contains(hints, "`launch "), hints)
+			require.NotContains(t, hints, "`build ")
+			if !tc.offer {
+				require.Contains(t, hints, "`preflight one`")
+			}
+		})
+	}
+}
+
+func TestManagedLaunchShowsEngineIdentityWithoutManualGoal(t *testing.T) {
+	route := launchv1.ManagerRoute_MANAGER_ROUTE_MANAGED_OPENCODE
+	msg := messagesReport(nil, &launchv1.GetLaunchMessagesResponse{ManagerRoute: route, Kernel: "finish the plan"})
+	body := strings.Join(append(msg.Summary, msg.Results...), " ")
+	require.Contains(t, body, "OpenCode")
+	require.NotContains(t, body, "/goal")
+	status := statusReport(nil, &launchv1.GetLaunchResponse{Launch: &launchv1.LaunchRecord{Path: "LAUNCH.json", ManagerRoute: route, ManagedRunId: "exact-run", ManagedSessionId: "exact-session", GoalDelivery: "prompt_carried"}})
+	for _, word := range []string{"OpenCode", "exact-run", "exact-session", "prompt_carried"} {
+		require.Contains(t, status.Summary[0], word)
+	}
 }

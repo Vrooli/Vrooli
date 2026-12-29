@@ -608,3 +608,37 @@ func TestHandWrittenVerdictsAreListed(t *testing.T) {
 	}
 	t.Fatal("the review is listed")
 }
+
+func TestHistoricalStateCannotReplaceManagedOrContractedReview(t *testing.T) {
+	for _, tc := range []struct{ name, file, body string }{
+		{"managed", home.PacketFile, `{"schema":"research-desk.packet/v1","commission_id":"` + commission + `","spec":{"manager_runtime":"agent-manager","manager_runner":"opencode"}}`},
+		{"contracted", home.PacketFile, `{"schema":"research-desk.packet/v1","commission_id":"` + commission + `","spec":{"closeout":"research-desk.closeout/v1"}}`},
+		{"managed launch without packet", home.LaunchFile, `{"schema":"research-desk.launch/v1","commission_id":"` + commission + `","manager_runtime":"agent-manager","managed_run_id":"original"}`},
+		{"unreadable packet", home.PacketFile, `{`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, research := newHandler(t)
+			dir := filepath.Join(research, "cohorts", commission)
+			if err := os.WriteFile(filepath.Join(dir, tc.file), []byte(tc.body), 0644); err != nil {
+				t.Fatal(err)
+			}
+			at := time.Date(2026, 11, 12, 8, 0, 0, 0, time.UTC)
+			ctx := provenance.NewContext(context.Background(), provenance.Provenance{
+				Actor: provenance.ActorAgent, VerificationStatus: provenance.VerificationVerified, RunID: "run-42",
+			})
+			for _, dry := range []bool{true, false} {
+				_, err := h.SettleHistoricalState(ctx, connect.NewRequest(&operatorv1.SettleHistoricalStateRequest{
+					CommissionId: commission, Status: string(home.HistoricalClosed), AsOf: timestamppb.New(at),
+					ActivityStart: timestamppb.New(at.Add(-time.Hour)), ActivityEnd: timestamppb.New(at.Add(-time.Minute)),
+					Reason: "A charter exists.", EvidencePaths: []string{"cohorts/" + commission + "/README.md"}, DryRun: dry,
+				}))
+				if code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "historical settlement") {
+					t.Errorf("expected settlement refusal dry_run=%t, got %v", dry, err)
+				}
+			}
+			if _, err := os.Stat(filepath.Join(dir, home.SettlementFile)); !os.IsNotExist(err) {
+				t.Fatal("unexpected settlement")
+			}
+		})
+	}
+}

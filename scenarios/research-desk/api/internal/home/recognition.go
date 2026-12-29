@@ -44,9 +44,15 @@ func recognize(id string, charterForms []string, launch *LaunchRecord, launchPat
 	for _, goal := range records.Goals {
 		goalByThread[goal.SessionID+"/"+goal.ThreadID] = goal
 	}
+	// A managed dispatch binds one specific manager. Later goals can cite
+	// the charter (for example during review) without taking over its state.
+	bound := launch != nil && launch.ManagerRuntime == "agent-manager" && launch.ManagedRunID != "" && launch.WebConsoleSessionID != "" && launch.ThreadID != ""
 	seen := map[string]bool{}
 	var matches []Match
 	add := func(m Match) {
+		if bound && (m.SessionID != launch.WebConsoleSessionID || m.ThreadID != launch.ThreadID) {
+			m.Kind = MatchRelated
+		}
 		key := m.SessionID + "/" + m.ThreadID + "/" + string(m.Kind)
 		if seen[key] {
 			return

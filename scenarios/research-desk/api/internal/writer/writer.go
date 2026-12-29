@@ -343,7 +343,7 @@ func (w *Writer) RenderHistoricalSettlement(record *home.HistoricalSettlement) (
 }
 
 func (w *Writer) validateHistoricalSettlement(record *home.HistoricalSettlement) (string, error) {
-	if record == nil || record.Schema != home.SettlementSchema || record.CommissionID == "" || !home.HistoricalStatus(record.Status).Valid() || record.AsOf.IsZero() || record.RecordedAt.IsZero() || record.RecordedBy == "" || strings.TrimSpace(record.Reason) == "" || len(record.Evidence) == 0 {
+	if record == nil || record.Schema != home.SettlementSchema || record.CommissionID == "" || !home.HistoricalStatus(record.Status).Legacy() || record.AsOf.IsZero() || record.RecordedAt.IsZero() || record.RecordedBy == "" || strings.TrimSpace(record.Reason) == "" || len(record.Evidence) == 0 {
 		return "", fmt.Errorf("%w: settlement needs a valid status, times, reason and evidence", home.ErrInvalid)
 	}
 	if (record.ActivityStart == nil) != (record.ActivityEnd == nil) || (record.ActivityStart != nil && record.ActivityEnd.Before(*record.ActivityStart)) || (record.Status != string(home.HistoricalPrepared) && record.ActivityStart == nil) {
@@ -354,32 +354,58 @@ func (w *Writer) validateHistoricalSettlement(record *home.HistoricalSettlement)
 		return "", err
 	}
 	path := filepath.Join(dir, home.SettlementFile)
+	// An unknown runtime state does not turn a managed or contracted
+	// commission into a legacy one. Check both records even during preview.
+	packet, spec, packetErr := home.ReadPacket(filepath.Join(dir, home.PacketFile))
+	launch, launchErr := home.ReadLaunch(filepath.Join(dir, home.LaunchFile))
+	if packetErr != nil || launchErr != nil || (packet != nil && packet.CommissionID != record.CommissionID) ||
+		(launch != nil && launch.CommissionID != record.CommissionID) {
+		return path, fmt.Errorf("%w: reconcile the original packet and launch records before historical settlement", home.ErrRefused)
+	}
+	managedOrContracted := (spec != nil && (spec.ManagerRuntime == "agent-manager" || spec.ManagerRunner == "opencode" || spec.Closeout != "")) ||
+		(launch != nil && (launch.ManagerRuntime == "agent-manager" || launch.ManagedRunID != "" || launch.ManagerRunner == "opencode"))
+	if managedOrContracted && !isProvenUnstartedPreparation(record, launch) {
+		return path, fmt.Errorf("%w: historical settlement cannot replace managed or contracted review. Confirm the original run state and use closeout.py check %s --summary", home.ErrRefused, record.CommissionID)
+	}
 	if err := home.ValidateHistoricalEvidence(w.researchDir, record); err != nil {
 		return path, err
 	}
 	return path, nil
 }
 
+// A failed launch before goal verification has no worker result to close out.
+// It may be recorded as prepared while preserving the launch record and its
+// still-unknown runtime observations. Any verified goal or assigned managed
+// run/session requires the managed closeout path instead.
+func isProvenUnstartedPreparation(record *home.HistoricalSettlement, launch *home.LaunchRecord) bool {
+	if record.Status != string(home.HistoricalPrepared) || launch == nil || launch.Failed == nil || launch.ManagedRunID != "" || launch.ManagedSessionID != "" {
+		return false
+	}
+	for _, step := range launch.Steps {
+		if step.Step == "goal_verified" {
+			return false
+		}
+	}
+	return true
+}
+
 // WriteHistoricalSettlement creates an immutable historical disposition.
 func (w *Writer) WriteHistoricalSettlement(record *home.HistoricalSettlement) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	path, err := w.validateHistoricalSettlement(record)
 	if err != nil {
 		return path, err
 	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
 	if err := w.held(); err != nil {
 		return path, err
 	}
-	if _, err := os.Lstat(path); err == nil {
+	// closeout.py can publish outside the Desk process lock.
+	err = publishJSON(path, record, os.Link)
+	if errors.Is(err, os.ErrExist) {
 		return path, fmt.Errorf("%w: %s already has an immutable historical settlement", home.ErrRefused, record.CommissionID)
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return path, err
 	}
-	if err := writeJSON(path, record); err != nil {
-		return path, err
-	}
-	return path, nil
+	return path, err
 }
 
 // WriteState replaces one JSON file in the desk state folder atomically.
@@ -555,6 +581,10 @@ func appendBytes(path, text string) error {
 
 // writeJSON writes a temp file beside path and renames it over path.
 func writeJSON(path string, v any) error {
+	return publishJSON(path, v, os.Rename)
+}
+
+func publishJSON(path string, v any, publish func(string, string) error) error {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
@@ -563,18 +593,16 @@ func writeJSON(path string, v any) error {
 	if err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
+	defer os.Remove(tmp.Name())
 	if _, err := tmp.Write(append(data, '\n')); err != nil {
 		tmp.Close()
-		os.Remove(tmp.Name())
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
 		return err
 	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		os.Remove(tmp.Name())
-		return fmt.Errorf("replace %s: %w", path, err)
+	if err := publish(tmp.Name(), path); err != nil {
+		return fmt.Errorf("publish %s: %w", path, err)
 	}
 	return nil
 }

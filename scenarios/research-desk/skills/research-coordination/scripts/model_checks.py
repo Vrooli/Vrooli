@@ -4,6 +4,15 @@
 Usage:
   model_checks.py run [--home H] --topic T [--check C] [--target X] [--timeout S] [--json]
 
+  model_checks.py handoff --commission ID --topic T --ws W --check C [--check C ...] [--json]
+
+  model_checks.py verify-handoff --commission ID --topic T --ws CONSUMER --packet-sha256 HASH [--json]
+
+Verify-handoff reads the frozen dependencies and their latest verified releases without running checks.
+Handoff checks the selected prerequisites against the frozen plan before child settlement.
+It writes new receipts. Only exit 0 means every target passed and its latest receipt verified.
+Exit 1 holds the handoff. Exit 2 means usage or contract error. This does not close a workstream.
+
 Each selected check of MODEL.json is taken for each of its targets (or the one `--target`):
 - A check with a `results` rule is evaluated from recorded results: the rule's shape is the schema's
   `checks[].results` description (references/model.schema.json); `check_rule` judges it and `evaluate`
@@ -15,13 +24,17 @@ Each selected check of MODEL.json is taken for each of its targets (or the one `
   unknown. A command still holding another `<placeholder>` or prose is refused before it runs.
 - A check with neither is reported as having no command.
 
+Passing commands can print one JSON object with verified_inputs_sha256 mapping
+topic-relative file paths to their digests. Receipt verification rechecks those
+exact bytes before releasing consumers, without executing the command again.
+
 Commands that exit 75 may print a JSON object with a non-empty top-level `unknown` string. When
 present, the receipt keeps that source-owned reason in `detail.unknown`; other exit-75 checks
 retain the generic unavailable reason. The exit code still determines unknown status.
 
 Every evaluation writes `<topic>/model/receipts/check-<check>-<target>-<stamp>.json` (schema
 `research-desk.check-receipt/v1`) and, when the value is known, appends a `check` reading (good, judge
-`checks`, source `checks` -> the receipt) through model.py's validation. Unknown appends nothing. Exit 0
+`checks`, source `checks` -> the receipt) through model.py's validation. Unknown appends nothing. For run, exit 0
 when every selected check gave a known value, 1 when any is unknown or refused, 2 on bad usage.
 """
 
@@ -47,8 +60,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from research_model.quantities import receipt_time
 import model  # noqa: E402
 import result_contract  # noqa: E402
+from research_model.status import write_atomic  # noqa: E402
 
 RECEIPT_SCHEMA = "research-desk.check-receipt/v1"
 PLACEHOLDER = re.compile(r"<[^<>\s]+>")
@@ -300,6 +315,31 @@ def command_result_value(exit_code: object) -> int | None:
     return int(exit_code == 0)
 
 
+def verified_inputs_current(topic_dir: Path, inputs: dict) -> bool:
+    """Recheck only named local inputs. No command execution during admission."""
+    if not isinstance(inputs, dict) or not inputs or len(inputs) > 256:
+        return False
+    root = topic_dir.resolve()
+    try:
+        for name, expected in inputs.items():
+            if not isinstance(name, str) or not name or Path(name).is_absolute():
+                return False
+            path = root / name
+            if path.resolve(strict=True) != path or not path.is_file():
+                return False
+            with path.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                    return False
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return True
+
+
+def receipt_clock_matches(receipt: dict, recorded_at: dt.datetime) -> bool:
+    # Older v1 receipts stored only whole seconds alongside the precise filename.
+    return receipt.get("recorded_at") in (receipt_time(recorded_at), model.iso(recorded_at))
+
+
 def run_command(topic_dir: Path, command: str, target: str, timeout: int, *, sandbox_topic: Path | None = None) -> dict:
     """Run a command check, optionally with filesystem writes confined to a private output directory.
 
@@ -392,7 +432,7 @@ def run_command(topic_dir: Path, command: str, target: str, timeout: int, *, san
         else:
             code, stdout, stderr = None, exc.stdout or "", exc.stderr or ""
             stdout, stderr = (s.decode(errors="replace") if isinstance(s, bytes) else s for s in (stdout, stderr))
-    out.update(started_at=model.iso(started), finished_at=model.iso(dt.datetime.now(dt.timezone.utc)),
+    out.update(started_at=receipt_time(started), finished_at=receipt_time(dt.datetime.now(dt.timezone.utc)),
                wall_s=round(time.monotonic() - clock, 3), exit_code=code,
                stdout_tail=stdout[-TAIL:], stderr_tail=stderr[-TAIL:])
     if sandbox_topic is not None:
@@ -430,6 +470,18 @@ def run_command(topic_dir: Path, command: str, target: str, timeout: int, *, san
         out["detail"]["unknown"] = f"exit {code}: the command could not be started"
     else:
         out["value"] = command_result_value(code)
+        if code == 0 and "verified_inputs_sha256" in stdout:
+            try:
+                payload = json.loads(stdout)
+            except (ValueError, RecursionError):
+                payload = None
+            if isinstance(payload, dict) and "verified_inputs_sha256" in payload:
+                inputs = payload["verified_inputs_sha256"]
+                if verified_inputs_current(topic_dir, inputs):
+                    out["verified_inputs_sha256"] = inputs
+                else:
+                    out["value"] = None
+                    out["detail"]["unknown"] = "declared evidence inputs missing, changed or invalid"
     return out
 
 
@@ -450,7 +502,7 @@ def record(topic: model.Topic, check: dict, target: str, method: str, result: di
     path = receipts / receipt_name(check["id"], target, now)
     measured_at = result.get("finished_at") or max((f["modified_at"] for f in result.get("files", [])), default=None)
     receipt = {"schema": RECEIPT_SCHEMA, "topic": topic.name, "check": check["id"], "workstream": check["workstream"],
-               "target": target, "method": method, "recorded_at": model.iso(now), "measured_at": measured_at,
+               "target": target, "method": method, "recorded_at": receipt_time(now), "measured_at": measured_at,
                "value": result["value"], "state": {1: "pass", 0: "fail"}.get(result["value"], "unknown"),
                "version": result.get("version"), "results": spec, **{k: v for k, v in result.items()
                                                                      if k not in ("value", "version")}}
@@ -461,6 +513,7 @@ def record(topic: model.Topic, check: dict, target: str, method: str, result: di
     reading = receipt_reading(receipt, path)
     if reading:
         reading["source"]["sha256"] = hashlib.sha256(content).hexdigest()
+        row["sha256"] = reading["source"]["sha256"]
         errors = topic.reading_errors(reading)
         if errors:
             row["rejected"] = "; ".join(errors)
@@ -484,6 +537,48 @@ def receipt_reading(receipt: dict, path: Path) -> dict | None:
     return row
 
 
+def receipt_superseded(research: Path, topic_name: str, path: Path, check_id: str, target: str, *, as_of=None) -> bool:
+    """Unknown runs also supersede a pass, even though they append no reading."""
+    prefix = f"check-{slug(check_id)}-{slug(target)}-"
+    for candidate in path.parent.glob(prefix + "*.json"):
+        if candidate.name <= path.name or not re.fullmatch(r"\d{8}T\d{12}Z\.json", candidate.name[len(prefix):]):
+            continue
+        if as_of and candidate.name > receipt_name(check_id, target, as_of.astimezone(dt.timezone.utc)):
+            continue
+        newer = json.loads(_read_child_receipt_nofollow(research, topic_name, candidate.name),
+                           object_pairs_hook=_unique_json_object)
+        if (newer["check"], newer["target"]) == (check_id, target):
+            return True
+    return False
+
+
+def current_command_pass(topic, check, row):
+    """Replay receipt identity and declared dependencies without running commands."""
+
+    source = row["source"]
+    try:
+        name = Path(source["ref"]).name
+        if not name.startswith(f"check-{slug(row['check'])}-{slug(row['target'])}-"):
+            return False
+        path = topic.dir / "receipts" / name
+        raw = _read_child_receipt_nofollow(topic.home, topic.name, name)
+        if hashlib.sha256(raw).hexdigest() != source["sha256"]:
+            return False
+        receipt = json.loads(raw, object_pairs_hook=_unique_json_object)
+        expected = receipt_reading(receipt, Path(source["ref"]))
+        if not expected:
+            return False
+        expected["source"]["sha256"] = source["sha256"]
+        return (expected == row and receipt["topic"] == topic.name
+                and receipt["method"] == "command" and receipt["exit_code"] == 0 and receipt["state"] == "pass"
+                and receipt["command"] == command_line(check["command"], row["target"])
+                and not receipt_superseded(topic.home, topic.name, path, row["check"], row["target"])
+                and ("verified_inputs_sha256" not in receipt or verified_inputs_current(
+                    topic.dir.parent, receipt["verified_inputs_sha256"])))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def verify_child_receipt(home: Path, request: dict) -> dict:
     """Verify one child-submitted receipt through the Research Model owner.
 
@@ -494,6 +589,11 @@ def verify_child_receipt(home: Path, request: dict) -> dict:
     This verifies receipt evidence only; it does not establish output artifact
     meaning or workstream conformance.
     """
+    return _verify_receipt(home, request)
+
+
+def _verify_receipt(home, request, *, review_end=None, as_of=None, expected_inputs=None):
+    """Only closeout can request a second, independently checked historical receipt."""
     selector = {key: request.get(key) for key in ("check", "target", "ref")}
 
     def unknown(reason: str, state: str = "unknown") -> dict:
@@ -518,7 +618,14 @@ def verify_child_receipt(home: Path, request: dict) -> dict:
                 or not isinstance(check_id, str) or not check_id or not isinstance(target, str) or not target):
             return unknown("frozen_contract_gate_selector_invalid")
         gates = snapshot.get("quality_gates")
-        if not isinstance(gates, dict) or gates.get("state") != "known":
+        if not isinstance(gates, dict) or gates.get("state") not in ("known", "unknown"):
+            return unknown("frozen_contract_gates_unknown")
+        # An unresolved sibling limits the aggregate, not the evidence for
+        # this exact automated target. Never promote the aggregate here.
+        if gates["state"] == "unknown" and not any(
+                isinstance(other, dict) and other.get("id") != check_id
+                and (other.get("state") == "unknown" or not other.get("targets"))
+                for other in gates.get("checks", [])):
             return unknown("frozen_contract_gates_unknown")
         matches = [gate for gate in gates.get("checks", []) if isinstance(gate, dict) and gate.get("id") == check_id]
         if len(matches) != 1:
@@ -535,8 +642,7 @@ def verify_child_receipt(home: Path, request: dict) -> dict:
         model_dir = topic_dir / "model"
         model_path = model_dir / "MODEL.json"
         receipt_dir = model_dir / "receipts"
-        # Require the contract's model path and the checked-out model bytes to
-        # identify this exact source revision. A changed source stays unknown.
+        # Bind to the frozen revision, including all original references.
         expected_model_ref = str(Path("topics") / topic_name / "model" / "MODEL.json")
         source_model = snapshot.get("source_model")
         if not isinstance(source_model, dict) or source_model.get("path") != expected_model_ref:
@@ -544,7 +650,7 @@ def verify_child_receipt(home: Path, request: dict) -> dict:
         if model_path.resolve(strict=True) != model_path:
             return unknown("canonical_model_path_uses_symlink")
         model_bytes = model_path.read_bytes()
-        if hashlib.sha256(model_bytes).hexdigest() != source_model.get("sha256"):
+        if not result_contract.matches_source(model_bytes, source_model.get("sha256")):
             return unknown("source_model_revision_is_not_current")
         topic = model.Topic(research, topic_name)
         model_checks = [item for item in topic.model.get("checks", []) if item.get("id") == check_id]
@@ -595,27 +701,39 @@ def verify_child_receipt(home: Path, request: dict) -> dict:
             return unknown("receipt_has_no_known_pass_or_fail_value")
         recorded_at = dt.datetime.strptime(path.name.removeprefix(
             f"check-{slug(check_id)}-{slug(target)}-"), "%Y%m%dT%H%M%S%fZ.json").replace(tzinfo=dt.timezone.utc)
-        if path.name != receipt_name(check_id, target, recorded_at) or receipt.get("recorded_at") != model.iso(recorded_at):
+        if path.name != receipt_name(check_id, target, recorded_at) or not receipt_clock_matches(receipt, recorded_at):
             return unknown("receipt_filename_or_clock_is_not_canonical")
         reading = receipt_reading(receipt, path)
         if reading is None:
             return unknown("receipt_reading_projection_unavailable")
         reading["source"]["sha256"] = digest
         measured_at = model.parse_time(reading["at"])
-        if measured_at > recorded_at or measured_at < recorded_at.replace(microsecond=0):
-            return unknown("receipt_measurement_clock_is_outside_recording_second")
+        # Isolation and input checks can finish after the command, across a clock
+        # boundary. The command interval is checked below against the reading.
+        if measured_at > recorded_at:
+            return unknown("receipt_measurement_after_recording")
 
         # Only owner-produced readings with the exact receipt byte hash count.
         # The latest reading must still point to this receipt; a newer check
         # result supersedes it for the child query.
         matching_readings = [row for row in topic.readings if row.get("metric") == "check"
                              and row.get("check") == check_id and row.get("target") == target]
+        if as_of:
+            if recorded_at > as_of or not expected_inputs or receipt.get("verified_inputs_sha256") != expected_inputs:
+                return unknown("historical_inputs_or_recording_time_do_not_match")
+            matching_readings = [r for r in matching_readings if model.parse_time(r["at"]) <= as_of]
         if reading not in matching_readings:
             return unknown("canonical_receipt_reading_or_hash_not_persisted")
         if not matching_readings or matching_readings[-1] != reading:
             return unknown("canonical_receipt_was_superseded")
 
+        if receipt_superseded(research, topic_name, path, check_id, target, as_of=as_of):
+            return unknown("canonical_receipt_was_superseded")
+
         if method["kind"] == "command":
+            if "verified_inputs_sha256" in receipt and not verified_inputs_current(
+                    topic.dir.parent, receipt["verified_inputs_sha256"]):
+                return unknown("command_receipt_inputs_changed")
             code = receipt.get("exit_code")
             command = command_line(expected_method["command"], target)
             started = receipt.get("started_at")
@@ -632,13 +750,26 @@ def verify_child_receipt(home: Path, request: dict) -> dict:
                 return unknown("results_receipt_rule_does_not_match_frozen_check", "invalid")
             result = evaluate(topic.dir.parent, expected_method["rule"], target)
             if (result.get("value") != value or receipt.get("files") != result.get("files")
-                    or result.get("value") is None):
+                    or result.get("value") is None
+                    or reading["at"] != max((f["modified_at"] for f in result["files"]), default=None)):
                 return unknown("results_receipt_inputs_or_verdict_changed")
-        return {
+        verified = {
             **selector, "state": "verified", "value": value,
             "result": "pass" if value else "fail", "measured_at": reading["at"],
             "sha256": digest, "contract_revision_sha256": revision,
         }
+        # A fresh pass cannot prove when the outcome first held. Require
+        # the last reading by the deadline, its original persisted digest,
+        # matching inputs and no intervening failure or unknown by then.
+        if review_end and value == 1 and measured_at > review_end and method["kind"] == "command":
+            prior = next((r for r in reversed(matching_readings) if model.parse_time(r["at"]) <= review_end), None)
+            if prior and receipt.get("verified_inputs_sha256"):
+                source = prior.get("source") or {}
+                original = _verify_receipt(home, dict(request, ref=source.get("ref"), sha256=source.get("sha256")),
+                                           as_of=review_end, expected_inputs=receipt["verified_inputs_sha256"])
+                if original["state"] == "verified" and original["result"] == "pass":
+                    verified["original"] = original
+        return verified
     except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
         return unknown(f"receipt_verification_unavailable: {type(exc).__name__}")
 
@@ -733,6 +864,184 @@ def cmd_run(home: Path, args) -> tuple[int, dict]:
     return code, {"topic": topic.name, "checks": rows}
 
 
+def handoff_path(folder: Path, topic: str, producer: str) -> Path:
+    if not all(name and Path(name).name == name and name not in (".", "..") for name in (topic, producer)):
+        raise ValueError("invalid topic or workstream")
+    path = folder / "handoffs" / f"{topic}--{producer}.json"
+    if path.resolve() != path:
+        raise ValueError("noncanonical handoff path")
+    return path
+
+
+def frozen_checks(home, packet, topic, producer, selected_ids):
+    matches = [r.get("result_contract") for r in packet["plan"]["rows"]
+               if (r["topic"], r["ws"]) == (topic, producer)]
+    if len(matches) != 1:
+        raise ValueError("expected exactly one planned producer")
+    contract = matches[0]
+    if (result_contract.validate(contract) or contract["topic"] != topic
+            or contract["workstream"] != producer):
+        raise ValueError("invalid frozen result contract")
+    source = contract["source_model"]
+    ref = Path("topics") / topic / "model" / "MODEL.json"
+    if source["path"] != str(ref) or not result_contract.matches_source((home / ref).read_bytes(), source["sha256"]):
+        raise ValueError("source model differs from the frozen contract")
+    expected = []
+    if selected_ids is None:
+        # At closeout the original contract defines the entire automated
+        # scope, including any check now absent from the live projection.
+        selected_ids = [g["id"] for g in contract["quality_gates"]["checks"]
+                        if g["method"]["kind"] in ("command", "results")]
+    if selected_ids and not contract["quality_gates"]["checks"]:
+        raise ValueError("no frozen Reach checks. For a climb use model.py reading against the frozen reference "
+                         "and inspect the judge evidence. Keep dependent work held without a verified release.")
+    for ident in selected_ids:
+        gates = [g for g in contract["quality_gates"]["checks"] if g["id"] == ident]
+        if len(gates) != 1:
+            raise ValueError(f"missing or ambiguous frozen check {ident}")
+        gate = gates[0]
+        if gate["state"] != "known" or not gate["targets"] or gate["method"]["kind"] not in ("command", "results"):
+            raise ValueError(f"unavailable check {ident}")
+        expected.extend((ident, target) for target in gate["targets"])
+    return contract, expected
+
+
+def verify_rows(home, contract, rows, *, review_end=None):
+    ready = True
+    for row in rows:
+        verification = _verify_receipt(home, {
+            "contract_snapshot": json.dumps(contract), "contract_revision_sha256": contract["revision_sha256"],
+            "check": row["check"], "target": row["target"], "ref": row["receipt"],
+            "sha256": row["sha256"],
+        }, review_end=review_end)
+        row["verification"] = verification
+        if verification.get("state") != "verified" or verification.get("result") != "pass":
+            ready = False
+    return ready
+
+
+def verify_finish_cells(home: Path, packet: dict, definition: dict, status: dict, topic: str, *, end=None) -> list[dict]:
+    """Recheck the canonical receipts behind the model's automated Reach finish cells."""
+    contract, expected = frozen_checks(home, packet, topic, definition["id"], None)
+    projected = (status.get("progress") or {}).get("cells", [])
+    cells = {(c["check"], c["target"]): c for c in projected}
+    routed = {key for key, cell in cells.items() if cell["route"] in ("command", "results")}
+    if len(cells) != len(projected) or set(expected) != routed or len(set(expected)) != len(expected):
+        raise ValueError("frozen targets differ from current finish cells")
+    rows = []
+    for check, target in expected:
+        cell = cells.get((check, target))
+        if not cell:
+            raise ValueError(f"missing model cell for {check}/{target}")
+        source = cell.get("source") or {}
+        row = {"check": check, "target": target, "method": cell["route"], "state": cell["state"]}
+        if cell["state"] == "pass":
+            evidence = {"check": check, "target": target, "receipt": source.get("ref"),
+                        "sha256": source.get("sha256")}
+            if verify_rows(home, contract, [evidence], review_end=end):
+                current = evidence["verification"]
+                verified = current.get("original", current)
+                if "original" in current:
+                    row["current_pass"] = {"receipt": str(Path(current["ref"]).relative_to(home.resolve())),
+                                           "sha256": current["sha256"], "measured_at": current["measured_at"]}
+                row.update(state="verified", receipt=str(Path(verified["ref"]).relative_to(home.resolve())),
+                           sha256=verified["sha256"], measured_at=verified["measured_at"],
+                           contract_revision_sha256=verified["contract_revision_sha256"])
+            else:
+                row.update(state="unknown", reason=evidence["verification"].get("reason", "receipt did not pass"))
+        rows.append(row)
+    return rows
+
+
+def verify_handoff(home, folder, packet, digest, args, dependencies):
+    rows = []
+    for producer, required in dependencies.items():
+        path = handoff_path(folder, args.topic, producer)
+        if not path.is_file():
+            raise ValueError(f"waiting for handoff from {args.topic}/{producer}")
+        release = json.loads(path.read_bytes(), object_pairs_hook=_unique_json_object)
+        contract, expected = frozen_checks(home, packet, args.topic, producer, required)
+        identity = {"packet_sha256": digest, "topic": args.topic, "workstream": producer,
+                    "revision": contract["revision_sha256"]}
+        if any(release[key] != value for key, value in identity.items()):
+            raise ValueError(f"stale or mismatched handoff from {producer}")
+        selected_rows = [row for row in release["checks"] if row["check"] in required]
+        if sorted((row["check"], row["target"]) for row in selected_rows) != sorted(expected):
+            raise ValueError(f"incomplete or duplicate handoff evidence from {producer}")
+        if not verify_rows(home, contract, selected_rows):
+            reason = next((r["verification"]["reason"] for r in selected_rows if "reason" in r["verification"]),
+                          "check failed")
+            raise ValueError(f"handoff from {producer} held: {reason}")
+        rows.extend(selected_rows)
+    return 0, {"ready": True, "checks": rows, "producers": sorted(dependencies), "packet_sha256": digest}
+
+
+def cmd_handoff(home: Path, args) -> tuple[int, dict]:
+    """Invalidate before rerunning. Publish only once all targets have verified passes."""
+    from packet import handoff_dependencies, validate_handoffs
+
+    home = home.resolve()
+    if not args.commission or Path(args.commission).name != args.commission or args.commission in (".", ".."):
+        raise model.UsageError("expected a commission folder name")
+    folder = home / "cohorts" / args.commission
+    path = folder / "PACKET.json"
+    verify = args.cmd == "verify-handoff"
+    try:
+        if path.resolve() != path:
+            raise ValueError("noncanonical commission packet path")
+        if not verify:
+            release = handoff_path(folder, args.topic, args.ws)
+            if release.is_file():
+                try:
+                    previous = json.loads(release.read_bytes(), object_pairs_hook=_unique_json_object)
+                    owner = previous["topic"], previous["workstream"]
+                except (ValueError, KeyError, TypeError):
+                    owner = None  # a corrupt record cannot release work and may be replaced
+                if owner and owner != (args.topic, args.ws):
+                    raise ValueError("handoff filename belongs to a different producer")
+                release.unlink()
+        raw = path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        packet = json.loads(raw, object_pairs_hook=_unique_json_object)
+        if packet["schema"] != "research-desk.packet/v1" or packet["commission_id"] != args.commission:
+            raise ValueError("wrong commission")
+        spec = packet.get("spec", {})
+        validate_handoffs(spec, packet["plan"])
+        dependencies = handoff_dependencies(spec, args.topic, args.ws if verify else None)
+        if verify:
+            if digest != args.packet_sha256:
+                raise ValueError("commission packet digest mismatch")
+            if not any((row["topic"], row["ws"]) == (args.topic, args.ws) for row in packet["plan"]["rows"]):
+                raise ValueError("consumer is outside the frozen plan")
+            return verify_handoff(home, folder, packet, digest, args, dependencies)
+        selected_ids = list(dict.fromkeys(args.check))
+        missing = set(dependencies.get(args.ws, [])) - set(selected_ids)
+        if missing:
+            raise ValueError(f"missing declared checks: {sorted(missing)}")
+        contract, expected = frozen_checks(home, packet, args.topic, args.ws, selected_ids)
+    except (OSError, KeyError, ValueError, TypeError, AttributeError) as exc:
+        if verify:
+            return 1, {"ready": False, "reason": str(exc), "checks": []}
+        raise model.UsageError(f"cannot establish frozen handoff for {args.topic}/{args.ws}: {exc}") from exc
+
+    rows = []
+    for ident in selected_ids:
+        _, report = cmd_run(home, argparse.Namespace(topic=args.topic, check=ident, target=None, timeout=args.timeout))
+        rows.extend(report["checks"])
+    appended = [row for row in rows if row.get("appended")]
+    ready = verify_rows(home, contract, appended) and len(appended) == len(rows)
+    ready = ready and [(r["check"], r.get("target")) for r in rows] == expected
+    identity = {"packet_sha256": digest, "topic": args.topic, "workstream": args.ws,
+                "revision": contract["revision_sha256"]}
+    if ready:
+        evidence = [{key: row[key] for key in ("check", "target", "receipt", "sha256")} for row in rows]
+        if path.read_bytes() != raw:
+            raise model.UsageError("commission packet changed during handoff")
+        release.parent.mkdir(exist_ok=True)
+        write_atomic(release, json.dumps({**identity, "checks": evidence}, indent=2) + "\n")
+    return int(not ready), {**identity, "commission": args.commission, "ready": ready, "checks": rows}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -743,19 +1052,38 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--target")
     run.add_argument("--json", action="store_true")
     run.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="seconds per command (default 3600)")
+    handoff = sub.add_parser("handoff", help="rerun all targets of selected frozen checks and require verified passes")
+    handoff.add_argument("--home", type=Path)
+    handoff.add_argument("--commission", required=True)
+    handoff.add_argument("--topic", required=True)
+    handoff.add_argument("--ws", required=True)
+    handoff.add_argument("--check", required=True, action="append")
+    handoff.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
+    handoff.add_argument("--json", action="store_true")
+    verify = sub.add_parser("verify-handoff", help="verify the frozen prerequisites of a consumer without rerunning")
+    verify.add_argument("--home", type=Path)
+    for flag in ("--commission", "--topic", "--ws", "--packet-sha256"):
+        verify.add_argument(flag, required=True)
+    verify.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     try:
-        code, result = cmd_run(model.research_home(args.home), args)
-    except model.UsageError as exc:
+        code, result = (cmd_run if args.cmd == "run" else cmd_handoff)(model.research_home(args.home), args)
+    except (model.UsageError, OSError) as exc:
         print(f"model_checks: {exc}", file=sys.stderr)
         return 2
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.cmd == "verify-handoff":
+        print("Handoff ready" if result["ready"] else "Handoff held: " + result["reason"])
     else:
         for row in result["checks"]:
             state = {1: "pass", 0: "fail"}.get(row["value"], "unknown")
             why = row.get("refused") or row.get("unknown") or row.get("rejected") or row.get("receipt", "")
             print(f"{row['check']} {row.get('target', '')}: {state} · {why}")
+            if row.get("verification", {}).get("reason"):
+                print("  " + row["verification"]["reason"])
+        if "ready" in result:
+            print("Handoff ready" if result["ready"] else "Handoff held")
     return code
 
 

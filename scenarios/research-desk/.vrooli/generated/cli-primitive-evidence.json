@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "research-desk",
   "generator": "v1.0.0",
-  "manifest_hash": "d8e636f39a06587cfefa10c2b426951cf97dacdaeeff6282a82e20901472d7cc",
+  "manifest_hash": "9c2ea61458a3d47f13de7b7486e57e16ddedf97038131008bbf0e50b1ba7b29e",
   "commands": [
     {
       "path": "answer",
@@ -24,6 +24,13 @@
       "path": "changes",
       "command": "changes",
       "binding": "vrooli.research_desk.v1.activity.ActivityService.GetChanges",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "child-result",
+      "command": "child-result",
+      "binding": "vrooli.research_desk.v1.activity.ActivityService.GetManagedChildResult",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -174,6 +181,13 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "run-tree-window",
+      "command": "run-tree-window",
+      "binding": "vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTreeEffortWindow",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "say",
       "command": "say",
       "binding": "vrooli.research_desk.v1.operator.OperatorService.AddEntry",
@@ -192,6 +206,20 @@
       "command": "supervision",
       "binding": ".",
       "observed_primitive": "passthrough"
+    },
+    {
+      "path": "supervision-episode-effort",
+      "command": "supervision-episode-effort",
+      "binding": "vrooli.research_desk.v1.activity.ActivityService.GetSupervisionEpisodeManagerEffortWindow",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "supervision-hierarchy",
+      "command": "supervision-hierarchy",
+      "binding": "vrooli.research_desk.v1.activity.ActivityService.GetCommissionSupervisionHierarchy",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
       "path": "topics",

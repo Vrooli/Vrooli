@@ -88,7 +88,7 @@ The role of each reading depends on the shape.
 | answer | goal | value-of-information stop | light | light |
 | run | floor | goal | goal | strictest floor |
 
-A reading whose role is goal, limit or floor is **required**. A required reading that is unknown or stale makes the next move "fix the measuring".
+A reading whose role is goal, limit or floor is **required**. A required reading that is unknown or stale makes the next move "fix the measuring". A `sound` reading (debt interest) is not required before the workstream has any recorded active hours or another measured reading: there is no recorded work yet from which to measure retry loops, so it is not yet applicable rather than a missing measurement. An explicit workstream `requires` override still wins.
 
 ### Run and audit a Reach check
 
@@ -119,7 +119,7 @@ A workstream sized at hundreds of hours spans many windows. Status keeps the fol
 - `rate_per_10h` (measure gained per 10 hours, over the last readings) and `remaining` (measure still to gain);
 - `remaining_hours`: `size_hours` less `hours_spent`;
 - `range` (`earliest`, `expected`, `latest`): `remaining_hours` placed at `hours_per_week`, as the steward's scheduler places work. The expected day comes from the measured rate when it is positive, and otherwise from the midpoint of the range. A measured day outside the range widens it. `projected` is the expected day. Both are unknown without hours in the last 28 days;
-- `beyond_horizon`: true when, at this pace, the work does not finish within 100 years. It is a known state, not an unknown: `range` and `projected` are null, the basis stays `measured` or `assumed`, and the workstream is behind any needed-by date;
+- `beyond_horizon`: true when, at this pace, the work does not finish within 100 years. It is a known state, not an unknown: `range` and `projected` are null, the basis stays `measured` or `assumed`, and the workstream is behind any needed-by date. When under one hour has been recorded the words say "not enough recorded time for a pace" instead of presenting a 100-year forecast: that is a sample limit, not a pace;
 - `basis`: `measured` when a measured rate sets the expected day, `assumed` when only the size does, and `unknown` without a projection;
 - `needed_by` (the soonest date the budget card gives for the workstream's references; unknown without a fresh card, while the projection still stands);
 - `behind`, which is true when `projected` is later than `needed_by`, or when the workstream is beyond the horizon and has a `needed_by`;
@@ -163,6 +163,7 @@ Climb uses the following rules for judging:
 - **Readiness.** A tie counts as half a win. Readiness is measured separately for each work, as `<work>@<version>`: each has its own best kept version, candidate and blind win rate against its lane's current tier, with the uncertainty shown. The workstream's measure is its best work's rate. For each key, the latest reading wins, so a keep decision or scale stated later replaces the earlier one.
 - **Raising the bar.** When the bar is met, the evaluator says `raise-bar`. The next tier is frozen by someone other than the maker, before production.
 - **Operator ratings.** His ratings keep their original scale (`relative` or `absolute`). They outrank critics and are never awaited.
+- **Scope of a verdict.** Put the works a judge scores in `judge.deliverable_ids`. Put related studies, components and comparison sets in `judge.feedback_only_ids` to keep their revision notes available in packets and explanations. This takes precedence for the same ID in both lists. A cover can inform the book owner and count toward a separate cover judge. Only verdicts on the overall work contribute to that work’s score. Checks of individual aspects such as file integrity remain in the source records. Changing scope also filters previously imported verdicts at read time, preserving the original ledger.
 - **Version anchors.** `deliverable-records anchors` lists the following, and every critic brief reads them:
   - his rated versions in his exact words;
   - his open problems;
@@ -201,7 +202,7 @@ Outside the proof: whether a measurement is true. Sources, dates and staleness c
 
 ## Guards against ceremony
 
-- **Records come from tools.** A hand reading needs a source file and is counted as `manual`. Status shows the share of readings that are manual.
+- **Records come from tools.** A hand reading needs a source file and is counted as `manual`. Keep each source in a stable, versioned location. The recorder saves its SHA-256 digest. If the file changes or disappears, model checks flag and exclude the reading until the recorded bytes are restored. Older readings without digests retain their original meaning. Use `--field` only for additional fields. Status shows the share of readings that are manual.
 - **Record-keeping has a limit.** It stays under 10% of an owner's or supervisor's hours. The `sound` reading of research itself measures it.
 - **Numbers are kept only while useful.** A metric that predicted nothing for four weeks is flagged for removal.
 - **The required minimum is small.** Four readings and one move per workstream; everything else is optional.
@@ -213,6 +214,7 @@ Outside the proof: whether a measurement is true. Sources, dates and staleness c
 python3 -I scripts/model.py check  [--topic T]      # validate MODEL.json, readings and moves
 python3 -I scripts/model.py status [--topic T]      # recompute STATUS.json (and the README status block); certify with Lean
 python3 -I scripts/model.py explain --topic T       # one line per workstream for a supervisor or owner
+python3 -I scripts/model.py gaps [--topic T] [--json] # every gap grouped by the action that closes it
 python3 -I scripts/model.py collect [--topic T]     # pull readings from the tools' records
 python3 -I scripts/model.py move --topic T --ws ID --did MOVE [--reason TEXT] [--hours H]
 python3 -I scripts/model.py reading --topic T --ws ID --reading R --metric M --value V --unit U --source PATH

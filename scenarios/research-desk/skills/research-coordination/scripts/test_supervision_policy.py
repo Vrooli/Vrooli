@@ -177,6 +177,20 @@ class SupervisionPolicyTest(unittest.TestCase):
         self.assertEqual(result["recovery_basis"], "runtime")
         self.assertEqual(result["review_by"], "2026-12-06T13:40:00+00:00")
 
+    def test_optimization_ends_when_runtime_evidence_expires(self):
+        now = datetime.fromisoformat("2026-12-06T13:00:00Z")
+        early = (now + timedelta(minutes=3)).isoformat()
+        late = (now + timedelta(hours=1)).isoformat()
+        packet = {
+            "review_by": late, "can_optimize": True, "can_calibrate": True,
+            "runtime": {"value": "healthy", "source": "worker", "observed_at": now.isoformat(),
+                        "valid_until": early},
+            "objective": {"value": "below", "source": "gate", "observed_at": now.isoformat(),
+                          "valid_until": late},
+        }
+        self.assertEqual(assess(packet, now)["review_by"], early)
+        self.assertEqual(assess(packet, datetime.fromisoformat(early))["mode"], "calibrate")
+
     def test_optimize_window_ends_when_its_gap_evidence_expires(self):
         now = datetime.fromisoformat("2026-12-06T13:00:00Z")
         packet = {

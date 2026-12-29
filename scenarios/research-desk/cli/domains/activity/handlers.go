@@ -126,3 +126,9 @@ func (h *handlers) changesCall(ctx cliapp.OperationContext) (*activityv1.GetChan
 	}
 	return render.Call(fmt.Sprintf("read changes for %s %q", ctx.Positional("subject"), req.Id), h.client.GetChanges, req)
 }
+
+func (h *handlers) childResultCall(ctx cliapp.OperationContext) (*activityv1.GetManagedChildResultResponse, error) {
+	return render.Call("read managed child result", h.client.GetManagedChildResult, &activityv1.GetManagedChildResultRequest{
+		CommissionId: ctx.Positional("id"), ChildRunId: ctx.Positional("child"), ContractId: ctx.Positional("contract"),
+	})
+}

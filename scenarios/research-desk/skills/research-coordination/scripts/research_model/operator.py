@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .climb import anchors
 from .cli import one_topic, Verb
-from .quantities import iso, parse_time
+from .quantities import receipt_time, parse_time
 from .rules import ANCHOR_SIDES, DECIDE_CHOICES, OPERATOR_EVENTS
 from .topic import Topic, UsageError
 
@@ -98,7 +98,7 @@ def cmd_operator(home: Path, args) -> tuple[int, dict]:
     from .record import append_line  # noqa: PLC0415  (record imports status, which imports this module)
 
     topic = Topic(home, args.topic)
-    row = {"at": iso(dt.datetime.now(dt.timezone.utc)), "kind": args.kind, "quote": args.quote, "source": args.source}
+    row = {"at": receipt_time(dt.datetime.now(dt.timezone.utc)), "kind": args.kind, "quote": args.quote, "source": args.source}
     for key in ("by", "ws", "version", "score", "scale", "id", "side", "lane", "path", "url", "title", "stance", "ask",
                 "packet_hash", "choice", "why", "share", "budget_h"):
         if getattr(args, key) is not None:

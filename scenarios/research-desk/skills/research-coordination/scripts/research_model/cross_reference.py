@@ -52,6 +52,12 @@ def cross_reference(model: dict) -> list[str]:
             other_streams = [row["id"] for row in wss if row["id"] != stream["id"] and ident in row.get("dimensions", [])]
             if other_streams:
                 errors.append(f"{scope}: exact workstream binding cannot be shared with {', '.join(other_streams)}")
+    for stream in wss:
+        for ident in stream.get("dimension_roles", {}):
+            if ident not in stream.get("dimensions", []):
+                errors.append(f"{stream['id']}: landing role for undeclared dimension {ident}")
+            if dimension_rows.get(ident, {}).get("evidence_owner"):
+                errors.append(f"{stream['id']}: dimension {ident} has two evidence bindings")
     for w in wss:
         errors += [f"{w['id']}: unknown dimension {d}" for d in w.get("dimensions", []) if d not in dims]
         if w["state"] == "landed":  # history: only the core fields are needed

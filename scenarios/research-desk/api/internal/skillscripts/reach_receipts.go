@@ -107,3 +107,24 @@ func (r ReachReceiptOwner) VerifyChildReceipts(ctx context.Context, contract []b
 	}
 	return out.Receipts, nil
 }
+
+// VerifyHandoff delegates evidence and packet identity checks to the model owner.
+// Only a successful exit releases the consumer.
+func (r ReachReceiptOwner) VerifyHandoff(ctx context.Context, commission, topic, ws, packetSHA256 string) error {
+	if r.Runner == nil || r.Paths.Skills == "" || r.ResearchDir == "" || !lowerDigest.MatchString(packetSHA256) {
+		return errors.New("handoff verifier or packet identity unavailable")
+	}
+	script := filepath.Join(r.Paths.Coordination(), "scripts", "model_checks.py")
+	result, err := r.Runner.Run(ctx, script, []string{"verify-handoff", "--home", r.ResearchDir, "--commission", commission, "--topic", topic, "--ws", ws, "--packet-sha256", packetSHA256, "--json"}, nil)
+	if err != nil {
+		return err
+	}
+	var response struct {
+		Ready        bool   `json:"ready"`
+		PacketSHA256 string `json:"packet_sha256"`
+	}
+	if result.ExitCode != 0 || json.Unmarshal(result.Stdout, &response) != nil || !response.Ready || response.PacketSHA256 != packetSHA256 {
+		return errors.New("handoff has not been verified")
+	}
+	return nil
+}

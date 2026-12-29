@@ -17,9 +17,9 @@ GO_LOG = "=== RUN   TestA1Slice\n--- PASS: TestA1Slice (0.20s)\nPASS\nok  \texam
 SPEC = {"portfolio_gate": "cap.example", "next_task": "Build the A1 slice and retain its focused test log.",
         "owner": "alpha A1 owner", "landing_test": "The A1 slice passes its focused suite and refuses a planted bad input.",
         "checks": {
-            "focused-suite": {"command": r"go test (?:-count=1 )?\./a1/\.\.\.", "require": [r"^--- PASS: TestA1Slice\b",
+            "focused-suite": {"command": "go test -count=1 ./a1/...", "require": [r"^--- PASS: TestA1Slice\b",
                                                                                          r"^ok\s+example\.com/a1\b"]},
-            "planted-bad-input": {"command": r"go test -run TestA1RejectsBadInput \./a1/\.\.\.", "expect": "fail",
+            "planted-bad-input": {"command": "go test -run TestA1RejectsBadInput ./a1/...", "expect": "fail",
                                   "require": [r"A1: bad input refused"]}},
         "artifacts": {"checkpoint": {"path": "CHECKPOINT.md", "min_bytes": 40,
                                      "require": [r"^## A1 result\b", r"TestA1Slice"]}}}
@@ -103,6 +103,7 @@ class LandingTest(unittest.TestCase):
         self.assertEqual(self.verify(self.receipt(cid))[:2], (0, "passed"))
         hollow = {
             "command `true`": (lambda: self.receipt(cid, command="true"), "is not the pinned command"),
+            "different literal command": (lambda: self.receipt(cid, command="go test ./a1"), "is not the pinned command"),
             "log saying only ok": (lambda: self.receipt(cid, log="ok\n"), "does not show"),
             "a failure line": (lambda: self.receipt(cid, log=GO_LOG + "--- FAIL: TestB\n"), "shows a failure"),
             "a log older than the launch": (lambda: self.receipt(cid, age=3600), "predates the commission's launch"),
@@ -138,6 +139,21 @@ class LandingTest(unittest.TestCase):
         self.assertEqual((code, output), (1, "failed"))
         self.assertIn("check focused-suite is not recorded", error)
         self.assertIn("artifact checkpoint is not recorded", error)
+
+    def test_opencode_landing_checks_packet_and_engine_session(self):
+        landing.write(self.home, "alpha", "A1", SPEC)
+        cid = self.commission()
+        self.rewrite_launch(cid, manager_runner="opencode", managed_session_id="ses_engine")
+        self.assertIn("mismatched managed runner", self.verify(self.receipt(cid))[2])
+        path = self.home / "cohorts" / cid / "PACKET.json"
+        packet = json.loads(path.read_text())
+        packet["spec"]["manager_runner"] = "opencode"
+        path.write_text(json.dumps(packet))
+        self.assertIn("engine session binding", self.verify(self.receipt(cid))[2])
+        self.rewrite_launch(cid, web_console_session_id=None, thread_id=None)
+        self.assertIn("engine session binding", self.verify(self.receipt(cid))[2])
+        self.rewrite_launch(cid, goal_delivery="prompt_carried")
+        self.assertEqual(self.verify(self.receipt(cid))[0], 0)
 
     def test_landing_requires_the_exact_successful_managed_run_and_launch_effect(self):
         landing.write(self.home, "alpha", "A1", SPEC)
@@ -195,19 +211,40 @@ class LandingTest(unittest.TestCase):
         self.assertEqual((code, output), (1, "failed"))
         self.assertIn("predates the commission's launch", error)
 
-    def test_generic_patterns_that_a_hollow_result_satisfies_are_refused(self):
-        for check, why in (({"command": ".*", "require": [r"TestA1"]}, "admits the hollow"),
-                           ({"command": r"go test \./a1", "require": [r"\bok\b"]}, "admits the hollow"),
-                           ({"command": r"go test \./a1", "require": [r"\d+ passed"]}, "admits the hollow"),
-                           ({"command": r"go test \./a1", "require": []}, "require must list"),
-                           ({"command": r"go test \./a1", "require": ["x"], "expect": "maybe"}, "expect must be")):
+    def test_literal_commands_keep_metacharacters_and_exact_noops_are_refused(self):
+        command = "  grep -E '^((TestA|TestB)).*$' file.txt  "
+        spec = dict(SPEC, checks={"suite": {"command": command, "require": [r"^--- PASS: TestA"]}},
+                    artifacts={})
+        contract = landing.write(self.home, "alpha", "A1", spec)
+        self.assertEqual(landing.rules(spec)["checks"]["suite"]["command"], command.strip())
+        self.assertIn("TestA|TestB", (self.folder / landing.VERIFIER).read_text(encoding="utf-8"))
+        self.assertIn(".*$", (self.folder / landing.VERIFIER).read_text(encoding="utf-8"))
+        self.assertEqual(contract["verification"]["path"], "topics/alpha/work/A1/verify_landing.py")
+
+        another_folder = self.home / "topics" / "alpha" / "work" / "A2"
+        another_folder.mkdir(parents=True)
+        (another_folder / "BRIEF.md").write_text("# A2\n", encoding="utf-8")
+        for noop in landing.HOLLOW_COMMANDS:
+            with self.subTest(noop=noop), self.assertRaisesRegex(ValueError, "non-empty literal|hollow no-op"):
+                landing.write(self.home, "alpha", "A2",
+                              dict(SPEC, checks={"suite": {"command": noop, "require": ["TestA"]}},
+                                   artifacts={}))
+
+    def test_log_and_artifact_requirements_remain_regex_checked(self):
+        invalid = (
+            ({"command": "go test ./a1/...", "require": [".*"]}, "admits the hollow"),
+            ({"command": "go test ./a1/...", "require": [r"\bok\b"]}, "admits the hollow"),
+            ({"command": "go test ./a1/...", "require": [r"\d+ passed"]}, "admits the hollow"),
+            ({"command": "go test ./a1/...", "require": []}, "require must list"),
+            ({"command": "go test ./a1/...", "require": ["x"], "expect": "maybe"}, "expect must be"),
+        )
+        for check, why in invalid:
             with self.subTest(check=check), self.assertRaisesRegex(ValueError, why):
                 landing.write(self.home, "alpha", "A1", dict(SPEC, checks={"suite": check}, artifacts={}))
-        self.assertFalse((self.folder / landing.VERIFIER).exists())
 
     def test_a_pinned_verifier_or_contract_is_never_rewritten(self):
         landing.write(self.home, "alpha", "A1", SPEC)
-        other = dict(SPEC, checks={"other": {"command": r"pytest tests/test_a1\.py", "require": [r"test_a1\.py::test_slice PASSED"]}})
+        other = dict(SPEC, checks={"other": {"command": "pytest tests/test_a1.py", "require": [r"test_a1\.py::test_slice PASSED"]}})
         with self.assertRaisesRegex(ValueError, "never rewritten"):
             landing.write(self.home, "alpha", "A1", other)
         with self.assertRaisesRegex(ValueError, "another contract"):

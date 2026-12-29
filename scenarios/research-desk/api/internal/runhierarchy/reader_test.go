@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"research-desk/internal/childresult"
+	"research-desk/internal/home"
 	"research-desk/internal/peer"
 
 	apiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
@@ -26,6 +27,10 @@ type stubAgentManager struct {
 	threadID       string
 	managedCalls   int
 	runCalls       int
+	engineRun      *domainv1.Run
+	engineStop     string
+	signals        []float64
+	truncated      bool
 	windowCalls    int
 	nativeCalls    int
 	artifactCalls  int
@@ -42,6 +47,9 @@ func (s *stubAgentManager) GetRun(ctx context.Context, req *connect.Request[apiv
 	s.runID = req.Msg.GetRunId()
 	if got := req.Header().Get("Authorization"); got != "Bearer research-desk" {
 		s.t.Errorf("exact run auth = %q", got)
+	}
+	if s.engineRun != nil {
+		return connect.NewResponse(&apiv1.GetRunResponse{Run: s.engineRun}), nil
 	}
 	return connect.NewResponse(&apiv1.GetRunResponse{Run: &domainv1.Run{Id: s.runID}}), nil
 }
@@ -162,5 +170,118 @@ func TestReaderUsesTheExistingDeskIdentityForExactTreeReads(t *testing.T) {
 	}
 	if owner.managedCalls != 1 || owner.windowCalls != 1 || owner.nativeCalls != 1 || owner.artifactCalls != 3 {
 		t.Fatalf("invalid bindings reached Agent Manager: managed=%d window=%d native=%d artifacts=%d", owner.managedCalls, owner.windowCalls, owner.nativeCalls, owner.artifactCalls)
+	}
+}
+
+func (s *stubAgentManager) GetRunEvents(_ context.Context, req *connect.Request[apiv1.GetRunEventsRequest]) (*connect.Response[apiv1.GetRunEventsResponse], error) {
+	response := &apiv1.GetRunEventsResponse{HasMore: s.truncated}
+	for i, status := range []string{"active", "stopped"} {
+		if i == 1 && len(req.Msg.EventTypes) == 2 {
+			for _, value := range s.signals {
+				response.Events = append(response.Events, &domainv1.RunEvent{RunId: req.Msg.RunId, Sequence: int64(len(response.Events) + 1), Data: &domainv1.RunEvent_Metric{Metric: &domainv1.MetricEventData{Name: "goal.loop.repeated_step", Unit: "boolean", Value: value}}})
+			}
+			break
+		}
+		reason := "engine session ses"
+		if i == 1 {
+			reason = s.engineStop
+			if reason == "" {
+				break
+			}
+		}
+		response.Events = append(response.Events, &domainv1.RunEvent{RunId: req.Msg.RunId, Sequence: int64(i + 1), Data: &domainv1.RunEvent_GoalStatusChanged{GoalStatusChanged: &domainv1.GoalStatusChangedEventData{Objective: "test", Status: status, LastReason: reason}}})
+	}
+	if !s.truncated {
+		for len(response.Events) > 0 && response.Events[0].Sequence <= req.Msg.GetAfterSequence() {
+			response.Events = response.Events[1:]
+		}
+		if limit := int(req.Msg.GetLimit()); limit > 0 && len(response.Events) > limit {
+			response.Events, response.HasMore = response.Events[:limit], true
+		}
+	}
+	return connect.NewResponse(response), nil
+}
+
+func TestOpenCodeManagerMatchesExactRoot(t *testing.T) {
+	runID := uuid.NewString()
+	run := &domainv1.Run{Id: runID, SessionId: "ses", CharterPath: "/charter", ExecutionMode: domainv1.ExecutionMode_EXECUTION_MODE_CODEC_PIPE, ResolvedConfig: &domainv1.RunConfig{RunnerType: domainv1.RunnerType_RUNNER_TYPE_OPENCODE}}
+	run.ResolvedConfig.Until = "test"
+	owner := &stubAgentManager{t: t, engineRun: run, engineStop: "pending_verification"}
+	path, handler := apiconnect.NewAgentManagerServiceHandler(owner)
+	mux := http.NewServeMux()
+	mux.Handle(path, handler)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	r := &Reader{Peer: &peer.Peer{Name: "agent-manager", BaseURL: func(context.Context) (string, error) { return server.URL, nil }, Credential: func(context.Context) (string, error) { return "Bearer research-desk", nil }}}
+	for status, want := range map[domainv1.RunStatus]home.State{domainv1.RunStatus_RUN_STATUS_RUNNING: home.StateLive, domainv1.RunStatus_RUN_STATUS_PARKED: home.StatePaused, domainv1.RunStatus_RUN_STATUS_FAILED: home.StateStopped, domainv1.RunStatus_RUN_STATUS_COMPLETE: home.StateStopped, domainv1.RunStatus_RUN_STATUS_UNKNOWN: home.StateUnknown} {
+		run.Status = status
+		got, err := r.OpenCodeManager(context.Background(), runID, "ses", "/charter")
+		if err != nil || got.State != want {
+			t.Fatalf("%s: %+v %v", status, got, err)
+		}
+	}
+	run.Status = domainv1.RunStatus_RUN_STATUS_PARKED
+	active, inactive := true, false
+	for _, tc := range []struct {
+		watch             *bool
+		pending, timedOut bool
+		detail, attention string
+	}{
+		{nil, false, false, "unknown", ""},
+		{&active, false, false, "awaiting a result", ""},
+		{&inactive, false, false, "No watcher", "No watcher"},
+		{&active, true, false, "saved result", "Delivery is held"},
+		{&active, true, true, "saved timeout", "Delivery is held"},
+		{&inactive, true, false, "saved result", "No watcher"},
+	} {
+		run.AwaitHandle = &domainv1.AwaitHandle{WatcherActive: tc.watch, DeliveryPending: tc.pending, WaitTimedOut: tc.timedOut}
+		got, err := r.OpenCodeManager(context.Background(), runID, "ses", "/charter")
+		if err != nil || got.State != home.StatePaused || !strings.Contains(got.Detail, tc.detail) || !strings.HasPrefix(got.WaitAttention, tc.attention) || tc.attention == "" && got.WaitAttention != "" {
+			t.Fatalf("wait %+v: %+v %v", tc, got, err)
+		}
+	}
+	run.AwaitHandle = nil
+	run.Status = domainv1.RunStatus_RUN_STATUS_RUNNING
+	for _, tc := range []struct {
+		signals         []float64
+		truncated, want bool
+	}{
+		{[]float64{0, 1}, false, true}, {[]float64{0, 1, 0}, false, false}, {[]float64{1}, true, false},
+	} {
+		owner.signals, owner.truncated = tc.signals, tc.truncated
+		got, err := r.OpenCodeManager(context.Background(), runID, "ses", "/charter")
+		if err != nil || got.State != home.StateLive || got.RepeatedStep != tc.want {
+			t.Fatalf("%+v: %+v %v", tc, got, err)
+		}
+	}
+	owner.truncated = false
+	for _, latest := range []float64{1, 0} {
+		owner.signals = make([]float64, 1001)
+		owner.signals[998], owner.signals[1000] = 1-latest, latest
+		got, err := r.OpenCodeManager(context.Background(), runID, "ses", "/charter")
+		if err != nil || got.RepeatedStep != (latest == 1) {
+			t.Fatalf("failed to follow latest signal across pages: %+v %v", got, err)
+		}
+	}
+	run.Status = domainv1.RunStatus_RUN_STATUS_COMPLETE
+	if got, err := r.OpenCodeManager(context.Background(), runID, "ses", "/charter"); err != nil || !strings.Contains(got.Detail, "independent evidence") {
+		t.Fatalf("missing review request: %+v, %v", got, err)
+	}
+	owner.engineStop = "goal_blocked"
+	if got, err := r.OpenCodeManager(context.Background(), runID, "ses", "/charter"); err != nil || got.State != home.StateStopped || !strings.Contains(got.Detail, "independent work") {
+		t.Fatalf("missing blocker review instructions: %+v, %v", got, err)
+	}
+	owner.engineStop = "goal_loop_disabled"
+	if got, err := r.OpenCodeManager(context.Background(), runID, "ses", "/charter"); err != nil || got.State != home.StateStopped || !strings.Contains(got.Detail, "remaining allowance") {
+		t.Fatalf("missing disabled engine stop: %+v, %v", got, err)
+	}
+	owner.engineStop = ""
+	if _, err := r.OpenCodeManager(context.Background(), runID, "ses", "/charter"); err == nil {
+		t.Fatal("between-turn exit reported as terminal")
+	}
+	for _, binding := range [][3]string{{uuid.NewString(), "ses", "/charter"}, {runID, "other", "/charter"}, {runID, "ses", "/other"}} {
+		if _, err := r.OpenCodeManager(context.Background(), binding[0], binding[1], binding[2]); err == nil {
+			t.Fatal("accepted wrong binding")
+		}
 	}
 }

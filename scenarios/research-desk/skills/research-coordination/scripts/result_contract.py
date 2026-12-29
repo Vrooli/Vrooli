@@ -16,6 +16,11 @@ CHILD_RESULT_SCHEMA = "research-desk.child-result-schema/v1"
 CHILD_REPORT_SCHEMA = "research-desk.child-result/v2"
 
 
+def unsupported_dimensions(contract: dict) -> list[str]:
+    """Dimensions whose outcome cannot be inferred from automated gate receipts."""
+    return [d["id"] for d in contract["required_result"]["dimensions"] if not d.get("evidence_rule")]
+
+
 def _digest(value: dict) -> str:
     data = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     return hashlib.sha256(data).hexdigest()
@@ -130,6 +135,75 @@ def _revision_content(snapshot: dict) -> dict:
                                            "required_result", "quality_gates", "needed_by")}
 
 
+def matches_source(data: bytes, digest: str) -> bool:
+    """A commission may register new reference corpora as part of its work.
+
+    For v1 contracts prove the old bytes by replaying append-only registration
+    backwards. Never drop existing entries or normalize an arbitrary edit.
+    """
+    if hashlib.sha256(data).hexdigest() == digest:
+        return True
+    try:
+        source = json.loads(data)
+    except (ValueError, UnicodeError):
+        return False
+    refs = source.get("references") if isinstance(source, dict) else None
+    corpora = refs.get("corpora") if isinstance(refs, dict) else None
+    if not isinstance(corpora, list) or not corpora:
+        return False
+    ids = [row.get("id") for row in corpora if isinstance(row, dict)]
+    if (len(ids) != len(corpora) or not all(isinstance(i, str) and i for i in ids)
+            or len(set(ids)) != len(ids)):
+        return False
+
+    def encoded():
+        return (json.dumps(source, indent=2, ensure_ascii=False) + "\n").encode()
+
+    if encoded() != data:
+        return False
+    while corpora:
+        corpora.pop()
+        if hashlib.sha256(encoded()).hexdigest() == digest:
+            return True
+    return False
+
+
+def same_assignment(frozen: dict, current: dict, *, home: Path | None = None) -> bool:
+    """Compare validated v1 contracts without rebinding the original snapshot.
+
+    v1 includes observation payloads in its revision. A new gate reading
+    changes that hash, even though the parent set exactly the same task.
+    Keep the original revision on the wire and compare every defining field.
+    """
+    def assignment(contract):
+        content = _revision_content(contract)
+        gates = content["quality_gates"]
+        checks = []
+        for check in gates["checks"]:
+            observations = [{k: v for k, v in row.items() if k not in ("state", "at", "evidence")}
+                            for row in check["observations"]]
+            checks.append({**check, "observations": observations})
+        return _digest({**content, "quality_gates": {**gates, "checks": checks}})
+
+    if frozen["revision_sha256"] == current["revision_sha256"]:
+        return True
+    try:
+        original, observed = frozen["source_model"], current["source_model"]
+        if original != observed:
+            if home is None or original["path"] != observed["path"]:
+                return False
+            path = home / "topics" / current["topic"] / "model" / "MODEL.json"
+            if path.resolve() != path or str(path.relative_to(home)) != observed["path"]:
+                return False
+            data = path.read_bytes()
+            if hashlib.sha256(data).hexdigest() != observed["sha256"] or not matches_source(data, original["sha256"]):
+                return False
+            current = {**current, "source_model": original}
+        return assignment(frozen) == assignment(current)
+    except (AttributeError, KeyError, TypeError):
+        return False
+
+
 def _snapshot_content(snapshot: dict) -> dict:
     return {key: value for key, value in snapshot.items() if key != "snapshot_sha256"}
 
@@ -179,6 +253,21 @@ def child_result_schema(contract: dict, schema_path: str) -> dict:
             "sha256": hashlib.sha256(canonical).hexdigest(), "json_schema": schema}
 
 
+def dimension_role(topic: str, workstream: dict, definition: dict) -> str | None:
+    """Resolve only this assignment's role. A shared target never lends a sibling its evidence."""
+    ident = definition["id"]
+    role = workstream.get("dimension_roles", {}).get(ident)
+    selector = definition.get("evidence_owner")
+    if selector is None:
+        return role
+    if role is not None:
+        raise ValueError(f"dimension {ident} has two evidence bindings")
+    if (selector.get("owner") != landing.DIMENSION_OWNER or selector.get("version") != "v1"
+            or selector.get("topic") != topic or selector.get("workstream") != workstream["id"]):
+        raise ValueError(f"dimension {ident}: evidence owner selector does not match this workstream")
+    return selector["role"]
+
+
 def snapshot(topic, status_row: dict, workstream: dict) -> dict:
     """Capture exact model result, gates, needed-by and current receipt refs; absent facts stay unknown."""
     definitions = {item["id"]: item for item in topic.model.get("dimensions", [])}
@@ -189,13 +278,9 @@ def snapshot(topic, status_row: dict, workstream: dict) -> dict:
         if definition is None:
             continue
         dimension = {"id": ident, "target": definition["target"]}
-        selector = definition.get("evidence_owner")
-        if selector is not None:
-            if (selector.get("owner") != landing.DIMENSION_OWNER or selector.get("version") != "v1"
-                    or selector.get("topic") != topic.name or selector.get("workstream") != workstream["id"]):
-                raise ValueError(f"dimension {ident}: evidence owner selector does not match this workstream")
-            dimension["evidence_rule"] = landing.resolve_dimension_binding(
-                topic.home, topic.name, workstream["id"], selector["role"])
+        role = dimension_role(topic.name, workstream, definition)
+        if role is not None:
+            dimension["evidence_rule"] = landing.resolve_dimension_binding(topic.home, topic.name, workstream["id"], role)
         dimensions.append(dimension)
     result_known = bool(dimension_ids) and len(dimensions) == len(dimension_ids) \
         and all(isinstance(row["target"], str) and row["target"].strip() for row in dimensions)

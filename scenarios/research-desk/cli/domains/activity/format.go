@@ -88,7 +88,7 @@ func (h *handlers) nowReport(_ cliapp.OperationContext, msg *activityv1.GetOverv
 			"Commissions: " + strings.Join(counts, ", ") + ".",
 			"Research home: " + msg.ResearchHome + " (read " + render.When(msg.GeneratedAt) + ")",
 		},
-		ResultsHeading: "Manager windows open (live, halted, paused or limited)",
+		ResultsHeading: "Manager windows, waiting answers and overlaps",
 		RetrievalHints: []string{"`commission <id>` — one commission with its evidence", "`commissions --state <state>` — every commission in a state"},
 	}
 	for _, c := range msg.Running {
@@ -145,6 +145,9 @@ func (h *handlers) commissionReport(_ cliapp.OperationContext, msg *activityv1.G
 		"title:          " + render.Text(c.Title),
 		"folder:         " + c.Folder,
 		"state:          " + stateLabel(c) + " — " + c.StateRule,
+	}
+	if m := c.ObservedManager; m != nil {
+		lines = append(lines, "observed run:   "+m.RunId, "engine session: "+m.SessionId)
 	}
 	if h := c.Halt; h != nil {
 		lines = append(lines,
@@ -370,7 +373,10 @@ func answerNote(w *activityv1.AnswerWaiting) string {
 	if w.LiveWindowReads {
 		return "; a live window reads it at its next review"
 	}
-	return "; no window reads it: needs_you.py spawn " + w.ItemId
+	if w.ItemId == "" || w.Owner == "" {
+		return "; inspect the inbox for the missing decision ID or owner"
+	}
+	return "; preview executor instructions with needs_you.py spawn " + w.ItemId + " --level " + w.Owner
 }
 
 func (h *handlers) runTreeReport(_ cliapp.OperationContext, msg *activityv1.GetCommissionRunTreeResponse) cliapp.ListReport {
@@ -744,4 +750,37 @@ func unknownLabel(value string) string {
 		return "unknown"
 	}
 	return value
+}
+
+func (h *handlers) childResultReport(_ cliapp.OperationContext, m *activityv1.GetManagedChildResultResponse) cliapp.ListReport {
+	state := func(s activityv1.ChildEvidenceState) string {
+		if s == activityv1.ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED {
+			return "unknown"
+		}
+		return strings.ToLower(strings.TrimPrefix(s.String(), "CHILD_EVIDENCE_STATE_"))
+	}
+	valid := "unknown"
+	if m.ReportValid != nil {
+		valid = fmt.Sprint(*m.ReportValid)
+	}
+	report := cliapp.ListReport{Summary: []string{
+		fmt.Sprintf("Commission %s · child %s · contract %s", m.CommissionId, m.ChildRunId, m.ContractId),
+		fmt.Sprintf("lineage=%s binding=%s result=%s report_valid=%s", state(m.LineageState), state(m.BindingState), state(m.ResultState), valid),
+		fmt.Sprintf("gates=%s artifacts=%s conformance=%s", state(m.GateEvidenceState), state(m.ArtifactEvidenceState), state(m.ConformanceState)),
+	}, ResultsHeading: "Independent outcomes and evidence gaps"}
+	for _, gate := range m.GateReceiptVerifications {
+		report.Results = append(report.Results, strings.TrimSpace(fmt.Sprintf("check=%s target=%q evidence=%s result=%s %s",
+			gate.CheckId, gate.Target, state(gate.State), unknownLabel(gate.Result), gate.Reason)))
+	}
+	for _, artifact := range m.ArtifactVerifications {
+		if artifact.State != activityv1.ChildEvidenceState_CHILD_EVIDENCE_STATE_VERIFIED {
+			report.Results = append(report.Results, strings.TrimSpace(fmt.Sprintf("artifact=%s evidence=%s %s",
+				artifact.Ref, state(artifact.State), artifact.Reason)))
+		}
+	}
+	for _, v := range m.DimensionEvidenceVerifications {
+		report.Results = append(report.Results, strings.TrimSpace(fmt.Sprintf("%s evidence=%s landing=%s %s", v.DimensionId, state(v.State), orDash(v.LandingResult), v.Reason)))
+	}
+	report.Results = append(report.Results, m.Reasons...)
+	return report
 }

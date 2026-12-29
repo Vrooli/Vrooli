@@ -2,12 +2,14 @@ package skillscripts
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/vrooli/api-core/schedule"
 	"research-desk/internal/home"
 	"research-desk/internal/testutil"
 )
@@ -57,6 +59,66 @@ func TestSupervisionReviewReadsTheOwnerLedger(t *testing.T) {
 		strings.Join(due.Subjects, ",") != "owner" ||
 		strings.Join(due.DueSubjects, ",") != "owner,second-owner" {
 		t.Fatalf("retained deadline = %v, %v", due, err)
+	}
+	// Exercise the actual snapshot gate with no commission-local ledger.
+	const id = "review-test"
+	sent := time.Now().UTC().Add(-time.Minute)
+	auth := home.EffectAuthority{Operation: "research.launch", Target: "research-desk:commission/" + id, CheckedAt: sent}
+	record := home.LaunchRecord{Schema: home.LaunchSchema, CommissionID: id, LaunchedBy: "desk", ManagerRuntime: "agent-manager",
+		ManagerRunner: "opencode", ManagedRunID: actorRunID, ManagedSessionID: "ses", GoalDelivery: "prompt_carried",
+		Authority: &auth, ManagedChecks: []home.EffectAuthority{auth}, Steps: []home.LaunchStep{{Step: "goal_sent", At: sent}, {Step: "goal_verified", At: sent.Add(time.Second)}}}
+	raw, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		home.PacketFile: `{"schema":"research-desk.packet/v1","commission_id":"review-test","spec":{"manager_runtime":"agent-manager","manager_runner":"opencode","allowance_hours":1}}`,
+		home.LaunchFile: string(raw), home.CharterFile: "Review the proof",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(researchHome, "topics"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	reader := home.NewReader(home.Config{ResearchDir: researchHome, CodexDir: t.TempDir()}, home.Deps{
+		Clock: schedule.System(), Procs: home.ProcTable{},
+		OpenCodeManager: func(context.Context, string, string, string) (home.ManagedObservation, error) {
+			return home.ManagedObservation{State: home.StateLive}, nil
+		},
+		SupervisionReview: func(ctx context.Context, dir string) (home.ReviewDeadline, error) {
+			return paths.SupervisionReview(ctx, NewPython(), dir)
+		},
+	})
+	snapshot, err := reader.Snapshot(context.Background(), home.Options{SupervisionReview: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := snapshot.Commission(id)
+	if c == nil || c.State != home.StateLive {
+		t.Fatalf("missing live managed commission: %+v", c)
+	}
+	if c.SupervisionDue == nil || strings.Join(c.SupervisionDue.Subjects, ",") != "owner,second-owner" ||
+		c.RetainedSupervisionReview.Deadline.Source != history || !c.RetainedSupervisionReview.Deadline.Value.Equal(due.At) {
+		t.Fatalf("actor review lost by Desk: %+v flags %v", c.RetainedSupervisionReview, c.Flags)
+	}
+	// Neither an unrelated actor decision nor an old local ledger
+	// establishes the review state for the managed commission.
+	if err := os.WriteFile(filepath.Join(dir, home.SupervisionFile), []byte(event+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	foreign := strings.Replace(event, id, "other-commission", 1)
+	if err := os.WriteFile(history, []byte(foreign+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err = reader.Snapshot(context.Background(), home.Options{SupervisionReview: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c = snapshot.Commission(id)
+	if c.SupervisionDue != nil || c.RetainedSupervisionReview.Deadline.Known || c.RetainedSupervisionReview.Deadline.Source != history {
+		t.Fatalf("foreign ledger counted as commission evidence: %+v", c.RetainedSupervisionReview)
 	}
 	if _, err := paths.SupervisionReview(context.Background(), badRunner{Result{Stdout: []byte(`{"history_state":"observed"}`)}}, dir); err == nil {
 		t.Fatal("a missing pending-review field cannot establish no pending review")
@@ -300,10 +362,36 @@ func TestTheScenarioOwnedSkillsRenderRouteDiscipline(t *testing.T) {
 	for _, line := range []string{
 		"## Routes and the shared machine",
 		"`Route failure · <UTC> · <route> · <command> · <first error line> · direct path taken`",
-		"Write each decision as a needs-you item in its topic's `DECISIONS.md` (grammar in the research-coordination skill); research-desk delivers it, or you do by the fallback below.",
+		"Write each decision as a needs-you item in its topic's `DECISIONS.md`. Research Desk delivers it.",
+		"needs_you.py preflight <ID> --level <owner> --json",
 	} {
 		if !strings.Contains(result.Texts.Charter, line) {
 			t.Errorf("the charter lacks %q", line)
 		}
+	}
+}
+
+func TestNativeCommissionReviewPreservesUnrecordedScope(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "cohorts", "native")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		home.PacketFile: `{"schema":"research-desk.packet/v1","commission_id":"native","plan":{"rows":[{"owner":"writer","topic":"audio-tools","ws":"AU1"}]}}`,
+		home.LaunchFile: `{"schema":"research-desk.launch/v1","commission_id":"native","web_console_session_id":"session","thread_id":"thread"}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	paths := Paths{Skills: skillsDir, ResearchDir: root}
+	view, err := paths.SupervisionReview(context.Background(), NewPython(), dir)
+	if err == nil || view.Ledger.Known || view.ActorRunID != "" || !view.At.IsZero() ||
+		strings.Join(view.WithoutDecision, ",") != "writer (topic:audio-tools/AU1)" {
+		t.Fatalf("missing native history = %+v, %v", view, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, home.SupervisionFile)); !os.IsNotExist(err) {
+		t.Fatalf("query must not create a ledger: %v", err)
 	}
 }

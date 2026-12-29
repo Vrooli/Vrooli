@@ -1,5 +1,6 @@
 """The deliverables collector against real records: the operator's ratings of the chicken film's four cuts and of
-The Third Knock, and the topic's model, copied byte for byte from the video topic into testdata/deliverables/. Critic verdicts are written
+The Third Knock, and the topic's model, copied from the video topic into testdata/deliverables/. Home paths use ~ and verdict digests bind
+the corresponding portable manifest bytes. Critic verdicts are written
 by the records tool's own write verb, since no critic verdict exists in the topic yet."""
 
 import hashlib
@@ -61,6 +62,18 @@ class DeliverablesCollectorTest(unittest.TestCase):
                  "ref": f"runs/film-scorecard/{manifest['version']}/scorecard.json", "at": "2026-12-05T10:00:00Z"}
         return records.record_verdict(owner, event | changes)
 
+    def test_ratings_bind_exact_fixture_bytes_even_when_the_json_is_equivalent(self):
+        for manifest in self.topic.rglob("manifest.json"):
+            digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+            for event in (manifest.parent / "verdicts").glob("*.json"):
+                self.assertEqual(json.loads(event.read_text())["manifest_sha256"], digest, event)
+        original = self.topic / "runs" / "village-chicken-20261127" / ".deliverables" / WORK / FIRST.split("@")[1]
+        manifest = original / "manifest.json"
+        manifest.write_bytes(manifest.read_bytes() + b"\n")
+        versions = {r.get("version") for r in self.collect()}
+        self.assertNotIn(FIRST, versions)
+        self.assertIn(REVISED, versions)
+
     def test_his_ratings_become_sourced_readings_the_model_accepts(self):
         readings = self.collect()
         ws = self.chicken[0]
@@ -85,6 +98,36 @@ class DeliverablesCollectorTest(unittest.TestCase):
         # A second collection finds nothing new under model.py's dedupe key.
         self.assertEqual({dedupe_key(r) for r in self.collect()}, {dedupe_key(r) for r in readings})
         self.assertEqual(len({dedupe_key(r) for r in readings}), len(readings))
+
+    def test_mechanics_never_score_the_film_even_after_an_older_import(self):
+        self.critique(self.topic, GRAPHICS, 10, aspect="mechanics")
+        rows = self.collect()
+        self.assertFalse(any(r.get("judge") == "critic:film-v1" for r in rows))
+        event_path = next(p for p in self.topic.rglob("verdicts/*.json")
+                          if json.loads(p.read_text()).get("aspect") == "mechanics")
+        from research_model.topic import overall_verdict
+        row = {"ws": self.chicken[0], "version": GRAPHICS,
+               "source": {"kind": "deliverable-records", "ref": str(event_path)}}
+        self.assertFalse(overall_verdict(row, {}, self.topic))
+
+    def test_component_feedback_survives_reclassification_without_scoring_whole_work(self):
+        rows = self.collect()
+        ws = self.chicken[0]
+        self.assertTrue(self.of(rows, ws, "critic_score", FIRST))
+        judge = next(w["judge"] for w in self.model["workstreams"] if w["id"] == ws)
+        judge["feedback_only_ids"] = [WORK]
+        self.assertFalse(self.of(self.collect(), ws, "critic_score", FIRST))
+        judge["deliverable_ids"].remove(WORK)
+        self.model["references"].pop("current_tier", None)
+        folder = self.topic / "model"
+        (folder / "MODEL.json").write_text(json.dumps(self.model))
+        (folder / "readings.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        topic = model.Topic(self.home, TOPIC)
+        self.assertFalse(topic.problems, topic.problems)
+        self.assertFalse(self.of(topic.readings, ws, "critic_score", FIRST))
+        self.assertTrue(any(r["version"] == FIRST for r in topic.readings))
+        self.assertTrue(any(ws in r["workstreams"] and r["deliverable_id"] == WORK
+                            for r in collector.operator_feedback(self.topic, self.model)))
 
     def test_a_critic_scores_compares_and_decides_what_is_kept(self):
         review = self.topic / "runs" / "village-chicken-review-20261127"

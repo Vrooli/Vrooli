@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TestAppRouter } from "../app/routes";
+import { i18n } from "../i18n";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { renderWithProviders, stubWire, WireError, type WireCall } from "../test-utils";
@@ -632,6 +633,7 @@ describe("Launch", () => {
         ],
         cards: [{ topic: "local-model-performance", order: ["IT6"] }],
         texts: { stance: "Stance text. Reply \"ready\" and wait", kernel: WIRE.kernel, charter: "# Charter" },
+        warnings: [{ code: "collector_failed", message: "Collector could not verify this outcome." }],
         errors: ok ? [] : [{ code: "gate_overflow", message: WIRE.gateError }],
       },
       topics: [old],
@@ -663,6 +665,7 @@ describe("Launch", () => {
     await fill(user);
     // A live earlier commission has no recommendation: the launch waits until the operator chooses, on this screen.
     expect(await screen.findByText(strings.preflight.holdNote, undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText("Collector could not verify this outcome.")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: strings.preflight.choiceHold })).toBeChecked();
     expect(screen.getByText(WIRE.liveReason)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: strings.launch.launch })).toBeDisabled();
@@ -904,8 +907,113 @@ describe("Launch", () => {
 
 describe("Launch status", () => {
   const prepared = (state: string) => ({ commission: { id: "p1", folder: "/home/u/.vrooli/research/cohorts/p1", state, title: { value: "Packet one" }, stateEvidence: [{ known: true, reason: WIRE.uncertainReason }] } });
-  const messages = { stance: "Stance. Reply \"ready\" and wait", kernel: WIRE.kernelGoal, charterPath: "/home/u/.vrooli/research/cohorts/p1/CHARTER.md" };
-  const check = { packet: { ok: true, gates: [{ name: "kernel_chars", value: "480", limit: "600", ok: true }] }, topics: [], launchable: true };
+  const messages = { managerRoute: "MANAGER_ROUTE_WEB_CONSOLE", stance: "Stance. Reply \"ready\" and wait", kernel: WIRE.kernelGoal, charterPath: "/home/u/.vrooli/research/cohorts/p1/CHARTER.md" };
+  const authority = { state: "LAUNCH_AUTHORITY_STATE_ADMITTED", operation: "research.launch", target: "research-desk:commission/p1" };
+  const check = { launchAuthority: authority, packet: { managerRoute: "MANAGER_ROUTE_WEB_CONSOLE", commissionId: "p1", ok: true, gates: [{ name: "kernel_chars", value: "480", limit: "600", ok: true }] }, topics: [], launchable: true };
+
+  it.each([
+    ["denied", { ...authority, state: "LAUNCH_AUTHORITY_STATE_DENIED", cause: "grant_required" }],
+    ["different target", { ...authority, target: "research-desk:commission/p2" }],
+    ["missing", undefined],
+  ] as const)("holds a passing packet when launch authority is %s", async (_, launchAuthority) => {
+    const calls = stubWire((path) => {
+      if (path === `${ACTIVITY}/GetCommission`) return prepared("COMMISSION_STATE_PREPARED");
+      if (path === `${LAUNCH}/GetLaunchOptions`) return { automaticAvailable: true };
+      if (path === `${LAUNCH}/Preflight`) return { ...check, launchAuthority };
+      return {};
+    });
+    render("/launch/p1");
+    await screen.findByText(strings.preflight.noEarlier);
+    expect(await screen.findByRole("button", { name: strings.launch.launch })).toBeDisabled();
+    expect(screen.getByText(strings.launchStatus.authorityHold)).toBeInTheDocument();
+    expect(writes(calls)).toHaveLength(0);
+  });
+
+  it("withholds manual instructions when the packet route changes after preflight", async () => {
+    stubWire((path) => {
+      if (path === `${ACTIVITY}/GetCommission`) return prepared("COMMISSION_STATE_PREPARED");
+      if (path === `${LAUNCH}/Preflight`) return check;
+      if (path === `${LAUNCH}/GetLaunchMessages`) return { ...messages, managerRoute: "MANAGER_ROUTE_MANAGED_OPENCODE" };
+      return {};
+    });
+    render("/launch/p1?manual=1");
+    expect(await screen.findByText(strings.launchStatus.unknownRoute)).toBeInTheDocument();
+    expect(screen.queryByText(messages.stance)).toBeNull();
+  });
+
+  it("does not offer a second start after a partial managed handoff", async () => {
+    const calls = stubWire((path) => path === `${ACTIVITY}/GetCommission` ? prepared("COMMISSION_STATE_UNKNOWN") :
+      path === `${LAUNCH}/GetLaunch` ? { launch: { managerRoute: "MANAGER_ROUTE_MANAGED_OPENCODE",
+        managedRunId: "pending", failedStep: "goal_verified", failedReason: "Interrupted" } } : {});
+    render("/launch/p1");
+    await screen.findByText(strings.launchStatus.failedTitle);
+    expect(screen.getByText("pending")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.launchStatus.relaunchNew })).toBeNull();
+    expect(calls.some((c) => c.path === `${LAUNCH}/Preflight`)).toBe(false);
+  });
+
+  it("uses the managed OpenCode route even when Web Console is offline and a manual link was saved", async () => {
+    const user = userEvent.setup();
+    const calls = stubWire((path) => {
+      if (path === `${ACTIVITY}/GetCommission`) return prepared("COMMISSION_STATE_PREPARED");
+      if (path === `${LAUNCH}/GetLaunchOptions`) return { automaticAvailable: false };
+      if (path === `${LAUNCH}/Preflight`) return { ...check, packet: { ...check.packet, managerRoute: "MANAGER_ROUTE_MANAGED_OPENCODE" } };
+      return {};
+    });
+    render("/launch/p1?manual=1");
+    expect(await screen.findByText(strings.launchStatus.engineRoute)).toBeInTheDocument();
+    expect(screen.queryByText(strings.launchStatus.manualTitle)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: strings.launch.launch }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(strings.launchStatus.engineRoute)).toBeInTheDocument();
+    expect(dialog.textContent).not.toContain("/goal");
+    expect(calls.some((c) => c.path === `${LAUNCH}/GetLaunchMessages`)).toBe(false);
+    expect(writes(calls)).toHaveLength(0);
+  });
+
+  it.each([
+    ["STOPPED", "Stopped", "OpenCode run failed"],
+    ["PAUSED", "Paused", "Waiting for independent review"],
+    ["UNKNOWN", "Unknown", "Run unavailable"],
+    ["PREPARED", "Unknown", ""],
+  ])("separates a verified launch from current state %s", async (status, label, reason) => {
+    await i18n.changeLanguage("en");
+    const snapshot = prepared(`COMMISSION_STATE_${status}`);
+    stubWire((path) => path === `${ACTIVITY}/GetCommission`
+      ? { commission: { ...snapshot.commission, observedManager: { runId: "run-exact", sessionId: "ses_exact" }, stateRule: reason } }
+      : path === `${LAUNCH}/GetLaunch` ? { launch: { managerRoute: "MANAGER_ROUTE_MANAGED_OPENCODE",
+        managedRunId: "run-exact", managedSessionId: "ses_exact",
+        steps: [{ step: "goal_sent" }, { step: "goal_verified" }] } } : {});
+    render("/launch/p1");
+    expect(await screen.findByText(`Launch verified. Current status · ${label}`)).toBeInTheDocument();
+    if (reason) expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: i18n.t(strings.launch.launch) })).toBeNull();
+  });
+
+  it.each([undefined, { runId: "run-exact", sessionId: "foreign" }, { runId: "foreign", sessionId: "ses_exact" }])(
+    "withholds an unconfirmed managed stop for observation %j", async (observedManager) => {
+      await i18n.changeLanguage("en");
+      stubWire((path) => path === `${ACTIVITY}/GetCommission`
+        ? { commission: { id: "p1", state: "COMMISSION_STATE_STOPPED", observedManager, stateRule: "Foreign stop" } }
+        : path === `${LAUNCH}/GetLaunch` ? { launch: { managerRoute: "MANAGER_ROUTE_MANAGED_OPENCODE",
+          managedRunId: "run-exact", managedSessionId: "ses_exact", steps: [{ step: "goal_verified" }] } } : {});
+      render("/launch/p1");
+      expect(await screen.findByText("Launch verified. Current status · Unknown")).toBeInTheDocument();
+      expect(screen.queryByText("Foreign stop")).toBeNull();
+    },
+  );
+
+  it("shows managed dispatch and goal verification with the retained run and session", async () => {
+    stubWire((path) => path === `${ACTIVITY}/GetCommission` ? prepared("COMMISSION_STATE_LIVE") :
+      path === `${LAUNCH}/GetLaunch` ? { launch: { managerRoute: "MANAGER_ROUTE_MANAGED_OPENCODE",
+        managedRunId: "run-exact", managedSessionId: "ses_exact", goalDelivery: "prompt_carried",
+        steps: [{ step: "goal_sent" }, { step: "goal_verified" }] } } : {});
+    render("/launch/p1");
+    expect(await screen.findByText("run-exact")).toBeInTheDocument();
+    expect(screen.getByText("ses_exact")).toBeInTheDocument();
+    expect(screen.getByText(strings.launchStatus.managedVerified)).toBeInTheDocument();
+    expect(screen.queryByText(strings.launchStatus.steps.composer_ready)).not.toBeInTheDocument();
+  });
 
   it("launches a prepared packet as it is only after confirming, with the manual messages beside it, which are a read, never a launch", async () => {
     const user = userEvent.setup();

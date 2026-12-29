@@ -205,11 +205,26 @@ func readLevels(researchDir string, topics []*Topic) []*Level {
 	return out
 }
 
-// Level returns the level an owner key names, or nil.
+// Level returns the level an owner key names, or nil. A topic name that is a
+// symbolic link (an archived name pointing at its successor) resolves to the
+// successor's level, so an answer addressed to the old name lands where the work
+// now lives instead of being stranded.
 func (s *Snapshot) Level(owner string) *Level {
 	for _, l := range s.Levels {
 		if l.Owner() == owner {
 			return l
+		}
+	}
+	if name, ok := strings.CutPrefix(owner, "topic:"); ok {
+		for _, t := range s.Topics {
+			if !slices.Contains(t.Aliases, name) {
+				continue
+			}
+			for _, l := range s.Levels {
+				if l.Owner() == TopicOwner(t.Slug) {
+					return l
+				}
+			}
 		}
 	}
 	return nil

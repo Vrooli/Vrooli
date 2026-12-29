@@ -125,6 +125,18 @@ function wire(overrides: Record<string, unknown> = {}) {
 }
 
 describe("Commission status", () => {
+  it("shows missing finish evidence for a stopped commission", async () => {
+    const flag = "AU1 needs review. Check teardown/Descript (unrun).";
+    wire({
+      [`${ACTIVITY}/GetCommission`]: {
+        ...detail,
+        commission: { ...commission, state: "COMMISSION_STATE_STOPPED", stateRule: "Run stopped", flags: [flag] },
+      },
+    });
+    render("/commissions/c1");
+    expect(await screen.findByText(flag)).toBeInTheDocument();
+  });
+
   it("shows each derived value with its evidence a tap away, and unknown with its reason", async () => {
     const user = userEvent.setup();
     wire();

@@ -2,6 +2,8 @@
 
 import datetime as dt
 
+from model_collectors import failures
+
 from .quantities import num, pk, q, total
 from .recipes import recipes
 from .rules import DEFAULT_RULE
@@ -16,6 +18,8 @@ class Context:
         self.by_ws: dict[str, list[dict]] = {}
         for r in topic.readings:
             self.by_ws.setdefault(r["ws"], []).append(r)
+        recorded = {(r.get("run"), r["ws"]) for r in topic.readings if r["metric"] in ("agent_h", "interest_h")}
+        self.open_windows = failures.open_windows(topic.dir.parent, self.model, recorded)
         self.budget_stale = budget_stale(topic.budget, now)
         self.recipes = {r["deliverable"]: r for r in recipes(self)}
         self.totals = topic_totals(topic)

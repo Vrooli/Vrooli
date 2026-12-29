@@ -50,8 +50,9 @@ func DefaultConfig(userHome string) Config {
 
 // Deps are the reader's seams (docs/internal/SEAMS.md).
 type Deps struct {
-	Clock schedule.NowSource
-	Procs Procs
+	OpenCodeManager ManagedLookup
+	Clock           schedule.NowSource
+	Procs           Procs
 	// Missions runs mission_check.py; nil leaves mission checks unknown.
 	Missions MissionChecker
 	// Ceilings reads the read-set ceilings; nil or an error leaves them unknown.
@@ -195,15 +196,27 @@ func (r *Reader) Snapshot(ctx context.Context, opts Options) (*Snapshot, error) 
 	}
 
 	snap := &Snapshot{Now: now, ResearchDir: r.cfg.ResearchDir, Capabilities: readCapabilities(r.cfg.ResearchDir, "")}
+	var managed []*Commission
 	for _, id := range ids {
 		runs := owned[id]
 		sort.Slice(runs, func(i, j int) bool { return runs[i].Path < runs[j].Path })
 		c := readCommission(r.cfg.ResearchDir, id, runs, index.of)
-		c.derive(env)
+		if c.EngineLaunch() {
+			managed = append(managed, c)
+		} else {
+			c.derive(env)
+		}
+		snap.Commissions = append(snap.Commissions, c)
+	}
+	deriveEngines(ctx, managed, env, r.deps.OpenCodeManager)
+	for _, c := range snap.Commissions {
+		if _, exists := c.File(LaunchFile); exists && c.Launch == nil && (c.State == StatePrepared || c.State == StateUnknown) {
+			c.State, c.StateRule = StateUnknown, "LAUNCH.json exists but cannot be read"
+			c.NeverStarted = NeverStarted{Reason: c.StateRule}
+		}
 		if opts.SupervisionReview && (opts.SupervisionCommission == "" || opts.SupervisionCommission == c.ID) {
 			r.checkSupervisionReview(ctx, c, now)
 		}
-		snap.Commissions = append(snap.Commissions, c)
 	}
 	sortCommissions(snap.Commissions)
 	attention := filepath.Join(r.cfg.ResearchDir, AttentionFile)

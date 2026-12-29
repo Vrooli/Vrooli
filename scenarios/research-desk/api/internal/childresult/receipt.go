@@ -99,49 +99,70 @@ func ApplyGateReceiptVerifications(receipt Receipt, checks []GateReceiptVerifica
 	receipt.GateReceiptChecks = append([]GateReceiptVerification(nil), checks...)
 	receipt.GateEvidenceState = StateUnknown
 	receipt.ConformanceState = StateUnknown
-	byReference := make(map[GateReceiptRef]int, len(checks))
-	invalid := false
+	byReference := make(map[GateReceiptRef][]GateReceiptVerification, len(checks))
 	for _, check := range checks {
 		if check.State == StateInvalid {
-			invalid = true
+			receipt.GateEvidenceState = StateInvalid
 		}
-		byReference[GateReceiptRef{CheckID: check.CheckID, Target: check.Target, Ref: check.Ref, SHA256: check.SHA256}]++
+		ref := GateReceiptRef{CheckID: check.CheckID, Target: check.Target, Ref: check.Ref, SHA256: check.SHA256}
+		byReference[ref] = append(byReference[ref], check)
 	}
-	if invalid {
-		receipt.GateEvidenceState = StateInvalid
-		return receipt
-	}
-	if len(receipt.SubmittedPairs) == 0 || len(receipt.SubmittedGateReceipts) == 0 {
-		return receipt
-	}
-	pairsWithReceipt := map[GateTarget]struct{}{}
-	for _, submitted := range receipt.SubmittedGateReceipts {
-		key := GateReceiptRef{CheckID: submitted.CheckID, Target: submitted.Target, Ref: submitted.Ref, SHA256: submitted.SHA256}
-		if byReference[key] != 1 {
-			return receipt
+	// ParseReport guarantees at most one submitted receipt per declared pair.
+	verified := make(map[GateTarget]bool)
+	for _, ref := range receipt.SubmittedGateReceipts {
+		pair := GateTarget{CheckID: ref.CheckID, Target: ref.Target}
+		rows := byReference[ref]
+		switch {
+		case len(rows) != 1 || rows[0].State != StateVerified:
+			receipt.addGateReason("gate_receipt_unverified", pair)
+		case rows[0].Result == "fail":
+			receipt.addGateReason("gate_verified_failed", pair)
+			verified[pair] = true
+		case rows[0].Result == "pass":
+			verified[pair] = true
+		default:
+			receipt.addGateReason("gate_result_unknown", pair)
 		}
-		var state string
-		for _, check := range checks {
-			if check.CheckID == key.CheckID && check.Target == key.Target && check.Ref == key.Ref && check.SHA256 == key.SHA256 {
-				state = check.State
-				break
-			}
-		}
-		if state != StateVerified {
-			return receipt
-		}
-		pairsWithReceipt[GateTarget{CheckID: key.CheckID, Target: key.Target}] = struct{}{}
 	}
-	if len(pairsWithReceipt) != len(receipt.SubmittedPairs) {
+	if receipt.GateEvidenceState == StateInvalid || len(receipt.SubmittedPairs) == 0 ||
+		len(verified) != len(receipt.SubmittedPairs) || len(checks) != len(receipt.SubmittedGateReceipts) {
 		return receipt
 	}
 	for _, pair := range receipt.SubmittedPairs {
-		if _, ok := pairsWithReceipt[pair]; !ok {
+		if !verified[pair] {
 			return receipt
 		}
 	}
 	receipt.GateEvidenceState = StateVerified
 	return receipt
+}
+
+// The partition may be a valid subset. Expose gaps in frozen contract order
+// without changing partition validity or inventing submitted references.
+func (r *Receipt) recordGateCoverage(contract *contractSnapshot) {
+	declared := make(map[GateTarget]bool)
+	for _, pair := range r.SubmittedPairs {
+		declared[pair] = true
+	}
+	referenced := make(map[GateTarget]bool)
+	for _, ref := range r.SubmittedGateReceipts {
+		referenced[GateTarget{CheckID: ref.CheckID, Target: ref.Target}] = true
+	}
+	for _, check := range contract.QualityGates.Checks {
+		for _, target := range check.Targets {
+			pair := GateTarget{CheckID: check.ID, Target: target}
+			switch {
+			case !declared[pair]:
+				r.addGateReason("planned_gate_not_in_partition", pair)
+			case !referenced[pair]:
+				r.addGateReason("gate_receipt_missing", pair)
+			}
+		}
+	}
+}
+
+func (r *Receipt) addGateReason(code string, pair GateTarget) {
+	r.Reasons = append(r.Reasons, fmt.Sprintf("%s check_id=%q target=%q", code, pair.CheckID, pair.Target))
 }
 
 // ApplyArtifactIntegrityVerifications retains per-reference owner results and
@@ -403,6 +424,22 @@ func EvaluateRun(receipt Receipt, run *domainv1.Run) Receipt {
 		receipt.Reasons = append(receipt.Reasons, "exact_child_run_parent_identity_mismatch")
 		return receipt
 	}
+	// Continuations can retain the previous invocation's structured output.
+	// Do not present it as a new report while a repair is running. A failed
+	// turn can still carry useful evidence, but cannot close the assignment.
+	switch run.GetStatus() {
+	case domainv1.RunStatus_RUN_STATUS_COMPLETE:
+	case domainv1.RunStatus_RUN_STATUS_FAILED, domainv1.RunStatus_RUN_STATUS_CANCELLED:
+		receipt.Reasons = append(receipt.Reasons, "child_attempt_incomplete_retained_evidence_only")
+	case domainv1.RunStatus_RUN_STATUS_RUNNING, domainv1.RunStatus_RUN_STATUS_STARTING,
+		domainv1.RunStatus_RUN_STATUS_PENDING, domainv1.RunStatus_RUN_STATUS_PARKED,
+		domainv1.RunStatus_RUN_STATUS_NEEDS_REVIEW:
+		receipt.Reasons = append(receipt.Reasons, "child_not_settled_recheck_current_run")
+		return receipt
+	default:
+		receipt.Reasons = append(receipt.Reasons, "child_lifecycle_unknown")
+		return receipt
+	}
 	result := run.GetResult()
 	if result == nil {
 		receipt.Reasons = append(receipt.Reasons, "canonical_child_result_missing")
@@ -488,6 +525,7 @@ func EvaluateRun(receipt Receipt, run *domainv1.Run) Receipt {
 		"artifact_references_are_submitted_unverified_evidence",
 		"artifact_integrity_does_not_prove_required_result_dimension_semantics",
 	)
+	receipt.recordGateCoverage(contract)
 	if contract.RequiredResult.State != "known" {
 		receipt.Reasons = append(receipt.Reasons, "frozen_required_result_is_unknown")
 	}

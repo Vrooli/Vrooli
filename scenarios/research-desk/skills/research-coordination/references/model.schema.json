@@ -48,7 +48,7 @@
       }
     },
     "dimensions": {
-      "description": "The mission scorecard: what the topic must move. Today's value comes from status; an optional explicit evidence owner binds how one required result can be verified.",
+      "description": "The mission scorecard: what the topic must move. A dimension may declare a strict argv measuring command, normalized unit and numeric target expression; the producer event carries the actual current value and source provenance.",
       "type": "array",
       "items": {
         "type": "object",
@@ -67,6 +67,39 @@
           },
           "target": {
             "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "target_expression": {
+            "type": "object",
+            "required": [
+              "op",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "enum": [
+                  ">=",
+                  "<=",
+                  "=="
+                ],
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              }
+            }
+          },
+          "measuring_command": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           "evidence_owner": {
             "type": "object",
@@ -725,6 +758,16 @@
         "size_hours": {
           "$ref": "#/$defs/range"
         },
+        "dimension_roles": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "Map a declared dimension to this workstream's LANDING.json artifact role. A sibling sharing the target needs its own binding. Omission leaves conformance unknown."
+        },
         "dimensions": {
           "type": "array",
           "items": {
@@ -791,6 +834,13 @@
             },
             "rubric": {
               "type": "string"
+            },
+            "feedback_only_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Route revision notes for these records to this owner without scoring them here. Takes precedence over deliverable_ids, including previously collected verdicts."
             },
             "deliverable_ids": {
               "type": "array",

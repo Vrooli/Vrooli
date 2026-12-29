@@ -1,3 +1,4 @@
+import { LaunchAuthorityState, ManagerRoute } from "@vrooli/proto-types/research-desk/v1/launch/launch_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -21,10 +22,16 @@ import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { withRecommendations } from "../lib/choices";
 import { toDate } from "../lib/format";
+import { STATE_META } from "../lib/states";
 import { ChoiceSummary, MessageText, PreflightResult } from "./launch/Preflight";
 
 /** The automatic launch steps in order (SYSTEM.md §5; launcher.go). */
 const STEPS = ["created", "composer_ready", "stance_sent", "ready_seen", "goal_sent", "goal_verified"] as const;
+function managedRoute(route?: ManagerRoute) {
+  return route === ManagerRoute.MANAGED_OPENCODE || route === ManagerRoute.MANAGED_CODEX;
+}
+
+const MANAGED_STEPS = ["goal_sent", "goal_verified"] as const;
 const STEP_LABEL = {
   created: strings.launchStatus.steps.created,
   composer_ready: strings.launchStatus.steps.composer_ready,
@@ -49,11 +56,22 @@ export function LaunchStatusPage() {
   const record = useLaunchRecord(id);
   const c = commission.data?.commission;
   const launch = record.data?.launch;
-  const notStarted = !launch?.running && (launch?.steps.length ?? 0) === 0 && !c?.session;
+  const notStarted = record.isSuccess && !launch?.failedStep && !launch?.managedRunId && !launch?.managedSessionId && !launch?.webConsoleSessionId && !launch?.running && (launch?.steps.length ?? 0) === 0 && !c?.session;
   // A packet the desk cannot place (changed after it was built) is still offered: the check says whether it may start.
   const prepared = notStarted && (c?.state === CommissionState.PREPARED || c?.state === CommissionState.UNKNOWN);
   const uncertain = prepared && c.state === CommissionState.UNKNOWN;
   const finished = launch && !launch.failedStep && !launch.running && launch.steps.some((s) => s.step === "goal_verified");
+  // The launch record can refresh before the commission snapshot.
+  const client = useQueryClient();
+  useEffect(() => {
+    if (finished) void client.invalidateQueries({ queryKey: ["activity", "commission", id] });
+  }, [client, finished, id]);
+  const unconfirmed = launch?.managerRoute === ManagerRoute.MANAGED_OPENCODE &&
+    c?.state !== CommissionState.UNKNOWN &&
+    (!launch.managedRunId || !launch.managedSessionId || c?.observedManager?.runId !== launch.managedRunId ||
+      c.observedManager.sessionId !== launch.managedSessionId);
+  const current = commission.isError || unconfirmed || c?.state === CommissionState.PREPARED ? undefined : c;
+  const state = current?.state ?? CommissionState.UNKNOWN;
   return (
     <div data-testid={selectors.pages.launchStatus} className="rd-page">
       <Link to="/launch" className="rd-back">{t(strings.launchStatus.back)}</Link>
@@ -64,14 +82,16 @@ export function LaunchStatusPage() {
         description={c ? <StateBadge state={c.state} stalled={c.stalled} /> : null}
       />
       {launchError ? <Alert tone="danger" title={t(strings.launchStatus.launchCallFailed)} description={launchError} /> : null}
+      {record.isError ? <QueryError error={record.error} onRetry={() => void record.refetch()} /> : null}
       {commission.isError ? <QueryError error={commission.error} onRetry={() => void commission.refetch()} /> : null}
       {record.isPending || commission.isPending ? <LoadingState label={t(strings.common.loading)} /> : null}
       {launch ? <Progress launch={launch} /> : null}
       {launch?.failedStep ? <Failed id={id} launch={launch} /> : null}
       {finished ? (
         <Alert
-          tone="success"
-          title={t(strings.launchStatus.launched)}
+          tone={state === CommissionState.LIVE ? "success" : state === CommissionState.ENDED ? "info" : "warning"}
+          title={t(strings.launchStatus.launched, { state: t(STATE_META[state]?.label ?? strings.state.unknown) })}
+          description={current?.stateRule || undefined}
           actions={<Link to={`/commissions/${encodeURIComponent(id)}`} className="rd-more">{t(strings.launchStatus.openCommission)}</Link>}
         />
       ) : null}
@@ -91,19 +111,22 @@ export function LaunchStatusPage() {
 
 function Progress({ launch }: { launch: LaunchRecord }) {
   const { t } = useTranslation();
-  if (launch.steps.length === 0 && !launch.running) return null;
+  if (launch.steps.length === 0 && !launch.running && !launch.managedRunId && !launch.managedSessionId) return null;
   const done = new Map(launch.steps.map((s) => [s.step, toDate(s.at)]));
-  const next = STEPS.find((s) => !done.has(s));
+  const managed = managedRoute(launch.managerRoute);
+  const steps: readonly (typeof STEPS)[number][] = managed ? MANAGED_STEPS : STEPS;
+  const labels = managed ? { ...STEP_LABEL, goal_sent: strings.launchStatus.managedSent, goal_verified: strings.launchStatus.managedVerified } : STEP_LABEL;
+  const next = steps.find((s) => !done.has(s));
   return (
     <Section id="progress" title={t(launch.running ? strings.launchStatus.running : strings.launchStatus.steps.title)}>
       <ol className="rd-steps">
-        {STEPS.map((step) => {
+        {steps.map((step) => {
           const at = done.get(step);
           const state = done.has(step) ? "done" : launch.failedStep === step ? "failed" : launch.running && step === next ? "now" : "todo";
           return (
             <li key={step} data-state={state}>
               <span className="rd-step-dot" aria-hidden="true" />
-              <span className="min-w-0 flex-1">{t(STEP_LABEL[step])}</span>
+              <span className="min-w-0 flex-1">{t(labels[step])}</span>
               <span className="text-caption text-app-muted-foreground">
                 {at ? <When date={at} /> : t(STATE_WORD[state])}
               </span>
@@ -111,6 +134,8 @@ function Progress({ launch }: { launch: LaunchRecord }) {
           );
         })}
       </ol>
+      {launch.managedRunId ? <p className="text-body-sm">{t(strings.launchStatus.managedRun)} <span className="rd-id">{launch.managedRunId}</span></p> : null}
+      {launch.managedSessionId ? <p className="text-body-sm">{t(strings.launchStatus.engineSession)} <span className="rd-id">{launch.managedSessionId}</span></p> : null}
       {launch.webConsoleSessionId ? (
         <p className="text-body-sm">
           {t(strings.launchStatus.session)} <span className="rd-id">{launch.webConsoleSessionId}</span>
@@ -142,23 +167,29 @@ function Failed({ id, launch }: { id: string; launch: LaunchRecord }) {
           {t(strings.commission.discarded, { reason: launch.discardedReason })} <When date={discarded} />
         </p>
       ) : null}
-      <div className="rd-actions">
-        {!discarded ? <Button variant="danger" onClick={() => setOpen("discard")}>{t(strings.control.labels.discard)}</Button> : null}
-        <Relaunch id={id} />
-      </div>
-      <Confirm
-        open={open === "discard"}
-        destructive
-        title={t(strings.control.discardTitle)}
-        description={t(launch.webConsoleSessionId ? strings.control.discardOpen : strings.control.discard)}
-        confirmLabel={t(strings.control.labels.discard)}
-        reasonLabel={t(strings.control.discardReason)}
-        onClose={() => setOpen(null)}
-        onConfirm={async (reason) => {
-          await launchApi.control(id, ControlAction.DISCARD, reason);
-          await client.invalidateQueries({ queryKey: ["launch", "record", id] });
-        }}
-      />
+      {managedRoute(launch.managerRoute) ? (
+        <Link to={`/commissions/${encodeURIComponent(id)}`} className="rd-more">{t(strings.launchStatus.openCommission)}</Link>
+      ) : (
+        <>
+          <div className="rd-actions">
+            {!discarded ? <Button variant="danger" onClick={() => setOpen("discard")}>{t(strings.control.labels.discard)}</Button> : null}
+            <Relaunch id={id} />
+          </div>
+          <Confirm
+            open={open === "discard"}
+            destructive
+            title={t(strings.control.discardTitle)}
+            description={t(launch.webConsoleSessionId ? strings.control.discardOpen : strings.control.discard)}
+            confirmLabel={t(strings.control.labels.discard)}
+            reasonLabel={t(strings.control.discardReason)}
+            onClose={() => setOpen(null)}
+            onConfirm={async (reason) => {
+              await launchApi.control(id, ControlAction.DISCARD, reason);
+              await client.invalidateQueries({ queryKey: ["launch", "record", id] });
+            }}
+          />
+        </>
+      )}
     </Section>
   );
 }
@@ -180,15 +211,25 @@ function PreparedLaunch({ id, manualFirst, uncertain }: { id: string; manualFirs
   const [asserted, setAsserted] = useState(false);
   const decisions = { choices, assertNeverStarted: uncertain && asserted };
   const check = usePreflightPrepared(id, decisions);
-  const texts = useLaunchMessages(id, !uncertain || asserted);
+
   const [open, setOpen] = useState(false);
   const result = check.data;
   const blockers = result ? blockersOf(result) : [];
   useEffect(() => {
     if (result) setChoices((prev) => withRecommendations(blockersOf(result), prev) ?? prev);
   }, [result]);
-  const automatic = options.data?.automaticAvailable === true;
-  const launchable = result?.launchable === true && !check.isFetching && !check.isError && !check.isPlaceholderData;
+  const current = !check.isFetching && !check.isError && !check.isPlaceholderData ? result : undefined;
+  const route = current?.packet?.commissionId === id ? current.packet.managerRoute : undefined;
+  const managed = managedRoute(route);
+  const web = route === ManagerRoute.WEB_CONSOLE;
+  const manual = web && (!uncertain || asserted);
+  const texts = useLaunchMessages(id, manual);
+  const automatic = managed || (web && !manualFirst && options.data?.automaticAvailable === true);
+  const routeNote = t(route === ManagerRoute.MANAGED_OPENCODE ? strings.launchStatus.engineRoute : strings.launchStatus.nativeRoute);
+  const authority = current?.packet?.commissionId === id ? current.launchAuthority : undefined;
+  const admitted = authority?.state === LaunchAuthorityState.ADMITTED && authority.operation === "research.launch" &&
+    authority.target === `research-desk:commission/${id}`;
+  const launchable = admitted && current?.launchable === true && current.packet?.ok === true && current.blockers.length === 0;
   const never = result?.neverStarted;
   return (
     <>
@@ -206,19 +247,30 @@ function PreparedLaunch({ id, manualFirst, uncertain }: { id: string; manualFirs
           {(r) => <PreflightResult result={r} self={id} decide={{ blockers, choices, onChoose: (cid, choice) => setChoices((prev) => ({ ...prev, [cid]: choice })) }} extra={<Relaunch id={id} />} />}
         </QueryView>
       </Section>
-      {automatic && !manualFirst ? (
+      {managed ? <Alert tone="info" title={t(strings.launchStatus.managedTitle)} description={routeNote} /> : null}
+      {current && !managed && !web ? <Alert tone="warning" title={t(strings.launchStatus.unknownRoute)} /> : null}
+      {automatic && current && !admitted ? (
+        <Alert
+          tone="warning"
+          title={t(strings.launchStatus.authorityHold)}
+          description={authority?.state === LaunchAuthorityState.DENIED && authority.operation && authority.target && authority.cause
+            ? t(strings.launchStatus.authorityDenied, { operation: authority.operation, target: authority.target, cause: authority.cause })
+            : t(strings.launchStatus.authorityUnknown)}
+        />
+      ) : null}
+      {automatic ? (
         <div className="rd-launch-bar">
           <Button variant="primary" disabled={!launchable} onClick={() => setOpen(true)} data-testid={selectors.launch.launchButton}>
             {t(strings.launch.launch)}
           </Button>
         </div>
-      ) : options.data && !automatic ? (
+      ) : web && options.data && !options.data.automaticAvailable ? (
         <Alert tone="info" title={t(strings.launch.manualModeTitle)} description={t(strings.launch.manualMode, { reason: options.data.automaticReason || t(strings.common.unknown) })} />
       ) : null}
-      {uncertain && !asserted ? null : (
+      {!manual ? null : (
         <Section id="manual" title={t(strings.launchStatus.manualTitle)} note={t(strings.launchStatus.manualNote)}>
           <QueryView query={texts}>
-            {(m) => (
+            {(m) => m.managerRoute !== ManagerRoute.WEB_CONSOLE ? <Alert tone="warning" title={t(strings.launchStatus.unknownRoute)} /> : (
               <>
                 <ol className="rd-list text-body-sm">
                   <li>{t(strings.launchStatus.manual1)}</li>
@@ -252,13 +304,22 @@ function PreparedLaunch({ id, manualFirst, uncertain }: { id: string; manualFirs
         }}
       >
         <ol className="rd-list text-body-sm">
-          <li>{t(strings.launch.confirmStep2)}</li>
-          <li>{t(strings.launch.confirmStep3)}</li>
-          <li>{t(strings.launch.confirmStep4)}</li>
+          {managed ? (
+            <>
+              <li>{routeNote}</li>
+              <li>{t(strings.launchStatus.managedConfirm)}</li>
+            </>
+          ) : (
+            <>
+              <li>{t(strings.launch.confirmStep2)}</li>
+              <li>{t(strings.launch.confirmStep3)}</li>
+              <li>{t(strings.launch.confirmStep4)}</li>
+            </>
+          )}
         </ol>
         <ChoiceSummary choices={choices} />
         {decisions.assertNeverStarted ? <p className="text-body-sm">{t(strings.launchStatus.assertRecorded)}</p> : null}
-        {options.data ? (
+        {web && options.data ? (
           <p className="text-body-sm">
             <span className="font-semibold">{t(strings.launch.access)}</span> <AccessWords kind={options.data.webConsoleAccessKind} said={options.data.webConsoleAccess} />
           </p>

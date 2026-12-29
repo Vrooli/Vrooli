@@ -3,8 +3,9 @@
 
   needs_you.py validate --file DRAFT --section "Needs you" [--target topics/<t>/DECISIONS.md]
   needs_you.py write    --file DRAFT --section "Needs you" --target topics/<t>/DECISIONS.md
+  needs_you.py preflight <ID> --level OWNER [--json]   check the live courier plan without sending
   needs_you.py open [--json] [--research DIR] [--portfolio DIR]
-  needs_you.py spawn <ID>     the standard message that starts an answered decision's executor
+  needs_you.py spawn <ID> [--level OWNER]     the standard message that starts an answered decision's executor
   needs_you.py execution-receipts --since ISO-DATE --as-of TIMESTAMP [--research DIR]
   needs_you.py archive-answered [--apply] [--research DIR]
                               move settled items out of the open lists into their level's history file
@@ -19,7 +20,7 @@ an `answer` entry naming it in its level's INBOX.md or history/INBOX.md, or by a
 receipt, is not open. A delivered ask's Hub state is the desk's to read: `research-desk needs-you`.
 
 needs_you_cases.json beside this script is the grammar as cases; this script's tests and
-research-desk's Go parser both run it, so they agree. Works with no service running.
+research-desk's Go parser both run it, so they agree. Only preflight needs a running service.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -867,7 +869,7 @@ def print_open(report: dict) -> None:
         for w in level.get("waiting") or []:
             who = f"read by live {', '.join(w['read_by'])}" if w.get("read_by") else "no live commission reads it"
             print(f"  ANSWERED, waiting {w['hours']} h: {w['id'] or '(no item id)'} = {w['answer'] or '?'} ({who})")
-            print(f"    start it: needs_you.py spawn {w['id']}" if w.get("spawn") else
+            print(f"    start it: needs_you.py spawn {w['id']} --level {level['level']}" if w.get("spawn") else
                   f"    cannot start cold: {'; '.join(w.get('problems') or ['the answer names no packet'])}")
     if report["not_counted"]:
         print(f"\nNot counted: {len(report['not_counted'])} commissions hold needs-you items but their files do not say whether they "
@@ -875,11 +877,45 @@ def print_open(report: dict) -> None:
     print("\nA delivered ask's Hub state is the desk's to read: `research-desk needs-you`. Its answer lands in the inbox named above.")
 
 
+def courier_verdict(feed: dict, level: str, item_id: str) -> dict:
+    """Use the desk's final dry-run step. Delivery only classifies the source item."""
+    result = {"level": level, "id": item_id, "observed_at": feed.get("observed_at"), "status": "blocked"}
+    if (feed.get("courier") or {}).get("hub_read") is not True:
+        return dict(result, status="unavailable", why="Research Desk could not read Notification Hub")
+    rows = [row for row in feed.get("items") or []
+            if row.get("commission_id") == level and row.get("id") == item_id]
+    if len(rows) != 1:
+        return dict(result, why=f"expected one matching decision in research-desk needs-you, found {len(rows)}")
+    step = rows[0].get("courier") or {}
+    result.update(courier=step, why=step.get("why") or "no courier verdict")
+    if rows[0].get("delivery") == "DELIVERY_ASK" and step.get("on") is True:
+        action, reason = step.get("action"), step.get("reason")
+        if (action, reason) in {("ask", "DELIVERY_REASON_ASK"), ("refresh-ask", "DELIVERY_REASON_IN_HUB")}:
+            result["status"] = "ready"
+        elif ((action, reason) in {("none", "DELIVERY_REASON_IN_HUB"), ("record-delivered", "DELIVERY_REASON_HUB_DELIVERED")}
+              and step.get("ask_id") and step.get("ask_state") in {"pending", "escalated"}):
+            result["status"] = "open"
+    return result
+
+
+def preflight(level: str, item_id: str, as_json: bool) -> int:
+    try:
+        response = subprocess.run(["research-desk", "needs-you", "--json"], check=True,
+                                  capture_output=True, text=True, timeout=30)
+        verdict = courier_verdict(json.loads(response.stdout), level, item_id)
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError, TypeError) as exc:
+        verdict = {"level": level, "id": item_id, "status": "unavailable", "why": str(exc)}
+    status = verdict["status"]
+    print(json.dumps(verdict) if as_json else f"{level}/{item_id} {status}: {verdict['why']}")
+    return {"ready": 0, "open": 0, "blocked": 1, "unavailable": 2}[status]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["validate", "write", "open", "spawn", "archive-answered", "execution-receipts"])
+    parser.add_argument("action", choices=["validate", "write", "preflight", "open", "spawn", "archive-answered", "execution-receipts"])
     parser.add_argument("--apply", action="store_true", help="archive-answered: move the items (default lists them)")
-    parser.add_argument("id", nargs="?", help="spawn: the answered decision's ID")
+    parser.add_argument("id", nargs="?", help="spawn or preflight: decision ID")
+    parser.add_argument("--level", help="spawn or preflight: exact owner, e.g. topic:audio-tools or supervisor")
     parser.add_argument("--file", type=Path, help="Draft markdown file")
     parser.add_argument("--section", help='Section heading, for example "Needs you"')
     parser.add_argument("--target", type=Path, help="Destination file for the write action")
@@ -889,6 +925,10 @@ def main() -> int:
     parser.add_argument("--as-of", help="execution-receipts: inclusive UTC capture timestamp")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
+    if args.action == "preflight":
+        if not args.id or not args.level:
+            parser.error("preflight requires an ID and --level OWNER")
+        return preflight(args.level, args.id, args.json)
     if args.action == "execution-receipts":
         start, cutoff = utc(args.since or ""), utc(args.as_of or "")
         if start is None or cutoff is None or start > cutoff:
@@ -897,15 +937,23 @@ def main() -> int:
         return 0
     if args.action == "spawn":
         report = open_decisions(args.research.expanduser(), args.portfolio.expanduser(), dt.datetime.now(dt.timezone.utc))
-        hits = [w for level in report["levels"] for w in level.get("waiting") or [] if w["id"] == args.id]
+        hits = [(level["level"], w) for level in report["levels"]
+                if args.level is None or level["level"] == args.level
+                for w in level.get("waiting") or [] if w["id"] == args.id]
         if not hits:
-            print(f"no answer to {args.id} is waiting in any level's INBOX.md", file=sys.stderr)
+            scope = f"in {args.level}" if args.level is not None else "in any level's INBOX.md"
+            print(f"no answer to {args.id} is waiting {scope}", file=sys.stderr)
             return 1
-        if not hits[-1].get("spawn"):
-            problems = hits[-1].get("problems") or ["the answer names no packet"]
+        if len(hits) > 1:
+            owners = ", ".join(owner for owner, _ in hits)
+            print(f"ambiguous answer {args.id}; select one with --level ({owners})", file=sys.stderr)
+            return 1
+        _, answer = hits[0]
+        if not answer.get("spawn"):
+            problems = answer.get("problems") or ["the answer names no packet"]
             print(f"{args.id} cannot be executed cold:\n" + "\n".join(f"- {p}" for p in problems), file=sys.stderr)
             return 1
-        print(hits[-1]["spawn"], end="")
+        print(answer["spawn"], end="")
         return 0
     if args.action == "archive-answered":
         now = dt.datetime.now(dt.timezone.utc)
@@ -956,7 +1004,7 @@ def main() -> int:
         print("Needs-you draft rejected:\n" + "\n".join(f"- {problem}" for problem in problems), file=sys.stderr)
         return 1
     if args.action == "validate":
-        print(f"Needs-you draft valid: {args.file} (## {args.section})")
+        print(f"Needs-you draft valid locally (courier unchecked): {args.file} (## {args.section})")
         return 0
     try:
         current = args.target.read_text(encoding="utf-8") if args.target.exists() else ""
@@ -969,6 +1017,9 @@ def main() -> int:
         print(f"cannot write validated draft to {args.target}: {exc}", file=sys.stderr)
         return 2
     print(f"Needs-you section written: {args.target} (## {args.section}; the rest of the file is unchanged)")
+    for item in items:
+        if item["recommended"]:
+            print(f"Courier unchecked. Run needs_you.py preflight {item['id']} --level <owner>")
     return 0
 
 

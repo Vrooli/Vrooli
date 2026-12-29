@@ -78,10 +78,11 @@ type Choices struct {
 
 // Preflight is a packet result with the topic verdicts.
 type Preflight struct {
-	Packet          *skillscripts.PacketResult
-	Verdicts        []Verdict
-	Blockers        []string
-	dependencyError error
+	ManagerRuntime, ManagerRunner string
+	Packet                        *skillscripts.PacketResult
+	Verdicts                      []Verdict
+	Blockers                      []string
+	dependencyError               error
 	// NeverStarted is the commission's never-started answer when it is unknown; Asserted
 	// says the request's assertion was accepted.
 	NeverStarted home.NeverStarted
@@ -100,7 +101,7 @@ type Preflight struct {
 }
 
 // Launchable reports whether the packet passes and no topic verdict blocks.
-func (p Preflight) Launchable() bool { return len(p.Blockers) == 0 }
+func (p Preflight) Launchable() bool { return p.Packet != nil && p.Packet.OK && len(p.Blockers) == 0 }
 
 // LaunchAuthority is the observed result of the same operation checks used by
 // launch. It carries no authority forward to an effect.
@@ -111,11 +112,14 @@ type LaunchAuthority struct {
 
 // specChoices is the part of a spec the desk reads; packet.py validates all of it.
 type specChoices struct {
-	Topics         []string
-	RunAlongside   []string
-	Supersedes     []string
-	Targets        json.RawMessage
-	ManagerRuntime string
+	HandoffContract string
+	AllowanceHours  int
+	Topics          []string
+	RunAlongside    []string
+	Supersedes      []string
+	Targets         json.RawMessage
+	ManagerRunner   string
+	ManagerRuntime  string
 }
 
 // readSpec parses a spec once: its fields, kept raw so the rest passes
@@ -131,7 +135,13 @@ func readSpec(spec []byte) (map[string]json.RawMessage, specChoices) {
 	_ = json.Unmarshal(fields["topics"], &sc.Topics)
 	_ = json.Unmarshal(fields["run_alongside"], &sc.RunAlongside)
 	_ = json.Unmarshal(fields["supersedes"], &supersedes)
+	_ = json.Unmarshal(fields["allowance_hours"], &sc.AllowanceHours)
+	_ = json.Unmarshal(fields["manager_runner"], &sc.ManagerRunner)
 	_ = json.Unmarshal(fields["manager_runtime"], &sc.ManagerRuntime)
+	var edges []json.RawMessage
+	if raw := fields["handoffs"]; raw != nil && (json.Unmarshal(raw, &edges) != nil || len(edges) > 0) {
+		sc.HandoffContract = handoffContractID
+	}
 	sc.Supersedes = supersedes
 	sc.Targets = fields["landing_targets"]
 	return fields, sc
@@ -206,7 +216,7 @@ func (s *Service) preflightCommission(ctx context.Context, snap *home.Snapshot, 
 	}
 	if c.Spec != nil {
 		sc.RunAlongside, sc.Supersedes = c.Spec.RunAlongside, c.Spec.Supersedes
-		sc.ManagerRuntime = c.Spec.ManagerRuntime
+		sc.ManagerRuntime, sc.ManagerRunner = c.Spec.ManagerRuntime, c.Spec.ManagerRunner
 	}
 	p := s.judgeLaunch(ctx, snap, result, sc, ch.Resolutions, id)
 	switch c.State {
@@ -237,8 +247,8 @@ func (s *Service) judgeLaunch(ctx context.Context, snap *home.Snapshot, result *
 	if sc.ManagerRuntime != "" && (sc.ManagerRuntime != agentManagerRuntime || s.ManagedLauncher == nil) {
 		p.dependencyError = fmt.Errorf("commission manager runtime %q is unavailable through Research Desk", sc.ManagerRuntime)
 		p.Blockers = append(p.Blockers, p.dependencyError.Error())
-	} else if ready, ok := s.ManagedLauncher.(interface{ Ready(context.Context) error }); sc.ManagerRuntime == agentManagerRuntime && ok {
-		if err := ready.Ready(ctx); err != nil {
+	} else if sc.ManagerRuntime == agentManagerRuntime {
+		if err := s.ManagedLauncher.ReadyFor(ctx, sc.ManagerRunner, sc.HandoffContract); err != nil {
 			p.dependencyError = fmt.Errorf("commission manager runtime %q is unavailable: %w", sc.ManagerRuntime, err)
 			p.Blockers = append(p.Blockers, p.dependencyError.Error())
 		}
@@ -262,6 +272,9 @@ func (s *Service) judgeLaunch(ctx context.Context, snap *home.Snapshot, result *
 
 func closeoutCommission(c *home.Commission) skillscripts.CloseoutCommission {
 	row := skillscripts.CloseoutCommission{ID: c.ID, State: string(c.State)}
+	if c.Launch != nil {
+		row.InputRevision = c.Launch.InputRevision
+	}
 	if c.Launch != nil && c.Launch.Discarded != nil && !c.Started.Known {
 		row.State = "discarded"
 	}
@@ -292,7 +305,7 @@ func (s *Service) checkCloseouts(ctx context.Context, request skillscripts.Close
 // judge gives a packet result its topic verdicts and blockers; self is the
 // commission being judged, which never blocks itself.
 func judge(snap *home.Snapshot, result *skillscripts.PacketResult, sc specChoices, req map[string]Resolution, self string) Preflight {
-	p := Preflight{Packet: result, Verdicts: Verdicts(snap, sc.Topics, resolutions(sc.RunAlongside, sc.Supersedes, req), self), OwnerReading: snap.OwnerReading(sc.Topics)}
+	p := Preflight{Packet: result, ManagerRuntime: sc.ManagerRuntime, ManagerRunner: sc.ManagerRunner, Verdicts: Verdicts(snap, sc.Topics, resolutions(sc.RunAlongside, sc.Supersedes, req), self), OwnerReading: snap.OwnerReading(sc.Topics)}
 	if c := snap.Commission(self); self != "" && c != nil {
 		p.Reading = snap.ReadSets(c)
 	}
@@ -307,10 +320,13 @@ func blockers(p Preflight) []string {
 			out = append(out, "packet: "+e.Code+": "+e.Message)
 		}
 		for _, g := range p.Packet.Gates {
-			if !g.OK {
+			if !g.OK && !g.Advisory {
 				out = append(out, fmt.Sprintf("gate %s: %s over %s", g.Name, g.Value, g.Limit))
 			}
 		}
+	}
+	if (p.Packet == nil || !p.Packet.OK) && len(out) == 0 {
+		out = append(out, "packet checks did not confirm readiness")
 	}
 	for _, v := range p.Verdicts {
 		if v.Blocks {
@@ -449,7 +465,8 @@ func (s *Service) Relaunch(ctx context.Context, id string, req map[string]Resolu
 
 // Messages are a built packet's charter path and its two messages.
 type Messages struct {
-	CharterPath, Stance, Kernel string
+	ManagerRuntime, ManagerRunner string
+	CharterPath, Stance, Kernel   string
 }
 
 // Messages reads a packet's two messages; it writes nothing.
@@ -468,7 +485,11 @@ func messages(c *home.Commission) (Messages, error) {
 	if err := errors.Join(err1, err2); err != nil {
 		return Messages{}, fmt.Errorf("%w: %s is not a complete packet: %v", home.ErrRefused, id, err)
 	}
-	return packetMessages(c.Dir, stanceText, kernelText), nil
+	m := packetMessages(c.Dir, stanceText, kernelText)
+	if c.Spec != nil {
+		m.ManagerRuntime, m.ManagerRunner = c.Spec.ManagerRuntime, c.Spec.ManagerRunner
+	}
+	return m, nil
 }
 
 func packetMessages(dir string, stance, kernel []byte) Messages {
@@ -523,6 +544,9 @@ func (s *Service) supersessions(ctx context.Context, snap *home.Snapshot, ids []
 		if c == nil {
 			continue
 		}
+		if c.EngineLaunch() && (c.State.Running() || c.State == home.StateUnknown) {
+			return nil, fmt.Errorf("%w: verify or stop the managed run in Agent Manager before superseding %s", home.ErrUnavailable, c.ID)
+		}
 		t := targetOf(c)
 		// A desk launch can have a durable session and a recorded stance_sent,
 		// yet no thread_id when Web Console disappeared while waiting at
@@ -569,7 +593,7 @@ func (s *Service) supersessions(ctx context.Context, snap *home.Snapshot, ids []
 // stop: no live goal, no Codex thread the desk can name, and no write for
 // StaleAfter. Empty when any of that does not hold.
 func staleThread(c *home.Commission, t Target, now time.Time) string {
-	if c.State != home.StateUnknown || t.Thread != "" || !c.LastWrite.Known || c.LastWrite.AtLeast || now.Sub(c.LastWrite.Value) < StaleAfter {
+	if c.EngineLaunch() || c.State != home.StateUnknown || t.Thread != "" || !c.LastWrite.Known || c.LastWrite.AtLeast || now.Sub(c.LastWrite.Value) < StaleAfter {
 		return ""
 	}
 	return "stale: its Codex thread is unknown and nothing in it was written since " + stamp(c.LastWrite.Value) +
@@ -640,10 +664,7 @@ func (s *Service) Launch(ctx context.Context, id string, ch Choices) (*home.Laun
 		return nil, fmt.Errorf("%w: %s", home.ErrRefused, strings.Join(p.Blockers, "; "))
 	}
 	var settings Settings
-	var managerRuntime string
-	if c.Spec != nil {
-		managerRuntime = c.Spec.ManagerRuntime
-	}
+	managerRuntime := p.ManagerRuntime
 	if managerRuntime == agentManagerRuntime {
 		if _, _, _, err := wire.AdmitManagedResearchLaunch(ctx, id, s.Clock.Now); err != nil {
 			return nil, err
@@ -695,7 +716,7 @@ func (s *Service) Launch(ctx context.Context, id string, ch Choices) (*home.Laun
 		}
 	}
 	record := &home.LaunchRecord{Schema: home.LaunchSchema, CommissionID: id, LaunchedBy: "desk",
-		IdempotencyKey: id + boundLaunchKeySuffix, InputRevision: inputs.revision, ManagerRuntime: managerRuntime,
+		IdempotencyKey: id + boundLaunchKeySuffix, InputRevision: inputs.revision, ManagerRuntime: managerRuntime, ManagerRunner: p.ManagerRunner,
 		WebConsoleAccess: access, Steps: []home.LaunchStep{}, Controls: []home.ControlEntry{}, Supersedes: ids(sups)}
 	for _, v := range p.Verdicts {
 		if v.Chosen == RunAlongside && !slices.Contains(record.RunAlongside, v.CommissionID) {
@@ -903,11 +924,16 @@ func (s *Service) MarkInterrupted(ctx context.Context) error {
 		if next == "" {
 			continue
 		}
+		reason := "interrupted"
 		recovery := "relaunch it as a new commission"
 		if r.ManagerRuntime == agentManagerRuntime {
 			next, recovery = StepGoalVerified, "recover the same commission through Agent Manager"
+			if err := verifySupersessions(snap, r); err != nil {
+				next, recovery = StepSupersede, "reconcile the earlier commission before dispatch"
+				reason += ": " + err.Error()
+			}
 		}
-		r.Failed = &home.LaunchFailure{Step: next, Reason: "interrupted"}
+		r.Failed = &home.LaunchFailure{Step: next, Reason: reason}
 		if _, err := s.Writer.WriteLaunch(c.ID, r); err != nil {
 			return err
 		}
@@ -979,22 +1005,23 @@ func (s *Service) Control(ctx context.Context, id, action, reason string) (Contr
 	if action == ActDiscard && strings.TrimSpace(reason) == "" {
 		return ControlResult{}, fmt.Errorf("%w: discard needs the operator's reason, in their words", home.ErrRefused)
 	}
-	_, c, err := s.find(ctx, id)
-	if err != nil {
-		return ControlResult{}, err
-	}
 	if !s.claim(id) {
 		return ControlResult{}, fmt.Errorf("%w: a launch or control of %s is already running", home.ErrRefused, id)
 	}
 	defer s.release(id)
 
+	// Read under the claim so a completed control cannot be overwritten by a stale snapshot.
+	snap, c, err := s.find(ctx, id)
+	if err != nil {
+		return ControlResult{}, err
+	}
 	record := launchRecord(c)
 	if record.Discarded != nil {
 		return ControlResult{}, fmt.Errorf("%w: %s was discarded at %s", home.ErrRefused, id, record.Discarded.At.Format(time.RFC3339))
 	}
 	if record.ManagerRuntime == agentManagerRuntime {
 		if action == ActRetryGoal {
-			return s.retryManagedGoal(ctx, c, record)
+			return s.retryManagedGoal(ctx, snap, c, record)
 		}
 		return ControlResult{}, fmt.Errorf("%w: this commission's session controls belong to Agent Manager", home.ErrUnavailable)
 	}

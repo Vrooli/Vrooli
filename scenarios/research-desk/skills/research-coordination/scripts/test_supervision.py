@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 
@@ -21,6 +22,19 @@ GATE_CHECK = "dc1-vocabulary"
 GATE_TARGET = "emulator"
 sys.path.insert(0, str(SCRIPT.parent))
 import supervision as supervision_module  # noqa: E402
+
+
+class IdentityAvailabilityTests(unittest.TestCase):
+    def test_restart_and_refusal_both_keep_decision_unattributed(self):
+        for detail, expected in (("dial tcp: connection refused", "recorded review deadline"),
+                                 ("api error (403)", "could not verify")):
+            with mock.patch.dict(os.environ, VROOLI_AGENT_IDENTITY_TOKEN="fixture"), \
+                    mock.patch.object(shutil, "which", return_value="/fixture"), \
+                    mock.patch.object(subprocess, "run", return_value=SimpleNamespace(
+                        returncode=1, stderr=detail+" private-detail")):
+                with self.assertRaisesRegex(ValueError, expected) as caught:
+                    supervision_module.verified_actor_run_id(None)
+                self.assertNotIn("private-detail", str(caught.exception))
 
 
 def result_contract_for(research_home: Path, topic_name: str, workstream_id: str) -> dict:
@@ -131,6 +145,17 @@ class SupervisionTest(unittest.TestCase):
             f" print(json.dumps({{'valid': True, 'claims': {{'run_id': '{actor_run_id}'}}}}))\n"
             f"elif sys.argv[1:] == ['run', 'tree', '{root_run_id}', '--json']:\n"
             f" print(json.dumps(json.loads({json.dumps(json.dumps(tree))})))\n"
+            """elif sys.argv[1:3] == ['run', 'park']:
+ from pathlib import Path
+ root = Path(__file__).parent
+ (root / 'attempt').write_text(json.dumps(sys.argv[1:]))
+ key = sys.argv[sys.argv.index('--key') + 1]
+ h = {'producer': 'review-timer', 'key': key}
+ run = {'status': 'RUN_STATUS_PARKED', 'id': sys.argv[3], 'session_id': 'ses_exact', 'await_handle': h}
+ if (root / 'wrong').exists():
+  run['id'] = 'different'
+ print(json.dumps({'success': True, 'run': run}))
+"""
             "else:\n print('{}')\n raise SystemExit(2)\n",
             encoding="utf-8",
         )
@@ -172,6 +197,142 @@ class SupervisionTest(unittest.TestCase):
     def followup(self, *options, **kwargs):
         kwargs.setdefault("supervisor_run_id", None)
         return self.record("--id", "second-decision", *options, **kwargs)
+
+    def opencode_wait(self, *, elapsed=10, contracted=False):
+        self.managed_actor_env(self.ROOT_RUN)
+        started = datetime.now(timezone.utc) - timedelta(minutes=elapsed)
+        cid = self.home.name
+        authority = {"source": "agent_provenance", "operation": "research.launch",
+                     "target": "research-desk:commission/" + cid, "checked_at": started.isoformat()}
+        launch = {"schema": "research-desk.launch/v1", "commission_id": cid, "launched_by": "desk",
+                  "managed_run_id": self.ROOT_RUN, "manager_runtime": "agent-manager", "manager_runner": "opencode",
+                  "managed_session_id": "ses_exact", "goal_delivery": "prompt_carried",
+                  "authority": authority, "managed_checks": [authority],
+                  "steps": [{"step": step, "at": started.isoformat()} for step in ("goal_sent", "goal_verified")]}
+        (self.home / "LAUNCH.json").write_text(json.dumps(launch))
+        packet = json.loads((self.home / "PACKET.json").read_text())
+        packet["spec"] = {"manager_runtime": "agent-manager", "manager_runner": "opencode",
+                          "allowance_hours": 2, "closeout": "contracted" if contracted else ""}
+        (self.home / "PACKET.json").write_text(json.dumps(packet))
+        self.record(supervisor_run_id=None, env=self.managed_env_current)
+        cli = self.home / "test-bin" / "agent-manager"
+        return started
+
+    def test_wake_brief_retains_action_and_exposes_timer_to_the_live_manager(self):
+        self.opencode_wait()
+        flags = ["--open-only", "--last-sweep", datetime.now(timezone.utc).isoformat()]
+        full = self.invoke("query", *flags)
+        short = self.invoke("query", *flags, "--brief")
+        self.assertEqual(full["review_schedule"], short["review_schedule"])
+        self.assertIn("arm-review --home", full["review_schedule"]["when_idle"]["command"])
+        self.assertEqual(short["decisions"][0]["id"], full["decisions"][0]["id"])
+        self.assertEqual(short["episodes"][0]["review_by"], full["episodes"][0]["review_by"])
+        self.assertEqual(short["episodes"][0]["result_contract_revision_sha256"],
+                         full["episodes"][0]["dwell"]["result_contract_revision_sha256"])
+        self.assertEqual(short["mode_dwell"][0]["goal"], full["mode_dwell"][0]["goal"])
+        self.assertNotIn("result_contract", short["decisions"][0])
+        self.assertLess(len(json.dumps(short)), len(json.dumps(full)) / 3)
+        read = self.invoke("query", *flags, "--history-actor-run-id", self.ROOT_RUN)
+        self.assertNotIn("when_idle", read["review_schedule"])
+
+    def test_opencode_review_uses_earliest_owned_boundary(self):
+        start = self.opencode_wait(contracted=True)
+        result = self.invoke("arm-review")
+        self.assertEqual(result["state"], "park_confirmed")
+        when = start + timedelta(hours=1)
+        self.assertEqual(datetime.fromisoformat(result["key"]), when)
+        args = json.loads((self.home / "test-bin" / "attempt").read_text())
+        self.assertEqual(args[:5], ["run", "park", self.ROOT_RUN, "--producer", "review-timer"])
+        self.assertEqual(args[args.index("--key") + 1], result["key"])
+        self.assertGreater(int(args[args.index("--deadline-unix") + 1]), when.timestamp())
+
+    def test_opencode_review_refuses_overdue_wrong_actor_and_unverified_park(self):
+        self.opencode_wait()
+        self.set_state(next_review=(datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat())
+        self.assertEqual(self.invoke("arm-review")["state"], "review_due")
+        self.set_state()
+        cli = self.home / "test-bin" / "agent-manager"
+        original = cli.read_text()
+        cli.write_text(original.replace(self.ROOT_RUN, self.NESTED_RUN))
+        self.assertIn("manager", self.invoke("arm-review", succeeds=False))
+        self.assertFalse((cli.parent / "attempt").exists())
+        cli.write_text(original)
+        (cli.parent / "wrong").touch()
+        self.assertIn("unconfirmed", self.invoke("arm-review", succeeds=False))
+
+    def test_opencode_review_requires_an_open_launch_and_a_future_review(self):
+        self.opencode_wait(contracted=True, elapsed=75)
+        self.assertEqual(self.invoke("arm-review")["state"], "review_due")
+        (self.home / "SETTLEMENT.json").write_text("{}")
+        self.assertIn("open, verified", self.invoke("arm-review", succeeds=False))
+        self.assertFalse((self.home / "test-bin" / "attempt").exists())
+
+    def test_opencode_review_never_waits_through_wind_down(self):
+        start = self.opencode_wait(elapsed=75)
+        result = self.invoke("arm-review")
+        self.assertEqual(datetime.fromisoformat(result["key"]), start + timedelta(minutes=90))
+
+    def test_commission_observer_does_not_fall_back_to_native_on_invalid_launch(self):
+        self.commission_home()
+        path = self.home / "LAUNCH.json"
+        launch = json.loads(path.read_text())
+        for invalid in (42, " ", "not-an-id"):
+            path.write_text(json.dumps(dict(launch, managed_run_id=invalid)))
+            self.assertIn("invalid managed root", self.invoke("query", "--commission-history", succeeds=False))
+        original = path.rename(self.home / "different-launch.json")
+        path.symlink_to(original)
+        self.assertIn("symlink", self.invoke("query", "--commission-history", succeeds=False))
+
+    def test_wake_shows_unrecorded_owner_until_decision_on_exact_assignment(self):
+        self.commission_home()
+        path = self.home / "PACKET.json"
+        packet = json.loads(path.read_text())
+        next(row for row in packet["plan"]["rows"] if row["ws"] == "NB1")["owner"] = "nb1_owner"
+        path.write_text(json.dumps(packet))
+        def schedule():
+            return self.invoke("query", "--open-only", "--brief", "--last-sweep",
+                               datetime.now(timezone.utc).isoformat())["review_schedule"]
+        [gap] = schedule()["without_decision"]
+        reader = self.invoke("query", "--commission-history")
+        self.assertEqual(reader["without_decision"], [{"subject": gap["subject"], "goal": gap["goal"]}])
+        self.assertNotIn("review_schedule", reader)
+        self.assertEqual(gap["goal"], "topic:niche-book-production/NB1")
+        self.record(*gap["record_args"])
+        self.assertNotIn("without_decision", schedule())
+        self.assertEqual(self.invoke("query", "--commission-history")["without_decision"], [])
+
+    def test_live_header_variants_preserve_finite_hourly_bound(self):
+        state = self.home / "STATE.md"
+        state.write_text("started_at: 2026-12-22T06:10:19Z; allowance end: 2026-12-22T16:10:19Z.\n"
+                         "Last sweep: 2026-12-22T06:10:19Z.\nNext review: 2026-12-22T07:10:19Z.\n")
+        with mock.patch.object(supervision_module, "now", return_value=datetime(2026, 12, 22, 7, tzinfo=timezone.utc)):
+            bounds = supervision_module.parent_state_bounds(self.home)
+            self.assertEqual(bounds["next_observation"] - bounds["last_sweep"], timedelta(hours=1))
+            state.write_text(state.read_text().replace("07:10:19", "07:10:20"))
+            with self.assertRaisesRegex(ValueError, "one-hour"):
+                supervision_module.parent_state_bounds(self.home)
+
+    def test_attached_identity_uses_native_ledger_only_for_matching_session_and_thread(self):
+        self.commission_home()
+        def reply(**data):
+            return SimpleNamespace(stdout=json.dumps(data))
+        run = {"id": self.ROOT_RUN, "execution_mode": "EXECUTION_MODE_ATTACHED",
+               "web_console_session_id": "session-1"}
+        with mock.patch.object(supervision_module, "verified_actor_run_id", return_value=self.ROOT_RUN), \
+                mock.patch.dict(os.environ, CODEX_THREAD_ID="thread-1"), \
+                mock.patch.object(subprocess, "run") as command:
+            command.side_effect = [reply(run=run), reply(threads=[{"thread_id": "thread-1"}])]
+            self.assertEqual(supervision_module.operation_history_home(
+                self.home, SimpleNamespace(goal_home=self.research_home)), self.home)
+            command.side_effect = [reply(run=run), reply(threads=[{"thread_id": "foreign"}])]
+            with self.assertRaisesRegex(ValueError, "confirm"):
+                supervision_module.ledger_actor(self.home, None)
+            command.side_effect = [reply(run={**run, "web_console_session_id": "foreign"})]
+            with self.assertRaisesRegex(ValueError, "session"):
+                supervision_module.ledger_actor(self.home, None)
+            os.environ["CODEX_THREAD_ID"] = "other"
+            with self.assertRaisesRegex(ValueError, "active thread"):
+                supervision_module.ledger_actor(self.home, None)
 
     def test_runtime_binding_uses_exact_native_launch_identity_and_is_immutable(self):
         self.commission_home()
@@ -372,12 +533,126 @@ class SupervisionTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     supervision_module.continuation_step(goal, check, target, *outcomes)
 
+    def test_receipt_clock_preserves_subsecond_order_and_legacy_receipts(self):
+        checks = supervision_module.model_checks
+        at = datetime.fromisoformat("2026-12-21T05:40:01.373612Z")
+        self.assertEqual(checks.receipt_time(at), "2026-12-21T05:40:01.373612Z")
+        for text in ("2026-12-21T05:40:01Z", checks.receipt_time(at)):
+            self.assertTrue(checks.receipt_clock_matches({"recorded_at": text}, at))
+        self.assertFalse(checks.receipt_clock_matches({"recorded_at": "2026-12-21T05:40:01.373611Z"}, at))
+
+    def test_unknown_run_supersedes_gate_pass_without_a_reading(self):
+        root, topic, _ = self.gate_model()
+        decision = self.gate_decision(root)
+        (topic / "gate-pass").touch()
+        receipt = self.check_gate(root)
+        owner = supervision_module.model.Topic(root, GATE_TOPIC)
+        check = next(row for row in owner.model["checks"] if row["id"] == GATE_CHECK)
+        row = supervision_module.model_checks.record(
+            owner, check, GATE_TARGET, "command", {"value": None, "detail": {"unknown": "unavailable"}}, None)
+        self.assertFalse(row["appended"])
+        self.assertIn("superseded", self.close_gate(decision, receipt, succeeds=False))
+
+    def test_gate_rechecks_declared_inputs_before_credit(self):
+        root, topic, path = self.gate_model()
+        artifact = topic / "review.txt"
+        artifact.write_text("passed")
+        manifest = {"verified_inputs_sha256": {"review.txt": hashlib.sha256(artifact.read_bytes()).hexdigest()}}
+        data = json.loads(path.read_text())
+        gate = next(row for row in data["checks"] if row["id"] == GATE_CHECK)
+        gate["command"] = "echo '" + json.dumps(manifest) + "'"
+        path.write_text(json.dumps(data))
+        decision = self.gate_decision(root)
+        receipt = self.check_gate(root)
+        artifact.write_text("changed after verification")
+        self.assertIn("inputs changed", self.close_gate(decision, receipt, succeeds=False))
+
+    def test_renewal_follows_the_previous_gate_outcome(self):
+        root, topic, _ = self.gate_model()
+        start = datetime.now(timezone.utc)
+        def deadline(minutes):
+            return start + timedelta(minutes=minutes)
+
+        entry = self.gate_decision(root, "--id", "baseline", "--mode", "optimize",
+                                   "--review-by", deadline(5).isoformat())
+        # Isolate the renewal rule with a funded, on-pace workstream.
+        # Exercise real decisions, gate checks, verification and ledger reads.
+        goal = {**entry["dwell"], "goal_deadline": None, "research_home": str(root),
+                "allocation_seconds": 3600, "pace": {"basis": "measured", "on_target": True}}
+        def renew(old, new, progress=None):
+            args = SimpleNamespace(
+                command="renew", episode=entry["episode"], reviewed_deadline=deadline(old),
+                review_by=deadline(new), reason="Test the gate", evidence=["gate plan"],
+                next_observation="Check emulator", observations=None, goal_home=root,
+                goal_topic=GATE_TOPIC, goal_workstream="DC1", progress_decision=progress,
+                next_step_check=None if progress else GATE_CHECK,
+                next_step_target=None if progress else GATE_TARGET,
+                next_step_on_pass=None if progress else "continue",
+                next_step_on_fail=None if progress else "route",
+                next_step_on_unknown=None if progress else "stop",
+            )
+            with mock.patch.object(supervision_module, "goal_assignment", return_value=goal), \
+                    mock.patch.object(supervision_module, "verified_actor_run_id", return_value=None):
+                return supervision_module.review_episode(self.home, args)
+
+        renew(5, 10)
+        with self.assertRaisesRegex(ValueError, "pending"):
+            renew(10, 15)
+        failed = self.gate_decision(root, "--id", "failed", "--mode", "optimize")
+        def schedule():
+            return self.invoke("query", "--open-only", "--last-sweep", start.isoformat())
+
+        waiting = schedule()
+        self.assertEqual(waiting["due_subjects"], [])
+        episode = waiting["episodes"][0]
+        self.assertEqual(episode["step_result"]["action"], "wait")
+        step = episode["renewals"][-1]["dwell"]["next_step"]
+        step["outcomes"] = {"pass": "stop", "fail": "route", "unknown": "continue"}
+        resolve = supervision_module.resolve_step
+        self.assertEqual(resolve(episode, {}, root, deadline(9))["action"], "wait")
+        self.assertEqual(resolve(episode, {}, root, deadline(10))["action"], "continue")
+        self.assertIn("pending (unknown → stop at review)", supervision_module.render_query(waiting))
+        closed = self.close_gate(failed, self.check_gate(root))
+        urgent = schedule()
+        self.assertEqual(urgent["due_subjects"], [failed["subject"]])
+        brief = supervision_module.wake_brief(urgent)
+        self.assertEqual(brief["episodes"][0]["step_result"]["action"], "route")
+        self.assertEqual(brief["review_schedule"], urgent["review_schedule"])
+        self.assertEqual(urgent["next_review_by"], closed["recorded_at"])
+        self.assertEqual(urgent["review_schedule"]["wake_by"], closed["recorded_at"])
+        self.assertEqual(urgent["episodes"][0]["review_by"], deadline(10).isoformat())
+        self.assertFalse(urgent["episodes"][0]["overdue"])
+        with self.assertRaisesRegex(ValueError, "fail.*route"):
+            renew(10, 15)
+        passed = self.gate_decision(root, "--id", "passed", "--mode", "optimize")
+        (topic / "gate-pass").touch()
+        proof = self.check_gate(root)
+        self.close_gate(passed, proof)
+        view = self.invoke("query", "--open-only")
+        self.assertEqual(view["due_subjects"], [])
+        result = view["episodes"][0]["step_result"]
+        self.assertIn(f"{GATE_CHECK}/{GATE_TARGET} pass → continue", supervision_module.render_query(view))
+        self.assertEqual((result["state"], result["action"], result["decision"]),
+                         ("pass", "continue", "passed"))
+        saved = proof.read_bytes()
+        proof.write_bytes(saved + b" ")
+        self.assertEqual(schedule()["due_subjects"], [passed["subject"]])
+        with self.assertRaisesRegex(ValueError, "unknown.*stop"):
+            renew(10, 15)
+        proof.write_bytes(saved)
+        with self.assertRaisesRegex(ValueError, "already tested"):
+            renew(10, 15)
+        measured = renew(10, 15, "passed")
+        self.assertEqual(measured["step_result"], result)
+        self.assertEqual(measured["dwell"]["progress"]["decision"], "passed")
+        self.assertEqual(len(self.invoke("query")["episodes"][0]["renewals"]), 2)
+
     def test_progress_continuation_requires_fresh_independently_rechecked_contract_gate(self):
         root, _, _ = self.gate_model()
         contract = result_contract_for(root, GATE_TOPIC, "DC1")
         goal = {"topic": GATE_TOPIC, "workstream": "DC1", "research_home": str(root),
                 "result_contract": contract}
-        at = datetime.now(timezone.utc)
+        at = datetime.now(timezone.utc) - timedelta(seconds=5)
         recorded = at.isoformat()
         verification = {"kind": "research-desk-reach", "state": "pass", "measured_at": recorded,
                         "receipt_sha256": "a" * 64, "progress": True}
@@ -451,6 +726,27 @@ class SupervisionTest(unittest.TestCase):
         retained = episodes[(None, "episode")]
         self.assertEqual(retained["renewals"][0]["next_step"], next_step)
         self.assertEqual(retained["dwell"]["next_step"], next_step)
+        # A discriminator has no progress receipt. A later measured pass
+        # must still be usable exactly once in this history.
+        def measured(after, seconds):
+            proof = {"decision": "observed", "check": GATE_CHECK, "target": GATE_TARGET,
+                     "receipt_sha256": "c" * 64, "progress": True,
+                     "verified_at": (start + timedelta(seconds=seconds - 1)).isoformat()}
+            review = (start + timedelta(minutes=45, seconds=seconds)).isoformat()
+            return {**renewal, "reviewed_deadline": after["review_by"], "review_by": review,
+                    "recorded_at": (start + timedelta(seconds=seconds)).isoformat(), "next_step": None,
+                    "dwell": {**base_dwell, "review_by": review, "progress": proof}}
+
+        passed = measured(renewal, 20)
+        with history.open("a") as stream:
+            stream.write(json.dumps(passed) + "\n")
+        _, _, episodes = supervision_module.load(self.home)
+        self.assertEqual(len(episodes[(None, "episode")]["renewals"]), 2)
+        with history.open("a") as stream:
+            stream.write(json.dumps(measured(passed, 30)) + "\n")
+        with self.assertRaisesRegex(ValueError, "already used"):
+            supervision_module.load(self.home)
+
         malformed = dict(renewal)
         malformed_step = {**next_step, "outcomes": {**next_step["outcomes"], "unknown": "continue"}}
         malformed["next_step"] = malformed_step
@@ -501,6 +797,19 @@ class SupervisionTest(unittest.TestCase):
         self.assertIn("assignment changed", self.close_gate(decision, receipt, succeeds=False))
         packet_path.write_text(source)
         self.assertTrue(self.close_gate(decision, receipt)["verification"]["progress"])
+        next_decision = self.record(*flags, "--subject", "dc1_owner", "--id", "after-pass")
+        self.assertEqual(next_decision["gate"]["prior_value"], 1)
+        self.assertEqual(next_decision["dwell"]["result_contract"], decision["dwell"]["result_contract"])
+        self.assertEqual(packet_path.read_text(), source)
+        self.assertEqual(self.record(*flags, "--subject", "dc1_owner", "--id", decision["id"]), decision)
+        fresh = result_contract_for(root, GATE_TOPIC, "DC1")
+        pinned = decision["dwell"]["result_contract"]
+        self.assertNotEqual(fresh["revision_sha256"], pinned["revision_sha256"])
+        self.assertTrue(supervision_module.result_contracts.same_assignment(pinned, fresh))
+        for field in ("targets", "method", "name"):
+            changed = json.loads(json.dumps(fresh))
+            changed["quality_gates"]["checks"][0][field] = "edited"
+            self.assertFalse(supervision_module.result_contracts.same_assignment(pinned, changed))
 
     def test_owner_can_bind_gate_for_a_carried_assignment_from_the_same_topic(self):
         root, _, _ = self.gate_model()
@@ -673,6 +982,32 @@ class SupervisionTest(unittest.TestCase):
                                              "--proof", "test.log", "--cost-usd", "nan", succeeds=False))
         self.assertEqual(len((self.home / "supervision.jsonl").read_text().splitlines()), 1)
 
+    def test_followup_can_only_shorten_the_active_review_window(self):
+        first = self.record("--id", "original")
+        soon = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        flags = ("--id", "urgent", "--review-by", soon)
+        followup = self.record(*flags)
+        self.assertEqual(followup["review_by"], soon)
+        self.assertEqual(followup["dwell"]["review_by"], soon)
+        self.assertEqual(self.record(*flags), followup)
+        self.assertEqual(self.record("--id", "later")["review_by"], soon)
+        self.assertEqual(self.record("--id", "original"), first)
+        self.invoke("close", "--id", "urgent", "--outcome", "Observed", "--proof", "gate.log")
+        view = self.invoke("query", "--last-sweep", datetime.now(timezone.utc).isoformat())
+        self.assertEqual(view["episodes"][0]["review_by"], soon)
+        self.assertEqual(view["review_schedule"]["wake_by"], soon)
+        self.assertEqual(view["episodes"][0]["renewals"], [])
+
+    def test_followup_respects_revised_parent_wake(self):
+        self.record("--id", "original")
+        soon = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        self.set_state(next_review=soon)
+        followup = self.record("--id", "earlier")
+        self.assertEqual(followup["review_by"], soon)
+        self.assertEqual(followup["dwell"]["next_observation"], soon)
+        self.set_state(next_review=(datetime.now(timezone.utc) - timedelta(seconds=10)).isoformat())
+        self.assertIn("expired", self.record("--id", "expired", succeeds=False))
+
     def test_follow_up_inside_one_episode_does_not_report_recurrence(self):
         self.record()
         self.record("--action", "change verifier route")
@@ -712,7 +1047,8 @@ class SupervisionTest(unittest.TestCase):
         dwell = {"goal": "topic:demo/RS1", "actor_scope": "managed_run:actor-a", "fallback_window": False}
         episodes = {
             "first": {"episode": "first", "mode": "optimize", "cause": "stalled",
-                      "started_at": stamp(8), "exit": {"recorded_at": stamp(4)}, "dwell": dwell},
+                      "started_at": stamp(8), "exit": {"recorded_at": stamp(4)},
+                      "dwell": {**dwell, "fallback_used": True}},
             "reentry": {"episode": "reentry", "mode": "optimize", "cause": "new-cause",
                         "started_at": stamp(3), "exit": None, "dwell": dwell},
             "sibling": {"episode": "sibling", "mode": "optimize", "cause": "stalled",
@@ -722,6 +1058,7 @@ class SupervisionTest(unittest.TestCase):
         result = supervision_module.goal_mode_history({}, episodes, goal="topic:demo/RS1",
                                                        mode="optimize", actor_scope="managed_run:actor-a",
                                                        now_at=now_at)
+        self.assertTrue(result["fallback_used"])
         self.assertEqual(result["elapsed_seconds"], 7)
         self.assertEqual(result["episodes"], 2)
         self.assertEqual(result["active_episodes"], ["reentry"])
@@ -1151,6 +1488,14 @@ class SupervisionTest(unittest.TestCase):
         self.assertEqual([row["commission_id"] for row in second_view["episodes"]], ["commission-2"])
         self.assertEqual([row["id"] for row in first_view["decisions"]], [first["id"]])
         self.assertEqual([row["id"] for row in second_view["decisions"]], [second["id"]])
+        # Existing charters ask for a wake from the commission folder.
+        # The other live commission on this actor must not wake a closed one.
+        sweep = self.invoke(
+            "query", "--history-actor-run-id", self.ROOT_RUN, "--open-only",
+            "--last-sweep", datetime.now(timezone.utc).isoformat(), home=first_home, env=read_env,
+        )
+        self.assertIsNone(sweep["next_review_by"])
+        self.assertEqual(sweep["review_schedule"]["wake_by"], sweep["review_schedule"]["next_sweep_by"])
         recover_metric = next(row for row in second_view["mode_dwell"] if row["mode"] == "recover")
         self.assertGreaterEqual(recover_metric["elapsed_seconds"], 20)
         self.assertEqual(recover_metric["episodes"], 1)
@@ -1218,7 +1563,12 @@ class ActorHomeTest(unittest.TestCase):
         duplicate["node_count"] = 3
         truncated = self.tree(truncated=True)
         bad_parent = self.tree(parent_run_id=self.ACTOR)
-        for invalid in (duplicate, truncated, bad_parent):
+        wrong_count = dict(self.tree(), node_count=1)
+        bool_depth = self.tree()
+        bool_depth["root"]["children"][0]["depth"] = True
+        false_parent = self.tree()
+        false_parent["root"]["parent_run_id"] = False
+        for invalid in (duplicate, truncated, bad_parent, wrong_count, bool_depth, false_parent):
             with self.assertRaisesRegex(ValueError, "incomplete or does not prove"):
                 self.verify_tree(invalid)
 

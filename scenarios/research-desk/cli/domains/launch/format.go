@@ -47,11 +47,27 @@ func optionsReport(_ cliapp.OperationContext, msg *launchv1.GetLaunchOptionsResp
 }
 
 // packetLines renders packet.py's result: gates, cards and refusals.
+func managerLabel(route launchv1.ManagerRoute) string {
+	switch route {
+	case launchv1.ManagerRoute_MANAGER_ROUTE_MANAGED_OPENCODE:
+		return "Agent Manager with OpenCode (engine goal loop)"
+	case launchv1.ManagerRoute_MANAGER_ROUTE_MANAGED_CODEX:
+		return "Agent Manager with Codex (native goal)"
+	case launchv1.ManagerRoute_MANAGER_ROUTE_WEB_CONSOLE:
+		return "Codex in Web Console"
+	default:
+		return "unconfirmed manager route"
+	}
+}
+
 func packetLines(p *launchv1.PacketResult) []string {
 	if p == nil {
 		return nil
 	}
-	var out []string
+	out := []string{"Manager: " + managerLabel(p.ManagerRoute)}
+	for _, w := range p.Warnings {
+		out = append(out, fmt.Sprintf("Warning [%s] %s", w.Code, w.Message))
+	}
 	for _, g := range p.Gates {
 		mark := "ok  "
 		if !g.Ok {
@@ -106,11 +122,30 @@ var resolutionWord = map[launchv1.Resolution]string{
 }
 
 func preflightReport(_ cliapp.OperationContext, msg *launchv1.PreflightResponse) cliapp.ListReport {
-	summary := []string{"Packet ready: it passes and no earlier commission blocks it."}
-	if !msg.Launchable {
-		summary = []string{fmt.Sprintf("Packet blocked (%d blocker(s)): %s.", len(msg.Blockers), strings.Join(msg.Blockers, "; "))}
-	}
 	a := msg.GetLaunchAuthority()
+	id := msg.GetPacket().GetCommissionId()
+	ready := msg.Launchable && msg.GetPacket().GetOk() && len(msg.Blockers) == 0
+	admitted := id != "" && a.GetState() == launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_ADMITTED &&
+		a.GetOperation() == "research.launch" && a.GetTarget() == "research-desk:commission/"+id
+	summary := []string{"Packet ready. Launch authority remains a separate check."}
+	hints := []string{"`preflight <spec-file>` — recheck the spec before building"}
+	if !ready {
+		summary[0] = "Packet readiness unconfirmed. Recheck the packet and runtime."
+		if len(msg.Blockers) > 0 {
+			summary[0] = fmt.Sprintf("Packet blocked (%d blocker(s)): %s.", len(msg.Blockers), strings.Join(msg.Blockers, "; "))
+		}
+	}
+	switch {
+	case ready && admitted:
+		hints = []string{"`launch " + id + "` — launch rechecks readiness and caller authority"}
+	case a.GetState() == launchv1.LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_NO_TARGET && ready:
+		hints = []string{"`build <spec-file>` — write the packet before checking launch authority"}
+	case id != "":
+		if ready {
+			summary[0] = "Packet ready. This caller has no confirmed launch authority for " + id + "."
+		}
+		hints = []string{"`preflight " + id + "` — recheck this packet after resolving the hold"}
+	}
 	scope := a.GetOperation() + " on " + a.GetTarget()
 	if a.GetCause() != "" {
 		scope += " (" + a.GetCause() + ")"
@@ -159,7 +194,7 @@ func preflightReport(_ cliapp.OperationContext, msg *launchv1.PreflightResponse)
 		Summary:        summary,
 		ResultsHeading: "Packet and topics",
 		Results:        results,
-		RetrievalHints: []string{"`build <spec-file>` — write the packet", "`launch <commission-id>` — launch a prepared packet"},
+		RetrievalHints: hints,
 	}
 }
 
@@ -173,7 +208,7 @@ func buildReport(_ cliapp.OperationContext, msg *launchv1.BuildResponse) cliapp.
 		Summary:        []string{summary},
 		ResultsHeading: "Packet and topics",
 		Results:        append(packetLines(p), verdictLines(msg.Topics)...),
-		RetrievalHints: []string{"`preflight " + orDash(p.GetCommissionId()) + "` — gate it again before launch", "`launch-messages " + orDash(p.GetCommissionId()) + "` — the two messages to paste"},
+		RetrievalHints: []string{"`preflight " + orDash(p.GetCommissionId()) + "` — gate it again before launch", "`launch-messages " + orDash(p.GetCommissionId()) + "` — inspect the stance and goal"},
 	}
 }
 
@@ -190,6 +225,12 @@ func managedComparisonReport(_ cliapp.OperationContext, msg *launchv1.RegisterMa
 }
 
 func messagesReport(_ cliapp.OperationContext, msg *launchv1.GetLaunchMessagesResponse) cliapp.ListReport {
+	if msg.ManagerRoute != launchv1.ManagerRoute_MANAGER_ROUTE_WEB_CONSOLE {
+		return cliapp.ListReport{
+			Summary: []string{managerLabel(msg.ManagerRoute), "Review only. Use the prepared commission's preflight and launch to preserve worker admission and recovery.", "Charter: " + msg.CharterPath},
+			Results: []string{"--- stance ---", strings.TrimRight(msg.Stance, "\n"), "--- goal ---", msg.Kernel},
+		}
+	}
 	return cliapp.ListReport{
 		Summary: []string{"Nothing was written.", "In a new Codex session, paste the stance and wait for \"ready\", then send /goal followed by the kernel.", "Charter: " + msg.CharterPath},
 		Results: []string{"--- stance ---", strings.TrimRight(msg.Stance, "\n"), "--- goal ---", "/goal " + msg.Kernel},
@@ -271,7 +312,17 @@ func statusReport(_ cliapp.OperationContext, msg *launchv1.GetLaunchResponse) cl
 	if r.GetPath() == "" {
 		return cliapp.ListReport{Summary: []string{r.GetCommissionId() + " has no LAUNCH.json: it was launched by hand or not at all (`commission " + r.GetCommissionId() + "` shows its state)."}}
 	}
-	summary := fmt.Sprintf("%s, launched by %s; session %s.", r.Path, r.LaunchedBy, orDash(r.WebConsoleSessionId))
+	session := r.WebConsoleSessionId
+	if r.ManagedSessionId != "" {
+		session = r.ManagedSessionId
+	}
+	summary := fmt.Sprintf("%s, launched by %s through %s. Session %s.", r.Path, r.LaunchedBy, managerLabel(r.ManagerRoute), orDash(session))
+	if r.ManagedRunId != "" {
+		summary += " Run " + r.ManagedRunId + "."
+	}
+	if r.GoalDelivery != "" {
+		summary += " Goal delivery " + r.GoalDelivery + "."
+	}
 	if r.Running {
 		summary += " A launch or control is running now."
 	}

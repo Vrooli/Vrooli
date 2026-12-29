@@ -60,14 +60,21 @@ def why(ws: dict, rung, move, stopped, m: dict) -> str:
             return "No move: the topic is retired."
         ending = {"landed": "landed.", "handed-over": "handed over.", "retired": "retired.", "declined": "declined."}
         return "No move: the workstream is " + ending.get(ws["state"], "finished.")
+    packet = closure.get("packet") or {}
+    if packet.get("complete") and packet.get("fresh") and packet.get("gates_pass") and not closure.get("decision"):
+        return "The proof packet is current and its finish checks pass; reconcile the workstream landing state before claiming it landed."
+    if closure.get("state") == "asking":
+        return ("The proof packet is current and all finish checks pass; settle its disposition, then record the workstream landing if accepted."
+                if move == "prove" else "The proof packet is current; watch for a regression while its disposition is pending.")
     if move == "prove":
         return f"Closure: {closure['entry']['why']}. Build the proof packet: model.py prove --ws {ws['id']}."
-    if closure.get("state") == "asking":
-        return (f"The operator has the proof packet. Keep pushing at a {closure['share']} share meanwhile." if move == "push"
-                else "The operator has the proof packet; watch for a regression meanwhile.")
     if move == "watch":
         return "The finish line holds; watch for a regression."
     if rung == 1:
+        if stopped["metric"] == "interest_h":
+            return (f"Retry time is {stopped['state']}. Continue useful work under /root/{ws['id'].lower()}_owner "
+                    "and refresh model status after tool results. If execution records are unavailable, "
+                    "report the measurement gap and continue other work. Do not wait for settlement.")
         if stopped["metric"] == "calibration":
             return f"The critic {m['judge']['critic'] or '(none)'} is not calibrated: {m['judge']['needs']}."
         if ws["shape"] == "reach" and stopped["metric"] == "check" and stopped["state"] == "unknown":

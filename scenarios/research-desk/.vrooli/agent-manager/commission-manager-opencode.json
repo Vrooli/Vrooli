@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "agent-profile/v1",
+  "name": "research-desk-commission-manager-opencode",
+  "profileKey": "research-desk/commission-manager-opencode",
+  "description": "Manage an admitted Research Desk commission from its retained charter. Uses the shared commission home, assigns its own direct reports, and uses the OpenCode engine goal loop.",
+  "roleRef": "code.research",
+  "createdBy": "research-desk",
+  "timeout": "7200s",
+  "sandboxConfig": {
+    "mode": "SANDBOX_MODE_OFF"
+  },
+  "declaredScopes": ["agent-manager:orchestrate"],
+  "spawnPolicy": {
+    "axisOrder": ["executionMode", "sandboxMode"],
+    "executionMode": {"prefer": ["codec_pipe"]},
+    "sandboxMode": {"prefer": ["off"]},
+    "require": [{"executionMode": "codec_pipe", "sandboxMode": "off"}]
+  }
+}

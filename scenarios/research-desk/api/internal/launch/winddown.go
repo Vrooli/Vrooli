@@ -114,7 +114,7 @@ func (s *Service) recordMissedReview(ctx context.Context, id string) string {
 	}
 	due := c.SupervisionDue
 	body := fmt.Sprintf("Re-read %s for overdue reviews of %s. Earliest deadline %s.",
-		home.SupervisionFile, strings.Join(due.Subjects, ", "), due.At.UTC().Format(time.RFC3339Nano))
+		due.LedgerReference(), strings.Join(due.Subjects, ", "), due.At.UTC().Format(time.RFC3339Nano))
 	if last := c.Operator.Newest(home.EntryReviewDue, ""); last != nil && last.Body == body &&
 		(!c.Started.Known || !last.At.Before(c.Started.Value)) {
 		return ""
@@ -126,6 +126,33 @@ func (s *Service) recordMissedReview(ctx context.Context, id string) string {
 	return id + ": review due written"
 }
 
+// ManagedReview reads evidence only on the requested commission detail.
+// The manager stopping is never itself evidence of success.
+func (s *Service) ManagedReview(ctx context.Context, c *home.Commission, now time.Time) []string {
+	if c.Spec == nil || c.Spec.Closeout != "" || c.Spec.ManagerRuntime != "agent-manager" ||
+		(c.State != home.StateStopped && c.State != home.StateEnded) || !c.Started.Known ||
+		c.Launch == nil || c.Launch.Discarded != nil || c.Launch.Failed != nil || c.Launch.SupersededBy != "" {
+		return nil
+	}
+	// A free-form historical CLOSURE.json cannot attest managed targets.
+	if c.HistoricalSettlement != nil {
+		return nil
+	}
+	rows, err := s.checkCloseouts(ctx, skillscripts.CloseoutCheck{
+		Now: now, ManagedReview: true, Commissions: []skillscripts.CloseoutCommission{closeoutCommission(c)},
+	})
+	var flags []string
+	for _, row := range rows {
+		if row.CommissionID == c.ID && row.Message != "" {
+			flags = append(flags, row.Message)
+		}
+	}
+	if err != nil || len(flags) == 0 {
+		return []string{"Finish evidence unavailable. Run closeout.py check " + c.ID + " before settlement."}
+	}
+	return flags
+}
+
 // sweepCloseouts is the safety net after the allowance: a contracted
 // commission that ended without its structured closeout gets one written by
 // closeout.py from what its pinned test observes now, so it reads as landed
@@ -135,7 +162,7 @@ func (s *Service) sweepCloseouts(ctx context.Context, snap *home.Snapshot) []str
 	check := skillscripts.CloseoutCheck{Now: snap.Now, Sweep: true}
 	for _, c := range snap.Commissions {
 		_, closed := c.File(home.CloseoutFile)
-		_, settled := c.File(home.SettlementFile)
+		settled := c.HistoricalSettlement != nil
 		if c.Spec != nil && c.Spec.Closeout != "" && (c.State == home.StateEnded || c.State == home.StateStopped) && !closed && !settled {
 			check.Commissions = append(check.Commissions, closeoutCommission(c))
 		}
@@ -202,7 +229,7 @@ func (s *Service) windDownOne(ctx context.Context, id, midpoint string) string {
 		return ""
 	}
 	if c.Launch != nil && c.Launch.ManagerRuntime == agentManagerRuntime {
-		return id + ": wind-down still needs Agent Manager control"
+		return id + ": wind-down still needs Agent Manager control for run " + c.Launch.ManagedRunID
 	}
 	status, pauseErr := s.Launcher.Pause(ctx, targetOf(c))
 	outcome := "auto-pause after wind-down; goal " + orUnknown(status)

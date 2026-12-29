@@ -4,7 +4,7 @@
 Usage:
   model.py check   [--home H] [--topic T | --all] [--json]
   model.py status  [--home H] [--topic T | --all] [--out DIR] [--json]
-  model.py explain [--home H] --topic T [--json]
+  model.py explain [--home H] --topic T [--focused] [--json]
   model.py plan    [--home H] --topics A,B --hours N --owners N [--json]
   model.py move    [--home H] --topic T --ws ID --did MOVE [--reason TEXT] [--hours N] [--window W] [--by WHO]
   model.py reading [--home H] --topic T --ws ID --reading R --metric M --value V --unit U --source PATH [--field K=V]

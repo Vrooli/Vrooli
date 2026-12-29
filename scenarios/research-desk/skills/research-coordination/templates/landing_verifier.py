@@ -77,7 +77,15 @@ def launch_of(home, commission, own_digest):
         canonical_run_id = ""
     if not canonical_run_id or canonical_run_id != run_id or uuid.UUID(run_id).int == 0:
         raise ValueError(f"commission {commission} has no canonical managed_run_id")
-    if not isinstance(launch.get("web_console_session_id"), str) or not launch["web_console_session_id"].strip() or \
+    runner = spec.get("manager_runner")
+    if runner != launch.get("manager_runner") or runner not in (None, "opencode"):
+        raise ValueError(f"commission {commission} has a mismatched managed runner")
+    if runner == "opencode":
+        if (launch.get("goal_delivery") != "prompt_carried"
+                or not isinstance(launch.get("managed_session_id"), str) or not launch["managed_session_id"].strip()
+                or launch.get("web_console_session_id") or launch.get("thread_id")):
+            raise ValueError(f"commission {commission} has no exact engine session binding")
+    elif not isinstance(launch.get("web_console_session_id"), str) or not launch["web_console_session_id"].strip() or \
             not isinstance(launch.get("thread_id"), str) or not launch["thread_id"].strip():
         raise ValueError(f"commission {commission} has no managed run session/thread binding")
 
@@ -122,6 +130,11 @@ def retained(folder, rel, digest, launched, label):
     return path
 
 
+def command_matches(command, expected):
+    """Commands in a landing contract are literal shell text, not regular expressions."""
+    return isinstance(command, str) and command.strip() == expected
+
+
 def check_problems(folder, launched, receipt):
     found = []
     rows = {row.get("id"): row for row in receipt.get("checks") or [] if isinstance(row, dict)}
@@ -131,7 +144,7 @@ def check_problems(folder, launched, receipt):
             found.append(f"check {ident} is not recorded")
             continue
         command = row.get("command")
-        if not isinstance(command, str) or not re.fullmatch(rule["command"], command.strip()):
+        if not command_matches(command, rule["command"]):
             found.append(f"check {ident}: command {command!r} is not the pinned command {rule['command']!r}")
             continue
         code = row.get("exit_code")

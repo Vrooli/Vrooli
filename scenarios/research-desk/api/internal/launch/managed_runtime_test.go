@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,6 +19,34 @@ import (
 	"research-desk/internal/home"
 	"research-desk/internal/skillscripts"
 )
+
+// Exercise the Python reader against the actual records written by the Desk,
+// including the original authority retained after a lost reply.
+func checkManagedGoalReader(t *testing.T, dir string, now time.Time, want bool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	const read = `
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path("../../../skills/research-coordination/scripts").resolve()))
+import closeout
+folder = Path(sys.argv[1])
+packet, _ = closeout.read_record(folder / "PACKET.json")
+record, _ = closeout.read_record(folder / "LAUNCH.json")
+step = closeout.managed_goal_step(record, folder.name, packet["spec"].get("manager_runner", ""),
+                                  now=closeout.stamp(sys.argv[2]))
+print("verified" if step else "unverified")
+`
+	out, err := exec.CommandContext(ctx, "python3", "-I", "-c", read, dir, now.UTC().Format(time.RFC3339Nano)).CombinedOutput()
+	expected := "unverified"
+	if want {
+		expected = "verified"
+	}
+	if err != nil || strings.TrimSpace(string(out)) != expected {
+		t.Fatalf("managed goal reader expected %s, got %s (%v)", expected, out, err)
+	}
+}
 
 func TestManagedLaunchRecoversLostReplyFromOriginalOwnerCheck(t *testing.T) {
 	r := newRig(t)
@@ -54,6 +83,7 @@ func TestManagedLaunchRecoversLostReplyFromOriginalOwnerCheck(t *testing.T) {
 	}
 	r.wait(t, prepared)
 	before := r.launchFile(t, prepared)
+	checkManagedGoalReader(t, dir, r.service.Clock.Now(), false)
 	if before.Failed == nil || len(before.ManagedChecks) != 1 || before.Authority != nil || before.ManagedRunID != "" {
 		t.Fatalf("lost-reply record = %+v", before)
 	}
@@ -71,7 +101,8 @@ func TestManagedLaunchRecoversLostReplyFromOriginalOwnerCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := r.launchFile(t, prepared)
-	if nativeLaunches != 1 || got.Failed != nil || got.ManagedRunID != original.RunID || out.Record.ThreadID != original.ThreadID ||
+	checkManagedGoalReader(t, dir, r.service.Clock.Now(), true)
+	if nativeLaunches != 1 || got.Failed != nil || len(got.Steps) != 2 || got.Steps[0].Step != StepGoalSent || !got.Steps[0].At.Equal(original.AcceptedAt) || got.ManagedRunID != original.RunID || out.Record.ThreadID != original.ThreadID ||
 		got.Authority == nil || !got.Authority.CheckedAt.Equal(original.AcceptedAt) || len(got.ManagedChecks) != 3 ||
 		len(got.Controls) != 1 || got.Controls[0].Action != ActRetryGoal {
 		t.Fatalf("recovered launch = %+v, native launches = %d", got, nativeLaunches)
@@ -83,16 +114,21 @@ func TestManagedLaunchRecoversLostReplyFromOriginalOwnerCheck(t *testing.T) {
 
 type testManagedLauncher func(context.Context, ManagedRequest, func(context.Context, ManagedRequest) (ManagedApproval, error)) (ManagedReceipt, error)
 
+func (testManagedLauncher) ReadyFor(context.Context, string, string) error { return nil }
+
 func (f testManagedLauncher) Run(ctx context.Context, req ManagedRequest, check func(context.Context, ManagedRequest) (ManagedApproval, error)) (ManagedReceipt, error) {
 	return f(ctx, req, check)
 }
 
 func TestManagedLaunchRechecksOwnerAndRecordsOnlyExactGoal(t *testing.T) {
-	for _, tc := range []string{"exact", "foreign-peer", "expired-peer", "wrong-revision", "changed-packet", "revoked", "wrong-receipt"} {
+	for _, tc := range []string{"exact", "opencode", "opencode-native-receipt", "foreign-peer", "expired-peer", "wrong-revision", "changed-packet", "revoked", "wrong-receipt"} {
 		t.Run(tc, func(t *testing.T) {
 			r := newRig(t)
 			dir := filepath.Join(r.research, "cohorts", prepared)
 			packet := managedTestPacket(prepared)
+			if strings.HasPrefix(tc, "opencode") {
+				packet = strings.Replace(packet, `"manager_runtime"`, `"manager_runner":"opencode","allowance_hours":12,"manager_runtime"`, 1)
+			}
 			if err := os.WriteFile(filepath.Join(dir, home.PacketFile), []byte(packet), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -143,6 +179,9 @@ func TestManagedLaunchRechecksOwnerAndRecordsOnlyExactGoal(t *testing.T) {
 					proof.Stance == "" || proof.Kernel == "" || proof.ManagerRuntime != agentManagerRuntime || !proof.ExpiresAt.After(now) {
 					return ManagedReceipt{}, fmt.Errorf("unexpected approval: %+v", proof)
 				}
+				if req.Runner == "opencode" && proof.AllowanceHours != 12 {
+					t.Fatalf("lost Desk allowance: %d", proof.AllowanceHours)
+				}
 				if len(proof.AdmissionContracts) != 1 {
 					return ManagedReceipt{}, fmt.Errorf("unexpected admission contracts: %+v", proof.AdmissionContracts)
 				}
@@ -151,17 +190,35 @@ func TestManagedLaunchRechecksOwnerAndRecordsOnlyExactGoal(t *testing.T) {
 					string(snapshot) != `{"sample":"frozen"}` {
 					return ManagedReceipt{}, fmt.Errorf("unexpected admission contracts: %+v", proof.AdmissionContracts)
 				}
+				if tc == "opencode" {
+					return ManagedReceipt{ManagedRequest: req, RunID: "managed-run", GoalDelivery: "prompt_carried", SessionID: "ses_codec", GoalVerifiedAt: now, AcceptedAt: proof.CheckedAt}, nil
+				}
 				if tc == "wrong-receipt" {
 					req.CommissionID = "another-commission"
 				}
 				return ManagedReceipt{ManagedRequest: req, RunID: "managed-run", SessionID: "native-session", ThreadID: "native-thread", GoalVerifiedAt: now, AcceptedAt: proof.CheckedAt}, nil
 			})
+			if tc == "opencode" {
+				pre, err := r.service.PreflightCommission(ctx, prepared, Choices{})
+				if err != nil || pre.ManagerRuntime != agentManagerRuntime || pre.ManagerRunner != "opencode" {
+					t.Fatalf("preflight route %q/%q: %v", pre.ManagerRuntime, pre.ManagerRunner, err)
+				}
+				msg, err := r.service.Messages(ctx, prepared)
+				if err != nil || msg.ManagerRuntime != pre.ManagerRuntime || msg.ManagerRunner != pre.ManagerRunner {
+					t.Fatalf("message route %q/%q: %v", msg.ManagerRuntime, msg.ManagerRunner, err)
+				}
+			}
 			if _, err := r.service.Launch(ctx, prepared, Choices{}); err != nil {
 				t.Fatal(err)
 			}
 			r.wait(t, prepared)
 			record := r.launchFile(t, prepared)
-			if tc == "exact" {
+			checkManagedGoalReader(t, dir, r.service.Clock.Now(), tc == "opencode" || tc == "exact")
+			if tc == "opencode" {
+				if record.Failed != nil || record.ManagerRunner != "opencode" || record.ManagedRunID != "managed-run" || record.GoalDelivery != "prompt_carried" || record.ManagedSessionID != "ses_codec" || record.WebConsoleSessionID != "" || record.ThreadID != "" || record.Authority == nil || !hasLaunchStep(record.Steps, StepGoalVerified) {
+					t.Fatalf("engine launch = %+v", record)
+				}
+			} else if tc == "exact" {
 				if record.Failed != nil || record.ManagedRunID != "managed-run" || record.ThreadID != "native-thread" ||
 					record.Authority == nil || !hasLaunchStep(record.Steps, StepGoalVerified) {
 					t.Fatalf("bound record = %+v", record)
@@ -311,5 +368,92 @@ func TestManagedPilotHashFailureStopsLaunchAdmissionBeforeLaunchRecord(t *testin
 	}
 	if _, err := os.Stat(filepath.Join(dir, home.LaunchFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("plan verification failure left a launch record: %v", err)
+	}
+}
+
+func TestUnconfirmedEngineSessionCannotGoQuietOrBeSuperseded(t *testing.T) {
+	now := time.Now()
+	c := &home.Commission{ID: "previous", State: home.StateUnknown, Launch: &home.LaunchRecord{ManagerRunner: "opencode", ManagerRuntime: agentManagerRuntime, ManagedRunID: "exact"}}
+	c.LastWrite.Value = now.Add(-365 * 24 * time.Hour)
+	c.LastWrite.Known = true
+	v := Verdict{}
+	v.judgeOpen(c, now, "")
+	if !v.Blocks || v.Quiet || v.Recommended == Supersede {
+		t.Fatalf("unconfirmed manager silently cleared: %+v", v)
+	}
+	s := &Service{}
+	if _, err := s.supersessions(context.Background(), &home.Snapshot{Commissions: []*home.Commission{c}, Now: now}, []string{c.ID}); !errors.Is(err, home.ErrUnavailable) {
+		t.Fatalf("supersede = %v", err)
+	}
+}
+
+func TestManagedRetryRequiresCompletedSupersessions(t *testing.T) {
+	r := newRig(t)
+	ctx := identity.WithPrincipal(context.Background(), identity.Principal{
+		Kind: identity.ActorHuman, Subject: "operator", Verified: true, Source: identity.SourceScenarioAuthenticator, ExpiresAt: r.service.Clock.Now().Add(time.Hour),
+	})
+	dir := filepath.Join(r.research, "cohorts", prepared)
+	if err := os.WriteFile(filepath.Join(dir, home.PacketFile), []byte(managedTestPacket(prepared)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	inputs, err := readLaunchInputs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	reached := errors.New("dispatcher reached")
+	r.service.ManagedLauncher = testManagedLauncher(func(context.Context, ManagedRequest, func(context.Context, ManagedRequest) (ManagedApproval, error)) (ManagedReceipt, error) {
+		calls++
+		return ManagedReceipt{}, reached
+	})
+	step := StepSupersede
+	prior := handRun
+	r.reader.tweaks[prepared] = func(c *home.Commission) {
+		c.Launch = &home.LaunchRecord{Schema: home.LaunchSchema, CommissionID: prepared, LaunchedBy: "desk", ManagerRuntime: agentManagerRuntime, InputRevision: inputs.revision, Failed: &home.LaunchFailure{Step: step, Reason: "interrupted"}, Supersedes: []string{prior}}
+	}
+	old := &home.LaunchRecord{CommissionID: handRun}
+	r.reader.tweaks[handRun] = func(c *home.Commission) { c.Launch = old }
+	refuse := func() {
+		t.Helper()
+		if _, err := r.service.Control(ctx, prepared, ActRetryGoal, ""); !errors.Is(err, home.ErrRefused) || calls != 0 {
+			t.Fatalf("unsafe dispatch at %s with predecessor %+v: calls=%d err=%v", step, old, calls, err)
+		}
+	}
+	refuse()
+	// Restart can only infer the managed verification step from an empty step list.
+	step = StepGoalVerified
+	refuse()
+	old.Discarded = &home.Discard{At: r.service.Clock.Now()}
+	old.SupersededBy = "different"
+	refuse()
+	old.SupersededBy = prepared
+	prior = "missing"
+	refuse()
+	prior = handRun
+	if _, err := r.service.Control(ctx, prepared, ActRetryGoal, ""); !errors.Is(err, reached) || calls != 1 {
+		t.Fatalf("completed replacement: calls=%d err=%v", calls, err)
+	}
+}
+
+func TestManagedRestartDistinguishesReplacementFromLostReceipt(t *testing.T) {
+	for _, complete := range []bool{false, true} {
+		t.Run(fmt.Sprintf("complete=%t", complete), func(t *testing.T) {
+			r := newRig(t)
+			r.reader.tweaks[prepared] = func(c *home.Commission) {
+				c.Launch = &home.LaunchRecord{Schema: home.LaunchSchema, CommissionID: prepared, LaunchedBy: "desk", ManagerRuntime: agentManagerRuntime, ManagerRunner: "opencode", Supersedes: []string{handRun}}
+			}
+			if complete {
+				r.reader.tweaks[handRun] = func(c *home.Commission) {
+					c.Launch = &home.LaunchRecord{CommissionID: handRun, SupersededBy: prepared, Discarded: &home.Discard{At: r.service.Clock.Now()}}
+				}
+			}
+			if err := r.service.MarkInterrupted(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			failure := r.launchFile(t, prepared).Failed
+			if failure == nil || (complete && failure.Step != StepGoalVerified) || (!complete && (failure.Step != StepSupersede || !strings.Contains(failure.Reason, handRun))) {
+				t.Fatalf("wrong restart classification: %+v", failure)
+			}
+		})
 	}
 }

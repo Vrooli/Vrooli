@@ -23,6 +23,9 @@ export function StatusPanel({ data }: { data: GetCommissionResponse }) {
   const halt = c.halt;
   return (
     <div className="flex flex-col gap-space-lg">
+      {c.flags.map((flag) => (
+        <Alert key={flag} tone="warning" title={flag} />
+      ))}
       {halt ? (
         <Alert
           tone={halt.recoveryAction === "resume" ? "warning" : "danger"}

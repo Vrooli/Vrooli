@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "reviewed": "2026-12-20",
   "reviewAfter": "2027-01-03",
+  "agentApprovals": {
+    "research.launch": {"required": true, "optionalUntil": "2027-01-04T18:02:00Z", "deskOwned": true},
+    "research.control": {"required": true, "optionalUntil": "2027-01-04T18:02:00Z", "deskOwned": true}
+  },
   "wholeCommissioning": {
     "enabled": false,
     "reason": "Off for a two-week review window by the operator"

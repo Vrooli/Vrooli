@@ -2,15 +2,19 @@ import datetime as dt
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import closeout  # noqa: E402
 import packet  # noqa: E402
-from test_mission_check import mission, write_topic  # noqa: E402
+import model_checks  # noqa: E402
+import result_contract  # noqa: E402
+from test_mission_check import check_reading, mission, write_topic  # noqa: E402
 
 
 class CloseoutTest(unittest.TestCase):
@@ -252,6 +256,51 @@ class CloseoutTest(unittest.TestCase):
             self.midpoint()
 
 
+    def test_reused_landing_path_cannot_settle_a_different_window(self):
+        self.artifact = self.artifact.with_name("landing-receipt.json")
+        self.scope["evidence_path"] = str(self.artifact.relative_to(self.home))
+        self.write_json(self.folder / "PACKET.json", {"commission_id": "first", "spec": self.spec})
+        def receipt(cid):
+            self.persist_evidence(json.dumps({"schema": "research-landing-receipt/v2",
+                                              "commission_id": cid, "value": "Measured"}))
+        receipt("later")
+        with self.assertRaisesRegex(ValueError, "does not belong"):
+            self.midpoint()
+        receipt("first")
+        self.midpoint()
+        receipt("later")
+        with self.assertRaisesRegex(ValueError, "does not belong"):
+            closeout.write_record(self.home, self.commission, self.draft(), now=self.end)
+        at = self.end + dt.timedelta(minutes=20)
+        commission = dict(self.commission, state="ended", ended_at=self.end.isoformat())
+        stop = {"topic": "alpha", "disposition": "stop", "owner": "owner-a",
+                "next_date": at.date().isoformat(), "reason": "Earlier evidence unavailable."}
+        record = closeout.write_resolution(self.home, commission, stop, now=at)
+        self.assertEqual((record["landing_test_result"], record["evidence"]), ("unknown", None))
+        self.assertEqual(closeout.disposition(self.home, commission, at)["disposition"], "incomplete")
+
+    def test_two_matching_failed_stops_retain_only_the_decision_after_evidence_rotation(self):
+        self.persist_evidence("Failed")
+        draft = self.draft(outcome="negative", landing_test_result="failed", disposition="stop")
+        closeout.write_record(self.home, self.commission, draft, now=self.end)
+        at = self.end + dt.timedelta(minutes=20)
+        commission = dict(self.commission, state="ended", ended_at=self.end.isoformat())
+        stop = {"topic": "alpha", "disposition": "stop", "owner": "owner-a",
+                "next_date": at.date().isoformat(), "reason": "Stop after failed test."}
+        resolution = closeout.write_resolution(self.home, commission, stop, now=at)
+        self.persist_evidence("Measured in the successor")
+        row, = self.read(at)
+        self.assertTrue(row["blocking"])
+        self.assertFalse(row["verified"] or row["evidence_verified"])
+        self.assertNotIn("resolution", row)
+        status = closeout.disposition(self.home, commission, at)
+        self.assertEqual((status["disposition"], status["evidence"]), ("incomplete", []))
+        self.assertIn("cannot be verified", status["reason"])
+        for change in ({"prior_sha256": "0"*64}, {"disposition": "continue"},
+                       {"evidence": {"sha256": "1"*64, "bytes": 23}}, {"landing_test_result": "passed"}):
+            self.write_json(self.folder / "RESOLUTION.alpha.json", dict(resolution, **change))
+            self.assertEqual(closeout.disposition(self.home, commission, at)["disposition"], "undisposed")
+
     def test_manual_resolution_reopens_if_its_evidence_no_longer_matches(self):
         (self.folder / "LAUNCH.json").unlink()
         self.commission.update(state="ended", launched_at=self.start.isoformat())
@@ -277,6 +326,27 @@ class CloseoutTest(unittest.TestCase):
     def ended_without_closeout(self):
         self.artifact.unlink()
         return dict(self.commission, state="ended")
+
+    def test_engine_sweep_requires_observed_stop_even_after_allowance(self):
+        self.spec["manager_runner"] = "opencode"
+        self.write_json(self.folder / "PACKET.json", {"commission_id": "first", "spec": self.spec})
+        now = self.end + dt.timedelta(days=1)
+        for state in (None, "unknown", "quiet", "live", "paused"):
+            self.assertEqual(closeout.sweep(self.home, [{"id": "first", "state": state}], now), [])
+            row = closeout.disposition(self.home, {"id": "first", "state": state}, now)
+            self.assertIn("OpenCode", row["alert"])
+            self.assertEqual(bool(row.get("runtime_hold")), state in (None, "unknown", "quiet"))
+            self.assertNotEqual(row["disposition"], "undisposed")
+        self.assertFalse((self.folder / "CLOSEOUT.json").exists())
+        cli = subprocess.run([sys.executable, "-I", closeout.__file__, "--home", str(self.home), "sweep", "first"],
+                             capture_output=True, text=True, timeout=10)
+        self.assertEqual(cli.returncode, 1)
+        self.assertIn("confirmed OpenCode stop", cli.stderr)
+        self.assertFalse((self.folder / "CLOSEOUT.json").exists())
+        stopped = {"id": "first", "state": "stopped"}
+        self.assertIn("confirmed OpenCode stop", closeout.disposition(self.home, stopped, now)["next"])
+        self.assertTrue(closeout.sweep(self.home, [stopped], now))
+        self.assertTrue(closeout.read_closeout(self.home, stopped, now)[0]["blocking"])
 
     def test_sweep_closes_an_ended_contracted_commission_that_left_no_evidence(self):
         commission = self.ended_without_closeout()
@@ -335,6 +405,311 @@ class CloseoutTest(unittest.TestCase):
                  "evidence": [f"cohorts/{commission['id']}/STATE.md"]}
         return closeout.write_settlement(self.home, commission, dict(draft, **overrides), now=self.end + dt.timedelta(days=1))
 
+    def managed_launch(self, runner):
+        launch = json.loads((self.folder / "LAUNCH.json").read_text())
+        launch = {"commission_id": launch["commission_id"], "steps": launch["steps"]}
+        authority = {"source": "agent_provenance", "operation": "research.launch",
+                     "target": "research-desk:commission/first", "checked_at": self.start.isoformat()}
+        if runner == "opencode":
+            launch.update(managed_session_id="ses_exact", goal_delivery="prompt_carried")
+        else:
+            launch.update(web_console_session_id="session", thread_id="thread")
+        launch.update(schema="research-desk.launch/v1", authority=authority, managed_checks=[authority],
+                      launched_by="desk", manager_runtime="agent-manager", manager_runner=runner,
+                      managed_run_id="76a4082b-3973-4c03-91a5-1443ca3a67e3")
+        self.write_json(self.folder / "LAUNCH.json", launch)
+
+    def test_managed_launch_needs_the_original_accepted_authority_and_session(self):
+        for runner in ("opencode", ""):
+            self.managed_launch(runner)
+            launch = json.loads((self.folder / "LAUNCH.json").read_text())
+            def verify(rec):
+                return closeout.managed_goal_step(rec, "first", runner, now=self.end)
+            self.assertEqual(verify(launch), launch["steps"][1])
+            for change in ({"managed_checks": []}, {"manager_runner": "" if runner else "opencode"},
+                           {"authority": {**launch["authority"], "target": "research-desk:commission/other"}},
+                           {"steps": launch["steps"] * 2}, {"steps": launch["steps"][1:]},
+                           {"web_console_session_id": "mixed"} if runner else {"managed_session_id": "mixed"}):
+                self.assertIsNone(verify({**launch, **change}), change)
+
+    def test_goal_verification_preserves_dispatch_precision(self):
+        self.managed_launch("opencode")
+        launch = json.loads((self.folder / "LAUNCH.json").read_text())
+        launch["authority"]["checked_at"] = "2026-11-30T07:00:00.123456789-05:00"
+        launch["managed_checks"] = [launch["authority"]]
+        sent, verified = launch["steps"]
+        sent["at"] = "2026-11-30T12:00:00.123456789Z"
+        verified["at"] = "2026-11-30T12:00:00.123456788Z"
+        self.assertIsNone(closeout.managed_goal_step(launch, "first", "opencode", now=self.end))
+        verified["at"] = sent["at"]
+        self.assertEqual(closeout.managed_goal_step(launch, "first", "opencode", now=self.end), verified)
+
+    def freeze_plan(self, *streams):
+        topic, status, _ = model_checks.model.compute(self.home, "alpha", certify=False)
+        rows = []
+        for ws in streams:
+            definition = next(w for w in topic.model["workstreams"] if w["id"] == ws)
+            current = next(w for w in status["workstreams"] if w["id"] == ws)
+            rows.append({"topic": "alpha", "ws": ws,
+                         "result_contract": result_contract.snapshot(topic, current, definition)})
+        self.write_json(self.folder / "PACKET.json", {"commission_id": "first", "spec": {
+            "topics": ["alpha"], "manager_runtime": "agent-manager", "manager_runner": "opencode",
+            "allowance_hours": 8}, "plan": {"rows": rows}})
+        self.managed_launch("opencode")
+        launch = json.loads((self.folder / "LAUNCH.json").read_text())
+        run = launch["managed_run_id"]
+        self.stop = {"id": "first", "folder": str(self.folder), "state": "COMMISSION_STATE_STOPPED",
+                     "observed_manager": {"run_id": run, "session_id": launch["managed_session_id"]},
+                     "ended": {"value": self.end.isoformat(), "evidence": {
+                         "known": True, "source": "agent-manager:run/" + run}}}
+        desk = patch.object(closeout, "desk_commission", return_value=self.stop)
+        desk.start()
+        self.addCleanup(desk.stop)
+        return topic
+
+    def test_missing_live_cells_cannot_reduce_frozen_scope(self):
+        source_path = self.topic / "model/MODEL.json"
+        source = json.loads(source_path.read_text())
+        check = next(c for c in source["checks"] if c["id"] == "A1-C")
+        check["results"] = {"files": "scores.json", "where": {"target": "<target>"}, "column": "value", "below": 10}
+        self.write_json(source_path, source)
+        self.freeze_plan("A1")
+        frozen = json.loads((self.folder / "PACKET.json").read_text())
+        with self.assertRaisesRegex(ValueError, "frozen targets differ"):
+            model_checks.verify_finish_cells(self.home, frozen, {"id": "A1", "finish": {"checks": ["A1-C"]}},
+                                             {"shape": "reach", "progress": {"cells": []}}, "alpha")
+
+    def test_managed_finish_rechecks_receipt_inputs_and_pins_verified_evidence(self):
+        source_path = self.topic / "model/MODEL.json"
+        source = json.loads(source_path.read_text())
+        check = next(c for c in source["checks"] if c["id"] == "A1-C")
+        check["results"] = {"files": "scores.json", "where": {"target": "<target>"}, "column": "value", "below": 10}
+        self.write_json(source_path, source)
+        topic = self.freeze_plan("A1")
+        scores = self.topic / "scores.json"
+        def score(value):
+            self.write_json(scores, [{"target": "host", "value": value}])
+            os.utime(scores, (self.review.timestamp(), self.review.timestamp()))
+        score(2)
+        observed = model_checks.evaluate(self.topic, check["results"], "host")
+        receipt = model_checks.record(topic, check, "host", "results", observed, check["results"])
+        self.assertTrue(receipt["appended"], receipt)
+        evidence = ["topics/alpha/scores.json"]
+        score(42)
+        row, = closeout.managed_finish_rows(self.home, "first")
+        self.assertEqual(row["finish"], "finished")
+        self.assertTrue(row["blocking"])
+        stopped = dict(self.commission, state="stopped", ended_at=self.end.isoformat())
+        def review():
+            return closeout.lifecycle(self.home, {"now": self.end.isoformat(), "managed_review": True,
+                                                   "commissions": [stopped]})
+        self.assertIn("results_receipt_inputs_or_verdict_changed", review()[0]["message"])
+        self.assertIn("1 of 1 automated targets unresolved", review()[0]["message"])
+        self.assertFalse((self.folder / "SETTLEMENT.json").exists())
+        with self.assertRaisesRegex(ValueError, "results_receipt_inputs_or_verdict_changed"):
+            self.settle(self.commission, status="landed", evidence=evidence)
+        score(2)
+        self.assertIn("Independently review", review()[0]["message"])
+        stopped["ended_at"] = (self.review - dt.timedelta(minutes=1)).isoformat()
+        self.assertIn("measured after the claimed activity end", review()[0]["message"])
+        self.assertIn("1/1 automated targets verified now, 0/1 measured by the run end", review()[2]["message"])
+        stopped.pop("ended_at")
+        self.assertIn("Confirm the original run end", review()[-1]["message"])
+        stopped["ended_at"] = self.end.isoformat()
+        # A verified gate measured after the claimed end cannot support that window.
+        with self.assertRaisesRegex(ValueError, "after the claimed activity end"):
+            self.settle(self.commission, status="landed", evidence=evidence,
+                        activity_end=(self.review - dt.timedelta(minutes=1)).isoformat())
+        model_bytes = source_path.read_bytes()
+        check.pop("results")
+        self.write_json(source_path, source)
+        with self.assertRaisesRegex(ValueError, "source model differs"):
+            self.settle(self.commission, status="landed", evidence=evidence)
+        source_path.write_bytes(model_bytes)
+        result = self.settle(self.commission, status="landed", evidence=evidence)
+        gate, = result["verified_gates"]
+        self.assertEqual((gate["target"], gate["state"], gate["sha256"]), ("host", "verified", receipt["sha256"]))
+        self.assertEqual(self.home / gate["receipt"], Path(receipt["receipt"]))
+        # The historical record is immutable while current verification can regress.
+        Path(receipt["receipt"]).write_bytes(b"{}")
+        self.assertEqual(review(), [])
+        self.assertEqual(self.settle(self.commission, status="landed", evidence=evidence), result)
+        current, = closeout.managed_finish_rows(self.home, "first")
+        self.assertTrue(current["blocking"])
+        self.assertEqual(current["checks"][0]["reason"], "submitted_receipt_digest_mismatch")
+        summary = self.check_command("--summary")
+        self.assertEqual(summary.returncode, 1)
+        self.assertIn("0/1 automated targets verified", summary.stdout)
+        self.assertIn("submitted_receipt_digest_mismatch", summary.stdout)
+
+    def check_command(self, *args):
+        return subprocess.run([sys.executable, "-I", str(Path(closeout.__file__)), "--home", str(self.home),
+                               "check", "first", *args], capture_output=True, text=True)
+
+    def test_check_never_passes_an_empty_evaluation(self):
+        packet_path = self.folder / "PACKET.json"
+        for contents in (None, "{", '{"commission_id":"other","spec":{"closeout":"x"}}',
+                         '{"commission_id":"first","spec":{"topics":["alpha"]}}'):
+            with self.subTest(contents=contents):
+                packet_path.unlink(missing_ok=True)
+                if contents:
+                    packet_path.write_text(contents)
+                check = self.check_command()
+                self.assertEqual(check.returncode, 1)
+                self.assertIn("No checkable closeout rows", check.stderr)
+                self.assertEqual(check.stdout, "")
+
+    def test_summary_preserves_check_status_and_independent_review(self):
+        self.freeze_plan("A1")
+        readings = self.topic / "model/readings.jsonl"
+        for passed in (False, True):
+            if passed:
+                readings.write_text(json.dumps(check_reading("A1", at=self.review.isoformat())) + "\n")
+            summary = self.check_command("--summary")
+            detail = self.check_command()
+            self.assertEqual(summary.returncode, detail.returncode, summary.stderr)
+            self.assertEqual(summary.returncode, int(not passed), summary.stdout)
+            self.assertIn(f"{int(not passed)} of 1 workstreams blocked", summary.stdout)
+            self.assertIn("alpha/A1", summary.stdout)
+            rows = json.loads(detail.stdout)
+            self.assertIn("unsupported_dimensions", rows[0])
+        rows[0]["unsupported_dimensions"] = ["product", "routes"]
+        self.assertIn("alpha/A1 (product, routes)", closeout.check_summary(rows))
+        self.assertTrue(closeout.dimension_review(rows))
+
+    def test_managed_landing_checks_every_planned_model_finish(self):
+        self.freeze_plan("A1", "A2")
+        evidence = ["topics/alpha/model/readings.jsonl"]
+        readings = self.home / evidence[0]
+        readings.write_text(json.dumps(check_reading("A1", at=self.review.isoformat())) + "\n")
+        check = subprocess.run([sys.executable, "-I", str(Path(closeout.__file__)), "--home", str(self.home),
+                                "check", "first"], capture_output=True, text=True)
+        self.assertEqual(check.returncode, 1, check.stderr)
+        self.assertEqual([row["workstream_id"] for row in json.loads(check.stdout) if row["blocking"]], ["A2"])
+        with self.assertRaisesRegex(ValueError, "alpha/A2"):
+            self.settle(self.commission, status="landed", evidence=evidence)
+        self.assertFalse((self.folder / "SETTLEMENT.json").exists())
+        with readings.open("a") as out:
+            out.write(json.dumps(check_reading("A2", at=self.review.isoformat())) + "\n")
+        other = self.home / "topics/beta/result.md"
+        other.parent.mkdir()
+        other.write_text("Different topic")
+        with self.assertRaisesRegex(ValueError, "topic evidence for alpha"):
+            self.settle(self.commission, status="landed", evidence=["topics/beta/result.md"])
+        result = self.settle(self.commission, status="landed", evidence=evidence)
+        self.assertEqual(result["status"], "landed")
+        readings.write_text("")
+        self.assertEqual(self.settle(self.commission, status="landed", evidence=evidence), result)
+
+    def test_opencode_settlement_requires_observed_original_stop(self):
+        (self.folder / "STATE.md").write_text("No checks passed.")
+        self.freeze_plan("A1")
+        stopped = self.stop
+        observed, ended = stopped["observed_manager"], stopped["ended"]
+        for changes in ({"state": "COMMISSION_STATE_LIVE"}, {"state": "COMMISSION_STATE_PAUSED"},
+                        {"state": "COMMISSION_STATE_UNKNOWN"}, {"id": "other"}, {"folder": "/other"},
+                        {"observed_manager": None}, {"observed_manager": dict(observed, run_id="another")},
+                        {"observed_manager": dict(observed, session_id="another")}, {"ended": {}},
+                        {"ended": dict(ended, evidence={"known": True, "source": "allowance"})},
+                        {"ended": dict(ended, value=self.review.isoformat())}):
+            with self.subTest(changes=changes), patch.object(closeout, "desk_commission",
+                                                           return_value=stopped | changes):
+                with self.assertRaisesRegex(ValueError, "OpenCode"):
+                    self.settle(dict(self.commission, state="stopped", observed_manager=observed))
+                self.assertFalse((self.folder / "SETTLEMENT.json").exists())
+        with patch.object(closeout, "desk_commission", return_value=stopped):
+            result = self.settle(self.commission)
+        self.assertEqual(result["observed_manager"], dict(observed, ended_at=ended["value"]))
+        with patch.object(closeout, "desk_commission", side_effect=AssertionError("already settled")):
+            self.assertEqual(self.settle(self.commission), result)
+
+    def test_opencode_settle_cli_rechecks_desk_and_preserves_offline_retry(self):
+        self.freeze_plan("A1")
+        draft = self.home / "draft.json"
+        self.write_json(draft, {"status": "superseded", "recorded_by": "reviewer", "reason": "Scope replaced",
+                                "activity_start": self.start.isoformat(), "activity_end": self.end.isoformat(),
+                                "evidence": ["cohorts/first/PACKET.json"], "observed_manager": self.stop})
+        desk = self.home / "research-desk"
+        desk.write_text(f"#!{sys.executable}\nimport sys,pathlib\n"
+                        "assert sys.argv[1:] == ['commission','first','--json']\n"
+                        "print(pathlib.Path(__file__).with_name('response.json').read_text())\n")
+        desk.chmod(0o700)
+
+        def run():
+            return subprocess.run([sys.executable, "-I", str(Path(closeout.__file__)), "--home", str(self.home),
+                                   "settle", "first", "--receipt", str(draft)], capture_output=True, text=True,
+                                  env=dict(os.environ, PATH=str(self.home)))
+
+        response = self.home / "response.json"
+        for body in ("invalid", json.dumps({"commission": self.stop | {"state": "COMMISSION_STATE_LIVE"}})):
+            response.write_text(body)
+            rejected = run()
+            self.assertEqual(rejected.returncode, 1)
+            self.assertIn("OpenCode", rejected.stderr)
+            self.assertFalse((self.folder / "SETTLEMENT.json").exists())
+        self.write_json(response, {"commission": self.stop})
+        accepted = run()
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        self.assertEqual(json.loads(accepted.stdout)["observed_manager"]["session_id"], "ses_exact")
+        desk.unlink()
+        self.assertEqual(run().stdout, accepted.stdout)
+
+    def test_managed_launch_cannot_land_with_a_replaced_legacy_packet(self):
+        self.freeze_plan("A1")
+        self.write_json(self.folder / "PACKET.json", {"commission_id": "first", "spec": {"topics": ["alpha"]}})
+        for damaged in (False, True):
+            if damaged:
+                (self.folder / "LAUNCH.json").write_text("{")
+            with self.assertRaisesRegex(ValueError, "reconcile the original packet and launch"):
+                self.settle(self.commission, status="landed", evidence=["topics/alpha/MISSION.md"])
+            self.assertFalse((self.folder / "SETTLEMENT.json").exists())
+
+    def test_managed_landing_needs_launch_and_plan_but_incomplete_is_available(self):
+        self.write_json(self.folder / "PACKET.json", {"commission_id": "first",
+                        "spec": {"manager_runtime": "agent-manager", "topics": ["alpha"]}})
+        evidence = ["topics/alpha/MISSION.md"]
+        self.managed_launch("")
+        with self.assertRaisesRegex(ValueError, "explicit planned workstreams"):
+            self.settle(self.commission, status="landed", evidence=evidence)
+        (self.folder / "LAUNCH.json").unlink()
+        with self.assertRaisesRegex(ValueError, "verified Desk launch"):
+            self.settle(self.commission, status="landed", evidence=evidence)
+        self.assertEqual(self.settle(self.commission, evidence=evidence)["status"], "incomplete")
+
+    def test_sweep_reports_invalid_settlement_without_overwriting_it(self):
+        path = self.folder / "SETTLEMENT.json"
+        for content in ("{", '{"status": "landed"}'):
+            path.write_text(content)
+            rows = closeout.sweep(self.home, [dict(self.commission, state="ended")], now=self.end)
+            self.assertEqual(len(rows), 1)
+            self.assertIn("invalid SETTLEMENT.json", rows[0]["message"])
+            self.assertEqual(path.read_text(), content)
+            self.assertFalse((self.folder / "CLOSEOUT.json").exists())
+
+    def test_settlement_cannot_suppress_contracted_verification(self):
+        self.persist_evidence("Failed evidence")
+        for status in ("landed", "incomplete", "superseded"):
+            with self.subTest(status=status), self.assertRaisesRegex(ValueError, "structured closeout"):
+                self.settle(self.commission, status=status, evidence=[self.scope["evidence_path"]])
+        self.assertFalse((self.folder / "SETTLEMENT.json").exists())
+        closeout.sweep(self.home, [dict(self.commission, state="ended")], now=self.end)
+        self.assertTrue((self.folder / "CLOSEOUT.json").is_file())
+
+    def test_missing_launch_can_record_incomplete_but_cannot_claim_contracted_success(self):
+        (self.folder / "LAUNCH.json").unlink()
+        evidence = [self.scope["evidence_path"]]
+        with self.assertRaisesRegex(ValueError, "structured closeout"):
+            self.settle(self.commission, status="landed", evidence=evidence)
+        with self.assertRaisesRegex(ValueError, "structured closeout"):
+            self.settle(dict(self.commission, launched_at=self.start.isoformat()), evidence=evidence)
+        self.assertEqual(self.settle(self.commission, evidence=evidence)["status"], "incomplete")
+
+    def test_unreadable_packet_cannot_fall_back_to_legacy_acceptance(self):
+        (self.folder / "PACKET.json").write_text("{")
+        with self.assertRaisesRegex(ValueError, "packet"):
+            self.settle(self.commission, status="landed", evidence=[self.scope["evidence_path"]])
+        self.assertFalse((self.folder / "SETTLEMENT.json").exists())
+
     def test_settlement_records_an_uncontracted_end_and_is_immutable(self):
         commission = self.legacy()
         self.assertEqual(closeout.disposition(self.home, commission, self.end)["disposition"], "undisposed")
@@ -359,7 +734,13 @@ class CloseoutTest(unittest.TestCase):
         self.write_json(self.home / "cohorts" / "legacy" / "SETTLEMENT.json", record)
         self.assertEqual(closeout.disposition(self.home, commission, self.end)["disposition"], "incomplete")
         self.write_json(self.home / "cohorts" / "legacy" / "SETTLEMENT.json", dict(record, evidence=["../outside"]))
-        self.assertEqual(closeout.disposition(self.home, commission, self.end)["disposition"], "undisposed")
+        row = closeout.disposition(self.home, commission, self.end)
+        self.assertEqual(row["disposition"], "undisposed")
+        self.assertTrue(row["settlement_invalid"])
+        self.assertIn("Reconcile", row["next"])
+        self.assertNotIn("settle legacy", row["next"])
+        self.write_json(self.home / "cohorts" / "legacy" / "SETTLEMENT.json", dict(record, status=["landed"]))
+        self.assertTrue(closeout.disposition(self.home, commission, self.end)["settlement_invalid"])
 
     def test_superseded_and_uncontracted_ends_are_reported_by_the_sweep(self):
         commission = self.legacy()
@@ -371,6 +752,17 @@ class CloseoutTest(unittest.TestCase):
         self.write_json(self.home / "cohorts" / "legacy" / "LAUNCH.json", {"commission_id": "legacy", "superseded_by": "next"})
         row = closeout.disposition(self.home, commission, self.end)
         self.assertEqual((row["disposition"], row["reason"]), ("superseded", "superseded by next"))
+
+    def test_a_settled_unlaunched_contracted_commission_does_not_hold_a_new_launch(self):
+        self.write_json(self.folder / "SETTLEMENT.json", {
+            "schema": closeout.SETTLEMENT, "commission_id": "first", "status": "prepared",
+            "as_of": self.start.isoformat(), "recorded_at": self.end.isoformat(), "recorded_by": "test",
+            "reason": "The packet was built but never ran.", "evidence": ["cohorts/first/LAUNCH.json"]})
+        self.assertEqual(self.read(), [])
+        holds = closeout.lifecycle(self.home, {
+            "now": self.end.isoformat(), "commissions": [self.commission],
+            "candidate": {"id": "next", "topics": ["alpha"], "targets": []}})
+        self.assertEqual(holds, [])
 
     def test_an_unlaunched_draft_settles_only_as_superseded_by_a_named_packet(self):
         draft = self.legacy("draft-r1")

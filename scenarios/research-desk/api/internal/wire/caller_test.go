@@ -22,6 +22,7 @@ import (
 	"research-desk/handlers/activityapi"
 	"research-desk/handlers/launchapi"
 	"research-desk/handlers/operatorapi"
+	"research-desk/internal/authority"
 	"research-desk/internal/home"
 	"research-desk/internal/wire"
 )
@@ -346,5 +347,38 @@ func TestTheManifestMarksEveryRefusedCommandNotRunnable(t *testing.T) {
 	}
 	if checked < 20 {
 		t.Fatalf("only %d bound commands checked", checked)
+	}
+}
+
+func TestOwnerDelegationForCommission(t *testing.T) {
+	if !authority.AllowsBaseline("research.launch", time.Now()) {
+		t.Skip("additional approval required by current policy")
+	}
+	a := agent
+	a.Subject = "owner"
+	p := identity.Principal{Kind: identity.ActorAgent, Source: identity.SourceAgentProvenance, Verified: true, Subject: a.RunID, Owner: a.Subject, Scopes: []string{"research-desk:write"}, ExpiresAt: time.Now().Add(time.Hour)}
+	ctx := func(p identity.Principal) context.Context {
+		return identity.WithPrincipal(provenance.NewContext(t.Context(), a), p)
+	}
+	effect, owner, _, err := wire.AdmitManagedResearchLaunch(ctx(p), "one", time.Now)
+	if err != nil || owner != "owner" || effect.ApprovalPolicy != "owner-delegation/v1" || effect.GrantID != "" || effect.ActorID != a.RunID {
+		t.Fatalf("%+v %s %v", effect, owner, err)
+	}
+	if err := wire.ResearchOperation(ctx(p), "research.control", "one"); err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range []string{"research.closeout", "research.answer", "research.commission"} {
+		if wire.ResearchOperation(ctx(p), op, "one") == nil {
+			t.Fatal(op)
+		}
+	}
+	for _, change := range []func(*identity.Principal){
+		func(p *identity.Principal) { p.Owner = "other" }, func(p *identity.Principal) { p.Scopes = nil }, func(p *identity.Principal) { p.ExpiresAt = time.Now() }, func(p *identity.Principal) { p.Subject = "different" },
+	} {
+		q := p
+		change(&q)
+		if wire.ResearchOperation(ctx(q), "research.launch", "one") == nil {
+			t.Fatal("unexpected authorization")
+		}
 	}
 }

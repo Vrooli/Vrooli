@@ -30,7 +30,8 @@ const WebConsoleLens = "web-console access"
 
 // Deps wires the activity handler.
 type Deps struct {
-	Reader home.Snapshotter
+	ManagedReview func(context.Context, *home.Commission, time.Time) []string
+	Reader        home.Snapshotter
 	// Looks reads the look snapshots OperatorService.MarkSeen records in the
 	// desk state folder; nil refuses GetChanges (failed_precondition).
 	Looks Looks
@@ -263,6 +264,11 @@ func (h *handler) GetCommission(ctx context.Context, req *connect.Request[activi
 		Decisions:       wire.Flag(c.Decisions),
 		OperatorEntries: wire.Entries(c.Operator),
 		Unreadable:      wire.EvidenceList(c.Unreadable),
+	}
+	if h.deps.ManagedReview != nil {
+		if flags := h.deps.ManagedReview(ctx, c, snap.Now); len(flags) > 0 {
+			resp.Commission.Flags = slices.Concat(resp.Commission.Flags, flags)
+		}
 	}
 	if review := c.RetainedSupervisionReview; review != nil {
 		resp.RetainedSupervisionReview = &activityv1.RetainedSupervisionReview{
@@ -508,24 +514,26 @@ func (h *handler) GetManagedChildResult(ctx context.Context, req *connect.Reques
 		}
 	}
 	if receipt.ReportValid != nil && *receipt.ReportValid && len(receipt.SubmittedGateReceipts) > 0 {
-		if h.deps.ReachReceipts == nil {
-			checks := make([]childresult.GateReceiptVerification, 0, len(receipt.SubmittedGateReceipts))
-			for _, ref := range receipt.SubmittedGateReceipts {
-				checks = append(checks, childresult.GateReceiptVerification{CheckID: ref.CheckID, Target: ref.Target, Ref: ref.Ref, SHA256: ref.SHA256,
-					State: childresult.StateUnknown, Reason: "research_model_reach_receipt_owner_unavailable"})
+		refs := receipt.SubmittedGateReceipts
+		var checks []childresult.GateReceiptVerification
+		reason := "research_model_reach_receipt_owner_unavailable"
+		if h.deps.ReachReceipts != nil {
+			var verifyErr error
+			checks, verifyErr = h.deps.ReachReceipts.VerifyChildReceipts(ctx, receipt.ContractSnapshot(), receipt.ContractRevisionSHA256, refs)
+			if verifyErr == nil {
+				reason = ""
+			} else {
+				reason = "research_model_reach_receipt_verification_unavailable"
 			}
-			receipt = childresult.ApplyGateReceiptVerifications(receipt, checks)
-		} else {
-			checks, verifyErr := h.deps.ReachReceipts.VerifyChildReceipts(ctx, receipt.ContractSnapshot(), receipt.ContractRevisionSHA256, receipt.SubmittedGateReceipts)
-			if verifyErr != nil {
-				checks = make([]childresult.GateReceiptVerification, 0, len(receipt.SubmittedGateReceipts))
-				for _, ref := range receipt.SubmittedGateReceipts {
-					checks = append(checks, childresult.GateReceiptVerification{CheckID: ref.CheckID, Target: ref.Target, Ref: ref.Ref, SHA256: ref.SHA256,
-						State: childresult.StateUnknown, Reason: "research_model_reach_receipt_verification_unavailable"})
-				}
-			}
-			receipt = childresult.ApplyGateReceiptVerifications(receipt, checks)
 		}
+		if reason != "" {
+			checks = make([]childresult.GateReceiptVerification, 0, len(refs))
+			for _, ref := range refs {
+				checks = append(checks, childresult.GateReceiptVerification{CheckID: ref.CheckID, Target: ref.Target, Ref: ref.Ref, SHA256: ref.SHA256,
+					State: childresult.StateUnknown, Reason: reason})
+			}
+		}
+		receipt = childresult.ApplyGateReceiptVerifications(receipt, checks)
 	}
 	if receipt.ReportValid != nil && *receipt.ReportValid && receipt.ReportSchema == childresult.ReportSchema && len(receipt.SubmittedDimensions) > 0 {
 		if h.deps.LandingDimensions == nil {
@@ -1176,6 +1184,9 @@ func summary(c *home.Commission) *activityv1.CommissionSummary {
 		Claim:           wire.Text(c.Claim),
 		LaunchedBy:      c.LaunchedBy(),
 		EntryReading:    wire.EntryReading(c.EntryReading()),
+	}
+	if observed := c.ObservedManager; observed != nil {
+		out.ObservedManager = &activityv1.ObservedManager{RunId: observed.RunID, SessionId: observed.SessionID}
 	}
 	if c.State == home.StateUnknown {
 		out.NeverStarted = wire.NeverStarted(c.NeverStarted)

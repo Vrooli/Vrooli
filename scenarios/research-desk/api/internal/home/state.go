@@ -206,9 +206,21 @@ const SupervisionFile = "supervision.jsonl"
 // ReviewDeadline contains the earliest pending deadline and the reports due at that time.
 // A zero At means the owner ledger has no pending review.
 type ReviewDeadline struct {
-	At          time.Time
-	Subjects    []string
-	DueSubjects []string
+	Ledger          Evidence
+	ActorRunID      string
+	At              time.Time
+	Subjects        []string
+	DueSubjects     []string
+	WithoutDecision []string
+}
+
+// LedgerReference names the file relative to the research home for managed
+// actors. Legacy managers read the file in their own commission directory.
+func (d ReviewDeadline) LedgerReference() string {
+	if d.ActorRunID != "" {
+		return filepath.Join("actors", d.ActorRunID, SupervisionFile)
+	}
+	return SupervisionFile
 }
 
 type RetainedSupervisionReview struct {
@@ -225,8 +237,12 @@ func (r *Reader) checkSupervisionReview(ctx context.Context, c *Commission, now 
 	path := filepath.Join(c.Dir, SupervisionFile)
 	review := &RetainedSupervisionReview{}
 	c.RetainedSupervisionReview = review
+	actor := ""
+	if c.Launch != nil {
+		actor = c.Launch.ManagedRunID
+	}
 	file, ok := c.File(SupervisionFile)
-	if !ok {
+	if actor == "" && !ok && (c.Launch == nil || c.Launch.ThreadID == "" || c.Launch.WebConsoleSessionID == "") {
 		review.Deadline.Evidence = Evidence{Source: path, Reason: "no readable retained supervision ledger"}
 		return
 	}
@@ -236,12 +252,28 @@ func (r *Reader) checkSupervisionReview(ctx context.Context, c *Commission, now 
 		return
 	}
 	due, err := r.deps.SupervisionReview(ctx, c.Dir)
+	if err == nil && (due.ActorRunID != actor || (actor != "" && !due.Ledger.Known)) {
+		err = fmt.Errorf("supervision ledger does not match the observed manager")
+	}
+	// A plan establishes scope only. Never turn an absent decision into a
+	// missed deadline, a launch assertion or an automatic inbox entry.
+	if actor == due.ActorRunID && len(due.WithoutDecision) > 0 {
+		c.Flags = append(c.Flags, "planned assignments without a recorded supervision decision: "+strings.Join(due.WithoutDecision, ", "))
+	}
+	if due.Ledger.Source != "" {
+		path = due.Ledger.Source
+	} else if actor != "" {
+		path = filepath.Join(c.Dir, LaunchFile)
+	}
 	if err != nil {
 		review.Deadline.Evidence = Evidence{Source: path, Reason: err.Error()}
 		c.Flags = append(c.Flags, "retained supervision review unknown: "+err.Error())
 		return
 	}
-	review.Deadline = Time{Value: due.At.UTC(), Evidence: From(file.Path, file.Modified)}
+	if !due.Ledger.Known {
+		due.Ledger = From(file.Path, file.Modified)
+	}
+	review.Deadline = Time{Value: due.At.UTC(), Evidence: due.Ledger}
 	review.Subjects = due.Subjects
 	if !due.At.IsZero() && !now.Before(due.At) {
 		if len(due.DueSubjects) > 0 {
@@ -249,11 +281,12 @@ func (r *Reader) checkSupervisionReview(ctx context.Context, c *Commission, now 
 		}
 		c.SupervisionDue = &due
 		c.Flags = append(c.Flags, fmt.Sprintf("retained supervision review due for %s (earliest deadline %s from %s)",
-			strings.Join(due.Subjects, ", "), due.At.UTC().Format(time.RFC3339), SupervisionFile))
+			strings.Join(due.Subjects, ", "), due.At.UTC().Format(time.RFC3339), due.LedgerReference()))
 	}
 }
 
 func reviewTime(value string) (time.Time, bool) {
+	value = strings.TrimSuffix(value, ".")
 	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04Z07:00"} {
 		if parsed, err := time.Parse(layout, value); err == nil {
 			return parsed, true
@@ -264,8 +297,10 @@ func reviewTime(value string) (time.Time, bool) {
 
 func missedReview(header string, now time.Time) string {
 	sweep := lastSweepLine.FindStringSubmatch(header)
+	var latest time.Time
 	if sweep != nil {
 		last, valid := reviewTime(sweep[1])
+		latest = last.Add(time.Hour)
 		if !valid || last.After(now) {
 			return "manager review schedule unknown: Last sweep in " + StateFile + " needs a recorded time at or before now"
 		}
@@ -280,6 +315,9 @@ func missedReview(header string, now time.Time) string {
 	due, valid := reviewTime(match[1])
 	if !valid {
 		return "manager review schedule unknown: Next review in " + StateFile + " needs a timestamp with an offset"
+	}
+	if !latest.IsZero() && due.After(latest) {
+		return fmt.Sprintf("manager review scheduled beyond the hourly sweep due %s in %s", latest.UTC().Format(time.RFC3339), StateFile)
 	}
 	if now.After(due.Add(reviewGrace)) {
 		return fmt.Sprintf("manager review overdue: %s promised in %s; check the manager checkpoint and resume from retained records", due.UTC().Format(time.RFC3339), StateFile)

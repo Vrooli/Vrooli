@@ -19,14 +19,17 @@ const agentManagerRuntime = "agent-manager"
 
 // ManagedRequest identifies a launch already admitted by the Research Desk.
 type ManagedRequest struct {
-	CommissionID string `json:"commission_id"`
-	Revision     string `json:"packet_revision"`
+	HandoffContract string `json:"handoff_contract,omitempty"`
+	Runner          string `json:"manager_runner,omitempty"`
+	CommissionID    string `json:"commission_id"`
+	Revision        string `json:"packet_revision"`
 }
 
 // ManagedApproval is produced only by the fresh reverse owner check.
 type ManagedApproval struct {
 	ManagedRequest
 	AdmissionContracts []admissionContractWireSnapshot `json:"admission_contracts"`
+	AllowanceHours     int                             `json:"allowance_hours,omitempty"`
 	ManagerRuntime     string                          `json:"manager_runtime"`
 	Source             string                          `json:"source"`
 	Operation          string                          `json:"operation"`
@@ -34,6 +37,7 @@ type ManagedApproval struct {
 	ActorKind          string                          `json:"actor_kind"`
 	ActorID            string                          `json:"actor_id"`
 	OwnerSubject       string                          `json:"owner_subject"`
+	ApprovalPolicy     string                          `json:"approval_policy,omitempty"`
 	GrantID            string                          `json:"grant_id,omitempty"`
 	CheckedAt          time.Time                       `json:"checked_at"`
 	ExpiresAt          time.Time                       `json:"expires_at"`
@@ -57,18 +61,20 @@ func admissionContractWire(contracts []AdmissionContractSnapshot) []admissionCon
 	return wire
 }
 
-// ManagedReceipt is the independently verified native goal binding returned
+// ManagedReceipt is the verified native or engine goal binding returned
 // by Agent Manager. A task reservation alone is not a launch receipt.
 type ManagedReceipt struct {
 	ManagedRequest
 	RunID          string    `json:"run_id"`
 	SessionID      string    `json:"session_id"`
 	ThreadID       string    `json:"thread_id"`
+	GoalDelivery   string    `json:"goal_delivery,omitempty"`
 	GoalVerifiedAt time.Time `json:"goal_verified_at"`
 	AcceptedAt     time.Time `json:"accepted_at"`
 }
 
 type ManagedLauncher interface {
+	ReadyFor(context.Context, string, string) error
 	Run(context.Context, ManagedRequest, func(context.Context, ManagedRequest) (ManagedApproval, error)) (ManagedReceipt, error)
 }
 
@@ -82,7 +88,21 @@ func isManagedPeer(ctx context.Context, now time.Time) bool {
 func (s *Service) runManaged(ctx context.Context, record *home.LaunchRecord, inputs launchInputs, recovery *home.EffectAuthority) error {
 	ctx, cancel := context.WithTimeout(ctx, controlTime)
 	defer cancel()
-	request := ManagedRequest{CommissionID: record.CommissionID, Revision: inputs.revision}
+	if inputs.packet == nil {
+		return fmt.Errorf("%w: missing managed packet", home.ErrRefused)
+	}
+	_, spec := readSpec(inputs.packet.Spec)
+	if spec.ManagerRunner != "" && spec.ManagerRunner != "opencode" {
+		return fmt.Errorf("%w: unsupported manager runner", home.ErrRefused)
+	}
+	hours := 0
+	if spec.ManagerRunner == "opencode" {
+		hours = spec.AllowanceHours
+		if hours < 1 || hours > 72 {
+			return fmt.Errorf("%w: invalid OpenCode allowance", home.ErrRefused)
+		}
+	}
+	request := ManagedRequest{HandoffContract: spec.HandoffContract, Runner: spec.ManagerRunner, CommissionID: record.CommissionID, Revision: inputs.revision}
 	if len(inputs.contracts) == 0 {
 		return fmt.Errorf("%w: managed launch has no frozen result contracts", home.ErrRefused)
 	}
@@ -112,9 +132,9 @@ func (s *Service) runManaged(ctx context.Context, record *home.LaunchRecord, inp
 		}
 		fresh = effect
 		return ManagedApproval{
-			ManagedRequest: request, AdmissionContracts: admissionContractWire(inputs.contracts),
+			ManagedRequest: request, AllowanceHours: hours, AdmissionContracts: admissionContractWire(inputs.contracts),
 			ManagerRuntime: agentManagerRuntime, Source: effect.Source, Operation: effect.Operation, Target: effect.Target,
-			ActorKind: effect.ActorKind, ActorID: effect.ActorID, OwnerSubject: owner, GrantID: effect.GrantID,
+			ActorKind: effect.ActorKind, ActorID: effect.ActorID, OwnerSubject: owner, GrantID: effect.GrantID, ApprovalPolicy: effect.ApprovalPolicy,
 			CheckedAt: effect.CheckedAt, ExpiresAt: expires, Stance: inputs.messages.Stance, Kernel: inputs.messages.Kernel,
 		}, nil
 	}
@@ -133,14 +153,20 @@ func (s *Service) runManaged(ctx context.Context, record *home.LaunchRecord, inp
 		}
 	}
 	if approved == nil || receipt.ManagedRequest != request || receipt.RunID == "" || receipt.SessionID == "" ||
-		receipt.ThreadID == "" || receipt.GoalVerifiedAt.Before(approved.CheckedAt) ||
+		(receipt.GoalDelivery == "prompt_carried") != (request.Runner == "opencode") || (receipt.ThreadID == "") != (request.Runner == "opencode") || receipt.GoalVerifiedAt.Before(approved.CheckedAt) ||
 		receipt.GoalVerifiedAt.After(s.Clock.Now()) {
-		return fmt.Errorf("%w: Agent Manager did not verify the exact native goal", home.ErrUnavailable)
+		return fmt.Errorf("%w: Agent Manager did not verify the exact managed goal", home.ErrUnavailable)
 	}
 	record.Authority = approved
 	record.Failed = nil
-	record.ManagedRunID, record.WebConsoleSessionID, record.ThreadID = receipt.RunID, receipt.SessionID, receipt.ThreadID
-	record.Steps = append(record.Steps, home.LaunchStep{Step: StepGoalVerified, At: receipt.GoalVerifiedAt})
+	record.ManagedRunID, record.ManagerRunner = receipt.RunID, request.Runner
+	if request.Runner == "opencode" {
+		record.ManagedSessionID, record.GoalDelivery = receipt.SessionID, receipt.GoalDelivery
+	} else {
+		record.WebConsoleSessionID, record.ThreadID = receipt.SessionID, receipt.ThreadID
+	}
+	// The original Desk check marks handoff to the managed dispatcher, including after a lost reply.
+	record.Steps = append(record.Steps, home.LaunchStep{Step: StepGoalSent, At: receipt.AcceptedAt}, home.LaunchStep{Step: StepGoalVerified, At: receipt.GoalVerifiedAt})
 	if recovery != nil {
 		record.Controls = append(record.Controls, home.ControlEntry{Action: ActRetryGoal, At: s.Clock.Now().UTC(),
 			Outcome: "verified the existing or newly admitted managed goal through Agent Manager", Authority: recovery})
@@ -154,10 +180,13 @@ func matchingManagedAuthority(before, fresh home.EffectAuthority) bool {
 	return before == fresh
 }
 
-func (s *Service) retryManagedGoal(ctx context.Context, c *home.Commission, record *home.LaunchRecord) (ControlResult, error) {
+func (s *Service) retryManagedGoal(ctx context.Context, snap *home.Snapshot, c *home.Commission, record *home.LaunchRecord) (ControlResult, error) {
 	out := ControlResult{Record: record}
-	if record.Failed == nil || record.InputRevision == "" || hasLaunchStep(record.Steps, StepGoalVerified) {
+	if record.Failed == nil || record.Failed.Step != StepGoalVerified || record.InputRevision == "" || hasLaunchStep(record.Steps, StepGoalVerified) {
 		return out, fmt.Errorf("%w: no unresolved revision-bound managed launch to retry", home.ErrRefused)
+	}
+	if err := verifySupersessions(snap, record); err != nil {
+		return out, err
 	}
 	if s.ManagedLauncher == nil {
 		return out, fmt.Errorf("%w: Agent Manager dispatch is unavailable", home.ErrUnavailable)
@@ -185,4 +214,16 @@ func (s *Service) retryManagedGoal(ctx context.Context, c *home.Commission, reco
 	}
 	out.Message = "Agent Manager verified the managed goal for the retained launch"
 	return out, nil
+}
+
+func verifySupersessions(snap *home.Snapshot, record *home.LaunchRecord) error {
+	// A restart during supersession also looks like interrupted verification.
+	// Each predecessor must have committed its own replacement before dispatch.
+	for _, id := range record.Supersedes {
+		prior := snap.Commission(id)
+		if prior == nil || prior.Launch == nil || prior.Launch.Discarded == nil || prior.Launch.SupersededBy != record.CommissionID {
+			return fmt.Errorf("%w: %s has no confirmed replacement by %s", home.ErrRefused, id, record.CommissionID)
+		}
+	}
+	return nil
 }

@@ -23,7 +23,7 @@ This file and [RULES.md](../../../../docs/agent-system/RULES.md) are all you rea
 
 ```
 Setpoint:  each window lands its cards' workstreams at the pace on its charter's first lines; a window that moves no measure is under-delivery
-Sensors:   `model.py explain|status` per topic, `history.py`, `effort_anatomy.py drift`, `footprint.py`, `topic_health.py`, `research-desk now` flags (proven by fixture tests only; the rest unproven, R6)
+Sensors:   `model.py explain|status|gaps` per topic, `history.py`, `effort_anatomy.py drift`, `footprint.py`, `topic_health.py`, `research-desk now` flags (proven by fixture tests only; the rest unproven, R6)
 Actuators: packet and charter (`packet.py`), commission `STATE.md`/`LEDGER.md`, owner briefs, topic `work/`, `DECISIONS.md`, inboxes; no domain work, no code
 Manager:   the portfolio steward (reads `research-desk now`)
 Tooling:   `scripts/` here and in `research-review/`, `templates/limits.json`; each kept only while the failure it caught recurs
@@ -37,6 +37,7 @@ Read more only when the trigger happens:
 | Take over a commission, a flag fires, a tool is down, before GPU work | [commission record and operations](references/supervision.md) |
 | Write or revise a mission; turn a brief into one | [missions](references/mission.md), [intake](references/mission-intake.md) |
 | Move or tidy topic files | [topic folder](references/topic-folder.md) |
+| Place or mature a research output into a scenario | [output placement](../research-review/references/output-placement.md) |
 | A review is due | [review briefs](templates/review-briefs.md), verbatim |
 | Codex/Claude limits, compaction, baselines, sustained-effort roles and scheduling | [harness facts and scheduler contract](../../../../docs/agent-system/LONG_EFFORT_DESIGN.md) |
 
@@ -46,7 +47,7 @@ Use the scheduler and commissioning procedure in [LONG_EFFORT_DESIGN.md §3](../
 
 ### The loop
 
-Follow the scheduler and owner contract in [LONG_EFFORT_DESIGN.md §3](../../../../docs/agent-system/LONG_EFFORT_DESIGN.md#3-effort-scheduler-and-owner-contract). The charter carries each commission's procedure. For each card review, run `model.py collect`, then `status`, then `research-desk model explain --topic <t>`; act on its move, accept claims only on tool proof, and append one `LEDGER.md` line. Override a move with `model.py move --did X --reason`.
+Follow the scheduler and owner contract in [LONG_EFFORT_DESIGN.md §3](../../../../docs/agent-system/LONG_EFFORT_DESIGN.md#3-effort-scheduler-and-owner-contract). The charter carries each commission's procedure. For each card review, run `model.py collect`, then `status`, then `research-desk model explain --topic <t> --focused`; act on its move, accept claims only on tool proof, and append one `LEDGER.md` line. Use the full explain only when the compact feedback references show a detail needs inspection. Override a move with `model.py move --did X --reason`.
 
 <!-- W2: SPEC §3 --> Work items are `work/<ID>/BRIEF.md` packets and `Wanted` lines in list workstreams.
 
@@ -72,7 +73,7 @@ Every service is optional. When a call fails, take the direct path that turn (na
 
 ### Decisions up, friction down
 
-Ask the operator only for a bright line, a direction or a closure, never a review or a prompt; each ask names what silence does. Answers waiting in an inbox are approved work: start the executor (`needs_you.py spawn <ID>`) at once. Friction goes into the inbox of the level that owns the fix, through `scripts/inbox.py`.
+Ask the operator only for a bright line, a direction or a closure, never a review or a prompt; each ask names what silence does. Answers waiting in an inbox are approved work: start the executor (`needs_you.py spawn <ID> --level <owner>`) at once. Friction goes into the inbox of the level that owns the fix, through `scripts/inbox.py`.
 
 ### Traps
 

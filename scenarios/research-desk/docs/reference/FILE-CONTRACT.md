@@ -135,8 +135,180 @@ line starting `#`), `carry_baseline_from` (copies that commission's `BASELINE.js
 or unknown field is `invalid_spec`. Cards use the model's open and active workstreams in the
 operator's order or the order from `model.py plan`. Each assigned workstream receives an owner
 and an allowance. Other open workstreams carry over. A retired or paused model is refused.
+
+Use optional `handoffs` when one planned workstream needs verified evidence from another before it can start.
+For example, the following spec fragment makes both consumers wait for the same two checks.
+
+```json
+{
+  "handoffs": [
+    {"topic": "alpha", "producer": "A1", "consumers": ["A2", "A4"], "checks": ["catalog", "coverage"]}
+  ]
+}
+```
+
+Each producer and consumer must appear in the same topic's assigned rows. Carryover cannot satisfy a
+dependency. Each producer-consumer pair appears once and cycles are invalid. Both lists must contain
+distinct IDs and at least one entry. Each check must belong to the producer's frozen finish criteria,
+have a command or results rule and name one or more distinct targets. The charter gives one
+`model_checks.py handoff` command per producer covering all declared checks across its consumers.
+Run it when the evidence is ready. A failed or unknown target holds every consumer of that producer.
+A consumer needs verified receipts from every incoming producer. Publishing interim evidence leaves
+the producer's own completion decision open. Omit `handoffs` or use `[]` for independent rows.
+
+For a managed packet with dependencies, preflight requests
+`handoff_contract=research-handoffs:v1` alongside the runner. The Desk checks
+its verifier and requires Agent Manager to confirm the same contract after
+checking its own verifier. A generic ready response leaves the packet blocked.
+Dispatch, reverse approval and the receipt preserve that contract. A missing
+frozen plan fails admission. Independent packets omit the field. This
+capability check does not release any worker or grant launch authority.
+
+For managed commissions the Desk sends the exact packet digest and consumer contract IDs in
+`research-handoffs:v1`. Before a new child is reserved, Agent Manager requires the direct manager's
+declared workstream contract. For each dependent it asks the Desk to verify all incoming releases.
+The producer remains free to run. A replay of a previously admitted request returns its original
+identity. An unavailable verifier holds new dependent work. Native unmanaged launches rely on the
+manager following the charter.
+
+A successful handoff publishes `handoffs/<topic>--<producer>.json`. Verification checks the packet,
+model revision, complete set of targets, current receipt bytes and latest readings. Commands may
+return `verified_inputs_sha256`, a JSON mapping of topic-relative paths to SHA-256 digests, to
+invalidate the release if accepted files change. Without that mapping a command receipt proves the
+last measured result only. Results rules re-evaluate the retained source files. Use
+`model_checks.py verify-handoff --commission <id> --topic <topic> --ws <consumer> --packet-sha256 <digest> --json`
+for read-only diagnosis. Use the original manager-approved digest. Avoid rerunning producer checks
+after final submission because new measurements replace the submitted receipts.
+
+Read `packet.warnings` alongside `packet.errors` in preflight and build responses.
+Warnings describe limitations and leave launch eligibility unchanged. For
+`dimension_has_no_supported_owner_rule`, inspect the named workstreams in
+`plan.rows` (scheduled) or `plan.carried` (carried forward). Inspect the frozen
+`required_result.dimensions` for each result contract. A gate receipt only
+establishes the measured check and target. Keep the broader outcome unknown
+until independently checked. For a future packet, bind an evidence owner in the
+model only if its landing verifier tests the entire dimension target. A research
+contribution can inform a product target without certifying the finished product.
+
+When workstreams share a dimension, set `"dimension_roles": {"routes": "route-proof"}`
+on each workstream that owns a qualifying verifier. The key names a dimension
+on that stream. The value names an artifact role in its pinned landing verifier.
+An unbound sibling remains unknown. Use only one selector per dimension on a
+workstream. The older dimension-level `evidence_owner` binds one specific owner.
+Changing a binding requires a new packet.
+
+A pending manual review leaves the aggregate unknown. The verifier can
+still establish a specific automated result against the frozen check and
+target. A newer run for that pair supersedes an earlier pass even when
+it returns unknown and adds no reading. Supervision and child reports
+both check the receipt directory for this case.
+
+During supervision, a new gate reading can change a freshly computed v1
+revision because v1 includes observations. The original packet snapshot and
+revision still bind decisions and child reports. The supervisor compares
+the current model against that assignment, ignoring only the observation
+state, time and evidence. New reference corpora may be appended when removing
+only the new suffix reproduces the exact frozen model digest and corpus IDs
+are unique. Other changes to the source model, targets, rules or
+needed-by terms require a parent decision.
+
+When an Optimize renewal names a gate and maps its possible outcomes, the
+next review rechecks the latest matching closed decision in that episode.
+Read `step_result` on the active episode, including its action. Renewal
+requires the continue branch and either fresh verified progress or a new
+check or target. Routing and stopping remain the manager’s responsibility.
+
+A closed step that calls for route or stop brings `next_review_by` and
+`wake_by` forward to its `closed_at` if earlier. This includes a closed
+step whose proof no longer verifies and whose unknown branch requires
+intervention. Before the deadline an outstanding check returns `pending`
+and `wait`. It cannot authorize early renewal. At the deadline an absent
+receipt takes the configured unknown branch. The original
+episode deadline still governs lag and renewal. Requery on wake because
+a later verified result may have resolved the issue.
+
+For a portfolio read, use `research-desk supervision --home <cohort> --commission-history --json`
+or `supervision.py query --home <cohort> --commission-history`.
+The launch selects the native cohort or managed root ledger. This read
+neither creates a ledger nor grants writer authority. An unfiltered read
+lists planned owners without a decision on their exact assignment under
+`without_decision`. Verify activity before intervening. A planned row alone
+establishes no launch. Live managers receive the matching record arguments
+and template under `review_schedule` on their unfiltered wake query.
+
+For routine manager wakes, `query --open-only --last-sweep <UTC> --brief`
+returns the schedule, open decisions, active branches, contract revisions,
+mode budgets and repeat warnings without copying the complete proof history.
+For a receipt audit remove both `--brief` and `--open-only` and select
+`--episode <id>`. An authenticated OpenCode root may see the command under
+`review_schedule.when_idle`. Historical actor queries never offer that action.
+
+When an OpenCode manager has no ready work before the next review,
+`supervision.py arm-review --home . --goal-home <ResearchDir>` reads its
+own commission and actor history. It uses the earliest retained review,
+sweep, STATE header bound, unresolved contracted midpoint or wind-down.
+An elapsed boundary gives `review_due`. No pending report gives
+`no_pending`. Only `park_confirmed` transfers the wait. The signed-in run,
+launch session, parked state, producer and timer key must match. Reconcile
+an uncertain response with the current Agent Manager run before retrying.
+A timer wake calls for rechecking evidence. It grants no progress credit.
+
 Set `manager_runtime` to `agent-manager` when a commission requires an Agent Manager-owned
-session. Preflight reports unavailable if that dispatch route is unavailable.
+session. Omit `manager_runner` for native Codex or set it to `opencode` for
+managed OpenCode. The latter requires the reconciled
+`research-desk/commission-manager-opencode` profile and an eligible OpenCode model
+from `code.research`. Preflight checks the selected route. With `goalLoop.enabled`
+off, the default policy allows one turn. Only an enabled loop can drive
+automatic continuations. The optional host setting
+`AGENT_MANAGER_REQUIRE_MANAGED_OPENCODE_GOAL_LOOP=true` requires it for launch. The OpenCode candidate uses the resource's subscription-only
+`code.flatrate` role. Build a fresh packet when switching routes.
+
+On a managed runtime refusal, inspect all the reasons in the preflight blocker.
+An authenticated Agent Manager readiness response keeps the first code in
+`reason` for older clients and includes independent failures in `reasons`.
+The engine setting, reservation store, profile and reverse callback can fail
+together. Profile-dependent runner checks require a valid profile. A callback
+check covers discovery and service authorization preparation. Only a real
+dispatch can verify the reverse approval exchange. A generic HTTP 503 on an
+older service leaves its cause unknown. Check the exact caller's launch
+authority separately and repeat preflight after repairs.
+
+The preflight command can exit successfully while reporting blockers. For a
+prepared commission check the exact packet ID, `packet.ok`, `launchable`, an
+empty blocker list and an admitted `research.launch` decision for
+`research-desk:commission/<id>`. Protobuf JSON may omit false booleans.
+Launch rechecks the decision. The steward retains a blocked packet for
+another window and prioritizes ready work over read-only retries.
+
+The native Codex host adapter rejects localhost-only networking when it cannot
+enforce it. The default manager profile inherits that restriction. A
+`native_loopback_unsupported` result means the adapter refused before creating
+a session. Preserve the profile's authority. An offline test cannot establish
+that the manager can reach local APIs or write to the shared research home.
+Check Web Console access independently of profile controls.
+
+A managed OpenCode launch retains `manager_runner: opencode`, `goal_delivery: prompt_carried`,
+`managed_run_id`, `managed_session_id`, the exact authority check and the ordered
+`goal_sent` and `goal_verified` times in LAUNCH.json. The session comes from the codec.
+An active goal must match the exact kernel and session. A completed process between
+continuations has no confirmed engine stop. Treat unavailable evidence as unknown and
+check the original run before retrying. A stopped manager with `pending_verification`
+requires independent target checks. Desk sends wind-down via OPERATOR.md and reports
+an overrun with its run ID. Automatic pause after grace applies only to native goals.
+
+For a parked OpenCode manager, Desk checks watcher registration separately
+from saved delivery. Missing registration evidence is unknown. A saved timeout
+leaves completion unconfirmed. After allowance expiry the reconciliation
+warning takes precedence over delivery advice. These observations grant no
+authority to resume.
+
+
+For OpenCode, the Desk sweep needs an observed terminal run. Elapsed allowance
+alone leaves the outcome unknown. A files-only sweep skips these commissions,
+and a targeted CLI sweep refuses them. Check the original run and session in
+Agent Manager, then let Desk reconcile the stop and run the pinned checks.
+If the run stopped early, the steward measures the missing closeout from the
+observed stop. A missing result keeps the target on hold.
 A build collects readings and refreshes model status before planning. Commission id: `<slug>-<YYYYMMDD>` (local date),
 then `-2`, `-3`.
 
@@ -146,7 +318,7 @@ Set `closeout` to `research-desk.closeout/v1` to bind a timed commission to exac
 
 The workstream owner publishes prospective input in `topics/<topic>/work/<id>/LANDING.json` with schema `research-desk.landing-target/v1` and the same fields except `workstream_id` replaces `id` and the mission supplies `destination`. `source` can cite the owning brief. The evidence and verifier paths are relative to the research home under that workstream directory. In `verification`, put the owner's prelaunch Python verifier in `path` and its SHA-256 in `sha256`. The steward validates the declaration during planning and before launch. Launch authority still comes from the existing approval path.
 
-The pinned `research-landing-receipt/v2` keeps `commission_id` as its run join key; it adds no caller-supplied run or authority fields. Its verifier resolves that exact commission's `PACKET.json` and `LAUNCH.json`. The packet must name `manager_runtime: agent-manager` and bind the exact workstream and pinned verifier. The Desk launch record must be a successful `research-desk.launch/v1` record with `launched_by: desk`, a canonical nonzero UUID `managed_run_id`, and nonempty session/thread IDs. The retained `authority` must name operation `research.launch`, target exactly `research-desk:commission/<commission-id>`, retain nonempty source and actor kind/id, and exactly match one `managed_checks` entry. The verifier checks the timing relation `goal_sent <= authority.checked_at <= goal_verified` and requires the landing receipt, its check logs and artifacts to postdate `goal_verified`. It does not repeat authorization evaluation or accept native, hand-launched, legacy, or incomplete records as proof of this managed join; those remain unknown/refused for this landing check. The launch owner remains responsible for establishing that the retained record came from the admitted Agent Manager receipt.
+The pinned `research-landing-receipt/v2` keeps `commission_id` as its run join key; it adds no caller-supplied run or authority fields. Its verifier resolves that exact commission's `PACKET.json` and `LAUNCH.json`. The packet must name `manager_runtime: agent-manager` and bind the exact workstream and pinned verifier. The Desk launch record must be a successful `research-desk.launch/v1` record with `launched_by: desk`, a canonical nonzero UUID `managed_run_id`, and the session binding for its packet runner. The retained `authority` must name operation `research.launch`, target exactly `research-desk:commission/<commission-id>`, retain nonempty source and actor kind/id, and exactly match one `managed_checks` entry. The verifier checks the timing relation `goal_sent <= authority.checked_at <= goal_verified` and requires the landing receipt, its check logs and artifacts to postdate `goal_verified`. It does not repeat authorization evaluation or accept native, hand-launched, legacy, or incomplete records as proof of this managed join; those remain unknown/refused for this landing check. The launch owner remains responsible for establishing that the retained record came from the admitted Agent Manager receipt.
 
 At the hard midpoint, stop new work and run `python3 -I skills/research-coordination/scripts/closeout.py --home DIR midpoint COMMISSION_ID --receipt DRAFT.json` within 15 minutes. The draft's `reviews` list contains one row per topic with `topic` and `landing_test_result`. For `passed` or `failed`, the writer runs the pinned verifier with `python3 -I`, the absolute evidence path as its only argument, the verifier's directory as its working directory and a minimal environment. Its stdout and exit code must agree on `passed` (0) or `failed` (1). The writer fingerprints the regular, nonempty post-launch artifact before and after the run. Use `missing` or `unknown` when the test cannot run. `MIDPOINT.json` preserves the dated, exact test receipt and supports an identical retry. Only passing targets can continue. If any target lacks a passing receipt after the review window, the desk sends the manager a wind-down and pauses a goal still active 15 minutes later.
 
@@ -214,12 +386,102 @@ dispositions: `closed` → landed, `closed_partial` → incomplete, `continued_e
 superseded, `prepared` → not-started (no interval). Each evidence path is a clean
 research-home-relative regular file.
 
+A verified launch with a structured closeout contract must use `write` or
+the Research Desk sweep. A generic settlement would suppress the pinned test.
+Without a verified launch, a contracted packet may still record incomplete
+work or supersession. It cannot claim a landing through settlement.
+Restore an unreadable packet before recording a new disposition. The sweep
+reports invalid settlements for reconciliation and preserves the original file.
+
+For an Agent Manager packet without structured closeout, run
+`python3 -I skills/research-coordination/scripts/closeout.py --home DIR check <id>`.
+For a revision-bound launch, verification first checks the exact packet,
+charter, stance and kernel bytes against the recorded launch revision. The
+frozen gates define the required automated targets, so a missing target in the
+current model still blocks the claim.
+Each scheduled workstream has a current model finish, a blocking flag and a
+reason. An unfinished or unrecognized workstream returns exit 1. A new
+`landed` settlement requires the matching Desk launch record, a model finish
+for every scheduled workstream and evidence under each scheduled topic.
+Historical landings cannot satisfy the current plan. The current model source
+must match the frozen result contract. For automated Reach finish checks,
+each row lists the method and state per check and target in `checks`.
+A passing reading requires a matching current receipt. Verification checks the
+receipt digest, recomputes results from files and checks named command input
+digests when supplied. It never reruns commands. An unverifiable pass blocks
+landing. Manual evidence, dimensions, provenance and independent review still
+need separate assessment.
+
+Opening a stopped, unsettled managed commission in Research Desk requests a
+read-only review. Commission detail flags show the unresolved count and first
+target per affected workstream, including late measurements when the end is
+known. The CLI and status panel use those same flags. If the end is unknown,
+confirm it before accepting the timing of evidence. A passing review leaves
+settlement to the reviewer. The overview does not run these checks.
+
+For a new OpenCode settlement with an activity interval, the writer queries
+`research-desk commission <id> --json`. It matches the commission folder and
+the original verified run and session, requires a stopped or ended observation,
+and checks that the claimed activity ends no later than the run's observed end.
+A deadline or caller-supplied stop cannot establish termination. If the Desk is
+unavailable, leave the receipt as a draft. The writer stores `observed_manager`
+with the run ID, session ID and observed end. An identical retry can read the
+published record offline. A never-launched packet replaced by a named successor
+still needs no runtime observation.
+
+When automated gates apply, a new landed `SETTLEMENT.json` records
+`verified_gates` with receipt paths, digests, measurement times and contract
+revisions. Measurements after the reported activity end cannot count.
+If a later command pass has replaced the original reading, the review can
+verify the last reading by the end separately. Both passes must match the
+frozen check and declare identical input hashes that still match the files.
+The original receipt must have been recorded by the end, with no intervening
+failure or unknown by that time. The gate keeps its original timestamp and
+digest. The nested `current_pass` records the later receipt separately.
+Child report queries and dependency handoffs always require the latest pass.
+The settlement preserves what was accepted then. Run `check` for current evidence.
+
 A valid settlement ends the commission (`ended`, rule "records it as <disposition>") unless a
 window for it is still open; it is metadata, not research activity, so it does not refresh
 `last_write`. `closeout.py disposition [<id>]` answers for one commission or all, in this order:
 a complete `CLOSEOUT.json`, then `SETTLEMENT.json`, then `LAUNCH.json` `superseded_by` or
 `discarded`; otherwise an ended commission is `undisposed`, with the step that settles it.
-`research-desk settle-historical-state` remains for the older four words only.
+`research-desk settle-historical-state` accepts the four legacy dispositions
+only for unknown commissions without a managed launch, managed packet or
+structured closeout. Preview and write both check the original records.
+The `prepared` disposition is also accepted for a managed or contracted packet
+when its launch record explicitly failed before `goal_verified` and has no
+assigned managed run or session. This records that no worker execution was
+verified; it leaves `LAUNCH.json` and the worker/session observations intact.
+Any verified goal or assigned managed identity still requires the managed
+closeout path.
+Restore unreadable or mismatched records before retrying. The Desk publishes
+a new settlement without replacing an existing one, including a concurrent
+settlement from the coordination scripts. Previously recorded dispositions
+remain readable.
+
+A shared evidence path may now contain a later commission's landing receipt.
+The earlier commission cannot use that receipt. If its validated negative
+closeout and exact resolution still match, `recorded_stop` preserves the
+decision as incomplete. The evidence remains unknown and the hold stays
+in place. A prior positive claim cannot use this exception.
+
+An unconfirmed OpenCode run carries a separate `runtime_hold` in the
+disposition. A settlement can establish the outcome while the process may
+still be running. The portfolio steward checks this hold before preparing
+overlapping work and again before dispatch. Refresh the original run and
+session through Research Desk. A missing Codex session cannot establish
+OpenCode inactivity.
+
+For stopped managed runs without structured closeout, the portfolio handoff
+queue uses the same finish rows as commission detail. Each unfinished
+workstream gets one stable handoff for its topic owner. Once all checks pass,
+the remaining task is independent review and settlement. For an undisposed
+OpenCode commission the steward includes the Desk stop explanation when
+it names the verified run. A blocker report supplies context for review
+and grants no authority. An invalid settlement or missing cited evidence
+sets `settlement_invalid` on the undisposed result. Preserve the original
+receipt and reconcile its evidence before attempting settlement.
 
 ## 3. `LAUNCH.json`
 
@@ -249,9 +511,92 @@ session and thread recovery checks.
 
 For `manager_runtime: agent-manager`, `managed_checks` retains each Desk authority check
 offered before dispatch. Agent Manager's native goal receipt binds `managed_run_id`, the
-Web Console session, and thread to the original check. `retry-goal` rechecks the same
+Web Console session, and thread to the original check. For OpenCode the launch
+retains `manager_runner`, `managed_run_id` and `managed_session_id` after the
+codec reports its session and Agent Manager records the exact active goal.
+A recovered OpenCode receipt proves that the exact session activated the
+commission goal. The supervisor may since have paused, failed or been cancelled.
+For a terminal run the activation must fall between acceptance and the recorded
+end. Unknown termination cannot establish a receipt. The Desk reads current
+state from the retained run, and landing checks still decide delivery.
+
+The commission inventory carries `observed_manager.run_id` and
+`observed_manager.session_id` only when Agent Manager confirms the exact
+OpenCode run, session and charter for that observation. An outage can leave
+the launch receipt intact while this field is absent. The steward matches
+a stopped or ended observation to the verified launch and the delegation
+receipt before writing its return digest. A missing or conflicting observation
+holds the work for reconciliation. Older Desk clients that omit this field
+cannot attest an OpenCode stop.
+
+Both routes record the original accepted check as `goal_sent`. `retry-goal` rechecks the same
 revision and current authority, then recovers that exact launch through Agent Manager.
 The launch authority keeps the original check time and the control records the retry.
+For managed dispatch, only a failure at `goal_verified` is eligible. At restart
+and again on retry the Desk checks every entry in `supersedes`. Each earlier
+launch must record its discard and name this commission in `superseded_by`.
+Missing evidence at restart leaves a `supersede` failure for reconciliation.
+
+The steward can retry an interrupted managed handoff on its next eligible
+window when the original packet matches, a revision and an agent grant check
+for this commission survive, and no session or completed step was recorded.
+It calls `control <commission> retry-goal` on that same commission. A missing
+record on a partial retry, a human-only check or an unfinished supersession
+requires reconciliation. The saved check cannot authorize a new effect.
+
+
+Portfolio launch reconciliation and managed landing share the Desk reader
+`managed_goal_step`. It matches the original launch authority against the retained
+checks, the exact commission, the runner's session fields and a single pair of
+ordered handoff timestamps. A retry keeps the original launch attribution.
+The steward rechecks the durable receipt before acknowledging a queued launch.
+A late reply can reconcile the matching attempt without dispatching another
+manager. Silence and later topic writes leave the handoff unverified.
+
+The steward records an acknowledgement without proof or a lost launch reply
+as `pending-verification`. The attempt reserves capacity and topic scope while
+it awaits reconciliation. It contributes no launch, supervision or usage credit.
+Once verified, the steward uses `goal_verified_at` when available and attributes
+managed usage to `managed_run_id` and its descendants. This also covers launches
+made directly through the Desk. The ledger reads the same packet and launch
+proof when the inventory CLI is offline. It excludes title and session guesses
+for managed commissions. An exact parent ID takes precedence over a reused
+worker session even when the parent has aged out of the run list.
+A paused OpenCode run still needs terminal evidence before the steward can
+record a return.
+
+Build, preflight, message reads and launch records report the manager route.
+Only an explicit Web Console route supports manual two-message instructions.
+Managed Codex and OpenCode use Agent Manager even when Web Console is offline.
+A managed record retains the run ID, session ID and goal delivery when available.
+After interrupted dispatch, inspect the original commission and use `retry-goal`
+for an eligible unresolved revision. A missing verification step alone does
+not establish that the manager never started.
+
+For OpenCode, the Desk approval carries the packet's `allowance_hours`. Agent Manager
+binds that duration to the reservation and stores the original acceptance time plus
+the allowance as the run admission's deadline. Each turn gets the earlier of its
+profile timeout and that deadline. A retry or fresh recovery cannot extend it.
+Agent Manager carries that deadline through the recorded parent chain, including
+workers and their children. Expiry refuses new worker admission and further turns.
+A worker using only a role and an authenticated parent contract retains protected
+sandbox defaults and inherits stricter network, locking and review limits. Explicit
+settings and saved profiles still have to pass delegation checks.
+Desk still posts wind-down in advance
+so the manager can leave a structured result before timeout.
+
+A fast OpenCode turn can finish between dispatch polls. A completed turn with the
+matching admission, session and active goal event can recover the original launch
+receipt. Only the separate engine stop event establishes a completed process as
+a stopped manager. The closeout checks decide what landed.
+
+The Desk reads an OpenCode manager through Agent Manager's exact run lookup.
+The root, session, charter, runner and execution mode must match. An unavailable
+or conflicting read gives `unknown` and keeps the launch blocking, even after
+24 hours without writes. A terminal run gives `stopped` until a closure or
+settlement records the disposition. The Desk sends wind-down in `OPERATOR.md`
+near the allowance end. If the manager keeps running past grace, the log names
+the exact Agent Manager run requiring control. Only Agent Manager can stop it.
 
 `recoveries` are the desk's own acts on a `halted` goal (SYSTEM §6), never an operator
 control: `action` `resume` (it typed `/goal resume`; `attempt` counts from 1, `goal_status` is
@@ -283,7 +628,10 @@ Finish the current unit, write the closeout, then end.
 Entry heading regex (the time is any RFC 3339 time; the desk writes UTC seconds):
 `^### (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)) · (direction|wind-down|review-due|(?:answer|delivered) [A-Z0-9][A-Z0-9_-]{0,127}|verdict [a-z0-9-]+) · via (desk|hub|hand)$`.
 A `review-due` entry via desk records that the independent review pass found
-overdue subjects in this commission's `supervision.jsonl`. The manager re-reads
+overdue subjects in the commission's supervision history. For a managed launch,
+the Desk reads `actors/<managed_run_id>/supervision.jsonl` under the research
+home and selects the exact commission. For an unmanaged launch, it reads
+`supervision.jsonl` in the commission directory. The manager re-reads
 the ledger and records the actual review. The entry timestamp records when the
 alert was written. Use the manager's receipt to establish when it was read.
 
@@ -337,6 +685,16 @@ Delivered: hub 2026-11-12T14:00:00Z
 - The grammar as cases is `skills/research-coordination/scripts/needs_you_cases.json`; the
   desk's parser and `needs_you.py` both run them. Write items through `needs_you.py write`,
   which refuses a draft that breaks them (the courier never refuses an item for its grammar).
+- Before filing an HTML draft, run `notification-hub pages check <page.html> --cover-file <cover.json> --json`.
+  Use the question and option labels the operator will see. Include `question`, `options`
+  (objects with `key` and `label`), `recommended`, `recommendation_reason`, `big_picture`
+  and `technical_details`. A page-only check misses repetition of the cover. If the Hub reports
+  `explainer_restates`, add evidence such as measured costs or a comparison of consequences.
+- `validate` and `write` check local files. Before claiming a decision is ready, run
+  `needs_you.py preflight <ID> --level <owner> --json`. This reads the final courier step
+  for exactly one owner and ID. Exit 0 means ready to ask or refresh, or already open.
+  Exit 1 means blocked or unmatched. Exit 2 means the live verdict was unavailable.
+  A planned ask is not proof of delivery.
 - An item starts at `### <ID> — <title>` (ID `[A-Z0-9][A-Z0-9_-]{0,127}`) and ends at the next
   `### ` or `## `. Option keys match `[a-z0-9-]{1,32}`; without `Options:` they are
   `accept — Accept the recommendation` and `hold — Hold this for now`. An empty `Options:`

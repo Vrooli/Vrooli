@@ -354,7 +354,7 @@ def codex_sessions(research_home: Path) -> Path:
 
 @dataclass
 class Work:
-    """One settled commission's threads for this topic, grouped by workstream, with its supervisor."""
+    """One commission's threads for this topic, grouped by workstream, with its supervisor."""
     commission: str
     sessions: Path
     by_ws: dict[str, list[Thread]]
@@ -364,15 +364,14 @@ class Work:
     share: float = 1.0  # this topic's share of the commission's attributed owner hours
 
 
-def commission_work(topic_dir: Path, model: dict, skip: set[str]) -> list[Work]:
-    """Settled commissions naming the topic, each thread attributed by its agent path; the supervisor (depth 0)
-    is returned apart. A running commission, or one without a Web Console session, yields nothing: its hours
-    are unknown, not zero."""
+def commission_work(topic_dir: Path, model: dict, skip: set[str], *, terminal: bool = True) -> list[Work]:
+    """Commissions of the selected disposition naming the topic, each thread attributed by its agent path; the supervisor (depth 0)
+    is returned apart. Only transient evaluations may request open commissions."""
     research_home = topic_dir.parent.parent
     sessions_root = codex_sessions(research_home)
     out = []
     for c in _shared.commissions(research_home, topic_dir.name):
-        if c.id in skip or not c.terminal:
+        if c.id in skip or c.terminal != terminal:
             continue
         home = c.codex_home(sessions_root)
         if home is None:
@@ -382,7 +381,14 @@ def commission_work(topic_dir: Path, model: dict, skip: set[str]) -> list[Work]:
         matchers = {t: _shared.Matcher.in_commission(ids, t) for t in ids}
         by_ws: dict[str, list[Thread]] = {}
         unattributed, supervisor, hours = [], [], dict.fromkeys(c.topics, 0.0)
-        for thread in threads(home).values():
+        try:
+            retained = threads(home)
+        except OSError:
+            if terminal:
+                raise
+            # A disappearing or unreadable live rollout cannot support a complete sample.
+            continue
+        for thread in retained.values():
             if not thread.times:
                 continue
             if thread.depth == 0:

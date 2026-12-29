@@ -1,6 +1,6 @@
 ---
 name: "research-review"
-description: "Audit and restructure a research topic against the operator's intent: measure what actually landed and what a fresh owner must read, spot farce and clutter, reorganise the folder so it scales, keep plans and risks current, and run the operator's review of selected topics with verdicts recorded verbatim."
+description: "Audit and restructure research topics against operator intent, verify landings and owner readiness, update plans and risks, and record operator verdicts."
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
@@ -19,7 +19,7 @@ metadata:
 ---
 ## Research review and topic audit
 
-Rules: [RULES.md](../../../../docs/agent-system/RULES.md). A research topic drifts: clutter, a mission paraphrased smaller, knowledge as a pile of run logs, a mature look while nothing lands. Put it back on the operator's intent: smaller to read, clearer to act on, measurably moving (R2, R7). "Audit <topic>" is the whole request.
+Follow [RULES.md](../../../../docs/agent-system/RULES.md) R2 and R7. “Audit <topic>” means restore operator intent, reduce reading and verify movement.
 
 Research home `H` = `~/.vrooli/research`; scripts are in `scripts/`; file grammar in `scenarios/research-desk/docs/reference/FILE-CONTRACT.md`. If a service fails, read the files.
 
@@ -46,8 +46,12 @@ A review settles every question inside a topic's scope itself (a split, a merge,
 2. **Read the intent.** The operator's verbatim words in `MISSION.md`, the topic's feedback and inbox, verdicts in `H/reviews/*/VERDICTS.md` naming `T`.
 3. **Diagnose.** For a topic that moved nothing, name the cause in the setup (mission, card, brief, route, capacity, management), not the owners' account (`effort-diagnosis` when unclear). No runs: "no history: nothing to diagnose".
 4. **Restructure** to the common shape ([topic folder](../research-coordination/references/topic-folder.md)): README one screen; MISSION keeps operator words, end state, scorecard and workstreams, history moves to `history/` and receipts to `LEDGER.md`; the next commission's work becomes ready-to-run briefs in `work/`; knowledge rewritten by subject. Superseded pages move to `history/`; nothing inside `runs/` moves. Before a move, `rg -lF <name> H`, fix links, leave a pointer.
-5. **Measure after.** `audit.py measure T --out <review>/T.after.json`, then `audit.py compare <before> <after>`. A smaller folder is never a merit by itself, and never trim operator words, End state, showcases or the scorecard to get there. Then replay the owner start: have a cold owner read the restructured folder and state the first checkpoint it would propose, and compare that scope with the one before. Smaller proposed work is a regression: undo the move that caused it.
+5. **Measure after.** `audit.py measure T --out <review>/T.after.json`, then `audit.py compare <before> <after>`. Preserve operator words, End state, showcases and scorecard. Replay with a fresh owner. Compare the proposed first checkpoint with its predecessor and undo any move that shrank scope.
 6. **Record** `H/reviews/<id>/REVIEW.md`: every move as `from → to`, the before/after table, the diagnosis, what you left for the topic's manager.
+
+### Output placement and maturation
+
+Audit where the topic's outputs actually live using [output placement](references/output-placement.md) and `python3 -I scripts/output_audit.py --runtime-home ~/.vrooli`. Product and media outputs (books, workbooks, videos, copy, images) should mature into the owning scenario's declared storage with a `.deliverables` record and review surface; the topic keeps runs, provenance and knowledge pointers, not the only retained copy. A research-owned deliverable for a managed kind is a migration candidate, not a deletion. A gap with no owning scenario is an ecosystem-fit proposal or owner brief. Never bulk-move bytes; use the owner's writer and `deliverable_records.py register|relocate`.
 
 ### Plans and risks
 

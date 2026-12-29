@@ -23,6 +23,7 @@ type PacketResult struct {
 	Gates        []PacketGate  `json:"gates"`
 	Cards        []PacketCard  `json:"cards"`
 	Texts        *PacketTexts  `json:"texts"`
+	Warnings     []PacketError `json:"warnings"`
 	Errors       []PacketError `json:"errors"`
 	// ExitCode is the script's exit: 0 ok, 1 a gate failed, 2 invalid spec,
 	// 3 filesystem error or folder exists.
@@ -32,10 +33,11 @@ type PacketResult struct {
 // PacketGate is one size or path gate. Value and Limit are numbers, strings
 // or null, kept as JSON text.
 type PacketGate struct {
-	Name  string          `json:"name"`
-	Value json.RawMessage `json:"value"`
-	Limit json.RawMessage `json:"limit"`
-	OK    bool            `json:"ok"`
+	Advisory bool            `json:"advisory"`
+	Name     string          `json:"name"`
+	Value    json.RawMessage `json:"value"`
+	Limit    json.RawMessage `json:"limit"`
+	OK       bool            `json:"ok"`
 }
 
 // PacketCard is one topic card and its workstream order.
@@ -83,11 +85,12 @@ func (p Packets) Check(ctx context.Context, commissionID string) (*PacketResult,
 }
 
 type CloseoutCommission struct {
-	ID       string     `json:"id"`
-	State    string     `json:"state"`
-	Topics   []string   `json:"topics"`
-	Launched *time.Time `json:"launched_at,omitempty"`
-	Ended    *time.Time `json:"ended_at,omitempty"`
+	InputRevision string     `json:"input_revision,omitempty"`
+	ID            string     `json:"id"`
+	State         string     `json:"state"`
+	Topics        []string   `json:"topics"`
+	Launched      *time.Time `json:"launched_at,omitempty"`
+	Ended         *time.Time `json:"ended_at,omitempty"`
 }
 
 type CloseoutCandidate struct {
@@ -97,10 +100,11 @@ type CloseoutCandidate struct {
 }
 
 type CloseoutCheck struct {
-	Now         time.Time            `json:"now"`
-	Commissions []CloseoutCommission `json:"commissions"`
-	Candidate   *CloseoutCandidate   `json:"candidate,omitempty"`
-	Midpoint    bool                 `json:"midpoint,omitempty"`
+	ManagedReview bool                 `json:"managed_review,omitempty"`
+	Now           time.Time            `json:"now"`
+	Commissions   []CloseoutCommission `json:"commissions"`
+	Candidate     *CloseoutCandidate   `json:"candidate,omitempty"`
+	Midpoint      bool                 `json:"midpoint,omitempty"`
 	// Sweep asks closeout.py to close every ended contracted commission that
 	// left no CLOSEOUT.json; each returned line says what it recorded.
 	Sweep bool `json:"sweep,omitempty"`

@@ -52,6 +52,8 @@ func command(t *testing.T, root string) cliapp.Command {
 }
 
 func TestSupervisionReadsTheOwnerHome(t *testing.T) {
+	// This fixture represents a standalone local reader with no managed commission.
+	t.Setenv("VROOLI_AGENT_IDENTITY_TOKEN", "")
 	manifest, err := os.ReadFile(filepath.Join(cliRoot, "manifest.json"))
 	require.NoError(t, err)
 	group, err := Register(nil, manifest, cliRoot)
@@ -78,6 +80,15 @@ func TestSupervisionReadsTheOwnerHome(t *testing.T) {
 	ctx, out, errOut = parsed(t, supervision, "--home", home)
 	require.NoError(t, supervision.RunCtx(ctx), errOut.String())
 	require.Contains(t, out.String(), "No retained supervision history.")
+	t.Setenv("VROOLI_RESEARCH_HOME", home)
+	cohort := filepath.Join(home, "cohorts", "sample")
+	require.NoError(t, os.MkdirAll(cohort, 0700))
+	require.NoError(t, os.WriteFile(filepath.Join(cohort, "PACKET.json"), []byte(`{"schema":"research-desk.packet/v1","commission_id":"sample","plan":{"rows":[{"topic":"alpha","ws":"A1","owner":"a1_owner"}]}}`), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(cohort, "LAUNCH.json"), []byte(`{"schema":"research-desk.launch/v1","commission_id":"sample","web_console_session_id":"s","thread_id":"t"}`), 0600))
+	ctx, out, errOut = parsed(t, supervision, "--home", cohort, "--commission-history", "--json")
+	require.NoError(t, supervision.RunCtx(ctx), errOut.String())
+	require.Contains(t, out.String(), "topic:alpha/A1")
+	require.NoFileExists(t, filepath.Join(cohort, "supervision.jsonl"))
 }
 
 func parsed(t *testing.T, c cliapp.Command, args ...string) (cliapp.RunContext, *bytes.Buffer, *bytes.Buffer) {
@@ -96,6 +107,14 @@ func TestSpecPassesTheVerbAndSuppliedFlagsToModelPy(t *testing.T) {
 	require.Equal(t, "python3", spec.Command)
 	require.Equal(t, []string{"-I", filepath.Join(cliRoot, "..", Script), "reading", "--topic", "books", "--ws", "NB1",
 		"--field", "check=a", "--field", "target=b", "--json"}, spec.Args)
+}
+
+func TestSpecPassesFocusedExplainToModelPy(t *testing.T) {
+	c := command(t, cliRoot)
+	ctx, _, _ := parsed(t, c, "explain", "--topic", "books", "--focused", "--json")
+	spec, err := Spec(ctx, cliRoot, ctx.JSON())
+	require.NoError(t, err)
+	require.Equal(t, []string{"-I", filepath.Join(cliRoot, "..", Script), "explain", "--topic", "books", "--focused", "--json"}, spec.Args)
 }
 
 func TestSpecWithoutTheScriptSaysHowToRunItDirectly(t *testing.T) {

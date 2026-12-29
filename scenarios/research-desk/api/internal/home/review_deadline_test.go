@@ -99,6 +99,8 @@ func TestManagedReviewExposesMissingOrInvalidClock(t *testing.T) {
 		header, problem string
 	}{
 		{"Goal: active\n", ""},
+		{"Goal: active\nLast sweep: 2026-12-07T04:58:00Z.\nNext review: 2026-12-07T05:58:00Z.\n", ""},
+		{"Goal: active\nLast sweep: 2026-12-07T04:58:00Z\nNext review: 2026-12-07T05:58:01Z\n", "beyond the hourly sweep"},
 		{"Goal: active\nLast sweep: 2026-12-07T04:58:00Z\n", "no Next review"},
 		{"Goal: active\nNext review: soon\n", "timestamp with an offset"},
 		{"Goal: active\nLast sweep: 2026-12-07T05:02:00Z\nNext review: 2026-12-07T05:03:00Z\n", "at or before now"},
@@ -111,5 +113,18 @@ func TestManagedReviewExposesMissingOrInvalidClock(t *testing.T) {
 				t.Fatalf("review flag = %q, want %q", got, tc.problem)
 			}
 		})
+	}
+}
+
+func TestMissingAssignmentDecisionHasNoReviewDeadline(t *testing.T) {
+	c := &Commission{State: StateLive, Launch: &LaunchRecord{WebConsoleSessionID: "session", ThreadID: "thread"}}
+	r := &Reader{}
+	r.deps.SupervisionReview = func(context.Context, string) (ReviewDeadline, error) {
+		return ReviewDeadline{WithoutDecision: []string{"writer (topic:audio-tools/AU1)"}}, errors.New("no observed supervision history")
+	}
+	r.checkSupervisionReview(context.Background(), c, time.Now())
+	if c.SupervisionDue != nil || c.RetainedSupervisionReview.Deadline.Known ||
+		!strings.Contains(strings.Join(c.Flags, " "), "writer (topic:audio-tools/AU1)") {
+		t.Fatalf("missing coverage must remain distinct from deadlines: %+v", c)
 	}
 }

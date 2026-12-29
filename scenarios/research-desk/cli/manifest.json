@@ -119,6 +119,42 @@
           }
         },
         {
+          "name": "child-result",
+          "description": "Inspect a managed child report, its evidence and independent landing outcomes",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Commission folder name under cohorts/"
+            },
+            {
+              "name": "child",
+              "required": true,
+              "description": "Exact child run UUID"
+            },
+            {
+              "name": "contract",
+              "required": true,
+              "description": "Assigned contract ID"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.research_desk.v1.activity.ActivityService",
+            "method": "GetManagedChildResult"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
           "name": "supervision-hierarchy",
           "description": "One exact commission manager-to-worker tree joined to managed actor supervision episodes, dwell and effort",
           "positionals": [
@@ -283,7 +319,7 @@
       "commands": [
         {
           "name": "launch-options",
-          "description": "Supervisor model, effort and owner tier defaults and choices from limits.json, the packet gates, whether an automatic launch can reach Web Console, and for the topics given the suggested stance quotes with their source and each workstream's title and showcase line",
+          "description": "Takes no positional arguments. Optionally pass --topics with comma-separated topic slugs. Shows supervisor model, effort and owner tier defaults and choices from limits.json, the packet gates, whether an automatic launch can reach Web Console, and for the topics given the suggested stance quotes with their source and each workstream's title and showcase line",
           "binding": {
             "kind": "connect-rpc",
             "service": "vrooli.research_desk.v1.launch.LaunchService",
@@ -998,6 +1034,11 @@
               "description": "One topic (check, status, collect; required by explain, move, reading)"
             },
             {
+              "name": "focused",
+              "bool": true,
+              "description": "explain: compact workstream view with at most 10 feedback references and no feedback notes"
+            },
+            {
               "name": "all",
               "bool": true,
               "description": "Every topic with a model/ folder (check, status, collect)"
@@ -1099,6 +1140,7 @@
             {"name": "subject", "description": "Select one direct report"},
             {"name": "mode", "description": "Select one mode", "values": ["optimize", "monitor", "recover", "calibrate"]},
             {"name": "open-only", "bool": true, "description": "Show only open decisions and active episodes"},
+            {"name": "commission-history", "bool": true, "description": "Read the launch root ledger as an observer, including assignments without a decision"},
             {"name": "last-sweep", "description": "Compute the next wake from a retained full-sweep timestamp"}
           ],
           "binding": {"kind": "local"},

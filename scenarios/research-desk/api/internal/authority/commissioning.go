@@ -11,6 +11,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"strings"
+	"time"
 )
 
 //go:embed commissioning_authority.json
@@ -18,8 +19,9 @@ var commissioningAuthorityJSON []byte
 
 // CommissioningAuthority is the decoded policy document.
 type CommissioningAuthority struct {
-	SchemaVersion int    `json:"schemaVersion"`
-	Reviewed      string `json:"reviewed"`
+	AgentApprovals map[string]AgentApproval `json:"agentApprovals"`
+	SchemaVersion  int                      `json:"schemaVersion"`
+	Reviewed       string                   `json:"reviewed"`
 	// ReviewAfter is the date the operator set to revisit the policy by hand.
 	ReviewAfter        string `json:"reviewAfter"`
 	WholeCommissioning struct {
@@ -62,4 +64,37 @@ func WholeCommissioningReviewAfter() string {
 // WholeCommissioningReason is the operator's stated reason, shown in a refusal.
 func WholeCommissioningReason() string {
 	return strings.TrimSpace(defaultCommissioningAuthority().WholeCommissioning.Reason)
+}
+
+// DeskOwned permits verified runs to request Desk-owned work only during the exception.
+type AgentApproval struct {
+	DeskOwned     bool       `json:"deskOwned,omitempty"`
+	Required      *bool      `json:"required"`
+	OptionalUntil *time.Time `json:"optionalUntil,omitempty"`
+}
+
+func (d CommissioningAuthority) AllowsBaseline(operation string, now time.Time) bool {
+	if d.SchemaVersion != 1 || (operation != "research.launch" && operation != "research.control") {
+		return false
+	}
+	rule := d.AgentApprovals[operation]
+	return rule.Required != nil && (!*rule.Required || (rule.OptionalUntil != nil && now.Before(*rule.OptionalUntil)))
+}
+
+func AllowsBaseline(operation string, now time.Time) bool {
+	return defaultCommissioningAuthority().AllowsBaseline(operation, now)
+}
+
+// DeskWindow is evaluated on every admission, including the dispatch callback.
+// A missing deadline can never enable standing ownerless access.
+func (d CommissioningAuthority) DeskWindow(operation string, now time.Time) (time.Time, bool) {
+	rule := d.AgentApprovals[operation]
+	if !rule.DeskOwned || rule.OptionalUntil == nil || !now.Before(*rule.OptionalUntil) || !d.AllowsBaseline(operation, now) {
+		return time.Time{}, false
+	}
+	return *rule.OptionalUntil, true
+}
+
+func DeskWindow(operation string, now time.Time) (time.Time, bool) {
+	return defaultCommissioningAuthority().DeskWindow(operation, now)
 }

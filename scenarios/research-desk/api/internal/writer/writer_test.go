@@ -174,6 +174,45 @@ func TestHistoricalSettlementIsCitedImmutableAndIndependentOfLaunch(t *testing.T
 	}
 }
 
+func TestPreparedSettlementAcceptsManagedLaunchThatFailedBeforeExecution(t *testing.T) {
+	w, research := newHome(t)
+	id := "programme-three-20261111"
+	dir := filepath.Join(research, "cohorts", id)
+	packet := `{"schema":"research-desk.packet/v1","commission_id":"` + id + `","spec":{"manager_runtime":"agent-manager","manager_runner":"opencode","closeout":"research-desk.closeout/v1"}}`
+	if err := os.WriteFile(filepath.Join(dir, home.PacketFile), []byte(packet), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	launch := &home.LaunchRecord{
+		Schema: home.LaunchSchema, CommissionID: id, ManagerRuntime: "agent-manager", ManagerRunner: "opencode",
+		Steps: []home.LaunchStep{}, Failed: &home.LaunchFailure{Step: "goal_verified", Reason: "dispatch returned HTTP 503"}, Controls: []home.ControlEntry{},
+	}
+	if _, err := w.WriteLaunch(id, launch); err != nil {
+		t.Fatal(err)
+	}
+	record := &home.HistoricalSettlement{
+		Schema: home.SettlementSchema, CommissionID: id, Status: string(home.HistoricalPrepared),
+		AsOf: at, RecordedAt: at, RecordedBy: "run-42", Reason: "The launch record shows dispatch failed before a worker was verified.",
+		Evidence: []string{"cohorts/" + id + "/LAUNCH.json"},
+	}
+	if _, _, err := w.RenderHistoricalSettlement(record); err != nil {
+		t.Fatalf("a failed pre-execution launch can be historically prepared: %v", err)
+	}
+	if _, err := w.WriteHistoricalSettlement(record); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := home.ReadHistoricalSettlement(filepath.Join(dir, home.SettlementFile)); err != nil || got == nil || got.Status != string(home.HistoricalPrepared) || len(got.Evidence) != 1 {
+		t.Fatalf("prepared record persists its citation: %+v %v", got, err)
+	}
+	launch.Steps = []home.LaunchStep{{Step: "goal_verified", At: at}}
+	launch.Failed = &home.LaunchFailure{Step: "later_step", Reason: "post-dispatch failure"}
+	if _, err := w.WriteLaunch(id, launch); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := w.RenderHistoricalSettlement(record); !errors.Is(err, home.ErrRefused) {
+		t.Fatalf("a verified managed run must retain the managed closeout path: %v", err)
+	}
+}
+
 func TestEnableSteeringOnRealOlderCharter(t *testing.T) {
 	w, research := newHome(t)
 	charter := filepath.Join(research, "cohorts", "programme-three-20261111", home.CharterFile)
@@ -312,5 +351,27 @@ func TestAnInboxEntryLandsOnceAndNeverSplitsTheFile(t *testing.T) {
 	}
 	if _, _, err := w.AppendInbox("local-model-performance", "ask-11", at, "operator", "answer", "no marker"); err == nil {
 		t.Fatal("a body that does not name its marker could be written twice, so it is refused")
+	}
+}
+
+func TestImmutablePublicationPreservesConcurrentSettlement(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, home.SettlementFile)
+	err := publishJSON(path, map[string]string{"status": "closed"}, func(tmp, dest string) error {
+		if err := os.WriteFile(dest, []byte("original"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return os.Link(tmp, dest)
+	})
+	if !errors.Is(err, os.ErrExist) {
+		t.Fatalf("expected concurrent publication conflict, got %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != "original" {
+		t.Fatalf("original settlement lost: %q %v", data, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("temporary files left: %v %v", entries, err)
 	}
 }

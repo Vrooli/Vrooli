@@ -354,3 +354,29 @@ func TestAChoiceInBothListsIsRefusedBeforeAnyEffect(t *testing.T) {
 		t.Fatalf("a refused launch wrote LAUNCH.json: %v", err)
 	}
 }
+
+func TestPacketWarningsStaySeparateFromErrors(t *testing.T) {
+	result := packet(launch.Preflight{ManagerRuntime: "agent-manager", ManagerRunner: "opencode", Packet: &skillscripts.PacketResult{OK: true, Warnings: []skillscripts.PacketError{{Code: "collector_failed", Message: "unavailable"}}}})
+	if !result.Ok || len(result.Errors) != 0 || len(result.Warnings) != 1 || result.Warnings[0].Message != "unavailable" || result.Warnings[0].Code != "collector_failed" {
+		t.Fatalf("lost nonblocking observation: %v", result)
+	}
+}
+
+func TestManagerRouteFollowsPacketAndReceipt(t *testing.T) {
+	h, _ := newHandler(t, nil)
+	for _, tc := range []struct {
+		runtime, runner string
+		route           launchv1.ManagerRoute
+	}{
+		{"", "", launchv1.ManagerRoute_MANAGER_ROUTE_WEB_CONSOLE},
+		{"agent-manager", "", launchv1.ManagerRoute_MANAGER_ROUTE_MANAGED_CODEX},
+		{"agent-manager", "opencode", launchv1.ManagerRoute_MANAGER_ROUTE_MANAGED_OPENCODE},
+		{"agent-manager", "other", launchv1.ManagerRoute_MANAGER_ROUTE_UNSPECIFIED},
+	} {
+		p := packet(launch.Preflight{ManagerRuntime: tc.runtime, ManagerRunner: tc.runner, Packet: &skillscripts.PacketResult{OK: true}})
+		record := h.record(prepared, &home.LaunchRecord{ManagerRuntime: tc.runtime, ManagerRunner: tc.runner, ManagedRunID: "run", ManagedSessionID: "session", GoalDelivery: "prompt_carried"}, false)
+		if p.ManagerRoute != tc.route || record.ManagerRoute != tc.route || record.ManagedRunId != "run" || record.ManagedSessionId != "session" || record.GoalDelivery != "prompt_carried" {
+			t.Fatalf("%+v %v", tc, record)
+		}
+	}
+}

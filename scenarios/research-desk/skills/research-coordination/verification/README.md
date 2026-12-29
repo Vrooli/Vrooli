@@ -6,7 +6,13 @@
 python3 -I scripts/model_verify.py summary.json [--proof-output Status.lean]
 ```
 
-The runner is the repo's one Lean runner, [`tools/lean-runner`](../../../../../tools/lean-runner/README.md): it pins Lean 4.33.1 (`~/.elan/toolchains/leanprover--lean4---v4.33.1`; `VROOLI_LEAN` selects another install of the same version). It compiles the plan kernel, [`tools/plan-kernel/Kernel.lean`](../../../../../tools/plan-kernel/README.md), from its source (the checker starts `import Kernel`), then writes one file: this checker, the summary as Lean data, a `#eval` that names every failing row, a `decide +kernel` theorem that `certificateValid` holds, and `#print axioms` for that theorem and every proved rule. The receipt binds the checker (`checker_sha256`), the kernel (`kernel_sha256`), the witness and the summary by SHA-256 and keeps the axiom audit. A failing row, an axiom outside `propext`, `Classical.choice` and `Quot.sound`, or a missing toolchain is never reported as verified: the status is `refused` (with the failing rows) or `unverified` (Lean did not run; `status` keeps the previous verified receipt under `last_verified`, and `model.py certify --stale` lists what needs certifying again).
+The runner is the repo's one Lean runner, [`tools/lean-runner`](../../../../../tools/lean-runner/README.md): it pins Lean 4.33.1 (`~/.elan/toolchains/leanprover--lean4---v4.33.1`; `VROOLI_LEAN` selects another install of the same version). It compiles the plan kernel, [`tools/plan-kernel/Kernel.lean`](../../../../../tools/plan-kernel/README.md), from its source (the checker starts `import Kernel`), then imports the compiled checker into a fresh snapshot with the summary as Lean data, a `#eval` that names every failing row, a `decide +kernel` theorem that `certificateValid` holds, and `#print axioms` for that theorem and every proved rule. The receipt binds the checker (`checker_sha256`), the kernel (`kernel_sha256`), the witness and the summary by SHA-256 and keeps the axiom audit. A failing row, an axiom outside `propext`, `Classical.choice` and `Quot.sound`, or a missing toolchain is never reported as verified: the status is `refused` (with the failing rows) or `unverified` (Lean did not run; `status` keeps the previous verified receipt under `last_verified`, and `model.py certify --stale` lists what needs certifying again).
+
+The runner can reuse the compiled checker when the toolchain, kernel and
+checker sources match. Each invocation checks the new witness and repeats
+the axiom audit. `proof_sha256` always identifies the standalone replay
+source containing both checker and witness. Use `--proof-output` to compile
+that source directly without reading the build cache.
 
 ## Proved once
 

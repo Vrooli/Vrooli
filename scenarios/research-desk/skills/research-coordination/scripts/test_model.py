@@ -196,6 +196,20 @@ class ChecklistShape(ModelCase):
 
 
 class ProvingGround(ModelCase):
+    def test_dimension_accepts_typed_measuring_command_contract_and_rejects_bad_unit(self):
+        root = schema()
+        definition = root["properties"]["dimensions"]["items"]
+        good = {"id": "computed-measures", "name": "Computed delivery measures", "target": "At least 436",
+                "unit": "dimensions", "target_expression": {"op": ">=", "value": 436},
+                "measuring_command": ["python3", "-I", "measure.py", "--home", "/research"]}
+        self.assertEqual(validate(good, definition, root), [])
+        bad = dict(good, unit="Dimension Count", target_expression={"op": "~", "value": 436},
+                   measuring_command=[])
+        errors = validate(bad, definition, root)
+        self.assertTrue(any("does not match" in item for item in errors), errors)
+        self.assertTrue(any("is not one of" in item for item in errors), errors)
+        self.assertTrue(any("needs at least 1 items" in item for item in errors), errors)
+
     def test_every_wave_one_topic_checks_and_its_status_matches_the_schema(self):
         root = schema()
         for topic in (BOOKS, VIDEO, DEVICES, INCOME):
@@ -350,7 +364,8 @@ class Readings(ModelCase):
         self.assertTrue(all(req["NB1"].values()))
         self.assertEqual(req["NB4"], {"good": True, "cheap": False, "fast": False, "sound": True})
         self.assertEqual(req["NB2"], {"good": True, "cheap": False, "fast": False, "sound": False})
-        self.assertEqual(req["NB11"], {"good": True, "cheap": False, "fast": False, "sound": True})
+        # NB11 has no recorded hours or measured reading yet: sound interest is not applicable until work starts.
+        self.assertEqual(req["NB11"], {"good": True, "cheap": False, "fast": False, "sound": False})
         av11 = self.ws(VIDEO, "AV11")  # a reach workstream whose limits name cash: cost becomes required
         self.assertTrue(av11["readings"]["cheap"]["required"])
         self.assertEqual(av11["next"]["move"], "measure")
@@ -1029,6 +1044,8 @@ class Pace(ModelCase):
         self.assertEqual((pace["basis"], pace["needed_by"], pace["behind"], pace["need"]),
                          ("assumed", "2027-01-31", True, "measure"))
         self.assertEqual(pace_text(pace), "does not finish within 100 years at the current pace (assumed) (behind)")
+        self.assertEqual(pace_text({"beyond_horizon": True, "hours_spent": 0.134, "basis": "assumed", "behind": False}),
+                         "not enough recorded time for a pace (0.134 h recorded) — no forecast")
         result = model.plan(self.home, [BOOKS], 24, 3, NOW)
         self.assertEqual((result["rows"][0]["ws"], result["rows"][0]["urgency"]), ("NB1", "behind"))
         row = next(r for r in result["summary"]["plan"] if r["id"].endswith("/NB1"))
@@ -1079,6 +1096,17 @@ class Pace(ModelCase):
 
 
 class Verbs(ModelCase):
+    def test_status_readme_block_shows_paused_workstream_state(self):
+        self.edit_model(BOOKS, lambda m: m["workstreams"][0].update(state="paused"))
+        readme = self.home / "topics" / BOOKS / "README.md"
+        readme.write_text(f"# Books\n\n{model.README_START}\nold\n{model.README_END}\n")
+        code, _, _ = self.run_main("status", "--topic", BOOKS)
+        self.assertEqual(code, 0)
+        text = readme.read_text()
+        self.assertIn("| Workstream | State | Shape | Measure | Next move | Pace | Finish state |", text)
+        self.assertIn("| NB1 · Complete original books and editorial workflow | paused | climb |", text)
+        self.assertIn("| paused |", text)
+
     def test_status_writes_atomically_and_rewrites_the_readme_block(self):
         readme = self.home / "topics" / BOOKS / "README.md"
         readme.write_text(f"# Books\n\n{model.README_START}\nold\n{model.README_END}\n\nkept\n")
@@ -1089,7 +1117,7 @@ class Verbs(ModelCase):
         self.assertIn("Lean structural certificate unverified", out)
         text = readme.read_text()
         self.assertIn("Lean structural certificate: unverified. Finish evidence is tracked below.", text)
-        self.assertIn("| NB1 · Complete original books and editorial workflow | climb |", text)
+        self.assertIn("| NB1 · Complete original books and editorial workflow | open | climb |", text)
         self.assertTrue(text.endswith("\n\nkept\n"))
         self.assertNotIn("old", text)
         self.assertEqual(json.loads((self.folder(BOOKS) / "STATUS.json").read_text())["certificate"]["status"], "unverified")
@@ -1107,6 +1135,23 @@ class Verbs(ModelCase):
         code, out, _ = self.run_main("explain", "--topic", BOOKS, "--json")
         self.assertEqual(len(json.loads(out)["workstreams"]), 8)
         self.assertEqual(len(json.loads(out)["lines"]), 8, "a current corpus adds no line")
+
+    def test_focused_explain_bounds_feedback_and_workstream_detail(self):
+        feedback = [{"deliverable_id": f"deliverable-{i}", "version": "v1", "ref": f"verdict-{i}",
+                     "problem": {"state": "open", "note": "x" * 10000}} for i in range(25)]
+        with mock.patch.object(model.deliverables, "operator_feedback", return_value=feedback):
+            code, out, _ = self.run_main("explain", "--topic", BOOKS, "--focused", "--json")
+        self.assertEqual(code, 0)
+        report = json.loads(out)
+        self.assertEqual(report["deliverable_feedback_summary"], {"open_or_revising": 25, "shown": 10, "omitted": 15})
+        self.assertEqual(len(report["deliverable_feedback"]), 10)
+        self.assertNotIn("note", report["deliverable_feedback"][0])
+        self.assertEqual(set(report["workstreams"][0]), {"id", "next", "owner_request", "brief", "measure_target"})
+        self.assertLess(len(out), 12000, f"focused explain should stay compact, got {len(out)} bytes")
+        with mock.patch.object(model.deliverables, "operator_feedback", return_value=feedback):
+            _, text, _ = self.run_main("explain", "--topic", BOOKS, "--focused")
+        self.assertIn("Deliverable feedback · 25 open or revising", text)
+        self.assertIn("verdict verdict-0", text)
 
     def test_explain_shows_waiting_answers_without_replacing_workstream_moves(self):
         self.edit_model(BOOKS, lambda model: model["workstreams"][0].update(blocked_by=[
@@ -1131,6 +1176,11 @@ class Verbs(ModelCase):
         self.assertIn("Recorded answer for NB-PICK needs attention", text)
 
     def test_worker_views_show_pending_hold_without_changing_allocation(self):
+        # The CLI plan uses the real clock, so keep the fixture budget fresh for today as well as NOW.
+        budget_path = self.folder(BOOKS) / "BUDGET.json"
+        budget = json.loads(budget_path.read_text())
+        budget["as_of"] = dt.datetime.now(dt.timezone.utc).date().isoformat()
+        budget_path.write_text(json.dumps(budget))
         baseline = model.plan(self.home, [BOOKS], 8, 1, NOW)
         (self.folder(BOOKS).parent / "DECISIONS.md").write_text(
             "## Needs you\n\n### NB-PICK — Approve the print order?\n"
@@ -1299,7 +1349,8 @@ class Verbs(ModelCase):
                                      "--field", "check=dc7-suite-90", "--field", "target=pixel-phone")
         self.assertEqual(code, 0, out)
         line = json.loads((self.folder(DEVICES) / "readings.jsonl").read_text().splitlines()[-1])
-        self.assertEqual(line["source"], {"kind": "manual", "ref": f"topics/{DEVICES}/suite.md"})
+        self.assertEqual(line["source"], {"kind": "manual", "ref": f"topics/{DEVICES}/suite.md",
+                                          "sha256": hashlib.sha256(evidence.read_bytes()).hexdigest()})
         self.assertEqual(model.Topic(self.home, DEVICES).problems, [])
         readings = self.folder(DEVICES) / "readings.jsonl"
         before = len(readings.read_text().splitlines())
@@ -1309,6 +1360,32 @@ class Verbs(ModelCase):
         self.assertEqual(code, 1)
         self.assertIn("unknown target pixel-phone-other for check dc7-suite-90", err)
         self.assertEqual(len(readings.read_text().splitlines()), before, "mismatched evidence must not be appended")
+
+    def test_manual_source_drift_excludes_reading_until_restored(self):
+        evidence = self.home / "measurement.json"
+        evidence.write_bytes(b'{"errors":371}')
+        code, _, err = self.run_main("reading", "--topic", DEVICES, "--ws", "DC7", "--reading", "good",
+                                     "--metric", "word_errors", "--value", "371", "--unit", "words", "--source", str(evidence))
+        self.assertEqual(code, 0, err)
+        for content in [b'{"errors":111}', None, b'{"errors":371}']:
+            if content is None:
+                evidence.unlink()
+            else:
+                evidence.write_bytes(content)
+            topic = model.Topic(self.home, DEVICES)
+            present = any(r["metric"] == "word_errors" for r in topic.readings)
+            self.assertEqual(present, content == b'{"errors":371}')
+            if not present:
+                self.assertIn("measurement.json", " ".join(topic.problems))
+
+    def test_reading_fields_cannot_replace_provenance_or_measurements(self):
+        path = self.folder(DEVICES) / "MODEL.json"
+        for field in ['source={"kind":"manual","ref":"missing"}', "value=0", "ws=DC7", "metric=other"]:
+            code, _, err = self.run_main("reading", "--topic", DEVICES, "--ws", "DC7", "--reading", "good",
+                                         "--metric", "error_count", "--value", "1", "--unit", "errors",
+                                         "--source", str(path), "--field", field)
+            self.assertEqual(code, 1, field)
+            self.assertIn("--field", err)
 
     def test_collect_without_collectors_reports_cleanly(self):
         with mock.patch.object(record, "COLLECTORS", self.home / "none"):

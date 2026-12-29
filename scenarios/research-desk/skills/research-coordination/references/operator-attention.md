@@ -1,6 +1,6 @@
 # Levels, decisions and inbox
 
-The operator's only job in research is answering decisions, on a phone, with no context (R9). Decisions travel up; friction travels down. This is the one home for both, at every level.
+The operator answers decisions on a phone with no context (R9). Decisions travel up, friction down.
 
 ## Levels
 
@@ -11,7 +11,7 @@ The operator's only job in research is answering decisions, on a phone, with no 
 | Planned work, packets | `work/<ID>/BRIEF.md` | `work/<ID>/BRIEF.md` | `steward/asks/<ID>/BRIEF.md`; `steward/delegations/<id>/` |
 | History | `history/` | `ATTENTION-HISTORY.md`, `history/` | `history/INBOX.md`, `steward/state/`, `LEDGER-ARCHIVE.md` |
 
-A topic decides questions inside its mission; the research home, restructures and scope changes across topics; the steward, planning, focus, new projects, income, capacity and fleet-scale simplifications. A level decides alone what its mission and the operator's words settle. A restarted agent finds everything in its own level's folder; chat steers nothing durable (R4). `ATTENTION.md` lists only items that ask for action; status belongs in `STATE.md`.
+Topics decide within mission. The research home owns cross-topic scope and restructures. The steward owns planning, focus, projects, income, capacity and fleet simplification. Follow mission and operator direction. Keep durable direction in the level folder (R4), actions in `ATTENTION.md`, status in `STATE.md`.
 
 ## Route an item: does it ask the operator to choose?
 
@@ -54,8 +54,9 @@ IDs match `[A-Z0-9][A-Z0-9_-]{0,127}`, UPPER-KEBAB, naming the decision, never a
 
 ## Delivery and answers
 
-- The courier sends every open item to the Hub and records `delivered <ID>` in `OPERATOR.md`. Not delivered by your second review: fix what its row in `research-desk needs-you` says; never send by hand. At most one reminder per item a day, with new context.
-- The answer arrives in **the owning level's `INBOX.md`** as `from research-desk · answer` (key, note, `Packet:`, `Source: hub ask <id>`), even when the asker has stopped. The next agent there adds it under `## Operator answer` in the packet (feedback amends; it never starts a new packet), starts the executor with exactly what `needs_you.py spawn <ID>` prints, moves the item to `history/DECISIONS.md` and drains the entry. When no live commission reads that inbox, the research manager starts the executor.
+- Before filing HTML run `notification-hub pages check <page> --cover-file <cover.json>` with the actual cover. A page alone misses `explainer_restates`.
+- After edits require `needs_you.py preflight <ID> --level <owner> --json` (`topic:<slug>` or `supervisor`). Keep the courier verdict. Exit 0 means ready or open. Fix holds and recheck. Verify delivery by review two. Never send by hand. One reminder per day with new context.
+- The answer arrives in **the owning level's `INBOX.md`** as `from research-desk · answer` (key, note, `Packet:`, `Source: hub ask <id>`), even when the asker has stopped. The next agent there adds it under `## Operator answer` in the packet (feedback amends; it never starts a new packet), starts the executor with exactly what `needs_you.py spawn <ID> --level <owner>` prints, moves the item to `history/DECISIONS.md` and drains the entry. When no live commission reads that inbox, the research manager starts the executor.
 - Answered, dismissed, withdrawn and expired are distinct, and none stays actionable; unreadable is `unknown`.
 - If the executor needs anything the packet does not say, fix the packet-writing step, not the executor.
 
@@ -74,7 +75,7 @@ Kinds: `feedback` (the operator's view of direction or quality), `friction`, `an
 - The steward routes down with `steward.py feedback route <F> --topic <t>` or `feedback send-down`.
 - An operator concern that must outlive the conversation becomes `feedback/<slug>.md` (lower-kebab) at the owning level, in the operator's words. Grep `feedback/` first; a repeat is a dated recurrence that raises priority, never a new record.
 
-Spawn messages are one line plus the stance verbatim (R3). Owner of planned work: "You own `<topic>/work/<ID>`. Read `<abs>/BRIEF.md` and the topic's `MISSION.md`, then build toward the brief's showcase." An executor's is printed by `needs_you.py spawn <ID>`, never typed; it adds a re-check line when `Checked:` is over a day old and prints nothing for a brief that cannot run cold.
+Spawn messages are one line plus the stance verbatim (R3). Owner of planned work: "You own `<topic>/work/<ID>`. Read `<abs>/BRIEF.md` and the topic's `MISSION.md`, then build toward the brief's showcase." The scoped spawn command adds a re-check when `Checked:` is over a day old and prints nothing for a brief that cannot run cold.
 
 ## Proposals
 

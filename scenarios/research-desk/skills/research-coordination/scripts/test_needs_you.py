@@ -20,6 +20,64 @@ needs_you = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(needs_you)
 
 
+class CourierPreflightTests(unittest.TestCase):
+    def setUp(self):
+        self.step = {"action": "ask", "on": True, "reason": "DELIVERY_REASON_ASK", "why": "ask"}
+        self.row = {"id": "A1", "commission_id": "topic:t", "delivery": "DELIVERY_ASK",
+                    "answerable": True, "courier": self.step}
+        self.feed = {"courier": {"hub_read": True}, "items": [self.row]}
+
+    def verdict(self):
+        return needs_you.courier_verdict(self.feed, "topic:t", "A1")["status"]
+
+    def test_preflight_rejects_an_answerable_ask_held_by_the_page_checker(self):
+        from io import StringIO
+        self.step.update(action="none", reason="DELIVERY_REASON_PACKET_NOT_READY",
+                         why="Held for source review: explainer_restates", ask_id="old", ask_state="pending")
+        with patch.object(sys, "argv", ["needs_you.py", "preflight", "A1", "--level", "topic:t", "--json"]), \
+                patch.object(subprocess, "run") as run, patch("sys.stdout", new_callable=StringIO) as out:
+            run.return_value.stdout = json.dumps(self.feed)
+            self.assertEqual(needs_you.main(), 1)
+            self.assertIn("explainer_restates", json.loads(out.getvalue())["why"])
+            self.assertEqual(run.call_args.args[0], ["research-desk", "needs-you", "--json"])
+
+    def test_ready_open_and_closed_are_distinct(self):
+        self.assertEqual(self.verdict(), "ready")
+        self.step.update(action="refresh-ask", reason="DELIVERY_REASON_IN_HUB", ask_id="old", ask_state="pending")
+        self.assertEqual(self.verdict(), "ready")
+        self.step.update(action="none")
+        self.assertEqual(self.verdict(), "open")
+        self.step.update(ask_state="expired")
+        self.assertEqual(self.verdict(), "blocked")
+
+    def test_exact_owner_and_one_live_verdict_required(self):
+        self.feed["items"] = [dict(self.row, commission_id="topic:other")]
+        self.assertEqual(self.verdict(), "blocked")
+        self.feed["items"].extend([self.row, self.row])
+        self.assertEqual(self.verdict(), "blocked")
+        self.feed["items"] = [dict(self.row, courier=None)]
+        self.assertEqual(self.verdict(), "blocked")
+        self.feed["courier"] = {}
+        self.assertEqual(self.verdict(), "unavailable")
+        with patch.object(subprocess, "run", side_effect=FileNotFoundError()), patch("builtins.print"):
+            self.assertEqual(needs_you.preflight("topic:t", "A1", True), 2)
+
+
+class SpawnOwnerTests(unittest.TestCase):
+    def test_duplicate_answer_requires_exact_level(self):
+        from io import StringIO
+        levels = [{"level": owner, "waiting": [{"id": "A1", "spawn": owner}]}
+                  for owner in ("topic:audio-tools", "supervisor")]
+        for args, expected in [([], ""), (["--level", "topic:missing"], ""),
+                               (["--level", "topic:audio-tools"], "topic:audio-tools"),
+                               (["--level", "supervisor"], "supervisor")]:
+            with self.subTest(args=args), patch.object(needs_you, "open_decisions", return_value={"levels": levels}), \
+                    patch.object(sys, "argv", ["needs_you.py", "spawn", "A1", *args]), \
+                    patch("sys.stdout", new_callable=StringIO) as output, patch("sys.stderr", new_callable=StringIO):
+                self.assertEqual(needs_you.main(), 0 if expected else 1)
+                self.assertEqual(output.getvalue(), expected)
+
+
 class GrammarCases(unittest.TestCase):
     """The shared cases; research-desk's Go parser runs the same file."""
 

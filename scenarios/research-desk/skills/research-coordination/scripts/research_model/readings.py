@@ -100,14 +100,19 @@ def reading_table(ctx, ws: dict, m: dict, cheap: dict, fast: dict, sound: dict) 
                  "has": m["measure"] is not None, "named": False},
         "cheap": cheap,
         "fast": fast,
-        "sound": {"value": num(sound["share"]), "metric": "interest_h", "unit": "share of hours",
+        "sound": {"value": num(sound["share"]), "metric": "interest_h", "unit": "share of hours (includes open commission)" if sound.get("provisional") else "share of hours",
                   "as_of": sound["as_of"], "has": sound["share"] is not None, "named": False},
     }
     readings, lean = {}, []
+    started = bool(sound["hours"]) or any(raw[k]["has"] for k in ("good", "cheap", "fast"))
     for kind in KINDS:
         x = raw[kind]
         named, role = x["named"], ROLES[shape][kind]
         override = (ws.get("requires") or {}).get(kind)
+        if override is None and kind == "sound" and not started:
+            # Debt interest measures time lost during recorded work. Before the workstream has any
+            # recorded hours or measured reading it is not yet applicable; an explicit override wins.
+            override = False
         required = (ROLE_REQUIRED[role] and (role != "limit" or not LIMITS_NEED_NAMING.get(shape) or named)
                     if override is None else override)
         age = max(0, int((ctx.now - x["as_of"]).total_seconds())) if x["as_of"] else 0

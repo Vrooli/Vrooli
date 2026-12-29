@@ -73,7 +73,7 @@ func Verdicts(snap *home.Snapshot, topics []string, choices map[string]Resolutio
 			v := Verdict{Topic: topic, CommissionID: c.ID, State: c.State}
 			finished := false
 			switch closed, why := c.Closed(); {
-			case closed && !c.State.Running():
+			case closed && !c.State.Running() && !(c.EngineLaunch() && c.State == home.StateUnknown):
 				v.Message, finished = "ended: "+why, true
 			case c.State.Running() || c.State == home.StateUnknown:
 				v.judgeOpen(c, snap.Now, choices[c.ID])
@@ -135,6 +135,8 @@ func (v *Verdict) judgeOpen(c *home.Commission, now time.Time, chosen Resolution
 // no write in QuietAfter, and why or why not.
 func quietUnknown(c *home.Commission, now time.Time) (bool, string) {
 	switch {
+	case c.EngineLaunch():
+		return false, "Agent Manager has not confirmed the run stopped"
 	case c.Session != nil && c.Session.WindowOpen:
 		return false, "its session " + c.Session.SessionID + " is open"
 	case c.Session != nil:

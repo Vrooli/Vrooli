@@ -41,7 +41,7 @@ Use the destination, magnitude, showcase and scorecard in `MISSION.md` and the o
 
 ### Buyer-task evidence qualification
 
-Use the read-only [`buyer_task_evidence.py`](scripts/buyer_task_evidence.py) reducer when captures may refer to adjacent products or tasks. Keep candidate work, edition and task identity apart from capture provenance and observations. `--a196 <capture.md>` imports the A196 route table, exact-ISBN Archive no-results, and Google Books crosswalk and no-results. Supply other captures as JSON observations. The reducer validates identities and duplicate IDs, then gives accepted (`C`), near-match (`X`), task/context-only (`T`) or unknown (`U`) codes and gaps. It keeps opposing captures separate and flags contradictions on the same work, edition and claim axis. Treat no-result records as discovery evidence.
+[`buyer_task_evidence.py`](scripts/buyer_task_evidence.py) separates work, edition and task identity from capture provenance. Import A196 routes, Archive ISBN and Google Books results with `--a196`, other observations as JSON. It checks IDs, flags conflicting claims and reports gaps with accepted (C), near-match (X), context (T) or unknown (U). No-results prove only discovery attempts.
 
 ```bash
 python3 scripts/buyer_task_evidence.py input.json --a196 capture.md -o qualified.json
@@ -55,6 +55,7 @@ python3 scripts/buyer_task_evidence.py input.json --a196 capture.md -o qualified
 - **Only the operator can decide it** (a bright line or a direction): message the manager with an ID, a couple of plain sentences, your recommendation and the path of a ready-to-run brief. Keep working.
 - **The showcase can only wait** for the operator, elapsed days or capacity: say so in one message, mark it `waiting-operator` or `waiting-time resume <date>`, take the next workstream.
 - **A check keeps returning the same answer**: test what separates causes, repair, work around or pivot.
+- **[Product/media outputs](../research-review/references/output-placement.md)** move unchanged into scenario storage and `.deliverables` review. Keep runs and provenance links in the topic.
 
 ### Checkpoint
 

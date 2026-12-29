@@ -81,7 +81,7 @@ def modules() -> list[Path]:
 
 
 def checker() -> bytes:
-    # one file keeps a certificate to a single Lean run; test_model_verify compiles each module on its own too
+    # The same source serves as a compiled module and the prefix of the standalone replay.
     body = [IMPORT.sub("", SOURCE.read_text(encoding="utf-8"))]
     body += [IMPORT.sub("", path.read_text(encoding="utf-8")) for path in modules()]
     return (f"import {KERNEL.stem}\n" + "\n".join(body)).encode()
@@ -313,7 +313,7 @@ def attest(summary: dict, *, proof_output: Path | None = None) -> dict:
     source = checker()
     proof = source + witness(summary).encode()
     run = runner.run(proof, len(THEOREMS) + 1, refused="Lean refused the status certificate", timeout=300,
-                     retries=0, failing=_failing, proof_output=proof_output, imports=[KERNEL])
+                     retries=0, failing=_failing, proof_output=proof_output, imports=[KERNEL], checker=source)
     version, audit = run
     return {"status": "verified", "lean": version, "checker_sha256": runner.sha(source),
             "kernel_sha256": run.imports[KERNEL.name], "proof_sha256": runner.sha(proof),

@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -98,6 +99,12 @@ func TestChangesSinceTheRecordedLook(t *testing.T) {
 
 func TestCommissionShowsSteeringAndEntries(t *testing.T) {
 	h, research, _ := newHandler(t)
+	h.deps.ManagedReview = func(_ context.Context, c *home.Commission, now time.Time) []string {
+		if c.ID != commission || now.IsZero() {
+			t.Fatal("review missing selected commission or snapshot time")
+		}
+		return []string{"test gate needs review"}
+	}
 	op := "# Operator — x\n\n### 2026-11-12T10:14:03Z · direction · via hand\nModels first.\n### stray\n"
 	if err := os.WriteFile(filepath.Join(research, "cohorts", commission, home.OperatorFile), []byte(op), 0o644); err != nil {
 		t.Fatal(err)
@@ -107,6 +114,9 @@ func TestCommissionShowsSteeringAndEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := resp.Msg
+	if !slices.Contains(m.Commission.Flags, "test gate needs review") {
+		t.Fatal(m.Commission.Flags)
+	}
 	if m.GetRetainedSupervisionReview() != nil {
 		t.Errorf("a prepared commission has no live supervision projection: %v", m.GetRetainedSupervisionReview())
 	}
@@ -368,14 +378,18 @@ func TestManagedChildResultRequiresExactCommissionRootBeforeReadingChildRun(t *t
 
 func TestManagedChildResultResponsePreservesPerReceiptStateWithoutConformance(t *testing.T) {
 	value := 0
-	response := childResultResponse(&activityv1.GetManagedChildResultResponse{}, childresult.Receipt{
-		GateEvidenceState: childresult.StateVerified, ConformanceState: childresult.StateUnknown,
-		GateReceiptChecks: []childresult.GateReceiptVerification{{
-			CheckID: "gate-1", Target: "target-a", Ref: "/research/topics/topic/model/receipts/gate.json",
-			SHA256: strings.Repeat("a", 64), State: childresult.StateVerified, Result: "fail",
-			Value: &value, MeasuredAt: "2026-12-08T00:00:00Z", ContractRevisionSHA256: strings.Repeat("b", 64),
-		}},
-	})
+	ref := childresult.GateReceiptRef{CheckID: "gate-1", Target: "target-a", Ref: "/research/topics/topic/model/receipts/gate.json", SHA256: strings.Repeat("a", 64)}
+	receipt := childresult.ApplyGateReceiptVerifications(childresult.Receipt{
+		SubmittedPairs:        []childresult.GateTarget{{CheckID: ref.CheckID, Target: ref.Target}},
+		SubmittedGateReceipts: []childresult.GateReceiptRef{ref},
+	}, []childresult.GateReceiptVerification{{
+		CheckID: ref.CheckID, Target: ref.Target, Ref: ref.Ref, SHA256: ref.SHA256, State: childresult.StateVerified, Result: "fail",
+		Value: &value, MeasuredAt: "2026-12-08T00:00:00Z", ContractRevisionSHA256: strings.Repeat("b", 64),
+	}})
+	response := childResultResponse(&activityv1.GetManagedChildResultResponse{}, receipt)
+	if !slices.Contains(response.GetReasons(), `gate_verified_failed check_id="gate-1" target="target-a"`) {
+		t.Fatalf("missing failure reason: %+v", response)
+	}
 	if response.GetGateEvidenceState() != activityv1.ChildEvidenceState_CHILD_EVIDENCE_STATE_VERIFIED ||
 		response.GetConformanceState() != activityv1.ChildEvidenceState_CHILD_EVIDENCE_STATE_UNKNOWN ||
 		len(response.GetGateReceiptVerifications()) != 1 {
@@ -960,4 +974,17 @@ func TestListTopicsCarriesUnreadableRunFolderEvidence(t *testing.T) {
 		}
 	}
 	t.Fatalf("topic %q missing from list", topic)
+}
+
+func TestSummaryDistinguishesObservedManagerFromLaunch(t *testing.T) {
+	c := &home.Commission{ID: commission, Launch: &home.LaunchRecord{ManagedRunID: "retained", ManagedSessionID: "session"}}
+	if summary(c).ObservedManager != nil {
+		t.Fatal("launch alone cannot attest a manager observation")
+	}
+	c.ObservedManager = &home.ObservedManager{RunID: "retained", SessionID: "session"}
+	c.State = home.StateStopped
+	got := summary(c)
+	if got.GetObservedManager().GetRunId() != "retained" || got.GetObservedManager().GetSessionId() != "session" || got.Session != nil {
+		t.Fatalf("lost observed OpenCode identity: %+v", got)
+	}
 }

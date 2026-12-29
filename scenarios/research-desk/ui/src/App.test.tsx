@@ -10,7 +10,7 @@ import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
  * wrapper; the gamepad test needs a start URL and uses `TestAppRouter`.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 
 import App from "./App";
 import { renderWithProviders, stubWire } from "./test-utils";
@@ -32,12 +32,19 @@ describe("App composition", () => {
 
 // The application shell must remain navigable with the built-in controller.
 it("changes the theme when the focused setting receives gamepad Select", async () => {
+  const select = { pressed: false, touched: false, value: 0 };
+  const pressSelect = async () => {
+    for (const pressed of [true, false]) {
+      Object.assign(select, { pressed, touched: pressed, value: Number(pressed) });
+      await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+    }
+  };
   const controller = initSpatialNav({
     isVisible: () => true,
     getGamepads: () => [{ id: 'test-controller', index: 0, connected: true,
       timestamp: 0, mapping: 'standard', axes: [0, 0], vibrationActuator: { type: "dual-rumble", effects: [],
         playEffect: () => Promise.resolve("complete" as const), reset: () => Promise.resolve("complete" as const) },
-      buttons: [{ pressed: true, touched: true, value: 1 }],
+      buttons: [select],
     } as Gamepad],
   });
   const view = renderWithProviders(
@@ -49,10 +56,10 @@ it("changes the theme when the focused setting receives gamepad Select", async (
     // focused trigger, then chooses the focused option.
     const trigger = screen.getByTestId(selectors.desk.themeSelect);
     trigger.focus();
-    window.dispatchEvent(new Event("gamepadconnected"));
+    await act(pressSelect);
     const dark = await screen.findByRole("option", { name: /dark/i });
     dark.focus();
-    window.dispatchEvent(new Event("gamepadconnected"));
+    await act(pressSelect);
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "dark"));
   } finally {
     view.unmount();

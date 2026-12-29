@@ -107,11 +107,20 @@ func captureLaunchInputs(dir string) (launchInputs, error) {
 	return inputs, inputs.checkFileIdentities(root)
 }
 
+const handoffContractID = "research-handoffs:v1"
+
 // packetAdmissionContracts extracts contracts from the same checked packet
 // bytes used to bind the launch revision. RawMessage preserves each contract's
 // exact source bytes instead of re-encoding a parsed value.
 func packetAdmissionContracts(packet []byte) ([]AdmissionContractSnapshot, error) {
 	var source struct {
+		CommissionID string `json:"commission_id"`
+		Spec         struct {
+			Handoffs []struct {
+				Topic     string   `json:"topic"`
+				Consumers []string `json:"consumers"`
+			} `json:"handoffs"`
+		} `json:"spec"`
 		Plan struct {
 			Rows    []packetContractRow `json:"rows"`
 			Carried []packetContractRow `json:"carried"`
@@ -132,12 +141,48 @@ func packetAdmissionContracts(packet []byte) ([]AdmissionContractSnapshot, error
 			return nil, fmt.Errorf("managed result contract %q is duplicated", id)
 		}
 		seen[id] = struct{}{}
-		sum := sha256.Sum256(row.Contract)
-		contracts = append(contracts, AdmissionContractSnapshot{
-			ContractID: id, JSONSnapshot: append([]byte(nil), row.Contract...), SHA256: hex.EncodeToString(sum[:]),
-		})
+		contracts = append(contracts, newAdmissionContract(id, row.Contract))
 	}
-	return contracts, nil
+	if len(source.Spec.Handoffs) == 0 {
+		return contracts, nil
+	}
+	if !home.FolderID.MatchString(source.CommissionID) {
+		return nil, fmt.Errorf("invalid handoff commission")
+	}
+	// Multiple producers may gate one consumer. The owner checks all edges
+	// against the frozen packet, so the routing index needs each ID only once.
+	var consumers []string
+	indexed := map[string]bool{}
+	for _, edge := range source.Spec.Handoffs {
+		if len(edge.Consumers) == 0 {
+			return nil, fmt.Errorf("handoff has no consumers")
+		}
+		for _, ws := range edge.Consumers {
+			id := "research:" + edge.Topic + ":" + ws
+			if _, ok := seen[id]; !ok {
+				return nil, fmt.Errorf("unknown handoff consumer %q", id)
+			}
+			if !indexed[id] {
+				consumers = append(consumers, id)
+				indexed[id] = true
+			}
+		}
+	}
+	sum := sha256.Sum256(packet)
+	snapshot, err := json.Marshal(struct {
+		CommissionID string   `json:"commission_id"`
+		PacketSHA256 string   `json:"packet_sha256"`
+		Consumers    []string `json:"consumers"`
+	}{source.CommissionID, hex.EncodeToString(sum[:]), consumers})
+	if err != nil {
+		return nil, err
+	}
+	return append(contracts, newAdmissionContract(handoffContractID, snapshot)), nil
+}
+
+func newAdmissionContract(id string, snapshot []byte) AdmissionContractSnapshot {
+	sum := sha256.Sum256(snapshot)
+	return AdmissionContractSnapshot{ContractID: id, JSONSnapshot: snapshot, SHA256: hex.EncodeToString(sum[:])}
 }
 
 type packetContractRow struct {

@@ -55,10 +55,11 @@ type Commission struct {
 	Runs           []RunFolder
 	PacketComplete bool
 	// notStartedEv is the never-started evidence for a complete packet with no session.
-	notStartedEv Evidence
-	Packet       *PacketRecord
-	Spec         *PacketSpec
-	Launch       *LaunchRecord
+	notStartedEv    Evidence
+	Packet          *PacketRecord
+	Spec            *PacketSpec
+	Launch          *LaunchRecord
+	ObservedManager *ObservedManager // Exact engine identity from this snapshot, never inferred from Launch.
 	// HistoricalSettlement is evidence-backed historical disposition, separate from live worker state.
 	HistoricalSettlement *HistoricalSettlement
 	// Operator is OPERATOR.md, nil when absent.

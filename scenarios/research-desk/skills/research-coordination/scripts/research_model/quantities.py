@@ -44,6 +44,11 @@ def iso(moment: dt.datetime) -> str:
     return moment.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def receipt_time(moment: dt.datetime) -> str:
+    """Retain ordering against supervision decisions within the same second."""
+    return moment.astimezone(dt.timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
 def num(value: Fraction | None):
     """Rounded for display only; the evaluator keeps the exact value."""
     if value is None:

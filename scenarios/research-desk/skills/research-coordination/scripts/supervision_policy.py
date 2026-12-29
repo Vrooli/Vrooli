@@ -195,9 +195,11 @@ def assess(packet, now, *, prior_bounded_probe=None):
         review = min(review, expiries["proof"], timestamp(packet["proof"]["due_at"]))
     if trigger == "verified_target":
         review = min(review, expiries["objective"], expiries["ambition"])
-    if mode == "monitor":
+    # Both modes depend on a current healthy worker, even if the target
+    # gap or pending proof has a longer validity period.
+    if mode in ("monitor", "optimize"):
         review = min(review, expiries["runtime"])
-    elif trigger == "confirmed_execution_failure":
+    if trigger == "confirmed_execution_failure":
         # A recovery window cannot outlive the observation that proved the
         # failure. If both runtime and operation independently failed, keep
         # the earlier expiry as the recheck point.
@@ -215,9 +217,6 @@ def assess(packet, now, *, prior_bounded_probe=None):
         ]
         if gap_expiries:
             review = min(review, *gap_expiries)
-    elif trigger == "bounded_ambition_probe":
-        # The one bounded probe is justified by a healthy runtime observation.
-        review = min(review, expiries["runtime"])
     result = {
         "mode": mode, "trigger": trigger, "can_act": can_act,
         "review_by": review.isoformat(), "evidence": evidence,

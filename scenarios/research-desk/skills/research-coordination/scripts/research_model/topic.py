@@ -1,5 +1,6 @@
 """One topic's model inputs, with every problem found while reading them."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,13 @@ class UsageError(Exception):
     """A command that cannot run as asked."""
 
 
+def file_sha(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def research_home(arg: Path | None) -> Path:
     return (arg or Path(os.environ.get("VROOLI_RESEARCH_HOME") or Path.home() / ".vrooli" / "research")).expanduser()
 
@@ -31,6 +39,24 @@ def model_dir(home: Path, topic: str) -> Path:
 def modelled_topics(home: Path) -> list[str]:
     topics = home / "topics"
     return sorted(p.parent.parent.name for p in topics.glob("*/model/MODEL.json") if not p.parent.parent.is_symlink())
+
+
+def overall_verdict(row: dict, feedback: dict, root: Path) -> bool:
+    """Apply today's scoring scope to past imports without rewriting the evidence ledger."""
+    source = row["source"]
+    if source["kind"] != "deliverable-records" or not row.get("version"):
+        return True
+    if row["version"].partition("@")[0] in feedback.get(row["ws"], ()):
+        return False
+    # Older imports omitted aspect. Resolve it only from a retained verdict in this topic.
+    path = Path(source["ref"].split("#", 1)[0])
+    if path.parent.name != "verdicts" or not path.is_relative_to(root) or ".." in path.parts:
+        return True
+    try:
+        event = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    return isinstance(event, dict) and event.get("aspect", "overall") == "overall"
 
 
 class Topic:
@@ -55,6 +81,11 @@ class Topic:
             unacquired_problems, self.warnings = acquisition_checks(self.model, self.dir.parent)
             self.problems += unacquired_problems
         self.readings, self.rejected_readings = self._lines("readings.jsonl", "readingLine", self.reading_problems)
+        # Reclassification must also apply to verdicts already in the append-only ledger.
+        if not self.problems:
+            feedback = {w["id"]: set(w.get("judge", {}).get("feedback_only_ids", []))
+                        for w in self.model["workstreams"]}
+            self.readings = [r for r in self.readings if overall_verdict(r, feedback, self.dir.parent)]
         self.moves, self.rejected_moves = self._lines("moves.jsonl", "moveLine", move_problems)
         self.operator = self._operator()
         self.budget = self._budget()
@@ -123,6 +154,17 @@ class Topic:
         ids = {w["id"] for w in model.get("workstreams", [])}
         if r["ws"] not in ids and r["ws"] != SUPERVISION:
             errors.append(f"unknown workstream {r['ws']}")
+        source = r["source"]
+        # Historical manual readings only carry a locator. Never invent a
+        # fingerprint for them from the current contents of that path.
+        if source["kind"] == "manual" and "sha256" in source:
+            ref = source["ref"]
+            try:
+                actual = file_sha(self.home / ref)
+            except (OSError, ValueError):
+                actual = None
+            if actual != source["sha256"]:
+                errors.append(f"manual evidence changed or unavailable: {ref}")
         metric, value = r["metric"], r["value"]
         needs = {"win": ("version", "target", "judge", "critical"), "critic_score": ("judge",),
                  "check": ("check", "target"), "range": ("option", "low", "high"), "swing": ("input", "low", "high"),

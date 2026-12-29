@@ -70,13 +70,21 @@ const (
 	HistoricalContinuedElsewhere HistoricalStatus = "continued_elsewhere"
 )
 
+// Legacy reports whether the historical-state command owns this vocabulary.
+func (s HistoricalStatus) Legacy() bool {
+	switch s {
+	case HistoricalPrepared, HistoricalClosed, HistoricalClosedPartial, HistoricalContinuedElsewhere:
+		return true
+	}
+	return false
+}
+
 func (s HistoricalStatus) Valid() bool {
 	switch s {
-	case SettledLanded, SettledIncomplete, SettledSuperseded,
-		HistoricalPrepared, HistoricalClosed, HistoricalClosedPartial, HistoricalContinuedElsewhere:
+	case SettledLanded, SettledIncomplete, SettledSuperseded:
 		return true
 	default:
-		return false
+		return s.Legacy()
 	}
 }
 
@@ -162,6 +170,9 @@ type LaunchRecord struct {
 	WebConsoleSessionID string `json:"web_console_session_id,omitempty"`
 	ThreadID            string `json:"thread_id,omitempty"`
 	ManagerRuntime      string `json:"manager_runtime,omitempty"`
+	GoalDelivery        string `json:"goal_delivery,omitempty"`
+	ManagedSessionID    string `json:"managed_session_id,omitempty"`
+	ManagerRunner       string `json:"manager_runner,omitempty"`
 	ManagedRunID        string `json:"managed_run_id,omitempty"`
 	// WebConsoleAccess is how the desk reached Web Console: "service
 	// credential" or "local availability policy (no desk credential)".
@@ -230,13 +241,14 @@ type ControlEntry struct {
 // EffectAuthority identifies the admission of the operation associated with a
 // retained effect. It never holds a principal, token, or credential.
 type EffectAuthority struct {
-	Source    string    `json:"source"`
-	ActorKind string    `json:"actor_kind,omitempty"`
-	ActorID   string    `json:"actor_id,omitempty"`
-	Operation string    `json:"operation,omitempty"`
-	Target    string    `json:"target"`
-	GrantID   string    `json:"grant_id,omitempty"`
-	CheckedAt time.Time `json:"checked_at"`
+	Source         string    `json:"source"`
+	ActorKind      string    `json:"actor_kind,omitempty"`
+	ActorID        string    `json:"actor_id,omitempty"`
+	Operation      string    `json:"operation,omitempty"`
+	Target         string    `json:"target"`
+	ApprovalPolicy string    `json:"approval_policy,omitempty"`
+	GrantID        string    `json:"grant_id,omitempty"`
+	CheckedAt      time.Time `json:"checked_at"`
 }
 
 // RecoveryEntry records one act of the desk's recovery pass on a goal that
@@ -278,6 +290,7 @@ type PacketSpec struct {
 	AllowanceHours   int      `json:"allowance_hours"`
 	SupervisorModel  string   `json:"supervisor_model"`
 	SupervisorEffort string   `json:"supervisor_effort"`
+	ManagerRunner    string   `json:"manager_runner"`
 	ManagerRuntime   string   `json:"manager_runtime"`
 	RunAlongside     []string `json:"run_alongside"`
 	Supersedes       IDs      `json:"supersedes"`

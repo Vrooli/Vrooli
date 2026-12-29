@@ -1909,3 +1909,23 @@ func TestLaunchUsesTheLimitsIdleWindow(t *testing.T) {
 		t.Fatal("a session was created despite the refused idle window")
 	}
 }
+
+func TestAdvisoryGateNeverBecomesBlockerWhenAnotherGateFails(t *testing.T) {
+	got := blockers(Preflight{Packet: &skillscripts.PacketResult{Gates: []skillscripts.PacketGate{
+		{Name: "charter_bytes", Advisory: true},
+		{Name: "paths_exist"},
+	}}})
+	if len(got) != 1 || !strings.Contains(got[0], "paths_exist") {
+		t.Fatalf("expected only the missing path to block: %v", got)
+	}
+}
+
+func TestPreflightRequiresPositivePacketResultEvenWithoutDiagnostics(t *testing.T) {
+	for _, packet := range []*skillscripts.PacketResult{nil, {OK: false}} {
+		p := Preflight{Packet: packet}
+		p.Blockers = blockers(p)
+		if p.Launchable() || len(p.Blockers) == 0 {
+			t.Fatalf("missing packet confirmation admitted: %+v", p)
+		}
+	}
+}

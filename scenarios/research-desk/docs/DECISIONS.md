@@ -3,8 +3,24 @@
 Each standing choice: what was chosen, the alternatives, why, and the cost to switch.
 Evidence: the real research home, 2026-11-11 and 2026-11-12.
 
-**Commissioning as a whole is a separate, data-driven authority, off for now.** The launch
-admit honours an exact `research-management` grant on one named commission, or a
+**Temporary commissioning policy, December 21, 2026.** The operator wants this
+chat to commission work without an operator identity for two weeks. In
+`api/internal/authority/commissioning_authority.json`, both `research.launch`
+and `research.control` require an extra grant after 2027-01-04 18:02 UTC.
+Before that instant the Desk accepts verified owner delegation with write scope.
+With `deskOwned` enabled it also takes responsibility for requests from live
+ownerless, zero-scope agents. The resulting managed work belongs to the exact
+commission. The original agent run remains on the receipt. The authenticated
+Desk callback checks the deadline each time. It cannot assign this work to
+a human account. Explicitly restricted proofs, closeout and human decisions
+retain their own rules.
+
+Set `optionalUntil` per operation and rebuild and restart the Desk to change
+the window. Removing the deadline disables Desk ownership. Expiry does not
+require a restart. The separate whole-grant review below has no effect on it.
+
+**Commissioning as a whole is a separate, data-driven authority, off for now.** The grant-based
+path honours an exact `research-management` grant on one named commission, or a
 `research-commissioning` grant (`research.commission` on `research-desk:commission/*`) that
 covers preparing and launching any commission. The whole-commission authority is data,
 embedded from `api/internal/authority/commissioning_authority.json` and consulted at the

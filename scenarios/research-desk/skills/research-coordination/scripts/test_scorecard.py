@@ -111,8 +111,8 @@ class ScorecardTests(unittest.TestCase):
         self.assertEqual(len(self.rows), 8)
         self.assertEqual(self.rows[0]["dimension"], "Team autonomy and output")
         self.assertEqual(self.rows[-1]["dimension"], "Debt and complexity")
-        repo = Path(__file__).resolve().parents[5]
-        source = repo / self.baseline["source"]["path"]
+        # The original work directory is archived. Keep the exact hashed mission with its portable baseline.
+        source = sc.DEFAULT_BASELINE.with_suffix(".md")
         self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), self.baseline["source"]["sha256"])
         lines = source.read_text(encoding="utf-8").splitlines()
         start = lines.index("| Dimension | Today | Target |")

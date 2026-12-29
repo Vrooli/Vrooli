@@ -1,10 +1,10 @@
 # The topic folder
 
-The standard for a topic and the research home. Its data is [topic-layout.json](topic-layout.json); [`research_hygiene.py`](../scripts/research_hygiene.py) checks it and renders the lists here.
+[`research_hygiene.py`](../scripts/research_hygiene.py) checks and renders [topic-layout.json](topic-layout.json). [Product and media outputs](../../research-review/references/output-placement.md) move to scenario storage and `.deliverables` review. Keep run and provenance links here.
 
 ## What goes where
 
-Only `README.md` and `MISSION.md` are required; an empty file is clutter. A new top-level page belongs in `knowledge/`.
+Require only `README.md` and `MISSION.md`. Skip empty files. Add pages in `knowledge/`.
 
 <!-- layout:topic:start (generated) -->
 - `README.md`: Where the topic stands and the next proof; one screen.
@@ -35,8 +35,8 @@ Only `README.md` and `MISSION.md` are required; an empty file is clutter. A new 
 - `history/`: Superseded pages.
 <!-- layout:topic:end -->
 
-- **Runs.** A run's `README.md` or `CHECKPOINT.md` says what it was, the result and the evidence. Reused scripts become programs; no loose scripts or caches.
-- **Outputs.** Register an output worth the operator's attention with the [deliverable records tool](../../../../../tools/deliverable-records/README.md): what it proves, the line it serves, `partner_summary` only for income results the partner may see, `review_requested` only when his choice changes the next step. Otherwise a `Deliverables:` line in the unit's `README.md` (a packet's `BRIEF.md`) says why the files are intermediate.
+- **Runs.** Record purpose, result and evidence in `README.md` or `CHECKPOINT.md`. Reused scripts become programs; no loose scripts or caches.
+- **Outputs.** Register operator-facing [deliverables](../../../../../tools/deliverable-records/README.md): what it proves, the line it serves, `partner_summary` only for income results the partner may see, `review_requested` only when his choice changes the next step. Otherwise a `Deliverables:` line in the unit's `README.md` (a packet's `BRIEF.md`) says why the files are intermediate.
 - **Moving.** `research_hygiene.py move SRC DST` keeps links working. Never move a file a manifest names. Nothing is deleted; superseded pages go to `history/`.
 
 ## The research home
@@ -44,7 +44,7 @@ Only `README.md` and `MISSION.md` are required; an empty file is clutter. A new 
 <!-- layout:home:start (generated) -->
 Home entries: `README.md`, `ATTENTION.md`, `INBOX.md`, `feeds.json`, `topics/`, `cohorts/`, `reviews/`, `navigation/`, `work/`, `library/`, `programs/`, `migrations/`, `history/`, `decisions/`, `.legacy-paths/`.
 <!-- layout:home:end -->
-What each holds: the JSON's `home`. Writers: [FILE-CONTRACT.md](../../../docs/reference/FILE-CONTRACT.md). Inboxes, briefs, owner messages: [levels, decisions and inbox](operator-attention.md). Archive: [STORAGE.md](../../../../../docs/internal/research-experimentation/STORAGE.md).
+See JSON `home` and [FILE-CONTRACT.md](../../../docs/reference/FILE-CONTRACT.md). Inboxes, briefs, owner messages: [levels, decisions and inbox](operator-attention.md). Archive: [STORAGE.md](../../../../../docs/internal/research-experimentation/STORAGE.md).
 
 ## The hygiene check
 

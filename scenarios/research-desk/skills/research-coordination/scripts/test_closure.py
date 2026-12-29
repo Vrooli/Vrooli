@@ -35,6 +35,18 @@ class Closure(unittest.TestCase):
         shutil.copytree(DATA, self.home / "topics")
         self.dir = self.home / "topics" / TOPIC
         self.fail_cell = None
+        # The historical ledger references receipts outside this isolated home.
+        # Replay its known command outcomes through the real receipt writer.
+        topic = model.Topic(self.home, TOPIC)
+        for check in topic.model["checks"]:
+            if check.get("command"):
+                for target in check["targets"]:
+                    self.record_replay(topic, check, target)
+
+    def record_replay(self, topic, check, target):
+        result = self.replay(self.dir, check["command"], target, 60)
+        row = model_checks.record(topic, check, target, "command", result, None)
+        self.assertTrue(row["appended"], row)
 
     def replay(self, topic_dir, command, target, timeout, *, sandbox_topic=None):
         """The topic's own latest result for that check and target, as if re-run now (or a planted failure)."""
@@ -44,7 +56,7 @@ class Closure(unittest.TestCase):
         last = [r for r in rows if r["metric"] == "check" and r["check"] == check["id"] and r["target"] == target][-1]
         value = 0 if (check["id"], target) == self.fail_cell else last["value"]
         at = model.iso(NOW())
-        return {"value": value, "command": command,
+        return {"value": value, "command": model_checks.command_line(command, target),
                 "detail": {"isolation": {"state": "enforced", "output_dir": "private-per-check"}},
                 "started_at": at, "finished_at": at, "wall_s": 0.0,
                 "exit_code": 0 if value else 1, "stdout_tail": f"replayed {last['at']} {last['source']['ref']}",
@@ -62,17 +74,11 @@ class Closure(unittest.TestCase):
         return {w["id"]: w for w in status["workstreams"]}, summary
 
     def decide(self, ws, choice, packet_hash, ask=None, target=None, at=None):
-        row = {"at": model.iso(at or NOW()), "kind": "decide", "ws": ws, "ask": ask, "packet_hash": packet_hash,
+        row = {"at": model_checks.receipt_time(at or NOW()), "kind": "decide", "ws": ws, "ask": ask, "packet_hash": packet_hash,
                "choice": choice, "quote": f"{choice} it", "source": "chat"}
         if target is not None:
             row["target"] = target
         model.append_line(self.dir / "model" / "operator.jsonl", row)
-
-    def add_check_reading(self, ws, check, target, value):
-        model.append_line(self.dir / "model" / "readings.jsonl", {
-            "at": model.iso(NOW() + dt.timedelta(seconds=1)), "ws": ws, "reading": "good", "metric": "check",
-            "value": value, "unit": "pass", "check": check, "target": target, "judge": "checks",
-            "source": {"kind": "checks", "ref": "planted"}})
 
     def lean(self, summary, tamper=None):
         if tamper:
@@ -80,6 +86,30 @@ class Closure(unittest.TestCase):
         return model_verify.receipt(summary)
 
     # --- entry and proving ---------------------------------------------------------------------------------------
+
+    def test_passed_gates_do_not_report_ready_after_packet_loses_eligibility(self):
+        with mock.patch.object(proof, "askable", return_value=[]):
+            code, result = self.prove("SL1", no_ask=True)
+        self.assertEqual(code, 1)
+        self.assertTrue(result["packets"][0]["gates_pass"])
+        self.assertFalse(result["packets"][0]["ready"])
+        self.assertIsNone(result["ask"])
+
+    def test_same_second_proof_preserves_event_order(self):
+        built = NOW().replace(microsecond=500000)
+        reading = json.loads(next(line for line in (self.dir / "model/readings.jsonl").read_text().splitlines()
+                                  if json.loads(line)["ws"] == "SL1"))
+        def record(offset):
+            reading["at"] = (built + dt.timedelta(microseconds=offset)).isoformat()
+            model.append_line(self.dir / "model/readings.jsonl", reading)
+        record(-1)
+        with mock.patch.object(proof, "rerun_gates", return_value=[]):
+            proof.build(self.home, TOPIC, "SL1", mock.Mock(audit=None, anchors=None), now=built)
+        def fresh():
+            return self.status(built + dt.timedelta(microseconds=2))[0]["SL1"]["closure"]["packet"]["fresh"]
+        self.assertTrue(fresh())
+        record(1)
+        self.assertFalse(fresh())
 
     def test_proof_preserves_showcase_prose_and_hashes_only_real_artifacts(self):
         path = self.dir / "model" / "MODEL.json"
@@ -175,7 +205,9 @@ class Closure(unittest.TestCase):
         self.prove(no_ask=False)
         ws, _ = self.status()
         old = ws["SL2"]["closure"]["packet"]["hash"]
-        self.add_check_reading("SL2", "sl2-projection-owner", "internal/app/scenario", 1)  # the ws changed
+        topic = model.Topic(self.home, TOPIC)
+        check = next(c for c in topic.model["checks"] if c["id"] == "sl2-projection-owner")
+        self.record_replay(topic, check, "internal/app/scenario")
         self.decide("SL2", "land", old, at=NOW() + dt.timedelta(seconds=2))
         ws, summary = self.status(NOW() + dt.timedelta(seconds=3))
         self.assertEqual(ws["SL2"]["closure"]["decided"], "open")

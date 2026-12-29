@@ -174,6 +174,9 @@ export function PreflightResult({ result, decide, extra, self }: { result: Prefl
   const other = result.blockers.filter((line) => ![...named].some((id) => line.includes(`${id} `) || line.endsWith(id)));
   return (
     <div className="flex flex-col gap-space-md">
+      {packet?.warnings?.map((warning, n) => (
+        <Alert key={`warning-${n}`} tone="warning" title={warning.message} />
+      ))}
       {packet?.errors.map((e, n) => (
         <Alert key={n} tone="danger" title={e.code === "gate_overflow" ? t(strings.preflight.overflow) : t(strings.preflight.error)} description={e.message} />
       ))}

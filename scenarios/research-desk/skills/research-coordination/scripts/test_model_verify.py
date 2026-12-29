@@ -218,9 +218,13 @@ class SupervisorInvariants(Base):
                                   "shared_scope_path": False, "dispatched": 2}]
         receipt = mv.receipt(summary)
         self.assertEqual(receipt["status"], "verified", receipt)
-        self.assertTrue({"ResearchModel.itemSetNeverShrinksSound", "ResearchModel.dropAndSplitHaveReasonsSound",
-                         "ResearchModel.doneNeedsIndependentVerifySound", "ResearchModel.dispatchBoundedSound",
-                         "ResearchModel.unknownNeverActsSound"}.issubset(receipt["theorems"]))
+        # The receipt lists names as invoked inside namespace ResearchModel.
+        # Lean itself prints the fully qualified constants in the axiom audit.
+        audited = {line.split()[0].strip("'") for line in receipt["axiom_audit"]}
+        for theorem in ("itemSetNeverShrinksSound", "dropAndSplitHaveReasonsSound",
+                        "doneNeedsIndependentVerifySound", "dispatchBoundedSound", "unknownNeverActsSound"):
+            self.assertIn(theorem, receipt["theorems"])
+            self.assertIn("ResearchModel." + theorem, audited)
 
     def test_item_history_rejects_unrecorded_deletion_and_short_drop_reason(self):
         deleted = self.check("item_history", [{"id": "SUP-A", "was_live": True, "is_present": False,
@@ -472,6 +476,7 @@ class Lean(Base):
             self.assertEqual(mv.main([str(path), "--proof-output", str(proof)]), 0)
         receipt = json.loads(out.getvalue())
         self.assertEqual((receipt["status"], receipt["proof_sha256"]), ("verified", mv.runner.sha(proof.read_bytes())))
+        self.assertEqual(receipt, mv.attest(self.summary(INCOME)))
         bad = self.summary(INCOME)
         bad["moves"] = [{"said": "push", "did": "fix", "reason_length": 0}]
         path.write_text(json.dumps(bad))

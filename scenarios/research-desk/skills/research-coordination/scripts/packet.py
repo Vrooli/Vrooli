@@ -20,9 +20,11 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import graphlib
 import hashlib
 import json
 import re
+import shlex
 import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -64,7 +66,7 @@ PATHS = {
 SPEC_KEYS = {
     "topics", "allowance_hours", "emphasis", "stance_quotes", "supervisor_model", "supervisor_effort",
     "owner_model_tier", "run_alongside", "read_first", "supersedes", "carry_baseline_from", "slug", "window",
-    "order", "card_notes", "landing_targets", "closeout", "manager_runtime",
+    "order", "card_notes", "landing_targets", "closeout", "manager_runtime", "manager_runner", "handoffs",
 }
 
 
@@ -113,16 +115,12 @@ def bind_dimension_landing_targets(home: Path, topics: list[str], targets: objec
         dimensions = topic_model.model.get("dimensions", [])
         if not isinstance(dimensions, list) or any(not isinstance(row, dict) for row in dimensions):
             raise ValueError(f"{topic}: model dimensions must be objects")
-        for dimension in dimensions:
-            selector = dimension.get("evidence_owner")
-            if selector is None:
-                continue
-            if (not isinstance(selector, dict) or selector.get("owner") != landing_owner.DIMENSION_OWNER
-                    or selector.get("version") != "v1" or selector.get("topic") != topic
-                    or not isinstance(selector.get("workstream"), str)
-                    or not isinstance(selector.get("role"), str)):
-                raise ValueError(f"{topic}/{dimension.get('id', '?')}: unsupported or out-of-scope evidence owner")
-            scopes.setdefault((topic, selector["workstream"]), set()).add(selector["role"])
+        definitions = {dimension["id"]: dimension for dimension in dimensions}
+        for stream in topic_model.model["workstreams"]:
+            for ident in stream.get("dimensions", []):
+                role = result_contracts.dimension_role(topic, stream, definitions[ident])
+                if role is not None:
+                    scopes.setdefault((topic, stream["id"]), set()).add(role)
     if not scopes:
         return targets, False
 
@@ -197,8 +195,14 @@ def normalize_spec(raw: object, home: Path, limits: dict) -> dict:
     if unknown:
         raise bad(f"unknown spec fields: {', '.join(unknown)}")
     spec = {k: raw.get(k) for k in sorted(SPEC_KEYS)}
+    if "handoffs" not in raw:
+        del spec["handoffs"]
     if spec["manager_runtime"] not in (None, "agent-manager"):
         raise bad("manager_runtime must be agent-manager or null")
+    if spec["manager_runner"] is None:
+        del spec["manager_runner"]
+    elif spec["manager_runner"] != "opencode" or spec["manager_runtime"] != "agent-manager":
+        raise bad("manager_runner requires opencode with manager_runtime=agent-manager")
     lim = limits["packet"]
     topics = spec["topics"]
     if not isinstance(topics, list) or not 1 <= len(topics) <= lim["topics_max"] or not all(isinstance(t, str) for t in topics):
@@ -298,6 +302,91 @@ def normalize_spec(raw: object, home: Path, limits: dict) -> dict:
     return spec
 
 
+def validate_handoffs(spec: dict, plan: dict) -> None:
+    """Bind dependencies to selected rows and the same frozen gates that model_checks runs."""
+    handoffs = spec.get("handoffs", [])
+    if not isinstance(handoffs, list):
+        raise ValueError("handoffs must be a list")
+    if not handoffs:
+        return
+    rows = {}
+    for row in plan["rows"]:
+        key = (row["topic"], row["ws"])
+        if key in rows:
+            raise ValueError(f"handoffs require unique planned rows: {key}")
+        rows[key] = row
+    release_owners = {}
+    graph = graphlib.TopologicalSorter()
+    edges = set()
+    for index, item in enumerate(handoffs):
+        label = f"handoffs[{index}]"
+        if not isinstance(item, dict) or set(item) != {"topic", "producer", "consumers", "checks"}:
+            raise ValueError(f"{label} requires exactly topic, producer, consumers and checks")
+        topic, producer = item["topic"], item["producer"]
+        if not isinstance(topic, str) or topic not in spec["topics"] or not isinstance(producer, str) or (topic, producer) not in rows:
+            raise ValueError(f"{label} requires a planned producer in the named topic")
+        filename = f"{topic}--{producer}.json"
+        if release_owners.setdefault(filename, (topic, producer)) != (topic, producer):
+            raise ValueError(f"{label} producers share the same handoff filename: {filename}")
+        for field in ("consumers", "checks"):
+            ids = item[field]
+            if (not isinstance(ids, list) or not ids or not all(isinstance(i, str) and i.strip() for i in ids)
+                    or len(set(ids)) != len(ids)):
+                raise ValueError(f"{label}.{field} requires a nonempty list of distinct ids")
+        for consumer in item["consumers"]:
+            if (topic, consumer) not in rows:
+                raise ValueError(f"{label} consumer {topic}/{consumer} is not planned")
+            edge = (topic, producer, consumer)
+            if edge in edges:
+                raise ValueError(f"{label} repeats edge {edge}")
+            edges.add(edge)
+            graph.add((topic, consumer), (topic, producer))
+        gates = rows[topic, producer]["result_contract"]["quality_gates"]["checks"]
+        for ident in item["checks"]:
+            matches = [g for g in gates if g["id"] == ident]
+            if len(matches) != 1:
+                raise ValueError(f"{label} missing or ambiguous check {topic}/{producer}/{ident}")
+            gate = matches[0]
+            targets, method = gate["targets"], gate["method"]
+            runnable = (method["kind"] == "command" and isinstance(method.get("command"), str) and method["command"].strip()
+                        or method["kind"] == "results" and isinstance(method.get("rule"), dict) and method["rule"])
+            if (gate["state"] != "known" or not runnable or not isinstance(targets, list) or not targets
+                    or not all(isinstance(t, str) and t.strip() for t in targets) or len(set(targets)) != len(targets)):
+                raise ValueError(f"{label} requires a runnable check with distinct targets: {topic}/{producer}/{ident}")
+    try:
+        graph.prepare()
+    except graphlib.CycleError as exc:
+        raise ValueError(f"handoffs contain a cycle: {exc.args[1]}") from exc
+
+
+def handoff_dependencies(spec: dict, topic: str, consumer: str | None = None) -> dict[str, list[str]]:
+    """Each producer publishes once for all its consumers. Retain check order and remove duplicates."""
+    required = {}
+    for item in spec.get("handoffs", []):
+        if item["topic"] == topic and (consumer is None or consumer in item["consumers"]):
+            required.setdefault(item["producer"], []).extend(item["checks"])
+    return {producer: list(dict.fromkeys(checks)) for producer, checks in required.items()}
+
+
+HANDOFF_HEADER = "   Require every incoming handoff for each consumer."
+
+
+def handoff_instructions(home: Path, cid: str, spec: dict) -> str:
+    if not spec.get("handoffs"):
+        return ""
+    lines = [HANDOFF_HEADER + " A producer publishes only when all its listed checks pass."]
+    for item in spec["handoffs"]:
+        lines.append(f"   - {item['topic']} · {item['producer']} → {', '.join(item['consumers'])} · {', '.join(item['checks'])}")
+    for topic in spec["topics"]:
+        for producer, checks in handoff_dependencies(spec, topic).items():
+            command = ["python3", "-I", str(PATHS["model_checks"]), "handoff", "--home", str(home),
+                       "--commission", cid, "--topic", topic, "--ws", producer]
+            for ident in checks:
+                command.extend(["--check", ident])
+            lines.append(f"   - `{shlex.join(command + ['--json'])}`")
+    return "\n" + "\n".join(lines)
+
+
 def commission_id(home: Path, slug: str) -> str:
     base = f"{slug}-{today():%Y%m%d}"
     cid, n = base, 1
@@ -359,7 +448,7 @@ def mission_facts(text: str, tplan: dict, others: dict[str, int], cap: int, *, c
     """What carries over and what the mission states that the manager checks a card against."""
     lines = []
     if (tplan["carried"] or tplan["later"]) and not contracted:
-        lines.append("- **Carries over** (an owner whose workstream finishes takes the first): "
+        lines.append("- **Carries over** (first ready after a slot opens): "
                      + ", ".join(c["ws"] for c in tplan["carried"])
                      + (f"{'; then ' if tplan['carried'] else ''}Later: {', '.join(tplan['later'])}" if tplan["later"] else ""))
     filing, existing = [], {}
@@ -479,6 +568,8 @@ def plan_row(topic: str, tm: model.Topic, w: dict, defn: dict, tdir: Path, hours
             "brief": str(tdir / brief) if (tdir / brief).is_file() else None, "showcase": " ".join(defn.get("showcase", "").split()),
             "result_contract": result_contracts.snapshot(tm, w, defn),
             "gaps": [g["what"] for g in w["gaps"] if g["owner"] == w["id"]],
+            "prerequisites": [{"owner": b["owner"], "what": b["what"]} for b in blockers
+                              if b["owner"] not in {"operator", w["id"]}],
             "asks": [{"ws": w["id"], "what": b["what"],
                       **({"bright_line": b["bright_line"]} if b.get("bright_line") else {}),
                       **({"ref": b["ref"]} if b.get("ref") else {})} for b in blockers
@@ -611,21 +702,20 @@ def render_card(n: int, home: Path, cid: str, topic: str, rep: mc.TopicReport, t
         line = (f"  {i}. **{r['ws']}** ({r['shape']}, {r['hours']:g} h, `{r['owner']}`): {move}: "
                 f"{r['why'].rstrip('.')}." + (f" {r['urgency'].capitalize()}: needed by {r['needed_by']}." if r["urgency"] else ""))
         contract = r["result_contract"]
-        line += (f"\n     Result contract: `PACKET.json` row `{r['ws']}` · required result "
-                 f"{contract['required_result']['state']} · quality gates {contract['quality_gates']['state']} · "
-                 f"needed-by {contract['needed_by']['value'] or 'unknown'} · revision "
-                 f"`{contract['revision_sha256']}` · snapshot `{contract['snapshot_sha256']}`.")
+        line += f"\n     Result contract: `PACKET.json` row `{r['ws']}` · snapshot `{contract['snapshot_sha256']}`."
         # Every gap the workstream owns is its "gather check evidence" work list (an uncalibrated critic, an unfrozen
         # reference tier, a blocker it owns); the evaluator lists unknown readings first, so a cut would drop those.
         gaps = [g for g in r["gaps"] if g.lower() not in r["why"].lower()]  # the why already names one
         if gaps:
             line += f" Also: {'; '.join(gaps)}."
+        for dependency in r["prerequisites"]:
+            line += f" Requires {dependency['owner']} — {dependency['what']}."
         if contracted and r["showcase"]:
             line += f" Full mission showcase for context: {r['showcase']}"
         lines.append(line + (f" Brief: `{r['brief']}`." if r["brief"] else ""))
     lines += mission_facts(text, tplan, others, cap, contracted=contracted)
     lines.append("- **Feedback:** see `FEEDBACK.md` for open review follow-up and retained operator direction. "
-                 f"Read current answers and effects with `research-desk model explain --topic {topic}`.")
+                 f"Read current answers and effects with `research-desk model explain --topic {topic} --focused`.")
     if notes:
         lines += ["", "Operator's notes for this card, verbatim:", "", notes.strip("\n")]
     card = {"topic": topic, "mode": rep.mode, "order": [r["ws"] for r in tplan["rows"]],
@@ -736,50 +826,37 @@ def compose(home: Path, spec: dict, cid: str, cap: int, reports: dict[str, mc.To
                     "reformat or edit the bytes after registration.")
             details = "\n" + "\n".join(dimension_paths) if dimension_paths else ""
             rows.append(f"- {row['topic']}/{row['ws']}: --parent-contract-id {contract_id} "
-                        f"--result-schema-file {schema_file} (schema SHA-256 "
-                        f"{contract['child_result_schema']['sha256']}).{details}")
+                        f"--result-schema-file {schema_file}{details}")
         managed_child_results = (
             "## Managed child result protocol\n\n"
-            "For each listed workstream that you delegate to an Agent Manager managed child, create it with "
-            "`agent-manager run create` and pass the exact parent contract and schema path shown below. "
-            "Use `--parent-run-id <this manager run UUID> --parent-contract-id <contract id> "
-            "--result-schema-file <exact absolute schema path>` together with the normal `--task-id`, "
-            "`--profile-id` and a focused `--prompt`. Do not copy, regenerate or edit the schema. This "
-            "schema is frozen with the exact contract row in `PACKET.json`.\n\n"
-            "Tell each child to retain evidence as files and register the exact bytes from its own active run "
-            "with `agent-manager run artifact <file> --type validation --json`. Use the returned `artifact_id` "
-            "as `agent-manager-artifact:<artifact_id>` and the returned `sha256`; do not modify the file after "
-            "registration. The child's single final JSON object must use schema "
-            "`research-desk.child-result/v2` and include `contract_revision_sha256`, `workstream`, `partition` "
-            "(exact `check_id`/`target` pairs), `dimension_artifacts` (each required dimension ID bound to a "
-            "registered artifact), `artifacts` (all registered artifact refs and hashes), and `gate_receipts` "
-            "(receipt refs and hashes for reported gate pairs, or an empty array). For each child, include these "
-            "artifact and final-JSON instructions, that workstream's exact schema path, its role-file instruction "
-            "from the list below, and its workstream brief in that child's `--prompt`. The registered artifact bytes "
-            "must be exactly the bytes at the canonical Research Desk owner file path. Tell the child the parent "
-            "selected this schema with `--result-schema-file` "
-            "and it must not be edited. The child "
-            "does not interpret Agent Manager's opaque parent contract on its own. The JSON Schema validates "
-            "shape and frozen identity; the Desk separately checks artifact bytes and receipt evidence.\n\n"
-            "Exact schemas for this plan:\n" + "\n".join(rows) + "\n"
+            "Include schema path, its role-file instruction from the list below, this protocol and its workstream brief in that child's prompt. Verify schema hash in PACKET.json. "
+            "Child registers unchanged evidence while active via `agent-manager run artifact <file> --type validation --json`. "
+            "Return one `research-desk.child-result/v2` JSON with `contract_revision_sha256`, `workstream`, "
+            "`partition` (check_id/target pairs), `dimension_artifacts` per ID, `artifacts` "
+            "(agent-manager-artifact:<artifact_id>, sha256) and `gate_receipts` (refs and hashes or []).\n\n"
+            + "\n".join(rows) + "\n"
         )
         owner_launch = (
-            f"Start {len(plan['rows'])} managed Agent Manager child runs, one per planned workstream. For each, "
-            "create a task with `agent-manager task create --title <topic/workstream> --scope-path <topic folder>`, "
-            "select the role-appropriate profile from `agent-manager profile list`, then run "
-            "`agent-manager run create --task-id <task UUID> --profile-id <profile UUID> "
-            "--parent-run-id <this manager run UUID> --parent-contract-id <exact contract ID> "
-            "--result-schema-file <matching absolute path from Managed child result protocol> "
-            "--prompt <workstream brief plus the child protocol above>`. Use an idempotency key stable to "
-            "this commission/topic/workstream. Each direct report must be this Agent Manager run so the Desk "
-            "can query its retained result and lineage."
+            "For each ready row start one managed Agent Manager child. "
+            "`agent-manager task create --title <topic/workstream> --scope-path <topic folder>`, "
+            "then `agent-manager run create --task-id <UUID> --profile-id <role profile UUID> "
+            "--parent-run-id <manager UUID> --parent-contract-id <ID> --result-schema-file <absolute path above> "
+            f"--idempotency-key {cid}/<topic>/<workstream> "
+            "--prompt <workstream brief plus the child protocol above>`. Retain the task UUID and request for retry. "
+            f"On exit `research-desk child-result {cid} <child UUID> <contract ID> --json`. "
+            "Check partition, bindings and landing outcomes separately. Return gaps to owners."
         )
+        if spec.get("manager_runner") == "opencode":
+            owner_launch += (
+                " If no profile fits use `--role-ref code.research` instead of --profile-id. "
+                "Verify runner and model. Keep parent limits and deadline. Reconcile refusals before retry."
+            )
     else:
         owner_model_line = ("`model` and `reasoning_effort` omitted (owners inherit this session's model)"
                             if spec["owner_model_tier"] == "inherit" else
                             f"`model` set to `{spec['owner_model_tier']}` and `reasoning_effort` omitted")
         owner_launch = (
-            f"Start {len(plan['rows'])} native owners, one per planned workstream, with `fork_turns=none` and "
+            "For each ready row start one native owner with `fork_turns=none` and "
             f"{owner_model_line}. "
             "Name every agent you start `<workstream id>_<role>` in lower case (`nb4_owner`, `nb4_reader_a`, "
             "`av8_review`), after the topic slug in the same form when another card's topic shares the ID "
@@ -797,6 +874,7 @@ def compose(home: Path, spec: dict, cid: str, cap: int, reports: dict[str, mc.To
         "commission_id": cid,
         "managed_child_results": managed_child_results,
         "owner_launch": owner_launch,
+        "handoff_instructions": handoff_instructions(home, cid, spec),
         "research_home": str(home),
         "charter_path": str(folder / "README.md"),
         "topic_titles": " · ".join(titles),
@@ -818,23 +896,27 @@ def compose(home: Path, spec: dict, cid: str, cap: int, reports: dict[str, mc.To
         "owner_count": str(owners),
         "held_slots": str(owners + 1),
         "slots": str(8 - owners - 1),
-        "supervisor_model": spec["supervisor_model"],
-        "supervisor_effort": spec["supervisor_effort"],
+        "supervisor_model": "OpenCode via code.research" if spec.get("manager_runner") else spec["supervisor_model"],
+        "supervisor_effort": "resource default" if spec.get("manager_runner") else spec["supervisor_effort"],
         "review_wait": (
-            "Also bound the wait by the wind-down lead. Before ending this turn, call the no-argument "
-            "`arm_managed_review_timer` tool. It binds this exact active Web Console owner, thread, turn and call "
-            "to the retained Research Desk commission schedule and invokes Agent Manager's existing ParkRun path. "
-            "Only `park_confirmed` with its exact `review-timer` await receipt means Agent Manager owns the due-time "
-            "wait; end this turn then. `no_pending` returns control with the native goal active and means no review "
-            "wait was created; continue this turn or finish the work normally. `unknown` or `failure` does not "
-            "authorize waiting and must not be reported as armed: surface the source or owner uncertainty, query the "
-            "retained schedule, and calibrate the next action from that evidence."
+            "Use the engine goal loop when available. Do ready work before waiting. "
+            "For an idle OpenCode manager use step 2.5."
+            if spec.get("manager_runner") else
+            "Respect wind-down lead. Before ending, call `arm_managed_review_timer` without arguments. "
+            "Only `park_confirmed` with its exact `review-timer` await receipt transfers the wait to Agent Manager. "
+            "`no_pending` returns control with the native goal active. `unknown` or `failure` does not authorize waiting. "
+            "Report uncertainty and recheck the schedule."
             if spec["manager_runtime"] == "agent-manager" else
             "Use `wait_agent` with running owners (at most 1200000 ms), or a bounded clock wait below its minimum."
         ),
         "review_end_turn": (
-            "Call `arm_managed_review_timer` by step 2.2. End on this call only when it returns `park_confirmed` "
-            "with the exact await receipt; otherwise keep the native goal active and follow the returned state."
+            "When only a scheduled review remains, run "
+            f"`{shlex.join(['python3', '-I', str(PATHS['supervision_query']), 'arm-review', '--home', '.', '--goal-home', str(home)])}`. "
+            "Only `park_confirmed` transfers the wait to Agent Manager. End the turn then. "
+            "On `review_due` review now. Otherwise reconcile the run and schedule before retry. "
+            "Never spend continuation turns polling."
+            if spec.get("manager_runner") else
+            "Apply step 2.2 before ending the turn."
             if spec["manager_runtime"] == "agent-manager" else "End your turn."
         ),
         "owner_model_line": ("`model` and `reasoning_effort` omitted (owners inherit this session's model)"
@@ -1006,6 +1088,23 @@ def read_spec(arg: str) -> object:
         raise Fail("invalid_spec", f"spec is not JSON: {e}", 2)
 
 
+def dimension_warnings(plan: dict) -> list[dict]:
+    """Report the certification boundary from validated snapshots, including carried work."""
+    warnings = []
+    for key, label in (("rows", "Scheduled"), ("carried", "Carried")):
+        gaps = {}
+        for row in plan.get(key, []):
+            missing = result_contracts.unsupported_dimensions(row["result_contract"])
+            if missing:
+                gaps.setdefault(row["topic"], []).append(f"{row['ws']} ({', '.join(missing)})")
+        for topic, scopes in gaps.items():
+            warnings.append({"code": "dimension_has_no_supported_owner_rule", "warning": True,
+                             "message": f"{label} work in {topic} lacks frozen evidence rules for "
+                                        f"{', '.join(scopes)}. Gate passes alone cannot establish conformance. "
+                                        "Check these outcomes independently."})
+    return warnings
+
+
 def prepare(home: Path, spec_arg: str, *, certify: bool = False) -> tuple[dict, str, dict, list, list, list, dict]:
     limits = load_limits()
     spec = normalize_spec(read_spec(spec_arg), home, limits)
@@ -1014,11 +1113,18 @@ def prepare(home: Path, spec_arg: str, *, certify: bool = False) -> tuple[dict, 
     live = mc.live_workstreams(home)
     reports = {t: mc.check_mission(t, home / "topics" / t / "MISSION.md", live) for t in spec["topics"]}
     plan, plan_errors = window_plan(home, spec, reports, certify=certify)
+    try:
+        validate_handoffs(spec, plan)
+    except ValueError as exc:
+        raise Fail("invalid_spec", str(exc), 2) from exc
     plan_errors = refreshed + plan_errors
     # The longest mission excerpts that let the charter fit; the plan's rows and an operator's notes are never cut.
+    # Reserve space for the live header and steering in the scheduler's actual read set.
+    target = min(limits["gates"]["charter_bytes"], limits["ceilings"]["scheduler_unit_bytes"] - 1000,
+                 limits["ceilings"]["scheduler_start_bytes"] - PATHS["owner_brief"].stat().st_size - 1000)
     for cap in CLAUSE_CAPS:
         texts, cards, mission_errors = compose(home, spec, cid, cap, reports, plan)
-        if len(texts["charter"].encode("utf-8")) <= limits["gates"]["charter_bytes"]:
+        if len(texts["charter"].encode("utf-8")) <= target:
             break
     deferred_owner_files = {
         str(home / "topics" / rule["topic"] / "work" / rule["workstream"] / rule["path"])
@@ -1032,7 +1138,7 @@ def prepare(home: Path, spec_arg: str, *, certify: bool = False) -> tuple[dict, 
                   "limit": 0, "ok": not mission_errors})
     blocking = [e for e in plan_errors if not e.get("warning")]
     gates.append({"name": "plan", "value": len(blocking), "limit": 0, "ok": not blocking})
-    return spec, cid, texts, cards, gates, mission_errors + plan_errors + gate_errors, plan
+    return spec, cid, texts, cards, gates, mission_errors + plan_errors + gate_errors + dimension_warnings(plan), plan
 
 
 def cmd_preview(home: Path, spec_arg: str) -> dict:
@@ -1269,6 +1375,13 @@ def cmd_check(home: Path, cid: str) -> dict:
             errors += [{"code": "result_contract", "message": f"PACKET.json: {problem}"}
                        for problem in contract_errors]
             plan = stored.get("plan") if isinstance(stored.get("plan"), dict) else {}
+            validate_handoffs(spec, plan)
+            if not contract_errors:
+                errors.extend(dimension_warnings(plan))
+            instructions = handoff_instructions(home, cid, spec)
+            charter = texts["charter"] or ""
+            if instructions not in charter or charter.count(HANDOFF_HEADER) != int(bool(instructions)):
+                raise ValueError("charter handoffs differ from PACKET.json")
             owner_rules_bound = False
             for row in [*(plan.get("rows") or []), *(plan.get("carried") or [])]:
                 if not isinstance(row, dict) or not isinstance(row.get("result_contract"), dict):

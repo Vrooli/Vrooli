@@ -34,6 +34,9 @@ README_END = "<!-- model:status:end -->"
 
 def pace_text(p: dict) -> str:
     if p["beyond_horizon"]:
+        spent = p.get("hours_spent")
+        if spent is not None and spent < 1:
+            return f"not enough recorded time for a pace ({spent:g} h recorded) — no forecast" + (" (behind)" if p["behind"] else "")
         return f"does not finish within 100 years at the current pace ({p['basis']})" + (" (behind)" if p["behind"] else "")
     if p["projected"] is None:
         return "pace unknown"
@@ -62,6 +65,9 @@ def next_text(w: dict) -> str:
     move, label = w["next"]["move"], move_label(w)
     if move is None:
         return f"no move ({w['finish']['why']})"
+    packet = (w.get("closure") or {}).get("packet") or {}
+    if packet.get("complete") and packet.get("fresh") and packet.get("gates_pass") and not (w.get("closure") or {}).get("decision"):
+        return "reconcile workstream landing state"
     if move == "measure":
         reasons = [g["what"] for g in w["gaps"] if g["owner"] == w["id"]][:3]
     elif move == "push":
@@ -78,9 +84,10 @@ def explain_lines(status: dict) -> list[str]:
 
 
 def readme_block(status: dict) -> str:
-    rows = ["| Workstream | Shape | Measure | Next move | Pace | Finish |", "|---|---|---|---|---|---|"]
+    rows = ["| Workstream | State | Shape | Measure | Next move | Pace | Finish state |", "|---|---|---|---|---|---|---|"]
     for w in status["workstreams"]:
-        rows.append(f"| {w['id']} · {w['title'].replace('|', '/')} | {w['shape']} | {measure_text(w)} | {move_label(w) or '—'} | "
+        next_move = "paused" if w["state"] == "paused" else (next_text(w) or "—")
+        rows.append(f"| {w['id']} · {w['title'].replace('|', '/')} | {w['state']} | {w['shape']} | {measure_text(w)} | {next_move} | "
                     f"{pace_text(w['pace'])} | {w['finish']['state']} |")
     cert = (status.get("certificate") or {}).get("status", "not run")
     return "\n".join([f"Computed {status['computed_at']} by `model.py status`; Lean structural certificate: {cert}. Finish evidence is tracked below.", "", *rows])
@@ -91,6 +98,15 @@ def readme_with_block(text: str, status: dict) -> str | None:
         return None
     head, rest = text.split(README_START, 1)
     _, tail = rest.split(README_END, 1)
+    # Older writes could leave adjacent closing sentinels in the tail. They
+    # are part of the generated block, not separate content; remove them so a
+    # status refresh converges to one balanced pair instead of preserving the
+    # duplicate on every subsequent write.
+    while True:
+        after_newlines = tail.lstrip("\r\n")
+        if not after_newlines.startswith(README_END):
+            break
+        tail = after_newlines[len(README_END):]
     return f"{head}{README_START}\n{readme_block(status)}\n{README_END}{tail}"
 
 

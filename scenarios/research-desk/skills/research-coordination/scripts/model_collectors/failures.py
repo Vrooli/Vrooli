@@ -75,6 +75,8 @@ def collect(topic_dir: Path, model: dict, since: str | None) -> list[dict]:
     done = _shared.collected_runs(topic_dir, {"failure", "interest_h", "record_share"})
     for work in _rollouts.commission_work(topic_dir, model, done):
         for ws, group in sorted(work.by_ws.items()):
+            if not any(t.steps for t in group):
+                continue
             interest = 0.0
             for thread in sorted(group, key=lambda t: t.end):
                 if not thread.steps:
@@ -101,3 +103,23 @@ def collect(topic_dir: Path, model: dict, since: str | None) -> list[dict]:
                                        "transcripts", _rollouts.agents_ref(work.sessions, work.supervisor),
                                        per="window", run=work.commission))
     return out
+
+
+def open_windows(topic_dir: Path, model: dict, recorded: set[tuple]) -> dict[str, list[dict]]:
+    """Paired, read-only samples for status. Never append a growing window to the final ledger."""
+    windows: dict[str, list[dict]] = {}
+    for work in _rollouts.commission_work(topic_dir, model, set(), terminal=False):
+        for ws, group in work.by_ws.items():
+            if (work.commission, ws) in recorded or not any(t.steps for t in group):
+                continue
+            seconds = sum(t.active_seconds() for t in group)
+            if seconds <= 0:
+                continue
+            retry = sum(recovery(t)[0] for t in group)
+            end = max(t.end for t in group)
+            ref = _rollouts.agents_ref(work.sessions, group)
+            for kind, metric, value in (("fast", "agent_h", seconds), ("sound", "interest_h", retry)):
+                windows.setdefault(ws, []).append(_shared.reading(
+                    end, ws, kind, metric, round(value / 3600, 9), "h", "transcripts", ref,
+                    per="window", run=work.commission))
+    return windows

@@ -13,6 +13,7 @@ from .topic import modelled_topics, research_home, UsageError
 MODULES = (
     "status",  # check, status
     "explain",  # explain
+    "gaps",  # gaps (actionable worklist)
     "plan",  # plan
     "record",  # move, reading, collect
     "assess",  # assess

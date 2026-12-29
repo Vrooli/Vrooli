@@ -2,6 +2,7 @@ package activity
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -25,6 +26,7 @@ func TestManifestCoversActivityService(t *testing.T) {
 
 type service struct {
 	activityconnect.UnimplementedActivityServiceHandler
+	childReq           *activityv1.GetManagedChildResultRequest
 	commission         *activityv1.GetCommissionResponse
 	states             []activityv1.CommissionState
 	listed             []*activityv1.CommissionSummary
@@ -358,4 +360,52 @@ func TestTopicsListResearchSkillsAndProgramsWithTheirProblems(t *testing.T) {
 	require.Contains(t, report.Results, "      problem: program source pulse.py is missing")
 	require.Contains(t, report.Results, "research home (manager)")
 	require.Contains(t, report.Results, "    skills and programs unknown: cannot list /r/skills: permission denied")
+}
+
+func (s *service) GetManagedChildResult(_ context.Context, r *connect.Request[activityv1.GetManagedChildResultRequest]) (*connect.Response[activityv1.GetManagedChildResultResponse], error) {
+	s.childReq = r.Msg
+	return connect.NewResponse(&activityv1.GetManagedChildResultResponse{
+		GateReceiptVerifications: []*activityv1.ChildResultGateReceiptVerification{
+			{CheckId: "turn-taking", Target: "live audio", State: activityv1.ChildEvidenceState_CHILD_EVIDENCE_STATE_VERIFIED, Result: "fail"},
+			{CheckId: "timing", Target: "phone", Reason: "missing receipt"},
+		},
+		ArtifactVerifications:          []*activityv1.ChildResultArtifactVerification{{Ref: "sample", Reason: "changed"}},
+		DimensionEvidenceVerifications: []*activityv1.ChildResultDimensionEvidenceVerification{{DimensionId: "accuracy", State: activityv1.ChildEvidenceState_CHILD_EVIDENCE_STATE_VERIFIED, LandingResult: "failed"}},
+	}), nil
+}
+
+func TestChildResultSeparatesVerifiedEvidenceFromFailedLanding(t *testing.T) {
+	svc := &service{}
+	cmd, core := command(t, svc, "child-result")
+	out, err := cliapptest.RunCommand(t, cmd, core, "window", "child-id", "research:topic:stream")
+	require.NoError(t, err)
+	require.Equal(t, "window", svc.childReq.GetCommissionId())
+	require.Equal(t, "child-id", svc.childReq.GetChildRunId())
+	require.Equal(t, "research:topic:stream", svc.childReq.GetContractId())
+	require.Contains(t, out, "report_valid=unknown")
+	require.Contains(t, out, "accuracy evidence=verified landing=failed")
+	require.Contains(t, out, `check=turn-taking target="live audio" evidence=verified result=fail`)
+	require.Contains(t, out, `check=timing target="phone" evidence=unknown result=unknown missing receipt`)
+	require.Contains(t, out, "artifact=sample evidence=unknown changed")
+}
+
+func TestObservedManagerSurvivesCommissionInventory(t *testing.T) {
+	row := &activityv1.CommissionSummary{Id: "original", State: activityv1.CommissionState_COMMISSION_STATE_STOPPED, ObservedManager: &activityv1.ObservedManager{RunId: "run-exact", SessionId: "ses_exact"}}
+	svc := &service{listed: []*activityv1.CommissionSummary{row}, commission: &activityv1.GetCommissionResponse{Commission: row}}
+	cmd, core := command(t, svc, "commissions")
+	out, err := cliapptest.RunCommand(t, cmd, core, "--json")
+	require.NoError(t, err)
+	var response struct {
+		Commissions []struct {
+			Observed map[string]string `json:"observed_manager"`
+		} `json:"commissions"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &response))
+	require.Len(t, response.Commissions, 1)
+	require.Equal(t, map[string]string{"run_id": "run-exact", "session_id": "ses_exact"}, response.Commissions[0].Observed)
+	cmd, core = command(t, svc, "commission")
+	out, err = cliapptest.RunCommand(t, cmd, core, "original")
+	require.NoError(t, err)
+	require.Contains(t, out, "run-exact")
+	require.Contains(t, out, "ses_exact")
 }
