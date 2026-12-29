@@ -4,7 +4,7 @@
   "subtitle": "A short mystery in two chapters",
   "kicker": "An illustrated mystery",
   "promise": "A quiet map restorer follows a pencil trail through an old town square and into the archive’s back room.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/family-adventure-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/family-adventure-cover.png",
   "art_sha256": "cbe0d54a7de543748fd2b019bd1fbde0da4a8b042a1bef63e0c24c304b170126",
   "reading_level": "chapter-book",
   "trim_width_in": 5.5,

@@ -1,4 +1,4 @@
-import pngjs from "/home/matthalloran8/Vrooli/scenarios/prompt-manager/ui/node_modules/pngjs/lib/png.js";
+import pngjs from "../../../prompt-manager/ui/node_modules/pngjs/lib/png.js";
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBASBrowserClientFromEnv } from './bas-browser-client.mjs';

@@ -4,7 +4,7 @@
   "subtitle": "A short mystery in two chapters",
   "kicker": "A short illustrated mystery",
   "promise": "A rain-slicked square, a stopped clock and a name written faintly in the margin of an old map.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/graphic-novel-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/graphic-novel-cover.png",
   "art_sha256": "cb85ac602cb922bb8cb41de6c2a4dc9dad36d093997501595b6cab22f8bbc40a",
   "reading_level": "chapter-book",
   "trim_width_in": 5.5,

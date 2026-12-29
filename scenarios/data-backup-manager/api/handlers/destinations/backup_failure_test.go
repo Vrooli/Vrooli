@@ -286,7 +286,7 @@ func newBackupHarnessWithFilesystem(t *testing.T, filesystem string, unreadable 
 	volumeWorker := newVolumeRecoveryWorker(&destmocks.FakeService{ListOut: []destdomain.Destination{h.dest}}, readiness, recoveries, h.volume, nil)
 
 	h.kopia = &backupKopia{fs: h.fs, snaps: []engine.Snapshot{{
-		Source: "matthalloran8@swarminator:/home/x/api/dbm:/codex/sessions", StartTime: "2026-08-19T18:58:23.984568593Z",
+		Source: "operator@swarminator:/home/x/api/dbm:/codex/sessions", StartTime: "2026-08-19T18:58:23.984568593Z",
 	}}}
 	h.store = &repohealth.FileExceptionStore{Root: filepath.Join(dir, "exceptions")}
 	h.usage = &repohealth.UsageEngine{

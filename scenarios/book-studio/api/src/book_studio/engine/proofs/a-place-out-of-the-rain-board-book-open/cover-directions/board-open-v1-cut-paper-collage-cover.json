@@ -125,7 +125,7 @@
       "8.5",
       "--wait",
       "--out",
-      "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v1-cut-paper-collage-cover.png"
+      "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v1-cut-paper-collage-cover.png"
     ],
     "model_selection": "auto (resolved to flux-2-klein-4b on local-gpu; recipe 4899cc39-fbaa-4568-abc2-6fda29d38b36)"
   },

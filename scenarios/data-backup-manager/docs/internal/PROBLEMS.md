@@ -1294,7 +1294,7 @@ conversion avoids needing it. The staging path is required.
 
 The probe also exposed a remount bug: because it ran as root, udisks mounted
 the volume at `/media/root/Elements` instead of the recorded
-`/media/matthalloran8/Elements`. The probe now unmounts any wrong-path mount
+`/media/operator/Elements`. The probe now unmounts any wrong-path mount
 and mounts explicitly at the recorded path with the original options;
 `repair-drive.sh --remount` recovers a drive already mounted at the wrong path.
 The duplicate `staging FAIL` finding was also removed.
@@ -1385,7 +1385,7 @@ coverage for state that has no copy.
 ### 2026-11-19 — rebuild-in-place: three failures the dry run could not show
 
 1. **The mount was busy.** `umount` failed because Nautilus held a directory
-   handle on `/media/matthalloran8/Elements` (`fuser -vm` named it). The script
+   handle on `/media/operator/Elements` (`fuser -vm` named it). The script
    now prints the holders and `nautilus -q` when an unmount fails, and the whole
    rebuild is resumable, so recovering is a re-run rather than a restart.
 2. **Deleting records before formatting removes the catalog row the next run
@@ -1411,7 +1411,7 @@ repository read failed with:
 
 ```
 repair destination bundle path metadata: ... error obtaining VCS status: exit status 128
-go build failed in /home/matthalloran8/Vrooli/resources/kopia/cli
+go build failed in /home/operator/Vrooli/resources/kopia/cli
 ```
 
 DBM classified those as `repository_invalid`; 77 targets of the 220-target local
@@ -1569,7 +1569,7 @@ restore, and the drill's patience follows from it; see the entry of 2026-12-25.
 
 **Symptom:** `destinations usage` and plan preflight can remain pending for minutes while `resource-kopia repo connect` or `repository status` inspects the mounted Elements repository. Data Backup Manager health remains degraded and reports the destinations unavailable; newly approved targets stay unprotected.
 
-**Current evidence:** `/media/matthalloran8/Elements` is mounted read/write as ext4 with no reported ext4 errors and 688 GiB free. `destinations readiness` passes mount, clean filesystem-state, and capacity checks. The current `resource-kopia` wrapper version is healthy and reports the pinned Kopia 0.23.0. Kopia logs show the `elements-local` connection beginning its cache scan with the contents cache at 99% of a 5 GiB limit, but no subsequent `Connected` line after several minutes; process inspection showed it blocked in disk I/O. A separate repository connected and returned status, though its statistics call was also slow. No successful Hub backup copy exists.
+**Current evidence:** `/media/operator/Elements` is mounted read/write as ext4 with no reported ext4 errors and 688 GiB free. `destinations readiness` passes mount, clean filesystem-state, and capacity checks. The current `resource-kopia` wrapper version is healthy and reports the pinned Kopia 0.23.0. Kopia logs show the `elements-local` connection beginning its cache scan with the contents cache at 99% of a 5 GiB limit, but no subsequent `Connected` line after several minutes; process inspection showed it blocked in disk I/O. A separate repository connected and returned status, though its statistics call was also slow. No successful Hub backup copy exists.
 
 **Root cause:** repository/cache access for Elements is slow or stalled after initialization; current evidence does not distinguish large-index work, contention, or a device/cache fault. The supported root CLI install gate also refuses the changed runtime-home contract and requires the operator-gated rebaseline operation. The installed root CLI was older than current `receipt-v1` refresh support; the built current CLI was used to refresh `resource-kopia`, but the installed root CLI itself remains old.
 

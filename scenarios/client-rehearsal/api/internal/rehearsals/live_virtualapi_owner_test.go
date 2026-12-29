@@ -33,7 +33,7 @@ func TestLiveTaskVirtualAPIHTTPSOwnerJourney(t *testing.T) {
 	now := time.Now().UTC()
 	taskID := "f7-live-vapi-" + now.Format("20060102t150405z")
 	repo := newMemoryRepository()
-	runtime := N8NWorkflowRuntimeCLI{Binary: "/home/matthalloran8/.vrooli/bin/vrooli", Environment: os.Environ}
+	runtime := N8NWorkflowRuntimeCLI{Binary: os.Getenv("HOME") + "/.vrooli/bin/vrooli", Environment: os.Environ}
 	svc := NewServiceWithNativeN8N(repo, SyntheticEngine{}, time.Now, sandbox, runtime)
 	workflow := `{"name":"F7 task TLS profile check","nodes":[{"id":"start","name":"Start","type":"n8n-nodes-base.manualTrigger","parameters":{}},{"id":"call","name":"Create synthetic page","type":"n8n-nodes-base.httpRequest","parameters":{"method":"POST","url":"https://api.notion.com/v1/pages","sendBody":true,"specifyBody":"json","jsonBody":"={\"title\":\"F7 synthetic page\"}","authentication":"none"}}],"connections":{"Start":{"main":[[{"node":"Create synthetic page"}]]}}}`
 	apiDescription := `{"kind":"openapi","document":{"openapi":"3.0.3","servers":[{"url":"https://api.notion.com/v1"}],"paths":{"/pages":{"post":{"x-n8n-node-type":"n8n-nodes-base.httpRequest","x-n8n-resource":"request","x-n8n-operation":"request","requestBody":{"content":{"application/json":{"schema":{"type":"object"}}}},"responses":{"200":{"content":{"application/json":{"example":{"id":"source-page-id","object":"page","status":"created"}}}}}}}}}}`

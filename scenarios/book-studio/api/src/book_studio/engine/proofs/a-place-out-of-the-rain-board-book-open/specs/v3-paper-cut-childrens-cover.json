@@ -4,7 +4,7 @@
   "subtitle": "A first board book",
   "author": "",
   "kicker": "A story for reading together",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v3-paper-cut-childrens-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v3-paper-cut-childrens-cover.png",
   "art_sha256": "7cf7d9bb9c2d96ee114458a5ab77b5af38093ecc91984074c8280a6c3101b939",
   "reading_level": "picture-book",
   "trim_width_in": 7.0,

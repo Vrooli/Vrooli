@@ -245,7 +245,7 @@ func TestBindRecoveryIdentityObservesStableDeviceAndPersistsMountRoot(t *testing
 	repo := mocks.NewFakeRepository()
 	created, err := repo.Create(context.Background(), destinations.Destination{
 		Name: "elements-local", BackendKind: destinations.BackendFilesystem,
-		Location: "/media/matthalloran8/Elements/vrooli-backups", CapPolicy: destinations.CapPolicyAlertBlock,
+		Location: "/media/operator/Elements/vrooli-backups", CapPolicy: destinations.CapPolicyAlertBlock,
 	})
 	if err != nil {
 		t.Fatalf("seed legacy destination: %v", err)
@@ -258,7 +258,7 @@ func TestBindRecoveryIdentityObservesStableDeviceAndPersistsMountRoot(t *testing
 		destinations.WithReadinessGate(recoveryBindingReadiness{identity: observed}))
 	expected := destinationreadiness.DeviceIdentity{
 		UUID: observed.UUID, Serial: observed.Serial, Filesystem: observed.Filesystem,
-		Mountpoint: "/media/matthalloran8/Elements",
+		Mountpoint: "/media/operator/Elements",
 	}
 	bound, err := svc.BindRecoveryIdentity(context.Background(), created.ID, expected)
 	if err != nil {
@@ -280,7 +280,7 @@ func TestBindRecoveryIdentityRefusesWrongStableDeviceAndUnsafeMountRoot(t *testi
 	repo := mocks.NewFakeRepository()
 	created, err := repo.Create(context.Background(), destinations.Destination{
 		Name: "elements-local", BackendKind: destinations.BackendFilesystem,
-		Location: "/media/matthalloran8/Elements/vrooli-backups", CapPolicy: destinations.CapPolicyAlertBlock,
+		Location: "/media/operator/Elements/vrooli-backups", CapPolicy: destinations.CapPolicyAlertBlock,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -289,7 +289,7 @@ func TestBindRecoveryIdentityRefusesWrongStableDeviceAndUnsafeMountRoot(t *testi
 	svc := destinations.NewService(repo, &enginemocks.FakeKopiaEngine{}, mocks.NewFakeBundleWriter(), "/protected",
 		destinations.WithReadinessGate(recoveryBindingReadiness{identity: observed}))
 	_, err = svc.BindRecoveryIdentity(context.Background(), created.ID, destinationreadiness.DeviceIdentity{
-		UUID: "E26A883E6A881189", Filesystem: "ntfs", Mountpoint: "/media/matthalloran8/Elements",
+		UUID: "E26A883E6A881189", Filesystem: "ntfs", Mountpoint: "/media/operator/Elements",
 	})
 	if err == nil {
 		t.Fatal("binding must refuse a different observed UUID")

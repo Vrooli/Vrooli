@@ -2,7 +2,7 @@
 
 This guide transfers the research results that change Book Studio's product
 contract. The full source index and exact primary source paths remain in the
-[niche-book production index](/home/matthalloran8/.vrooli/research/topics/niche-book-production/knowledge/INDEX.md).
+[niche-book production index](/home/operator/.vrooli/research/topics/niche-book-production/knowledge/INDEX.md).
 
 ## What the evidence says
 
@@ -52,7 +52,7 @@ Source: `knowledge/BOOK-QUALITY-BENCHMARK.md`.
 ## Version pins and source ownership
 
 BK-24 preserves exact rated versions at
-`/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/bk-24-pinned-artifacts/`.
+`/home/operator/.vrooli/data/vrooli/book-studio/editions/bk-24-pinned-artifacts/`.
 The adjacent `bk-24-pinned-artifacts.json` records each source path, hash, and
 archive path. The preservation verifier is
 `scenarios/book-studio/api/tools/preserve_pinned_artifacts.py`; the 2026-12-11

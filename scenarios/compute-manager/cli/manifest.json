@@ -1742,6 +1742,59 @@
           }
         }
       ]
+    },
+    {
+      "name": "setup",
+      "flat": true,
+      "description": "Set up renting in one command, with one sign-in",
+      "commands": [
+        {
+          "name": "setup",
+          "description": "Set the monthly limit, connect a provider for renting and, when given, allow one agent. Asks for your Vrooli password once",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "provider",
+              "default": "digitalocean",
+              "description": "Provider id, such as digitalocean or hetzner"
+            },
+            {
+              "name": "limit",
+              "description": "Amount each month. Defaults to the amount limit show already suggests"
+            },
+            {
+              "name": "currency",
+              "description": "Currency code. USD when left out"
+            },
+            {
+              "name": "agent",
+              "description": "Agent id to allow, when one should spend"
+            },
+            {
+              "name": "weekly",
+              "description": "Amount that agent may spend each week. Goes with --agent"
+            },
+            {
+              "name": "ask-above",
+              "description": "A person is asked above this amount. Goes with --agent"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        }
+      ]
     }
   ],
   "measures": {

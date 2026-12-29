@@ -4,7 +4,7 @@
   "subtitle": "An illustrated field guide to the ordinary road",
   "kicker": "The street is a small machine",
   "promise": "A clear field guide to kerbs, crossings, tree pits and rain gardens, and the quiet work an ordinary street does every day.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/midcentury-modern-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/midcentury-modern-cover.png",
   "art_sha256": "ffb063acb7a1be2fe0621ef2b1c9f21095cc11c093d9fef14c79bba800aa99d8",
   "reading_level": "illustrated-nonfiction",
   "trim_width_in": 8.5,

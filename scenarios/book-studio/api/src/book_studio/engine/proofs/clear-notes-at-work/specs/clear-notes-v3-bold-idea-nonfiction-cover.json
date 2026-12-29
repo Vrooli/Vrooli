@@ -4,7 +4,7 @@
   "subtitle": "Write work messages people can act on",
   "kicker": "Practice workbook",
   "promise": "Practise writing short work messages that state what happened, what you know, what you need, and what happens next—with examples, exercises, and an answer key you can check yourself.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/bold-idea-nonfiction-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/bold-idea-nonfiction-cover.png",
   "art_sha256": "a931d91c54f54fe7c5079a8806a065211db8a5780838c631b9ef5f34c2ad7a04",
   "reading_level": "exercise-workbook",
   "trim_width_in": 8.5,

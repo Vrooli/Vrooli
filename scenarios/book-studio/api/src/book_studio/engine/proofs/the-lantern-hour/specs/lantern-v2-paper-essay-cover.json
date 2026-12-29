@@ -4,7 +4,7 @@
   "subtitle": "A five-minute evening journal for noticing what stayed with you",
   "kicker": "Five quiet minutes, every evening",
   "promise": "A calm evening journal with short prompts, generous writing space and permission to skip a day.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/paper-essay-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/paper-essay-cover.png",
   "art_sha256": "e611559139adb026000ab542d68a596c0f5db67eb2a9475652507b9c04f2a701",
   "reading_level": "prompt-journal",
   "trim_width_in": 5.5,

@@ -102,7 +102,7 @@ current records are discoverable with `plan-manager plans list`); auditor run
 > route every machine mutation (`evals generate --apply`) back through the file
 > (`corpusMutationsGoThroughFile`, `onlyScenarioWritesItsFile`). The store is now a
 > verified mirror; a manual file edit self-heals on the next boot. See
-> `/home/matthalloran8/.vrooli/plans/search-corpus-file-ssot-bidirectional-sync-self-registration-writecorpus-no-drift.md`.
+> `/home/operator/.vrooli/plans/search-corpus-file-ssot-bidirectional-sync-self-registration-writecorpus-no-drift.md`.
 >
 > **RESOLVED 2026-06-07 (Search Self-Tuning System, Phase 1).** Both corpora were
 > collapsed into one `tests` block (`cases` + `negatives`) inside the new
@@ -151,7 +151,7 @@ both old files; repointed `loadCommandCorpus` (recall_test.go) to read cases fro
 file via self-registration (Phase 2) rather than its embedded seed (deleted in
 Phase 1). The union was preserved: full-path labels, leaf-id labels, the per-case
 difficulty signals, and the negatives. See
-`/home/matthalloran8/.vrooli/plans/search-self-tuning-system-search-json-ssot-secured-override-reindex-contract-overfit-safe-sweep-corpus-generation.md`
+`/home/operator/.vrooli/plans/search-self-tuning-system-search-json-ssot-secured-override-reindex-contract-overfit-safe-sweep-corpus-generation.md`
 §Phase 1.
 
 **Owner:** Search Self-Tuning System plan (Phase 1 complete; Phase 2 wires the push).

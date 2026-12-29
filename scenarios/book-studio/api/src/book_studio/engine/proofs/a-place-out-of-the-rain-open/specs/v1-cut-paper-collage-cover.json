@@ -4,7 +4,7 @@
   "subtitle": "A story about making room",
   "author": "",
   "kicker": "A story for reading together",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v1-cut-paper-collage-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v1-cut-paper-collage-cover.png",
   "art_sha256": "a0c2204ab87e9576007317f16ba0ef4e12c34c83030dbffad3ba78dd81b97063",
   "reading_level": "picture-book",
   "trim_width_in": 8.5,

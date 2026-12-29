@@ -4,7 +4,7 @@
   "subtitle": "Write work messages people can act on",
   "kicker": "Practice workbook",
   "promise": "Practise writing short work messages that state what happened, what you know, what you need, and what happens next—with examples, exercises, and an answer key you can check yourself.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/swiss-editorial-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/swiss-editorial-cover.png",
   "art_sha256": "162c0e765ae239ead79fe3acc9fe275e4ed20a0dfac45536e06d726096caf83e",
   "reading_level": "exercise-workbook",
   "trim_width_in": 8.5,

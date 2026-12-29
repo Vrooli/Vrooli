@@ -113,20 +113,20 @@ class MultiIdentitySetupTest(unittest.TestCase):
             "default_identity": "solo",
             "identities": {
                 "solo": {
-                    "display_name": "Matthew Halloran",
-                    "business_name": "Matthew Halloran",
+                    "display_name": "Operator Example",
+                    "business_name": "Operator Example",
                     "postal_address": "2110 Town Center Way #1131, Livingston, NJ 07039, United States",
-                    "sending_address": "matthalloran8@gmail.com",
+                    "sending_address": "operator@example.com",
                     "mail_account_id": "mail-solo",
-                    "footer": "Matthew Halloran · opt out: stop",
+                    "footer": "Operator Example · opt out: stop",
                 },
                 "vrooli": {
-                    "display_name": "Matthew Halloran",
+                    "display_name": "Operator Example",
                     "business_name": "Vrooli",
                     "postal_address": "2110 Town Center Way #1131, Livingston, NJ 07039, United States",
                     "sending_address": "vrooliofficial@gmail.com",
                     "mail_account_id": "mail-vrooli",
-                    "footer": "Matthew Halloran · Vrooli · opt out: stop",
+                    "footer": "Operator Example · Vrooli · opt out: stop",
                 },
             },
             "campaign_identities": {
@@ -141,9 +141,9 @@ class MultiIdentitySetupTest(unittest.TestCase):
         aquila = store.setup_tokens(setup, campaign_id="aquila-launch-partners")
         self.assertEqual(aquila["business_name"], "Vrooli")
         o14 = store.setup_tokens(setup, campaign_id="o14-content-sample-month")
-        self.assertEqual(o14["business_name"], "Matthew Halloran")
+        self.assertEqual(o14["business_name"], "Operator Example")
         default = store.setup_tokens(setup, campaign_id="unknown-campaign")
-        self.assertEqual(default["business_name"], "Matthew Halloran")
+        self.assertEqual(default["business_name"], "Operator Example")
         # Missing one identity's account blocks overall readiness and names only that identity.
         setup["identities"]["vrooli"]["mail_account_id"] = "__BOUND_MAIL_ACCOUNT_ID_VROOLI__"
         self.assertFalse(store.operator_setup_status(setup)["ready"])

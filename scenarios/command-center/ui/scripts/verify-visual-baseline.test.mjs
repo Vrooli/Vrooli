@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import pngjs from "/home/matthalloran8/Vrooli/scenarios/prompt-manager/ui/node_modules/pngjs/lib/png.js";
+import pngjs from "../../../prompt-manager/ui/node_modules/pngjs/lib/png.js";
 import { verifyVisualBaseline, TIMESTAMPS_MS, VIEWPORT } from './verify-visual-baseline-core.mjs';
 
 const { PNG } = pngjs;

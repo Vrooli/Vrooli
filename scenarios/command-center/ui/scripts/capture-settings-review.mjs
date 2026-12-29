@@ -1,7 +1,10 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { createBASBrowserClientFromEnv } from './bas-browser-client.mjs';
 import { captureSettingsReview } from './capture-settings-review-core.mjs';
 
-const outputDir = '/home/matthalloran8/.vrooli/plan-artifacts/command-center-settings-redesign';
+const outputDir = process.env.COMMAND_CENTER_SETTINGS_REVIEW_DIR
+  ?? join(homedir(), '.vrooli/plan-artifacts/command-center-settings-redesign');
 
 try {
   const captures = await captureSettingsReview({

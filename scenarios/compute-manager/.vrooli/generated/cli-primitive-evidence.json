@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "compute-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "d652cc4ea095fb3c1d356c2c8bd4ae208ee14029664c1caf85a18b4eb6b8935d",
+  "manifest_hash": "c8d7abcb96e89855a88d685ff24cd9772c26d44dd9f0bc44c9da49681134074f",
   "commands": [
     {
       "path": "accounts check",
@@ -418,6 +418,13 @@
       "binding": ".",
       "declared_primitive": "operational",
       "observed_primitive": "operational"
+    },
+    {
+      "path": "setup setup",
+      "group": "setup",
+      "command": "setup",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
     },
     {
       "path": "watcher candidates",

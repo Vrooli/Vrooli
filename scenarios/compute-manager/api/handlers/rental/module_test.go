@@ -1,10 +1,13 @@
 package rental
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"compute-manager/internal/limit"
+	"compute-manager/internal/provider"
 	"compute-manager/internal/rental"
 	"compute-manager/internal/rental/rentaltest"
 
@@ -217,5 +220,94 @@ func TestProblemsSayWhatToDo(t *testing.T) {
 		if err := tc.call(); connect.CodeOf(err) != tc.code {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// Commerce acceptance through the real rental handler: a changed quote cannot
+// be pressed, an unauthenticated remote caller cannot use it, a lost reply and
+// repeated press reconcile to one provider resource, and ending leaves a
+// receipt and nothing charging. Provider and database are hermetic fixtures.
+func TestCommerceAcceptanceThroughRealOwnerPaths(t *testing.T) { // [REQ:COMPUTEM-P0-002] [REQ:COMPUTEM-P0-006] [REQ:COMPUTEM-P0-009]
+	w := rentaltest.New(t)
+	site := rentaltest.Serve(t, NewModule(w.Engine), map[string]rentaltest.As{"me": rentaltest.Person})
+	as := func(who string) rentalconnect.RentalServiceClient {
+		return rentalconnect.NewRentalServiceClient(site.Client, site.URL, rentaltest.By(who))
+	}
+	ctx := t.Context()
+	oneHour := &rentalv1.Change{Action: &rentalv1.Change_Rent{Rent: &rentalv1.Rent{
+		OfferId: rentaltest.Offer, Name: "Harbor", Term: &rentalv1.Rent_Duration{Duration: durationpb.New(time.Hour)},
+	}}}
+	quote, err := as("me").ReviewChange(ctx, connect.NewRequest(&rentalv1.ReviewChangeRequest{Change: oneHour}))
+	if err != nil || quote.Msg.Review.Digest == "" || quote.Msg.Review.AtMost.GetMicros() != 10_000 {
+		t.Fatalf("initial quote: %v %v", quote, err)
+	}
+	// A price change invalidates the old digest before any provider mutation.
+	w.Fake.Set(func(f *provider.Fake) {
+		f.Sells = slices.Clone(f.Sells)
+		f.Sells[0].Hourly = limit.Money("USD", 50_000)
+	})
+	if _, err := as("me").ApplyChange(ctx, connect.NewRequest(&rentalv1.ApplyChangeRequest{Digest: quote.Msg.Review.Digest, IdempotencyKey: "commerce press one"})); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("changed quote was accepted: %v", err)
+	}
+	if w.Fake.CreateCalls != 0 {
+		t.Fatalf("changed quote created %d servers", w.Fake.CreateCalls)
+	}
+	fresh, err := as("me").ReviewChange(ctx, connect.NewRequest(&rentalv1.ReviewChangeRequest{Change: oneHour}))
+	if err != nil || fresh.Msg.Review.AtMost.GetMicros() != 50_000 || fresh.Msg.Review.Digest == quote.Msg.Review.Digest {
+		t.Fatalf("fresh quote: %v %v", fresh, err)
+	}
+	// A remote unauthenticated caller cannot use this quote.
+	if _, err := as("elsewhere").ApplyChange(ctx, connect.NewRequest(&rentalv1.ApplyChangeRequest{Digest: fresh.Msg.Review.Digest, IdempotencyKey: "commerce press one"})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("remote caller used the quote: %v", err)
+	}
+	// A second review under the same key is different input, so it conflicts.
+	otherQuote, err := as("me").ReviewChange(ctx, connect.NewRequest(&rentalv1.ReviewChangeRequest{Change: twoHours()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Lose the provider's create reply, then repeat the identical press.
+	w.Fake.Set(func(f *provider.Fake) { f.LoseCreateResponse = true })
+	first, err := as("me").ApplyChange(ctx, connect.NewRequest(&rentalv1.ApplyChangeRequest{Digest: fresh.Msg.Review.Digest, IdempotencyKey: "commerce press one"}))
+	if err != nil || first.Msg.Operation.GetId() == "" {
+		t.Fatalf("lost-reply apply: %v %v", first, err)
+	}
+	if err := w.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	again, err := as("me").ApplyChange(ctx, connect.NewRequest(&rentalv1.ApplyChangeRequest{Digest: fresh.Msg.Review.Digest, IdempotencyKey: "commerce press one"}))
+	if err != nil || again.Msg.Operation.GetId() != first.Msg.Operation.GetId() || w.Fake.CreateCalls != 1 {
+		t.Fatalf("repeat apply: %v %v creates=%d", again, err, w.Fake.CreateCalls)
+	}
+	if _, err := as("me").ApplyChange(ctx, connect.NewRequest(&rentalv1.ApplyChangeRequest{Digest: otherQuote.Msg.Review.Digest, IdempotencyKey: "commerce press one"})); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("reused key with changed input: %v", err)
+	}
+	byKey, err := as("nobody").GetOperation(ctx, connect.NewRequest(&rentalv1.GetOperationRequest{Ref: &rentalv1.GetOperationRequest_IdempotencyKey{IdempotencyKey: "commerce press one"}}))
+	if err != nil || byKey.Msg.Operation.GetId() != first.Msg.Operation.GetId() {
+		t.Fatalf("lost reply lookup: %v %v", byKey, err)
+	}
+	if err := w.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if servers, err := w.Fake.List(ctx); err != nil || len(servers) != 1 {
+		t.Fatalf("one press left %d servers: %v", len(servers), err)
+	}
+	// End the rental and check both cleanup evidence and settlement owner state.
+	w.At = w.At.Add(3 * time.Hour)
+	for range 5 {
+		if err := w.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+		w.At = w.At.Add(2 * time.Minute)
+	}
+	ended, err := as("nobody").ListEnded(ctx, connect.NewRequest(&rentalv1.ListEndedRequest{}))
+	if err != nil || len(ended.Msg.Receipts) != 1 || !ended.Msg.Receipts[0].ReallyGone {
+		t.Fatalf("receipts: %v %v", ended, err)
+	}
+	receipt, err := as("nobody").GetReceipt(ctx, connect.NewRequest(&rentalv1.GetReceiptRequest{RentalId: ended.Msg.Receipts[0].RentalId}))
+	if err != nil || receipt.Msg.Receipt.ComputerName != "Harbor" || len(w.Fake.Charging()) != 0 {
+		t.Fatalf("cleanup receipt: %v %v charging=%v", receipt, err, w.Fake.Charging())
+	}
+	if w.Fake.CreateCalls != 1 {
+		t.Fatalf("total creates=%d", w.Fake.CreateCalls)
 	}
 }

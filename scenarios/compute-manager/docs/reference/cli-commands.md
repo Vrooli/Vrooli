@@ -139,6 +139,23 @@ resolve through the credential authority, never through this file. See
 [`cli/manifest.json`](../../cli/manifest.json) declares every command, and
 `cli/domains` implements them. `--json` gives the API's own answer.
 
+### `compute-manager setup`
+
+Sets up renting in one command, asking for the Vrooli password once. In one
+process it sets the monthly limit, connects a provider with rent permission and,
+when asked, gives one agent a weekly allowance. It ends with the exact command
+an agent can run.
+
+| Flag | Notes |
+|---|---|
+| `--provider <id>` | Provider to connect and allow renting. `digitalocean` when left out |
+| `--limit <amount>` | Amount each month. The amount `limit show` suggests when left out |
+| `--agent <id>` `--weekly <amount>` `--ask-above <amount>` | Allow one agent. All three go together |
+
+```bash
+compute-manager setup --provider digitalocean --limit 20 --agent <id> --weekly 5 --ask-above 5
+```
+
 ### `compute-manager rental ...`
 
 Every change is shown first and changes nothing. The output ends with the `apply`

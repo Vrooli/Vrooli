@@ -36,6 +36,7 @@ cap for each order.
 
 1. Set a monthly limit: `compute-manager limit set <amount>`. Without one nothing is rented.
 2. Connect the provider for renting: `compute-manager accounts connect <provider> --allow rent`. It names the page where the key is entered. A key is never typed in the terminal or a chat.
+   A key entered before the provider is connected can be checked first, changing nothing and printing no key: from `api/`, `COMPUTE_MANAGER_LIVE_<PROVIDER>=1 go run ./cmd/live-check <provider>` reads the account with read-only calls and says what it can see.
 3. Look at what is offered: `compute-manager rental offers --cores 2 --memory 4 --for 3h`.
 4. Review one: `compute-manager rental rent <offer> --for 3h`. Check the cost, the most it can cost, the end time and what it says about this computer being off. Nothing has been rented.
 5. Do it with the `apply` command the review prints. If the price changed since, it refuses and you review again.

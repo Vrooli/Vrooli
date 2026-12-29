@@ -43,7 +43,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.fixed-layout-page-review-handoff.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/31a88bf35ea925344aa4197d8cf322fb0f981e6e5f24033bf328bb715b534b15",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/31a88bf35ea925344aa4197d8cf322fb0f981e6e5f24033bf328bb715b534b15",
           "title": "A Place Out of the Rain",
           "version": null
         },
@@ -99,7 +99,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.fixed-layout-page-review-handoff.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/9bcb4938784f8cd9d0fb6ecd3a56cada85d480e73307265d17f03fc034f68642",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/9bcb4938784f8cd9d0fb6ecd3a56cada85d480e73307265d17f03fc034f68642",
           "title": "A Place Out of the Rain",
           "version": null
         },
@@ -157,7 +157,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.fixed-layout-page-review-handoff.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/9f47c517e308d6494e08d3990cefca4ad0fb0166b6477d20144fff73d11e65db",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/9f47c517e308d6494e08d3990cefca4ad0fb0166b6477d20144fff73d11e65db",
           "title": "A Place Out of the Rain",
           "version": null
         },
@@ -205,7 +205,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.fixed-layout-page-review-handoff.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/c2a5f64921dc78c1ccc3a7c9a4dbd7ae65858ae8dc0ca1b9ba466b7559616a01",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/c2a5f64921dc78c1ccc3a7c9a4dbd7ae65858ae8dc0ca1b9ba466b7559616a01",
           "title": "A Place Out of the Rain",
           "version": null
         },
@@ -250,7 +250,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.fixed-layout-page-review-handoff.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/cd1633b88f71175e4561501ed6b5164bcb7d67761debba34e522e986f1429b46",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/cd1633b88f71175e4561501ed6b5164bcb7d67761debba34e522e986f1429b46",
           "title": "A Place Out of the Rain",
           "version": null
         },
@@ -294,7 +294,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.1.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.1.0/manifest.json",
               "manifest_sha256": "82e6cc7ede80ed078478ded33b9fcf35453daab78c74ea9674427cd5cdd814d8",
               "partner_summary": "A 24-page board-book proof for the same story, with 12 spreads and a mid-century cover, ready for private review.",
               "parts": [
@@ -457,7 +457,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.1.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.1.0/manifest.json",
             "manifest_sha256": "82e6cc7ede80ed078478ded33b9fcf35453daab78c74ea9674427cd5cdd814d8",
             "partner_summary": "A 24-page board-book proof for the same story, with 12 spreads and a mid-century cover, ready for private review.",
             "parts": [
@@ -541,7 +541,7 @@
           },
           "review_state": "needs_revision",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/3589d0bdd118544b6906b9138ab9f5a873537fbfab0525788df5b8652328a558",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/3589d0bdd118544b6906b9138ab9f5a873537fbfab0525788df5b8652328a558",
           "title": "A Place Out of the Rain",
           "version": "0.1.0-board-book"
         },
@@ -585,7 +585,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.3.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.3.0/manifest.json",
               "manifest_sha256": "4d8f78b86348f2b8e8922877e4e2203b216d2e24a019c1a8a483b3b313a452be",
               "partner_summary": "A 32-page illustrated picture book proof, read-aloud ready for private review, with six cover directions and a passed production audit.",
               "parts": [
@@ -782,7 +782,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.3.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.3.0/manifest.json",
             "manifest_sha256": "4d8f78b86348f2b8e8922877e4e2203b216d2e24a019c1a8a483b3b313a452be",
             "partner_summary": "A 32-page illustrated picture book proof, read-aloud ready for private review, with six cover directions and a passed production audit.",
             "parts": [
@@ -878,7 +878,7 @@
           },
           "review_state": "needs_revision",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/bf548b11a674cddec57408a37382a554ff8f403a4fb6083e2320720488575523",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/bf548b11a674cddec57408a37382a554ff8f403a4fb6083e2320720488575523",
           "title": "A Place Out of the Rain",
           "version": "0.3.0-generated-proof"
         },
@@ -909,7 +909,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.4.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.4.0/manifest.json",
               "manifest_sha256": "6b7f2e4f8dfffed0f822673e245dd4ffc1d7a3dd9dfafab5344c9163c5f690d2",
               "partner_summary": "A 32-page illustrated picture book proof with text designed into the artwork, a complete story and cover, ready for private review.",
               "parts": [
@@ -1123,7 +1123,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.4.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.4.0/manifest.json",
             "manifest_sha256": "6b7f2e4f8dfffed0f822673e245dd4ffc1d7a3dd9dfafab5344c9163c5f690d2",
             "partner_summary": "A 32-page illustrated picture book proof with text designed into the artwork, a complete story and cover, ready for private review.",
             "parts": [
@@ -1244,7 +1244,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/8ef6a07314ac59388863be763e05b63b568b3549b054c4eb662c036a0fec40b8",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/8ef6a07314ac59388863be763e05b63b568b3549b054c4eb662c036a0fec40b8",
           "title": "A Place Out of the Rain",
           "version": "0.4.0-generated-proof"
         },
@@ -1275,7 +1275,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.5.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.5.0/manifest.json",
               "manifest_sha256": "5f3fcdb6a44c2ccf2e4f774b13c4d5033b88dc3bae34a9a1d42046b8374603a9",
               "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 6 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -1477,7 +1477,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.5.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.5.0/manifest.json",
             "manifest_sha256": "5f3fcdb6a44c2ccf2e4f774b13c4d5033b88dc3bae34a9a1d42046b8374603a9",
             "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 6 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -1586,7 +1586,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/e666344652e501251245964c57c5455971e5b10b450cfa3a51980530270f9661",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/e666344652e501251245964c57c5455971e5b10b450cfa3a51980530270f9661",
           "title": "A Place Out of the Rain",
           "version": "0.5.0-generated-proof"
         },
@@ -1617,7 +1617,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.6.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.6.0/manifest.json",
               "manifest_sha256": "b30cc9a27fcbb604a06a9a47672e3ac61857377e2d00bbcee312a80614f1adb8",
               "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 6 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -1819,7 +1819,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.6.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.6.0/manifest.json",
             "manifest_sha256": "b30cc9a27fcbb604a06a9a47672e3ac61857377e2d00bbcee312a80614f1adb8",
             "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 6 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -1928,7 +1928,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/e5e307cbd6d7d8d4fb19346cf915a299165f71f8c1e365894048c9e9a860cf8c",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/e5e307cbd6d7d8d4fb19346cf915a299165f71f8c1e365894048c9e9a860cf8c",
           "title": "A Place Out of the Rain",
           "version": "0.6.0-generated-proof"
         },
@@ -1959,7 +1959,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.7.0-open-proof/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.7.0-open-proof/manifest.json",
               "manifest_sha256": "2c335a79dea61b009cc7d4b0f11e36b8c618157ecbe82ea062e831b76e56aad2",
               "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -2130,7 +2130,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.7.0-open-proof/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.7.0-open-proof/manifest.json",
             "manifest_sha256": "2c335a79dea61b009cc7d4b0f11e36b8c618157ecbe82ea062e831b76e56aad2",
             "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -2215,7 +2215,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/84551fee65dfb33007096e47d1f0313e8084ef52fa5a34fec9848d1c14fbd87d",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/84551fee65dfb33007096e47d1f0313e8084ef52fa5a34fec9848d1c14fbd87d",
           "title": "A Place Out of the Rain",
           "version": "0.7.0-open-proof"
         },
@@ -2246,7 +2246,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.8.0-open-proof/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.8.0-open-proof/manifest.json",
               "manifest_sha256": "f61b812f6fe5fd42f2c06d924d4bdc40a624d628fba79e969e51f1fbeb75ca1f",
               "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -2426,7 +2426,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.8.0-open-proof/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.8.0-open-proof/manifest.json",
             "manifest_sha256": "f61b812f6fe5fd42f2c06d924d4bdc40a624d628fba79e969e51f1fbeb75ca1f",
             "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -2517,7 +2517,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/ae410b2f3b5e107311115027582e382e7d7195f983f75d02f977336c389f1561",
           "title": "A Place Out of the Rain",
           "version": "0.8.0-open-proof"
         },
@@ -2548,7 +2548,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.9.0-open-proof/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.9.0-open-proof/manifest.json",
               "manifest_sha256": "9f109f1d94b65ded1a821c5cdfaab91f6f8ce444ba5b429fadb8a1339db94281",
               "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -2728,7 +2728,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.9.0-open-proof/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-picture-book/v0.9.0-open-proof/manifest.json",
             "manifest_sha256": "9f109f1d94b65ded1a821c5cdfaab91f6f8ce444ba5b429fadb8a1339db94281",
             "partner_summary": "A 32-page illustrated picture book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -2819,7 +2819,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/4f0a4f038d1b6f6f7767a3440c45b15b6e2fce68c8244e10f61efbb5f9e644b3",
           "title": "A Place Out of the Rain",
           "version": "0.9.0-open-proof"
         }
@@ -2832,357 +2832,357 @@
           "bytes": 3158313,
           "group": "rain",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v1-gouache-storybook-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v1-gouache-storybook-cover.png",
           "relative": "assets/covers/rain/v1-gouache-storybook-cover.png"
         },
         {
           "bytes": 3089458,
           "group": "rain",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v2-risograph-zine-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v2-risograph-zine-cover.png",
           "relative": "assets/covers/rain/v2-risograph-zine-cover.png"
         },
         {
           "bytes": 3030698,
           "group": "rain",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v3-paper-cut-childrens-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v3-paper-cut-childrens-cover.png",
           "relative": "assets/covers/rain/v3-paper-cut-childrens-cover.png"
         },
         {
           "bytes": 4736686,
           "group": "rain",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v4-woodcut-folk-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v4-woodcut-folk-cover.png",
           "relative": "assets/covers/rain/v4-woodcut-folk-cover.png"
         },
         {
           "bytes": 3915896,
           "group": "rain",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v5-cut-paper-collage-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v5-cut-paper-collage-cover.png",
           "relative": "assets/covers/rain/v5-cut-paper-collage-cover.png"
         },
         {
           "bytes": 2213561,
           "group": "rain",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v6-midcentury-modern-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain/v6-midcentury-modern-cover.png",
           "relative": "assets/covers/rain/v6-midcentury-modern-cover.png"
         },
         {
           "bytes": 8847340,
           "group": "rain-open",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v1-cut-paper-collage-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v1-cut-paper-collage-cover.png",
           "relative": "assets/covers/rain-open/v1-cut-paper-collage-cover.png"
         },
         {
           "bytes": 8301999,
           "group": "rain-open",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v2-gouache-storybook-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v2-gouache-storybook-cover.png",
           "relative": "assets/covers/rain-open/v2-gouache-storybook-cover.png"
         },
         {
           "bytes": 6744329,
           "group": "rain-open",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v3-paper-cut-childrens-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v3-paper-cut-childrens-cover.png",
           "relative": "assets/covers/rain-open/v3-paper-cut-childrens-cover.png"
         },
         {
           "bytes": 31685,
           "group": "moth",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-1.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-1.png",
           "relative": "assets/illustrations/moth/scene-1.png"
         },
         {
           "bytes": 32702,
           "group": "moth",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-2.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-2.png",
           "relative": "assets/illustrations/moth/scene-2.png"
         },
         {
           "bytes": 32669,
           "group": "moth",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-3.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-3.png",
           "relative": "assets/illustrations/moth/scene-3.png"
         },
         {
           "bytes": 27232,
           "group": "moth",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-4.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-4.png",
           "relative": "assets/illustrations/moth/scene-4.png"
         },
         {
           "bytes": 27507,
           "group": "moth",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-5.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-5.png",
           "relative": "assets/illustrations/moth/scene-5.png"
         },
         {
           "bytes": 28152,
           "group": "moth",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-6.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/moth/scene-6.png",
           "relative": "assets/illustrations/moth/scene-6.png"
         },
         {
           "bytes": 6428446,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-1.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-1.jpg",
           "relative": "assets/illustrations/rain/scene-1.jpg"
         },
         {
           "bytes": 6925530,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-10.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-10.jpg",
           "relative": "assets/illustrations/rain/scene-10.jpg"
         },
         {
           "bytes": 7173733,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-11.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-11.jpg",
           "relative": "assets/illustrations/rain/scene-11.jpg"
         },
         {
           "bytes": 7127556,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-12.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-12.jpg",
           "relative": "assets/illustrations/rain/scene-12.jpg"
         },
         {
           "bytes": 5060679,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-2.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-2.jpg",
           "relative": "assets/illustrations/rain/scene-2.jpg"
         },
         {
           "bytes": 4612002,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-3.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-3.jpg",
           "relative": "assets/illustrations/rain/scene-3.jpg"
         },
         {
           "bytes": 6426442,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-4.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-4.jpg",
           "relative": "assets/illustrations/rain/scene-4.jpg"
         },
         {
           "bytes": 6726600,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-5.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-5.jpg",
           "relative": "assets/illustrations/rain/scene-5.jpg"
         },
         {
           "bytes": 4829310,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-6.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-6.jpg",
           "relative": "assets/illustrations/rain/scene-6.jpg"
         },
         {
           "bytes": 6584693,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-7.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-7.jpg",
           "relative": "assets/illustrations/rain/scene-7.jpg"
         },
         {
           "bytes": 6409521,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-8.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-8.jpg",
           "relative": "assets/illustrations/rain/scene-8.jpg"
         },
         {
           "bytes": 5631868,
           "group": "rain",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-9.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain/scene-9.jpg",
           "relative": "assets/illustrations/rain/scene-9.jpg"
         },
         {
           "bytes": 736309,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-1.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-1.png",
           "relative": "assets/illustrations/rain-collage/scene-1.png"
         },
         {
           "bytes": 811404,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-10.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-10.png",
           "relative": "assets/illustrations/rain-collage/scene-10.png"
         },
         {
           "bytes": 420131,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-11.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-11.png",
           "relative": "assets/illustrations/rain-collage/scene-11.png"
         },
         {
           "bytes": 439310,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-12.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-12.png",
           "relative": "assets/illustrations/rain-collage/scene-12.png"
         },
         {
           "bytes": 719969,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-2.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-2.png",
           "relative": "assets/illustrations/rain-collage/scene-2.png"
         },
         {
           "bytes": 505056,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-3.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-3.png",
           "relative": "assets/illustrations/rain-collage/scene-3.png"
         },
         {
           "bytes": 704161,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-4.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-4.png",
           "relative": "assets/illustrations/rain-collage/scene-4.png"
         },
         {
           "bytes": 514189,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-5.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-5.png",
           "relative": "assets/illustrations/rain-collage/scene-5.png"
         },
         {
           "bytes": 410384,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-6.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-6.png",
           "relative": "assets/illustrations/rain-collage/scene-6.png"
         },
         {
           "bytes": 481460,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-7.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-7.png",
           "relative": "assets/illustrations/rain-collage/scene-7.png"
         },
         {
           "bytes": 426431,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-8.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-8.png",
           "relative": "assets/illustrations/rain-collage/scene-8.png"
         },
         {
           "bytes": 397019,
           "group": "rain-collage",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-9.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage/scene-9.png",
           "relative": "assets/illustrations/rain-collage/scene-9.png"
         },
         {
           "bytes": 3578750,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-1.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-1.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-1.jpg"
         },
         {
           "bytes": 3379520,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-10.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-10.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-10.jpg"
         },
         {
           "bytes": 3102664,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-11.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-11.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-11.jpg"
         },
         {
           "bytes": 2049341,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-12.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-12.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-12.jpg"
         },
         {
           "bytes": 3017972,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-2.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-2.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-2.jpg"
         },
         {
           "bytes": 3494613,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-3.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-3.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-3.jpg"
         },
         {
           "bytes": 3899246,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-4.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-4.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-4.jpg"
         },
         {
           "bytes": 2872602,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-5.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-5.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-5.jpg"
         },
         {
           "bytes": 2714728,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-6.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-6.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-6.jpg"
         },
         {
           "bytes": 3835287,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-7.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-7.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-7.jpg"
         },
         {
           "bytes": 2529844,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-8.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-8.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-8.jpg"
         },
         {
           "bytes": 2840061,
           "group": "rain-collage-ai",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-9.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/rain-collage-ai/scene-9.jpg",
           "relative": "assets/illustrations/rain-collage-ai/scene-9.jpg"
         }
       ],
@@ -3212,8 +3212,8 @@
           "scale": "operator-0-10",
           "score": 1,
           "sha256": "fdef7536e4f412765cf0d7c0a17a48aef4a4fd035fd1d456a2804e7cbf86dd29",
-          "source_path": "/home/matthalloran8/.vrooli/research/topics/niche-book-production/runs/direct-maturation/.deliverables/a-place-out-of-the-rain/page-7-bea-2026-12-01-complete/verdicts/65101befa4e8b67f90253f79dc4d40ef107a0364dc2a3a64f84781b798a47638.json",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/65101befa4e8b67f90253f79dc4d40ef107a0364dc2a3a64f84781b798a47638.json",
+          "source_path": "/home/operator/.vrooli/research/topics/niche-book-production/runs/direct-maturation/.deliverables/a-place-out-of-the-rain/page-7-bea-2026-12-01-complete/verdicts/65101befa4e8b67f90253f79dc4d40ef107a0364dc2a3a64f84781b798a47638.json",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/65101befa4e8b67f90253f79dc4d40ef107a0364dc2a3a64f84781b798a47638.json",
           "subject_sha256": "9c62651209df0dc372aba8f5a7ad30cd63a55eec0163d0040b10042d31c7b37a",
           "version": "page-7-bea-2026-12-01-complete"
         }
@@ -3286,7 +3286,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/302aea47b53d25868ed025678b395c8b612b903f75aaf24d7febf15de91fd4cc",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/302aea47b53d25868ed025678b395c8b612b903f75aaf24d7febf15de91fd4cc",
           "title": "A Season We Can Hold",
           "version": "0.7.5"
         },
@@ -3360,7 +3360,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/1b0492ba458f7cbb56fbc087e6f38c837fd6f502af26271de89e61e4cb7caf0e",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/1b0492ba458f7cbb56fbc087e6f38c837fd6f502af26271de89e61e4cb7caf0e",
           "title": "A Season We Can Hold",
           "version": "0.7.5-publisher-packet"
         },
@@ -3431,7 +3431,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/721a187b232d08853f873d8d7d01783d8f66948b160de2f8ee537b8cbf852bf0",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/721a187b232d08853f873d8d7d01783d8f66948b160de2f8ee537b8cbf852bf0",
           "title": "A Season We Can Hold",
           "version": "0.7.5-publisher-review"
         },
@@ -3499,7 +3499,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/44669f25be0b3b86569bf36b1d852b20c43a357736fe95ecb24a22bd8400e5c3",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/44669f25be0b3b86569bf36b1d852b20c43a357736fe95ecb24a22bd8400e5c3",
           "title": "A Season We Can Hold",
           "version": "0.7.6"
         },
@@ -3577,7 +3577,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/f943795801f63dfae117355a0032fed7065c8fa8e1e4790c34f0b3fa56ee3557",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/f943795801f63dfae117355a0032fed7065c8fa8e1e4790c34f0b3fa56ee3557",
           "title": "A Season We Can Hold",
           "version": "0.7.6-publisher-packet"
         },
@@ -3652,7 +3652,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/c8ce5d1fa98fcbe1bba7b0ffc892f9b543283ce49393bea07cbf813d2ab2676d",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/c8ce5d1fa98fcbe1bba7b0ffc892f9b543283ce49393bea07cbf813d2ab2676d",
           "title": "A Season We Can Hold",
           "version": "0.7.6-publisher-review"
         },
@@ -3727,7 +3727,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/f8ee2a57530370ff11914db80d3ac4daeba4d324a5612c1b85e2ccc2b8223d89",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/f8ee2a57530370ff11914db80d3ac4daeba4d324a5612c1b85e2ccc2b8223d89",
           "title": "A Season We Can Hold",
           "version": "0.7.6-publisher-review"
         },
@@ -3809,7 +3809,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/d5523d09f2bf2b0556dc62b5722186e982882bcd83f2ecf642ee1e5a94e6fff1",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/d5523d09f2bf2b0556dc62b5722186e982882bcd83f2ecf642ee1e5a94e6fff1",
           "title": "A Season We Can Hold",
           "version": "0.7.6-publisher-review-publisher-sample"
         },
@@ -3887,7 +3887,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/082582ac341f005a3567670ddca734af38cab0bd274adb3a7ef3c22e5ed65db0",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/082582ac341f005a3567670ddca734af38cab0bd274adb3a7ef3c22e5ed65db0",
           "title": "A Season We Can Hold",
           "version": "0.7.7-publisher-packet"
         },
@@ -3953,7 +3953,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/8b3961e8775139a5d33d8f357c1ba25a431d033ef36569a92abea901760e72a6",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/8b3961e8775139a5d33d8f357c1ba25a431d033ef36569a92abea901760e72a6",
           "title": "A Season We Can Hold",
           "version": "0.7.8"
         }
@@ -3966,98 +3966,98 @@
           "bytes": 1414,
           "group": "BK1",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK1/bk1-editorial-itinerary-v1/art.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK1/bk1-editorial-itinerary-v1/art.svg",
           "relative": "assets/covers/BK1/bk1-editorial-itinerary-v1/art.svg"
         },
         {
           "bytes": 2719336,
           "group": "BK1",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK1/bk1-nb9-illustrated/art.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK1/bk1-nb9-illustrated/art.svg",
           "relative": "assets/covers/BK1/bk1-nb9-illustrated/art.svg"
         },
         {
           "bytes": 2039147,
           "group": "BK1",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK1/bk1-nb9-illustrated/cover-art-local.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK1/bk1-nb9-illustrated/cover-art-local.png",
           "relative": "assets/covers/BK1/bk1-nb9-illustrated/cover-art-local.png"
         },
         {
           "bytes": 27745,
           "group": "NB9-BK1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-01-seasons-v2.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-01-seasons-v2.png",
           "relative": "assets/illustrations/NB9-BK1/figure-01-seasons-v2.png"
         },
         {
           "bytes": 15087,
           "group": "NB9-BK1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-01-seasons.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-01-seasons.png",
           "relative": "assets/illustrations/NB9-BK1/figure-01-seasons.png"
         },
         {
           "bytes": 70717,
           "group": "NB9-BK1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-02-woodland-path.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-02-woodland-path.png",
           "relative": "assets/illustrations/NB9-BK1/figure-02-woodland-path.png"
         },
         {
           "bytes": 81022,
           "group": "NB9-BK1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-04-threshold.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-04-threshold.png",
           "relative": "assets/illustrations/NB9-BK1/figure-04-threshold.png"
         },
         {
           "bytes": 32036,
           "group": "NB9-BK1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-05-hands-seedling.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-05-hands-seedling.png",
           "relative": "assets/illustrations/NB9-BK1/figure-05-hands-seedling.png"
         },
         {
           "bytes": 26003,
           "group": "NB9-BK1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-07-oak-branch.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-07-oak-branch.png",
           "relative": "assets/illustrations/NB9-BK1/figure-07-oak-branch.png"
         },
         {
           "bytes": 60861,
           "group": "NB9-BK1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-08-oak-tree-v2.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-08-oak-tree-v2.png",
           "relative": "assets/illustrations/NB9-BK1/figure-08-oak-tree-v2.png"
         },
         {
           "bytes": 39821,
           "group": "NB9-BK1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-08-oak-tree.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-08-oak-tree.png",
           "relative": "assets/illustrations/NB9-BK1/figure-08-oak-tree.png"
         },
         {
           "bytes": 35031,
           "group": "NB9-BK1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-11-greenhouse-oak.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-11-greenhouse-oak.png",
           "relative": "assets/illustrations/NB9-BK1/figure-11-greenhouse-oak.png"
         },
         {
           "bytes": 20373,
           "group": "NB9-BK1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-12-branch-acorn.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB9-BK1/figure-12-branch-acorn.png",
           "relative": "assets/illustrations/NB9-BK1/figure-12-branch-acorn.png"
         },
         {
           "bytes": 52921,
           "group": "planner",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/planner/worked-week.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/planner/worked-week.png",
           "relative": "assets/illustrations/planner/worked-week.png"
         }
       ],
@@ -4085,8 +4085,8 @@
           "scale": "operator-0-10",
           "score": null,
           "sha256": "a40eec9bffbb1b5a474518a906e94128d9dbeacd1d0005f0ccfa2f459c1e3632",
-          "source_path": "/home/matthalloran8/.vrooli/research/topics/niche-book-production/.deliverables/a-season-we-can-hold-cabin-cover/a2-design-review/verdicts/aec7f83fecd21d0bcc2fe8025412f145e31d217e5341c43d3495146dcc8fa39c.json",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/aec7f83fecd21d0bcc2fe8025412f145e31d217e5341c43d3495146dcc8fa39c.json",
+          "source_path": "/home/operator/.vrooli/research/topics/niche-book-production/.deliverables/a-season-we-can-hold-cabin-cover/a2-design-review/verdicts/aec7f83fecd21d0bcc2fe8025412f145e31d217e5341c43d3495146dcc8fa39c.json",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/aec7f83fecd21d0bcc2fe8025412f145e31d217e5341c43d3495146dcc8fa39c.json",
           "subject_sha256": "62c22d15a3244f0a3483f47d8adc540070601e7530fa28c73006d05667fee73d",
           "version": "a2-design-review"
         },
@@ -4103,8 +4103,8 @@
           "scale": "operator-0-10",
           "score": 9,
           "sha256": "e0ea9fafeb35d259c90ba681140a0378edf68e9fd49d913b3578e949af5af2b9",
-          "source_path": "/home/matthalloran8/.vrooli/research/topics/niche-book-production/.deliverables/a-season-we-can-hold-print-wrap/a2-private-proof-2026-11-30/verdicts/08a72060f93d0da1ef33d5645757b2f772cc7119c3cf1147e20f849a3346317a.json",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/08a72060f93d0da1ef33d5645757b2f772cc7119c3cf1147e20f849a3346317a.json",
+          "source_path": "/home/operator/.vrooli/research/topics/niche-book-production/.deliverables/a-season-we-can-hold-print-wrap/a2-private-proof-2026-11-30/verdicts/08a72060f93d0da1ef33d5645757b2f772cc7119c3cf1147e20f849a3346317a.json",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/08a72060f93d0da1ef33d5645757b2f772cc7119c3cf1147e20f849a3346317a.json",
           "subject_sha256": "0dfefffcf57a0659c149d5be4b4e9ada57e1c80065832d4536b4ebb92e421308",
           "version": "a2-private-proof-2026-11-30"
         }
@@ -4175,7 +4175,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/026aca00fcc7a2c4ad24f5b0572179c1f406a6c48a1c4cdc296d6f32e3cab3cb",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/026aca00fcc7a2c4ad24f5b0572179c1f406a6c48a1c4cdc296d6f32e3cab3cb",
           "title": "Birding Field Notes",
           "version": "0.6.10"
         },
@@ -4248,7 +4248,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/cec83328e4377707abde525faefb4e4336f75168aa0c0956b3ea9b2edb3f7ded",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/cec83328e4377707abde525faefb4e4336f75168aa0c0956b3ea9b2edb3f7ded",
           "title": "Birding Field Notes",
           "version": "0.6.10-publisher-packet"
         },
@@ -4311,7 +4311,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/e7d9bcab09e5aacd55ac68c155dcaf73d13a528360cd03e324e6db074d9d09cd",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/e7d9bcab09e5aacd55ac68c155dcaf73d13a528360cd03e324e6db074d9d09cd",
           "title": "Birding Field Notes",
           "version": "0.6.11"
         },
@@ -4384,7 +4384,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/958c2c3f8a0b5eb633b8197e674974c8a8c875327eba37181fe50eac99443118",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/958c2c3f8a0b5eb633b8197e674974c8a8c875327eba37181fe50eac99443118",
           "title": "Birding Field Notes",
           "version": "0.6.11-publisher-packet"
         },
@@ -4449,7 +4449,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/cd413bef2410e256f7f4f64c34edc0f2d769a063cd5bad8a82554a9e68c53da4",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/cd413bef2410e256f7f4f64c34edc0f2d769a063cd5bad8a82554a9e68c53da4",
           "title": "Birding Field Notes",
           "version": "0.9.1"
         },
@@ -4524,7 +4524,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/54ea2abbed64cdfe49ce878fc880b7877d544f2f68f6677af01fb467184da8fd",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/54ea2abbed64cdfe49ce878fc880b7877d544f2f68f6677af01fb467184da8fd",
           "title": "Birding Field Notes",
           "version": "0.9.1-publisher-packet"
         },
@@ -4603,7 +4603,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/3b3818d7d9d3c13d522c9638af0fe3159d1380a3170bbbabbf3a3ac6a122dab9",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/3b3818d7d9d3c13d522c9638af0fe3159d1380a3170bbbabbf3a3ac6a122dab9",
           "title": "Birding Field Notes",
           "version": "0.9.1-publisher-packet-sample"
         },
@@ -4675,7 +4675,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/d03339384a0360cfdf559cc679b9de6805bdf1ac5891bd1eb04f86c5467ce1e9",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/d03339384a0360cfdf559cc679b9de6805bdf1ac5891bd1eb04f86c5467ce1e9",
           "title": "Birding Field Notes",
           "version": "0.9.1-publisher-review"
         },
@@ -4754,7 +4754,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/9d6391e0b5978fb15b25622b5bf391290f68381edb69309c251223d1489245db",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/9d6391e0b5978fb15b25622b5bf391290f68381edb69309c251223d1489245db",
           "title": "Birding Field Notes",
           "version": "0.9.2-publisher-packet"
         },
@@ -4838,7 +4838,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/1eb2c17eb3b0677da88235a5e7dbadc68fd8eae881348133a8053454cd3ee78c",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/1eb2c17eb3b0677da88235a5e7dbadc68fd8eae881348133a8053454cd3ee78c",
           "title": "Birding Field Notes",
           "version": "0.9.3-publisher-packet"
         }
@@ -4851,28 +4851,28 @@
           "bytes": 820,
           "group": "BK2",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK2/bk2-field-ledger-v1/art.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK2/bk2-field-ledger-v1/art.svg",
           "relative": "assets/covers/BK2/bk2-field-ledger-v1/art.svg"
         },
         {
           "bytes": 820,
           "group": "BK2",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/BK2/cover-art.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/BK2/cover-art.svg",
           "relative": "assets/illustrations/BK2/cover-art.svg"
         },
         {
           "bytes": 3201,
           "group": "BK2",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/BK2/timeline.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/BK2/timeline.png",
           "relative": "assets/illustrations/BK2/timeline.png"
         },
         {
           "bytes": 10627,
           "group": "NB1",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB1/nb1-record11-distinct-places-v1.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/NB1/nb1-record11-distinct-places-v1.png",
           "relative": "assets/illustrations/NB1/nb1-record11-distinct-places-v1.png"
         }
       ],
@@ -4900,8 +4900,8 @@
           "scale": "operator-0-10",
           "score": 3,
           "sha256": "a34c57fa7bb1a1deb519ce9529edd877b62be15329b5cc93c965f4ce4a176d50",
-          "source_path": "/home/matthalloran8/.vrooli/research/topics/niche-book-production/.deliverables/birding-field-notes-observation-form/0.5.3-page-66/verdicts/b2e735f80fefbf3bb33fcc39cf26c885108f6f809a056157a2c14f875a34d069.json",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/b2e735f80fefbf3bb33fcc39cf26c885108f6f809a056157a2c14f875a34d069.json",
+          "source_path": "/home/operator/.vrooli/research/topics/niche-book-production/.deliverables/birding-field-notes-observation-form/0.5.3-page-66/verdicts/b2e735f80fefbf3bb33fcc39cf26c885108f6f809a056157a2c14f875a34d069.json",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/b2e735f80fefbf3bb33fcc39cf26c885108f6f809a056157a2c14f875a34d069.json",
           "subject_sha256": "c0e15b2a3fa8ceeb313391e8b197cc6af9168579effc0556957ad0f36b52aed7",
           "version": "0.5.3-page-66"
         },
@@ -4918,8 +4918,8 @@
           "scale": "relative",
           "score": 6.8,
           "sha256": "b380d462d21a1a3bd2654b3e8b8fb488385543f40687d215e557be5d72273aaf",
-          "source_path": "/home/matthalloran8/.vrooli/research/topics/niche-book-production/.deliverables/birding-field-notes-digital-edition/0.8.1-field-atlas-r8/verdicts/2a68013c189f128a77151d5c4dd7c08f5aec79449d6dd53d0309949dea0a2356.json",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/2a68013c189f128a77151d5c4dd7c08f5aec79449d6dd53d0309949dea0a2356.json",
+          "source_path": "/home/operator/.vrooli/research/topics/niche-book-production/.deliverables/birding-field-notes-digital-edition/0.8.1-field-atlas-r8/verdicts/2a68013c189f128a77151d5c4dd7c08f5aec79449d6dd53d0309949dea0a2356.json",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/2a68013c189f128a77151d5c4dd7c08f5aec79449d6dd53d0309949dea0a2356.json",
           "subject_sha256": "1a9d77e5d88fc6bf3752947d84d2af510d6944a742e49c9d67a13255dfd9d5e7",
           "version": "0.8.1-field-atlas-r8"
         },
@@ -4936,8 +4936,8 @@
           "scale": "relative",
           "score": 7.2,
           "sha256": "30de6cd5885e8ecd87d3ad71c2c790b5e47bb13266aa0a76b8a174ee8541c9c4",
-          "source_path": "/home/matthalloran8/.vrooli/research/topics/niche-book-production/.deliverables/birding-field-notes-digital-edition/0.9.0-critic-action/verdicts/8cc152d3e44fb94afebe61efa951a582c871963577d0ea0b024288877f808bab.json",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/8cc152d3e44fb94afebe61efa951a582c871963577d0ea0b024288877f808bab.json",
+          "source_path": "/home/operator/.vrooli/research/topics/niche-book-production/.deliverables/birding-field-notes-digital-edition/0.9.0-critic-action/verdicts/8cc152d3e44fb94afebe61efa951a582c871963577d0ea0b024288877f808bab.json",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/8cc152d3e44fb94afebe61efa951a582c871963577d0ea0b024288877f808bab.json",
           "subject_sha256": "df85cc9a068931e79083f7164e8d93d5780f86ad59c719a86fe4ff218ecbd9ee",
           "version": "0.9.0-critic-action"
         },
@@ -4954,8 +4954,8 @@
           "scale": "relative",
           "score": 8.0,
           "sha256": "629598e176a1da07ff5c374c2226091de9e69d40ad9622538206cb7c489d1f06",
-          "source_path": "/home/matthalloran8/.vrooli/research/topics/niche-book-production/.deliverables/birding-field-notes-digital-edition/0.10.0-linked-field-route/verdicts/7d66b65fa1c7178767af39123e7e4069653999e7d14e57fde511c16503de9688.json",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/7d66b65fa1c7178767af39123e7e4069653999e7d14e57fde511c16503de9688.json",
+          "source_path": "/home/operator/.vrooli/research/topics/niche-book-production/.deliverables/birding-field-notes-digital-edition/0.10.0-linked-field-route/verdicts/7d66b65fa1c7178767af39123e7e4069653999e7d14e57fde511c16503de9688.json",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/7d66b65fa1c7178767af39123e7e4069653999e7d14e57fde511c16503de9688.json",
           "subject_sha256": "4cbea71e72ecf7f605cd514dce3501ed64d89e21bf34c5457b1dd32f29dacbf8",
           "version": "0.10.0-linked-field-route"
         },
@@ -4972,8 +4972,8 @@
           "scale": "operator-0-10",
           "score": 3,
           "sha256": "6e5520ee3d90a8883fd9051f1f254564eb9d2d138e308b700b631adbf38b2cc6",
-          "source_path": "/home/matthalloran8/.vrooli/research/topics/niche-book-production/runs/direct-maturation/.deliverables/birding-field-notes-interior/0.9.3-native-2026-12-01-complete/verdicts/ca396db375cef70d253fe8a3116afd9412389447bd35c8fe8fe554d357331535.json",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/ca396db375cef70d253fe8a3116afd9412389447bd35c8fe8fe554d357331535.json",
+          "source_path": "/home/operator/.vrooli/research/topics/niche-book-production/runs/direct-maturation/.deliverables/birding-field-notes-interior/0.9.3-native-2026-12-01-complete/verdicts/ca396db375cef70d253fe8a3116afd9412389447bd35c8fe8fe554d357331535.json",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/ca396db375cef70d253fe8a3116afd9412389447bd35c8fe8fe554d357331535.json",
           "subject_sha256": "79a33155d21f5cff61791fc0257690fe0811d6c92dc7d305fa8163f840077135",
           "version": "0.9.3-native-2026-12-01-complete"
         }
@@ -5040,7 +5040,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/493369ca185b402fe5f8573a3bbe3ae12d29d6888422f301e47ef9e945766719",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/493369ca185b402fe5f8573a3bbe3ae12d29d6888422f301e47ef9e945766719",
           "title": "Five Minutes of Noticing",
           "version": "0.6.3"
         },
@@ -5109,7 +5109,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/e0e7801aab7bfb427d41093e1c9c45baf431d9ad73a52cc070c25a2b8bf30ff0",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/e0e7801aab7bfb427d41093e1c9c45baf431d9ad73a52cc070c25a2b8bf30ff0",
           "title": "Five Minutes of Noticing",
           "version": "0.6.3-publisher-packet"
         },
@@ -5172,7 +5172,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/5cdc1a1a319912131eeb23f27322a6af8abf83d6576e9b3af518305f3c9717a1",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/5cdc1a1a319912131eeb23f27322a6af8abf83d6576e9b3af518305f3c9717a1",
           "title": "Five Minutes of Noticing",
           "version": "0.9.2"
         },
@@ -5245,7 +5245,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/5bf08742a18ae6be7e2bce38bd034f4353eaf22439f93f5c019130f5f88ca28e",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/5bf08742a18ae6be7e2bce38bd034f4353eaf22439f93f5c019130f5f88ca28e",
           "title": "Five Minutes of Noticing",
           "version": "0.9.2-publisher-packet"
         },
@@ -5326,7 +5326,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/592a93ebf7c0ac4d90e1834a300523a9f3fe47de9f504d61058e9e9d054cb947",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/592a93ebf7c0ac4d90e1834a300523a9f3fe47de9f504d61058e9e9d054cb947",
           "title": "Five Minutes of Noticing",
           "version": "0.9.2-publisher-packet-cover-sample"
         },
@@ -5396,7 +5396,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/2e6c773094fd6e0b561f1f3c2951dc49452eaa628f320f1100d0391752a24702",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/2e6c773094fd6e0b561f1f3c2951dc49452eaa628f320f1100d0391752a24702",
           "title": "Five Minutes of Noticing",
           "version": "0.9.2-publisher-review"
         },
@@ -5475,7 +5475,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/663a2549c4b0a9ede54c2b78b72aa63e37d018d63d9caacb40645d9ab1ecd902",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/663a2549c4b0a9ede54c2b78b72aa63e37d018d63d9caacb40645d9ab1ecd902",
           "title": "Five Minutes of Noticing",
           "version": "0.9.3-publisher-packet"
         },
@@ -5536,7 +5536,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/f2355bb45b87b8f530420a476e973fce5b4806e6c5a071eae83ac655458a2efb",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/f2355bb45b87b8f530420a476e973fce5b4806e6c5a071eae83ac655458a2efb",
           "title": "Five Minutes of Noticing",
           "version": "0.9.4"
         }
@@ -5549,7 +5549,7 @@
           "bytes": 663,
           "group": "BK4",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK4/bk4-open-page-v1/art.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK4/bk4-open-page-v1/art.svg",
           "relative": "assets/covers/BK4/bk4-open-page-v1/art.svg"
         }
       ],
@@ -5577,8 +5577,8 @@
           "scale": "operator-0-10",
           "score": 1,
           "sha256": "1989593069d1f54ee79ae7d5de821e3bd9658d927d313faa219a13e730d1e718",
-          "source_path": "/home/matthalloran8/.vrooli/research/topics/niche-book-production/runs/direct-maturation/.deliverables/five-minutes-of-noticing-interior/0.9.3-2026-12-01-complete/verdicts/f8329babca28470ad069436758838bc59134ca7bd63ba13a2c5d92b59d624f7f.json",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/f8329babca28470ad069436758838bc59134ca7bd63ba13a2c5d92b59d624f7f.json",
+          "source_path": "/home/operator/.vrooli/research/topics/niche-book-production/runs/direct-maturation/.deliverables/five-minutes-of-noticing-interior/0.9.3-2026-12-01-complete/verdicts/f8329babca28470ad069436758838bc59134ca7bd63ba13a2c5d92b59d624f7f.json",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/f8329babca28470ad069436758838bc59134ca7bd63ba13a2c5d92b59d624f7f.json",
           "subject_sha256": "f6e428887e7e87d68829410c23de8714b0f47416022feb4d2c0da3bde012423f",
           "version": "0.9.3-2026-12-01-complete"
         }
@@ -5645,7 +5645,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/660eb4155ab2acacfe8a1fef304ad978e5940f26901241cfaab9ac38269e3aa5",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/660eb4155ab2acacfe8a1fef304ad978e5940f26901241cfaab9ac38269e3aa5",
           "title": "Say It Clearly at Work",
           "version": "0.6.6"
         },
@@ -5714,7 +5714,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/b5cd330ceb20677086d056691790d09ff71633b354ca4114fd646c830d8c4cf1",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/b5cd330ceb20677086d056691790d09ff71633b354ca4114fd646c830d8c4cf1",
           "title": "Say It Clearly at Work",
           "version": "0.6.6-publisher-packet"
         },
@@ -5773,7 +5773,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/b65498ac29ed7a2e2031269f39c24e801739adb1f5fc6f2386336d3459402ef8",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/b65498ac29ed7a2e2031269f39c24e801739adb1f5fc6f2386336d3459402ef8",
           "title": "Say It Clearly at Work",
           "version": "0.6.7"
         },
@@ -5842,7 +5842,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/68e840fc365b947d9dde11c6064037c3f837e4f4f561f52e95416a302edde477",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/68e840fc365b947d9dde11c6064037c3f837e4f4f561f52e95416a302edde477",
           "title": "Say It Clearly at Work",
           "version": "0.6.7-publisher-packet"
         },
@@ -5905,7 +5905,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/bbac443d0d74b72bc45f4cbcd6264bbf25508bff046c916c25a91902ec782493",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/bbac443d0d74b72bc45f4cbcd6264bbf25508bff046c916c25a91902ec782493",
           "title": "Say It Clearly at Work",
           "version": "0.8.0"
         },
@@ -5981,7 +5981,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/617f26e50ac2da0e8b699c015e895d511b5b8fbbad6d3f09806254370793296d",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/617f26e50ac2da0e8b699c015e895d511b5b8fbbad6d3f09806254370793296d",
           "title": "Say It Clearly at Work",
           "version": "0.8.1"
         },
@@ -6066,7 +6066,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/27bc36074c8903966457a93556731bfeb773245182ed7078c44ecf0f73f49a86",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/27bc36074c8903966457a93556731bfeb773245182ed7078c44ecf0f73f49a86",
           "title": "Say It Clearly at Work",
           "version": "0.8.1-publisher-packet"
         },
@@ -6129,7 +6129,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/56074cad99faf638894eaedad7fd0fec121609209845f67162789c5c109ad275",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/56074cad99faf638894eaedad7fd0fec121609209845f67162789c5c109ad275",
           "title": "Say It Clearly at Work",
           "version": "0.8.2"
         },
@@ -6208,7 +6208,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/0c75beaf7076e1bf6611ce22e689b3feb4c4496880a256b170ace9c567c67bac",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/0c75beaf7076e1bf6611ce22e689b3feb4c4496880a256b170ace9c567c67bac",
           "title": "Say It Clearly at Work",
           "version": "0.8.2-publisher-packet"
         },
@@ -6287,7 +6287,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/1c3ab84d4680b48f23398b5df3fa515422262b3af6706f28c8d587805c2bb94c",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/1c3ab84d4680b48f23398b5df3fa515422262b3af6706f28c8d587805c2bb94c",
           "title": "Say It Clearly at Work",
           "version": "0.8.3-publisher-packet"
         },
@@ -6366,7 +6366,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/3316cbafaba0c408eff4e792a8ac60ac99484f52d7b0968b02956452ab3368ed",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/3316cbafaba0c408eff4e792a8ac60ac99484f52d7b0968b02956452ab3368ed",
           "title": "Say It Clearly at Work",
           "version": "0.8.4-publisher-packet"
         },
@@ -6450,7 +6450,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/db6655e7fdbe32804e2bfc22b0708eedb9da5423d7f9938b4ea703699882a5c6",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/db6655e7fdbe32804e2bfc22b0708eedb9da5423d7f9938b4ea703699882a5c6",
           "title": "Say It Clearly at Work",
           "version": "0.8.5-publisher-packet"
         },
@@ -6475,7 +6475,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/say-it-clearly-at-work/v1.0.0-interactive-interleaved-practice/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/say-it-clearly-at-work/v1.0.0-interactive-interleaved-practice/manifest.json",
               "manifest_sha256": "5470ad4e9bf9ac31ffc41406f19469ab0c0659631fa6d9d3e9c2068457b12d80",
               "partner_summary": "An interactive lesson edition of \u201cSay It Clearly at Work\u201d (interleaved practice variant) with self-contained HTML, print PDF and EPUB companions, ready for private review.",
               "parts": [
@@ -6587,7 +6587,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/say-it-clearly-at-work/v1.0.0-interactive-interleaved-practice/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/say-it-clearly-at-work/v1.0.0-interactive-interleaved-practice/manifest.json",
             "manifest_sha256": "5470ad4e9bf9ac31ffc41406f19469ab0c0659631fa6d9d3e9c2068457b12d80",
             "partner_summary": "An interactive lesson edition of \u201cSay It Clearly at Work\u201d (interleaved practice variant) with self-contained HTML, print PDF and EPUB companions, ready for private review.",
             "parts": [
@@ -6662,7 +6662,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/35b3d7db95f1f5691977363129e53fc259bf08cc033d11f6c1ce0c88df8c3389",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/35b3d7db95f1f5691977363129e53fc259bf08cc033d11f6c1ce0c88df8c3389",
           "title": "Say It Clearly at Work",
           "version": "1.0.0-interactive-interleaved-practice"
         },
@@ -6687,7 +6687,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/say-it-clearly-at-work/v1.0.0-interactive-lessons-then-practice/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/say-it-clearly-at-work/v1.0.0-interactive-lessons-then-practice/manifest.json",
               "manifest_sha256": "6245a58c663ceca876a6e80b163f5f4a609a2c03c240d5f9b255631f2d4a95a3",
               "partner_summary": "An interactive lesson edition of \u201cSay It Clearly at Work\u201d (lessons then practice variant) with self-contained HTML, print PDF and EPUB companions, ready for private review.",
               "parts": [
@@ -6799,7 +6799,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/say-it-clearly-at-work/v1.0.0-interactive-lessons-then-practice/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/say-it-clearly-at-work/v1.0.0-interactive-lessons-then-practice/manifest.json",
             "manifest_sha256": "6245a58c663ceca876a6e80b163f5f4a609a2c03c240d5f9b255631f2d4a95a3",
             "partner_summary": "An interactive lesson edition of \u201cSay It Clearly at Work\u201d (lessons then practice variant) with self-contained HTML, print PDF and EPUB companions, ready for private review.",
             "parts": [
@@ -6874,7 +6874,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/1bbbe834b88ddef4c7fbb935da595f93aefc0a22d26f1528ddf5bf54cc561a76",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/1bbbe834b88ddef4c7fbb935da595f93aefc0a22d26f1528ddf5bf54cc561a76",
           "title": "Say It Clearly at Work",
           "version": "1.0.0-interactive-lessons-then-practice"
         }
@@ -6887,7 +6887,7 @@
           "bytes": 973,
           "group": "BK3",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK3/bk3-dialogue-orbit-v1/art.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/BK3/bk3-dialogue-orbit-v1/art.svg",
           "relative": "assets/covers/BK3/bk3-dialogue-orbit-v1/art.svg"
         }
       ],
@@ -6916,8 +6916,8 @@
           "scale": "operator-0-10",
           "score": 1,
           "sha256": "9e2bbb326abe1b6189f12fbfeb94396c85ca544db0a8b81e257fff311f7ba02e",
-          "source_path": "/home/matthalloran8/.vrooli/research/topics/niche-book-production/runs/direct-maturation/.deliverables/say-it-clearly-at-work-interior/0.8.5-native-2026-12-01-complete/verdicts/eb56ff6088e6ff7ea9404aa0ad82b3cb3e96fb192ad75c8e7f45755a14df4ee3.json",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/eb56ff6088e6ff7ea9404aa0ad82b3cb3e96fb192ad75c8e7f45755a14df4ee3.json",
+          "source_path": "/home/operator/.vrooli/research/topics/niche-book-production/runs/direct-maturation/.deliverables/say-it-clearly-at-work-interior/0.8.5-native-2026-12-01-complete/verdicts/eb56ff6088e6ff7ea9404aa0ad82b3cb3e96fb192ad75c8e7f45755a14df4ee3.json",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/reviews/verdicts/eb56ff6088e6ff7ea9404aa0ad82b3cb3e96fb192ad75c8e7f45755a14df4ee3.json",
           "subject_sha256": "80cd6f5999549cd128b7094ba590ad291b84cc61ad2736744d0e6e94a2fef60f",
           "version": "0.8.5-native-2026-12-01-complete"
         }
@@ -6956,7 +6956,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.2.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.2.0/manifest.json",
               "manifest_sha256": "8f6280469f29c4f1107dec32882b991dfb913c5b8a886c6b8ad26bbaa44862cd",
               "partner_summary": "A revised 28-page board-book proof for the same story, with larger integrated text, complete story arc and matter, and a cover-first whole-book review PDF.",
               "parts": [
@@ -7120,7 +7120,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.2.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.2.0/manifest.json",
             "manifest_sha256": "8f6280469f29c4f1107dec32882b991dfb913c5b8a886c6b8ad26bbaa44862cd",
             "partner_summary": "A revised 28-page board-book proof for the same story, with larger integrated text, complete story arc and matter, and a cover-first whole-book review PDF.",
             "parts": [
@@ -7211,7 +7211,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/831ef88bb4774a9a6f642bbd61e567202219d481b393623f62321a7c9e1d2c7d",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/831ef88bb4774a9a6f642bbd61e567202219d481b393623f62321a7c9e1d2c7d",
           "title": "A Place Out of the Rain Board Book",
           "version": "0.2.0-generated-proof"
         },
@@ -7242,7 +7242,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.0-open-proof/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.0-open-proof/manifest.json",
               "manifest_sha256": "8e7e880cc5a13692972193e82e8168fecd67cb01dea823bcbfc440f4b012d45e",
               "partner_summary": "A 28-page board book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -7422,7 +7422,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.0-open-proof/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.0-open-proof/manifest.json",
             "manifest_sha256": "8e7e880cc5a13692972193e82e8168fecd67cb01dea823bcbfc440f4b012d45e",
             "partner_summary": "A 28-page board book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -7513,7 +7513,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/7e67d7ac358e49080fe5ed780654e87a8a3c02fe2193a590e241a63aca7bf1c3",
           "title": "A Place Out of the Rain Board Book",
           "version": "0.3.0-open-proof"
         },
@@ -7544,7 +7544,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.1-open-proof/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.1-open-proof/manifest.json",
               "manifest_sha256": "744947ff50998a480c9506189f5e98d2980339eb49567ea3b8c6f83f6c67de38",
               "partner_summary": "A 28-page board book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -7724,7 +7724,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.1-open-proof/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/a-place-out-of-the-rain-board-book/v0.3.1-open-proof/manifest.json",
             "manifest_sha256": "744947ff50998a480c9506189f5e98d2980339eb49567ea3b8c6f83f6c67de38",
             "partner_summary": "A 28-page board book proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -7815,7 +7815,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/ae5062ab7c1852b61f08a83cb4a4578f80da4f3f590730479d3680144faa370a",
           "title": "A Place Out of the Rain Board Book",
           "version": "0.3.1-open-proof"
         }
@@ -7898,7 +7898,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/d73d721a41b3a4914d159b4afeff9ee013724b33f92788c383b5df185760b185",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/d73d721a41b3a4914d159b4afeff9ee013724b33f92788c383b5df185760b185",
           "title": "Change a Plan Clearly",
           "version": "0.1.0"
         }
@@ -7952,7 +7952,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.1.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.1.0/manifest.json",
               "manifest_sha256": "e845bf49d2abd0fece4100f34d1d2d5b64102591093720e2608dbe02e46d4cfe",
               "partner_summary": "A 24-page workplace writing workbook with lesson spreads, practice exercises, answer key, and three cover options, ready for private review.",
               "parts": [
@@ -8116,7 +8116,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.1.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.1.0/manifest.json",
             "manifest_sha256": "e845bf49d2abd0fece4100f34d1d2d5b64102591093720e2608dbe02e46d4cfe",
             "partner_summary": "A 24-page workplace writing workbook with lesson spreads, practice exercises, answer key, and three cover options, ready for private review.",
             "parts": [
@@ -8219,7 +8219,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/0a96df98347bbed758dd6b17eaf5e1e6db2496d2ab658422277b3ba126bf68e8",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/0a96df98347bbed758dd6b17eaf5e1e6db2496d2ab658422277b3ba126bf68e8",
           "title": "Clear Notes at Work",
           "version": "0.1.0-generated-proof"
         },
@@ -8244,7 +8244,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.2.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.2.0/manifest.json",
               "manifest_sha256": "d4bc333c215bf1ec27802c960303cf19937c853fcc3c212e42e6027c02c9d56e",
               "partner_summary": null,
               "parts": [
@@ -8373,7 +8373,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.2.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.2.0/manifest.json",
             "manifest_sha256": "d4bc333c215bf1ec27802c960303cf19937c853fcc3c212e42e6027c02c9d56e",
             "partner_summary": null,
             "parts": [
@@ -8436,7 +8436,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/fccca0a5d34dbd47bc213afc4ddba2edd7cf23bc0885b7dbfc69d0cfcdd01112",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/fccca0a5d34dbd47bc213afc4ddba2edd7cf23bc0885b7dbfc69d0cfcdd01112",
           "title": "Clear Notes at Work",
           "version": "0.2.0-generated-proof"
         },
@@ -8467,7 +8467,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0/manifest.json",
               "manifest_sha256": "d68635e27ec26a2fc7415c827b155ad79892292f34ea906aeb76c482c1005271",
               "partner_summary": "A 24-page exercise workbook proof, 8 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -8632,7 +8632,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0/manifest.json",
             "manifest_sha256": "d68635e27ec26a2fc7415c827b155ad79892292f34ea906aeb76c482c1005271",
             "partner_summary": "A 24-page exercise workbook proof, 8 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -8725,7 +8725,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/9ca1603b9d4d4467bcda101743c6cac6722160c0c5558aabcc16b45d306be879",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/9ca1603b9d4d4467bcda101743c6cac6722160c0c5558aabcc16b45d306be879",
           "title": "Clear Notes at Work",
           "version": "0.3.0-generated-proof"
         },
@@ -8750,7 +8750,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0-interactive-lesson-first/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0-interactive-lesson-first/manifest.json",
               "manifest_sha256": "fdbca028194c8c8fc2cc2e5c8a43c6b48b43a88dabefa5075bb92ef4dcf0f45e",
               "partner_summary": "An interactive lesson edition of \u201cClear Notes at Work\u201d (lesson first variant) with self-contained HTML, print PDF and EPUB companions, ready for private review.",
               "parts": [
@@ -8862,7 +8862,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0-interactive-lesson-first/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0-interactive-lesson-first/manifest.json",
             "manifest_sha256": "fdbca028194c8c8fc2cc2e5c8a43c6b48b43a88dabefa5075bb92ef4dcf0f45e",
             "partner_summary": "An interactive lesson edition of \u201cClear Notes at Work\u201d (lesson first variant) with self-contained HTML, print PDF and EPUB companions, ready for private review.",
             "parts": [
@@ -8937,7 +8937,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/8b00b3f56e18f9ff99fa56fca4c51b0d7e2c722fea88ef83b3ff960985958c36",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/8b00b3f56e18f9ff99fa56fca4c51b0d7e2c722fea88ef83b3ff960985958c36",
           "title": "Clear Notes at Work",
           "version": "0.3.0-interactive-lesson-first"
         },
@@ -8962,7 +8962,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0-interactive-practice-first/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0-interactive-practice-first/manifest.json",
               "manifest_sha256": "f4c478a7ddd417a5ed80c5d6794b41d7159df213ec4829a7dae4d97f064d59c0",
               "partner_summary": "An interactive lesson edition of \u201cClear Notes at Work\u201d (practice first variant) with self-contained HTML, print PDF and EPUB companions, ready for private review.",
               "parts": [
@@ -9074,7 +9074,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0-interactive-practice-first/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/clear-notes-at-work/v0.3.0-interactive-practice-first/manifest.json",
             "manifest_sha256": "f4c478a7ddd417a5ed80c5d6794b41d7159df213ec4829a7dae4d97f064d59c0",
             "partner_summary": "An interactive lesson edition of \u201cClear Notes at Work\u201d (practice first variant) with self-contained HTML, print PDF and EPUB companions, ready for private review.",
             "parts": [
@@ -9149,7 +9149,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/e5439eff08f1ea1c88294cb7d6dd9df328e52c4223749a47e370f8374c91ab30",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/e5439eff08f1ea1c88294cb7d6dd9df328e52c4223749a47e370f8374c91ab30",
           "title": "Clear Notes at Work",
           "version": "0.3.0-interactive-practice-first"
         }
@@ -9162,77 +9162,77 @@
           "bytes": 6644635,
           "group": "clear-notes",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/bold-idea-nonfiction-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/bold-idea-nonfiction-cover.png",
           "relative": "assets/covers/clear-notes/bold-idea-nonfiction-cover.png"
         },
         {
           "bytes": 5200073,
           "group": "clear-notes",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/modern-workbook-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/modern-workbook-cover.png",
           "relative": "assets/covers/clear-notes/modern-workbook-cover.png"
         },
         {
           "bytes": 5014838,
           "group": "clear-notes",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/swiss-editorial-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/clear-notes/swiss-editorial-cover.png",
           "relative": "assets/covers/clear-notes/swiss-editorial-cover.png"
         },
         {
           "bytes": 90036,
           "group": "clear-notes",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/answer-binder.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/answer-binder.png",
           "relative": "assets/illustrations/clear-notes/answer-binder.png"
         },
         {
           "bytes": 139996,
           "group": "clear-notes",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/lesson-flow.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/lesson-flow.jpg",
           "relative": "assets/illustrations/clear-notes/lesson-flow.jpg"
         },
         {
           "bytes": 253285,
           "group": "clear-notes",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/nextstep-calendar.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/nextstep-calendar.png",
           "relative": "assets/illustrations/clear-notes/nextstep-calendar.png"
         },
         {
           "bytes": 206719,
           "group": "clear-notes",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/puzzle-cards.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/puzzle-cards.jpg",
           "relative": "assets/illustrations/clear-notes/puzzle-cards.jpg"
         },
         {
           "bytes": 112943,
           "group": "clear-notes",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/reference-binder.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/reference-binder.png",
           "relative": "assets/illustrations/clear-notes/reference-binder.png"
         },
         {
           "bytes": 299531,
           "group": "clear-notes",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/request-card.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/request-card.png",
           "relative": "assets/illustrations/clear-notes/request-card.png"
         },
         {
           "bytes": 322347,
           "group": "clear-notes",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/review-cards.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/review-cards.png",
           "relative": "assets/illustrations/clear-notes/review-cards.png"
         },
         {
           "bytes": 321775,
           "group": "clear-notes",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/review-clipboard.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/clear-notes/review-clipboard.png",
           "relative": "assets/illustrations/clear-notes/review-clipboard.png"
         }
       ],
@@ -9263,84 +9263,84 @@
           "bytes": 1464,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK1/bk1-editorial-itinerary-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK1/bk1-editorial-itinerary-v1.svg",
           "relative": "assets/covers/nb7/BK1/bk1-editorial-itinerary-v1.svg"
         },
         {
           "bytes": 863,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK1/bk1-margin-ledger-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK1/bk1-margin-ledger-v1.svg",
           "relative": "assets/covers/nb7/BK1/bk1-margin-ledger-v1.svg"
         },
         {
           "bytes": 669,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK1/bk1-table-atlas-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK1/bk1-table-atlas-v1.svg",
           "relative": "assets/covers/nb7/BK1/bk1-table-atlas-v1.svg"
         },
         {
           "bytes": 904,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK2/bk2-field-ledger-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK2/bk2-field-ledger-v1.svg",
           "relative": "assets/covers/nb7/BK2/bk2-field-ledger-v1.svg"
         },
         {
           "bytes": 684,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK2/bk2-soundings-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK2/bk2-soundings-v1.svg",
           "relative": "assets/covers/nb7/BK2/bk2-soundings-v1.svg"
         },
         {
           "bytes": 828,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK2/bk2-weather-window-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK2/bk2-weather-window-v1.svg",
           "relative": "assets/covers/nb7/BK2/bk2-weather-window-v1.svg"
         },
         {
           "bytes": 969,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK3/bk3-dialogue-orbit-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK3/bk3-dialogue-orbit-v1.svg",
           "relative": "assets/covers/nb7/BK3/bk3-dialogue-orbit-v1.svg"
         },
         {
           "bytes": 904,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK3/bk3-handoff-cards-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK3/bk3-handoff-cards-v1.svg",
           "relative": "assets/covers/nb7/BK3/bk3-handoff-cards-v1.svg"
         },
         {
           "bytes": 880,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK3/bk3-shared-floor-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK3/bk3-shared-floor-v1.svg",
           "relative": "assets/covers/nb7/BK3/bk3-shared-floor-v1.svg"
         },
         {
           "bytes": 785,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK4/bk4-garden-of-small-things-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK4/bk4-garden-of-small-things-v1.svg",
           "relative": "assets/covers/nb7/BK4/bk4-garden-of-small-things-v1.svg"
         },
         {
           "bytes": 663,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK4/bk4-open-page-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK4/bk4-open-page-v1.svg",
           "relative": "assets/covers/nb7/BK4/bk4-open-page-v1.svg"
         },
         {
           "bytes": 757,
           "group": "nb7",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK4/bk4-quiet-orbit-v1.svg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/nb7/BK4/bk4-quiet-orbit-v1.svg",
           "relative": "assets/covers/nb7/BK4/bk4-quiet-orbit-v1.svg"
         }
       ],
@@ -9385,7 +9385,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/how-a-street-works/v0.1.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/how-a-street-works/v0.1.0/manifest.json",
               "manifest_sha256": "589e1127b4516fba7dce03ac1a1c4b3cd3358a30d46bdef13856ad4a858553e6",
               "partner_summary": "A 24-page illustrated nonfiction book proof, 4 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -9541,7 +9541,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/how-a-street-works/v0.1.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/how-a-street-works/v0.1.0/manifest.json",
             "manifest_sha256": "589e1127b4516fba7dce03ac1a1c4b3cd3358a30d46bdef13856ad4a858553e6",
             "partner_summary": "A 24-page illustrated nonfiction book proof, 4 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -9632,7 +9632,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/c1d44dff41514cd2d7d2085dd8bd92fcda1f4f9b5d45a20229ce1a4f8e959035",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/c1d44dff41514cd2d7d2085dd8bd92fcda1f4f9b5d45a20229ce1a4f8e959035",
           "title": "How a Street Works",
           "version": "0.1.0-generated-proof"
         }
@@ -9645,49 +9645,49 @@
           "bytes": 7615750,
           "group": "street-guide",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/dark-deco-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/dark-deco-cover.png",
           "relative": "assets/covers/street-guide/dark-deco-cover.png"
         },
         {
           "bytes": 9306585,
           "group": "street-guide",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/engraved-classic-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/engraved-classic-cover.png",
           "relative": "assets/covers/street-guide/engraved-classic-cover.png"
         },
         {
           "bytes": 6771438,
           "group": "street-guide",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/midcentury-modern-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/midcentury-modern-cover.png",
           "relative": "assets/covers/street-guide/midcentury-modern-cover.png"
         },
         {
           "bytes": 1293616,
           "group": "street-guide",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/street-guide/scene-1.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/street-guide/scene-1.jpg",
           "relative": "assets/illustrations/street-guide/scene-1.jpg"
         },
         {
           "bytes": 713068,
           "group": "street-guide",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/street-guide/scene-2.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/street-guide/scene-2.jpg",
           "relative": "assets/illustrations/street-guide/scene-2.jpg"
         },
         {
           "bytes": 922951,
           "group": "street-guide",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/street-guide/scene-3.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/street-guide/scene-3.jpg",
           "relative": "assets/illustrations/street-guide/scene-3.jpg"
         },
         {
           "bytes": 165750,
           "group": "street-guide",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/street-guide/scene-4.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/street-guide/scene-4.jpg",
           "relative": "assets/illustrations/street-guide/scene-4.jpg"
         }
       ],
@@ -9717,28 +9717,28 @@
           "bytes": 3657,
           "group": "transfer-fixtures",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/transfer-fixtures/container-check-v2.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/transfer-fixtures/container-check-v2.png",
           "relative": "assets/illustrations/transfer-fixtures/container-check-v2.png"
         },
         {
           "bytes": 4494,
           "group": "transfer-fixtures",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/transfer-fixtures/container-check.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/transfer-fixtures/container-check.png",
           "relative": "assets/illustrations/transfer-fixtures/container-check.png"
         },
         {
           "bytes": 3337,
           "group": "transfer-fixtures",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/transfer-fixtures/tool-return-v2.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/transfer-fixtures/tool-return-v2.png",
           "relative": "assets/illustrations/transfer-fixtures/tool-return-v2.png"
         },
         {
           "bytes": 4064,
           "group": "transfer-fixtures",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/transfer-fixtures/tool-return.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/transfer-fixtures/tool-return.png",
           "relative": "assets/illustrations/transfer-fixtures/tool-return.png"
         }
       ],
@@ -9811,7 +9811,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.fixed-layout-review-handoff.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/2998306a74e06ca2e7ccf3d586422f1fa651da67a15be36e4769fb5db0c09942",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/2998306a74e06ca2e7ccf3d586422f1fa651da67a15be36e4769fb5db0c09942",
           "title": "Tap, Tap",
           "version": null
         },
@@ -9869,7 +9869,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.fixed-layout-review-handoff.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/4794266674f04b9ae778dcb66863085325a9c891510803e6f56e55617818da0a",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/4794266674f04b9ae778dcb66863085325a9c891510803e6f56e55617818da0a",
           "title": "Tap, Tap",
           "version": null
         },
@@ -9925,7 +9925,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.fixed-layout-review-handoff.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/a4fc8f04cc40e0219f35fd99e02f6c923b806ec3906957e4f25693997a493b42",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/a4fc8f04cc40e0219f35fd99e02f6c923b806ec3906957e4f25693997a493b42",
           "title": "Tap, Tap",
           "version": null
         },
@@ -9974,7 +9974,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.fixed-layout-review-handoff.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/ca54dccf52af135300c63788d734bd454f7aec5704bfb8865f2fde7672df4aaf",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/ca54dccf52af135300c63788d734bd454f7aec5704bfb8865f2fde7672df4aaf",
           "title": "Tap, Tap",
           "version": null
         }
@@ -10028,7 +10028,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.1.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.1.0/manifest.json",
               "manifest_sha256": "68939cba7cd5bafc0b6e5fda23fe0d0de36220d050fb505d43e3642126e0518c",
               "partner_summary": "A 32-page illustrated short novel with chapter openers, two interior plates, and three cover options, ready for private review.",
               "parts": [
@@ -10192,7 +10192,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.1.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.1.0/manifest.json",
             "manifest_sha256": "68939cba7cd5bafc0b6e5fda23fe0d0de36220d050fb505d43e3642126e0518c",
             "partner_summary": "A 32-page illustrated short novel with chapter openers, two interior plates, and three cover options, ready for private review.",
             "parts": [
@@ -10295,7 +10295,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/4cfa88b037305c22b2ce185d286f7052c68555620290a04ca992a06fa0fdc408",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/4cfa88b037305c22b2ce185d286f7052c68555620290a04ca992a06fa0fdc408",
           "title": "The Keeper of Small Rooms",
           "version": "0.1.0-generated-proof"
         },
@@ -10326,7 +10326,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.2.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.2.0/manifest.json",
               "manifest_sha256": "d9e74fa8ea4732c0c3ff4b0c7243a3c1fc4fead2fc213828583466bcb359cb3f",
               "partner_summary": "A 32-page short novel proof, 2 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -10478,7 +10478,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.2.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.2.0/manifest.json",
             "manifest_sha256": "d9e74fa8ea4732c0c3ff4b0c7243a3c1fc4fead2fc213828583466bcb359cb3f",
             "partner_summary": "A 32-page short novel proof, 2 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -10569,7 +10569,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/c47d4263dbc86cadfea21f831de902f74b62f3fbbf87ed1e24f42d2f231778b3",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/c47d4263dbc86cadfea21f831de902f74b62f3fbbf87ed1e24f42d2f231778b3",
           "title": "The Keeper of Small Rooms",
           "version": "0.2.0-generated-proof"
         },
@@ -10600,7 +10600,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.2.1/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.2.1/manifest.json",
               "manifest_sha256": "7b6e0a5cf99f063c8a48581723f557d31cfec3a3b8f2385620aa3a9532691b8a",
               "partner_summary": "A 32-page short novel proof, 2 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -10752,7 +10752,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.2.1/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-keeper-of-small-rooms/v0.2.1/manifest.json",
             "manifest_sha256": "7b6e0a5cf99f063c8a48581723f557d31cfec3a3b8f2385620aa3a9532691b8a",
             "partner_summary": "A 32-page short novel proof, 2 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -10843,7 +10843,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/b6fc0e699bf66682bb0710596173bb6ef93fae9e6139f019498d17e25a1e3406",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/b6fc0e699bf66682bb0710596173bb6ef93fae9e6139f019498d17e25a1e3406",
           "title": "The Keeper of Small Rooms",
           "version": "0.2.1-generated-proof"
         }
@@ -10856,35 +10856,35 @@
           "bytes": 8092618,
           "group": "small-rooms",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/small-rooms/literary-clothbound-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/small-rooms/literary-clothbound-cover.png",
           "relative": "assets/covers/small-rooms/literary-clothbound-cover.png"
         },
         {
           "bytes": 5360844,
           "group": "small-rooms",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/small-rooms/literary-landscape-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/small-rooms/literary-landscape-cover.png",
           "relative": "assets/covers/small-rooms/literary-landscape-cover.png"
         },
         {
           "bytes": 4512014,
           "group": "small-rooms",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/small-rooms/photographic-literary-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/small-rooms/photographic-literary-cover.png",
           "relative": "assets/covers/small-rooms/photographic-literary-cover.png"
         },
         {
           "bytes": 1427802,
           "group": "small-rooms",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/small-rooms/plate-ledger.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/small-rooms/plate-ledger.jpg",
           "relative": "assets/illustrations/small-rooms/plate-ledger.jpg"
         },
         {
           "bytes": 1670515,
           "group": "small-rooms",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/small-rooms/plate-shop.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/small-rooms/plate-shop.jpg",
           "relative": "assets/illustrations/small-rooms/plate-shop.jpg"
         }
       ],
@@ -10934,7 +10934,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-lantern-hour/v0.1.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-lantern-hour/v0.1.0/manifest.json",
               "manifest_sha256": "0aa36b3c1d6009337b19f51aa1d5dc7aeb0a1ef5948642b5dad7e815caa67a88",
               "partner_summary": "A 24-page prompt journal proof, 4 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -11090,7 +11090,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-lantern-hour/v0.1.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-lantern-hour/v0.1.0/manifest.json",
             "manifest_sha256": "0aa36b3c1d6009337b19f51aa1d5dc7aeb0a1ef5948642b5dad7e815caa67a88",
             "partner_summary": "A 24-page prompt journal proof, 4 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -11181,7 +11181,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/61a7e9a1cb950b60f1aa2c424790d03833fa898f1c4829f982240703cf84bebf",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/61a7e9a1cb950b60f1aa2c424790d03833fa898f1c4829f982240703cf84bebf",
           "title": "The Lantern Hour",
           "version": "0.1.0-generated-proof"
         }
@@ -11194,49 +11194,49 @@
           "bytes": 7817903,
           "group": "lantern-hour",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/botanical-herbarium-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/botanical-herbarium-cover.png",
           "relative": "assets/covers/lantern-hour/botanical-herbarium-cover.png"
         },
         {
           "bytes": 9042928,
           "group": "lantern-hour",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/paper-essay-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/paper-essay-cover.png",
           "relative": "assets/covers/lantern-hour/paper-essay-cover.png"
         },
         {
           "bytes": 7034025,
           "group": "lantern-hour",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/quiet-journal-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/quiet-journal-cover.png",
           "relative": "assets/covers/lantern-hour/quiet-journal-cover.png"
         },
         {
           "bytes": 225417,
           "group": "lantern-hour",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/lantern-hour/scene-1.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/lantern-hour/scene-1.jpg",
           "relative": "assets/illustrations/lantern-hour/scene-1.jpg"
         },
         {
           "bytes": 147921,
           "group": "lantern-hour",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/lantern-hour/scene-2.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/lantern-hour/scene-2.jpg",
           "relative": "assets/illustrations/lantern-hour/scene-2.jpg"
         },
         {
           "bytes": 162328,
           "group": "lantern-hour",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/lantern-hour/scene-3.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/lantern-hour/scene-3.jpg",
           "relative": "assets/illustrations/lantern-hour/scene-3.jpg"
         },
         {
           "bytes": 106176,
           "group": "lantern-hour",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/lantern-hour/scene-4.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/lantern-hour/scene-4.jpg",
           "relative": "assets/illustrations/lantern-hour/scene-4.jpg"
         }
       ],
@@ -11285,7 +11285,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-map-in-the-margins/v0.1.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-map-in-the-margins/v0.1.0/manifest.json",
               "manifest_sha256": "8bbf46b336ef92e738ddf627178b28fc2f9e2bf0f2d89208a0012db0aebff12b",
               "partner_summary": "A 32-page chapter book proof, 4 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -11441,7 +11441,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-map-in-the-margins/v0.1.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-map-in-the-margins/v0.1.0/manifest.json",
             "manifest_sha256": "8bbf46b336ef92e738ddf627178b28fc2f9e2bf0f2d89208a0012db0aebff12b",
             "partner_summary": "A 32-page chapter book proof, 4 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -11532,7 +11532,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/8a3de94a4ce50e5e688bebd8df97a9361bb4942e69ffb6d3703afcab84e707e1",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/8a3de94a4ce50e5e688bebd8df97a9361bb4942e69ffb6d3703afcab84e707e1",
           "title": "The Map in the Margins",
           "version": "0.1.0-generated-proof"
         }
@@ -11545,49 +11545,49 @@
           "bytes": 10590471,
           "group": "map-margins",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/family-adventure-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/family-adventure-cover.png",
           "relative": "assets/covers/map-margins/family-adventure-cover.png"
         },
         {
           "bytes": 7398565,
           "group": "map-margins",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/graphic-novel-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/graphic-novel-cover.png",
           "relative": "assets/covers/map-margins/graphic-novel-cover.png"
         },
         {
           "bytes": 5866652,
           "group": "map-margins",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/mystery-thriller-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/mystery-thriller-cover.png",
           "relative": "assets/covers/map-margins/mystery-thriller-cover.png"
         },
         {
           "bytes": 1794944,
           "group": "map-margins",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/map-margins/scene-1.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/map-margins/scene-1.jpg",
           "relative": "assets/illustrations/map-margins/scene-1.jpg"
         },
         {
           "bytes": 586542,
           "group": "map-margins",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/map-margins/scene-2.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/map-margins/scene-2.jpg",
           "relative": "assets/illustrations/map-margins/scene-2.jpg"
         },
         {
           "bytes": 3781411,
           "group": "map-margins",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/map-margins/scene-3.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/map-margins/scene-3.jpg",
           "relative": "assets/illustrations/map-margins/scene-3.jpg"
         },
         {
           "bytes": 1446570,
           "group": "map-margins",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/map-margins/scene-4.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/map-margins/scene-4.jpg",
           "relative": "assets/illustrations/map-margins/scene-4.jpg"
         }
       ],
@@ -11636,7 +11636,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.1.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.1.0/manifest.json",
               "manifest_sha256": "8b5e110bf1d72b53ea4179b61230b4828606a30dacf6013acc466f76f8504044",
               "partner_summary": "A 24-page illustrated introduction to weather with explanatory spreads, a field activity, and three cover options, ready for private review.",
               "parts": [
@@ -11806,7 +11806,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.1.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.1.0/manifest.json",
             "manifest_sha256": "8b5e110bf1d72b53ea4179b61230b4828606a30dacf6013acc466f76f8504044",
             "partner_summary": "A 24-page illustrated introduction to weather with explanatory spreads, a field activity, and three cover options, ready for private review.",
             "parts": [
@@ -11909,7 +11909,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/087052228b3d3933a13f94124f81889cc3214ef4bc8067e5da21aaeefedc4362",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/087052228b3d3933a13f94124f81889cc3214ef4bc8067e5da21aaeefedc4362",
           "title": "The Small Weather Book",
           "version": "0.1.0-generated-proof"
         },
@@ -11940,7 +11940,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.2.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.2.0/manifest.json",
               "manifest_sha256": "00bf0b47349e411a6657d525322dd51e8ff69594a01264745a27e813b7c3a330",
               "partner_summary": null,
               "parts": [
@@ -12081,7 +12081,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.2.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.2.0/manifest.json",
             "manifest_sha256": "00bf0b47349e411a6657d525322dd51e8ff69594a01264745a27e813b7c3a330",
             "partner_summary": null,
             "parts": [
@@ -12150,7 +12150,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/c13e5f2791596868899de36855ecd0e5c9087b9bb1755a1364400119ef79a4b3",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/c13e5f2791596868899de36855ecd0e5c9087b9bb1755a1364400119ef79a4b3",
           "title": "The Small Weather Book",
           "version": "0.2.0-generated-proof"
         },
@@ -12181,7 +12181,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.3.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.3.0/manifest.json",
               "manifest_sha256": "8e810a138bcd88c572a2ce505cf86df866ed897eaeb0e7e348ca176a7cfa547a",
               "partner_summary": "A 24-page illustrated nonfiction book proof, 8 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -12345,7 +12345,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.3.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-small-weather-book/v0.3.0/manifest.json",
             "manifest_sha256": "8e810a138bcd88c572a2ce505cf86df866ed897eaeb0e7e348ca176a7cfa547a",
             "partner_summary": "A 24-page illustrated nonfiction book proof, 8 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -12436,7 +12436,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/b2adb8acb67c4ed515a281254291b1775447bd7bb74eebe2dea108705732721d",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/b2adb8acb67c4ed515a281254291b1775447bd7bb74eebe2dea108705732721d",
           "title": "The Small Weather Book",
           "version": "0.3.0-generated-proof"
         }
@@ -12449,133 +12449,133 @@
           "bytes": 5229809,
           "group": "weather",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/weather/bold-idea-nonfiction-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/weather/bold-idea-nonfiction-cover.png",
           "relative": "assets/covers/weather/bold-idea-nonfiction-cover.png"
         },
         {
           "bytes": 4945303,
           "group": "weather",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/weather/natural-history-atlas-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/weather/natural-history-atlas-cover.png",
           "relative": "assets/covers/weather/natural-history-atlas-cover.png"
         },
         {
           "bytes": 6935628,
           "group": "weather",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/weather/science-field-guide-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/weather/science-field-guide-cover.png",
           "relative": "assets/covers/weather/science-field-guide-cover.png"
         },
         {
           "bytes": 223502,
           "group": "weather",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/activity-jar.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/activity-jar.jpg",
           "relative": "assets/illustrations/weather/activity-jar.jpg"
         },
         {
           "bytes": 349135,
           "group": "weather",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/cloud-families.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/cloud-families.png",
           "relative": "assets/illustrations/weather/cloud-families.png"
         },
         {
           "bytes": 670689,
           "group": "weather",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/hero-cloud.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/hero-cloud.jpg",
           "relative": "assets/illustrations/weather/hero-cloud.jpg"
         },
         {
           "bytes": 1594046,
           "group": "weather",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/landmark-spread.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/landmark-spread.jpg",
           "relative": "assets/illustrations/weather/landmark-spread.jpg"
         },
         {
           "bytes": 1407790,
           "group": "weather",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/map-winds.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/map-winds.jpg",
           "relative": "assets/illustrations/weather/map-winds.jpg"
         },
         {
           "bytes": 289265,
           "group": "weather",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/modular-cycle.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/modular-cycle.jpg",
           "relative": "assets/illustrations/weather/modular-cycle.jpg"
         },
         {
           "bytes": 205831,
           "group": "weather",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/timeline-cycle.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/timeline-cycle.png",
           "relative": "assets/illustrations/weather/timeline-cycle.png"
         },
         {
           "bytes": 287564,
           "group": "weather",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/weather-log.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather/weather-log.png",
           "relative": "assets/illustrations/weather/weather-log.png"
         },
         {
           "bytes": 2687116,
           "group": "weather-atlas",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-1.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-1.jpg",
           "relative": "assets/illustrations/weather-atlas/scene-1.jpg"
         },
         {
           "bytes": 1021463,
           "group": "weather-atlas",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-2.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-2.jpg",
           "relative": "assets/illustrations/weather-atlas/scene-2.jpg"
         },
         {
           "bytes": 1337426,
           "group": "weather-atlas",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-3.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-3.jpg",
           "relative": "assets/illustrations/weather-atlas/scene-3.jpg"
         },
         {
           "bytes": 643011,
           "group": "weather-atlas",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-4.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-4.jpg",
           "relative": "assets/illustrations/weather-atlas/scene-4.jpg"
         },
         {
           "bytes": 1260028,
           "group": "weather-atlas",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-5.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-5.jpg",
           "relative": "assets/illustrations/weather-atlas/scene-5.jpg"
         },
         {
           "bytes": 546263,
           "group": "weather-atlas",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-6.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-6.jpg",
           "relative": "assets/illustrations/weather-atlas/scene-6.jpg"
         },
         {
           "bytes": 2571847,
           "group": "weather-atlas",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-7.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-7.jpg",
           "relative": "assets/illustrations/weather-atlas/scene-7.jpg"
         },
         {
           "bytes": 1763838,
           "group": "weather-atlas",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-8.jpg",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/weather-atlas/scene-8.jpg",
           "relative": "assets/illustrations/weather-atlas/scene-8.jpg"
         }
       ],
@@ -12625,7 +12625,7 @@
                   "use": "book typography"
                 }
               ],
-              "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-very-best-puddle/v0.1.0/manifest.json",
+              "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-very-best-puddle/v0.1.0/manifest.json",
               "manifest_sha256": "a16d48fc39fcae52ab6706b6a16ea200188aedb11b4b245da0a42d7c6a7bf029",
               "partner_summary": "A 32-page early reader proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
               "parts": [
@@ -12829,7 +12829,7 @@
                 "use": "book typography"
               }
             ],
-            "manifest_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-very-best-puddle/v0.1.0/manifest.json",
+            "manifest_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/.deliverables/the-very-best-puddle/v0.1.0/manifest.json",
             "manifest_sha256": "a16d48fc39fcae52ab6706b6a16ea200188aedb11b4b245da0a42d7c6a7bf029",
             "partner_summary": "A 32-page early reader proof, 12 unique generated scenes with 3 cover directions, print and EPUB files, ready for private review.",
             "parts": [
@@ -12920,7 +12920,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/e02b6e2a93e4d2a8cdfd84a8354423d1c0614cca1ee68f7df260b2936bf375c1",
           "title": "The Very Best Puddle",
           "version": "0.1.0-generated-proof"
         }
@@ -12933,105 +12933,105 @@
           "bytes": 1767524,
           "group": "best-puddle",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/bright-activity-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/bright-activity-cover.png",
           "relative": "assets/covers/best-puddle/bright-activity-cover.png"
         },
         {
           "bytes": 6985135,
           "group": "best-puddle",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/gouache-storybook-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/gouache-storybook-cover.png",
           "relative": "assets/covers/best-puddle/gouache-storybook-cover.png"
         },
         {
           "bytes": 5533179,
           "group": "best-puddle",
           "kind": "cover",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/midcentury-modern-cover.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/midcentury-modern-cover.png",
           "relative": "assets/covers/best-puddle/midcentury-modern-cover.png"
         },
         {
           "bytes": 7258445,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-01.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-01.png",
           "relative": "assets/illustrations/best-puddle/scene-01.png"
         },
         {
           "bytes": 12974961,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-02.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-02.png",
           "relative": "assets/illustrations/best-puddle/scene-02.png"
         },
         {
           "bytes": 8132088,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-03.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-03.png",
           "relative": "assets/illustrations/best-puddle/scene-03.png"
         },
         {
           "bytes": 12243090,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-04.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-04.png",
           "relative": "assets/illustrations/best-puddle/scene-04.png"
         },
         {
           "bytes": 8285052,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-05.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-05.png",
           "relative": "assets/illustrations/best-puddle/scene-05.png"
         },
         {
           "bytes": 14606347,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-06.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-06.png",
           "relative": "assets/illustrations/best-puddle/scene-06.png"
         },
         {
           "bytes": 7302638,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-07.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-07.png",
           "relative": "assets/illustrations/best-puddle/scene-07.png"
         },
         {
           "bytes": 16584009,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-08.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-08.png",
           "relative": "assets/illustrations/best-puddle/scene-08.png"
         },
         {
           "bytes": 7905762,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-09.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-09.png",
           "relative": "assets/illustrations/best-puddle/scene-09.png"
         },
         {
           "bytes": 12502821,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-10.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-10.png",
           "relative": "assets/illustrations/best-puddle/scene-10.png"
         },
         {
           "bytes": 6891173,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-11.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-11.png",
           "relative": "assets/illustrations/best-puddle/scene-11.png"
         },
         {
           "bytes": 12624122,
           "group": "best-puddle",
           "kind": "illustration",
-          "path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-12.png",
+          "path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/illustrations/best-puddle/scene-12.png",
           "relative": "assets/illustrations/best-puddle/scene-12.png"
         }
       ],
@@ -13108,7 +13108,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/1f138f415df14aa9f93de7716c637c40ef3659dc80c0e6d6e63405efb9b9f552",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/1f138f415df14aa9f93de7716c637c40ef3659dc80c0e6d6e63405efb9b9f552",
           "title": "Two Forms Three Readings",
           "version": "0.1.0"
         },
@@ -13171,7 +13171,7 @@
           },
           "review_state": "unreviewed",
           "schema": "book-studio.version-manifest.v1",
-          "store_path": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions/06d3d9a1c72c1a99fa5e02e15c800a2c5cee9e0255de8ee6bacb619aa3e52f88",
+          "store_path": "/home/operator/.vrooli/data/vrooli/book-studio/editions/06d3d9a1c72c1a99fa5e02e15c800a2c5cee9e0255de8ee6bacb619aa3e52f88",
           "title": "Two Forms Three Readings",
           "version": "0.2.0"
         }
@@ -13211,5 +13211,5 @@
   },
   "generated_by": "scenarios/book-studio/api/src/book_studio/library.py",
   "schema_version": 1,
-  "store": "/home/matthalloran8/.vrooli/data/vrooli/book-studio/editions"
+  "store": "/home/operator/.vrooli/data/vrooli/book-studio/editions"
 }

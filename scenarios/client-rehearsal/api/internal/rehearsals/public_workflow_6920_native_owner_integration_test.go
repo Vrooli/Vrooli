@@ -29,7 +29,7 @@ func TestLivePublic6920NativeOwnerParityRun(t *testing.T) {
 	defer cancel()
 	binary := strings.TrimSpace(os.Getenv("F7_VROOLI_BIN"))
 	if binary == "" {
-		binary = "/home/matthalloran8/.vrooli/bin/vrooli"
+		binary = os.Getenv("HOME") + "/.vrooli/bin/vrooli"
 	}
 	owner := N8NWorkflowRuntimeCLI{Binary: binary, Environment: os.Environ}
 	sandboxID := uuid.NewString()

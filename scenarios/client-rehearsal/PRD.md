@@ -42,4 +42,4 @@ Look and feel: professional operations console with clear workflow identity, run
 
 ## 📎 Appendix
 
-Approved source: Plan Manager plan freelance-f7-client-workflow-rehearsal (cb9276c9-de00-4507-8cd4-6e2841024e9e), execution a2913c5d-bfa5-48a4-8544-7637835d141e. Full program target includes thirty unlike workflows, ten seeded repairs, all named trigger families, and a client-shaped Gmail/Sheets/CRM workflow. Research mission: /home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/MISSION.md.
+Approved source: Plan Manager plan freelance-f7-client-workflow-rehearsal (cb9276c9-de00-4507-8cd4-6e2841024e9e), execution a2913c5d-bfa5-48a4-8544-7637835d141e. Full program target includes thirty unlike workflows, ten seeded repairs, all named trigger families, and a client-shaped Gmail/Sheets/CRM workflow. Research mission: /home/operator/.vrooli/research/topics/freelance-workflow-readiness/MISSION.md.

@@ -4,7 +4,7 @@
   "subtitle": "An early reader about sharing",
   "author": "Matt Halloran",
   "kicker": "Read it together, then read it back",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/midcentury-modern-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/best-puddle/midcentury-modern-cover.png",
   "art_sha256": "b8d6404aa32947c5dfbdfb652d001b82f129e6c80d3281542b1d83802a288875",
   "reading_level": "early-reader",
   "trim_width_in": 8.5,

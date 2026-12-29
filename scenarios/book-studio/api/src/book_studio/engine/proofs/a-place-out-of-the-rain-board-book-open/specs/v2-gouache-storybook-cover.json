@@ -4,7 +4,7 @@
   "subtitle": "A first board book",
   "author": "",
   "kicker": "A story for reading together",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v2-gouache-storybook-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/rain-open/v2-gouache-storybook-cover.png",
   "art_sha256": "b1ae8b9555e6f2eff73af2579f1ecd85dc8af7304846c048406d78259b3b8633",
   "reading_level": "picture-book",
   "trim_width_in": 7.0,

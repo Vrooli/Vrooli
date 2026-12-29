@@ -4,7 +4,7 @@
   "subtitle": "An illustrated field guide to the ordinary road",
   "kicker": "An illustrated field guide to the ordinary road",
   "promise": "What is under the pavement, where rain goes, why street trees need soil, and how one corner serves a whole neighbourhood.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/engraved-classic-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/street-guide/engraved-classic-cover.png",
   "art_sha256": "8b1eb3a854852f85dd4e4d83adfd3893459baaeca208cf80836c5b16b46c74ab",
   "reading_level": "illustrated-nonfiction",
   "trim_width_in": 8.5,

@@ -76,7 +76,7 @@ content-desk outreach experiments --campaign <campaign-id>
 Operational control plane (qualification evidence, packet generation, reply routing, planning and recovery):
 
 ```bash
-cd /home/matthalloran8/Vrooli
+cd /home/operator/Vrooli
 python3 scenarios/content-desk/scripts/outreach.py summary
 python3 scenarios/content-desk/scripts/outreach.py validate
 python3 scenarios/content-desk/scripts/outreach.py doctor

@@ -535,7 +535,7 @@ func TestVolumeRecoveryWorkerSkipsDestinationWithoutStableIdentity(t *testing.T)
 	publisher := &recoveryDecisionPublisher{}
 	flow := newRecoveryDecisionFlow(readiness, &recoveryStore{},
 		&destinationreadiness.FileDecisionStore{Root: filepath.Join(t.TempDir(), "asks")}, publisher, true, nil)
-	dest := destdomain.Destination{ID: "legacy-destination", Name: "elements-local", BackendKind: destdomain.BackendFilesystem, Location: "/media/matthalloran8/Elements/vrooli-backups"}
+	dest := destdomain.Destination{ID: "legacy-destination", Name: "elements-local", BackendKind: destdomain.BackendFilesystem, Location: "/media/operator/Elements/vrooli-backups"}
 	worker := newVolumeRecoveryWorker(&destmocks.FakeService{ListOut: []destdomain.Destination{dest}}, readiness,
 		&destinationreadiness.FileRecoveryStore{Root: filepath.Join(t.TempDir(), "journals")}, flow, nil)
 	worker.reconcile(context.Background())

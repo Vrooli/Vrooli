@@ -60,7 +60,7 @@ func TestListTargetSnapshotsMatchesTaggedAndLegacySourcePaths(t *testing.T) {
 	if _, err := repo.Create(ctx, destinations.Destination{ID: "dst", Name: "recovery", BackendKind: destinations.BackendS3, Location: "s3://recovery"}); err != nil {
 		t.Fatal(err)
 	}
-	legacySource := "matthalloran8@swarminator:/home/vrooli/api/dbm:/treasury/wallet"
+	legacySource := "operator@swarminator:/home/vrooli/api/dbm:/treasury/wallet"
 	eng := &enginemocks.FakeKopiaEngine{SnapshotListFn: func(context.Context, string, string) ([]engine.Snapshot, error) {
 		return []engine.Snapshot{
 			{ID: "tagged", Source: legacySource, StartTime: "2026-11-15T12:00:00Z", Tags: []string{"dbm.name:wallet", "dbm.owner:treasury"}},

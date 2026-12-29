@@ -4,7 +4,7 @@
   "subtitle": "A short mystery in two chapters",
   "kicker": "A short mystery in two chapters",
   "promise": "A folded 1934 street map, a pencilled note in the margin, and a lane that disappeared from the city.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/mystery-thriller-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/map-margins/mystery-thriller-cover.png",
   "art_sha256": "00916e923f75b63d5d45c126b7cc3ba5911e7a86776147b2976833f9ae5cd15c",
   "reading_level": "chapter-book",
   "trim_width_in": 5.5,

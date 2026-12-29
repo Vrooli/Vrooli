@@ -4,7 +4,7 @@
   "subtitle": "A five-minute evening journal for noticing what stayed with you",
   "kicker": "A quiet journal for the end of the day",
   "promise": "Notice what stayed with you. Four short evening prompts, room to write, and a gentle practice that asks only five minutes.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/quiet-journal-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/lantern-hour/quiet-journal-cover.png",
   "art_sha256": "9cf979c00714b182ae5c4bb5fca1c470cb5504240956756beb89fab351761d71",
   "reading_level": "prompt-journal",
   "trim_width_in": 5.5,

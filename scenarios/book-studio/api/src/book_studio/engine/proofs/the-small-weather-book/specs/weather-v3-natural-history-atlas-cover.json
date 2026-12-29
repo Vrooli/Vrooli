@@ -4,7 +4,7 @@
   "subtitle": "Reading clouds, rain, and the sky above us",
   "kicker": "A field guide to the air around us",
   "promise": "Understand how weather forms and moves by looking closely at water, air, pressure and light, with clear explanations and field observations you can make yourself.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/weather/natural-history-atlas-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/weather/natural-history-atlas-cover.png",
   "art_sha256": "cd0849b06999fd44d90712dc09c436efd1a9bc7813a15f6f6263817a1abf856c",
   "reading_level": "illustrated-nonfiction",
   "trim_width_in": 8.5,

@@ -11,6 +11,7 @@ import (
 	limitDomain "compute-manager/cli/domains/limit"
 	meterDomain "compute-manager/cli/domains/meter"
 	rentalDomain "compute-manager/cli/domains/rental"
+	setupDomain "compute-manager/cli/domains/setup"
 	watcherDomain "compute-manager/cli/domains/watcher"
 )
 
@@ -25,7 +26,14 @@ func CommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.CommandG
 	if err != nil {
 		return nil, err
 	}
-	return []cliapp.CommandGroup{{Title: "Activity", Commands: activity.Subcommands}}, nil
+	setup, err := setupDomain.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	return []cliapp.CommandGroup{
+		{Title: "Activity", Commands: activity.Subcommands},
+		{Title: "Setup", Commands: setup.Subcommands},
+	}, nil
 }
 
 // EvidenceGroups is every manifest-built command, flat ones included, as the
@@ -39,7 +47,11 @@ func EvidenceGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subcomm
 	if err != nil {
 		return nil, err
 	}
-	return append(groups, activity), nil
+	setup, err := setupDomain.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	return append(groups, activity, setup), nil
 }
 
 // SubcommandGroups aggregates hierarchical command groups from domain packages.

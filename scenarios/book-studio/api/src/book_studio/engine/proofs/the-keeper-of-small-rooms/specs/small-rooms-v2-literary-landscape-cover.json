@@ -4,7 +4,7 @@
   "subtitle": "A novel of repair and remembrance",
   "kicker": "A novel",
   "promise": "A quiet literary story about inheritance, repair, and the small objects that keep a street’s memory.",
-  "art_path": "/home/matthalloran8/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/small-rooms/literary-landscape-cover.png",
+  "art_path": "/home/operator/Vrooli/scenarios/book-studio/api/src/book_studio/engine/assets/covers/small-rooms/literary-landscape-cover.png",
   "art_sha256": "91f88eb37ea82d9c083de369dc3a129d8df23f81bc6d179466deec87307fd101",
   "reading_level": "book-novel",
   "trim_width_in": 5.5,
