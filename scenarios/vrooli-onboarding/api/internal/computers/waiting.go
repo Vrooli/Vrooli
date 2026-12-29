@@ -27,6 +27,9 @@ const (
 	// maxWaiting keeps one computer from collecting changes without end.
 	maxWaiting = 100
 	troubleOld = "The computer slept for 7 days, so this was not done."
+	// troubleRevoked says that the computer left the list or its connection was
+	// revoked, so queued work must not run if it ever comes back.
+	troubleRevoked = "This computer is no longer connected, so this was not done."
 )
 
 // Changes are planned and made on another computer.
@@ -60,6 +63,15 @@ type waiting struct {
 	Change  string `json:"change,omitempty"`
 }
 
+// changeable is the current right to change a computer. A computer that still
+// sleeps, lost its read grant, or had its level reduced cannot make queued work.
+func changeable(computer Joined) error {
+	if !computer.MayAsk || computer.Level != computersv1.Level_LEVEL_ANYTHING {
+		return no(NotNow, computer.Name+" does not let you change anything from here.")
+	}
+	return nil
+}
+
 func (w waiting) wire() *computersv1.Waiting {
 	return &computersv1.Waiting{Id: w.ID, Target: w.Target, Sentence: w.Sentence, QueuedAt: timestamppb.New(w.Queued), DroppedAt: timestamppb.New(w.Until), Trouble: w.Trouble, Dropped: w.Dropped}
 }
@@ -73,8 +85,8 @@ func (s *Service) Queue(ctx context.Context, target string, wishes []*libraryv1.
 	if err != nil {
 		return nil, err
 	}
-	if one.Level != computersv1.Level_LEVEL_ANYTHING {
-		return nil, no(NotNow, one.Name+" does not let you change anything from here.")
+	if err := changeable(one); err != nil {
+		return nil, err
 	}
 	now := s.Now()
 	added := waiting{ID: "waiting-" + rand.Text(), Key: key, Target: target, Queued: now, Until: now.Add(waitsFor)}
@@ -162,6 +174,38 @@ func (s *Service) drop(ctx context.Context) ([]waiting, error) {
 	return all, err
 }
 
+// dropRevoked denies queued work for a computer that is no longer joined. A
+// revocation or removal must stop work before it starts and must not resume
+// even if the same node id is seen again later.
+func (s *Service) dropRevoked(ctx context.Context, joined []Joined) ([]waiting, error) {
+	all, err := s.waiting.read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	live := make(map[string]struct{}, len(joined))
+	for _, one := range joined {
+		live[one.ID] = struct{}{}
+	}
+	revoked := func(one waiting) bool {
+		_, ok := live[one.Target]
+		return !one.Dropped && !ok
+	}
+	if !slices.ContainsFunc(all, revoked) {
+		return all, nil
+	}
+	err = s.waiting.change(ctx, func(doc *[]waiting) error {
+		for i := range *doc {
+			if one := &(*doc)[i]; revoked(*one) {
+				one.Dropped, one.Trouble = true, cmp.Or(one.Trouble, troubleRevoked)
+				one.Plan, one.Digest, one.Change = "", "", ""
+			}
+		}
+		all = slices.Clone(*doc)
+		return nil
+	})
+	return all, err
+}
+
 // deliver makes the changes of every computer that is awake, in order. One that
 // cannot be made holds the ones behind it, because they may build on it.
 func (s *Service) deliver(ctx context.Context) error {
@@ -177,6 +221,10 @@ func (s *Service) deliver(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if all, err = s.dropRevoked(ctx, joined); err != nil {
+		return err
+	}
+	all = slices.DeleteFunc(all, func(one waiting) bool { return one.Dropped })
 	for _, computer := range joined {
 		if !computer.Online {
 			continue
@@ -188,7 +236,13 @@ func (s *Service) deliver(ctx context.Context) error {
 			if s.Now().Before(one.Again) {
 				break
 			}
-			done, err := s.make(ctx, one)
+			if err := changeable(computer); err != nil {
+				if holdErr := s.hold(ctx, one, err); holdErr != nil {
+					return holdErr
+				}
+				break
+			}
+			done, err := s.make(ctx, one, computer)
 			if err != nil {
 				return err
 			}
@@ -209,21 +263,29 @@ func (s *Service) edit(ctx context.Context, id string, edit func(*waiting)) erro
 	})
 }
 
+// hold records why a queued change cannot be made and lets it be planned again
+// later, with a new key.
+func (s *Service) hold(ctx context.Context, one waiting, err error) error {
+	slog.Info("a waiting change is held", "change", one.ID, "why", err)
+	return s.edit(ctx, one.ID, func(w *waiting) {
+		w.Trouble, w.Plan, w.Digest, w.Change = err.Error(), "", "", ""
+		w.Attempt++
+		w.Again = s.Now().Add(tryAgain)
+	})
+}
+
 // make carries out one change. It answers false when the change has to wait on:
 // the computer went silent, or something there is in the way.
-func (s *Service) make(ctx context.Context, one waiting) (bool, error) {
+func (s *Service) make(ctx context.Context, one waiting, computer Joined) (bool, error) {
 	there := s.Changes(one.Target)
 	held := func(err error) (bool, error) {
 		if IsKind(err, Silent) || ctx.Err() != nil {
 			return false, ctx.Err()
 		}
-		slog.Info("a waiting change is held", "change", one.ID, "why", err)
-		// Whatever was planned is planned again, with a new key.
-		return false, s.edit(ctx, one.ID, func(w *waiting) {
-			w.Trouble, w.Plan, w.Digest, w.Change = err.Error(), "", "", ""
-			w.Attempt++
-			w.Again = s.Now().Add(tryAgain)
-		})
+		return false, s.hold(ctx, one, err)
+	}
+	if err := changeable(computer); err != nil {
+		return held(err)
 	}
 	if one.Plan == "" {
 		var wishes []*libraryv1.Wish
@@ -253,6 +315,11 @@ func (s *Service) make(ctx context.Context, one waiting) (bool, error) {
 		}
 	}
 	if one.Change == "" {
+		// Rights can shrink between planning and applying; ask again only after
+		// a fresh plan against what is allowed now.
+		if err := changeable(computer); err != nil {
+			return held(err)
+		}
 		change, err := there.Apply(ctx, one.Plan, one.Digest, fmt.Sprintf("%s-%d", one.ID, one.Attempt))
 		if err != nil {
 			return held(err)

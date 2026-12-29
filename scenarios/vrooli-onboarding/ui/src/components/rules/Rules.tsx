@@ -21,6 +21,9 @@ import { Loaded, Title, Words } from "../pieces/words";
 const PAGES = [
   ["/updates", "title.updates"],
   ["/rules/computer", "title.guards"],
+  ["/rules/ways", "title.ways"],
+  ["/rules/platform", "title.managed"],
+  ["/rules/advanced", "title.advancedSetup"],
   ["/changes", "title.past"],
   ["/rules/recovery", "title.recovery"],
   ["/rules/terminal", "title.terminal"],

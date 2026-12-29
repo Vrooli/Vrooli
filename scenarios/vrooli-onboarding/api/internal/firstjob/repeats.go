@@ -98,6 +98,16 @@ func repeatOf(status controlplane.JobStatus, job jobData) Repeat {
 
 // SaveRepeat puts a job on the clock, or changes one that is there.
 func (s *Service) SaveRepeat(ctx context.Context, id, jobID string, choices map[string]string, schedule operatorstate.ClockTimes, on bool) (Repeat, error) {
+	if id != "" {
+		if err := s.ours(ctx, id); err != nil {
+			return Repeat{}, err
+		}
+		// Stopping a repeat must work even when the project or its apps are
+		// unavailable. Do not require a fresh choice to cancel it.
+		if !on {
+			return s.disableRepeat(ctx, id)
+		}
+	}
 	job, ok := jobByID(jobID)
 	if !ok {
 		return Repeat{}, ErrNoJob
@@ -106,20 +116,21 @@ func (s *Service) SaveRepeat(ctx context.Context, id, jobID string, choices map[
 	if err != nil {
 		return Repeat{}, err
 	}
-	// A repeat uses the same helper even if the house rule changes.
-	if on && chosen["what"] == "fix" {
-		if reasons := (requirements{}).missing("fix", helper); len(reasons) > 0 {
+	// A repeat is only put on the clock when the same copy and worker are
+	// ready now. Work that cannot run tonight will not be promised for tonight.
+	if on {
+		if reasons := s.requirements(ctx, chosen["what"] == "fix").missing(chosen["what"], helper); len(reasons) > 0 {
 			return Repeat{}, &Blocked{Reasons: reasons}
 		}
-		chosen[repeatTerms] = terms(helper)
+		if chosen["what"] == "fix" {
+			chosen[repeatTerms] = terms(helper)
+		}
 	}
 	if err := schedule.Validate(); err != nil {
 		return Repeat{}, fmt.Errorf("%w: %w", ErrChoice, err)
 	}
 	if id == "" {
 		id = newID(repeatPrefix)
-	} else if err := s.ours(ctx, id); err != nil {
-		return Repeat{}, err
 	}
 	labels := map[string]string{"project": filepath.Base(project.ID)}
 	for _, rule := range job.Rules {
@@ -139,6 +150,27 @@ func (s *Service) SaveRepeat(ctx context.Context, id, jobID string, choices map[
 	}
 	if at := slices.IndexFunc(list, func(repeat Repeat) bool { return repeat.ID == id }); at >= 0 {
 		return list[at], nil
+	}
+	return Repeat{}, ErrNoRepeat
+}
+
+// disableRepeat keeps the saved job as it was and turns it off. Its command,
+// choices and schedule stay so a person can look at them or turn it on again.
+func (s *Service) disableRepeat(ctx context.Context, id string) (Repeat, error) {
+	list, err := s.Clock.Jobs(ctx)
+	if err != nil {
+		return Repeat{}, fmt.Errorf("the clock does not answer: %w", err)
+	}
+	for _, status := range list {
+		if status.ID != id {
+			continue
+		}
+		status.Job.On = false
+		if err := s.Clock.SaveJob(ctx, id, status.Job); err != nil {
+			return Repeat{}, err
+		}
+		job, _ := jobOf(status.Job.Command)
+		return repeatOf(status, job), nil
 	}
 	return Repeat{}, ErrNoRepeat
 }

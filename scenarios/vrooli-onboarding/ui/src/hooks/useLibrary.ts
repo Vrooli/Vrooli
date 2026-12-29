@@ -189,7 +189,7 @@ export function usePlan(wishes: Wish[], enabled = true) {
 /** Replan the exact wishes behind a short-lived server review handle. */
 export function usePlanReview(handle: string, enabled = true) {
   const api = useApi();
-  return useReview(useKey("review", handle), (signal) => api.planReview(handle, { signal }), enabled && Boolean(handle));
+  return useReview(useKey("review", handle), (signal) => api.planReview(handle, [], { signal }), enabled && Boolean(handle));
 }
 
 /** How a change is going. Asked quickly while it runs, and never again once it is finished. */

@@ -9,6 +9,8 @@ export const wish = {
   /** Add an app from a verified local package or HTTPS link. The location stays private. */
   addFrom: (appId: string, source: string): Wish => create(WishSchema, { wish: { case: "addApp", value: { appId, source } } }),
   remove: (appId: string): Wish => create(WishSchema, { wish: { case: "removeApp", value: { appId } } }),
+  /** Start one app fresh. A copy of its data is kept first unless deleteData is set. */
+  reset: (appId: string, deleteData = false): Wish => create(WishSchema, { wish: { case: "resetApp", value: { appId, deleteData } } }),
   part: (partId: string, on: boolean): Wish => create(WishSchema, { wish: { case: "setPart", value: { partId, on } } }),
   /** An app that was changed here is only replaced when the changed copy is set aside. */
   update: (appId: string, setMineAside = false): Wish => create(WishSchema, { wish: { case: "updateApp", value: { appId, setMineAside } } }),
@@ -16,7 +18,7 @@ export const wish = {
   updateFrom: (appId: string, source: string): Wish => create(WishSchema, { wish: { case: "updateApp", value: { appId, source } } }),
   /** This version is not offered again. A later one is. */
   keepMine: (appId: string, version: string): Wish => create(WishSchema, { wish: { case: "keepMine", value: { appId, version } } }),
-  goBack: (appId: string): Wish => create(WishSchema, { wish: { case: "goBack", value: { appId } } }),
+  goBack: (appId: string, dataCopy = ""): Wish => create(WishSchema, { wish: { case: "goBack", value: { appId, dataCopy } } }),
   /** One kept copy of what was made with an app, and nothing else of it. */
   deleteCopy: (appId: string, deleteCopy: string): Wish => create(WishSchema, { wish: { case: "removeApp", value: { appId, deleteCopy } } }),
   restart: (appId: string): Wish => create(WishSchema, { wish: { case: "restartApp", value: { appId } } }),

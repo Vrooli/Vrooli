@@ -3,8 +3,6 @@ package firstjob
 import (
 	"context"
 	"errors"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,76 +12,6 @@ import (
 	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/setup"
 )
-
-// copyTrial stands in for the two external services. Both test runs use a
-// real project in a temporary home and the commands from the toolkit.
-type copyTrial struct {
-	*workshop
-	trial, work string
-}
-
-const brokenSum = "package sums\nfunc Sum(a, b int) int { return a - b }\n"
-const fixedSum = "package sums\nfunc Sum(a, b int) int { return a + b }\n"
-
-func (c copyTrial) Ready(context.Context) error                    { return nil }
-func (c copyTrial) Register(context.Context, Task) (string, error) { return "temporary-task", nil }
-func (c copyTrial) Start(_ context.Context, task Task) (string, error) {
-	if err := os.CopyFS(c.work, os.DirFS(task.Folder)); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(filepath.Join(c.work, "sum.go"), []byte(fixedSum), 0600); err != nil {
-		return "", err
-	}
-	c.note("stand-in edited copy")
-	return "stand-in", nil
-}
-func (c copyTrial) Progress(context.Context, string, int64) (Progress, error) {
-	return Progress{Copy: c.work, Ended: true}, nil
-}
-func (c copyTrial) Review(context.Context, string) (Review, error) {
-	return Review{PatchSHA256: strings.Repeat("b", 64), Files: []File{{Path: "sum.go", Added: 1, Removed: 1, Diff: "-return a - b\n+return a + b"}}}, nil
-}
-func (c copyTrial) Keep(context.Context, string, string) error {
-	data, err := os.ReadFile(filepath.Join(c.work, "sum.go"))
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(c.home, "sums", "sum.go"), data, 0600)
-}
-func (c copyTrial) Undo(context.Context, string) error {
-	original, err := os.ReadFile(filepath.Join(c.trial, "sum.go"))
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(c.home, "sums", "sum.go"), original, 0600)
-}
-func (c copyTrial) Decided(context.Context, string) (Decision, error) { return Undecided, nil }
-func (c copyTrial) CanUndo(context.Context, string) (bool, error)     { return true, nil }
-func (c copyTrial) Stop(context.Context, string) error                { return nil }
-func (c copyTrial) Discard(context.Context, string, string) error     { return nil }
-func (c copyTrial) Try(ctx context.Context, folder string, cmd []string, env map[string]string) (Said, error) {
-	if err := os.CopyFS(c.trial, os.DirFS(folder)); err != nil {
-		return Said{}, err
-	}
-	return c.Again(ctx, c.trial, folder, cmd, env)
-}
-func (c copyTrial) Again(ctx context.Context, copy, folder string, cmd []string, env map[string]string) (Said, error) {
-	if copy == folder || copy != c.trial && copy != c.work {
-		return Said{}, errors.New("tests must run on a copy")
-	}
-	command := exec.CommandContext(ctx, cmd[0], cmd[1:]...)
-	command.Dir = copy
-	command.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-buildvcs=false")
-	for k, value := range env {
-		command.Env = append(command.Env, k+"="+value)
-	}
-	output, err := command.CombinedOutput()
-	var exit *exec.ExitError
-	if err != nil && !errors.As(err, &exit) {
-		return Said{}, err
-	}
-	return Said{Output: string(output), ExitCode: command.ProcessState.ExitCode()}, nil
-}
 
 func TestOfflineGoDoesNotTreatMissingToolsAsCodeToFix(t *testing.T) {
 	kit := kit("go")
@@ -104,76 +32,169 @@ func TestOfflineGoDoesNotTreatMissingToolsAsCodeToFix(t *testing.T) {
 }
 
 func TestFirstJobAgainstProjectOnDisk(t *testing.T) {
-	w := newWorkshop(t)
-	dir := filepath.Join(w.home, "sums")
-	write(t, filepath.Join(dir, "go.mod"), "module sums\n\ngo 1.23\n")
-	write(t, filepath.Join(dir, "sum.go"), brokenSum)
-	write(t, filepath.Join(dir, "sum_test.go"), `package sums
-import "testing"
-func TestZero(t *testing.T) {if Sum(1,0)!=1{t.Error("wrong zero")}}
-func TestPlus(t *testing.T) {if Sum(1,2)!=3{t.Error("wrong sum")}}
-`)
-	read := func(want string) {
-		t.Helper()
-		data, err := os.ReadFile(filepath.Join(dir, "sum.go"))
-		if err != nil || string(data) != want {
-			t.Fatalf("project file %q, %v", data, err)
-		}
+	f := newSyntheticProject(t)
+	service := f.service()
+	// A free report runs the real tests on a copy and never touches the project
+	// or begins to need a coding agent. It also proves the copy owner only runs
+	// the explicit toolkit command.
+	f.agents.readyErr = errAway
+	report := f.start(service, map[string]string{"what": "tell"}, "report")
+	if report.State != Ready || report.Before == nil || !slices.Equal(report.Before.Failing, []string{"TestPlus"}) || report.Summary != "1 of 2 tests fails. Nothing was changed." || !strings.Contains(report.Next, "TestPlus") || f.did("start") {
+		t.Fatalf("free report %+v", report)
 	}
-	exercise := func(what string) (*Service, Run) {
-		t.Helper()
-		service := w.service()
-		cp := copyTrial{w, t.TempDir(), t.TempDir()}
-		service.Agents, service.Copies = cp, cp
-		form, err := service.Form(t.Context(), jobs.Jobs[0].App)
-		if err != nil || len(form.GetBlockers()) != 0 {
-			t.Fatalf("form %v, %v", form, err)
+	if f.readOriginal("sum.go") != fixtureBrokenSum {
+		t.Fatal("the report changed the original project")
+	}
+	// A fix uses a supported worker on a protected copy. The original stays as
+	// it was until keep, and the visible diff and digest come from the copy.
+	f.agents.readyErr = nil
+	service = f.service()
+	run := f.start(service, map[string]string{"what": "fix"}, "fix")
+	if run.State != Ready || run.Before == nil || run.After == nil || run.Before.Failed != 1 || run.After.Failed != 0 || run.After.Passed != 2 || len(run.Files) != 1 || run.Files[0].Path != "sum.go" || run.Told != "" || !strings.Contains(run.Files[0].Diff, "+func Sum(a, b int) int { return a + b }") || run.PatchSHA256 == "" {
+		t.Fatalf("fix %+v", run)
+	}
+	if f.readOriginal("sum.go") != fixtureBrokenSum {
+		t.Fatal("the fix changed the original before keep")
+	}
+	if f.did("keep") {
+		t.Fatal("the fix was kept without approval")
+	}
+	kept, err := service.Keep(t.Context(), run.ID)
+	if err != nil || kept.State != Kept || !service.CanUndo(t.Context(), kept) {
+		t.Fatalf("keep %v %v", kept, err)
+	}
+	if f.readOriginal("sum.go") != fixtureFixedSum {
+		t.Fatal("keep did not put the reviewed fix into the project")
+	}
+	undone, err := service.Undo(t.Context(), run.ID)
+	if err != nil || undone.State != Undone || service.CanUndo(t.Context(), undone) || f.readOriginal("sum.go") != fixtureBrokenSum {
+		t.Fatalf("undo %+v %v, original %q", undone, err, f.readOriginal("sum.go"))
+	}
+	// The copy owner rejects a command that is not the project's allowed test.
+	if _, err := f.copies.Try(t.Context(), f.original, []string{"sh", "-c", "true"}, nil); err == nil {
+		t.Fatal("an arbitrary command was allowed")
+	}
+	// The recheck refuses the original project as if it were a copy.
+	if _, err := f.copies.Again(t.Context(), f.original, f.original, f.allowed, nil); err == nil {
+		t.Fatal("tests ran on the original project")
+	}
+}
+
+func TestIntegrationMissingAndChangedProofCannotKeep(t *testing.T) {
+	t.Run("missing review proof", func(t *testing.T) {
+		f := newSyntheticProject(t)
+		f.agents.omitDigest = true
+		run := f.start(f.service(), map[string]string{}, "missing-now")
+		if run.State != Failed || run.Error == "" || !strings.Contains(run.Error, "complete list of changed files") || f.did("keep") || f.readOriginal("sum.go") != fixtureBrokenSum {
+			t.Fatalf("missing proof %+v", run)
 		}
-		choices := map[string]string{}
-		for _, rule := range form.Rules {
-			choices[rule.Id] = rule.Value
+	})
+	t.Run("missing persisted proof", func(t *testing.T) {
+		f := newSyntheticProject(t)
+		service := f.service()
+		run := f.start(service, map[string]string{}, "missing-later")
+		if run.State != Ready || run.PatchSHA256 == "" {
+			t.Fatalf("setup %+v", run)
 		}
-		choices["what"] = what
-		r, err := service.Start(t.Context(), form.JobId, choices, what)
+		run.PatchSHA256 = ""
+		if err := f.store.Save(run); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := service.Keep(t.Context(), run.ID); !errors.Is(err, ErrState) || !errors.Is(err, ErrReviewUnavailable) || f.did("keep") {
+			t.Fatalf("keep without proof: %v", err)
+		}
+		if _, err := service.Discard(t.Context(), run.ID); !errors.Is(err, ErrState) || !errors.Is(err, ErrReviewUnavailable) || f.did("discard") {
+			t.Fatalf("discard without proof: %v", err)
+		}
+		if f.readOriginal("sum.go") != fixtureBrokenSum {
+			t.Fatal("missing proof changed the project")
+		}
+	})
+	t.Run("changed proof before keep", func(t *testing.T) {
+		f := newSyntheticProject(t)
+		service := f.service()
+		run := f.start(service, map[string]string{}, "changed")
+		if run.State != Ready {
+			t.Fatalf("setup %+v", run)
+		}
+		f.copies.mu.Lock()
+		copyDir := f.copies.copies[run.Copy]
+		f.copies.mu.Unlock()
+		if err := writeFileLocked(filepath.Join(copyDir, "sum.go"), []byte("package sums\nfunc Sum(a, b int) int { return a + b + 1 }\n")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := service.Keep(t.Context(), run.ID); !errors.Is(err, ErrState) || !errors.Is(err, ErrReviewChanged) || f.did("keep") {
+			t.Fatalf("keep after change: %v", err)
+		}
+		if _, err := service.Discard(t.Context(), run.ID); !errors.Is(err, ErrState) || !errors.Is(err, ErrReviewChanged) || f.did("discard") {
+			t.Fatalf("discard after change: %v", err)
+		}
+		if f.readOriginal("sum.go") != fixtureBrokenSum {
+			t.Fatal("changed proof changed the project")
+		}
+	})
+	t.Run("test changed the copy", func(t *testing.T) {
+		f := newSyntheticProject(t)
+		f.copies.beforeAgain = func(copyDir string) {
+			_ = writeFileLocked(filepath.Join(copyDir, "sum.go"), []byte(fixtureBrokenSum+"\n// test edited\n"))
+		}
+		run := f.start(f.service(), map[string]string{"ask": "save"}, "during")
+		if run.State != Failed || f.did("keep") || !strings.Contains(run.Error, "stayed the same") || f.readOriginal("sum.go") != fixtureBrokenSum {
+			t.Fatalf("test edit escaped review: %+v", run)
+		}
+	})
+}
+
+func TestIntegrationCancellationAndRefusal(t *testing.T) {
+	t.Run("stop while the worker is working", func(t *testing.T) {
+		f := newSyntheticProject(t)
+		f.agents.hold = make(chan struct{})
+		service := f.service()
+		started, err := service.Start(t.Context(), "fix-tests", map[string]string{"project": "sums"}, "stop")
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The compiler may have an empty cache on a clean machine.
-		service.mu.Lock()
-		now := service.driving[r.ID]
-		service.mu.Unlock()
-		if now != nil {
-			select {
-			case <-now.done:
-			case <-time.After(2 * time.Minute):
-				t.Fatal("copy test did not finish")
-			}
+		deadline := time.Now().Add(10 * time.Second)
+		for !f.did("start") && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
 		}
-		return service, w.wait(service, r.ID)
-	}
-	_, report := exercise("tell")
-	if report.State != Ready || report.Before == nil || !slices.Equal(report.Before.Failing, []string{"TestPlus"}) || report.Summary != "1 of 2 tests fails. Nothing was changed." || !strings.Contains(report.Next, "TestPlus") || w.did("stand-in edited copy") {
-		t.Fatalf("free report %+v", report)
-	}
-	read(brokenSum)
-	t.Log(report.Summary, report.Next)
-	service, run := exercise("fix")
-	if run.State != Ready || run.Before == nil || run.After == nil || run.Before.Failed != 1 || run.After.Failed != 0 || run.After.Passed != 2 || len(run.Files) != 1 || run.Told != "" {
-		t.Fatalf("fix %+v", run)
-	}
-	read(brokenSum)
-	t.Log(run.Summary, "Stand-in changed only the copy.")
-	if kept, err := service.Keep(t.Context(), run.ID); err != nil || kept.State != Kept || !service.CanUndo(t.Context(), kept) {
-		t.Fatalf("keep %v %v", kept, err)
-	}
-	read(fixedSum)
-	if undone, err := service.Undo(t.Context(), run.ID); err != nil || undone.State != Undone {
-		t.Fatalf("undo %v %v", undone, err)
-	}
-	read(brokenSum)
-	t.Log("Keep put the fix in the temporary project. Undo restored the original bytes.")
+		if !f.did("start") {
+			t.Fatal("the agent never started")
+		}
+		run, err := service.Stop(t.Context(), started.ID)
+		if err != nil || run.State != Stopped || !f.did("stop") || !f.did("discard") || run.Summary != "You stopped it. Your project was not touched." {
+			t.Fatalf("stop %+v, %v, calls %v", run, err, f.calls)
+		}
+		if f.readOriginal("sum.go") != fixtureBrokenSum {
+			t.Fatal("cancelling changed the project")
+		}
+		if _, err := service.Keep(t.Context(), started.ID); !errors.Is(err, ErrState) {
+			t.Fatalf("cancelled work could be kept: %v", err)
+		}
+	})
+	t.Run("refused answer in the other app", func(t *testing.T) {
+		f := newSyntheticProject(t)
+		f.agents.keepErr = ErrAskThere
+		service := f.service()
+		service.Page = func(_ context.Context, run string) string { return "http://agents/runs/" + run }
+		run := f.start(service, map[string]string{}, "refuse")
+		if run.State != Ready {
+			t.Fatalf("setup %+v", run)
+		}
+		if _, err := service.Keep(t.Context(), run.ID); !errors.Is(err, ErrAskThere) || !strings.Contains(err.Error(), "http://agents/runs/run-1") || f.did("keep") {
+			t.Fatalf("refusal: %v", err)
+		}
+		if f.readOriginal("sum.go") != fixtureBrokenSum {
+			t.Fatal("a refused keep changed the project")
+		}
+		if current, err := service.Get(t.Context(), run.ID); err != nil || current.State != Ready {
+			t.Fatalf("refusal moved the run: %+v, %v", current, err)
+		}
+		if discarded, err := service.Discard(t.Context(), run.ID); err != nil || discarded.State != Discarded || f.readOriginal("sum.go") != fixtureBrokenSum {
+			t.Fatalf("discard after refusal: %+v, %v", discarded, err)
+		}
+	})
 }
-
 func TestUnverifiedResultsNeverStartOrKeepWork(t *testing.T) {
 	for name, said := range map[string]Said{
 		"empty": {}, "no tests": {Output: "0 passed"}, "unknown": {Output: "all done"}, "timeout": {TimedOut: true, Output: "10 passed"}, "failed command": {ExitCode: 2, Output: "no tests"},

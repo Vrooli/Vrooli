@@ -1267,6 +1267,7 @@ type tracker struct {
 	reportMu   sync.Mutex
 	reportCond *sync.Cond
 	nextReport uint64
+	drainSeq   uint64
 	wakeSeq    uint64
 	wakeCancel map[uint64]context.CancelFunc
 }
@@ -1332,6 +1333,8 @@ func (t *tracker) end() {
 func (t *tracker) drain(ctx context.Context) error {
 	t.mu.Lock()
 	t.gate = gateDraining
+	t.drainSeq++
+	seq := t.drainSeq
 	drained := t.drained
 	cancelWake := make([]context.CancelFunc, 0, len(t.wakeCancel))
 	for _, cancel := range t.wakeCancel {
@@ -1341,17 +1344,34 @@ func (t *tracker) drain(ctx context.Context) error {
 	for _, cancel := range cancelWake {
 		cancel()
 	}
+	settled := make(chan struct{})
+	go func() {
+		defer close(settled)
+		t.settleDrain(drained, seq)
+	}()
 	select {
-	case <-drained:
+	case <-settled:
+		return nil
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// settleDrain completes the closed gate once in-flight work and queued
+// reports finish. It outlives a canceled drain caller: leaving the gate in
+// gateDraining would make every later demand request believe active work is
+// still finishing and refuse recovery forever.
+func (t *tracker) settleDrain(drained chan struct{}, seq uint64) {
+	<-drained
 	t.mu.Lock()
+	if t.gate != gateDraining || t.drainSeq != seq {
+		t.mu.Unlock()
+		return
+	}
 	if t.idleTimer != nil {
 		t.idleTimer.Stop()
 		t.idleTimer = nil
 	}
-	var reportSequence uint64
 	emitIdle := false
 	if t.active && t.inflight == 0 {
 		t.active = false
@@ -1363,23 +1383,20 @@ func (t *tracker) drain(ctx context.Context) error {
 	// still wait for that sequence to reach the broker before the owner proceeds
 	// with unload/transition work. Capturing the latest sequence handles both
 	// the timer-won and drain-won orderings.
-	reportSequence = t.sequence
+	reportSequence := t.sequence
 	t.mu.Unlock()
 	if emitIdle {
 		go t.report(reportSequence, activityIdle)
 	}
 	if reportSequence != 0 {
-		if err := t.waitForReport(ctx, reportSequence); err != nil {
-			return err
-		}
+		_ = t.waitForReport(context.Background(), reportSequence)
 	}
 	t.mu.Lock()
-	// Resume or a later batch may have superseded this drain.
-	if t.gate == gateDraining && t.drained == drained {
+	// Resume or a later drain may have superseded this drain.
+	if t.gate == gateDraining && t.drainSeq == seq && t.drained == drained {
 		t.gate = gateDrained
 	}
 	t.mu.Unlock()
-	return nil
 }
 
 // drainIfIdle closes the request gate only when no request is already in

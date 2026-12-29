@@ -828,3 +828,63 @@ func TestARealTestRunIsCounted(t *testing.T) {
 		t.Errorf("counted %+v in %s", got, output)
 	}
 }
+
+func TestARepeatNeedsVerifiedReadiness(t *testing.T) {
+	schedule := operatorstate.ClockTimes{At: "02:00"}
+	w := newWorkshop(t)
+	w.silent = ErrNoDriver
+	service := w.service()
+	for _, what := range []string{"fix", "tell"} {
+		_, err := service.SaveRepeat(t.Context(), "", "fix-tests", map[string]string{"project": "sums", "what": what}, schedule, true)
+		var blocked *Blocked
+		if !errors.As(err, &blocked) || !strings.Contains(err.Error(), "driver") || len(w.jobs) != 0 {
+			t.Errorf("repeat with no copy driver (%s): %v, %v", what, err, w.jobs)
+		}
+	}
+
+	w = newWorkshop(t)
+	w.agents = errAway
+	service = w.service()
+	if _, err := service.SaveRepeat(t.Context(), "", "fix-tests", map[string]string{"project": "sums", "what": "fix"}, schedule, true); err == nil || !strings.Contains(err.Error(), "coding agents does not answer") || len(w.jobs) != 0 {
+		t.Fatalf("a fix repeat was promised without its worker: %v, %v", err, w.jobs)
+	}
+	saved, err := service.SaveRepeat(t.Context(), "", "fix-tests", map[string]string{"project": "sums", "what": "tell"}, schedule, true)
+	if err != nil || len(w.jobs) != 1 {
+		t.Fatalf("a report repeat with a ready copy: %+v, %v, %v", saved, err, w.jobs)
+	}
+	before := slices.Clone(w.jobs[saved.ID].Command)
+
+	// Turning a repeat off must not need the unavailable apps or project.
+	w.silent, w.home = ErrNoDriver, t.TempDir()
+	off, err := service.SaveRepeat(t.Context(), saved.ID, "", nil, schedule, false)
+	if err != nil || off.On || w.jobs[saved.ID].On || !slices.Equal(w.jobs[saved.ID].Command, before) {
+		t.Fatalf("stopping a repeat was blocked: %+v, %v, %v", off, err, w.jobs[saved.ID])
+	}
+	if _, err := service.SaveRepeat(t.Context(), "not-ours", "", nil, schedule, false); !errors.Is(err, ErrNoRepeat) {
+		t.Errorf("stopping another job gives %v", err)
+	}
+}
+
+func TestAWorkerWithoutARoleIsUnavailableWithGuidance(t *testing.T) {
+	w := newWorkshop(t)
+	w.helpers[0].Role = ""
+	service := w.service()
+	form, err := service.Form(t.Context(), "web-console")
+	if err != nil || len(form.GetBlockers()) == 0 || !strings.Contains(strings.Join(form.GetBlockers(), " "), "no role") {
+		t.Fatalf("form blockers %v, %v", form.GetBlockers(), err)
+	}
+	who := form.GetRules()[slices.IndexFunc(form.GetRules(), func(rule *setupv1.Rule) bool { return rule.GetId() == "who" })]
+	if who.GetChoices()[0].GetAvailable() || !strings.Contains(who.GetChoices()[0].GetDetail(), "no role") {
+		t.Errorf("an unsupported worker is offered as %v", who.GetChoices()[0])
+	}
+	if _, err := service.Start(t.Context(), "fix-tests", map[string]string{"project": "sums"}, "no-role"); err == nil || !strings.Contains(err.Error(), "no role") || !strings.Contains(err.Error(), "That is free") {
+		t.Errorf("starting without a supported role gives %v", err)
+	}
+	started, err := service.Start(t.Context(), "fix-tests", map[string]string{"project": "sums", "what": "tell"}, "tell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run := w.wait(service, started.ID); run.State != Ready || w.did("start") {
+		t.Errorf("the free report still needs a role: %+v", run)
+	}
+}

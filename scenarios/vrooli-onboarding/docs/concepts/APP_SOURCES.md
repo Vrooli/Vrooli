@@ -34,6 +34,12 @@ and refusals use fixed sentences and never echo the private location.
   whether an installed app can be updated from that source.
 - Local sources never need the network. An unavailable HTTPS source blocks the
   plan without changing the installation and succeeds again when it returns.
+- Installed apps stay listed and can still be updated from an explicit source
+  when the saved catalog is damaged, newer than this build, or absent. A
+  source package introduces its app identity from the verified signed entry;
+  it does not need a catalog listing. In a source checkout the CLI package
+  operator implements the same source inspection, planning and provenance
+  operations as the desktop installer.
 - The private path or link never appears in plan JSON, plan IDs, CLI output,
   progress, outcomes, errors, or the stored provenance record. The short-lived
   server-side plan review record carries it only to finish the exact approved
@@ -53,8 +59,10 @@ Onboarding transport RPCs (`InspectPackageSource`, `GetPackageProvenance`)
 serialize these types. `AddApp.source` / `UpdateApp.source` carry the private
 locator to `PlanChange`; the resulting plan shows only kind, fingerprint and
 publisher. `ApplyChange` replays the exact approved wish. CLI:
-`vrooli scenario add|update <app> --source <path-or-url>`, with the plan hint
-redacting the value as `<same source>`.
+`vrooli scenario add|update <app> --source <path-or-url>`,
+`vrooli scenario source-inspect [app] --source <path-or-url>`, and
+`vrooli scenario source-provenance <app>`, with the plan hint and any child
+failure output redacting the locator as `<same source>`.
 
 ## Tests
 

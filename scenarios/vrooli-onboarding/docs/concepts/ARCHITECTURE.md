@@ -155,16 +155,33 @@ test command comes from `toolkits.json`.
 
 The form and the start operation check the prerequisites separately. The
 `what=tell` choice reports the availability of a project and safe copy. A fix
-also requires the agent service and an available `who` choice. The run records
-the selected helper, role and cost category. Dispatch rechecks them, records
-the task ID before launch and reuses the same task and retry key after a
-restart. If the agent service accepted a run but the response was lost, the
-client checks the task, retry key and execution mode before following it.
+also requires the agent service and an available `who` choice. A supported
+worker must be on this computer, signed in or keyed, and have a role for the
+job; an unavailable one says why and still leaves the free report available.
+The run records the selected helper, role and cost category. Dispatch
+rechecks them, records the task ID before launch and reuses the same task and
+retry key after a restart. If the agent service accepted a run but the
+response was lost, the client checks the task, retry key and execution mode
+before following it.
+
+Scheduling is separate from a finished job. Saving an enabled repeat checks
+the same safe copy and worker readiness now: a report repeat needs a ready
+copy, and a fix repeat needs a ready copy, a ready agent service and a
+supported worker. An unavailable prerequisite refuses the schedule with the
+reason instead of promising overnight work. Turning an existing repeat off
+never needs those services and keeps its saved command and schedule.
 
 Agent Manager runs the agent in a protected copy with automatic application
 disabled. Workspace Sandbox runs the tests again. The changed files must be
 verifiable and match before and after testing and again at Keep. Agent Manager
 can require the person to approve the changes there.
+
+The reusable integration fixture
+[`api/internal/firstjob/integration_fixture_test.go`](../../api/internal/firstjob/integration_fixture_test.go)
+tests this path with a real temporary project and the real offline Go test
+command. Separate agent and copy owners keep the original unchanged until Keep,
+compute the review digest from the copy, reject missing or changed proof, and
+cover undo, refusal and cancellation without a real agent or operator project.
 
 ## Other computers
 
@@ -199,7 +216,8 @@ this computer, `internal/neighbours` to Vrooli Bridge and Compute Manager.
 | How the house looks | This scenario, `house.json` | Owns |
 | Runs of coding agents | Agent Manager | Gives it a task on a copy, and shows the work |
 | Copies of a project, keep and undo | Workspace Sandbox | Asks; names the files when undo is refused |
-| Copies of this computer, and practising with them | Data Backup Manager | Shows them, and starts a practice |
+| Copies of this computer, and practising with them | Data Backup Manager | Shows them, starts a practice, and asks for a manual app-data backup |
+| One app's saved data, kept copies and reset | `internal/appdata` + `internal/appinstall` | Plans and asks; shows sentences; keeps a copy by default |
 | Connection metadata and explicit bindings | Integration Hub (supported connector catalog and specialized Google flow) | Reports manifest requirements as deferred; no Hub lookup or binding |
 | Requirement status | Requirement sync from test evidence | Never asserts |
 

@@ -51,13 +51,13 @@ export function ordinaryAddition(plan: PlanChangeResponse, wishes: Wish[]): Chan
 const LARGE_DOWNLOAD = 500 * 1024 * 1024;
 
 /** These always wait for a yes, also when the library has no warning. */
-const ALWAYS_ASK: readonly ChangeKind[] = [ChangeKind.CHANGE_COMPUTER, ChangeKind.REMOVE_APP, ChangeKind.INSTALL_PART, ChangeKind.STOP_PART, ChangeKind.REMOVE_PART, ChangeKind.GO_BACK];
+const ALWAYS_ASK: readonly ChangeKind[] = [ChangeKind.CHANGE_COMPUTER, ChangeKind.REMOVE_APP, ChangeKind.RESET_APP, ChangeKind.INSTALL_PART, ChangeKind.STOP_PART, ChangeKind.REMOVE_PART, ChangeKind.GO_BACK];
 
 /** What was made with the app is touched, and no copy of it is made first. */
 const hasNoCopy = ({ data }: Change): boolean => data !== undefined && !data.copyFirst;
 
 /** Changes without a copy that the plan itself does not warn about. The page then says it. */
-export const silentNoCopy = ({ changes, warnings }: PlanChangeResponse): Change[] => (warnings.length ? [] : changes.filter((one) => hasNoCopy(one) && one.kind !== ChangeKind.REMOVE_APP));
+export const silentNoCopy = ({ changes, warnings }: PlanChangeResponse): Change[] => (warnings.length ? [] : changes.filter((one) => hasNoCopy(one) && one.kind !== ChangeKind.REMOVE_APP && one.kind !== ChangeKind.RESET_APP));
 
 /** An absent transfer size on a package or shared tool is unknown.
  * Setting a preference or giving an existing app a room transfers nothing. */

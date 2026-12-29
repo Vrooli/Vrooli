@@ -53,6 +53,8 @@ export class FakeJobs {
   readonly asked: Record<string, string>[] = [];
   readonly repeats: Repeat[] = [];
   readonly appId = "aquila";
+  /** A prerequisite disappeared after a job finished. */
+  repeatUnavailable = false;
   /** Somebody says yes on the other page. */
   answeredThere = (): void => undefined;
 
@@ -108,7 +110,7 @@ export class FakeJobs {
         jobId: "fix-tests",
         rules: RULES.map((rule) => {
           if (this.options.noProject && rule.id === "project") return { ...rule, value: "", label: "a project", choices: [] };
-          if (this.options.noProject && rule.id === "what") return { ...rule, choices: rule.choices.map((choice) => ({ ...choice, available: false, detail: "We found no project with tests in your home folder." })) };
+          if ((this.options.noProject || this.repeatUnavailable) && rule.id === "what") return { ...rule, choices: rule.choices.map((choice) => ({ ...choice, available: false, detail: this.options.noProject ? "We found no project with tests in your home folder." : "The app that makes safe copies does not answer. Start it, then try again." })) };
           if (this.options.signedOut && rule.id === "who") return { ...rule, choices: rule.choices.map((choice) => ({ ...choice, detail: OUT, available: false })) };
           if (this.options.metered && rule.id === "who") return { ...rule, choices: rule.choices.map((choice) => (choice.available ? { ...choice, detail: METERED } : choice)) };
           return rule;
@@ -118,7 +120,7 @@ export class FakeJobs {
           { id: "two", name: "Codex", missing: "It needs a key from OpenAI.", mendUrl: "/keys/openai/api_key" },
           { id: "local", name: "A model on this computer", cost: "The first time it downloads 7 GB.", missing: "It needs 8 GB more memory." },
         ],
-        blockers: [...(this.options.noProject ? ["We found no project with tests in your home folder."] : []), ...(this.options.signedOut ? ["You are signed out of Claude Code. Choose \"tell me what fails\" to go on without one. That is free."] : [])],
+        blockers: [...(this.options.noProject ? ["We found no project with tests in your home folder."] : []), ...(this.repeatUnavailable ? ["The app that makes safe copies does not answer. Start it, then try again."] : []), ...(this.options.signedOut ? ["You are signed out of Claude Code. Choose \"tell me what fails\" to go on without one. That is free."] : [])],
         paragraph: ["Run the tests in ", "project", " and ", "what", ". ", "who", " does the work. ", "ask", "."].map((value) => ({ piece: RULES.some((rule) => rule.id === value) ? { case: "ruleId" as const, value } : { case: "text" as const, value } })),
       }),
       startJob: ({ choices, idempotencyKey }) => {

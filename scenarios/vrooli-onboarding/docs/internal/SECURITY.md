@@ -54,7 +54,11 @@ sign-in. The check is in `api/internal/signin/address.go`.
 [Setup and approval](../concepts/INTEGRATIONS.md#connecting-another-computer)
 are separate. `CreateInvite` requires a matching release receipt and a code-free
 Bridge command for that tag, a minimal installation and a local look-only
-limit. The invitation contains no enrollment secret. A person must explicitly
+limit, controller public identity, fixed release, target and required
+components. The invitation contains no enrollment secret and command text is
+never executed as input. The receiving app uses the installed Bridge agent and
+its existing pairing protocol; mismatched controller identity, expired
+requests, refusal and a different existing controller all fail closed. A person must explicitly
 choose a level on approval. Onboarding checks the actual inventory scopes
 before setup and again when approving Look only. It refuses an empty or
 broader grant. An incomplete word comparison blocks approval, while refusal
@@ -64,6 +68,23 @@ Bridge signs for this computer there, so nobody gets that far whom this computer
 does not know (`authz.RequireSomebody`). The person here, the owner and an agent that
 Vrooli started may look; a change still takes a person. That computer then decides
 by its own limit. A joined computer has no way back to the first one.
+Typed invitation joins persist no tokens or invite secrets: only a join id,
+the public controller key, deadlines and a cancellation flag. A restart never
+re-authorized or re-pairs by itself; it reports the durable approved pin/node
+if present, otherwise the safe step to review and ask again.
+
+The guided **Connect this computer** choice reuses the managed connection and
+releaseinstall owners for the exact invitation release. Its review downloads no
+unsigned shortcut: it authenticates the compiled release publisher key, verifies
+the signed CLI, matching Bridge CLI and agent media, and names the version,
+publisher/source, identity and storage. Installation and enrollment are separate
+explicit decisions with separate authority checks; confirming installation never
+pairs a computer, grants access, publishes anything or starts a join. Only the
+same invitation is rechecked afterwards. Expired invitations, controller
+mismatches, unsupported platforms, damaged or different releases and missing
+matching signed media fail truthfully. A verified managed runtime receipt selects
+its release for join checks; a damaged selection fails closed and never falls
+back to another agent layout or a running controller.
 
 Bridge takes only a caller with a proof, also from this computer. For the person here
 that is a short-lived pass, which Onboarding signs with the owner's key from their

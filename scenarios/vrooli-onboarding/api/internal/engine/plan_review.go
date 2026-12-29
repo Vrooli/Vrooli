@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/vrooli/internal/appinstall"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
@@ -56,6 +57,69 @@ func planReviewActorMatches(record planReviewRecord, actorSource, actorSubject s
 		return true
 	}
 	return record.ActorSource == actorSource && record.ActorSubject == actorSubject
+}
+
+var errPlanLift = connect.NewError(connect.CodeFailedPrecondition, errors.New("That is not something this plan can allow."))
+
+// applyReviewLifts applies a person's allowed lifts to the wishes the server
+// stored behind an opaque review handle. It never accepts a locator from the
+// client and only changes the flags that a lift names.
+func applyReviewLifts(wishes []*libraryv1.Wish, lifts []*libraryv1.Lift) error {
+	for _, lift := range lifts {
+		if lift == nil || strings.TrimSpace(lift.GetAppId()) == "" {
+			return errPlanLift
+		}
+		kind := lift.GetKind()
+		switch kind {
+		case libraryv1.LiftKind_LIFT_KIND_SET_MINE_ASIDE, libraryv1.LiftKind_LIFT_KIND_WITHOUT_COPY, libraryv1.LiftKind_LIFT_KIND_TRY_AGAIN:
+		default:
+			return errPlanLift
+		}
+		matched := false
+		for _, wish := range wishes {
+			switch asked := wish.GetWish().(type) {
+			case *libraryv1.Wish_AddApp:
+				if asked.AddApp.GetAppId() != lift.GetAppId() {
+					continue
+				}
+				switch kind {
+				case libraryv1.LiftKind_LIFT_KIND_WITHOUT_COPY:
+					asked.AddApp.WithoutCopy = true
+				case libraryv1.LiftKind_LIFT_KIND_TRY_AGAIN:
+					asked.AddApp.TryAgain = true
+				default:
+					return errPlanLift
+				}
+				matched = true
+			case *libraryv1.Wish_UpdateApp:
+				if asked.UpdateApp.GetAppId() != lift.GetAppId() {
+					continue
+				}
+				switch kind {
+				case libraryv1.LiftKind_LIFT_KIND_SET_MINE_ASIDE:
+					asked.UpdateApp.SetMineAside = true
+				case libraryv1.LiftKind_LIFT_KIND_WITHOUT_COPY:
+					asked.UpdateApp.WithoutCopy = true
+				case libraryv1.LiftKind_LIFT_KIND_TRY_AGAIN:
+					asked.UpdateApp.TryAgain = true
+				}
+				matched = true
+			case *libraryv1.Wish_GoBack:
+				if asked.GoBack.GetAppId() != lift.GetAppId() {
+					continue
+				}
+				if kind != libraryv1.LiftKind_LIFT_KIND_WITHOUT_COPY {
+					return errPlanLift
+				}
+				asked.GoBack.WithoutCopy = true
+				matched = true
+			}
+		}
+		if !matched {
+			return errPlanLift
+		}
+	}
+	return nil
 }
 
 func encodePlanWishes(wishes []*libraryv1.Wish) ([]json.RawMessage, error) {

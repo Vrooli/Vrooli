@@ -114,11 +114,11 @@
     },
     {
       "id": "ONB-SETUP-LEAVING",
-      "title": "The setup shall list what leaving removes, what stays and what cannot be undone, and shall never run it.",
+      "title": "The setup shall list what leaving removes, what stays and what cannot be undone, require separate explicit approval before managed removal (including a packaged desktop's verified managed runtime), observe what remains, and keep terminal lines as fallback only.",
       "status": "in_progress",
       "prd_ref": "OT-P1-003",
       "category": "first-ten-minutes",
-      "description": "Read from the install record. The line is for a person's own terminal.",
+      "description": "Read from the install record or the verified separately owned managed runtime receipt. Confirmation is read-only; separate explicit irreversible approval executes through the cliinstall owner or releaseinstall managed-runtime owner, keeps app data/running/foreign resources protected, and independently verifies effects and retries partial plans. Terminal lines are fallback when unsupported.",
       "depends_on": [],
       "validation": [
         {

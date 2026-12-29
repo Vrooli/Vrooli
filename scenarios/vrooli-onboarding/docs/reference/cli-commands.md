@@ -103,8 +103,14 @@ for running models are separate. A temporary pause or unknown setting stays
 out of the exported file. `practice` puts a copy back in a safe place and touches
 nothing in use. `leaving` only describes: it prints what the removal record owns, what stays,
 what cannot be undone, and the line that freezes a plan. Pass `--keep-data` to
-`vrooli uninstall --plan` to keep customer work, keys and backups. The onboarding
-screen can freeze one plan and recheck it, but never removes anything itself.
+`vrooli uninstall --plan` to keep customer work, keys and backups; the onboarding
+API defaults keep-data on when it is unset. The onboarding screen freezes one
+plan, rechecks it read-only on confirmation, and only after a separate explicit
+irreversible approval executes the managed removal through the cliinstall owner
+and independently observes what remains. It shows retained items, can retry the
+same frozen plan after a partial or interrupted stop, and offers the guarded
+terminal lines only as a fallback when an entry class cannot be managed or
+checked here. On packaged desktop Cepheus the desktop app itself stays protected, while a verified separately owned managed runtime can be reviewed and removed through the managed runtime owner without shell commands, keeping app data and refusing in-use, damaged, legacy or external installations. See `docs/concepts/LEAVING.md` for supported paths and constraints.
 
 `update-apps` is what the clock runs for the rule "Updates". It updates one app after
 the other, and leaves an app alone that was changed here. An app that waits for a
@@ -134,8 +140,11 @@ as in `--choice 'project=my app'`.
 
 `what=tell` runs the tests on a copy without a coding agent. For a fix, use
 an available `who` value from the form. Any helper that may cost extra requires
-an explicit choice, including for repeats. A repeat stops if its helper's
-role or cost category changes. Review it before scheduling again.
+an explicit choice, including for repeats. An enabled repeat is saved only when
+its safe copy is ready and, for a fix, its agent service and worker are ready;
+`--off` or `remove-repeat` still stops it when they are unavailable. A repeat
+stops if its helper's role or cost category changes. Review it before scheduling
+again.
 
 `start --wait` ends with exit code 2 when the job failed. A job that waits
 for your decision did not fail. If Agent Manager needs your approval, review

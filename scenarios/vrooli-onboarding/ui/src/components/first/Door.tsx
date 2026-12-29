@@ -32,6 +32,7 @@ export function Door() {
           [t("door.never"), t("door.neverWhy")],
         ]} />
       </details>
+      <div className="acts"><Go to="/welcome/ways" className="textbutton">{t("door.ways")}</Go></div>
     </>
   );
 }

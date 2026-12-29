@@ -69,7 +69,7 @@ var nonArtifactReceivers = map[string]bool{
 // Adding one is a design decision; if a future exemption really means "routing
 // this is inconvenient", it belongs in the seam instead.
 var seamExemptions = map[string]string{
-	"uninstall_plan.go:Apply":                                 "dispatches to the Remover interface; the production implementation (fileRemover) routes through the seam, and tests inject a recorder that touches no disk",
+	"uninstall_plan.go:applyFrozenPlan":                       "dispatches to the Remover interface; the production implementation (fileRemover) routes each entry through the seam, and tests inject their own Remover",
 	"root_candidate.go:retireRootCLIStage":                    "retires the root CLI candidate's private <binary>.staged scratch copy, written and removed under the binary install lock; it is never an installed artifact, and Guard would re-take that same <binary>.lock and self-deadlock",
 	"rebaseline_bundle.go:retainRebaselineBundle":             "removes its own private <bundle>.staging scratch directory while the caller holds the root bundle workflow lock; it is never a visible installed artifact",
 	"rebaseline_bundle.go:RemoveRebaselineBundle":             "retires the retained recovery bundle under the runtime state root (root-rebaseline/prepared-bundles), which is not an install-root artifact; callers hold the workflow lock and have already recorded completion",
@@ -77,7 +77,8 @@ var seamExemptions = map[string]string{
 	"snapshots.go:pruneHubSnapshotsUnderRoot":                 "removes snapshot directories under the snapshot lease protocol; see pruneSnapshotsWithPrefix",
 	"companions.go:prepareBundleWithProgress":                 "removes the private output directory it just created when preparation fails; the directory was never published as an install artifact",
 	"ordinary_bundle_intent.go:beginOrdinaryBundleWithSource": "clears the retained preparing-bundle directory while holding the rebaseline transition, publication, and binary install locks; it is the installer's staging area, not a visible installed artifact",
-	"ordinary_bundle_intent.go:clearOrdinaryBundleIntent":     "retires the durable intent and its retained preparing copy under the same workflow locks after the install has completed; the installed binaries are separate subjects",
+	"ordinary_bundle_intent.go:clearOrdinaryBundleIntentWith": "removes the durable prepared-bundle intent record under the workflow locks after the install has completed; it is installer intent state, not an installed artifact, and the installed binaries are separate subjects",
+	"ordinary_bundle_intent.go:discardRetiredBundle":          "retires the retained preparing-bundle scratch directory under the caller's workflow and binary install locks; it is the installer's private staging area, never a visible installed artifact",
 	"ordinary_bundle_transaction.go:qualifyOrdinaryBundle":    "removes a private os.MkdirTemp scratch directory under the source bundle; it is never visible as an installed artifact",
 }
 

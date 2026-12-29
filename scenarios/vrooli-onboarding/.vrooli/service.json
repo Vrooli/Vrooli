@@ -256,8 +256,8 @@
         "required": false,
         "startup_policy": "ignore",
         "runtime_only": true,
-        "runtime_only_rationale": "Vrooli Onboarding reads where copies go and starts a practice restore through Data Backup Manager's typed services. It does not import its code.",
-        "description": "Says where copies go and practises putting them back.",
+        "runtime_only_rationale": "Vrooli Onboarding reads where copies go, starts a practice restore and saves app data through Data Backup Manager's existing targets, plans, runs and typed services. It does not import its code.",
+        "description": "Says where copies go, saves app data now and practises putting copies back.",
         "degraded_behavior": "The rule about copies is left out, and the recovery page says that nobody can tell whether there is a copy."
       },
       "notification-hub": {
@@ -274,7 +274,7 @@
         "runtime_only": true,
         "runtime_only_rationale": "Vrooli Onboarding lists, adds and asks a person's other computers through Vrooli Bridge's typed services and the shared way to reach them. It does not import bridge implementation code.",
         "description": "Reaches a person's other computers.",
-        "degraded_behavior": "This computer works as before. The list shows only it and says that Vrooli Bridge does not answer; changes for others go on waiting."
+        "degraded_behavior": "This computer works as before. The list shows only it and says that Vrooli Bridge does not answer; changes for others go on waiting. Joining from another computer's invitation also needs the exact signed release with its Bridge CLI and agent; on Windows x64, Connect this computer can review and install that small managed bundle, while other computers say plainly which matching signed release is missing."
       },
       "compute-manager": {
         "required": false,

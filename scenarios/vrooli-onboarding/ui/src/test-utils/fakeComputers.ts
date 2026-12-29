@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { type Timestamp, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import {
-  AskState, type ComputerCard, ComputerCardSchema, ComputersService, MovingService, type JoinUse, type Knock, KnockSchema, Level, Presence, type RentalSchema, type Waiting, WaitingSchema,
+  AskState, type ComputerCard, ComputerCardSchema, ComputersService, MovingService, type JoinUse, JoinInvitationSchema, JoinState, type Knock, KnockSchema, Level, Presence, type RentalSchema, type Waiting, WaitingSchema,
   BringState, type CreateInviteResponseSchema,
 } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { Light, type WorldSchema } from "@vrooli/proto-types/vrooli-onboarding/v1/house/house_pb";
@@ -35,6 +35,10 @@ export interface FakeComputersOptions {
   /** Garage PC stands at the door. */
   knocks?: boolean;
   words?: string[];
+  /** How many hours from now the knock expires. Negative is already expired. */
+  knockExpires?: number;
+  /** How many hours from now an ask to join expires. */
+  askExpires?: number;
   /** Computers this one could join. */
   nearby?: string[];
   /** What somebody there answers. Nobody does, unless told otherwise. */
@@ -53,6 +57,19 @@ export interface FakeComputersOptions {
   noKeys?: boolean;
   /** The provider never says that the computer is gone. */
   billRuns?: boolean;
+  /** Why typed invitation join is not ready on this computer. */
+  joinUnavailable?: string;
+  /** The join is not ready until the managed bundle is installed at the invitation release. */
+  joinRequiresManaged?: boolean;
+  /** What the owner on the other computer answers. Waiting unless told. */
+  joinAnswer?: "approved" | "refused" | "expired" | "failed" | "cancelled";
+  /** The answer detail, for example the safe next step after a restart. */
+  joinDetail?: string;
+  /** The attempt was lost, as if Onboarding restarted without its record. */
+  joinLost?: boolean;
+  /** This computer already joined the same controller. */
+  joinAlready?: boolean;
+  joinWords?: string[];
 }
 
 const ANSWERS = { yes: AskState.YES, no: AskState.NO, late: AskState.EXPIRED };
@@ -60,7 +77,7 @@ const WORDS = ["lamp", "river", "seven"];
 const MOVE_STEPS = ["The app rests", "A whole copy is made", "The copy goes over", "It starts there", "It answers there", "It stops here. What it keeps here stays"];
 
 export interface Done {
-  what: "bring" | "answer" | "ask" | "ask for more" | "limit" | "restart" | "forget" | "give back" | "move";
+  what: "bring" | "answer" | "ask" | "ask for more" | "limit" | "restart" | "forget" | "give back" | "move" | "start join";
   target: string;
   name?: string;
   level?: Level;
@@ -76,6 +93,10 @@ export class FakeComputers {
   readonly done: Done[] = [];
   /** Told when a limit is set or lifted, so that the other computer answers accordingly. */
   onLevel: (target: string, level: Level) => void = () => undefined;
+  /** Waiting invitation joins stopped here. */
+  private readonly stoppedJoins = new Set<string>();
+  /** The managed runtime state this fixture shares with its library. */
+  managed?: { state: string; currentVersion: string };
   /** The house that comes, once somebody said yes. */
   house?: { from: string; fromName: string; stopped: boolean; apps: { appId: string; name: string; state: BringState; why: string }[] };
   packed?: { target: string; keys: string[]; words: string };
@@ -90,7 +111,7 @@ export class FakeComputers {
       canRestart: asleep === undefined && level === Level.ANYTHING,
     }));
     this.cards = [create(ComputerCardSchema, { target: "local", name: here.name, os: "Windows 11", vrooli: "Up to date", presence: Presence.HERE, level: Level.ANYTHING, hasHouse: true }), ...others];
-    this.knocks = options.knocks ? [create(KnockSchema, { id: "knock-1", name: "Garage PC", os: "Windows", words: options.words ?? WORDS, keyFingerprint: "2b4c10a7", expiresAt: at(0.2) })] : [];
+    this.knocks = options.knocks ? [create(KnockSchema, { id: "knock-1", name: "Garage PC", os: "Windows", words: options.words ?? WORDS, keyFingerprint: "2b4c10a7", expiresAt: at(options.knockExpires ?? 0.2) })] : [];
   }
 
   private readonly say: (wishes: Wish[]) => string;
@@ -138,10 +159,51 @@ export class FakeComputers {
         computers: this.cards.map((card) => create(ComputerCardSchema, { ...card, appCount: card.target === "local" ? this.count() : card.appCount, waitingCount: this.waiting.filter((one) => one.target === card.target).length })),
         phones: options.phones?.map(({ name, used }) => ({ name, lastUsedAt: used === undefined ? undefined : at(-used) })), unavailable: options.unavailable, costsUnknown: options.costsUnknown,
       }),
-      createInvite: () => options.oneLine ?? ({
+      createInvite: ({ target }) => options.oneLine ?? ({
         releaseVersion: "v1.2.3", controlPlaneUrl: "https://studio.example.test", installBaseUrl: "https://releases.example.test/v1.2.3/install", profile: "minimal", limit: "look-only",
         command: "bridge-node.sh --profile 'minimal' --limit 'look-only'", windowsCommand: "bridge-node.ps1 -Profile 'minimal' -Version 'v1.2.3' -Limit 'look-only'",
+        invitation: create(JoinInvitationSchema, {
+          controlPlaneUrl: "https://studio.example.test", controllerPublicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+          releaseVersion: "v1.2.3", installBaseUrl: "https://releases.example.test/v1.2.3/install", profile: "minimal", limit: "look-only",
+          scopes: ["vrooli:read", "vrooli-bridge:read"], components: ["vrooli-cli", "vrooli-bridge-cli", "vrooli-bridge-agent"],
+          target: target === "windows" ? "windows" : "unix",
+        }),
       }),
+      reviewJoin: ({ invitation }) => {
+        const release = invitation?.releaseVersion ?? "";
+        const unavailable = (reason: string) => ({
+          ready: false, reason, target: invitation?.target ?? "", releaseVersion: release,
+          components: [], controllerFingerprint: "a1b2c3d4", controllerMatches: true, expiresAt: invitation?.expiresAt,
+        });
+        if (options.joinUnavailable) return unavailable(options.joinUnavailable);
+        if (options.joinRequiresManaged) {
+          const managed = this.managed;
+          if (!managed || managed.state === "unsupported") return unavailable("The managed connection is for Windows x64. Apps that work offline keep working without it.");
+          if (managed.state === "external") return unavailable("This account already has a different installation. The managed connection keeps it separate and does not replace it.");
+          if (managed.state === "damaged") return unavailable("This computer is not running the signed release named in the invitation. Install that release first.");
+          if (managed.state !== "installed") return unavailable("The Bridge agent is not installed on this computer. Install the matching release first.");
+          if (managed.currentVersion !== release) return unavailable(`This invitation is for Vrooli ${release}, but this computer has ${managed.currentVersion}.`);
+        }
+        return {
+          ready: true, reason: "", target: invitation?.target ?? "", releaseVersion: release, alreadyConnected: options.joinAlready ?? false,
+          controllerMatches: true, components: invitation?.components ?? [], controllerFingerprint: "a1b2c3d4", expiresAt: invitation?.expiresAt,
+        };
+      },
+      startJoin: ({ invitation }) => {
+        this.done.push({ what: "start join", target: invitation?.controlPlaneUrl ?? "" });
+        return { joinId: "join-1", requestId: "req-1", words: options.joinWords ?? WORDS, keyFingerprint: "a1b2c3d4", expiresAt: at(0.2), controllerPublicKey: invitation?.controllerPublicKey ?? "", state: JoinState.WAITING };
+      },
+      getJoin: ({ joinId }) => {
+        if (options.joinLost) throw new ConnectError("There is no such join.", Code.NotFound);
+        const states = { approved: JoinState.APPROVED, refused: JoinState.REFUSED, expired: JoinState.EXPIRED, failed: JoinState.FAILED, cancelled: JoinState.CANCELLED };
+        const state = this.stoppedJoins.has(joinId) ? JoinState.CANCELLED : options.joinAnswer ? states[options.joinAnswer] : JoinState.WAITING;
+        const fallback = state === JoinState.REFUSED ? "The owner on the other computer said no." : state === JoinState.EXPIRED ? "The request expired. Start again with the invitation." : state === JoinState.FAILED ? "The join could not finish. Check the invitation and try again." : "";
+        return {
+          joinId, state, connected: state === JoinState.APPROVED, nodeId: state === JoinState.APPROVED ? "node-9" : "",
+          detail: options.joinDetail ?? fallback, words: options.joinWords ?? WORDS, keyFingerprint: "a1b2c3d4",
+        };
+      },
+      cancelJoin: ({ joinId }) => { this.stoppedJoins.add(joinId); return {}; },
       listKnocks: () => ({ knocks: this.knocks }),
       answerKnock: ({ id, yes, level }) => {
         const knock = this.knocks.find((one) => one.id === id);
@@ -203,7 +265,7 @@ export class FakeComputers {
         return options.billRuns ? { cost, files, status: "The provider has not confirmed yet that it is gone. The bill may still run." } : { cost, files, providerConfirmed: true, status: "It is gone.", goneAt: at(0) };
       },
       listNearby: () => ({ nearby: (options.nearby ?? []).map((name, i) => ({ id: `near-${i}`, name })) }),
-      askToJoin: ({ nearbyId, use }) => { this.done.push({ what: "ask", target: nearbyId, use }); return { askId: "ask-1", words: WORDS, expiresAt: at(0.2) }; },
+      askToJoin: ({ nearbyId, use }) => { this.done.push({ what: "ask", target: nearbyId, use }); return { askId: "ask-1", words: WORDS, expiresAt: at(options.askExpires ?? 0.2) }; },
       getAsk: () => ({ state: options.answers ? ANSWERS[options.answers] : AskState.WAITING, level: options.answers === "yes" ? Level.ANYTHING : Level.UNSPECIFIED }),
       askForMore: ({ target, level }) => { this.find(target); this.done.push({ what: "ask for more", target, level }); return { askId: "ask-2" }; },
       setLevel: ({ target, level }) => {

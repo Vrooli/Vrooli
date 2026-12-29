@@ -1,5 +1,5 @@
 import { type CallOptions, createClient, type Transport } from "@connectrpc/connect";
-import { ComputersService, MovingService, type JoinUse, type Level, type PlanBringResponse, type PlanMoveResponse } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
+import { ComputersService, MovingService, type JoinInvitation, type JoinUse, type Level, type PlanBringResponse, type PlanMoveResponse } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import type { Wish } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 
 /** All computers of a person. It is about the whole set, so no call is bound to the computer we are on. */
@@ -8,7 +8,11 @@ export function computersApi(transport: Transport) {
   const moving = createClient(MovingService, transport);
   return {
     list: (options?: CallOptions) => computers.listComputers({}, options),
-    invite: () => computers.createInvite({}),
+    invite: (target = "unix") => computers.createInvite({ target }),
+    reviewJoin: (invitation: JoinInvitation) => computers.reviewJoin({ invitation }),
+    startJoin: (invitation: JoinInvitation) => computers.startJoin({ invitation }),
+    getJoin: (joinId: string, options?: CallOptions) => computers.getJoin({ joinId }, options),
+    cancelJoin: async (joinId: string) => { await computers.cancelJoin({ joinId }); },
     knocks: async (options?: CallOptions) => (await computers.listKnocks({}, options)).knocks,
     answer: (id: string, yes: boolean, level?: Level) => computers.answerKnock({ id, yes, level }),
     waiting: async (target: string, options?: CallOptions) => (await computers.listWaiting({ target }, options)).waiting,

@@ -346,3 +346,43 @@ func TestStoreBlockMapHashesInstalledBytesEvenForCompressedMSIX(t *testing.T) {
 		t.Fatal("modified byte in final partial block was accepted")
 	}
 }
+
+func TestSandboxLauncherLocationOwnership(t *testing.T) {
+	const system = `C:\Windows\System32`
+	for _, tc := range []struct {
+		path string
+		want sandboxOrigin
+	}{
+		{system + `\wsb.exe`, systemOrigin},
+		{fixtureCandidate, storeOrigin},
+		{strings.ToUpper(fixtureCandidate), storeOrigin},
+		{`C:\Users\private\wsb.exe`, unknownOrigin},
+		{fixtureProtectedRoot + `\wsb.exe`, unknownOrigin},
+		{fixturePackageRoot + `\nested\wsb.exe`, unknownOrigin},
+		{fixturePackageRoot + `\..\wsb.exe`, unknownOrigin},
+		{system + `\folder\wsb.exe`, unknownOrigin},
+		{system + `\wsb.exe:other`, unknownOrigin},
+		{fixturePackageRoot + `\other.exe`, unknownOrigin},
+	} {
+		got, err := sandboxOriginAt(tc.path, system, fixtureProtectedRoot)
+		if tc.want != got || (err != nil) != (got == unknownOrigin) {
+			t.Errorf("origin for %q: %v, %v", tc.path, got, err)
+		}
+		if err != nil && strings.Contains(err.Error(), tc.path) {
+			t.Fatal("path returned in diagnostic")
+		}
+	}
+}
+
+func TestStoreInspectionNamesOnlyRecognizedFailureStages(t *testing.T) {
+	for _, stage := range []string{"assembly", "identity", "async-binding", "package-query", "package-status", "block-map", "manifest", "metadata", "serialization", "private-path-text"} {
+		msg, err := json.Marshal(StoreSandboxObservation{Schema: StoreSandboxObservationSchema, Failure: stage})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = ParseStoreSandboxObservation(msg)
+		if err == nil || strings.Contains(err.Error(), stage) != (stage != "private-path-text") {
+			t.Fatalf("stage %q: %v", stage, err)
+		}
+	}
+}

@@ -39,6 +39,22 @@ export function useGuards(enabled = true) {
   return useQuery({ queryKey: useKey("guards"), queryFn: ({ signal }) => setup.guards({ signal }), enabled });
 }
 
+export function useManaged() {
+  const { setup } = useApi();
+  return useQuery({ queryKey: useKey("managed"), queryFn: ({ signal }) => setup.managed({ signal }) });
+}
+
+/** Read-only optional desktop availability for this computer. Never starts a review or change. */
+export function useCompanionChoice() {
+  const { setup } = useApi();
+  return useQuery({ queryKey: useKey("companion choice"), queryFn: ({ signal }) => setup.companionChoice({ signal }), staleTime: 0 });
+}
+
+export function useFullSetup() {
+  const { setup } = useApi();
+  return useQuery({ queryKey: useKey("full setup"), queryFn: ({ signal }) => setup.fullSetup({ signal }) });
+}
+
 export function useRecovery() {
   const { setup } = useApi();
   return useQuery({ queryKey: useKey("recovery"), queryFn: ({ signal }) => setup.recovery({ signal }), refetchInterval: ({ state: { data } }) => (data?.practiceRunning ? PRACTICE_MS : false) });

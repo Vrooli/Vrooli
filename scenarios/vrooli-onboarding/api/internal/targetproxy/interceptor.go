@@ -17,7 +17,10 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/nodereach"
 	credentialsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials/credentialsv1connect"
+	gitsourceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/gitsource/gitsourcev1connect"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
+	managedconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/managed/managedv1connect"
+	setupconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup/setupv1connect"
 	supportconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/support/supportv1connect"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/authz"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/house"
@@ -138,7 +141,9 @@ func reachable(ctx context.Context, reacher Reacher) error {
 
 // onlyAtThatComputer says why a call cannot be sent to another computer. A sign-in
 // returns to the computer the browser is on, and belongs to it. Bridge does not
-// carry the value of a key.
+// carry the value of a key. Managed connection, Git source and leaving execution
+// and verification act only on the local account and installation, so forwarding
+// them would silently retarget the work instead of refusing it.
 func onlyAtThatComputer(procedure string) error {
 	switch procedure {
 	case supportconnect.AccountServiceStartSignInProcedure,
@@ -147,6 +152,30 @@ func onlyAtThatComputer(procedure string) error {
 		return errOnlyThere
 	case credentialsconnect.CredentialsServiceRevealCredentialProcedure:
 		return errKeyThere
+	case setupconnect.SetupServiceExecuteLeavingProcedure,
+		setupconnect.SetupServiceVerifyLeavingProcedure:
+		return errLeavingThere
+	case managedconnect.ManagedServiceGetManagedRuntimeProcedure,
+		managedconnect.ManagedServiceReviewManagedRuntimeProcedure,
+		managedconnect.ManagedServiceConfirmManagedRuntimeProcedure,
+		managedconnect.ManagedServiceReviewManagedRollbackProcedure,
+		managedconnect.ManagedServiceConfirmManagedRollbackProcedure,
+		managedconnect.ManagedServiceReviewManagedRemovalProcedure,
+		managedconnect.ManagedServiceConfirmManagedRemovalProcedure,
+		managedconnect.ManagedServiceGetCompanionChoiceProcedure,
+		managedconnect.ManagedServiceReviewCompanionChoiceProcedure,
+		managedconnect.ManagedServiceConfirmCompanionChoiceProcedure:
+		return errManagedThere
+	case managedconnect.FullSetupServiceGetFullSetupProcedure,
+		managedconnect.FullSetupServiceReviewFullSetupProcedure,
+		managedconnect.FullSetupServiceConfirmFullSetupProcedure,
+		managedconnect.FullSetupServiceVerifyFullSetupProcedure:
+		return errFullSetupThere
+	case gitsourceconnect.GitSourceServiceInspectGitSourceProcedure,
+		gitsourceconnect.GitSourceServiceExecuteGitSourceProcedure,
+		gitsourceconnect.GitSourceServiceBindGitSourceProcedure,
+		gitsourceconnect.GitSourceServicePlanGitSourceProcedure:
+		return errSourceThere
 	default:
 		return nil
 	}
@@ -214,9 +243,13 @@ func targetValue(value any) string {
 }
 
 var (
-	errNoWay     = connect.NewError(connect.CodeUnavailable, errors.New("other computers cannot be reached from here right now"))
-	errOnlyThere = errors.New("this can only be done at that computer itself")
-	errKeyThere  = errors.New("open " + house.ProductName + " on that computer to see this key")
+	errNoWay          = connect.NewError(connect.CodeUnavailable, errors.New("other computers cannot be reached from here right now"))
+	errOnlyThere      = errors.New("this can only be done at that computer itself")
+	errKeyThere       = errors.New("open " + house.ProductName + " on that computer to see this key")
+	errLeavingThere   = errors.New("remove Vrooli at that computer itself; it cannot be started from another computer")
+	errManagedThere   = errors.New("the managed connection is for that computer itself; open Cepheus there")
+	errFullSetupThere = errors.New("the signed full local setup is for that computer itself; open Cepheus there")
+	errSourceThere    = errors.New("source builds run only at that computer itself")
 )
 
 // mapError says in plain words why another computer gave no answer. What the

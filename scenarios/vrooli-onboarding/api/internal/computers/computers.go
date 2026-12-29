@@ -86,7 +86,7 @@ type Joined struct {
 type Bridge interface {
 	// Joined leaves out this computer and every one that was forgotten.
 	Joined(ctx context.Context) ([]Joined, error)
-	Invite(ctx context.Context) (*computersv1.CreateInviteResponse, error)
+	Invite(ctx context.Context, target string) (*computersv1.CreateInviteResponse, error)
 	Knocks(ctx context.Context) ([]*computersv1.Knock, error)
 	// Answer lets a computer in at a level, or turns it away without one.
 	Answer(ctx context.Context, id string, level computersv1.Level) (string, error)
@@ -104,6 +104,7 @@ type Bridge interface {
 
 type Config struct {
 	Bridge  Bridge
+	Join    Joiner
 	Rentals Rentals
 	// Phones answers with the phones and tablets that get this person's alerts.
 	Phones func(ctx context.Context) ([]Phone, error)
@@ -451,6 +452,8 @@ func sameName(typed, name string) bool {
 }
 
 // Answer requires the person's choice. Bridge treats an empty grant as full access.
+// An approval is bound to the exact request that is still asking: a missing,
+// incomplete, expired or overlong request is refused before Bridge is told.
 func (s *Service) Answer(ctx context.Context, id string, yes bool, level computersv1.Level) (string, error) {
 	if !yes {
 		return s.Bridge.Answer(ctx, id, computersv1.Level_LEVEL_UNSPECIFIED)
@@ -458,7 +461,39 @@ func (s *Service) Answer(ctx context.Context, id string, yes bool, level compute
 	if level < computersv1.Level_LEVEL_LOOK_ONLY || level > computersv1.Level_LEVEL_ANYTHING {
 		return "", no(NotNow, "Choose what this computer may do before you let the other one join.")
 	}
-	return s.Bridge.Answer(ctx, id, level)
+	knocks, err := s.Bridge.Knocks(ctx)
+	if err != nil {
+		return "", err
+	}
+	at := slices.IndexFunc(knocks, func(one *computersv1.Knock) bool { return one.GetId() == id })
+	if at < 0 {
+		return "", no(NotFound, "This computer no longer asks to join.")
+	}
+	knock := knocks[at]
+	if !completeWords(knock.GetWords()) {
+		return "", no(NotNow, "All three words must be visible on both computers. Start a new request.")
+	}
+	now := s.Now()
+	if expires := knock.GetExpiresAt(); expires != nil {
+		if !now.Before(expires.AsTime()) {
+			return "", no(NotNow, "This request has expired. Ask that computer to start again.")
+		}
+		if expires.AsTime().After(now.Add(waitsFor)) {
+			return "", no(NotNow, "This request lasts too long to approve. Ask that computer to start again.")
+		}
+	}
+	target, err := s.Bridge.Answer(ctx, id, level)
+	if err != nil {
+		return "", err
+	}
+	if target == "" || target == Here {
+		return "", no(NotNow, "Vrooli Bridge did not name the computer it let in. Ask again.")
+	}
+	return target, nil
+}
+
+func completeWords(words []string) bool {
+	return len(words) == 3 && !slices.ContainsFunc(words, func(word string) bool { return strings.TrimSpace(word) == "" })
 }
 
 // SetLevel limits what may be done on another computer from here, or lifts such a

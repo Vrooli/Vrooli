@@ -402,6 +402,20 @@ describe("a ready-made job", () => {
     await waitFor(() => { expect(library.jobs.repeats).toEqual([]); });
   });
 
+  it("does not promise a repeat when its copy is not ready", async () => {
+    const { user, library, client } = renderAt("/app/aquila/job", { job: "nothing" });
+    await user.click(await button("Start"));
+    await title("All 214 tests pass.");
+    library.jobs.repeatUnavailable = true;
+    await act(() => client.invalidateQueries());
+    await user.click(await link("Same again every night"));
+    await title("Not ready to repeat yet.");
+    expect(screen.getByText("The app that makes safe copies does not answer. Start it, then try again.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yes, do that" })).toBeNull();
+    expect(await link("Try again")).toBeInTheDocument();
+    expect(library.jobs.repeats).toHaveLength(0);
+  });
+
   it("can be thrown away", async () => {
     const { user } = renderAt("/app/aquila/job");
     await user.click(await button("Start"));

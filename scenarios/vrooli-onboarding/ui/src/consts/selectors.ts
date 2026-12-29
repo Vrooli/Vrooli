@@ -32,6 +32,9 @@ const literalSelectors = {
   rules: {
     find: "rules-find",
   },
+  advanced: {
+    find: "advanced-find",
+  },
   parts: {
     find: "parts-find-tool",
   },

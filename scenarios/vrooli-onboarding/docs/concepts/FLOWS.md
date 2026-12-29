@@ -14,6 +14,8 @@ How a wish becomes something that runs, and what happens when it does not.
 | [Supporting Vrooli](SUPPORT.md) | A person signs in or checks a payment | The apps read the signed answer, or the person can try again without paying twice |
 | A computer joins | Its line was run there, and it knocks | A person compares three words and says yes with a level, or no |
 | Moving an app | A person agrees to one plan | The new copy has answered and the old one stopped, or it went back |
+| Saving app data | A person asks on the recovery page | Data Backup Manager finished the manual run, fully or partly, and each item's result is shown |
+| Resetting one app | A person chooses Reset saved data on an app | The same release starts fresh with a kept copy, or the explicit deletion finished and its result is shown |
 | Recovery sheet | A person presses for it | The words and the locked file are in their window, or no sheet was made |
 | Bringing a house | A person agrees to one plan | Every app that can come has arrived or says why it stays |
 | Giving back | A person types the computer's name | The provider confirmed that it is gone |
@@ -124,9 +126,13 @@ stateDiagram-v2
   repository and a test command we know, four folders deep at most. Links are not
   followed. On macOS, folders that make the system ask a question are skipped.
 - A repeat runs `vrooli-onboarding job start … --wait` on the shared clock.
-  The saved command for a fix checks the same helper, role and cost category.
-  A change to any of these requires a fresh choice. The exit status tells the
-  clock how the job went. A shared computer needs a signed-in person to start it.
+  Saving an enabled repeat first checks that the safe copy is ready and, for a
+  fix, that the agent service and the selected worker are ready too. Missing
+  readiness is refused with its reason rather than promised as overnight work.
+  Turning a repeat off works without those services. The saved command for a
+  fix checks the same helper, role and cost category; a change to any of these
+  requires a fresh choice. The exit status tells the clock how the job went.
+  A shared computer needs a signed-in person to start it.
 
 ## Moving an app
 
@@ -148,6 +154,22 @@ stateDiagram-v2
 - Nothing at the other computer is replaced. An app that keeps something there
   already is refused.
 - An app that keeps things in a shared part, such as a database, cannot move yet.
+
+## Saving app data and resetting one app
+
+- `/rules/recovery` shows **Save your app data** separately from **Keys and
+  sign-in**. Saving previews the exact destination and manual plan, then starts
+  Data Backup Manager's existing run. A lost reply reuses the same idempotency
+  key; partial results keep the saved and failed items apart.
+- Resetting one app goes through the normal library plan and yes. Default keeps a
+  copy and starts the same release fresh; deleting data and copies needs an
+  explicit consent before the reviewed plan. The app is stopped first, and an
+  interruption leaves a record that restarts the release.
+- A kept copy can be put back through a reviewed `GoBack` with its exact
+  `data_copy`. Reinstalling a removed app still uses its kept or retained data.
+- A mounted backup is restored into new folders by `HeldCopyService`; keys are
+  recovered only through the credential authority. Details and limits are in
+  [Backup and reset](BACKUP_AND_RESET.md).
 
 ## Recovery sheet
 

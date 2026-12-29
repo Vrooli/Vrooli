@@ -205,7 +205,9 @@ func (a *Apps) packageEntry(ctx context.Context, id string, v *view) (component.
 		v.signed = &signed
 		entry = signed.Entry
 	}
-	if v.Offered != nil && v.Offered.ID == id && v.listed != nil && v.offered != nil {
+	// A list offer must match the list's own package. An explicit source brings
+	// its own signed entry, checked against the key, proof and provenance.
+	if v.source == nil && v.Offered != nil && v.Offered.ID == id && v.listed != nil && v.offered != nil {
 		if err := offers.MatchesEntry(v.listed, v.offered, entry); err != nil {
 			return entry, &DetailError{Sentence: "The copy here does not match the one on the list. Refresh the list and try again.", Detail: err}
 		}

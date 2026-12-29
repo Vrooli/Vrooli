@@ -57,12 +57,15 @@ func managedFixture(t *testing.T, paths ...string) (managing, string, string, *r
 	return service, fixture.Home, hostname, remover
 }
 
-func managedRequest(plan UninstallPlan, hostname string) UninstallRequest {
-	return UninstallRequest{
+func managedRequest(plan UninstallPlan, hostname string, runningHostPath ...string) UninstallRequest {
+	request := UninstallRequest{
 		Mode: UninstallApplyMode, PlanID: plan.ID, Scope: plan.Scope, ConfirmTarget: hostname,
 		KeepData: plan.KeepData, ReviewVersion: ReviewVersion(plan), ExplicitlyApproved: true,
-		RunningHostPath: plan.RunningHostPath,
 	}
+	if len(runningHostPath) > 0 {
+		request.RunningHostPath = runningHostPath[0]
+	}
+	return request
 }
 
 func TestManagedApplyApprovedRefusesMissingOrStaleApprovalThenRemovesSandbox(t *testing.T) {
@@ -270,7 +273,36 @@ func TestManagedProtectedSharedUnknownAndRunningHostStay(t *testing.T) {
 	if len(plan.Retained) == 0 || len(plan.Keep) < 2 || len(plan.CannotAttribute) == 0 {
 		t.Fatalf("plan retention = retained %d keep %d cannot %d", len(plan.Retained), len(plan.Keep), len(plan.CannotAttribute))
 	}
-	receipt, err := service.ApplyApproved(managedRequest(plan, hostname))
+	// The running host path is a request input and must not be serialized into
+	// the frozen plan.
+	planned, err := service.Recheck(UninstallRequest{
+		Mode: UninstallRecheckMode, PlanID: plan.ID, ConfirmTarget: hostname,
+		KeepData: true, RunningHostPath: owned,
+	})
+	if err != nil {
+		t.Fatalf("Recheck with running host: %v", err)
+	}
+	if planned.ID != plan.ID || ReviewVersion(planned) != ReviewVersion(plan) {
+		t.Fatalf("recheck changed plan: %#v", planned)
+	}
+	planPath, err := service.(*uninstallService).planPath(plan.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := os.ReadFile(planPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(stored), "running_host_path") {
+		t.Fatalf("stored plan leaked transient running host path: %s", stored)
+	}
+	// A different live request no longer matches the frozen host decision.
+	if _, err := service.Recheck(UninstallRequest{
+		Mode: UninstallRecheckMode, PlanID: plan.ID, ConfirmTarget: hostname, KeepData: true,
+	}); safetyCode(t, err) != "plan_stale" {
+		t.Fatalf("recheck without running host err = %v", err)
+	}
+	receipt, err := service.ApplyApproved(managedRequest(plan, hostname, owned))
 	if err != nil {
 		t.Fatalf("ApplyApproved: %v", err)
 	}

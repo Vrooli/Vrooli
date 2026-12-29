@@ -25,6 +25,11 @@ proofs are valid.
    change journal carries only the opaque review handle; the executor resolves
    the exact reviewed source when the approved step runs. Review records expire
    after 15 minutes and their private locator is cleared on expiry.
+6. A lift shown on a review-handle plan (for example allowing a changed copy to
+   be kept beside an update) replans on the server with `PlanChange` carrying
+   the handle and the allowed lift kind. The server updates the stored wishes
+   without accepting or returning the private locator, and the same handle
+   replans with the lift applied.
 
 `GetPackageProvenance` lets an installed package app show its verified source
 identity after installation.

@@ -1,0 +1,432 @@
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
+import {
+  type FullSetupApprovalBoundarySchema,
+  type FullSetupBlockerSchema,
+  type FullSetupCheckSchema,
+  type FullSetupOutcomeSchema,
+  type FullSetupPlanSchema,
+  type FullSetupReadinessSchema,
+  type FullSetupReleaseSourceSchema,
+  type FullSetupSelectionSchema,
+  FullSetupService,
+  type FullSetupTargetSchema,
+} from "@vrooli/proto-types/vrooli-onboarding/v1/managed/managed_pb";
+import type { Computer } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+
+export type FakeFullSetupState = "absent" | "partial" | "damaged" | "installed" | "ready" | "conflict" | "managed-minimal" | "unsupported";
+
+export interface FakeFullSetupOptions {
+  fullSetup?: FakeFullSetupState;
+  /** The fixed release the installation knows about. Empty means a person must enter one. */
+  fullSetupSuggestedVersion?: string;
+  /** Required tools are missing: files verified, setup not ready. */
+  fullSetupMissingDeps?: boolean;
+  /** Fail the first review once to exercise retry. */
+  fullSetupFailReviewOnce?: string;
+  /** Fail the first confirm once to exercise retry after a changed review. */
+  fullSetupFailConfirmOnce?: string;
+  /** Something is in the way, so the plan is blocked and cannot be confirmed. */
+  fullSetupBlockedPlan?: boolean;
+  /** The same reviewed plan was interrupted and is being recovered. */
+  fullSetupRecovering?: boolean;
+  /** Allow more than one server-configured source. */
+  fullSetupTwoSources?: boolean;
+  /** Readiness cannot record every installed path for later removal. */
+  fullSetupRemovalIncomplete?: boolean;
+}
+
+const DIGEST_A = "a".repeat(64);
+const DIGEST_B = "b".repeat(64);
+const REVIEW = "f".repeat(64);
+const MB = 1024n * 1024n;
+const GB = 1024n * MB;
+
+const EXACT_TAG = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+const PUBLISHER = /^sha256:[0-9a-f]{64}$/;
+const TOOLS = ["git", "go", "node", "pnpm"] as const;
+const INSTALLED_STATES: FakeFullSetupState[] = ["ready", "installed", "damaged", "managed-minimal"];
+
+interface FakeHost {
+  os: string;
+  arch: string;
+  installDir: string;
+  binaryPath: string;
+  sourceRoot: string;
+  sourceEntry: string;
+  receiptPath: string;
+  files: string;
+  drive: string;
+  volumeId: string;
+  freeBytes: bigint;
+  toolPaths: Record<string, string>;
+}
+
+const WINDOWS_HOST: FakeHost = {
+  os: "windows",
+  arch: "amd64",
+  installDir: "C:\\Users\\person\\.vrooli\\bin",
+  binaryPath: "C:\\Users\\person\\.vrooli\\bin\\vrooli.exe",
+  sourceRoot: "C:\\Users\\person\\.vrooli\\source",
+  sourceEntry: "C:\\Users\\person\\.vrooli\\source\\go.mod",
+  receiptPath: "C:\\Users\\person\\.vrooli\\full-receipt.json",
+  files: "C:\\releases\\full",
+  drive: "C:",
+  volumeId: "C:",
+  freeBytes: 128n * GB,
+  toolPaths: {
+    git: "C:\\Program Files\\Git\\cmd\\git.exe",
+    go: "C:\\Program Files\\Go\\bin\\go.exe",
+    node: "C:\\Program Files\\nodejs\\node.exe",
+    pnpm: "C:\\Users\\person\\AppData\\Local\\pnpm\\pnpm.exe",
+  },
+};
+
+const LINUX_HOST: FakeHost = {
+  os: "linux",
+  arch: "arm64",
+  installDir: "/home/person/.vrooli/bin",
+  binaryPath: "/home/person/.vrooli/bin/vrooli",
+  sourceRoot: "/home/person/.vrooli/source",
+  sourceEntry: "/home/person/.vrooli/source/go.mod",
+  receiptPath: "/home/person/.vrooli/full-receipt.json",
+  files: "/media/releases/full",
+  drive: "",
+  volumeId: "home",
+  freeBytes: 64n * GB,
+  toolPaths: { git: "/usr/bin/git", go: "/usr/local/go/bin/go", node: "/usr/bin/node", pnpm: "/usr/local/bin/pnpm" },
+};
+
+interface FakeDependency {
+  name: string;
+  requiredBy: string;
+  present: boolean;
+  detail: string;
+}
+
+interface Reviewed {
+  sourceId: string;
+  version: string;
+  revision: string;
+  publisher: string;
+  profile: string;
+  noResources: boolean;
+  runSetup: boolean;
+  reviewSha256: string;
+}
+
+/** The optional full local or developer installation in memory. It keeps no files and runs nothing. */
+export class FakeFullSetup {
+  state: FakeFullSetupState;
+  readonly reviews: Omit<Reviewed, "reviewSha256">[] = [];
+  readonly confirms: Reviewed[] = [];
+  verifies = 0;
+  private reviewed?: Reviewed;
+  private failedReviewOnce = false;
+  private failedConfirmOnce = false;
+  private installedVersion: string;
+  private installedProfile: string;
+
+  constructor(private readonly options: FakeFullSetupOptions, private readonly computer: () => Computer) {
+    this.state = options.fullSetup ?? "absent";
+    const present = INSTALLED_STATES.includes(this.state);
+    this.installedVersion = present ? (options.fullSetupSuggestedVersion || "v1.2.3") : "";
+    this.installedProfile = present ? "development" : "";
+  }
+
+  private versionNow(): string {
+    return this.installedVersion || "v1.2.3";
+  }
+
+  private profileNow(): string {
+    if (this.state === "managed-minimal") return "minimal";
+    return this.installedProfile || "development";
+  }
+
+  private missingFlag(): boolean {
+    return Boolean(this.options.fullSetupMissingDeps) || this.state === "installed";
+  }
+
+  private host(): FakeHost {
+    return this.state === "unsupported" ? LINUX_HOST : WINDOWS_HOST;
+  }
+
+  private sources(): MessageInitShape<typeof FullSetupReleaseSourceSchema>[] {
+    const signed = { id: "signed", name: "Vrooli release files", detail: "Uses the signed files for this exact release." };
+    if (!this.options.fullSetupTwoSources) return [signed];
+    return [signed, { id: "media", name: "Files on this computer", detail: "Uses signed release files already on this computer." }];
+  }
+
+  private target(): MessageInitShape<typeof FullSetupTargetSchema> {
+    const host = this.host();
+    return { os: host.os, arch: host.arch };
+  }
+
+  private boundaries(): MessageInitShape<typeof FullSetupApprovalBoundarySchema>[] {
+    return [
+      { code: "service-creation", scope: "machine-or-user", detail: "Creating or registering a background service or scheduled task is not part of this operation; it requires its own reviewed approval.", included: false, requiresSeparateApproval: true },
+      { code: "elevation", scope: "machine", detail: "No administrator or elevated privileges are requested or used; elevated effects require a separate approval boundary.", included: false, requiresSeparateApproval: true },
+      { code: "restart-or-reboot", scope: "machine", detail: "This operation does not restart, log out or reboot the computer.", included: false, requiresSeparateApproval: true },
+      { code: "network-and-pairing", scope: "current-account", detail: "No pairing, remote access, invitation or network trust changes happen.", included: false, requiresSeparateApproval: true },
+      { code: "path-change", scope: "current-account", detail: "PATH is not changed by this operation.", included: false, requiresSeparateApproval: true },
+      { code: "windows-registration", scope: "machine", detail: "Registering the Windows operator boot task or a Windows service requires a separate administrator approval; it is never automatic.", included: false, requiresSeparateApproval: true },
+    ];
+  }
+
+  private dependency(name: string, profile: string, present: boolean): FakeDependency {
+    const host = this.host();
+    const fallback = host.os === "windows" ? `C:\\Users\\person\\bin\\${name}.exe` : `/usr/bin/${name}`;
+    return {
+      name,
+      requiredBy: `profile ${profile} bootstrap tools`,
+      present,
+      detail: present ? (host.toolPaths[name] || fallback) : "not found on PATH",
+    };
+  }
+
+  private dependencies(profile: string, missing: boolean): FakeDependency[] {
+    return TOOLS.map((name) => this.dependency(name, profile, !(missing && name === "git")));
+  }
+
+  private checks(): MessageInitShape<typeof FullSetupCheckSchema>[] {
+    const profile = this.profileNow();
+    if (this.state === "managed-minimal") {
+      return [{ id: "receipt", label: "Installation receipt", required: true, ok: true, detail: `release ${this.versionNow()}, revision 0123456789abcdef, profile "minimal"` }];
+    }
+    const intact = this.state === "ready" || this.state === "installed";
+    const host = this.host();
+    return [
+      { id: "receipt", label: "Installation receipt", required: true, ok: true, detail: `release ${this.versionNow()}, revision 0123456789abcdef, profile "${profile}"` },
+      { id: "full-profile", label: "Full profile recorded", required: true, ok: true, detail: `profile ${profile}` },
+      { id: "cli-binary", label: "Vrooli CLI", required: true, ok: intact, detail: intact ? host.binaryPath : `missing or inaccessible file ${host.binaryPath}` },
+      { id: "source-tree", label: "Authenticated source tree", required: true, ok: intact, detail: intact ? host.sourceEntry : `missing or inaccessible file ${host.sourceEntry}` },
+      { id: "ownership-ledger", label: "Removal ownership record", required: true, ok: true, detail: "all installed paths are recorded" },
+    ];
+  }
+
+  private message(): string {
+    switch (this.state) {
+      case "absent": return "No full local Vrooli installation is recorded on this account.";
+      case "partial": return "Extracted sources exist without a full installation record; this is not a full host.";
+      case "damaged": return "The recorded full installation is missing or damaged files; review the same setup to repair it.";
+      case "installed": return "The full local files are intact, but required tools are missing: git.";
+      case "ready": return "The full local Vrooli host and its required profile tools are ready.";
+      case "conflict": return "this account already has a different or legacy installation; full setup will not replace or mix it";
+      case "managed-minimal": return "This account has the signed minimal managed runtime; it is preserved and is not a full host.";
+      case "unsupported": return "This computer is not in the supported release list.";
+    }
+  }
+
+  private readinessBlockers(): MessageInitShape<typeof FullSetupBlockerSchema>[] {
+    switch (this.state) {
+      case "conflict": return [{ code: "existing-installation", detail: "this account already has a different or legacy installation; full setup will not replace or mix it", owner: "releaseinstall", recoverable: false }];
+      case "managed-minimal": return [{ code: "managed-runtime-present", detail: "this account has the minimal managed runtime; keep it separate. Full setup will not replace or mix with it.", owner: "releaseinstall", recoverable: false }];
+      case "damaged": return [{ code: "check-failed:cli-binary", detail: `missing or inaccessible file ${this.host().binaryPath}`, owner: "releaseinstall", recoverable: true }];
+      case "installed": return [{ code: "missing-dependency:git", detail: "not found on PATH", owner: "full-setup-profile", recoverable: true }];
+      case "partial": return [{ code: "extracted-sources-only", detail: "Extracted sources exist without a full installation record; this is not a full host.", owner: "releaseinstall", recoverable: false }];
+      default: return [];
+    }
+  }
+
+  private planBlockers(): MessageInitShape<typeof FullSetupBlockerSchema>[] {
+    if (this.state === "conflict") return [{ code: "existing-installation", detail: "this account already has a different or legacy installation; full setup will not replace or mix it", owner: "releaseinstall", recoverable: false }];
+    if (this.state === "managed-minimal") return [{ code: "managed-runtime-present", detail: "this account has the minimal managed runtime; keep it separate. Full setup will not replace or mix with it.", owner: "releaseinstall", recoverable: false }];
+    if (this.state === "unsupported") {
+      const target = this.target();
+      return [{ code: "unsupported-target", detail: `the target ${target.os}/${target.arch} is not in the supported release matrix; no files were changed`, owner: "releaseinstall", recoverable: false }];
+    }
+    if (this.options.fullSetupBlockedPlan) return [{ code: "source-dir-occupied", detail: "the chosen source folder already exists; choose a new empty location", owner: "releaseinstall", recoverable: true }];
+    return [];
+  }
+
+  private readinessRemoval(): MessageInitShape<typeof FullSetupReadinessSchema>["removal"] {
+    const incomplete = Boolean(this.options.fullSetupRemovalIncomplete);
+    const installed = INSTALLED_STATES.includes(this.state);
+    const missingOwnership = incomplete ? [this.host().sourceRoot] : [];
+    let detail = "No full setup ownership is recorded.";
+    if (this.state === "managed-minimal") {
+      detail = "The minimal managed runtime has its own removal owner and is kept separate from source installations.";
+    } else if (installed && incomplete) {
+      detail = "Some installed paths are missing from the ownership record; removal through the existing owner would be incomplete.";
+    } else if (installed) {
+      detail = "All installed paths are recorded in the existing ownership ledger for separate CLI uninstall review; app data is retained and minimal runtime removal stays separate.";
+    }
+    return {
+      owner: "cliinstall ownership ledger and CLI uninstall",
+      compatible: !incomplete,
+      missingOwnership,
+      detail,
+    };
+  }
+
+  private planRemoval(): MessageInitShape<typeof FullSetupPlanSchema>["removal"] {
+    return {
+      owner: "cliinstall ownership ledger and CLI uninstall",
+      detail: "Removal is reviewed separately through the existing installation ownership ledger; this operation removes nothing and keeps app data. Minimal runtime removal stays on its own owner and refuses source installations.",
+      separateApproval: true,
+      keepsAppData: true,
+    };
+  }
+
+  private readiness(): MessageInitShape<typeof FullSetupReadinessSchema> {
+    const ready = this.state === "ready";
+    const present = INSTALLED_STATES.includes(this.state);
+    const host = this.host();
+    const dependencies = ["ready", "installed", "damaged"].includes(this.state) ? this.dependencies(this.profileNow(), this.missingFlag()) : [];
+    const missing = dependencies.filter((dependency) => !dependency.present).map((dependency) => dependency.name);
+    return {
+      schemaVersion: 1,
+      state: this.state,
+      fullHost: ready,
+      ready,
+      account: "person",
+      version: present ? this.versionNow() : "",
+      revision: present ? "0123456789abcdef" : "",
+      channel: present ? "stable" : "",
+      sourceDigest: present ? `sha256:${DIGEST_A}` : "",
+      profile: present ? this.profileNow() : "",
+      installDir: present ? host.installDir : "",
+      binaryPath: present ? host.binaryPath : "",
+      sourceRoot: present ? host.sourceRoot : "",
+      receiptPath: present ? host.receiptPath : "",
+      checks: present ? this.checks() : [],
+      dependencies,
+      missingDependencies: missing,
+      approvalBoundaries: this.boundaries(),
+      removal: this.readinessRemoval(),
+      blockers: this.readinessBlockers(),
+      message: this.message(),
+    };
+  }
+
+  private plan(input: Omit<Reviewed, "reviewSha256">): MessageInitShape<typeof FullSetupPlanSchema> {
+    const blockers = this.planBlockers();
+    const state = blockers.length > 0 ? "blocked"
+      : this.options.fullSetupRecovering ? "recovering"
+        : this.state === "partial" || this.state === "damaged" ? "repairing" : "fresh";
+    const profile = input.profile;
+    const selection: MessageInitShape<typeof FullSetupSelectionSchema> = {
+      profile,
+      environment: profile === "development" ? "development" : "production",
+      installSource: true,
+      installNodeBundle: true,
+      resourceArtifacts: !input.noResources,
+      runSetup: input.runSetup,
+      bootstrapTools: [...TOOLS],
+      skipGeneratedPackages: false,
+      skipScenarioClis: false,
+      skipResourceArtifacts: false,
+    };
+    const media = input.sourceId === "media";
+    const host = this.host();
+    const downloadBytes = media ? 0n : 1_500n * MB;
+    const localBytes = media ? 1_500n * MB : 0n;
+    return {
+      schemaVersion: 1,
+      operation: "full_setup",
+      supported: this.state !== "unsupported",
+      release: {
+        version: input.version, revision: "0123456789abcdef", channel: "stable", dirty: false, builtAt: "2026-12-29T00:00:00Z",
+        sourceDigest: `sha256:${DIGEST_A}`, publisher: `sha256:${"e".repeat(64)}`, manifestSha256: DIGEST_B, targets: [`${host.os}-${host.arch}`],
+      },
+      target: this.target(),
+      account: "person",
+      profile,
+      location: { sourceId: input.sourceId, releaseUrl: media ? "" : "https://releases.example/full", files: media ? host.files : "", installDir: host.installDir, sourceDir: host.sourceRoot },
+      selection,
+      acquisition: { acquiredBytes: 16n * MB, downloadBytes, localBytes, reuseBytes: 0n, totalBytes: downloadBytes + localBytes },
+      footprint: {
+        sourceArchiveBytes: 300n * MB,
+        sourceExpandedBytes: 900n * MB,
+        installedBytes: 2n * GB,
+        reserveBytes: 52_428_800n,
+        volumes: [{ id: host.volumeId, uses: ["Vrooli programs and support files", "the authenticated Vrooli source", "installation records"], drive: host.drive, freeBytes: host.freeBytes, peakBytes: 3n * GB, reserveBytes: 52_428_800n }],
+        unknowns: [
+          { item: "temporary release download and staging", why: "the existing installer streams verified release assets to the system temporary directory before installation; that volume and filesystem allocation overhead are not measured here" },
+          { item: "setup workload and toolchain acquisitions", why: "the selected profile's setup control plane may acquire tools, resources, databases, app data and models outside the signed release assets; those bytes are not measured by this plan" },
+          { item: "filesystem allocation overhead", why: "per-file allocation, directory metadata and volume block alignment can differ from the measured byte totals" },
+        ],
+      },
+      dependencies: this.dependencies(profile, this.missingFlag()),
+      approvalBoundaries: this.boundaries(),
+      removal: this.planRemoval(),
+      state,
+      blockers,
+      reviewSha256: REVIEW,
+    };
+  }
+
+  routes = (router: ConnectRouter): void => {
+    const profiles = ["development", "production"];
+    const checkVersion = (version: string): void => {
+      if (!EXACT_TAG.test(version)) throw new ConnectError("Choose an exact fixed release tag such as v1.2.3.", Code.InvalidArgument);
+    };
+    const checkInput = (input: { sourceId: string; version: string; publisher: string; profile: string }): void => {
+      checkVersion(input.version);
+      if (!this.sources().some((one) => one.id === input.sourceId)) throw new ConnectError("Choose a signed release location from the server-configured list.", Code.InvalidArgument);
+      if (!profiles.includes(input.profile)) throw new ConnectError("Choose the development or production full setup profile.", Code.InvalidArgument);
+      if (input.publisher !== "" && !PUBLISHER.test(input.publisher)) throw new ConnectError("Choose a publisher fingerprint written as sha256:<64 lowercase hex>.", Code.InvalidArgument);
+    };
+
+    router.service(FullSetupService, {
+      getFullSetup: () => ({
+        computer: this.computer(),
+        readiness: this.readiness(),
+        supported: this.state !== "unsupported",
+        targetOs: this.host().os,
+        targetArch: this.host().arch,
+        sources: this.sources(),
+        defaultSourceId: "signed",
+        profiles,
+        suggestedVersion: this.options.fullSetupSuggestedVersion ?? "",
+        detail: this.message(),
+      }),
+      reviewFullSetup: ({ sourceId, version, revision, publisher, profile, noResources, runSetup }) => {
+        const chosen = sourceId || "signed";
+        const input = { sourceId: chosen, version: version.trim(), revision, publisher, profile, noResources, runSetup };
+        checkInput(input);
+        if (this.options.fullSetupFailReviewOnce && !this.failedReviewOnce) {
+          this.failedReviewOnce = true;
+          throw new ConnectError(this.options.fullSetupFailReviewOnce, Code.Unavailable);
+        }
+        this.reviews.push(input);
+        this.reviewed = { ...input, reviewSha256: REVIEW };
+        return { computer: this.computer(), plan: this.plan(input) };
+      },
+      confirmFullSetup: (request) => {
+        const input = { sourceId: request.sourceId, version: request.version.trim(), revision: request.revision, publisher: request.publisher, profile: request.profile, noResources: request.noResources, runSetup: request.runSetup };
+        checkInput(input);
+        if (this.options.fullSetupFailConfirmOnce && !this.failedConfirmOnce) {
+          this.failedConfirmOnce = true;
+          throw new ConnectError(this.options.fullSetupFailConfirmOnce, Code.FailedPrecondition);
+        }
+        const kept = this.reviewed;
+        if (!kept || request.reviewSha256 !== kept.reviewSha256 || kept.version !== input.version || kept.profile !== input.profile || kept.sourceId !== input.sourceId || kept.noResources !== input.noResources || kept.runSetup !== input.runSetup) {
+          throw new ConnectError("The reviewed full setup, location, release or cost changed. Review the new plan.", Code.FailedPrecondition);
+        }
+        const plan = this.plan(input);
+        if ((plan.blockers ?? []).length > 0 || !plan.supported) throw new ConnectError("Something is in the way. Nothing was installed.", Code.FailedPrecondition);
+        this.confirms.push({ ...input, reviewSha256: request.reviewSha256 });
+        this.installedVersion = input.version;
+        this.installedProfile = input.profile;
+        this.state = this.options.fullSetupMissingDeps ? "installed" : "ready";
+        const host = this.host();
+        const outcome: MessageInitShape<typeof FullSetupOutcomeSchema> = {
+          plan,
+          result: { installDir: host.installDir, binaryPath: host.binaryPath, sourceRoot: host.sourceRoot, receiptPath: host.receiptPath, release: plan.release },
+          receiptPath: host.receiptPath,
+          setupRan: input.runSetup,
+          setupExitCode: 0,
+          verification: this.readiness(),
+          complete: true,
+          message: this.state === "ready" ? "Installed. Vrooli is ready to use." : "Installed, but some tools it needs are missing.",
+        };
+        return { computer: this.computer(), outcome };
+      },
+      verifyFullSetup: () => {
+        this.verifies += 1;
+        return { computer: this.computer(), readiness: this.readiness() };
+      },
+    });
+  };
+}

@@ -86,6 +86,10 @@ func Computers(reach *nodereach.Client, auth func() authn.Config, rooms *house.S
 	bridge := OpenBridge(reach)
 	config := computers.Config{
 		Bridge: bridge,
+		Join: &neighbours.Joiner{
+			StateDir: installation.AgentStateDir, Dir: installation.StateDir, Release: installation.JoinRelease,
+			Reconnect: reconnectApprovedJoin,
+		},
 		Rentals: neighbours.Rentals{App: neighbour(computers.RentingApp()), Auth: auth, SetUp: func(ctx context.Context, id string) bool {
 			app, err := doors.Whole().App(ctx, id)
 			return err == nil && app.State != controlplane.StateNotInstalled

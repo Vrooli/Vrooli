@@ -66,6 +66,20 @@ describe("adding from a verified link or local file", () => {
     await waitFor(() => { expect(screen.getByRole("button", { name: "Review update" })).toBeEnabled(); });
   });
 
+  it("lets a person allow a lift on a reviewed source update without losing the private source", async () => {
+    const { user } = renderAt("/apps/source", { sourceOffer: { ...offer, installed: true, canUpdate: true }, failedBefore: ["paint-box"] });
+    await check(user, "https://example.invalid/private-update-source");
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Review update" })).toBeEnabled(); });
+    await user.click(screen.getByRole("button", { name: "Review update" }));
+    expect(await screen.findByText("This version of Paint Box was used here and then failed.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yes, do it" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Try it again" }));
+    await waitFor(() => { expect(screen.queryByRole("button", { name: "Try it again" })).toBeNull(); });
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Yes, do it" })).toBeEnabled(); });
+    const kept = [window.location.href, JSON.stringify(window.history.state), JSON.stringify(window.localStorage), JSON.stringify(window.sessionStorage)].join("\n");
+    expect(kept).not.toContain("private-update-source");
+  });
+
   it("replaces the form with a focused result and restores an empty form for another source", async () => {
     const { user, container } = renderAt("/apps/source", { sourceOffer: offer });
     await check(user, "https://example.invalid/private-source");

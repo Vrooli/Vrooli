@@ -61,6 +61,10 @@
       "testId": "rules-find",
       "selector": "[data-testid=\"rules-find\"]"
     },
+    "advanced.find": {
+      "testId": "advanced-find",
+      "selector": "[data-testid=\"advanced-find\"]"
+    },
     "parts.find": {
       "testId": "parts-find-tool",
       "selector": "[data-testid=\"parts-find-tool\"]"
@@ -89,6 +93,6 @@
   "dynamicSelectors": {},
   "sources": {
     "ui/src/consts/selectors.library.ts": "b7078154c77daecffe58b09e5962e7da641479427050dd7dcb31c491b03dde1e",
-    "ui/src/consts/selectors.ts": "9e77dd5ac95a5fa9ae802f225bcda862ff36a5ec79bd22322bb05db85ef1ec34"
+    "ui/src/consts/selectors.ts": "4ab1ccd087e72bf5d49437f9a1374964c28244b5d124e4c71516ae25a4ebef68"
   }
 }

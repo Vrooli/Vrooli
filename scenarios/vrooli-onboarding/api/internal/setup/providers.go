@@ -9,17 +9,43 @@ import (
 
 	"github.com/vrooli/api-core/nodecaller"
 	"github.com/vrooli/vrooli/internal/controlplane"
+	"github.com/vrooli/vrooli/internal/managedhost"
 	"github.com/vrooli/vrooli/internal/operatorstate"
 )
 
-// StaysOn reads whether the part that keeps apps running does run. It is only
-// read here: turning it off would end the very program that answers.
+// StaysOn reads whether the part that keeps apps running does run. With
+// Managed it also owns the optional local managed host transition, with
+// reviewed costs and controls. Without Managed it is read-only: turning off
+// the full installation's supervisor would end the very program that answers.
 type StaysOn struct {
 	OnDemand bool
 	Watching func(ctx context.Context) (bool, error)
+	Managed  *managedhost.Service
 }
 
 func (r StaysOn) Read(ctx context.Context) (State, error) {
+	if r.Managed != nil {
+		status, err := r.Managed.Status(ctx)
+		if err == nil && status.Supported {
+			value := "stopped"
+			switch status.State {
+			case managedhost.StateRunning:
+				value = "running"
+			case managedhost.StateOnDemand, managedhost.StateReverted:
+				value = "on_demand"
+			}
+			labels := WordsFor("stays-on").Labels
+			return State{
+				Value: value, Label: labels[value],
+				Answers: []Answer{
+					{Value: "running", Label: labels["running"], Detail: "Keeps selected always-on apps running in the background as you. The review explains the local owner and any one-time administrator approval; it does not pair or open network access."},
+					{Value: "on_demand", Label: labels["on_demand"], Detail: "Runs apps only when you open them. Plain apps stay independent of background services, and saved data keeps its owner."},
+				},
+			}, nil
+		}
+		// Unsupported or unreadable managed host keeps the honest legacy
+		// on-demand/read-only view instead of pretending a choice exists.
+	}
 	if r.OnDemand {
 		return State{Value: "on_demand", Label: WordsFor("stays-on").Labels["on_demand"]}, nil
 	}
@@ -35,6 +61,58 @@ func (r StaysOn) Read(ctx context.Context) (State, error) {
 		value = "running"
 	}
 	return State{Value: value, Label: WordsFor("stays-on").Labels[value]}, nil
+}
+
+// PlanChange returns the reviewed sentence and before value for changing the
+// rule. It is read-only; managedhost.Review mutates no installation state.
+func (r StaysOn) PlanChange(ctx context.Context, value string) (sentence, before, applyValue, blocked string, err error) {
+	if r.Managed == nil {
+		return "", "", "", "This computer only reports whether Vrooli stays on here.", nil
+	}
+	plan, err := r.Managed.Review(ctx, managedhost.Request{Desired: value})
+	if err != nil {
+		var unsupported *managedhost.Unsupported
+		if errors.As(err, &unsupported) {
+			return "", "", "", unsupported.Error(), nil
+		}
+		if errors.Is(err, managedhost.ErrStaleReview) {
+			return "", "", "", err.Error(), nil
+		}
+		return "", "", "", err.Error(), nil
+	}
+	if !plan.Supported {
+		if plan.Unsupported != nil {
+			return "", "", "", plan.Unsupported.Error(), nil
+		}
+		return "", "", "", managedhost.ErrUnsupported.Error(), nil
+	}
+	before = "on_demand"
+	if plan.CurrentState == managedhost.StateRunning {
+		before = "running"
+	}
+	if plan.Action == managedhost.ActionNone {
+		return "", before, "", "", nil
+	}
+	return plan.Sentence(), before, value + "@" + plan.ReviewSHA256, "", nil
+}
+
+// Set applies only the exact reviewed transition. The apply runner carries the
+// original review digest inside the value (bound into the library plan digest
+// as well), so selected apps, account, data owner or executable changes fail
+// even when the visible sentence would read the same. It never re-reviews or
+// self-approves a fresh digest.
+func (r StaysOn) Set(ctx context.Context, value string) error {
+	if r.Managed == nil {
+		return errors.New("this computer cannot change whether Vrooli stays on")
+	}
+	desired, digest, ok := strings.Cut(value, "@")
+	if !ok || desired == "" || len(digest) != 64 {
+		return errors.New("the reviewed stays-on choice is missing its review identity; review the setting again")
+	}
+	_, err := r.Managed.Confirm(ctx, managedhost.ConfirmRequest{
+		Request: managedhost.Request{Desired: desired}, ReviewSHA256: digest,
+	})
+	return err
 }
 
 // Clock is the shared clock, as far as a rule needs it.

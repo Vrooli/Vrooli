@@ -1,17 +1,22 @@
 {
   "scenario": "vrooli-onboarding/api",
-  "ceiling": 10,
+  "ceiling": 15,
   "imports": [
+    "github.com/vrooli/vrooli/internal/appinstall",
+    "github.com/vrooli/vrooli/internal/cliinstall",
     "github.com/vrooli/vrooli/internal/config",
-    "github.com/vrooli/vrooli/internal/hostreq",
+    "github.com/vrooli/vrooli/internal/controlplane",
+    "github.com/vrooli/vrooli/internal/credentialspec",
     "github.com/vrooli/vrooli/internal/hostinventory",
+    "github.com/vrooli/vrooli/internal/hostreq",
+    "github.com/vrooli/vrooli/internal/managedhost",
     "github.com/vrooli/vrooli/internal/operatorcapability",
     "github.com/vrooli/vrooli/internal/operatorstate",
     "github.com/vrooli/vrooli/internal/projectstate",
-    "github.com/vrooli/vrooli/internal/credentialspec",
-    "github.com/vrooli/vrooli/internal/controlplane",
-    "github.com/vrooli/vrooli/internal/appinstall",
-    "github.com/vrooli/vrooli/internal/cliinstall"
+    "github.com/vrooli/vrooli/internal/releaseinstall",
+    "github.com/vrooli/vrooli/internal/resources/catalog",
+    "github.com/vrooli/vrooli/internal/runtimesupervisor",
+    "github.com/vrooli/vrooli/internal/tools/ffmpeg"
   ],
-  "decision": "Onboarding decides and explains; the control plane does the work. controlplane is the one door that starts, stops and wakes, and appinstall is the one reader of signed app packages. The rest are read-only projections and the shared credential metadata contract. Do not add a second way to start something, and do not fork the closure. Promote these when the onboarding bundle must build outside the monorepo."
+  "decision": "Onboarding decides and explains; the control plane does the work. controlplane is the one door that starts, stops and wakes, and appinstall is the one reader of signed app packages. The rest are read-only projections and the shared credential metadata contract. Do not add a second way to start something, and do not fork the closure. Promote these when the onboarding bundle must build outside the monorepo. releaseinstall is the single signed-release runtime prepare, install, verify and recover authority used by the local managed-connection and signed full setup drivers; onboarding never reimplements or forks it, and no browser path, URL, key or command reaches it. managedhost is the one local managed-host owner for review, enrollment and revert on a full local installation; onboarding only wires its rule provider and never creates a second supervisor, service or data-ownership path. runtimesupervisor owns the runtime supervisor executable identity and readiness fact used by the managed-host support decision; onboarding reads that owned fact and never installs or supervises a service itself. resources/catalog owns the privacy-safe resource declaration projection used by the host catalog; portable media calls its shared tools/ffmpeg owner directly without an extra host wrapper."
 }

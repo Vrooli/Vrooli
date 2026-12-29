@@ -149,6 +149,21 @@ func (r Rules) Plan(ctx context.Context, id, value string) (library.RuleChange, 
 	if answer.Blocked != "" {
 		return library.RuleChange{Name: words.Name, Blocked: answer.Blocked}, nil
 	}
+	if planner, ok := provider.(interface {
+		PlanChange(ctx context.Context, value string) (sentence, before, applyValue, blocked string, err error)
+	}); ok {
+		sentence, before, applyValue, blocked, err := planner.PlanChange(ctx, value)
+		if err != nil {
+			return library.RuleChange{Name: words.Name}, err
+		}
+		if blocked != "" {
+			return library.RuleChange{Name: words.Name, Blocked: blocked}, nil
+		}
+		if sentence == "" {
+			return library.RuleChange{Name: words.Name}, nil
+		}
+		return library.RuleChange{Name: words.Name, Sentence: sentence, Before: before, ApplyValue: applyValue}, nil
+	}
 	said := answer.Said
 	if said == "" {
 		said = answer.Label

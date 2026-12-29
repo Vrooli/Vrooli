@@ -14,6 +14,7 @@ import (
 	housev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/house"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/library"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const (
@@ -42,6 +43,7 @@ type street struct {
 	receipt  Receipt
 	forgot   []string
 	answered map[string]computersv1.Level
+	knocks   []*computersv1.Knock
 	carry    func(ctx context.Context, key, from, to string, parcel Parcel) (string, error)
 }
 
@@ -50,8 +52,12 @@ func (s *street) Joined(context.Context) ([]Joined, error) {
 	defer s.mu.Unlock()
 	return slices.Clone(s.joined), s.silent
 }
-func (*street) Invite(context.Context) (*computersv1.CreateInviteResponse, error) { return nil, nil }
-func (*street) Knocks(context.Context) ([]*computersv1.Knock, error)              { return nil, nil }
+func (*street) Invite(context.Context, string) (*computersv1.CreateInviteResponse, error) {
+	return nil, nil
+}
+func (s *street) Knocks(context.Context) ([]*computersv1.Knock, error) {
+	return slices.Clone(s.knocks), nil
+}
 func (s *street) Answer(_ context.Context, id string, level computersv1.Level) (string, error) {
 	s.answered[id] = level
 	return "node-" + id, nil
@@ -389,6 +395,10 @@ func TestForgetting(t *testing.T) {
 
 func TestAnsweringAKnock(t *testing.T) {
 	door := newStreet()
+	door.knocks = []*computersv1.Knock{
+		{Id: "a", Name: "attic", Words: []string{"red", "boat", "seven"}, ExpiresAt: timestamppb.New(christmas.Add(time.Hour))},
+		{Id: "b", Name: "barn", Words: []string{"blue", "tree", "nine"}, ExpiresAt: timestamppb.New(christmas.Add(time.Hour))},
+	}
 	service := door.service(t, t.TempDir())
 	for _, missing := range []computersv1.Level{0, -1, 4} {
 		if _, err := service.Answer(t.Context(), "a", true, missing); !IsKind(err, NotNow) || len(door.answered) != 0 {
@@ -404,6 +414,25 @@ func TestAnsweringAKnock(t *testing.T) {
 	// A level that comes with a no counts for nothing.
 	if _, err := service.Answer(t.Context(), "b", false, anything); err != nil || door.answered["b"] != 0 {
 		t.Errorf("a no gave %v, %v", door.answered, err)
+	}
+}
+
+func TestStaleOrMismatchedApprovalNeverReachesBridge(t *testing.T) {
+	door := newStreet()
+	door.knocks = []*computersv1.Knock{
+		{Id: "late", Name: "attic", Words: []string{"red", "boat", "seven"}, ExpiresAt: timestamppb.New(christmas)},
+		{Id: "long", Name: "attic", Words: []string{"red", "boat", "seven"}, ExpiresAt: timestamppb.New(christmas.Add(waitsFor + time.Second))},
+		{Id: "short", Name: "attic", Words: []string{"red", "boat"}, ExpiresAt: timestamppb.New(christmas.Add(time.Hour))},
+		{Id: "good", Name: "attic", Words: []string{"red", "boat", "seven"}, ExpiresAt: timestamppb.New(christmas.Add(time.Hour))},
+	}
+	service := door.service(t, t.TempDir())
+	for id, want := range map[string]Kind{"late": NotNow, "long": NotNow, "short": NotNow, "other": NotFound} {
+		if _, err := service.Answer(t.Context(), id, true, look); !IsKind(err, want) || len(door.answered) != 0 {
+			t.Errorf("%s: err %v, answered %v", id, err, door.answered)
+		}
+	}
+	if target, err := service.Answer(t.Context(), "good", true, look); err != nil || target != "node-good" || door.answered["good"] != look {
+		t.Errorf("good: %q, %v, %v", target, err, door.answered)
 	}
 }
 

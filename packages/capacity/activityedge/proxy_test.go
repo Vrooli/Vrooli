@@ -983,7 +983,167 @@ func TestTrackerDrainRejectsNewWorkAndWaitsForInflightWork(t *testing.T) {
 	tr.end()
 }
 
-// Fail-open: when every capacity call errors, transcription still forwards.
+func waitForGateState(t *testing.T, tr *tracker, want workGate) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		if tr.gateState() == want {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatalf("gate state = %d, want %d", tr.gateState(), want)
+}
+
+func TestCanceledDrainSettlesAfterInflightWorkAndReport(t *testing.T) {
+	idleStarted := make(chan struct{})
+	releaseIdle := make(chan struct{})
+	var idleOnce sync.Once
+	tr := &tracker{
+		debounce:   time.Millisecond,
+		markActive: func() {},
+		markIdle: func() {
+			idleOnce.Do(func() { close(idleStarted) })
+			<-releaseIdle
+		},
+	}
+	if !tr.begin() {
+		t.Fatal("initial work was rejected")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	if err := tr.drain(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("drain with active work = %v, want deadline", err)
+	}
+	if tr.gateState() != gateDraining {
+		t.Fatalf("gate after canceled drain = %d, want draining", tr.gateState())
+	}
+	tr.end()
+	select {
+	case <-idleStarted:
+	case <-time.After(time.Second):
+		t.Fatal("idle report did not start after active work completed")
+	}
+	if tr.gateState() != gateDraining {
+		t.Fatalf("gate settled before queued idle report completed: %d", tr.gateState())
+	}
+	if tr.begin() {
+		t.Fatal("new work entered while drained report was outstanding")
+	}
+	close(releaseIdle)
+	waitForGateState(t, tr, gateDrained)
+	if tr.begin() {
+		t.Fatal("settled drain admitted new work before resume")
+	}
+	tr.resume()
+	if !tr.begin() {
+		t.Fatal("work remained blocked after resume")
+	}
+	tr.end()
+}
+
+func TestCanceledDrainWaitingForReportSettles(t *testing.T) {
+	idleStarted := make(chan struct{})
+	releaseIdle := make(chan struct{})
+	tr := &tracker{
+		debounce:   time.Millisecond,
+		markActive: func() {},
+		markIdle: func() {
+			close(idleStarted)
+			<-releaseIdle
+		},
+	}
+	if !tr.begin() {
+		t.Fatal("initial work was rejected")
+	}
+	tr.end()
+	select {
+	case <-idleStarted:
+	case <-time.After(time.Second):
+		t.Fatal("debounce did not start the idle report")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	if err := tr.drain(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("drain while report outstanding = %v, want deadline", err)
+	}
+	if tr.gateState() != gateDraining {
+		t.Fatalf("gate after canceled report wait = %d, want draining", tr.gateState())
+	}
+	close(releaseIdle)
+	waitForGateState(t, tr, gateDrained)
+}
+
+func TestResumeSupersedesPendingCanceledDrainSettle(t *testing.T) {
+	idleStarted := make(chan struct{})
+	releaseIdle := make(chan struct{})
+	var idleOnce sync.Once
+	tr := &tracker{
+		debounce:   time.Millisecond,
+		markActive: func() {},
+		markIdle: func() {
+			idleOnce.Do(func() { close(idleStarted) })
+			<-releaseIdle
+		},
+	}
+	if !tr.begin() {
+		t.Fatal("initial work was rejected")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	if err := tr.drain(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("drain with active work = %v, want deadline", err)
+	}
+	tr.end()
+	select {
+	case <-idleStarted:
+	case <-time.After(time.Second):
+		t.Fatal("idle report did not start")
+	}
+	tr.resume()
+	close(releaseIdle)
+	time.Sleep(20 * time.Millisecond)
+	if tr.gateState() != gateOpen {
+		t.Fatalf("gate after resume = %d, want open", tr.gateState())
+	}
+	if !tr.begin() {
+		t.Fatal("work remained blocked after resume superseded settle")
+	}
+	tr.end()
+}
+
+func TestRecoverDrainedDemandAfterCanceledDrainSettles(t *testing.T) {
+	tr := &tracker{drained: make(chan struct{})}
+	close(tr.drained)
+	h := &Handlers{Resource: "ollama"}
+	h.tracker = tr
+	var wakes atomic.Int32
+	h.Wake = func(context.Context) error {
+		wakes.Add(1)
+		tr.resume()
+		return nil
+	}
+	if !tr.begin() {
+		t.Fatal("initial work was rejected")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	if err := h.Drain(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("drain with active work = %v, want deadline", err)
+	}
+	if err := h.recoverDrainedDemand(context.Background()); !errors.Is(err, errDrainInProgress) {
+		t.Fatalf("demand recovery during active work = %v, want drain in progress", err)
+	}
+	tr.end()
+	waitForGateState(t, tr, gateDrained)
+	if err := h.recoverDrainedDemand(context.Background()); err != nil {
+		t.Fatalf("demand recovery after canceled drain settled = %v", err)
+	}
+	if wakes.Load() != 1 {
+		t.Fatalf("lifecycle wake calls = %d, want 1", wakes.Load())
+	}
+}
+
 func TestProxyFailOpenOnCapacityError(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "transcribed")

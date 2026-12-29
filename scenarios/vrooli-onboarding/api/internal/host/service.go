@@ -36,6 +36,14 @@ type Service struct {
 	ListRequirementsFn       func(context.Context, string) ([]Requirement, []Requirement, error)
 	PatchSafeguardConfigFn   func(context.Context, string, string, string, any) error
 	SetNotificationRecipient func(context.Context, string, string) error
+
+	// Optional Advanced host setup catalog and portable media operations.
+	ListCatalogFn       func(context.Context, string, string) ([]CatalogItem, string, error)
+	PortableCatalogFn   func(context.Context, string) (PortableCatalog, error)
+	PortableSupportedFn func() bool
+	PortableInspectFn   func(context.Context, string) (PortableStatus, error)
+	PortablePlanFn      func(context.Context, string, string, PortableSource) (PortablePlan, PortableStatus, error)
+	PortableApplyFn     func(context.Context, string, string, PortableSource, string, bool) (string, PortableStatus, error)
 }
 
 func (s Service) ListRequirements(ctx context.Context, target string) ([]Requirement, []Requirement, error) {

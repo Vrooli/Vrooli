@@ -4,8 +4,9 @@ import { JoinUse, Level } from "@vrooli/proto-types/vrooli-onboarding/v1/compute
 import { Mode } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { forgetKept } from "../hooks/useKept";
 import { t } from "../i18n";
-import { act, button, cleanup, expectNoA11yViolations, fireEvent, link, renderAt, row, screen, title, waitFor } from "../test-utils";
+import { act, button, cleanup, expectNoA11yViolations, fireEvent, link, renderAt, row, screen, title, waitFor, type FakeOptions } from "../test-utils";
 import { PASSPHRASE } from "../test-utils/fakeQuestions";
+import { MANAGED_PUBLISHER } from "../test-utils/fakeManaged";
 
 afterEach(() => {
   cleanup();
@@ -390,6 +391,7 @@ describe("joining", () => {
     renderAt("/computers/join");
     await title("Start on the other computer.");
     expect(screen.getByText(/check that the three words match/)).toBeInTheDocument();
+    expect(screen.getByText(/use a computer you already have without joining/)).toBeInTheDocument();
   });
 
   it("distinguishes an empty search from unavailable discovery", async () => {
@@ -412,11 +414,27 @@ describe("joining", () => {
     expect(screen.getByText("2b4c10a7")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Look only" })).toBeChecked();
     expect(screen.getByText(/Studio PC can read Vrooli and Bridge information on Garage PC/)).toBeInTheDocument();
+    expect(screen.getByText(/^Answer before /)).toBeInTheDocument();
     expect(library.computers.done).toEqual([]);
     await expectNoA11yViolations(container);
     await user.click(await button("Yes, same words"));
     expect(await link(/^Garage PC/)).toBeInTheDocument();
     expect(library.computers.done).toEqual([{ what: "answer", target: "knock-1", level: Level.LOOK_ONLY }]);
+  });
+
+  it("cannot approve an expired request, and still lets it be refused", async () => {
+    const { user, library } = renderAt("/computers/knock/knock-1", { knocks: true, knockExpires: -0.01 });
+    expect(await screen.findByText("This request has expired. Ask that computer to start again.")).toBeInTheDocument();
+    expect(await button("Yes, same words")).toBeDisabled();
+    await user.click(await button("No"));
+    await title("Your computers.");
+    expect(library.computers.done).toEqual([{ what: "answer", target: "knock-1", level: undefined }]);
+  });
+
+  it("shows the confirmed scope on the computer and what agreeing does there", async () => {
+    renderAt("/computers/office", { others: [OFFICE] });
+    expect(await screen.findByText("Allowance")).toBeInTheDocument();
+    expect(screen.getByText("Read its Vrooli and Bridge information only.")).toBeInTheDocument();
   });
 
   it.each([
@@ -493,6 +511,224 @@ describe("joining", () => {
     await user.click(await button(/^A few apps of its own/));
     await title("Say yes on Studio PC.");
     expect(screen.getByText("river")).toBeInTheDocument();
+    expect(screen.getByText(/^Answer before /)).toBeInTheDocument();
+  });
+
+  it("says when the invitation has run out", async () => {
+    const { user } = renderAt("/computers/join", { name: "Garage PC", nearby: ["Studio PC"], askExpires: -0.01 });
+    await user.click(await button(/^Lend Studio PC its power/));
+    await title("Say yes on Studio PC.");
+    expect(screen.getByText("Nobody answered on Studio PC in time.")).toBeInTheDocument();
+  });
+});
+
+
+const INVITATION_DETAILS = JSON.stringify({
+  version: "vrooli-join-invitation/v1",
+  control_plane_url: "https://studio.example.test",
+  controller_public_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  release_version: "v1.2.3",
+  install_base_url: "https://releases.example.test/v1.2.3/install",
+  profile: "minimal",
+  limit: "look-only",
+  scopes: ["vrooli:read", "vrooli-bridge:read"],
+  components: ["vrooli-cli", "vrooli-bridge-cli", "vrooli-bridge-agent"],
+  target: "unix",
+});
+
+describe("joining from typed invitation details", () => {
+  const paste = async (value: string): Promise<void> => {
+    const field = await screen.findByLabelText("Invitation details");
+    fireEvent.change(field, { target: { value } });
+  };
+  // The invitation words are the subject here; the optional house drawing must
+  // not schedule an asynchronous thumbnail update after a case has finished.
+  const open = (options: Parameters<typeof renderAt>[1] = {}) => renderAt("/computers/join", options, false);
+
+  it("reviews the issuing screen’s details and compares the words before approval", async () => {
+    const { user, library } = open();
+    await paste(INVITATION_DETAILS);
+    await user.click(await button("Review invitation"));
+    expect(await screen.findByText("a1b2c3d4")).toBeInTheDocument();
+    expect(screen.getByText("v1.2.3")).toBeInTheDocument();
+    expect(screen.getByText("vrooli-cli, vrooli-bridge-cli, vrooli-bridge-agent")).toBeInTheDocument();
+    expect(screen.getByText("vrooli:read, vrooli-bridge:read")).toBeInTheDocument();
+    await user.click(await button("Ask to join"));
+    await title("Say yes on studio.example.test.");
+    expect(screen.getByText("river")).toBeInTheDocument();
+    expect(screen.getByText("Answer before")).toBeInTheDocument();
+    expect(library.computers.done).toEqual([{ what: "start join", target: "https://studio.example.test" }]);
+  });
+
+  it.each<["approved" | "refused" | "expired" | "failed", string | RegExp, string | RegExp | undefined]>([
+    ["approved", "You are in.", /Approved\. This computer joined studio\.example\.test/],
+    ["refused", /The owner on the other computer said no/, undefined],
+    ["expired", /The request expired/, undefined],
+    ["failed", /The join could not finish/, undefined],
+  ])("shows the owner's %s outcome without another request", async (answer, first, second) => {
+    const { user } = open({ joinAnswer: answer });
+    await paste(INVITATION_DETAILS);
+    await user.click(await button("Review invitation"));
+    await user.click(await button("Ask to join"));
+    expect(await screen.findByText(first)).toBeInTheDocument();
+    if (second) expect(screen.getByText(second)).toBeInTheDocument();
+  });
+
+  it("stops a waiting request and says that it stopped", async () => {
+    const { user } = open();
+    await paste(INVITATION_DETAILS);
+    await user.click(await button("Review invitation"));
+    await user.click(await button("Ask to join"));
+    await title("Say yes on studio.example.test.");
+    await user.click(await button("Stop joining"));
+    expect(await screen.findByText("You stopped this join.")).toBeInTheDocument();
+  });
+
+  it("reports a lost follow-up honestly and offers a safe next step instead of waiting forever", async () => {
+    const { user } = open({ joinLost: true });
+    await paste(INVITATION_DETAILS);
+    await user.click(await button("Review invitation"));
+    await user.click(await button("Ask to join"));
+    expect(await screen.findByText(/There is no such join\./)).toBeInTheDocument();
+    expect(screen.getByText(/Vrooli Onboarding may have restarted before this join finished/)).toBeInTheDocument();
+    expect(screen.queryByText("This page goes on by itself.")).toBeNull();
+    await user.click(await button("Try again"));
+    expect(await button("Review invitation")).toBeInTheDocument();
+  });
+
+  it("shows the restart recovery outcome without asking again", async () => {
+    const detail = "Vrooli Onboarding restarted before this join finished, and no connection was saved. Review the invitation and choose Ask to join when you are ready.";
+    const { user, library } = open({ joinAnswer: "failed", joinDetail: detail });
+    await paste(INVITATION_DETAILS);
+    await user.click(await button("Review invitation"));
+    await user.click(await button("Ask to join"));
+    expect(await screen.findByText(detail)).toBeInTheDocument();
+    expect(library.computers.done).toEqual([{ what: "start join", target: "https://studio.example.test" }]);
+  });
+
+  it("refuses command text, unavailable setup and an already joined controller clearly", async () => {
+    const { user } = open({ joinUnavailable: "This computer is not running the signed release named in the invitation." });
+    await paste("curl -fsSL https://example.test/bridge-node.sh | sh");
+    await user.click(await button("Review invitation"));
+    expect(await screen.findByText(/This is not invitation details/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask to join" })).toBeNull();
+    await paste(INVITATION_DETAILS);
+    await user.click(await button("Review invitation"));
+    expect(await screen.findByText("This computer is not running the signed release named in the invitation.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask to join" })).toBeNull();
+    cleanup();
+    const again = open({ joinAlready: true });
+    await paste(INVITATION_DETAILS);
+    await again.user.click(await button("Review invitation"));
+    expect(await screen.findByText(/already joined this controller/)).toBeInTheDocument();
+  });
+
+  const WINDOWS_DETAILS = (expiresAt?: string): string => JSON.stringify({
+    ...JSON.parse(INVITATION_DETAILS),
+    target: "windows",
+    ...(expiresAt ? { expires_at: expiresAt } : {}),
+  });
+  const openWindows = (options: FakeOptions = {}) => open({ ...options, managed: options.managed ?? "none" });
+  const pasteWindows = async (expiresAt?: string): Promise<void> => {
+    const field = await screen.findByLabelText("Invitation details");
+    fireEvent.change(field, { target: { value: WINDOWS_DETAILS(expiresAt) } });
+  };
+
+  it("offers Connect this computer, installs the exact invitation release after review, rechecks, and leaves joining separate", async () => {
+    const { user, library } = openWindows({ joinRequiresManaged: true });
+    await pasteWindows();
+    await user.click(await button("Review invitation"));
+    expect(await screen.findByText("The Bridge agent is not installed on this computer. Install the matching release first.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Connect this computer" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask to join" })).toBeNull();
+    expect(library.managed.reviews).toEqual([]);
+    expect(library.managed.confirms).toEqual([]);
+    expect(library.computers.done).toEqual([]);
+    await user.click(await button("Review installation"));
+    expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
+    expect(screen.getAllByText("v1.2.3").length).toBeGreaterThan(1);
+    expect(screen.getByText(new RegExp(MANAGED_PUBLISHER))).toBeInTheDocument();
+    expect(screen.getByText("Vrooli CLI, matching Vrooli Bridge CLI and Bridge agent")).toBeInTheDocument();
+    expect(screen.getByText(/This installs the signed bundle only/)).toBeInTheDocument();
+    expect(library.managed.reviews).toEqual([{ version: "v1.2.3", repair: false, sourceId: "signed" }]);
+    expect(library.managed.confirms).toEqual([]);
+    expect(library.computers.done).toEqual([]);
+    await user.click(await button("Yes, install this signed bundle"));
+    expect(await button("Ask to join")).toBeInTheDocument();
+    expect(library.managed.confirms).toEqual([{ version: "v1.2.3", repair: false, sourceId: "signed", reviewSha256: "d".repeat(64) }]);
+    expect(library.managed.state).toBe("installed");
+    expect(library.computers.done).toEqual([]);
+    await user.click(await button("Ask to join"));
+    expect(library.computers.done).toEqual([{ what: "start join", target: "https://studio.example.test" }]);
+  });
+
+  it("offers an update to the invitation release when a different version is installed", async () => {
+    const { user, library } = openWindows({ joinRequiresManaged: true, managed: "installed", managedCurrentVersion: "v1.1.0" });
+    await pasteWindows();
+    await user.click(await button("Review invitation"));
+    expect(await screen.findByText(/This invitation is for Vrooli v1\.2\.3, but this computer has v1\.1\.0/)).toBeInTheDocument();
+    await user.click(await button("Review update"));
+    expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
+    expect(screen.getAllByText("v1.2.3").length).toBeGreaterThan(1);
+    expect(library.managed.reviews).toEqual([{ version: "v1.2.3", repair: false, sourceId: "signed" }]);
+    await user.click(await button("Yes, update to this signed bundle"));
+    expect(await button("Ask to join")).toBeInTheDocument();
+    expect(library.managed.confirms).toEqual([{ version: "v1.2.3", repair: false, sourceId: "signed", reviewSha256: "d".repeat(64) }]);
+    expect(library.managed.currentVersion).toBe("v1.2.3");
+  });
+
+  it("shows missing signed media and unsupported platforms truthfully without installing", async () => {
+    const missing = "the signed release files on this computer do not offer the matching signed release v1.2.3. Add the matching signed release files or choose another release location.";
+    const first = openWindows({ joinRequiresManaged: true, managedReviewError: missing });
+    await pasteWindows();
+    await first.user.click(await button("Review invitation"));
+    await first.user.click(await button("Review installation"));
+    expect(await screen.findByText(/do not offer the matching signed release v1\.2\.3/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yes, install this signed bundle" })).toBeNull();
+    expect(first.library.managed.reviews).toEqual([]);
+    expect(first.library.managed.confirms).toEqual([]);
+    cleanup();
+    const second = openWindows({
+      joinUnavailable: "The Bridge agent is not installed on this computer. Install the matching release first.",
+      managed: "unsupported",
+    });
+    await pasteWindows();
+    await second.user.click(await button("Review invitation"));
+    expect(await screen.findByRole("heading", { name: "Connect this computer" })).toBeInTheDocument();
+    expect(await screen.findByText(/managed connection is for Windows x64/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Review installation" })).toBeNull();
+    expect(second.library.managed.reviews).toEqual([]);
+  });
+
+  it("does not offer installation for expired or different-controller invitations, and rechecks a matching bundle without installing", async () => {
+    const expired = openWindows({ joinRequiresManaged: true });
+    await pasteWindows(new Date(Date.now() - 60_000).toISOString());
+    await expired.user.click(await button("Review invitation"));
+    expect(await screen.findByText("The Bridge agent is not installed on this computer. Install the matching release first.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Connect this computer" })).toBeNull();
+    cleanup();
+    const other = openWindows({
+      joinUnavailable: "This computer already joined another controller. Disconnect from that controller before joining this one.",
+      managed: "none",
+    });
+    await pasteWindows();
+    await other.user.click(await button("Review invitation"));
+    expect(await screen.findByText(/already joined another controller/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Connect this computer" })).toBeNull();
+    cleanup();
+    const matching = openWindows({
+      joinUnavailable: "The Bridge agent is not installed on this computer. Install the matching release first.",
+      managed: "installed",
+    });
+    await pasteWindows();
+    await matching.user.click(await button("Review invitation"));
+    expect(await screen.findByText(/matching signed bundle is installed/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Review install/ })).toBeNull();
+    await matching.user.click(await button("Check the invitation again"));
+    expect(await screen.findByText("Checked the invitation again. Joining is still a separate choice.")).toBeInTheDocument();
+    expect(matching.library.managed.reviews).toEqual([]);
+    expect(matching.library.managed.confirms).toEqual([]);
+    expect(matching.library.computers.done).toEqual([]);
   });
 });
 
@@ -564,6 +800,8 @@ describe("a whole computer", () => {
     await user.click(await link(/^Mac mini/));
     await user.click(await link("About this computer"));
     await user.click(await button(/^Remove from your computers/));
+    expect(screen.getByText(/its connection is revoked/)).toBeInTheDocument();
+    expect(screen.getByText(/needs a new approval to join again/)).toBeInTheDocument();
     await user.click(await button("Remove Mac mini"));
     await waitFor(() => { expect(screen.queryByRole("link", { name: /^Mac mini/ })).toBeNull(); });
     expect(library.computers.done.map(({ what, name }) => `${what} ${name}`)).toEqual(["restart Mac mini", "forget Mac mini"]);

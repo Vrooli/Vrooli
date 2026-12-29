@@ -25,6 +25,14 @@ Onboarding also maintains local state for the following purposes.
   [detached changes](ARCHITECTURE.md#one-engine-for-every-change).
 - `keys-tried.json`: when a key was tried, what its provider said, and for which
   version of the key. Never a value. Losing it means that a key was not tried yet.
+- `work-backup.json`: bounded retry receipts for app-data backups and checks (run
+  or check id, destination id and an opaque digest). Never a path, key or file
+  contents. Losing it only loses recognition of an earlier start; the backup run
+  and check stay in Data Backup Manager.
+- App data and its kept copies stay under the repository contract's apps folder
+  and are owned by `internal/appdata`. A reset keeps a `WhyReset` copy by default;
+  explicit deletion removes the app's stored places and copies through the same
+  owner.
 - `computers/`: the last answer of each other computer, so a silent one can still
   be shown; the changes that wait for one; every move, step by step; and rentals
   that are ending. Losing the pictures costs nothing. Losing the waiting changes

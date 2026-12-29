@@ -32,6 +32,12 @@ func Host() hostdomain.Service {
 			}
 			return patchNotificationRecipient(ctx, subject)
 		},
+		ListCatalogFn:       hostCatalogList,
+		PortableCatalogFn:   portableCatalog,
+		PortableSupportedFn: portableSupported,
+		PortableInspectFn:   portableInspect,
+		PortablePlanFn:      portablePlan,
+		PortableApplyFn:     portableApply,
 	}
 }
 

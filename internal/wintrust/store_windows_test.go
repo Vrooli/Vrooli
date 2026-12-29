@@ -29,7 +29,12 @@ func TestVerifyStoreSandboxPackageNativeOptIn(t *testing.T) {
 		}
 		path = filepath.Join(observation.Packages[0].InstalledLocation, "wsb.exe")
 	}
-	if err := VerifyStoreSandboxPackage(ctx, path); err != nil {
+	file, err := OpenSandboxLauncher(ctx, path)
+	if err != nil {
 		t.Fatalf("native Store CLI verification failed: %v", err)
+	}
+	defer file.Close()
+	if file.Name() != path {
+		t.Fatal("launcher file name changed")
 	}
 }

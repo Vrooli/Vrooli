@@ -141,16 +141,18 @@ class ExecuteGitSourceRequest(_message.Message):
     def __init__(self, target: _Optional[str] = ..., review_handle: _Optional[str] = ...) -> None: ...
 
 class BindGitSourceRequest(_message.Message):
-    __slots__ = ("target", "review_handle", "entry_signed_json", "component_archive_base64")
+    __slots__ = ("target", "review_handle", "entry_signed_json", "component_archive_base64", "startup_json")
     TARGET_FIELD_NUMBER: _ClassVar[int]
     REVIEW_HANDLE_FIELD_NUMBER: _ClassVar[int]
     ENTRY_SIGNED_JSON_FIELD_NUMBER: _ClassVar[int]
     COMPONENT_ARCHIVE_BASE64_FIELD_NUMBER: _ClassVar[int]
+    STARTUP_JSON_FIELD_NUMBER: _ClassVar[int]
     target: str
     review_handle: str
     entry_signed_json: str
     component_archive_base64: str
-    def __init__(self, target: _Optional[str] = ..., review_handle: _Optional[str] = ..., entry_signed_json: _Optional[str] = ..., component_archive_base64: _Optional[str] = ...) -> None: ...
+    startup_json: str
+    def __init__(self, target: _Optional[str] = ..., review_handle: _Optional[str] = ..., entry_signed_json: _Optional[str] = ..., component_archive_base64: _Optional[str] = ..., startup_json: _Optional[str] = ...) -> None: ...
 
 class GitSourceArtifact(_message.Message):
     __slots__ = ("kind", "name", "sha256", "size_bytes", "entry_name", "entry_sha256", "signed", "app_id", "app_version", "app_os", "app_arch", "app_sha256", "app_tree_sha256", "app_size_bytes", "startup_proof")

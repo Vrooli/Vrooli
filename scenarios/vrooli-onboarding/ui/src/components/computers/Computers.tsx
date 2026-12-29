@@ -1,5 +1,6 @@
 import type { ComputerCard, Phone } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { LOCAL } from "../../api/answer";
+import { useApi } from "../../api/context";
 import { useComputers, useKnocks, useTravel } from "../../hooks/useComputers";
 import { useMayChangeHere } from "../../hooks/useLibrary";
 import { useScene } from "../../hooks/usePicture";
@@ -15,6 +16,7 @@ import { Loaded, Note, Title, Words } from "../pieces/words";
 export function Computers() {
   useScene({ view: { at: "street" } });
   const mayChange = useMayChangeHere();
+  const { target } = useApi();
   return (
     <>
       <Title>{t("computers.title")}</Title>
@@ -40,6 +42,7 @@ export function Computers() {
         <Go to="/computers/new" target={LOCAL} className="mainlink">{t("computers.add")}</Go>
         <Go to="/computers/bring" target={LOCAL} className="chiplink">{t("title.bring")}</Go>
         <Go to="/rules/copy" target={LOCAL} className="chiplink">{t("title.copy")}</Go>
+        {target === LOCAL ? <Go to="/rules/platform" target={LOCAL} className="chiplink">{t("availability.link")}</Go> : null}
       </div> : null}
     </>
   );

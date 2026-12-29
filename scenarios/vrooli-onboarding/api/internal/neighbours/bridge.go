@@ -3,6 +3,8 @@ package neighbours
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -164,11 +166,16 @@ func allowedThere(node *registryv1.Node) (computersv1.Level, bool) {
 	return min(level, own), own <= level && own != computersv1.Level_LEVEL_ANYTHING
 }
 
-// Invite asks Bridge for a reusable, code-free command. Installation and the
-// owner's decision are separate. Nothing enrolls until a request is approved.
-func (b Bridge) Invite(ctx context.Context) (*computersv1.CreateInviteResponse, error) {
+// Invite asks Bridge for a reusable, code-free command and the typed
+// invitation details the receiving app needs. Installation and the owner's
+// decision are separate. Nothing enrolls until a request is approved.
+func (b Bridge) Invite(ctx context.Context, target string) (*computersv1.CreateInviteResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, bridgePatience)
 	defer cancel()
+	targetKind, err := nodejoin.ParseTarget(target)
+	if err != nil {
+		return nil, sayNo(computers.NotNow, "Choose which system the other computer has before making an invitation.")
+	}
 	req := nodejoin.Request{Profile: setupcontract.ProfileMinimal, Limit: nodestate.LevelLook}
 	if b.JoinRelease != nil {
 		req.ReleaseVersion = b.JoinRelease()
@@ -180,7 +187,10 @@ func (b Bridge) Invite(ctx context.Context) (*computersv1.CreateInviteResponse, 
 	if err != nil {
 		return nil, plain("find it", err)
 	}
-	payload, err := json.Marshal(req)
+	payload, err := json.Marshal(struct {
+		nodejoin.Request
+		OS string `json:"os"`
+	}{Request: req, OS: string(targetKind)})
 	if err != nil {
 		return nil, err
 	}
@@ -209,9 +219,16 @@ func (b Bridge) Invite(ctx context.Context) (*computersv1.CreateInviteResponse, 
 	if err != nil {
 		return nil, plain("write a line to join", err)
 	}
-	var said nodejoin.Resolved
-	if len(data) > mostAnswer || json.Unmarshal(data, &said) != nil || !said.Matches(req) {
+	var said struct {
+		nodejoin.Resolved
+		OS                    string `json:"os"`
+		ControlPlanePublicKey string `json:"control_plane_public_key"`
+	}
+	if len(data) > mostAnswer || json.Unmarshal(data, &said) != nil || !said.Resolved.Matches(req) {
 		return nil, sayNo(computers.NotNow, "Vrooli Bridge could not confirm the release and look-only setup. Update Vrooli Bridge before trying again.")
+	}
+	if !canonicalEd25519(said.ControlPlanePublicKey) {
+		return nil, sayNo(computers.NotNow, "Vrooli Bridge did not confirm its identity. Update Vrooli Bridge before trying again.")
 	}
 	// Avoid asking a person to install software before we know that the
 	// controller offers the promised grant. Check again when they approve.
@@ -219,14 +236,38 @@ func (b Bridge) Invite(ctx context.Context) (*computersv1.CreateInviteResponse, 
 	if err != nil {
 		return nil, err
 	}
-	if _, err := scopesOf(asked, nodejoin.InventoryPreset); err != nil {
+	scopes, err := scopesOf(asked, nodejoin.InventoryPreset)
+	if err != nil {
 		return nil, err
+	}
+	components := []string{"vrooli-cli", "vrooli-bridge-cli", "vrooli-bridge-agent"}
+	if profile, err := setupcontract.Resolve(said.Profile); err == nil {
+		for _, tool := range profile.BootstrapTools {
+			if !slices.Contains(components, tool) {
+				components = append(components, tool)
+			}
+		}
 	}
 	return &computersv1.CreateInviteResponse{
 		Command: said.Commands.Unix, WindowsCommand: said.Commands.Windows,
 		ReleaseVersion: said.ReleaseVersion, ControlPlaneUrl: said.ControlPlaneURL, InstallBaseUrl: said.InstallBaseURL,
 		Profile: said.Profile, Limit: said.Limit,
+		Invitation: &computersv1.JoinInvitation{
+			ControlPlaneUrl: said.ControlPlaneURL, ControllerPublicKey: said.ControlPlanePublicKey,
+			ReleaseVersion: said.ReleaseVersion, InstallBaseUrl: said.InstallBaseURL,
+			Profile: said.Profile, Limit: said.Limit, Scopes: slices.Clone(scopes),
+			Components: components, Target: string(targetKind),
+		},
 	}, nil
+}
+
+func canonicalEd25519(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false
+	}
+	decoded, err := base64.StdEncoding.DecodeString(raw)
+	return err == nil && len(decoded) == ed25519.PublicKeySize && base64.StdEncoding.EncodeToString(decoded) == raw
 }
 
 func (b Bridge) waiting(ctx context.Context) (nodereach.Enrollment, error) {
@@ -242,7 +283,7 @@ func (b Bridge) Knocks(ctx context.Context) ([]*computersv1.Knock, error) {
 	}
 	var knocks []*computersv1.Knock
 	for _, one := range asked.Requests {
-		knocks = append(knocks, &computersv1.Knock{Id: one.GetId(), Name: one.GetName(), Os: system(one.GetOs()), Words: one.GetConfirmationWords(), KeyFingerprint: one.GetKeyFingerprint()})
+		knocks = append(knocks, &computersv1.Knock{Id: one.GetId(), Name: one.GetName(), Os: system(one.GetOs()), Words: one.GetConfirmationWords(), ExpiresAt: one.GetExpiresAt(), KeyFingerprint: one.GetKeyFingerprint()})
 	}
 	return knocks, nil
 }

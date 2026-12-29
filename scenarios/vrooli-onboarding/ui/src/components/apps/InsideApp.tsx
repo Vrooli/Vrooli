@@ -15,6 +15,7 @@ import { few, sentence } from "../../lib/words";
 import { AppJobs } from "../jobs/AppJobs";
 import { KindPicture } from "../house/Pictures";
 import { KeptCopies } from "./KeptCopies";
+import { ResetData } from "./ResetData";
 import { Act, Chooser, Go, Option, Segments } from "../pieces/controls";
 import { Back, Facts, Note, Title, Words } from "../pieces/words";
 
@@ -93,6 +94,7 @@ export function InsideApp({ app, detail }: { app: App; detail: AppDetail }) {
           {!app.lock && !away && elsewhere ? <Go to={`${pathOf(app.id)}/move`} className="chiplink">{t("move.act")}</Go> : null}
           {isAddress(detail.logsUrl) ? <a className="chiplink" href={detail.logsUrl} target="_blank" rel="noreferrer">{t("app.logs")}</a> : null}
           {app.origin === Origin.PACKAGE && (!app.eligibility || app.eligibility.canGoBack) ? <Act disabled={busy} onPress={() => { void ask([wish.goBack(app.id)], t("done.wentBack", { name })); }}>{t("act.goBack")}</Act> : null}
+          {app.lock || away ? null : <ResetData app={app} disabled={busy} />}
           {app.lock ? null : <Act look="quiet" disabled={busy} onPress={() => { void ask([wish.remove(app.id)], t("done.removed", { name })); }}>{t("act.remove")}</Act>}
         </div>
       </details>

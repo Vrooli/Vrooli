@@ -152,6 +152,12 @@ func (b Boxes) Try(ctx context.Context, folder string, command []string, env map
 }
 
 func (b Boxes) exec(ctx context.Context, id string, command []string, env map[string]string) (firstjob.Said, error) {
+	if id == "" {
+		return firstjob.Said{}, errors.New("there is no copy to run tests on")
+	}
+	if len(command) == 0 {
+		return firstjob.Said{}, errors.New("there is no test command to run")
+	}
 	var ran struct {
 		ExitCode *int   `json:"exitCode"`
 		Stdout   string `json:"stdout"`
@@ -196,7 +202,10 @@ func (b Boxes) changed(ctx context.Context, id string) (changedFiles, error) {
 
 // Again runs the command where the agent worked. What the tests themselves leave
 // behind is removed, so it does not end up among the person's files.
-func (b Boxes) Again(ctx context.Context, id, _ string, command []string, env map[string]string) (firstjob.Said, error) {
+func (b Boxes) Again(ctx context.Context, id, folder string, command []string, env map[string]string) (firstjob.Said, error) {
+	if id == "" || id == folder {
+		return firstjob.Said{}, errors.New("tests must run on a protected copy, never on the original project")
+	}
 	before, err := b.changed(ctx, id)
 	if err != nil {
 		return firstjob.Said{}, err

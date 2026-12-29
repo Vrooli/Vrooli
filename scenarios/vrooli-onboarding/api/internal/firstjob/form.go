@@ -36,9 +36,9 @@ func (s *Service) Form(ctx context.Context, app string) (*firstjobv1.GetJobFormR
 		case "who":
 			rule.Value, rule.Label = helper.ID, "no coding agent"
 			for _, one := range helpers {
-				choice := &setupv1.Choice{Value: one.ID, Label: one.Name, Detail: one.Cost, Available: one.Missing == ""}
-				if one.Missing != "" {
-					choice.Detail = one.Missing
+				choice := &setupv1.Choice{Value: one.ID, Label: one.Name, Detail: one.Cost, Available: helperReady(one)}
+				if why := helperWhy(one); why != "" {
+					choice.Detail, choice.Available = why, false
 				}
 				rule.Choices = append(rule.Choices, choice)
 			}

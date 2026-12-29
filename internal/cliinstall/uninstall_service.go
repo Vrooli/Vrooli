@@ -3,15 +3,18 @@ package cliinstall
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/shell"
+	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 
 	"github.com/vrooli/vrooli/internal/artifactledger"
 
@@ -195,8 +198,8 @@ type UninstallPlan struct {
 	Disk     []DiskSnapshot      `json:"disk"`
 	// KeepData records the option the reviewed plan was frozen with.
 	KeepData bool `json:"keep_data,omitempty"`
-	// RunningHostPath records a running desktop host excluded from removal.
-	RunningHostPath  string                `json:"running_host_path,omitempty"`
+	// A running desktop host is a transient request input: it changes the
+	// frozen decisions below (the host stays in Keep) and is never persisted.
 	ReclaimableBytes uint64                `json:"reclaimable_bytes,omitempty"`
 	RetainedBytes    uint64                `json:"retained_bytes,omitempty"`
 	Applied          []RemovalReceiptEntry `json:"applied,omitempty"`
@@ -290,6 +293,12 @@ type Remover interface {
 	Remove(InstallEntry) error
 }
 
+// verifiedRemover is the optional extension used by the approved apply path.
+// Keeping Remove unchanged preserves existing injected test doubles.
+type verifiedRemover interface {
+	RemoveVerified(InstallEntry, func() error) error
+}
+
 // BoundBreakGlassVerifier is injected by the process entry point. It must
 // verify the signed credential, audience, lifetime, destructive scope, and its
 // binding to the frozen request and plan before any removal.
@@ -322,6 +331,17 @@ type fileRemover struct {
 }
 
 func (r fileRemover) Remove(entry InstallEntry) error {
+	return r.remove(entry, nil)
+}
+
+// RemoveVerified preserves the Remover contract for callers that have no
+// frozen predicate while letting an approved apply re-validate its predicate
+// under artifactledger.Guard's subject lock.
+func (r fileRemover) RemoveVerified(entry InstallEntry, verify func() error) error {
+	return r.remove(entry, verify)
+}
+
+func (r fileRemover) remove(entry InstallEntry, verify func() error) error {
 	if err := validateEntry(entry, r.home); err != nil {
 		return err
 	}
@@ -345,27 +365,42 @@ func (r fileRemover) Remove(entry InstallEntry) error {
 	if err != nil {
 		return fmt.Errorf("resolve removal lock for %s: %w", entry.Path, err)
 	}
-	if err := r.ledger.Guard(artifactledger.Removal{
+	removal := artifactledger.Removal{
 		Path:      entry.Path,
 		Subject:   subject,
 		Kind:      string(entry.Kind),
 		Component: "cliinstall.fileRemover",
 		Predicate: uninstallPlanPredicate,
-	}, func() error { return os.RemoveAll(entry.Path) }); err != nil {
+	}
+	var verifyErr error
+	if verify != nil {
+		removal.Verify = func() error {
+			verifyErr = verify()
+			return verifyErr
+		}
+	}
+	if err := r.ledger.Guard(removal, func() error { return os.RemoveAll(entry.Path) }); err != nil {
+		if verifyErr != nil && errors.Is(err, artifactledger.ErrAbandoned) {
+			return fmt.Errorf("remove %s: %w", entry.Path, verifyErr)
+		}
 		return fmt.Errorf("remove %s: %w", entry.Path, err)
 	}
 	return nil
 }
 
-// removalLockSubject keeps the artifact lock next to an installed binary so it
-// excludes the installer's <binary>.lock. Directory and sidecar entries have
-// no installer-adjacent lock; placing their lock beside the target would leave
-// an unowned *.lock entry in the directory being cleaned (for example inside
-// the source cache, which would make a removed full setup look partially
+// removalLockSubject keeps the artifact lock on the installed binary's family
+// so it excludes the installer's <binary>.lock. Sidecars use their owning
+// binary's subject for the same reason. Directory and non-sidecar file entries
+// have no installer-adjacent lock; placing their lock beside the target would
+// leave an unowned *.lock entry in the directory being cleaned (for example
+// inside the source cache, which would make a removed full setup look partially
 // extracted). Those subjects live in the account state lock namespace instead.
 func (r fileRemover) removalLockSubject(entry InstallEntry) (string, error) {
 	if entry.Kind == EntryBinary {
 		return entry.Path, nil
+	}
+	if owner, ok := installedBinarySidecarOwner(entry); ok {
+		return owner, nil
 	}
 	recordPath, err := InstallRecordPath(r.home)
 	if err != nil {
@@ -377,6 +412,30 @@ func (r fileRemover) removalLockSubject(entry InstallEntry) (string, error) {
 	}
 	sum := sha256.Sum256([]byte(filepath.Clean(entry.Path)))
 	return filepath.Join(lockDir, hex.EncodeToString(sum[:])), nil
+}
+
+// installedBinarySidecarOwner maps a recorded installed-binary sidecar back to
+// the binary whose install lock guards its publication. The path families come
+// from the existing owner helpers so a new sidecar spelling cannot silently opt
+// out of installer exclusion.
+func installedBinarySidecarOwner(entry InstallEntry) (string, bool) {
+	if entry.Kind != EntryFile {
+		return "", false
+	}
+	clean := filepath.Clean(entry.Path)
+	for _, suffix := range []string{".build.meta", ".manifest.json", cliutil.FreshnessManifestSuffix, publicbundle.SidecarSuffix} {
+		owner := strings.TrimSuffix(clean, suffix)
+		if owner == clean || owner == "" || filepath.Base(owner) == "." {
+			continue
+		}
+		if installedManifestPath(owner) == clean ||
+			installedBuildMetadataPath(owner) == clean ||
+			cliutil.FreshnessManifestPath(owner) == clean ||
+			owner+publicbundle.SidecarSuffix == clean {
+			return owner, true
+		}
+	}
+	return "", false
 }
 
 // uninstallPlanPredicate is the rule the uninstall remover enforces. Unlike a

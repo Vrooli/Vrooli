@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Place } from "./components/layout/AppShell";
 import { AppScreen } from "./components/apps/AppScreen";
 import { SourceInstall } from "./components/apps/SourceInstall";
+import { GitSource } from "./components/apps/GitSource";
 import { ChangedHere } from "./components/apps/ChangedHere";
 import { YourApps } from "./components/apps/YourApps";
 import { ChangeScreen } from "./components/change/ChangeScreen";
@@ -31,10 +32,14 @@ import { KeyStore } from "./components/keys/KeyStore";
 import { OneKey } from "./components/keys/OneKey";
 import { PasteKey } from "./components/keys/Paste";
 import { WhoMay } from "./components/keys/WhoMay";
+import { AdvancedSetup } from "./components/rules/AdvancedSetup";
 import { CopySetup } from "./components/rules/CopySetup";
 import { Guards, OneGuard } from "./components/rules/Guards";
 import { Leaving } from "./components/rules/Leaving";
 import { Past } from "./components/rules/Past";
+import { FullSetup } from "./components/rules/FullSetup";
+import { Platform } from "./components/rules/Platform";
+import { Ways } from "./components/rules/Ways";
 import { Recovery } from "./components/rules/Recovery";
 import { Rules } from "./components/rules/Rules";
 import { Sheet } from "./components/rules/Sheet";
@@ -71,12 +76,17 @@ export const SCREENS: Screen[] = [
   { path: "/welcome/look", title: "title.look", first: true, sky: true, show: () => <LookAround /> },
   { path: "/welcome/want", title: "title.want", first: true, show: () => <Wants /> },
   { path: "/welcome/plan", title: "title.firstPlan", first: true, show: () => <FirstPlan /> },
+  { path: "/welcome/ways", title: "title.ways", first: true, sky: true, show: () => <Ways first /> },
+  { path: "/welcome/ways/windows", title: "title.managed", first: true, show: () => <Platform back="/welcome/ways" /> },
+  { path: "/welcome/ways/full", title: "title.fullSetup", first: true, show: () => <FullSetup back="/welcome/ways" /> },
+  { path: "/welcome/ways/advanced", title: "title.advancedSetup", first: true, wide: true, show: () => <AdvancedSetup back="/welcome/ways" first /> },
   { path: "/needs/:id", title: "title.needs", place: "home", show: ({ id = "" }) => <NeedsYou id={id} /> },
   { path: "/apps", title: "title.apps", place: "apps", wide: true, show: () => <YourApps /> },
   { path: "/apps/more", title: "title.more", place: "apps", show: () => <MoreApps /> },
   { path: "/apps/parts", title: "title.parts", place: "apps", show: () => <Parts /> },
   { path: "/apps/parts/:part", title: "title.parts", place: "apps", show: ({ part }) => <Parts open={part} /> },
   { path: "/apps/source", title: "title.source", place: "apps", show: () => <SourceInstall /> },
+  { path: "/apps/git", title: "title.gitSource", place: "apps", show: () => <GitSource /> },
   { path: "/app/:id", title: "title.app", place: homeOrApps, show: ({ id = "" }) => <AppScreen id={id} /> },
   { path: "/app/:id/job", title: "title.job", place: homeOrApps, show: ({ id = "" }) => <JobForm appId={id} /> },
   { path: "/jobs/:id", title: "title.job", place: "home", show: ({ id = "" }) => <JobRun id={id} /> },
@@ -98,6 +108,10 @@ export const SCREENS: Screen[] = [
   { path: "/rules", title: "nav.rules", place: "rules", wide: true, show: () => <Rules /> },
   { path: "/rules/computer", title: "title.guards", place: "rules", show: () => <Guards /> },
   { path: "/rules/computer/:id", title: "title.guards", place: "rules", show: ({ id = "" }) => <OneGuard name={id} /> },
+  { path: "/rules/ways", title: "title.ways", place: "rules", show: () => <Ways /> },
+  { path: "/rules/platform", title: "title.managed", place: "rules", show: () => <Platform /> },
+  { path: "/rules/full", title: "title.fullSetup", place: "rules", show: () => <FullSetup /> },
+  { path: "/rules/advanced", title: "title.advancedSetup", place: "rules", wide: true, show: () => <AdvancedSetup /> },
   { path: "/rules/recovery", title: "title.recovery", place: "rules", show: () => <Recovery /> },
   { path: "/rules/recovery/sheet", title: "title.sheet", place: "rules", show: () => <Sheet /> },
   { path: "/rules/terminal", title: "title.terminal", place: "rules", wide: true, show: () => <Terminal /> },

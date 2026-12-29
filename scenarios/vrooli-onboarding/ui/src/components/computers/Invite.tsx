@@ -5,6 +5,7 @@ import { useCopy } from "../../hooks/useCopy";
 import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
 import { isHereCard } from "../../lib/computers";
+import { invitationDetails } from "../../lib/invitations";
 import { plainMomentOf } from "../../lib/words";
 import { Go, Press, Segments } from "../pieces/controls";
 import { Back, Facts, Note, Title, Words } from "../pieces/words";
@@ -27,6 +28,7 @@ export function Invite() {
   const { data: nearby = [] } = useNearby();
   useScene({ view: { at: "street" } });
   const windows = system === "windows";
+  const described = invite?.invitation;
   const line = invite && matchesSetup(invite) && (windows ? invite.windowsCommand : invite.command);
   // Review replaces the button that had focus. Keep the new facts in reach
   // without moving focus again when someone switches the operating system.
@@ -43,20 +45,29 @@ export function Invite() {
           <Facts facts={[
             [t("invite.version"), invite.releaseVersion],
             [t("invite.connects"), <bdi dir="ltr">{invite.controlPlaneUrl}</bdi>],
+            described && described.controllerPublicKey ? [t("invite.controller"), <bdi dir="ltr">{described.controllerPublicKey}</bdi>] : undefined,
+            described && described.target ? [t("invite.target"), t(`invite.${described.target === "windows" ? "windows" : "unix"}`)] : undefined,
+            described && described.scopes.length > 0 ? [t("invite.scope"), described.scopes.join(", ")] : undefined,
+            described && described.components.length > 0 ? [t("invite.components"), described.components.join(", ")] : undefined,
             [t("invite.source"), <bdi dir="ltr">{invite.installBaseUrl}</bdi>],
           ]} />
           {invite.controlPlaneUrl.startsWith("http:") ? <Note icon="mind">{t("invite.unencrypted")}</Note> : null}
+          {described ? (
+            <div className="acts">
+              <Press look="main" disabled={off} onClick={() => { void copy(invitationDetails(described)); }}>{t("invite.copyDetails")}</Press>
+            </div>
+          ) : null}
           <details className="more">
             <summary>{t("invite.read")}</summary>
             <pre className="line" tabIndex={0}>{line}</pre>
           </details>
-          <div className="acts"><Press look="main" disabled={off} onClick={() => { void copy(line); }}>{t("invite.copy")}</Press></div>
+          <div className="acts"><Press look={described ? "quiet" : "main"} disabled={off} onClick={() => { void copy(line); }}>{t("invite.copy")}</Press></div>
           <Note icon="lock">{[t("invite.thenYes", { name: me }), invite.expiresAt ? t("invite.until", { moment: plainMomentOf(invite.expiresAt) }) : ""].filter(Boolean).join(" ")}</Note>
         </section>
       ) : (
         <>
           {invite ? <Note tone="bad" icon="mind">{t("invite.incomplete")}</Note> : null}
-          <div className="acts"><Press look="main" disabled={off} onClick={() => { void during((api) => api.invite()).then(setInvite); }}>{t("invite.make")}</Press></div>
+          <div className="acts"><Press look="main" disabled={off} onClick={() => { void during((api) => api.invite(system)).then(setInvite); }}>{t("invite.make")}</Press></div>
         </>
       )}
       {nearby.length ? <div className="list"><Go to="/computers/join" className="row"><Words name={t("invite.joinOther")} note={t("invite.joinOtherNote", { name: nearby[0]?.name })} /></Go></div> : null}

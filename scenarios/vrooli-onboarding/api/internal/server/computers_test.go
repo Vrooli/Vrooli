@@ -43,7 +43,7 @@ func (b quietBridge) Joined(context.Context) ([]computers.Joined, error) {
 	return []computers.Joined{{ID: "node-1", Name: "attic", System: "macos", Level: b.level, MayAsk: true, LastHeard: time.Date(2026, 12, 24, 23, 10, 0, 0, time.UTC)}}, nil
 }
 
-func (quietBridge) Invite(context.Context) (*computersv1.CreateInviteResponse, error) {
+func (quietBridge) Invite(context.Context, string) (*computersv1.CreateInviteResponse, error) {
 	return &computersv1.CreateInviteResponse{Command: "one line", WindowsCommand: "another line"}, nil
 }
 
@@ -132,6 +132,8 @@ func TestOnlyAPersonChangesTheSetOfComputers(t *testing.T) {
 		computersService + "SetLevel":        `{"target":"node-1","level":"LEVEL_LOOK_ONLY"}`,
 		computersService + "AskForMore":      `{"target":"node-1","level":"LEVEL_ANYTHING"}`,
 		computersService + "AskToJoin":       `{"nearbyId":"x","use":"JOIN_USE_OWN_HOUSE"}`,
+		computersService + "StartJoin":       `{"invitation":{"controlPlaneUrl":"https://desk.example.test"}}`,
+		computersService + "CancelJoin":      `{"joinId":"join-1"}`,
 		movingService + "HandOver":           `{"appId":"speller","idempotencyKey":"k"}`,
 		movingService + "TakeIn":             `{"appId":"speller","folder":"/f","digest":"d","idempotencyKey":"k"}`,
 	} {

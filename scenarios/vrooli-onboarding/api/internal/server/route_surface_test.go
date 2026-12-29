@@ -54,18 +54,21 @@ func TestEveryRegisteredRouteIsInTheSurfaceContract(t *testing.T) {
 	for _, endpoint := range modules.AllEndpoints() {
 		registered[endpoint.Method+" "+endpoint.Path] = true
 	}
-	if len(registered) != len(contractRoutes) {
-		t.Fatalf("registered route count = %d, contract count = %d; registered=%v contract=%v", len(registered), len(contractRoutes), sortedKeys(registered), sortedEntryKeys(contractRoutes))
-	}
+	var missing, extra []string
 	for key := range registered {
 		if _, ok := contractRoutes[key]; !ok {
-			t.Errorf("registered route missing from contract: %s", key)
+			missing = append(missing, key)
 		}
 	}
 	for key := range contractRoutes {
 		if !registered[key] {
-			t.Errorf("contract route is not registered: %s", key)
+			extra = append(extra, key)
 		}
+	}
+	sort.Strings(missing)
+	sort.Strings(extra)
+	if len(missing) > 0 || len(extra) > 0 {
+		t.Fatalf("route surface drift: registered=%d contract=%d missing=%v extra=%v", len(registered), len(contractRoutes), missing, extra)
 	}
 }
 
@@ -83,22 +86,4 @@ func TestEveryOnboardingProcedureHasExplicitAuthorizationClassification(t *testi
 			}
 		}
 	}
-}
-
-func sortedKeys(values map[string]bool) []string {
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-func sortedEntryKeys(values map[string]routeSurfaceEntry) []string {
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
 }

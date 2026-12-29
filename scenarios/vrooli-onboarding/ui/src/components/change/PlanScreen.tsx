@@ -1,6 +1,6 @@
 import { SetupReport } from "../pieces/SetupReport";
-import { ChangeKind, LiftKind, type PlanChangeResponse, type Wish } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
-import { useMemo } from "react";
+import { ChangeKind, type Lift, LiftKind, type PlanChangeResponse, type Wish } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { useMemo, useState } from "react";
 import { LOCAL } from "../../api/answer";
 import { useApi } from "../../api/context";
 import { packWishes, subjectOf, unpackWishes, wishesIn } from "../../api/wishes";
@@ -11,6 +11,7 @@ import { roomSpec } from "../../lib/house";
 import { useReading } from "../../hooks/useReading";
 import { t } from "../../i18n";
 import { downloadOf, ordinaryAddition, silentNoCopy } from "../../lib/plan";
+import { reason } from "../../lib/refusal";
 import { go, goBack, useHere } from "../../lib/router";
 import { sentence, size } from "../../lib/words";
 import { Go, Press } from "../pieces/controls";
@@ -42,6 +43,17 @@ export function PlanScreen() {
   const { approve, busy, mayChange } = useChange();
   const { target } = api;
   const { data: overview } = useOverview();
+  const [liftError, setLiftError] = useState("");
+  const liftReview = async (lift: Lift): Promise<void> => {
+    if (!reviewHandle) return;
+    setLiftError("");
+    try {
+      await api.planReview(reviewHandle, [lift]);
+      await query.refetch();
+    } catch (error) {
+      setLiftError(reason(error) || t("plan.liftFailed"));
+    }
+  };
   if (!reviewHandle && !wishes.length) {
     return (
       <>
@@ -71,7 +83,8 @@ export function PlanScreen() {
             <Title sub={asked?.moved ? t("plan.changedMeanwhile") : asked ? undefined : t("plan.sentHere")}>{adding ? t("cost.add", { names: adding.subjectName }) : keeping && !blocked ? t("plan.remove", { name: keeping.subjectName }) : title(blocked)}</Title>
             <ChangedMeanwhile reading={reading} />
             {plan.blockers.map((line) => <Note key={line} tone="bad" icon="mind">{sentence(line)}</Note>)}
-            {plan.lifts.map((lift) => <Allow key={`${lift.appId} ${lift.kind}`} lift={lift} wishes={wishes} onAllow={reviewHandle ? undefined : askInstead} />)}
+            {plan.lifts.map((lift) => <Allow key={`${lift.appId} ${lift.kind}`} lift={lift} wishes={wishes} onAllow={reviewHandle ? () => { void liftReview(lift); } : askInstead} />)}
+            {liftError ? <Note tone="bad" icon="mind">{sentence(liftError)}</Note> : null}
             {plan.warnings.map((line) => <Note key={line} icon="mind">{sentence(line)}</Note>)}
             {blocked ? null : adding ? <><NewRoom id={adding.subjectId} /><PackageCosts plan={plan} /></> : <Happens plan={plan} wishes={wishes} onWishes={askInstead} />}
             <div className="acts">

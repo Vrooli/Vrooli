@@ -17,7 +17,6 @@ import (
 	"testing"
 
 	"github.com/vrooli/vrooli/internal/controlplane"
-	"github.com/vrooli/vrooli/internal/operatorstate"
 	firstjobv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/firstjob"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup"
@@ -291,13 +290,9 @@ func TestAFirstJobSaysWhatIsMissing(t *testing.T) {
 	if code, _ := ask(t, server, firstJobService+"GetJobRun", &firstjobv1.GetJobRunRequest{Target: "local", RunId: "20261225T120000-0123456789ab"}, &firstjobv1.GetJobRunResponse{}); code != http.StatusNotFound {
 		t.Errorf("an unknown run gives %d", code)
 	}
-	code, saved := ask(t, server, firstJobService+"SaveRepeat", &firstjobv1.SaveRepeatRequest{Target: "local", JobId: form.GetJobId(), Choices: map[string]string{"project": "sums", "what": "tell"}, At: "02:00", On: true}, &firstjobv1.SaveRepeatResponse{})
-	if code != http.StatusOK || len(clock.jobs) != 1 {
-		t.Fatalf("a repeat gives %d, %v", code, clock.jobs)
-	}
-	job := clock.jobs[saved.GetRepeat().GetId()]
-	if err := (operatorstate.ClockTimes{At: job.Schedule.At}).Validate(); err != nil {
-		t.Error(err)
+	code, _ = ask(t, server, firstJobService+"SaveRepeat", &firstjobv1.SaveRepeatRequest{Target: "local", JobId: form.GetJobId(), Choices: map[string]string{"project": "sums", "what": "tell"}, At: "02:00", On: true}, &firstjobv1.SaveRepeatResponse{})
+	if code != http.StatusBadRequest || len(clock.jobs) != 0 {
+		t.Fatalf("a repeat without its copy gives %d, %v", code, clock.jobs)
 	}
 }
 
@@ -331,6 +326,8 @@ func TestTheClocksCommandsAreInTheManifest(t *testing.T) {
 	}
 }
 
+func boolRef(value bool) *bool { return &value }
+
 func TestLeavingPlansConfirmsRefusesStaleAndProtectsDesktop(t *testing.T) {
 	server, _ := setupFixture(t)
 	t.Setenv("VROOLI_ROOT", testutil.Checkout())
@@ -353,7 +350,7 @@ func TestLeavingPlansConfirmsRefusesStaleAndProtectsDesktop(t *testing.T) {
 		t.Fatal(err)
 	}
 	testutil.Write(t, filepath.Join(home, ".vrooli", "state", "install-record.json"), string(record))
-	code, plan := ask(t, server, setupService+"PlanLeaving", &setupv1.PlanLeavingRequest{Target: "local", Scope: "runtime", KeepData: true}, &setupv1.PlanLeavingResponse{})
+	code, plan := ask(t, server, setupService+"PlanLeaving", &setupv1.PlanLeavingRequest{Target: "local", Scope: "runtime", KeepData: boolRef(true)}, &setupv1.PlanLeavingResponse{})
 	if code != http.StatusOK || plan.GetPlanId() == "" || plan.GetReviewVersion() == "" || plan.GetHostname() != hostname {
 		t.Fatalf("PlanLeaving = %d, %v", code, plan)
 	}
@@ -364,11 +361,11 @@ func TestLeavingPlansConfirmsRefusesStaleAndProtectsDesktop(t *testing.T) {
 		t.Fatalf("plan guidance = %v", plan)
 	}
 	// Wrong computer name is refused.
-	bad := &setupv1.ConfirmLeavingRequest{Target: "local", PlanId: plan.GetPlanId(), ReviewVersion: plan.GetReviewVersion(), ConfirmName: "not-this-computer", KeepData: true}
+	bad := &setupv1.ConfirmLeavingRequest{Target: "local", PlanId: plan.GetPlanId(), ReviewVersion: plan.GetReviewVersion(), ConfirmName: "not-this-computer", KeepData: boolRef(true)}
 	if code, _ := ask(t, server, setupService+"ConfirmLeaving", bad, &setupv1.ConfirmLeavingResponse{}); code != http.StatusBadRequest {
 		t.Fatalf("wrong confirm name = %d", code)
 	}
-	good := &setupv1.ConfirmLeavingRequest{Target: "local", PlanId: plan.GetPlanId(), ReviewVersion: plan.GetReviewVersion(), ConfirmName: hostname, KeepData: true}
+	good := &setupv1.ConfirmLeavingRequest{Target: "local", PlanId: plan.GetPlanId(), ReviewVersion: plan.GetReviewVersion(), ConfirmName: hostname, KeepData: boolRef(true)}
 	code, confirm := ask(t, server, setupService+"ConfirmLeaving", good, &setupv1.ConfirmLeavingResponse{})
 	if code != http.StatusOK || confirm.GetRecheck() == "" || !strings.Contains(confirm.GetApplyCommand(), "--keep-data") {
 		t.Fatalf("ConfirmLeaving = %d, %v", code, confirm)

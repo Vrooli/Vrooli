@@ -19,6 +19,12 @@ export const isAsleep = ({ presence }: ComputerCard): boolean => presence === Pr
 export const isHereCard = ({ presence }: ComputerCard): boolean => presence === Presence.HERE;
 /** Somebody set a limit on purpose, here or there. */
 export const isLimited = (card: ComputerCard): boolean => !isHereCard(card) && card.level !== Level.UNSPECIFIED && card.level !== Level.ANYTHING;
+
+/** What the agreed privilege covers, in words. */
+export const scopeOf = (level: Level): string =>
+  level === Level.LOOK_ONLY ? t("computers.scopeLook")
+    : level === Level.RUN_JOBS ? t("computers.scopeJobs")
+      : level === Level.ANYTHING ? t("computers.scopeAnything") : t("computers.scopeNothing");
 /** Its apps can be changed from here, now. */
 export const mayWorkOn = (card: ComputerCard): boolean => card.hasHouse && !isAsleep(card) && (isHereCard(card) || card.level === Level.ANYTHING);
 
@@ -28,7 +34,7 @@ export function noteOf(card: ComputerCard): string {
   const first = isHereCard(card) ? t("computers.here")
     : rental ? (rental.costPerHour ? t("computers.anHour", { cost: rental.costPerHour }) : t("computers.costs"))
       : presence === Presence.ASLEEP ? (lastHeardAt ? t("computers.asleepSince", { moment: plainMomentOf(lastHeardAt) }) : t("computers.away"))
-        : !hasHouse ? t("computers.noHouse")
+        : !hasHouse ? (level === Level.LOOK_ONLY ? t("computers.mayLookInfo") : t("computers.noHouse"))
           : level === Level.ANYTHING ? os || t("computers.mayAnything") : t(level === Level.RUN_JOBS ? "computers.mayJobs" : "computers.mayLook");
   return waitingCount ? `${first}. ${t("computers.waits", { count: waitingCount })}` : first;
 }

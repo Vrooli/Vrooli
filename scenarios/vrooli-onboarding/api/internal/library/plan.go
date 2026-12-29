@@ -50,6 +50,10 @@ type RuleChange struct {
 	Before string
 	// Blocked is why it cannot be, in one sentence.
 	Blocked string
+	// ApplyValue, when set, is the exact value the executor receives instead
+	// of the caller's wish value. Rules use it to bind an immutable review
+	// digest to the plan and confirmation step.
+	ApplyValue string
 }
 
 // Step is one change with what the engine does for it.
@@ -115,6 +119,9 @@ type planning struct {
 	tryAgain map[string]bool
 	// sources are the private package locators asked for by add or update.
 	sources map[string]string
+	// sourceApps are verified apps introduced by a source wish when no catalog
+	// or installed copy already names them. They never carry a locator.
+	sourceApps map[string]*libraryv1.App
 	// left are the leaving apps, with the id of the step that stops them.
 	left map[string]string
 	// arriving are the apps that will work after this plan and do not now, with
@@ -134,13 +141,17 @@ func (p *Planner) Plan(ctx context.Context, wishes []*libraryv1.Wish) (Plan, err
 	made := &planning{
 		Planner: p, ctx: ctx, now: now, plan: Plan{Revision: now.revision}, total: now.memory.GetTotalBytes(),
 		leaving: map[string]bool{}, letGo: map[string]bool{}, dropping: map[string]bool{}, asked: map[string]libraryv1.Mode{}, withoutCopy: map[string]bool{}, tryAgain: map[string]bool{}, sources: map[string]string{},
-		left: map[string]string{}, arriving: map[string]string{}, parts: map[string]string{},
+		sourceApps: map[string]*libraryv1.App{},
+		left:       map[string]string{}, arriving: map[string]string{}, parts: map[string]string{},
 	}
 	if p.Library.Files.Bundled {
 		made.plan.desktopBinding, err = p.Library.desktopBinding(ctx, now.revision)
 		if err != nil {
 			return Plan{}, err
 		}
+	}
+	if err := made.prepareSources(ctx, wishes); err != nil {
+		return Plan{}, err
 	}
 	made.refuseContradictions(wishes)
 	made.lookAhead(wishes)
@@ -168,6 +179,44 @@ func (p *Planner) Plan(ctx context.Context, wishes []*libraryv1.Wish) (Plan, err
 	made.plan.Blockers, made.plan.Warnings = unique(made.plan.Blockers), unique(made.plan.Warnings)
 	made.plan.Digest = made.plan.digest()
 	return made.plan, nil
+}
+
+// prepareSources lets a verified local package or HTTPS link introduce an app
+// that no catalog or installed copy knows yet. The locator stays in the wish
+// and is never copied into the app or the plan.
+func (p *planning) prepareSources(ctx context.Context, wishes []*libraryv1.Wish) error {
+	for _, wish := range wishes {
+		add := wish.GetAddApp()
+		if add == nil || add.GetSource() == "" {
+			continue
+		}
+		id := add.GetAppId()
+		if p.now.byID[id] != nil {
+			continue
+		}
+		app := &libraryv1.App{
+			Id: id, Name: id, Origin: libraryv1.Origin_ORIGIN_PACKAGE,
+			Shelf: libraryv1.Shelf_SHELF_AVAILABLE, HasScreen: true,
+			Eligibility: &libraryv1.Eligibility{
+				State: libraryv1.Availability_AVAILABILITY_NEEDS_APPROVAL, RequiresDesktopWindow: true,
+				SupportedModes: []libraryv1.Mode{libraryv1.Mode_MODE_WHEN_NEEDED, libraryv1.Mode_MODE_PUT_AWAY},
+			},
+		}
+		if p.Library.Sources != nil {
+			offer, err := p.Library.Sources.InspectPackageSource(ctx, PackageSourceRequest{AppID: id, Location: add.GetSource()})
+			if err != nil {
+				return err
+			}
+			if offer.AppID == "" || offer.AppID != id {
+				return fmt.Errorf("that package is not for %s", id)
+			}
+			if offer.Name != "" {
+				app.Name = offer.Name
+			}
+		}
+		p.sourceApps[id] = app
+	}
+	return nil
 }
 
 // A computer can join before its first app is set up. Locked apps already
@@ -306,6 +355,8 @@ func subject(wish *libraryv1.Wish) (key, id string) {
 		id = wish.AddApp.GetAppId()
 	case *libraryv1.Wish_RemoveApp:
 		id = wish.RemoveApp.GetAppId()
+	case *libraryv1.Wish_ResetApp:
+		id = wish.ResetApp.GetAppId()
 	case *libraryv1.Wish_UpdateApp:
 		id = wish.UpdateApp.GetAppId()
 	case *libraryv1.Wish_GoBack:
@@ -408,6 +459,8 @@ func (p *planning) grant(wish *libraryv1.Wish) error {
 		return p.addApp(wish.AddApp)
 	case *libraryv1.Wish_RemoveApp:
 		return p.removeApp(wish.RemoveApp)
+	case *libraryv1.Wish_ResetApp:
+		return p.resetApp(wish.ResetApp)
 	case *libraryv1.Wish_SetPart:
 		p.setPart(wish.SetPart)
 	case *libraryv1.Wish_UpdateApp:
@@ -435,6 +488,9 @@ func (p *planning) grant(wish *libraryv1.Wish) error {
 // app finds the app a wish is about, or says that nobody knows it.
 func (p *planning) app(id string) *libraryv1.App {
 	app := p.now.byID[id]
+	if app == nil {
+		app = p.sourceApps[id]
+	}
 	if app == nil {
 		if p.Library.Files.Bundled && slices.Contains(p.now.withdrawn, id) {
 			p.block(withdrawnOffer)
@@ -612,7 +668,7 @@ func (p *planning) returnApp(app *libraryv1.App, mode libraryv1.Mode) error {
 // arrive makes an app work here, with everything it cannot work without. For a
 // helper, because names the app that needs it.
 func (p *planning) arrive(app *libraryv1.App, mode libraryv1.Mode, because string, path []string) error {
-	if p.Library.Files.Bundled {
+	if p.Library.Files.Bundled && p.sources[app.Id] == "" {
 		app = p.Library.inspected(p.ctx, p.now, app)
 		if !p.mayAdd(app) {
 			return nil
@@ -903,9 +959,13 @@ func (p *planning) setRule(wish *libraryv1.SetRule) error {
 	case planned.Blocked != "":
 		p.block("%s", planned.Blocked)
 	case planned.Sentence != "":
+		value := planned.ApplyValue
+		if value == "" {
+			value = wish.GetValue()
+		}
 		step := Step{
 			Change: &libraryv1.Change{Kind: libraryv1.ChangeKind_CHANGE_KIND_SET_RULE, SubjectName: planned.Name, Sentence: planned.Sentence},
-			Action: apply.SetRule, Subject: wish.GetRuleId(), Value: wish.GetValue(),
+			Action: apply.SetRule, Subject: wish.GetRuleId(), Value: value,
 			Final: planned.Before == "",
 		}
 		if !step.Final {
@@ -968,6 +1028,28 @@ func (p *planning) warnDeleted(deleted bool, app *libraryv1.App) {
 	}
 }
 
+// resetApp keeps the app and starts it with empty saved data. A copy is kept
+// by default; DeleteData is the explicit irreversible choice.
+func (p *planning) resetApp(wish *libraryv1.ResetApp) error {
+	app := p.app(wish.GetAppId())
+	if app == nil {
+		return nil
+	}
+	if app.Lock != nil {
+		p.block("Vrooli cannot run without %s, so its data cannot be reset here.", app.Name)
+		return nil
+	}
+	if app.Shelf == libraryv1.Shelf_SHELF_PUT_AWAY {
+		p.block("%s is put away. Bring it back first, then reset its data.", app.Name)
+		return nil
+	}
+	_, ok, err := p.changePackage(appinstall.Wish{Action: appinstall.ActionReset, DeleteData: wish.GetDeleteData()}, app, false)
+	if ok && wish.GetDeleteData() {
+		p.warnDeleted(true, app)
+	}
+	return err
+}
+
 func (p *planning) updateApp(wish *libraryv1.UpdateApp) error {
 	if app := p.app(wish.GetAppId()); app != nil {
 		_, _, err := p.changePackage(appinstall.Wish{Action: appinstall.ActionUpdate, Source: wish.GetSource(), SetMineAside: wish.GetSetMineAside(), WithoutCopy: wish.GetWithoutCopy(), TryAgain: wish.GetTryAgain()}, app, false)
@@ -992,6 +1074,7 @@ var packageChanges = map[appinstall.Action]struct {
 	appinstall.ActionUpdate: {libraryv1.ChangeKind_CHANGE_KIND_UPDATE_APP, apply.UpdatePackage},
 	appinstall.ActionGoBack: {libraryv1.ChangeKind_CHANGE_KIND_GO_BACK, apply.GoBackPackage},
 	appinstall.ActionRemove: {libraryv1.ChangeKind_CHANGE_KIND_REMOVE_APP, apply.RemovePackage},
+	appinstall.ActionReset:  {libraryv1.ChangeKind_CHANGE_KIND_RESET_APP, apply.RemovePackage},
 }
 
 // lifts are what a person may allow, and what that means for them.
@@ -1032,9 +1115,11 @@ func (p *planning) changePackage(wish appinstall.Wish, app *libraryv1.App, along
 		wish.Source = p.sources[app.Id]
 	}
 	if wish.Action == appinstall.ActionAdd {
-		app = p.Library.inspected(p.ctx, p.now, app)
-		if !p.mayAdd(app) {
-			return "", false, nil
+		if p.sources[app.Id] == "" {
+			app = p.Library.inspected(p.ctx, p.now, app)
+			if !p.mayAdd(app) {
+				return "", false, nil
+			}
 		}
 		wish.WithoutCopy, wish.TryAgain = p.withoutCopy[app.Id], p.tryAgain[app.Id]
 	}
@@ -1074,14 +1159,15 @@ func (p *planning) changePackage(wish appinstall.Wish, app *libraryv1.App, along
 	}
 	if wish.Source != "" && change.SourceFingerprint == "" {
 		// Bind the exact private source to this plan without ever exposing it.
-		sum := sha256.Sum256([]byte(wish.Source))
-		change.SourceFingerprint = hex.EncodeToString(sum[:])
-		if change.SourceKind == libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_UNSPECIFIED {
-			change.SourceKind = libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_LOCAL_FILE
-			if strings.HasPrefix(strings.ToLower(wish.Source), "https://") {
-				change.SourceKind = libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_HTTPS_LINK
-			}
+		// Match the installer's fingerprint domain so an offer inspected from
+		// the same location shows the same opaque identity.
+		kind := appinstall.SourceLocalFile
+		if strings.HasPrefix(strings.ToLower(wish.Source), "https://") {
+			kind = appinstall.SourceHTTPSLink
 		}
+		sum := sha256.Sum256([]byte(string(kind) + "\x00" + wish.Source))
+		change.SourceFingerprint = hex.EncodeToString(sum[:])
+		change.SourceKind = wireSourceKind(kind)
 	}
 	step := Step{
 		Change: change,
@@ -1091,7 +1177,7 @@ func (p *planning) changePackage(wish appinstall.Wish, app *libraryv1.App, along
 	if wish.Action == appinstall.ActionRemove {
 		step.Needs = p.gone(p.now.neededBy[app.Id])
 	}
-	if planned.Data != nil && (planned.To != nil || p.now.files.apps[app.Id].shadows) {
+	if planned.Data != nil && (planned.To != nil || p.now.files.apps[app.Id].shadows || wish.Action == appinstall.ActionReset) {
 		step.Change.Data = appData(planned.Data)
 	}
 	if planned.Data != nil && !planned.Data.Kept && wish.Action != appinstall.ActionRemove {
@@ -1116,6 +1202,8 @@ func (p *planning) packageUndo(wish appinstall.Wish, app *libraryv1.App) *librar
 	switch {
 	case wish.Action == appinstall.ActionAdd:
 		return remove
+	case wish.Action == appinstall.ActionReset:
+		return nil
 	case wish.Action == appinstall.ActionUpdate && record.origin == repocontract.AppBundled:
 		// The one that came with Vrooli is under the new one, and has no earlier one.
 		return remove
@@ -1153,6 +1241,7 @@ var keptWhy = map[string]libraryv1.KeptWhy{
 	string(appinstall.KeptMeanwhile): libraryv1.KeptWhy_KEPT_WHY_MADE_MEANWHILE,
 	string(appinstall.KeptReplaced):  libraryv1.KeptWhy_KEPT_WHY_REPLACED,
 	string(appinstall.KeptArrived):   libraryv1.KeptWhy_KEPT_WHY_BEFORE_ARRIVAL,
+	string(appinstall.KeptReset):     libraryv1.KeptWhy_KEPT_WHY_RESET,
 }
 
 // roomOf says how much copies take, and nothing when there are none.

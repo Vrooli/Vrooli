@@ -107,7 +107,7 @@ export function SourceInstall() {
           <h2>{offerName}</h2>
           <Facts
             facts={[
-              found.offer.name && found.offer.publisher && [t("source.publisher"), found.offer.publisher],
+              found.offer.publisher && [t("source.publisher"), found.offer.publisher],
               found.offer.version && [t("source.version"), found.offer.version],
               [t("source.download"), size(found.offer.downloadBytes)],
               found.offer.expandedBytes > 0n && [t("source.expanded"), size(found.offer.expandedBytes)],
@@ -117,7 +117,7 @@ export function SourceInstall() {
           {!found.offer.proof ? <Note tone="bad" icon="mind">{t("source.unproven")}</Note> : null}
           {failed ? <Note tone="bad" icon="mind">{sentence(failed)}</Note> : null}
           <div className="acts">
-            <Act look="main" disabled={!usable || busy || reviewing} onPress={() => { if (found) void review(found.offer, found.location); }}>
+            <Act look="main" disabled={!usable || busy || reviewing} onPress={() => { void review(found.offer, found.location); }}>
               {t(found.offer.installed ? "source.reviewUpdate" : "source.reviewAdd")}
             </Act>
             <Go to="/apps/more" className="textbutton">{t("act.notNow")}</Go>

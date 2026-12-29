@@ -3,6 +3,7 @@ import { Switch } from "@vrooli/react-component-library/Switch/1";
 import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useState } from "react";
 import { wish } from "../../api/wishes";
+import { useApi } from "../../api/context";
 import { selectors } from "../../consts/selectors";
 import { useChange } from "../../hooks/useChange";
 import { useKept } from "../../hooks/useKept";
@@ -37,6 +38,7 @@ function NextPage({ query }: { query: ReturnType<typeof useAppPages> }) {
 
 /** One list from two places: what is on this disk already, and what the site offers. */
 export function MoreApps() {
+  const { target } = useApi();
   const phone = useMediaQuery("(max-width: 699px)");
   const [find, setFind] = useKept("find", "");
   const [kind, setKind] = useKept("kind", "");
@@ -64,7 +66,7 @@ export function MoreApps() {
       <Find testId={selectors.apps.more} label={t("more.find")} value={find} onChange={search} />
       <CatalogCheck site={site} />
       {site?.viewOnly ? <CatalogExit onlyClose /> : null}
-      {!site?.viewOnly ? <div className="acts"><Go to="/apps/source" className="textbutton">{t("source.open")}</Go></div> : null}
+      {!site?.viewOnly ? <div className="acts"><Go to="/apps/source" className="textbutton">{t("source.open")}</Go>{target === "local" ? <Go to="/apps/git" className="textbutton">{t("git.open")}</Go> : null}</div> : null}
       {site?.desktop && here?.apps.some((app) => app.eligibility?.nativeVerified) ? (
         <Go to="/welcome/want" className="textbutton">{t("want.revisit")}</Go>
       ) : null}

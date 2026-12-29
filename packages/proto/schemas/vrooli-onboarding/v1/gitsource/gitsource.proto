@@ -106,6 +106,10 @@ message BindGitSourceRequest {
   // accepted or returned.
   string entry_signed_json = 3;
   string component_archive_base64 = 4;
+  // Optional content of started.json from the same reviewed release media for
+  // a desktop build. Required when the reviewed desktop candidate has not
+  // already attached its matching startup proof. Never a path.
+  optional string startup_json = 5;
 }
 
 message GitSourceArtifact {

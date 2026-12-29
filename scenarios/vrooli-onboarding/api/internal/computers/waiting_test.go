@@ -13,6 +13,7 @@ import (
 // desk makes changes on another computer, once for each key.
 type desk struct {
 	made     []string
+	planned  int
 	keys     map[string]string
 	blockers []string
 	warnings []string
@@ -26,6 +27,7 @@ func (d *desk) Plan(_ context.Context, wishes []*libraryv1.Wish) (*libraryv1.Pla
 	if d.silent {
 		return nil, no(Silent, "No answer.")
 	}
+	d.planned++
 	app := wishes[0].GetSetMode().GetAppId()
 	return &libraryv1.PlanChangeResponse{PlanId: app, PlanDigest: app, Blockers: d.blockers, Warnings: d.warnings, Changes: []*libraryv1.Change{{Id: app}}}, nil
 }
@@ -228,5 +230,51 @@ func TestNothingWaitsForAComputerThatWouldRefuse(t *testing.T) {
 	}
 	if len(left(t, service)) != 0 {
 		t.Error("something waits")
+	}
+}
+
+func TestRevokedWorkIsDroppedAndDoesNotReturn(t *testing.T) {
+	there := &desk{}
+	two, again := asleep(t, t.TempDir(), there)
+	service := again()
+	queue(t, service, "notes")
+	// The computer leaves Bridge, as a revocation does.
+	two.joined = nil
+	service.Once(t.Context())
+	all, err := service.Waiting(t.Context(), "node-1")
+	if err != nil || len(all) != 1 || !all[0].GetDropped() || !strings.Contains(all[0].GetTrouble(), "no longer connected") {
+		t.Fatalf("waiting = %v, %v", all, err)
+	}
+	if there.planned != 0 || len(there.made) != 0 {
+		t.Fatalf("revoked work was planned %d times and made %v", there.planned, there.made)
+	}
+	// Seeing the node id again does not revive the denied work.
+	two.joined = []Joined{awake("node-1", "attic", anything)}
+	two.now = christmas.Add(time.Hour)
+	again().Once(t.Context())
+	if there.planned != 0 || len(there.made) != 0 {
+		t.Fatalf("revoked work returned: planned %d, made %v", there.planned, there.made)
+	}
+}
+
+func TestReducedRightsHoldQueuedWorkUntilRightsReturn(t *testing.T) {
+	there := &desk{}
+	two, again := asleep(t, t.TempDir(), there)
+	service := again()
+	queue(t, service, "notes")
+	two.joined[0].Online, two.joined[0].Level = true, jobs
+	service.Once(t.Context())
+	all, err := service.Waiting(t.Context(), "")
+	if err != nil || len(all) != 1 || all[0].GetDropped() || !strings.Contains(all[0].GetTrouble(), "does not let you change anything") {
+		t.Fatalf("waiting = %v, %v", all, err)
+	}
+	if there.planned != 0 || len(there.made) != 0 {
+		t.Fatalf("reduced rights still planned %d times and made %v", there.planned, there.made)
+	}
+	two.joined[0].Level = anything
+	two.now = two.now.Add(tryAgain)
+	again().Once(t.Context())
+	if !slices.Equal(there.made, []string{"notes"}) || len(left(t, again())) != 0 {
+		t.Fatalf("after rights return: made %v, left %v", there.made, left(t, again()))
 	}
 }

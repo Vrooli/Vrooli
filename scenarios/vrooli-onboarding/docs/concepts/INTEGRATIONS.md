@@ -6,7 +6,7 @@
 |---|---|---|
 | Agent Manager | To run a coding agent on a copy, and which agent does the work | The first job says what is missing; the rule is left out |
 | Workspace Sandbox | To run a project's tests on a copy, and to undo what was kept | The first job says what is missing |
-| Data Backup Manager | Where copies go, the last one, and to practise with one | "We cannot say whether there is a copy"; the rule is left out |
+| Data Backup Manager | Where copies go, the last one, to practise with one, and to save app data through its existing targets, plans and runs | "We cannot say whether there is a copy"; the rule is left out; the save section says it cannot save |
 | Notification Hub | The quiet hours, and which phones and tablets get alerts | The rule and the phones are left out |
 | Vrooli Bridge | Which computers are joined, what each allows, who asks to join, and to carry a question or a folder there | The list shows this computer and says why; changes go on waiting |
 | Compute Manager | What a rented computer costs, and to end the rental | "We cannot see the bills now"; nothing is given back |
@@ -62,6 +62,52 @@ An existing computer's **Look only** setting uses the ordinary Bridge
 `read-only` preset, which allows reads across apps. The controller changes
 its own grant. Only a person on the joined computer can lift a local limit
 there. **Ask for more** sends that person a request through Bridge.
+
+The issuing screen also carries non-secret typed invitation details: the
+controller address and Ed25519 identity, fixed signed release, minimal
+look-only profile, exact `vrooli:read` and `vrooli-bridge:read` scopes,
+necessary components and target computer. The receiving Cepheus app validates
+those details locally, then asks the installed Bridge agent for one timed
+request through its existing pairing protocol. It never treats command text as
+input and never creates a second node identity. The same request words,
+fingerprint, approval, refusal, expiry, cancellation and controller mismatch
+are shown before or instead of connecting. A paired computer can reconnect to
+the same controller; a different controller is refused until disconnected.
+Only a non-secret attempt record (join id, public controller key and deadlines)
+is kept; invitation details, command text, confirmation words and tokens are
+never persisted. If Vrooli Onboarding restarts between asking to join and the
+owner's decision, following that join reports the durable approved agent when
+its saved controller pin and node id exist. Otherwise it reports that progress
+was lost with the safe next step to review the invitation and ask again. It
+starts no second agent and does not approve or pair on its own.
+
+When an invitation is valid and for this controller but this computer lacks the
+matching signed release or Bridge agent, **Connect this computer** offers the
+existing reviewed managed connection only for that exact invitation release.
+It shows the fixed version, publisher/source, included Vrooli CLI, matching
+Bridge CLI and agent, storage and decision code; review triggers no install and
+confirmation requires the person at this computer and the exact review digest.
+Installing that small bundle needs no full setup and does not pair this
+computer, grant access, publish anything or start a join. On success the same
+invitation is checked again and **Ask to join** remains a separate user choice.
+Unsupported computers, damaged or different versions, expired invitations,
+controller mismatches and missing matching signed media are stated plainly
+instead of offering an unsigned shortcut. A verified managed runtime receipt
+selects its fixed release for invitation checks without depending on a running
+local controller; damaged selections fail closed. Where the
+platform provides a parent-death signal, a waiting child agent stops with
+Onboarding instead of being left orphaned.
+
+An approval is bound to the request that is still asking: a missing,
+incomplete, expired or overlong request is refused before Bridge is asked.
+Requests carry Bridge's short deadline and never last more than seven days.
+Removing a computer revokes its connection. Its queued changes are dropped with
+a message and never run if the same node is seen again, and it needs a new
+approval to join again. When a computer wakes, queued work is planned again
+against the current versions and rights. Reduced scope holds the work without
+planning it until rights return, and a plan with a new warning waits for the
+person to read it. Viewing an existing computer through its own authenticated
+address needs no enrollment or worker install and never permits changes.
 
 **An app that moves takes its keys along.** The plan names each key that the app cannot
 work without, that is stored here and that is missing there, so the yes to the move is

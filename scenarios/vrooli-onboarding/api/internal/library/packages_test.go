@@ -106,6 +106,61 @@ func (p *capturingSourcePlans) Plan(_ context.Context, wish appinstall.Wish) (ap
 	return made, nil
 }
 
+type fakePackageSources struct {
+	offer PackageSourceOffer
+	err   error
+}
+
+func (f fakePackageSources) InspectPackageSource(context.Context, PackageSourceRequest) (PackageSourceOffer, error) {
+	return f.offer, f.err
+}
+func (f fakePackageSources) PlanPackageSource(context.Context, appinstall.Wish, string) (appinstall.Plan, error) {
+	return appinstall.Plan{}, f.err
+}
+func (f fakePackageSources) ApplyPackageSource(context.Context, appinstall.Wish, string, string, func(appinstall.Progress)) (appinstall.Outcome, error) {
+	return appinstall.Outcome{}, f.err
+}
+func (f fakePackageSources) PackageProvenance(context.Context, string) (PackageProvenance, error) {
+	return PackageProvenance{}, f.err
+}
+
+func TestPlannerSourceAddIntroducesUnknownAppWithoutCatalog(t *testing.T) {
+	w := newWorld(t)
+	capturing := &capturingSourcePlans{}
+	p := planner(w)
+	p.Packages = capturing
+	p.Library.Sources = fakePackageSources{offer: PackageSourceOffer{
+		AppID: "poet", Name: "Poet", Publisher: "Vrooli", Version: "1.0.0",
+		Kind: PackageSourceLocalFile, Fingerprint: "fp", Compatible: true, Proof: true,
+	}}
+	wish := &libraryv1.Wish{Wish: &libraryv1.Wish_AddApp{AddApp: &libraryv1.AddApp{AppId: "poet", Source: "/private/source/stage"}}}
+	plan := w.plan(p, wish)
+	if len(plan.Blockers) != 0 || capturing.got.Source != "/private/source/stage" {
+		t.Fatalf("blockers = %v, installer wish = %+v", plan.Blockers, capturing.got)
+	}
+	var found *Step
+	for i := range plan.Steps {
+		if plan.Steps[i].Action == apply.AddPackage {
+			found = &plan.Steps[i]
+			break
+		}
+	}
+	if found == nil || found.Change.GetSubjectName() != "Poet" || found.Change.GetSourceKind() != libraryv1.PackageSourceKind_PACKAGE_SOURCE_KIND_LOCAL_FILE || found.Change.GetSourceFingerprint() != "fp" {
+		t.Fatalf("step = %+v", found)
+	}
+	var public []*libraryv1.Change
+	for _, step := range plan.Steps {
+		public = append(public, step.Change)
+	}
+	encoded, err := json.Marshal(public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "/private/source") {
+		t.Fatalf("public plan leaked source: %s", encoded)
+	}
+}
+
 func TestPlannerKeepsPrivateSourceForMediaButRedactsOutput(t *testing.T) {
 	w := newWorld(t)
 	w.offer("poet", "Vrooli", "", "", 40)

@@ -9,7 +9,7 @@ import { useQuestions } from "../../hooks/useQuestions";
 import { useNotice } from "../../hooks/useNotice";
 import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
-import { isAsleep, isHereCard, isLimited, LEVELS, levelWord } from "../../lib/computers";
+import { isAsleep, isHereCard, isLimited, LEVELS, levelWord, scopeOf } from "../../lib/computers";
 import { go } from "../../lib/router";
 import { atMoment, momentOf, plainMomentOf, sentence, size } from "../../lib/words";
 import { Go, Press, Slot } from "../pieces/controls";
@@ -57,6 +57,7 @@ function About({ card }: { card: ComputerCard }) {
           vrooli && [t("computers.vrooli"), vrooli],
           appCount !== undefined && [t("nav.apps"), String(appCount)],
           !here && (!rental || isLimited(card)) && [t("computers.youMay"), joined && !card.limitedThere ? <MayDo key="may" card={card} /> : levelWord(level)],
+          !here && joined && [t("computers.scope"), scopeOf(level)],
           rental?.costSoFar && [t("computers.soFar"), rental.costPerHour ? t("computers.soFarAt", { sum: rental.costSoFar, cost: rental.costPerHour }) : rental.costSoFar],
           rental?.switchesOffAt && [t("computers.switchesOff"), momentOf(rental.switchesOffAt)],
         ]}

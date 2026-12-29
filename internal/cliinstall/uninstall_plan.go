@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -27,19 +28,9 @@ func (s *uninstallService) Plan(request UninstallRequest) (UninstallPlan, error)
 	if err != nil {
 		return UninstallPlan{}, err
 	}
-	disk := make([]DiskSnapshot, 0, len(plan.Remove))
-	for _, entry := range plan.Remove {
-		if entry.Volatile || entry.Kind == EntryPackage || isContainerEntry(entry.Kind) {
-			continue
-		}
-		fingerprint, exists, snapshotErr := snapshotPath(entry.Path)
-		if snapshotErr != nil {
-			return UninstallPlan{}, snapshotErr
-		}
-		if !exists {
-			continue
-		}
-		disk = append(disk, DiskSnapshot{Path: entry.Path, Exists: true, Fingerprint: fingerprint})
+	disk, err := snapshotPlanDisk(plan.Remove)
+	if err != nil {
+		return UninstallPlan{}, err
 	}
 	plan.Disk = disk
 	id, err := newPlanID()
@@ -67,6 +58,99 @@ func (s *uninstallService) Plan(request UninstallRequest) (UninstallPlan, error)
 		return UninstallPlan{}, fmt.Errorf("write uninstall plan: %w", err)
 	}
 	return plan, nil
+}
+
+func diskSnapshotEligible(entry InstallEntry) bool {
+	return !entry.Volatile && entry.Kind != EntryPackage && !isContainerEntry(entry.Kind)
+}
+
+func filesystemRemovalEntry(entry InstallEntry) bool {
+	return entry.Kind != EntryPackage && !isContainerEntry(entry.Kind)
+}
+
+// snapshotPlanDisk freezes every eligible removal entry. When an ancestor and
+// a separately snapshotted descendant overlap, the ancestor uses a disjoint
+// fingerprint that excludes only those exact descendant subtrees, so removing
+// an approved child never mutates the ancestor's expected digest. Retained,
+// unknown, volatile, package and container paths are never excluded.
+func snapshotPlanDisk(entries []InstallEntry) ([]DiskSnapshot, error) {
+	existing := make(map[string]bool)
+	var targets []string
+	for _, entry := range entries {
+		if !diskSnapshotEligible(entry) {
+			continue
+		}
+		path := filepath.Clean(entry.Path)
+		if existing[path] {
+			continue
+		}
+		if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return nil, fmt.Errorf("snapshot %s: %w", path, err)
+		}
+		existing[path] = true
+		targets = append(targets, path)
+	}
+	disk := make([]DiskSnapshot, 0, len(targets))
+	for _, entry := range entries {
+		if !diskSnapshotEligible(entry) {
+			continue
+		}
+		path := filepath.Clean(entry.Path)
+		if !existing[path] {
+			continue
+		}
+		exclusions := topmostPathsWithin(targets, path)
+		var fingerprint string
+		var exists bool
+		var err error
+		if len(exclusions) > 0 {
+			fingerprint, exists, err = snapshotDisjointPath(path, exclusions)
+			if exists {
+				fingerprint = disjointFingerprintPrefix + fingerprint
+			}
+		} else {
+			fingerprint, exists, err = snapshotPath(path)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
+			continue
+		}
+		disk = append(disk, DiskSnapshot{Path: entry.Path, Exists: true, Fingerprint: fingerprint})
+	}
+	return disk, nil
+}
+
+// topmostPathsWithin returns the shallowest cleaned paths strictly beneath
+// ancestor from paths, sorted deterministically. Skipping a topmost subtree
+// covers all of its descendants without duplicate exclusions.
+func topmostPathsWithin(paths []string, ancestor string) []string {
+	ancestor = filepath.Clean(ancestor)
+	var candidates []string
+	for _, value := range paths {
+		candidate := filepath.Clean(value)
+		if pathStrictlyWithin(candidate, ancestor) {
+			candidates = append(candidates, candidate)
+		}
+	}
+	sort.Strings(candidates)
+	top := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		nested := false
+		for _, parent := range top {
+			if pathStrictlyWithin(candidate, parent) {
+				nested = true
+				break
+			}
+		}
+		if !nested {
+			top = append(top, candidate)
+		}
+	}
+	return top
 }
 
 // Preview resolves the same ownership decisions as Plan without freezing or
@@ -136,7 +220,6 @@ func (s *uninstallService) resolveLeaving(request UninstallRequest) (UninstallPl
 		CannotAttribute:  cannotAttribute,
 		Retained:         retained,
 		KeepData:         request.KeepData,
-		RunningHostPath:  strings.TrimSpace(request.RunningHostPath),
 		ReclaimableBytes: reclaimable,
 		RetainedBytes:    retainedBytes,
 	}, nil
@@ -223,6 +306,7 @@ func (s *uninstallService) ApplyApproved(request UninstallRequest) (RemovalRecei
 // be recognized and resumed safely without discovering new targets.
 func (s *uninstallService) applyFrozenPlan(plan UninstallPlan, request UninstallRequest, target string) (RemovalReceipt, error) {
 	entries := plan.Remove
+	resuming := planStarted(plan)
 	attempt := RemovalAttempt{
 		StartedAt: s.now().UTC().Format(time.RFC3339),
 		Applied:   make([]RemovalReceiptEntry, 0),
@@ -236,11 +320,33 @@ func (s *uninstallService) applyFrozenPlan(plan UninstallPlan, request Uninstall
 		if receiptEntryApplied(plan.Applied, entry) {
 			continue
 		}
-		if err := s.remover.Remove(entry); err != nil {
-			plan.Attempts[attemptIndex].FinishedAt = s.now().UTC().Format(time.RFC3339)
-			plan.Attempts[attemptIndex].Error = fmt.Sprintf("remove frozen entry %s: %v", entry.Path, err)
-			_ = s.writeUninstallPlan(plan)
-			return removalReceipt(plan, target, request.AuthorizingUser), fmt.Errorf("remove frozen entry %s: %w", entry.Path, err)
+		verify := frozenRemovalVerifier(plan, entry, resuming)
+		var removeErr error
+		if verifier, ok := s.remover.(verifiedRemover); ok {
+			removeErr = verifier.RemoveVerified(entry, verify)
+		} else {
+			if verify != nil {
+				removeErr = verify()
+			}
+			if removeErr == nil {
+				removeErr = s.remover.Remove(entry)
+			}
+		}
+		if removeErr != nil {
+			// An interrupted attempt may have removed the entry before its progress
+			// write landed. Accept that effect only when the target is actually
+			// absent now; an arbitrary fs.ErrNotExist from a remover is not enough.
+			if resuming && filesystemRemovalEntry(entry) && errors.Is(removeErr, fs.ErrNotExist) {
+				if _, statErr := os.Lstat(entry.Path); errors.Is(statErr, os.ErrNotExist) {
+					removeErr = nil
+				}
+			}
+			if removeErr != nil {
+				plan.Attempts[attemptIndex].FinishedAt = s.now().UTC().Format(time.RFC3339)
+				plan.Attempts[attemptIndex].Error = fmt.Sprintf("remove frozen entry %s: %v", entry.Path, removeErr)
+				_ = s.writeUninstallPlan(plan)
+				return removalReceipt(plan, target, request.AuthorizingUser), fmt.Errorf("remove frozen entry %s: %w", entry.Path, removeErr)
+			}
 		}
 		removed := RemovalReceiptEntry{Scope: entry.Scope, Kind: entry.Kind, Path: entry.Path}
 		plan.Applied = append(plan.Applied, removed)
@@ -257,6 +363,136 @@ func (s *uninstallService) applyFrozenPlan(plan UninstallPlan, request Uninstall
 		return removalReceipt(plan, target, request.AuthorizingUser), err
 	}
 	return removalReceipt(plan, target, request.AuthorizingUser), nil
+}
+
+// frozenRemovalVerifier re-validates one approved entry's exact frozen disk
+// fingerprint under the subject lock. It shares verifyFrozenDiskSnapshot with
+// the pre-apply check so both paths enforce the same topology and refusal rules.
+func frozenRemovalVerifier(plan UninstallPlan, entry InstallEntry, resuming bool) func() error {
+	expected, ok := frozenDiskSnapshotForPath(plan, entry.Path)
+	if !ok {
+		return nil
+	}
+	snapshot := expected
+	return func() error {
+		return verifyFrozenDiskSnapshot(plan, snapshot, resuming, true)
+	}
+}
+
+// verifyFrozenPlanDisk is the pre-apply check over the frozen snapshots using
+// the same per-snapshot verification as the under-lock path.
+func verifyFrozenPlanDisk(plan UninstallPlan) error {
+	resuming := planStarted(plan)
+	for _, expected := range plan.Disk {
+		if err := verifyFrozenDiskSnapshot(plan, expected, resuming, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// verifyFrozenDiskSnapshot is the single verification path for both pre-apply
+// and under-lock predicates. Historical aggregate fingerprints are checked
+// exactly and therefore refuse stale once an overlapping child removal changes
+// the aggregate. Disjoint-encoded ancestor fingerprints omit only the exact
+// separately snapshotted descendants and require every excluded subtree root to
+// be absent, so approved child removals succeed while unapproved additions or
+// switched files elsewhere in the ancestor still refuse.
+func verifyFrozenDiskSnapshot(plan UninstallPlan, expected DiskSnapshot, resuming, requireExclusionsAbsent bool) error {
+	if receiptEntryAppliedPath(plan.Applied, expected.Path) {
+		return nil
+	}
+	if strings.HasPrefix(expected.Fingerprint, disjointFingerprintPrefix) {
+		exclusions := disjointVerificationExclusions(plan, expected.Path)
+		if len(exclusions) == 0 {
+			return staleFrozenDisk(expected.Path)
+		}
+		if requireExclusionsAbsent {
+			for _, excluded := range exclusions {
+				if _, err := os.Lstat(excluded); err == nil {
+					return staleFrozenDisk(excluded)
+				} else if !errors.Is(err, os.ErrNotExist) {
+					return fmt.Errorf("inspect approved descendant %s: %w", excluded, err)
+				}
+			}
+		}
+		fingerprint, exists, err := snapshotDisjointPath(expected.Path, exclusions)
+		if err != nil {
+			return err
+		}
+		if !exists || !expected.Exists {
+			if resuming && !exists && frozenRemoveHasPath(plan, expected.Path) {
+				return nil
+			}
+			return staleFrozenDisk(expected.Path)
+		}
+		if disjointFingerprintPrefix+fingerprint != expected.Fingerprint {
+			return staleFrozenDisk(expected.Path)
+		}
+		return nil
+	}
+	fingerprint, exists, err := snapshotPath(expected.Path)
+	if err != nil {
+		return err
+	}
+	if !exists || !expected.Exists {
+		if resuming && !exists && frozenRemoveHasPath(plan, expected.Path) {
+			return nil
+		}
+		return staleFrozenDisk(expected.Path)
+	}
+	if fingerprint != expected.Fingerprint {
+		return staleFrozenDisk(expected.Path)
+	}
+	return nil
+}
+
+// disjointVerificationExclusions derives the exact separately snapshotted
+// descendant subtrees from the frozen plan, filtering to eligible removal
+// entries. Retained, unknown, volatile, package and container subtrees are
+// never excluded.
+func disjointVerificationExclusions(plan UninstallPlan, ancestor string) []string {
+	paths := make([]string, 0, len(plan.Disk))
+	for _, snapshot := range plan.Disk {
+		entry, ok := frozenRemovalEntryForPath(plan, snapshot.Path)
+		if !ok || !diskSnapshotEligible(entry) {
+			continue
+		}
+		paths = append(paths, snapshot.Path)
+	}
+	return topmostPathsWithin(paths, ancestor)
+}
+
+func frozenRemovalEntryForPath(plan UninstallPlan, path string) (InstallEntry, bool) {
+	clean := filepath.Clean(path)
+	for _, entry := range plan.Remove {
+		if filepath.Clean(entry.Path) == clean {
+			return entry, true
+		}
+	}
+	return InstallEntry{}, false
+}
+
+func frozenDiskSnapshotForPath(plan UninstallPlan, path string) (DiskSnapshot, bool) {
+	clean := filepath.Clean(path)
+	for _, snapshot := range plan.Disk {
+		if filepath.Clean(snapshot.Path) == clean {
+			return snapshot, true
+		}
+	}
+	return DiskSnapshot{}, false
+}
+
+func staleFrozenDisk(path string) error {
+	return &SafetyError{Code: "plan_stale", Path: path, Detail: "disk no longer matches frozen inventory"}
+}
+
+func pathStrictlyWithin(candidate, ancestor string) bool {
+	rel, err := filepath.Rel(ancestor, candidate)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return false
+	}
+	return true
 }
 
 // IncompletePlan finds the newest frozen plan that was started and did not
@@ -359,9 +595,6 @@ func (s *uninstallService) verifyFrozenPlan(plan UninstallPlan, request Uninstal
 	if request.KeepData != plan.KeepData {
 		return &SafetyError{Code: "plan_stale", Path: path, Detail: "keep-data choice differs from frozen plan"}
 	}
-	if requested := strings.TrimSpace(request.RunningHostPath); requested != "" && requested != plan.RunningHostPath {
-		return &SafetyError{Code: "plan_stale", Path: path, Detail: "running-host exclusion differs from frozen plan"}
-	}
 	record, err := LoadInstallRecord(s.home)
 	if err != nil {
 		return err
@@ -374,11 +607,14 @@ func (s *uninstallService) verifyFrozenPlan(plan UninstallPlan, request Uninstal
 			return err
 		}
 	}
-	if err := verifyFrozenDisk(plan); err != nil {
+	if err := verifyFrozenPlanDisk(plan); err != nil {
 		return err
 	}
 	entries := filterEntries(record.Entries, plan.Scope)
-	remove, keep, cannot := classifyEntriesWith(entries, plan.KeepData, s.protected, plan.RunningHostPath)
+	// The running host path is a transient request input, never stored in the
+	// plan. Reclassifying with the live request still refuses a plan whose
+	// frozen decisions no longer match what would be planned now.
+	remove, keep, cannot := classifyEntriesWith(entries, plan.KeepData, s.protected, request.RunningHostPath)
 	if !everyRemoveStillOwned(plan.Remove, remove) || !everyDecisionStillOwned(plan.Keep, keep) || !everyDecisionStillOwned(plan.CannotAttribute, cannot) {
 		return &SafetyError{Code: "plan_stale", Path: path, Detail: "ownership changed since planning"}
 	}
@@ -767,11 +1003,27 @@ func sortEntries(entries []InstallEntry) {
 		if scopeRank(entries[i].Scope) != scopeRank(entries[j].Scope) {
 			return scopeRank(entries[i].Scope) < scopeRank(entries[j].Scope)
 		}
+		if depthI, depthJ := pathDepth(entries[i].Path), pathDepth(entries[j].Path); depthI != depthJ {
+			return depthI > depthJ
+		}
 		if entries[i].Path != entries[j].Path {
 			return entries[i].Path < entries[j].Path
 		}
 		return entries[i].Kind < entries[j].Kind
 	})
+}
+
+func pathDepth(path string) int {
+	clean := filepath.Clean(path)
+	depth := 0
+	for {
+		parent := filepath.Dir(clean)
+		if parent == clean {
+			return depth
+		}
+		depth++
+		clean = parent
+	}
 }
 
 func removalRank(kind InstallEntryKind) int {

@@ -53,7 +53,7 @@ export function setupReport(issue: SetupIssue, info: ShellInfo, overview: GetOve
   if (!mayPreview(overview) || !/^[a-f0-9]{1,16}$/.test(overview.revision)) return;
   if (!["win32", "linux", "darwin"].includes(info.platform) || !["arm64", "x64"].includes(info.arch)) return;
   if (typeof info.version !== "string" || info.version.length > 52 ||
-    !/^\d+\.\d+\.\d+(?:-(?:alpha|beta|dev|rc|overnight)\.\d+(?:\.\d+)?)?$/.test(info.version)) return;
+    !/^\d+\.\d+\.\d+(?:-(?:(?:alpha|beta|dev|rc|overnight)\.\d+(?:\.\d+)?|wintrial\.\d{8}\.\d+))?$/.test(info.version)) return;
   const details = diagnosis(issue);
   const text = JSON.stringify({
     schema: 1, stage: issue.stage, target: { platform: info.platform, arch: info.arch, version: info.version },

@@ -14,11 +14,14 @@ import (
 	"github.com/vrooli/api-core/nodereach"
 	credentialsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials"
 	credentialsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials/credentialsv1connect"
+	gitsourceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/gitsource/gitsourcev1connect"
 	hostv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host"
 	hostconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host/hostv1connect"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
+	managedconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/managed/managedv1connect"
 	operatorinputsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorinputs"
 	operatorinputsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorinputs/operatorinputsv1connect"
+	setupconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup/setupv1connect"
 	supportv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/support"
 	supportconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/support/supportv1connect"
 	hosthandler "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/host"
@@ -184,6 +187,36 @@ func TestAKeyOfAnotherComputerIsShownThere(t *testing.T) {
 	_, err := credentialsconnect.NewCredentialsServiceClient(http.DefaultClient, server.URL).RevealCredential(t.Context(), connect.NewRequest(&credentialsv1.RevealCredentialRequest{Target: "node-1", LogicalId: "vrooli/demo", ConfirmReveal: true}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "open Cepheus on that computer to see this key") || reacher.request.Procedure != "" {
 		t.Errorf("sent %q, %v", reacher.request.Procedure, err)
+	}
+}
+
+// Procedures whose handlers act only on this account and installation refuse a
+// remote target before forwarding can rewrite the target to local.
+func TestLocalOnlyOperationsStayAtTheirComputer(t *testing.T) {
+	for procedure, want := range map[string]string{
+		managedconnect.ManagedServiceGetManagedRuntimeProcedure:      "managed connection is for that computer itself",
+		managedconnect.ManagedServiceReviewManagedRuntimeProcedure:   "managed connection is for that computer itself",
+		managedconnect.ManagedServiceConfirmManagedRuntimeProcedure:  "managed connection is for that computer itself",
+		managedconnect.ManagedServiceReviewManagedRollbackProcedure:  "managed connection is for that computer itself",
+		managedconnect.ManagedServiceConfirmManagedRollbackProcedure: "managed connection is for that computer itself",
+		managedconnect.ManagedServiceGetCompanionChoiceProcedure:      "managed connection is for that computer itself",
+		managedconnect.ManagedServiceReviewCompanionChoiceProcedure:   "managed connection is for that computer itself",
+		managedconnect.ManagedServiceConfirmCompanionChoiceProcedure:  "managed connection is for that computer itself",
+		managedconnect.FullSetupServiceGetFullSetupProcedure:         "signed full local setup is for that computer itself",
+		managedconnect.FullSetupServiceReviewFullSetupProcedure:      "signed full local setup is for that computer itself",
+		managedconnect.FullSetupServiceConfirmFullSetupProcedure:     "signed full local setup is for that computer itself",
+		managedconnect.FullSetupServiceVerifyFullSetupProcedure:      "signed full local setup is for that computer itself",
+		gitsourceconnect.GitSourceServiceInspectGitSourceProcedure:   "source builds run only at that computer itself",
+		gitsourceconnect.GitSourceServiceExecuteGitSourceProcedure:   "source builds run only at that computer itself",
+		gitsourceconnect.GitSourceServiceBindGitSourceProcedure:      "source builds run only at that computer itself",
+		gitsourceconnect.GitSourceServicePlanGitSourceProcedure:      "source builds run only at that computer itself",
+		setupconnect.SetupServiceExecuteLeavingProcedure:             "remove Vrooli at that computer itself",
+		setupconnect.SetupServiceVerifyLeavingProcedure:              "remove Vrooli at that computer itself",
+	} {
+		err := onlyAtThatComputer(procedure)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", procedure, err, want)
+		}
 	}
 }
 

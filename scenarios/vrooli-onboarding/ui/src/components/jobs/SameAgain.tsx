@@ -44,7 +44,7 @@ function Offer({ form, asked }: { form: GetJobFormResponse; asked: AskedJob }) {
   };
   return (
     <>
-      <Title>{t("again.title")}</Title>
+      <Title>{t(blocked ? "again.blocked" : "again.title")}</Title>
       <p className="ask small">
         <Slot question={t("again.when")} value={at} shown={capital(whenOf(schedule))} options={TIMES.map((one, i) => ({ id: String(i), name: capital(whenOf(one)) }))} onChoose={setAt} />{": "}
         <Pieces pieces={question} rules={terms.rules}>{(rule) => <Told>{rule.choices.find((one) => one.value === choices[rule.id])?.label ?? choices[rule.id] ?? rule.label}</Told>}</Pieces>

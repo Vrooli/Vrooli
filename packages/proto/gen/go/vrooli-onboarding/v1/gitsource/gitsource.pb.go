@@ -716,8 +716,12 @@ type BindGitSourceRequest struct {
 	// accepted or returned.
 	EntrySignedJson        string `protobuf:"bytes,3,opt,name=entry_signed_json,json=entrySignedJson,proto3" json:"entry_signed_json,omitempty"`
 	ComponentArchiveBase64 string `protobuf:"bytes,4,opt,name=component_archive_base64,json=componentArchiveBase64,proto3" json:"component_archive_base64,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Optional content of started.json from the same reviewed release media for
+	// a desktop build. Required when the reviewed desktop candidate has not
+	// already attached its matching startup proof. Never a path.
+	StartupJson   *string `protobuf:"bytes,5,opt,name=startup_json,json=startupJson,proto3,oneof" json:"startup_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BindGitSourceRequest) Reset() {
@@ -774,6 +778,13 @@ func (x *BindGitSourceRequest) GetEntrySignedJson() string {
 func (x *BindGitSourceRequest) GetComponentArchiveBase64() string {
 	if x != nil {
 		return x.ComponentArchiveBase64
+	}
+	return ""
+}
+
+func (x *BindGitSourceRequest) GetStartupJson() string {
+	if x != nil && x.StartupJson != nil {
+		return *x.StartupJson
 	}
 	return ""
 }
@@ -1252,12 +1263,14 @@ const file_vrooli_onboarding_v1_gitsource_gitsource_proto_rawDesc = "" +
 	"inspection\"V\n" +
 	"\x17ExecuteGitSourceRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12#\n" +
-	"\rreview_handle\x18\x02 \x01(\tR\freviewHandle\"\xb9\x01\n" +
+	"\rreview_handle\x18\x02 \x01(\tR\freviewHandle\"\xf2\x01\n" +
 	"\x14BindGitSourceRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12#\n" +
 	"\rreview_handle\x18\x02 \x01(\tR\freviewHandle\x12*\n" +
 	"\x11entry_signed_json\x18\x03 \x01(\tR\x0fentrySignedJson\x128\n" +
-	"\x18component_archive_base64\x18\x04 \x01(\tR\x16componentArchiveBase64\"\xc8\x03\n" +
+	"\x18component_archive_base64\x18\x04 \x01(\tR\x16componentArchiveBase64\x12&\n" +
+	"\fstartup_json\x18\x05 \x01(\tH\x00R\vstartupJson\x88\x01\x01B\x0f\n" +
+	"\r_startup_json\"\xc8\x03\n" +
 	"\x11GitSourceArtifact\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1383,6 +1396,7 @@ func file_vrooli_onboarding_v1_gitsource_gitsource_proto_init() {
 	if File_vrooli_onboarding_v1_gitsource_gitsource_proto != nil {
 		return
 	}
+	file_vrooli_onboarding_v1_gitsource_gitsource_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

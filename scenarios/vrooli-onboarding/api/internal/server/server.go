@@ -13,9 +13,12 @@ import (
 	"github.com/vrooli/vrooli/internal/operatorstate"
 	accountH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/account"
 	applyH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/apply"
+	backupH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/backup"
 	computersH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/computers"
 	credentialsH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/credentials"
 	firstjobH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/firstjob"
+	fullsetupH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/fullsetup"
+	gitsourceH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/gitsource"
 	glossaryH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/glossary"
 	handoffH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/handoff"
 	healthH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/health"
@@ -23,6 +26,7 @@ import (
 	houseH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/house"
 	keysH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/keys"
 	libraryH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/library"
+	managedH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/managed"
 	operatorinputsH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/operatorinputs"
 	operatorstateH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/operatorstate"
 	permissionsH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/permissions"
@@ -86,6 +90,9 @@ func (s *Server) setupRoutes() {
 	hosts := permissionowners.Host()
 	hosts.ThisComputer = apps.ThisComputer
 	hostH.Module(hosts, elsewhere).Mount(s.router)
+	managedH.Module(wiring.Managed(apps.ThisComputer), elsewhere).Mount(s.router)
+	fullsetupH.Module(wiring.FullSetup(apps.ThisComputer), elsewhere).Mount(s.router)
+	backupH.Module(wiring.WorkBackup(apps.ThisComputer)).Mount(s.router)
 	permissionService := permissionowners.Service()
 	operatorstateH.Module(permissionService, elsewhere).Mount(s.router)
 	permissionsH.Module(permissionService, elsewhere).Mount(s.router)
@@ -94,6 +101,7 @@ func (s *Server) setupRoutes() {
 	s.router.Handle("/api/v2/handoff", handoffH.RESTHandoffHandler(handoff.Here())).Methods(http.MethodPost)
 	changes := engine.ForLibrary(apps)
 	libraryH.Module(apps, changes, libraryH.Others{Reach: s.bridge, Memory: &library.Remembered{Dir: installation.StateDir, Now: installation.Now}, Addresses: discovery.DefaultResolver()}).Mount(s.router)
+	gitsourceH.Module(wiring.GitSource(func() authn.Config { return s.auth }, changes)).Mount(s.router)
 	setupH.Module(wiring.Setup(apps, changes, engine.Unfinished), elsewhere).Mount(s.router)
 	firstjobH.Module(wiring.FirstJobs(), elsewhere).Mount(s.router)
 	houseH.Module(rooms, elsewhere).Mount(s.router)

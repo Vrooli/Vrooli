@@ -102,10 +102,12 @@ func ParseStoreSandboxObservation(data []byte) (StoreSandboxObservation, error) 
 		return StoreSandboxObservation{}, errors.New("Store package observation schema is not recognized")
 	}
 	if !observation.OK {
-		if observation.Failure != "inspection_failed" {
-			return StoreSandboxObservation{}, errors.New("Store package inspection failed without a recognized failure")
+		switch observation.Failure {
+		case "assembly", "identity", "async-binding", "package-query", "package-status", "block-map", "manifest", "metadata", "serialization":
+			return StoreSandboxObservation{}, fmt.Errorf("Microsoft Store inspection stopped at %s", observation.Failure)
+		default:
+			return StoreSandboxObservation{}, errors.New("Store package inspection failed without a recognized stage")
 		}
-		return StoreSandboxObservation{}, errors.New("Store package inspection failed closed")
 	}
 	if observation.Failure != "" {
 		return StoreSandboxObservation{}, errors.New("Store package inspection returned a failure marker with success")
@@ -324,4 +326,32 @@ func windowsBase(path string) string {
 
 func isASCIIAlpha(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
+
+type sandboxOrigin int
+
+const (
+	unknownOrigin sandboxOrigin = iota
+	systemOrigin
+	storeOrigin
+)
+
+// Validate the input before touching the filesystem. Prove the physical
+// location separately using the locked handle. Traversing ancestors with
+// EvalSymlinks can require broader access than opening the package itself.
+func sandboxOriginAt(path, system, apps string) (sandboxOrigin, error) {
+	if _, err := canonicalWindowsPath(path); err != nil {
+		return unknownOrigin, fmt.Errorf("Windows Sandbox location: %w", err)
+	}
+	if !strings.EqualFold(windowsBase(path), "wsb.exe") {
+		return unknownOrigin, errors.New("Windows Sandbox location: expected the wsb.exe launcher")
+	}
+	parent := windowsParent(path)
+	if system != "" && strings.EqualFold(parent, system) {
+		return systemOrigin, nil
+	}
+	if apps != "" && strings.EqualFold(windowsParent(parent), apps) {
+		return storeOrigin, nil
+	}
+	return unknownOrigin, errors.New("Windows Sandbox location: expected System32 or a directly installed WindowsApps package")
 }

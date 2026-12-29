@@ -30,6 +30,11 @@ it("uses fixed fields and bounded recovery facts, never paths, account names, er
     expect(JSON.parse(text)).toMatchObject({ code, stage: issue.stage, schema: 1, target: info, revision: "0123456789abcdef" });
     expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(2048);
     expect(setupReport(issue, { ...info, version: "1.0.0-" + secret }, local())).toBeUndefined();
+    const trial = { ...info, version: "0.0.1-wintrial.20261229.32" };
+    expect(JSON.parse(setupReport(issue, trial, local()) ?? "null")).toMatchObject({ code, target: trial });
+    for (const version of ["0.0.1-wintrial.12", trial.version + "+" + secret]) {
+      expect(setupReport(issue, { ...info, version }, local())).toBeUndefined();
+    }
     const remote = local();
     remote.revision = secret;
     expect(setupReport(issue, info, remote)).toBeUndefined();

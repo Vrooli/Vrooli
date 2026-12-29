@@ -2,6 +2,7 @@ package neighbours
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -124,7 +125,7 @@ func (b *bridgeStandIn) RevokeNode(_ context.Context, request *connect.Request[r
 func (b *bridgeStandIn) ListPairingRequests(context.Context, *connect.Request[pairingv1.ListPairingRequestsRequest]) (*connect.Response[pairingv1.ListPairingRequestsResponse], error) {
 	response := &pairingv1.ListPairingRequestsResponse{
 		Requests: []*pairingv1.PairingRequest{
-			{Id: "ask-1", Name: "attic", Os: "darwin", ConfirmationWords: []string{"red", "boat", "seven"}},
+			{Id: "ask-1", Name: "attic", Os: "darwin", ConfirmationWords: []string{"red", "boat", "seven"}, ExpiresAt: timestamppb.New(time.Date(2026, 12, 25, 12, 15, 0, 0, time.UTC))},
 			{Id: "ask-2", Name: "cellar", Os: "windows", ConfirmationWords: []string{"blue", "tree", "nine"}, KeyFingerprint: "a1b2c3"},
 		},
 		Presets: []*pairingv1.PermissionPreset{
@@ -259,7 +260,11 @@ func renderInvite(t *testing.T, change func(*nodejoin.Resolved)) http.HandlerFun
 		if change != nil {
 			change(&resolved)
 		}
-		if err := json.NewEncoder(w).Encode(resolved); err != nil {
+		if err := json.NewEncoder(w).Encode(struct {
+			nodejoin.Resolved
+			OS                    string `json:"os"`
+			ControlPlanePublicKey string `json:"control_plane_public_key"`
+		}{Resolved: resolved, OS: "unix", ControlPlanePublicKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}); err != nil {
 			t.Error(err)
 		}
 	}
@@ -267,7 +272,7 @@ func renderInvite(t *testing.T, change func(*nodejoin.Resolved)) http.HandlerFun
 
 func TestTheLineToJoinIsTheRealOne(t *testing.T) {
 	bridge := &bridgeStandIn{line: renderInvite(t, nil)}
-	line, err := bridge.serve(t, "the owner").Invite(t.Context())
+	line, err := bridge.serve(t, "the owner").Invite(t.Context(), "unix")
 	if err != nil || !strings.Contains(line.GetCommand(), "--profile 'minimal' --limit 'look-only'") ||
 		!strings.Contains(line.GetWindowsCommand(), "-Profile 'minimal' -Version 'v1.2.3' -Limit 'look-only'") ||
 		line.GetReleaseVersion() != "v1.2.3" || line.GetProfile() != "minimal" || line.GetLimit() != "look-only" ||
@@ -278,7 +283,7 @@ func TestTheLineToJoinIsTheRealOne(t *testing.T) {
 	bridge.line = func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "Bridge has no advertised endpoint yet", http.StatusConflict)
 	}
-	_, err = bridge.serve(t, "the owner").Invite(t.Context())
+	_, err = bridge.serve(t, "the owner").Invite(t.Context(), "unix")
 	saysNo(t, err, computers.NotNow)
 }
 
@@ -286,7 +291,7 @@ func TestInviteWithholdsUnverifiedCommands(t *testing.T) {
 	for _, tag := range []string{"", "edge", "latest", "v1.2"} {
 		bridge := (&bridgeStandIn{}).serve(t, "the owner")
 		bridge.JoinRelease = func() string { return tag }
-		line, err := bridge.Invite(t.Context())
+		line, err := bridge.Invite(t.Context(), "unix")
 		saysNo(t, err, computers.NotNow)
 		if line != nil {
 			t.Fatalf("issued %v for %q", line, tag)
@@ -302,7 +307,7 @@ func TestInviteWithholdsUnverifiedCommands(t *testing.T) {
 		func(r *nodejoin.Resolved) { r.Commands.Unix = "" },
 	} {
 		bridge := (&bridgeStandIn{line: renderInvite(t, change)}).serve(t, "the owner")
-		line, err := bridge.Invite(t.Context())
+		line, err := bridge.Invite(t.Context(), "unix")
 		saysNo(t, err, computers.NotNow)
 		if line != nil {
 			t.Fatalf("offered mismatched command: %v", line)
@@ -320,7 +325,7 @@ func TestLookOnlyNeedsAnExactInventoryGrantBeforeInstallAndAgainAtApproval(t *te
 			}
 		}}
 		bridge := stand.serve(t, "the owner")
-		line, err := bridge.Invite(t.Context())
+		line, err := bridge.Invite(t.Context(), "unix")
 		saysNo(t, err, computers.NotNow)
 		_, err = bridge.Answer(t.Context(), "ask-2", computersv1.Level_LEVEL_LOOK_ONLY)
 		saysNo(t, err, computers.NotNow)
@@ -349,7 +354,7 @@ func TestTheRightComputerIsLetInAtTheRightLevel(t *testing.T) {
 	stand := &bridgeStandIn{}
 	bridge := stand.serve(t, "the owner")
 	knocks, err := bridge.Knocks(t.Context())
-	if err != nil || len(knocks) != 2 || knocks[0].GetOs() != "macos" || knocks[1].GetKeyFingerprint() != "a1b2c3" || !slices.Equal(knocks[1].GetWords(), []string{"blue", "tree", "nine"}) {
+	if err != nil || len(knocks) != 2 || knocks[0].GetOs() != "macos" || knocks[0].GetExpiresAt().AsTime().IsZero() || knocks[1].GetKeyFingerprint() != "a1b2c3" || !slices.Equal(knocks[1].GetWords(), []string{"blue", "tree", "nine"}) {
 		t.Fatalf("knocks = %v, %v", knocks, err)
 	}
 	for level, scopes := range map[computersv1.Level][]string{
@@ -378,7 +383,7 @@ func TestBridgeWithoutAProofOrWithoutAnAnswer(t *testing.T) {
 	gone.Reach = nodereach.New(nodereach.Config{BridgeURL: "http://127.0.0.1:1", Token: "the owner"})
 	for kind, bridge := range map[computers.Kind]Bridge{computers.NeedsPerson: stranger, computers.Silent: gone} {
 		for name, ask := range map[string]func() error{
-			"invite": func() error { _, err := bridge.Invite(t.Context()); return err },
+			"invite": func() error { _, err := bridge.Invite(t.Context(), "unix"); return err },
 			"knocks": func() error { _, err := bridge.Knocks(t.Context()); return err },
 			"answer": func() error {
 				_, err := bridge.Answer(t.Context(), "ask-1", computersv1.Level_LEVEL_LOOK_ONLY)

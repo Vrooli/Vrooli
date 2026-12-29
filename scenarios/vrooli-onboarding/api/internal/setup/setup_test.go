@@ -741,6 +741,16 @@ func (goodbye) Plan(context.Context, string, bool) (LeavingPlan, error) {
 func (goodbye) Confirm(context.Context, string, string, string, bool) (LeavingPlan, error) {
 	return LeavingPlan{ID: "plan-1", ReviewVersion: "review-1", Hostname: "studio-pc", Scope: "all", Recheck: "still matches", ApplyCommand: "vrooli uninstall --apply plan-1"}, nil
 }
+func (goodbye) Execute(_ context.Context, request LeavingRunRequest) (LeavingRun, error) {
+	if request.ApproveIrreversible {
+		return LeavingRun{PlanID: request.PlanID, ReviewVersion: request.ReviewVersion, Hostname: "studio-pc", Scope: "all", Complete: true, Outcome: "removed", Message: "Removed.", ReclaimableBytes: 12}, nil
+	}
+	return LeavingRun{PlanID: request.PlanID, ReviewVersion: request.ReviewVersion, Hostname: "studio-pc", Complete: false, Outcome: "partial", Message: "Stopped partway."}, nil
+}
+func (goodbye) Verify(_ context.Context, request LeavingRunRequest) (LeavingRun, error) {
+	return LeavingRun{PlanID: request.PlanID, ReviewVersion: request.ReviewVersion, Hostname: "studio-pc", Complete: true, Message: "Every frozen entry was observed gone."}, nil
+}
+func (goodbye) Resume(context.Context) (*LeavingResume, error) { return nil, nil }
 
 func TestLeavingSaysWhatGoesWhatStaysAndWhatCannotBeUndone(t *testing.T) {
 	service, _ := newService(newHouse())
@@ -774,17 +784,19 @@ func TestLeavingSaysWhatGoesWhatStaysAndWhatCannotBeUndone(t *testing.T) {
 	}
 }
 
+func boolRef(value bool) *bool { return &value }
+
 func TestLeavingPlansAndConfirmsThroughReviewedVersion(t *testing.T) {
 	service, _ := newService(newHouse())
 	service.Leaving = goodbye{}
-	plan, err := service.PlanLeaving(context.Background(), &setupv1.PlanLeavingRequest{Scope: "runtime", KeepData: true})
+	plan, err := service.PlanLeaving(context.Background(), &setupv1.PlanLeavingRequest{Scope: "runtime", KeepData: boolRef(true)})
 	if err != nil || plan.GetPlanId() != "plan-1" || plan.GetReviewVersion() != "review-1" || plan.GetApplyCommand() == "" {
 		t.Fatalf("plan = %v, %v", plan, err)
 	}
 	if _, err := service.PlanLeaving(context.Background(), &setupv1.PlanLeavingRequest{Scope: "everything"}); !errors.Is(err, ErrLeavingInvalid) {
 		t.Errorf("bad scope error = %v", err)
 	}
-	if _, err := service.ConfirmLeaving(context.Background(), &setupv1.ConfirmLeavingRequest{PlanId: "plan-1", ReviewVersion: "review-1", ConfirmName: "studio-pc", KeepData: true}); err != nil {
+	if _, err := service.ConfirmLeaving(context.Background(), &setupv1.ConfirmLeavingRequest{PlanId: "plan-1", ReviewVersion: "review-1", ConfirmName: "studio-pc", KeepData: boolRef(true)}); err != nil {
 		t.Errorf("confirm: %v", err)
 	}
 	if _, err := service.ConfirmLeaving(context.Background(), &setupv1.ConfirmLeavingRequest{PlanId: "plan-1", ConfirmName: "studio-pc"}); !errors.Is(err, ErrLeavingInvalid) {

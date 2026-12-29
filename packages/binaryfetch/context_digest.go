@@ -36,10 +36,13 @@ func FileDigestContext(ctx context.Context, path string) (string, error) {
 	if !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
 		return "", fmt.Errorf("binaryfetch: digest input %q changed or is not regular", path)
 	}
-	return digestReaderContext(ctx, file)
+	return DigestReaderContext(ctx, file)
 }
 
-func digestReaderContext(ctx context.Context, reader io.Reader) (string, error) {
+// DigestReaderContext hashes an already opened stream from its current
+// position. The caller retains ownership of the reader. Cancellation is
+// checked between reads so a verified file handle can stay locked throughout.
+func DigestReaderContext(ctx context.Context, reader io.Reader) (string, error) {
 	hash := sha256.New()
 	buffer := make([]byte, 64*1024)
 	for {

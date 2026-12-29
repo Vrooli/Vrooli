@@ -1,3 +1,4 @@
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { type Knock, Level } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { Fragment, useState } from "react";
 import { useCards, useComputerWork, useKnocks } from "../../hooks/useComputers";
@@ -6,6 +7,7 @@ import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
 import { isHereCard, LEVELS } from "../../lib/computers";
 import { go } from "../../lib/router";
+import { plainMomentOf } from "../../lib/words";
 import { Go, Press, Segments } from "../pieces/controls";
 import { Back, Facts, Loaded, Note, Title } from "../pieces/words";
 
@@ -34,8 +36,10 @@ function Decision({ knock }: { knock: Knock }) {
   const { off, during } = useComputerWork();
   const say = useNotice();
   const me = useCards().find(isHereCard)?.name ?? t("fit.thisComputer");
-  const { id, name, os, words, keyFingerprint } = knock;
-  const complete = id.trim() !== "" && words.length === 3 && words.every((word) => word.trim());
+  const { id, name, os, words, keyFingerprint, expiresAt } = knock;
+  const wordsOk = id.trim() !== "" && words.length === 3 && words.every((word) => word.trim());
+  const expired = Boolean(expiresAt && timestampMs(expiresAt) <= Date.now());
+  const complete = wordsOk && !expired;
   const answer = (yes: boolean): void => {
     void during(async (api) => {
       await api.answer(id, yes, yes ? level : undefined);
@@ -46,7 +50,8 @@ function Decision({ knock }: { knock: Knock }) {
   return (
     <>
       <Title sub={t("knock.compare")}>{t("knock.title", { name })}.</Title>
-      {complete ? <ThreeWords words={words} /> : <Note tone="bad" icon="mind">{t("knock.missing")}</Note>}
+      {wordsOk ? <ThreeWords words={words} /> : <Note tone="bad" icon="mind">{t("knock.missing")}</Note>}
+      {expired ? <Note tone="bad" icon="mind">{t("knock.expired")}</Note> : expiresAt ? <p className="fine">{t("knock.until", { moment: plainMomentOf(expiresAt) })}</p> : null}
       <Facts facts={[
         [t("knock.request"), id],
         os && [t("knock.system"), os],

@@ -70,6 +70,31 @@ func removeApp(id string, data bool) *libraryv1.Wish {
 
 func setPart(id string, on bool) *libraryv1.Wish { return partWish(id, on) }
 
+func resetApp(id string, deleteData bool) *libraryv1.Wish {
+	return &libraryv1.Wish{Wish: &libraryv1.Wish_ResetApp{ResetApp: &libraryv1.ResetApp{AppId: id, DeleteData: deleteData}}}
+}
+
+func TestResettingAnAppKeepsItAndWarnsWhenDataIsDeleted(t *testing.T) {
+	w := office(t)
+	w.runs("painter", operatorstate.ModeAlwaysOn, controlplane.StateRunning)
+	keep := w.plan(planner(w), resetApp("painter", false))
+	if len(keep.Steps) != 1 || keep.Steps[0].Change.Kind != libraryv1.ChangeKind_CHANGE_KIND_RESET_APP ||
+		keep.Steps[0].Change.Data == nil || len(keep.Warnings) != 0 {
+		t.Fatalf("keep reset = %+v", keep)
+	}
+	if undo := keep.Steps[0].Undo; undo != nil {
+		t.Fatalf("reset offers an automatic undo it cannot make: %v", undo)
+	}
+	drop := w.plan(planner(w), resetApp("painter", true))
+	if len(drop.Steps) != 1 || len(drop.Warnings) == 0 || !strings.Contains(strings.Join(drop.Warnings, " "), "cannot be undone") {
+		t.Fatalf("delete reset = %+v", drop)
+	}
+	locked := w.plan(planner(w), resetApp("base", false))
+	if len(locked.Steps) != 0 || len(locked.Blockers) != 1 {
+		t.Fatalf("locked reset = %q, %v", steps(locked), locked.Blockers)
+	}
+}
+
 func (w *world) plan(p *Planner, wishes ...*libraryv1.Wish) Plan {
 	w.t.Helper()
 	w.library.Forget()
@@ -654,7 +679,7 @@ func TestAppsThatNeedEachOtherDoNotLoop(t *testing.T) {
 // oneOfEach is one wish of every kind that changes something.
 func oneOfEach() []*libraryv1.Wish {
 	return []*libraryv1.Wish{
-		addApp("remote"), removeApp("painter", false), setMode("painter", libraryv1.Mode_MODE_WHEN_NEEDED), clearWish("painter"), setPart("whisper", false),
+		addApp("remote"), removeApp("painter", false), resetApp("painter", false), setMode("painter", libraryv1.Mode_MODE_WHEN_NEEDED), clearWish("painter"), setPart("whisper", false),
 		{Wish: &libraryv1.Wish_UpdateApp{UpdateApp: &libraryv1.UpdateApp{AppId: "painter"}}},
 		{Wish: &libraryv1.Wish_GoBack{GoBack: &libraryv1.GoBack{AppId: "painter"}}},
 		{Wish: &libraryv1.Wish_RestartApp{RestartApp: &libraryv1.RestartApp{AppId: "painter"}}},
@@ -884,6 +909,29 @@ func (r houseRules) Plan(_ context.Context, rule, value string) (RuleChange, err
 		return RuleChange{Blocked: "There is no such rule."}, nil
 	}
 	return RuleChange{Name: "Night", Sentence: "The night starts at " + value + ".", Before: before}, nil
+}
+
+type tokenRules struct{ token string }
+
+func (r tokenRules) Plan(_ context.Context, rule, value string) (RuleChange, error) {
+	return RuleChange{Name: "Stays on", Sentence: "A reviewed sentence.", Before: "on_demand", ApplyValue: value + "@" + r.token}, nil
+}
+
+func TestAHouseRuleCarriesItsOriginalReviewTokenIntoThePlanDigest(t *testing.T) {
+	w := office(t)
+	wish := &libraryv1.Wish{Wish: &libraryv1.Wish_SetRule{SetRule: &libraryv1.SetRule{RuleId: "stays-on", Value: "running"}}}
+	first := planner(w)
+	first.Rules = tokenRules{token: "aaaa"}
+	one := w.plan(first, wish)
+	if len(one.Steps) != 1 || one.Steps[0].Value != "running@aaaa" {
+		t.Fatalf("steps = %+v", one.Steps)
+	}
+	second := planner(w)
+	second.Rules = tokenRules{token: "bbbb"}
+	two := w.plan(second, wish)
+	if two.Steps[0].Change.Sentence != one.Steps[0].Change.Sentence || two.Digest == one.Digest {
+		t.Fatalf("same sentence and changed review token kept digest: %q vs %q", one.Digest, two.Digest)
+	}
 }
 
 func TestAHouseRuleKnowsItsWayBack(t *testing.T) {

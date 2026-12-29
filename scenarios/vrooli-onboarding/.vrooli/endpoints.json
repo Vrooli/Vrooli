@@ -679,6 +679,38 @@
       "category": "host"
     },
     {
+      "id": "host_catalog",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/ListHostCatalog",
+      "method": "POST",
+      "summary": "List optional host setup catalog",
+      "description": "Returns the searchable optional host setup list with truthful states, costs, risks and supported operations.",
+      "category": "host"
+    },
+    {
+      "id": "host_portable_media_plan",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/PlanPortableMedia",
+      "method": "POST",
+      "summary": "Review portable FFmpeg plan",
+      "description": "Builds the read-only reviewed install or explicit removal plan for the optional portable FFmpeg and FFprobe pair.",
+      "category": "host"
+    },
+    {
+      "id": "host_portable_media_apply",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/ApplyPortableMedia",
+      "method": "POST",
+      "summary": "Apply reviewed portable FFmpeg plan",
+      "description": "Applies one explicitly approved portable FFmpeg install or separately reviewed removal digest.",
+      "category": "host"
+    },
+    {
+      "id": "host_portable_media_recheck",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/RecheckPortableMedia",
+      "method": "POST",
+      "summary": "Recheck portable FFmpeg",
+      "description": "Independently rechecks the installed portable FFmpeg and FFprobe pair.",
+      "category": "host"
+    },
+    {
       "id": "host_patch_safeguard_config",
       "path": "/vrooli.vrooli_onboarding.v1.host.HostService/PatchHostSafeguardConfig",
       "method": "POST",
@@ -693,6 +725,166 @@
       "summary": "Set notification recipient",
       "description": "Commits the notification recipient for the selected host.",
       "category": "host"
+    },
+    {
+      "id": "managed_get",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/GetManagedRuntime",
+      "method": "POST",
+      "summary": "Get the managed Windows connection",
+      "description": "Reports the current account's optional managed connection, retained release and available choices.",
+      "category": "host"
+    },
+    {
+      "id": "managed_review",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ReviewManagedRuntime",
+      "method": "POST",
+      "summary": "Review a fixed signed release",
+      "description": "Returns the immutable version, identity and measured costs without changing the installation.",
+      "category": "host"
+    },
+    {
+      "id": "managed_confirm",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ConfirmManagedRuntime",
+      "method": "POST",
+      "summary": "Confirm the reviewed release",
+      "description": "Installs, updates or repairs only the exact reviewed fixed release for the current account.",
+      "category": "host"
+    },
+    {
+      "id": "managed_review_rollback",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ReviewManagedRollback",
+      "method": "POST",
+      "summary": "Review going back to the kept release",
+      "description": "Returns the current release and the verified release kept before it without changing state.",
+      "category": "host"
+    },
+    {
+      "id": "managed_confirm_rollback",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ConfirmManagedRollback",
+      "method": "POST",
+      "summary": "Go back to the reviewed release",
+      "description": "Selects only the reviewed, retained and verified release for the current account.",
+      "category": "host"
+    },
+    {
+      "id": "managed_review_removal",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ReviewManagedRemoval",
+      "method": "POST",
+      "summary": "Review removing the managed connection",
+      "description": "Verifies the current account's managed runtime, retained predecessor and in-use guards. Returns only exact removable runtime paths and retained app data without changing anything.",
+      "category": "host"
+    },
+    {
+      "id": "managed_confirm_removal",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ConfirmManagedRemoval",
+      "method": "POST",
+      "summary": "Confirm removing the managed connection",
+      "description": "After separate explicit irreversible approval, removes only the reviewed managed runtime generations and receipt, keeps app data, and independently observes what remains.",
+      "category": "host"
+    },
+    {
+      "id": "managed_companion_get",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/GetCompanionChoice",
+      "method": "POST",
+      "summary": "Get desktop availability choice",
+      "description": "Reports this account's separate, off-by-default desktop availability policy and why it cannot be enabled yet. Never grants access.",
+      "category": "host"
+    },
+    {
+      "id": "managed_companion_review",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ReviewCompanionChoice",
+      "method": "POST",
+      "summary": "Review desktop availability",
+      "description": "Returns the immutable review of making this computer available or turning desktop availability off without changing state.",
+      "category": "host"
+    },
+    {
+      "id": "managed_companion_confirm",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ConfirmCompanionChoice",
+      "method": "POST",
+      "summary": "Confirm desktop availability choice",
+      "description": "After exact human review, stores the per-account choice and reconciles only an existing user-scoped Bridge agent service when a matching verified companion and existing permissions allow it.",
+      "category": "host"
+    },
+    {
+      "id": "full_setup_get",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/GetFullSetup",
+      "method": "POST",
+      "summary": "Get the signed full local setup",
+      "description": "Reports this account's signed full/default/developer installation readiness and the server-trusted release sources and profiles available here.",
+      "category": "host"
+    },
+    {
+      "id": "full_setup_review",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ReviewFullSetup",
+      "method": "POST",
+      "summary": "Review a signed full local setup",
+      "description": "Returns one immutable reviewed plan for a server-trusted signed release and full profile choice with measured acquisition, footprint, dependencies, approval boundaries and blockers. Changes no account state.",
+      "category": "host"
+    },
+    {
+      "id": "full_setup_confirm",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetup",
+      "method": "POST",
+      "summary": "Confirm the reviewed full local setup",
+      "description": "Installs only the exact reviewed signed full/default/developer release for the current account at this computer after a verified person confirms the exact review digest.",
+      "category": "host"
+    },
+    {
+      "id": "full_setup_verify",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/VerifyFullSetup",
+      "method": "POST",
+      "summary": "Verify the signed full local setup",
+      "description": "Independently reports installed files, readiness, missing dependencies, ownership removal compatibility and approval boundaries without changing anything.",
+      "category": "host"
+    },
+    {
+      "id": "backup_get",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/GetWorkBackup",
+      "method": "POST",
+      "summary": "Read whether app work can be saved",
+      "description": "Shows the backup app's places for a copy and whether app data exists. Changes nothing.",
+      "category": "recovery"
+    },
+    {
+      "id": "backup_plan",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/PlanWorkBackup",
+      "method": "POST",
+      "summary": "Preview saving app work",
+      "description": "Returns the exact app data item, backup place and manual plan for a copy. Creates no target, plan or run.",
+      "category": "recovery"
+    },
+    {
+      "id": "backup_start",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/StartWorkBackup",
+      "method": "POST",
+      "summary": "Save app work now",
+      "description": "After an exact reviewed digest, registers the app data item and runs Data Backup Manager's existing manual backup plan. The same key returns the same run.",
+      "category": "recovery"
+    },
+    {
+      "id": "backup_run",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/GetWorkBackupRun",
+      "method": "POST",
+      "summary": "Check a backup run",
+      "description": "Reads Data Backup Manager's run result and each item's saved, failed or blocked state.",
+      "category": "recovery"
+    },
+    {
+      "id": "backup_check_get",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/GetWorkBackupCheck",
+      "method": "POST",
+      "summary": "Read what was verified about a saved copy",
+      "description": "Reads Data Backup Manager's freshness, successful verify restores and practice check state for the app-data item and place. Changes nothing.",
+      "category": "recovery"
+    },
+    {
+      "id": "backup_check_start",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/StartWorkBackupCheck",
+      "method": "POST",
+      "summary": "Check a saved app copy safely",
+      "description": "After an exact reviewed plan digest, asks Data Backup Manager's existing practice restore to verify the newest saved copy in scratch. It never restores over live data; the same key returns the same check.",
+      "category": "recovery"
     },
     {
       "id": "operator_state_get",
@@ -898,6 +1090,38 @@
           }
         }
       }
+    },
+    {
+      "id": "gitsource_inspect",
+      "path": "/vrooli.vrooli_onboarding.v1.gitsource.GitSourceService/InspectGitSource",
+      "method": "POST",
+      "summary": "Inspect a Git source",
+      "description": "Pins and inspects a Git repository without executing it. Returns the immutable revision, setup requirements and an opaque review handle. The repository locator is never returned.",
+      "category": "library"
+    },
+    {
+      "id": "gitsource_execute",
+      "path": "/vrooli.vrooli_onboarding.v1.gitsource.GitSourceService/ExecuteGitSource",
+      "method": "POST",
+      "summary": "Build a reviewed Git source",
+      "description": "Builds only the exact reviewed pinned source on the deployment-manager owner. Unsigned or unverified packages never become installable.",
+      "category": "library"
+    },
+    {
+      "id": "gitsource_bind",
+      "path": "/vrooli.vrooli_onboarding.v1.gitsource.GitSourceService/BindGitSource",
+      "method": "POST",
+      "summary": "Bind separately signed Git release media",
+      "description": "Imports already-signed matching release content for the exact reviewed source. The producer verifies the publisher signature and artifact; the browser never sends paths.",
+      "category": "library"
+    },
+    {
+      "id": "gitsource_plan",
+      "path": "/vrooli.vrooli_onboarding.v1.gitsource.GitSourceService/PlanGitSource",
+      "method": "POST",
+      "summary": "Plan a verified Git package",
+      "description": "Hands a verified signed package to the existing shared package planner by opaque handle and returns the existing review handle.",
+      "category": "library"
     },
     {
       "id": "house_get",
@@ -1133,6 +1357,46 @@
           "status": 400,
           "code": "failed_precondition",
           "description": "The plan changed or the computer name does not match"
+        }
+      ]
+    },
+    {
+      "id": "setup_execute_leaving",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/ExecuteLeaving",
+      "method": "POST",
+      "summary": "Execute leaving",
+      "description": "Performs the separately approved irreversible removal of one reviewed frozen plan, then observes what remains. Refuses agents, stale approval, protected data and remote targets.",
+      "category": "setup",
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Explicit approval, plan id, review version or computer name is missing"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "The plan is stale, refused or cannot be executed here"
+        }
+      ]
+    },
+    {
+      "id": "setup_verify_leaving",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/VerifyLeaving",
+      "method": "POST",
+      "summary": "Verify leaving",
+      "description": "Independently observes one frozen plan without removing anything so a partial or interrupted removal can be checked and retried.",
+      "category": "setup",
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "The plan id or review version is missing"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "The plan is stale or unavailable"
         }
       ]
     },
@@ -1540,6 +1804,86 @@
           "status": 404,
           "code": "not_found",
           "description": "There is no such computer, or nothing with this id"
+        }
+      ]
+    },
+    {
+      "id": "computers_review_join",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ReviewJoin",
+      "method": "POST",
+      "summary": "Check an invitation",
+      "description": "Validate the issuing screen’s typed details against this computer and installed Bridge agent. Changes nothing.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 501,
+          "code": "unimplemented",
+          "description": "Vrooli has no way to do this yet. The message says what to do instead"
+        }
+      ]
+    },
+    {
+      "id": "computers_start_join",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/StartJoin",
+      "method": "POST",
+      "summary": "Join from an invitation",
+      "description": "Ask Bridge for one time-limited request using the installed agent. The owner still approves with the matching words.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 501,
+          "code": "unimplemented",
+          "description": "Vrooli has no way to do this yet. The message says what to do instead"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "computers_get_join",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GetJoin",
+      "method": "POST",
+      "summary": "Follow an invitation join",
+      "description": "Waiting, approved, refused, expired or failed.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        }
+      ]
+    },
+    {
+      "id": "computers_cancel_join",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/CancelJoin",
+      "method": "POST",
+      "summary": "Stop joining",
+      "description": "Stop a waiting invitation request before approval.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
         }
       ]
     },

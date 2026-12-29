@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AskState, type ComputerCard, Level } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
+import { AskState, type ComputerCard, JoinState, Level } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { useCallback, useState } from "react";
 import { useApi } from "../api/context";
 import { t } from "../i18n";
@@ -41,6 +41,15 @@ export function useNearby() {
   const nearby = useQuery({ queryKey: [COMPUTERS, "nearby"], queryFn: ({ signal }) => computers.nearby({ signal }), enabled, staleTime: 0, refetchInterval: KNOCK_MS });
   // A disabled query can still have a cached answer from another visit.
   return enabled ? nearby : { data: local.data ? [] : undefined, error: local.error, refetch: local.refetch };
+}
+
+/** One invitation join, followed until it is decided or stops. */
+export function useJoin(joinId: string) {
+  const { computers } = useApi();
+  return useQuery({
+    queryKey: [COMPUTERS, "join", joinId], queryFn: ({ signal }) => computers.getJoin(joinId, { signal }), enabled: joinId !== "", staleTime: 0,
+    refetchInterval: ({ state: { data, error } }) => (error || (data && data.state !== JoinState.WAITING) ? false : FOLLOW_MS),
+  });
 }
 
 /** Something a person at another computer has to say yes to. */

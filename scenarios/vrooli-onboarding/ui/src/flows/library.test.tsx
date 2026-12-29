@@ -359,6 +359,40 @@ describe("a change that costs something", () => {
     await waitFor(() => { expect(library.granted.map(({ wish }) => wish)).toMatchObject([{ case: "addApp", value: { appId: "loom" } }]); });
   });
 
+  it("resets one app's data with a retained copy by default", async () => {
+    const { user, library } = renderAt("/app/pan");
+    await user.click(await screen.findByText("More about Pan"));
+    await user.click(await button("Reset saved data"));
+    expect(await screen.findByText(/Pan starts again with no saved data/)).toBeInTheDocument();
+    await user.click(await button("Reset and keep a copy"));
+    expect(await title("Is this right?")).toBeInTheDocument();
+    expect(await screen.findByText(/What you made with it is kept as an older copy/)).toBeInTheDocument();
+    await user.click(await button("Yes, do it"));
+    await waitFor(() => { expect(library.granted.map(({ wish }) => wish)).toMatchObject([{ case: "resetApp", value: { appId: "pan", deleteData: false } }]); });
+  });
+
+  it("requires a separate explicit consent to reset and delete the data", async () => {
+    const { user, library } = renderAt("/app/pan");
+    await user.click(await screen.findByText("More about Pan"));
+    await user.click(await button("Reset saved data"));
+    expect(await button("Reset and delete my data")).toBeDisabled();
+    await user.click(await screen.findByLabelText("Also delete everything I made with Pan. This cannot be undone."));
+    await user.click(await button("Reset and delete my data"));
+    expect((await screen.findAllByText(/Everything you made with Pan is deleted. This cannot be undone./)).length).toBeGreaterThan(0);
+    await user.click(await button("Do it anyway"));
+    await waitFor(() => { expect(library.granted.map(({ wish }) => wish)).toMatchObject([{ case: "resetApp", value: { appId: "pan", deleteData: true } }]); });
+  });
+
+  it("puts back a reset copy after its own review", async () => {
+    const { user, library } = renderAt("/app/pan", { made: { pan: { data: { bytes: 1n, copyFirst: true, copies: [{ id: "copy-1", bytes: 1024n, why: KeptWhy.RESET }] } } } });
+    await user.click(await screen.findByText(/^1 older copy/));
+    expect(await screen.findByText(/What was there before the app was reset/)).toBeInTheDocument();
+    await user.click(await button("Put back this copy: An older copy"));
+    expect(await title("Is this right?")).toBeInTheDocument();
+    await user.click(await button("Yes, do it"));
+    await waitFor(() => { expect(library.granted.map(({ wish }) => wish)).toMatchObject([{ case: "goBack", value: { appId: "pan", dataCopy: "copy-1" } }]); });
+  });
+
   it("leads to the logs only where there are some", async () => {
     renderAt("/app/pan");
     expect(await screen.findByRole("link", { name: "Logs", hidden: true })).toHaveAttribute("href", "https://logs.example/");

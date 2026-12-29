@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/internal/hostreq"
+	"github.com/vrooli/vrooli/internal/wintrust"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
@@ -157,26 +158,16 @@ func queryWindowsPendingReboot() (known, pending bool, sources []string, reason 
 }
 
 func inspectWindowsSandboxCLI(ctx context.Context, path string) hostreq.WorkerSandboxCLIObservation {
-	const refused = "select the signed Microsoft wsb.exe in a system installation directory"
-	path = strings.TrimSpace(path)
-	if path == "" {
+	if strings.TrimSpace(path) == "" {
 		return hostreq.WorkerSandboxCLIObservation{State: hostreq.WorkerSandboxCLINotSelected, Reason: "no Windows Sandbox executable was selected"}
 	}
-	if !filepath.IsAbs(path) || filepath.Clean(path) != path || !strings.EqualFold(filepath.Base(path), "wsb.exe") {
-		return hostreq.WorkerSandboxCLIObservation{State: hostreq.WorkerSandboxCLIUntrusted, Path: path, Reason: refused}
-	}
-	if _, err := os.Lstat(path); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return hostreq.WorkerSandboxCLIObservation{State: hostreq.WorkerSandboxCLIMissing, Path: path, Reason: "selected Windows Sandbox executable does not exist"}
-		}
-		return hostreq.WorkerSandboxCLIObservation{State: hostreq.WorkerSandboxCLIUntrusted, Path: path, Reason: "selected Windows Sandbox executable could not be inspected"}
-	}
-	if _, err := validateSandboxClientPath(path); err != nil {
-		return hostreq.WorkerSandboxCLIObservation{State: hostreq.WorkerSandboxCLIUntrusted, Path: path, Reason: err.Error()}
-	}
-	file, err := openTrustedSandboxClient(ctx, path)
+	file, err := wintrust.OpenSandboxLauncher(ctx, path)
 	if err != nil {
-		return hostreq.WorkerSandboxCLIObservation{State: hostreq.WorkerSandboxCLIUntrusted, Path: path, Reason: err.Error()}
+		state := hostreq.WorkerSandboxCLIUntrusted
+		if errors.Is(err, os.ErrNotExist) {
+			state = hostreq.WorkerSandboxCLIMissing
+		}
+		return hostreq.WorkerSandboxCLIObservation{State: state, Path: path, Reason: err.Error()}
 	}
 	_ = file.Close()
 	return hostreq.WorkerSandboxCLIObservation{State: hostreq.WorkerSandboxCLIVerified, Path: path, Trusted: true}

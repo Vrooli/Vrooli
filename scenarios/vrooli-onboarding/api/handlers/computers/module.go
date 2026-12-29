@@ -68,6 +68,10 @@ var Endpoints = []module.EndpointDescriptor{
 	endpoint("computers_nearby", computersconnect.ComputersServiceListNearbyProcedure, "Look for computers near you", "Other computers that this one could join.", notPossible),
 	endpoint("computers_ask_to_join", computersconnect.ComputersServiceAskToJoinProcedure, "Ask to join another computer", "A person there says yes.", notPossible),
 	endpoint("computers_get_ask", computersconnect.ComputersServiceGetAskProcedure, "Read the answer to an ask", "Waiting, yes, no, or too late.", notThere),
+	endpoint("computers_review_join", computersconnect.ComputersServiceReviewJoinProcedure, "Check an invitation", "Validate the issuing screen’s typed details against this computer and installed Bridge agent. Changes nothing.", notNow, notPossible),
+	endpoint("computers_start_join", computersconnect.ComputersServiceStartJoinProcedure, "Join from an invitation", "Ask Bridge for one time-limited request using the installed agent. The owner still approves with the matching words.", notNow, notPossible, silent),
+	endpoint("computers_get_join", computersconnect.ComputersServiceGetJoinProcedure, "Follow an invitation join", "Waiting, approved, refused, expired or failed.", notThere),
+	endpoint("computers_cancel_join", computersconnect.ComputersServiceCancelJoinProcedure, "Stop joining", "Stop a waiting invitation request before approval.", notThere, notNow),
 	endpoint("computers_set_level", computersconnect.ComputersServiceSetLevelProcedure, "Limit a computer, or lift the limit", "At once. A limit that a person set at that computer itself is refused.", notNow, notThere, silent),
 	endpoint("computers_ask_for_more", computersconnect.ComputersServiceAskForMoreProcedure, "Ask for a higher level", "Only for a computer that a person limited over there. That person decides.", notNow, notThere, notPossible, silent),
 	endpoint("computers_restart", computersconnect.ComputersServiceRestartComputerProcedure, "Restart a computer", "Its name is the yes.", notNow, notThere, notPossible),
@@ -103,8 +107,8 @@ func (h *connectHandler) ListComputers(ctx context.Context, _ *connect.Request[c
 	return answer(h.service.List(ctx))
 }
 
-func (h *connectHandler) CreateInvite(ctx context.Context, _ *connect.Request[computersv1.CreateInviteRequest]) (*connect.Response[computersv1.CreateInviteResponse], error) {
-	return answer(h.service.Bridge.Invite(ctx))
+func (h *connectHandler) CreateInvite(ctx context.Context, request *connect.Request[computersv1.CreateInviteRequest]) (*connect.Response[computersv1.CreateInviteResponse], error) {
+	return answer(h.service.Bridge.Invite(ctx, request.Msg.GetTarget()))
 }
 
 func (h *connectHandler) ListKnocks(ctx context.Context, _ *connect.Request[computersv1.ListKnocksRequest]) (*connect.Response[computersv1.ListKnocksResponse], error) {
@@ -159,6 +163,22 @@ func (h *connectHandler) AskToJoin(ctx context.Context, request *connect.Request
 
 func (h *connectHandler) GetAsk(ctx context.Context, request *connect.Request[computersv1.GetAskRequest]) (*connect.Response[computersv1.GetAskResponse], error) {
 	return answer(h.service.Bridge.Asked(ctx, request.Msg.GetAskId()))
+}
+
+func (h *connectHandler) ReviewJoin(ctx context.Context, request *connect.Request[computersv1.ReviewJoinRequest]) (*connect.Response[computersv1.ReviewJoinResponse], error) {
+	return answer(h.service.ReviewJoin(ctx, request.Msg.GetInvitation()))
+}
+
+func (h *connectHandler) StartJoin(ctx context.Context, request *connect.Request[computersv1.StartJoinRequest]) (*connect.Response[computersv1.StartJoinResponse], error) {
+	return answer(h.service.StartJoin(ctx, request.Msg.GetInvitation()))
+}
+
+func (h *connectHandler) GetJoin(ctx context.Context, request *connect.Request[computersv1.GetJoinRequest]) (*connect.Response[computersv1.GetJoinResponse], error) {
+	return answer(h.service.GetJoin(ctx, request.Msg.GetJoinId()))
+}
+
+func (h *connectHandler) CancelJoin(ctx context.Context, request *connect.Request[computersv1.CancelJoinRequest]) (*connect.Response[computersv1.CancelJoinResponse], error) {
+	return answer(&computersv1.CancelJoinResponse{}, h.service.CancelJoin(ctx, request.Msg.GetJoinId()))
 }
 
 func (h *connectHandler) AskForMore(ctx context.Context, request *connect.Request[computersv1.AskForMoreRequest]) (*connect.Response[computersv1.AskForMoreResponse], error) {

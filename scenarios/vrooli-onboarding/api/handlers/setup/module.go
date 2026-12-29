@@ -39,6 +39,8 @@ var Endpoints = []module.EndpointDescriptor{
 	endpoint("setup_leaving", setupconnect.SetupServiceGetLeavingProcedure, "Read what leaving would do", "What goes, what stays, what cannot be undone from here, and the line a person runs. Changes nothing."),
 	endpoint("setup_plan_leaving", setupconnect.SetupServicePlanLeavingProcedure, "Plan leaving", "Freezes one removal plan from recorded ownership and returns its guarded lines. Removes nothing.", module.ErrorDesc{Status: 400, Code: "invalid_argument", Description: "The scope is not all, agent or runtime"}, module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "Leaving cannot be prepared on this computer"}),
 	endpoint("setup_confirm_leaving", setupconnect.SetupServiceConfirmLeavingProcedure, "Confirm leaving", "Rechecks a reviewed plan against live ownership and returns the guarded line a person runs. Removes nothing and mints no credential.", module.ErrorDesc{Status: 400, Code: "invalid_argument", Description: "The plan id, review version or computer name is missing"}, module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "The plan changed or the computer name does not match"}),
+	endpoint("setup_execute_leaving", setupconnect.SetupServiceExecuteLeavingProcedure, "Execute leaving", "Performs the separately approved irreversible removal of one reviewed frozen plan, then observes what remains. Refuses agents, stale approval, protected data and remote targets.", module.ErrorDesc{Status: 400, Code: "invalid_argument", Description: "Explicit approval, plan id, review version or computer name is missing"}, module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "The plan is stale, refused or cannot be executed here"}),
+	endpoint("setup_verify_leaving", setupconnect.SetupServiceVerifyLeavingProcedure, "Verify leaving", "Independently observes one frozen plan without removing anything so a partial or interrupted removal can be checked and retried.", module.ErrorDesc{Status: 400, Code: "invalid_argument", Description: "The plan id or review version is missing"}, module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "The plan is stale or unavailable"}),
 }
 
 type connectHandler struct{ service *setup.Service }
@@ -98,6 +100,14 @@ func (h *connectHandler) PlanLeaving(ctx context.Context, request *connect.Reque
 
 func (h *connectHandler) ConfirmLeaving(ctx context.Context, request *connect.Request[setupv1.ConfirmLeavingRequest]) (*connect.Response[setupv1.ConfirmLeavingResponse], error) {
 	return answer(h.service.ConfirmLeaving(ctx, request.Msg))
+}
+
+func (h *connectHandler) ExecuteLeaving(ctx context.Context, request *connect.Request[setupv1.ExecuteLeavingRequest]) (*connect.Response[setupv1.ExecuteLeavingResponse], error) {
+	return answer(h.service.ExecuteLeaving(ctx, request.Msg))
+}
+
+func (h *connectHandler) VerifyLeaving(ctx context.Context, request *connect.Request[setupv1.VerifyLeavingRequest]) (*connect.Response[setupv1.VerifyLeavingResponse], error) {
+	return answer(h.service.VerifyLeaving(ctx, request.Msg))
 }
 
 // wireError gives an error its code. The words stay: they are for a person.

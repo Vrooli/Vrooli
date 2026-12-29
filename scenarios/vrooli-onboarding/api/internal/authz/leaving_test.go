@@ -18,4 +18,12 @@ func TestLeavingPlanIsReadAndConfirmationNeedsAPerson(t *testing.T) {
 	if !takesAPerson(effect, &setupv1.ConfirmLeavingRequest{ConfirmName: "studio-pc"}) {
 		t.Fatal("ConfirmLeaving with a name did not require a person")
 	}
+	execute, known := ClassifyProcedure(setupconnect.SetupServiceExecuteLeavingProcedure)
+	if !known || execute != OperationEffectMutation || !takesAPerson(execute, &setupv1.ExecuteLeavingRequest{ApproveIrreversible: true}) {
+		t.Fatalf("ExecuteLeaving effect = %v, known %v", execute, known)
+	}
+	verify, known := ClassifyProcedure(setupconnect.SetupServiceVerifyLeavingProcedure)
+	if !known || verify != OperationEffectRead || takesAPerson(verify, &setupv1.VerifyLeavingRequest{}) {
+		t.Fatalf("VerifyLeaving effect = %v, known %v", verify, known)
+	}
 }

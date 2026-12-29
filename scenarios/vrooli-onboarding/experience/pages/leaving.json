@@ -8,7 +8,7 @@
     "routes": [
       "/rules/leaving"
     ],
-    "purpose": "Review one frozen removal plan, what stays and what cannot be undone, then confirm the exact reviewed version and copy the guarded terminal lines.",
+    "purpose": "Review one frozen removal plan, what stays and what cannot be undone, confirm the exact reviewed version, then separately approve real managed removal and observe what remains. Terminal lines are only a fallback when unsupported.",
     "prd_refs": [
       "OT-P0-011"
     ]
@@ -18,10 +18,13 @@
       "statement": "What goes, what is put back, what stays yours, what cannot be taken back, and what cannot be removed safely."
     },
     {
-      "statement": "A person chooses scope and keep-data, reviews one frozen plan, and types the computer name to recheck it before receiving the guarded lines."
+      "statement": "A person chooses scope and keep-data (defaulting to keep customer work, keys and backups), reviews one frozen plan, and types the computer name to recheck it."
     },
     {
-      "statement": "Cepheus never runs the removal, never mints a break-glass token, and sends a packaged desktop app to its own removal."
+      "statement": "Confirmation alone removes nothing and never mints a break-glass token. A separate explicit irreversible approval performs managed removal through the cliinstall owner, or through the releaseinstall owner for a packaged desktop's verified separately owned managed runtime, independently observes the effect, shows retained items and retry/reinstall guidance, and keeps the running shell/supervisor, shared and unknown data."
+    },
+    {
+      "statement": "Terminal handoff is a fallback only when an entry class cannot be managed or checked here. The desktop app itself and unrelated or legacy installations stay protected; a verified managed runtime can be removed without shell commands."
     }
   ],
   "states": [
@@ -34,11 +37,11 @@
     },
     {
       "id": "review",
-      "description": "One frozen plan with goes, stays, unsupported, recovery, reinstall, space, and the confirmation name field."
+      "description": "One frozen plan with goes, stays, unsupported, recovery, reinstall, space, and the confirmation name field. Confirming only rechecks the plan."
     },
     {
       "id": "confirmed",
-      "description": "The plan was rechecked. The guarded apply and verify lines are shown with copy controls; nothing runs here."
+      "description": "The plan was rechecked. A separate explicit irreversible approval control is shown; nothing is removed until it is checked and pressed. Fallback terminal lines and copy controls are available only as a fallback."
     },
     {
       "id": "blocked",
@@ -51,6 +54,14 @@
     {
       "id": "request-error",
       "description": "The computer did not answer. The reason is said, with one button to ask again."
+    },
+    {
+      "id": "result",
+      "description": "The managed removal effect: removed, remaining, cannot-check, retained work, reinstall guidance, and an independent check control."
+    },
+    {
+      "id": "resume",
+      "description": "A frozen plan that stopped partway with removed, remaining, not-checked and retained items, and a control to continue the same plan without planning new targets."
     }
   ],
   "elements": [
@@ -99,13 +110,31 @@
     {
       "id": "never-runs-it",
       "type": "custom",
-      "statement": "There is no button that takes Vrooli off.",
+      "statement": "Confirmation alone removes nothing. Managed removal requires a separate explicit irreversible approval bound to the reviewed plan.",
       "tier": "manual"
     },
     {
       "id": "desktop-own-removal",
       "type": "custom",
-      "statement": "A packaged desktop app is told to use its own removal and gets no platform plan.",
+      "statement": "A packaged desktop app itself is protected and removed with its own OS settings; a verified separately owned managed runtime is reviewed and removed through the managed owner, while unrelated or external installations are refused.",
+      "tier": "manual"
+    },
+    {
+      "id": "managed-removal-observes-effect",
+      "type": "custom",
+      "statement": "After explicit approval, removal runs through the cliinstall owner and independently observes what remains, keeping protected, shared and unknown items.",
+      "tier": "manual"
+    },
+    {
+      "id": "resume-partial-plan",
+      "type": "custom",
+      "statement": "A partial or interrupted removal can be checked and retried with the same frozen plan and review version, and shows reinstall guidance.",
+      "tier": "manual"
+    },
+    {
+      "id": "desktop-managed-runtime-removal",
+      "type": "custom",
+      "statement": "On packaged desktop Cepheus, only exact verified releaseinstall managed runtime generations and receipt are removable after explicit approval; app data stays, running/in-use resources and foreign data are refused, and partial removal retries the same review.",
       "tier": "manual"
     }
   ],

@@ -6,6 +6,7 @@ import {
   type App,
   type KeptApp,
   type KindInfo,
+  type Lift,
   type ListAppsResponse,
   type PackageProvenance,
   type PackageSourceOffer,
@@ -16,6 +17,8 @@ import {
 import { LOCAL, ownAnswer } from "./answer";
 import { AppListChanged, AppPages } from "./appPages";
 import { computersApi } from "./computers";
+import { gitSourceApi } from "./gitsource";
+import { hostCatalogApi } from "./hostCatalog";
 import { jobsApi } from "./jobs";
 import { keysApi } from "./keys";
 import { questionsApi } from "./questions";
@@ -56,6 +59,8 @@ export function createApi(transport: Transport, target: string) {
   return {
     target,
     computers: computersApi(transport),
+    gitSource: gitSourceApi(transport, target),
+    hostCatalog: hostCatalogApi(transport, target),
     // The local backup app verifies the same owner's proof at its own boundary.
     backups: createClient(HeldCopyService, transport),
     jobs: jobsApi(transport, target),
@@ -91,8 +96,8 @@ export function createApi(transport: Transport, target: string) {
     /** An app of this computer, also while another computer is looked at. */
     openHere: async (appId: string) => ownAnswer(LOCAL)(await library.openApp({ target: LOCAL, appId })),
     plan: async (wishes: Wish[], options?: CallOptions) => own(await library.planChange({ target, wishes }, options)),
-    /** Replan the exact wishes behind a short-lived opaque review handle. */
-    planReview: async (reviewHandle: string, options?: CallOptions) => own(await library.planChange({ target, reviewHandle }, options)),
+    /** Replan the exact wishes behind a short-lived opaque review handle, optionally allowing a lift. */
+    planReview: async (reviewHandle: string, lifts: Lift[] = [], options?: CallOptions) => own(await library.planChange({ target, reviewHandle, lifts }, options)),
     apply: async (plan: PlanChangeResponse, idempotencyKey: string) =>
       own(await library.applyChange({ target, planId: plan.planId, planDigest: plan.planDigest, idempotencyKey })),
     change: async (changeId: string, options?: CallOptions) => own(await library.getChange({ target, changeId }, options)),

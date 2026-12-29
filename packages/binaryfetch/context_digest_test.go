@@ -90,7 +90,7 @@ func (r *cancelDigestReader) Read(p []byte) (int, error) {
 func TestDigestReaderContextStopsBetweenChunks(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &cancelDigestReader{cancel: cancel}
-	sum, err := digestReaderContext(ctx, r)
+	sum, err := DigestReaderContext(ctx, r)
 	if !errors.Is(err, context.Canceled) || sum != "" || r.reads != 1 {
 		t.Fatalf("continued after mid-stream cancellation: %q %v reads=%d", sum, err, r.reads)
 	}

@@ -31,13 +31,16 @@ $WarningPreference = 'SilentlyContinue'
 $VerbosePreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $schema = 'vrooli-windows-store-sandbox/v1'
+$stage = 'assembly'
 try {
   Add-Type -AssemblyName System.Runtime.WindowsRuntime
+  $stage = 'identity'
   $name = [string]$env:VROOLI_WINTRUST_PACKAGE_NAME
   $family = [string]$env:VROOLI_WINTRUST_PACKAGE_FAMILY
   if ([string]::IsNullOrWhiteSpace($name) -or [string]::IsNullOrWhiteSpace($family)) { throw 'input' }
   $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
   if ([string]::IsNullOrWhiteSpace($sid)) { throw 'user' }
+  $stage = 'async-binding'
   $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -eq 'AsTask' -and
     $_.IsGenericMethodDefinition -and
@@ -46,6 +49,7 @@ try {
     $_.GetParameters()[0].ParameterType.Name -eq ('IAsyncOperation' + [char]96 + '1')
   } | Select-Object -First 1
   if ($null -eq $asTask) { throw 'async' }
+  $stage = 'package-query'
   $null = [Windows.ApplicationModel.Package, Windows.ApplicationModel, ContentType=WindowsRuntime]
   $null = [Windows.ApplicationModel.PackageStatus, Windows.ApplicationModel, ContentType=WindowsRuntime]
   $null = [Windows.ApplicationModel.PackageSignatureKind, Windows.ApplicationModel, ContentType=WindowsRuntime]
@@ -53,6 +57,7 @@ try {
   $packages = $pm.FindPackagesForUser($sid, $family)
   $records = @()
   foreach ($pkg in $packages) {
+    $stage = 'package-status'
     $pName = [string]$pkg.Id.Name
     $pFamily = [string]$pkg.Id.FamilyName
     $sig = $pkg.SignatureKind
@@ -83,6 +88,7 @@ try {
       $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
       $settings.XmlResolver = $null
       $settings.MaxCharactersInDocument = 33554432
+      $stage = 'block-map'
       $blockPath = [System.IO.Path]::Combine($location, 'AppxBlockMap.xml')
       $manifestPath = [System.IO.Path]::Combine($location, 'AppxManifest.xml')
       $reader = [System.Xml.XmlReader]::Create($blockPath, $settings)
@@ -118,6 +124,7 @@ try {
         }
         $blockMapBlocks = @($blockList)
       }
+      $stage = 'manifest'
       $reader = [System.Xml.XmlReader]::Create($manifestPath, $settings)
       try {
         $manifestDoc = New-Object System.Xml.XmlDocument
@@ -138,6 +145,7 @@ try {
       }
       $metadataRead = $true
     }
+    $stage = 'metadata'
     $packageVersion = $pkg.Id.Version
     $version = "$($packageVersion.Major).$($packageVersion.Minor).$($packageVersion.Build).$($packageVersion.Revision)"
     $records += [pscustomobject][ordered]@{
@@ -163,6 +171,7 @@ try {
       manifest_alias = $manifestAlias
     }
   }
+  $stage = 'serialization'
   $result = [pscustomobject][ordered]@{
     schema = $schema
     ok = $true
@@ -175,7 +184,7 @@ try {
   $result = [pscustomobject][ordered]@{
     schema = $schema
     ok = $false
-    failure = 'inspection_failed'
+    failure = $stage
     packages = @()
   }
   [Console]::Out.Write((ConvertTo-Json -InputObject $result -Compress -Depth 8))
@@ -194,35 +203,54 @@ func encodePowerShellScript(script string) string {
 	return base64.StdEncoding.EncodeToString(raw)
 }
 
-// VerifyStoreSandboxPackage verifies a wsb.exe owned by the current user's
-// exact Microsoft Store Windows Sandbox package. It holds a read-only,
-// no-write/no-delete lock on the already canonical candidate throughout the
-// check and never trusts a naked executable, path text, local hash, CLI
-// identity, or unverified package XML.
-func VerifyStoreSandboxPackage(ctx context.Context, path string) error {
-	if ctx == nil {
-		ctx = context.Background()
-	}
+// OpenSandboxLauncher holds one read-only, non-write-shared Windows handle
+// from the physical path check through trust verification and caller use.
+// The caller must retain the file until every session operation is finished.
+func OpenSandboxLauncher(ctx context.Context, path string) (*os.File, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
-	canonical, err := canonicalWindowsPath(path)
+	system, err := windows.GetSystemDirectory()
 	if err != nil {
-		return fmt.Errorf("candidate Windows Sandbox path is not canonical: %w", err)
+		return nil, fmt.Errorf("resolve Windows system directory: %w", err)
 	}
-	root, err := protectedWindowsAppsRoot()
+	programs, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("resolve Program Files: %w", err)
 	}
-	if !strings.EqualFold(windowsBase(canonical), "wsb.exe") ||
-		!strings.EqualFold(windowsParent(windowsParent(canonical)), root) {
-		return errors.New("candidate is not a direct packaged-app executable under the protected WindowsApps root")
-	}
-	handle, err := openLockedCandidate(canonical)
+	root := filepath.Join(programs, "WindowsApps")
+	origin, err := sandboxOriginAt(path, system, root)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer windows.CloseHandle(handle)
+	handle, err := openLockedCandidate(path)
+	if err != nil {
+		return nil, err
+	}
+	switch origin {
+	case systemOrigin:
+		if e := VerifyMicrosoftPublisher(path, "Microsoft Corporation", "Microsoft Windows"); e != nil {
+			err = fmt.Errorf("Windows Sandbox system publisher verification failed: %w", e)
+		}
+	case storeOrigin:
+		err = verifyLockedStoreLauncher(ctx, handle, path, root)
+	default:
+		err = errors.New("unknown Windows Sandbox installation origin")
+	}
+	if err == nil {
+		_, err = windows.Seek(handle, 0, 0)
+	}
+	if err != nil {
+		windows.CloseHandle(handle)
+		return nil, err
+	}
+	return os.NewFile(uintptr(handle), path), nil
+}
+
+func verifyLockedStoreLauncher(ctx context.Context, handle windows.Handle, canonical, root string) error {
+	if err := verifyPackageDirectory(root); err != nil {
+		return fmt.Errorf("WindowsApps directory check: %w", err)
+	}
 	observation, err := inspectStoreSandboxPackages(ctx, WindowsSandboxStoreIdentity)
 	if err != nil {
 		return err
@@ -265,25 +293,6 @@ func verifyStoreSandboxBlockMap(ctx context.Context, handle windows.Handle, pkg 
 	})
 }
 
-func protectedWindowsAppsRoot() (string, error) {
-	programs, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
-	if err != nil {
-		return "", fmt.Errorf("resolve Program Files: %w", err)
-	}
-	root, err := canonicalWindowsPath(filepath.Join(programs, "WindowsApps"))
-	if err != nil {
-		return "", fmt.Errorf("protected WindowsApps root is not canonical: %w", err)
-	}
-	attrs, err := windowsFileAttributes(root)
-	if err != nil {
-		return "", fmt.Errorf("inspect protected WindowsApps root: %w", err)
-	}
-	if attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || attrs&windows.FILE_ATTRIBUTE_DIRECTORY == 0 {
-		return "", errors.New("protected WindowsApps root is not a plain directory")
-	}
-	return root, nil
-}
-
 func verifyPackageDirectory(location string) error {
 	canonical, err := canonicalWindowsPath(location)
 	if err != nil {
@@ -306,7 +315,7 @@ func openLockedCandidate(path string) (windows.Handle, error) {
 	}
 	handle, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 	if err != nil {
-		return 0, errors.New("candidate Windows Sandbox executable could not be locked")
+		return 0, fmt.Errorf("Windows Sandbox launcher read lock: %w", err)
 	}
 	var info windows.ByHandleFileInformation
 	if err := windows.GetFileInformationByHandle(handle, &info); err != nil {
@@ -407,6 +416,11 @@ func inspectStoreSandboxPackages(ctx context.Context, expected StorePackageIdent
 		return StoreSandboxObservation{}, errors.New("Microsoft Store package inspection output exceeded its limit")
 	}
 	if err != nil {
+		if len(stdout.bytes()) != 0 {
+			if _, parseErr := ParseStoreSandboxObservation(stdout.bytes()); parseErr != nil {
+				return StoreSandboxObservation{}, parseErr
+			}
+		}
 		return StoreSandboxObservation{}, fmt.Errorf("Microsoft Store package inspection failed: %w", err)
 	}
 	return ParseStoreSandboxObservation(stdout.bytes())

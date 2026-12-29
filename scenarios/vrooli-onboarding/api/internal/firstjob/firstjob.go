@@ -300,22 +300,52 @@ func (s *Service) settle(ctx context.Context, job jobData, choices map[string]st
 	return chosen, project, helper, nil
 }
 
+// helperReady says whether a coding agent can take a first job here. A
+// supported worker is on this computer, signed in or keyed, and has a role for
+// the job.
+func helperReady(helper setup.Helper) bool {
+	return helper.ID != "" && helper.Here && helper.Missing == "" && helper.Role != ""
+}
+
+// helperWhy says why a coding agent cannot take this job, empty when it can.
+func helperWhy(helper setup.Helper) string {
+	switch {
+	case helper.Missing != "":
+		return helper.Missing
+	case !helper.Here:
+		return "It is not on this computer yet."
+	case helper.Role == "":
+		return "This coding agent has no role for this job."
+	}
+	return ""
+}
+
 // helper finds a coding agent. Without a name it is the one of the house rule when
 // that one works, and else the first that does. When none works it is one that is
 // here at least.
 func (s *Service) helper(ctx context.Context, helpers []setup.Helper, id string) setup.Helper {
 	if id == "" {
+		if len(helpers) == 0 {
+			return setup.Helper{}
+		}
 		preferred := ""
-		if s.Preferred != nil && len(helpers) > 0 {
+		if s.Preferred != nil {
 			preferred = s.Preferred(ctx)
 		}
+		if preferred != "" {
+			for _, helper := range helpers {
+				if helperReady(helper) && helper.Role == preferred {
+					return helper
+				}
+			}
+		}
 		for _, helper := range helpers {
-			if preferred != "" && helper.Role == preferred && helper.Missing == "" {
+			if helperReady(helper) {
 				return helper
 			}
 		}
 		// The one that needs the least comes first.
-		if len(helpers) > 0 && (helpers[0].Missing == "" || helpers[0].Here) {
+		if helpers[0].Missing == "" || helpers[0].Here {
 			return helpers[0]
 		}
 		return setup.Helper{}
@@ -361,10 +391,12 @@ func (r requirements) missing(what string, helper setup.Helper) []string {
 	switch {
 	case helper.ID == "":
 		reasons = append(reasons, "No coding agent works on this computer yet. "+free+" Or add one and sign in.")
-	case helper.Missing != "":
-		reasons = append(reasons, helper.Name+" cannot work yet. "+helper.Missing+" "+free)
-	case helper.Role == "":
-		reasons = append(reasons, "This coding agent has no role for this job. "+free)
+	case helperWhy(helper) != "":
+		name := helper.Name
+		if name == "" {
+			name = "This coding agent"
+		}
+		reasons = append(reasons, name+" cannot work yet. "+helperWhy(helper)+" "+free)
 	}
 	return reasons
 }

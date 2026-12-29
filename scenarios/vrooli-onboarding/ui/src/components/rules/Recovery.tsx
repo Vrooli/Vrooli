@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import { atMoment, few, momentOf, sentence } from "../../lib/words";
 import { Act, Go } from "../pieces/controls";
 import { Back, Facts, Loaded, Note, Title } from "../pieces/words";
+import { WorkBackup } from "./WorkBackup";
 
 /** If this computer dies. It is never called safe before a practice has worked. */
 export function Recovery() {
@@ -45,15 +46,21 @@ function Verdict({ data }: { data: GetRecoveryResponse }) {
           lastCopyAt && [t("recovery.lastCopy"), momentOf(lastCopyAt)],
           practicedAt && (trouble || practiceRunning || !lastCopyAt) && [t("recovery.lastGoodTest"), momentOf(practicedAt)],
           destination && [t("recovery.where"), destination],
-          recovery && [t("store.sheet"), made && !Number.isNaN(Date.parse(made.exportedAt)) ? t("store.sheetMade", { moment: atMoment(timestampFromDate(new Date(made.exportedAt))) }) : t("store.noSheet")],
         ]}
       />
+      <div className="acts">
+        {available && lastCopyAt && !practiceRunning ? <Act look={practicedAt ? "plain" : "main"} onPress={() => { void practise(); }}>{t(practicedAt ? "recovery.again" : "recovery.practise")}</Act> : null}
+        {/^https?:\/\//.test(manageHref) ? <a className="textbutton" href={manageHref} target="_blank" rel="noreferrer">{t("recovery.manage")}</a> : null}
+      </div>
+      <WorkBackup />
+      <h2>{t("recovery.keysTitle")}</h2>
+      <Facts facts={[
+        recovery && [t("store.sheet"), made && !Number.isNaN(Date.parse(made.exportedAt)) ? t("store.sheetMade", { moment: atMoment(timestampFromDate(new Date(made.exportedAt))) }) : t("store.noSheet")],
+      ]} />
       {recovery && !made ? <p className="fine">{t("recovery.sheetMatters")}</p> : null}
       {made && made.uncovered.length > 0 ? <Newer addresses={made.uncovered} /> : null}
       <div className="acts">
-        {available && lastCopyAt && !practiceRunning ? <Act look={practicedAt ? "plain" : "main"} onPress={() => { void practise(); }}>{t(practicedAt ? "recovery.again" : "recovery.practise")}</Act> : null}
         <Go to="/rules/recovery/sheet" className="textbutton">{t("recovery.print")}</Go>
-        {/^https?:\/\//.test(manageHref) ? <a className="textbutton" href={manageHref} target="_blank" rel="noreferrer">{t("recovery.manage")}</a> : null}
       </div>
     </>
   );

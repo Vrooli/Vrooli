@@ -71,12 +71,14 @@ func rules() setup.Rules {
 	if roots, err := installation.ResolveRoots(); err == nil && roots.RepoRoot == "" {
 		// A desktop installation only supplies the on-demand supervisor.
 		// Never query a host CLI, clock, user credentials or agent service to
-		// describe settings the package cannot honor.
-		return setup.Rules{"stays-on": setup.StaysOn{OnDemand: true}}
+		// describe settings the package cannot honor. ManagedHost is attached
+		// only for typed unsupported evidence; its Read keeps the plain
+		// on-demand state and never touches a background owner.
+		return setup.Rules{"stays-on": setup.StaysOn{OnDemand: true, Managed: ManagedHost()}}
 	}
 	agents := neighbours.Agents{App: neighbour(setup.WordsFor("work").Owner)}
 	return setup.Rules{
-		"stays-on": setup.StaysOn{Watching: supervisorRuns},
+		"stays-on": setup.StaysOn{Watching: supervisorRuns, Managed: ManagedHost()},
 		"updates":  setup.Updates{Clock: OpenClock()},
 		"copy":     setup.Copy{Copies: copiesHere(), Page: pageOf},
 		"work":     setup.Work{Role: agents.Role, Helpers: Helpers, Page: pageOf},

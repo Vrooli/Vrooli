@@ -220,29 +220,6 @@ func ReviewVersion(plan UninstallPlan) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-func verifyFrozenDisk(plan UninstallPlan) error {
-	resuming := planStarted(plan)
-	for _, expected := range plan.Disk {
-		if receiptEntryAppliedPath(plan.Applied, expected.Path) {
-			continue
-		}
-		fingerprint, exists, err := snapshotPath(expected.Path)
-		if err != nil {
-			return err
-		}
-		if !exists || !expected.Exists || fingerprint != expected.Fingerprint {
-			// A prior attempt removed this frozen filesystem entry but stopped
-			// before its progress write landed. It is already the intended
-			// effect; changed or recreated content is still refused below.
-			if resuming && !exists && frozenRemoveHasPath(plan, expected.Path) {
-				continue
-			}
-			return &SafetyError{Code: "plan_stale", Path: expected.Path, Detail: "disk no longer matches frozen inventory"}
-		}
-	}
-	return nil
-}
-
 func frozenRemoveHasPath(plan UninstallPlan, path string) bool {
 	for _, entry := range plan.Remove {
 		if filepath.Clean(entry.Path) == filepath.Clean(path) {
@@ -274,7 +251,29 @@ func receiptEntryAppliedPath(applied []RemovalReceiptEntry, path string) bool {
 	return false
 }
 
+// disjointFingerprintPrefix versions the fingerprint encoding for an ancestor
+// snapshot that excludes exact separately snapshotted descendant subtrees. The
+// prefix applies only to affected ancestors; every other snapshot keeps the
+// historical aggregate encoding.
+const disjointFingerprintPrefix = "disjoint-v1:"
+
 func snapshotPath(path string) (string, bool, error) {
+	return snapshotPathWithExclusions(path, nil, false)
+}
+
+// snapshotDisjointPath hashes path with exact excluded descendant subtrees
+// omitted. Directory sizes are intentionally omitted because they are an
+// unstable filesystem detail and the disjoint digest must survive approved
+// child removals without accepting any other tree change.
+func snapshotDisjointPath(path string, excluded []string) (string, bool, error) {
+	skip := make(map[string]struct{}, len(excluded))
+	for _, value := range excluded {
+		skip[filepath.Clean(value)] = struct{}{}
+	}
+	return snapshotPathWithExclusions(path, skip, true)
+}
+
+func snapshotPathWithExclusions(path string, excluded map[string]struct{}, omitDirSize bool) (string, bool, error) {
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", false, nil
@@ -291,6 +290,9 @@ func snapshotPath(path string) (string, bool, error) {
 				return err
 			}
 			_, _ = io.WriteString(hash, target)
+			return nil
+		}
+		if omitDirSize && fileInfo.IsDir() {
 			return nil
 		}
 		_, _ = io.WriteString(hash, fmt.Sprintf("%d\x00", fileInfo.Size()))
@@ -316,6 +318,12 @@ func snapshotPath(path string) (string, bool, error) {
 		if err := filepath.Walk(path, func(current string, fileInfo os.FileInfo, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
+			}
+			if _, skipEntry := excluded[filepath.Clean(current)]; skipEntry {
+				if fileInfo.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
 			}
 			relative, err := filepath.Rel(path, current)
 			if err != nil {

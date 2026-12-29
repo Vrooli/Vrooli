@@ -71,8 +71,21 @@ function Inside({ guard }: { guard: HostRequirement }) {
       {look ? <Note tone="bad" icon="mind">{[guard.detail, guard.remediation].filter(Boolean).map((one) => sentence(capital(one))).join(" ") || t("guards.notAsItShould")}</Note> : null}
       <p className="sub">{t(made ? "guards.isMade" : look ? "guards.isNotRight" : "guards.isNotMade")} {guard.required ? t("guards.isNeeded") : ""} {isBig(guard) ? t("guards.isBig") : ""}</p>
       {made ? <p className="sub">{t("guards.oneNoWayBack")}</p> : null}
-      {settings.length ? <><h2>{t("guards.settings")}</h2><ul className="settings">{settings.map((setting) => <SettingRow key={`${setting.key} ${String(setting.value)}`} guard={guard} setting={setting} />)}</ul><p className="fine">{t("guards.nextTime")}</p></> : null}
+      {settings.length ? <GuardSettings guard={guard} /> : null}
       {others ? <p className="fine">{t("guards.others", { count: others })}</p> : null}
+    </>
+  );
+}
+
+/** The settings of one safeguard, shared by Changes to this computer and Advanced setup. */
+export function GuardSettings({ guard }: { guard: HostRequirement }) {
+  const { settings } = settingsOf(guard);
+  if (!settings.length) return null;
+  return (
+    <>
+      <h2>{t("guards.settings")}</h2>
+      <ul className="settings">{settings.map((setting) => <SettingRow key={`${setting.key} ${String(setting.value)}`} guard={guard} setting={setting} />)}</ul>
+      <p className="fine">{t("guards.nextTime")}</p>
     </>
   );
 }

@@ -5,13 +5,16 @@ import { kinds as KINDS } from "@vrooli/house-world";
 import { HouseService, Light, type World, WorldSchema } from "@vrooli/proto-types/vrooli-onboarding/v1/house/house_pb";
 import {
   type App, AppSchema, AppState, type Attention, AttentionSchema, type Change, ChangeKind, ChangeSchema, ComputerSchema, KeptDataSchema, LibraryService, type Link, LiftKind, type LiftSchema, LinkSchema,
-  type Memory, MemorySchema, Mode, Origin, type Part, PartSchema, PartState, type PackageProvenance, PackageProvenanceSchema, type PackageSourceOffer, PackageSourceOfferSchema, type PlanChangeResponse, PlanChangeResponseSchema, Shelf, type SiteStatusSchema, type Step, StepSchema, StepState, UpdateState, type Wish, WishSchema,
+  type Memory, MemorySchema, Mode, Origin, type Part, PartSchema, PartState, PackageProvenanceSchema, PackageSourceOfferSchema, type PlanChangeResponse, PlanChangeResponseSchema, Shelf, type SiteStatusSchema, type Step, StepSchema, StepState, UpdateState, type Wish, WishSchema,
 } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { Level } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
-import { subjectOf } from "../api/wishes";
+import { lifted, subjectOf } from "../api/wishes";
 import { FakeComputers, type FakeComputersOptions, type OtherComputer } from "./fakeComputers";
 import { FakeJobs, type FakeJobsOptions } from "./fakeJobs";
+import { FakeGitSource, type FakeGitSourceOptions } from "./fakeGitSource";
 import { FakeKeys } from "./fakeKeys";
+import { FakeManaged, type FakeManagedOptions } from "./fakeManaged";
+import { FakeFullSetup, type FakeFullSetupOptions } from "./fakeFullSetup";
 import { FakeQuestions, type FakeQuestionsOptions } from "./fakeQuestions";
 import { FakeRules, type FakeRulesOptions } from "./fakeRules";
 import { FakeSupport, type FakeSupportOptions } from "./fakeSupport";
@@ -72,7 +75,7 @@ const PARTS: PartInit[] = [
 const TOOLS = Array.from({ length: 30 }, (_, i) => ({ id: `tool-${i}`, name: `Tool ${i + 1}`, line: i ? "Does one small thing" : "Cuts films into pieces", installed: i !== 3, neededBy: i ? [] : [{ id: "film-room", name: "Film Room", required: true }] }));
 const MORE_PARTS = ["store", "think", "speech", "make", "read", "link", "whole"];
 
-export interface FakeOptions extends FakeRulesOptions, FakeJobsOptions, FakeComputersOptions, FakeSupportOptions, FakeQuestionsOptions {
+export interface FakeOptions extends FakeRulesOptions, FakeJobsOptions, FakeComputersOptions, FakeSupportOptions, FakeQuestionsOptions, FakeManagedOptions, FakeFullSetupOptions, FakeGitSourceOptions {
   /** How many apps a person has. 0, 6, 100 and 500 are the sizes that matter. */
   apps?: number;
   /** Records stops, and everything that cannot work without it. */
@@ -166,6 +169,9 @@ export class FakeLibrary {
   readonly questions: FakeQuestions;
   readonly computers: FakeComputers;
   readonly support: FakeSupport;
+  readonly managed: FakeManaged;
+  readonly fullSetup: FakeFullSetup;
+  readonly gitSource: FakeGitSource;
   trying?: World;
   wentHome?: World;
   world: World;
@@ -184,9 +190,15 @@ export class FakeLibrary {
     this.jobs = new FakeJobs(options);
     this.questions = new FakeQuestions(options, this.computer);
     this.support = new FakeSupport(options, this.computer);
+    this.managed = new FakeManaged(options, this.computer);
+    this.fullSetup = new FakeFullSetup(options, this.computer);
+    this.gitSource = new FakeGitSource(options, (planId) => {
+      this.plans.set(planId, [wishOf({ case: "addApp", value: { appId: "paint-box" } })]);
+    });
     this.computers = new FakeComputers(options, {
       name: options.name ?? "Studio PC", apps: () => this.here().filter(this.hasRoom).length, say: (wishes) => this.plan(wishes).changes.map((change) => change.sentence).join(". "),
     });
+    this.computers.managed = this.managed;
     this.rules = new FakeRules(options, {
       computer: this.computer, site: () => this.site(), appIds: () => this.here().filter(this.hasRoom).map((app) => app.id), app: (id) => this.apps.get(id),
       interrupted: () => [...this.runs.values()].some((run) => !isFinished(run)), plan: this.answerPlan,
@@ -341,6 +353,12 @@ export class FakeLibrary {
           if (wish.value.deleteCopy) add(ChangeKind.REMOVE_APP, id, name, `The copy of what you made with ${name} until 24 December 2026, 14:10 is deleted (10.5 MB). This cannot be undone. What you use now stays as it is.`, { lasting: true });
           else add(ChangeKind.REMOVE_APP, id, name, `${name} leaves this computer. Its data stays`, this.options.made?.[id]);
           break;
+        case "resetApp":
+          add(ChangeKind.RESET_APP, id, name, wish.value.deleteData
+            ? `Everything you made with ${name} is deleted. This cannot be undone.`
+            : `${name} starts again with no saved data. What you made with it is kept as an older copy until you delete it.`, { lasting: true });
+          if (wish.value.deleteData) warnings.push(`Everything you made with ${name} is deleted. This cannot be undone.`);
+          break;
         case "setPart":
           add(wish.value.on ? ChangeKind.START_PART : ChangeKind.STOP_PART, id, name, `${name} ${wish.value.on ? "starts" : "stops"}`);
           if (!wish.value.on) losers((this.parts.get(id)?.neededBy ?? []).filter((link) => !away.has(link.id)), name);
@@ -404,6 +422,7 @@ export class FakeLibrary {
     if (wish.case === "setMode") run(wish.value.mode);
     if (wish.case === "addApp") run(Mode.WHEN_NEEDED);
     if (wish.case === "removeApp" && !wish.value.deleteCopy) app.shelf = Shelf.AVAILABLE;
+    if (wish.case === "resetApp") app.state = app.mode === Mode.ALWAYS_ON ? AppState.ON : AppState.ASLEEP;
     if (wish.case === "keepMine" || wish.case === "updateApp") app.update = UpdateState.CURRENT;
     if (wish.case === "restartApp") app.state = AppState.ON;
     if (wish.case === "setRoom" && app.room) {
@@ -485,6 +504,9 @@ export class FakeLibrary {
     this.jobs.routes(router);
     this.computers.routes(router);
     this.support.routes(router);
+    this.managed.routes(router);
+    this.fullSetup.routes(router);
+    this.gitSource.routes(router);
     const { head } = this;
     router.service(LibraryService, {
       getOverview: async () => {
@@ -531,10 +553,18 @@ export class FakeLibrary {
         this.touch();
         return { computer: this.computer(), state: AppState.ON, url: `http://localhost:9/${appId}` };
       },
-      planChange: ({ wishes, reviewHandle }) => {
+      planChange: ({ wishes, reviewHandle, lifts }) => {
         if (reviewHandle) {
           const kept = this.plans.get(reviewHandle);
           if (!kept) throw new ConnectError("This list of changes is not one we made. Ask for it again", Code.InvalidArgument);
+          for (const lift of lifts) {
+            const index = kept.findIndex((one) => subjectOf(one) === lift.appId);
+            const current = kept[index];
+            if (index < 0 || current === undefined) throw new ConnectError("That is not something this plan can allow.", Code.FailedPrecondition);
+            const next = lifted(current, lift);
+            if (next === current) throw new ConnectError("That is not something this plan can allow.", Code.FailedPrecondition);
+            kept[index] = next;
+          }
           return this.answerPlan(kept, reviewHandle);
         }
         return this.answerPlan(wishes);

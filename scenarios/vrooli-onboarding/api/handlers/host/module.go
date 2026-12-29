@@ -17,6 +17,10 @@ func Module(service host.Service, targetInterceptors ...connect.Interceptor) mod
 
 var Endpoints = []module.EndpointDescriptor{
 	{ID: "host_requirements", Path: hostv1connect.HostServiceListHostRequirementsProcedure, Method: "POST", Summary: "List host requirements", Description: "Returns typed host tools and safeguards for a selected target.", Category: "host"},
+	{ID: "host_catalog", Path: hostv1connect.HostServiceListHostCatalogProcedure, Method: "POST", Summary: "List optional host setup catalog", Description: "Returns the searchable optional host setup list with truthful states, costs, risks and supported operations.", Category: "host"},
+	{ID: "host_portable_media_plan", Path: hostv1connect.HostServicePlanPortableMediaProcedure, Method: "POST", Summary: "Review portable FFmpeg plan", Description: "Builds the read-only reviewed install or explicit removal plan for the optional portable FFmpeg and FFprobe pair.", Category: "host"},
+	{ID: "host_portable_media_apply", Path: hostv1connect.HostServiceApplyPortableMediaProcedure, Method: "POST", Summary: "Apply reviewed portable FFmpeg plan", Description: "Applies one explicitly approved portable FFmpeg install or separately reviewed removal digest.", Category: "host"},
+	{ID: "host_portable_media_recheck", Path: hostv1connect.HostServiceRecheckPortableMediaProcedure, Method: "POST", Summary: "Recheck portable FFmpeg", Description: "Independently rechecks the installed portable FFmpeg and FFprobe pair.", Category: "host"},
 	{ID: "host_patch_safeguard_config", Path: hostv1connect.HostServicePatchHostSafeguardConfigProcedure, Method: "POST", Summary: "Patch safeguard configuration", Description: "Commits one typed safeguard configuration value.", Category: "host"},
 	{ID: "host_set_recipient", Path: hostv1connect.HostServiceSetNotificationRecipientProcedure, Method: "POST", Summary: "Set notification recipient", Description: "Commits the notification recipient for the selected host.", Category: "host"},
 }

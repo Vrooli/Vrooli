@@ -59,7 +59,7 @@ func (c Changes) PlanChange(ctx context.Context, wishes []*libraryv1.Wish) (*lib
 // PlanReview replans the wishes behind a short-lived local review handle on
 // the same computer. It never accepts or echoes a private locator from a
 // client.
-func (c Changes) PlanReview(ctx context.Context, target, handle string) (*libraryv1.PlanChangeResponse, error) {
+func (c Changes) PlanReview(ctx context.Context, target, handle string, lifts []*libraryv1.Lift) (*libraryv1.PlanChangeResponse, error) {
 	target = strings.TrimSpace(target)
 	if target == "" {
 		target = localTarget
@@ -82,6 +82,11 @@ func (c Changes) PlanReview(ctx context.Context, target, handle string) (*librar
 	wishes, err := decodePlanWishes(record.Wishes)
 	if err != nil {
 		return nil, err
+	}
+	if len(lifts) > 0 {
+		if err := applyReviewLifts(wishes, lifts); err != nil {
+			return nil, err
+		}
 	}
 	return c.planReview(ctx, wishes, handle)
 }
