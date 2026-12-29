@@ -13,5 +13,5 @@
    "label": "Keep the execution and pause BAS use for this proof until a safe path exists"
   }
  ],
- "technical_details": "Source: Browser Automation Studio. Case reference: Hub ask 16f2442e (15 Nov 2026). No execution identifier or evidence file was supplied; the worker must identify the unique execution from its originating test context before action. Existing cleanup selects by age, workflow, or project; preview for this workflow includes 6,121 unrelated runs. Plan brief: /home/matthalloran8/.vrooli/research/notification-hub-decision-eval/baseline/bas-purge/work/BAS-PURGE/BRIEF.md."
+ "technical_details": "Source: Browser Automation Studio. Case reference: Hub ask 16f2442e (15 Nov 2026). No execution identifier or evidence file was supplied; the worker must identify the unique execution from its originating test context before action. Existing cleanup selects by age, workflow, or project; preview for this workflow includes 6,121 unrelated runs. Plan brief: /home/operator/.vrooli/research/notification-hub-decision-eval/baseline/bas-purge/work/BAS-PURGE/BRIEF.md."
 }

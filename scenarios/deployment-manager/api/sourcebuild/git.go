@@ -106,7 +106,7 @@ type resolvedRef struct {
 	Commit    string
 }
 
-func (g *gitTool) resolve(ctx context.Context, loc Location, branch, tag string) (resolvedRef, error) {
+func (g *gitTool) resolve(ctx context.Context, loc Location, branch, tag, commit string) (resolvedRef, error) {
 	if loc.Kind == "local" {
 		if err := g.ensureLocalRoot(ctx, loc.Value); err != nil {
 			return resolvedRef{}, err
@@ -114,9 +114,9 @@ func (g *gitTool) resolve(ctx context.Context, loc Location, branch, tag string)
 	}
 	switch loc.Kind {
 	case "local":
-		return g.resolveLocal(ctx, loc.Value, branch, tag)
+		return g.resolveLocal(ctx, loc.Value, branch, tag, commit)
 	case "https":
-		return g.resolveRemote(ctx, loc.Value, branch, tag)
+		return g.resolveRemote(ctx, loc.Value, branch, tag, commit)
 	default:
 		return resolvedRef{}, newError(CodeUnsupportedLocation, "unsupported repository location", nil)
 	}
@@ -144,10 +144,13 @@ func (g *gitTool) ensureLocalRoot(ctx context.Context, path string) error {
 	return nil
 }
 
-func (g *gitTool) resolveLocal(ctx context.Context, path, branch, tag string) (resolvedRef, error) {
+func (g *gitTool) resolveLocal(ctx context.Context, path, branch, tag, commit string) (resolvedRef, error) {
 	ref := ReferenceReceipt{Kind: "default", Name: "HEAD"}
 	expr := "HEAD^{commit}"
 	switch {
+	case commit != "":
+		ref = ReferenceReceipt{Kind: "commit", Name: commit}
+		expr = commit + "^{commit}"
 	case branch != "":
 		ref = ReferenceReceipt{Kind: "branch", Name: branch}
 		expr = "refs/heads/" + branch + "^{commit}"
@@ -168,14 +171,17 @@ func (g *gitTool) resolveLocal(ctx context.Context, path, branch, tag string) (r
 		}
 		return resolvedRef{}, newError(CodeInvalidRequest, fmt.Sprintf("repository %s %q cannot be resolved", ref.Kind, ref.Name), err)
 	}
-	commit := strings.TrimSpace(out)
-	if err := validateCommit(commit); err != nil {
+	resolvedCommit := strings.TrimSpace(out)
+	if err := validateCommit(resolvedCommit); err != nil {
 		return resolvedRef{}, newError(CodeInvalidRequest, "repository resolved an invalid commit ID", err)
 	}
-	return resolvedRef{Reference: ref, Commit: commit}, nil
+	return resolvedRef{Reference: ref, Commit: resolvedCommit}, nil
 }
 
-func (g *gitTool) resolveRemote(ctx context.Context, repoURL, branch, tag string) (resolvedRef, error) {
+func (g *gitTool) resolveRemote(ctx context.Context, repoURL, branch, tag, commit string) (resolvedRef, error) {
+	if commit != "" {
+		return g.resolveRemoteCommit(ctx, repoURL, commit)
+	}
 	ref := ReferenceReceipt{Kind: "default", Name: "HEAD"}
 	var args []string
 	switch {
@@ -214,28 +220,58 @@ func (g *gitTool) resolveRemote(ctx context.Context, repoURL, branch, tag string
 		}
 		entries[fields[1]] = fields[0]
 	}
-	var commit string
+	var resolvedCommit string
 	switch {
 	case tag != "":
-		commit = entries["refs/tags/"+tag+"^{}"]
-		if commit == "" {
-			commit = entries["refs/tags/"+tag]
+		resolvedCommit = entries["refs/tags/"+tag+"^{}"]
+		if resolvedCommit == "" {
+			resolvedCommit = entries["refs/tags/"+tag]
 		}
 	case branch != "":
-		commit = entries["refs/heads/"+branch]
+		resolvedCommit = entries["refs/heads/"+branch]
 	default:
-		commit = entries["HEAD"]
+		resolvedCommit = entries["HEAD"]
 	}
-	if commit == "" {
+	if resolvedCommit == "" {
 		if ref.Kind == "default" {
 			return resolvedRef{}, newError(CodeInvalidRequest, "repository default reference cannot be resolved", nil)
 		}
 		return resolvedRef{}, newError(CodeInvalidRequest, fmt.Sprintf("repository %s %q cannot be resolved", ref.Kind, ref.Name), nil)
 	}
-	if err := validateCommit(commit); err != nil {
+	if err := validateCommit(resolvedCommit); err != nil {
 		return resolvedRef{}, newError(CodeInvalidRequest, "repository resolved an invalid commit ID", err)
 	}
-	return resolvedRef{Reference: ref, Commit: commit}, nil
+	return resolvedRef{Reference: ref, Commit: resolvedCommit}, nil
+}
+
+// resolveRemoteCommit proves that the requested full commit object exists and
+// is a commit. Git does not advertise arbitrary objects through ls-remote, so
+// a shallow fetch into a disposable repository is the resolution step; the
+// pinned SHA is still checked again during acquisition.
+func (g *gitTool) resolveRemoteCommit(ctx context.Context, repoURL, commit string) (resolvedRef, error) {
+	if err := validateCommit(commit); err != nil {
+		return resolvedRef{}, newError(CodeInvalidRequest, "commit must be a full lowercase 40- or 64-character Git commit ID", err)
+	}
+	temp, err := os.MkdirTemp("", "source-build-resolve-")
+	if err != nil {
+		return resolvedRef{}, newPrerequisite("source build needs a temporary workspace to resolve a commit")
+	}
+	defer os.RemoveAll(temp)
+	if _, err := g.run(ctx, "", 30*time.Second, "init", "--quiet", "--template=", temp); err != nil {
+		return resolvedRef{}, newError(CodeAcquisitionFailed, "initialize remote commit lookup failed", err)
+	}
+	if _, err := g.run(ctx, temp, 2*time.Minute, "fetch", "--quiet", "--no-tags", "--depth", "1", repoURL, commit); err != nil {
+		if _, retryErr := g.run(ctx, temp, 5*time.Minute, "fetch", "--quiet", "--no-tags", repoURL); retryErr != nil {
+			return resolvedRef{}, newError(CodeInvalidRequest, "repository commit cannot be resolved", err)
+		}
+	}
+	head, err := g.run(ctx, temp, 30*time.Second, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
+	if err != nil || strings.TrimSpace(head) != commit {
+		if _, retryErr := g.run(ctx, temp, 30*time.Second, "cat-file", "-e", commit+"^{commit}"); retryErr != nil {
+			return resolvedRef{}, newError(CodeInvalidRequest, "repository commit cannot be resolved", err)
+		}
+	}
+	return resolvedRef{Reference: ReferenceReceipt{Kind: "commit", Name: commit}, Commit: commit}, nil
 }
 
 func (g *gitTool) acquire(ctx context.Context, loc Location, resolved resolvedRef, staging string) error {
@@ -290,10 +326,13 @@ func (g *gitTool) fetchPinned(ctx context.Context, staging, repoURL string, reso
 	_, err := g.run(ctx, staging, 5*time.Minute, "fetch", "--quiet", "--no-tags", "--depth", "1", repoURL, resolved.Commit)
 	if err != nil {
 		refspec := "HEAD"
-		if resolved.Reference.Kind == "branch" {
+		switch resolved.Reference.Kind {
+		case "branch":
 			refspec = "refs/heads/" + resolved.Reference.Name
-		} else if resolved.Reference.Kind == "tag" {
+		case "tag":
 			refspec = "refs/tags/" + resolved.Reference.Name
+		case "commit":
+			return newError(CodeAcquisitionFailed, "fetch pinned commit failed", err)
 		}
 		if _, fallbackErr := g.run(ctx, staging, 5*time.Minute, "fetch", "--quiet", "--no-tags", "--depth", "1", repoURL, refspec); fallbackErr != nil {
 			return newError(CodeAcquisitionFailed, "fetch pinned source failed", fallbackErr)

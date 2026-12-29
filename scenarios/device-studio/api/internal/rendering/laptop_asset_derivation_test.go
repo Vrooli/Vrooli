@@ -643,7 +643,7 @@ func stageLaptopStarterInputs(t *testing.T, attempt string) (string, string) {
 	evidenceRoot := filepath.Join(scenarioRoot, "docs/internal/goal/evidence/E3/scene-studies/laptop")
 	manifest := readPinnedPhoneFile(t, filepath.Join(assetRoot, "laptop-starter-manifest.json"), laptopStarterManifestSHA, 128<<10)
 	script := readPinnedPhoneFile(t, filepath.Join(assetRoot, "derive_laptop_starter.py"), laptopStarterScriptSHA, 1<<20)
-	sourcePath := "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/normalized-macbook.glb"
+	sourcePath := os.Getenv("HOME") + "/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/normalized-macbook.glb"
 	source := readPinnedPhoneFile(t, sourcePath, laptopStarterSourceSHA, 8<<20)
 	inventory := readPinnedPhoneFile(t, filepath.Join(evidenceRoot, "component-candidates.json"), laptopStarterInventorySHA, 2<<20)
 	if len(source) != laptopStarterSourceBytes {

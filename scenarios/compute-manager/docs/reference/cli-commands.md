@@ -142,14 +142,16 @@ resolve through the credential authority, never through this file. See
 ### `compute-manager setup`
 
 Sets up renting in one command, asking for the Vrooli password once. In one
-process it sets the monthly limit, connects a provider with rent permission and,
-when asked, gives one agent a weekly allowance. It ends with the exact command
-an agent can run.
+process it chooses the monthly limit when none is chosen, connects a provider
+with rent permission and, when asked, gives one agent a weekly allowance. It
+keeps an existing monthly limit unless `--limit` is given, so setup can be re-run
+to connect a provider or add an allowance without replacing the limit. It ends
+with the exact command an agent can run.
 
 | Flag | Notes |
 |---|---|
 | `--provider <id>` | Provider to connect and allow renting. `digitalocean` when left out |
-| `--limit <amount>` | Amount each month. The amount `limit show` suggests when left out |
+| `--limit <amount>` | Amount each month. Keeps an existing limit when left out; uses the amount `limit show` suggests when none is chosen yet |
 | `--agent <id>` `--weekly <amount>` `--ask-above <amount>` | Allow one agent. All three go together |
 
 ```bash

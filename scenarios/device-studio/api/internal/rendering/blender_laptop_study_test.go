@@ -96,7 +96,7 @@ func stageLaptopStudyInputs(t *testing.T, attempt string) (string, string) {
 	manifest := readPinnedPhoneFile(t, filepath.Join(study, "laptop-partition-diagnostic.json"), laptopStudyManifestSHA, 1<<20)
 	script := readPinnedPhoneFile(t, filepath.Join(study, "laptop_partition_diagnostic.py"), laptopStudyScriptSHA, 1<<20)
 	assets := []pinnedPhoneAsset{
-		{"/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/normalized-macbook.glb", "inputs/laptop.glb", laptopStudySourceSHA, 7 << 20},
+		{os.Getenv("HOME") + "/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/normalized-macbook.glb", "inputs/laptop.glb", laptopStudySourceSHA, 7 << 20},
 		{filepath.Join(study, "component-candidates.json"), "inputs/component-candidates.json", laptopStudyInventorySHA, 1 << 20},
 	}
 	if err := os.Mkdir(filepath.Join(attempt, "inputs"), 0o700); err != nil {
@@ -141,7 +141,7 @@ func verifyLaptopStudy(dir, manifestSHA, scriptSHA string) error {
 	if err = json.Unmarshal(data, &receipt); err != nil {
 		return err
 	}
-	if receipt.Profile != laptopStudyProfileID || receipt.SourceSHA != laptopStudySourceSHA || receipt.Source != "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/normalized-macbook.glb" || receipt.InventorySHA != laptopStudyInventorySHA || receipt.ManifestSHA != manifestSHA || receipt.ScriptSHA != scriptSHA || receipt.Version != "5.2.2 LTS" || receipt.Triangles != 112502 || receipt.Components != 587 || !equalInts(receipt.Closure, []int{0, 30, 110}) {
+	if receipt.Profile != laptopStudyProfileID || receipt.SourceSHA != laptopStudySourceSHA || receipt.Source != os.Getenv("HOME")+"/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/normalized-macbook.glb" || receipt.InventorySHA != laptopStudyInventorySHA || receipt.ManifestSHA != manifestSHA || receipt.ScriptSHA != scriptSHA || receipt.Version != "5.2.2 LTS" || receipt.Triangles != 112502 || receipt.Components != 587 || !equalInts(receipt.Closure, []int{0, 30, 110}) {
 		return errors.New("laptop receipt does not match pinned source, profile, or census")
 	}
 	want := laptopStudyOutputNames()

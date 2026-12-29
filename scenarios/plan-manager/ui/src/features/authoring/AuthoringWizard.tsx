@@ -223,9 +223,9 @@ function PhaseRow({
  * sections (surfacing structure violations honestly), run autofill (showing
  * which sources filled and which degraded), and finalize into a structured plan.
  */
-export function AuthoringWizard() {
+export function AuthoringWizard({ initialTitle = "" }: { initialTitle?: string }) {
   const { t } = useTranslation();
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle);
   const [templateId, setTemplateId] = useState("");
   const [state, setState] = useState<WizardState>({ violations: [], autofillResults: [] });
   const [activeKey, setActiveKey] = useState("");

@@ -148,7 +148,7 @@
   "model_candidates": [],
   "provenance": [
     {
-      "source": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v7/research/device-domain-input.md",
+      "source": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v7/research/device-domain-input.md",
       "kind": "historical_concept_reference",
       "qualifier": "Concept labels must not be treated as official Apple specifications; all physical values intentionally unknown."
     }

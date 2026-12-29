@@ -45,10 +45,12 @@ func (s Syncer) Sync(ctx context.Context, workspaceID string, desired []Desired,
 		}
 	}
 	for _, block := range existing {
-		// Keep historical placements, but retry pending withdrawals across midnight.
-		if block.Date < today && block.Wanted {
-			wanted[block.ExternalID] = true
-		}
+		// A block whose meal day has passed is retired: the plan no longer
+		// needs that time, and leaving it wanted keeps the planner's work
+		// open, so it re-places the skipped or missed block every time its
+		// time passes and floods the calendar. Mark it unwanted once (deliver
+		// then withdraws it, retrying a pending withdrawal across midnight);
+		// the block stays recorded as history and is never rescheduled again.
 		if block.Wanted && !wanted[block.ExternalID] {
 			if err := s.Store.MarkUnwanted(ctx, workspaceID, block.ExternalID, now); err != nil {
 				return err

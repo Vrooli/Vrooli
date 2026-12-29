@@ -1,7 +1,7 @@
 {
   "reviewedAt": "2026-10-21T04:30:24.976651+00:00",
   "reviewer": "root independent actual-image inspection",
-  "artifact": "/home/matthalloran8/Vrooli/scenarios/device-studio/docs/internal/goal/evidence/E3/final-demos/laptop-lid-vflip-10s-3/laptop-vflip-native-api-provisional.mp4",
+  "artifact": "/home/operator/Vrooli/scenarios/device-studio/docs/internal/goal/evidence/E3/final-demos/laptop-lid-vflip-10s-3/laptop-vflip-native-api-provisional.mp4",
   "sha256": "9e6d9047e1425e0dd54f6516af070318d95f5248e66f4688265748291842d314",
   "bytes": 3843081,
   "framesReviewed": [

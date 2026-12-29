@@ -16,7 +16,7 @@ work lands, not while work is still speculative.
 
 | Date | Author | Status | Summary |
 |---|---|---|---|
-| 2026-06-25 | Matthew Halloran (agent) | Generated scenario from `react-vite` + `vrooli-default`. | Archived |
+| 2026-06-25 | Operator Example (agent) | Generated scenario from `react-vite` + `vrooli-default`. | Archived |
 | 2026-06-25 | agent | Full product implementation. | Archived |
 | 2026-06-25 | Codex | Began `plan-manager-full-impl-validation` Phase 0. | Archived |
 | 2026-06-25 | Codex | Landed the first Phase 1 validation slice: production wiring now uses a code-facts-backed `ReferenceResolver` adapter at `handlers/validation`, calling the real `CodeFactsService.DescribeCodeFacts` Connect surface for CODE/DOC path references and preserving `FileResolver` as the honest floor when code-facts is down or cannot express a reference kind. | Archived |

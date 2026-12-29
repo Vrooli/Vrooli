@@ -1750,7 +1750,7 @@
       "commands": [
         {
           "name": "setup",
-          "description": "Set the monthly limit, connect a provider for renting and, when given, allow one agent. Asks for your Vrooli password once",
+          "description": "Choose the monthly limit if none is chosen, connect a provider for renting and, when given, allow one agent. Keeps an existing limit unless --limit is given. Asks for your Vrooli password once",
           "needs_api": true,
           "flags": [
             {
@@ -1760,7 +1760,7 @@
             },
             {
               "name": "limit",
-              "description": "Amount each month. Defaults to the amount limit show already suggests"
+              "description": "Amount each month. Keeps an existing limit when left out; uses the suggested amount when none is chosen yet"
             },
             {
               "name": "currency",

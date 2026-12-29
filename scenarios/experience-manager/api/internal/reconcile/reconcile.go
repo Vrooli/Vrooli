@@ -41,6 +41,7 @@ type CaptureProfile struct {
 // capabilities/axes.json via captureProfiles.
 var DefaultCaptureProfiles = []CaptureProfile{
 	{ID: "desktop", MatrixID: "desktop-light-en-rest", Aliases: []string{"wide"}, Width: 1280, Height: 720, ColorScheme: "light", Locale: "en", Orientation: "landscape", Pointer: "fine-hover", MotionPreference: "no-preference", InteractionState: "rest"},
+	{ID: "tablet", MatrixID: "tablet-light-en-rest", Width: 834, Height: 1112, ColorScheme: "light", Locale: "en", Orientation: "portrait", Pointer: "fine-hover", MotionPreference: "no-preference", InteractionState: "rest"},
 	{ID: "mobile", MatrixID: "mobile-dark-en-reduce", Width: 390, Height: 844, ColorScheme: "dark", Locale: "en", Orientation: "portrait", Pointer: "coarse-no-hover", MotionPreference: "reduce", InteractionState: "rest"},
 	{ID: "mobile-landscape", MatrixID: "mobile-landscape-dark-en-reduce", Aliases: []string{"mobile"}, Width: 844, Height: 390, ColorScheme: "dark", Locale: "en", Orientation: "landscape", Pointer: "coarse-no-hover", MotionPreference: "reduce", InteractionState: "rest"},
 }

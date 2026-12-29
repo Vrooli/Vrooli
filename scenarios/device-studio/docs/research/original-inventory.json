@@ -1,6 +1,6 @@
 {
   "created_at": "2026-10-20T00:58:52.349114+00:00",
-  "source_root": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18",
+  "source_root": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18",
   "policy": "Retain original research in place. No deletion, renaming, migration or replacement authorized. Hash baseline excludes this new v9 foundation work.",
   "file_count": 3495,
   "total_bytes": 2039219332,

@@ -112,7 +112,7 @@
     {
       "id": "imported-iphone-15-pro-max-v4",
       "status": "candidate_only",
-      "source_path": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v4/phone/default/imported-phone.glb",
+      "source_path": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v4/phone/default/imported-phone.glb",
       "sha256": "bd7df340ddc809b3f65c5e91f91a9fc8dca30a4a4c68c331eadeda732c78a3ff",
       "listing_url": "https://sketchfab.com/3d-models/iphone-15-pro-max-5b7b35513a154ac69619dc2b2fe15686",
       "author": "MajdyModels / MG990",
@@ -123,7 +123,7 @@
     {
       "id": "authored-iphone-16-pro-v4",
       "status": "candidate_only",
-      "source_path": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v4/phone/default/authored-phone.glb",
+      "source_path": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v4/phone/default/authored-phone.glb",
       "sha256": "90fcee097a403431d08ce028952f72659cd2b83aa5867233ff4716b09039d110",
       "license": "license unresolved",
       "rights_notes": "Built using Apple reference photos; author/source rights and redistribution are unresolved; file is not dimension- or visual-qualified."
@@ -145,7 +145,7 @@
       "qualifier": "Apple iPhone 16 Pro; published size and weight; dimensions are nominal case values."
     },
     {
-      "source": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/model-sourcing/mobile-devices.json",
+      "source": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/model-sourcing/mobile-devices.json",
       "kind": "archived_source_record",
       "qualifier": "iPhone 16 Pro dimensions, screen geometry unknown, model candidate status."
     }

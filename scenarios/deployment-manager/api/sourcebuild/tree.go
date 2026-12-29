@@ -115,8 +115,20 @@ func inspectTree(root, scenario, requestedVersion string) (treeInfo, error) {
 	if err != nil {
 		return treeInfo{}, err
 	}
-	if manifest.Version != requestedVersion {
-		return treeInfo{}, newError(CodeInvalidRequest, fmt.Sprintf("requested version %q does not match the pinned scenario version %q", requestedVersion, manifest.Version), nil)
+	manifestVersion := strings.TrimSpace(manifest.Version)
+	if manifestVersion != "" {
+		if len(manifestVersion) > 64 || !versionPattern.MatchString(manifestVersion) {
+			return treeInfo{}, newError(CodeInvalidRequest, "pinned scenario manifest version is not an exact semantic version", nil)
+		}
+		if requestedVersion != "" && manifestVersion != requestedVersion {
+			return treeInfo{}, newError(CodeInvalidRequest, fmt.Sprintf("requested version %q does not match the pinned scenario version %q", requestedVersion, manifestVersion), nil)
+		}
+	} else if requestedVersion == "" {
+		return treeInfo{}, newError(CodeInvalidRequest, "pinned scenario manifest does not declare an exact version; enter an exact version to continue", nil)
+	} else {
+		// Older repositories may have a manifest without a version. An explicit
+		// exact request is still checked and pinned in the review digest.
+		manifestVersion = requestedVersion
 	}
 	if manifest.Service.Name != "" && manifest.Service.Name != scenario {
 		return treeInfo{}, newError(CodeInvalidRequest, fmt.Sprintf("pinned scenario manifest identifies %q, not %q", manifest.Service.Name, scenario), nil)
@@ -125,7 +137,7 @@ func inspectTree(root, scenario, requestedVersion string) (treeInfo, error) {
 	sort.Strings(scenarioLines)
 	return treeInfo{
 		ScenarioRoot:          scenarioRoot,
-		ScenarioVersion:       manifest.Version,
+		ScenarioVersion:       manifestVersion,
 		ContentManifestSHA256: digestLines(lines),
 		ScenarioTreeSHA256:    digestLines(scenarioLines),
 		FileCount:             fileCount,
@@ -152,9 +164,6 @@ func readScenarioManifest(path string) (scenarioManifest, error) {
 	defer file.Close()
 	if err := json.NewDecoder(io.LimitReader(file, maxManifestBytes)).Decode(&manifest); err != nil {
 		return manifest, newError(CodeUnsafeSource, "pinned scenario manifest is not valid JSON", err)
-	}
-	if manifest.Version == "" {
-		return manifest, newError(CodeInvalidRequest, "pinned scenario manifest does not declare an exact version", nil)
 	}
 	return manifest, nil
 }

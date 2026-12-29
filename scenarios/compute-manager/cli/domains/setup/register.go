@@ -1,6 +1,7 @@
 // Package setup does the whole owner setup for renting in one command: it signs
-// in once, sets the monthly limit, connects a provider with rent permission and,
-// when given, allows one agent a weekly spend. Because it is one process with one
+// in once, chooses the monthly limit when none is chosen (keeps an existing one
+// unless --limit is given), connects a provider with rent permission and, when
+// given, allows one agent a weekly spend. Because it is one process with one
 // proof client, the Vrooli password is asked for exactly once.
 package setup
 
@@ -76,14 +77,19 @@ func (h *handlers) setup(ctx cliapp.OperationContext) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
-	monthly, err := h.monthly(ctx, currency)
+	monthly, choose, err := h.monthly(ctx, currency)
 	if err != nil {
 		return outcome{}, err
 	}
-
-	set, err := send(h.client.SetLimit, &accountsv1.SetLimitRequest{Monthly: monthly})
-	if err != nil {
-		return outcome{}, cliapp.WrapAPIError("set the monthly limit", err, nil)
+	var chosen *sharedv1.Money
+	if choose {
+		set, err := send(h.client.SetLimit, &accountsv1.SetLimitRequest{Monthly: monthly})
+		if err != nil {
+			return outcome{}, cliapp.WrapAPIError("set the monthly limit", err, nil)
+		}
+		chosen = set.GetLimit().GetMonthly()
+	} else {
+		chosen = monthly
 	}
 
 	connected, err := send(h.client.Connect, &accountsv1.ConnectRequest{
@@ -95,7 +101,7 @@ func (h *handlers) setup(ctx cliapp.OperationContext) (outcome, error) {
 	}
 
 	out := outcome{
-		Monthly:    amount.Text(set.GetLimit().GetMonthly()),
+		Monthly:    amount.Text(chosen),
 		Provider:   provider,
 		Permission: "look, rent and end",
 		KeyPrompt:  connected.GetKeyPromptUrl(),
@@ -117,21 +123,29 @@ func (h *handlers) setup(ctx cliapp.OperationContext) (outcome, error) {
 	return out, nil
 }
 
-// monthly uses the given amount, or asks the API for the amount `limit show`
-// already suggests when none was given.
-func (h *handlers) monthly(ctx cliapp.OperationContext, currency string) (*sharedv1.Money, error) {
+// monthly uses the given amount, keeps an existing chosen limit when none was
+// given, and only falls back to the amount `limit show` suggests when no limit
+// has been chosen yet. It reports whether the caller must set the limit.
+func (h *handlers) monthly(ctx cliapp.OperationContext, currency string) (*sharedv1.Money, bool, error) {
 	if raw := strings.TrimSpace(ctx.Flag("limit")); raw != "" {
-		return amount.Parse(raw, currency)
+		parsed, err := amount.Parse(raw, currency)
+		if err != nil {
+			return nil, false, err
+		}
+		return parsed, true, nil
 	}
 	current, err := send(h.client.GetLimit, &accountsv1.GetLimitRequest{})
 	if err != nil {
-		return nil, cliapp.WrapAPIError("read the suggested limit", err, nil)
+		return nil, false, cliapp.WrapAPIError("read the monthly limit", err, nil)
+	}
+	if existing := current.GetLimit().GetMonthly(); existing != nil {
+		return existing, false, nil
 	}
 	suggested := current.GetLimit().GetSuggested()
 	if suggested == nil || suggested.GetMicros() <= 0 {
-		return nil, errors.New("no monthly limit is suggested here; give one, such as --limit 20")
+		return nil, false, errors.New("no monthly limit is suggested here; give one, such as --limit 20")
 	}
-	return suggested, nil
+	return suggested, true, nil
 }
 
 // allowance reads the weekly amount and the amount above which a person is

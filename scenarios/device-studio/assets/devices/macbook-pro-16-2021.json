@@ -116,7 +116,7 @@
     {
       "id": "v4-macbook-pro-m3-16-2024",
       "status": "candidate_only",
-      "source_path": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v4/laptop/macbook-browser-desktop.glb",
+      "source_path": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v4/laptop/macbook-browser-desktop.glb",
       "sha256": "3a172a457714984819fe1e78e3af887003c2a458df50cb1ae81595edf8dafbe3",
       "listing_url": "https://sketchfab.com/3d-models/macbook-pro-m3-16-inch-2024-8e34fc2b303144f78490007d91ff57c4",
       "author": "jackbaeten",
@@ -139,7 +139,7 @@
       "qualifier": "MacBook Pro (16-inch, 2021) published dimensions; open pose, hinge, and display active bounds not specified here."
     },
     {
-      "source": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/model-sourcing/large-devices.json",
+      "source": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/model-sourcing/large-devices.json",
       "kind": "archived_source_record",
       "qualifier": "Dimensions and candidate title/rights comparison."
     }

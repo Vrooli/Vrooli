@@ -4,7 +4,7 @@ import { execFile as execFileCallback } from 'node:child_process';
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 import { allocateOutputDir, captureUrl, presentationExpectation, validatePresentationBinding, captureJourney, captureRouteSelectors, captureRouting, installCaptureRouting, correlateCheckpoints, validateRecordingDimensions, captureProductionEvidence, decodeVideoFrames, rgbStats, validateCaptureEvidence, validatePageDiagnostics, validateVideoFrames, resolveBrowserExecutable, resolveHeadless } from './capture-public-evidence.mjs';
@@ -306,7 +306,7 @@ test('captures headed and headless page-bound desktop/mobile journeys and valida
     'app-detail': checkpoints.detail,
   };
   const previousPlaywrightModule = process.env.MOCKUP_PLAYWRIGHT_MODULE;
-  process.env.MOCKUP_PLAYWRIGHT_MODULE = '/home/matthalloran8/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright/index.mjs';
+  process.env.MOCKUP_PLAYWRIGHT_MODULE = fileURLToPath(new URL('../../../node_modules/.pnpm/playwright@1.62.1/node_modules/playwright/index.mjs', import.meta.url));
   try {
     assert.equal(await stat(process.env.MOCKUP_PLAYWRIGHT_MODULE).then(() => true), true);
     const receipt = await captureProductionEvidence({

@@ -64,7 +64,7 @@ facts, tree digests, and explicit renderer roles. It does not change global
 Example for a fresh development-local release directory:
 
 ```bash
-cd /home/matthalloran8/Vrooli
+cd /home/operator/Vrooli
 RELEASE_DIR="$PWD/scenarios/device-studio/docs/internal/goal/evidence/E7/desktop-private/renderer-release-1"
 go run ./cmd/vrooli-dist --root "$PWD" --out-dir "$RELEASE_DIR" --renderer-profiles blender,ffmpeg-video
 go run ./cmd/vrooli-dist --verify-release-manifest --release-artifact-root "$RELEASE_DIR" --trust-mode development-local

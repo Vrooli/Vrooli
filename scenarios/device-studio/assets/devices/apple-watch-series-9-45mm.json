@@ -127,7 +127,7 @@
       "qualifier": "Apple Watch Series 9 case size; source distinguishes 41 mm and 45 mm variants."
     },
     {
-      "source": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/model-sourcing/mobile-devices.json",
+      "source": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/model-sourcing/mobile-devices.json",
       "kind": "archived_source_record",
       "qualifier": "Active mask, physical display dimensions, sensor layout and strap bounds not established."
     }

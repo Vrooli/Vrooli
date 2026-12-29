@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/cli-core/cliutil"
+	accountsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/accounts"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared"
 	computev1 "github.com/vrooli/vrooli/packages/proto/gen/go/treasury/v1/compute"
 	computeconnect "github.com/vrooli/vrooli/packages/proto/gen/go/treasury/v1/compute/compute_v1connect"
@@ -151,6 +152,91 @@ func TestAnAppThatIsAwayIsSaidInPlainWords(t *testing.T) {
 func TestAPersonsChoiceNeedsTheirSignIn(t *testing.T) {
 	treasury := &Treasury{}
 	err := treasury.Answer(context.Background(), "", "ask", true)
+	var needed *rental.PersonNeeded
+	assert.True(t, errors.As(err, &needed), "%v", err)
+}
+
+type allowanceAdminFixture struct {
+	computeconnect.UnimplementedComputeAllowanceAdminServiceHandler
+	set  *computev1.SetAllowanceRequest
+	list []*computev1.Allowance
+	auth []string
+	name string
+	used int64
+}
+
+func (f *allowanceAdminFixture) SetAllowance(_ context.Context, req *connect.Request[computev1.SetAllowanceRequest]) (*connect.Response[computev1.SetAllowanceResponse], error) {
+	f.set = req.Msg
+	f.auth = append(f.auth, req.Header().Get("Authorization"))
+	return connect.NewResponse(&computev1.SetAllowanceResponse{Allowance: &computev1.Allowance{
+		AgentProfile: req.Msg.GetAgentProfile(), Enabled: req.Msg.GetEnabled(), Currency: req.Msg.GetCurrency(),
+		WeeklyMinor: req.Msg.GetWeeklyMinor(), AskAboveMinor: req.Msg.GetAskAboveMinor(),
+		UsedMinor: f.used, Name: f.name,
+	}}), nil
+}
+
+func (f *allowanceAdminFixture) ListAllowances(_ context.Context, req *connect.Request[computev1.ListAllowancesRequest]) (*connect.Response[computev1.ListAllowancesResponse], error) {
+	f.auth = append(f.auth, req.Header().Get("Authorization"))
+	return connect.NewResponse(&computev1.ListAllowancesResponse{Allowances: f.list}), nil
+}
+
+// TestAllowanceAmountsAndFlagsKeepTheirMeaningAcrossTreasury proves the
+// setup/CLI values arrive at Treasury in whole cents with the same weekly and
+// ask-above meaning, currency and enabled flag, and come back unchanged to the
+// page. Weekly and ask-above are different amounts on purpose so a swap fails.
+func TestAllowanceAmountsAndFlagsKeepTheirMeaningAcrossTreasury(t *testing.T) {
+	fixture := &allowanceAdminFixture{name: "OpenCode", used: 12_345}
+	_, handler := computeconnect.NewComputeAllowanceAdminServiceHandler(fixture)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	treasury := &Treasury{Resolve: func(context.Context, string) (string, error) { return server.URL, nil }}
+	asked := &accountsv1.AgentAllowance{
+		AgentId: "sessions:opencode", Enabled: true,
+		Weekly:   &sharedv1.Money{Currency: "USD", Micros: 10_000_000},
+		AskAbove: &sharedv1.Money{Currency: "USD", Micros: 5_250_000},
+	}
+	got, err := treasury.Set(context.Background(), "Bearer session", asked)
+	require.NoError(t, err)
+	require.NotNil(t, fixture.set)
+	assert.Equal(t, "sessions:opencode", fixture.set.GetAgentProfile())
+	assert.True(t, fixture.set.GetEnabled())
+	assert.Equal(t, "USD", fixture.set.GetCurrency())
+	assert.Equal(t, int64(1000), fixture.set.GetWeeklyMinor(), "$10 is 1000 cents, not 10 or 100000")
+	assert.Equal(t, int64(525), fixture.set.GetAskAboveMinor(), "$5.25 is 525 cents")
+	assert.Equal(t, []string{"Bearer session"}, fixture.auth)
+	assert.Equal(t, "sessions:opencode", got.GetAgentId())
+	assert.True(t, got.GetEnabled())
+	assert.Equal(t, int64(10_000_000), got.GetWeekly().GetMicros())
+	assert.Equal(t, int64(5_250_000), got.GetAskAbove().GetMicros())
+	assert.Equal(t, "USD", got.GetWeekly().GetCurrency())
+	assert.Equal(t, int64(123_450_000), got.GetSpentThisWeek().GetMicros())
+}
+
+// A disabled allowance keeps its disabled flag, and a sub-cent weekly amount
+// rounds up rather than being silently lost.
+func TestAllowanceRoundingAndDisabledFlagAreKept(t *testing.T) {
+	fixture := &allowanceAdminFixture{}
+	_, handler := computeconnect.NewComputeAllowanceAdminServiceHandler(fixture)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	treasury := &Treasury{Resolve: func(context.Context, string) (string, error) { return server.URL, nil }}
+	got, err := treasury.Set(context.Background(), "Bearer session", &accountsv1.AgentAllowance{
+		AgentId: "sessions:opencode", Enabled: false,
+		Weekly:   &sharedv1.Money{Currency: "USD", Micros: 10_000_001},
+		AskAbove: &sharedv1.Money{Currency: "USD", Micros: 0},
+	})
+	require.NoError(t, err)
+	assert.False(t, fixture.set.GetEnabled())
+	assert.Equal(t, int64(1001), fixture.set.GetWeeklyMinor())
+	assert.Equal(t, int64(0), fixture.set.GetAskAboveMinor())
+	assert.False(t, got.GetEnabled())
+	assert.Equal(t, int64(10_010_000), got.GetWeekly().GetMicros())
+}
+
+// A person's sign-in is required to change what an agent may spend.
+func TestSettingAnAllowanceNeedsAPersonsSignIn(t *testing.T) {
+	treasury := &Treasury{}
+	_, err := treasury.Set(context.Background(), "", &accountsv1.AgentAllowance{AgentId: "sessions:opencode"})
 	var needed *rental.PersonNeeded
 	assert.True(t, errors.As(err, &needed), "%v", err)
 }

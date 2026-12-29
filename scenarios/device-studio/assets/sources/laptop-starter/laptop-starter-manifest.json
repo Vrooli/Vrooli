@@ -15,7 +15,7 @@
     "tree_sha256": "5fca420feab408276778511a84d7a2f5659bbc09aa5cb43b6d24ae59b220cb55"
   },
   "source": {
-    "path": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/normalized-macbook.glb",
+    "path": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/normalized-macbook.glb",
     "staged_name": "normalized-macbook.glb",
     "sha256": "4b7a6736e12e105b00556ca6397f3dffe559a1c518954209df08828f186d8a78",
     "size_bytes": 6712244,
@@ -58,7 +58,7 @@
     }
   },
   "component_inventory": {
-    "path": "/home/matthalloran8/Vrooli/scenarios/device-studio/docs/internal/goal/evidence/E3/scene-studies/laptop/component-candidates.json",
+    "path": "/home/operator/Vrooli/scenarios/device-studio/docs/internal/goal/evidence/E3/scene-studies/laptop/component-candidates.json",
     "staged_name": "component-candidates.json",
     "sha256": "cfe2d0a9e9b03809a07cfdc4d4d823080216c74a1fc025cf73370109be343af4",
     "size_bytes": 302401,

@@ -30,6 +30,11 @@ with a matching CLI group:
   behind seams, and discover relevant-context candidates that must be explicitly
   accepted or rejected before they become execution setup. This keeps a small
   model focused on prose and context judgment, then finalizes into a structured plan.
+  Link to `/authoring#title=` followed by `encodeURIComponent(title)` to suggest
+  an editable title on entry. Only the operator can start the session. Use a
+  single line of up to 180 Unicode code points without angle brackets, control
+  characters or bidirectional controls. Invalid fragments leave the title blank.
+  Keep secrets out of links because browsers retain history.
 - **execution** — the guided runner. `status`/`next` act as a just-in-time context
   server (current phase, what's next, setup context + reminders, last
   validation results, staleness, a compact log summary); transition phases;

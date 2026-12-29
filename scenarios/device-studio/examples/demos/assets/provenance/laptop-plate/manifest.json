@@ -14,7 +14,7 @@
     "cost": "not reported by tool"
   },
   "source": {
-    "path": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/inputs/desktop.mp4",
+    "path": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/inputs/desktop.mp4",
     "sha256": "cea6ad0392e45d31e17c85fec1b51c3bd7c3e239aa3616f9f4b6847e809dc084",
     "scope": "retained real frontend recording of fictional UI fixtures; not proof of backend or native app"
   },

@@ -47,7 +47,8 @@ func (f *connectTidinessClient) GetScenarioDetail(context.Context, string) (*Tid
 func tidinessTestServer(client TidinessManagerAPI, status CapabilityStatus) *Server {
 	caps := NewCapabilityRegistry([]CapabilityDef{{ID: "tidiness-manager", Name: "Tidiness Manager", DependencyKind: DependencyScenario, DependencySlug: "tidiness-manager"}}, map[string]StatusChecker{"tidiness-manager": &FakeStatusChecker{Status: status}}, time.Minute)
 	git := NewFakeGitRunner()
-	git.RepoRoot = "/home/matthalloran8/Vrooli"
+	repoRoot, _ := filepath.Abs("../../..")
+	git.RepoRoot = repoRoot
 	return &Server{capabilities: caps, tidinessClient: client, git: git}
 }
 
@@ -81,7 +82,11 @@ func TestTidinessConnectPreservesOwnerResultsAndRepoScopedScan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expectedPath := filepath.Join("/home/matthalloran8/Vrooli", "scenarios", "git-control-tower")
+	repoRoot, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectedPath := filepath.Join(repoRoot, "scenarios", "git-control-tower")
 	if client.scanRequest.ScenarioPath != expectedPath || client.scanRequest.TimeoutSec != 60 || !client.scanRequest.Incremental || scan.Msg.GetDurationMs() != 1000 || len(scan.Msg.GetLongFiles()) != 1 {
 		t.Fatalf("scan request/result = %#v / %#v", client.scanRequest, scan.Msg)
 	}

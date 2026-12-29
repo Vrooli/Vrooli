@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "description": "Throwaway public test key used only by sourcebuild fixture tests; no private key exists.",
+  "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAw9t/vPuXUA4e+EG5Kr6P\nZUuDt2p40CIPyVCI+oKM4V9/uXmW7pfuzYZla71lp6GrD2OZPquruT6sEjqbQedT\nvJ7ltbS6c0h4c2XJEc07Q8RsGk3JKir2Cwswu9QfHdJTNn5EjLo1NSPtIvZ5M3nb\n1EqJOgvWU6cC0mMxn3nlbnSF3IfsaOiD8p0lfdSmeuQNn9G+cTWKUUjpz0V9I0aN\nEFMHaZT9jqgolGzKTQBtLJgUaNemr6f55bRkXOQzlA525+8yFvbbxPMen5JabstM\nqzUWV+R5/OmQTepDpsZ8sqxFLhvMHM+ojiXtnKGLTs/eTIUSJhjJ8mSKhRtSDp3A\nwwIDAQAB\n-----END PUBLIC KEY-----\n"
+}

@@ -31,13 +31,20 @@ func validateRequest(req Request, localRoots []string) (Request, Location, error
 	req.Repository = strings.TrimSpace(req.Repository)
 	req.Branch = strings.TrimSpace(req.Branch)
 	req.Tag = strings.TrimSpace(req.Tag)
+	req.Commit = strings.TrimSpace(req.Commit)
 	req.Target = strings.ToLower(strings.TrimSpace(req.Target))
 	req.Platform = strings.ToLower(strings.TrimSpace(req.Platform))
+	req.ExecutionReviewSHA256 = strings.TrimSpace(req.ExecutionReviewSHA256)
+	if req.ExecutionReviewSHA256 != "" {
+		if len(req.ExecutionReviewSHA256) != 64 || strings.Trim(req.ExecutionReviewSHA256, "0123456789abcdef") != "" {
+			return req, Location{}, newError(CodeInvalidRequest, "execution review must be a bare lowercase SHA256", nil)
+		}
+	}
 
 	if !scenarioPattern.MatchString(req.Scenario) {
 		return req, Location{}, newError(CodeInvalidRequest, "scenario must be a lowercase scenario slug", nil)
 	}
-	if len(req.Version) > 64 || !versionPattern.MatchString(req.Version) {
+	if req.Version != "" && (len(req.Version) > 64 || !versionPattern.MatchString(req.Version)) {
 		return req, Location{}, newError(CodeInvalidRequest, "version must be an exact semantic version", nil)
 	}
 	if req.Target == "" {
@@ -46,8 +53,8 @@ func validateRequest(req Request, localRoots []string) (Request, Location, error
 	if req.Target != TargetPackage && req.Target != TargetDesktop {
 		return req, Location{}, newError(CodeInvalidRequest, "target must be package or desktop", nil)
 	}
-	if req.Branch != "" && req.Tag != "" {
-		return req, Location{}, newError(CodeInvalidRequest, "choose either a branch or a tag, not both", nil)
+	if nonEmptyRefs(req.Branch, req.Tag, req.Commit) > 1 {
+		return req, Location{}, newError(CodeInvalidRequest, "choose either a branch, tag or commit, not more than one", nil)
 	}
 	if req.Branch != "" {
 		if err := validateRefName(req.Branch); err != nil {
@@ -57,6 +64,11 @@ func validateRequest(req Request, localRoots []string) (Request, Location, error
 	if req.Tag != "" {
 		if err := validateRefName(req.Tag); err != nil {
 			return req, Location{}, newError(CodeInvalidRequest, "invalid tag name", err)
+		}
+	}
+	if req.Commit != "" {
+		if err := validateCommit(req.Commit); err != nil {
+			return req, Location{}, newError(CodeInvalidRequest, "commit must be a full lowercase 40- or 64-character Git commit ID", err)
 		}
 	}
 	if req.Target == TargetDesktop {
@@ -71,6 +83,16 @@ func validateRequest(req Request, localRoots []string) (Request, Location, error
 		return req, Location{}, err
 	}
 	return req, location, nil
+}
+
+func nonEmptyRefs(values ...string) int {
+	count := 0
+	for _, value := range values {
+		if value != "" {
+			count++
+		}
+	}
+	return count
 }
 
 func validateRefName(name string) error {

@@ -118,7 +118,7 @@
       "qualifier": "Nest Hub (2nd gen) body dimensions and raster; active display bounds and exact surface shape remain unknown."
     },
     {
-      "source": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/model-sourcing/large-devices.json",
+      "source": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/model-sourcing/large-devices.json",
       "kind": "archived_source_record",
       "qualifier": "Candidate listing generation/author/dimension match is unverified."
     }

@@ -26,7 +26,7 @@ func TestUnifiedFind(t *testing.T) {
 		return report
 	}
 	full := search("", false)
-	if len(full.Managed) != len(keycatalog.All())+1 || len(full.Tools) != 99 || full.MCPSource != "available" {
+	if len(full.Managed) != len(keycatalog.All())+1 || len(full.Tools) != 96 || full.MCPSource != "available" {
 		t.Fatal("missing built-ins")
 	}
 	for _, id := range []string{"stripe", "huggingface"} {

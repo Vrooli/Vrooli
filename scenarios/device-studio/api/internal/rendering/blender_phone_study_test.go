@@ -185,7 +185,7 @@ func stagePhoneStudyInputs(t *testing.T, attempt, selected, backend string) (str
 	manifestBytes := readPinnedPhoneFile(t, filepath.Join(study, "phone-scene-study.json"), phoneStudyManifestSHA, 1<<20)
 	scriptBytes := readPinnedPhoneFile(t, filepath.Join(study, "phone_scene_study.py"), phoneStudyScriptSHA, 1<<20)
 	assets := []pinnedPhoneAsset{
-		{"/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v3/authored/original-iphone16pro-iter03.glb", "inputs/phone.glb", "46e7c79c1b54725e5f5e9ff876a3bd55f8c3eeba45e1d01e1a230ff5e7fd5b36", 2583052},
+		{os.Getenv("HOME") + "/.vrooli/evidence/device-presentation-2026-10-18/v3/authored/original-iphone16pro-iter03.glb", "inputs/phone.glb", "46e7c79c1b54725e5f5e9ff876a3bd55f8c3eeba45e1d01e1a230ff5e7fd5b36", 2583052},
 		{filepath.Join(repo, "scenarios/device-studio/docs/internal/goal/evidence/E2/presentations/phone-v3-auto-1206x2622.png"), "inputs/phone-screen.png", "c4d846f0b79b839a6c7e5ef1aba0ca97cda24f96a14741eeb5410bb14ed19eb8", 611442},
 		{filepath.Join(repo, "scenarios/device-studio/docs/internal/goal/evidence/E3/scene-studies/materials/Travertine001_4K-JPG_Color.jpg"), "inputs/table-color.jpg", "e14668f66d61b73c1b1bd1df6150449244ea9c766af12908e3f522c6c93b09c8", 16152869},
 		{filepath.Join(repo, "scenarios/device-studio/docs/internal/goal/evidence/E3/scene-studies/materials/Travertine001_4K-JPG_NormalGL.jpg"), "inputs/table-normal.jpg", "68419c7540b71608d34ef103d6ae839f7144128784b3b03af44c95b1db8b168b", 5152752},

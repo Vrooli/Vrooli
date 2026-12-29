@@ -54,7 +54,7 @@ func TestFindToolsOffline(t *testing.T) {
 	if rows := find("sitemaps"); len(rows) != 1 || rows[0].Server != "gsc" || rows[0].LastCall != "" {
 		t.Fatal(rows)
 	}
-	if len(find("scrape pdf")) != 0 || len(find("")) != 99 {
+	if len(find("scrape pdf")) != 0 || len(find("")) != 96 {
 		t.Fatal("incorrect coverage")
 	}
 }

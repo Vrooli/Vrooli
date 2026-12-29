@@ -176,9 +176,10 @@ func New() (*Server, error) {
 	}
 	srv.SourceBuildHandler = sourcebuild.NewHandler(
 		sourcebuild.NewService(sourcebuild.Config{
-			StateDir:   sourceBuildStateDir(),
-			LocalRoots: sourcebuild.LocalRootsFromEnv(),
-			Isolation:  sourcebuild.NewWorkspaceSandboxIsolation(),
+			StateDir:        sourceBuildStateDir(),
+			LocalRoots:      sourcebuild.LocalRootsFromEnv(),
+			Isolation:           sourcebuild.NewWorkspaceSandboxIsolation(),
+			PublisherAnchorPath: sourcebuild.PublisherAnchorFromEnv(),
 			Authorize: func(ctx context.Context, _ sourcebuild.Request) error {
 				return authz.RequireWrite(ctx)
 			},

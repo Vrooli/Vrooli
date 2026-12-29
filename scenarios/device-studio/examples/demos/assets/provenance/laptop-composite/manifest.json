@@ -12,7 +12,7 @@
     "documentation": "README.md"
   },
   "plate": {
-    "path": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v2/photographic/plate.png",
+    "path": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v2/photographic/plate.png",
     "sha256": "1d1d7327f430c6949b194170a3fce2dd0225ebab9007cd4959072a97188f7ff2",
     "dimensions": [
       1672,
@@ -118,7 +118,7 @@
       "name": "v6-laptop-antialias",
       "command": [
         "python3",
-        "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/compose.py"
+        "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/compose.py"
       ],
       "scope": "device-shot-v6-laptop-antialias-88a258c8.scope",
       "limits": {
@@ -139,7 +139,7 @@
       "name": "v6-laptop-encode",
       "command": [
         "python3",
-        "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/encode_validate.py"
+        "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/encode_validate.py"
       ],
       "scope": "device-shot-v6-laptop-encode-f72cc66b.scope",
       "limits": {
@@ -160,7 +160,7 @@
       "name": "v6-laptop-final-sequence",
       "command": [
         "python3",
-        "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/compose.py",
+        "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/compose.py",
         "--video"
       ],
       "scope": "device-shot-v6-laptop-final-sequence-eaaaa290.scope",
@@ -182,7 +182,7 @@
       "name": "v6-laptop-hero",
       "command": [
         "python3",
-        "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/compose.py"
+        "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/compose.py"
       ],
       "scope": "device-shot-v6-laptop-hero-e522d7eb.scope",
       "limits": {
@@ -203,7 +203,7 @@
       "name": "v6-laptop-sequence",
       "command": [
         "python3",
-        "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/compose.py",
+        "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/compose.py",
         "--video"
       ],
       "scope": "device-shot-v6-laptop-sequence-d17218f8.scope",

@@ -6,42 +6,42 @@
     "laptop_plate": {
       "path": "assets/source/laptop-photo-plate.png",
       "sha256": "1d1d7327f430c6949b194170a3fce2dd0225ebab9007cd4959072a97188f7ff2",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v2/photographic/plate.png",
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v2/photographic/plate.png",
       "rights": "built-in image_gen output; no external photo source; retained source manifest and prompt in v2/photographic",
       "media_type": "image/png"
     },
     "laptop_mask": {
       "path": "assets/source/laptop-screen-mask.png",
       "sha256": "441c5e1aaae96d758d2a210a9121c438c97cc1ad523710acdfc01a322858b6de",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/screen-mask.png",
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/screen-mask.png",
       "rights": "authored screen mask derived for the retained laptop photographic scene",
       "media_type": "image/png"
     },
     "laptop_app": {
       "path": "assets/source/laptop-app-capture.png",
       "sha256": "70ecddd6cfd3db8e32438a09f1c58d249fe83735bf28b99b7aa6e187461e389d",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/source/app-capture.png",
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/source/app-capture.png",
       "rights": "authentic local capture of fictional Vrooli UI fixtures; app-only 1440x800",
       "media_type": "image/png"
     },
     "phone_plate": {
       "path": "assets/source/phone-photo-plate.png",
       "sha256": "9d1c223677a610b9e63c13ccba51c8a5d44f87d0d087fc5e977e58897ceccf4a",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/plate.png",
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/plate.png",
       "rights": "built-in image_gen output; no external photo source; retained prompt and generation record in v6/phone",
       "media_type": "image/png"
     },
     "phone_active_mask": {
       "path": "assets/source/phone-active-mask.png",
       "sha256": "63b8751df790f9ad2145a1ee7fc9320473d8da682025c7ab5636c421a553dcf2",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/active-mask.png",
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/active-mask.png",
       "rights": "authored active-screen mask for the retained phone photographic scene",
       "media_type": "image/png"
     },
     "phone_hardware_mask": {
       "path": "assets/source/phone-hardware-mask.png",
       "sha256": "a122e0ec5193cb45a7cb3660715d0fbec04938bb69f64ce5bdf942c3b5260470",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/physical-pill-mask.png",
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/physical-pill-mask.png",
       "rights": "authored hardware/pill occlusion mask for the retained phone photographic scene",
       "media_type": "image/png"
     },
@@ -258,32 +258,32 @@
     {
       "path": "assets/provenance/laptop-plate/manifest.json",
       "sha256": "b0beddebd96a039e5469d0ca410fa6443e8771795e7c2dae7e283c34719972fe",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v2/photographic/manifest.json"
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v2/photographic/manifest.json"
     },
     {
       "path": "assets/provenance/laptop-plate/imagegen-receipt.json",
       "sha256": "cbf16c405dc686fe62d3dfb6a10b2845f1352ca4e45e8d2050dcfb48e35244e5",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v2/photographic/imagegen-receipt.json"
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v2/photographic/imagegen-receipt.json"
     },
     {
       "path": "assets/provenance/laptop-plate/prompt.txt",
       "sha256": "2cc6ea13ea855c2e5182768b95c04826789073d0be8b1726e4e50362fc3f3d4a",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v2/photographic/prompt.txt"
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v2/photographic/prompt.txt"
     },
     {
       "path": "assets/provenance/phone-plate/manifest.json",
       "sha256": "f7579c6fc5475ee2420a68b9c6629c14df9e73e99a3ff4dfce4f91cd71e140dd",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/manifest.json"
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/manifest.json"
     },
     {
       "path": "assets/provenance/phone-plate/prompt.txt",
       "sha256": "5b21b0345fc1573579c8760324b4e768e341e11bddaedcf79ecdfd5d61890a5b",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/prompt.txt"
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/prompt.txt"
     },
     {
       "path": "assets/provenance/laptop-composite/manifest.json",
       "sha256": "14851291df1667380947a8b00696e178af50fd15b1dee89351e0e42e30034012",
-      "origin": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/manifest.json"
+      "origin": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/v6/laptop/manifest.json"
     },
     {
       "path": "assets/provenance/laptop-composite/parent-review.json",

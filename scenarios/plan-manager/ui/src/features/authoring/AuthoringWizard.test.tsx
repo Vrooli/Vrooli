@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AuthoringPage } from "../../pages/AuthoringPage";
 import { create } from "@bufbuild/protobuf";
 
 import { expectNoA11yViolations, renderWithProviders } from "../../test-utils";
@@ -119,6 +120,36 @@ describe("AuthoringWizard", () => {
     cleanup();
     vi.clearAllMocks();
   });
+
+  function openAuthoring(hash: string) {
+    renderWithProviders(<AuthoringPage />, { route: `/authoring${hash}` });
+    return screen.getByTestId(selectors.authoring.titleInput);
+  }
+
+  it("leaves a suggested title editable until the operator starts authoring", async () => {
+    const user = userEvent.setup();
+    const title = "C++ & rollout #2";
+    const input = openAuthoring("#title=" + encodeURIComponent(title));
+    expect(input).toHaveValue(title);
+    await user.type(input, " revised");
+    expect(startSession).not.toHaveBeenCalled();
+    startSession.mockResolvedValue({ session, step });
+    await user.click(screen.getByTestId(selectors.authoring.startButton));
+    expect(startSession).toHaveBeenCalledWith(title + " revised", "", "");
+  });
+
+  it("counts Unicode code points at the title limit", () => {
+    const title = "🚀".repeat(180);
+    expect(openAuthoring("#title=" + encodeURIComponent(title))).toHaveValue(title);
+  });
+
+  it.each(["%FF", "%", "bad%0Aline", "%3Cscript%3E", "%E2%80%AE", "a&title=b", "a".repeat(181)])(
+    "ignores invalid title fragment %s",
+    (encoded) => {
+      expect(openAuthoring("#title=" + encoded)).toHaveValue("");
+      expect(startSession).not.toHaveBeenCalled();
+    },
+  );
 
   it("starts a session from the start gate", async () => {
     const user = userEvent.setup();

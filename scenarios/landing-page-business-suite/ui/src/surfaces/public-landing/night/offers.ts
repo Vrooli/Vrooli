@@ -32,11 +32,16 @@ export function readOffers(pricing: PricingOverview | undefined, link: (path: st
     const apps = planAppKeys(plan), metadata = plan.metadata ?? {};
     const rate: Rate = { cents: plan.amount_cents, currency: plan.currency, href: link(checkoutPath(plan.stripe_price_id)) };
     const features = Array.isArray(metadata.features) ? metadata.features.map(text).filter(Boolean).slice(0, 4) : [];
-    const known = apps.length ? single[apps.join()] : suite.get(plan.plan_tier);
+    // Exactly one app key scopes a plan to that app; a suite plan lists every
+    // app it covers, so counting keys would misfile it as neither single nor
+    // suite and drop it from the page.
+    const singleApp = apps.length === 1;
+    const key = singleApp ? apps.join() : plan.plan_tier;
+    const known = singleApp ? single[key] : suite.get(key);
     const next: Plan & { rank?: number } = known ?? { tier: plan.plan_tier, name: plan.plan_name, audience: text(metadata.audience) || plan.plan_name, features, rank: plan.plan_rank };
     next[plan.billing_interval === 'year' ? 'year' : 'month'] = rate;
-    if (apps.length === 1) single[apps.join()] = next;
-    else if (!apps.length) suite.set(plan.plan_tier, next);
+    if (singleApp) single[key] = next;
+    else suite.set(key, next);
   }
   return { suite: [...suite.values()].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)), single };
 }

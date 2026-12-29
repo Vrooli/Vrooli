@@ -85,7 +85,7 @@ Backdrop candidate was released or promoted.
 
 The parent independently reran the handler qualification under `-race` and retained
 the canonical effort receipt at
-`/home/matthalloran8/.vrooli/plan-artifacts/efforts/aquila-configurable-product-presentation/evidence/backdrop-isolated-owner-qualification-parent-20260915T1104.json`.
+`/home/operator/.vrooli/plan-artifacts/efforts/aquila-configurable-product-presentation/evidence/backdrop-isolated-owner-qualification-parent-20260915T1104.json`.
 Receipt creation is exclusive and occurs after all assertions. The earlier worker
 receipt above is repository-relative and remains preserved. The parent also passed
 `go test . -run '^TestReleaseCLIUsesOwnerQualificationAndPropagatesRejection$' -count=1`

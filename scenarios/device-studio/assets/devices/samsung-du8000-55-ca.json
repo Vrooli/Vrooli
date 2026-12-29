@@ -170,7 +170,7 @@
       "qualifier": "55-inch Canadian SKU with/without stand dimensions and listed 200×200 mm VESA interface; other regional SKUs may differ."
     },
     {
-      "source": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/model-sourcing/large-devices.json",
+      "source": "/home/operator/.vrooli/evidence/device-presentation-2026-10-18/model-sourcing/large-devices.json",
       "kind": "archived_source_record",
       "qualifier": "Active screen bounds and stand/mount scene envelopes remain separate."
     }

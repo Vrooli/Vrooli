@@ -99,7 +99,7 @@ const (
 )
 
 func aquilaBankFixtures() []*pb.Track {
-	root := "/home/matthalloran8/.vrooli/research/topics/music-quality/runs/launch-instrumentals-20261029"
+	root := filepath.Join(os.Getenv("HOME"), ".vrooli/research/topics/music-quality/runs/launch-instrumentals-20261029")
 	return []*pb.Track{
 		{Sha256: aquilaAHash, Title: "a-prismatic", SourcePath: filepath.Join(root, "a-prismatic.wav"), TakeId: "a225142e-6948-41d2-91ad-a17332c84c7c-take-01", ReceiptPath: filepath.Join(root, "a-receipt.json"), Tags: []string{"instrumental", "launch-video", "electronic"}, Purposes: []string{"launch-video"}, BankPriority: 1, Approval: "liked", Feedback: "Operator preferred A and confirmed its pacing works with the film."},
 		{Sha256: aquilaBHash, Title: "b-chrome", SourcePath: filepath.Join(root, "b-chrome.wav"), TakeId: "cee1fe41-7188-4046-8c91-ba8c5c9ddae9-take-01", ReceiptPath: filepath.Join(root, "b-receipt.json"), Tags: []string{"instrumental", "launch-video", "electronic"}, Purposes: []string{"launch-video"}, BankPriority: 100, Approval: "liked", Feedback: "Operator liked this track."},

@@ -14,9 +14,10 @@ import (
 // one run did all of them.
 type revealed struct {
 	accountsconnect.UnimplementedAccountsServiceHandler
-	limit   *accountsv1.SetLimitRequest
-	connect *accountsv1.ConnectRequest
-	agent   *accountsv1.SetAgentAllowanceRequest
+	existing *sharedv1.Money
+	limit    *accountsv1.SetLimitRequest
+	connect  *accountsv1.ConnectRequest
+	agent    *accountsv1.SetAgentAllowanceRequest
 }
 
 // dollars is a whole-dollar USD amount, matching how a person types it.
@@ -24,9 +25,10 @@ func dollars(units int64) *sharedv1.Money {
 	return &sharedv1.Money{Currency: "USD", Micros: units * 1_000_000}
 }
 
-// GetLimit answers as limit show does when no limit is chosen yet: suggested.
+// GetLimit answers as limit show does: an already chosen monthly amount when
+// set, and the suggested amount when none is chosen yet.
 func (r *revealed) GetLimit(context.Context, *connect.Request[accountsv1.GetLimitRequest]) (*connect.Response[accountsv1.GetLimitResponse], error) {
-	return connect.NewResponse(&accountsv1.GetLimitResponse{Limit: &accountsv1.SpendingLimit{Suggested: dollars(50)}}), nil
+	return connect.NewResponse(&accountsv1.GetLimitResponse{Limit: &accountsv1.SpendingLimit{Monthly: r.existing, Suggested: dollars(50)}}), nil
 }
 
 func (r *revealed) SetLimit(_ context.Context, req *connect.Request[accountsv1.SetLimitRequest]) (*connect.Response[accountsv1.SetLimitResponse], error) {
@@ -55,9 +57,9 @@ func (r *revealed) SetAgentAllowance(_ context.Context, req *connect.Request[acc
 func TestSetupDoesTheWholeOwnerSetupInOneRun(t *testing.T) {
 	server := &revealed{}
 	c := serve(accountsconnect.NewAccountsServiceHandler(server))(t)
-	out := c.says([]string{"setup", "--provider", "hetzner", "--limit", "20", "--agent", "agent-7", "--weekly", "5", "--ask-above", "5"},
+	out := c.says([]string{"setup", "--provider", "hetzner", "--limit", "20", "--agent", "agent-7", "--weekly", "10", "--ask-above", "5"},
 		"The monthly limit is 20.00 USD.", "hetzner is connected, allowed to look, rent and end.",
-		"agent-7 may spend 5.00 USD a week and asks above 5.00 USD.",
+		"agent-7 may spend 10.00 USD a week and asks above 5.00 USD.",
 		"https://onboarding.example/keys", "compute-manager rental offers")
 	if server.limit == nil || server.limit.GetMonthly().GetMicros() != 20_000_000 || server.limit.GetMonthly().GetCurrency() != "USD" {
 		t.Fatalf("limit asked %v", server.limit)
@@ -66,7 +68,7 @@ func TestSetupDoesTheWholeOwnerSetupInOneRun(t *testing.T) {
 		t.Fatalf("connect asked %v", server.connect)
 	}
 	if server.agent == nil || server.agent.GetAgentId() != "agent-7" || !server.agent.GetEnabled() ||
-		server.agent.GetWeekly().GetMicros() != 5_000_000 || server.agent.GetAskAbove().GetMicros() != 5_000_000 {
+		server.agent.GetWeekly().GetMicros() != 10_000_000 || server.agent.GetAskAbove().GetMicros() != 5_000_000 {
 		t.Fatalf("allowance asked %v", server.agent)
 	}
 	if out == "" {
@@ -89,6 +91,37 @@ func TestSetupDefaultsToTheSuggestedLimitAndDigitalOcean(t *testing.T) {
 	}
 	if server.agent != nil {
 		t.Fatalf("no allowance was asked for, got %v", server.agent)
+	}
+}
+
+// TestSetupKeepsAnExistingMonthlyLimit proves a bare setup or an agent-only
+// setup never overwrites a monthly limit the person already chose. The old
+// setup replaced it with the suggested amount every time it ran.
+func TestSetupKeepsAnExistingMonthlyLimit(t *testing.T) {
+	server := &revealed{existing: dollars(20)}
+	c := serve(accountsconnect.NewAccountsServiceHandler(server))(t)
+	c.says([]string{"setup", "--agent", "agent-7", "--weekly", "10", "--ask-above", "5"},
+		"The monthly limit is 20.00 USD.", "digitalocean is connected, allowed to look, rent and end.",
+		"agent-7 may spend 10.00 USD a week and asks above 5.00 USD.")
+	if server.limit != nil {
+		t.Fatalf("setup overwrote the existing limit: %v", server.limit)
+	}
+	if server.connect == nil || server.connect.GetProviderId() != "digitalocean" {
+		t.Fatalf("connect asked %v", server.connect)
+	}
+	if server.agent == nil || server.agent.GetWeekly().GetMicros() != 10_000_000 || server.agent.GetAskAbove().GetMicros() != 5_000_000 {
+		t.Fatalf("allowance asked %v", server.agent)
+	}
+}
+
+// TestSetupReplacesAnExistingLimitWhenGiven proves an explicit --limit still
+// changes an existing limit.
+func TestSetupReplacesAnExistingLimitWhenGiven(t *testing.T) {
+	server := &revealed{existing: dollars(20)}
+	c := serve(accountsconnect.NewAccountsServiceHandler(server))(t)
+	c.says([]string{"setup", "--limit", "30"}, "The monthly limit is 30.00 USD.")
+	if server.limit == nil || server.limit.GetMonthly().GetMicros() != 30_000_000 {
+		t.Fatalf("limit asked %v", server.limit)
 	}
 }
 

@@ -564,7 +564,7 @@ func stagePhoneStarter(t *testing.T, attempt, _ string) (string, string) {
 	assetRoot := filepath.Join(repo, "scenarios/device-studio/assets/sources/phone-starter")
 	manifest := readPinnedPhoneFile(t, filepath.Join(assetRoot, "phone-starter-manifest.json"), phoneStarterManifestSHA, 128<<10)
 	script := readPinnedPhoneFile(t, filepath.Join(assetRoot, "derive_phone_starter.py"), phoneStarterScriptSHA, 1<<20)
-	sourcePath := "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v3/authored/original-iphone16pro-iter03.glb"
+	sourcePath := os.Getenv("HOME") + "/.vrooli/evidence/device-presentation-2026-10-18/v3/authored/original-iphone16pro-iter03.glb"
 	source := readPinnedPhoneFile(t, sourcePath, "46e7c79c1b54725e5f5e9ff876a3bd55f8c3eeba45e1d01e1a230ff5e7fd5b36", 8<<20)
 	if len(source) != 2583052 {
 		t.Fatal("pinned authored phone source size differs")

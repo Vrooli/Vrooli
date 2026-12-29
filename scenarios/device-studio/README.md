@@ -9,7 +9,7 @@ Device Studio is a reusable studio in development for showing authentic app reco
 Ten scoped reviewed-starter installers have actual local install/replay evidence. The exact-output readability flow has actual low-resolution rejections, adequate-output acceptances, revised-source reviews, and restart/readback evidence. The creation workflow retains imported-model edits, local reference-based model construction/refinement, and generated photographic candidates; successful generation does not imply visual approval. The persisted local creation session has completed an actual UI submission, reload, bounded local inference, contained finite compilation, scope-change refusal, and cancellation preservation. The consolidated current AppImage passed offline import/save/render/download/close/restart/reopen/edit. Its bundled high-resolution CPU 3D export remains unverified after the validation harness's10-minute wait limit; that failed validation is not a confirmed renderer outcome. Focused affected-owner tests,47 physical-workspace/API UI tests, UI typecheck and the scoped Test Genie structure/dependencies/programs phases pass. Follow [the delivery queue](docs/internal/goal/QUEUE.md) for exact receipts.
 
 Current Linux desktop artifact (private unsigned build):
-`/home/matthalloran8/Vrooli/scenarios/device-studio/artifacts/desktop/Device-Studio-20261021-linux-x64.AppImage`.
+`/home/operator/Vrooli/scenarios/device-studio/artifacts/desktop/Device-Studio-20261021-linux-x64.AppImage`.
 Its adjacent `usable-build-receipt.json` retains the artifact SHA and practical
 validation scope. This is a durable exported copy, not a dependency on a staging
 cache path.

@@ -65,12 +65,16 @@ func (a tenant) VerifyRequest(_ context.Context, r *http.Request) (identity.Prin
 	return identity.Principal{Kind: identity.ActorHuman, Verified: true, Subject: "account", Source: a.Source(), Scopes: []string{"compute-manager:write", "compute-manager:read"}}, nil
 }
 
-type treasury struct{ err error }
+type treasury struct {
+	err error
+	set *accountsv1.AgentAllowance
+}
 
 func (t *treasury) List(context.Context, string) ([]*accountsv1.AgentAllowance, error) {
 	return nil, t.err
 }
 func (t *treasury) Set(_ context.Context, _ string, a *accountsv1.AgentAllowance) (*accountsv1.AgentAllowance, error) {
+	t.set = a
 	return a, t.err
 }
 
@@ -108,7 +112,7 @@ func newRig(t *testing.T) *rig {
 	}}
 	figures := &costs.Service{DB: db, Providers: svc.Providers, Rentals: none{}, Reconcile: svc.Reconcile, Accounts: svc, Prices: svc, Rates: fx, Limit: gate}
 	svc.Costs = figures
-	away := &treasury{errors.New("down")}
+	away := &treasury{err: errors.New("down")}
 	return &rig{t: t, cloud: cloud, treasury: away, parts: func(p authn.Provider) http.Handler {
 		return server.New(server.Deps{Auth: authn.Config{Providers: []authn.Provider{p}}, Clock: schedule.System(), Logger: log.New(io.Discard, "", 0)},
 			accountsH.NewModule(svc, gate, away), costsH.NewModule(figures)).Handler()
@@ -244,5 +248,39 @@ func TestLimitAndAllowances(t *testing.T) {
 	}
 	if code, _ := r.send("nobody", costsconnect.CostsServiceGetMonthProcedure, `{"month":"2999-01"}`); code != 400 {
 		t.Errorf("a month to come: %d", code)
+	}
+}
+
+// TestSetAgentAllowancePreservesWeeklyAskAboveAndEnabled proves the API layer
+// passes the three allowance values through without swapping or rescaling them,
+// and refuses an allowance with no agent or a negative amount before Treasury is
+// called.
+func TestSetAgentAllowancePreservesWeeklyAskAboveAndEnabled(t *testing.T) {
+	r := newRig(t)
+	r.treasury.err = nil
+	code, body := r.send("operator", accountsconnect.AccountsServiceSetAgentAllowanceProcedure,
+		`{"agentId":"sessions:opencode","enabled":true,"weekly":{"currency":"USD","micros":"10000000"},"askAbove":{"currency":"USD","micros":"5250000"}}`)
+	if code != 200 {
+		t.Fatalf("set allowance: %d %s", code, body)
+	}
+	if r.treasury.set == nil || r.treasury.set.GetAgentId() != "sessions:opencode" || !r.treasury.set.GetEnabled() ||
+		r.treasury.set.GetWeekly().GetMicros() != 10_000_000 || r.treasury.set.GetAskAbove().GetMicros() != 5_250_000 ||
+		r.treasury.set.GetWeekly().GetCurrency() != "USD" {
+		t.Fatalf("Treasury was asked for %v", r.treasury.set)
+	}
+	if !strings.Contains(body, `"10000000"`) || !strings.Contains(body, `"5250000"`) {
+		t.Fatalf("response lost the allowance amounts: %s", body)
+	}
+	r.treasury.set = nil
+	for _, invalid := range []string{
+		`{"enabled":true}`,
+		`{"agentId":"sessions:opencode","enabled":true,"weekly":{"currency":"USD","micros":"-1"}}`,
+	} {
+		if code, body := r.send("operator", accountsconnect.AccountsServiceSetAgentAllowanceProcedure, invalid); code != 400 {
+			t.Errorf("%s: %d %s", invalid, code, body)
+		}
+	}
+	if r.treasury.set != nil {
+		t.Fatalf("invalid allowance reached Treasury: %v", r.treasury.set)
 	}
 }

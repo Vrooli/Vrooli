@@ -25,7 +25,7 @@ allocation's identity, date, time, duration, state, and lock remained
 unchanged. The test asserts the diagnostic fields at every route stage.
 
 Verification: `python3 -I
-/home/matthalloran8/.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/tools/rehearse_cross_consumer_schedule.py`
+/home/operator/.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/tools/rehearse_cross_consumer_schedule.py`
 passed both focused Planner route tests. It uses a temporary Portfolio root,
 synthetic owner-work journal, and disposable file-backed SQLite. Exact
-hashes/results and remaining limits are in the [PP9 G3 receipt](</home/matthalloran8/.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G3-PORTFOLIO-PRODUCER-20261210.md#rejected-row-diagnostics-through-the-cross-consumer-outage-rehearsal--2026-12-11-1621-utc>).
+hashes/results and remaining limits are in the [PP9 G3 receipt](</home/operator/.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G3-PORTFOLIO-PRODUCER-20261210.md#rejected-row-diagnostics-through-the-cross-consumer-outage-rehearsal--2026-12-11-1621-utc>).

@@ -1,7 +1,7 @@
 {
   "scenario":  "device-studio",
   "status":  "FAILED",
-  "target_path":  "/home/matthalloran8/Vrooli/scenarios/device-studio",
+  "target_path":  "/home/operator/Vrooli/scenarios/device-studio",
   "report":  {
     "findings":  [
       {

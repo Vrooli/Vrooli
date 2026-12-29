@@ -132,7 +132,7 @@ E4 smart-display v3:611runtime/config +46tests within admitted750/300. E5 visual
 
 ## Handoff
 
-Latest user: “We got interrupted. Please continue”; urgency remains. Native Luna collaboration authorized. Monitor and quality workers resumed with existing scopes; do not duplicate their owners. Curator's six projects are durable primary authoring, not test content; source/setup authored through public API. Original research preserved at /home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18.
+Latest user: “We got interrupted. Please continue”; urgency remains. Native Luna collaboration authorized. Monitor and quality workers resumed with existing scopes; do not duplicate their owners. Curator's six projects are durable primary authoring, not test content; source/setup authored through public API. Original research preserved at /home/operator/.vrooli/evidence/device-presentation-2026-10-18.
 
 Lease26 CLOSED:347 entries1.474GBlogical208466030unique bytes, consistent SQLite integrityOK,9succeeded/pending0, ownerClear200/TGcleanup200/rootgone. Archive E3/final-demos/lease26-final. Private seed600 /tmp/device-studio-delivery-lease26.json NEVER print resources or reuse it. DS then normally stopped. Prior lease24/25 archives preserved. ImageTools lease3 and ProgramRuntime lease1 retained unchanged. Desktop runs own private isolated leases; monitor owns their cleanup and evidence, including unresolved prior owned API child cleanup debt.
 

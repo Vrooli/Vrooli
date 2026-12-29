@@ -79,11 +79,11 @@ require('readline').createInterface({input:process.stdin}).on('line',line=>{
 		t.Fatal(err)
 	}
 	status, err := mcpcatalog.LoadProbeStatus(path, s, time.Now())
-	if err != nil || status.ToolCount != 44 || status.ToolSurface != "matches_expected" {
+	if err != nil || status.ToolCount != 41 || status.ToolSurface != "matches_expected" {
 		t.Fatal(status, err)
 	}
 	calls, err := c.ToolHealth(path, s.ID, time.Now())
-	if err != nil || len(calls) != 10 {
+	if err != nil || len(calls) != 11 {
 		t.Fatal(calls, err)
 	}
 	found := false

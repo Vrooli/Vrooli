@@ -364,7 +364,7 @@
         "upload_file": {
           "selector": "[data-testid=\"project-source-media-file\"]",
           "file_paths": [
-            "/home/matthalloran8/Vrooli/scenarios/device-studio/examples/demos/assets/source/phone-app-capture-frame0.png"
+            "/home/operator/Vrooli/scenarios/device-studio/examples/demos/assets/source/phone-app-capture-frame0.png"
           ]
         }
       },

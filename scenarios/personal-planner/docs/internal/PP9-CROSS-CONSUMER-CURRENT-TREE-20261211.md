@@ -13,7 +13,7 @@ schedule entry was read.
 Command, run from the repository root:
 
 ```sh
-python3 /home/matthalloran8/.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/tools/rehearse_cross_consumer_schedule.py
+python3 /home/operator/.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/tools/rehearse_cross_consumer_schedule.py
 ```
 
 The output reported `portfolio.schedule` v2 available/partial, zero synthetic

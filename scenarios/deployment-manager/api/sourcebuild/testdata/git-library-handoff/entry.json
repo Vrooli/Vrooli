@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "kind": "app",
+  "id": "demo",
+  "owner": "demo",
+  "version": "1.2.3",
+  "os": "linux",
+  "arch": "amd64",
+  "host_range": "",
+  "provides": null,
+  "state_class": "own-storage",
+  "license": "MIT",
+  "artifact_url": "https://builder-controlled.invalid/demo",
+  "sha256": "967345603af4c3f5c1f8a4097826e0d38c9f1298f21c2ace24d47528ff56e6ed",
+  "tree_sha256": "0ce661d1b55a1971a7058447029430d933a3aa738e1a3d631f13176ecb54ae05",
+  "size": 475,
+  "manifest": {
+    "version": "1.2.3",
+    "service": {
+      "name": "demo",
+      "license": "MIT"
+    },
+    "components": {
+      "api": {
+        "role": "api",
+        "build": {
+          "kind": "go_module",
+          "dir": "api"
+        },
+        "run": {
+          "argv": [
+            "{{bin.api}}"
+          ]
+        }
+      }
+    }
+  },
+  "publisher": "Test Publisher",
+  "released_at": "2024-01-01T00:00:00Z",
+  "expanded_bytes": 438,
+  "entries": 4
+}

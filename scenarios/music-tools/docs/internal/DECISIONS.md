@@ -68,7 +68,7 @@ The operator judged corrected ACE-Step V5 only very slightly better and requeste
 
 Current investigation prioritizes explicitly selected Eleven Music v2.5 and Google Lyria 3.5 for hosted listening, Stable Audio 3 for local feasibility, and HeartMuLa for a permissively licensed alternative. Published release/CPU/offload evidence qualifies older categorical hardware and quality rejections. No local throughput, superior sound, account entitlement or commercial lane is inferred. The gateway still lacks a music-generation request path, and Music is ACE-specific; reuse those owners if a candidate earns integration.
 
-Evidence: the model registry's reassessment section and `/home/matthalloran8/.vrooli/plan-artifacts/efforts/video-toolchain-reliability-2026-10-16/research/music-model-alternatives.md`. The bounded reports distinguish current official contracts, publisher claims and unverified tests. No model/dependency acquisition, paid call, source integration or lifecycle change occurred during the investigation.
+Evidence: the model registry's reassessment section and `/home/operator/.vrooli/plan-artifacts/efforts/video-toolchain-reliability-2026-10-16/research/music-model-alternatives.md`. The bounded reports distinguish current official contracts, publisher claims and unverified tests. No model/dependency acquisition, paid call, source integration or lifecycle change occurred during the investigation.
 
 
 ## Approved default local instrumental route — 2026-10-17

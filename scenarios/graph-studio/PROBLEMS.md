@@ -37,7 +37,7 @@ _No active issues. The JSONB tag filter was corrected to array containment and i
 
 **Solution Implemented**:
 1. ✅ Set executable permission on CLI binary with `chmod +x`
-2. ✅ Symlink at `/home/matthalloran8/.vrooli/bin/graph-studio` now functional
+2. ✅ Symlink at `/home/operator/.vrooli/bin/graph-studio` now functional
 
 **Test Results**:
 - All 34 tests now passing (100% pass rate)

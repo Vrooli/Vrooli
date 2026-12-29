@@ -314,9 +314,9 @@ func TestRetainedPhoneV2PublicManifestReplaysExactOutput(t *testing.T) { // [REQ
 	}
 	sources := map[string]string{
 		"plate.image":       filepath.Join(evidence, "worker/v6-replay/plate.png"),
-		"screen.image":      "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v4/phone/source-frame84.png",
+		"screen.image":      os.Getenv("HOME") + "/.vrooli/evidence/device-presentation-2026-10-18/v4/phone/source-frame84.png",
 		"active-mask.png":   filepath.Join(evidence, "worker/v6-replay/active-mask.png"),
-		"hardware-mask.png": "/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/physical-pill-mask.png",
+		"hardware-mask.png": os.Getenv("HOME") + "/.vrooli/evidence/device-presentation-2026-10-18/v6/phone/physical-pill-mask.png",
 	}
 	bindings := []ImageBinding{manifest.Plate, manifest.Screen, manifest.ActiveMask}
 	if manifest.HardwareMask != nil {

@@ -25,10 +25,10 @@ func TestRawCapturePresentationEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	phone, phoneHash := readPinnedPNG(t,
-		"/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v4/phone/source-frame84.png",
+		os.Getenv("HOME")+"/.vrooli/evidence/device-presentation-2026-10-18/v4/phone/source-frame84.png",
 		"bd6bd9f303fe60771928c6fc7d1e2a6bbb776a0f7f45fee2926a2e098f0c697d", image.Pt(430, 880))
 	desktop, desktopHash := readPinnedPNG(t,
-		"/home/matthalloran8/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/source/app-capture.png",
+		os.Getenv("HOME")+"/.vrooli/evidence/device-presentation-2026-10-18/v3/imported-laptop/source/app-capture.png",
 		"70ecddd6cfd3db8e32438a09f1c58d249fe83735bf28b99b7aa6e187461e389d", image.Pt(1440, 800))
 
 	phoneConfig := Config{Target: image.Pt(1206, 2622), Phone: &PhoneConfig{

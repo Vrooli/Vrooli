@@ -201,6 +201,90 @@ func TestSyncMarksBlocksUnreachableAndRetries(t *testing.T) {
 	}
 }
 
+// A prep or cook block whose meal day has passed must be retired, not kept
+// wanted. While the request stays wanted the planner keeps the work open and
+// re-places the missed block as its time passes, so a skipped or missed meal
+// fills the calendar with repeats. Retiring a block is one bounded
+// withdrawal; it must happen once and must not be revived by later passes.
+func TestMissedBlockIsRetiredInsteadOfRescheduledForever(t *testing.T) {
+	ctx := context.Background()
+	store := openStore(t)
+	planner := &fakePlanner{reminds: true}
+	syncer := Syncer{Store: store, Client: planner}
+	const monday, tuesday, wednesday = "2026-12-21", "2026-12-22", "2026-12-23"
+
+	mondayDesired := Build("ws", workload(), timing.Learn(nil, monday), monday, monday, "")
+	if len(mondayDesired) != 1 {
+		t.Fatalf("fixture should need exactly Monday's dinner: %+v", mondayDesired)
+	}
+	if err := syncer.Sync(ctx, "ws", mondayDesired, monday, time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+
+	// The next day the dinner is in the past and no longer part of what the
+	// plan needs. A skipped or missed block lands here.
+	tuesdayDesired := Build("ws", workload(), timing.Learn(nil, tuesday), tuesday, tuesday, "")
+	if err := syncer.Sync(ctx, "ws", tuesdayDesired, tuesday, time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	blocks, err := store.Blocks(ctx, "ws", monday, wednesday)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var past *Block
+	for i := range blocks {
+		if blocks[i].Date == monday {
+			past = &blocks[i]
+		}
+	}
+	if past == nil {
+		t.Fatal("Monday's block should still be recorded as history")
+	}
+	if past.Wanted {
+		t.Fatalf("a block past its meal day must stop being wanted, not be rescheduled: %+v", *past)
+	}
+	if past.State != StateWithdrawn {
+		t.Fatalf("a retired block should be withdrawn: %+v", *past)
+	}
+	if got := countID(planner.withdrawn, mondayDesired[0].ExternalID); got != 1 {
+		t.Fatalf("the missed block must be withdrawn exactly once, got %d: %v", got, planner.withdrawn)
+	}
+	if got := countRequest(planner.upserts, mondayDesired[0].ExternalID); got != 1 {
+		t.Fatalf("retiring a block must not re-request it, got %d requests", got)
+	}
+
+	// A later pass must not revive, re-request, or re-withdraw the same block.
+	if err := syncer.Sync(ctx, "ws", nil, wednesday, time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	if got := countID(planner.withdrawn, mondayDesired[0].ExternalID); got != 1 {
+		t.Fatalf("a retired block must not be withdrawn again, got %d: %v", got, planner.withdrawn)
+	}
+	if got := countRequest(planner.upserts, mondayDesired[0].ExternalID); got != 1 {
+		t.Fatalf("a retired block must not be re-requested, got %d requests", got)
+	}
+}
+
+func countID(ids []string, want string) int {
+	count := 0
+	for _, id := range ids {
+		if id == want {
+			count++
+		}
+	}
+	return count
+}
+
+func countRequest(requests []Request, externalID string) int {
+	count := 0
+	for _, request := range requests {
+		if request.ExternalID == externalID {
+			count++
+		}
+	}
+	return count
+}
+
 func TestUnavailableClientReportsThePlannerUnavailable(t *testing.T) {
 	_, err := Unavailable{Reason: "not wired"}.Upsert(context.Background(), Request{})
 	if !errors.Is(err, ErrPlannerUnavailable) {

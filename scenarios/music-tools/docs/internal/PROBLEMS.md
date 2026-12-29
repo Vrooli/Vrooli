@@ -81,7 +81,7 @@ Existing scenario edits from other work are preserved. Human listening feedback
 does not imply a calibrated quality or identity score.
 
 Final activation/cache preview, restoration and review evidence:
-`/home/matthalloran8/.vrooli/plan-artifacts/efforts/video-toolchain-reliability-2026-10-16/production/continuation/music/song-model-integration-v1/verification.json`.
+`/home/operator/.vrooli/plan-artifacts/efforts/video-toolchain-reliability-2026-10-16/production/continuation/music/song-model-integration-v1/verification.json`.
 
 
 Persistent register of known issues, tech debt, and deferred work
@@ -412,7 +412,7 @@ a migration handoff with a planned retirement path back into
 
 A localized implementation defect: `internal/capacity/types.go` admits both `grant` and `degrade`, but the Music Tools CLI adapter accepted only `grant`. Live composition jobs failed with “granted step offload-dit” presented as a denial. The focused regression reproduced this before the fix and now covers full/reduced grants plus queue/deny rejection. Profile metadata and the release callback remain intact.
 
-`go test -v ./internal/capacity ./handlers/composition` passed. Governed scenario restart healthy. Two live two-take batches succeeded under the reduced rung without stopping shared tenants. Scoped Test Genie unit run `20261015-185612-97316999` remains FAIL in the unrelated UI `test:coverage` command; no W0–W2 or full-suite certification claimed. Evidence and live job IDs: `/home/matthalloran8/.vrooli/plan-artifacts/efforts/product-video-research-2026-10-15/revision-03/music/capacity-repair.md`.
+`go test -v ./internal/capacity ./handlers/composition` passed. Governed scenario restart healthy. Two live two-take batches succeeded under the reduced rung without stopping shared tenants. Scoped Test Genie unit run `20261015-185612-97316999` remains FAIL in the unrelated UI `test:coverage` command; no W0–W2 or full-suite certification claimed. Evidence and live job IDs: `/home/operator/.vrooli/plan-artifacts/efforts/product-video-research-2026-10-15/revision-03/music/capacity-repair.md`.
 
 ## 2026-10-16 launch-video delivery repair
 

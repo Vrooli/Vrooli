@@ -14,8 +14,8 @@ func Register(app *cliapp.ScenarioApp) cliapp.CommandGroup {
 			{
 				Name:        "source-build",
 				NeedsAPI:    true,
-				Description: "Acquire a pinned Git commit and build a scenario source package in managed isolation",
-				Usage:       "source-build --repository <url|path> --scenario <slug> --version <semver> [--branch <name> | --tag <name>] [--target package|desktop] [--platform <os>] [--format json]",
+				Description: "Inspect a pinned Git source (branch, tag or full commit), stage an unsigned scenario package in managed isolation, or bind an existing signed release to the exact pinned artifact",
+				Usage:       "source-build --inspect --repository <url|path> --scenario <slug> --version <semver> [--branch <name>|--tag <name>|--commit <sha>] ... | source-build --execution-review <sha256> --repository <url|path> ... | source-build --bind --execution-review <sha256> --signed-entry <file> --component-archive <file> --repository <url|path> ...",
 				Run:         commands.Run,
 			},
 		},
