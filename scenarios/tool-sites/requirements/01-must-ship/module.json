@@ -1,0 +1,51 @@
+{
+  "_metadata": {
+    "description": "P0 requirements from the Tool Sites PRD: immutable release, deploy/rollback proof, exact buyer-action join and honest unavailable owner boundaries.",
+    "module": "P0-targets",
+    "priority": "P0",
+    "prd_ref": "PRD.md",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "TS-P0-001",
+      "title": "Immutable release manifest and build",
+      "status": "planned",
+      "prd_ref": "OT-P0-001",
+      "criticality": "P0",
+      "description": "A fresh owner build creates an immutable, hash-bound private release from ordinary offer input and retains the intended custom phone/desktop site structure.",
+      "tags": ["release", "manifest", "immutable"],
+      "validation": [{"type": "manual", "status": "planned", "notes": "First slice: add build/manifest tests tagged [REQ:TS-P0-001]."}]
+    },
+    {
+      "id": "TS-P0-002",
+      "title": "Preview, private deploy, rollback and served-hash readback",
+      "status": "planned",
+      "prd_ref": "OT-P0-002",
+      "criticality": "P0",
+      "description": "Preview, private deploy, deliberate failed release, exact rollback, revised deploy and served-hash readback are recorded with durable release receipts.",
+      "tags": ["release", "deploy", "rollback"],
+      "validation": [{"type": "manual", "status": "planned", "notes": "First slice: add state-machine and vertical-slice tests tagged [REQ:TS-P0-002]."}]
+    },
+    {
+      "id": "TS-P0-003",
+      "title": "Exact LPBS PS2 buyer-action join",
+      "status": "planned",
+      "prd_ref": "OT-P0-003",
+      "criticality": "P0",
+      "description": "The visible primary action reaches existing LPBS PS2 with exact Offer Desk offer/version and supported site/visit attribution; wrong-offer, stale-version and duplicate-callback cases refuse or replay safely with no duplicate durable outcome.",
+      "tags": ["buyer-action", "lpbs", "idempotency"],
+      "validation": [{"type": "manual", "status": "planned", "notes": "First slice: add synthetic LPBS join/refusal/idempotency tests tagged [REQ:TS-P0-003]."}]
+    },
+    {
+      "id": "TS-P0-004",
+      "title": "Honest unavailable and owner-boundary behavior",
+      "status": "planned",
+      "prd_ref": "OT-P0-004",
+      "criticality": "P0",
+      "description": "When Offer Desk, LPBS or required dependencies are unavailable, Tool Sites returns typed unavailable and stops before checkout; no duplicate payment, order, entitlement, analytics, offer or storage owner is created.",
+      "tags": ["boundary", "unavailable", "owner"],
+      "validation": [{"type": "manual", "status": "planned", "notes": "First slice: add unavailable-peer and ownership-boundary checks tagged [REQ:TS-P0-004]."}]
+    }
+  ]
+}
