@@ -188,7 +188,7 @@ func verifyTrainingPermission(file string) error {
 }
 
 func prepareSuite(ctx context.Context, run commandRunner, file, out string, entry recipe) (object, error) {
-	suite, err := run(ctx, "evaluation", "suite", "from-dataset", "--dataset", file, "--split", "heldout", "--input-field", "text", "--grader", "rewrite_v2", "--system-prompt", "Rewrite the passage in a natural voice. Keep facts, code, dates, numbers, UI names, menu paths, emphasized text and links exact. Copy privacy and consent sentences verbatim. Return only the rewritten passage.", "--out", out, "--json")
+	suite, err := run(ctx, "evaluation", "suite", "from-dataset", "--dataset", file, "--split", "heldout", "--input-field", "text", "--grader", "rewrite_v2", "--system-prompt", "Rewrite the passage in a natural voice. Preserve every fact, negation, qualification, code, date, number, product name, UI control label, menu path, emphasized text and link exactly, in the same order. Copy privacy and consent sentences verbatim without widening or narrowing their scope. Never rename a control or add or remove a claim. Return only the rewritten passage.", "--out", out, "--json")
 	if err != nil {
 		return nil, err
 	}

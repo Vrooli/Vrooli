@@ -33,7 +33,7 @@ prose-studio corpus sample list SET_ID --use exclude
 prose-studio corpus sample show SET_ID SAMPLE_ID
 ```
 
-For each approved row, record an author, ownership or explicit permission, evidence and permission for local inference. Choose **train** for examples of your voice or **holdout** for independent checks. Preserve the same thread ID across replies. Keep each thread and shared passage on one side of the split. A text change requires fresh review.
+For each approved row, record an author, ownership or explicit permission, evidence and permission for local inference. Choose **train** for examples of your voice or **holdout** for independent checks. Preserve the same source document ID and thread ID across related passages. Keep one document, thread and shared passage on one side of the split. A text change requires fresh review.
 
 ```sh
 prose-studio corpus check SET_ID
@@ -72,7 +72,7 @@ To stop, run `prose-studio training cancel JOB_ID --request-json '{"reason":"Sto
 
 The supervisor requests local capacity to compare the exported adapter with its base on the frozen suite. Until both outputs are available the voice remains untested. Read every pair against the original. Check names, dates, quantities and instructions yourself. New suites use Forge’s `rewrite_v2` screen. It looks for changed wording, selected numbers, dates, qualifications and inline code in the same order, and no flagged filler phrases. It also rejects changed menu paths, emphasized labels, links or privacy and consent sentences. At least half the words in each text must also occur in the other. Studio separately checks long copied spans against training data. Older pinned suites keep their original `rewrite_v1` grading rules.
 
-These English checks can miss a changed menu item or a reversed instruction. A relative gain may still leave most rewrites unusable. Verify the task yourself before confirming facts. Votes lock on submission. A tie, rejection, missing metric, failed check or unconfirmed facts keeps the candidate ineligible.
+These English checks can miss a changed menu item or a reversed instruction. A relative gain may still leave most rewrites unusable. Verify the task yourself before confirming facts. Votes lock on submission. A tie, rejection, missing metric, failed check, a failed `rewrite_v2` screen or unconfirmed facts keeps the candidate ineligible.
 
 ```sh
 prose-studio training compare JOB_ID

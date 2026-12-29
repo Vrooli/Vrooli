@@ -60,7 +60,7 @@ prose-studio configure api_base
 
 See [revision commands](../guides/studio-v5.md), [classic writing controls](../guides/writing-desk.md) and [training operations](../guides/training.md). A piece ID identifies editable writing. A run ID identifies a generation and a request ID identifies feedback. Never interchange them.
 
-For long works, [write and resume a manuscript](../operations/MANUSCRIPT.md) with `prose-studio write manuscript --plan "$PLAN" --key "$BOOK_KEY"`.
+For long works, [write and resume a manuscript](../operations/MANUSCRIPT.md) with `prose-studio write manuscript --plan "$PLAN" --key "$BOOK_KEY"`. To check continuity against the plan without writing the library, use `prose-studio write manuscript audit --plan "$PLAN" --copy "$COPY" --chapter 3`; see [audit a copy for continuity](../operations/MANUSCRIPT.md#audit-a-copy-for-continuity-before-judging-quality).
 
 ### Document operations
 

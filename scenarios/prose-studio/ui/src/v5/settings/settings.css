@@ -30,6 +30,20 @@
   cursor: pointer;
   padding-block: 12px;
 }
+.v5 .st-panel details.st-more {
+  margin: 22px 0 0;
+  padding-top: 4px;
+  border-top: 1px solid #908fa545;
+}
+.v5 .st-panel .st-more summary {
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--red);
+  font-weight: 540;
+}
+.v5 .st-panel .st-more > h3 {
+  margin-top: 20px;
+}
 .v5 .st-panel pre {
   white-space: pre-wrap;
 }

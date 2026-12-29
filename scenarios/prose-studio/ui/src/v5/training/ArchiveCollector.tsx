@@ -110,7 +110,7 @@ export function ArchiveCollector({
       }
       if (alive.current && current) {
         if (run) back?.();
-        else navigate(route(c, current.id), { replace: true });
+        else await navigate(route(c, current.id), { replace: true });
       }
     });
   }

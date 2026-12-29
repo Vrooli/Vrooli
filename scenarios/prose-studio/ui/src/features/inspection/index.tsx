@@ -38,7 +38,7 @@ export function Inspection({
         <input
           className="my-2 block w-full"
           type="file"
-          accept=".pdf,.docx"
+          accept=".pdf,.doc,.docx,.md,.markdown,.txt"
           disabled={loading}
           onChange={(e) => {
             const file = e.target.files?.[0];

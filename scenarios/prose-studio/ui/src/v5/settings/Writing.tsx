@@ -151,43 +151,46 @@ export function Writing() {
         <Jump to="voices">{t(strings.studioSettings.voiceReferences)}</Jump>
         <Jump to="trial">{t(strings.studioSettings.voiceTrials)}</Jump>
       </div>
-      <h3>{t(strings.studioSettings.newDrafts)}</h3>
-      <Defaults />
-      <h3>{t(strings.studioSettings.language)}</h3>
-      <label>
-        {t(strings.studioSettings.interfaceLanguage)}{" "}
-        <select
-          value={getCurrentLocale()}
-          onChange={(e) => {
-            const next = SUPPORTED_LOCALES.find(
-              (code) => code === e.target.value,
-            );
-            if (next) void setLocale(next);
-          }}
-        >
-          {SUPPORTED_LOCALES.map((code) => (
-            <option key={code} value={code}>
-              {getLocaleConfig(code).nativeLabel}
-            </option>
+      <details className="st-more">
+        <summary>{t(strings.studioSettings.moreOptions)}</summary>
+        <h3>{t(strings.studioSettings.newDrafts)}</h3>
+        <Defaults />
+        <h3>{t(strings.studioSettings.language)}</h3>
+        <label>
+          {t(strings.studioSettings.interfaceLanguage)}{" "}
+          <select
+            value={getCurrentLocale()}
+            onChange={(e) => {
+              const next = SUPPORTED_LOCALES.find(
+                (code) => code === e.target.value,
+              );
+              if (next) void setLocale(next);
+            }}
+          >
+            {SUPPORTED_LOCALES.map((code) => (
+              <option key={code} value={code}>
+                {getLocaleConfig(code).nativeLabel}
+              </option>
+            ))}
+          </select>
+        </label>
+        <h3>{t(strings.studioSettings.classicTools)}</h3>
+        <div className="row">
+          {Object.entries({
+            overview: t(strings.studioSettings.overview),
+            classic: t(strings.studioSettings.writingWorkspace),
+            jobs: t(strings.studioSettings.jobs),
+            variation: t(strings.studioSettings.variations),
+            document: t(strings.studioSettings.documents),
+            styles: t(strings.studioSettings.styles),
+            declarations: t(strings.studioSettings.declarations),
+          }).map(([path, name]) => (
+            <Link key={path} to={"/" + path} className="link">
+              {name} →
+            </Link>
           ))}
-        </select>
-      </label>
-      <h3>{t(strings.studioSettings.classicTools)}</h3>
-      <div className="row">
-        {Object.entries({
-          overview: t(strings.studioSettings.overview),
-          classic: t(strings.studioSettings.writingWorkspace),
-          jobs: t(strings.studioSettings.jobs),
-          variation: t(strings.studioSettings.variations),
-          document: t(strings.studioSettings.documents),
-          styles: t(strings.studioSettings.styles),
-          declarations: t(strings.studioSettings.declarations),
-        }).map(([path, name]) => (
-          <Link key={path} to={"/" + path} className="link">
-            {name} →
-          </Link>
-        ))}
-      </div>
+        </div>
+      </details>
     </>
   );
 }

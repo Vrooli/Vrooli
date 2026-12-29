@@ -60,7 +60,11 @@ func (s trainingStore) comparison(op string, job jobRecord, plan string, w http.
 		if !review.confirm(w, r, reason) {
 			return
 		}
-		v, e := s.promote(r.Context(), job, result, original, review.manifest, f.Name())
+		inputs := make(map[string]string, len(original))
+		for id, source := range original {
+			inputs[id] = source.Input
+		}
+		v, e := s.promote(r.Context(), job, result, inputs, review.manifest, f.Name())
 		if e != nil {
 			writeError(w, 409, e.Error())
 			return
@@ -93,7 +97,7 @@ func (result evaluation) bindVote(w http.ResponseWriter, decision *vote, digest 
 	return true
 }
 
-func (c comparisonCase) lockReading(tx *sql.Tx, job, digest, original string, decision vote) (reading, bool, error) {
+func (c comparisonCase) lockReading(tx *sql.Tx, job, digest string, original comparisonSource, decision vote) (reading, bool, error) {
 	var swap bool
 	var locked string
 	var random [1]byte
@@ -116,17 +120,17 @@ func (c comparisonCase) lockReading(tx *sql.Tx, job, digest, original string, de
 	return c.blindReading(digest, original, locked, swap)
 }
 
-func (c comparisonCase) blindReading(digest, original, locked string, swap bool) (reading, bool, error) {
+func (c comparisonCase) blindReading(digest string, original comparisonSource, locked string, swap bool) (reading, bool, error) {
 	a, b, candidate := c.Base, c.Candidate, "b"
 	if swap {
 		a, b, candidate = b, a, "a"
 	}
 	eligible := true
 	var v vote
-	if json.Unmarshal([]byte(locked), &v) != nil || v.Vote != candidate || !v.Facts || !factCheck(original, c.Candidate) {
+	if json.Unmarshal([]byte(locked), &v) != nil || v.Vote != candidate || !v.Facts || !candidateFacts(original, c.Candidate) {
 		eligible = false
 	}
-	return reading{checksum(digest + c.ID), a, b, original, "Preserve every fact and write naturally.", v.Vote}, eligible, nil
+	return reading{checksum(digest + c.ID), a, b, original.Input, "Preserve every fact and write naturally.", v.Vote}, eligible, nil
 }
 
 func (review *reviewBatch) record(w http.ResponseWriter, ctx context.Context, db *sql.DB, result evaluation, decision vote) bool {
@@ -167,7 +171,7 @@ func (review *reviewBatch) record(w http.ResponseWriter, ctx context.Context, db
 type reviewBatch struct {
 	job, digest, manifest string
 	eligible              bool
-	original              map[string]string
+	original              map[string]comparisonSource
 	readings              []reading
 }
 

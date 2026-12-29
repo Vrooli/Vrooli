@@ -16,14 +16,21 @@ import (
 type artifactFile struct{ Path, SHA256 string }
 
 type jobRecord struct {
-	ID       string `json:"job_id"`
-	State    string `json:"state"`
-	SHA      string `json:"plan_sha256"`
-	Updated  string `json:"updated_at"`
-	Attempt  int    `json:"attempt"`
-	Progress []struct{ Percent int }
-	Result   struct {
+	ID      string `json:"job_id"`
+	State   string `json:"state"`
+	SHA     string `json:"plan_sha256"`
+	Updated string `json:"updated_at"`
+	Attempt int    `json:"attempt"`
+	Events  []struct {
+		Reason string `json:"reason"`
+	}
+	Progress []struct {
+		Percent int
+		Message string
+	}
+	Result struct {
 		Evaluation json.RawMessage
+		Message    string `json:"message"`
 		Artifact   struct{ Files []artifactFile }
 	}
 }
@@ -45,10 +52,16 @@ type queueEntry struct{ ID, State, Hold, Reason, Start string }
 
 func queue(ctx context.Context, id string) string { return inspectQueue(ctx, id).State }
 
+// runCapacityCLI is the narrow boundary to capacity queue cancellation and
+// readback. Tests replace it so withdrawal never touches a real GPU or queue.
+var runCapacityCLI = func(ctx context.Context, args ...string) ([]byte, error) {
+	return exec.CommandContext(ctx, "vrooli", append([]string{"capacity"}, args...)...).Output()
+}
+
 func inspectQueue(ctx context.Context, id string) queueEntry {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	raw, err := exec.CommandContext(ctx, "vrooli", "capacity", "queue", "--json").Output()
+	raw, err := runCapacityCLI(ctx, "queue", "--json")
 	if err != nil {
 		return queueEntry{State: "unknown"}
 	}
@@ -100,9 +113,12 @@ func (q queueEntry) apply(result object) {
 }
 
 func cancelQueue(ctx context.Context, id string) bool {
+	if withdrawalAlreadyHandled(ctx) {
+		return true
+	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	if exec.CommandContext(ctx, "vrooli", "capacity", "job-cancel", "model-forge:"+id, "--json").Run() != nil {
+	if _, err := runCapacityCLI(ctx, "job-cancel", "model-forge:"+id, "--json"); err != nil {
 		return false
 	}
 	return queue(ctx, id) == "finished"
@@ -114,9 +130,9 @@ func (s trainingStore) job(op string, w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "invalid job ID")
 		return
 	}
-	var plan, submitted string
+	var plan, manifest, submitted, review string
 	var revoked bool
-	if s.db.QueryRow("SELECT j.plan,coalesce(j.submitted,''),s.revoked FROM training_jobs j JOIN training_snapshots s ON j.manifest=s.manifest WHERE j.id=?", id).Scan(&plan, &submitted, &revoked) != nil {
+	if s.db.QueryRow("SELECT j.plan,j.manifest,coalesce(j.submitted,''),coalesce(j.receipt,''),s.revoked FROM training_jobs j JOIN training_snapshots s ON j.manifest=s.manifest WHERE j.id=?", id).Scan(&plan, &manifest, &submitted, &review, &revoked) != nil {
 		writeError(w, 404, "No private training job found for this set.")
 		return
 	}
@@ -127,6 +143,10 @@ func (s trainingStore) job(op string, w http.ResponseWriter, r *http.Request) {
 	}
 	if op == "cancel" {
 		s.cancelJob(job, submitted, w, r)
+		return
+	}
+	if op == "resume" || op == "resume_status" {
+		s.recoveryJob(op, job, plan, manifest, submitted, review, revoked, w, r)
 		return
 	}
 	if op == "comparison" || op == "votes" || op == "promote" {
@@ -216,6 +236,9 @@ func (s trainingStore) jobReceipt(job jobRecord, revoked bool, submitted, op str
 	}
 	if v, e := voice(r.Context(), s.db, id); e == nil {
 		result["voice"] = v
+	}
+	if cleanup, ok := withdrawalCleanupFor(s.db, id); ok {
+		result["withdrawal"] = cleanup
 	}
 	if op == "receipt" {
 		w.Header().Set("Content-Disposition", "attachment; filename="+id+".json")

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	reviewH "prose-studio/handlers/review"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,6 +109,20 @@ func (browserGateway) Generate(_ context.Context, req prose.GatewayRequest) ([]p
 	text := "The last ferry leaves at six."
 	if req.Role == "classify.fast" {
 		text = `"email"`
+	}
+	if strings.Contains(req.SchemaJSON, `"verdicts"`) {
+		ids := []string{}
+		for _, line := range strings.Split(req.Query, "\n") {
+			if !strings.HasPrefix(line, "FINDING ") {
+				continue
+			}
+			if id := strings.TrimSpace(strings.TrimPrefix(line, "FINDING ")); id != "" {
+				ids = append(ids, fmt.Sprintf(`{"id":%s,"verdict":"contradiction"}`, id))
+			}
+		}
+		text = `{"verdicts":[` + strings.Join(ids, ",") + `]}`
+	} else if strings.Contains(req.SchemaJSON, `"findings"`) {
+		text = `{"findings":[]}`
 	}
 	return []prose.GatewayCandidate{{Text: text, Model: "browser-fixture", Provider: "test"}}, nil
 }

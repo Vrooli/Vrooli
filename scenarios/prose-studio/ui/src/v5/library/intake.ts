@@ -71,7 +71,7 @@ export async function readDraft(file: File) {
       throw new Error("Choose a nonempty UTF-8 text file.");
     return { title, text, receipt: file.name + " · UTF-8 text" };
   }
-  if (!/\.(pdf|docx)$/i.test(file.name))
+  if (!/\.(pdf|docx|doc)$/i.test(file.name))
     throw new Error("Choose Word, PDF, Markdown, text or Content Desk JSON.");
   const form = new FormData();
   form.append("file", file);
@@ -103,7 +103,7 @@ export async function readDraft(file: File) {
   return {
     title,
     text: result.text,
-    format: /\.docx$/i.test(file.name) ? "Chapter" : "Essay",
+    format: /\.docx?$/i.test(file.name) ? "Chapter" : "Essay",
     receipt: [
       file.name,
       "Editable text only. Check tables, links, footnotes and tracked changes. Layout, images and comments are not preserved.",

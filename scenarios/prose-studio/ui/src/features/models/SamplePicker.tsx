@@ -128,7 +128,7 @@ export function SamplePicker({
           <input
             className="block w-full min-w-0"
             type="file"
-            accept=".pdf,.docx"
+            accept=".pdf,.doc,.docx,.md,.markdown,.txt"
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";

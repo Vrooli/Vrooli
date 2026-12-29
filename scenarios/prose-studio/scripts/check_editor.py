@@ -38,6 +38,7 @@ def new_brief(page: Page, base: str) -> str:
     expect(page.get_by_role("textbox", name="Manuscript")).to_have_value(original)
     page.get_by_role("link", name="Give feedback").click()
     page.get_by_label("What should change, and why?").fill("Update the last sailing.")
+    page.locator(".rvMore summary").click()
     page.get_by_label("Use the current brief").check()
     with page.expect_response(lambda r: r.url.endswith("/requests") and r.request.method == "POST") as pending:
         page.get_by_role("button", name="Suggest changes").click()

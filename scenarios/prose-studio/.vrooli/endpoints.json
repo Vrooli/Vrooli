@@ -350,6 +350,53 @@
       }
     },
     {
+      "id": "jobs_acceptance",
+      "path": "/api/v1/jobs/acceptance",
+      "method": "POST",
+      "summary": "Review a job material against acceptance criteria",
+      "description": "Runs the local AI-text detector plus employment-gap, ATS/HR parse, used-fact, one-company and stale-posting checks over a resume or cover letter and returns each criterion's pass/fail with evidence.",
+      "category": "jobs",
+      "request": {
+        "type": "AcceptanceRequest",
+        "properties": {
+          "company": "string",
+          "content": "string",
+          "factIds": "array<string>",
+          "id": "string",
+          "kind": "string",
+          "now": "string",
+          "openingId": "string",
+          "postedAt": "string"
+        }
+      },
+      "response": {
+        "type": "AcceptanceReport",
+        "properties": {
+          "checks": "array<Check>",
+          "detector": "DetectorScore",
+          "verdict": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "jobs_list_cover_letters",
       "path": "/api/v1/jobs/cover-letters",
       "method": "GET",
@@ -1864,6 +1911,32 @@
       }
     },
     {
+      "id": "studio_manuscript_audit",
+      "path": "/api/v1/studio/manuscript/audit",
+      "method": "POST",
+      "summary": "Compare a manuscript copy with its plan using local semantic checks without saving",
+      "description": "Compare a manuscript copy with its plan using local semantic checks without saving",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "studio_feedback",
       "path": "/api/v1/studio/pieces/{id}/requests",
       "method": "POST",
@@ -2553,6 +2626,58 @@
           "request": {
             "transport": "none",
             "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_resume_status",
+      "path": "/api/v1/models/jobs/{job}/resume",
+      "method": "GET",
+      "summary": "Inspect interrupted job recovery checks and remedy",
+      "description": "Inspect interrupted job recovery checks and remedy",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_resume",
+      "path": "/api/v1/models/jobs/{job}/resume",
+      "method": "POST",
+      "summary": "Queue one reviewed resume from a verified checkpoint",
+      "description": "Queue one reviewed resume from a verified checkpoint",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
           },
           "response": {
             "transport": "json",

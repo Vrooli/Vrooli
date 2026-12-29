@@ -50,7 +50,10 @@ links work without either. Remote OK is an optional read-only JSON feed whose
 query terms are sent only when the operator runs a search; failures are isolated
 from the manual path. Resume review is a deterministic evidence and role-term
 check, never a claim that the truth of a statement has been verified. The UI
-keeps external application submission under the operator's control.
+keeps external application submission under the operator's control. Generated
+materials can be checked against named acceptance criteria — local AI-text
+detection plus employment-gap, ATS/HR-style parse, used-fact source, one-company
+and stale-posting checks — through `POST /api/v1/jobs/acceptance`.
 
 
 This document keeps ownership, source paths, and surface responsibilities

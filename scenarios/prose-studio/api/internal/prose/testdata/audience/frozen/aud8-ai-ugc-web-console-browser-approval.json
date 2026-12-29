@@ -1,0 +1,18 @@
+{
+  "caseId": "ai-ugc-web-console-browser-approval",
+  "source": "aud8",
+  "version": 1,
+  "text": "[Overlay: AI-generated presenter]\n\n[0:00-0:03]\n(Visual: Split screen showing a standard browser with many tabs and the Web Console isolated browser with none.)\nHost: When you use an agent to test apps, don't let it see your whole session.\n(Caption: No cookies. No open tabs.)\n\n[0:03-0:07]\n(Visual: Screen recording of a 'Approve one tab' or 'Decline' prompt appearing in the console.)\nHost: Web Console opens an isolated browser first. You simply approve one specific tab.\n(Caption: Approve one tab or Decline)\n\n[0:07-0:12]\n(Visual: A single shared tab is shown while a login/OAuth screen remains private on the user's side.)\nHost: Only that specific tab is shared. Your passwords, OAuth consents, and account decisions stay with you.\n(Caption: Only one tab shared. Passwords stay yours.)\n\n[0:12-0:15]\n(Visual: Text overlay on center of screen.)\nHost: Share one tab, not your session.\n(Caption: Share one tab, not your session.)\n\nPost Caption: Keep your credentials private. Web Console lets agents work in an isolated browser where you only share the specific tab they need. (AI-generated presenter)\n\nCTA: Try it now.",
+  "expectedAccepted": false,
+  "expectedReasonContains": [
+    "too long: 175 words, maximum 150",
+    "too long: 50 spoken words, maximum 41",
+    "timed beat 0-3s has 15 spoken words, maximum 9",
+    "timed beat 3-7s has 13 spoken words, maximum 11",
+    "timed beat 7-12s has 16 spoken words, maximum 14"
+  ],
+  "forbiddenReasonContains": [
+    "missing spoken track",
+    "missing requirement"
+  ]
+}

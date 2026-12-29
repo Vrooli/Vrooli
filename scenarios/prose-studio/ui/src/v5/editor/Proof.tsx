@@ -14,6 +14,8 @@ import { Handback } from "./Handback";
 import { useVolume } from "./volume";
 import { continuity } from "./comparison";
 import { Sea } from "./Sea";
+import { PlanAudit } from "./PlanAudit";
+import { AuthorChecks } from "./AuthorChecks";
 export default function Proof({
   w,
   project,
@@ -171,6 +173,7 @@ export default function Proof({
             ))}
           </nav>
           <div key={mode} id="edSummary">
+            <AuthorChecks text={p.text} runId={p.runId} />
             {mode === "Continuity" ? (
               <>
                 {volume.error ? (
@@ -214,6 +217,7 @@ export default function Proof({
                     {t(strings.studioEditor.runLocalChecks)}
                   </button>
                 )}
+                <PlanAudit p={p} project={project} />
                 <Link to="?mode=Return">
                   {t(strings.studioEditor.finalRead)}
                 </Link>

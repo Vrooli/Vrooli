@@ -44,14 +44,38 @@ func BoundVoice(ctx context.Context, db voiceDB, piece string) (Binding, error) 
 	return b, nil
 }
 
+func bindingComplete(expected Binding) bool {
+	return expected.Piece != "" && expected.Job != "" && expected.Receipt != ""
+}
+
+func bindingMatches(current, expected Binding) bool {
+	if current.Job == "" || current.Receipt != expected.Receipt {
+		return false
+	}
+	return current.Job == expected.Job
+}
+
+func expectedVoiceMatches(expected Binding, v PrivateVoice) bool {
+	if expected.Role != "" && expected.Role != v.Role {
+		return false
+	}
+	return expected.Model == "" || expected.Model == v.Model
+}
+
 func VerifyBinding(ctx context.Context, db *sql.DB, expected Binding) (PrivateVoice, error) {
+	if !bindingComplete(expected) {
+		return PrivateVoice{}, errProof
+	}
 	current, e := BoundVoice(ctx, db, expected.Piece)
-	if e != nil || current.Job == "" || current.Receipt != expected.Receipt || current.Job != expected.Job {
+	if e != nil || !bindingMatches(current, expected) {
 		return PrivateVoice{}, errProof
 	}
 	v, e := voice(ctx, db, current.Job)
 	if e != nil {
 		return v, e
+	}
+	if !expectedVoiceMatches(expected, v) {
+		return PrivateVoice{}, errProof
 	}
 	m, e := privateRoute(ctx, current.Job)
 	if e != nil || m.Model != v.Model || m.Provider != v.Provider {
@@ -79,9 +103,9 @@ func (s trainingStore) binding(op string, w http.ResponseWriter, r *http.Request
 		return
 	}
 	defer tx.Rollback()
-	old, e := BoundVoice(ctx, tx, piece)
-	if e != nil && op != "detach" {
-		writeError(w, 409, errProof.Error())
+	old, e := boundVoiceForWrite(ctx, tx, piece, op)
+	if e != nil {
+		writeError(w, 409, e.Error())
 		return
 	}
 	if op == "voice" {
@@ -104,6 +128,20 @@ func (s trainingStore) binding(op string, w http.ResponseWriter, r *http.Request
 type attachment struct {
 	Job     string `json:"jobId"`
 	Receipt string
+}
+
+func boundVoiceForWrite(ctx context.Context, tx *sql.Tx, piece, op string) (Binding, error) {
+	old, e := BoundVoice(ctx, tx, piece)
+	if e == nil {
+		return old, nil
+	}
+	if op == "detach" && errors.Is(e, errProof) {
+		return Binding{Piece: piece, Job: old.Job, Receipt: old.Receipt}, nil
+	}
+	if errors.Is(e, errProof) {
+		return old, errProof
+	}
+	return old, errors.New("Binding storage unavailable.")
 }
 
 func (s trainingStore) requestedVoice(w http.ResponseWriter, r *http.Request, op string, in *attachment) (PrivateVoice, bool) {
@@ -148,7 +186,7 @@ func (old Binding) resolve(ctx context.Context, tx *sql.Tx, op string, target Pr
 		target, e = voice(ctx, tx, old.Previous)
 		var prior string
 		if e != nil || tx.QueryRow("SELECT prior_receipt FROM training_bindings WHERE piece=?", old.Piece).Scan(&prior) != nil || target.Receipt != prior {
-			return PrivateVoice{}, errProof
+			return PrivateVoice{}, errors.New("The previous voice is no longer authorized or intact. Attach a current verified voice.")
 		}
 	}
 	if target.Job != "" {
@@ -160,10 +198,21 @@ func (old Binding) resolve(ctx context.Context, tx *sql.Tx, op string, target Pr
 	return target, nil
 }
 
+func restorablePrior(ctx context.Context, tx *sql.Tx, old Binding) (string, string) {
+	if old.Job == "" || old.Receipt == "" {
+		return "", ""
+	}
+	if _, e := voice(ctx, tx, old.Job); e != nil || old.Receipt == "" {
+		return "", ""
+	}
+	return old.Job, old.Receipt
+}
+
 func (old Binding) bind(ctx context.Context, w http.ResponseWriter, tx *sql.Tx, target PrivateVoice, key, digest string) {
 	piece := old.Piece
-	if old.Job != target.Job {
-		_, e := tx.Exec("INSERT INTO training_bindings VALUES(?,?,?,?,?) ON CONFLICT(piece) DO UPDATE SET job=excluded.job,receipt=excluded.receipt,prior_job=excluded.prior_job,prior_receipt=excluded.prior_receipt", piece, target.Job, target.Receipt, old.Job, old.Receipt)
+	if old.Job != target.Job || old.Receipt != target.Receipt {
+		priorJob, priorReceipt := restorablePrior(ctx, tx, old)
+		_, e := tx.Exec("INSERT INTO training_bindings VALUES(?,?,?,?,?) ON CONFLICT(piece) DO UPDATE SET job=excluded.job,receipt=excluded.receipt,prior_job=excluded.prior_job,prior_receipt=excluded.prior_receipt", piece, target.Job, target.Receipt, priorJob, priorReceipt)
 		if e != nil {
 			writeError(w, 409, "The binding changed. Refresh the draft.")
 			return

@@ -45,7 +45,7 @@ export function FindingCard({
           t(strings.studioEditor.continuityStale),
         );
         setAction("");
-        if (!f.comparison) navigate("?mode=Return");
+        if (!f.comparison) await navigate("?mode=Return");
       });
     } else if (canEdit) {
       const candidate =

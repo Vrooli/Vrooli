@@ -44,6 +44,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
+  min-height: 44px;
   margin: 12px 0;
   font-size: 14px !important;
 }

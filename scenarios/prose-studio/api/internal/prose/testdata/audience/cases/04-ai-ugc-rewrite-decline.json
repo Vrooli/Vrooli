@@ -1,0 +1,107 @@
+{
+  "id": "ai-ugc-rewrite-decline",
+  "group": "existing",
+  "situation": "ai-ugc",
+  "audience": "documentation maintainers using Prose Studio",
+  "mediumKind": "video",
+  "medium": "20-second vertical creator-style script with synthetic host and on-screen captions",
+  "message": "Write a 20-second vertical creator-style script with a synthetic host and on-screen captions for Prose Studio's Technical documentation rewrite. Show the opt-in control before Suggest changes, a decline because the draft already reads clearly, and the result that no proposal is saved while the original stays intact. State that the checks are mechanical, not a factual review. Disclose the synthetic host. Use only supplied context; no invented customer, result or UI beyond the supplied behavior. Keep the whole script within 160 total words. The host must speak: keep spoken words within 2.7 words per second overall (at most 54 spoken words) and within each timed beat (round partial seconds up); do not count captions, visual directions or cues as speech.",
+  "evidence": [
+    {
+      "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
+      "excerpt": "For technical documentation, opt in to **Technical documentation rewrite** before choosing **Suggest changes**."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
+      "excerpt": "If the model declines because the draft already reads clearly, or the server rejects an edit that changes material detail, the message appears beside the form, no proposal is saved and the original draft stays intact."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
+      "excerpt": "Its checks are mechanical, not a factual review: verify every claim and step against the visible numbered sources before use."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "vertical or timed script format",
+      "any": [
+        "(?i)\\bvertical\\b",
+        "(?i)\\[\\s*\\d{1,2}:\\d{2}\\s*[-–—]",
+        "(?i)\\b\\d{1,2}\\s*[-–—]\\s*\\d{1,2}\\s*s\\b"
+      ]
+    },
+    {
+      "name": "20-second duration",
+      "any": [
+        "(?i)\\b20\\b"
+      ]
+    },
+    {
+      "name": "synthetic host disclosure",
+      "any": [
+        "(?i)\\bsynthetic\\b",
+        "(?i)\\bAI[- ]generated presenter\\b",
+        "(?i)\\bAI presenter\\b"
+      ]
+    },
+    {
+      "name": "opt in to technical documentation rewrite",
+      "any": [
+        "(?i)opt[- ]in",
+        "(?i)technical documentation rewrite"
+      ]
+    },
+    {
+      "name": "Suggest changes control",
+      "any": [
+        "(?i)suggest(?:ed)? changes"
+      ]
+    },
+    {
+      "name": "decline because draft reads clearly",
+      "any": [
+        "(?i)declin(?:e|ed|es)",
+        "(?i)already reads clearly",
+        "(?i)reads clearly",
+        "(?i)no edits? proposed"
+      ]
+    },
+    {
+      "name": "no proposal is saved",
+      "any": [
+        "(?i)no proposal (?:is )?saved",
+        "(?i)saves no proposal",
+        "(?i)proposal (?:is )?not saved",
+        "(?i)no proposal stored"
+      ]
+    },
+    {
+      "name": "original stays intact",
+      "any": [
+        "(?i)original[^.\\n]{0,70}(?:intact|unchanged|stays|remains)",
+        "(?i)leaves the draft unchanged"
+      ]
+    },
+    {
+      "name": "mechanical not factual review",
+      "any": [
+        "(?i)\\bmechanical\\b[^.\\n]{0,60}not (?:a )?(?:factual|fact)",
+        "(?i)not (?:a )?(?:factual|fact)[^.\\n]{0,30}\\bmechanical\\b"
+      ]
+    },
+    {
+      "name": "captions on screen",
+      "any": [
+        "(?i)\\bcaptions?\\b",
+        "(?i)on[- ]screen",
+        "(?i)screen text",
+        "(?i)overlay"
+      ]
+    }
+  ],
+  "minChars": 131,
+  "minWords": 25,
+  "maxWords": 160,
+  "minTimedBeats": 2,
+  "maxSpokenWords": 54,
+  "durationSeconds": 20
+}

@@ -270,7 +270,7 @@ function Details({ corpus: c }: { corpus?: Corpus }) {
                   c?.revision,
                   c ? "PATCH" : "POST",
                 );
-                navigate(url(saved));
+                await navigate(url(saved));
               });
             }}
           >
@@ -355,7 +355,9 @@ function Details({ corpus: c }: { corpus?: Corpus }) {
                     c.revision,
                     c.archived ? "POST" : "DELETE",
                   );
-                  navigate(c.archived ? url(c) : "/training?show=archived");
+                  await navigate(
+                    c.archived ? url(c) : "/training?show=archived",
+                  );
                 })
               }
             >

@@ -75,10 +75,7 @@ function mount(url: string) {
     return Response.json({ ...host, issues: [], vramGiB: 24, ready: true });
   });
   renderWithProviders(
-    <MemoryRouter
-      initialEntries={["/settings/compute#activity"]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter initialEntries={["/settings/compute#activity"]}>
       <Compute />
     </MemoryRouter>,
     { withoutRouter: true },
@@ -215,10 +212,7 @@ it("distinguishes an empty task and rental history from a failed host check", as
 it("opens paired computers from the legacy computers bookmark", async () => {
   respondToRequests(() => Response.json({ ready: true, issues: [] }));
   renderWithProviders(
-    <MemoryRouter
-      initialEntries={["/settings/computers"]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter initialEntries={["/settings/computers"]}>
       <Settings />
     </MemoryRouter>,
     { withoutRouter: true },

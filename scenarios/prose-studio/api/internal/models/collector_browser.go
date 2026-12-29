@@ -22,8 +22,61 @@ type collectionWorkers struct {
 	active  sync.Map
 }
 
+func browserID(value string) bool {
+	if len(value) < 1 || len(value) > 128 || value[0] == '-' {
+		return false
+	}
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+func browserArticleURL(value string) bool {
+	if len(value) < 9 || len(value) > 2048 || !strings.HasPrefix(value, "https://") {
+		return false
+	}
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if c <= 0x20 || c >= 0x7f || c == '?' || c == '#' {
+			return false
+		}
+	}
+	return true
+}
+
+// browserArgv builds a closed browser operation from fixed tokens and
+// validated identifiers or HTTPS article URLs. No caller token is forwarded
+// verbatim; the executable invokes the argument vector directly without a shell.
+func browserArgv(args ...string) ([]string, error) {
+	invalid := errors.New("invalid browser operation")
+	argv := []string{"browser"}
+	switch {
+	case len(args) == 3 && args[0] == "capabilities" && args[1] == "--required" && args[2] == "observe,control":
+		argv = append(argv, "capabilities", "--required", "observe,control")
+	case len(args) == 5 && args[0] == "open" && args[1] == "--backend" && args[2] == "chrome" && args[3] == "--shared-tab" && browserID(args[4]):
+		argv = append(argv, "open", "--backend", "chrome", "--shared-tab", args[4])
+	case len(args) == 4 && args[0] == "observe" && args[2] == "--article-url" && browserID(args[1]) && browserArticleURL(args[3]):
+		argv = append(argv, "observe", args[1], "--article-url", args[3])
+	case len(args) == 2 && args[0] == "close" && browserID(args[1]):
+		argv = append(argv, "close", args[1])
+	default:
+		return nil, invalid
+	}
+	return argv, nil
+}
+
 func browserCommand(ctx context.Context, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "vrooli", append([]string{"browser"}, args...)...)
+	argv, err := browserArgv(args...)
+	if err != nil {
+		return nil, err
+	}
+	// #nosec G702 -- fixed executable, no shell; browserArgv constructs the
+	// argument vector from literals plus validated identifiers and HTTPS URLs.
+	cmd := exec.CommandContext(ctx, "vrooli", argv...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -31,6 +84,8 @@ func browserCommand(ctx context.Context, args ...string) ([]byte, error) {
 	if err = cmd.Start(); err != nil {
 		return nil, err
 	}
+	stop := context.AfterFunc(ctx, func() { _ = cmd.Process.Kill() })
+	defer stop()
 	b, readErr := io.ReadAll(io.LimitReader(out, maxBody+1))
 	out.Close()
 	if err = cmd.Wait(); err != nil {

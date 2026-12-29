@@ -186,6 +186,39 @@ describe("Formats", () => {
     expect(screen.queryByLabelText(en.workspace.scanText)).toBeNull();
   });
 
+  it("imports Markdown and legacy DOC through the shared reader", async () => {
+    const onChange = vi.fn();
+    vi.mocked(uploadFile)
+      .mockResolvedValueOnce(Response.json({ text: "Markdown body" }))
+      .mockResolvedValueOnce(Response.json({ text: "Legacy body" }));
+    renderWithProviders(<Formats text="" onChange={onChange} />);
+    const picker = screen.getByLabelText(en.workspace.importPdfOrDocx);
+    expect(picker).toHaveAttribute(
+      "accept",
+      expect.stringContaining(".doc"),
+    );
+    expect(picker).toHaveAttribute(
+      "accept",
+      expect.stringContaining(".md"),
+    );
+    fireEvent.change(picker, {
+      target: { files: [new File(["# Title"], "notes.md")] },
+    });
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith("Markdown body"),
+    );
+    fireEvent.change(picker, {
+      target: { files: [new File(["doc"], "resume.doc")] },
+    });
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith("Legacy body"),
+    );
+    expect(uploadFile).toHaveBeenCalledWith(
+      "/formats/import",
+      expect.any(FormData),
+    );
+  });
+
   it("ignores an empty file selection", () => {
     renderWithProviders(<Formats text="" onChange={vi.fn()} />);
     fireEvent.change(screen.getByLabelText(en.workspace.importPdfOrDocx), {

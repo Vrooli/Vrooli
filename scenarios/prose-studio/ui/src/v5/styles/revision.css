@@ -316,6 +316,41 @@
 .v5 .rvForm .primary {
   width: 100%;
 }
+.v5 .rvRoute {
+  margin: 14px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.v5 .rvRouteOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  cursor: pointer;
+  font-size: 15px !important;
+}
+.v5 .rvRouteOption input {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
+  margin: 0;
+  flex: none;
+  accent-color: var(--red);
+}
+.v5 .rvRoute .quiet {
+  margin: 2px 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.v5 .rvRail .rvRouteReview {
+  margin: 10px 0;
+}
+.v5 .rvNote.rvProblem {
+  border-left-width: 4px;
+}
 .v5 .rvAside {
   display: block;
   font-size: 14px;

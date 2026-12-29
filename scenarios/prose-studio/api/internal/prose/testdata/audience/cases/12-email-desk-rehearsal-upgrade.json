@@ -1,0 +1,115 @@
+{
+  "id": "email-desk-rehearsal-upgrade",
+  "group": "email",
+  "situation": "email",
+  "audience": "maintainer preparing a Prose Studio upgrade rehearsal",
+  "mediumKind": "email",
+  "medium": "email with subject line, greeting and body, at most 120 words",
+  "message": "Write an email with a subject line and greeting to the maintainer preparing a Prose Studio upgrade rehearsal. Ask them to prepare the backup and the review owner for the check. Explain why copying a running database may lose work, how much free space to reserve and where the writes will go. Include one explicit condition for postponing the check. Stay at most 120 words. Do not imply the check already ran; no invented dates, tickets or signatory.",
+  "evidence": [
+    {
+      "path": "scenarios/prose-studio/docs/operations/DESK.md",
+      "excerpt": "Create a consistent SQLite online backup using the configured scenario storage path. Keep it inside private storage with restricted permissions. Copying a running database file alone can omit its write-ahead log."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/operations/DESK.md",
+      "excerpt": "The rehearsal reads the supplied backup and review owner. All writes happen in private temporary directories. Allow enough free space for three database copies, the replayed manuscripts and two copies of the review owner. Run it while the review owner is quiet. A concurrent change fails verification."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "subject line",
+      "any": [
+        "(?im)^\\s*(?:\\*\\*)?subject(?:\\*\\*)?\\s*[:\\-–—]"
+      ]
+    },
+    {
+      "name": "email greeting",
+      "any": [
+        "(?im)^\\s*(?:hi|hello|dear|greetings|good (?:morning|afternoon|evening))\\b"
+      ]
+    },
+    {
+      "name": "prepare backup",
+      "any": [
+        "(?i)\\bbackup\\b"
+      ]
+    },
+    {
+      "name": "prepare review owner",
+      "any": [
+        "(?i)review owner"
+      ]
+    },
+    {
+      "name": "copying running database can lose work",
+      "any": [
+        "(?i)(?:copy(?:ing)?|copied)[^.\\n]{0,60}(?:running|live)[^.\\n]{0,30}database",
+        "(?i)running database[^.\\n]{0,60}copy",
+        "(?i)write-ahead log",
+        "(?i)\\bWAL\\b"
+      ]
+    },
+    {
+      "name": "write-ahead log or lost work reason",
+      "any": [
+        "(?i)write-ahead log",
+        "(?i)\\bWAL\\b",
+        "(?i)(?:omit|lose|miss|inconsistent)[^.\\n]{0,40}(?:work|write|log|state)"
+      ]
+    },
+    {
+      "name": "reserve space for three database copies",
+      "any": [
+        "(?i)(?:three|3)[^.\\n]{0,40}(?:database|db)[^.\\n]{0,20}cop",
+        "(?i)(?:three|3)\\s+cop(?:y|ies)[^.\\n]{0,30}(?:database|db)"
+      ]
+    },
+    {
+      "name": "space for replayed manuscripts",
+      "any": [
+        "(?i)replayed manuscripts",
+        "(?i)manuscripts?[^.\\n]{0,20}replay",
+        "(?i)replay[^.\\n]{0,20}manuscripts?"
+      ]
+    },
+    {
+      "name": "space for two review-owner copies",
+      "any": [
+        "(?i)(?:two|2)[^.\\n]{0,30}review owner",
+        "(?i)review owner[^.\\n]{0,30}(?:two|2)"
+      ]
+    },
+    {
+      "name": "writes go to private temporary directories",
+      "any": [
+        "(?i)private temporary director(?:y|ies)",
+        "(?i)private (?:temp|tmp) director(?:y|ies)",
+        "(?i)temporary director(?:y|ies)[^.\\n]{0,30}private"
+      ]
+    },
+    {
+      "name": "explicit postponement condition",
+      "any": [
+        "(?i)(?:postpone|delay|pause|reschedule|wait|stop|do not run|don't run)[^.\\n]{0,140}(?:quiet|concurrent|change)",
+        "(?i)(?:quiet|concurrent change)[^.\\n]{0,120}(?:postpone|delay|pause|wait|stop|fails? verification)"
+      ]
+    }
+  ],
+  "forbidden": [
+    {
+      "name": "implies check already ran",
+      "pattern": "(?i)\\b(?:the )?(?:check|rehearsal|verification)\\s+(?:already\\s+)?(?:ran|passed|completed|succeeded)\\b"
+    },
+    {
+      "name": "invented support ticket",
+      "pattern": "(?i)\\b(?:ticket|case)\\s*(?:#|number\\s*)?\\d+\\b|\\bopened a (?:support )?ticket\\b"
+    },
+    {
+      "name": "invented personal signatory",
+      "pattern": "(?im)^\\s*(?:sincerely|best|regards|warm regards|thanks|thank you),?\\s*$\\n+\\s*[A-Z][a-z]+ [A-Z][a-z]+\\s*$"
+    }
+  ],
+  "minChars": 131,
+  "maxWords": 120
+}

@@ -185,7 +185,13 @@ well to exercise live skills and local inference on the public passages.
 Open a piece and choose **Give feedback**. Describe the problem and why it matters.
 For a passage edit, select plain text within one line that occurs exactly once.
 Save the comment to return later, propose a manual edit or request one or two
-local alternatives. By default a revision reuses the original run’s evidence.
+local alternatives. For technical documentation, opt in to **Technical
+documentation rewrite** to request a constrained whole-piece rewrite. It clears
+any passage scope, preserves facts, steps, numbers, code, links and privacy
+wording, and only makes a proposal for review. If the server rejects the rewrite
+because a material detail changed, the original draft remains intact. Leave the
+option off to keep the ordinary editorial flow unchanged. By default a revision
+reuses the original run’s evidence.
 To replace it, review the current brief, voice, situation and private source
 notes, then choose the current brief when generating. This creates a linked
 local run with those inputs. Changing them again before acceptance requires
@@ -214,6 +220,7 @@ arrives. Retrying with that key and the identical input recovers the operation.
 prose-studio write desk list --status review
 prose-studio write desk open --piece "$PIECE"
 prose-studio write desk feedback --piece "$PIECE" --generation "$GEN"  --message "Keep the date and shorten the introduction" --key "$FEEDBACK_KEY"
+prose-studio write desk feedback --piece "$PIECE" --generation "$GEN" --message "Rewrite for a new reader" --route instructional --key "$REWRITE_KEY"
 prose-studio write desk request --request "$REQUEST" --events
 prose-studio write desk diff --piece "$PIECE" --request "$REQUEST" --generation "$GEN"
 prose-studio write desk diff --piece "$PIECE" --request "$REQUEST" --generation "$GEN" --select "$HUNKS"
@@ -230,7 +237,7 @@ read the current copy and compare it again before deciding.
 
 | Path | Body or result |
 | --- | --- |
-| POST `pieces/{id}/requests` | Supply `message`, optional `passage` and `count`. Use `newBrief: true` for newly reviewed inputs, `saveOnly: true` for a note or supply a full `candidate` for a manual proposal. |
+| POST `pieces/{id}/requests` | Supply `message`, optional `passage` and `count`. Use `newBrief: true` for newly reviewed inputs, `saveOnly: true` for a note or supply a full `candidate` for a manual proposal. Supply `route: "instructional"` only for a generated whole-piece technical documentation rewrite of a nonempty draft; omit `passage`, `saveOnly` and `candidate`. A declined or rejected rewrite saves no proposal and leaves the draft unchanged. |
 | GET `pieces/{id}/requests` | Feedback summaries, newest first. |
 | GET `requests/{id}` | Status, frozen base, available alternatives, selected changes and any resulting revision. |
 | POST `pieces/{id}/compare` | Supply `requestId`, a one-based `version` and optional `selected` IDs. A `candidate` override recalculates changes. Ranges use UTF-16 offsets in `currentText`. |
@@ -627,6 +634,63 @@ for thirteen built-in formats and one custom format. The optional
 `PROSE_STUDIO_LONG_TEST=1 go test -count=1 -timeout 16m -run TestLiveLongScript ./internal/prose`
 runs a full local example. Inspect the transcript for correct reasoning,
 complete answers, continuity and pacing. The word count estimates duration.
+
+### Audience acceptance checks
+
+`TestAudienceLive` replaces the old length-only smoke loop with source-backed
+briefs and concrete checks. It uses an isolated in-memory Studio store and the
+local loopback Gateway only. Each case cites public repository files under
+`scenarios/prose-studio`, `scenarios/web-console`, `scenarios/test-genie` or the
+root docs; the test verifies every quoted excerpt against its source file before
+calling a model.
+
+```sh
+cd scenarios/prose-studio/api
+AI_GATEWAY_URL="http://127.0.0.1:$(vrooli scenario port ai-gateway API_PORT)" \
+PROSE_AUDIENCE_LIVE=1 \
+PROSE_AUDIENCE_OUT=/tmp/prose-studio-audience-acceptance \
+go test -timeout 80m -count=1 -run '^TestAudienceLive$' ./internal/prose
+```
+
+The suite has sixteen cases with one draft each. Per-case limits are four
+minutes for short formats and nine minutes for each technical article, so the
+worst-case suite duration is 74 minutes; use `-timeout 80m`. Set
+`PROSE_AUDIENCE_CASES` to a comma-separated list of IDs to rerun a subset. Set
+`PROSE_AUDIENCE_OUT` to a private directory to control where the JSON receipt
+lands; otherwise a private temporary directory is used. The receipt is written
+even when cases fail and records the brief, audience, medium, evidence paths,
+full draft text, character and word counts, and per-draft rejection reasons.
+File mode is `0600` inside a `0700` directory.
+
+| Case ID | Group | Situation | Medium |
+| --- | --- | --- | --- |
+| `social-post-preview-refresh` | existing | `social-post` | long X post |
+| `social-post-restore-versions` | existing | `social-post` | compact X post |
+| `ai-ugc-web-console-browser-approval` | existing | `ai-ugc` | 15-second vertical script |
+| `ai-ugc-rewrite-decline` | existing | `ai-ugc` | 20-second vertical script |
+| `hooks-web-console-file-editor` | existing | `hooks` | two hooks with reveals |
+| `hooks-prose-plan-audit` | existing | `hooks` | two hooks with reveals |
+| `launch-video-web-console-editor` | existing | `launch-video` | 20-second product film |
+| `launch-video-browser-share` | existing | `launch-video` | 15-second product film |
+| `directory-page-web-console-previews` | existing | `directory-page` | three-entry comparison |
+| `directory-page-shipped-surfaces` | existing | `directory-page` | three-surface directory |
+| `email-manuscript-timeout` | email | `email` | support email |
+| `email-desk-rehearsal-upgrade` | email | `email` | maintainer email |
+| `reddit-restart-operation-id` | reddit-social | `social-post` | Reddit self-post |
+| `social-test-genie-attachment` | reddit-social | `social-post` | compact social post |
+| `technical-blog-resume-manuscript` | technical-blog | `technical-article` | ~500-word article |
+| `technical-blog-browser-consent` | technical-blog | `technical-article` | ~500-word article |
+
+The checks require the concrete behavior in each brief, enforce the requested
+audience and medium, reject invented prices, percentages, quotes, testimonials,
+contact details, links, urgency, deadlines, personal anecdotes and placeholders,
+and accept varied phrasing. They do not require rote sentences. Run the offline
+fixture and validator checks without a Gateway:
+
+```sh
+cd scenarios/prose-studio/api
+go test -count=1 -run '^TestAudienceAcceptance' ./internal/prose
+```
 
 ## From evidence to publishable drafts
 

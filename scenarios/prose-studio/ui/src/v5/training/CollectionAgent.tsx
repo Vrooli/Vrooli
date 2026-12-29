@@ -115,7 +115,7 @@ function Review({ run, c }: { run: Collection; c: Corpus }) {
                   { digest: preview.digest },
                   run.corpusRevision,
                 );
-                navigate(url(c) + "?use=exclude", { replace: true });
+                await navigate(url(c) + "?use=exclude", { replace: true });
               })
             }
           >

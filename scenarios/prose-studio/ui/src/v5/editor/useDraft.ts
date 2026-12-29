@@ -173,7 +173,7 @@ export function useDraft(initial: Piece) {
       );
       cache.setQueryData(["feedback", request.id], request);
       commit(await fetchPiece(initial.id));
-      navigate(
+      await navigate(
         path(initial.id, "revise?request=" + encodeURIComponent(request.id)),
       );
     });

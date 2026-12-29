@@ -44,7 +44,7 @@ Start with the [editorial guide](skills/prose-studio/references/editorial.md). C
 
 Use **Brief → Find public sources** to preview a public question or up to four URLs. Attach useful passages and save. Reopen the brief to inspect the page, excerpt, retrieval time and available receipts. Read the original before relying on a partial excerpt. Opt in to using the current brief and private sources when requesting a new local take.
 
-Use `novel-chapter`, `technical-article` or `research-essay` for a sustained draft. For a complete book or report, [plan and resume the manuscript](docs/operations/MANUSCRIPT.md). Check each scene against prior decisions and the ending against the opening. Run technical examples separately.
+Use `novel-chapter`, `technical-article` or `research-essay` for a sustained draft. For a complete book or report, [plan and resume the manuscript](docs/operations/MANUSCRIPT.md): new novel chapters planned at 900 words or more are staged in bounded local beats, and a failed chapter waits for review, retry or repair before it can advance. For a whole-piece technical documentation rewrite, opt in to the constrained route in [the V5 guide](docs/guides/studio-v5.md); it makes a reviewable proposal or leaves the original intact, and its checks do not replace verifying visible sources. Check each scene against prior decisions and the ending against the opening. Run technical examples separately.
 
 Export a piece or ordered project as plain text, Markdown, PDF, DOCX or EPUB. Source notes and feedback stay in Studio. Include citations the reader needs in the text itself. Review the rendered file and verify the last passage survived.
 

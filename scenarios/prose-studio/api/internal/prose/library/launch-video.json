@@ -1,5 +1,6 @@
 {
   "namedDraft": true,
+  "timedScript": true,
   "id": "launch-video",
   "title": "Launch video",
   "description": "Write a short product launch video, treatment, visual proof sequence or narrated product film.",

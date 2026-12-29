@@ -1,0 +1,7 @@
+{
+  "caseId": "hooks-web-console-file-editor",
+  "source": "aud8",
+  "version": 1,
+  "text": "Option 1: A direct answer\n\nHook: Your draft stays open even if the file changes on disk.\nReveal: The Web Console editor keeps your workspace active and provides a \"Reload from disk\" action to sync content while preserving atomic saves and file modes.\n\nOption 2: An observed situation\n\nHook: Need to edit Markdown, code, or plain text files with confidence?\nReveal: Supported writable UTF-8 files in the Web Console include Edit, Save, and Cancel controls. These edits are atomic and preserve your original file mode.",
+  "expectedAccepted": true
+}

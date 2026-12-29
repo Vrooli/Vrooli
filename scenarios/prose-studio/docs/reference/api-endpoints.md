@@ -43,6 +43,17 @@ and mirrors `api-core/health.Response` field-for-field.
 | `/api/v1/models` | Manage writing sets, review imports, prepare jobs and inspect results | [Training guide](../guides/training.md) |
 | `/api/v1/formats` | Import, render or inspect document text | [Formats service](../../api/internal/formats) |
 
+## Job readiness HTTP operations
+
+| Endpoint | Purpose | Implementation |
+| --- | --- | --- |
+| `POST /api/v1/jobs/acceptance` | Run the acceptance criteria for one résumé or cover letter: local AI-text detection plus employment-gap, ATS/HR-style parse, used-fact source verification, one-company materials, and stale-posting checks. Returns each criterion's `pass`/`warn`/`fail`/`skipped` with evidence. | [Acceptance review](../../api/internal/jobs/acceptance.go) |
+
+`POST /api/v1/jobs/acceptance` accepts `kind` (`resume` or `cover-letter`) with either a saved `id`
+or inline `content`. An optional `openingId` resolves the target company, description, and capture
+date; `factIds`/`facts` supply the linked evidence; `postedAt` and `now` accept RFC3339 times for a
+reproducible run. See the [job-material acceptance guide](../guides/job-material-acceptance.md).
+
 Read [write preconditions and recovery](../operations/DESK.md) before automating mutations. A current generation controls concurrency. An idempotency key identifies a particular command payload. The generation and key have different purposes.
 
 ## Adding a new endpoint

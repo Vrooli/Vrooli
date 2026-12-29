@@ -20,7 +20,7 @@ const deskHelp = `prose-studio write desk <operation> [flags]
   list [--q TEXT] [--status review] [--cursor ID]
   search --q TEXT
   open|versions|requests --piece ID
-  feedback --piece ID --message TEXT [--passage TEXT] [--count 1|2] [--save-only]
+  feedback --piece ID --message TEXT [--passage TEXT] [--count 1|2] [--save-only] [--route instructional]
   request --request ID [--events --timeout 5m]
   diff --piece ID --request ID [--version 1|2] [--select ID,ID]
   accept --request ID --token PREVIEW [--version 1|2] [--select ID,ID]
@@ -34,18 +34,18 @@ preview all changes. Output is JSON. --events emits JSON lines on status changes
 
 var deskFlags = map[string]string{
 	"list": "q status cursor", "search": "q", "open": "piece", "versions": "piece", "requests": "piece",
-	"feedback": "piece message passage count save-only generation key", "request": "request events timeout",
+	"feedback": "piece message passage count save-only route generation key", "request": "request events timeout",
 	"diff": "piece request version select generation", "accept": "request version select token generation key",
 	"cancel": "request generation key", "discard": "request generation key", "restore": "piece revision generation key", "handback": "piece generation key",
 }
 
 type deskOptions struct {
-	verb                                                                                 string
-	piece, request, revision, q, status, cursor, key, token, selection, message, passage string
-	generation, version, count                                                           int
-	saveOnly, events                                                                     bool
-	timeout                                                                              time.Duration
-	selected                                                                             []string
+	verb                                                                                        string
+	piece, request, revision, q, status, cursor, key, token, selection, message, passage, route string
+	generation, version, count                                                                  int
+	saveOnly, events                                                                            bool
+	timeout                                                                                     time.Duration
+	selected                                                                                    []string
 }
 
 func deskCommand(client deskClient, args []string, out io.Writer) error {
@@ -86,6 +86,7 @@ func (o *deskOptions) parse(args []string, out io.Writer) error {
 	f.StringVar(&o.selection, "select", "", "selection")
 	f.StringVar(&o.message, "message", "", "message")
 	f.StringVar(&o.passage, "passage", "", "passage")
+	f.StringVar(&o.route, "route", "", "rewrite route")
 	f.IntVar(&o.generation, "generation", -1, "working generation")
 	f.IntVar(&o.version, "version", 1, "candidate number")
 	f.IntVar(&o.count, "count", 1, "candidate count")
@@ -211,6 +212,9 @@ func (o deskOptions) write(r *deskRequest) error {
 		}
 		r.path += "/requests"
 		r.body = map[string]any{"message": o.message, "passage": o.passage, "count": o.count, "saveOnly": o.saveOnly}
+		if o.route != "" {
+			r.body["route"] = o.route
+		}
 	case "diff":
 		r.path += "/compare"
 		r.body["requestId"] = o.request

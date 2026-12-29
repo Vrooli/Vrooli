@@ -9,6 +9,7 @@ import { studioApi } from "../../api/studio";
 import type { Project, Note } from "../desk";
 import type { Workspace } from "./useDraft";
 import { fetchPiece, path, unique } from "./data";
+import { AuthorChecks } from "./AuthorChecks";
 
 type Props = { w: Workspace; tab: string; project: Project; selection: string };
 export function Margin({ w, tab, project, selection }: Props) {
@@ -31,6 +32,7 @@ export function Margin({ w, tab, project, selection }: Props) {
     <div id="marginbody">
       {tab === "Checks" ? (
         <>
+          <AuthorChecks text={p.text} runId={p.runId} />
           <Link className="pfLink" to={path(p.id, "proof")}>
             <span>
               {t(strings.studioEditor.proofThisPiece)}

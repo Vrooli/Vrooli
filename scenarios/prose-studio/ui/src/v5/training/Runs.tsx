@@ -5,6 +5,7 @@ import { useTranslation } from "../../i18n";
 import { type Corpus, endpoint, url, useAction, useData } from "./api";
 import { Fact, Notice } from "./common";
 import { Configure } from "./Configure";
+import { JobRecovery } from "./JobRecovery";
 import { PrivateVoice } from "./PrivateVoice";
 const jobPath = (id: string) => "jobs/" + encodeURIComponent(id);
 type Job = {
@@ -165,6 +166,10 @@ function Monitor({ id, c }: { id: string; c: Corpus }) {
         </Fact>
       )}
       {data?.reason && <p className="tr-issue">{data.reason}</p>}
+      {!data?.revoked &&
+        ["interrupted", "failed"].includes(status) && (
+          <JobRecovery key={id} id={id} />
+        )}
       {events.length > 0 && (
         <details className="tx-inspect">
           <summary>{t(strings.studioTraining.statusLog)}</summary>

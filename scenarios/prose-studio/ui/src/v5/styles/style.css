@@ -16,6 +16,11 @@
   --red: #be3d22;
   --soft: #ece9de;
   --muted: #636c68;
+  --accent-amber: #ffbd69;
+  --accent-amber-ink: #2a1827;
+  --surface-wash: #82888720;
+  --buckram: #0c343d;
+  --buckram-ink: #ffe8b8;
   background: var(--paper);
   color: var(--ink);
   font:
@@ -93,7 +98,7 @@
 .v5 button:hover,
 .v5 a:hover,
 .v5 .active {
-  background: #82888720;
+  background: var(--surface-wash);
 }
 .v5 .primary {
   background: var(--ink);
@@ -119,7 +124,7 @@
 }
 .v5 .rail {
   color: #fff9dd;
-  background: #0c343d;
+  background: var(--buckram);
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -509,11 +514,13 @@
   --red: #ffb756;
   --muted: #b0b6ce;
   --soft: #282e50;
+  --night-canvas: #141832;
+  --night-quiet: #bec1d7;
   background:
     radial-gradient(ellipse at 66% 10%, #3c3654 0%, transparent 57%),
     linear-gradient(115deg, #101935, #171a36 60%, #12152a);
   background-attachment: scroll;
-  background-color: #141832;
+  background-color: var(--night-canvas);
 }
 .v5:not(.day) header {
   background: #11152bde;
@@ -528,8 +535,8 @@
   mask-image: linear-gradient(black 84%, transparent);
 }
 .v5:not(.day) .primary {
-  background: #ffbd69;
-  color: #2a1827;
+  background: var(--accent-amber);
+  color: var(--accent-amber-ink);
 }
 .v5:not(.day) .primary:hover {
   background: #ffda95;
@@ -559,7 +566,7 @@
   text-shadow: 0 0 38px #ffae653d;
 }
 .v5:not(.day) .quiet {
-  color: #bec1d7;
+  color: var(--night-quiet);
 }
 .v5:not(.day) .book small {
   color: #babfde;
@@ -569,7 +576,7 @@
   border-color: #aaaaff20;
 }
 .v5:not(.day) .book .active {
-  box-shadow: inset 3px 0 #ffbd69;
+  box-shadow: inset 3px 0 var(--accent-amber);
 }
 .v5:not(.day) .bar .active {
   background: #ffbf5e18;
@@ -1135,8 +1142,8 @@
   top: 0;
   overflow: hidden;
   border-radius: 4px 7px 7px 4px;
-  background: #0c343d;
-  color: #ffe8b8;
+  background: var(--buckram);
+  color: var(--buckram-ink);
   box-shadow:
     1px 4px #efe3c4,
     3px 6px #bbaa8a,
@@ -1511,6 +1518,22 @@
 .v5 .review-heading > .jacket {
   width: 136px;
   flex-shrink: 0;
+}
+.v5 .new-cover-title {
+  margin: 6px 0 0;
+}
+.v5 .new-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+.v5 .new-options label {
+  min-width: 0;
+}
+@media (max-width: 359px) {
+  .v5 .new-options {
+    grid-template-columns: 1fr;
+  }
 }
 .v5 .review-tabs {
   border-bottom: 1px solid #8886;

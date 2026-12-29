@@ -12,7 +12,7 @@ import (
 
 // Match the Forge PEFT text-row path with the actual pinned tokenizer. The
 // optimizer step count is an estimate for one device using epoch scheduling.
-const tokenProbe = `
+const measureProbe = `
 import sys, os, json, math
 os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",HF_HUB_DISABLE_TELEMETRY="1")
 from transformers import AutoTokenizer
@@ -39,7 +39,7 @@ func measure(ctx context.Context, dir string, base writingBase, manifest string,
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	root := forgeRoot()
-	args := []string{"-E", "-P", "-c", tokenProbe, filepath.Join(root, "models", base.ID), filepath.Join(filepath.Dir(manifest), "train.jsonl"), encode(r.Parameters.Epochs)}
+	args := []string{"-E", "-P", "-c", measureProbe, filepath.Join(root, "models", base.ID), filepath.Join(filepath.Dir(manifest), "train.jsonl"), encode(r.Parameters.Epochs)}
 	out, e := exec.CommandContext(ctx, filepath.Join(root, "toolchain", "venv", "bin", "python"), args...).Output()
 	if e != nil || !json.Valid(out) {
 		return nil, errors.New("Check the installed Forge tokenizer and chat template. Each training passage must yield 2–1,024 tokens.")

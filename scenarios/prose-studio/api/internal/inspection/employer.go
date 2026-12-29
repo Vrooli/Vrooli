@@ -37,6 +37,11 @@ func employmentMonth(name, numeric string, fallback int) int {
 	return 0
 }
 
+// EmploymentGaps reports possible gaps between recognized experience date
+// ranges. It is the exported form of the resume review's gap check so a
+// non-inspection caller (job-material acceptance) can reuse the same rule.
+func EmploymentGaps(text string) []Finding { return employmentGapFindings(text) }
+
 func employmentGapFindings(text string) []Finding {
 	intervals := experienceDates(text)
 	sort.SliceStable(intervals, func(i, j int) bool { return intervals[i].start < intervals[j].start })

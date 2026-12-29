@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -21,7 +22,7 @@ func (s trainingStore) apply(tx *sql.Tx, c *Corpus, op string, r *http.Request, 
 	case "create", "update", "archive", "restore":
 		return updateCorpus(tx, c, op, b)
 	case "sample", "add", "edit", "remove", "recover", "withdraw":
-		return changeSample(tx, c, op, r.PathValue("sid"), b)
+		return changeSample(s, tx, c, op, r, r.PathValue("sid"), b)
 	case "bulk":
 		return bulkUsage(tx, c, b)
 	case "check", "build":
@@ -98,21 +99,6 @@ func updateCorpus(tx *sql.Tx, c *Corpus, op string, b []byte) (any, error) {
 	return c, saveCorpus(tx, c)
 }
 
-func withdrawSample(tx *sql.Tx, c *Corpus, a *Sample) error {
-	if e := revokeSnapshots(tx, c.ID); e != nil {
-		return e
-	}
-	if _, e := tx.Exec("UPDATE training_bindings SET job='',receipt='' WHERE job IN (SELECT j.id FROM training_jobs j JOIN training_snapshots s ON s.manifest=j.manifest WHERE s.corpus=?)", c.ID); e != nil {
-		return e
-	}
-	a.Withdrawn = true
-	a.revoke()
-	if _, e := tx.Exec("UPDATE training_snapshots SET revoked=1 WHERE corpus=?", c.ID); e != nil {
-		return e
-	}
-	return nil
-}
-
 func (a *Sample) edit(b []byte, existing bool) error {
 	old := a.SampleFields
 	if e := parse(b, &a.SampleFields); e != nil {
@@ -124,7 +110,7 @@ func (a *Sample) edit(b []byte, existing bool) error {
 	return nil
 }
 
-func changeSample(tx *sql.Tx, c *Corpus, op, sid string, b []byte) (any, error) {
+func changeSample(s trainingStore, tx *sql.Tx, c *Corpus, op string, r *http.Request, sid string, b []byte) (any, error) {
 	var a Sample
 	if sid != "" {
 		if e := fetch(tx, "SELECT payload FROM training_samples WHERE corpus=? AND id=?", &a, c.ID, sid); e != nil {
@@ -136,7 +122,13 @@ func changeSample(tx *sql.Tx, c *Corpus, op, sid string, b []byte) (any, error) 
 	case "sample":
 		return a, nil
 	case "withdraw":
-		err = withdrawSample(tx, c, &a)
+		ctx := context.Background()
+		if r != nil {
+			ctx = r.Context()
+		}
+		err = s.withdrawSampleLineage(ctx, tx, c, &a, r)
+		a.Withdrawn = true
+		a.revoke()
 	case "recover", "remove":
 		a.Archived = op == "remove"
 	default:

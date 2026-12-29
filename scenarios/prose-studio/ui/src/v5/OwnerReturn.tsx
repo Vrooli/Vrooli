@@ -35,7 +35,7 @@ export function ContentIntake() {
     mutationFn: (target: Target) => desk<Piece>(endpoint, "POST", target),
     onSuccess: async (piece) => {
       await cache.invalidateQueries({ queryKey: deskKeys.all });
-      navigate(path(piece.id));
+      await navigate(path(piece.id));
     },
   });
   const error = preview.error || open.error;

@@ -205,7 +205,7 @@ export function ClassicBrief({ desk }: { desk: ClassicDesk }) {
               {importingContext ? "Reading file…" : "Add a file"}
               <input
                 type="file"
-                accept=".txt,.md,.pdf,.docx,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                accept=".txt,.md,.markdown,.pdf,.doc,.docx,text/plain,text/markdown,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 disabled={importingContext}
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0];
@@ -221,7 +221,11 @@ export function ClassicBrief({ desk }: { desk: ClassicDesk }) {
                         .pop()
                         ?.toLowerCase();
                       let text: string;
-                      if (extension === "txt" || extension === "md") {
+                      if (
+                        extension === "txt" ||
+                        extension === "md" ||
+                        extension === "markdown"
+                      ) {
                         text = await new Promise<string>((resolve, reject) => {
                           const reader = new FileReader();
                           reader.onload = () =>
@@ -234,11 +238,15 @@ export function ClassicBrief({ desk }: { desk: ClassicDesk }) {
                             reject(new Error("Could not read this file."));
                           reader.readAsText(file);
                         });
-                      } else if (extension === "pdf" || extension === "docx") {
+                      } else if (
+                        extension === "pdf" ||
+                        extension === "docx" ||
+                        extension === "doc"
+                      ) {
                         text = (await readerText(file)).text;
                       } else
                         throw new Error(
-                          "Choose a .txt, .md, .pdf, or .docx file.",
+                          "Choose a .txt, .md, .pdf, .doc, or .docx file.",
                         );
                       if (!text.trim())
                         throw new Error("No text found in this file.");

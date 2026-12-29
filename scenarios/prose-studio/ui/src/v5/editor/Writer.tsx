@@ -273,7 +273,9 @@ export function Writer({
                     </Link>
                     <button
                       aria-label={t(strings.studioEditor.dismissReceipt)}
-                      onClick={() => navigate(path(p.id), { replace: true })}
+                      onClick={() => {
+                        void navigate(path(p.id), { replace: true });
+                      }}
                     >
                       ×
                     </button>

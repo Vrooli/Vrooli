@@ -1,0 +1,7 @@
+{
+  "caseId": "email-desk-rehearsal-upgrade",
+  "source": "aud8",
+  "version": 1,
+  "text": "Subject: Action Required: Data preparation for Prose Studio upgrade rehearsal\n\nDear Maintainer,\n\nPlease prepare the backup and the review owner for the upcoming check.\n\nIt is important to note that copying a running database file alone may omit the write-ahead log, potentially losing data. To ensure safety, all writes will occur in private temporary directories. Please reserve enough free space for three database copies, the replayed manuscripts, and two copies of the review owner.\n\nNote that if any concurrent changes are detected, the verification will fail and the check must be postponed.\n\nBest regards,",
+  "expectedAccepted": true
+}

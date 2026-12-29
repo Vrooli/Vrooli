@@ -23,7 +23,7 @@ export function AppShell() {
         testId: selectors.layout.navLink({ key: item.key }),
       }))}
       utility={<ThemeControl />}
-      onNavigate={item => navigate(item.href)}
+      onNavigate={item => { void navigate(item.href); }}
       navigationLabel={t(strings.layout.sidebarLabel)}
       mobileNavigationLabel={t(strings.layout.bottomNavLabel)}
       sidebarStorageKey="prose-studio.sidebar-width"

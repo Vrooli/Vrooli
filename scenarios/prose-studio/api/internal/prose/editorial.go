@@ -27,28 +27,31 @@ type Feedback struct {
 	Passage   *string `json:"passage,omitempty"`
 	SaveOnly  bool    `json:"saveOnly"`
 	Candidate *string `json:"candidate,omitempty"`
+	Route     string  `json:"route,omitempty"`
 }
 
 type EditorialRequest struct {
-	NewBrief        bool     `json:"newBrief,omitempty"`
-	ID              string   `json:"id"`
-	PieceID         string   `json:"pieceId"`
-	BaseID          string   `json:"baseId"`
-	BaseText        string   `json:"baseText,omitempty"`
-	Message         string   `json:"message"`
-	Count           int      `json:"count"`
-	Passage         *string  `json:"passage,omitempty"`
-	CreatedAt       string   `json:"createdAt"`
-	Generation      int      `json:"generation"`
-	RunID           string   `json:"runId,omitempty"`
-	Status          string   `json:"status"`
-	Error           string   `json:"error,omitempty"`
-	Candidates      []string `json:"candidates,omitempty"`
-	EditedCandidate *string  `json:"editedCandidate,omitempty"`
-	Version         int      `json:"version,omitempty"`
-	Selected        []string `json:"selected"`
-	Token           string   `json:"token,omitempty"`
-	ResultID        string   `json:"resultId,omitempty"`
+	NewBrief        bool                    `json:"newBrief,omitempty"`
+	ID              string                  `json:"id"`
+	PieceID         string                  `json:"pieceId"`
+	BaseID          string                  `json:"baseId"`
+	BaseText        string                  `json:"baseText,omitempty"`
+	Message         string                  `json:"message"`
+	Count           int                     `json:"count"`
+	Passage         *string                 `json:"passage,omitempty"`
+	CreatedAt       string                  `json:"createdAt"`
+	Generation      int                     `json:"generation"`
+	RunID           string                  `json:"runId,omitempty"`
+	Status          string                  `json:"status"`
+	Error           string                  `json:"error,omitempty"`
+	Candidates      []string                `json:"candidates,omitempty"`
+	AuthorChecks    []CandidateAuthorChecks `json:"authorChecks,omitempty"`
+	EditedCandidate *string                 `json:"editedCandidate,omitempty"`
+	Version         int                     `json:"version,omitempty"`
+	Selected        []string                `json:"selected"`
+	Token           string                  `json:"token,omitempty"`
+	ResultID        string                  `json:"resultId,omitempty"`
+	Route           string                  `json:"route,omitempty"`
 }
 
 type ComparisonInput struct {
@@ -101,6 +104,7 @@ func readEditorial(ctx context.Context, db editorialStore, id string) (Editorial
 		}
 		if r.Status == "done" {
 			req.Candidates = r.Drafts
+			req.AuthorChecks = r.AuthorChecks
 		}
 	}
 	return req, nil
@@ -155,6 +159,7 @@ func writeEditorial(ctx context.Context, tx *sql.Tx, q EditorialRequest) error {
 	q.BaseText = ""
 	if q.RunID != "" {
 		q.Candidates = nil
+		q.AuthorChecks = nil
 	}
 	data, err := json.Marshal(q)
 	if err != nil {
@@ -221,7 +226,7 @@ func (s *Studio) prepareFeedback(ctx context.Context, id string, generation int,
 	if err != nil {
 		return Run{}, err
 	}
-	b := Brief{Message: in.Message, Draft: p.Text, Count: in.Count, Passage: in.Passage, Mode: "completion", LocalOnly: true}
+	b := Brief{Message: in.Message, Draft: p.Text, Count: in.Count, Passage: in.Passage, Mode: "completion", LocalOnly: true, Route: in.Route}
 	if p.RunID != "" && !in.NewBrief {
 		return s.continueBrief(ctx, p, b)
 	}
@@ -255,6 +260,9 @@ func (s *Studio) RequestFeedback(ctx context.Context, id string, generation int,
 		if err != nil {
 			return q, err
 		}
+		if run.Request.Route != "" {
+			in.Route = run.Request.Route
+		}
 	}
 	return s.storeFeedback(ctx, id, generation, key, digest, in, run)
 }
@@ -281,7 +289,7 @@ func (in Feedback) validate() error {
 	if in.Count < 0 || in.Count > 2 || (in.Candidate != nil && (in.SaveOnly || in.Count > 1)) {
 		return errors.New("choose a note, a manual proposal, or one or two generated drafts")
 	}
-	return nil
+	return in.validateRoute()
 }
 func (s *Studio) storeFeedback(ctx context.Context, id string, generation int, key, digest string, in Feedback, run Run) (EditorialRequest, error) {
 	var q EditorialRequest
@@ -337,7 +345,7 @@ func freezeFeedback(ctx context.Context, tx *sql.Tx, id string, generation int, 
 	if err != nil {
 		return q, err
 	}
-	q = EditorialRequest{NewBrief: in.NewBrief, ID: deskID(), PieceID: id, BaseID: p.HeadID, BaseText: p.Text, CreatedAt: deskNow(), Generation: p.Generation, Message: in.Message, Count: in.Count, Passage: in.Passage, Status: "saved"}
+	q = EditorialRequest{NewBrief: in.NewBrief, ID: deskID(), PieceID: id, BaseID: p.HeadID, BaseText: p.Text, CreatedAt: deskNow(), Generation: p.Generation, Message: in.Message, Count: in.Count, Passage: in.Passage, Route: in.Route, Status: "saved"}
 	switch {
 	case in.Candidate != nil:
 		q.Status = "available"

@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import type { CandidateAuthorChecks } from "../../api/studio";
 import { desk, deskKeys, type Piece, type Version } from "../desk";
 
+export const instructionalRoute = "instructional";
 export type Feedback = {
   newBrief?: boolean;
+  route?: string;
   id: string;
   pieceId: string;
   generation: number;
@@ -25,6 +28,7 @@ export type Feedback = {
   error?: string;
   runId?: string;
   candidates?: string[];
+  authorChecks?: CandidateAuthorChecks[];
   resultId?: string;
   selected?: string[];
   version?: number;

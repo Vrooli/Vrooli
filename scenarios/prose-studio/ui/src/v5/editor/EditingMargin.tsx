@@ -93,11 +93,11 @@ export function EditingMargin({
           ].map((label, i) => (
             <button
               key={label}
-              onClick={() =>
-                navigate(
+              onClick={() => {
+                void navigate(
                   path(p.id, "proof?mode=" + (i === 2 ? "AI" : "Language")),
-                )
-              }
+                );
+              }}
             >
               {label}
               <b>{i === 2 ? t(strings.studioEditor.inspect) : "→"}</b>

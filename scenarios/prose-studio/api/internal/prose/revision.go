@@ -46,6 +46,12 @@ func validateRevision(change Brief, manual bool) error {
 	if changesEvidence(change) || change.Voice != "" || change.Model != "" || change.Situation != "" || change.Preview {
 		return errors.New("a revision reuses the saved brief settings and evidence. Start a new run to change them")
 	}
+	if !validRewriteRoute(change.Route) {
+		return errors.New("unknown rewrite route")
+	}
+	if change.Route == RewriteRouteInstructional && change.Passage != nil {
+		return errors.New("the instructional rewrite route applies to the whole piece, not a passage")
+	}
 	if manual && strings.TrimSpace(change.Draft) == "" {
 		return errors.New("a draft is required")
 	}
@@ -81,6 +87,9 @@ func revisionBrief(old Run, change Brief) (Brief, error) {
 	b.Count = max(1, change.Count)
 	if change.Mode != "" {
 		b.Mode = change.Mode
+	}
+	if change.Route != "" {
+		b.Route = change.Route
 	}
 	if old.Situation != nil {
 		b.Situation = old.Situation.ID

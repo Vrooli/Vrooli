@@ -1,0 +1,7 @@
+{
+  "caseId": "social-post-preview-refresh",
+  "source": "aud8",
+  "version": 1,
+  "text": "When you modify a project in Prose Studio, the export preview does not automatically sync with your changes. To ensure your rendered output matches your latest edits, you must manually refresh and review the preview again every time a piece is modified.\n\nThis workflow ensures accuracy before the final render. If rendering fails during this process, the snapshot of your work remains available so you can retry the action or choose a different format. \n\nRemember that downloading is strictly a local save action. A download does not publish your piece or update its source in the system; only the internal project state reflects those updates.",
+  "expectedAccepted": true
+}

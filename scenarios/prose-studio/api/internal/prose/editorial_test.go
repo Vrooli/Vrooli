@@ -1,10 +1,8 @@
 package prose
 
 import (
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -165,26 +163,27 @@ func TestEditorialGeneratedProposal(t *testing.T) {
 func TestEditorialReviewOwnerAndVersion(t *testing.T) {
 	ctx := t.Context()
 	s, _ := editorialFixture(t, "Other copy")
-	c := ReviewCopy{ID: "example", Kind: "copy", Version: "v1", Title: "A", Text: "Exact", Binding: "snapshot"}
-	c.SHA256 = fmt.Sprintf("%x", sha256.Sum256([]byte(c.Text)))
-	a, err := s.OpenReviewCopy(ctx, "owner", c)
+	owner := t.TempDir()
+	c := reviewCopyFor(t, owner, "example", "v1", "Exact")
+	a, err := s.OpenReviewCopy(ctx, owner, c)
 	require.NoError(t, err)
 	next := "Mine"
 	_, err = s.DeskWrite(ctx, DeskMutation{ID: a.PieceID, Generation: 1, Input: &DeskEdit{Text: &next}})
 	require.NoError(t, err)
-	b, err := s.OpenReviewCopy(ctx, "owner", c)
+	b, err := s.OpenReviewCopy(ctx, owner, c)
 	require.NoError(t, err)
 	require.Equal(t, a.PieceID, b.PieceID)
 	require.True(t, b.Changed)
 	other, err := s.OpenReviewCopy(ctx, "another owner", c)
-	require.NoError(t, err)
-	require.NotEqual(t, a.PieceID, other.PieceID)
+	require.Error(t, err)
+	require.Empty(t, other.PieceID)
 	c.Version = "v2"
-	newer, err := s.OpenReviewCopy(ctx, "owner", c)
+	bindReviewCopy(t, &c)
+	newer, err := s.OpenReviewCopy(ctx, owner, c)
 	require.NoError(t, err)
 	require.NotEqual(t, a.PieceID, newer.PieceID)
 	c.Text = "Wrong"
-	_, err = s.OpenReviewCopy(ctx, "owner", c)
+	_, err = s.OpenReviewCopy(ctx, owner, c)
 	require.Error(t, err)
 }
 

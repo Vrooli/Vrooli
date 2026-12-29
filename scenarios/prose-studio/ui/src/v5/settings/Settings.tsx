@@ -133,11 +133,11 @@ export function Settings() {
           data-testid={selectors.studio.section}
           aria-label={t(strings.studioSettings.settingsSection)}
           value={id}
-          onChange={(e) =>
-            navigate("/settings/" + e.target.value, {
+          onChange={(e) => {
+            void navigate("/settings/" + e.target.value, {
               state: location.state as unknown,
-            })
-          }
+            });
+          }}
         >
           {[...pages, ...tools].map((p) => (
             <option key={p.id} value={p.id}>

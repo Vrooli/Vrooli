@@ -343,6 +343,39 @@ def settings_landscape(browser, base):
         page.close()
 
 
+def legacy_theme_select(browser, base):
+    """The AppShell theme Select must not clip its value on a coarse pointer."""
+    ctx = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        locale="en-US",
+        has_touch=True,
+        is_mobile=True,
+    )
+    page = ctx.new_page()
+    try:
+        page.goto(base + "/overview")
+        value = page.get_by_test_id("theme-select").locator(
+            "[data-rcl-select-value]"
+        )
+        expect(value).to_be_visible()
+        geometry = value.evaluate(
+            """el => {
+                const style = getComputedStyle(el);
+                return {
+                    client: el.clientHeight,
+                    scroll: el.scrollHeight,
+                    font: parseFloat(style.fontSize),
+                    line: parseFloat(style.lineHeight),
+                };
+            }"""
+        )
+        assert geometry["scroll"] <= geometry["client"], geometry
+        assert geometry["line"] >= geometry["font"], geometry
+    finally:
+        ctx.close()
+    print("PASS coarse-pointer theme select", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dist", type=Path)
@@ -388,6 +421,7 @@ def main():
                         executable_path=os.environ.get("CHROMIUM_BIN")
                     )
                     settings_landscape(browser, base)
+                    legacy_theme_select(browser, base)
                     if args.experience:
                         from check_experience import check_experience
 

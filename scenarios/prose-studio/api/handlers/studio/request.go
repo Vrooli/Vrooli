@@ -97,6 +97,10 @@ func execute(s *prose.Studio, op string, r *http.Request, decode decoder) (any, 
 		return withInput(decode, func(input prose.Situation) (any, error) { return s.PutSituation(ctx, input) })
 	case "studio_showcase":
 		return s.Showcase(ctx)
+	case "studio_manuscript_audit":
+		return withInput(decode, func(input prose.ManuscriptAuditRequest) (any, error) {
+			return s.AuditManuscriptContinuity(ctx, input)
+		})
 	case "studio_rate":
 		return withInput(decode, func(input prose.Rating) (any, error) { return input, s.Rate(ctx, input) })
 	case "studio_history":

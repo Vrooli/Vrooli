@@ -165,7 +165,7 @@ export function Configure({ c }: { c: Corpus }) {
       if (!frozen.manifest)
         throw new Error(t(strings.studioTraining.missingSelection));
       if (!c.manifest && settings.trainingReview === "manual") {
-        navigate(url(c));
+        await navigate(url(c));
         return;
       }
       const result = await send<{ jobId: string }>("jobs/prepare", {

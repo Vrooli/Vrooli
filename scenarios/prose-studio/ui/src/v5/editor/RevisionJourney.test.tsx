@@ -55,6 +55,7 @@ const versions = {
 const post = "/pieces/port/requests",
   decisions = "/requests/r/decisions",
   review = "revise?request=r";
+const openMore = () => fireEvent.click(screen.getByText(c.moreOptions));
 it("previews a partial edit and persists exactly the chosen hunk before accepting", async () => {
   let saved = base;
   const { calls, router } = open(
@@ -188,6 +189,7 @@ it("retains the retry key after a failed generation and cancels the queued reque
   await screen.findByRole("textbox", { name: c.whatShouldChangeAndWhy });
   enter(c.whatShouldChangeAndWhy, "Start at the dock");
   await press(c.tighten);
+  openMore();
   const toggle = screen.getByRole("checkbox", { name: c.requestTwoTakes });
   expect(toggle).toBeChecked();
   fireEvent.click(toggle);
@@ -207,6 +209,7 @@ it("retains the retry key after a failed generation and cancels the queued reque
     newBrief: true,
     saveOnly: false,
   });
+  expect(requests(post)[0]?.body).not.toHaveProperty("route");
   expect(requests(post)[1]?.key).toEqual(requests(post)[0]?.key);
   await waitFor(() =>
     expect(requests(decisions)[0]?.body).toEqual({ action: "cancel" }),
@@ -245,6 +248,88 @@ it("saves feedback without invoking generation, and clears an ambiguous passage"
   await waitFor(() =>
     expect(router.state.location.search).toBe("?request=saved"),
   );
+});
+it("opts into a whole-piece instructional rewrite and clears the passage scope", async () => {
+  const saved = {
+    ...feedback,
+    status: "saved",
+    candidates: [],
+    passage: "North pier",
+  };
+  const queued = {
+    ...feedback,
+    id: "rewrite",
+    route: "instructional",
+    status: "queued",
+    candidates: [],
+  };
+  const { requests } = open("revise?request=r", ({ path, method }) => {
+    if (path === "/requests/r") return saved;
+    if (path === "/requests/rewrite") return queued;
+    if (path === post && method === "POST") return queued;
+  });
+  await screen.findByRole("textbox", { name: c.whatShouldChangeAndWhy });
+  expect(button(c.useFullDraft)).toBeVisible();
+  openMore();
+  const option = screen.getByRole("checkbox", { name: c.instructionalRewrite });
+  expect(option).not.toBeChecked();
+  fireEvent.click(option);
+  expect(option).toBeChecked();
+  await screen.findByText(c.instructionalRewriteConstraints);
+  expect(screen.queryByRole("button", { name: c.useFullDraft })).toBeNull();
+  expect(button(c.saveFeedback)).toBeDisabled();
+  expect(button(c.reviewChanges)).toBeDisabled();
+  enter(c.whatShouldChangeAndWhy, "Rewrite for a new reader");
+  await press(c.suggestChanges);
+  await waitFor(() => {
+    const body = requests(post)[0]?.body;
+    expect(body).toMatchObject({
+      message: "Rewrite for a new reader",
+      route: "instructional",
+      saveOnly: false,
+    });
+    expect(body).not.toHaveProperty("passage");
+  });
+});
+it("shows a rejected instructional rewrite as an alert without offering acceptance", async () => {
+  const error =
+    "the instructional rewrite could not be accepted without a material change: number changed. No proposal was saved; the original draft is unchanged";
+  open("revise?request=bad", ({ path }) =>
+    path === "/requests/bad"
+      ? {
+          ...feedback,
+          id: "bad",
+          route: "instructional",
+          status: "failed",
+          candidates: [],
+          error,
+        }
+      : undefined,
+  );
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(c.instructionalRewriteRejected);
+  expect(alert).toHaveTextContent(error);
+  openMore();
+  expect(
+    screen.getByRole("checkbox", { name: c.instructionalRewrite }),
+  ).toBeChecked();
+  expect(screen.queryByRole("button", { name: c.acceptChanges })).toBeNull();
+});
+it("reviews an instructional proposal before any change is accepted", async () => {
+  const { requests } = open(
+    review,
+    ({ path }) => {
+      if (path === "/requests/r")
+        return { ...feedback, route: "instructional" };
+      if (path.endsWith("/compare")) return diff;
+    },
+    base,
+  );
+  await screen.findByText(c.instructionalRewriteReview);
+  expect(
+    await screen.findByRole("button", { name: c.acceptChanges }),
+  ).toBeVisible();
+  expect(requests(decisions)).toHaveLength(0);
 });
 it("prevents cross-piece access to proposals", async () => {
   open(review, ({ path }) =>

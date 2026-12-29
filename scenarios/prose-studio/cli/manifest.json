@@ -688,8 +688,18 @@
         },
         {
           "name": "manuscript",
-          "description": "Draft or resume an ordered manuscript locally. See docs/operations/MANUSCRIPT.md.",
+          "description": "Draft or resume an ordered manuscript locally, or audit a copy for continuity. See docs/operations/MANUSCRIPT.md.",
           "flags": [
+            {
+              "name": "copy",
+              "description": "Manuscript Markdown copy to inspect with 'manuscript audit'",
+              "local_only": true
+            },
+            {
+              "name": "chapter",
+              "description": "One 1-based chapter to audit, or zero for all chapters",
+              "local_only": true
+            },
             {
               "name": "plan",
               "description": "Private JSON outline, continuity and evidence packet",
@@ -3121,6 +3131,16 @@
             {
               "name": "wait",
               "description": "Wait for completion",
+              "local_only": true
+            },
+            {
+              "name": "from-event",
+              "description": "Resume watch from event cursor",
+              "local_only": true
+            },
+            {
+              "name": "from-progress",
+              "description": "Resume watch from progress cursor",
               "local_only": true
             }
           ],

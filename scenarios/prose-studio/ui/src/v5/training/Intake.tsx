@@ -20,7 +20,15 @@ export function Intake({ c, collect }: { c: Corpus; collect: boolean }) {
   const action = useAction();
   if (collect) return <Collector c={c} />;
   if (paste || draft)
-    return <SampleEditor c={c} draft={draft} done={() => navigate(url(c))} />;
+    return (
+      <SampleEditor
+        c={c}
+        draft={draft}
+        done={() => {
+          void navigate(url(c));
+        }}
+      />
+    );
   return (
     <div className="tr-two">
       <section>

@@ -11,10 +11,7 @@ function Destination() {
 }
 function open(path: string) {
   renderWithProviders(
-    <MemoryRouter
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      initialEntries={[path]}
-    >
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/review/:id?" element={<ReviewLink />} />
         <Route path="*" element={<Destination />} />

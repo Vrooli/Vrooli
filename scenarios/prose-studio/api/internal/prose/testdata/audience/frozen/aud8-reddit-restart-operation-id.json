@@ -1,0 +1,7 @@
+{
+  "caseId": "reddit-restart-operation-id",
+  "source": "aud8",
+  "version": 1,
+  "text": "Title: How to reattach after a timeout during a Vrooli restart\n\nIf you timed out while waiting for a scenario to complete, you may need to check the status of your original attempt. While a later successor might succeed, it cannot substitute the outcome for the initial operation.\n\nTo reattach and see the results of your specific attempt after a timeout, use the `operation_id` provided in the timeout response. Run the following command to retrieve that specific data:\n\nvrooli scenario wait <name> --operation-id <id> --json\n\nBy pinning the original operation ID, you ensure you are viewing the correct record even if a newer restart occurred.",
+  "expectedAccepted": true
+}

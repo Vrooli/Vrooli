@@ -3,6 +3,7 @@ package formats
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"mime/multipart"
 	"net/http"
@@ -88,6 +89,46 @@ func TestRegisteredImportAndExportEndpoints(t *testing.T) {
 	got, err := docxText(res.Body.Bytes(), false)
 	require.NoError(t, err)
 	require.Equal(t, "Downloadable content", got)
+}
+
+// Markdown, DOCX, PDF, and legacy DOC must all reach the same editable reader.
+func TestEveryDisplayedFormatImportsText(t *testing.T) {
+	body := "# Jordan Lee\n**Senior engineer**\n• Built tools."
+
+	markdown, err := multipartFile("resume.md", []byte(body))
+	require.NoError(t, err)
+	md, err := extract(context.Background(), markdown, &multipart.FileHeader{Filename: "resume.md"}, false, false)
+	require.NoError(t, err)
+	require.Equal(t, body, md.Text)
+
+	docxData, err := makeDOCX(body, "resume", "Jordan Lee")
+	require.NoError(t, err)
+	docxFile, err := multipartFile("resume.docx", docxData)
+	require.NoError(t, err)
+	word, err := extract(context.Background(), docxFile, &multipart.FileHeader{Filename: "resume.docx"}, false, false)
+	require.NoError(t, err)
+	require.Equal(t, body, word.Text)
+
+	if _, err := exec.LookPath("libreoffice"); err != nil {
+		t.Skip("LibreOffice required to build and read a legacy .doc")
+	}
+	legacy, err := convertViaLibreOffice(context.Background(), docxData, "input.docx", "doc")
+	require.NoError(t, err)
+	require.True(t, bytes.HasPrefix(legacy, []byte{0xd0, 0xcf, 0x11, 0xe0}), "a legacy .doc is an OLE2 file")
+	docFile, err := multipartFile("resume.doc", legacy)
+	require.NoError(t, err)
+	docResult, err := extract(context.Background(), docFile, &multipart.FileHeader{Filename: "resume.doc"}, false, false)
+	require.NoError(t, err)
+	require.Equal(t, body, docResult.Text)
+
+	pdf, err := renderPDF(context.Background(), body, "resume", "Jordan Lee")
+	require.NoError(t, err)
+	pdfFile, err := multipartFile("resume.pdf", pdf)
+	require.NoError(t, err)
+	pdfResult, err := extract(context.Background(), pdfFile, &multipart.FileHeader{Filename: "resume.pdf"}, false, false)
+	require.NoError(t, err)
+	require.Contains(t, pdfResult.Text, "Jordan Lee")
+	require.Contains(t, pdfResult.Text, "Built tools")
 }
 
 func multipartFile(name string, data []byte) (multipart.File, error) {

@@ -918,6 +918,26 @@
           ],
           "completion": "optional",
           "validation": {}
+        },
+        {
+          "path": "operations/UI-PARITY.md",
+          "docType": "prose-operations-ui-parity",
+          "title": "Studio UI parity and progressive disclosure",
+          "aliases": [],
+          "description": "How feedback, new-piece intake and Settings Writing keep primary actions visible while disclosing secondary options.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-operations-ui-parity"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
         }
       ]
     },
@@ -981,6 +1001,26 @@
           ],
           "canonicalFor": [
             "prose-guides-ai-detection"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/job-material-acceptance.md",
+          "docType": "prose-guides-job-material-acceptance",
+          "title": "Job-material acceptance",
+          "aliases": [],
+          "description": "Job-material acceptance for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-job-material-acceptance"
           ],
           "maturity": "active",
           "requiredBy": [

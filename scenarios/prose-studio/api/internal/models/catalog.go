@@ -106,6 +106,8 @@ type route struct{ ID, Method, Path, Summary string }
 
 var Routes = []route{
 	{"status", "GET", "jobs/{job}", "Read progress and queue state"},
+	{"resume_status", "GET", "jobs/{job}/resume", "Inspect interrupted job recovery checks and remedy"},
+	{"resume", "POST", "jobs/{job}/resume", "Queue one reviewed resume from a verified checkpoint"},
 	{"cancel", "POST", "jobs/{job}/cancel", "Request cancellation and verify process exit"},
 	{"receipt", "GET", "jobs/{job}/receipt", "Download a redacted job receipt"},
 	{"comparison", "GET", "jobs/{job}/comparison", "Read blind held-out comparisons"},

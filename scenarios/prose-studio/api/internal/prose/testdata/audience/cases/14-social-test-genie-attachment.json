@@ -1,0 +1,83 @@
+{
+  "id": "social-test-genie-attachment",
+  "group": "reddit-social",
+  "situation": "social-post",
+  "audience": "contributors using Test Genie",
+  "mediumKind": "social",
+  "medium": "single compact social post, at most 280 characters, no hashtags or links",
+  "message": "Write one compact social post, at most 280 characters, for contributors using Test Genie. Explain that losing the terminal after the quiet wait's stderr attachment does not mean the run failed or is stuck; tell them to run test-genie runs status --json <scenario> <run-id> once for durable state and follow typed nextAction, not to poll. No hashtags, links or invented incident.",
+  "evidence": [
+    {
+      "path": "docs/TESTING.md",
+      "excerpt": "**A quiet wait announces its attachment on stderr immediately.** Its JSON stdout deliberately stays empty until the terminal snapshot. If a coding tool/session returns after that attachment receipt but before terminal JSON, the session detached; it does **not** mean the waiter exited or the run is stuck. Read `test-genie runs status --json <scenario> <run-id>` once for durable state, then follow its typed action rather than treating the attachment loss as a blocker."
+    },
+    {
+      "path": "docs/TESTING.md",
+      "excerpt": "While pending, human output prints the same one-wait command exactly once and JSON adds a typed `nextAction` (`kind=wait`, command, timeout, `doNotPoll=true`)."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "stderr attachment or detached session",
+      "any": [
+        "(?i)stderr",
+        "(?i)attachment",
+        "(?i)detach"
+      ]
+    },
+    {
+      "name": "not failed or stuck",
+      "any": [
+        "(?i)(?:does not|doesn't|doesn’t|not|isn't|is not)[^.\\n]{0,80}(?:failed|fail|stuck)",
+        "(?i)not (?:a )?(?:failure|failed|stuck)"
+      ]
+    },
+    {
+      "name": "test-genie runs status command",
+      "any": [
+        "(?i)test-genie runs status"
+      ]
+    },
+    {
+      "name": "json flag",
+      "any": [
+        "--json"
+      ]
+    },
+    {
+      "name": "scenario and run id arguments",
+      "any": [
+        "(?i)scenario[^.\\n]{0,20}run[- ]id",
+        "(?i)<scenario>\\s+<run-id>"
+      ]
+    },
+    {
+      "name": "read once or durable state",
+      "any": [
+        "(?i)\\bonce\\b",
+        "(?i)durable state",
+        "(?i)durable"
+      ]
+    },
+    {
+      "name": "typed nextAction",
+      "any": [
+        "(?i)nextaction",
+        "(?i)next action"
+      ]
+    },
+    {
+      "name": "do not poll",
+      "any": [
+        "(?i)do not poll",
+        "(?i)don't poll",
+        "(?i)donotpoll",
+        "(?i)not poll",
+        "(?i)avoid poll",
+        "(?i)rather than poll"
+      ]
+    }
+  ],
+  "minChars": 131,
+  "maxChars": 280
+}

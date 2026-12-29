@@ -27,26 +27,39 @@ type submission struct {
 }
 
 func (s trainingStore) reserve(ctx context.Context, in submission) (bool, error) {
-	var submitted, plan, review string
-	var revoked bool
-	e := s.db.QueryRowContext(ctx, "SELECT coalesce(j.submitted,''),j.plan,coalesce(j.receipt,''),s.revoked FROM training_jobs j JOIN training_snapshots s ON j.manifest=s.manifest WHERE j.id=?", in.JobID).Scan(&submitted, &plan, &review, &revoked)
+	var submitted, plan, manifest, review string
+	var snap reviewSnapshot
+	e := s.db.QueryRowContext(ctx, `SELECT coalesce(j.submitted,''),j.plan,j.manifest,coalesce(j.receipt,''),s.revoked,s.corpus,s.revision,coalesce(s.digest,'')
+FROM training_jobs j JOIN training_snapshots s ON j.manifest=s.manifest WHERE j.id=?`, in.JobID).Scan(&submitted, &plan, &manifest, &review, &snap.Revoked, &snap.Corpus, &snap.Revision, &snap.Digest)
 	if errors.Is(e, sql.ErrNoRows) {
 		return false, verifyLegacyJob(in.JobID)
 	}
-	if e != nil || revoked {
+	if e != nil {
 		return false, errors.New("snapshot or permission unavailable")
 	}
-	hash := checksum(encode(in))
+	snap.Manifest = manifest
+	ev := collectReviewEvidence(in, plan, manifest, snap)
 	if submitted != "" {
-		if review == hash {
-			return true, nil
+		if err := compareStoredReview(review, ev.Fields); err != nil {
+			return false, err
 		}
-		return false, errors.New("a different submission was already recorded for this job")
+		return true, nil
+	}
+	if e := validateReviewEvidence(in, snap, ev); e != nil {
+		return false, e
 	}
 	if e := s.checkCapacity(ctx, in, plan); e != nil {
 		return false, e
 	}
-	res, e := s.db.ExecContext(ctx, "UPDATE training_jobs SET submitted=?,receipt=? WHERE id=? AND submitted IS NULL AND manifest IN (SELECT manifest FROM training_snapshots WHERE revoked=0)", now(), hash, in.JobID)
+	return s.recordReviewIntent(ctx, in.JobID, ev.Fields)
+}
+
+func (s trainingStore) recordReviewIntent(ctx context.Context, id string, fields map[string]string) (bool, error) {
+	receipt, e := marshalStoredReview(fields)
+	if e != nil {
+		return false, errors.New("could not record submission intent")
+	}
+	res, e := s.db.ExecContext(ctx, "UPDATE training_jobs SET submitted=?,receipt=? WHERE id=? AND submitted IS NULL AND manifest IN (SELECT manifest FROM training_snapshots WHERE revoked=0)", now(), receipt, id)
 	if e != nil {
 		return false, errors.New("could not record submission intent")
 	}
@@ -155,7 +168,12 @@ func (body submission) reserveIntent(w http.ResponseWriter, ctx context.Context,
 	if len(stores) > 0 {
 		replay, e := (trainingStore{stores[0], run}).reserve(ctx, body)
 		if e != nil {
-			writeError(w, 409, e.Error())
+			var stale *staleReviewError
+			if errors.As(e, &stale) {
+				writeJSON(w, http.StatusConflict, object{"error": e.Error(), "stale": true, "diff": stale.Changes})
+				return false
+			}
+			writeError(w, http.StatusConflict, e.Error())
 			return false
 		}
 		if replay {

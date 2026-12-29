@@ -65,6 +65,19 @@ func reviewLines(text string) []Finding {
 	return findings
 }
 
+// UnfinishedDetails reports placeholder and template markers that must be
+// resolved before a document is shared. It is the exported form of the review
+// board's placeholder rules so a non-inspection caller can reuse them.
+func UnfinishedDetails(text string) []Finding {
+	var out []Finding
+	for _, f := range reviewLines(text) {
+		if strings.HasPrefix(f.ID, "placeholder-") || strings.HasPrefix(f.ID, "template-") {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 func lineFindings(line string, number int, counts map[string]int) []Finding {
 	var findings []Finding
 	hasTemplate := false

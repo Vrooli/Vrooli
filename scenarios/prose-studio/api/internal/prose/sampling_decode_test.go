@@ -1,6 +1,25 @@
 package prose
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestDecodeProseRejectsTrailingModelTokenOrSuffix(t *testing.T) {
+	for _, trailing := range []string{"<end_of_turn>", "</s>", "<|im_end|>", "<div>", "<unknown>", "<end_of_turn><div>", " extra prose", "<", ` "second"`} {
+		_, _, err := decodeCandidates(GatewayRequest{K: 1, Strategy: samplerDirect}, `"synthetic prose"`+trailing)
+		require.Error(t, err, trailing)
+	}
+}
+
+func TestDecodeStructuredRejectsTrailingTokenAndGarbage(t *testing.T) {
+	req := GatewayRequest{K: 1, SchemaJSON: outlineSchema, Strategy: samplerDirect}
+	for _, trailing := range []string{"<end_of_turn>", "<div>", ` {"a":1}`} {
+		_, _, err := decodeCandidates(req, `[{"intent":"a","summary":"b","target_words":2}]`+trailing)
+		require.Error(t, err, trailing)
+	}
+}
 
 func TestUnquoteModelText(t *testing.T) {
 	cases := []struct{ name, in, want string }{

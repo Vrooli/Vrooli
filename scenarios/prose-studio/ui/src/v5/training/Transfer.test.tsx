@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { base, open, press, run, sample, t } from "../../test-utils/training";
+import { importCopy } from "./importCopy";
 import { read } from "./rows";
 
 const imports = base + "/imports";
@@ -53,6 +54,10 @@ it.each([false, true])(
       file("c.jsonl", JSON.stringify(row) + "\r\n"),
     ];
     fireEvent.change(await field(), { target: { files } });
+    fireEvent.change(
+      screen.getByLabelText(importCopy().rightsLabel),
+      { target: { value: "unknown" } },
+    );
     await press(t.previewImport);
     await screen.findByText(/samples new or changed/);
     expect(run.mock.calls.map(([key]) => key)).toEqual([

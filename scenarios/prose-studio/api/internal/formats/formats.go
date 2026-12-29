@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const maxUpload = 20 << 20
@@ -145,11 +146,35 @@ func extract(ctx context.Context, f multipart.File, h *multipart.FileHeader, rea
 	case ".docx":
 		err = importWord(data, reader, &result)
 		return result, err
+	case ".doc":
+		return result, importLegacyWord(ctx, data, reader, &result)
+	case ".md", ".markdown", ".txt":
+		return importPlainText(data, &result)
 	case ".pdf":
 		return extractPDF(ctx, data, reader, scan)
 	default:
-		return result, fmt.Errorf("supported imports are PDF and DOCX")
+		return result, fmt.Errorf("supported imports are PDF, Word, and Markdown")
 	}
+}
+
+// Legacy .doc is a binary OLE2 file. Convert it to DOCX with the local
+// LibreOffice, then read it through the same Word reader as .docx.
+func importLegacyWord(ctx context.Context, data []byte, reader bool, doc *importedDocument) error {
+	docx, err := convertViaLibreOffice(ctx, data, "input.doc", "docx")
+	if err != nil {
+		return fmt.Errorf("could not read this Word document: %w", err)
+	}
+	return importWord(docx, reader, doc)
+}
+
+// Markdown and plain text are already readable; keep them editable as-is.
+func importPlainText(data []byte, result *importedDocument) (importedDocument, error) {
+	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
+		return *result, fmt.Errorf("choose a UTF-8 Markdown or text file")
+	}
+	text := strings.TrimPrefix(string(data), "\uFEFF")
+	result.Text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
+	return *result, nil
 }
 
 func pdfText(ctx context.Context, pdf string, layout, editable bool) (string, error) {
@@ -186,34 +211,49 @@ func renderPDF(ctx context.Context, text, style, title string) ([]byte, error) {
 }
 
 func convertDOCX(ctx context.Context, data []byte) ([]byte, error) {
+	pdf, err := convertViaLibreOffice(ctx, data, "draft.docx", "pdf")
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.HasPrefix(pdf, []byte("%PDF-")) {
+		return nil, fmt.Errorf("LibreOffice did not produce a readable PDF")
+	}
+	return pdf, nil
+}
+
+// convertViaLibreOffice converts an Office document using the local
+// LibreOffice. It writes the input into a rendering directory and reads the
+// converted file back by its deterministic name.
+func convertViaLibreOffice(ctx context.Context, data []byte, inputName, outputExt string) ([]byte, error) {
 	bin, err := exec.LookPath("libreoffice")
 	if err != nil {
-		return nil, fmt.Errorf("PDF rendering requires LibreOffice: %w", err)
+		return nil, fmt.Errorf("document conversion requires LibreOffice: %w", err)
 	}
 	dir, err := renderDirectory(bin)
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	input := filepath.Join(dir, "draft.docx")
+	input := filepath.Join(dir, inputName)
 	if err = os.WriteFile(input, data, 0600); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	profile := url.URL{Scheme: "file", Path: filepath.Join(dir, "profile")}
-	cmd := exec.CommandContext(ctx, bin, "-env:UserInstallation="+profile.String(), "--headless", "--convert-to", "pdf", "--outdir", dir, input)
+	cmd := exec.CommandContext(ctx, bin, "-env:UserInstallation="+profile.String(), "--headless", "--convert-to", outputExt, "--outdir", dir, input)
 	if err = cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			return nil, fmt.Errorf("PDF conversion interrupted: %w", ctx.Err())
+			return nil, fmt.Errorf("document conversion interrupted: %w", ctx.Err())
 		}
 		return nil, fmt.Errorf("LibreOffice failed: %w", err)
 	}
-	pdf, err := os.ReadFile(filepath.Join(dir, "draft.pdf"))
-	if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF-")) {
-		return nil, fmt.Errorf("LibreOffice did not produce a readable PDF")
+	output := filepath.Join(dir, strings.TrimSuffix(inputName, filepath.Ext(inputName))+"."+outputExt)
+	converted, err := os.ReadFile(output)
+	if err != nil {
+		return nil, fmt.Errorf("LibreOffice did not produce a %s file", outputExt)
 	}
-	return pdf, nil
+	return converted, nil
 }
 
 func safeName(s string) string {
@@ -249,8 +289,12 @@ func (d importedDocument) validateBody(filename string, reader bool) error {
 		return nil
 	}
 	hasMargins := d.Header != "" || d.Footer != ""
-	if strings.EqualFold(filepath.Ext(filename), ".docx") && (reader || !hasMargins) {
+	ext := strings.ToLower(filepath.Ext(filename))
+	if (ext == ".docx" || ext == ".doc") && (reader || !hasMargins) {
 		return fmt.Errorf("No body text in this Word document. Check the header and footer in editable import.")
+	}
+	if (ext == ".md" || ext == ".markdown" || ext == ".txt") && d.Text == "" {
+		return fmt.Errorf("This text file has no text.")
 	}
 	if !hasMargins {
 		return fmt.Errorf("No embedded text found. For a scanned PDF, choose Read scanned PDF under PDF & Word.")

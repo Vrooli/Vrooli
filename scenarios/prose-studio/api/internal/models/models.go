@@ -16,6 +16,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const maxBody = 1 << 20
@@ -71,14 +73,101 @@ func datasets() []string {
 	return paths
 }
 
+// forgeCommand translates a closed Model Forge invocation into a non-shell
+// argv. The executable is fixed; the command group, action and literal tokens
+// are allowlisted; every value is validated as a single UTF-8 argument with no
+// control characters and no leading option dash.
+func forgeArgv(args ...string) ([]string, error) {
+	if len(args) < 2 {
+		return nil, errors.New("invalid Model Forge command")
+	}
+	if servingForgeGroup(args[0]) {
+		return servingForgeArgv(args)
+	}
+	if !forgeGroup(args[0]) || !forgeAction(args[1]) {
+		return nil, errors.New("unsupported Model Forge command")
+	}
+	argv := make([]string, 0, len(args))
+	for _, arg := range args {
+		if _, ok := forgeLiteralArgs[arg]; ok {
+			argv = append(argv, arg)
+			continue
+		}
+		if len(arg) == 0 || len(arg) > 4096 || strings.HasPrefix(arg, "-") || !utf8.ValidString(arg) {
+			return nil, errors.New("invalid Model Forge argument")
+		}
+		for _, r := range arg {
+			if unicode.IsControl(r) {
+				return nil, errors.New("invalid Model Forge argument")
+			}
+		}
+		argv = append(argv, arg)
+	}
+	return argv, nil
+}
+
+func forgeCommand(ctx context.Context, args ...string) (*exec.Cmd, error) {
+	argv, err := forgeArgv(args...)
+	if err != nil {
+		return nil, err
+	}
+	// #nosec G702 -- fixed executable, no shell; forgeArgv allowlists the
+	// command/action/options and rejects control characters and leading dashes.
+	return exec.CommandContext(ctx, "resource-model-forge", argv...), nil
+}
+
+var forgeLiteralArgs = map[string]struct{}{
+	"datasets": {}, "jobs": {}, "studio": {}, "variants": {}, "adapters": {},
+	"recipes": {}, "plans": {}, "evaluation": {}, "engines": {},
+	"ingest": {}, "inspect": {}, "verify": {}, "scan": {}, "build": {}, "get": {},
+	"watch": {}, "create": {}, "run": {}, "cancel": {}, "admit-check": {},
+	"evaluate": {}, "report": {}, "promote": {}, "check": {}, "list": {},
+	"estimate-capacity": {}, "pin-tools": {}, "suite": {}, "gate": {}, "qualify": {},
+	"--json": {}, "--root": {}, "--file": {}, "--spec": {}, "--build": {},
+	"--license-reviewed": {}, "--scrub": {}, "--dry-run": {}, "--defer": {},
+	"--run-estimate": {}, "--verify-digests": {}, "--after": {}, "--by": {},
+	"--start-now": {}, "--id": {}, "--plan": {}, "--out": {}, "--gpu": {},
+	"--input": {}, "--dataset": {}, "--split": {}, "--input-field": {},
+	"--grader": {}, "--system-prompt": {}, "--recipe": {}, "--follow": {},
+	"--from-event": {}, "--from-progress": {}, "--result": {}, "--promote": {},
+	"--target": {}, "--role": {}, "--format": {}, "--reason": {}, "--job": {},
+	"json": {}, "reject": {}, "redact": {}, "heldout": {}, "text": {},
+	"rewrite_v2": {}, "qlora-sft": {}, "ollama": {},
+}
+
+func forgeGroup(value string) bool {
+	switch value {
+	case "datasets", "jobs", "studio", "variants", "adapters", "recipes", "plans", "evaluation", "engines":
+		return true
+	default:
+		return false
+	}
+}
+
+func forgeAction(value string) bool {
+	switch value {
+	case "ingest", "inspect", "verify", "scan", "build", "get", "watch", "create", "run", "cancel", "admit-check",
+		"evaluate", "report", "promote", "check", "list", "estimate-capacity", "pin-tools", "suite", "gate", "qualify":
+		return true
+	default:
+		return false
+	}
+}
+
 func newForgeRunner() commandRunner {
 	return func(ctx context.Context, args ...string) ([]byte, error) {
+		if len(args) < 2 {
+			return nil, errors.New("invalid Model Forge command")
+		}
 		if root := strings.TrimSpace(os.Getenv("MODEL_FORGE_ROOT")); root != "" && (args[0] == "jobs" && args[1] != "get" || args[0] == "studio" || args[0] == "variants" || args[0] == "adapters") {
 			args = append(args, "--root", root)
 		}
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "resource-model-forge", args...)
+		cmd, err := forgeCommand(ctx, args...)
+		if err != nil {
+			return nil, err
+		}
 		out, err := cmd.Output()
 		if err != nil {
 			var exitErr *exec.ExitError

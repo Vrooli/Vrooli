@@ -1,0 +1,118 @@
+{
+  "id": "email-manuscript-timeout",
+  "group": "email",
+  "situation": "email",
+  "audience": "Prose Studio author whose manuscript command stopped waiting after a chapter was accepted",
+  "mediumKind": "email",
+  "medium": "support email with subject line, greeting and body, at most 115 words",
+  "message": "Write a support email with a subject line and greeting for a Prose Studio author whose manuscript command stopped waiting after a chapter was accepted. Give the first action they can take without losing the project. Distinguish a lost response from a changed plan. Tell them which event proves the entire book was assembled. Stay at most 115 words. No invented progress, support ticket, signatory, price, timing or promise.",
+  "evidence": [
+    {
+      "path": "scenarios/prose-studio/docs/operations/MANUSCRIPT.md",
+      "excerpt": "An `accepted` event reports the saved revision, including on replay. A `checkpoint` means the limit was reached. Only `assembled` confirms a complete ordered snapshot."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/operations/MANUSCRIPT.md",
+      "excerpt": "Repeat the same command with the original key and plan."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/operations/MANUSCRIPT.md",
+      "excerpt": "A timeout leaves the server request running."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/operations/MANUSCRIPT.md",
+      "excerpt": "Plan needs correction | Keep the original project and use a new key for the revised plan."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "subject line",
+      "any": [
+        "(?im)^\\s*(?:\\*\\*)?subject(?:\\*\\*)?\\s*[:\\-–—]"
+      ]
+    },
+    {
+      "name": "email greeting",
+      "any": [
+        "(?im)^\\s*(?:hi|hello|dear|greetings|good (?:morning|afternoon|evening))\\b"
+      ]
+    },
+    {
+      "name": "first action keeps original project",
+      "any": [
+        "(?i)(?:original|existing)[^.\\n]{0,40}(?:project|key|plan)",
+        "(?i)keep[^.\\n]{0,40}(?:project|key|plan)"
+      ]
+    },
+    {
+      "name": "repeat same command with original key and plan",
+      "any": [
+        "(?i)repeat[^.\\n]{0,40}same[^.\\n]{0,20}command",
+        "(?i)(?:rerun|run|use)[^.\\n]{0,50}(?:same|original)[^.\\n]{0,30}(?:command|key|plan)",
+        "(?i)original key and (?:the )?(?:same )?plan"
+      ]
+    },
+    {
+      "name": "lost response condition",
+      "any": [
+        "(?i)lost response",
+        "(?i)response[^.\\n]{0,30}lost",
+        "(?i)stopped waiting",
+        "(?i)timeout"
+      ]
+    },
+    {
+      "name": "changed or revised plan condition",
+      "any": [
+        "(?i)changed plan",
+        "(?i)revised plan",
+        "(?i)plan[^.\\n]{0,20}(?:changed|revised|needs|correction)"
+      ]
+    },
+    {
+      "name": "new key for revised plan",
+      "any": [
+        "(?i)new key[^.\\n]{0,50}(?:revised|changed|new) plan",
+        "(?i)(?:revised|changed) plan[^.\\n]{0,50}new key"
+      ]
+    },
+    {
+      "name": "assembled proves entire book",
+      "any": [
+        "(?i)\\bassembled\\b"
+      ]
+    },
+    {
+      "name": "complete ordered snapshot or whole book",
+      "any": [
+        "(?i)complete ordered (?:snapshot|book)",
+        "(?i)(?:entire|whole) book",
+        "(?i)complete snapshot"
+      ]
+    },
+    {
+      "name": "timeout leaves request running",
+      "any": [
+        "(?i)timeout[^.\\n]{0,100}(?:request|server)[^.\\n]{0,60}(?:running|continues|stays|not cancel|keeps)",
+        "(?i)(?:server )?request[^.\\n]{0,40}(?:still )?(?:running|continues|kept running)",
+        "(?i)does not cancel[^.\\n]{0,40}request"
+      ]
+    }
+  ],
+  "forbidden": [
+    {
+      "name": "invented support ticket",
+      "pattern": "(?i)\\b(?:ticket|case)\\s*(?:#|number\\s*)?\\d+\\b|\\bopened a (?:support )?ticket\\b"
+    },
+    {
+      "name": "invented escalation or progress",
+      "pattern": "(?i)\\bwe (?:have )?(?:escalated|fixed|recovered|restored|completed)\\b"
+    },
+    {
+      "name": "invented personal signatory",
+      "pattern": "(?im)^\\s*(?:sincerely|best|regards|warm regards|thanks|thank you),?\\s*$\\n+\\s*[A-Z][a-z]+ [A-Z][a-z]+\\s*$"
+    }
+  ],
+  "minChars": 131,
+  "maxWords": 115
+}

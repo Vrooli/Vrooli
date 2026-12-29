@@ -52,7 +52,7 @@ export function Plan({ job, c }: { job: string; c: Corpus }) {
         allowReclaim,
         startNow,
       });
-      navigate(url(c, "history") + "?job=" + encodeURIComponent(job), {
+      await navigate(url(c, "history") + "?job=" + encodeURIComponent(job), {
         replace: true,
       });
     });

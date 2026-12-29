@@ -78,6 +78,14 @@ body {
   }
 }
 
+/* The Select trigger steps up to 16px on coarse pointers to prevent input
+   zoom. Give its line box matching room so the value glyphs are not clipped. */
+@media (pointer: coarse) {
+  [data-rcl-app-shell] [data-rcl-select-trigger] {
+    line-height: 1.5;
+  }
+}
+
 /* Keep status badges at their intrinsic width inside flex headers. The badge
    label sets min-inline-size: 0 for ellipsis, which otherwise lets the badge
    shrink below its content and clip short labels such as health status. */

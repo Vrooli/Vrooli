@@ -145,7 +145,7 @@ export function Diff({
       );
       cache.setQueryData(["feedback", r.id], applied);
       w.commit(await fetchPiece(p.id));
-      navigate(path(p.id), {
+      await navigate(path(p.id), {
         state: { receipt: ids.length, revision: r.baseId },
       });
     });

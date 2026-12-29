@@ -27,28 +27,39 @@ func runStudioCommand(core *cliapp.ScenarioApp, args []string) error {
 		return nil
 	}
 	verb, rest := args[0], args[1:]
-	switch verb {
-	case "manuscript":
-		return manuscriptCommand(core, rest, os.Stdout)
-	case "desk":
-		return deskCommand(core, rest, os.Stdout)
-	case "review":
-		return reviewCommand(core, rest)
-	case "models", "receipt":
-		return modelInfo(core, verb, rest)
-	case "export", "inspect":
-		return documentCommand(core, verb, rest)
-	case "showcase":
-		if len(rest) != 0 && !slices.Equal(rest, []string{"--json"}) {
-			return errors.New("usage: prose-studio write showcase [--json]")
-		}
-		return doStudioRequest(core, "GET", studioPath+"/showcase", nil, true, 0)
+	if handled, err := runStudioVerb(core, verb, rest); handled {
+		return err
 	}
 	o := studioOptions{}
 	if err := o.parse(args); err != nil {
 		return err
 	}
 	return o.execute(core)
+}
+
+func runStudioVerb(core *cliapp.ScenarioApp, verb string, rest []string) (bool, error) {
+	switch verb {
+	case "manuscript":
+		return true, manuscriptCommand(studioDeskClient{core: core}, rest, os.Stdout)
+	case "desk":
+		return true, deskCommand(core, rest, os.Stdout)
+	case "review":
+		return true, reviewCommand(core, rest)
+	case "models", "receipt":
+		return true, modelInfo(core, verb, rest)
+	case "export", "inspect":
+		return true, documentCommand(core, verb, rest)
+	case "showcase":
+		return true, runShowcase(core, rest)
+	}
+	return false, nil
+}
+
+func runShowcase(core *cliapp.ScenarioApp, rest []string) error {
+	if len(rest) != 0 && !slices.Equal(rest, []string{"--json"}) {
+		return errors.New("usage: prose-studio write showcase [--json]")
+	}
+	return doStudioRequest(core, "GET", studioPath+"/showcase", nil, true, 0)
 }
 
 type studioOptions struct {

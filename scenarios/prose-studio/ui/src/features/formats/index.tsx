@@ -146,7 +146,7 @@ export function Formats({ text, onChange, situation = "" }: FormatsProps) {
         return;
       }
       onChange(result.text);
-      setTitle(file.name.replace(/\.(pdf|docx)$/i, "") || "Document");
+      setTitle(file.name.replace(/\.(pdf|docx?|md|markdown)$/i, "") || "Document");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Import failed");
     } finally {
@@ -244,7 +244,7 @@ export function Formats({ text, onChange, situation = "" }: FormatsProps) {
             className="sr-only"
             type="file"
             disabled={!!busy || !!pendingImport}
-            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            accept=".md,.markdown,.pdf,.doc,.docx,text/markdown,text/plain,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             onChange={(event) => {
               void importFile(event.target.files?.[0]);
               event.currentTarget.value = "";
@@ -348,7 +348,7 @@ export function Formats({ text, onChange, situation = "" }: FormatsProps) {
               onClick={() => {
                 onChange(pendingImport.text);
                 setTitle(
-                  pendingImport.name.replace(/\.(pdf|docx)$/i, "") ||
+                  pendingImport.name.replace(/\.(pdf|docx?|md|markdown)$/i, "") ||
                     "Document",
                 );
                 setPendingImport(undefined);

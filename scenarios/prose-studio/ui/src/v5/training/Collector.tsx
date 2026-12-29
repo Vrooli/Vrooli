@@ -28,7 +28,9 @@ export function Collector({ c }: { c: Corpus }) {
   const [source, setSource] = useState("x_post");
   const [file, setFile] = useState<File>();
   const action = useAction();
-  const done = () => navigate(url(c), { replace: true });
+  const done = () => {
+    void navigate(url(c), { replace: true });
+  };
   useEffect(() => {
     const node = dialog.current;
     node?.showModal();

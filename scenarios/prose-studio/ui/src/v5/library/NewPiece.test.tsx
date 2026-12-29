@@ -151,6 +151,17 @@ it("identifies omitted document furniture and reports scans with no editable tex
   await expect(readDraft(new File([], "scan.pdf"))).rejects.toThrow(/scan/);
 });
 
+it("reads a legacy .doc through the document service", async () => {
+  const send = vi.fn().mockResolvedValue(Response.json({ text: "Legacy." }));
+  vi.stubGlobal("fetch", send);
+  await expect(readDraft(new File([], "Opening.doc"))).resolves.toMatchObject({
+    text: "Legacy.",
+    format: "Chapter",
+    title: "Opening",
+  });
+  expect(send).toHaveBeenCalled();
+});
+
 it("sends an edited import to a selected project with private provenance", async () => {
   const router = open("/new?mode=import");
   const file = Object.assign(new File([], "Ferry.md"), {
@@ -204,6 +215,20 @@ it("sends an edited import to a selected project with private provenance", async
   expect(requests.some((r) => r.init?.method === "POST")).toBe(false);
 });
 
+it("shows situation and voice together without a duplicate preview heading", async () => {
+  open("/new");
+  expect(
+    await screen.findByRole("combobox", {
+      name: i18n.t(strings.studioShelf.situation),
+    }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("combobox", { name: i18n.t(strings.studioShelf.voice) }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("heading", { name: /^Untitled$/ }),
+  ).toBeNull();
+});
 it("keeps situation and voice with an empty planned chapter", async () => {
   const router = open("/new", (path) =>
     path.endsWith("/voices")

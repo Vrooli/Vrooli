@@ -41,6 +41,8 @@ var deliverableID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,127}$`)
 // aspectToken matches an aspect id: lowercase, as the declared vocabulary uses.
 var aspectToken = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
+var digestToken = regexp.MustCompile(`^[a-f0-9]{64}$`)
+
 const maxVerdictBytes = 1 << 16
 
 // Module mounts the review routes on the production router.
@@ -119,7 +121,8 @@ func (s *Support) piece(w http.ResponseWriter, r *http.Request) {
 }
 
 // verdict records one verified operator verdict. The helper validates it against
-// the shared rules, so a malformed verdict is refused rather than stored.
+// the shared rules, so a malformed verdict is refused rather than stored. The
+// HTTP surface never accepts a critic identity or an unbound reading.
 func (s *Support) verdict(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !deliverableID.MatchString(id) {
@@ -131,11 +134,8 @@ func (s *Support) verdict(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "verdict too large", http.StatusRequestEntityTooLarge)
 		return
 	}
-	var probe struct {
-		DeliverableID string `json:"deliverable_id"`
-	}
-	if err := json.Unmarshal(body, &probe); err != nil || probe.DeliverableID != id {
-		http.Error(w, "verdict must name the deliverable in the path", http.StatusBadRequest)
+	if !validOperatorVerdict(body, id) {
+		http.Error(w, "verdict must name the exact copy, version, ledger binding and operator reviewer", http.StatusBadRequest)
 		return
 	}
 	data, err := s.Worker(r.Context(), bytes.NewReader(body), "--owner", s.Owner, "verdict", "--record", "-")
@@ -146,6 +146,30 @@ func (s *Support) verdict(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)
+}
+
+type verdictProbe struct {
+	DeliverableID string `json:"deliverable_id"`
+	Version       string `json:"version"`
+	SHA256        string `json:"sha256"`
+	Binding       string `json:"review_binding"`
+	Judge         string `json:"judge"`
+	Source        string `json:"source"`
+}
+
+func validOperatorVerdict(body []byte, id string) bool {
+	var probe verdictProbe
+	if json.Unmarshal(body, &probe) != nil {
+		return false
+	}
+	if probe.DeliverableID != id || probe.Version == "" ||
+		!digestToken.MatchString(probe.SHA256) || !digestToken.MatchString(probe.Binding) {
+		return false
+	}
+	if probe.Judge != "" && probe.Judge != "operator" {
+		return false
+	}
+	return probe.Source == "hub" || probe.Source == "operator-chat" || probe.Source == "operator-file"
 }
 
 // flagInput is the body of a related-work flag: the aspect the finding is about,

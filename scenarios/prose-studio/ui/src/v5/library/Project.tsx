@@ -141,7 +141,7 @@ export function Project() {
     mutationFn: (fn: () => Promise<string | undefined>) => fn(),
     onSuccess: async (path) => {
       await cache.invalidateQueries({ queryKey: deskKeys.all });
-      if (path) navigate(path);
+      if (path) await navigate(path);
     },
   });
   if (!collection.data)

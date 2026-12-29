@@ -73,6 +73,20 @@ claim Prose is the measured default until that run exists.
 
 **Refs:** `resources/prose`, ai-gateway `write.human`, `evals/human-voice.primary.json`.
 
+### 2026-12-29 — Manuscript audit is not an agent operation
+
+**Symptom:** A CLI request from an agent session to `POST /api/v1/studio/manuscript/audit` returns `403 permission_denied`, even though the audit is stateless and local-only.
+
+**Root cause:** Prose Studio's owner boundary deliberately refuses `X-Agent-Identity-Token` and `X-Agent-Operation-Token` (`api/internal/access/owner.go`). No reviewed `authn.InteractivePolicy` operation or grant covers manuscript audit, and the CLI manifest marks the manuscript command `run_eligible: false`, so there is no verified agent authority to admit.
+
+**Workaround:** Run the audit as the local installation owner (on this computer or signed in as owner).
+
+**Real fix:** Add an operator-approved reviewed operation policy and exact target for manuscript audit, then admit verified agent scope plus that grant through `authn.RequireOperation`; do not remove the agent-header denial or promote agents to owners.
+
+**Owner:** operator (policy decision) and Prose Studio maintainer (access seam).
+
+**Refs:** `api/internal/access/owner.go`, `docs/operations/MANUSCRIPT.md`, `packages/api-core/authn/operation.go`.
+
 ## Architecture Drift
 
 Use this section for deferred findings from `architecture-lenses`.

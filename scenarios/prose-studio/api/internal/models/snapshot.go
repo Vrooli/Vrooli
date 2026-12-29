@@ -8,12 +8,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 )
 
 func splitKeys(a Sample) []string {
 	keys := []string{}
+	if a.SourceID != "" {
+		keys = append(keys, "source"+a.Source+"\x00"+a.SourceID)
+	}
 	if a.Thread != "" {
 		keys = append(keys, "thread"+a.Thread)
 	}
@@ -22,6 +26,75 @@ func splitKeys(a Sample) []string {
 		keys = append(keys, checksum(strings.Join(words[i:i+16], " ")))
 	}
 	return keys
+}
+
+func sampleAliases(a Sample) []string {
+	aliases := []string{}
+	if a.SourceID != "" {
+		aliases = append(aliases, "source:"+a.Source+"\x00"+a.SourceID)
+	}
+	if a.Thread != "" {
+		aliases = append(aliases, "thread:"+a.Thread)
+	}
+	return aliases
+}
+
+// documentGroups links every transaction through shared document and thread
+// identities. A conversation may span several source posts, and one document
+// may be edited into several samples; both stay in one split.
+func documentGroups(rows []Sample) map[int]string {
+	parent := make([]int, len(rows))
+	for i := range parent {
+		parent[i] = i
+	}
+	owners, names := map[string]int{}, make([][]string, len(rows))
+	for i, row := range rows {
+		names[i] = sampleAliases(row)
+		for _, alias := range names[i] {
+			if prior, seen := owners[alias]; seen {
+				linkGroups(parent, i, prior)
+			} else {
+				owners[alias] = i
+			}
+		}
+	}
+	components := map[int][]string{}
+	for i, row := range rows {
+		root := groupRoot(parent, i)
+		if len(names[i]) == 0 {
+			names[i] = []string{"sample:" + row.ID}
+		}
+		components[root] = append(components[root], names[i]...)
+	}
+	groups := map[int]string{}
+	for root, aliases := range components {
+		sort.Strings(aliases)
+		groups[root] = "document-" + checksum(strings.Join(aliases, "\n"))
+	}
+	result := make(map[int]string, len(rows))
+	for i := range rows {
+		result[i] = groups[groupRoot(parent, i)]
+	}
+	return result
+}
+
+func groupRoot(parent []int, i int) int {
+	for parent[i] != i {
+		parent[i] = parent[parent[i]]
+		i = parent[i]
+	}
+	return i
+}
+
+func linkGroups(parent []int, a, b int) {
+	ra, rb := groupRoot(parent, a), groupRoot(parent, b)
+	if ra != rb {
+		if ra < rb {
+			parent[rb] = ra
+		} else {
+			parent[ra] = rb
+		}
+	}
 }
 
 func audit(rows []Sample) []string {
@@ -42,7 +115,7 @@ func audit(rows []Sample) []string {
 		}
 		seen["doc"+a.Hash] = a.Use
 		if crossesSplit(a, seen) {
-			issues = append(issues, "Keep shared passages and threads in one split. Check "+a.ID)
+			issues = append(issues, "Keep passages from the same document or thread in one split. Check "+a.ID)
 		}
 	}
 	if counts["train"] == 0 || counts["holdout"] == 0 {
@@ -93,6 +166,14 @@ func reviewedRows(rows []Sample) ([]string, []object, map[string]int, string) {
 	var members []object
 	expected := map[string]int{}
 	var lines strings.Builder
+	active := make([]Sample, 0, len(rows))
+	for _, a := range rows {
+		if !a.Archived && a.Use != "exclude" {
+			active = append(active, a)
+		}
+	}
+	groups := documentGroups(active)
+	index := 0
 	for _, a := range rows {
 		if a.Archived || a.Use == "exclude" {
 			continue
@@ -103,10 +184,8 @@ func reviewedRows(rows []Sample) ([]string, []object, map[string]int, string) {
 		if split == "holdout" {
 			split = "heldout"
 		}
-		group := a.ID
-		if a.Thread != "" {
-			group = checksum(a.Thread)
-		}
+		group := groups[index]
+		index++
 		for i, p := range passages(a.Text) {
 			key := fmt.Sprintf("%s-%d", a.ID, i)
 			expected[split+":"+key+":"+checksum(p)]++

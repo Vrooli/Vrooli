@@ -87,6 +87,33 @@ class ReviewLedgerTests(unittest.TestCase):
         self.assertEqual(finding["parts"][0]["kind"], "passage")
         self.assertEqual(finding["parts"][0]["quote"], "a specific, useful note")
 
+    def test_show_reports_reviewer_and_rejects_stale_binding(self):
+        self.score()
+        item = ledger.show(self.owner, "outreach-demo-001")
+        self.assertEqual(item["reviewer"], "prose-studio")
+
+    def test_recorded_verdict_never_resolves_related_flags(self):
+        self.score()
+        (self.owner / "v1b.md").write_text(BODY, encoding="utf-8")
+        records.register(self.owner, {
+            "deliverable_id": "outreach-demo-002", "version": "v1", "at": "2026-12-18", "path": "v1b.md",
+            "kind": "copy", "title": "Related draft", "summary": "A related draft.",
+            "provenance": {"source": "content-desk-outreach", "ref": "packet2.md"}})
+        ledger.propagate(self.owner, "outreach-demo-001", "prose", ["outreach-demo-002"],
+                         by="prose-studio", severity="high", ref="verdict-9")
+        before = ledger.show(self.owner, "outreach-demo-002")
+        self.assertEqual(len(before["flags"]), 1)
+        entry = next(row for row in records.scan([self.owner])["entries"]
+                     if row["manifest"]["deliverable_id"] == "outreach-demo-002")
+        ledger.record_verdict(self.owner, {
+            "deliverable_id": "outreach-demo-002", "version": "v1",
+            "sha256": entry["manifest"]["sha256"], "review_binding": before["review_binding"],
+            "decision": "rate_only", "source": "hub", "ref": "review-after-flag",
+            "at": "2026-12-18T05:01:00Z", "judge": "operator", "score": 8, "aspect": "overall"})
+        after = ledger.show(self.owner, "outreach-demo-002")
+        self.assertEqual(len(after["flags"]), 1)
+        self.assertTrue(any(row["finding"] == "related work flagged" for row in after["open"]))
+
     def test_propagate_flags_a_related_draft_through_the_shared_writer(self):
         (self.owner / "v1b.md").write_text(BODY, encoding="utf-8")
         records.register(self.owner, {

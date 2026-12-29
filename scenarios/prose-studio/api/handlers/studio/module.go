@@ -73,4 +73,5 @@ var Endpoints = []module.EndpointDescriptor{
 	endpoint("studio_inspect", "POST", "models/datasets/inspect", "Inspect a corpus"),
 	endpoint("studio_verify", "POST", "models/datasets/verify", "Verify a corpus"),
 	endpoint("studio_ingest", "POST", "models/datasets/ingest", "Ingest a writing corpus"),
+	endpoint("studio_manuscript_audit", "POST", "studio/manuscript/audit", "Compare a manuscript copy with its plan using local semantic checks without saving"),
 }

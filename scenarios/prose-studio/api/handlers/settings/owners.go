@@ -64,17 +64,45 @@ func (s service) accounts(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func integration(w http.ResponseWriter, r *http.Request) {
-	id := r.URL.Query().Get("id")
+// trustedIntegrationID maps a requested integration to a fixed service name.
+// Callers must only resolve discovery addresses from the returned constant, never
+// from request text, so the query string cannot choose an arbitrary URL.
+func trustedIntegrationID(id string) (string, bool) {
 	switch id {
-	case "device-control", "secrets-manager", "ai-gateway", "web-search", "content-desk", "compute-manager", "vrooli-onboarding", "system-monitor", "vrooli-bridge", "document-manager":
+	case "device-control":
+		return "device-control", true
+	case "secrets-manager":
+		return "secrets-manager", true
+	case "ai-gateway":
+		return "ai-gateway", true
+	case "web-search":
+		return "web-search", true
+	case "content-desk":
+		return "content-desk", true
+	case "compute-manager":
+		return "compute-manager", true
+	case "vrooli-onboarding":
+		return "vrooli-onboarding", true
+	case "system-monitor":
+		return "system-monitor", true
+	case "vrooli-bridge":
+		return "vrooli-bridge", true
+	case "document-manager":
+		return "document-manager", true
 	default:
+		return "", false
+	}
+}
+
+func integration(w http.ResponseWriter, r *http.Request) {
+	serviceID, ok := trustedIntegrationID(r.URL.Query().Get("id"))
+	if !ok {
 		failure(w, 400, "Unknown integration.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	base, err := discovery.ResolveScenarioURLDefault(ctx, id)
+	base, err := discovery.ResolveScenarioURLDefault(ctx, serviceID)
 	var info struct {
 		Status  string `json:"status"`
 		Version string `json:"version"`
@@ -82,9 +110,9 @@ func integration(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = readHealth(ctx, strings.TrimRight(base, "/")+"/health", &info)
 	}
-	address, _ := discovery.ResolveExternalURL(ctx, id, discovery.ExternalHost(r))
+	address, _ := discovery.ResolveExternalURL(ctx, serviceID, discovery.ExternalHost(r))
 	if u, e := url.Parse(address); e != nil || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
 		address = ""
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "url": address, "version": info.Version, "online": err == nil && (info.Status == "healthy" || info.Status == "ok"), "status": info.Status})
+	_ = json.NewEncoder(w).Encode(map[string]any{"id": serviceID, "url": address, "version": info.Version, "online": err == nil && (info.Status == "healthy" || info.Status == "ok"), "status": info.Status})
 }

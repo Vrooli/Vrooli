@@ -1,0 +1,15 @@
+{
+  "caseId": "ai-ugc-rewrite-decline",
+  "source": "aud8",
+  "version": 1,
+  "text": "[0:00-0:05]\n[Visual: Close-up of the Prose Studio interface showing the Technical documentation rewrite option.]\n[Action: Synthetic host points to the opt-in toggle before moving to the Suggest changes button.]\n[Speech: When you need a technical rewrite, make sure to opt in before clicking suggest changes.]\n[Overlay: AI-generated presenter | Opt into \"Technical documentation rewrite\" first]\n\n[0:05-0:12]\n[Visual: A screen recording shows the system declining an edit because the draft already reads clearly.]\n[Action: Highlight the notification message appearing beside the form.]\n[Speech: If your draft is already clear, the system will decline the change to keep your original content intact.]\n[Overlay: System detects clear drafts | Original stays intact]\n\n[0:12-0:20]\n[Visual: A split screen showing the \"mechanical checks\" notice and a stable original draft.]\n[Action: Highlighting that no proposal is saved during a decline.]\n[Speech: These are mechanical checks, not a factual review. Your original draft remains untouched if no changes are proposed.]\n[Overlay: Mechanical (not fact) checks | No proposal saved]\n\nPost Caption: \nNeed to refine technical docs? Ensure you opt-in for the Technical documentation rewrite feature before submitting. Note: system checks are mechanical, not a factual review; if your draft is already clear, no changes will be proposed and your original text stays intact. (AI-generated presenter)\n\nCTA: Try the Technical documentation rewrite today.",
+  "expectedAccepted": false,
+  "expectedReasonContains": [
+    "too long: 215 words, maximum 160",
+    "timed beat 0-5s has 15 spoken words, maximum 14"
+  ],
+  "forbiddenReasonContains": [
+    "missing spoken track",
+    "missing requirement"
+  ]
+}

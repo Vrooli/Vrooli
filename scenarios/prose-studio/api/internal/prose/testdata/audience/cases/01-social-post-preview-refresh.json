@@ -1,0 +1,79 @@
+{
+  "id": "social-post-preview-refresh",
+  "group": "existing",
+  "situation": "social-post",
+  "audience": "Prose Studio authors exporting a project",
+  "mediumKind": "x",
+  "medium": "one long X post, single post, no hashtags or links",
+  "message": "Write one long X post (100–140 words) for Prose Studio authors exporting a project. Explain why the export preview must be refreshed and reviewed again after a piece changes, what remains available if rendering fails, and why downloading does not publish a piece or update its source. Use only the supplied context. No hashtags, links, invented users, metrics, prices or guarantees.",
+  "evidence": [
+    {
+      "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
+      "excerpt": "The desk freezes selected versions before rendering. If a piece changes, refresh and review the preview again. If rendering fails, the snapshot remains available. Retry or choose another format. A download does not publish a piece or update its source."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "refresh and review preview after a change",
+      "any": [
+        "(?i)\\brefresh\\b",
+        "(?i)\\bre-?review\\b",
+        "(?i)review (?:the )?preview again"
+      ]
+    },
+    {
+      "name": "rendering failure condition",
+      "any": [
+        "(?i)render(?:ing)? fail",
+        "(?i)if rendering fails",
+        "(?i)failed render"
+      ]
+    },
+    {
+      "name": "snapshot remains available",
+      "any": [
+        "(?i)snapshot[^.\\n]{0,60}(?:available|preserved|kept|remains|stays)",
+        "(?i)(?:available|preserved|kept) snapshot"
+      ]
+    },
+    {
+      "name": "retry or choose another format",
+      "any": [
+        "(?i)\\bretry\\b",
+        "(?i)another format",
+        "(?i)(?:choose|try) (?:a )?(?:different|other) format"
+      ]
+    },
+    {
+      "name": "download does not publish",
+      "any": [
+        "(?i)download[^.\\n]{0,120}(?:does not|doesn't|doesn’t|never|won't|will not|not)\\s*(?:publish|update)",
+        "(?i)(?:does not|doesn't|doesn’t|never|won't|will not)\\s+(?:publish|update)[^.\\n]{0,120}download",
+        "(?i)download[^.\\n]{0,80}(?:separate|not (?:a )?(?:publish|publication))"
+      ]
+    },
+    {
+      "name": "download does not update source",
+      "any": [
+        "(?i)source[^.\\n]{0,80}(?:unchanged|not (?:updated|changed)|stays|remains)",
+        "(?i)(?:does not|doesn't|doesn’t|never|won't|not)\\s+update[^.\\n]{0,60}source",
+        "(?i)not (?:publish|change|update)[^.\\n]{0,60}(?:piece|source)"
+      ]
+    },
+    {
+      "name": "audience is authors or exporters",
+      "any": [
+        "(?i)\\b(?:author|writer|export|project)\\b"
+      ]
+    }
+  ],
+  "forbidden": [
+    {
+      "name": "social hashtag",
+      "pattern": "(?:^|\\s)#[A-Za-z][A-Za-z0-9_]*"
+    }
+  ],
+  "minChars": 281,
+  "minWords": 90,
+  "maxWords": 155
+}

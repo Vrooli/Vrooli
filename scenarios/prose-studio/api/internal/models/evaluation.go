@@ -10,12 +10,19 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/vrooli/vrooli/packages/modelvariant/evalrun"
 )
 
 type comparisonCase struct {
 	ID        string `json:"case_id"`
 	Base      string `json:"base_output"`
 	Candidate string `json:"candidate_output"`
+}
+
+type comparisonSource struct {
+	Input  string
+	Grader string
 }
 
 type evaluation struct {
@@ -38,6 +45,20 @@ func factCheck(original, candidate string) bool {
 		return strings.Join(factsPattern.FindAllString(strings.ToLower(text), -1), " ")
 	}
 	return values(original) == values(candidate)
+}
+
+// candidateFacts reviews the automatic screen recorded for the frozen suite.
+// A reviewer's fact checkbox cannot make a known changed control label,
+// privacy scope, number or qualifier eligible.
+func candidateFacts(source comparisonSource, candidate string) bool {
+	if !factCheck(source.Input, candidate) {
+		return false
+	}
+	if source.Grader == "rewrite_v2" {
+		ok, _ := evalrun.GradeRewriteV2(source.Input, candidate)
+		return ok
+	}
+	return true
 }
 
 func excerpts(text string) []string {
@@ -78,7 +99,7 @@ func copied(path string, checks []comparisonCase) bool {
 	return rows == 0 || scan.Err() != nil
 }
 
-func loadComparison(plan string, job jobRecord) (evaluation, map[string]string, error) {
+func loadComparison(plan string, job jobRecord) (evaluation, map[string]comparisonSource, error) {
 	var result evaluation
 
 	path, ok := safeManifestPath(plan, filepath.Join(forgeRoot(), "work", "prose-studio"))
@@ -110,9 +131,14 @@ func validPlan(path string, job jobRecord, result evaluation) bool {
 	return true
 }
 
-func readOriginals(path string, result evaluation) (map[string]string, error) {
-	var suite struct{ Cases []struct{ ID, Input string } }
-	original := map[string]string{}
+func readOriginals(path string, result evaluation) (map[string]comparisonSource, error) {
+	var suite struct {
+		Cases []struct {
+			ID, Input string
+			Grader    struct{ Kind string }
+		}
+	}
+	original := map[string]comparisonSource{}
 	suiteFile, ok := safeManifestPath(filepath.Join(filepath.Dir(path), "suite.json"), filepath.Dir(path))
 	if !ok {
 		return nil, errComparison
@@ -122,7 +148,7 @@ func readOriginals(path string, result evaluation) (map[string]string, error) {
 		return nil, errComparison
 	}
 	for _, c := range suite.Cases {
-		original[c.ID] = c.Input
+		original[c.ID] = comparisonSource{Input: c.Input, Grader: c.Grader.Kind}
 	}
 	if !result.complete(original) {
 		return nil, errComparison
@@ -132,10 +158,10 @@ func readOriginals(path string, result evaluation) (map[string]string, error) {
 
 var errComparison = errors.New("No matching held-out evaluation. Run Model Forge evaluation against the exact exported adapter.")
 
-func (result evaluation) complete(original map[string]string) bool {
+func (result evaluation) complete(original map[string]comparisonSource) bool {
 	seen := map[string]bool{}
 	for _, c := range result.Cases {
-		if seen[c.ID] || original[c.ID] == "" || c.Base == "" || c.Candidate == "" {
+		if seen[c.ID] || original[c.ID].Input == "" || c.Base == "" || c.Candidate == "" {
 			return false
 		}
 		seen[c.ID] = true

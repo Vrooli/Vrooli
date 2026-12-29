@@ -21,13 +21,18 @@ const LocalDetectorName = "prosedetect"
 
 // proseDetectBinary locates the local detector: an explicit PROSEDETECT_BIN, a
 // binary on PATH, or the repository build beside this scenario.
+func isExecutableFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0
+}
+
 func proseDetectBinary() string {
 	if explicit := strings.TrimSpace(os.Getenv("PROSEDETECT_BIN")); explicit != "" {
-		if info, err := os.Stat(explicit); err == nil && !info.IsDir() {
+		if !strings.ContainsRune(explicit, '\x00') && isExecutableFile(explicit) {
 			return explicit
 		}
 	}
-	if found, err := exec.LookPath("prosedetect"); err == nil {
+	if found, err := exec.LookPath("prosedetect"); err == nil && isExecutableFile(found) {
 		return found
 	}
 	candidates := []string{
@@ -37,26 +42,54 @@ func proseDetectBinary() string {
 		filepath.Join("..", "..", "..", "packages", "prosedetect", "prosedetect"),
 	}
 	for _, candidate := range candidates {
-		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+		if isExecutableFile(candidate) {
 			return candidate
 		}
 	}
 	return ""
 }
 
-// LocalDetect scores a draft with the local detector and turns the reading into
-// a reader-facing result. It abstains honestly on text too short to score and
-// never presents a number as an authorship verdict.
-func LocalDetect(ctx context.Context, text string) DetectorResult {
-	result := DetectorResult{Name: LocalDetectorName, Status: "unavailable"}
+// detectorArgs builds the fixed score command. An operator calibration override
+// is accepted only when it names an existing regular file.
+func detectorArgs() ([]string, error) {
+	args := []string{"score"}
+	calibration := strings.TrimSpace(os.Getenv("PROSEDETECT_CALIBRATION"))
+	if calibration == "" {
+		return args, nil
+	}
+	if strings.ContainsRune(calibration, '\x00') {
+		return nil, fmt.Errorf("calibration path is invalid")
+	}
+	info, err := os.Stat(calibration)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("calibration file is unavailable")
+	}
+	return append(args, "--calibration", calibration), nil
+}
+
+// LocalReading is the raw reading the on-host detector returns, before any
+// reader-facing framing. It is retained so a caller can use the number without
+// re-parsing the display string, and so a short-text abstention (Confident
+// false) is visible rather than a silent pass.
+type LocalReading struct {
+	AILikelihood float64 `json:"ai_likelihood"`
+	Band         string  `json:"band"`
+	Confident    bool    `json:"confident"`
+	Reliability  string  `json:"reliability"`
+}
+
+// runLocalDetector locates and runs the on-host detector. status is one of
+// "unavailable", "error" or "complete"; detail carries the failure reason for a
+// non-complete status.
+func runLocalDetector(ctx context.Context, text string) (LocalReading, string, string) {
+	var reading LocalReading
 	binary := proseDetectBinary()
 	if binary == "" {
-		result.Detail = "Local detector binary is not installed; no text left this host."
-		return result
+		return reading, "unavailable", "Local detector binary is not installed; no text left this host."
 	}
-	args := []string{"score"}
-	if calibration := strings.TrimSpace(os.Getenv("PROSEDETECT_CALIBRATION")); calibration != "" {
-		args = append(args, "--calibration", calibration)
+	args, err := detectorArgs()
+	if err != nil {
+		return reading, "error", "Local detector calibration setting is invalid."
 	}
 	runCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -66,22 +99,32 @@ func LocalDetect(ctx context.Context, text string) DetectorResult {
 	command.Stdout = &stdout
 	command.Stderr = &bytes.Buffer{}
 	if err := command.Run(); err != nil {
-		result.Status = "error"
-		result.Detail = "Local detector could not score this text."
-		return result
-	}
-	var reading struct {
-		AILikelihood float64 `json:"ai_likelihood"`
-		Band         string  `json:"band"`
-		Confident    bool    `json:"confident"`
-		Reliability  string  `json:"reliability"`
+		return reading, "error", "Local detector could not score this text."
 	}
 	if json.Unmarshal(stdout.Bytes(), &reading) != nil {
-		result.Status = "error"
-		result.Detail = "Local detector returned an unreadable result."
+		return reading, "error", "Local detector returned an unreadable result."
+	}
+	return reading, "complete", ""
+}
+
+// LocalScore runs the on-host detector and returns the raw reading. ok is false
+// when the binary is unavailable or the text cannot be scored, so a caller can
+// abstain rather than invent a number. It is the numeric form of LocalDetect
+// used by callers (such as job-material acceptance) that need the score itself.
+func LocalScore(ctx context.Context, text string) (LocalReading, bool) {
+	reading, status, _ := runLocalDetector(ctx, text)
+	return reading, status == "complete"
+}
+
+// LocalDetect scores a draft with the local detector and turns the reading into
+// a reader-facing result. It abstains honestly on text too short to score and
+// never presents a number as an authorship verdict.
+func LocalDetect(ctx context.Context, text string) DetectorResult {
+	reading, status, detail := runLocalDetector(ctx, text)
+	result := DetectorResult{Name: LocalDetectorName, Status: status, Detail: detail}
+	if status != "complete" {
 		return result
 	}
-	result.Status = "complete"
 	if !reading.Confident {
 		result.Summary = "Too short to score"
 		result.Detail = "The local detector abstained: this sample is below its minimum length, so no authorship signal is reported."

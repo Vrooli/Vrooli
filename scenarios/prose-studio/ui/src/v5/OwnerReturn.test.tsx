@@ -37,10 +37,10 @@ function intake(path: string) {
       { path: "/new", element: <ContentIntake /> },
       { path: "/pieces/:id/write", element: <h1>Private workspace</h1> },
     ],
-    { initialEntries: [path], future: { v7_relativeSplatPath: true } },
+    { initialEntries: [path] },
   );
   renderWithProviders(
-    <RouterProvider router={router} future={{ v7_startTransition: true }} />,
+    <RouterProvider router={router} />,
     { withoutRouter: true },
   );
   return router;

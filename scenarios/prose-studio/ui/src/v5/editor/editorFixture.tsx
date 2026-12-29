@@ -109,10 +109,7 @@ export function launchEditor(
         { path: "/pieces/:id/:view", element: <Editor /> },
         { path: "/", element: <main /> },
       ],
-      {
-        initialEntries: ["/pieces/port/" + view],
-        future: { v7_relativeSplatPath: true },
-      },
+      { initialEntries: ["/pieces/port/" + view] },
     );
     vi.stubGlobal("fetch", async (url: string, opts?: RequestInit) => {
       const path = new URL(url, location.href).pathname.replace(
@@ -147,7 +144,7 @@ export function launchEditor(
       throw Error("Unexpected editor request " + call.method + " " + path);
     });
     render(
-      <RouterProvider router={router} future={{ v7_startTransition: true }} />,
+      <RouterProvider router={router} />,
       { withoutRouter: true },
     );
     return {

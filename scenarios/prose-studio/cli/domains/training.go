@@ -72,8 +72,11 @@ type trainingOptions struct {
 	op, method, path, key, rev, request, name, archive, file, commit string
 	query                                                            url.Values
 	wait                                                             time.Duration
+	fromEvent, fromProgress                                          int
 	dry                                                              bool
 	body                                                             map[string]any
+	out                                                              io.Writer
+	core                                                             *cliapp.ScenarioApp
 }
 
 type trainingSend func(string, string, any, string) ([]byte, error)
@@ -87,6 +90,8 @@ func trainingRequest(core *cliapp.ScenarioApp, group string, args []string) erro
 	if err := o.parse(group, args); err != nil {
 		return err
 	}
+	o.out = os.Stdout
+	o.core = core
 	if err := o.decode(); err != nil {
 		return err
 	}
@@ -177,6 +182,9 @@ func (o *trainingOptions) flags(args []string) error {
 	fs.StringVar(&o.commit, "commit", "", "Reviewed import digest")
 	fs.BoolVar(&o.dry, "dry-run", false, "Preview import or training")
 	fs.DurationVar(&o.wait, "wait", 0, "Observation timeout")
+	o.fromEvent, o.fromProgress = -1, -1
+	fs.IntVar(&o.fromEvent, "from-event", -1, "Resume watch from event cursor")
+	fs.IntVar(&o.fromProgress, "from-progress", -1, "Resume watch from progress cursor")
 	o.query = url.Values{}
 	for _, k := range []string{"q", "offset", "limit", "archived", "use", "text"} {
 		fs.Func(k, "Result filter", func(v string) error { o.query.Set(k, v); return nil })
@@ -194,9 +202,18 @@ func (o trainingOptions) validateInput() error {
 	if o.dry && o.op != "corpus import" && o.op != "training preview" && o.op != "training submit" {
 		return errors.New("dry-run is only supported for imports and training submission")
 	}
-
 	if o.archive != "" && o.op != "corpus collect" && o.op != "corpus collection resume" {
 		return errors.New("use --x-archive with corpus collect or corpus collection resume")
+	}
+	return o.validateWatchOptions()
+}
+
+func (o trainingOptions) validateWatchOptions() error {
+	if o.fromEvent < -1 || o.fromProgress < -1 {
+		return errors.New("watch cursors must be nonnegative")
+	}
+	if (o.fromEvent >= 0 || o.fromProgress >= 0) && o.op != "training watch" {
+		return errors.New("use watch cursor flags only with training watch")
 	}
 	return nil
 }
@@ -258,9 +275,12 @@ func (o trainingOptions) run(send trainingSend) error {
 	if o.op == "training watch" && o.wait == 0 {
 		o.wait = 5 * time.Minute
 	}
+	if o.op == "training watch" {
+		return o.watchJob(o.core, data, send)
+	}
 	if o.wait > 0 {
 		switch o.op {
-		case "training status", "training watch":
+		case "training status":
 			return o.waitForJob(data, send)
 		case "corpus collect", "corpus collection resume", "corpus collection status":
 			return o.waitForPage(data, send)
@@ -334,29 +354,7 @@ func (o trainingOptions) waitForPage(data []byte, send trainingSend) error {
 }
 
 func (o trainingOptions) waitForJob(data []byte, send trainingSend) error {
-	var e error
-	end := time.Now().Add(o.wait)
-	for {
-		var job struct{ State string }
-		if json.Unmarshal(data, &job) != nil {
-			return errors.New("invalid job status")
-		}
-		switch job.State {
-		case "cancelled", "failed", "rejected", "interrupted":
-			return fmt.Errorf("job %s", job.State)
-		case "qualified", "exported", "evaluated":
-			fmt.Println(string(data))
-			return nil
-		}
-		if time.Now().After(end) {
-			return fmt.Errorf("timeout. Continue with prose-studio training watch %s", strings.TrimPrefix(o.path, "/models/jobs/"))
-		}
-		time.Sleep(min(2*time.Second, time.Until(end)))
-		data, e = send(o.method, o.path, nil, "")
-		if e != nil {
-			return e
-		}
-	}
+	return o.waitForJobUntil(data, send, time.Now().Add(o.wait), o.output(), "")
 }
 
 func uploadChunks(file string, send func(int, []json.RawMessage) error) error {

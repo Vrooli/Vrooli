@@ -6,6 +6,11 @@ import (
 	"net/http"
 )
 
+// Permitted admits the installation owner through local use or a verified owner
+// sign-in. Agent identity and operation tokens are refused for every private
+// Studio route, including the stateless manuscript audit: Prose Studio has no
+// reviewed agent operation policy or grant covering that route, so a verified
+// agent is never promoted to owner. See docs/operations/MANUSCRIPT.md.
 func Permitted(config authn.Config, r *http.Request, capability string) bool {
 	if v := r.Header.Get("Sec-Fetch-Site"); v != "" && v != "none" && v != "same-origin" {
 		return false

@@ -12,6 +12,7 @@ const choose = (name: string, value: string) =>
   fireEvent.change(screen.getByLabelText(name), { target: { value } });
 const click = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
+const openMore = () => fireEvent.click(screen.getByText(c.moreOptions));
 const defaults = {
   revision: 3,
   voice: "Notes",
@@ -125,6 +126,10 @@ it("recovers an unavailable schedule and saves writing defaults even when the br
     ),
   ).toBe(false);
   await screen.findByRole("option", { name: "Guide" });
+  const more = screen.getByText(c.moreOptions).closest("details");
+  expect(more).not.toHaveAttribute("open");
+  openMore();
+  expect(more).toHaveAttribute("open");
   choose(c.voice, "");
   choose(c.situation, "");
   click(c.saveDefaults);

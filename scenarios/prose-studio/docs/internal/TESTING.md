@@ -21,6 +21,7 @@ Existing local entry points (choose the domain test for the behavior you change)
 - [ui/src/api/health.test.ts](../../ui/src/api/health.test.ts)
 - [ui/src/layout/AppShell.a11y.test.tsx](../../ui/src/layout/AppShell.a11y.test.tsx)
 - [cli/app_test.go](../../cli/app_test.go)
+- Local audience acceptance: run `go test -count=1 -run '^TestAudienceAcceptance' ./internal/prose` offline; the opt-in Gateway invocation, timeout and case list are in [writing-desk](../guides/writing-desk.md#audience-acceptance-checks).
 
 ## Library and training checks
 

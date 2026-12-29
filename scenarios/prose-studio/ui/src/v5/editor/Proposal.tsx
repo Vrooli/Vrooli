@@ -9,6 +9,7 @@ import {
   type Feedback,
   active,
   fetchPiece,
+  instructionalRoute,
   path,
   piecePath,
   requestPath,
@@ -19,6 +20,7 @@ import {
 } from "./data";
 import type { Workspace } from "./useDraft";
 import { Diff } from "./Diff";
+import { AuthorChecks } from "./AuthorChecks";
 function feedbackUrl(id: string) {
   return "revise?request=" + encodeURIComponent(id);
 }
@@ -60,8 +62,14 @@ export function Proposal({
     view === "takes" || r?.count === 2 ? 2 : 1,
   );
   const [version, setVersion] = useState(r?.version || 1);
+  const [route, setRoute] = useState(
+    r?.route === instructionalRoute ? instructionalRoute : "",
+  );
   const [editing, setEditing] = useState(false);
+  const instructional = route === instructionalRoute;
   const proposed = r?.candidates?.[version - 1];
+  const shownCandidate =
+    r && r.version === version ? (r.editedCandidate ?? proposed) : proposed;
   const [manual, setManual] = useState(p.text);
   const retry = useRef({ body: "", key: "" });
   const reviewing = !!r && proposed !== undefined && !editing;
@@ -71,11 +79,15 @@ export function Proposal({
   function submit(kind: "manual" | "saved" | "generate") {
     const body = {
       message: message.trim() || t(strings.studioEditor.manualEdit),
-      passage: scope || undefined,
+      passage: instructional ? undefined : scope || undefined,
       newBrief: kind === "generate" && newBrief ? true : undefined,
       count: kind === "manual" ? 1 : count,
       saveOnly: kind === "saved",
       candidate: kind === "manual" ? manual : undefined,
+      route:
+        kind === "generate" && instructional
+          ? instructionalRoute
+          : undefined,
     };
     w.run(async (current) => {
       const identity = JSON.stringify([current.generation, body]);
@@ -92,7 +104,7 @@ export function Proposal({
       cache.setQueryData(["feedback", next.id], next);
       w.commit(await fetchPiece(p.id));
       clear();
-      navigate(path(p.id, feedbackUrl(next.id)));
+      await navigate(path(p.id, feedbackUrl(next.id)));
     });
   }
   function decide(action: "discard" | "cancel") {
@@ -107,7 +119,7 @@ export function Proposal({
       );
       cache.setQueryData(["feedback", r.id], next);
       w.commit(await fetchPiece(p.id));
-      navigate(path(p.id, "revise"));
+      await navigate(path(p.id, "revise"));
     });
   }
   return (
@@ -122,6 +134,11 @@ export function Proposal({
                 : t(strings.studioEditor.proposal)}
             </h2>
             <div className="rvNote">{r.message}</div>
+            {r.route === instructionalRoute && (
+              <p className="quiet rvRouteReview">
+                {t(strings.studioEditor.instructionalRewriteReview)}
+              </p>
+            )}
             {r.passage && <div className="rvScope">{r.passage}</div>}
             {r.runId && <OriginalEvidence runId={r.runId} />}
             {(r.candidates?.length ?? 0) > 1 && (
@@ -189,8 +206,10 @@ export function Proposal({
               id="rvNote"
               rows={6}
               placeholder={t(
-                strings.studioEditor
-                  .theEndingExplainsTooMuchLetTheBellHaveTheLastWord,
+                instructional
+                  ? strings.studioEditor.instructionalRewritePlaceholder
+                  : strings.studioEditor
+                      .theEndingExplainsTooMuchLetTheBellHaveTheLastWord,
               )}
               value={message}
               onChange={(e) => {
@@ -239,35 +258,27 @@ export function Proposal({
               </button>
               <button
                 className="outline"
-                disabled={w.busy || !message.trim() || ambiguous}
+                disabled={
+                  w.busy || !message.trim() || ambiguous || instructional
+                }
                 onClick={() => submit("saved")}
               >
                 {t(strings.studioEditor.saveFeedback)}
               </button>
             </div>
-            <label className="takeCount">
-              <input
-                type="checkbox"
-                checked={count === 2}
-                onChange={(e) => setCount(e.target.checked ? 2 : 1)}
-              />
-              {t(strings.studioEditor.requestTwoTakes)}
-            </label>
-            {(p.runId || p.source) && (
-              <label className="takeCount">
-                <input
-                  type="checkbox"
-                  checked={newBrief}
-                  onChange={(e) => setNewBrief(e.target.checked)}
-                />
-                {t(
-                  strings.studioEditor
-                    .useTheCurrentBriefVoiceAndPrivateSourcesForANewLo,
-                )}
-              </label>
-            )}
             {r && (
-              <div className="rvNote" role="status">
+              <div
+                className={
+                  "rvNote" + (r.status === "failed" ? " rvProblem" : "")
+                }
+                role={r.status === "failed" ? "alert" : "status"}
+              >
+                {r.status === "failed" &&
+                  r.route === instructionalRoute && (
+                    <strong>
+                      {t(strings.studioEditor.instructionalRewriteRejected)}{" "}
+                    </strong>
+                  )}
                 {r.error ||
                   (running
                     ? t(strings.studioEditor.preparingSuggestions)
@@ -288,6 +299,60 @@ export function Proposal({
                 )}
               </div>
             )}
+            <details className="rvMore">
+              <summary>{t(strings.studioEditor.moreOptions)}</summary>
+              <div className="rvRoute">
+                <label className="rvRouteOption" htmlFor="rvInstructional">
+                  <input
+                    id="rvInstructional"
+                    type="checkbox"
+                    checked={instructional}
+                    aria-describedby={
+                      instructional
+                        ? "rvInstructionalHint rvInstructionalConstraints"
+                        : "rvInstructionalHint"
+                    }
+                    onChange={(e) => {
+                      setRoute(e.target.checked ? instructionalRoute : "");
+                      if (e.target.checked) {
+                        clear();
+                        setScope("");
+                      }
+                    }}
+                  />
+                  <span>{t(strings.studioEditor.instructionalRewrite)}</span>
+                </label>
+                <p id="rvInstructionalHint" className="quiet">
+                  {t(strings.studioEditor.instructionalRewriteHint)}
+                </p>
+                {instructional && (
+                  <p id="rvInstructionalConstraints" className="quiet">
+                    {t(strings.studioEditor.instructionalRewriteConstraints)}
+                  </p>
+                )}
+              </div>
+              <label className="takeCount">
+                <input
+                  type="checkbox"
+                  checked={count === 2}
+                  onChange={(e) => setCount(e.target.checked ? 2 : 1)}
+                />
+                {t(strings.studioEditor.requestTwoTakes)}
+              </label>
+              {(p.runId || p.source) && (
+                <label className="takeCount">
+                  <input
+                    type="checkbox"
+                    checked={newBrief}
+                    onChange={(e) => setNewBrief(e.target.checked)}
+                  />
+                  {t(
+                    strings.studioEditor
+                      .useTheCurrentBriefVoiceAndPrivateSourcesForANewLo,
+                  )}
+                </label>
+              )}
+            </details>
           </>
         )}
         {requests.error && <p role="alert">{requests.error.message}</p>}
@@ -312,6 +377,13 @@ export function Proposal({
           {p.format} / {words(p.text)} {t(strings.studioEditor.words)}
         </span>
         <h2>{p.title}</h2>
+        {reviewing && (
+          <AuthorChecks
+            text={shownCandidate ?? ""}
+            checks={r.authorChecks}
+            runId={r.runId}
+          />
+        )}
         {reviewing ? (
           <Diff
             key={version}
@@ -331,7 +403,9 @@ export function Proposal({
               </label>
               <button
                 className="outline"
-                disabled={w.busy || ambiguous || p.text === manual}
+                disabled={
+                  w.busy || ambiguous || p.text === manual || instructional
+                }
                 onClick={() => submit("manual")}
               >
                 {t(strings.studioEditor.reviewChanges)}

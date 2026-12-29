@@ -65,6 +65,9 @@ def show(owner: Path, deliverable_id: str, version: str | None = None) -> dict:
     if hashlib.sha256(raw).hexdigest() != item["sha256"]:
         raise ValueError("The original copy changed. Reopen the verified version.")
     item["copy"] = raw.decode("utf-8")
+    # The trusted reviewer identity belongs to the studio ledger, not the copy
+    # text or a caller-supplied field. The desk requires this exact identity.
+    item["reviewer"] = STUDIO
     # Multiple aspect ratings can be recorded in one sitting. Only an external
     # change to the subject or its flags invalidates that reading.
     subject = [str(owner.resolve()), deliverable_id, item["version"], item["manifest_sha256"],

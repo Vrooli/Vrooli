@@ -1,0 +1,7 @@
+{
+  "caseId": "directory-page-web-console-previews",
+  "source": "aud8",
+  "version": 1,
+  "text": "### Web Console File Preview Capabilities\n\nCompare the supported features and limitations for different file types in the web console.\n\n**Preview Type | Key Features & Restrictions**\n\n*   **UTF-8 Text Files:** Includes Edit, Save, and Cancel controls for files that load as complete text previews. (Checked: [scenarios/web-console/README.md])\n*   **Excel Workbooks (.xlsx, .xls, .xlsm, .xlsb):** Read-only; features include worksheet selection, cell/formula inspection, search, and navigation. Formulas display saved results only. (Checked: [scenarios/web-console/README.md])\n*   **3D Models (GLB, glTF 2.0, OBJ, STL):** Static, read-only viewer with orbit/pan/zoom and wireframe controls. Requires WebGL2; models with unsupported compression or skeletal geometry retain download access. (Checked: [scenarios/web-console/README.md])\n\n*Note: This list covers specific file types in the web console previewer as of the latest documentation.*",
+  "expectedAccepted": true
+}

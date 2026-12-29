@@ -46,7 +46,7 @@ export function History({
                 { label: label.trim() || p.title },
                 (next) => {
                   setLabel("");
-                  navigate(path(p.id, versionUrl(next.headId)));
+                  void navigate(path(p.id, versionUrl(next.headId)));
                 },
               );
             }}
@@ -85,7 +85,9 @@ export function History({
               id="rvPick"
               aria-label={t(strings.studioEditor.savedVersion)}
               value={v?.id ?? ""}
-              onChange={(e) => navigate(path(p.id, versionUrl(e.target.value)))}
+              onChange={(e) => {
+                void navigate(path(p.id, versionUrl(e.target.value)));
+              }}
             >
               {versions.map((item, i) => (
                 <option key={item.id} value={item.id}>
@@ -134,9 +136,9 @@ export function History({
                 disabled={w.busy}
                 className="outline"
                 onClick={() =>
-                  w.save("/restore", { revisionId: v.id }, () =>
-                    navigate(path(p.id)),
-                  )
+                  w.save("/restore", { revisionId: v.id }, () => {
+                    void navigate(path(p.id));
+                  })
                 }
               >
                 {t(strings.studioEditor.restoreFullVersion)}

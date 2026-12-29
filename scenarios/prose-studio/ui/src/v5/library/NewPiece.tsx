@@ -140,7 +140,7 @@ function DraftForm({
                 <input
                   type="file"
                   data-testid={selectors.studio.file}
-                  accept=".docx,.pdf,.md,.markdown,.txt,.json"
+                  accept=".doc,.docx,.pdf,.md,.markdown,.txt,.json"
                   onChange={(e) => setFile(e.target.files?.[0])}
                 />
               </label>
@@ -274,7 +274,7 @@ function DraftForm({
                   />
                   <div>
                     <small>{draft.format}</small>
-                    <h2>{title}</h2>
+                    <p className="quiet new-cover-title">{title}</p>
                   </div>
                 </div>
               )}
@@ -317,35 +317,41 @@ function DraftForm({
                   )}
                 </>
               )}
-              <label>
-                {t(strings.studioShelf.situation)}
-                <select
-                  value={draft.situation}
-                  onChange={(e) => change({ situation: e.target.value })}
-                >
-                  <option value="">{t(strings.studioShelf.noSituation)}</option>
-                  {situations.data?.map((s) => (
-                    <option key={s.id || s.title} value={s.id || s.title}>
-                      {s.title}
+              <div className="new-options">
+                <label>
+                  {t(strings.studioShelf.situation)}
+                  <select
+                    value={draft.situation}
+                    onChange={(e) => change({ situation: e.target.value })}
+                  >
+                    <option value="">
+                      {t(strings.studioShelf.noSituation)}
                     </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t(strings.studioShelf.voice)}
-                <select
-                  id="newVoice"
-                  value={draft.voice}
-                  onChange={(e) => change({ voice: e.target.value })}
-                >
-                  <option value="">{t(strings.studioShelf.noReference)}</option>
-                  {voices.data?.map((v) => (
-                    <option key={v.key} value={v.key}>
-                      {v.key}
+                    {situations.data?.map((s) => (
+                      <option key={s.id || s.title} value={s.id || s.title}>
+                        {s.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t(strings.studioShelf.voice)}
+                  <select
+                    id="newVoice"
+                    value={draft.voice}
+                    onChange={(e) => change({ voice: e.target.value })}
+                  >
+                    <option value="">
+                      {t(strings.studioShelf.noReference)}
                     </option>
-                  ))}
-                </select>
-              </label>
+                    {voices.data?.map((v) => (
+                      <option key={v.key} value={v.key}>
+                        {v.key}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               {(voices.error || situations.error) && (
                 <p role="alert">
                   {voices.error?.message ?? situations.error?.message}

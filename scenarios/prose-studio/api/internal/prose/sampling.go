@@ -132,25 +132,49 @@ func decodeCandidates(req GatewayRequest, valueJSON string) ([]string, []int, er
 		// object/array as the candidate itself. Preserve that JSON verbatim so
 		// the caller can decode its declared shape after the normal candidate
 		// lifecycle, rather than forcing every schema into a prose string.
-		if !json.Valid([]byte(valueJSON)) {
-			return nil, nil, fmt.Errorf("decode structured candidate: invalid JSON")
+		value, _, err := singleJSONValue(valueJSON)
+		if err != nil {
+			return nil, nil, fmt.Errorf("decode structured candidate: %w", err)
 		}
-		return []string{valueJSON}, []int{0}, nil
+		return []string{value}, []int{0}, nil
 	}
 	return decodeProseSet(req.K, valueJSON)
+}
+
+// singleJSONValue returns exactly one complete JSON value from raw. The
+// gateway owns local-model framing normalization before schema validation; this
+// client boundary fails closed on any trailing token, extra JSON value or
+// arbitrary suffix.
+func singleJSONValue(raw string) (string, string, error) {
+	valueText := strings.TrimSpace(raw)
+	if valueText == "" {
+		return "", "", errors.New("empty JSON value")
+	}
+	if !json.Valid([]byte(valueText)) {
+		return "", valueText, errors.New("value is not a single complete JSON value")
+	}
+	return valueText, "", nil
+}
+
+func decodeStrictJSON(raw string, dest any) error {
+	value, _, err := singleJSONValue(raw)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal([]byte(value), dest)
 }
 
 func decodeProseSet(k int, valueJSON string) ([]string, []int, error) {
 	var texts []string
 	if k == 1 {
-		if err := json.Unmarshal([]byte(valueJSON), &texts); err != nil {
+		if err := decodeStrictJSON(valueJSON, &texts); err != nil {
 			var text string
-			if err := json.Unmarshal([]byte(valueJSON), &text); err != nil {
+			if err := decodeStrictJSON(valueJSON, &text); err != nil {
 				return nil, nil, fmt.Errorf("decode ai-gateway text: %w", err)
 			}
 			texts = []string{text}
 		}
-	} else if err := json.Unmarshal([]byte(valueJSON), &texts); err != nil {
+	} else if err := decodeStrictJSON(valueJSON, &texts); err != nil {
 		return nil, nil, fmt.Errorf("decode ai-gateway candidate set: %w", err)
 	}
 	if len(texts) == 0 {
@@ -167,7 +191,7 @@ func decodeProseSet(k int, valueJSON string) ([]string, []int, error) {
 
 func decodeVerbalizedSet(valueJSON string) ([]string, []int, error) {
 	var entries []verbalizedCandidate
-	if err := json.Unmarshal([]byte(valueJSON), &entries); err != nil {
+	if err := decodeStrictJSON(valueJSON, &entries); err != nil {
 		return nil, nil, fmt.Errorf("decode verbalized candidate set: %w", err)
 	}
 	if len(entries) == 0 {

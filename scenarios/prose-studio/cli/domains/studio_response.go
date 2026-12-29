@@ -112,6 +112,7 @@ func printDrafts(run map[string]any) error {
 				fmt.Printf("\nDraft %d\n\n", i+1)
 			}
 			fmt.Println(draft)
+			printAuthorChecks(run, draft)
 			if groups, ok := run["claims"].([]any); ok && i < len(groups) {
 				claims, _ := groups[i].([]any)
 				for _, item := range claims {
@@ -133,6 +134,28 @@ func printDrafts(run map[string]any) error {
 	return printFallback(run)
 }
 
+func printAuthorChecks(run map[string]any, draft any) {
+	candidates, ok := run["authorChecks"].([]any)
+	if !ok {
+		return
+	}
+	for _, raw := range candidates {
+		entry, _ := raw.(map[string]any)
+		if entry["text"] != draft {
+			continue
+		}
+		checks, _ := entry["checks"].([]any)
+		for _, item := range checks {
+			check, _ := item.(map[string]any)
+			fmt.Fprintf(os.Stderr, "Author check · %v\n", check["message"])
+			if advice, ok := check["advice"].(string); ok && advice != "" {
+				fmt.Fprintf(os.Stderr, "  %v\n", advice)
+			}
+		}
+		return
+	}
+}
+
 func printFallback(value any) error {
 	pretty, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
@@ -147,6 +170,7 @@ func printStudioHelp(w io.Writer) {
 
 Commands:
   manuscript         Draft or resume a local book or article from --plan FILE --key ID
+  manuscript audit   Compare a copy with its plan locally; no library write or acceptance
   desk help          Find pieces, give feedback, compare, accept and restore revisions
   <message>          Generate prose (message may be positional or --message)
   --material-from ID Reuse a saved job and facts locally with a fresh brief and situation

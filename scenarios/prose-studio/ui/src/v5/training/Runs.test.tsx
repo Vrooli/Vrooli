@@ -220,6 +220,53 @@ it("blocks foreign run IDs and explains revoked history after returning", async 
     expect.anything(),
   );
 });
+it("shows the interrupted recovery cause and queues one reviewed resume", async () => {
+  const recovery = {
+    job_id: "alpha",
+    state: "interrupted",
+    attempt: 1,
+    max_attempts: 2,
+    cause: "interrupted",
+    remedy: "Review the verified checkpoint before resuming.",
+    eligible: true,
+    plan_sha256: "b".repeat(64),
+    checkpoint: "checkpoint-3",
+    checks: {
+      state: true,
+      checkpoint: true,
+      review: true,
+      reviewUnexpired: true,
+      planDigest: true,
+      snapshot: true,
+      rights: true,
+      hardware: true,
+      retryBound: true,
+    },
+  };
+  open("/private-id/history", {
+    "jobs/alpha": { state: "interrupted" },
+    "jobs/alpha/resume": recovery,
+  });
+  await screen.findByText(recovery.remedy);
+  fireEvent.click(screen.getByLabelText(/Allow idle servers/));
+  fireEvent.click(await screen.findByLabelText(t.resumeConfirmation));
+  await press(t.resumeRun);
+  await waitFor(() =>
+    expect(run).toHaveBeenCalledWith(
+      "jobs/alpha/resume",
+      {
+        confirmation:
+          "I reviewed the checkpoint and timing and authorize resuming this job",
+        planSha256: "b".repeat(64),
+        runEstimate: "15m",
+        allowReclaim: true,
+        startNow: true,
+      },
+      expect.anything(),
+    ),
+  );
+});
+
 it("explains how to reach comparison when the set has no jobs", async () => {
   open("/private-id/history", { [base]: { ...corpus, jobs: [] } });
   await screen.findByText(t.noRunsYetCollectSamplesAndReviewWhatTheVoiceWillL);

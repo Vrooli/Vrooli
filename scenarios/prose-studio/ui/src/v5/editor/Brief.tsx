@@ -104,9 +104,9 @@ export default function Brief({ w, plan }: { w: Workspace; plan: boolean }) {
             className="primary"
             disabled={w.busy}
             onClick={() =>
-              w.save("/versions", { label: "Brief" }, () =>
-                navigate(path(p.id)),
-              )
+              w.save("/versions", { label: "Brief" }, () => {
+                void navigate(path(p.id));
+              })
             }
           >
             {t(strings.studioEditor.saveBrief)}

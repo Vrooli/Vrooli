@@ -259,7 +259,7 @@ export function Offer({
             queryKey: ["training", record(run.id)],
           });
           back();
-        } else navigate(route(c, result.id), { replace: true });
+        } else await navigate(route(c, result.id), { replace: true });
       }
     } catch {
       // Do not display transport diagnostics that might echo the offer.

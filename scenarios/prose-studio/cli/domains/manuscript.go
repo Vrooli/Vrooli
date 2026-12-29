@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -45,6 +46,33 @@ type outlineState struct {
 var manuscriptConflict = errors.New("manuscript changed outside this workflow; open the project to compare, or use a new key for an independent copy")
 
 func manuscriptCommand(client deskClient, args []string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "audit" {
+		return manuscriptAuditCommand(client, args[1:], out)
+	}
+	if isManuscriptHelp(args) {
+		_, err := fmt.Fprintln(out, manuscriptAuditHelp)
+		return err
+	}
+	opt, err := parseManuscriptOptions(args, out)
+	if err != nil {
+		return err
+	}
+	if err = opt.loadRepair(); err != nil {
+		return err
+	}
+	p, err := readManuscriptPlan(opt.plan)
+	if err != nil {
+		return err
+	}
+	session := manuscriptSession{manuscriptOptions: opt, book: p, client: client, events: json.NewEncoder(out), seen: map[string]bool{}}
+	return session.run()
+}
+
+func isManuscriptHelp(args []string) bool {
+	return len(args) == 1 && slices.Contains([]string{"help", "-h", "--help"}, args[0])
+}
+
+func parseManuscriptOptions(args []string, out io.Writer) (manuscriptOptions, error) {
 	var opt manuscriptOptions
 	fs := flag.NewFlagSet("write manuscript", flag.ContinueOnError)
 	fs.SetOutput(out)
@@ -57,20 +85,12 @@ func manuscriptCommand(client deskClient, args []string, out io.Writer) error {
 	fs.IntVar(&opt.limit, "limit", 0, "new chapters this invocation")
 	fs.DurationVar(&opt.timeout, "timeout", 15*time.Minute, "wait per chapter")
 	if err := fs.Parse(args); err != nil {
-		return err
+		return opt, err
 	}
 	if fs.NArg() != 0 || !completeFields(opt.plan, opt.key) || len(opt.key) > 120 || opt.limit < 0 || opt.timeout <= 0 {
-		return errors.New("use write manuscript --plan FILE --key ID (1–120 bytes) [--limit N] [--timeout 15m] [--retry REQUEST] [--out FILE]")
+		return opt, errors.New("use write manuscript --plan FILE --key ID (1–120 bytes) [--limit N] [--timeout 15m] [--retry REQUEST] [--out FILE]")
 	}
-	if err := opt.loadRepair(); err != nil {
-		return err
-	}
-	p, err := readManuscriptPlan(opt.plan)
-	if err != nil {
-		return err
-	}
-	session := manuscriptSession{manuscriptOptions: opt, book: p, client: client, events: json.NewEncoder(out), seen: map[string]bool{}}
-	return session.run()
+	return opt, nil
 }
 
 func (s *manuscriptSession) call(path string, body any, key string, generation int, result any) error {

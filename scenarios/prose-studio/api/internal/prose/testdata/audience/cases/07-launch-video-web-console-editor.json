@@ -1,0 +1,95 @@
+{
+  "id": "launch-video-web-console-editor",
+  "group": "existing",
+  "situation": "launch-video",
+  "audience": "developers evaluating Web Console",
+  "mediumKind": "video",
+  "medium": "20-second product film script with timed visual beats and one closing CTA",
+  "message": "Write a 20-second product film script for Web Console's file editor. Use only supplied UI states: Edit/Save/Cancel for writable UTF-8 text, Reload from disk when the file changes on disk, atomic saves that preserve file mode, and the editor hidden for read-only files, archive members, directories, SVGs, binary formats and oversized files. Give timed visual beats with short on-screen text and one closing CTA. No invented footage, users, metrics or security claims. Keep the whole script within 160 total words. Keep any spoken narration within 2.7 words per second overall (at most 54 spoken words) and within each timed beat (round partial seconds up); do not count on-screen text, visual directions or cues as speech.",
+  "evidence": [
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "Writable files that load as complete UTF-8 text previews have **Edit**, **Save**, and **Cancel** controls."
+    },
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "Saves are atomic and preserve file mode. If the content revision has changed on disk, the draft stays open with a **Reload from disk** action. The editor stays hidden for read-only files, archive members, directories, SVGs, binary formats, and oversized files."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "Edit, Save and Cancel controls",
+      "any": [
+        "(?i)\\bedit\\b"
+      ]
+    },
+    {
+      "name": "Save control",
+      "any": [
+        "(?i)\\bsave\\b"
+      ]
+    },
+    {
+      "name": "Cancel control",
+      "any": [
+        "(?i)\\bcancel\\b"
+      ]
+    },
+    {
+      "name": "file changes on disk",
+      "any": [
+        "(?i)(?:chang(?:e|ed|es)|updat(?:e|ed|es)|modif(?:y|ied|ies))[^.\\n]{0,40}on disk",
+        "(?i)on disk[^.\\n]{0,40}(?:chang|updat|modif)",
+        "(?i)file (?:changes?|updates?|is updated|is modified)"
+      ]
+    },
+    {
+      "name": "Reload from disk action",
+      "any": [
+        "(?i)reload from disk"
+      ]
+    },
+    {
+      "name": "atomic save preserves file mode",
+      "any": [
+        "(?i)\\batomic\\b[^.\\n]{0,80}(?:file mode|permissions?)",
+        "(?i)(?:file mode|permissions?)[^.\\n]{0,60}\\batomic\\b"
+      ]
+    },
+    {
+      "name": "editor hidden for read-only files",
+      "any": [
+        "(?i)editor[^.\\n]{0,80}hidden",
+        "(?i)hidden[^.\\n]{0,60}editor"
+      ]
+    },
+    {
+      "name": "hidden for archive, binary, SVG or oversized files",
+      "any": [
+        "(?i)\\barchive\\b",
+        "(?i)\\bbinary\\b",
+        "(?i)\\bSVG\\b",
+        "(?i)\\boversized\\b"
+      ]
+    },
+    {
+      "name": "closing CTA near the end",
+      "any": [
+        "(?is)(?:try|open|inspect|review|start|check|use)[^.!?\\n]{0,100}[.!?]?\\s*$"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "20-second duration",
+      "pattern": "(?i)\\b20\\b",
+      "min": 1
+    }
+  ],
+  "minChars": 131,
+  "minWords": 25,
+  "maxWords": 160,
+  "minTimedBeats": 2,
+  "maxSpokenWords": 54,
+  "durationSeconds": 20
+}

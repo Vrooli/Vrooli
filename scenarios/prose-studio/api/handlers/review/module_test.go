@@ -44,6 +44,44 @@ func TestShowRejectsAnInvalidID(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
 
+func TestVerdictRejectsUnboundOrNonOperatorReview(t *testing.T) {
+	support := &Support{Owner: "/owner", Worker: func(context.Context, io.Reader, ...string) ([]byte, error) {
+		t.Fatal("worker must not run for an invalid verdict")
+		return nil, nil
+	}}
+	valid := `{"deliverable_id":"outreach-aq-001","version":"v1","sha256":"` + strings.Repeat("a", 64) +
+		`","review_binding":"` + strings.Repeat("b", 64) + `","source":"hub","judge":"operator","decision":"rate_only"}`
+	cases := []string{
+		strings.Replace(valid, `"review_binding":"`+strings.Repeat("b", 64)+`",`, ``, 1),
+		strings.Replace(valid, strings.Repeat("b", 64), strings.Repeat("B", 64), 1),
+		strings.Replace(valid, strings.Repeat("a", 64), "short", 1),
+		strings.Replace(valid, `"version":"v1",`, ``, 1),
+		strings.Replace(valid, `"judge":"operator"`, `"judge":"critic:other"`, 1),
+		strings.Replace(valid, `"source":"hub"`, `"source":"critic-file"`, 1),
+		`{"deliverable_id":"other","version":"v1","sha256":"` + strings.Repeat("a", 64) +
+			`","review_binding":"` + strings.Repeat("b", 64) + `","source":"hub","judge":"operator","decision":"rate_only"}`,
+	}
+	for _, body := range cases {
+		recorder := httptest.NewRecorder()
+		mount(t, support).ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/v1/review/items/outreach-aq-001/verdict", strings.NewReader(body)))
+		require.Equal(t, http.StatusBadRequest, recorder.Code, body)
+	}
+}
+
+func TestFlagKeepsOwnerAndReviewerScoped(t *testing.T) {
+	var gotArgs []string
+	support := &Support{Owner: "/owner", Worker: func(_ context.Context, _ io.Reader, args ...string) ([]byte, error) {
+		gotArgs = args
+		return []byte(`[]`), nil
+	}}
+	body := `{"owner":"other-owner","by":"critic:other","aspect":"prose","targets":["outreach-aq-002"]}`
+	recorder := httptest.NewRecorder()
+	mount(t, support).ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/v1/review/items/outreach-aq-001/flag", strings.NewReader(body)))
+	require.Equal(t, http.StatusOK, recorder.Code)
+	require.Equal(t, []string{"--owner", "/owner", "flag", "--from", "outreach-aq-001", "--aspect", "prose",
+		"--to", "outreach-aq-002"}, gotArgs)
+}
+
 func TestVerdictForwardsTheBodyToTheSharedWriter(t *testing.T) {
 	var gotInput string
 	support := &Support{Owner: "/owner", Worker: func(_ context.Context, input io.Reader, args ...string) ([]byte, error) {
@@ -52,7 +90,7 @@ func TestVerdictForwardsTheBodyToTheSharedWriter(t *testing.T) {
 		require.Equal(t, []string{"--owner", "/owner", "verdict", "--record", "-"}, args)
 		return []byte(`{"deliverable_id":"outreach-aq-001","version":"v1","decision":"rate_only"}`), nil
 	}}
-	body := `{"deliverable_id":"outreach-aq-001","version":"v1","decision":"rate_only"}`
+	body := `{"deliverable_id":"outreach-aq-001","version":"v1","sha256":"` + strings.Repeat("a", 64) + `","review_binding":"` + strings.Repeat("b", 64) + `","source":"hub","judge":"operator","decision":"rate_only"}`
 	recorder := httptest.NewRecorder()
 	mount(t, support).ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/v1/review/items/outreach-aq-001/verdict", strings.NewReader(body)))
 	require.Equal(t, http.StatusOK, recorder.Code)

@@ -96,11 +96,14 @@ func TestMembershipAndUsageIdentity(t *testing.T) {
 	s.accountSession = func(ctx context.Context) (*accountview.View, error) {
 		return accountview.Read(ctx, server.URL, "customer")
 	}
-	for id, status := range map[string]int{"mine": 200, "other": 403, "mismatch": 502} {
+	for id, status := range map[string]int{"mine": 200, "other": 403, "mismatch": 502, "": 403} {
 		res := call(s, "GET", "usage?business_account_id="+id, "")
 		if res.Code != status || strings.Contains(res.Body.String(), "private") || strings.Contains(res.Body.String(), "48") != (status == 200) {
 			t.Errorf("%s %d %s", id, res.Code, res.Body)
 		}
+	}
+	if res := call(s, "GET", "accounts", ""); res.Code != 200 || !strings.Contains(res.Body.String(), `"id":"mine"`) || !strings.Contains(res.Body.String(), `"id":"mismatch"`) || strings.Contains(res.Body.String(), "private") {
+		t.Errorf("accounts: %d %s", res.Code, res.Body)
 	}
 }
 func TestRestoreCopiesAndReplay(t *testing.T) {

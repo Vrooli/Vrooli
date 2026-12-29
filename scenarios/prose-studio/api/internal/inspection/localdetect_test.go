@@ -48,6 +48,37 @@ func TestLocalDetectUnavailableWithoutBinary(t *testing.T) {
 	}
 }
 
+func TestLocalDetectPassesValidatedCalibration(t *testing.T) {
+	calibration := filepath.Join(t.TempDir(), "calibration.json")
+	if err := os.WriteFile(calibration, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "prosedetect")
+	script := "#!/bin/sh\n" +
+		`[ "$1" = "score" ] && [ "$2" = "--calibration" ] && [ "$3" = "$PROSEDETECT_TEST_CALIBRATION" ] || exit 7` + "\n" +
+		"cat >/dev/null\n" +
+		`printf '%s\n' '{"ai_likelihood":0.2,"band":"human","confident":true,"reliability":"fitted"}'` + "\n"
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PROSEDETECT_BIN", path)
+	t.Setenv("PROSEDETECT_CALIBRATION", calibration)
+	t.Setenv("PROSEDETECT_TEST_CALIBRATION", calibration)
+	got := LocalDetect(context.Background(), "some prose long enough to score")
+	if got.Status != "complete" || !strings.Contains(got.Detail, "fitted") {
+		t.Fatalf("unexpected result %#v", got)
+	}
+}
+
+func TestLocalDetectRejectsUnavailableCalibration(t *testing.T) {
+	t.Setenv("PROSEDETECT_BIN", stubBinary(t, `{"ai_likelihood":0.2,"band":"human","confident":true,"reliability":"fitted"}`))
+	t.Setenv("PROSEDETECT_CALIBRATION", filepath.Join(t.TempDir(), "missing.json"))
+	got := LocalDetect(context.Background(), "some prose long enough to score")
+	if got.Status != "error" || !strings.Contains(got.Detail, "calibration") {
+		t.Fatalf("expected invalid calibration error, got %#v", got)
+	}
+}
+
 func TestAnalyzeRunsLocalDetectorWithoutConsent(t *testing.T) {
 	t.Setenv("PROSEDETECT_BIN", stubBinary(t, `{"ai_likelihood":0.2,"band":"human","confident":true,"reliability":"prior"}`))
 	mux := http.NewServeMux()

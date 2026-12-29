@@ -1,0 +1,69 @@
+{
+  "id": "social-post-restore-versions",
+  "group": "existing",
+  "situation": "social-post",
+  "audience": "Prose Studio authors worried about losing later edits when restoring a version",
+  "mediumKind": "x",
+  "medium": "one compact X post, at most 320 characters, no hashtags or links",
+  "message": "Write one compact X post under 320 characters for Prose Studio authors worried about losing later edits when restoring an earlier version. Name Versions for inspecting or restoring, say a restore makes a child revision and preserves subsequent work, tell them to download working text if saving fails, and to reopen the piece to check the last confirmed server copy. Use only supplied context; no hashtags, links, automatic-backup claims or invented users.",
+  "evidence": [
+    {
+      "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
+      "excerpt": "Open **Versions** to inspect or restore an earlier one. A restore makes a child revision and preserves subsequent work."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
+      "excerpt": "Download the working text before leaving if the service cannot save. Reopen the piece to check the last confirmed server copy."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "Versions action",
+      "any": [
+        "(?i)\\bversions\\b"
+      ]
+    },
+    {
+      "name": "restore creates a child revision",
+      "any": [
+        "(?i)child (?:revision|version)",
+        "(?i)new (?:revision|version)",
+        "(?i)restore[^.\\n]{0,50}(?:creates?|makes?|adds?)[^.\\n]{0,40}(?:revision|version)"
+      ]
+    },
+    {
+      "name": "restore preserves later work",
+      "any": [
+        "(?i)(?:preserv|keeps?|keep|retain)[^.\\n]{0,70}(?:later|subsequent|following|future)[^.\\n]{0,20}(?:work|edit)",
+        "(?i)(?:later|subsequent|following)[^.\\n]{0,20}(?:work|edit)[^.\\n]{0,50}(?:preserv|kept|safe|intact)"
+      ]
+    },
+    {
+      "name": "download working text when saving fails",
+      "any": [
+        "(?i)download[^.\\n]{0,80}(?:working text|current text|copy)",
+        "(?i)(?:if|when)[^.\\n]{0,60}(?:service )?(?:cannot|can't|can’t|fails?|failing)[^.\\n]{0,30}sav[^.\\n]{0,40}download",
+        "(?i)download[^.\\n]{0,60}sav"
+      ]
+    },
+    {
+      "name": "reopen and check last confirmed server copy",
+      "any": [
+        "(?i)reopen[^.\\n]{0,80}(?:confirmed|server copy)",
+        "(?i)last confirmed (?:server )?copy"
+      ]
+    }
+  ],
+  "forbidden": [
+    {
+      "name": "automatic backup claim",
+      "pattern": "(?i)(?:automatic|auto)[- ]?backup|backed up automatically|backup automatically"
+    },
+    {
+      "name": "social hashtag",
+      "pattern": "(?:^|\\s)#[A-Za-z][A-Za-z0-9_]*"
+    }
+  ],
+  "minChars": 131,
+  "maxChars": 320
+}

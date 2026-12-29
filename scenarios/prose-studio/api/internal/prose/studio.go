@@ -23,6 +23,7 @@ var library embed.FS
 
 type Situation struct {
 	NamedDraft     bool     `json:"namedDraft,omitempty"`
+	TimedScript    bool     `json:"timedScript,omitempty"`
 	Pinned         bool     `json:"pinned,omitempty"`
 	ReaderProfile  string   `json:"readerProfile,omitempty"`
 	WordsPerMinute int      `json:"wordsPerMinute,omitempty"`
@@ -57,6 +58,7 @@ type Brief struct {
 	Count           int             `json:"count,omitempty"`
 	Mode            string          `json:"mode,omitempty"`
 	Preview         bool            `json:"preview,omitempty"`
+	Route           string          `json:"route,omitempty"`
 }
 type Run struct {
 	PrivateVoice *models.Binding `json:"privateVoice,omitempty"`
@@ -65,23 +67,26 @@ type Run struct {
 	RecoveredFrom string                `json:"recoveredFrom,omitempty"`
 	VoiceVersions []VoiceVersion        `json:"voiceVersions,omitempty"`
 	Timing        *NarrationTiming      `json:"timing,omitempty"`
+	ScriptTiming  *ScriptTiming         `json:"scriptTiming,omitempty"`
 	Material      *jobs.WritingMaterial `json:"material,omitempty"`
 	Claims        [][]jobs.ClaimReview  `json:"claims,omitempty"`
 	// Grounding compares original drafts with retrieved passages or a writer's
 	// numbered essay context. Matches are lexical hints for review.
-	Grounding [][]GroundingFinding `json:"grounding,omitempty"`
-	ID        string               `json:"id"`
-	Status    string               `json:"status"`
-	Request   Brief                `json:"request"`
-	Situation *Situation           `json:"situation,omitempty"`
-	Guidance  []string             `json:"guidance,omitempty"`
-	Evidence  *ResearchEvidence    `json:"evidence,omitempty"`
-	Sources   []string             `json:"sources,omitempty"`
-	Drafts    []string             `json:"drafts,omitempty"`
-	Error     string               `json:"error,omitempty"`
-	CreatedAt string               `json:"createdAt"`
-	Model     string               `json:"model,omitempty"`
-	Steps     []WritingStep        `json:"steps,omitempty"`
+	Grounding    [][]GroundingFinding    `json:"grounding,omitempty"`
+	ID           string                  `json:"id"`
+	Status       string                  `json:"status"`
+	Request      Brief                   `json:"request"`
+	Situation    *Situation              `json:"situation,omitempty"`
+	Guidance     []string                `json:"guidance,omitempty"`
+	Evidence     *ResearchEvidence       `json:"evidence,omitempty"`
+	Sources      []string                `json:"sources,omitempty"`
+	Drafts       []string                `json:"drafts,omitempty"`
+	AuthorChecks []CandidateAuthorChecks `json:"authorChecks,omitempty"`
+	Error        string                  `json:"error,omitempty"`
+	CreatedAt    string                  `json:"createdAt"`
+	Model        string                  `json:"model,omitempty"`
+	Steps        []WritingStep           `json:"steps,omitempty"`
+	LengthRepair *LengthRepairLog        `json:"lengthRepair,omitempty"`
 }
 type Studio struct {
 	contentDesk func(context.Context) (contentClient, error)
@@ -315,6 +320,12 @@ func (b *Brief) setWritingDefaults() error {
 	if b.Mode != "completion" && b.Mode != "agent" {
 		return errors.New("choose completion or agent mode")
 	}
+	if !validRewriteRoute(b.Route) {
+		return errors.New("unknown rewrite route")
+	}
+	if b.Route == RewriteRouteInstructional && b.Passage != nil {
+		return errors.New("the instructional rewrite route applies to the whole piece, not a passage")
+	}
 	return b.validateResearch()
 }
 
@@ -397,6 +408,7 @@ func (s *Studio) prepareRun(r Run, b Brief, manual bool) (Run, error) {
 		r.Drafts = []string{b.Draft}
 		r.attachBrowserSources()
 		r.reviewClaims()
+		r.refreshAuthorChecks()
 	}
 	return r, nil
 }
@@ -470,6 +482,7 @@ func (s *Studio) next(ctx context.Context) error {
 		r.Status = "done"
 	}
 	r.reviewClaims()
+	r.refreshAuthorChecks()
 	return s.persist(ctx, r)
 }
 

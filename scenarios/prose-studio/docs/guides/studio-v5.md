@@ -8,22 +8,25 @@ Use **Needs review** to find unfinished work. Open a card to continue writing or
 
 1. Open a piece and choose **Give feedback**. Select a passage first to limit the scope. A repeated passage needs more context.
 2. Describe the issue and why it matters. **Save feedback** keeps the note without calling a model. To compare your own revision, edit the proposed text by hand and choose **Review changes**.
-3. Toggle individual edits and read the preview. **Accept changes** creates a revision. Open **Versions** to inspect or restore an earlier one. A restore makes a child revision and preserves subsequent work.
-4. If another tab saved first, keep both versions while you reconcile them. Download the working text before leaving if the service cannot save. Reopen the piece to check the last confirmed server copy.
-5. Use **Proof** and final read to record a private decision. A linked deliverable has its own review authority. A private decision neither publishes work nor resolves another reviewer’s flags.
-6. In **Export**, check the order and choose the current piece or manuscript. The clean copy excludes private notes and history.
+3. For technical documentation, opt in to **Technical documentation rewrite** before choosing **Suggest changes**. It is a generated whole-piece rewrite only, for documentation that must keep facts, steps, numbers, code, links and privacy wording exact; leave it off for ordinary drafts. It clears any passage scope. If the model declines because the draft already reads clearly, or the server rejects an edit that changes material detail, the message appears beside the form, no proposal is saved and the original draft stays intact. Review the proposed sentences, reasons and benefits in the comparison, then accept only the edits you want. Its checks are mechanical, not a factual review: verify every claim and step against the visible numbered sources before use. If the draft is already clear the model may propose no edits; ask for a specific sentence or use the general route instead.
+4. Toggle individual edits and read the preview. **Accept changes** creates a revision. Open **Versions** to inspect or restore an earlier one. A restore makes a child revision and preserves subsequent work.
+5. If another tab saved first, keep both versions while you reconcile them. Download the working text before leaving if the service cannot save. Reopen the piece to check the last confirmed server copy.
+6. Use **Proof** and final read to record a private decision. A linked deliverable has its own review authority. A private decision neither publishes work nor resolves another reviewer’s flags.
+7. In **Export**, check the order and choose the current piece or manuscript. The clean copy excludes private notes and history.
 
 ## Recheck a citation after editing
 
 In **Brief**, add one excerpt per line under **Private facts, excerpts and sources**. Start with `[1]`, then `[2]`, up to 64. Put the same numbers beside claims in the manuscript, before the final punctuation. Attaching a public excerpt assigns the next available number when the existing list is consecutive. Keep the address and receipt with the excerpt. A URL alone provides no wording to compare.
 
-In **Checks → Facts**, read a flagged sentence beside its cited passage. Choose **Revise**, review the change, accept it and reopen **Facts**. The comparison uses the current text and the current brief. **Original evidence** still describes the earlier saved draft. Clearing a source removes that passage from the current comparison. Always check the cited material before release.
+In **Checks → Facts**, read a flagged sentence beside its cited passage. Sources attached to the brief are visible with their URLs and excerpts; keep the source material and review its limitations before relying on a check. Choose **Revise**, review the change, accept it and reopen **Facts**. The comparison uses the current text and the current brief. **Original evidence** still describes the earlier saved draft. Clearing a source removes that passage from the current comparison. Always check the cited material before release.
 
 The local check looks for overlapping words, numbers and negation in a single sentence. It also flags some English claims that infer equivalence from a lack of statistical significance. It can miss a reversed relationship or flag an accurate paraphrase. It cannot evaluate the quality of a study. Keep multiline extracts together in the original source and put the relevant sentence on the numbered line for comparison.
 
 ## Check conflicting details
 
 Open **Checks → Continuity** in a project with at least two pieces. Read the highlighted excerpts together. **Revise** changes the passage in the current piece after you review and accept the change. To change the other passage, choose **Read & edit related piece** first. If the difference is deliberate, choose **Keep with reason**. Both pieces share the same private note. You can reopen it from either side. Studio checks both pieces when it saves a continuity decision. If either changed, reopen the comparison and read both passages again. If the connection drops after the note was added, the note stays open until the decision succeeds.
+
+**Check against a plan** is an optional local-only semantic comparison. Load a plan JSON from the device, then choose Check plan to send the current chapter and project copy only to your local server. The plan chapter title must match the current piece title. Findings show the manuscript and plan excerpts with their chapter, field and line locations, severity and limitations. Nothing is stored or uploaded, and results clear when the plan or chapter changes. The check is advisory and does not score prose or accept the work.
 
 **Facts** compares the draft with the material attached to its brief. **Continuity** compares the draft with other pieces in the project, excluding cut pieces. Both look for clock times and some English ages and plural counts, comparing up to 12 mentions per subject on each side. All clock times form one group. Check who is speaking and when the scene takes place. Two different times may describe separate events. For a detail the checks miss, select the passage and add a linked note in **Notes**.
 
@@ -53,7 +56,7 @@ Run `prose-studio write desk help` for syntax. All results are JSON. The `reques
 | --- | --- |
 | `list`, `search` | Use `--q` for text. List also accepts `--status review` and `--cursor`. Use a piece ID from the result. |
 | `open`, `versions`, `requests` | Use `--piece` for the working generation, saved revision IDs and request history respectively. |
-| `feedback` | Supply `--piece`, `--message`, `--generation` and a fresh `--key`. Add `--passage` for a unique span or `--save-only` to skip inference. |
+| `feedback` | Supply `--piece`, `--message`, `--generation` and a fresh `--key`. Add `--passage` for a unique span or `--save-only` to skip inference. Add `--route instructional` for a whole-piece technical documentation rewrite of a nonempty draft; it cannot be combined with `--passage`, `--save-only` or a manual candidate. A declined or rejected rewrite saves no proposal and leaves the draft unchanged. |
 | `request` | Use `--request` with the returned ID. A failed or interrupted request leaves the working copy intact. |
 | `diff` | Give the piece, request and generation. Repeat with `--select` and comma-separated hunk IDs for a partial preview. |
 | `accept` | Supply the request, generation, preview token via `--token`, same version and selection, and a fresh key. Reopen to verify the text. |

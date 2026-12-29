@@ -163,7 +163,7 @@ export function useIntake(saved: Intake, voice: string, situation: string) {
       setPublished(path);
       await cache.invalidateQueries({ queryKey: deskKeys.all });
       await persist(null);
-      navigate(path, { replace: true });
+      await navigate(path, { replace: true });
     },
   });
   const busy = fileRead.isPending || create.isPending || !!published;
@@ -205,7 +205,7 @@ export function useIntake(saved: Intake, voice: string, situation: string) {
     (!draft.project || !!selected.data);
   function leave() {
     committed.current = true;
-    navigate("/");
+    void navigate("/");
   }
   return {
     quick,

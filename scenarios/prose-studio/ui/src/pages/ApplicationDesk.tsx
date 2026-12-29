@@ -5,12 +5,12 @@ import { useTranslation } from "../i18n";
 import { WritingStudioPage } from "./WritingStudioPage";
 
 export function ApplicationDesk() {
-  const application = useLoaderData() as Application;
+  const application = useLoaderData<Application>();
   const navigate = useNavigate();
   return (
     <WritingStudioPage
       application={application}
-      onNewPage={() => navigate("/classic", { replace: true })}
+      onNewPage={() => { void navigate("/classic", { replace: true }); }}
     />
   );
 }

@@ -57,6 +57,19 @@ export type WriteRequest = WritingSelection & {
   mode?: "completion" | "agent";
   preview?: boolean;
 };
+export type AuthorCheck = {
+  kind: string;
+  message: string;
+  advice?: string;
+  literal?: string;
+  actual?: number;
+  min?: number;
+  max?: number;
+};
+export type CandidateAuthorChecks = {
+  text: string;
+  checks: AuthorCheck[];
+};
 export type Run = {
   steps?: {
     name: string;
@@ -116,6 +129,7 @@ export type Run = {
     }[];
   };
   drafts?: string[];
+  authorChecks?: CandidateAuthorChecks[];
   error?: string;
   createdAt: string;
   model?: string;

@@ -1,0 +1,50 @@
+{
+  "id": "hooks-prose-plan-audit",
+  "group": "existing",
+  "situation": "hooks",
+  "audience": "authors checking a chapter against a plan in Prose Studio",
+  "mediumKind": "hooks",
+  "medium": "two genuinely different text-only hooks with the reveal for each",
+  "message": "Give two genuinely different text-only hooks and the reveal for each about Prose Studio's Check against a plan. Cover that the plan chapter title must match the current piece title, that the check is advisory and does not score or accept the work, and that results clear when the plan or chapter changes. Use only supplied context; no invented UI, results or urgency. Under 140 words.",
+  "evidence": [
+    {
+      "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
+      "excerpt": "**Check against a plan** is an optional local-only semantic comparison. Load a plan JSON from the device, then choose Check plan to send the current chapter and project copy only to your local server. The plan chapter title must match the current piece title. Findings show the manuscript and plan excerpts with their chapter, field and line locations, severity and limitations. Nothing is stored or uploaded, and results clear when the plan or chapter changes. The check is advisory and does not score prose or accept the work."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "plan chapter title matches piece title",
+      "any": [
+        "(?i)(?:plan )?chapter title[^.\\n]{0,80}(?:match(?:es|ed)?|same)[^.\\n]{0,60}(?:piece title|current piece)",
+        "(?i)(?:plan|piece) title[^.\\n]{0,60}match",
+        "(?i)must match[^.\\n]{0,60}title"
+      ]
+    },
+    {
+      "name": "check is advisory",
+      "any": [
+        "(?i)\\badvisory\\b",
+        "(?i)does not (?:score|accept)",
+        "(?i)doesn't (?:score|accept)",
+        "(?i)not (?:a )?(?:score|verdict|acceptance)"
+      ]
+    },
+    {
+      "name": "results clear when plan or chapter changes",
+      "any": [
+        "(?i)results?[^.\\n]{0,70}(?:clear(?:s|ed)?|reset(?:s|ting)?|disappear(?:s|ed)?)[^.\\n]{0,80}(?:plan|chapter|change)",
+        "(?i)(?:plan|chapter)[^.\\n]{0,50}(?:changes?|updates?)[^.\\n]{0,70}(?:clear(?:s|ed)?|reset(?:s|ting)?|disappear(?:s|ed)?)"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "two reveals or payoffs",
+      "pattern": "(?i)\\b(?:reveal|payoff)\\b",
+      "min": 2
+    }
+  ],
+  "minChars": 131,
+  "maxWords": 150
+}

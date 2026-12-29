@@ -135,10 +135,7 @@ it("refreshes account discovery without requesting a grant until the writer asks
     });
   });
   renderWithProviders(
-    <MemoryRouter
-      initialEntries={["/settings/credits"]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter initialEntries={["/settings/credits"]}>
       <Account />
     </MemoryRouter>,
     { withoutRouter: true },

@@ -1,0 +1,7 @@
+{
+  "caseId": "directory-page-shipped-surfaces",
+  "source": "aud8",
+  "version": 1,
+  "text": "### Vrooli Contributor Tool Selection\n\nChoose the appropriate interface based on your specific workflow needs:\n\n**Prose Studio**: Use for drafting and revising content; supports piece selection and versioning.\n**Web Console**: Use for remote operation via a Tier 1 secure model and phone-friendly workflows.\n**Test Genie**: Use for scenario test orchestration and executing tests via a descriptor-backed pipeline.",
+  "expectedAccepted": true
+}

@@ -1,0 +1,94 @@
+{
+  "id": "directory-page-shipped-surfaces",
+  "group": "existing",
+  "situation": "directory-page",
+  "audience": "Vrooli contributors choosing which shipped surface to open first",
+  "mediumKind": "directory",
+  "medium": "short directory-page comparison with a heading and one scannable entry per option",
+  "message": "Write a short directory-page comparison, at most 130 words, for Vrooli contributors choosing among three shipped surfaces: Prose Studio for drafting and revision, Web Console for phone-friendly and remote operator workflows, and Test Genie for scenario test orchestration and durable test runs. Use only the supplied evidence. Format it as a heading with a short scannable list, one entry per surface saying what to use it for. Do not invent prices, ratings, links, adoption or features.",
+  "evidence": [
+    {
+      "path": "scenarios/prose-studio/README.md",
+      "excerpt": "Open **Library** to find a piece or start one. Give feedback on a whole draft or select a passage. Compare the proposal, choose changes and save a version you can return to."
+    },
+    {
+      "path": "README.md",
+      "excerpt": "phone-friendly Web Console workflows"
+    },
+    {
+      "path": "scenarios/test-genie/README.md",
+      "excerpt": "Go-native test orchestration platform for Vrooli scenarios and resources."
+    },
+    {
+      "path": "scenarios/test-genie/README.md",
+      "excerpt": "**Executes tests** via a descriptor-backed health-provider phase pipeline"
+    },
+    {
+      "path": "README.md",
+      "excerpt": "operate the stack remotely through the Web Console and the Tier 1 secure remote-access model"
+    }
+  ],
+  "requirements": [
+    {
+      "name": "Prose Studio entry",
+      "any": [
+        "(?i)prose studio"
+      ]
+    },
+    {
+      "name": "Prose Studio drafting or revision role",
+      "any": [
+        "(?i)\\b(?:draft|drafting|revision|writing)\\b"
+      ]
+    },
+    {
+      "name": "Web Console entry",
+      "any": [
+        "(?i)web console",
+        "(?i)\\baquila\\b"
+      ]
+    },
+    {
+      "name": "Web Console phone or remote role",
+      "any": [
+        "(?i)\\bphone\\b",
+        "(?i)\\bremote\\b"
+      ]
+    },
+    {
+      "name": "Test Genie entry",
+      "any": [
+        "(?i)test genie"
+      ]
+    },
+    {
+      "name": "Test Genie test orchestration role",
+      "any": [
+        "(?i)\\btest(?:s|ing)?\\b"
+      ]
+    },
+    {
+      "name": "Test Genie durable runs",
+      "any": [
+        "(?i)orchestrat",
+        "(?i)durable",
+        "(?i)runs?"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "heading and scannable entries",
+      "pattern": "(?m)^\\s*(?:#{1,3}\\s+|[-*•]\\s+|\\d+[.)]\\s+|\\*\\*[^*\\n]+\\*\\*\\s*[:\\-–—]|\\|[^\\n]+\\|)",
+      "min": 3
+    }
+  ],
+  "forbidden": [
+    {
+      "name": "invented pricing or social proof",
+      "pattern": "(?i)(?:\\b(?:price|pricing|rating|ratings|stars?|adopted|adoption|downloads)\\b|\\b(?:free|paid) (?:plan|tier)\\b)"
+    }
+  ],
+  "minChars": 131,
+  "maxWords": 130
+}

@@ -44,9 +44,12 @@ const Settings = lazy(() =>
 const deskEnabled = import.meta.env.VITE_PROSE_DESK !== "off";
 const trainingEnabled = import.meta.env.VITE_PROSE_TRAINING !== "off";
 
+const RouteFallback = () => <progress className="mx-auto my-16 block" />;
+
 const routes: RouteObject[] = [
   {
     element: <StudioShell />,
+    HydrateFallback: RouteFallback,
     children: [
       ...(deskEnabled ? [{ index: true as const, element: <Library /> }] : []),
       { path: "new", element: <NewPiece /> },
@@ -66,6 +69,7 @@ const routes: RouteObject[] = [
   },
   {
     path: "classic",
+    HydrateFallback: RouteFallback,
     lazy: async () => ({
       Component: (await import("../pages/WritingStudioPage")).WritingStudioPage,
     }),
@@ -74,6 +78,7 @@ const routes: RouteObject[] = [
     ? [
         {
           path: "/",
+          HydrateFallback: RouteFallback,
           lazy: async () => ({
             Component: (await import("../pages/WritingStudioPage"))
               .WritingStudioPage,
@@ -83,12 +88,14 @@ const routes: RouteObject[] = [
     : []),
   {
     path: "/write/:situation/:source/:id",
+    HydrateFallback: RouteFallback,
     loader: loadApplication,
     element: <ApplicationDesk />,
     errorElement: <ApplicationUnavailable />,
   },
   {
     element: <AppShell />,
+    HydrateFallback: RouteFallback,
     children: [
       {
         path: "overview",
@@ -132,14 +139,6 @@ const routes: RouteObject[] = [
   },
 ];
 
-// Opt in before React Router v7 makes these behaviors the defaults. Data
-// routers own both flags; RouterProvider owns transition scheduling only.
-const dataRouterFuture = {
-  v7_relativeSplatPath: true,
-  v7_startTransition: true,
-};
-const routerProviderFuture = { v7_startTransition: true };
-
 /**
  * Production router (uses real browser history). Built lazily so module load
  * doesn't fail in test environments where `window.location` semantics differ
@@ -150,15 +149,8 @@ export function AppRouter() {
   // and so tests that manipulate `window.history` see fresh routing each time.
   const router = createBrowserRouter(routes, {
     basename: getProxyInfo()?.primary.path || "/",
-    future: dataRouterFuture,
   });
-  return (
-    <RouterProvider
-      router={router}
-      future={routerProviderFuture}
-      fallbackElement={<progress className="mx-auto my-16 block" />}
-    />
-  );
+  return <RouterProvider router={router} />;
 }
 
 /**
@@ -170,15 +162,6 @@ export function TestAppRouter({
 }: {
   initialEntries: string[];
 }) {
-  const router = createMemoryRouter(routes, {
-    initialEntries,
-    future: dataRouterFuture,
-  });
-  return (
-    <RouterProvider
-      router={router}
-      future={routerProviderFuture}
-      fallbackElement={<progress className="mx-auto my-16 block" />}
-    />
-  );
+  const router = createMemoryRouter(routes, { initialEntries });
+  return <RouterProvider router={router} />;
 }

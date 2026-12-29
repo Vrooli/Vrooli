@@ -78,10 +78,10 @@ export function open(
       { path: "/pieces/:id/write", element: <div /> },
       { path: "/pieces/:id/brief", element: <div /> },
     ],
-    { initialEntries: [initial], future: { v7_relativeSplatPath: true } },
+    { initialEntries: [initial] },
   );
   renderWithProviders(
-    <RouterProvider router={router} future={{ v7_startTransition: true }} />,
+    <RouterProvider router={router} />,
     { withoutRouter: true },
   );
   return () => router.state.location.pathname + router.state.location.search;

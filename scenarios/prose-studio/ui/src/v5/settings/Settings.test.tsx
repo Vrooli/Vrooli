@@ -9,10 +9,7 @@ import { Settings } from "./index";
 
 function mount(path: string, from = "/training/example/train") {
   return renderWithProviders(
-    <MemoryRouter
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      initialEntries={[{ pathname: path, state: { from } }]}
-    >
+    <MemoryRouter initialEntries={[{ pathname: path, state: { from } }]}>
       <ThemeProvider>
         <Settings />
       </ThemeProvider>

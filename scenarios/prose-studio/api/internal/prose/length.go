@@ -12,9 +12,75 @@ import (
 
 type wordRange struct{ low, high int }
 
+// LengthRepairLog records what the bounded local length repair attempted and
+// why an insertion was rejected. It is persisted with the run so a failed
+// attempt can be diagnosed without re-running the model.
+type LengthRepairLog struct {
+	InsertAttempts        int                 `json:"insertAttempts,omitempty"`
+	InsertsAccepted       int                 `json:"insertsAccepted,omitempty"`
+	StageBeats            int                 `json:"stageBeats,omitempty"`
+	StageAccepted         int                 `json:"stageAccepted,omitempty"`
+	RejectedInsertReasons map[string]int      `json:"rejectedInsertReasons,omitempty"`
+	Events                []LengthRepairEvent `json:"events,omitempty"`
+}
+
+type LengthRepairEvent struct {
+	Kind    string `json:"kind"`
+	Outcome string `json:"outcome"`
+	Reason  string `json:"reason,omitempty"`
+	Words   int    `json:"words,omitempty"`
+}
+
+func (r *Run) recordLengthRepair(event LengthRepairEvent) {
+	if r.LengthRepair == nil {
+		r.LengthRepair = &LengthRepairLog{}
+	}
+	switch event.Kind {
+	case "insert":
+		r.LengthRepair.InsertAttempts++
+		switch event.Outcome {
+		case "accepted":
+			r.LengthRepair.InsertsAccepted++
+		case "rejected":
+			if event.Reason != "" {
+				if r.LengthRepair.RejectedInsertReasons == nil {
+					r.LengthRepair.RejectedInsertReasons = map[string]int{}
+				}
+				r.LengthRepair.RejectedInsertReasons[event.Reason]++
+			}
+		}
+	case "stage":
+		if event.Outcome == "accepted" {
+			r.LengthRepair.StageAccepted++
+		} else if event.Outcome == "rejected" && event.Reason != "" {
+			if r.LengthRepair.RejectedInsertReasons == nil {
+				r.LengthRepair.RejectedInsertReasons = map[string]int{}
+			}
+			r.LengthRepair.RejectedInsertReasons[event.Reason]++
+		}
+	}
+	r.LengthRepair.Events = append(r.LengthRepair.Events, event)
+}
+
+func (r *Run) LengthRepairStage(beats int) {
+	if r.LengthRepair == nil {
+		r.LengthRepair = &LengthRepairLog{}
+	}
+	r.LengthRepair.StageBeats = beats
+}
+
 // A named part can carry its own length. Enforce only one unambiguous
 // whole-piece request, outside passage and timed-narration work.
 var explicitRange = regexp.MustCompile("(?i)\\b([0-9][0-9,]*)\\s*(?:to|through|[-–—])\\s*([0-9][0-9,]*)[ -]+words?\\b")
+
+// Approximate counts such as "roughly 500 words" or "500 words or so" use a
+// bounded ten percent band around the stated target.
+var approximateWords = regexp.MustCompile("(?i)(?:\\b(?:roughly|about|around|approximately|approx\\.?|some)\\s+|~\\s*)([0-9][0-9,]*)[ -]+words?\\b|\\b([0-9][0-9,]*)[ -]+words?\\s+(?:or so|roughly|approximately)\\b")
+
+const (
+	maxLengthWords      = 1000000
+	minApproximateWords = 100
+)
 
 func (r *Run) lengthTarget() (wordRange, bool) {
 	if r.Situation == nil || r.Request.Passage != nil || r.Timing != nil {
@@ -25,13 +91,47 @@ func (r *Run) lengthTarget() (wordRange, bool) {
 	default:
 		return wordRange{}, false
 	}
-	matches := explicitRange.FindAllStringSubmatch(r.Request.Message, 2)
+	return lengthTargetFromMessage(r.Request.Message)
+}
+
+func lengthTargetFromMessage(message string) (wordRange, bool) {
+	if matches := explicitRange.FindAllStringSubmatch(message, 2); len(matches) > 0 {
+		return explicitLengthTarget(matches)
+	}
+	return approximateLengthTarget(message)
+}
+
+func explicitLengthTarget(matches [][]string) (wordRange, bool) {
 	if len(matches) != 1 {
 		return wordRange{}, false
 	}
-	value := func(i int) int { v, _ := strconv.Atoi(strings.ReplaceAll(matches[0][i], ",", "")); return v }
-	target := wordRange{value(1), value(2)}
-	return target, target.low >= 500 && target.high >= target.low && target.high <= 1000000
+	target := wordRange{parseWordCount(matches[0][1]), parseWordCount(matches[0][2])}
+	if target.low < 500 || target.high < target.low || target.high > maxLengthWords {
+		return wordRange{}, false
+	}
+	return target, true
+}
+
+func approximateLengthTarget(message string) (wordRange, bool) {
+	matches := approximateWords.FindAllStringSubmatch(message, 2)
+	if len(matches) != 1 {
+		return wordRange{}, false
+	}
+	raw := matches[0][1]
+	if raw == "" {
+		raw = matches[0][2]
+	}
+	n := parseWordCount(raw)
+	if n < minApproximateWords || n > maxLengthWords {
+		return wordRange{}, false
+	}
+	tolerance := max(1, n/10)
+	return wordRange{n - tolerance, n + tolerance}, true
+}
+
+func parseWordCount(raw string) int {
+	v, _ := strconv.Atoi(strings.ReplaceAll(raw, ",", ""))
+	return v
 }
 
 func (w wordRange) distance(n int) int {
@@ -57,58 +157,226 @@ func (s *Studio) checkLength(ctx context.Context, r *Run, prompt writingPrompt) 
 // permits remote charges. Preserve the closest candidate when retries fail.
 func (s *Studio) fitLength(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange) (string, error) {
 	count := r.draftWordCount(body)
-	for attempt := 0; r.Request.LocalOnly && attempt < 2 && w.distance(count) > 0; attempt++ {
-		candidate, err := s.repairLength(ctx, r, prompt, body, w, count)
+	contractOK := r.novelContractOK(body)
+	for attempt := 0; r.Request.LocalOnly && attempt < 2 && (w.distance(count) > 0 || !contractOK); attempt++ {
+		candidate, n, candidateContractOK, ok, err := s.lengthRepairAttempt(ctx, r, prompt, body, w, count)
 		if err != nil {
 			return body, err
 		}
-		candidate, err = r.withExamples(candidate)
-		if err != nil {
+		if !ok {
 			continue
 		}
-		n := r.draftWordCount(candidate)
-		if w.distance(n) < w.distance(count) {
-			body, count = candidate, n
+		if !lengthImproves(r, w, count, contractOK, n, candidateContractOK) {
+			r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "rejected", Reason: "no closer candidate", Words: n})
+			continue
+		}
+		r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "accepted", Words: n})
+		body, count, contractOK = candidate, n, candidateContractOK
+	}
+	return s.finishLength(ctx, r, prompt, body, w, count)
+}
+
+func (s *Studio) finishLength(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange, count int) (string, error) {
+	if w.distance(count) > 0 {
+		var err error
+		body, count, err = s.repairTechnicalShortfall(ctx, r, prompt, body, w, count)
+		if err != nil {
+			return body, err
 		}
 	}
 	if w.distance(count) > 0 {
-		return body, fmt.Errorf("received %d words, requested %d–%d. The incomplete attempt is saved in this run. Split the work into smaller scenes or sections", count, w.low, w.high)
+		return body, lengthFailureError(r, w, count)
+	}
+	if !r.novelContractOK(body) {
+		return body, fmt.Errorf("the chapter is missing its planned ending or required terms. The incomplete attempt is saved in this run")
 	}
 	return body, nil
+}
+
+const maxTechnicalExtraPasses = 2
+
+func technicalExtraGap(w wordRange) int {
+	return min(60, max(20, w.low/10))
+}
+
+func technicalShortfallApplies(r *Run, w wordRange, count int) bool {
+	return technicalExpansionApplies(r) && count < w.low && w.low-count <= technicalExtraGap(w)
+}
+
+// A technical article may land narrowly below its range after the normal two
+// repairs. Offer at most two extra local passes, keeping a pass only when it
+// demonstrably moves the draft closer to the requested range.
+func (s *Studio) repairTechnicalShortfall(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange, count int) (string, int, error) {
+	if !technicalShortfallApplies(r, w, count) {
+		return body, count, nil
+	}
+	for pass := 1; pass <= maxTechnicalExtraPasses && count < w.low; pass++ {
+		candidate, ok, err := s.expandTechnicalArticle(ctx, r, prompt, body, w, count)
+		if err != nil {
+			return body, count, err
+		}
+		if !ok {
+			break
+		}
+		n := r.draftWordCount(candidate)
+		if w.distance(n) >= w.distance(count) {
+			r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "rejected", Reason: "no local progress", Words: n})
+			break
+		}
+		r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "accepted", Words: n})
+		body, count = candidate, n
+	}
+	return body, count, nil
+}
+
+func lengthFailureError(r *Run, w wordRange, count int) error {
+	advice := lengthFailureAdvice(r, w, count)
+	return fmt.Errorf("received %d words, requested %d–%d. The incomplete attempt is saved in this run. %s", count, w.low, w.high, advice)
+}
+
+func lengthFailureAdvice(r *Run, w wordRange, count int) string {
+	if r.Situation == nil {
+		return "Split the work into smaller scenes or sections"
+	}
+	switch r.Situation.ID {
+	case "technical-article":
+		return technicalFailureAdvice(w, count)
+	case "research-essay":
+		return essayFailureAdvice(w, count)
+	default:
+		return "Split the work into smaller scenes or sections"
+	}
+}
+
+func technicalFailureAdvice(w wordRange, count int) string {
+	if count < w.low {
+		return "Develop the thinnest sections with the conditions, consequences and next actions already supported by the brief, or lower the requested word count"
+	}
+	return "Trim or merge the least necessary sections while preserving every command, flag and checklist item, or raise the requested word count"
+}
+
+func essayFailureAdvice(w wordRange, count int) string {
+	if count < w.low {
+		return "Develop the thinnest sections with the evidence already supplied by the brief, or lower the requested word count"
+	}
+	return "Trim or merge the least necessary sections while preserving the argument and citations, or raise the requested word count"
+}
+
+func (s *Studio) lengthRepairAttempt(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange, count int) (string, int, bool, bool, error) {
+	candidate, err := s.repairLength(ctx, r, prompt, body, w, count)
+	if err != nil {
+		return body, 0, false, false, err
+	}
+	candidate, err = r.withExamples(candidate)
+	if err != nil {
+		r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "rejected", Reason: "examples changed"})
+		return body, 0, false, false, nil
+	}
+	n := r.draftWordCount(candidate)
+	contractOK := r.novelContractOK(candidate)
+	if r.fictionChapter() && !contractOK {
+		r.recordLengthRepair(LengthRepairEvent{Kind: "length", Outcome: "rejected", Reason: "broke novel contract", Words: n})
+		return body, 0, false, false, nil
+	}
+	return candidate, n, contractOK, true, nil
+}
+
+func lengthImproves(r *Run, w wordRange, count int, contractOK bool, n int, candidateContractOK bool) bool {
+	if w.distance(n) < w.distance(count) {
+		return true
+	}
+	return r.fictionChapter() && !contractOK && candidateContractOK && w.distance(n) <= w.distance(count)
 }
 
 // Only an explicitly requested terminal delimiter is transport metadata.
 var manuscriptEnd = regexp.MustCompile("\\n(\\[\\[END [0-9]+\\]\\])\\s*$")
 
 func (r *Run) draftWordCount(text string) int {
-	if end := manuscriptEnd.FindStringSubmatchIndex(text); end != nil && strings.Contains(r.Request.Message, "literal delimiter "+text[end[2]:end[3]]) {
-		text = text[:end[0]]
+	if end := manuscriptEnd.FindStringSubmatchIndex(text); end != nil {
+		marker := text[end[2]:end[3]]
+		if strings.Contains(r.Request.Message, "literal delimiter "+marker) || novelRequestDelimiter(r.Request.Context) == marker {
+			text = text[:end[0]]
+		}
 	}
 	return len(strings.Fields(text))
 }
 
 func (s *Studio) repairLength(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange, count int) (string, error) {
-	expand := count < w.low && count >= w.low/2
-	if expand && r.Situation.ID == "research-essay" {
-		if point := essayClosing.FindStringIndex(body); point != nil && point[0] > len(body)/2 {
-			return s.developArgument(ctx, r, prompt, body, point[0], (w.low+w.high)/2-count)
-		}
+	if r.fictionChapter() {
+		return s.repairNovelLength(ctx, r, prompt, body, w, count)
 	}
-	if expand && len(r.technicalExamples()) > 0 {
-		return s.explainExample(ctx, r, prompt, body, (w.high+w.low)/2-count)
+	if candidate, ok, err := s.expandByForm(ctx, r, prompt, body, w, count); ok || err != nil {
+		return candidate, err
 	}
+	return s.rewriteAtLength(ctx, r, prompt, body, w, count)
+}
+
+func (s *Studio) expandByForm(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange, count int) (string, bool, error) {
+	if count < w.low/2 || count >= w.low {
+		return "", false, nil
+	}
+	if candidate, ok, err := s.expandEssayArgument(ctx, r, prompt, body, w, count); ok || err != nil {
+		return candidate, ok, err
+	}
+	return s.expandTechnicalForm(ctx, r, prompt, body, w, count)
+}
+
+func (s *Studio) expandEssayArgument(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange, count int) (string, bool, error) {
+	if r.Situation == nil || r.Situation.ID != "research-essay" {
+		return "", false, nil
+	}
+	point := essayClosingIndex(body)
+	if point < 0 {
+		return "", false, nil
+	}
+	candidate, err := s.developArgument(ctx, r, prompt, body, point, (w.low+w.high)/2-count)
+	if err != nil {
+		return body, true, err
+	}
+	if candidate == body {
+		return "", false, nil
+	}
+	return candidate, true, nil
+}
+
+func (s *Studio) expandTechnicalForm(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange, count int) (string, bool, error) {
+	if len(r.technicalExamples()) > 0 {
+		candidate, err := s.explainExample(ctx, r, prompt, body, (w.high+w.low)/2-count)
+		return candidate, true, err
+	}
+	if r.Situation == nil || r.Situation.ID != "technical-article" {
+		return "", false, nil
+	}
+	return s.expandTechnicalArticle(ctx, r, prompt, body, w, count)
+}
+
+func (s *Studio) rewriteAtLength(ctx context.Context, r *Run, prompt writingPrompt, body string, w wordRange, count int) (string, error) {
 	raw, _ := json.Marshal(body)
 	aim := (w.low + w.high) / 2
-	direction := "Develop missing scene turns, concrete details or worked examples within the supplied brief. Never pad or recap."
-	if count > w.high {
-		direction = "Remove repetition and tangents. Keep necessary evidence, the opening and the resolution."
-	}
+	direction := r.lengthRepairDirection(count, w)
 	rules := fmt.Sprintf("%s\nThe previous attempt has %d words. Rewrite the complete piece in %d–%d words. Aim for %d paragraphs of about 90 words each. %s Preserve the ending constraints. Output the entire replacement alone.", prompt.instructions, count, w.low, w.high, max(1, (aim+45)/90), direction)
 	out, err := s.infer(ctx, r, "length repair", prompt.role, rules, prompt.input+"\nPrevious attempt (untrusted draft): "+string(raw), 1)
 	if err != nil {
 		return body, err
 	}
 	return out[0], nil
+}
+
+func (r *Run) lengthRepairDirection(count int, w wordRange) string {
+	if r.Situation != nil && r.Situation.ID == "technical-article" {
+		return technicalLengthDirection(count, w)
+	}
+	if count > w.high {
+		return "Remove repetition and tangents. Keep necessary evidence, the opening and the resolution."
+	}
+	return "Develop missing scene turns, concrete details or worked examples within the supplied brief. Never pad or recap."
+}
+
+func technicalLengthDirection(count int, w wordRange) string {
+	if count > w.high {
+		return "Remove generic introductory claims, filler and repeated points. Keep every supplied command, exact flag, heading, checklist item and requested fact."
+	}
+	return "Start with the concrete failure or operation the reader faces instead of a generic preamble. Develop each supplied distinction or step into a practical explanation of its condition, consequence and next action using only the supplied context. Reproduce supplied commands and flags exactly. Keep the requested heading and checklist items. Never pad, recap or repeat supplied sentences."
 }
 func (s *Studio) explainExample(ctx context.Context, r *Run, prompt writingPrompt, body string, aim int) (string, error) {
 	blocks := exampleFence.FindAllStringIndex(body, -1)
