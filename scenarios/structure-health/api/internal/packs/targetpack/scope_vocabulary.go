@@ -4,146 +4,17 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
-	"strconv"
+	"slices"
 	"strings"
 
 	"structure-health/internal/rules"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
+	"github.com/vrooli/api-core/lpbsidentity"
 	"github.com/vrooli/api-core/scopecatalog"
 )
-
-var concreteScopeLiteral = regexp.MustCompile("^[a-z0-9][a-z0-9-]*:(read|write|destructive)$")
-
-// Inspect Go literals only. Provider permissions, onboarding descriptors and
-// switch labels describe other vocabularies, even when they look like grants.
-func concreteScopeLiterals(source string) []string {
-	if !strings.Contains(source, ":read") && !strings.Contains(source, ":write") && !strings.Contains(source, ":destructive") {
-		return nil
-	}
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "", source, parser.SkipObjectResolution)
-	if err != nil {
-		// Snippets used by callers may be statement lists.
-		file, _ = parser.ParseFile(fset, "", "package snippet\nfunc check(){\n"+source+"\n}", parser.SkipObjectResolution)
-	}
-	if file == nil {
-		return nil
-	}
-	var out []string
-	var inspect func(ast.Node) bool
-	inspect = func(n ast.Node) bool {
-		switch v := n.(type) {
-		case *ast.CaseClause:
-			for _, stmt := range v.Body {
-				ast.Inspect(stmt, inspect)
-			}
-			return false
-		case *ast.KeyValueExpr:
-			if key, ok := v.Key.(*ast.Ident); ok {
-				switch key.Name {
-				case "CredentialScopes", "Permission", "Permissions", "Tags":
-					return false
-				}
-			}
-		case *ast.AssignStmt:
-			if len(v.Lhs) == 1 {
-				if field, ok := v.Lhs[0].(*ast.SelectorExpr); ok && field.Sel.Name == "Scope" {
-					if id, ok := field.X.(*ast.Ident); ok && id.Name == "descriptor" {
-						return false
-					}
-				}
-			}
-		case *ast.ValueSpec:
-			for _, value := range v.Values {
-				if _, literal := value.(*ast.BasicLit); !literal {
-					ast.Inspect(value, inspect)
-				}
-			}
-			return false
-		case *ast.CallExpr:
-			switch fn := v.Fun.(type) {
-			case *ast.SelectorExpr:
-				if fn.Sel.Name == "TransportScope" {
-					return false
-				}
-			case *ast.Ident:
-				if fn.Name == "TransportScope" || fn.Name == "mustTransportScope" {
-					return false
-				}
-			}
-		case *ast.BasicLit:
-			if v.Kind == token.STRING {
-				value, err := strconv.Unquote(v.Value)
-				if err == nil && concreteScopeLiteral.MatchString(value) && !strings.HasPrefix(value, "effect:") {
-					out = append(out, value)
-				}
-			}
-		}
-		return true
-	}
-	ast.Inspect(file, inspect)
-	return out
-}
-
-func projectScopeVocabularyRules(root string) []rules.Finding {
-	if _, err := os.Stat(filepath.Join(root, "cli", "manifest.json")); err != nil {
-		return nil
-	}
-	catalog, err := scopecatalog.Build(root)
-	if err != nil {
-		return []rules.Finding{finding("PROJECT_SCOPE_VOCABULARY", "error", fmt.Sprintf("build scope catalog: %v", err), filepath.ToSlash(filepath.Join("cli", "manifest.json")), "Repair the CLI manifests so the repository scope vocabulary can be derived.")}
-	}
-
-	var out []rules.Finding
-	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return nil
-		}
-		if entry.IsDir() {
-			// Only authoritative source participates in the vocabulary. Retained
-			// work snapshots under .vrooli, dependency trees, and generated output
-			// carry copies of Go sources whose scopes are owned elsewhere; walking
-			// them made this rule take tens of seconds on a mature checkout.
-			if strings.HasPrefix(entry.Name(), "vrooli-build-") {
-				if rel, err := filepath.Rel(root, path); err == nil && isBuildSnapshot(rel) {
-					return filepath.SkipDir
-				}
-			}
-			switch entry.Name() {
-			case "node_modules", "vendor", "dist", "data", "coverage", "evidence", "testdata", "integrationfixture", "fixtures":
-				return filepath.SkipDir
-			}
-			if strings.HasPrefix(entry.Name(), ".") && entry.Name() != "." {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
-			return nil
-		}
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			return nil
-		}
-		for _, scope := range concreteScopeLiterals(string(raw)) {
-			if catalog.HasScope(scope) {
-				continue
-			}
-			rel, _ := filepath.Rel(root, path)
-			out = append(out, finding("PROJECT_SCOPE_VOCABULARY", "error", fmt.Sprintf("relying party enforces unknown concrete scope %q", scope), filepath.ToSlash(rel), "Declare command authority in CLI governance metadata or use an existing catalog scope."))
-		}
-		return nil
-	})
-	return out
-}
 
 // projectCLIManifestSchemaRules validates each CLI manifest at its owning
 // project/scenario boundary. Catalog construction also validates manifests,
@@ -219,12 +90,38 @@ func projectCLIManifestSchemaRules(root string) []rules.Finding {
 	return out
 }
 
-func unknownConcreteScopes(catalog scopecatalog.Catalog, source string) []string {
+// unknownScopes returns the used scopes that neither a CLI manifest nor LPBS
+// declares.
+func unknownScopes(catalog scopecatalog.Catalog, used []string) []string {
 	var unknown []string
-	for _, scope := range concreteScopeLiterals(source) {
-		if !catalog.HasScope(scope) {
+	for _, scope := range used {
+		if !catalog.HasScope(scope) && !slices.Contains(lpbsidentity.GrantScopes(), scope) {
 			unknown = append(unknown, scope)
 		}
 	}
 	return unknown
+}
+
+func projectScopeVocabularyRules(root string) []rules.Finding {
+	if _, err := os.Stat(filepath.Join(root, "cli", "manifest.json")); err != nil {
+		return nil
+	}
+	catalog, err := scopecatalog.Build(root)
+	if err != nil {
+		return []rules.Finding{finding("PROJECT_SCOPE_VOCABULARY", "error", fmt.Sprintf("build scope catalog: %v", err), filepath.ToSlash(filepath.Join("cli", "manifest.json")), "Repair the CLI manifests so the repository scope vocabulary can be derived.")}
+	}
+
+	uses := enforcedScopes(root)
+	paths := make([]string, 0, len(uses))
+	for path := range uses {
+		paths = append(paths, path)
+	}
+	slices.Sort(paths)
+	var out []rules.Finding
+	for _, path := range paths {
+		for _, scope := range unknownScopes(catalog, uses[path]) {
+			out = append(out, finding("PROJECT_SCOPE_VOCABULARY", "error", fmt.Sprintf("relying party enforces unknown concrete scope %q", scope), path, "Declare command authority in CLI governance metadata or use an existing catalog scope."))
+		}
+	}
+	return out
 }

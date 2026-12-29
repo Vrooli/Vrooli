@@ -221,7 +221,7 @@ func matchVerificationCode(item CapturedMessage, req codeRequest) (VerificationC
 	if req.Purpose != "" && !strings.Contains(strings.ToLower(haystack), strings.ToLower(req.Purpose)) {
 		return VerificationCode{}, false
 	}
-	code := extractCode(haystack, req.ExcludeCode)
+	code := extractCodeFromParts(haystack, subject+"\n"+snippet, req.ExcludeCode)
 	if code == "" {
 		return VerificationCode{}, false
 	}
@@ -274,7 +274,15 @@ func displayValue(value string) string {
 }
 
 func extractCode(text, exclude string) string {
+	return extractCodeFromParts(text, "", exclude)
+}
+
+func extractCodeFromParts(text, headerContext, exclude string) string {
 	locs := codePattern.FindAllStringIndex(text, -1)
+	headerHasKeyword := codeKeyword.MatchString(headerContext)
+	// Statement, invoice and account numbers are common 7-8 digit false
+	// positives. Require a nearby code cue and prefer header/context cues.
+	nonCodeDocument := regexp.MustCompile(`(?i)\b(statement|invoice|receipt|order|balance|account|card)\b`).MatchString(headerContext)
 	type candidate struct {
 		code  string
 		score int
@@ -289,31 +297,46 @@ func extractCode(text, exclude string) string {
 		if _, err := strconv.Atoi(digits); err != nil {
 			continue
 		}
-		start := loc[0] - 80
+		start := loc[0] - 48
 		if start < 0 {
 			start = 0
 		}
-		end := loc[1] + 80
+		end := loc[1] + 48
 		if end > len(text) {
 			end = len(text)
+		}
+		nearKeyword := codeKeyword.MatchString(text[start:end])
+		if !nearKeyword && !headerHasKeyword {
+			continue
+		}
+		// A long non-code document needs a header cue; body "code" mentions in
+		// statements should not turn an account number into a verification code.
+		if nonCodeDocument && !headerHasKeyword {
+			continue
 		}
 		score := 0
 		if len(digits) == 6 {
 			score += 30
 		} else {
-			score += 20
-		}
-		if strings.HasPrefix(raw, "G-") {
 			score += 10
 		}
-		if codeKeyword.MatchString(text[start:end]) {
+		if strings.HasPrefix(raw, "G-") {
+			score += 15
+		}
+		if headerHasKeyword {
+			score += 35
+		}
+		if nearKeyword {
 			score += 25
+		}
+		if loc[0] <= 600 {
+			score += 10
 		}
 		if score > best.score {
 			best = candidate{code: raw, score: score}
 		}
 	}
-	if best.score < 20 {
+	if best.score < 45 {
 		return ""
 	}
 	return best.code

@@ -44,6 +44,13 @@ func (s Service) AdvanceBackground(ctx context.Context, authority BackgroundAuth
 	if err != nil {
 		return State{}, err
 	}
+	// Keep recent mail visible while a long full scan or history replay is in
+	// progress. This does not advance either cursor.
+	if recent, ok := s.Engine.(RecentSync); ok && state.Phase != "" {
+		if err := recent.CaptureRecent(ctx, scope.AccountID); err != nil {
+			return State{}, err
+		}
+	}
 	switch state.Phase {
 	case "idle":
 		return s.Engine.BeginIncremental(ctx, scope.AccountID)

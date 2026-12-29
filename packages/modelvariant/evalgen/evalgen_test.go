@@ -95,23 +95,27 @@ func testManifest(t *testing.T, dir, splitPath string, body []byte) modelvariant
 	}
 }
 
-func TestBuildSlopSuiteNeedsNoExpected(t *testing.T) {
-	dir := t.TempDir()
-	body := []byte(`{"id":"style","prompt":"Explain the bug plainly."}` + "\n")
-	splitPath := filepath.Join(dir, "heldout.jsonl")
-	if err := os.WriteFile(splitPath, body, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	manifest := testManifest(t, dir, splitPath, body)
-	suite, report, err := Build(manifest, Spec{Split: "heldout", ID: "style-suite", Grader: "slop"}, time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC))
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
-	if len(suite.Cases) != 1 || suite.Cases[0].Grader.Kind != "slop" || suite.Cases[0].Grader.Value != "" {
-		t.Fatalf("suite = %+v", suite.Cases)
-	}
-	if report.Skipped != 0 {
-		t.Fatalf("report = %+v", report)
+func TestBuildInputOnlySuiteNeedsNoExpected(t *testing.T) {
+	for _, kind := range []string{"slop", "rewrite_v1"} {
+		t.Run(kind, func(t *testing.T) {
+			dir := t.TempDir()
+			body := []byte(`{"id":"style","prompt":"Explain the bug plainly."}` + "\n")
+			splitPath := filepath.Join(dir, "heldout.jsonl")
+			if err := os.WriteFile(splitPath, body, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			manifest := testManifest(t, dir, splitPath, body)
+			suite, report, err := Build(manifest, Spec{Split: "heldout", ID: "style-suite", Grader: kind}, time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC))
+			if err != nil {
+				t.Fatalf("Build: %v", err)
+			}
+			if len(suite.Cases) != 1 || suite.Cases[0].Grader.Kind != kind || suite.Cases[0].Grader.Value != "" {
+				t.Fatalf("suite = %+v", suite.Cases)
+			}
+			if report.Skipped != 0 {
+				t.Fatalf("report = %+v", report)
+			}
+		})
 	}
 }
 

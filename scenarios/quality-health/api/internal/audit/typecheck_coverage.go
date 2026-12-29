@@ -42,6 +42,9 @@ func typecheckCoverage(ctx context.Context, client validationconnect.ValidationS
 	if err != nil {
 		return nil, fmt.Errorf("query unit-health plan: %w", err)
 	}
+	if resp == nil || resp.Msg.GetPlan() == nil {
+		return nil, fmt.Errorf("unit-health returned no execution plan")
+	}
 	covered := make(map[string]bool)
 	for _, command := range resp.Msg.GetPlan().GetCommands() {
 		if command.GetTestKind() == "typecheck" {

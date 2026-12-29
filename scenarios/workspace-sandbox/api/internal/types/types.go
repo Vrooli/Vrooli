@@ -655,6 +655,37 @@ type DiffArchive struct {
 	// AgentManagerRunID is denormalized for fast lookup of "find the
 	// archive for this run" without joining applied_changes.
 	AgentManagerRunID string `json:"agentManagerRunId,omitempty"`
+
+	// UndoneAt and UndoneBy say when an approved change was put back, and by
+	// whom. The captured evidence above never changes.
+	UndoneAt *time.Time `json:"undoneAt,omitempty"`
+	UndoneBy string     `json:"undoneBy,omitempty"`
+}
+
+// UndoRequest asks to put back what an approval changed.
+type UndoRequest struct {
+	SandboxID uuid.UUID `json:"sandboxId"`
+	Actor     string    `json:"actor,omitempty"`
+}
+
+// UndoState says whether an approval can still be undone. Paths are relative
+// to the sandbox scope.
+type UndoState struct {
+	SandboxID uuid.UUID `json:"sandboxId"`
+	CanUndo   bool      `json:"canUndo"`
+	// Reason is empty when CanUndo is true.
+	Reason string `json:"reason,omitempty"`
+	// ChangedFiles were edited after the approval. Any one of them stops the undo.
+	ChangedFiles []string   `json:"changedFiles,omitempty"`
+	UndoneAt     *time.Time `json:"undoneAt,omitempty"`
+}
+
+// UndoResult is the outcome of an undo. Restored lists the files this call put
+// back; a repeated call restores nothing and returns the first UndoneAt.
+type UndoResult struct {
+	SandboxID uuid.UUID `json:"sandboxId"`
+	Restored  []string  `json:"restored"`
+	UndoneAt  time.Time `json:"undoneAt"`
 }
 
 // PreparedApproval is the write-ahead record for a non-committing whole-file

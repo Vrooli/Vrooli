@@ -47,7 +47,7 @@ func TestSessionsListAndRevokeAll(t *testing.T) {
 	ctx := context.Background()
 
 	// Two logins → two sessions for the same account.
-	if _, err := svc.Register(ctx, accounts.RegisterParams{Email: "s@b.co", Password: "Passw0rd"}, accounts.RequestMeta{}); err != nil {
+	if _, err := svc.Register(accounts.WithOwnerPresent(ctx), accounts.RegisterParams{Email: "s@b.co", Password: "Passw0rd"}, accounts.RequestMeta{}); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	res, err := svc.Login(ctx, accounts.LoginParams{Email: "s@b.co", Password: "Passw0rd"}, accounts.RequestMeta{})
@@ -103,11 +103,11 @@ func TestAuthorizedSingleSessionRevokeRequiresOwnerOrAdmin(t *testing.T) {
 	svc := newSvc(t)
 	h := NewConnectHandler(Deps{Service: svc})
 	ctx := context.Background()
-	admin, err := svc.Register(ctx, accounts.RegisterParams{Email: "session-admin@b.co", Password: "Passw0rd"}, accounts.RequestMeta{})
+	admin, err := svc.Register(accounts.WithOwnerPresent(ctx), accounts.RegisterParams{Email: "session-admin@b.co", Password: "Passw0rd"}, accounts.RequestMeta{})
 	if err != nil {
 		t.Fatalf("register admin: %v", err)
 	}
-	member, err := svc.Register(ctx, accounts.RegisterParams{Email: "session-member@b.co", Password: "Passw0rd"}, accounts.RequestMeta{})
+	member, err := svc.Register(accounts.WithOwnerPresent(ctx), accounts.RegisterParams{Email: "session-member@b.co", Password: "Passw0rd"}, accounts.RequestMeta{})
 	if err != nil {
 		t.Fatalf("register member: %v", err)
 	}
@@ -116,9 +116,19 @@ func TestAuthorizedSingleSessionRevokeRequiresOwnerOrAdmin(t *testing.T) {
 		t.Fatalf("member sessions = %v, err=%v", list.Msg.Sessions, err)
 	}
 	sessionID := list.Msg.Sessions[0].Id
-
+	// Registering is not a typed sign-in; ending another account's session is.
 	if _, err := h.RevokeAuthorizedSession(ctx, connect.NewRequest(&sessionsv1.RevokeAuthorizedSessionRequest{
 		AccessToken: admin.AccessToken, SessionId: sessionID,
+	})); err == nil {
+		t.Fatal("a session without a password ended another account's session")
+	}
+	typed, err := svc.Login(ctx, accounts.LoginParams{Email: "session-admin@b.co", Password: "Passw0rd"}, accounts.RequestMeta{})
+	if err != nil {
+		t.Fatalf("admin sign-in: %v", err)
+	}
+
+	if _, err := h.RevokeAuthorizedSession(ctx, connect.NewRequest(&sessionsv1.RevokeAuthorizedSessionRequest{
+		AccessToken: typed.AccessToken, SessionId: sessionID,
 	})); err != nil {
 		t.Fatalf("admin revoke: %v", err)
 	}

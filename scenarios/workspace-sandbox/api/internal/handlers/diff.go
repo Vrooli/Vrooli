@@ -158,6 +158,43 @@ func (h *Handlers) Approve(w http.ResponseWriter, r *http.Request) {
 	h.JSONSuccess(w, result)
 }
 
+// Undo puts back what an approval changed.
+func (h *Handlers) Undo(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(mux.Vars(r)["id"])
+	if err != nil {
+		h.JSONError(w, "invalid sandbox ID", http.StatusBadRequest)
+		return
+	}
+	var req struct {
+		Actor string `json:"actor"`
+	}
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil && err != io.EOF {
+		h.JSONError(w, "invalid undo request body", http.StatusBadRequest)
+		return
+	}
+	result, err := h.Service.Undo(r.Context(), &types.UndoRequest{SandboxID: id, Actor: req.Actor})
+	if h.HandleDomainError(w, err) {
+		return
+	}
+	h.JSONSuccess(w, result)
+}
+
+// CheckUndo says whether an undo would work now.
+func (h *Handlers) CheckUndo(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(mux.Vars(r)["id"])
+	if err != nil {
+		h.JSONError(w, "invalid sandbox ID", http.StatusBadRequest)
+		return
+	}
+	state, err := h.Service.CheckUndo(r.Context(), id)
+	if h.HandleDomainError(w, err) {
+		return
+	}
+	h.JSONSuccess(w, state)
+}
+
 // ApplyAtRunEnd handles the agent-manager run-end apply call. It carries
 // agent-manager run-context metadata (agent_manager_run_id, conversation_id,
 // cost, runOutcome, source) onto the apply path defined by the auditability

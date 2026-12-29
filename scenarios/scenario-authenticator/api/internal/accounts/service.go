@@ -15,6 +15,7 @@ import (
 
 	coreidentity "github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/api-core/serviceprincipal"
 )
 
 // Lockout defaults: after N consecutive failed logins, lock the account for a
@@ -107,6 +108,8 @@ type ValidatedToken struct {
 	// is empty for ordinary token validation and prevents transport handlers
 	// from accidentally authorizing a different target.
 	PrincipalID string
+	// Methods is how the holder proved themselves.
+	Methods []string
 }
 
 // Service orchestrates the account auth core over the persistence, crypto,
@@ -122,11 +125,14 @@ type Service struct {
 	breakGlassIssuer  BreakGlassIssuer
 	mfa               MFAProvider
 	clock             schedule.Clock
+	host              Host
 	lockThreshold     int
 	lockDuration      time.Duration
 	acceptedAudiences []string
 	resourceAudiences map[string]string
 	servicePrincipals map[string]ServicePrincipalProfile
+	declarations      func() []serviceprincipal.Declaration
+	unattendedOff     bool
 	serviceCustody    ServiceCredentialCustodian
 	exchangeLimits    ExchangeLimits
 	humanAssertion    HumanAssertionVerifier
@@ -153,8 +159,10 @@ type ServiceConfig struct {
 	BreakGlassIssuer BreakGlassIssuer
 	MFA              MFAProvider
 	Clock            schedule.Clock
-	LockThreshold    int
-	LockDuration     time.Duration
+	// Host overrides which computer this is. Zero means the one it runs on.
+	Host          Host
+	LockThreshold int
+	LockDuration  time.Duration
 	// AcceptedAudiences is a temporary verification-only audience migration set.
 	AcceptedAudiences []string
 	// ResourceAudiences maps a registered resource id to its audience. Empty
@@ -162,6 +170,10 @@ type ServiceConfig struct {
 	ResourceAudiences map[string]string
 	// ServicePrincipals is the operator-owned service-principal profile set.
 	ServicePrincipals []ServicePrincipalProfile
+	// Declarations is what the tree declares, and UnattendedOff the operator's
+	// switch against issuing any of it without a password.
+	Declarations  func() []serviceprincipal.Declaration
+	UnattendedOff bool
 	// ServiceCustody stores issued service-principal credentials.
 	ServiceCustody ServiceCredentialCustodian
 	ExchangeLimits ExchangeLimits
@@ -185,6 +197,7 @@ func NewService(cfg ServiceConfig) *Service {
 	return &Service{
 		repo: cfg.Repo, signer: cfg.Signer, sessions: cfg.Sessions, audit: cfg.Audit,
 		authorization:    cfg.Authorization,
+		host:             orThisHost(cfg.Host),
 		machineBindings:  cfg.MachineBindings,
 		breakGlass:       cfg.BreakGlass,
 		breakGlassIssuer: cfg.BreakGlassIssuer,
@@ -193,6 +206,8 @@ func NewService(cfg ServiceConfig) *Service {
 		acceptedAudiences: append([]string(nil), cfg.AcceptedAudiences...),
 		resourceAudiences: copyStringMap(cfg.ResourceAudiences),
 		servicePrincipals: indexServicePrincipals(cfg.ServicePrincipals),
+		declarations:      cfg.Declarations,
+		unattendedOff:     cfg.UnattendedOff,
 		serviceCustody:    cfg.ServiceCustody,
 		exchangeLimits:    cfg.ExchangeLimits,
 		humanAssertion:    cfg.HumanAssertion,
@@ -206,6 +221,9 @@ func (s *Service) IssueBreakGlass(ctx context.Context, accessToken string, reque
 	vt, ok, err := s.Validate(ctx, accessToken)
 	if err != nil || !ok || s.breakGlassIssuer == nil {
 		return "", time.Time{}, ErrMachineExchangeRefused
+	}
+	if !administers(vt) {
+		return "", time.Time{}, ErrAdministrationRefused
 	}
 	token, expiresAt, err := s.breakGlassIssuer.Issue(ctx, vt.UserID, vt.Realm, requested, s.clock.Now().UTC())
 	if err != nil {
@@ -380,7 +398,14 @@ func (s *Service) LinkMachineAccount(ctx context.Context, accessToken, machineID
 	if err := validateMachineBinding(binding); err != nil {
 		return MachineBinding{}, err
 	}
-	if s.breakGlass != nil {
+	if isDefault {
+		if err := s.mayBecomeDefault(ctx, binding, vt); err != nil {
+			return MachineBinding{}, err
+		}
+	}
+	// A break-glass credential is left where this computer's programs can read
+	// it, so only an administering session leaves one.
+	if s.breakGlass != nil && administers(vt) {
 		scopes := []string{}
 		var scopeErr error
 		if s.authorization != nil {
@@ -411,12 +436,19 @@ func (s *Service) RevokeMachineAccount(ctx context.Context, accessToken, machine
 	if s.machineBindings == nil {
 		return 0, ErrMachineExchangeRefused
 	}
-	if principalID != "" && principalID != vt.UserID && !hasRole(vt.Roles, "admin") {
-		return 0, ErrInvalidCredentials
-	}
 	target, err := s.repo.FindByID(ctx, vt.PrincipalID)
 	if err != nil || target.RealmID != vt.Realm {
 		return 0, ErrInvalidCredentials
+	}
+	// Removing a default link ends the sign-in that rests on it, and frees the
+	// computer for another account, so it takes an administering session.
+	holder, err := s.machineBindings.ResolveDefaultMachineBinding(ctx, strings.TrimSpace(machineID), strings.TrimSpace(localPrincipal))
+	switch {
+	case errors.Is(err, ErrMachineBindingNotFound):
+	case err != nil && !errors.Is(err, ErrMachineBindingAmbiguous):
+		return 0, err
+	case (err != nil || holder.AccountID == vt.PrincipalID) && !administers(vt):
+		return 0, ErrAdministrationRefused
 	}
 	count, err := s.machineBindings.RevokeMachineBinding(ctx, strings.TrimSpace(machineID), strings.TrimSpace(localPrincipal), vt.PrincipalID)
 	if err != nil {
@@ -486,6 +518,9 @@ func (s *Service) Register(ctx context.Context, p RegisterParams, meta RequestMe
 			return AuthResult{}, countErr
 		}
 		firstAccount = count == 0
+		if firstAccount && !OwnerPresent(ctx) {
+			return AuthResult{}, ErrFirstOwnerNeedsProof
+		}
 		if firstAccount && !hasRole(roles, "admin") {
 			roles = append(roles, "admin")
 		}
@@ -605,10 +640,10 @@ func (s *Service) Login(ctx context.Context, p LoginParams, meta RequestMeta) (A
 	if err := s.repo.SetLoginSuccess(ctx, acc.ID, now); err != nil {
 		return AuthResult{}, err
 	}
-	// Attest only the completed password flow. Machine exchange, registration
-	// and refresh must never imply a fresh password proof.
+	// Attest only the completed password flow. Machine exchange and
+	// registration never imply that a person typed a password.
 	var methods []string
-	if aud == sourceLedgerReviewAudience {
+	if aud == sourceLedgerReviewAudience || aud == ownerSignInAudience {
 		methods = []string{"pwd"}
 	}
 	res, err := s.issueTokensWithMethods(ctx, acc, aud, meta, methods)
@@ -756,11 +791,16 @@ func (s *Service) Validate(ctx context.Context, accessToken string) (ValidatedTo
 		UserID: claims.UserID, Email: claims.Email, Roles: claims.Roles,
 		Scopes: nonNilStrings(claims.Scopes),
 		Realm:  realm.DefaultID, ExpiresAt: exp, Audience: audience,
-		SessionID: claims.SessionID, AuthVersion: claims.AuthVersion,
+		SessionID: claims.SessionID, AuthVersion: claims.AuthVersion, Methods: claims.AuthenticationMethods,
 	}, true, nil
 }
 
 const sourceLedgerReviewAudience = "scenario-authenticator:source-ledger"
+
+// ownerSignInAudience is the realm's own sign-in. Apps take it as proof that
+// the installation's owner is present (api-core authn.ProvenOwner), so it lasts
+// as long as the sign-in does. A review's proof has to be fresh instead.
+const ownerSignInAudience = "scenario-authenticator:default"
 
 func (s *Service) issueTokens(ctx context.Context, acc Account, aud string, meta RequestMeta) (AuthResult, error) {
 	return s.issueTokensWithMethods(ctx, acc, aud, meta, nil)
@@ -780,7 +820,7 @@ func (s *Service) issueTokensWithMethods(ctx context.Context, acc Account, aud s
 	if err != nil {
 		return AuthResult{}, err
 	}
-	sessionID, err := s.sessions.StoreSessionForFamily(ctx, acc.ID, meta.IP, meta.UserAgent, familyID)
+	sessionID, err := s.sessions.StoreSessionForFamily(ctx, acc.ID, meta.IP, meta.UserAgent, familyID, methods...)
 	if err != nil {
 		return AuthResult{}, err
 	}
@@ -788,16 +828,18 @@ func (s *Service) issueTokensWithMethods(ctx context.Context, acc Account, aud s
 	if err != nil {
 		return AuthResult{}, err
 	}
+	roles := s.tokenRoles(ctx, acc, methods)
+	ttl := s.accessTTL(roles)
 	access, err := s.signer.Sign(authcrypto.TokenInput{
-		UserID: acc.ID, Email: acc.Email, Roles: acc.Roles, Scopes: scopes, Audience: aud,
-		SessionID: sessionID, AuthVersion: authVersion, AuthenticationMethods: methods,
+		UserID: acc.ID, Email: acc.Email, Roles: roles, Scopes: scopes, Audience: aud,
+		SessionID: sessionID, AuthVersion: authVersion, AuthenticationMethods: methods, ExpiresIn: ttl,
 	})
 	if err != nil {
 		return AuthResult{}, err
 	}
 	return AuthResult{
 		Account: acc, AccessToken: access, RefreshToken: refresh,
-		AccessExpiresAt: s.clock.Now().Add(s.signer.Expiry()), Audience: aud,
+		AccessExpiresAt: s.clock.Now().Add(ttl), Audience: aud,
 	}, nil
 }
 

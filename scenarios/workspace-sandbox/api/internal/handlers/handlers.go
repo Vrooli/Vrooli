@@ -353,6 +353,8 @@ func (h *Handlers) RegisterRoutes(router *mux.Router, metricsCollector *metrics.
 	api.HandleFunc("/sandboxes/{id}/diff", h.GetDiff).Methods("GET")
 	api.HandleFunc("/sandboxes/{id}/diff/file", h.GetDiffFile).Methods("GET")
 	api.HandleFunc("/sandboxes/{id}/approve", h.Approve).Methods("POST")
+	api.HandleFunc("/sandboxes/{id}/undo", h.Undo).Methods("POST")
+	api.HandleFunc("/sandboxes/{id}/undo", h.CheckUndo).Methods("GET")
 	api.HandleFunc("/sandboxes/{id}/apply-at-run-end", h.ApplyAtRunEnd).Methods("POST")
 	api.HandleFunc("/sandboxes/{id}/turn-checkpoint", h.TurnCheckpoint).Methods("POST")
 	api.HandleFunc("/sandboxes/{id}/reject", h.Reject).Methods("POST")

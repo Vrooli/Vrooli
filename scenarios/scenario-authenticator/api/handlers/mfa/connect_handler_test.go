@@ -50,9 +50,14 @@ func TestEnrollmentAndLoginRequireTheSecondFactor(t *testing.T) {
 	mfaHandler := NewConnectHandler(Deps{Accounts: svc, Store: mfaStore, Audit: auditLogger})
 	ctx := context.Background()
 
-	registered, err := authHandler.Register(ctx, connect.NewRequest(&accountsv1.RegisterRequest{Email: "mfa@example.com", Password: "Passw0rd"}))
+	registered, err := authHandler.Register(accounts.WithOwnerPresent(ctx), connect.NewRequest(&accountsv1.RegisterRequest{Email: "mfa@example.com", Password: "Passw0rd"}))
 	require.NoError(t, err)
-	accessToken := registered.Msg.Tokens.AccessToken
+	// Registering attests no typed password, so it cannot change the second factor.
+	_, err = mfaHandler.BeginEnrollment(ctx, connect.NewRequest(&mfav1.BeginEnrollmentRequest{AccessToken: registered.Msg.Tokens.AccessToken}))
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	signedIn, err := authHandler.Login(ctx, connect.NewRequest(&accountsv1.LoginRequest{Email: "mfa@example.com", Password: "Passw0rd"}))
+	require.NoError(t, err)
+	accessToken := signedIn.Msg.Tokens.AccessToken
 
 	started, err := mfaHandler.BeginEnrollment(ctx, connect.NewRequest(&mfav1.BeginEnrollmentRequest{AccessToken: accessToken}))
 	require.NoError(t, err)
@@ -112,7 +117,7 @@ func TestEnrollmentAndLoginRequireTheSecondFactor(t *testing.T) {
 
 	_, err = db.ExecContext(ctx, `UPDATE realms SET mfa_required=1 WHERE id=?`, realm.DefaultID)
 	require.NoError(t, err)
-	_, err = authHandler.Register(ctx, connect.NewRequest(&accountsv1.RegisterRequest{Email: "mandatory@example.com", Password: "Passw0rd"}))
+	_, err = authHandler.Register(accounts.WithOwnerPresent(ctx), connect.NewRequest(&accountsv1.RegisterRequest{Email: "mandatory@example.com", Password: "Passw0rd"}))
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	_, err = authHandler.Login(ctx, connect.NewRequest(&accountsv1.LoginRequest{Email: "mandatory@example.com", Password: "Passw0rd"}))
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))

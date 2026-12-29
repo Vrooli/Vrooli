@@ -8,8 +8,7 @@
 
 SCENARIO_NAME := $(notdir $(CURDIR))
 
-SCENARIO_CUSTOM_TARGETS := build
-include ../../mk/scenario.mk
+-include ../../mk/scenario.mk
 
 help: ## Show this help message
 	@printf "Web Studio scenario entrypoints\n\n"
@@ -38,10 +37,6 @@ status: ## Show scenario status
 clean: ## Clean build artifacts
 	@rm -rf ui/dist 2>/dev/null || true
 	@rm -f api/$(SCENARIO_NAME)-api api/$(SCENARIO_NAME) 2>/dev/null || true
-
-build: ## Build API and UI artifacts
-	@cd api && GOWORK=off go build -o web-studio-api .
-	@cd ui && pnpm run build
 
 fmt: fmt-go fmt-ui ## Format all code
 	@:

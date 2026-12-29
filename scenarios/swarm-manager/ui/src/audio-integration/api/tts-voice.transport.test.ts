@@ -169,11 +169,11 @@ describe("Voice actual adapter transport", () => {
     calls=[]; replies.set("Transcribe",deny); await expect(voice.transcribeAudioWithRetry(clip(),1,"en")).rejects.toThrow("Owner refused"); expect(calls).toHaveLength(1);
   });
   it("keeps the selected local model across retained audio retry", async () => {
-    const reply = audioResponse(runtime.TranscribeResponseSchema, create(runtime.TranscribeResponseSchema, { text: "Recovered", providerTier: ProviderTier.LOCAL, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" }));
+    const reply = audioResponse(runtime.TranscribeResponseSchema, create(runtime.TranscribeResponseSchema, { text: "Recovered", speakerPolicy: "degraded", providerTier: ProviderTier.LOCAL, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" }));
     let attempt = 0;
     replies.set("Transcribe", () => ++attempt === 1 ? deny() : reply);
     const route = { providerTier: "local" as const, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" };
-    expect(await voice.transcribeAudioWithRetry(clip(), 2, "en", route)).toBe("Recovered");
+    expect(await voice.transcribeAudioWithRetryDetailed(clip(), 2, "en", route)).toMatchObject({text:"Recovered", speakerPolicy:"degraded", providerIdentity:route});
     expect(calls).toHaveLength(2);
     for (const { request } of calls) {
       expect(request.headers.get("X-Audio-Provider-Tier")).toBe("local");

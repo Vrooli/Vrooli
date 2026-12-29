@@ -18,6 +18,26 @@ type planRecorder struct {
 	request *validationv1.ValidateScenarioRequest
 }
 
+type plannerResponse struct {
+	validationconnect.ValidationServiceClient
+	plan *validationv1.ExecutionPlan
+}
+
+func (p plannerResponse) ValidateScenario(context.Context, *connect.Request[validationv1.ValidateScenarioRequest]) (*connect.Response[validationv1.ValidateScenarioResponse], error) {
+	return connect.NewResponse(&validationv1.ValidateScenarioResponse{Plan: p.plan}), nil
+}
+
+func TestTypecheckCoverageNeedsAPlanBeforeReportingMissingCommands(t *testing.T) {
+	ctx := context.Background()
+	if commands, err := typecheckCoverage(ctx, plannerResponse{}, surfaces.Inventory{}); err == nil || commands != nil {
+		t.Fatalf("missing execution plan produced commands %v and error %v", commands, err)
+	}
+	empty := plannerResponse{plan: &validationv1.ExecutionPlan{}}
+	if commands, err := typecheckCoverage(ctx, empty, surfaces.Inventory{}); err != nil || commands == nil || len(commands) != 0 {
+		t.Fatalf("valid empty plan produced commands %v and error %v", commands, err)
+	}
+}
+
 func (p *planRecorder) ValidateScenario(_ context.Context, req *connect.Request[validationv1.ValidateScenarioRequest]) (*connect.Response[validationv1.ValidateScenarioResponse], error) {
 	p.request = req.Msg
 	return connect.NewResponse(&validationv1.ValidateScenarioResponse{Plan: &validationv1.ExecutionPlan{Commands: []*validationv1.PlannedCommand{

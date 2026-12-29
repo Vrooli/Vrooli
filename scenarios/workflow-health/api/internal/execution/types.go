@@ -186,15 +186,7 @@ type ElectronTarget struct {
 	BundledRuntime          bool
 }
 
-type ValidationContext struct {
-	ContextID        string
-	ScenarioName     string
-	ArtifactDigest   string
-	TargetID         string
-	WorkflowID       string
-	ProfileID        string
-	IsolationLeaseID string
-}
+type ValidationContext = workflows.DesktopValidationContext
 
 type ExecuteResult struct {
 	ExecutionID string

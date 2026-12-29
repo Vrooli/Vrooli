@@ -12,6 +12,9 @@
   put review-only switches in topbar and commentary in sidebar. Standalone readers get all three.
   Studio sets data-ws-docked on the live document and data-ws-mirror inside its review panels;
   keep the docked rules when replacing this example. Keep product navigation and its handlers in stage.
+  Render the app inline or use self-contained iframe srcdoc. A nested preview URL can fail
+  frame-ancestors checks inside Studio's sandbox even when it works standalone.
+  Test the published work in Studio. Switch states from its toolbar and check Guide and stage together.
 -->
 <style>
 /* studio-base v1 — shared by all Web Studio entry templates. Keep byte-identical across templates (cli/init_test.go checks it). */

@@ -78,7 +78,7 @@ func runEvaluationSuiteFromDataset(deps Deps, args []string) error {
 	split := fs.String("split", "heldout", "Dataset split to turn into cases")
 	outPath := fs.String("out", "", "Write the generated suite here")
 	id := fs.String("id", "", "Optional suite id (default derives from the dataset and split)")
-	grader := fs.String("grader", "contains", "Grader: exact, contains, regex, numeric, json_schema, command, slop")
+	grader := fs.String("grader", "contains", "Grader: exact, contains, regex, numeric, json_schema, command, slop, rewrite_v1")
 	graderValue := fs.String("grader-value", "", "Optional fixed grader value instead of the row's expected text")
 	schema := fs.String("schema", "", "JSON Schema for the json_schema grader")
 	tolerance := fs.Float64("tolerance", 0, "Numeric grader tolerance")

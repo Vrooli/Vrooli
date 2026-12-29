@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 
@@ -118,7 +120,7 @@ func TestRuntimeHomeProviderNeverRemovesLogsHeldOpenUnderRecovery(t *testing.T) 
 		t.Skip("open-handle discovery reads /proc")
 	}
 	root := t.TempDir()
-	old := time.Now().Add(-48 * time.Hour)
+	old := time.Now().Add(-40 * 24 * time.Hour)
 	held := filepath.Join(root, "scenarios", "live-app", "start-api.log")
 	late := filepath.Join(root, "late", "start-api.log")
 	stale := filepath.Join(root, "stopped", "start-api.log")
@@ -146,8 +148,7 @@ func TestRuntimeHomeProviderNeverRemovesLogsHeldOpenUnderRecovery(t *testing.T) 
 		TopLevelEntries: true, RetentionMaxAge: 30 * 24 * time.Hour, RetentionMaxBytes: 10 << 30,
 		ProtectActive: true, LeaseCheck: "open_handle", OpenHandleSkipsNonDumpable: true,
 	})
-	// Recovery waives the age floor, which is exactly when only the live
-	// handle stands between a running scenario and its log.
+	// Under recovery an aged log still stands or falls by the live handle.
 	preview, err := provider.Preview(context.Background(), cleanup.PreviewRequest{
 		Policy: cleanup.ProviderPolicy{Enabled: true, AllowFreshReclaim: true, ApprovalMode: cleanup.ApprovalModeNone},
 		Scope:  cleanup.ObservationScope{Now: time.Now(), Recovery: true},
@@ -186,5 +187,79 @@ func TestRuntimeHomeProviderNeverRemovesLogsHeldOpenUnderRecovery(t *testing.T) 
 	}
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Fatalf("unheld stale log survived: %v", err)
+	}
+}
+
+// The disk is full and the controller asks for everything. A folder a process
+// stands in stays, and so does anything younger than the contract's age, also
+// when it was written into after the preview.
+func TestRuntimeHomeProviderTakesNothingInUseOrYoung(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("open-handle discovery reads /proc")
+	}
+	root := t.TempDir()
+	old := time.Now().Add(-48 * time.Hour)
+	unit := func(name string, age time.Time) string {
+		dir := filepath.Join(root, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(dir, "object")
+		if err := os.WriteFile(file, []byte("object"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{file, dir} {
+			if err := os.Chtimes(path, age, age); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+	held, young, written, idle := unit("held", old), unit("young", time.Now()), unit("written", old), unit("idle", old)
+	holder := exec.Command("sleep", "60")
+	holder.Dir = held
+	if err := holder.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Process.Kill(); _, _ = holder.Process.Wait() })
+
+	provider := NewRuntimeHomeProvider(hostfs.New(hostfs.Options{}), cleanupfakes.Clock{Time: time.Now()}, FileProviderConfig{
+		ID: "runtime-home-build", Name: "Runtime home build", Roots: []string{root},
+		TopLevelEntries: true, RetentionMaxAge: 6 * time.Hour, RetentionMaxBytes: 10 << 30,
+		ProtectActive: true, LeaseCheck: "open_handle", OpenHandleSkipsNonDumpable: true,
+	})
+	preview, err := provider.Preview(context.Background(), cleanup.PreviewRequest{
+		Policy: cleanup.ProviderPolicy{Enabled: true, AllowFreshReclaim: true, ApprovalMode: cleanup.ApprovalModeNone},
+		Scope:  cleanup.ObservationScope{Now: time.Now(), Recovery: true},
+	})
+	if err != nil {
+		t.Fatalf("Preview: %v", err)
+	}
+	var planned []string
+	for _, item := range preview.Items {
+		planned = append(planned, item.Path)
+	}
+	slices.Sort(planned)
+	if !slices.Equal(planned, []string{idle, written}) {
+		t.Fatalf("planned %v (warnings %v, blocked %q)", planned, preview.Warnings, preview.BlockedReason)
+	}
+
+	if err := os.WriteFile(filepath.Join(written, "object"), []byte("new work"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := provider.Apply(context.Background(), cleanup.ApplyRequest{
+		Preview: preview, ProviderVersion: provider.Metadata().Version,
+		IdempotencyKey: "in-use-or-young", ApprovalMode: cleanup.ApprovalModeNone,
+	})
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	for _, path := range []string{held, young, written} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s was removed: %v (result %#v)", path, err, result)
+		}
+	}
+	if _, err := os.Stat(idle); !os.IsNotExist(err) {
+		t.Fatalf("the idle aged folder survived: %v", err)
 	}
 }

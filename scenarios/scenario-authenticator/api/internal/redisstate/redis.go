@@ -18,10 +18,9 @@ type RedisStore struct {
 
 // NewRedisStore builds a Store from the lifecycle-injected Redis environment
 // (REDIS_URL, or REDIS_HOST/REDIS_PORT/REDIS_DB/REDIS_PASSWORD) and verifies
-// connectivity with a Ping. Redis is a REQUIRED resource for this scenario
-// (sessions, refresh-family revocation, blacklist are security controls), so a
-// failed connection is a boot-fatal error for the caller — never a silent
-// degrade that would re-admit revoked tokens.
+// connectivity with a Ping. When configured, Redis is required because it
+// holds shared session and revocation state. A failed connection is fatal.
+// A single local replica with no Redis configuration uses durable SQLite.
 func NewRedisStore(ctx context.Context) (*RedisStore, error) {
 	opts, err := optionsFromEnv()
 	if err != nil {

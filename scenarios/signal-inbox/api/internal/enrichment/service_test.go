@@ -112,7 +112,7 @@ func TestCaptureImageDelegatesOCRAndProjectsText(t *testing.T) {
 		materialized, err := os.ReadFile(inputPath)
 		require.NoError(t, err)
 		require.Equal(t, []byte("image bytes"), materialized)
-		return []byte(`{"ocr":{"fullText":"Text found in the saved image"}}`), nil
+		return []byte(`{"ocr":{"full_text":"Text found in the saved image"}}`), nil
 	})
 	repo := NewSQLiteRepository(database)
 	enricher := NewService(repo, clk, NewImageExtractor(store, runner))
@@ -149,4 +149,12 @@ func TestUnavailableImageToolsLeavesImageCapturedAndNeedsAttention(t *testing.T)
 	require.NoError(t, err)
 	require.True(t, found)
 	require.Contains(t, record.AttentionReason, "extraction unavailable")
+}
+
+func TestImageToolsBlankOCRIsDistinctFromMissingResult(t *testing.T) {
+	text, err := parseOCRText([]byte(`{"ocr":{"language":"eng"}}`))
+	require.NoError(t, err)
+	require.Empty(t, text)
+	_, err = parseOCRText([]byte(`{"job_id":"example"}`))
+	require.Error(t, err)
 }

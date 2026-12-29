@@ -33,6 +33,10 @@ payloads for both Git repositories and ordinary workspace directories. The
 `TestBinaryChangesApplyExactBytes` regression covers all three operations,
 scope-prefixed paths with spaces, executable modes and conflicting originals.
 
+A kept file gets the permissions it has in the sandbox. A patch carries only
+whether a file can be run, and Git writes the rest from the umask, so approval
+sets them afterwards. A private file stays private, also in a repository.
+
 Symlink evidence stores the link target and link mode, not the referenced file's
 contents. Dangling and external links remain reviewable, patchable and archivable
 without reading the referent. Diff previews and archive capture use root-scoped
@@ -63,6 +67,10 @@ Readers may use these fields for content-aware joins, but file path overlap or
 an applied timestamp alone never establishes line authorship.
 
 Git-control-tower auto-promotes a pending provenance record to committed when it detects a commit whose changed files overlap the pending record's file set.
+
+An undone approval leaves this lifecycle: its rows carry `undone_at`, are no
+longer listed as pending, and are never matched to a later commit. See the Undo
+section of [ARCHIVE_DESIGN.md](internal/ARCHIVE_DESIGN.md#undo).
 
 ### Capture and closure invariants
 

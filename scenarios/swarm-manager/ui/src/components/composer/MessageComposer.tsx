@@ -1,4 +1,5 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { TranscriptDeliveryStatus, useTranscriptDelivery } from "@vrooli/audio-capture-browser";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Database, ImagePlus, Loader2, MessageSquarePlus, SendHorizontal } from "lucide-react";
 import { useAutoResizeTextarea } from "../../hooks/useAutoResizeTextarea";
@@ -47,7 +48,8 @@ interface MessageComposerProps {
   onOpenForm?: (draftText: string) => void;
   canSubmit?: boolean;
   imagePickerRequestKey?: number;
-  onTranscript?: (text: string) => void;
+  voiceEnabled?: boolean;
+  draftId?: string;
   micTestId?: string;
 }
 
@@ -76,14 +78,18 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
   onOpenForm,
   canSubmit,
   imagePickerRequestKey = 0,
-  onTranscript,
+  voiceEnabled,
+  draftId,
   micTestId,
 }: MessageComposerProps, ref) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [interimTranscript, setInterimTranscript] = useState("");
-  const materializedInterimRef = useRef("");
+  const speech = useTranscriptDelivery({
+    field: () => textareaRef.current, read: () => value, write: text => onChange(text),
+    disabled: !voiceEnabled || disabled || isSubmitting, scope: draftId,
+  });
+  const preview = speech.preview;
   useAutoResizeTextarea(textareaRef, value, { minRows: MIN_TEXTAREA_ROWS, maxRows: MAX_TEXTAREA_ROWS });
 
   useEffect(() => {
@@ -91,49 +97,6 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
     const overlay = overlayRef.current;
     if (textarea && overlay) overlay.scrollTop = textarea.scrollTop;
   }, [value]);
-
-  const appendInterim = useCallback((base: string, interim: string) => {
-    const left = base.trimEnd();
-    const right = interim.trim();
-    if (!right) return left;
-    if (!left) return right;
-    return /^[,.!?;:]/.test(right) ? `${left}${right}` : `${left} ${right}`;
-  }, []);
-
-  const materializeInterim = useCallback(() => {
-    if (!interimTranscript.trim()) return;
-    onChange(appendInterim(value, interimTranscript));
-    materializedInterimRef.current = interimTranscript.trim();
-    setInterimTranscript("");
-  }, [appendInterim, interimTranscript, onChange, value]);
-
-  const handleTranscript = useCallback((text: string) => {
-    const incoming = text.trim();
-    const materialized = materializedInterimRef.current.trim();
-    materializedInterimRef.current = "";
-    setInterimTranscript("");
-    if (!incoming || !onTranscript) return;
-    // If the user edited while a partial was visible, that partial is already
-    // settled in the textarea. Replace only its overlapping prefix when the
-    // provider later emits the corresponding segment-final.
-    if (materialized && incoming === materialized) return;
-    if (materialized && incoming.startsWith(materialized)) {
-      const remainder = incoming.slice(materialized.length).trim();
-      if (remainder) onTranscript(remainder);
-      return;
-    }
-    onTranscript(text);
-  }, [onTranscript]);
-
-  const handleComposerChange = useCallback((next: string) => {
-    if (interimTranscript.trim()) {
-      onChange(appendInterim(next, interimTranscript));
-      materializedInterimRef.current = interimTranscript.trim();
-      setInterimTranscript("");
-      return;
-    }
-    onChange(next);
-  }, [appendInterim, interimTranscript, onChange]);
 
   useImperativeHandle(ref, () => ({
     replaceText: (text: string) => {
@@ -209,22 +172,19 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
           <div
             ref={overlayRef}
             aria-hidden="true"
-            className={cn("pointer-events-none absolute inset-0 z-0 min-h-[2.5rem] overflow-hidden whitespace-pre-wrap break-words text-base leading-6 text-slate-200 transition-opacity", !interimTranscript && "opacity-0")}
+            className={cn("pointer-events-none absolute inset-0 z-0 min-h-[2.5rem] overflow-hidden whitespace-pre-wrap break-words text-base leading-6 text-slate-200 transition-opacity", !preview && "opacity-0")}
             data-testid={testId ? `${testId}-overlay` : "composer-overlay"}
           >
-            <span>{value}</span>
-            {interimTranscript && (
-              <span data-testid={testId ? `${testId}-interim` : "composer-interim"} className="border-b border-dotted border-cyan-400/90 text-cyan-200">
-                {value && !/[\s,.!?;:]$/.test(value) && !/^[,.!?;:]/.test(interimTranscript) ? " " : ""}
-                {interimTranscript}
-              </span>
-            )}
+            {preview && <>
+              <span>{preview.anchor.value.slice(0, preview.anchor.start)}</span>
+              <span data-testid={testId ? `${testId}-interim` : "composer-interim"} className="border-b border-dotted border-cyan-400/90 text-cyan-200">{preview.middle}</span>
+              <span>{preview.anchor.value.slice(preview.anchor.end)}</span>
+            </>}
           </div>
           <textarea
             ref={textareaRef}
             value={value}
-            onChange={(event) => handleComposerChange(event.target.value)}
-            onFocus={materializeInterim}
+            onChange={(event) => onChange(event.target.value)}
             onKeyDown={handleKeyDown}
             onScroll={(event) => {
               if (overlayRef.current) overlayRef.current.scrollTop = event.currentTarget.scrollTop;
@@ -233,15 +193,17 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
             rows={MIN_TEXTAREA_ROWS}
             disabled={disabled || isSubmitting}
             aria-label={placeholder}
-            className={cn("relative z-10 min-h-[2.5rem] w-full resize-none bg-transparent text-base leading-6 caret-slate-200 placeholder:text-slate-500 outline-none selection:bg-cyan-500/30 disabled:opacity-50", interimTranscript ? "text-transparent" : "text-slate-200")}
+            className={cn("relative z-10 min-h-[2.5rem] w-full resize-none bg-transparent text-base leading-6 caret-slate-200 placeholder:text-slate-500 outline-none selection:bg-cyan-500/30 disabled:opacity-50", preview ? "text-transparent" : "text-slate-200")}
             data-testid={inputTestId ?? testId}
           />
         </div>
 
-        {onTranscript && (
+        {voiceEnabled && (
           <MicButton
-            onTranscript={handleTranscript}
-            onPartialTranscript={setInterimTranscript}
+            onTranscript={speech.finish}
+            onTurnStart={speech.start}
+            onTurnEnd={speech.endTurn}
+            onPartialTranscript={speech.setPartial}
             disabled={disabled || isSubmitting}
             testId={micTestId ?? (testId ? `${testId}-mic` : undefined)}
           />
@@ -296,6 +258,11 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
         </button>
       </div>
 
+      <TranscriptDeliveryStatus delivery={speech} labels={{
+        undo: "Undo dictation", dismiss: "Dismiss",
+        changed: "Your draft changed. Copy the dictation you want to keep.",
+        uncertain: "Check the draft before copying any missing text.",
+      }} />
       {footer}
     </div>
   );

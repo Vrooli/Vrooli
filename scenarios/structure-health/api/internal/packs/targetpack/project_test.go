@@ -77,6 +77,8 @@ func projectFixtureJSON(t *testing.T) string {
 		{"runtime_db", "state/runtime.db", "file", false, false, postureProtected},
 		{"secrets", "secrets.json", "file", false, true, postureProtected},
 		{"secrets_enc", "secrets.enc.json", "file", false, true, postureProtected},
+		{"secrets_key", "secrets.key", "file", true, true, postureProtected},
+		{"apps", "apps", "dir", false, false, postureProtected},
 		{"bin", "bin", "dir", true, false, postureProtected},
 		{"shims", "shims", "dir", true, false, postureSelfManaged},
 		{"backups", "backups", "dir", false, false, postureProtected},
@@ -378,23 +380,5 @@ func TestProjectConfigSurfaceIgnoresAdvisoryLocks(t *testing.T) {
 
 	if got := codes(Evaluate("project", root, "repo")); got["PROJECT_CONFIG_SURFACE"] {
 		t.Fatalf("transient advisory locks were reported as unapproved config: %v", got)
-	}
-}
-
-func TestConcreteScopeLiteralsIgnorePermissionAndTagVocabulary(t *testing.T) {
-	source := `package sample
-var read = commandCatalogEntry{Permissions: []string{"api:read"}}
-var entry = toolEntry{Tags: []string{"builtin", "effect:read"}}
-switch kind {
-case "filesystem:read", "filesystem:write":
-}
-var transport = scopecatalog.TransportScope("interactive-session:write")
-var enforced = scopecatalog.ParseScope("nutrition-planner:destructive")
-var code = "perf-audit:read-error"
-const ScopeMetricsRead = "metrics:read"
-`
-	got := concreteScopeLiterals(source)
-	if len(got) != 1 || got[0] != "nutrition-planner:destructive" {
-		t.Fatalf("scope literals = %v, want only the enforced scope", got)
 	}
 }

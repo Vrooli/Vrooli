@@ -9,6 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/serviceprincipal"
+	repocontract "github.com/vrooli/repo-contract-go"
+
 	"scenario-authenticator/internal/modules"
 	"scenario-authenticator/internal/server"
 
@@ -29,6 +32,7 @@ import (
 	healthH "scenario-authenticator/handlers/health"
 	jwksH "scenario-authenticator/handlers/jwks"
 	mfaH "scenario-authenticator/handlers/mfa"
+	ownerH "scenario-authenticator/handlers/owner"
 	sessionsH "scenario-authenticator/handlers/sessions"
 	"scenario-authenticator/internal/accounts"
 	"scenario-authenticator/internal/audit"
@@ -277,6 +281,8 @@ func main() {
 		Clock:             clk,
 		ResourceAudiences: parseResourceAudiences(os.Getenv("VROOLI_AUTH_RESOURCE_AUDIENCES")),
 		ServicePrincipals: servicePrincipals,
+		Declarations:      treeDeclarations(),
+		UnattendedOff:     unattendedIssueOff(os.Getenv("VROOLI_AGENT_SERVICE_PRINCIPAL_ADMIN")),
 		ServiceCustody:    authorityServiceCustodian{authority: credentialAuthority},
 		ExchangeLimits: accounts.ExchangeLimits{
 			PerPrincipal: ratelimit.New(authRedisStore, ratelimit.Config{Limit: 20, Window: time.Minute}, nil),
@@ -330,7 +336,14 @@ func main() {
 	// runtime test DB pool without restarting this scenario.
 	rootMux := http.NewServeMux()
 	devrouting.Register(rootMux, db)
-	rootMux.Handle("/", srv.Handler())
+	desktop, err := authn.WithDesktopSessionFromEnvironment(os.Getenv)
+	if err != nil {
+		log.Fatalf("authentication configuration: %v", err)
+	}
+	ownerHandler := ownerH.Handler{Accounts: authService, Proofs: []authn.Config{cloudflareOwnerConfig, desktop}}
+	rootMux.Handle("/", ownerHandler.Presence(srv.Handler()))
+	rootMux.Handle(ownerH.Path, ownerHandler)
+	rootMux.Handle(ownerH.Path+"/", ownerHandler)
 
 	// Backend-authoritative fixed-window rate limit on the brute-force surface
 	// (login/register). Scoped by Connect service path so health/JWKS probes are
@@ -403,4 +416,23 @@ func parseResourceAudiences(raw string) map[string]string {
 		}
 	}
 	return resources
+}
+
+// treeDeclarations is nil when the source tree cannot be found, and then every
+// issue takes a password.
+func treeDeclarations() func() []serviceprincipal.Declaration {
+	root, err := repocontract.ResolveRepoRoot()
+	if err != nil {
+		log.Printf("service principals: the source tree was not found, so issuing takes a password: %v", err)
+		return nil
+	}
+	return accounts.TreeDeclarations(root)
+}
+
+func unattendedIssueOff(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "0", "false", "no", "off":
+		return true
+	}
+	return false
 }

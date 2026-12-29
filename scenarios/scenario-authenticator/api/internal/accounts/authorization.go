@@ -3,16 +3,25 @@ package accounts
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 
 	"scenario-authenticator/internal/authorization"
 )
 
-// GrantScope assigns a scope to the authenticated principal, or to another
-// principal when the caller carries the realm's explicit admin role.
+// administers reports whether this session may change roles, scopes, service
+// principals, break-glass or another account: its holder typed their password
+// and is the owner or an administrator. A token had without a password, which
+// any program on this computer can ask for, administers nothing.
+func administers(vt ValidatedToken) bool {
+	return slices.Contains(vt.Methods, "pwd") && (hasRole(vt.Roles, ownerRole) || hasRole(vt.Roles, "admin"))
+}
+
+// GrantScope assigns a scope. Only an administering session may, its own
+// account included: nobody widens what they may do by holding a token.
 func (s *Service) GrantScope(ctx context.Context, accessToken, principalID, scope string, meta RequestMeta) ([]string, error) {
-	vt, err := s.authorizedPrincipal(ctx, accessToken, principalID)
+	vt, err := s.administeredPrincipal(ctx, accessToken, principalID)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +44,7 @@ func (s *Service) PrincipalID(ctx context.Context, accessToken, principalID stri
 }
 
 func (s *Service) RevokeScope(ctx context.Context, accessToken, principalID, scope string, meta RequestMeta) ([]string, error) {
-	vt, err := s.authorizedPrincipal(ctx, accessToken, principalID)
+	vt, err := s.administeredPrincipal(ctx, accessToken, principalID)
 	if err != nil {
 		return nil, err
 	}
@@ -58,16 +67,13 @@ func (s *Service) ListScopes(ctx context.Context, accessToken, principalID strin
 	return s.authorization.List(ctx, vt.PrincipalID)
 }
 
-// SetRoles replaces a principal's coarse realm roles. Only an administrator
-// may target another principal, and the last administrator cannot remove its
-// own administrator role.
+// SetRoles replaces a principal's coarse realm roles. It takes an
+// administering session, and the last administrator cannot remove its own
+// administrator role.
 func (s *Service) SetRoles(ctx context.Context, accessToken, principalID string, roles []string, meta RequestMeta) (Account, error) {
-	vt, err := s.authorizedPrincipal(ctx, accessToken, principalID)
+	vt, err := s.administeredPrincipal(ctx, accessToken, principalID)
 	if err != nil {
 		return Account{}, err
-	}
-	if !hasRole(vt.Roles, "admin") {
-		return Account{}, ErrInvalidCredentials
 	}
 	store, ok := s.repo.(RoleStore)
 	if !ok {
@@ -115,10 +121,22 @@ func (s *Service) authorizedPrincipal(ctx context.Context, accessToken, principa
 	if principalID == "" {
 		principalID = vt.UserID
 	}
-	if principalID != vt.UserID && !hasRole(vt.Roles, "admin") {
-		return ValidatedToken{}, ErrInvalidCredentials
+	if principalID != vt.UserID && !administers(vt) {
+		return ValidatedToken{}, ErrAdministrationRefused
 	}
 	vt.PrincipalID = principalID
+	return vt, nil
+}
+
+// administeredPrincipal is authorizedPrincipal for a change.
+func (s *Service) administeredPrincipal(ctx context.Context, accessToken, principalID string) (ValidatedToken, error) {
+	vt, err := s.authorizedPrincipal(ctx, accessToken, principalID)
+	if err != nil {
+		return ValidatedToken{}, err
+	}
+	if !administers(vt) {
+		return ValidatedToken{}, ErrAdministrationRefused
+	}
 	return vt, nil
 }
 

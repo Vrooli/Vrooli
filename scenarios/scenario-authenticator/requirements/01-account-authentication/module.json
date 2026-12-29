@@ -60,6 +60,35 @@
           "notes": "bas/auth/signin_flow_test: user can sign in with registered credentials and reach authenticated state"
         }
       ]
+    },
+    {
+      "id": "REQ-P0-OWNER",
+      "title": "The installation has one provable owner",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "category": "security",
+      "criticality": "P0",
+      "description": "The authenticator shall attest the owner only after a typed password, and no program shall be able to take that place or replace the password from this computer",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/accounts/owner_live_shape_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/accounts/owner_sign_in_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/owner/owner_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
     }
   ]
 }

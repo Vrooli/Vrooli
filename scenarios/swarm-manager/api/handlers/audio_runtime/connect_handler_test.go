@@ -142,7 +142,8 @@ func TestTranscribe_EmptyAudio(t *testing.T) {
 
 func TestTranscribe_HappyPath(t *testing.T) {
 	stt := &fakeSTT{result: audioports.STTResult{
-		Text: "hello world", ProviderTier: audioports.ProviderTierLocal,
+		SpeakerPolicy: "applied",
+		Text:          "hello world", ProviderTier: audioports.ProviderTierLocal,
 		ProviderID: "whisper-stt", ModelID: "whisper-small",
 	}}
 	h := NewConnectHandler(Deps{STT: stt})
@@ -156,7 +157,7 @@ func TestTranscribe_HappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if resp.Msg.GetText() != "hello world" || resp.Msg.GetProviderTier() != audiocommonv1.ProviderTier_PROVIDER_TIER_LOCAL || resp.Msg.GetProviderId() != "whisper-stt" || resp.Msg.GetModelId() != "whisper-small" {
+	if resp.Msg.GetSpeakerPolicy() != "applied" || resp.Msg.GetText() != "hello world" || resp.Msg.GetProviderTier() != audiocommonv1.ProviderTier_PROVIDER_TIER_LOCAL || resp.Msg.GetProviderId() != "whisper-stt" || resp.Msg.GetModelId() != "whisper-small" {
 		t.Errorf("observed transcription result = %v", resp.Msg)
 	}
 	// Verify options were threaded through.

@@ -67,7 +67,7 @@ The assigned run can create a durable wait with `vrooli-mail delivery create-rep
 
 An authenticated account owner can record a bounded authorization for unattended synchronization and owner notices using `vrooli-mail accounts grant-background --account ACCOUNT_ID --grant UNIQUE_ID --operations sync|notice|both --expires-at RFC3339_TIME`. The authorization expires within 30 days and no later than the owner's current account read grant. `vrooli-mail accounts revoke-background --account ACCOUNT_ID` revokes the account's background authorizations; replacing the account binding also revokes them. Background work requires the independently issued `vrooli-mail-background` service credential. Background sync also requires an existing owner-started sync; it resumes scans and runs incremental catch-up but does not initiate the first full scan. Background notices require both the notice grant and the individual approved follow-up's owner-notice opt-in. These grants do not permit sending email.
 
-Use a provider thread ID from a delivery receipt with `vrooli-mail messages thread --account account-id --thread provider-thread-id` to inspect captured message summaries. Follow the printed cursor to continue. The list is limited to the selected account and only reflects captured messages; it does not prove that synchronization is complete, classify a message as a reply, or automatically notify the follow-up owner.
+Use `vrooli-mail messages list --account account-id` to inspect captured message summaries, optionally filtering with `--query` or `--label`. Use a provider thread ID from a delivery receipt with `vrooli-mail messages thread --account account-id --thread provider-thread-id` to inspect one captured thread. Follow the printed cursor to continue. The list is limited to the selected account and only reflects captured messages; it does not prove that synchronization is complete, classify a message as a reply, or automatically notify the follow-up owner.
 
 For a verified sent command, `vrooli-mail delivery follow-up --account account-id --command stable-unique-command-id` retrieves the follow-up owner and the approved on-reply and on-silence instructions, together with the provider thread ID. This read rechecks the account grant and binding. It does not itself detect or route replies.
 
@@ -91,18 +91,25 @@ The Mail captured-message view also supports literal, case-insensitive search ac
 
 Mail reads installation settings from `.vrooli/config.json` using the shared
 scenario configuration loader to seed its runtime settings on first use. Set
-`allow_owner_agents_read` and/or `allow_owner_agents_draft` under `settings`
-before first use to let verified agents
-with the matching Mail capability use their owner's currently bound accounts
-for those operations. Both default to `false`. Once seeded, the runtime store
+`allow_owner_agents_read`, `allow_owner_agents_draft`, and
+`allow_owner_agents_read_codes` under `settings` before first use. All three
+default to `false`, and each can carry its own optional Unix deadline so access
+expires without discarding the owner's intent. Once seeded, the runtime store
 owns the values; changing the file does not overwrite them. An authorized human
 can change them on the Settings page, or inspect them with `vrooli-mail accounts
 access-settings` and update them with `vrooli-mail accounts
-update-access-settings --revision REVISION --read true --draft false`. Updates
-require the current revision and the `vrooli-mail:destructive` capability. The
-settings do not grant capabilities, allow access to another
-owner's account, authorize sending, or approve an email. Other Mail-specific
-human account grants remain separate from agent operation grants.
+update-access-settings --revision REVISION --read true --draft false
+--read-codes false`. Updates require the current revision and the
+`vrooli-mail:destructive` capability.
+
+When an owner enables a setting, Mail recognizes verified Agent Manager agents
+without requiring per-agent approval or a shared operation grant, and grants
+the matching Mail read/draft capability for that request. A locally attached
+agent whose verified token has no owner subject is attributed to the
+installation's mailbox owner only when exactly one owner is registered. The
+settings never authorize sending, approve an email, or allow access to another
+owner's account. With the settings disabled, agents can still use a shared
+Agent Manager operation grant as described below.
 
 With those settings disabled, a verified agent can also use a shared Agent
 Manager operation grant for `mail.message.read` or `mail.draft.write` on

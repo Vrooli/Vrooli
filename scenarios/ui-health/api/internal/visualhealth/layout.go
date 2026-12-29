@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"ui-health/internal/designvalue"
+
 	visualpb "github.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/visualhealth"
 )
 
@@ -550,6 +552,14 @@ func tokenFallbackFindings(step *visualpb.VisualStepArtifact, snap layoutSnapsho
 	if len(snap.Tokens) == 0 {
 		return nil
 	}
+	// Index once per snapshot. Comparing CSS strings directly treats every
+	// computed rgb() value as distinct from its authored hex token.
+	tokens := make(map[string]bool, len(snap.Tokens))
+	for _, token := range snap.Tokens {
+		if key, ok := designvalue.Normalize(token); ok {
+			tokens[key] = true
+		}
+	}
 	var findings []*visualpb.VisualFinding
 	for _, el := range snap.Elements {
 		if !el.visible() {
@@ -557,7 +567,8 @@ func tokenFallbackFindings(step *visualpb.VisualStepArtifact, snap layoutSnapsho
 		}
 		for property, value := range map[string]string{"color": el.Color, "backgroundColor": el.BackgroundColor, "fontFamily": el.FontFamily} {
 			value = strings.TrimSpace(value)
-			if value == "" || strings.Contains(strings.ToLower(value), "var(") || tokenValuePresent(snap.Tokens, value) {
+			key, visible := designvalue.Normalize(value)
+			if !visible || strings.Contains(strings.ToLower(value), "var(") || tokens[key] {
 				continue
 			}
 			findings = append(findings, &visualpb.VisualFinding{
@@ -597,20 +608,6 @@ func adjacentTextFindings(step *visualpb.VisualStepArtifact, snap layoutSnapshot
 		})
 	}
 	return findings
-}
-
-func tokenValuePresent(tokens []string, value string) bool {
-	want := normalizeTokenValue(value)
-	for _, token := range tokens {
-		if want == normalizeTokenValue(token) {
-			return true
-		}
-	}
-	return false
-}
-
-func normalizeTokenValue(value string) string {
-	return strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(value))), " ")
 }
 
 func (e layoutElement) blocksViewport(s layoutSnapshot) bool {

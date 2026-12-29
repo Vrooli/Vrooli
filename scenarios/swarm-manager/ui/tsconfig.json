@@ -52,6 +52,7 @@
     /* Paths */
     "baseUrl": ".",
     "paths": {
+      "@vrooli/audio-capture-browser": ["../../../packages/audio-capture-browser/dist/index.d.ts"],
       "@/*": ["./src/*"],
       "react": ["./node_modules/@types/react/index.d.ts"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],

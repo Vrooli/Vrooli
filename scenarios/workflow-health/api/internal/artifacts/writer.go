@@ -4,9 +4,11 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/vrooli/api-core/workflows"
+	basactions "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
+	basbase "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base"
 	"path/filepath"
 	"strings"
-	"time"
 
 	corestorage "github.com/vrooli/api-core/storage"
 	bastimeline "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/timeline"
@@ -35,24 +37,8 @@ type Reference struct {
 	Redacted  bool   `json:"redacted"`
 }
 
-type WorkflowLatest struct {
-	RunID       string         `json:"run_id"`
-	AssetID     string         `json:"asset_id"`
-	AssetPath   string         `json:"asset_path"`
-	ExecutionID string         `json:"execution_id,omitempty"`
-	Status      string         `json:"status"`
-	Success     bool           `json:"success"`
-	Error       string         `json:"error,omitempty"`
-	StartedAt   time.Time      `json:"started_at"`
-	CompletedAt time.Time      `json:"completed_at"`
-	DurationMs  int64          `json:"duration_ms"`
-	Summary     TimelineCounts `json:"summary"`
-}
-
-type TimelineCounts struct {
-	Entries int `json:"entries"`
-	Logs    int `json:"logs"`
-}
+type WorkflowLatest = workflows.WorkflowSummary
+type TimelineCounts = workflows.TimelineCounts
 
 type Writer struct {
 	scenarioDir string
@@ -75,11 +61,7 @@ func (w *Writer) WriteWorkflow(assetID, assetPath string, timeline *bastimeline.
 	if err != nil {
 		return RunArtifact{}, fmt.Errorf("create artifact resolver: %w", err)
 	}
-	target := sanitize(filepath.Base(w.scenarioDir))
-	dir, err := resolver.EnsureArtifactDir(corestorage.Options{ScenarioID: "workflow-health"}, corestorage.ArtifactRef{
-		Owner: "workflow-health", Domain: "run-artifacts", Class: corestorage.ClassState,
-		Segments: []string{target, "runs", sanitize(runID), sanitize(assetID)},
-	}, 0o755)
+	dir, err := resolver.EnsureArtifactDir(corestorage.Options{ScenarioID: "workflow-health"}, workflows.RunArtifact(w.scenarioDir, runID, assetID), 0o755)
 	if err != nil {
 		return RunArtifact{}, fmt.Errorf("create artifact dir: %w", err)
 	}
@@ -99,11 +81,11 @@ func (w *Writer) WriteWorkflow(assetID, assetPath string, timeline *bastimeline.
 		out.Timeline = filepath.ToSlash(path)
 	}
 	path := filepath.Join(dir, "latest.json")
-	data, err := json.MarshalIndent(latest, "", "  ")
+	latest.Summary = Counts(timeline)
+	data, err := latest.SummaryBytes()
 	if err != nil {
 		return out, fmt.Errorf("marshal latest: %w", err)
 	}
-	data = append(data, '\n')
 	if err := corestorage.WriteFileAtomic(path, data, 0o644); err != nil {
 		return out, fmt.Errorf("publish latest: %w", err)
 	}
@@ -114,7 +96,7 @@ func (w *Writer) WriteWorkflow(assetID, assetPath string, timeline *bastimeline.
 		URI:       out.Latest,
 		MediaType: "application/json",
 		Checksum:  fmt.Sprintf("sha256:%x", sha256.Sum256(data)),
-		Redacted:  true,
+		Redacted:  latest.Error == "" && !filepath.IsAbs(latest.AssetPath),
 	}}
 	return out, nil
 }
@@ -123,26 +105,18 @@ func Counts(timeline *bastimeline.ExecutionTimeline) TimelineCounts {
 	if timeline == nil {
 		return TimelineCounts{}
 	}
-	return TimelineCounts{Entries: len(timeline.GetEntries()), Logs: len(timeline.GetLogs())}
-}
-
-func sanitize(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "unknown"
+	counts := TimelineCounts{Entries: len(timeline.GetEntries()), Logs: len(timeline.GetLogs())}
+	if timeline.GetExecutionId() == "" || timeline.GetStatus() != basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED {
+		return counts
 	}
-	var b strings.Builder
-	for _, r := range value {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
-			b.WriteRune(r)
-		case r == '-', r == '_', r == '.':
-			b.WriteRune(r)
-		default:
-			b.WriteByte('-')
+	for _, entry := range timeline.GetEntries() {
+		ctx := entry.GetContext()
+		if entry.GetNodeId() != "" && entry.GetAction().GetType() == basactions.ActionType_ACTION_TYPE_ASSERT &&
+			ctx.GetExecutionId() == timeline.GetExecutionId() && ctx.GetSuccess() && ctx.GetError() == "" && ctx.GetAssertion().GetSuccess() {
+			counts.PassedAssertions++
 		}
 	}
-	return strings.Trim(b.String(), "-")
+	return counts
 }
 
 func prettyJSON(data []byte) []byte {

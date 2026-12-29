@@ -362,6 +362,53 @@
             "additionalProperties": false
           }
         },
+        "oneOf": [
+          {
+            "required": ["outcome"],
+            "properties": {
+              "outcome": {
+                "const": "accepted"
+              },
+              "handoff": {
+                "properties": {
+                  "verdict": {
+                    "enum": ["ready", "ready_with_notes"]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": ["outcome"],
+            "properties": {
+              "outcome": {
+                "const": "changes-requested"
+              },
+              "handoff": {
+                "properties": {
+                  "verdict": {
+                    "const": "needs_work"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": ["outcome"],
+            "properties": {
+              "outcome": {
+                "const": "inconclusive"
+              },
+              "handoff": {
+                "properties": {
+                  "verdict": {
+                    "const": "not_assessable"
+                  }
+                }
+              }
+            }
+          }
+        ],
         "required": [
           "outcome",
           "handoff"
@@ -704,6 +751,53 @@
             "required": [
               "outcome",
               "handoff"
+            ],
+            "oneOf": [
+              {
+                "required": ["outcome"],
+                "properties": {
+                  "outcome": {
+                    "const": "accepted"
+                  },
+                  "handoff": {
+                    "properties": {
+                      "verdict": {
+                        "enum": ["ready", "ready_with_notes"]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "required": ["outcome"],
+                "properties": {
+                  "outcome": {
+                    "const": "changes-requested"
+                  },
+                  "handoff": {
+                    "properties": {
+                      "verdict": {
+                        "const": "needs_work"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "required": ["outcome"],
+                "properties": {
+                  "outcome": {
+                    "const": "inconclusive"
+                  },
+                  "handoff": {
+                    "properties": {
+                      "verdict": {
+                        "const": "not_assessable"
+                      }
+                    }
+                  }
+                }
+              }
             ],
             "additionalProperties": false
           }

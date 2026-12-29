@@ -503,3 +503,42 @@ func runFixtureAudit(t *testing.T, root string, rules []string) Response {
 	require.NoError(t, err)
 	return report
 }
+
+func TestTypecheckPlanUnavailableStaysBlockingAndDistinctFromUncovered(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "package.json"), []byte(`{"scripts":{"type-check":"tsc --noEmit"}}`), 0o600))
+	service := New(fakeDiscoverer{inv: surfaces.Inventory{
+		Scenario: "fixture", RootPath: root, TargetKind: "path",
+		Surfaces: []surfaces.Surface{{ID: "ui", Kind: "ui", Language: "typescript", Framework: "react-vite", RootPath: root, Status: "known"}},
+	}})
+	for _, test := range []struct {
+		name  string
+		plans map[string]bool
+		err   error
+		want  string
+	}{
+		{"planner failed", map[string]bool{"ui": true}, context.DeadlineExceeded, "unavailable"},
+		{"no response", nil, nil, "unavailable"},
+		{"workspace uncovered", map[string]bool{}, nil, "missing"},
+		{"workspace covered", map[string]bool{"ui": true}, nil, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service.PlannerCoverage = func(context.Context, surfaces.Inventory) (map[string]bool, error) { return test.plans, test.err }
+			report, err := service.Audit(context.Background(), Request{Scenario: "fixture", RuleIDs: []string{contracts.RuleTypecheckPlannerCoverage}})
+			require.NoError(t, err)
+			if test.want == "" {
+				require.Empty(t, report.Findings)
+				return
+			}
+			require.Equal(t, "failed", report.Status)
+			require.Len(t, report.Findings, 1)
+			finding := report.Findings[0]
+			require.Equal(t, "error", finding.Severity)
+			require.Equal(t, test.want, finding.Observed)
+			if test.want == "unavailable" {
+				require.Contains(t, finding.Remediation, "Unit Health")
+				require.NotContains(t, finding.Message, "does not cover")
+			}
+		})
+	}
+}

@@ -64,9 +64,12 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, meta Request
 	if err != nil {
 		return AuthResult{}, err
 	}
+	methods := carried(aud, session.Methods)
+	roles := s.tokenRoles(ctx, acc, methods)
+	ttl := s.accessTTL(roles)
 	access, err := s.signer.Sign(authcrypto.TokenInput{
-		UserID: acc.ID, Email: acc.Email, Roles: acc.Roles, Scopes: scopes, Audience: aud,
-		SessionID: session.ID, AuthVersion: authVersion,
+		UserID: acc.ID, Email: acc.Email, Roles: roles, Scopes: scopes, Audience: aud,
+		SessionID: session.ID, AuthVersion: authVersion, AuthenticationMethods: methods, ExpiresIn: ttl,
 	})
 	if err != nil {
 		return AuthResult{}, err
@@ -75,8 +78,16 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, meta Request
 	acc.Scopes = scopes
 	return AuthResult{
 		Account: acc, AccessToken: access, RefreshToken: newRefresh,
-		AccessExpiresAt: s.clock.Now().Add(s.signer.Expiry()), Audience: aud,
+		AccessExpiresAt: s.clock.Now().Add(ttl), Audience: aud,
 	}, nil
+}
+
+// carried is what a renewed token still says about how its owner signed in.
+func carried(aud string, methods []string) []string {
+	if aud != ownerSignInAudience {
+		return nil
+	}
+	return methods
 }
 
 // Logout blacklists the access token until its own expiry and revokes the
@@ -140,7 +151,7 @@ func (s *Service) RevokeAuthorizedSession(ctx context.Context, accessToken, sess
 	if err != nil {
 		return err
 	}
-	if found && target.UserID != vt.UserID && !hasRole(vt.Roles, "admin") {
+	if found && target.UserID != vt.UserID && !administers(vt) {
 		return ErrInvalidCredentials
 	}
 	if err := s.sessions.RevokeSession(ctx, sessionID); err != nil {

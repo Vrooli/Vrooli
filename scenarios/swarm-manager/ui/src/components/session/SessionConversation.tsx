@@ -224,6 +224,7 @@ export function SessionConversation({
       >
         <MessageComposer
           ref={composerRef}
+          draftId={sessionId}
           value={draft}
           onChange={onDraftChange}
           onSubmit={onSend}
@@ -247,7 +248,7 @@ export function SessionConversation({
           // choosing a card appeared to do nothing at all.
           canSubmit={Boolean(draft.trim() || pendingAttachments.length > 0 || pendingContext.length > 0 || starterJobId)}
           imagePickerRequestKey={imagePickerRequestKey}
-          onTranscript={(text) => onDraftChange((draft ? draft.trimEnd() + " " : "") + text)}
+          voiceEnabled
         />
         {/* Sits under the composer so the operator can read exactly what this
             message would send before sending it. */}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 	"sync"
@@ -201,14 +202,16 @@ func TestProviderStatusProbesOnlyTheExactActiveProvider(t *testing.T) {
 	other.ProviderId = "ui-health.surfaces"
 	lister := &fakeLister{providers: []*registryv1.ProviderDescriptor{selected, other}}
 	doer := &statusDoer{body: `{"activeGeneration":"gen-7","sourceFiles":3,"state":"ready"}`}
+	var logs strings.Builder
 	r := routing.NewRouter(routing.Deps{
 		Lister: lister,
 		Resolver: staticResolver{urls: map[string]string{
 			"cli-health": "http://cli-health.test",
 			"ui-health":  "http://ui-health.test",
 		}},
-		Doer: doer,
-		Now:  func() time.Time { return time.Date(2026, 11, 24, 2, 0, 0, 0, time.UTC) },
+		Doer:   doer,
+		Now:    func() time.Time { return time.Date(2026, 11, 24, 2, 0, 0, 0, time.UTC) },
+		Logger: log.New(&logs, "", 0),
 	})
 
 	resp, err := r.ProviderStatus(context.Background(), " cli-health.commands ")
@@ -223,6 +226,47 @@ func TestProviderStatusProbesOnlyTheExactActiveProvider(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2, doer.statusCalls, "each selected-provider status request performs a fresh probe")
 	require.Equal(t, time.Date(2026, 11, 24, 2, 0, 0, 0, time.UTC), resp.GetObservedAt().AsTime())
+	require.Equal(t, 2, strings.Count(logs.String(), `provider_id="cli-health.commands"`))
+	require.NotContains(t, logs.String(), `provider_id="ui-health.surfaces"`)
+}
+
+func TestProviderStatusLogsSuccessfulProbeWithUsableTimestamp(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	p := providerWithStatus(`{"last_indexed_at":"2026-12-22T11:59:00Z","point_count":4}`)
+	p.ProviderId = "cli-health.commands"
+	var logs strings.Builder
+	r := routing.NewRouter(routing.Deps{
+		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{p}},
+		Resolver: staticResolver{urls: map[string]string{"cli-health": "http://cli-health.test"}},
+		Doer:     &statusDoer{body: `{"last_indexed_at":"2026-12-22T11:59:00Z","point_count":4}`},
+		Logger:   log.New(&logs, "", 0),
+		Now:      func() time.Time { return now },
+	})
+
+	resp, err := r.ProviderStatus(context.Background(), "cli-health.commands")
+	require.NoError(t, err)
+	require.Equal(t, "1m0s", resp.GetHealth().GetIndexAge())
+	require.False(t, resp.GetHealth().GetDegraded())
+	require.Regexp(t, `search_hub_status_probe provider_id="cli-health\.commands" probe_id="sh2-status-[0-9a-f]+" effective_timeout_ms=2000 elapsed_ms=\d+ terminal_class="success" usable_timestamp=true`, logs.String())
+}
+
+func TestProviderStatusLogsDeadlineAndKeepsFreshnessUnknown(t *testing.T) {
+	p := providerWithStatus("")
+	p.ProviderId = "cli-health.commands"
+	var logs strings.Builder
+	r := routing.NewRouter(routing.Deps{
+		Lister:   &fakeLister{providers: []*registryv1.ProviderDescriptor{p}},
+		Resolver: staticResolver{urls: map[string]string{"cli-health": "http://cli-health.test"}},
+		Doer:     &statusDoer{err: context.DeadlineExceeded},
+		Logger:   log.New(&logs, "", 0),
+	})
+
+	resp, err := r.ProviderStatus(context.Background(), "cli-health.commands")
+	require.NoError(t, err, "a nested provider deadline remains a degraded provider result")
+	require.Equal(t, "unreported: status probe failed: context deadline exceeded", resp.GetHealth().GetIndexAge())
+	require.True(t, resp.GetHealth().GetDegraded())
+	require.Contains(t, resp.GetHealth().GetDegradedStages(), "provider_status_unavailable")
+	require.Regexp(t, `search_hub_status_probe provider_id="cli-health\.commands" probe_id="sh2-status-[0-9a-f]+" effective_timeout_ms=2000 elapsed_ms=\d+ terminal_class="deadline" usable_timestamp=false`, logs.String())
 }
 
 func TestProviderStatusRejectsMissingOrInactiveProvider(t *testing.T) {

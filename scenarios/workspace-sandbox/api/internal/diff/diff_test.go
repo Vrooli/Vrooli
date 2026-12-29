@@ -189,6 +189,46 @@ func TestBinaryChangesApplyExactBytes(t *testing.T) {
 	}
 }
 
+// A changed executable flag is part of the reviewed patch, with or without new
+// content, in a repository and in an ordinary folder.
+func TestExecutableFlagTravelsWithTheChange(t *testing.T) {
+	for _, repository := range []bool{false, true} {
+		for name, want := range map[string]string{"content and flag": "echo two\n", "flag only": "echo one\n"} {
+			t.Run(fmt.Sprintf("%s repository=%t", name, repository), func(t *testing.T) {
+				lower, upper, target := t.TempDir(), t.TempDir(), t.TempDir()
+				for dir, file := range map[string]struct {
+					content string
+					mode    os.FileMode
+				}{lower: {"echo one\n", 0o644}, upper: {want, 0o755}, target: {"echo one\n", 0o644}} {
+					if err := os.WriteFile(filepath.Join(dir, "run.sh"), []byte(file.content), file.mode); err != nil {
+						t.Fatal(err)
+					}
+				}
+				starter := process.NewOSExecStarter()
+				if repository {
+					if made := NewExecCommandRunner(starter).Run(t.Context(), target, "", "git", "init", "--quiet"); made.Err != nil {
+						t.Fatal(made.Err)
+					}
+				}
+				made, err := NewGenerator(starter).GenerateDiff(t.Context(), &types.Sandbox{ID: uuid.New(), LowerDir: lower, UpperDir: upper},
+					[]*types.FileChange{{FilePath: "run.sh", ChangeType: types.ChangeTypeModified}}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				applied, err := NewPatcher(starter).ApplyDiff(t.Context(), target, made.UnifiedDiff, ApplyOptions{})
+				if err != nil || !applied.Success {
+					t.Fatalf("apply: %+v, %v\n%s", applied, err, made.UnifiedDiff)
+				}
+				got, _ := os.ReadFile(filepath.Join(target, "run.sh"))
+				info, err := os.Stat(filepath.Join(target, "run.sh"))
+				if err != nil || string(got) != want || info.Mode().Perm()&0o111 == 0 {
+					t.Fatalf("got %q %v, %v", got, info.Mode(), err)
+				}
+			})
+		}
+	}
+}
+
 // TestIsBinary tests binary file detection
 func TestIsBinary(t *testing.T) {
 	tests := []struct {

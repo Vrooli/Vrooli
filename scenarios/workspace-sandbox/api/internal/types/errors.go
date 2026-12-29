@@ -496,6 +496,35 @@ func NewPatchConflictErrorForFile(sandboxID, file, rejectFile, details string) *
 	}
 }
 
+// UndoRefusedError says why an approved change was not put back. Nothing was
+// written when it is returned.
+type UndoRefusedError struct {
+	Reason       string
+	ChangedFiles []string
+}
+
+func (e *UndoRefusedError) Error() string { return e.Reason }
+
+func (e *UndoRefusedError) HTTPStatus() int { return http.StatusConflict }
+
+func (e *UndoRefusedError) IsRetryable() bool { return false }
+
+// Code is the stable name callers match on.
+func (e *UndoRefusedError) Code() string { return "UNDO_REFUSED" }
+
+// Hint returns actionable guidance for resolving this error.
+func (e *UndoRefusedError) Hint() string {
+	if len(e.ChangedFiles) > 0 {
+		return "Put the named files back to how the approval left them, or undo the change by hand from the archived diff."
+	}
+	return "The archived diff, when there is one, shows what the approval changed."
+}
+
+// Details names the files for API responses.
+func (e *UndoRefusedError) Details() map[string]interface{} {
+	return map[string]interface{}{"changedFiles": append([]string{}, e.ChangedFiles...)}
+}
+
 // truncateHash returns a shortened version of a git hash for display.
 func truncateHash(hash string) string {
 	if len(hash) > 8 {

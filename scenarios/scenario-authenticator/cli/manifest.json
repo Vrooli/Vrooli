@@ -184,7 +184,8 @@
           "name": "link-machine-account",
           "description": "Bind the current local principal to the signed-in account",
           "flags": [
-            {"name": "access-token", "required": true, "description": "Access token identifying the account"},
+            {"name": "access-token", "description": "Access token identifying the account from a password sign-in, required unless --sign-in"},
+            {"name": "sign-in", "bool": true, "description": "Ask for your email and password on this terminal"},
             {"name": "machine-id", "description": "Machine identifier (defaults to hostname)"},
             {"name": "realm", "description": "Realm to bind in"},
             {"name": "default", "bool": true, "description": "Make this the default binding for the principal"}
@@ -196,7 +197,8 @@
           "name": "revoke-machine-account",
           "description": "Remove the current or an administered machine binding",
           "flags": [
-            {"name": "access-token", "required": true, "description": "Owner or administrator access token"},
+            {"name": "access-token", "description": "Owner or administrator access token from a password sign-in, required unless --sign-in"},
+            {"name": "sign-in", "bool": true, "description": "Ask for your email and password on this terminal"},
             {"name": "machine-id", "description": "Machine identifier (defaults to hostname)"},
             {"name": "principal-id", "description": "Target account id for an administrator operation"}
           ],
@@ -207,7 +209,8 @@
           "name": "issue-break-glass",
           "description": "Issue a short-lived offline credential and write it to an owner-only file; never print the credential",
           "flags": [
-            {"name": "access-token", "required": true, "description": "Access token identifying the account"},
+            {"name": "access-token", "description": "Access token from a password sign-in, required unless --sign-in"},
+            {"name": "sign-in", "bool": true, "description": "Ask for your email and password on this terminal"},
             {"name": "scopes", "description": "Comma-separated requested scopes, bounded by the account grants"},
             {"name": "token-file", "required": true, "description": "Owner-only destination for the credential"}
           ],
@@ -219,7 +222,8 @@
           "description": "Issue or rotate an operator-configured service-principal credential into the credential authority; never print the credential",
           "flags": [
             {"name": "name", "required": true, "description": "Configured service principal name (for example agent-manager)"},
-            {"name": "access-token", "description": "Administrator access token; defaults to the explicit local owner exchange"}
+            {"name": "access-token", "description": "Administrator access token from a password sign-in, required unless --sign-in"},
+            {"name": "sign-in", "bool": true, "description": "Ask for your email and password on this terminal"}
           ],
           "binding": {"kind": "connect-rpc", "service": "AccountsService", "method": "IssueServicePrincipal"},
           "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]}
@@ -228,8 +232,8 @@
           "name": "grant-scope",
           "description": "Grant an opaque scope to the authenticated principal",
           "flags": [
-            {"name": "access-token", "description": "Access token identifying the principal, required unless --local-owner"},
-            {"name": "local-owner", "bool": true, "description": "Use the verified local human account for its own scopes only"},
+            {"name": "access-token", "description": "Access token from a password sign-in, required unless --sign-in"},
+            {"name": "sign-in", "bool": true, "description": "Ask for your email and password on this terminal"},
             {"name": "principal-id", "description": "Principal id (defaults to the token subject)"},
             {"name": "scope", "required": true, "description": "Opaque scope string"}
           ],
@@ -240,8 +244,8 @@
           "name": "revoke-scope",
           "description": "Revoke an opaque scope from the authenticated principal",
           "flags": [
-            {"name": "access-token", "description": "Access token identifying the principal, required unless --local-owner"},
-            {"name": "local-owner", "bool": true, "description": "Use the verified local human account for its own scopes only"},
+            {"name": "access-token", "description": "Access token from a password sign-in, required unless --sign-in"},
+            {"name": "sign-in", "bool": true, "description": "Ask for your email and password on this terminal"},
             {"name": "principal-id", "description": "Principal id (defaults to the token subject)"},
             {"name": "scope", "required": true, "description": "Opaque scope string"}
           ],
@@ -263,7 +267,8 @@
           "name": "set-roles",
           "description": "Replace coarse roles for the authenticated principal or an account you administer",
           "flags": [
-            {"name": "access-token", "required": true, "description": "Administrator access token"},
+            {"name": "access-token", "description": "Administrator access token from a password sign-in, required unless --sign-in"},
+            {"name": "sign-in", "bool": true, "description": "Ask for your email and password on this terminal"},
             {"name": "principal-id", "description": "Principal id (defaults to the token subject)"},
             {"name": "roles", "required": true, "description": "Comma-separated role names"}
           ],
@@ -414,7 +419,8 @@
             {"name": "rotate", "repeatable": true, "description": "Plan credential rotation for the named principal"},
             {"name": "retain-runtime", "description": "Verified runtime release used for policy activation"},
             {"name": "expected-plan-digest", "description": "Expected digest of the reviewed reconciliation plan"},
-            {"name": "access-token", "description": "Operator access token used for issuance during apply"}
+            {"name": "access-token", "description": "Access token from a password sign-in, used for issuance during apply"},
+            {"name": "sign-in", "bool": true, "description": "Ask for your email and password on this terminal"}
           ],
           "binding": {"kind": "local"},
           "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]}

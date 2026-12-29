@@ -90,10 +90,11 @@ type Rule struct {
 type EvalFunc func(EvalContext) []Finding
 
 type EvalContext struct {
-	Inventory      surfaces.Inventory
-	Surface        surfaces.Surface
-	Now            time.Time
-	TypecheckPlans map[string]bool
+	Inventory          surfaces.Inventory
+	Surface            surfaces.Surface
+	Now                time.Time
+	TypecheckPlans     map[string]bool
+	PlannerUnavailable bool
 }
 
 type Finding struct {
@@ -106,6 +107,7 @@ type Finding struct {
 	Evidence         string
 	Expected         string
 	Observed         string
+	Remediation      string // Optional guidance specific to this observation.
 	FixClass         string
 	AutofixAvailable bool
 }
@@ -364,8 +366,13 @@ func evalPackage(ctx EvalContext) []Finding {
 			return []Finding{ruleFinding(ctx, rule, path, "Missing typecheck planner input", "The package does not define a type-check script for the unit-health TypeScript planner.", "scripts.type-check consumed by a typecheck planner", "missing")}
 		}
 	}
+	if ctx.PlannerUnavailable {
+		finding := ruleFinding(ctx, rule, path, "Typecheck coverage could not be verified", "Unit Health did not return a usable execution plan.", "a unit-health plan with test_kind=typecheck", "unavailable")
+		finding.Remediation = "Check Unit Health availability and retry the audit to verify typecheck coverage."
+		return []Finding{finding}
+	}
 	if ctx.TypecheckPlans != nil && !ctx.TypecheckPlans[ctx.Surface.ID] {
-		return []Finding{ruleFinding(ctx, rule, path, "Typecheck planner does not cover this surface", "unit-health returned no typecheck plan for this TypeScript surface.", "a unit-health plan with test_kind=typecheck", "missing")}
+		return []Finding{ruleFinding(ctx, rule, path, "Typecheck planner does not cover this surface", "Unit Health returned a plan without a typecheck command for this surface.", "a unit-health plan with test_kind=typecheck", "missing")}
 	}
 	return nil
 }
@@ -931,6 +938,13 @@ func scanTypeScript(source string) ([]tsToken, []string) {
 			comments = append(comments, source[start:end])
 			continue
 		}
+		if c == '/' {
+			if end := regexpLiteralEnd(source, i); end > i {
+				tokens = append(tokens, tsToken{text: source[i:end], kind: 's'})
+				i = end
+				continue
+			}
+		}
 		if c == '\'' || c == '"' || c == '`' {
 			quote := c
 			start := i
@@ -966,6 +980,41 @@ func scanTypeScript(source string) ([]tsToken, []string) {
 		i++
 	}
 	return tokens, comments
+}
+
+// A pattern such as getByText(/stays as it is/) contains prose. Recognize
+// complete literals only where the preceding punctuation requires a new
+// expression. In ambiguous cases keep scanning so a division cannot hide
+// a type assertion in its denominator.
+func regexpLiteralEnd(source string, start int) int {
+	previous := start - 1
+	for previous >= 0 && isSpace(source[previous]) {
+		previous--
+	}
+	if previous >= 0 && !strings.ContainsRune("([=,:", rune(source[previous])) {
+		return start
+	}
+	inClass := false
+	for i := start + 1; i < len(source); i++ {
+		switch source[i] {
+		case '\r', '\n':
+			return start
+		case '\\':
+			i++
+			if i >= len(source) || source[i] == '\n' || source[i] == '\r' {
+				return start
+			}
+		case '[':
+			inClass = true
+		case ']':
+			inClass = false
+		case '/':
+			if !inClass {
+				return i + 1
+			}
+		}
+	}
+	return start
 }
 
 func isSpace(c byte) bool {

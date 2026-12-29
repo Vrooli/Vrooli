@@ -3,6 +3,8 @@ package providers
 import (
 	"context"
 	"fmt"
+	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/vrooli/vrooli/packages/artifactledger"
@@ -128,9 +130,6 @@ func ConservativeBuiltIns(deps BuiltInDeps) ([]cleanup.Provider, error) {
 		providers = append(providers, deps.ModelStoreProvider)
 	}
 	providers = append(providers, OwnerScenarioProviders(deps.OwnerProviderConfigs, deps.OwnerScenarioClient)...)
-	for _, cfg := range deps.RuntimeHomeProviders {
-		providers = append(providers, NewRuntimeHomeProvider(deps.FileSystem, deps.Clock, cfg))
-	}
 	for _, cfg := range deps.GovernedRootProviders {
 		providers = append(providers, NewCacheProvider(deps.FileSystem, deps.Clock, cfg))
 	}
@@ -175,6 +174,14 @@ func ConservativeBuiltIns(deps BuiltInDeps) ([]cleanup.Provider, error) {
 		}))
 	}
 
+	// Last, so that every provider with a folder of its own is known.
+	covered := ownedElsewhere(providers, deps.GovernedRoots)
+	for _, cfg := range deps.RuntimeHomeProviders {
+		if !slices.ContainsFunc(cfg.Roots, func(root string) bool { return covered[filepath.Clean(root)] }) {
+			providers = append(providers, NewRuntimeHomeProvider(deps.FileSystem, deps.Clock, cfg))
+		}
+	}
+
 	excludeNestedGovernedRoots(providers, deps.GovernedRoots)
 
 	for _, provider := range providers {
@@ -191,6 +198,25 @@ type governedRootReporter interface{ GovernedRoots() []string }
 // governedRootExcluder is implemented by providers whose cleanup units could
 // otherwise contain another owner's root.
 type governedRootExcluder interface{ ExcludeGovernedRoots([]string) }
+
+// ownedElsewhere is every folder that has an owner of its own: a root some
+// provider cleans, or a declared storage location, whoever cleans that. The
+// general runtime-home provider is not offered one of these a second time, so a
+// folder has one owner and one set of safety rules.
+func ownedElsewhere(providers []cleanup.Provider, declared []string) map[string]bool {
+	owned := map[string]bool{}
+	for _, root := range declared {
+		owned[filepath.Clean(root)] = true
+	}
+	for _, provider := range providers {
+		if reporter, ok := provider.(governedRootReporter); ok {
+			for _, root := range reporter.GovernedRoots() {
+				owned[filepath.Clean(root)] = true
+			}
+		}
+	}
+	return owned
+}
 
 // excludeNestedGovernedRoots hands every provider the full registry of governed
 // roots: each provider's own roots plus the declared owner storage locations.

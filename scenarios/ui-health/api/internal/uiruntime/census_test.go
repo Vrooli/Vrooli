@@ -3,6 +3,8 @@ package uiruntime
 import (
 	"strings"
 	"testing"
+
+	"ui-health/internal/designvalue"
 )
 
 func TestPageCensusRetainsTokenizedSourcePropertyCounts(t *testing.T) {
@@ -92,23 +94,23 @@ func TestCompareScenarioCensusIgnoresComputedUnitlessHeadingLineHeight(t *testin
 }
 
 func TestNormalizeDesignValueMatchesComputedRGBToHexToken(t *testing.T) {
-	got, ok := normalizeDesignValue("rgb(37, 99, 235)")
+	got, ok := designvalue.Normalize("rgb(37, 99, 235)")
 	if !ok || got != "#2563eb" {
 		t.Fatalf("normalized color = %q, %v", got, ok)
 	}
 }
 
 func TestNormalizeDesignValuePreservesAlphaSemantics(t *testing.T) {
-	if got, ok := normalizeDesignValue("rgba(0, 0, 0, 0)"); ok || got != "" {
+	if got, ok := designvalue.Normalize("rgba(0, 0, 0, 0)"); ok || got != "" {
 		t.Fatalf("fully transparent color = %q, %v; want ignored paint", got, ok)
 	}
-	if got, ok := normalizeDesignValue("rgb(0 0 0 / 0%)"); ok || got != "" {
+	if got, ok := designvalue.Normalize("rgb(0 0 0 / 0%)"); ok || got != "" {
 		t.Fatalf("modern fully transparent color = %q, %v; want ignored paint", got, ok)
 	}
-	if got, ok := normalizeDesignValue("rgba(0, 0, 0, 50%)"); !ok || got != "#000000@0.500" {
+	if got, ok := designvalue.Normalize("rgba(0, 0, 0, 50%)"); !ok || got != "#000000@0.500" {
 		t.Fatalf("half-transparent color = %q, %v; want alpha-preserving value", got, ok)
 	}
-	if got, ok := normalizeDesignValue("rgba(0, 0, 0, 1)"); !ok || got != "#000000" {
+	if got, ok := designvalue.Normalize("rgba(0, 0, 0, 1)"); !ok || got != "#000000" {
 		t.Fatalf("opaque color = %q, %v; want opaque token value", got, ok)
 	}
 }

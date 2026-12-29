@@ -79,6 +79,7 @@ export const {
   transcribeAudio,
   transcribeAudioBypassFilter,
   transcribeAudioWithRetry,
+  transcribeAudioWithRetryDetailed,
   getVoiceStreamConfig,
   updateVoiceStreamConfig,
   getWakeWordConfig,

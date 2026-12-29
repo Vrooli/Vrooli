@@ -100,8 +100,11 @@ func (h *handlers) validateTarget(kind string) func(cliapp.RunContext) error {
 		if strings.TrimSpace(path) == "" && kind != "project" {
 			return fmt.Errorf("validate %s requires --path so the target root is unambiguous", kind)
 		}
-		if path == "" {
-			path = "."
+		// The server reads this path, so "." and other relative paths must be
+		// resolved here, against the caller's directory.
+		path, err := filepath.Abs(path)
+		if err != nil {
+			return fmt.Errorf("resolve --path: %w", err)
 		}
 		resp, err := h.validateTargetResponse(ctx, kind, id, path)
 		if err != nil {

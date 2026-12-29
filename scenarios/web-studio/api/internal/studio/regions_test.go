@@ -29,6 +29,15 @@ func TestDetectRegionsReadsMarkersInOrder(t *testing.T) {
 	}
 }
 
+func TestDetectRegionsUnquotedReviewShell(t *testing.T) {
+	p := writeFixture(t, t.TempDir(), "index.html", `<header data-ws-region=topbar></header>
+		<aside DATA-WS-REGION = sidebar hidden></aside>
+		<main data-ws-region=stage></main>`)
+	if got := strings.Join(detectRegions(p), ","); got != "topbar,sidebar,stage" {
+		t.Fatalf("unquoted review regions = %q", got)
+	}
+}
+
 func TestDetectRegionsEmptyWhenNoMarkers(t *testing.T) {
 	dir := t.TempDir()
 	p := writeFixture(t, dir, "index.html", `<html><body><h1>plain</h1></body></html>`)

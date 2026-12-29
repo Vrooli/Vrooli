@@ -55,8 +55,12 @@ func newServicePrincipalFixture(t *testing.T) servicePrincipalFixture {
 	clock := schedule.NewFake(time.Now().UTC().Truncate(time.Second))
 	repo, _ := newRepo(t)
 	bindings := repo.(MachineBindingStore)
+	hash, err := HashPassword("Passw0rd")
+	if err != nil {
+		t.Fatal(err)
+	}
 	link := func(email, principal string, roles []string) string {
-		acc, err := repo.Create(ctx, CreateInput{RealmID: "default", Email: email, PasswordHash: "unused-fixture", Roles: roles})
+		acc, err := repo.Create(ctx, CreateInput{RealmID: "default", Email: email, PasswordHash: hash, Roles: roles})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,16 +88,16 @@ func newServicePrincipalFixture(t *testing.T) servicePrincipalFixture {
 		ResourceAudiences: map[string]string{"web-console": "scenario-authenticator:web-console"},
 		ServicePrincipals: profiles, ServiceCustody: custody,
 	})
-	tokenFor := func(principal string) string {
-		res, err := svc.ExchangeMachinePrincipal(ctx, "disposable-host", principal, "", RequestMeta{})
+	tokenFor := func(email string) string {
+		res, err := svc.Login(ctx, LoginParams{Email: email, Password: "Passw0rd"}, RequestMeta{})
 		if err != nil {
-			t.Fatal("fixture exchange failed")
+			t.Fatal("fixture sign-in failed")
 		}
 		return res.AccessToken
 	}
 	return servicePrincipalFixture{
 		service: svc, signer: signer, custody: custody,
-		admin: tokenFor("unix:1000"), issuer: tokenFor("unix:1001"), member: tokenFor("unix:1002"),
+		admin: tokenFor("admin@example.test"), issuer: tokenFor("operator@example.test"), member: tokenFor("member@example.test"),
 	}
 }
 
@@ -101,8 +105,8 @@ func TestServicePrincipalIssueAndExchange(t *testing.T) {
 	ctx := context.Background()
 	f := newServicePrincipalFixture(t)
 
-	if _, err := f.service.IssueServicePrincipal(ctx, f.member, "agent-manager", RequestMeta{}); !errors.Is(err, ErrServicePrincipalForbidden) {
-		t.Fatalf("unlisted human issuance: got %v", err)
+	if _, err := f.service.IssueServicePrincipal(ctx, f.member, "agent-manager", RequestMeta{}); !errors.Is(err, ErrAdministrationRefused) {
+		t.Fatalf("member issuance: got %v", err)
 	}
 	if _, err := f.service.IssueServicePrincipal(ctx, "", "agent-manager", RequestMeta{}); !errors.Is(err, ErrServicePrincipalForbidden) {
 		t.Fatalf("anonymous issuance: got %v", err)
@@ -114,13 +118,14 @@ func TestServicePrincipalIssueAndExchange(t *testing.T) {
 		t.Fatal("refused issuance stored a credential")
 	}
 
-	if _, err := f.service.IssueServicePrincipal(ctx, f.issuer, "swarm-manager", RequestMeta{}); !errors.Is(err, ErrServicePrincipalForbidden) {
-		t.Fatalf("issuer reached an unconfigured principal: %v", err)
+	// A profile naming an account as its issuer does not make it one.
+	if _, err := f.service.IssueServicePrincipal(ctx, f.issuer, "agent-manager", RequestMeta{}); !errors.Is(err, ErrAdministrationRefused) {
+		t.Fatalf("named issuer issuance: %v", err)
 	}
 	if _, err := f.service.IssueServicePrincipal(ctx, f.admin, "agent-manager", RequestMeta{}); err != nil {
 		t.Fatalf("administrator issuance: %v", err)
 	}
-	issued, err := f.service.IssueServicePrincipal(ctx, f.issuer, "agent-manager", RequestMeta{})
+	issued, err := f.service.IssueServicePrincipal(ctx, f.admin, "agent-manager", RequestMeta{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +169,7 @@ func TestServicePrincipalIssueAndExchange(t *testing.T) {
 	}
 
 	// Rotation invalidates the previous credential immediately.
-	if _, err := f.service.IssueServicePrincipal(ctx, f.issuer, "agent-manager", RequestMeta{}); err != nil {
+	if _, err := f.service.IssueServicePrincipal(ctx, f.admin, "agent-manager", RequestMeta{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.service.ExchangeServiceCredential(ctx, credential, RequestMeta{}); !errors.Is(err, ErrServiceCredentialRejected) {

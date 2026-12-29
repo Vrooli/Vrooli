@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 	"vrooli-mail/internal/accounts"
@@ -15,6 +16,7 @@ import (
 	"vrooli-mail/internal/drafts"
 	"vrooli-mail/internal/gmail"
 	"vrooli-mail/internal/mailbox"
+	"vrooli-mail/internal/middleware"
 	"vrooli-mail/internal/modules"
 	"vrooli-mail/internal/replyawait"
 	"vrooli-mail/internal/replycapture"
@@ -275,6 +277,25 @@ func run(deps runtimeDeps) error {
 
 	// Refuse test-mode requests unless the paired database and file lease is live.
 	handler := testRouting.PinnedTestModeMiddleware(rootMux)
+	handler = middleware.OwnerAgentPolicy(handler, policyStore, func(ctx context.Context) (string, error) {
+		rows, err := db.QueryContext(ctx, `SELECT DISTINCT owner_subject FROM mail_account_bindings WHERE TRIM(owner_subject) <> '' ORDER BY owner_subject LIMIT 2`)
+		if err != nil {
+			return "", err
+		}
+		defer rows.Close()
+		var owners []string
+		for rows.Next() {
+			var owner string
+			if err := rows.Scan(&owner); err != nil {
+				return "", err
+			}
+			owners = append(owners, owner)
+		}
+		if err := rows.Err(); err != nil || len(owners) != 1 {
+			return "", err
+		}
+		return strings.TrimSpace(owners[0]), nil
+	}, time.Now)
 
 	// This worker processes only the primary database's local evidence. A
 	// test-mode request processes its own lease through its request context;
@@ -302,7 +323,7 @@ func run(deps runtimeDeps) error {
 		}()
 		go func() {
 			defer workers.Done()
-			worker := mailbox.BackgroundWorker{DB: db.Primary(), Service: *syncService, Authority: authority, Now: time.Now, Principal: principal, OnError: func(err error) { log.Printf("background sync deferred: %v", err) }}
+			worker := mailbox.BackgroundWorker{DB: db.Primary(), Service: *syncService, Authority: authority, Now: time.Now, Interval: 15 * time.Second, Principal: principal, OnError: func(err error) { log.Printf("background sync deferred: %v", err) }}
 			worker.Run(workerCtx)
 		}()
 		go func() {

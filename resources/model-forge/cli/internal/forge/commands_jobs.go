@@ -32,8 +32,8 @@ func jobsCommands(deps Deps) cliapp.SubcommandGroup {
 		{Name: "watch", Description: "Stream new state events and progress notes for one job", Usage: "resource-model-forge jobs watch --id ID [--follow] [--interval 750ms] [--from-event N] [--from-progress N] [--root PATH] [--json]", Run: func(args []string) error { return runJobsWatch(deps, args) }},
 		{Name: "logs", Description: "Read or follow the bounded engine logs of one job", Usage: "resource-model-forge jobs logs --id ID [--step STEP] [--tail 200] [--follow] [--root PATH] [--json]", Run: func(args []string) error { return runJobsLogs(deps, args) }},
 		{Name: "transition", Description: "Compare-and-swap a job state", Usage: "resource-model-forge jobs transition --id ID --to STATE --reason TEXT [--from STATE] [--receipt-ref PATH --receipt-sha256 HEX] [--root PATH] [--json]", Run: func(args []string) error { return runJobsTransition(deps, args) }},
-		{Name: "admit-check", Description: "Say what the host would admit for a job and whether the queue would start it now (claims nothing)", Usage: "resource-model-forge jobs admit-check --id ID [--root PATH] [--run-estimate DURATION] [--json]", Run: func(args []string) error { return runJobsAdmitCheck(deps, args) }},
-		{Name: "run", Description: "Execute the admitted plan with its pinned engines and export the artifact", Usage: "resource-model-forge jobs run --id ID [--root PATH] [--dry-run] [--admit] [--resume] [--allow-reclaim] [--verify-digests] [--timeout 2h] [--json] | --defer [--by TIME|DURATION] [--after TIME|DURATION] [--run-estimate DURATION]", Run: func(args []string) error { return runJobsRun(deps, args) }},
+		{Name: "admit-check", Description: "Say what the host would admit for a job and whether the queue would start it now (claims nothing)", Usage: "resource-model-forge jobs admit-check --id ID [--root PATH] [--run-estimate DURATION] [--start-now] [--json]", Run: func(args []string) error { return runJobsAdmitCheck(deps, args) }},
+		{Name: "run", Description: "Execute the admitted plan with its pinned engines and export the artifact", Usage: "resource-model-forge jobs run --id ID [--root PATH] [--dry-run] [--admit] [--resume] [--allow-reclaim] [--verify-digests] [--timeout 2h] [--json] | --defer [--start-now] [--by TIME|DURATION] [--after TIME|DURATION] [--run-estimate DURATION]", Run: func(args []string) error { return runJobsRun(deps, args) }},
 		{Name: "resume", Description: "Resume an interrupted job from its latest checkpoint", Usage: "resource-model-forge jobs resume --id ID [--admit] [--root PATH] [--verify-digests] [--timeout 2h] [--json]", Run: func(args []string) error { return runJobsResume(deps, args) }},
 		{Name: "cancel", Description: "Cancel a non-terminal job", Usage: "resource-model-forge jobs cancel --id ID --reason TEXT [--root PATH] [--json]", Run: func(args []string) error { return runJobsCancel(deps, args) }},
 		{Name: "result", Description: "Attach a durable result to an exported job", Usage: "resource-model-forge jobs result --id ID --file PATH [--root PATH] [--json]", Run: func(args []string) error { return runJobsResult(deps, args) }},
@@ -266,6 +266,7 @@ func runJobsRun(deps Deps, args []string) error {
 	workerID := fs.String("worker", "", "Worker id; required when the job has an active assignment")
 	allowReclaim := fs.Bool("allow-reclaim", false, "Allow the capacity owner to reclaim another owner's claims")
 	deferRun := fs.Bool("defer", false, "Queue the job on the host queue to run when the machine has room, instead of running it now")
+	startNow := fs.Bool("start-now", false, "With --defer: request the next available slot without waiting for quiet hours")
 	deferBy := fs.String("by", "", "With --defer: finish by this RFC3339 time or duration from now")
 	deferAfter := fs.String("after", "", "With --defer: start no earlier than this RFC3339 time or duration from now")
 	runEstimateFlag := fs.Duration("run-estimate", 0, "With --defer: expected run time (default: the job's previous attempt)")
@@ -296,6 +297,9 @@ func runJobsRun(deps Deps, args []string) error {
 	if *deferRun && (*deferred || *dryRun) {
 		return errors.New("--defer cannot be combined with --deferred or --dry-run")
 	}
+	if *startNow && (!*deferRun || *deferAfter != "") {
+		return errors.New("--start-now requires --defer and cannot be combined with --after")
+	}
 	if (*deferBy != "" || *deferAfter != "" || *runEstimateFlag != 0) && !*deferRun {
 		return errors.New("--by, --after, and --run-estimate apply only with --defer")
 	}
@@ -322,7 +326,7 @@ func runJobsRun(deps Deps, args []string) error {
 			return err
 		}
 		return deferJob(ctx, deps, deferRequest{
-			Plan: record.Plan, RunEstimate: estimate, By: by, After: after,
+			Plan: record.Plan, RunEstimate: estimate, StartNow: *startNow, By: by, After: after,
 			Root: *rootFlag, Timeout: *timeout, VerifyDigests: *verifyDigests,
 		}, *asJSON)
 	}

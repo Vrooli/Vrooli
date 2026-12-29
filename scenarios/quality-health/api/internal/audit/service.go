@@ -147,16 +147,13 @@ func (s *Service) Audit(ctx context.Context, req Request) (Response, error) {
 		RunID:     "qh-" + now.UTC().Format("20060102-150405"),
 		Inventory: inv,
 	}
-	var typecheckPlans map[string]bool
+	evaluation := rules.EvalContext{Inventory: inv, Now: now}
 	if s.PlannerCoverage != nil {
-		var plannerErr error
-		typecheckPlans, plannerErr = s.PlannerCoverage(ctx, inv)
-		if plannerErr != nil {
-			// An unavailable provider is not silently treated as coverage. The
-			// rule receives an empty map and reports uncovered TypeScript
-			// surfaces, preserving an actionable quality finding.
-			typecheckPlans = map[string]bool{}
-		}
+		plans, err := s.PlannerCoverage(ctx, inv)
+		// An unavailable planner and a valid empty plan both block coverage,
+		// but only the latter is evidence about the workspace.
+		evaluation.PlannerUnavailable = err != nil || plans == nil
+		evaluation.TypecheckPlans = plans
 	}
 
 	evaluate := collector.Stage("evaluate-rules")
@@ -176,7 +173,7 @@ func (s *Service) Audit(ctx context.Context, req Request) (Response, error) {
 		}
 		surfaceRules := rules.Filter(allSurfaceRules, req.RuleIDs)
 		before := len(res.Findings)
-		res.Findings = append(res.Findings, s.evaluateRules(inv, surface, surfaceRules, now, typecheckPlans)...)
+		res.Findings = append(res.Findings, s.evaluateRules(evaluation, surface, surfaceRules)...)
 		res.Contracts = append(res.Contracts, ContractEvaluation{
 			ContractID: contractIDForRules(allSurfaceRules),
 			SurfaceID:  surface.ID,
@@ -187,7 +184,7 @@ func (s *Service) Audit(ctx context.Context, req Request) (Response, error) {
 	allScenarioRules := rules.ScenarioRules()
 	scenarioRules := rules.Filter(allScenarioRules, req.RuleIDs)
 	beforeScenario := len(res.Findings)
-	res.Findings = append(res.Findings, s.evaluateRules(inv, surfaces.Surface{ID: "scenario", Kind: "scenario"}, scenarioRules, now, typecheckPlans)...)
+	res.Findings = append(res.Findings, s.evaluateRules(evaluation, surfaces.Surface{ID: "scenario", Kind: "scenario"}, scenarioRules)...)
 	res.Contracts = append(res.Contracts, ContractEvaluation{
 		ContractID: "scenario-quality-gates",
 		SurfaceID:  "scenario",
@@ -321,7 +318,8 @@ func (s *Service) now() time.Time {
 	return time.Now()
 }
 
-func (s *Service) evaluateRules(inv surfaces.Inventory, surface surfaces.Surface, ruleList []rules.Rule, now time.Time, typecheckPlans map[string]bool) []Finding {
+func (s *Service) evaluateRules(ctx rules.EvalContext, surface surfaces.Surface, ruleList []rules.Rule) []Finding {
+	ctx.Surface = surface
 	var out []Finding
 	for _, rule := range ruleList {
 		if rule.Evaluate == nil {
@@ -330,12 +328,11 @@ func (s *Service) evaluateRules(inv surfaces.Inventory, surface surfaces.Surface
 		// A scenario-contract rule against a package or control-plane target
 		// reports a defect the target cannot have. Skipping is not hiding
 		// debt: the rule asserts a convention that does not apply here.
-		if !rule.Applies.MatchesTargetKind(inv.ValidationTargetKind) {
+		if !rule.Applies.MatchesTargetKind(ctx.Inventory.ValidationTargetKind) {
 			continue
 		}
-		ctx := rules.EvalContext{Inventory: inv, Surface: surface, Now: now, TypecheckPlans: typecheckPlans}
 		for _, finding := range rule.Evaluate(ctx) {
-			out = append(out, findingFromRule(inv, finding, now))
+			out = append(out, findingFromRule(ctx.Inventory, finding, ctx.Now))
 		}
 	}
 	return out
@@ -365,6 +362,9 @@ func findingFromRule(inv surfaces.Inventory, in rules.Finding, now time.Time) Fi
 		FixClass:         rule.FixClass,
 		AutofixAvailable: autofixAvailable,
 		CreatedAt:        now.UTC().Format(time.RFC3339),
+	}
+	if in.Remediation != "" {
+		f.Remediation = in.Remediation
 	}
 	if autofixAvailable {
 		f.AutofixCommand = fmt.Sprintf("quality-health fix-config run %s --rule %s --dry-run", inv.Scenario, in.RuleID)

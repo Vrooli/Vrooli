@@ -23,12 +23,15 @@ var schemaScanExcludedDirs = map[string]struct{}{
 // schemaScanExcludedPaths are root-relative evidence areas that must not be
 // confused with authoritative source trees. `.vrooli/work` retains delivery
 // snapshots, including source-before copies of schemas that are still owned by
-// their original paths.
+// their original paths. `tmp` and `.tmp` hold
+// anybody's scratch copies.
 var schemaScanExcludedPaths = map[string]struct{}{
 	filepath.Join(".vrooli", "deploy-candidate"): {},
 	filepath.Join(".vrooli", "deploy-worktrees"): {},
 	filepath.Join(".vrooli", "work"):             {},
 	filepath.Join(".vrooli", "tmp"):              {},
+	".tmp":                                       {},
+	"tmp":                                        {},
 }
 
 func projectSchemaIDRules(root string) []rules.Finding {

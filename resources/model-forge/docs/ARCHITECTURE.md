@@ -229,7 +229,7 @@ Training is the host's heaviest deferrable work, so a job can wait for room
 instead of failing on a refusal:
 
 ```bash
-resource-model-forge jobs run --id J --defer [--by RFC3339|DURATION] [--after RFC3339|DURATION] [--run-estimate 45m]
+resource-model-forge jobs run --id J --defer [--start-now] [--by RFC3339|DURATION] [--after RFC3339|DURATION] [--run-estimate 45m]
 ```
 
 `--defer` does not run the job. It submits it to the host queue in-process (the
@@ -241,8 +241,7 @@ The queue starts it when the host has room and the hours ahead are expected to
 be quiet, by running `jobs run --id J --admit --allow-reclaim --deferred`
 (`--allow-reclaim` lets the deferred job step idle model servers down; the queue
 entry is marked self-admitting, so the queue asks only whether the job may start
-and the command takes its own claims). The start time is not chosen: it follows
-the host's usage, and `--after` and `--by` only bound it.
+and the command takes its own claims). For an operator-selected start, add `--start-now` to `--defer`. The job stays in the supervised queue and waits for actual capacity and any maintenance window to clear. It skips the quiet forecast. This option conflicts with `--after`. Use the same flag with `jobs admit-check` to preview the decision. Omit it for background jobs.
 
 `--deferred` is the mode that command uses. An interrupted job resumes from its
 latest checkpoint without `--resume`, and a refused admission exits with status

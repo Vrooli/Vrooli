@@ -72,35 +72,15 @@ func (h *handlers) login(ctx cliapp.RunContext) error {
 		return err
 	}
 	defer clear(password)
-	login := func(challenge, code string) (*connect.Response[accountsv1.LoginResponse], error) {
-		return h.client.Login(context.Background(), connect.NewRequest(&accountsv1.LoginRequest{
-			Email: ctx.Flag("email"), Password: string(password), Realm: ctx.Flag("realm"), Resource: ctx.Flag("resource"),
-			MfaChallenge: challenge, TotpCode: code,
-		}))
-	}
-	resp, err := login("", "")
-	if err == nil && resp != nil && resp.Msg.GetMfaRequired() {
-		if resp.Msg.GetMfaChallenge() == "" || !h.password.isTerminal() {
-			return fmt.Errorf("multi-factor login requires a challenge and an interactive terminal")
-		}
-		fmt.Fprint(h.password.prompt, "Authenticator code: ")
-		code, readErr := h.password.readSecret()
-		defer clear(code)
-		fmt.Fprintln(h.password.prompt)
-		if readErr != nil || len(code) == 0 {
-			return fmt.Errorf("authenticator code unavailable")
-		}
-		resp, err = login(resp.Msg.GetMfaChallenge(), string(code))
-	}
+	session, err := h.passwordLogin(&accountsv1.LoginRequest{
+		Email: ctx.Flag("email"), Password: string(password), Realm: ctx.Flag("realm"), Resource: ctx.Flag("resource"),
+	})
 	if err != nil {
-		return cliapp.WrapAPIError("login", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.GetMfaRequired() || resp.Msg.Account == nil || resp.Msg.GetTokens().GetAccessToken() == "" {
-		return fmt.Errorf("server returned no account")
-	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:      []string{fmt.Sprintf("Signed in as %s.", resp.Msg.Account.Email)},
-		Changes:     tokenLines(resp.Msg.Tokens),
+	return cliapp.RenderProtoMutation(ctx, session, cliapp.MutationReport{
+		Result:      []string{fmt.Sprintf("Signed in as %s.", session.Account.Email)},
+		Changes:     tokenLines(session.Tokens),
 		NextCommand: []string{"`sessions list --access-token <token>` — show active sessions"},
 	})
 }
@@ -200,7 +180,7 @@ func scopeToken(ctx cliapp.RunContext) (string, error) {
 }
 
 func (h *handlers) grantScope(ctx cliapp.RunContext) error {
-	token, err := scopeToken(ctx)
+	token, err := h.changeToken(ctx)
 	if err != nil {
 		return err
 	}
@@ -214,7 +194,7 @@ func (h *handlers) grantScope(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) revokeScope(ctx cliapp.RunContext) error {
-	token, err := scopeToken(ctx)
+	token, err := h.changeToken(ctx)
 	if err != nil {
 		return err
 	}
@@ -242,9 +222,13 @@ func (h *handlers) listScopes(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) setRoles(ctx cliapp.RunContext) error {
+	token, err := h.changeToken(ctx)
+	if err != nil {
+		return err
+	}
 	roles := splitScopes(ctx.Flag("roles"))
 	resp, err := h.client.SetRoles(context.Background(), connect.NewRequest(&accountsv1.SetRolesRequest{
-		AccessToken: ctx.Flag("access-token"), PrincipalId: ctx.Flag("principal-id"), Roles: roles,
+		AccessToken: token, PrincipalId: ctx.Flag("principal-id"), Roles: roles,
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("set roles", err, nil)
@@ -259,6 +243,10 @@ func (h *handlers) setRoles(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) linkMachineAccount(ctx cliapp.RunContext) error {
+	token, err := h.changeToken(ctx)
+	if err != nil {
+		return err
+	}
 	principal, err := currentLocalPrincipal()
 	if err != nil {
 		return fmt.Errorf("resolve local principal: %w", err)
@@ -271,7 +259,7 @@ func (h *handlers) linkMachineAccount(ctx cliapp.RunContext) error {
 		}
 	}
 	resp, err := h.client.LinkMachineAccount(context.Background(), connect.NewRequest(&accountsv1.LinkMachineAccountRequest{
-		AccessToken: ctx.Flag("access-token"), MachineId: machineID, LocalPrincipal: principal, Realm: ctx.Flag("realm"), IsDefault: ctx.BoolFlag("default"),
+		AccessToken: token, MachineId: machineID, LocalPrincipal: principal, Realm: ctx.Flag("realm"), IsDefault: ctx.BoolFlag("default"),
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("link machine account", err, nil)
@@ -285,6 +273,10 @@ func (h *handlers) linkMachineAccount(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) revokeMachineAccount(ctx cliapp.RunContext) error {
+	token, err := h.changeToken(ctx)
+	if err != nil {
+		return err
+	}
 	principal, err := currentLocalPrincipal()
 	if err != nil {
 		return fmt.Errorf("resolve local principal: %w", err)
@@ -297,7 +289,7 @@ func (h *handlers) revokeMachineAccount(ctx cliapp.RunContext) error {
 		}
 	}
 	resp, err := h.client.RevokeMachineAccount(context.Background(), connect.NewRequest(&accountsv1.RevokeMachineAccountRequest{
-		AccessToken: ctx.Flag("access-token"), MachineId: machineID, LocalPrincipal: principal, PrincipalId: ctx.Flag("principal-id"),
+		AccessToken: token, MachineId: machineID, LocalPrincipal: principal, PrincipalId: ctx.Flag("principal-id"),
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("revoke machine account", err, nil)
@@ -316,8 +308,12 @@ func (h *handlers) issueBreakGlass(ctx cliapp.RunContext) error {
 		return fmt.Errorf("--token-file is required; the credential is never printed")
 	}
 	requested := splitScopes(ctx.Flag("scopes"))
+	token, err := h.changeToken(ctx)
+	if err != nil {
+		return err
+	}
 	resp, err := h.client.IssueBreakGlass(context.Background(), connect.NewRequest(&accountsv1.IssueBreakGlassRequest{
-		AccessToken: ctx.Flag("access-token"), Scopes: requested,
+		AccessToken: token, Scopes: requested,
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("issue break-glass credential", err, nil)
@@ -336,20 +332,12 @@ func (h *handlers) issueBreakGlass(ctx cliapp.RunContext) error {
 	})
 }
 
-// issueServicePrincipal mints a service-principal credential. Running the
-// command is the explicit operator intent; it is refused inside an identified
-// agent run. The credential goes straight to the credential authority.
+// issueServicePrincipal mints a service-principal credential. The credential
+// goes straight to the credential authority.
 func (h *handlers) issueServicePrincipal(ctx cliapp.RunContext) error {
-	token := strings.TrimSpace(ctx.Flag("access-token"))
-	if token == "" {
-		if strings.TrimSpace(os.Getenv("VROOLI_AGENT_IDENTITY_TOKEN")) != "" {
-			return fmt.Errorf("local owner exchange is unavailable inside an identified agent run; pass an administrator --access-token")
-		}
-		login, err := exchangeLocal(context.Background())
-		if err != nil {
-			return fmt.Errorf("local owner exchange unavailable: %w", err)
-		}
-		token = login.GetTokens().GetAccessToken()
+	token, err := h.changeToken(ctx)
+	if err != nil {
+		return err
 	}
 	resp, err := h.client.IssueServicePrincipal(context.Background(), connect.NewRequest(&accountsv1.IssueServicePrincipalRequest{
 		AccessToken: token, Name: ctx.Flag("name"),

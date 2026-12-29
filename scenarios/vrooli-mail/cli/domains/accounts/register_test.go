@@ -154,11 +154,11 @@ func TestGrantCommandsCarryActorExpiryAndConfirmedAddress(t *testing.T) {
 	if err = run("access-settings"); err != nil {
 		t.Fatalf("get settings: %v", err)
 	}
-	if err = run("update-access-settings", "--revision", "1", "--read", "true", "--draft", "false"); err != nil || fixture.accessUpdate == nil || fixture.accessUpdate.ExpectedRevision != 1 || !fixture.accessUpdate.AllowOwnerAgentsRead || fixture.accessUpdate.AllowOwnerAgentsDraft {
+	if err = run("update-access-settings", "--revision", "1", "--read", "true", "--draft", "false", "--read-codes", "false"); err != nil || fixture.accessUpdate == nil || fixture.accessUpdate.ExpectedRevision != 1 || !fixture.accessUpdate.AllowOwnerAgentsRead || fixture.accessUpdate.AllowOwnerAgentsDraft || fixture.accessUpdate.AllowOwnerAgentsReadCodes {
 		t.Fatalf("update settings %+v %v", fixture.accessUpdate, err)
 	}
 	fixture.accessUpdate = nil
-	if err = run("update-access-settings", "--revision", "1", "--read", "maybe", "--draft", "false"); err == nil || fixture.accessUpdate != nil {
+	if err = run("update-access-settings", "--revision", "1", "--read", "maybe", "--draft", "false", "--read-codes", "false"); err == nil || fixture.accessUpdate != nil {
 		t.Fatal("invalid setting reached server")
 	}
 	if err = run("grant-background", "--account", "account", "--grant", "grant", "--operations", "sync", "--expires-at", expiry); err != nil || fixture.background == nil || fixture.background.AccountId != "account" || fixture.background.GrantId != "grant" || !fixture.background.AllowSync || fixture.background.AllowNotice || fixture.background.ExpiresAtUnix != expected.Unix() {

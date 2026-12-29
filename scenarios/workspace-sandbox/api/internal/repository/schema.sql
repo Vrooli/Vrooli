@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS applied_changes (
     cost_usd              REAL,
     resolution_attempts   INTEGER NOT NULL DEFAULT 0,
     unresolvable_at       TEXT,
+    undone_at             TEXT,
     CHECK (change_type IN ('added', 'modified', 'deleted'))
 );
 
@@ -218,6 +219,8 @@ CREATE TABLE IF NOT EXISTS schema_version (
 --                        "blobSha256":..., "fileMode":...,
 --                        "approvalStatus":...}, ...]
 -- stats_json shape:    DiffStats serialized as JSON.
+-- undone_at/undone_by: set once, when an approved change was put back. The
+--                      evidence columns never change.
 -- unified_diff_path:   gzipped blob path (relative to the storage class
 --                      root); NULL when archive_state='not_captured'.
 --
@@ -236,6 +239,8 @@ CREATE TABLE IF NOT EXISTS sandbox_diff_archives (
     owner                 TEXT,
     agent_manager_run_id  TEXT,
     sandbox_status        TEXT NOT NULL,
+    undone_at             TEXT,
+    undone_by             TEXT,
     CHECK (archive_state IN ('complete', 'not_captured')),
     CHECK (sandbox_status IN ('approved', 'rejected', 'deleted'))
 );

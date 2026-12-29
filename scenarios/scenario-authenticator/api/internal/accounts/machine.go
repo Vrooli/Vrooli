@@ -33,6 +33,13 @@ type MachineBindingStore interface {
 	LinkMachineBinding(context.Context, MachineBinding) (MachineBinding, error)
 	ResolveDefaultMachineBinding(context.Context, string, string) (MachineBinding, error)
 	RevokeMachineBinding(context.Context, string, string, string) (int, error)
+	// DefaultAccounts is every account holding any default link.
+	DefaultAccounts(context.Context) ([]string, error)
+}
+
+// AdministratorLister names the realm's administrators.
+type AdministratorLister interface {
+	Administrators(context.Context, string) ([]string, error)
 }
 
 // BreakGlassProvisioner creates the owner-only offline capability during the

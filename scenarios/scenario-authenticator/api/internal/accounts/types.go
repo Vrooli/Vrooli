@@ -50,6 +50,8 @@ var (
 	// ErrLastAdministrator prevents an administrative action from leaving a
 	// realm with no administrator capable of recovering it.
 	ErrLastAdministrator = errors.New("cannot remove the last realm administrator")
+	// ErrAdministrationRefused says what would let the change through.
+	ErrAdministrationRefused = errors.New("sign in with your password as this installation's owner or an administrator to change this")
 )
 
 // Repository is the persistence seam for accounts + realms. Production wires the

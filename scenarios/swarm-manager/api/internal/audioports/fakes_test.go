@@ -76,6 +76,10 @@ func (f *fakeSTT) TranscribeStream(context.Context) *connect.BidiStreamForClient
 	panic("unexpected TranscribeStream")
 }
 
+func (f *fakeSTT) GetRouteEvidence(context.Context, *connect.Request[sttv1.GetRouteEvidenceRequest]) (*connect.Response[sttv1.GetRouteEvidenceResponse], error) {
+	panic("unexpected GetRouteEvidence")
+}
+
 func (f *fakeSTT) GetSupportedFormats(context.Context, *connect.Request[sttv1.GetSupportedFormatsRequest]) (*connect.Response[sttv1.GetSupportedFormatsResponse], error) {
 	panic("unexpected GetSupportedFormats")
 }

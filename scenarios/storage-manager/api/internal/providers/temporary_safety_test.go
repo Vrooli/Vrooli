@@ -117,7 +117,7 @@ func TestGuardedTemporaryPressureRequiresExactProducerDeclaration(t *testing.T) 
 	var entries []cleanup.FileInfo
 	for _, path := range []string{build, ordinary, lookalike, nested, active, badMarker} {
 		marker := file(filepath.Join(path, coreRetention.BuildSnapshotTemporaryMarker), 0, old)
-		marker.Mode = 0o600
+		marker.Mode = 0o444 // a frozen copy is read-only, marker included
 		if path == badMarker {
 			marker.Mode = fs.ModeSymlink | 0o600
 		}

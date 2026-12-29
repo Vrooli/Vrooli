@@ -18,6 +18,16 @@ import (
 // inference route is probed a few times per pass, not once per queued item.
 const MaxConsecutiveInferenceFailures = 3
 
+// A classification job is retired once it has stopped making progress. An
+// inference *error* is transient (a provider may be reloading), so it earns a
+// generous cap. A non-error result that is empty or the unclassified sentinel
+// is the classifier's own answer: it will not change on the next attempt, so it
+// is retired quickly instead of being retried on every pass forever.
+const (
+	maxClassificationErrorAttempts      = 20
+	maxClassificationDefinitiveAttempts = 3
+)
+
 var errInferenceUnavailable = errors.New("journal inference unavailable")
 
 type Service struct {
@@ -196,11 +206,30 @@ func (s *Service) processClassificationRetries(ctx context.Context, limit int, r
 		}
 		facet = strings.TrimSpace(facet)
 		if err != nil || facet == "" || facet == UnclassifiedFacet || s.facets.Validate(ctx, facet) != nil {
-			if err := s.repo.DeferClassificationRetry(ctx, item.ID); err != nil {
-				return result, err
+			// Only an inference error feeds the "provider is down" streak: a
+			// non-error empty/unclassified result is the classifier's own
+			// answer and returns instantly, so it must not end the pass early
+			// and leave the rest of the batch unexamined.
+			attemptCap := maxClassificationDefinitiveAttempts
+			if err != nil {
+				attemptCap = maxClassificationErrorAttempts
+				consecutiveFailures++
 			}
-			result.Deferred++
-			consecutiveFailures++
+			if item.Attempts >= attemptCap-1 {
+				// Terminal: this job has stopped making progress. Retire it so a
+				// permanently unplaceable entry is not retried on every pass
+				// forever. The entry keeps its unclassified facet, so an explicit
+				// repair can requeue it.
+				if rerr := s.repo.RetireClassificationRetry(ctx, item.ID); rerr != nil {
+					return result, rerr
+				}
+				result.Retired++
+			} else {
+				if derr := s.repo.DeferClassificationRetry(ctx, item.ID); derr != nil {
+					return result, derr
+				}
+				result.Deferred++
+			}
 			if consecutiveFailures >= MaxConsecutiveInferenceFailures {
 				break
 			}

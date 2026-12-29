@@ -75,11 +75,21 @@ func newHarnessWithAudiences(t *testing.T, resourceAudiences map[string]string) 
 
 func (h *harness) register(t *testing.T, email, pw string) *accountsv1.RegisterResponse {
 	t.Helper()
-	resp, err := h.h.Register(context.Background(), connect.NewRequest(&accountsv1.RegisterRequest{Email: email, Password: pw}))
+	resp, err := h.h.Register(accounts.WithOwnerPresent(context.Background()), connect.NewRequest(&accountsv1.RegisterRequest{Email: email, Password: pw}))
 	if err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	return resp.Msg
+}
+
+// signIn is a typed password, the only session that administers.
+func (h *harness) signIn(t *testing.T, email string) string {
+	t.Helper()
+	resp, err := h.h.Login(context.Background(), connect.NewRequest(&accountsv1.LoginRequest{Email: email, Password: "Passw0rd"}))
+	if err != nil {
+		t.Fatalf("sign in: %v", err)
+	}
+	return resp.Msg.Tokens.AccessToken
 }
 
 func TestRegisterLoginValidateRoundTrip(t *testing.T) {
@@ -131,7 +141,7 @@ func TestLoginSetsHttpOnlySameOriginCookies(t *testing.T) {
 
 func TestRegisteredResourceAudienceIsStampedAndPreservedOnRefresh(t *testing.T) {
 	h := newHarness(t)
-	registered, err := h.h.Register(context.Background(), connect.NewRequest(&accountsv1.RegisterRequest{
+	registered, err := h.h.Register(accounts.WithOwnerPresent(context.Background()), connect.NewRequest(&accountsv1.RegisterRequest{
 		Email: "resource@b.co", Password: "Passw0rd", Resource: "bridge",
 	}))
 	if err != nil {
@@ -152,7 +162,7 @@ func TestRegisteredResourceAudienceIsStampedAndPreservedOnRefresh(t *testing.T) 
 		t.Fatalf("refreshed audience = %q", refreshed.Msg.Tokens.Audience)
 	}
 
-	_, err = h.h.Register(context.Background(), connect.NewRequest(&accountsv1.RegisterRequest{
+	_, err = h.h.Register(accounts.WithOwnerPresent(context.Background()), connect.NewRequest(&accountsv1.RegisterRequest{
 		Email: "unknown-resource@b.co", Password: "Passw0rd", Resource: "missing",
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -163,7 +173,7 @@ func TestRegisteredResourceAudienceIsStampedAndPreservedOnRefresh(t *testing.T) 
 func TestDuplicateEmailAlreadyExists(t *testing.T) {
 	h := newHarness(t)
 	h.register(t, "dup@b.co", "Passw0rd")
-	_, err := h.h.Register(context.Background(), connect.NewRequest(&accountsv1.RegisterRequest{Email: "dup@b.co", Password: "Passw0rd"}))
+	_, err := h.h.Register(accounts.WithOwnerPresent(context.Background()), connect.NewRequest(&accountsv1.RegisterRequest{Email: "dup@b.co", Password: "Passw0rd"}))
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("want AlreadyExists, got %v", err)
 	}
@@ -176,7 +186,7 @@ func TestOnlyAdminMayManageAnotherPrincipalScopes(t *testing.T) {
 	target := h.register(t, "target@b.co", "Passw0rd")
 
 	granted, err := h.h.GrantScope(context.Background(), connect.NewRequest(&accountsv1.GrantScopeRequest{
-		AccessToken: admin.Tokens.AccessToken, PrincipalId: member.Account.Id, Scope: "demo:write",
+		AccessToken: h.signIn(t, admin.Account.Email), PrincipalId: member.Account.Id, Scope: "demo:write",
 	}))
 	if err != nil || len(granted.Msg.Scopes) != 1 || granted.Msg.Scopes[0] != "demo:write" {
 		t.Fatalf("admin grant = %#v, %v", granted, err)
@@ -184,8 +194,8 @@ func TestOnlyAdminMayManageAnotherPrincipalScopes(t *testing.T) {
 	_, err = h.h.GrantScope(context.Background(), connect.NewRequest(&accountsv1.GrantScopeRequest{
 		AccessToken: member.Tokens.AccessToken, PrincipalId: target.Account.Id, Scope: "demo:write",
 	}))
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("ordinary principal cross-target grant error = %v, want unauthenticated", err)
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("ordinary principal cross-target grant error = %v, want permission denied", err)
 	}
 }
 
@@ -195,7 +205,7 @@ func TestAdminRoleManagementAndLastAdminProtection(t *testing.T) {
 	member := h.register(t, "roles-member@b.co", "Passw0rd")
 
 	updated, err := h.h.SetRoles(context.Background(), connect.NewRequest(&accountsv1.SetRolesRequest{
-		AccessToken: admin.Tokens.AccessToken, PrincipalId: member.Account.Id, Roles: []string{"admin", "user", "admin"},
+		AccessToken: h.signIn(t, admin.Account.Email), PrincipalId: member.Account.Id, Roles: []string{"admin", "user", "admin"},
 	}))
 	if err != nil {
 		t.Fatalf("admin set roles: %v", err)
@@ -207,12 +217,12 @@ func TestAdminRoleManagementAndLastAdminProtection(t *testing.T) {
 	_, err = h.h.SetRoles(context.Background(), connect.NewRequest(&accountsv1.SetRolesRequest{
 		AccessToken: member.Tokens.AccessToken, PrincipalId: admin.Account.Id, Roles: []string{"user"},
 	}))
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("ordinary principal role-management error = %v, want unauthenticated", err)
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("ordinary principal role-management error = %v, want permission denied", err)
 	}
 
 	_, err = h.h.SetRoles(context.Background(), connect.NewRequest(&accountsv1.SetRolesRequest{
-		AccessToken: admin.Tokens.AccessToken, PrincipalId: admin.Account.Id, Roles: []string{"user"},
+		AccessToken: h.signIn(t, admin.Account.Email), PrincipalId: admin.Account.Id, Roles: []string{"user"},
 	}))
 	if err != nil {
 		t.Fatalf("removing one of two admins: %v", err)
@@ -235,11 +245,11 @@ func TestAdminRoleManagementAndLastAdminProtection(t *testing.T) {
 
 func TestWeakPasswordAndBadEmail(t *testing.T) {
 	h := newHarness(t)
-	_, err := h.h.Register(context.Background(), connect.NewRequest(&accountsv1.RegisterRequest{Email: "x@y.co", Password: "weak"}))
+	_, err := h.h.Register(accounts.WithOwnerPresent(context.Background()), connect.NewRequest(&accountsv1.RegisterRequest{Email: "x@y.co", Password: "weak"}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("want InvalidArgument for weak pw, got %v", err)
 	}
-	_, err = h.h.Register(context.Background(), connect.NewRequest(&accountsv1.RegisterRequest{Email: "not-an-email", Password: "Passw0rd"}))
+	_, err = h.h.Register(accounts.WithOwnerPresent(context.Background()), connect.NewRequest(&accountsv1.RegisterRequest{Email: "not-an-email", Password: "Passw0rd"}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("want InvalidArgument for bad email, got %v", err)
 	}
@@ -383,7 +393,7 @@ func TestAccountLockout(t *testing.T) {
 		Audit:    audit.NewSQLiteLogger(d, clk), Clock: clk, LockThreshold: 3,
 	})
 	h := NewConnectHandler(Deps{Service: svc})
-	if _, err := h.Register(context.Background(), connect.NewRequest(&accountsv1.RegisterRequest{Email: "lock@b.co", Password: "Passw0rd"})); err != nil {
+	if _, err := h.Register(accounts.WithOwnerPresent(context.Background()), connect.NewRequest(&accountsv1.RegisterRequest{Email: "lock@b.co", Password: "Passw0rd"})); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	var lastErr error
@@ -409,8 +419,12 @@ func TestMachinePrincipalExchangeBoundAndUnbound(t *testing.T) {
 		unbound   = "unix:1001"
 	)
 
+	// Linking another computer, and removing a default link, take the
+	// administrator's typed password.
+	typed := h.signIn(t, "machine@b.co")
+
 	linked, err := h.h.LinkMachineAccount(context.Background(), connect.NewRequest(&accountsv1.LinkMachineAccountRequest{
-		AccessToken:    reg.Tokens.AccessToken,
+		AccessToken:    typed,
 		MachineId:      machineID,
 		LocalPrincipal: bound,
 		IsDefault:      true,
@@ -438,7 +452,7 @@ func TestMachinePrincipalExchangeBoundAndUnbound(t *testing.T) {
 		t.Fatalf("resource exchange audience = %q, want scenario-authenticator:bridge", got)
 	}
 	revoked, err := h.h.RevokeMachineAccount(context.Background(), connect.NewRequest(&accountsv1.RevokeMachineAccountRequest{
-		AccessToken: reg.Tokens.AccessToken, MachineId: machineID, LocalPrincipal: bound,
+		AccessToken: typed, MachineId: machineID, LocalPrincipal: bound,
 	}))
 	if err != nil || revoked.Msg.RevokedCount != 1 {
 		t.Fatalf("revoke machine binding = %#v, err=%v", revoked.Msg, err)

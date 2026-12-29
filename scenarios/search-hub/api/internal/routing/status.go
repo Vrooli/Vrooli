@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"search-hub/internal/providers"
@@ -30,6 +32,8 @@ const (
 	statusProbeCeiling      = 2 * time.Second
 	statusProbeLatencyScale = 2
 )
+
+var statusProbeSequence atomic.Uint64
 
 // ErrInvalidProviderStatusRequest reports a caller that did not select one
 // concrete provider for the scoped readiness probe.
@@ -516,33 +520,64 @@ func (r *Router) readIndexStatus(ctx context.Context, p *registryv1.ProviderDesc
 	if body == "" {
 		body = "{}"
 	}
-	probeCtx, cancel := context.WithTimeout(ctx, r.statusProbeTimeout(p.GetProviderId()))
-	defer cancel()
+	providerID := p.GetProviderId()
+	timeout := r.statusProbeTimeout(providerID)
+	probeID := fmt.Sprintf("sh2-status-%016x", statusProbeSequence.Add(1))
 	started := time.Now()
-	defer func() { r.observeStatusProbe(p.GetProviderId(), time.Since(started)) }()
+	probeCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	effectiveTimeout := timeout
+	if callerDeadline, ok := ctx.Deadline(); ok {
+		if remaining := time.Until(callerDeadline); remaining < effectiveTimeout {
+			effectiveTimeout = max(remaining, 0)
+		}
+	}
+	terminalClass := "missing_timestamp"
+	usableTimestamp := false
+	defer func() {
+		elapsed := time.Since(started)
+		r.observeStatusProbe(providerID, elapsed)
+		r.deps.Logger.Printf("search_hub_status_probe provider_id=%q probe_id=%q effective_timeout_ms=%d elapsed_ms=%d terminal_class=%q usable_timestamp=%t",
+			providerID, probeID, effectiveTimeout.Milliseconds(), elapsed.Milliseconds(), terminalClass, usableTimestamp)
+	}()
 	url := strings.TrimRight(base, "/") + hj.GetPath()
 	req, err := http.NewRequestWithContext(probeCtx, providers.HTTPMethod(hj.GetMethod()), url, bytes.NewReader([]byte(body)))
 	if err != nil {
+		terminalClass = "request_invalid"
 		result.age = fmt.Sprintf("unreported: status request invalid: %s", oneLine(err.Error()))
 		return result
 	}
 	providers.ApplyHeaders(req, hj.GetHeaders())
 	resp, err := r.deps.Doer.Do(req)
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(probeCtx.Err(), context.DeadlineExceeded) {
+			terminalClass = "deadline"
+		} else {
+			terminalClass = "transport"
+		}
 		result.age = fmt.Sprintf("unreported: status probe failed: %s", oneLine(err.Error()))
 		return result
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		terminalClass = "http"
 		result.age = fmt.Sprintf("unreported: status probe returned HTTP %d", resp.StatusCode)
 		return result
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(probeCtx.Err(), context.DeadlineExceeded) {
+			terminalClass = "deadline"
+		} else {
+			terminalClass = "transport"
+		}
 		result.age = fmt.Sprintf("unreported: status response unreadable: %s", oneLine(err.Error()))
 		return result
 	}
 	status := providers.DecodeIndexStatus(raw, p.GetIndexTimestampField())
+	if status.Fields == nil {
+		terminalClass = "decode"
+	}
 	readProviderIndexFields(status.Fields, &result)
 	if result.documents == 0 {
 		result.documents = status.PointCount
@@ -550,8 +585,11 @@ func (r *Router) readIndexStatus(ctx context.Context, p *registryv1.ProviderDesc
 	if status.Timestamp.IsZero() {
 		result.age = "unreported: status response has no usable declared index timestamp"
 	} else if status.Timestamp.After(r.deps.Now()) {
+		terminalClass = "invalid_timestamp"
 		result.age = "unreported: provider index timestamp is in the future"
 	} else {
+		terminalClass = "success"
+		usableTimestamp = true
 		result.timestamp = status.Timestamp
 	}
 	return result

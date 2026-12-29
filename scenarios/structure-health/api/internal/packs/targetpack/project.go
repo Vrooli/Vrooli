@@ -246,6 +246,7 @@ func projectRuntimeHome(c projectContract) error {
 		"runtime_db":  {"state/runtime.db", "file", false, false, postureProtected},
 		"secrets":     {"secrets.json", "file", false, true, postureProtected},
 		"secrets_enc": {"secrets.enc.json", "file", false, true, postureProtected},
+		"secrets_key": {"secrets.key", "file", true, true, postureProtected},
 		"bin":         {"bin", "dir", true, false, postureProtected},
 		"shims":       {"shims", "dir", true, false, postureSelfManaged},
 		"backups":     {"backups", "dir", false, false, postureProtected},
@@ -258,6 +259,7 @@ func projectRuntimeHome(c projectContract) error {
 		"artifacts":   {"artifacts", "dir", true, false, postureProtected},
 		// Protected roots delegated to scenario owners. They are durable, so they
 		// carry the protected posture rather than a storage-manager retention.
+		"apps":           {"apps", "dir", false, false, postureProtected},
 		"evidence":       {"evidence", "dir", false, false, postureProtected},
 		"plan_artifacts": {"plan-artifacts", "dir", false, false, postureProtected},
 		"research":       {"research", "dir", false, false, postureProtected},

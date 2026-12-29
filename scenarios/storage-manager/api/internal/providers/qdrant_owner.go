@@ -29,17 +29,24 @@ type QdrantGenerationInspection struct {
 	Eligible           []string           `json:"eligible"`
 	LogicalBytes       int64              `json:"logicalBytes"`
 	PhysicalBytesKnown bool               `json:"physicalBytesKnown"`
+	// Qdrant disk metrics do not measure reclaim on the host filesystem.
+	QdrantDiskBytes          int64 `json:"qdrantDiskBytes"`
+	QdrantDiskBytesKnown     bool  `json:"qdrantDiskBytesKnown"`
+	QdrantDiskBytesLimit     int64 `json:"qdrantDiskBytesLimit,omitempty"`
+	QdrantDiskBytesOverLimit bool  `json:"qdrantDiskBytesOverLimit"`
 }
 
 type QdrantGeneration struct {
-	Metadata       QdrantGenerationMetadata `json:"metadata"`
-	CollectionName string                   `json:"collectionName"`
-	State          string                   `json:"state"`
-	Lease          QdrantLease              `json:"lease"`
-	Points         int                      `json:"points"`
-	Bytes          int64                    `json:"bytes"`
-	CleanupOutcome string                   `json:"cleanupOutcome"`
-	UpdatedAt      time.Time                `json:"updatedAt"`
+	Metadata             QdrantGenerationMetadata `json:"metadata"`
+	CollectionName       string                   `json:"collectionName"`
+	State                string                   `json:"state"`
+	Lease                QdrantLease              `json:"lease"`
+	Points               int                      `json:"points"`
+	Bytes                int64                    `json:"bytes"`
+	QdrantDiskBytes      int64                    `json:"qdrantDiskBytes"`
+	QdrantDiskBytesKnown bool                     `json:"qdrantDiskBytesKnown"`
+	CleanupOutcome       string                   `json:"cleanupOutcome"`
+	UpdatedAt            time.Time                `json:"updatedAt"`
 }
 
 type QdrantGenerationMetadata struct {

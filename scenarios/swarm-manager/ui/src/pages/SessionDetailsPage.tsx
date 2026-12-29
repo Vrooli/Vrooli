@@ -26,7 +26,8 @@ import { optionsToRefs } from "../components/session/context/session-context-opt
 import { sessionKindAllowsContextType } from "../components/session/context/session-context-config";
 import { sessionOption, startupBriefOption, type SessionContextOption } from "../components/session/context/session-context-refs";
 import { clearStagedContextForSession, mergeContextOptions, peekStagedContextForSession } from "../components/session/context/pending-session-context";
-import { readSessionDraft, writeSessionDraft } from "../components/session/session-draft-storage";
+import { useComposerDraft } from "../components/composer/useComposerDraft";
+import { sessionDraftStorageKey } from "../components/session/session-draft-storage";
 import { isUnfilledOpener } from "../components/session/session-starter-suggestions";
 import { useAttachToSessionAction } from "../components/session/context/useAttachToSessionAction";
 import { type ActionMenuItem } from "../components/ui/action-menu";
@@ -56,6 +57,7 @@ import type { AgentSession, AgentSessionArtifact, AgentSessionProposal, Creatabl
  * send left the operator with no record of what they had written.
  */
 interface PendingSend {
+  acknowledge: () => void;
   id: string;
   content: string;
   createdAt: string;
@@ -66,11 +68,14 @@ interface PendingSend {
 
 export function SessionDetailsPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  return <SessionDetail key={sessionId} sessionId={sessionId} />;
+}
+
+function SessionDetail({ sessionId }: { sessionId: string | undefined }) {
   const navigate = useNavigate();
   const closeDetail = useAppBack();
   const isMobile = useMediaQuery("(max-width: 768px)");
   const desktopLayoutRef = useRef<HTMLDivElement>(null);
-	const pendingContextOwnerRef = useRef<string | undefined>(undefined);
 
   const storeSession = useAgentSessionStore((s) =>
     s.sessions.find((session) => session.id === sessionId),
@@ -110,7 +115,7 @@ export function SessionDetailsPage() {
   });
   const { events, isLoading: eventsLoading, error: eventsError, refreshEvents } = useAgentSessionEvents(session);
 
-  const [draft, setDraft] = useState("");
+  const { value: draft, change: setDraft, stage } = useComposerDraft(sessionDraftStorageKey(sessionId ?? "unknown"));
   const [starterJobId, setStarterJobId] = useState<string | undefined>();
   const [pendingContext, setPendingContext] = useState<SessionContextOption[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -120,25 +125,18 @@ export function SessionDetailsPage() {
   const { requestDelete: requestDeleteSession, dialogProps: deleteDialogProps } =
     useDeleteConfirm("session");
   const [mobileSection, setMobileSection] = useState<SessionSectionValue>("conversation");
-  const draftSessionId = sessionId ?? "unknown";
   const sessionAttachments = useComposerImageAttachments(sessionId ? `swarm-session-attachments:${sessionId}` : "swarm-session-attachments:unknown");
 
   useEffect(() => {
-    setDraft(readSessionDraft(draftSessionId));
     setStarterJobId(session?.starterJobId);
     setPendingContext((current) => {
       if (!session || session.status !== "draft") return [];
-      const sameSession = pendingContextOwnerRef.current === session.id;
-      pendingContextOwnerRef.current = session.id;
-      const retained = sameSession
-        ? current.filter(
-            (item) => item.type !== "startup_brief" && sessionKindAllowsContextType(session.kind, item.type),
-          )
-        : [];
+      const retained = current.filter(
+        (item) => item.type !== "startup_brief" && sessionKindAllowsContextType(session.kind, item.type),
+      );
       return [startupBriefOption(session.kind), ...retained];
     });
-    setPendingSend(null);
-  }, [session, draftSessionId]);
+  }, [session]);
 
   useEffect(() => {
     if (!session) return;
@@ -169,18 +167,6 @@ export function SessionDetailsPage() {
     });
   }, [session, startupBriefQuery.data]);
 
-  // While a send is outstanding the composer is empty but the text is not
-  // lost — it lives in pendingSend, and the failure branch persists it under
-  // the same draft key. Writing the (empty) composer value here would clobber
-  // that, so the debounce stands down until the send resolves.
-  useEffect(() => {
-    if (pendingSend) return undefined;
-    const timer = window.setTimeout(() => {
-      writeSessionDraft(draftSessionId, draft);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [draft, draftSessionId, pendingSend]);
-
   const handleDensityChange = useCallback((next: ChatDensity) => {
     setDensity(next);
     rememberChatDensity(next);
@@ -210,16 +196,14 @@ export function SessionDetailsPage() {
         }
         sessionAttachments.clearAll();
         setPendingSend(null);
-        writeSessionDraft(draftSessionId, "");
+        send.acknowledge();
       } catch (err) {
-        // Keep the message visible and recoverable rather than silently
-        // dropping it, and persist the text so a refresh cannot lose it.
+        // The staged draft stays saved for recovery until delivery succeeds.
         setPendingSend((current) => (current && current.id === send.id ? { ...current, delivery: "failed" } : current));
-        writeSessionDraft(draftSessionId, send.content);
         setLocalError(err instanceof Error ? err.message : "Unable to send session message.");
       }
     },
-    [continueSession, draftSessionId, session, sessionAttachments, starterJobId, startSession, uploadSessionAttachments],
+    [continueSession, session, sessionAttachments, starterJobId, startSession, uploadSessionAttachments],
   );
 
   const handleSend = useCallback(() => {
@@ -230,6 +214,7 @@ export function SessionDetailsPage() {
     const message = isUnfilledOpener(session.kind, draft) ? "" : draft.trim();
     if (!message && sessionAttachments.attachments.length === 0 && pendingContext.length === 0 && !starterJobId) return;
     const send: PendingSend = {
+      acknowledge: stage(),
       id: `pending-${session.id}-${session.messages.length}`,
       content: message,
       createdAt: new Date().toISOString(),
@@ -240,11 +225,10 @@ export function SessionDetailsPage() {
       // fact about the transcript rather than a race with our own setState.
       baselineUserMessages: session.messages.filter((entry) => entry.role === "user").length,
     };
-    setDraft("");
     setPendingContext([]);
     setPendingSend(send);
     void deliverMessage(send);
-  }, [deliverMessage, draft, pendingContext, pendingSend, session, sessionAttachments, starterJobId]);
+  }, [deliverMessage, draft, stage, pendingContext, pendingSend, session, sessionAttachments, starterJobId]);
 
   const handleRetrySend = useCallback(() => {
     if (!pendingSend) return;
@@ -258,7 +242,7 @@ export function SessionDetailsPage() {
     setDraft(pendingSend.content);
     setPendingContext(pendingSend.context);
     setPendingSend(null);
-  }, [pendingSend]);
+  }, [pendingSend, setDraft]);
 
   const handleRefresh = useCallback(async () => {
     if (!session) return;
@@ -316,8 +300,10 @@ export function SessionDetailsPage() {
     }
   }, [cancelSession, session]);
 
+  const [deleteError, setDeleteError] = useState<string>();
   const handleDelete = useCallback(() => {
     if (!session) return;
+    setDeleteError(undefined);
     requestDeleteSession({
       entityName: session.title.trim() || session.id,
       description:
@@ -332,10 +318,13 @@ export function SessionDetailsPage() {
       onConfirm: async () => {
         setLocalError(null);
         try {
+          setDeleteError(undefined);
           await deleteSession(session.id);
           closeDetail();
         } catch (err) {
-          setLocalError(err instanceof Error ? err.message : "Unable to delete session.");
+          const message = err instanceof Error ? err.message : "Unable to delete session.";
+          setDeleteError(message);
+          setLocalError(message);
           throw err; // keep the confirm dialog open so the user can retry
         }
       },
@@ -609,7 +598,7 @@ export function SessionDetailsPage() {
         )}
       </div>
       {attachToSession.sheet}
-      <ConfirmDialog {...deleteDialogProps} />
+      <ConfirmDialog {...deleteDialogProps} errorMessage={deleteError} />
     </DetailPageLayout>
   );
 }

@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -21,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 	apidb "github.com/vrooli/api-core/database"
 	db "github.com/vrooli/api-core/databasetest"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/metrics"
 	core "github.com/vrooli/api-core/validationrun"
 	"github.com/vrooli/maturity-go/assessment"
@@ -535,7 +535,12 @@ func TestSavedDesktopBindingCannotFallBackToFleetIsolation(t *testing.T) {
 	require.NoError(t, err, "false/default bundled_runtime preserves legacy scenario routing")
 	legacyIsolation, ok := legacyOptions.Isolation.(*execution.RoutingIsolation)
 	require.True(t, ok)
-	require.Equal(t, reflect.ValueOf(execution.NewRoutingIsolation().ResolveTarget).Pointer(), reflect.ValueOf(legacyIsolation.ResolveTarget).Pointer(), "legacy binding keeps the fleet discovery resolver")
+	// Probe the actual resolver without contacting a live scenario. Inlined
+	// closures may have different function addresses for identical behavior.
+	_, err = legacyIsolation.ResolveTarget(context.Background(), "")
+	var discoveryError *discovery.Error
+	require.ErrorAs(t, err, &discoveryError, "legacy binding keeps the fleet discovery resolver")
+	require.Equal(t, discovery.ErrInvalidInput, discoveryError.Kind)
 
 	for _, binding := range []*scenariovalidationv1.DesktopValidationBinding{
 		{TargetId: "incomplete", BundledRuntime: true},

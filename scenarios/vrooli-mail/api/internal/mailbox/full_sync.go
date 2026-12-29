@@ -125,6 +125,85 @@ func (s FullSync) Step(ctx context.Context, account string) (State, error) {
 	return s.Store.CapturePage(ctx, state, messages, page.NextPageToken)
 }
 
+// RecentReader exposes the newest messages without advancing the full-scan
+// cursor. The provider lists messages newest-first, so a full scan that began
+// earlier would otherwise hide mail that arrives while the scan is running
+// until the scan and its catch-up complete.
+type RecentSync interface {
+	CaptureRecent(context.Context, string) error
+}
+
+const recentMessageLimit = 5
+
+// CaptureRecent persists the newest provider messages even while a long full
+// scan is in progress. It never moves the scan cursor, never marks messages
+// deleted, and reuses the same owner/binding authorization and commit guard.
+func (s FullSync) CaptureRecent(ctx context.Context, account string) error {
+	scope, err := s.scope(ctx, account)
+	if err != nil {
+		return err
+	}
+	state, err := s.Store.Load(ctx, account, scope.binding)
+	if err != nil {
+		return err
+	}
+	if state.AccountID != account || state.BindingID != scope.binding {
+		return ErrConflict
+	}
+	page, err := s.Provider.ListMessages(ctx, scope.binding, "", recentMessageLimit)
+	if err != nil {
+		return err
+	}
+	if len(page.Messages) > recentMessageLimit {
+		return ErrConflict
+	}
+	ids := make([]string, 0, len(page.Messages))
+	refs := make(map[string]gmail.MessageRef, len(page.Messages))
+	for _, ref := range page.Messages {
+		if !valid(ref.ID, 256) || !valid(ref.ThreadID, 256) {
+			return ErrConflict
+		}
+		if _, duplicate := refs[ref.ID]; duplicate {
+			continue
+		}
+		refs[ref.ID] = ref
+		ids = append(ids, ref.ID)
+	}
+	captured, err := s.Store.CapturedIDs(ctx, account, ids)
+	if err != nil {
+		return err
+	}
+	messages := make([]gmail.Message, 0, len(ids))
+	for _, id := range ids {
+		if captured[id] {
+			continue
+		}
+		if err := checkSyncGuard(ctx); err != nil {
+			return err
+		}
+		message, e := s.Provider.GetMessage(ctx, scope.binding, id)
+		if errors.Is(e, gmail.ErrMessageGone) {
+			continue
+		}
+		if e != nil {
+			return e
+		}
+		ref := refs[id]
+		if message.ID != id || message.ThreadID != ref.ThreadID || !valid(message.ThreadID, 256) || message.Payload == nil {
+			return ErrConflict
+		}
+		messages = append(messages, message)
+	}
+	if len(messages) == 0 {
+		return nil
+	}
+	current, err := s.scope(ctx, account)
+	if err != nil || current != scope {
+		return ErrConflict
+	}
+	return s.Store.CaptureMessages(ctx, state, messages)
+}
+
 // BeginIncremental starts history replay from the last committed checkpoint;
 // an expired provider cursor must be recovered by an explicit new full scan.
 func (s FullSync) BeginIncremental(ctx context.Context, account string) (State, error) {

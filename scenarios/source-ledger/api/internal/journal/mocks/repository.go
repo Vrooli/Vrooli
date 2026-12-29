@@ -20,6 +20,7 @@ type Repository struct {
 	Retries      [][]string
 	RetryItems   []journal.RetryItem
 	Acknowledged []string
+	RetiredItems []string
 	Pruned       int
 	Reconciled   int
 }
@@ -87,6 +88,11 @@ func (r *Repository) CompleteClassificationRetry(_ context.Context, item journal
 }
 
 func (r *Repository) DeferClassificationRetry(context.Context, string) error { return nil }
+
+func (r *Repository) RetireClassificationRetry(_ context.Context, id string) error {
+	r.RetiredItems = append(r.RetiredItems, id)
+	return nil
+}
 
 func (r *Repository) PruneResolvedClassificationRetries(context.Context) (int, error) {
 	return r.Pruned, nil

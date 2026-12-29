@@ -165,12 +165,18 @@ func (p *FileProvider) temporaryEntryMinAge(ctx context.Context, entry cleanup.F
 		p.temporaryUnitRoot(entry.Path) != "/tmp" || !coreRetention.IsBuildSnapshotTemporaryName(entry.Path) {
 		return normal
 	}
-	path := filepath.Join(entry.Path, coreRetention.BuildSnapshotTemporaryMarker)
-	marker, err := p.files.Stat(ctx, path)
-	if err == nil && marker.Mode.IsRegular() && marker.Mode.Perm() == 0o600 && marker.Size == 0 && !marker.IsDir {
+	if p.holdsSnapshotMarker(ctx, entry.Path) {
 		return disposable
 	}
 	return normal
+}
+
+// holdsSnapshotMarker reports the empty marker file the build-snapshot producer
+// writes. Its permission bits are no part of the declaration: the producer
+// makes the whole copy read-only, marker included.
+func (p *FileProvider) holdsSnapshotMarker(ctx context.Context, dir string) bool {
+	marker, err := p.files.Stat(ctx, filepath.Join(dir, coreRetention.BuildSnapshotTemporaryMarker))
+	return err == nil && marker.Mode.IsRegular() && !marker.IsDir && marker.Size == 0
 }
 
 // Native temporary traversal binds a candidate to its configured root and

@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -809,6 +810,44 @@ func TestDriverInfoUnavailable(t *testing.T) {
 	}
 	if got["available"] != false {
 		t.Errorf("available = %v, want false", got["available"])
+	}
+	if got["protectedExecution"] != false {
+		t.Errorf("an unavailable driver cannot run protected jobs: %s", body)
+	}
+}
+
+func TestDriverInfoChecksProtectedExecutionOnTheSelectedDriver(t *testing.T) {
+	for _, tc := range []struct {
+		name                     string
+		protected, backend, want bool
+	}{
+		{"tracking only", false, true, false},
+		{"missing backend", true, false, false},
+		{"available backend", true, true, runtime.GOOS == "linux" || runtime.GOOS == "darwin"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := mocks.NewFakeDriver()
+			if tc.protected {
+				d.ContainmentLevelVal = driver.ContainmentRequired
+				d.CapabilitiesValue.Protected = true
+			}
+			starter := procmocks.NewFakeStarter()
+			if tc.backend {
+				starter.SetLookPath("sandbox-exec", "/usr/bin/sandbox-exec")
+				starter.SetLookPath("bwrap", "/usr/bin/bwrap")
+				starter.AddCommand("/usr/bin/bwrap --version", procmocks.CommandBehavior{Stdout: []byte("bubblewrap 0.8.0\n")})
+			}
+			live := newLive(t, &sandboxiface.FakeService{}, withDriver(d), withStarter(starter))
+			resp, body := live.Do(t, http.MethodGet, "/api/v1/driver/info", nil)
+			var got map[string]any
+			if resp.StatusCode != http.StatusOK || resp.Header.Get("Cache-Control") != "no-store" || json.Unmarshal(body, &got) != nil ||
+				got["available"] != true || got["protectedExecution"] != tc.want {
+				t.Fatalf("driver readiness status=%d, body=%s, want protectedExecution=%t", resp.StatusCode, body, tc.want)
+			}
+			if !tc.protected && len(starter.Calls) != 0 {
+				t.Errorf("tracking-only driver probed a process backend: %v", starter.Calls)
+			}
+		})
 	}
 }
 

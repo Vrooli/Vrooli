@@ -18,11 +18,12 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	client, base := cliapp.NewConnectHTTPClient(core)
 	h := &handlers{client: msgconnect.NewMessagesServiceClient(client, base)}
 	return cliapp.LoadFromManifestPrimitives(manifest, "messages", map[string]cliapp.PrimitiveHandler{
-		msgconnect.MessagesServiceName + ".SemanticSearch":  cliapp.ProtoList(h.semantic, h.semanticReport),
-		msgconnect.MessagesServiceName + ".ListMessages":    cliapp.ProtoList(h.thread, h.report),
-		msgconnect.MessagesServiceName + ".GetMessage":      cliapp.ProtoList(h.get, h.getReport),
-		msgconnect.MessagesServiceName + ".GetAttachment":   cliapp.ProtoMutation(h.downloadAttachment, h.downloadReport),
-		msgconnect.MessagesServiceName + ".OrganizeMessage": cliapp.ProtoMutation(h.organize, h.organizeReport),
+		"list": cliapp.ProtoList(h.list, h.report),
+		msgconnect.MessagesServiceName + ".SemanticSearch":          cliapp.ProtoList(h.semantic, h.semanticReport),
+		msgconnect.MessagesServiceName + ".ListMessages":            cliapp.ProtoList(h.thread, h.report),
+		msgconnect.MessagesServiceName + ".GetMessage":              cliapp.ProtoList(h.get, h.getReport),
+		msgconnect.MessagesServiceName + ".GetAttachment":           cliapp.ProtoMutation(h.downloadAttachment, h.downloadReport),
+		msgconnect.MessagesServiceName + ".OrganizeMessage":         cliapp.ProtoMutation(h.organize, h.organizeReport),
 		msgconnect.MessagesServiceName + ".WaitForVerificationCode": cliapp.ProtoList(h.waitForCode, h.waitForCodeReport),
 	})
 }
@@ -67,7 +68,6 @@ func (*handlers) semanticReport(_ cliapp.OperationContext, msg *pb.SemanticSearc
 	}
 	return cliapp.ListReport{Summary: []string{"Ranking covers this captured page only; mailbox coverage is unknown."}, ResultsHeading: "Messages", Results: items, RetrievalHints: hints}
 }
-
 
 func (h *handlers) waitForCode(ctx cliapp.OperationContext) (*pb.WaitForVerificationCodeResponse, error) {
 	timeout, err := strconv.Atoi(ctx.Flag("timeout"))
@@ -144,12 +144,34 @@ type handlers struct {
 	client msgconnect.MessagesServiceClient
 }
 
+func declaredFlag(ctx cliapp.OperationContext, name string) string {
+	if !ctx.FlagDeclared(name) {
+		return ""
+	}
+	return ctx.Flag(name)
+}
+
+func (h *handlers) list(ctx cliapp.OperationContext) (*pb.ListMessagesResponse, error) {
+	return h.listMessages(ctx)
+}
+
 func (h *handlers) thread(ctx cliapp.OperationContext) (*pb.ListMessagesResponse, error) {
+	return h.listMessages(ctx)
+}
+
+func (h *handlers) listMessages(ctx cliapp.OperationContext) (*pb.ListMessagesResponse, error) {
 	limit, err := strconv.Atoi(ctx.Flag("limit"))
 	if err != nil || limit < 1 || limit > 100 {
 		return nil, fmt.Errorf("limit must be between 1 and 100")
 	}
-	req := &pb.ListMessagesRequest{AccountId: ctx.Flag("account"), ThreadId: ctx.Flag("thread"), ReferencesMessageId: ctx.Flag("references"), Limit: int32(limit)}
+	req := &pb.ListMessagesRequest{
+		AccountId:           ctx.Flag("account"),
+		ThreadId:            declaredFlag(ctx, "thread"),
+		ReferencesMessageId: declaredFlag(ctx, "references"),
+		Query:               declaredFlag(ctx, "query"),
+		LabelId:             declaredFlag(ctx, "label"),
+		Limit:               int32(limit),
+	}
 	id, raw := ctx.Flag("cursor-id"), ctx.Flag("cursor-time")
 	if (id == "") != (raw == "") {
 		return nil, fmt.Errorf("cursor-id and cursor-time must be provided together")
@@ -163,10 +185,10 @@ func (h *handlers) thread(ctx cliapp.OperationContext) (*pb.ListMessagesResponse
 	}
 	resp, err := h.client.ListMessages(context.Background(), connect.NewRequest(req))
 	if err != nil {
-		return nil, cliapp.WrapAPIError("list captured thread", err, nil)
+		return nil, cliapp.WrapAPIError("list captured messages", err, nil)
 	}
 	if resp == nil || resp.Msg == nil {
-		return nil, fmt.Errorf("thread response missing")
+		return nil, fmt.Errorf("message list response missing")
 	}
 	return resp.Msg, nil
 }

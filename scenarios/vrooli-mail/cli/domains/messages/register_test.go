@@ -98,7 +98,16 @@ func TestThreadCommandScopesAndContinuesCapturedPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := group.Subcommands[0]
+	var cmd cliapp.Command
+	for _, candidate := range group.Subcommands {
+		if candidate.Name == "thread" {
+			cmd = candidate
+			break
+		}
+	}
+	if cmd.Name == "" {
+		t.Fatal("thread command missing")
+	}
 	var out strings.Builder
 	ctx, err := cliapp.NewTestRunContextFromArgs(cmd.Args, []string{"--account", "a", "--thread", "thread", "--references", "<original@example.test>", "--cursor-id", "previous", "--cursor-time", "10"}, core, &out, nil)
 	if err != nil {

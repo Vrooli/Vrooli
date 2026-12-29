@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/vrooli/api-core/localprincipal"
 )
@@ -26,6 +27,30 @@ func PeerPrincipal(ctx context.Context) (localprincipal.Principal, bool) {
 	return principal, ok
 }
 
+// handover is how long a restart gives the process it replaces to let go.
+const handover = 5 * time.Second
+
+// waitUntilFree refuses a socket that somebody still serves. Removing it would
+// cut every local program off from the authenticator that is running.
+func waitUntilFree(ctx context.Context, path string) error {
+	ctx, cancel := context.WithTimeout(ctx, handover)
+	defer cancel()
+	for {
+		conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
+		if err != nil && ctx.Err() == nil {
+			return nil
+		}
+		if conn != nil {
+			_ = conn.Close()
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("another authenticator serves %s; give this one its own with VROOLI_AUTH_SOCKET", path)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
 // Start binds the socket before returning and serves until stop is called or
 // the parent context ends. The listener is deliberately broad (0666): local
 // users may connect, but only a bound kernel principal can exchange a token.
@@ -38,6 +63,9 @@ func Start(ctx context.Context, path string, handler http.Handler) (func(), erro
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
 		return nil, fmt.Errorf("create local exchange directory: %w", err)
+	}
+	if err := waitUntilFree(ctx, path); err != nil {
+		return nil, err
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("remove stale local exchange socket: %w", err)

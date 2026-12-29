@@ -370,3 +370,22 @@ func TestJobsRunDeferRefusesTheLiveQueueUnderTest(t *testing.T) {
 		t.Fatalf("error = %v, want the live queue refused", err)
 	}
 }
+
+func TestRequestedStartUsesQueueAdmissionWithoutQuietForecast(t *testing.T) {
+	deps, _, host, _ := capacityTestDeps(t, 0)
+	args := []string{"--id", testPlanJobID, "--start-now"}
+	if err := runJobsRun(deps, args); err == nil {
+		t.Fatal("accepted timing without queue")
+	}
+	args = append(args, "--defer", "--run-estimate", "5m")
+	if err := runJobsRun(deps, append(args, "--after", "1h")); err == nil {
+		t.Fatal("accepted conflicting timing")
+	}
+	if err := runJobsRun(deps, args); err != nil {
+		t.Fatal(err)
+	}
+	job, err := queuedJob(t, deps, queueJobID(testPlanJobID))
+	if err != nil || job.Start != schedule.StartNow || !job.SelfAdmits || len(host.Live(job.ID)) != 0 {
+		t.Fatalf("start choice lost or capacity granted before execution: %+v %v", job, err)
+	}
+}

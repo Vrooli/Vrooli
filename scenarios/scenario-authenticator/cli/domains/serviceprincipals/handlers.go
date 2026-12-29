@@ -12,6 +12,7 @@ import (
 
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliutil"
+	"scenario-authenticator/cli/domains/auth"
 	"scenario-authenticator/cli/internal/operatortoken"
 	"scenario-authenticator/cli/internal/principalsync"
 )
@@ -21,7 +22,9 @@ type handlers struct {
 	store     principalsync.CredentialStore
 	lifecycle principalsync.Lifecycle
 	// issuer builds the issuer an apply uses, given the --access-token flag.
-	issuer   func(accessToken string) principalsync.Issuer
+	issuer func(accessToken string) principalsync.Issuer
+	// signIn asks the person at the terminal for the session issuing needs.
+	signIn   func() (string, error)
 	retained func(root, release string) principalsync.RetainedActivator
 }
 
@@ -31,6 +34,10 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 		lifecycle: vrooliLifecycle{stderr: os.Stderr},
 		retained: func(root, release string) principalsync.RetainedActivator {
 			return retainedEnrollment{root: root, priorID: release, run: runVrooli, progress: os.Stderr}
+		},
+		signIn: func() (string, error) {
+			httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
+			return auth.SignIn(accountsconnect.NewAccountsServiceClient(httpClient, baseURL))
 		},
 		issuer: func(accessToken string) principalsync.Issuer {
 			httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
@@ -78,7 +85,13 @@ func (h *handlers) sync(ctx cliapp.RunContext) error {
 		Lifecycle:  h.lifecycle,
 	}
 	if apply {
-		deps.Issuer = h.issuer(ctx.Flag("access-token"))
+		token := ctx.Flag("access-token")
+		if ctx.BoolFlag("sign-in") {
+			if token, err = h.signIn(); err != nil {
+				return err
+			}
+		}
+		deps.Issuer = h.issuer(token)
 		if release != "" {
 			deps.Retained = h.retained(root, release)
 		}

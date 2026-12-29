@@ -12,6 +12,7 @@ import (
 	"time"
 
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
+	"github.com/vrooli/vrooli/packages/capacity/schedule"
 	"github.com/vrooli/vrooli/packages/modelvariant"
 	"github.com/vrooli/vrooli/resources/model-forge/cli/internal/admission"
 )
@@ -32,6 +33,7 @@ func queueJobID(jobID string) string { return "model-forge:" + jobID }
 type deferRequest struct {
 	Plan          modelvariant.Plan
 	RunEstimate   time.Duration
+	StartNow      bool
 	By, After     time.Time
 	Root          string
 	Timeout       time.Duration
@@ -40,8 +42,8 @@ type deferRequest struct {
 
 // queueRequest is the host queue's request for the job. The queued command
 // takes its own claims once it runs (SelfAdmits), may step idle model servers
-// down (--allow-reclaim; the queue only starts it when the hours ahead are
-// expected to be quiet), and resumes an interrupted job by itself (--deferred).
+// down (--allow-reclaim) and normally waits for quiet hours. The command
+// runs only after the queue grants admission, and resumes an interrupted job by itself (--deferred).
 func queueRequest(request deferRequest, home string) capacityapp.DeferRequest {
 	plan := request.Plan
 	argv := []string{"resource-model-forge", "jobs", "run", "--id", plan.JobID, "--admit", "--allow-reclaim", "--deferred"}
@@ -54,7 +56,11 @@ func queueRequest(request deferRequest, home string) capacityapp.DeferRequest {
 	if request.VerifyDigests {
 		argv = append(argv, "--verify-digests")
 	}
-	return capacityapp.DeferRequest{
+	start := schedule.StartQuiet
+	if request.StartNow {
+		start = schedule.StartNow
+	}
+	return capacityapp.DeferRequest{Start: start,
 		ID: queueJobID(plan.JobID), NextRound: true, Owner: queueOwner, Tier: admission.DefaultPriority,
 		Demand: admission.Demand(plan), Run: request.RunEstimate, After: request.After, By: request.By,
 		SelfAdmits: true, Argv: argv, HomeDir: home,
@@ -176,6 +182,7 @@ func runJobsAdmitCheck(deps Deps, args []string) error {
 	fs.SetOutput(deps.Stderr)
 	jobID := fs.String("id", "", "Job id")
 	rootFlag := fs.String("root", "", "Data root override")
+	startNow := fs.Bool("start-now", false, "Check current capacity without waiting for quiet hours")
 	runEstimateFlag := fs.Duration("run-estimate", 0, "Expected run time (default: the job's previous attempt)")
 	asJSON := fs.Bool("json", false, "Emit JSON")
 	if err := fs.Parse(args); err != nil {
@@ -206,7 +213,7 @@ func runJobsAdmitCheck(deps Deps, args []string) error {
 			run, runBasis = previous.Round(time.Second), "the job's previous attempt"
 		}
 	}
-	forecast, err := admission.Check(ctx, plan, run, deps.Admission)
+	forecast, err := admission.CheckTiming(ctx, plan, run, deps.Admission, *startNow)
 	if err != nil {
 		return err
 	}

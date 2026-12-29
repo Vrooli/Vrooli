@@ -48,6 +48,11 @@
       "command": "reject"
     },
     {
+      "path": "change undo",
+      "group": "change",
+      "command": "undo"
+    },
+    {
       "path": "maintenance driver",
       "group": "maintenance",
       "command": "driver"

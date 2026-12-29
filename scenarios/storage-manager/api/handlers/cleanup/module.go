@@ -806,13 +806,6 @@ func runtimeHomeProviderConfigs(repoRoot, home string, repairers ...cleanupcore.
 		// Protected entries are not unowned: scenario-binaries still removes a
 		// proven orphan CLI triple under its own ledger and lease rules. What
 		// is refused is bulk, age-or-size-driven walking of a shared root.
-		if entry.Key == "test_runs" {
-			// Run evidence has a lifecycle owner. A generic whole-scenario
-			// directory prune cannot consult run status, keep-count, or pin
-			// leases, so the test-genie-run-retention provider handles this
-			// shared class one run at a time.
-			continue
-		}
 		if entry.Protected || !entry.Regenerable || entry.Cleanup != "storage_manager" || entry.Retention == nil {
 			continue
 		}

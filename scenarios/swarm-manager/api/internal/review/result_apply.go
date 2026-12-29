@@ -2,6 +2,7 @@ package review
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 )
 
@@ -17,14 +18,28 @@ type reviewHandoff struct {
 	Disposition            *Disposition            `json:"disposition,omitempty"`
 }
 
-type reviewResultEnvelope struct {
-	Verdict string          `json:"verdict"`
-	Handoff json.RawMessage `json:"handoff"`
+type reviewTerminalResult struct {
+	Outcome string        `json:"outcome"`
+	Handoff reviewHandoff `json:"handoff"`
 }
 
 func FinalizeRoundFromResult(round *Round, result json.RawMessage, outcome string) error {
-	applyReviewHandoff(round, parseReviewHandoff(result))
+	outcome = strings.TrimSpace(outcome)
 	if isReviewSuccessOutcome(outcome) {
+		var terminal reviewTerminalResult
+		if err := json.Unmarshal(result, &terminal); err != nil {
+			return fmt.Errorf("decode independent review result: %w", err)
+		}
+		if terminal.Outcome != outcome {
+			return fmt.Errorf("independent review result outcome %q does not match terminal outcome %q", terminal.Outcome, outcome)
+		}
+		if strings.TrimSpace(terminal.Handoff.Verdict) == "" {
+			return fmt.Errorf("independent review result is missing handoff verdict")
+		}
+		if !reviewOutcomeMatchesVerdict(outcome, terminal.Handoff.Verdict) {
+			return fmt.Errorf("independent review outcome %q contradicts handoff verdict %q", outcome, terminal.Handoff.Verdict)
+		}
+		applyReviewHandoff(round, terminal.Handoff)
 		if err := round.TransitionStatus(RoundStatusComplete); err != nil {
 			return err
 		}
@@ -34,6 +49,9 @@ func FinalizeRoundFromResult(round *Round, result json.RawMessage, outcome strin
 		}
 		*round = normalized
 	} else {
+		if outcome != "" && outcome != "failed" {
+			return fmt.Errorf("independent review has unsupported terminal outcome %q", outcome)
+		}
 		if err := round.TransitionStatus(RoundStatusFailed); err != nil {
 			return err
 		}
@@ -43,6 +61,19 @@ func FinalizeRoundFromResult(round *Round, result json.RawMessage, outcome strin
 	}
 	round.CurrentRunStatus = ""
 	return nil
+}
+
+func reviewOutcomeMatchesVerdict(outcome, verdict string) bool {
+	switch outcome {
+	case "accepted":
+		return verdict == "ready" || verdict == "ready_with_notes"
+	case "changes-requested":
+		return verdict == "needs_work"
+	case "inconclusive":
+		return verdict == "not_assessable"
+	default:
+		return false
+	}
 }
 
 func applyReviewHandoff(round *Round, handoff reviewHandoff) {
@@ -67,34 +98,6 @@ func applyReviewHandoff(round *Round, handoff reviewHandoff) {
 	if handoff.Disposition != nil {
 		round.Disposition = handoff.Disposition
 	}
-}
-
-func parseReviewHandoff(raw json.RawMessage) reviewHandoff {
-	if len(raw) == 0 {
-		return reviewHandoff{}
-	}
-	var envelope reviewResultEnvelope
-	if json.Unmarshal(raw, &envelope) == nil && len(envelope.Handoff) > 0 {
-		var handoff reviewHandoff
-		if json.Unmarshal(envelope.Handoff, &handoff) == nil {
-			if strings.TrimSpace(handoff.Verdict) == "" {
-				handoff.Verdict = strings.TrimSpace(envelope.Verdict)
-			}
-			return handoff
-		}
-	}
-	var direct struct {
-		Handoff json.RawMessage `json:"handoff"`
-	}
-	if json.Unmarshal(raw, &direct) == nil && len(direct.Handoff) > 0 {
-		var handoff reviewHandoff
-		if json.Unmarshal(direct.Handoff, &handoff) == nil {
-			return handoff
-		}
-	}
-	var handoff reviewHandoff
-	_ = json.Unmarshal(raw, &handoff)
-	return handoff
 }
 
 func isReviewSuccessOutcome(outcome string) bool {

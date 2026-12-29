@@ -71,3 +71,13 @@ func TestVerificationCodeRequiresSeparatePermissionAndExtractsRecentCode(t *test
 		t.Fatalf("expired code permission accepted: %v", err)
 	}
 }
+
+func TestExtractCodeRejectsStatementAccountNumbers(t *testing.T) {
+	body := "Your statement is ready. Account number 4740963 appears on page 2 of this statement."
+	if code := extractCodeFromParts(body, "Your Discover it Card statement is ready", ""); code != "" {
+		t.Fatalf("statement account number accepted as verification code: %q", code)
+	}
+	if code := extractCodeFromParts("Your verification code is 482913. It expires in 10 minutes.", "Your verification code", ""); code != "482913" {
+		t.Fatalf("real verification code rejected: %q", code)
+	}
+}

@@ -54,6 +54,8 @@ type Session struct {
 	CreatedAt       time.Time `json:"created_at"`
 	ExpiresAt       time.Time `json:"expires_at"`
 	RefreshFamilyID string    `json:"refresh_family_id,omitempty"`
+	// Methods is how the person proved themselves when the session began.
+	Methods []string `json:"amr,omitempty"`
 }
 
 // Manager owns sessions + refresh-family + blacklist over a redisstate.Store.
@@ -81,7 +83,7 @@ func (m *Manager) StoreSession(ctx context.Context, userID, ip, userAgent string
 // StoreSessionForFamily persists a session bound to one refresh-token family.
 // The binding lets a per-session revoke invalidate the refresh material that
 // could otherwise recreate the revoked session.
-func (m *Manager) StoreSessionForFamily(ctx context.Context, userID, ip, userAgent, familyID string) (string, error) {
+func (m *Manager) StoreSessionForFamily(ctx context.Context, userID, ip, userAgent, familyID string, methods ...string) (string, error) {
 	id, err := authcrypto.GenerateRefreshToken() // 32-byte random id, same generator
 	if err != nil {
 		return "", fmt.Errorf("generate session id: %w", err)
@@ -95,6 +97,7 @@ func (m *Manager) StoreSessionForFamily(ctx context.Context, userID, ip, userAge
 		CreatedAt:       now,
 		ExpiresAt:       now.Add(sessionTTL),
 		RefreshFamilyID: strings.TrimSpace(familyID),
+		Methods:         methods,
 	}
 	data, err := json.Marshal(sess)
 	if err != nil {

@@ -102,6 +102,31 @@ func (s *sqliteRepository) ResolveDefaultMachineBinding(ctx context.Context, mac
 	}
 }
 
+func (s *sqliteRepository) DefaultAccounts(ctx context.Context) ([]string, error) {
+	return s.ids(ctx, `SELECT DISTINCT account_id FROM machine_bindings WHERE is_default = 1`)
+}
+
+func (s *sqliteRepository) Administrators(ctx context.Context, realmID string) ([]string, error) {
+	return s.ids(ctx, `SELECT id FROM accounts WHERE realm_id = ? AND EXISTS (SELECT 1 FROM json_each(accounts.roles) WHERE value = 'admin')`, realmID)
+}
+
+func (s *sqliteRepository) ids(ctx context.Context, query string, args ...any) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query accounts: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
 func (s *sqliteRepository) RevokeMachineBinding(ctx context.Context, machineID, localPrincipal, accountID string) (int, error) {
 	result, err := s.db.ExecContext(ctx, `DELETE FROM machine_bindings WHERE machine_id = ? AND local_principal = ? AND account_id = ?`, machineID, localPrincipal, accountID)
 	if err != nil {

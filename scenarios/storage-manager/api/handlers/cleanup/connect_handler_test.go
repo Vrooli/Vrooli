@@ -45,9 +45,6 @@ func TestConnectHandlerListsProviderMetadataAndPolicy(t *testing.T) {
 
 func TestRuntimeHomeProviderConfigsRegisterOnlyContractEligibleEntries(t *testing.T) {
 	configs := runtimeHomeProviderConfigs("/home/matthalloran8/Vrooli", t.TempDir())
-	if len(configs) != 4 {
-		t.Fatalf("runtime-home provider count = %d, want four generic cleanup entries (bin/artifacts/processes are protected; test_runs is owner-managed)", len(configs))
-	}
 	for _, cfg := range configs {
 		if cfg.ID == "runtime-home-processes" {
 			t.Fatal("live process ownership authority registered for generic directory cleanup")
@@ -72,9 +69,53 @@ func TestRuntimeHomeProviderConfigsRegisterOnlyContractEligibleEntries(t *testin
 		if cfg.ID == "runtime-home-plan_artifacts" {
 			t.Fatalf("plan-artifacts registered for generic cleanup: %#v", cfg)
 		}
-		if cfg.ID == "runtime-home-test_runs" {
-			t.Fatalf("shared run root registered for generic cleanup: %#v", cfg)
+	}
+}
+
+// A folder with an owner of its own is not offered by the general provider too:
+// two owners means two sets of safety rules, and the looser one wins.
+func TestEveryCleanupFolderHasOneOwner(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join("..", "..", "..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("VROOLI_HOME", filepath.Join(home, ".vrooli"))
+	specs, err := governedRootSpecs(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	builtIns, err := providers.ConservativeBuiltIns(providers.BuiltInDeps{
+		RuntimeHomeProviders: runtimeHomeProviderConfigs(repoRoot, home),
+		GovernedRootSpecs:    specs,
+		GovernedRoots:        declaredGovernedRoots(repoRoot),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := map[string]string{}
+	for _, provider := range builtIns {
+		reporter, ok := provider.(interface{ GovernedRoots() []string })
+		if !ok {
+			continue
 		}
+		for _, root := range reporter.GovernedRoots() {
+			if other, taken := owner[root]; taken {
+				t.Errorf("%s is owned by %s and %s", root, other, provider.Metadata().ID)
+			}
+			owner[root] = provider.Metadata().ID
+		}
+	}
+	runtimeHome := filepath.Join(home, ".vrooli")
+	if got := owner[filepath.Join(runtimeHome, "tmp", "go-work")]; got != "go-work-dirs" {
+		t.Errorf("Go work folder owner = %q", got)
+	}
+	if got := owner[filepath.Join(runtimeHome, "test-runs")]; got != "" {
+		t.Errorf("run evidence, which its owner prunes run by run, is offered whole by %q", got)
+	}
+	if got := owner[filepath.Join(runtimeHome, "logs")]; got != "runtime-home-logs" {
+		t.Errorf("logs owner = %q", got)
 	}
 }
 

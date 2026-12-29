@@ -141,12 +141,13 @@ func TestSharedValidateTargetScenario(t *testing.T) {
 
 func TestSharedValidateTargetProject(t *testing.T) {
 	shared := NewSharedHandler(newTestHandler())
-	resp, err := shared.ValidateTarget(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateTargetRequest{
-		Target: &commonv1.ValidationTarget{
-			Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_PROJECT,
-			Id:   "repo",
-		},
-	}))
+	root := t.TempDir()
+	target := &commonv1.ValidationTarget{
+		Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_PROJECT,
+		Id:   "repo",
+		Root: root,
+	}
+	resp, err := shared.ValidateTarget(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateTargetRequest{Target: target, Path: root}))
 	if err != nil {
 		t.Fatalf("project target validation: %v", err)
 	}
@@ -155,6 +156,13 @@ func TestSharedValidateTargetProject(t *testing.T) {
 	}
 	if resp.Msg.GetStatus() == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_UNSPECIFIED {
 		t.Fatalf("project response status must be concrete: %v", resp.Msg.GetStatus())
+	}
+
+	// Without a root there is nothing to read, and the server must not guess one.
+	target.Root = ""
+	_, err = shared.ValidateTarget(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateTargetRequest{Target: target}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("rootless project target = %v, want invalid argument", err)
 	}
 }
 

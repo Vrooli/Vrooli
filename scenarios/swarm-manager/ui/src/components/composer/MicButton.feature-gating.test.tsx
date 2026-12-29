@@ -1,16 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { AudioToolsProvider, createAudioToolsClient } from "../../audio-integration/client";
 import { MicButton } from "./MicButton";
 
-const capture = vi.hoisted(() => ({ options: undefined as Record<string, unknown> | undefined }));
+const capture = vi.hoisted(() => ({ state: "idle", rejectedAudio: null as Record<string, string> | null, dismiss: vi.fn(), options: undefined as Record<string, unknown> | undefined }));
 
 vi.mock("../../audio-integration", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../audio-integration")>();
   return { ...actual, useVoiceCore: (options: Record<string, unknown>) => {
     capture.options = options;
     return {
-      partialTranscript: "", isPreparing: false, isRecording: false, isListening: false,
+      rejectedAudio: capture.rejectedAudio, dismissRejection: capture.dismiss,
+      voiceState: capture.state, partialTranscript: "", isPreparing: false, isRecording: false, isListening: false,
       isPassive: false, isTranscribing: false, error: "", backend: "whisper", audioLevel: 0,
       voiceActivity: undefined, startRecording: vi.fn(), stopRecording: vi.fn(),
       cancelTranscription: vi.fn(), exitPassiveMode: vi.fn(),
@@ -53,4 +54,49 @@ describe("MicButton feature-level capability gate", () => {
     await expect(probe({ "voice-input": "unavailable", "voice-streaming": "unavailable" }))
       .resolves.toEqual({ voiceEnabled: false, probe: { whisperHealthy: false, streamingAvailable: false, capabilityReason: "voice_input_unavailable" } });
   });
+});
+
+it("keeps the manual insertion anchor through transcription and clears it on idle", () => {
+  const end = vi.fn();
+  const client = createAudioToolsClient({ transport: {} as never });
+  const button = () => (
+    <AudioToolsProvider client={client} featureStatus={{ "voice-input": "available" }}>
+      <MicButton onTranscript={vi.fn()} onTurnEnd={end} />
+    </AudioToolsProvider>
+  );
+  capture.state = "recording";
+  try {
+    const { rerender } = render(button());
+    capture.state = "transcribing";
+    rerender(button());
+    expect(end).not.toHaveBeenCalled();
+    capture.state = "idle";
+    rerender(button());
+    expect(end).toHaveBeenCalledOnce();
+  } finally {
+    capture.state = "idle";
+  }
+});
+
+it("warns about interrupted dictation only for speaker exclusions", () => {
+  const client = createAudioToolsClient({ transport: {} as never });
+  const button = () => (
+    <AudioToolsProvider client={client} featureStatus={{ "voice-input": "available" }}>
+      <MicButton onTranscript={vi.fn()} />
+    </AudioToolsProvider>
+  );
+  capture.rejectedAudio = { kind: "retryable", cause: "empty-transcript" };
+  try {
+    const view = render(button());
+    expect(screen.queryByRole("alert")).toBeNull();
+    for (const kind of ["retryable", "explanatory"]) {
+      capture.rejectedAudio = kind === "retryable" ? { kind, cause: "speaker-rejected" } : { kind };
+      view.rerender(button());
+      expect(screen.getByRole("alert").textContent).toContain("Check your draft");
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(capture.dismiss).toHaveBeenCalledOnce();
+  } finally {
+    capture.rejectedAudio = null;
+  }
 });

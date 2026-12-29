@@ -83,20 +83,31 @@ explicit scope claims locally. This boundary is expanded below.
 ### Provider ownership boundary
 
 Cloudflare Access is an independent external authentication provider for
-relying parties that opt into origin-side Access assertion verification. This
-scenario does not verify Cloudflare Access application JWTs, consume
-tunnel-manager's Cloudflare management credential, or consume a `cloudflared`
-connector token. Those credentials prove infrastructure authority, not a
-Vrooli account identity, and remain owned by tunnel-manager and the credential
-authority.
+relying parties. This scenario verifies an Access assertion only to prove the
+installation's owner (a new password, a session delegation), through the
+managed binding and the operator's owner bindings. It does not link an Access
+identity to an account, and never consumes tunnel-manager's management
+credential or a `cloudflared` connector token.
 
-An RP may verify a Cloudflare human assertion directly through
-`api-core/cloudflareaccess` while retaining this scenario-authenticator as a
-separate provider during migration. This scenario is not an implicit account
-linker or federation broker: a future external-identity exchange requires an
-explicit account-mapping contract, local authorization policy, and its own
-security review. A Cloudflare assertion therefore never bypasses the RP's
-domain authorization or exact mutation approval.
+## The installation's owner
+
+The authenticator alone decides who runs the installation. It puts the role
+`owner` on a token, never on a stored account, when a person typed their
+password and the account is an administrator of the default realm or the one
+this computer (host name and the authenticator's OS user) is linked to as its
+default. Renewal keeps it; machine exchange and registration never give it.
+
+**Link rule.** An account can always be linked, but cannot become a default
+link another account holds. For this computer it also cannot while another
+account holds any default link, or, without an administrator's token, while the
+realm has an administrator. Removing a default link takes the holder's typed
+password.
+
+**`/api/v1/owner`.** `GET` answers `{has_account}`. `POST
+/api/v1/owner/password` with `{password}` gives the owner's account a new one
+and ends its sessions. It accepts only a Cloudflare Access identity bound to
+the owner or the packaged app's session: not a token, not an agent, not being
+on this computer.
 
 ## Auth And Authorization — the IdP↔RP boundary
 
@@ -191,7 +202,7 @@ Open gaps and follow-up triggers:
 | Gap | Severity | Revisit Trigger |
 |---|---|---|
 | True multi-realm `aud` isolation and realm administration | critical | Before a second tenant/realm is enabled. |
-| MFA, OAuth federation, and password recovery | high | Before any corresponding endpoint is exposed. |
+| MFA, OAuth federation, and email password recovery for other accounts | high | Before any corresponding endpoint is exposed. |
 | Aggregate security metrics and alerting | medium | When an operator defines retention and alert thresholds. |
 
 ## Deployment and account-linking rules
@@ -217,8 +228,9 @@ scenario API as proof of a user identity.
 
 The browser migration must remove access and refresh bearer tokens from
 `localStorage`. Use secure same-origin cookies or an authorization-code/PKCE
-flow. Resource-specific audiences are the target; the default-realm audience
-is compatibility state and must not be extended to new relying parties.
+flow. Resource-specific audiences are the target. The default-realm audience
+is the one owner sign-in shared by the installation's own apps; new relying
+parties use it for nothing else.
 
 ## Cross-References
 

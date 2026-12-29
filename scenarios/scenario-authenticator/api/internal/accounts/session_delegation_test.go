@@ -294,7 +294,7 @@ func TestMintSessionDelegationUsesCurrentAccountAuthorizationScopes(t *testing.T
 	const sid = "44444444-4444-4444-4444-444444444444"
 
 	for _, scope := range []string{"agent-manager:read", "agent-manager:write"} {
-		if _, err := f.service.GrantScope(ctx, f.member, "", scope, RequestMeta{}); err != nil {
+		if _, err := f.service.GrantScope(ctx, f.admin, memberID(t, f), scope, RequestMeta{}); err != nil {
 			t.Fatalf("grant %s to fixture member: %v", scope, err)
 		}
 	}
@@ -337,7 +337,7 @@ func TestMintSessionDelegationUsesCurrentAccountAuthorizationScopes(t *testing.T
 		t.Fatalf("delegation identity/session binding = actor %q, session %q", claims.ActorKind, claims.WCSessionID)
 	}
 
-	if _, err := f.service.RevokeScope(ctx, f.member, "", "agent-manager:write", RequestMeta{}); err != nil {
+	if _, err := f.service.RevokeScope(ctx, f.admin, memberID(t, f), "agent-manager:write", RequestMeta{}); err != nil {
 		t.Fatalf("revoke member scope: %v", err)
 	}
 	refreshed, _, err := f.service.MintSessionDelegation(ctx, fresh.AccessToken, sid, "", RequestMeta{})
@@ -396,4 +396,13 @@ func TestMintSessionDelegationRefusesProofTooNearForSecondPrecision(t *testing.T
 	if _, _, err := f.service.MintSessionDelegation(ctx, "near-expiry-proof", "77777777-7777-7777-7777-777777777777", "", RequestMeta{}); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("near-second-expiry mint = %v, want refusal", err)
 	}
+}
+
+func memberID(t *testing.T, f servicePrincipalFixture) string {
+	t.Helper()
+	vt, ok, err := f.service.Validate(context.Background(), f.member)
+	if err != nil || !ok {
+		t.Fatal("fixture member session is not valid")
+	}
+	return vt.UserID
 }

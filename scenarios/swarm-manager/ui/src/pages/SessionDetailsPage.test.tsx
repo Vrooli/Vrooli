@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import type { AgentSession } from "../types";
 import { SessionDetailsPage } from "./SessionDetailsPage";
 import { createTestQueryClient, installMatchMediaMock, renderWithProviders } from "../test-utils";
@@ -176,6 +176,36 @@ describe("SessionDetailsPage", () => {
     });
   });
 
+  it("preserves the latest composer text across a session poll before autosave", () => {
+    renderPage();
+    const input = screen.getByTestId("agent-session-composer");
+    storeMock.useAgentSessionStore.setState({ sessions: [{ ...SESSION, title: "Updated" }] });
+    fireEvent.change(input, { target: { value: "Keep this draft." } });
+    expect(input).toHaveValue("Keep this draft.");
+  });
+
+  it("flushes the outgoing draft and replaces its composer when the route changes", async () => {
+    storeMock.useAgentSessionStore.setState({ sessions: [SESSION, DRAFT_SESSION] });
+    localStorage.setItem("swarm-session-draft:sess_draft", "Other session");
+    renderWithProviders(<>
+      <Link to="/sessions/sess_draft">Switch session</Link>
+      <Routes><Route path="/sessions/:sessionId" element={<SessionDetailsPage />} /></Routes>
+    </>, { initialEntries: ["/sessions/sess_meta"] });
+    const input = screen.getByTestId("agent-session-composer");
+    fireEvent.change(input, { target: { value: "Original session" } });
+    fireEvent.click(screen.getByText("Switch session"));
+    await waitFor(() => expect(screen.getByTestId("agent-session-composer")).toHaveValue("Other session"));
+    expect(input.isConnected).toBe(false);
+    expect(localStorage.getItem("swarm-session-draft:sess_meta")).toBe("Original session");
+  });
+
+  it("retains the draft when leaving before autosave", () => {
+    const view = renderPage();
+    fireEvent.change(screen.getByTestId("agent-session-composer"), { target: { value: "Last words" } });
+    view.unmount();
+    expect(localStorage.getItem("swarm-session-draft:sess_meta")).toBe("Last words");
+  });
+
   it("groups proposals with artifacts instead of rendering a separate proposal tab", async () => {
     renderPage();
 
@@ -276,14 +306,14 @@ describe("SessionDetailsPage", () => {
   it("defaults the desktop inspector to artifacts when a proposal is ready", () => {
     renderPage();
 
-    expect(screen.getByRole("tab", { name: /Artifacts 2/ })).toHaveAttribute("data-state", "active");
+    expect(screen.getByRole("tab", { name: /Artifacts 2/ })).toHaveAttribute("aria-selected", "true");
   });
 
   it("uses full-page mobile tabs instead of stacked secondary sections", async () => {
     installMatchMediaMock(true);
     renderPage();
 
-    expect(screen.getByRole("tab", { name: "Conversation" })).toHaveAttribute("data-state", "active");
+    expect(screen.getByRole("tab", { name: "Conversation" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByTestId("detail-mobile-actions-fab")).toBeNull();
     expect(screen.getByTestId("session-header-actions")).toBeInTheDocument();
     expect(screen.getByText("Plan it.")).toBeVisible();
@@ -503,7 +533,7 @@ describe("SessionDetailsPage", () => {
     await userEvent.click(screen.getByRole("button", { name: /Review a Plan Workshop and recommend the next operator action/i }));
 
     expect(screen.getByTestId("session-context-picker")).toBeInTheDocument();
-    expect(screen.getByTestId("session-context-tab-backlog_item")).toHaveAttribute("data-state", "active");
+    expect(screen.getByTestId("session-context-tab-backlog_item")).toHaveAttribute("aria-selected", "true");
   });
 
   it("renders the message optimistically while the send is in flight", async () => {
@@ -644,7 +674,7 @@ describe("SessionDetailsPage", () => {
     await userEvent.click(screen.getByTestId("session-delete-action"));
     await userEvent.click(screen.getByTestId("session-delete-confirm"));
 
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("delete failed"));
+    await waitFor(() => expect(within(screen.getByTestId("session-delete-dialog")).getByRole("alert")).toHaveTextContent("delete failed"));
     expect(screen.getByTestId("session-delete-dialog")).toBeInTheDocument();
     expect(navigateMock).not.toHaveBeenCalled();
   });

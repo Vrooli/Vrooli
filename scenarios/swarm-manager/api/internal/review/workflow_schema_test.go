@@ -63,6 +63,99 @@ func TestIndependentReviewSchemaRequiresUnavailableEvidenceDetails(t *testing.T)
 	}
 }
 
+func TestIndependentReviewSchemaRequiresOutcomeVerdictConsistency(t *testing.T) {
+	schema := compileWorkflowOutputSchema(t, filepath.Join("..", "..", "..", ".vrooli", "agent-manager", "independent-review.json"))
+	for _, tc := range []struct {
+		outcome string
+		verdict string
+	}{
+		{outcome: "accepted", verdict: "ready"},
+		{outcome: "accepted", verdict: "ready_with_notes"},
+		{outcome: "changes-requested", verdict: "needs_work"},
+		{outcome: "inconclusive", verdict: "not_assessable"},
+	} {
+		t.Run(tc.outcome+"/"+tc.verdict, func(t *testing.T) {
+			result := independentReviewResult("test-genie")
+			body := result["result"].(map[string]any)
+			body["outcome"] = tc.outcome
+			body["handoff"].(map[string]any)["verdict"] = tc.verdict
+			if err := schema.Validate(result); err != nil {
+				t.Fatalf("matching output rejected: %v", err)
+			}
+		})
+	}
+
+	for _, outcome := range []string{"accepted", "changes-requested", "inconclusive"} {
+		for _, verdict := range []string{"ready", "ready_with_notes", "needs_work", "not_assessable"} {
+			if testReviewOutcomeMatchesVerdict(outcome, verdict) {
+				continue
+			}
+			t.Run(outcome+"/"+verdict, func(t *testing.T) {
+				result := independentReviewResult("test-genie")
+				body := result["result"].(map[string]any)
+				body["outcome"] = outcome
+				body["handoff"].(map[string]any)["verdict"] = verdict
+				if err := schema.Validate(result); err == nil {
+					t.Fatal("contradictory outcome and verdict were accepted")
+				}
+			})
+		}
+	}
+}
+
+func TestIndependentReviewRunResultSchemaRequiresOutcomeVerdictConsistency(t *testing.T) {
+	path := filepath.Join("..", "..", "..", ".vrooli", "agent-manager", "independent-review.json")
+	schema := compileWorkflowRunResultSchema(t, path)
+	for _, outcome := range []string{"accepted", "changes-requested", "inconclusive"} {
+		for _, verdict := range []string{"ready", "ready_with_notes", "needs_work", "not_assessable"} {
+			if testReviewOutcomeMatchesVerdict(outcome, verdict) {
+				continue
+			}
+			t.Run(outcome+"/"+verdict, func(t *testing.T) {
+				wrapped := independentReviewResult("test-genie")
+				result := wrapped["result"].(map[string]any)
+				result["outcome"] = outcome
+				result["handoff"].(map[string]any)["verdict"] = verdict
+				if err := schema.Validate(result); err == nil {
+					t.Fatal("agent run result schema accepted contradictory outcome and verdict")
+				}
+			})
+		}
+	}
+}
+
+func compileWorkflowRunResultSchema(t *testing.T, path string) *jsonschema.Schema {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		Nodes []struct {
+			Run *struct {
+				ResultSpec struct {
+					Schema json.RawMessage `json:"schema"`
+				} `json:"resultSpec"`
+			} `json:"run"`
+		} `json:"nodes"`
+	}
+	if err := json.Unmarshal(raw, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	if len(workflow.Nodes) != 1 || workflow.Nodes[0].Run == nil {
+		t.Fatal("independent review workflow must contain one run node")
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource("memory://workflow-run-result.json", bytes.NewReader(workflow.Nodes[0].Run.ResultSpec.Schema)); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := compiler.Compile("memory://workflow-run-result.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return schema
+}
+
 func compileWorkflowOutputSchema(t *testing.T, path string) *jsonschema.Schema {
 	t.Helper()
 	raw, err := os.ReadFile(path)

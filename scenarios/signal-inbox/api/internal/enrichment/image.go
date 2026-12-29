@@ -23,7 +23,9 @@ type OSCommandRunner struct{}
 func (OSCommandRunner) RunOCR(ctx context.Context, inputPath string) ([]byte, error) {
 	// #nosec G204 -- executable/subcommand are fixed; inputPath is a CreateTemp
 	// result owned by this process, never an operator-supplied shell fragment.
-	return exec.CommandContext(ctx, "image-tools", "analyze", "ocr", inputPath, "--json").Output()
+	cmd := exec.CommandContext(ctx, "image-tools", "analyze", "ocr", inputPath, "--json")
+	cmd.Env = append(os.Environ(), "IMAGE_TOOLS_APP=signal-inbox")
+	return cmd.Output()
 }
 
 // ImageExtractor delegates OCR to image-tools. BlobStore bytes are copied to a
@@ -86,17 +88,16 @@ func (e *ImageExtractor) Extract(ctx context.Context, signal signals.Signal) (Ex
 func parseOCRText(output []byte) (string, error) {
 	var response struct {
 		Ocr *struct {
-			FullText string `json:"fullText"`
+			FullText string `json:"full_text"`
 		} `json:"ocr"`
-		FullText string `json:"fullText"`
 	}
 	if err := json.Unmarshal(output, &response); err != nil {
 		return "", fmt.Errorf("decode image-tools OCR response: %w", err)
 	}
-	if response.Ocr != nil {
-		return normalizeContent(response.Ocr.FullText), nil
+	if response.Ocr == nil {
+		return "", fmt.Errorf("image-tools returned no OCR result")
 	}
-	return normalizeContent(response.FullText), nil
+	return normalizeContent(response.Ocr.FullText), nil
 }
 
 func extensionForMIME(mimeType string) string {

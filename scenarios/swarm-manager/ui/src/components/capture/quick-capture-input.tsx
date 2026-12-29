@@ -6,15 +6,15 @@
  * the send button or Ctrl+Enter. Classification starts automatically.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { captureService } from "../../services/capture-service";
 import { useCaptureStore } from "../../stores/capture-store";
 import { useComposerImageAttachments } from "../composer/useComposerImageAttachments";
+import { useComposerDraft } from "../composer/useComposerDraft";
 import { MessageComposer } from "../composer/MessageComposer";
 import { selectors } from "../../consts/selectors";
 
 const DRAFT_KEY = "swarm-capture-draft";
-const DRAFT_DEBOUNCE_MS = 300;
 
 interface QuickCaptureInputProps {
   /** Called when the user taps the form icon to create manually. Receives current draft text. */
@@ -22,35 +22,9 @@ interface QuickCaptureInputProps {
 }
 
 export function QuickCaptureInput({ onOpenForm }: QuickCaptureInputProps) {
-  const [text, setText] = useState(() => {
-    try {
-      return localStorage.getItem(DRAFT_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  });
+  const { value: text, change: setText, stage } = useComposerDraft(DRAFT_KEY);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Persist text draft to localStorage (debounced).
-  useEffect(() => {
-    if (draftTimerRef.current !== null) clearTimeout(draftTimerRef.current);
-    draftTimerRef.current = setTimeout(() => {
-      try {
-        if (text) {
-          localStorage.setItem(DRAFT_KEY, text);
-        } else {
-          localStorage.removeItem(DRAFT_KEY);
-        }
-      } catch {
-        // Storage full or unavailable — ignore.
-      }
-    }, DRAFT_DEBOUNCE_MS);
-    return () => {
-      if (draftTimerRef.current !== null) clearTimeout(draftTimerRef.current);
-    };
-  }, [text]);
   const addCapture = useCaptureStore((s) => s.addCapture);
   const lastSubmitRef = useRef(0);
   const { attachments, addFile, removeFile, clearAll, getFiles } = useComposerImageAttachments("swarm-capture-attachments");
@@ -70,14 +44,14 @@ export function QuickCaptureInput({ onOpenForm }: QuickCaptureInputProps) {
     setIsSubmitting(true);
     setSubmitError(null);
     const savedText = text;
-    setText("");
+    const acknowledge = stage();
 
     try {
       const files = getFiles();
       const response = await captureService.create(trimmed, files.length > 0 ? files : undefined);
       addCapture(response.capture);
       clearAll();
-      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      acknowledge();
     } catch (err) {
       // Restore text on failure so user doesn't lose their thought.
       setText(savedText);
@@ -87,7 +61,7 @@ export function QuickCaptureInput({ onOpenForm }: QuickCaptureInputProps) {
     } finally {
       setIsSubmitting(false);
     }
-  }, [text, attachments.length, isSubmitting, addCapture, getFiles, clearAll]);
+  }, [text, stage, setText, attachments.length, isSubmitting, addCapture, getFiles, clearAll]);
 
   return (
     <div className="relative" data-testid={selectors.captures.quickInput}>
@@ -110,14 +84,14 @@ export function QuickCaptureInput({ onOpenForm }: QuickCaptureInputProps) {
           onOpenForm
             ? (draftText) => {
                 onOpenForm(draftText);
-                setText("");
-                try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+                const acknowledge = stage();
+                acknowledge();
               }
             : undefined
         }
         canSubmit={Boolean(canSubmit)}
         micTestId={selectors.captures.quickInputMic}
-        onTranscript={(transcribed) => setText((prev) => (prev ? prev.trimEnd() + " " : "") + transcribed)}
+        voiceEnabled
       />
 
       {submitError ? (

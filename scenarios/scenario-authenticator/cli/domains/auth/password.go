@@ -82,3 +82,22 @@ func clear(secret []byte) {
 		secret[i] = 0
 	}
 }
+
+// line reads one typed line without taking anything after it.
+func (p passwordSource) line() (string, error) {
+	var typed []byte
+	next := make([]byte, 1)
+	for {
+		n, err := p.stdin.Read(next)
+		if n == 1 {
+			if next[0] == '\n' {
+				break
+			}
+			typed = append(typed, next[0])
+		}
+		if err != nil {
+			return strings.TrimSpace(string(typed)), err
+		}
+	}
+	return strings.TrimSpace(string(typed)), nil
+}

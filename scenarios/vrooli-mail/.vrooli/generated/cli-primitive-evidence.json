@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "vrooli-mail",
   "generator": "v1.0.0",
-  "manifest_hash": "83b5b4b716ed3fcf82b2cad40b7eceb687ef823fc3b45709600df453c2f24a6f",
+  "manifest_hash": "399e818cde21a2bea1140821f75fdff62ae7527090a4acf14f264b849a75f2dd",
   "commands": [
     {
       "path": "accounts access-settings",
@@ -269,6 +269,14 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "messages list",
+      "group": "messages",
+      "command": "list",
+      "binding": ".",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "messages organize",
       "group": "messages",
       "command": "organize",
@@ -289,6 +297,14 @@
       "group": "messages",
       "command": "thread",
       "binding": "vrooli.vrooli_mail.v1.messages.MessagesService.ListMessages",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "messages wait-code",
+      "group": "messages",
+      "command": "wait-code",
+      "binding": "vrooli.vrooli_mail.v1.messages.MessagesService.WaitForVerificationCode",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },

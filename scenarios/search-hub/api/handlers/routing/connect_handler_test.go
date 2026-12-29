@@ -257,6 +257,116 @@ func TestOrdinaryAPIExposesMissingProviderAsUnroutedPart(t *testing.T) {
 	require.Equal(t, "no_eligible_provider", resp.Msg.GetDegradations()[0].GetReason())
 }
 
+// These cases exercise the production Connect Query method around an isolated
+// real Router, while faking only the provider/reranker dependencies. They do
+// not claim a deployed-provider outage or alter shared Search Hub services.
+type sh2FaultDoer struct {
+	err     error
+	started chan struct{}
+}
+
+func (d *sh2FaultDoer) Do(req *http.Request) (*http.Response, error) {
+	if d.started != nil {
+		close(d.started)
+		<-req.Context().Done()
+		return nil, req.Context().Err()
+	}
+	return nil, d.err
+}
+
+type sh2FailReranker struct{}
+
+func (sh2FailReranker) Available(context.Context) bool { return true }
+
+func (sh2FailReranker) Rerank(context.Context, string, []*routingv1.SearchHit) ([]*routingv1.SearchHit, error) {
+	return nil, errors.New("injected test reranker failure")
+}
+
+func TestOrdinaryAPIConnectPreservesSelectedProviderFailure(t *testing.T) {
+	provider := apiTestProvider("sh2-fault.commands", "sh2-fault", "An isolated test command provider", "sh2-fault")
+	router := internalrouting.NewRouter(internalrouting.Deps{
+		Lister:   apiTestLister{providers: []*registryv1.ProviderDescriptor{provider}},
+		Resolver: apiTestResolver{},
+		Doer:     &sh2FaultDoer{err: errors.New("injected test provider unavailable")},
+	})
+	client := newClient(t, router)
+	resp, err := client.Query(context.Background(), connect.NewRequest(&routingv1.QueryRequest{
+		Query: "run the isolated test command", Group: "sh2-fault",
+	}))
+	require.NoError(t, err, "provider loss is returned as a successful, degraded Query response")
+	require.True(t, resp.Msg.GetDegraded())
+	require.Contains(t, resp.Msg.GetCorporaSearched(), "sh2-fault.commands")
+	require.Len(t, resp.Msg.GetGroups(), 1)
+	require.True(t, resp.Msg.GetGroups()[0].GetDegraded())
+	require.Contains(t, resp.Msg.GetGroups()[0].GetNote(), "injected test provider unavailable")
+	require.NotEmpty(t, resp.Msg.GetDegradations())
+	require.Equal(t, "provider", resp.Msg.GetDegradations()[0].GetComponent())
+	require.Equal(t, "sh2-fault.commands", resp.Msg.GetDegradations()[0].GetProviderId())
+	require.Len(t, resp.Msg.GetQueryParts(), 1)
+	require.Equal(t, routingv1.QueryPartEvidence_STATUS_PROVIDER_DEGRADED, resp.Msg.GetQueryParts()[0].GetStatus())
+}
+
+func TestOrdinaryAPIConnectPreservesProviderTimeoutDegradation(t *testing.T) {
+	provider := apiTestProvider("sh2-timeout.commands", "sh2-timeout", "An isolated test command provider", "sh2-timeout")
+	doer := &sh2FaultDoer{started: make(chan struct{})}
+	router := internalrouting.NewRouter(internalrouting.Deps{
+		Lister:             apiTestLister{providers: []*registryv1.ProviderDescriptor{provider}},
+		Resolver:           apiTestResolver{},
+		Doer:               doer,
+		PerProviderTimeout: 40 * time.Millisecond,
+		QueryTimeout:       time.Second,
+	})
+	client := newClient(t, router)
+	resp, err := client.Query(context.Background(), connect.NewRequest(&routingv1.QueryRequest{
+		Query: "run the isolated slow test command", Group: "sh2-timeout",
+	}))
+	require.NoError(t, err, "provider timeout is returned as a successful, degraded Query response")
+	select {
+	case <-doer.started:
+	default:
+		t.Fatal("the selected provider was not called")
+	}
+	require.True(t, resp.Msg.GetDegraded())
+	require.Contains(t, resp.Msg.GetCorporaSearched(), "sh2-timeout.commands")
+	require.Len(t, resp.Msg.GetGroups(), 1)
+	require.True(t, resp.Msg.GetGroups()[0].GetDegraded())
+	require.NotEmpty(t, resp.Msg.GetGroups()[0].GetDegradations())
+	require.Equal(t, "provider_call_deadline_exhausted", resp.Msg.GetGroups()[0].GetDegradations()[0].GetReason())
+	require.NotEmpty(t, resp.Msg.GetDegradations())
+	require.Equal(t, "provider", resp.Msg.GetDegradations()[0].GetComponent())
+	require.Equal(t, "sh2-timeout.commands", resp.Msg.GetDegradations()[0].GetProviderId())
+	require.Len(t, resp.Msg.GetQueryParts(), 1)
+	require.Equal(t, routingv1.QueryPartEvidence_STATUS_PROVIDER_DEGRADED, resp.Msg.GetQueryParts()[0].GetStatus())
+}
+
+func TestOrdinaryAPIConnectRerankerFailurePreservesProviderGroups(t *testing.T) {
+	providers := []*registryv1.ProviderDescriptor{
+		apiTestProvider("sh2-rerank-a.commands", "sh2-rerank-a", "First isolated command provider", "sh2-rerank-a"),
+		apiTestProvider("sh2-rerank-b.commands", "sh2-rerank-b", "Second isolated command provider", "sh2-rerank-b"),
+	}
+	router := internalrouting.NewRouter(internalrouting.Deps{
+		Lister:   apiTestLister{providers: providers},
+		Resolver: apiTestResolver{},
+		Doer:     &apiTestDoer{},
+		Reranker: sh2FailReranker{},
+	})
+	client := newClient(t, router)
+	resp, err := client.Query(context.Background(), connect.NewRequest(&routingv1.QueryRequest{
+		Query: "search every isolated command provider", All: true,
+	}))
+	require.NoError(t, err, "reranker failure is returned as a successful, degraded Query response")
+	require.True(t, resp.Msg.GetDegraded())
+	require.False(t, resp.Msg.GetReranked())
+	require.Empty(t, resp.Msg.GetRanked())
+	require.Len(t, resp.Msg.GetGroups(), 2)
+	for _, group := range resp.Msg.GetGroups() {
+		require.NotEmpty(t, group.GetHits(), "provider evidence remains available after reranker failure")
+	}
+	require.NotEmpty(t, resp.Msg.GetDegradations())
+	require.Equal(t, "reranker", resp.Msg.GetDegradations()[0].GetComponent())
+	require.True(t, resp.Msg.GetDegradations()[0].GetFallbackActive())
+}
+
 func TestQueryReturnsGroups(t *testing.T) {
 	router := &fakeRouter{out: &routingv1.QueryResponse{
 		Groups: []*routingv1.ProviderResultGroup{

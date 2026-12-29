@@ -130,7 +130,7 @@ func TestQdrantEndpointBoundsAndClassifiesOwnerGenerations(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Generations) != 1 || out.Generations[0].CollectionName != "old" {
+	if out.GenerationCount != 3 || len(out.Generations) != 1 || out.Generations[0].CollectionName != "old" {
 		t.Fatalf("generations = %+v", out.Generations)
 	}
 	if out.DispositionBytes[census.DispositionOwnedManaged] != 20 {

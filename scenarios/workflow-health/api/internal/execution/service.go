@@ -280,6 +280,7 @@ func isolationProofError(evidence IsolationEvidence, expected string) string {
 func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset workflows.WorkflowAsset, targetDir string, opts Options, installedLeaseID string, lease IsolationLease, runtimeScenario string, staticFindings []validation.Finding) (run WorkflowRun) {
 	started := s.now()
 	run = WorkflowRun{Asset: asset, StartedAt: started}
+	var validationContext *ValidationContext
 	defer func() {
 		if run.CompletedAt.IsZero() {
 			run.CompletedAt = s.now()
@@ -302,7 +303,7 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 			StartedAt:   run.StartedAt,
 			CompletedAt: run.CompletedAt,
 			DurationMs:  run.CompletedAt.Sub(run.StartedAt).Milliseconds(),
-			Summary:     artifacts.Counts(run.Timeline),
+			Desktop:     validationContext,
 		}
 		if artifact, err := writer.WriteWorkflow(asset.ID, asset.Path, run.Timeline, latest); err == nil {
 			run.Artifact = artifact
@@ -324,6 +325,9 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 	}
 	isolationInstalled := installedLeaseID != ""
 	electronTarget, validationContext, electronErr := bindElectronValidation(asset, opts, isolationInstalled)
+	if validationContext != nil && validationContext.IsolationLeaseID != installedLeaseID {
+		electronErr = "Electron validation context uses another routed lease"
+	}
 	if electronErr != "" {
 		run.Refused = true
 		run.Status = "refused"
@@ -521,6 +525,9 @@ func bindElectronValidation(asset workflows.WorkflowAsset, opts Options, isolati
 	}
 	if strings.TrimSpace(validation.ContextID) == "" || strings.TrimSpace(validation.ScenarioName) == "" || strings.TrimSpace(validation.ArtifactDigest) == "" || strings.TrimSpace(validation.TargetID) == "" || strings.TrimSpace(validation.ProfileID) == "" {
 		return nil, nil, "Electron workflow execution requires complete validation-cell identity"
+	}
+	if validation.ArtifactDigest != target.ArtifactDigest {
+		return nil, nil, "Electron target and validation context artifact digests do not match"
 	}
 	if validation.TargetID != "" && validation.TargetID != target.TargetID {
 		return nil, nil, "Electron target and validation context target identity do not match"

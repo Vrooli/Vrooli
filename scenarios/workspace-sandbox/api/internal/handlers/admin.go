@@ -47,20 +47,32 @@ func (h *Handlers) APIInfo(w http.ResponseWriter, r *http.Request) {
 	h.JSONSuccess(w, response)
 }
 
-// DriverInfo handles getting driver information.
+// DriverInfo reports the selected driver's readiness without running the
+// settings screen's availability probes for every alternative driver.
 func (h *Handlers) DriverInfo(w http.ResponseWriter, r *http.Request) {
-	available, availErr := h.Driver().IsAvailable(r.Context())
+	w.Header().Set("Cache-Control", "no-store")
+	selected := h.Driver()
+	if selected == nil {
+		h.JSONSuccess(w, map[string]any{"available": false, "protectedExecution": false, "error": "no workspace driver is configured"})
+		return
+	}
+	available, availErr := selected.IsAvailable(r.Context())
+	available = available && availErr == nil
 
 	info := driver.Info{
-		ID:          h.Driver().ID(),
-		Version:     h.Driver().Version(),
+		ID:          selected.ID(),
+		Version:     selected.Version(),
 		Description: "Linux overlayfs driver for copy-on-write sandboxes",
 		Available:   available,
 	}
+	if info.ID == driver.DriverCopy {
+		info.Description = "File copies for tracking changes without process isolation"
+	}
 
 	response := map[string]interface{}{
-		"driver":    info,
-		"available": available,
+		"driver":             info,
+		"available":          available,
+		"protectedExecution": available && h.validateProtectedExecution(r.Context(), selected) == nil,
 	}
 	if availErr != nil {
 		response["error"] = availErr.Error()

@@ -359,25 +359,34 @@ func (s *Service) ListFeeds(ctx context.Context, corpus, topic string, recent in
 	return out, report, nil
 }
 
+// maxEmbedPassesPerCycle bounds how much of a large embedding backlog one warm
+// cycle drains before it re-walks the corpus. Without a bound a big backlog
+// would hold the loop for hours and never refresh the index.
+const maxEmbedPassesPerCycle = 64
+
 // Run keeps the index warm so reads rarely wait: a full sync at start and
 // every interval, plus background embedding at a gentle rate when an
 // embedder is configured. It returns when ctx ends.
 func (s *Service) Run(ctx context.Context, interval time.Duration) {
 	for {
-		more := false
 		for corpus := range s.roots {
-			if s.syncCorpus(ctx, corpus) && s.embedder != nil && s.embedBackground(ctx, corpus) {
-				more = true
-			}
+			s.syncCorpus(ctx, corpus)
 		}
-		wait := interval
-		if more {
-			wait = 0 // keep embedding, re-syncing between batches
+		// Drain background embedding WITHOUT re-walking. The walk is the
+		// expensive part of a cycle and does not change between embedding
+		// batches, so re-syncing per batch re-walked the whole corpus for every
+		// few hundred chunks and pegged a core on a large corpus. Embedding is
+		// idle-gated and model-bound, so it is cheap between intervals.
+		if s.embedder != nil {
+			for corpus := range s.roots {
+				for pass := 0; ctx.Err() == nil && pass < maxEmbedPassesPerCycle && s.embedBackground(ctx, corpus); pass++ {
+				}
+			}
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(wait):
+		case <-time.After(interval):
 		}
 	}
 }

@@ -457,6 +457,12 @@ func (f Forecast) Decided() bool { return f.Run > 0 }
 // model servers down, so the question is asked with reclaim allowed. A nil
 // broker opens the host broker for the question and closes it.
 func Check(ctx context.Context, plan modelvariant.Plan, run time.Duration, broker *capacity.Broker) (Forecast, error) {
+	return CheckTiming(ctx, plan, run, broker, false)
+}
+
+// CheckTiming applies the same timing choice as the submitted queue job.
+// A requested immediate start still requires admission and respects downtime.
+func CheckTiming(ctx context.Context, plan modelvariant.Plan, run time.Duration, broker *capacity.Broker, startNow bool) (Forecast, error) {
 	work := Work(plan, true)
 	forecast := Forecast{Owner: work.OwnerID, Demand: work.Demand, Disk: append([]modelvariant.DiskPath(nil), plan.Capacity.DiskPaths...), Run: max(run, 0)}
 	if !forecast.Decided() {
@@ -474,7 +480,7 @@ func Check(ctx context.Context, plan modelvariant.Plan, run time.Duration, broke
 		defer opened.Close()
 		broker = opened
 	}
-	_, start, err := broker.Start(ctx, capacity.Deferred{Work: work, Run: run}, false)
+	_, start, err := broker.Start(ctx, capacity.Deferred{Work: work, Run: run, Prompt: startNow}, false)
 	if err != nil {
 		return forecast, fmt.Errorf("ask the host for a start: %w", err)
 	}

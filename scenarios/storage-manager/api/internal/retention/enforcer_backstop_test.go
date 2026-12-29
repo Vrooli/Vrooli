@@ -44,7 +44,11 @@ func keeperFixture(t *testing.T, budget string, reclaim *coreStorage.ReclaimDecl
 	t.Setenv("SCENARIO_DATA_DIR", "")
 	root := contractFixture(t)
 	scenarioDir := filepath.Join(root, "scenarios", "keeper")
-	live := filepath.Join(coreStorage.LifecycleDataDir(scenarioDir), "keeper.db")
+	assigned, err := coreStorage.LifecycleDataDir(home, scenarioDir, "keeper")
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := filepath.Join(assigned, "keeper.db")
 	if err := os.MkdirAll(filepath.Dir(live), 0o755); err != nil {
 		t.Fatal(err)
 	}

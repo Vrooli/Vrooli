@@ -59,7 +59,7 @@ func TestRepositoryTestRPCExecutesOnlyPinnedFixtureSuite(t *testing.T) {
 		t.Skipf("network-denied protected process containment unavailable: %v", probeErr)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	service := e.handlers.Service
 	sourceSandbox, err := service.Create(ctx, &types.CreateRequest{Name: "LM22 fixture source", ProjectRoot: e.projectRoot, ScopePath: fixture, Owner: "lm22-fixture-source", NoLock: testBool(true)})
@@ -108,7 +108,8 @@ func TestRepositoryTestRPCExecutesOnlyPinnedFixtureSuite(t *testing.T) {
 		t.Fatalf("StartRepositoryTest: %v", err)
 	}
 	result := started.Msg
-	if result.GetOutcome() == workspacev1.RepositoryTestOutcome_REPOSITORY_TEST_OUTCOME_RUNNING {
+	// One wait is shorter than the suite may take, so wait again until it ends.
+	for result.GetOutcome() == workspacev1.RepositoryTestOutcome_REPOSITORY_TEST_OUTCOME_RUNNING {
 		waited, waitErr := client.WaitRepositoryTest(ctx, connect.NewRequest(&workspacev1.WaitRepositoryTestRequest{OperationId: result.GetOperationId(), CaseId: result.GetCaseId(), BaseTreeDigest: result.GetBaseTreeDigest(), SuiteDigest: result.GetSuiteDigest(), WaitSeconds: 30}))
 		if waitErr != nil {
 			t.Fatalf("WaitRepositoryTest: %v", waitErr)

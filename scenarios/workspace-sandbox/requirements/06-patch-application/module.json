@@ -33,6 +33,37 @@
           "notes": "integration: Reject endpoint returns 404 with hint for unknown sandbox"
         }
       ]
+    },
+    {
+      "id": "REQ-P0-007-UNDO",
+      "title": "Undo An Approved Change",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "category": "core",
+      "description": "Put back every file an approval changed, or refuse with the names of the files edited since and write nothing",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/sandbox/service_undo_test.go::TestUndoPutsBackEverythingTheApprovalChanged",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Added, edited, deleted, binary and executable files return exactly; a repeat touches nothing"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/sandbox/service_undo_test.go::TestUndoRefusesAndNamesFilesChangedSince",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Any later edit stops the undo before the first write"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/handlers/undo_test.go::TestUndoNamesTheFilesThatStopIt",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The refusal carries its code and the file names over HTTP"
+        }
+      ]
     }
   ]
 }

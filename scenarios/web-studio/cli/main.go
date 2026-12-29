@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 const appName = "web-studio"
@@ -283,8 +285,8 @@ func apiBase() (string, error) {
 		}
 	}
 	// Fall back to the running peer record.
-	if home, err := os.UserHomeDir(); err == nil {
-		raw, rerr := os.ReadFile(filepath.Join(home, ".vrooli", "peers", "web-studio.json"))
+	if record, err := peerRecordPath(); err == nil {
+		raw, rerr := os.ReadFile(record)
 		if rerr == nil {
 			var peer struct {
 				Ports map[string]int `json:"ports"`
@@ -295,6 +297,19 @@ func apiBase() (string, error) {
 		}
 	}
 	return "", errors.New("cannot locate Web Studio API: set WEB_STUDIO_API_URL, API_PORT, or pass --api-url")
+}
+
+// peerRecordPath is where the running API writes down its ports.
+func peerRecordPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	root, err := repocontract.VrooliUserRoot(home)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, "peers", "web-studio.json"), nil
 }
 
 func doReq(method, path string, body any, out any) error {

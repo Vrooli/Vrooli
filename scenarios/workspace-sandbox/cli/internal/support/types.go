@@ -78,6 +78,17 @@ type ApprovalResponse struct {
 	ErrorMsg   string `json:"error,omitempty"`
 }
 
+type UndoResponse struct {
+	Restored []string `json:"restored"`
+	UndoneAt string   `json:"undoneAt"`
+}
+
+type UndoStateResponse struct {
+	CanUndo      bool     `json:"canUndo"`
+	Reason       string   `json:"reason,omitempty"`
+	ChangedFiles []string `json:"changedFiles,omitempty"`
+}
+
 type HealthResponse struct {
 	Status     string            `json:"status"`
 	Service    string            `json:"service"`

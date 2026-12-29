@@ -122,11 +122,13 @@ example. The example's local controls do not submit generation jobs.
 
 ## Start or continue one design
 
-Run `web-studio works list` first. One work collects a whole proposal, including related routes, components, states and alternatives. Use `--archived` to find older work. For an existing proposal use `web-studio works resume <work-id> --json`. It returns the active folder and restores legacy presentations without adding versions. Only initialize a new folder if you need one.
+Run `web-studio works list --all --json` first. Match the target scenario and the user journey across projects, including archived work. A new title, visual direction, author or round of feedback on the same proposal belongs in its version history. Related routes and alternatives stay together. Separate independent commissions such as a storefront and an account billing study.
+
+For delegated work, the coordinator assigns the existing work ID, parent label and fresh output label before design starts. One owner syncs the integrated result. After sync, verify the new version's parent, open it and its predecessor, and compare the active work IDs with the original list. An extra work for the same proposal is a delivery defect. Preserve the originals and review records when reconciling duplicates.
 
 Read published metadata with `web-studio work show <work-id> --json` and snapshot files with `web-studio versions source <work-id> <label> [file]`. Omitting `file` streams that version's entry page.
 
-1. Choose a template with `web-studio templates`. Run `web-studio init "Planner redesign" --project Planner --target personal-planner --template review-shell --json`. Use the returned path as `$folder` and folder ID as `$id`. To join an existing work from a new folder, set `workId` and a fresh `label` in work.json.
+1. Continue with `web-studio works resume <work-id> --json`. Inspect the published parent and the returned folder for unsynced edits. In work.json set `workId`, a fresh `label` and the exact parent in `revises` before sync, even when preparing a separate source folder. Only for a new commission, choose a template with `web-studio templates` and run `web-studio init "Planner redesign" --project Planner --target personal-planner --template review-shell --json`. Use the returned path as `$folder` and folder ID as `$id`.
 2. For an existing target, inspect its current design with `design-proposal`. Respect the requested degree of change. Default to continuity. For a new product record audience, constraints and references. For a revision read `web-studio brief <work> <parent>`, add `--from <work>--<parent>` below and set `revises` in work.json to that parent. Leave independent alternatives unlinked.
 3. Assemble the brief before designing. Use the actual label (init defaults to presentation). Put private source notes outside preview assets. Only include text appropriate for studio reviewers. The command prints the prompt to use and saves it under .studio/inputs. Include the actual skills used, design direction and evidence, with optional --kit and --references files.
 

@@ -20,6 +20,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -324,8 +325,14 @@ func (c DataDirBudgetChecker) Check(ctx context.Context, scenario string, scenar
 
 func (c DataDirBudgetChecker) dataDirPaths(scenario string, scenarioDir string) []string {
 	paths := make([]string, 0, 2)
+	home := c.HomeDir
+	if home == "" {
+		home, _ = os.UserHomeDir()
+	}
 	if scenarioDir != "" {
-		paths = append(paths, corestorage.LifecycleDataDir(scenarioDir))
+		if assigned, err := corestorage.LifecycleDataDir(home, scenarioDir, scenario); err == nil {
+			paths = append(paths, assigned)
+		}
 	}
 	if scenario == "" {
 		return paths
@@ -334,12 +341,14 @@ func (c DataDirBudgetChecker) dataDirPaths(scenario string, scenarioDir string) 
 	// custom VROOLI_STORAGE_ROOT is measured where the scenario writes.
 	cfg := corestorage.ResolverConfig{}
 	if c.HomeDir != "" {
-		home := c.HomeDir
 		cfg.UserHomeDir = func() (string, error) { return home, nil }
 	}
 	if resolver, err := corestorage.NewResolver(cfg); err == nil {
 		if resolved, err := resolver.Resolve(corestorage.Options{ScenarioID: scenario}); err == nil {
-			paths = append(paths, resolved.DataDir)
+			// The two are one folder for an app in a release.
+			if !slices.Contains(paths, resolved.DataDir) {
+				paths = append(paths, resolved.DataDir)
+			}
 		}
 	}
 	return paths

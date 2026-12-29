@@ -50,7 +50,7 @@ The workspace-sandbox system provides **copy-on-write workspaces** for running a
 
 ### Integration/Infrastructure Layer
 - **Location**: `api/internal/driver/` (filesystem), `api/internal/repository/` (database), `api/internal/diff/` (diff tools)
-- **Responsibility**: Interact with external systems (overlayfs, SQLite, patch command)
+- **Responsibility**: Interact with external systems (overlayfs, SQLite, git)
 - **Does NOT own**: Business rules, API contracts
 
 ---

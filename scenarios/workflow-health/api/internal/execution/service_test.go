@@ -526,6 +526,7 @@ func TestRunScenarioRefusesElectronTargetWithoutProvenIsolation(t *testing.T) {
 }
 
 func TestRunScenarioBindsElectronValidationToSelectedAsset(t *testing.T) {
+	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
 	root := makeExecutionFixture(t, false)
 	client := &fakeBrowserClient{}
 	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IsolationLeaseID: "lease-1",
@@ -542,6 +543,14 @@ func TestRunScenarioBindsElectronValidationToSelectedAsset(t *testing.T) {
 	require.NotNil(t, client.lastRequest.Options.ElectronTarget)
 	require.Equal(t, report.Runs[0].Asset.ID, client.lastRequest.Options.ValidationContext.WorkflowID)
 	require.Equal(t, "lease-1", client.lastRequest.Options.ValidationContext.IsolationLeaseID)
+	raw, err := os.ReadFile(report.Runs[0].Artifact.Latest)
+	require.NoError(t, err)
+	var summary workflows.WorkflowSummary
+	require.NoError(t, json.Unmarshal(raw, &summary))
+	require.Equal(t, client.lastRequest.Options.ValidationContext, summary.Desktop)
+	require.Zero(t, summary.Summary.PassedAssertions, "navigation alone is not an assertion")
+	require.NotContains(t, string(raw), "127.0.0.1")
+	require.NotContains(t, string(raw), "renderer-1")
 }
 
 func TestRunScenarioStopsWhenIsolationHeartbeatFails(t *testing.T) {
@@ -912,7 +921,15 @@ func TestRunScenarioRequiresEvidenceForEveryAuthoredAction(t *testing.T) {
 			require.Len(t, report.Runs, 1)
 			run := report.Runs[0]
 			require.Equal(t, test.alter == nil, run.Success, run.Error)
+			raw, err := os.ReadFile(run.Artifact.Latest)
+			require.NoError(t, err)
+			var summary workflows.WorkflowSummary
+			require.NoError(t, json.Unmarshal(raw, &summary))
+			if test.alter == nil {
+				require.Equal(t, uint32(1), summary.Summary.PassedAssertions)
+			}
 			if test.alter != nil {
+				require.False(t, run.Artifact.References[0].Redacted, "raw diagnostics cannot be marked redacted")
 				require.Equal(t, 1, report.Summary.Failed)
 				require.Contains(t, run.Error, "completion evidence is incomplete")
 				require.FileExists(t, run.Artifact.Latest)

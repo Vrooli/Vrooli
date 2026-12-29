@@ -116,6 +116,8 @@ listed separately.
 The current commands are generated from `cli/manifest.json`; the manifest is
 the source of truth for flags and bindings.
 
+Changing roles, scopes, service principals or another account, and break-glass, takes a session signed in with a password (`pwd`) as the owner or an administrator. A token from the local exchange has no password and is refused. `--sign-in` asks for your email and password on the terminal (`grant-scope`, `revoke-scope`, `set-roles`, `issue-break-glass`, `issue-service-principal`, `service-principals sync`, `link-machine-account`, `revoke-machine-account`). Removing a default link, and linking another computer as a default, take that administering session too. The same holds for enrolling or removing a second factor (password needed, own account). The first account, and the first link to this computer, need the desktop app's session or a Cloudflare Access identity bound to the owner. An owner's access token lasts 15 minutes and is renewed with the refresh token.
+
 | Command | Purpose |
 |---|---|
 | `auth register --email <e> [--realm <r>] [--username <u>] [--password-stdin]` | Create an account and issue tokens |
@@ -125,9 +127,9 @@ the source of truth for flags and bindings.
 | `auth logout --access-token <t>` | Revoke the current access token/session |
 | `auth validate --access-token <t>` | Validate a token for callers that cannot verify JWKS locally |
 | `auth link-machine-account --access-token <t> --machine-id <id> [--realm <r>] [--default]` | Bind the current account to a machine principal |
-| `auth issue-break-glass --access-token <t> --token-file <path> [--scopes <s,...>]` | Issue a bounded emergency capability |
-| `auth grant-scope --access-token <t> --scope <s> [--principal-id <id>]` | Grant a scope within the current authority |
-| `auth revoke-scope --access-token <t> --scope <s> [--principal-id <id>]` | Revoke a scope within the current authority |
+| `auth issue-break-glass (--sign-in \| --access-token <t>) --token-file <path> [--scopes <s,...>]` | Issue a bounded emergency capability |
+| `auth grant-scope (--sign-in \| --access-token <t>) --scope <s> [--principal-id <id>]` | Grant a scope within the current authority |
+| `auth revoke-scope (--sign-in \| --access-token <t>) --scope <s> [--principal-id <id>]` | Revoke a scope within the current authority |
 | `auth list-scopes --access-token <t> [--principal-id <id>]` | List assigned scopes |
 
 With `--password-stdin`, passwords are read from standard input; otherwise

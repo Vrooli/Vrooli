@@ -29,10 +29,14 @@ type (
 	}
 	RetryItem struct {
 		ID, Reason string
-		Entry      Entry
+		// Attempts is how many times this job has been deferred. It bounds the
+		// number of retries so a job the classifier can never place is retired
+		// instead of being retried forever.
+		Attempts int
+		Entry    Entry
 	}
 	RetryResult struct {
-		Processed, Deferred, AlreadyResolved int
+		Processed, Deferred, AlreadyResolved, Retired int
 	}
 	Attribution      struct{ ActorID, ActorKind, SourceRuntime, VerificationStatus, HarnessSessionID, HarnessKind string }
 	ImportProvenance struct {

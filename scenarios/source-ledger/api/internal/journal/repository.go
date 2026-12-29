@@ -21,6 +21,7 @@ type Repository interface {
 	ClassificationRetries(context.Context, int) ([]RetryItem, error)
 	CompleteClassificationRetry(context.Context, RetryItem, string, string) (bool, error)
 	DeferClassificationRetry(context.Context, string) error
+	RetireClassificationRetry(context.Context, string) error
 	PruneResolvedClassificationRetries(context.Context) (int, error)
 	// EnqueueUnclassified re-queues every entry still carrying the sentinel
 	// facet, so a lost queue row cannot strand a memory outside the vocabulary.

@@ -43,6 +43,11 @@ type ArchiveRepository interface {
 	// archive exists.
 	Get(ctx context.Context, sandboxID uuid.UUID) (*types.DiffArchive, error)
 
+	// MarkUndone records that the approved change was put back, on the
+	// archive and on every applied-change row of the sandbox, together.
+	// The first record wins; a repeat changes nothing.
+	MarkUndone(ctx context.Context, sandboxID uuid.UUID, at time.Time, by string) error
+
 	// List returns archives matching filter and the total matching
 	// count (for pagination), in the order the filter requests.
 	List(ctx context.Context, filter types.ArchiveListFilter) ([]*types.DiffArchive, int, error)
@@ -155,7 +160,9 @@ const archiveColumns = `
 	total_blob_bytes, project_root,
 	COALESCE(owner, ''),
 	COALESCE(agent_manager_run_id, ''),
-	sandbox_status`
+	sandbox_status,
+	COALESCE(undone_at, ''),
+	COALESCE(undone_by, '')`
 
 // Insert publishes immutable evidence. One conditional statement admits either
 // a new identity or an exact replay, including when called inside a transaction.
@@ -280,6 +287,30 @@ func (r *SandboxArchiveRepository) Get(ctx context.Context, sandboxID uuid.UUID)
 		return nil, fmt.Errorf("archive_repo: get: %w", err)
 	}
 	return a, nil
+}
+
+// MarkUndone implements ArchiveRepository.
+func (r *SandboxArchiveRepository) MarkUndone(ctx context.Context, sandboxID uuid.UUID, at time.Time, by string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("archive_repo: begin undo record: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	id, when := uuidText(sandboxID), formatTime(at.UTC())
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sandbox_diff_archives SET undone_at = ?, undone_by = ?
+		WHERE sandbox_id = ? AND undone_at IS NULL`, when, nullableString(by), id); err != nil {
+		return fmt.Errorf("archive_repo: record undo: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE applied_changes SET undone_at = ?
+		WHERE sandbox_id = ? AND undone_at IS NULL`, when, id); err != nil {
+		return fmt.Errorf("archive_repo: record undone files: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("archive_repo: commit undo record: %w", err)
+	}
+	return nil
 }
 
 // List runs the filtered/sorted/paginated listing query and returns
@@ -550,10 +581,12 @@ func scanArchive(row interface {
 		owner          string
 		runID          string
 		sandboxStatus  string
+		undoneAt       string
 	)
 	if err := row.Scan(
 		&idStr, &snapshotAt, &archiveState, &filesJSON, &statsJSON,
 		&unifiedDiff, &totalBlobBytes, &projectRoot, &owner, &runID, &sandboxStatus,
+		&undoneAt, &a.UndoneBy,
 	); err != nil {
 		return nil, err
 	}
@@ -569,6 +602,13 @@ func scanArchive(row interface {
 		return nil, fmt.Errorf("parse snapshot_at: %w", err)
 	}
 	a.SnapshotAt = t
+	if undoneAt != "" {
+		undone, err := parseTime(undoneAt)
+		if err != nil {
+			return nil, fmt.Errorf("parse undone_at: %w", err)
+		}
+		a.UndoneAt = &undone
+	}
 
 	a.ArchiveState = types.ArchiveState(archiveState)
 	a.SandboxStatus = types.Status(sandboxStatus)

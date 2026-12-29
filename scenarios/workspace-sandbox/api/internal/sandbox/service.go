@@ -76,6 +76,13 @@ type ServiceAPI interface {
 	// Returns StateError if sandbox cannot be approved.
 	Approve(ctx context.Context, req *types.ApprovalRequest) (*types.ApprovalResult, error)
 
+	// Undo puts back every file an approval changed. It refuses, writing
+	// nothing, when any of those files was edited since. Repeating it is safe.
+	Undo(ctx context.Context, req *types.UndoRequest) (*types.UndoResult, error)
+
+	// CheckUndo says whether Undo would work now. It writes nothing.
+	CheckUndo(ctx context.Context, id uuid.UUID) (*types.UndoState, error)
+
 	// ApplyAtRunEnd is the agent-manager run-end apply path from the
 	// auditability contract (Decision D6). It carries run-context
 	// metadata onto the apply call and routes through the same internal

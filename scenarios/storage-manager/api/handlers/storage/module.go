@@ -101,6 +101,8 @@ func Module(d ModuleDeps) module.Module {
 				http.Error(w, err.Error(), http.StatusServiceUnavailable)
 				return
 			}
+			// Counts and totals describe the entire namespace even for filtered pages.
+			totalGenerations := len(inspection.Generations)
 			dispositions := qdrantDispositionTotals(inspection)
 			aggregateDrift := qdrantAggregateDrift(inspection)
 			limit := 100
@@ -127,7 +129,7 @@ func Module(d ModuleDeps) module.Module {
 			if len(inspection.Generations) > limit {
 				inspection.Generations = inspection.Generations[:limit]
 			}
-			out := qdrantStorageReport{QdrantGenerationInspection: inspection, DispositionBytes: dispositions, AggregateDriftBytes: aggregateDrift, LatencyMilliseconds: time.Since(started).Milliseconds()}
+			out := qdrantStorageReport{GenerationCount: totalGenerations, QdrantGenerationInspection: inspection, DispositionBytes: dispositions, AggregateDriftBytes: aggregateDrift, LatencyMilliseconds: time.Since(started).Milliseconds()}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(out)
 		}).Methods(http.MethodGet)
@@ -1195,6 +1197,7 @@ type infraHealthReport struct {
 
 type qdrantStorageReport struct {
 	providers.QdrantGenerationInspection
+	GenerationCount     int                          `json:"generationCount"`
 	DispositionBytes    map[census.Disposition]int64 `json:"disposition_bytes"`
 	AggregateDriftBytes int64                        `json:"aggregate_drift_bytes,omitempty"`
 	LatencyMilliseconds int64                        `json:"latency_ms"`

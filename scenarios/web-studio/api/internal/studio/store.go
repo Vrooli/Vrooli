@@ -1070,7 +1070,7 @@ func resolveSource(rawPath, entry, media string) (root, resolvedEntry, resolvedM
 // wsRegionRe matches the review-shell convention markers an agent may place on its own HTML layers
 // (data-ws-region="topbar|sidebar|stage"). Web Studio keeps those layers as the agent's HTML and only
 // overrides colors/typography, so it needs to know which regions a snapshot declares.
-var wsRegionRe = regexp.MustCompile(`data-ws-region\s*=\s*["']([^"']+)["']`)
+var wsRegionRe = regexp.MustCompile(`(?i)(?:^|\s)data-ws-region\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>=\x60]+))`)
 
 // detectRegions returns the distinct data-ws-region values declared in an HTML file, in document order.
 func detectRegions(entryPath string) []string {
@@ -1081,7 +1081,8 @@ func detectRegions(entryPath string) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, m := range wsRegionRe.FindAllStringSubmatch(string(data), -1) {
-		name := strings.ToLower(strings.TrimSpace(m[1]))
+		// Only one of the double-quoted, single-quoted or bare values is populated.
+		name := strings.ToLower(strings.TrimSpace(m[1] + m[2] + m[3]))
 		if name == "" || seen[name] {
 			continue
 		}

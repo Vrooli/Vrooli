@@ -216,6 +216,99 @@ func (s Store) CapturePage(ctx context.Context, expected State, messages []gmail
 	return v, nil
 }
 
+// CapturedIDs reports which message ids are already stored for one account.
+func (s Store) CapturedIDs(ctx context.Context, account string, ids []string) (map[string]bool, error) {
+	result := make(map[string]bool, len(ids))
+	if s.DB == nil || !valid(account, 128) || len(ids) > 500 {
+		return nil, ErrInvalid
+	}
+	if len(ids) == 0 {
+		return result, nil
+	}
+	placeholders := make([]string, len(ids))
+	args := make([]any, 0, len(ids)+1)
+	args = append(args, account)
+	for i, id := range ids {
+		if !valid(id, 256) {
+			return nil, ErrInvalid
+		}
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT provider_message_id FROM mail_captured_messages WHERE account_id=? AND provider_message_id IN (`+strings.Join(placeholders, ",")+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		result[id] = true
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	return result, tx.Commit()
+}
+
+// CaptureMessages upserts recent messages without advancing a scan cursor.
+// The sync guard and binding must still be current at commit time.
+func (s Store) CaptureMessages(ctx context.Context, expected State, messages []gmail.Message) error {
+	if s.DB == nil || s.Now == nil || !valid(expected.AccountID, 128) || !valid(expected.BindingID, 128) || len(messages) > 500 {
+		return ErrInvalid
+	}
+	seen := map[string]bool{}
+	encoded := make([][]byte, len(messages))
+	for i, m := range messages {
+		if !valid(m.ID, 256) || !valid(m.ThreadID, 256) || m.Payload == nil || seen[m.ID] {
+			return ErrInvalid
+		}
+		seen[m.ID] = true
+		var err error
+		encoded[i], err = json.Marshal(m)
+		if err != nil {
+			return ErrInvalid
+		}
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if !bindingCurrent(ctx, tx, expected.AccountID, expected.BindingID) {
+		return ErrConflict
+	}
+	current, err := state(ctx, tx, expected.AccountID)
+	if err != nil || current.BindingID != expected.BindingID {
+		return ErrConflict
+	}
+	now := s.now()
+	for i, m := range messages {
+		_, err = tx.ExecContext(ctx, `INSERT INTO mail_captured_messages (account_id,provider_message_id,provider_thread_id,provider_history_id,payload_json,captured_unix_ms,generation) VALUES (?,?,?,?,?,?,?) ON CONFLICT(account_id,provider_message_id) DO UPDATE SET provider_thread_id=excluded.provider_thread_id,provider_history_id=excluded.provider_history_id,payload_json=excluded.payload_json,captured_unix_ms=excluded.captured_unix_ms,generation=excluded.generation`, expected.AccountID, m.ID, m.ThreadID, m.HistoryID, encoded[i], now, current.Generation)
+		if err != nil {
+			return err
+		}
+		if s.Observer != nil {
+			if err = s.Observer.Upsert(ctx, tx, expected.AccountID, m, now); err != nil {
+				return err
+			}
+		}
+	}
+	if err = checkSyncCommit(ctx, tx, expected.AccountID, expected.BindingID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // BeginIncremental resumes from the last committed history checkpoint. It
 // does not mark unseen cached messages for deletion, unlike a full scan.
 func (s Store) BeginIncremental(ctx context.Context, account, binding string) (State, error) {

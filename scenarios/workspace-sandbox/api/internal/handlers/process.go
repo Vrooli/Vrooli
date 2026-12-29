@@ -77,7 +77,13 @@ func (h *Handlers) validateExecutionMode(ctx context.Context, requested string) 
 	if mode != "protected" {
 		return &types.ExecutionModeUnavailableError{Mode: mode, Driver: "unknown", Reason: "mode must be auto, tracking, or protected"}
 	}
-	d := h.Driver()
+	return h.validateProtectedExecution(ctx, h.Driver())
+}
+
+// The info endpoint and each protected launch use the same preflight. Pass
+// the selected driver so a concurrent switch cannot mix two drivers' answers.
+func (h *Handlers) validateProtectedExecution(ctx context.Context, d driver.Driver) error {
+	const mode = "protected"
 	if d == nil {
 		return &types.ExecutionModeUnavailableError{Mode: mode, Reason: "no workspace driver is configured"}
 	}

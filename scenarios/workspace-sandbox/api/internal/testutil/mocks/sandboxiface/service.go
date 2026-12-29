@@ -30,6 +30,8 @@ type FakeService struct {
 	DeleteFn                 func(ctx context.Context, id uuid.UUID) error
 	GetDiffFn                func(ctx context.Context, id uuid.UUID) (*types.DiffResult, error)
 	ApproveFn                func(ctx context.Context, req *types.ApprovalRequest) (*types.ApprovalResult, error)
+	UndoFn                   func(ctx context.Context, req *types.UndoRequest) (*types.UndoResult, error)
+	CheckUndoFn              func(ctx context.Context, id uuid.UUID) (*types.UndoState, error)
 	ApplyAtRunEndFn          func(ctx context.Context, req *types.ApplyAtRunEndRequest) (*types.ApprovalResult, error)
 	TurnCheckpointFn         func(ctx context.Context, req *types.TurnCheckpointRequest) (*types.TurnCheckpointResult, error)
 	RejectFn                 func(ctx context.Context, id uuid.UUID, actor string) (*types.Sandbox, error)
@@ -124,6 +126,20 @@ func (m *FakeService) GetDiff(ctx context.Context, id uuid.UUID) (*types.DiffRes
 		return m.GetDiffFn(ctx, id)
 	}
 	return nil, notImpl("GetDiff")
+}
+
+func (m *FakeService) Undo(ctx context.Context, req *types.UndoRequest) (*types.UndoResult, error) {
+	if m.UndoFn != nil {
+		return m.UndoFn(ctx, req)
+	}
+	return nil, notImpl("Undo")
+}
+
+func (m *FakeService) CheckUndo(ctx context.Context, id uuid.UUID) (*types.UndoState, error) {
+	if m.CheckUndoFn != nil {
+		return m.CheckUndoFn(ctx, id)
+	}
+	return nil, notImpl("CheckUndo")
 }
 
 func (m *FakeService) Approve(ctx context.Context, req *types.ApprovalRequest) (*types.ApprovalResult, error) {

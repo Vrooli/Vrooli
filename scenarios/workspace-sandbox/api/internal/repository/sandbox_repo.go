@@ -1163,7 +1163,7 @@ func (r *SandboxRepository) GetPendingChanges(ctx context.Context, projectRoot s
 		offset = 0
 	}
 
-	whereClause := "WHERE committed_at IS NULL"
+	whereClause := "WHERE committed_at IS NULL AND undone_at IS NULL"
 	args := []any{}
 	if projectRoot != "" {
 		whereClause += " AND project_root = ?"
@@ -1223,7 +1223,7 @@ func (r *TxSandboxRepository) GetPendingChanges(ctx context.Context, projectRoot
 }
 
 func (r *SandboxRepository) GetPendingChangeFiles(ctx context.Context, projectRoot string, sandboxIDs []uuid.UUID) ([]*types.AppliedChange, error) {
-	whereClause := "WHERE committed_at IS NULL"
+	whereClause := "WHERE committed_at IS NULL AND undone_at IS NULL"
 	args := []any{}
 	if projectRoot != "" {
 		whereClause += " AND project_root = ?"
@@ -1282,7 +1282,7 @@ func (r *SandboxRepository) GetUnresolvedCommitChanges(ctx context.Context, limi
 		       COALESCE(agent_manager_run_id, ''), COALESCE(run_outcome, ''),
 		       COALESCE(provenance_state, ''), COALESCE(conversation_id, ''), COALESCE(cost_usd, 0)
 		FROM applied_changes
-		WHERE (committed_at IS NULL OR commit_hash = 'EXTERNAL') AND unresolvable_at IS NULL
+		WHERE (committed_at IS NULL OR commit_hash = 'EXTERNAL') AND unresolvable_at IS NULL AND undone_at IS NULL
 		ORDER BY applied_at ASC LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("query unresolved commit changes: %w", err)
@@ -1461,7 +1461,7 @@ func (r *SandboxRepository) MarkChangesCommitted(ctx context.Context, ids []uuid
 		args = append(args, id.String())
 	}
 
-	query := "UPDATE applied_changes SET committed_at = ?, commit_hash = ?, commit_message = ?, provenance_state = ? WHERE id IN (" + placeholders + ") AND (committed_at IS NULL OR commit_hash = 'EXTERNAL')"
+	query := "UPDATE applied_changes SET committed_at = ?, commit_hash = ?, commit_message = ?, provenance_state = ? WHERE id IN (" + placeholders + ") AND (committed_at IS NULL OR commit_hash = 'EXTERNAL') AND undone_at IS NULL"
 	if _, err := r.db.ExecContext(ctx, query, args...); err != nil {
 		return fmt.Errorf("mark changes committed: %w", err)
 	}
@@ -1494,7 +1494,7 @@ func (r *SandboxRepository) MarkChangesCommittedByPath(ctx context.Context, proj
 		SET committed_at = ?, commit_hash = ?, commit_message = ?, provenance_state = ?
 		WHERE project_root = ?
 		  AND file_path IN (` + placeholders + `)
-		  AND committed_at IS NULL`
+		  AND committed_at IS NULL AND undone_at IS NULL`
 
 	res, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {

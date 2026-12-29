@@ -104,6 +104,11 @@ status includes SQLite (storage seam) and the selected hot-state implementation.
 
 ---
 
+## owner
+
+`GET /api/v1/owner` and `POST /api/v1/owner/password`, plain JSON for an app's
+sign-in. Rules: [the installation's owner](../internal/SECURITY.md#the-installations-owner).
+
 ## accounts (P0)
 
 Accounts and credentials. Realm-scoped principals, Argon2id password

@@ -298,6 +298,11 @@ func (h *connectHandler) toConnectErr(op string, err error) error {
 		return connect.NewError(connect.CodeUnauthenticated, accounts.ErrServiceCredentialRejected)
 	case errors.Is(err, accounts.ErrServiceCustodyUnavailable):
 		return connect.NewError(connect.CodeUnavailable, accounts.ErrServiceCustodyUnavailable)
+	// An invalid argument, so an app's sign-in form shows these words.
+	case errors.Is(err, accounts.ErrFirstOwnerNeedsProof):
+		return connect.NewError(connect.CodeInvalidArgument, accounts.ErrFirstOwnerNeedsProof)
+	case errors.Is(err, accounts.ErrAdministrationRefused):
+		return connect.NewError(connect.CodePermissionDenied, accounts.ErrAdministrationRefused)
 	case errors.Is(err, accounts.ErrLastAdministrator):
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("cannot remove the last realm administrator"))
 	}

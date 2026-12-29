@@ -24,7 +24,7 @@ binary by hand or when a scenario adds a new variable.
 | `UI_PORT` | `20000-24999` | Port for the production UI server (`ui/server.js`) |
 | `REDIS_URL` | `redis://host:port[/db]` | Optional for one local replica. When configured, Redis backs sessions, token-family revocation, OAuth CSRF state, and shared rate limiting. Shared Redis or an equivalent store is required when correctness spans replicas. |
 | `VROOLI_AUTH_RESOURCE_AUDIENCES` | `resource-id=audience,...` | Optional operator-owned resource registry. Registering `bridge=scenario-authenticator:bridge` lets `Register` and `Login` accept `resource: "bridge"`, stamps that audience into new access tokens, and preserves it through refresh rotation. Empty keeps the default-realm audience. |
-| `VROOLI_AUTH_SERVICE_PRINCIPALS` | JSON array of `{name, resource, scopes, issuers}` | Optional operator-owned service-principal profiles. `IssueServicePrincipal` lets a verified human listed in `issuers` (or a realm administrator) mint or rotate the principal's credential into the credential authority at `scenario-authenticator/service-principal/<name>/<resource>` (field `credential`); it is never returned. `ExchangeServiceCredential` trades it for a short-lived `actor_kind=service` token for the resource's registered audience with exactly the listed scopes. Wildcard scopes are refused. Delete the credential entry to revoke. Empty configures none. The `ai-gateway` provider-decision principal is reserved by code for `VROOLI_ENVIRONMENT=development`, and cannot be added through this general setting.
+| `VROOLI_AUTH_SERVICE_PRINCIPALS` | JSON array of `{name, resource, scopes, issuers}` | Optional operator-owned service-principal profiles. `IssueServicePrincipal` lets an administering session (a typed password, and the owner or a realm administrator) mint or rotate, and lets a declared principal be issued without a password ([below](#issuing-declared-principals-without-a-password)), the principal's credential into the credential authority at `scenario-authenticator/service-principal/<name>/<resource>` (field `credential`); it is never returned. `ExchangeServiceCredential` trades it for a short-lived `actor_kind=service` token for the resource's registered audience with exactly the listed scopes. Wildcard scopes are refused. Delete the credential entry to revoke. Empty configures none. The `ai-gateway` provider-decision principal is reserved by code for `VROOLI_ENVIRONMENT=development`, and cannot be added through this general setting.
 
 If the scenario adds WebSocket channels on the existing API or UI server,
 do not add another `ports` entry. Declare an additional port only when
@@ -206,6 +206,14 @@ single-replica deployments may omit it and use durable local hot state.
 Shared Redis or an equivalent store is required above one replica. SQLite is
 in-process via the storage seam, so no database resource is declared.
 
+On a new computer, the catalog's default Redis port does not by itself
+select a shared session store. If optional startup fails before Redis has
+been selected or installed and there is no retained service data, the
+lifecycle leaves its connection settings unset. The authenticator then
+uses durable local state. Once configured, Redis must answer at startup.
+An outage cannot silently move active sessions and revocations to a
+different store.
+
 ## Schema bootstrap
 
 Schema is owned per-domain. `api/internal/<dom>/schema.sql` declares each
@@ -316,3 +324,19 @@ resolver. Account owners use the existing sign-in, scope inspection, renewal
 and logout flows. A missing account capability remains an identity-owner
 administration decision; a default-realm token does not replace the required
 relying-party audience.
+
+## Issuing declared principals without a password
+
+Setup and `scenario-authenticator service-principals sync --apply` issue the principals that scenarios declare in `.vrooli/service-principals.json` without anyone typing a password. A session without a password, held by an administrator or a profile's issuer, may issue a principal only when all of this holds:
+
+- the tree declares exactly this name, resource, audience and set of scopes, and the configured profile matches it;
+- every scope is on the list in `api/internal/accounts/unattended.go`. Scopes that change accounts or spend money are not on it, and a new scope is not on it until someone adds it;
+- the switch is on.
+
+What is issued is a service. Its tokens have no role, so no app takes them for a person, an owner or an administrator. Anything else takes a typed password.
+
+**What this protects against:** a program choosing its own scopes at issue time, getting a scope that changes accounts or spends money, or coming out as a person.
+
+**What it does not protect against:** a program that runs as you can edit a declaration file, or add one, and have `sync --apply` issue any scope on the list to a principal of its choosing. It can also read issued credentials, which are stored for programs on this computer to use. The list bounds the damage; it does not stop a program that has your user account.
+
+**Turning it off:** set `VROOLI_AGENT_SERVICE_PRINCIPAL_ADMIN` to `0` in the `environment` of `scenario-authenticator`'s `.vrooli/service.json` and restart it. Every issue then takes a typed password (`--sign-in`), and setup cannot issue principals on its own. Setting the variable only in a shell still stops identified agent runs in the command line, but not a program that calls the API itself.

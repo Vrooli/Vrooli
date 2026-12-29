@@ -76,10 +76,11 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[au
 		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioruntimev1.TranscribeResponse{
-		Text:         out.Text,
-		ProviderTier: audiocommonv1.ProviderTier(out.ProviderTier),
-		ProviderId:   out.ProviderID,
-		ModelId:      out.ModelID,
+		SpeakerPolicy: out.SpeakerPolicy,
+		Text:          out.Text,
+		ProviderTier:  audiocommonv1.ProviderTier(out.ProviderTier),
+		ProviderId:    out.ProviderID,
+		ModelId:       out.ModelID,
 	}), nil
 }
 

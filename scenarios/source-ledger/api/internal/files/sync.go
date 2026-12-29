@@ -54,7 +54,11 @@ func (s *Service) Sync(ctx context.Context, corpus, topic string, budget time.Du
 		return report, nil, err
 	}
 	report.Removed = len(have)
-	pending, err := s.applyWithin(ctx, corpus, root, changed, &report, started, budget)
+	// The read budget bounds the *apply* work, not the walk. The walk can take
+	// seconds over a large corpus; counting it against the budget starved the
+	// apply loop entirely (zero files reindexed per sync, the whole corpus
+	// stuck pending), so the index never caught up.
+	pending, err := s.applyWithin(ctx, corpus, root, changed, &report, time.Now(), budget)
 	if err != nil {
 		return report, nil, err
 	}

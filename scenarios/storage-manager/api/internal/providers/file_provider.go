@@ -99,6 +99,9 @@ type FileProvider struct {
 	repairer          cleanup.OwnershipRepairer
 	activityObserver  cleanup.TemporaryActivityObserver
 
+	// ageFloor is an age no policy, recovery or replayed preview can waive.
+	ageFloor time.Duration
+
 	// foreignRoots are roots governed by another provider or storage owner
 	// that lie strictly beneath this provider's roots. See
 	// ExcludeGovernedRoots.
@@ -402,6 +405,15 @@ func (p *FileProvider) Apply(ctx context.Context, req cleanup.ApplyRequest) (cle
 			warnings = append(warnings, fmt.Sprintf("%s: entry identity changed", item.ID))
 			continue
 		}
+		if p.ageFloor > 0 {
+			// Something may have been written inside since the preview.
+			agg, err := p.aggregateEntry(ctx, info, time.Time{})
+			if err != nil || p.failureNow().Sub(agg.newest) < p.ageFloor {
+				skipped = append(skipped, item.ID)
+				warnings = append(warnings, fmt.Sprintf("%s: not shown to be older than its retention age", item.ID))
+				continue
+			}
+		}
 		if p.topLevelEntries && p.meta.SafetyTier == cleanup.SafetyTierSafe {
 			// Invalidate acceleration after every apply attempt, including a
 			// safety refusal, so one changed entry cannot starve later entries.
@@ -593,6 +605,7 @@ func (p *FileProvider) measure(ctx context.Context, scope cleanup.ObservationSco
 	if p.retentionMaxAge > 0 && !policy.AllowFreshReclaim && (policy.MinAge == 0 || policy.MinAge < p.retentionMaxAge) {
 		policy.MinAge = p.retentionMaxAge
 	}
+	policy.MinAge = max(policy.MinAge, p.ageFloor)
 	if p.retentionMaxBytes > 0 && (policy.MaxBytes == 0 || policy.MaxBytes > p.retentionMaxBytes) {
 		policy.MaxBytes = p.retentionMaxBytes
 	}
@@ -699,11 +712,8 @@ func (p *FileProvider) validateTemporaryApplyAt(ctx context.Context, item cleanu
 		if err != nil {
 			return err
 		}
-		if coreRetention.IsBuildSnapshotTemporaryName(item.Path) && info.IsDir {
-			marker, err := p.files.Stat(ctx, filepath.Join(candidate, coreRetention.BuildSnapshotTemporaryMarker))
-			if err == nil && marker.Mode.IsRegular() && marker.Mode.Perm() == 0o600 && marker.Size == 0 && !marker.IsDir {
-				effectiveMinAge = disposableMinAge
-			}
+		if coreRetention.IsBuildSnapshotTemporaryName(item.Path) && info.IsDir && p.holdsSnapshotMarker(ctx, candidate) {
+			effectiveMinAge = disposableMinAge
 		}
 	}
 	cutoff := p.observedNow(time.Time{}).Add(-effectiveMinAge)

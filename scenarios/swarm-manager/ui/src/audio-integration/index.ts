@@ -6,12 +6,13 @@
 // scenario-specific RPC adapters; capture orchestration remains package-owned.
 
 import { registerVoiceTransport as registerBrowserVoiceTransport } from "@vrooli/audio-capture-browser";
-import { openVoiceStream, transcribeAudioWithRetry } from "./api/voice";
+import { openVoiceStream, transcribeAudioWithRetry, transcribeAudioWithRetryDetailed } from "./api/voice";
 
 export function registerScenarioVoiceTransport(): void {
   registerBrowserVoiceTransport({
     retainedRoutePolicy: "exact-model",
     openStream: (start, handlers) => openVoiceStream(start, handlers),
+    transcribeRetainedWithIdentity: (blob, language, route) => transcribeAudioWithRetryDetailed(blob, 2, language, route),
     transcribeRetained: (blob, language, route) => transcribeAudioWithRetry(blob, 2, language, route),
   });
 }

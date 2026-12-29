@@ -174,7 +174,6 @@ func (s *Service) Migrate(ctx context.Context, planID string, approved bool) (Au
 	if migrateErr != nil {
 		audit.Event = "migration.failed"
 		audit.Message = migrateErr.Error()
-		audit.SourcePreserved = true
 	}
 	if err := s.store.SaveAudit(ctx, audit); err != nil {
 		return audit, err

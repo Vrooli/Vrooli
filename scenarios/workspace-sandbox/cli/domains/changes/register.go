@@ -23,6 +23,7 @@ func Register(deps support.Dependencies) cliapp.SubcommandGroup {
 			{Name: "diff", Description: "Show sandbox changes (live or archived)", Run: func(args []string) error { return runDiff(deps, args) }},
 			{Name: "approve", Description: "Apply sandbox changes", Run: func(args []string) error { return runApprove(deps, args) }},
 			{Name: "reject", Description: "Discard sandbox changes", Run: func(args []string) error { return runReject(deps, args) }},
+			{Name: "undo", Description: "Put back what an approval changed", Run: func(args []string) error { return runUndo(deps, args) }},
 			{Name: "history", Description: "List archived (terminal-state) sandboxes", Run: func(args []string) error { return runHistory(deps, args) }},
 			{Name: "conflicts", Description: "Check for repo conflicts", Run: func(args []string) error { return runConflicts(deps, args) }},
 			{Name: "rebase", Description: "Refresh a sandbox against the current repo", Run: func(args []string) error { return runRebase(deps, args) }},
@@ -248,6 +249,68 @@ func runReject(deps support.Dependencies, args []string) error {
 		Result:      []string{"Sandbox changes rejected", "Sandbox ID: " + sandbox.ID},
 		Changes:     []string{"Discarded unapproved changes"},
 		NextCommand: []string{support.CLIName + " sandbox inspect " + sandbox.ID},
+	}
+	if *jsonOut {
+		return cliapp.PrintReportJSON(os.Stdout, report)
+	}
+	return cliapp.RenderMutationReport(os.Stdout, report)
+}
+
+func runUndo(deps support.Dependencies, args []string) error {
+	fs := flag.NewFlagSet("change undo", flag.ContinueOnError)
+	jsonOut := cliutil.JSONFlag(fs)
+	check := fs.Bool("check", false, "Only say whether it can be undone; change nothing")
+	actor := fs.String("actor", "", "Who asked for it")
+	if err := cliutil.ParseInterspersed(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return fmt.Errorf("usage: %s change undo <sandbox-id> [--check] [--actor NAME] [--json]", support.CLIName)
+	}
+	// A kept sandbox is usually cleaned up already, so its full ID is needed.
+	sandboxID, err := support.ResolveSandboxID(deps.ScenarioApp(), fs.Arg(0))
+	if err != nil {
+		return err
+	}
+	path := "/sandboxes/" + sandboxID + "/undo"
+
+	if *check {
+		body, err := deps.ScenarioApp().Get(path, nil)
+		if err != nil {
+			return err
+		}
+		var state support.UndoStateResponse
+		if err := json.Unmarshal(body, &state); err != nil {
+			return fmt.Errorf("failed to parse response: %w", err)
+		}
+		report := cliapp.OperationalReport{Status: []string{fmt.Sprintf("Can be undone: %t", state.CanUndo)}, Triage: []cliapp.TriageGroup{}}
+		if state.Reason != "" {
+			report.Status = append(report.Status, state.Reason)
+		}
+		if len(state.ChangedFiles) > 0 {
+			report.Triage = append(report.Triage, cliapp.TriageGroup{Heading: "Changed since the approval", Items: state.ChangedFiles})
+		}
+		if state.CanUndo {
+			report.NextSteps = []string{support.CLIName + " change undo " + sandboxID}
+		}
+		if *jsonOut {
+			return cliapp.PrintReportJSON(os.Stdout, report)
+		}
+		return cliapp.RenderOperationalReport(os.Stdout, report)
+	}
+
+	body, err := deps.ScenarioApp().Request("POST", path, nil, map[string]any{"actor": *actor})
+	if err != nil {
+		return err
+	}
+	var done support.UndoResponse
+	if err := json.Unmarshal(body, &done); err != nil {
+		return fmt.Errorf("failed to parse response: %w", err)
+	}
+	report := cliapp.MutationReport{
+		Result:      []string{fmt.Sprintf("Files put back: %d", len(done.Restored)), "Undone at: " + done.UndoneAt},
+		Changes:     append([]string{}, done.Restored...),
+		NextCommand: []string{support.CLIName + " change diff " + sandboxID},
 	}
 	if *jsonOut {
 		return cliapp.PrintReportJSON(os.Stdout, report)

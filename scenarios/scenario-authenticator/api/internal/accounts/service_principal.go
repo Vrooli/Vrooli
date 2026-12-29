@@ -42,8 +42,8 @@ var servicePrincipalName = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
 // ServicePrincipalProfile is one operator-owned service principal. The
 // audience is resolved from the registered resource; scopes are the complete,
 // fixed capability list carried by every token the principal receives.
-// Issuers names the verified human accounts the operator authorizes to mint
-// it; a realm administrator may also issue.
+// Issuers names accounts that, like an administrator, may issue a declared
+// principal without a password.
 type ServicePrincipalProfile struct {
 	Name     string   `json:"name"`
 	Resource string   `json:"resource"`
@@ -131,10 +131,11 @@ type ServiceAccess struct {
 }
 
 // IssueServicePrincipal mints (or rotates) the credential for a configured
-// principal. Only a verified human named as a profile issuer, or a realm
-// administrator, may issue; the profile, not
-// the request, fixes the audience and scopes. Rotation overwrites the stored
-// credential, so the previous credential stops exchanging immediately.
+// principal. An administering session may issue any of them. A session without
+// a password, of an administrator or a profile's issuer, may issue only what
+// unattendedRefusal lets through. The profile, not the request, fixes the
+// audience and scopes. Rotation overwrites the stored credential, so
+// the previous credential stops exchanging immediately.
 func (s *Service) IssueServicePrincipal(ctx context.Context, accessToken, name string, meta RequestMeta) (ServicePrincipalIssue, error) {
 	vt, ok, err := s.Validate(ctx, accessToken)
 	if err != nil {
@@ -144,18 +145,24 @@ func (s *Service) IssueServicePrincipal(ctx context.Context, accessToken, name s
 		s.logEvent(ctx, "", realm.DefaultID, "service_principal.issue.refused", meta, false, map[string]any{"name": name, "reason": "unverified"})
 		return ServicePrincipalIssue{}, ErrServicePrincipalForbidden
 	}
-	admin := hasRole(vt.Roles, "admin")
 	profile, configured := s.servicePrincipals[strings.TrimSpace(name)]
-	if !configured {
-		s.logEvent(ctx, vt.UserID, vt.Realm, "service_principal.issue.refused", meta, false, map[string]any{"name": name, "reason": "unconfigured"})
-		if !admin {
-			return ServicePrincipalIssue{}, ErrServicePrincipalForbidden
-		}
-		return ServicePrincipalIssue{}, ErrServicePrincipalUnknown
+	refuse := func(reason string, err error) (ServicePrincipalIssue, error) {
+		s.logEvent(ctx, vt.UserID, vt.Realm, "service_principal.issue.refused", meta, false, map[string]any{"name": name, "reason": reason})
+		return ServicePrincipalIssue{}, err
 	}
-	if !admin && !slices.Contains(profile.Issuers, vt.UserID) {
-		s.logEvent(ctx, vt.UserID, vt.Realm, "service_principal.issue.refused", meta, false, map[string]any{"name": name, "reason": "not_authorized_issuer"})
-		return ServicePrincipalIssue{}, ErrServicePrincipalForbidden
+	unattended := !administers(vt)
+	// A session without a password learns nothing about what is configured
+	// unless it could be the operator's own.
+	if unattended && !hasRole(vt.Roles, "admin") && !(configured && slices.Contains(profile.Issuers, vt.UserID)) {
+		return refuse("not_administering", ErrAdministrationRefused)
+	}
+	if !configured {
+		return refuse("unconfigured", ErrServicePrincipalUnknown)
+	}
+	if unattended {
+		if reason := s.unattendedRefusal(ctx, profile); reason != "" {
+			return refuse(reason, ErrAdministrationRefused)
+		}
 	}
 	aud, err := s.resolveAudience(ctx, realm.DefaultID, profile.Resource)
 	if err != nil {
@@ -176,7 +183,7 @@ func (s *Service) IssueServicePrincipal(ctx context.Context, accessToken, name s
 	identity, field := s.serviceCustody.Address(profile.Name, profile.Resource)
 	issuedAt := s.clock.Now().UTC()
 	s.logEvent(ctx, vt.UserID, vt.Realm, "service_principal.issued", meta, true, map[string]any{
-		"name": profile.Name, "audience": aud, "scopes": profile.Scopes, "credential_identity": identity, "credential_field": field,
+		"name": profile.Name, "audience": aud, "scopes": profile.Scopes, "credential_identity": identity, "credential_field": field, "without_password": unattended,
 	})
 	return ServicePrincipalIssue{
 		Name: profile.Name, Audience: aud, Scopes: append([]string{}, profile.Scopes...),

@@ -194,6 +194,32 @@ This patch-only precondition is not candidate freezing or one-use qualification.
 Write-ahead recovery covers non-committing full whole-file approval only; it is
 not independent acceptance or a one-use qualification lease.
 
+## Undo
+
+`POST /api/v1/sandboxes/{id}/undo` puts back every file a full approval changed.
+`GET` on the same path says whether that would work now, and writes nothing.
+
+- **Source of truth.** The archive holds the applied patch and the content it
+  left behind. Undo reverses the patch over that content in a private folder,
+  so the earlier files are rebuilt from retained bytes and never guessed.
+- **Edited files stop it.** Every file must still be exactly as the approval
+  left it: content, link or file, and whether it can be run. Otherwise the answer
+  is `409` with code `UNDO_REFUSED` and `changedFiles`, and nothing is written.
+- **It can be repeated.** A file already back at its earlier state counts as
+  done, which is also how an interrupted undo is finished. Once recorded, a
+  repeat returns the first `undoneAt` and touches nothing. If one write fails,
+  files already written return to the kept state.
+- **Whole changes only.** A sandbox whose changes were applied in several parts
+  is refused, because the archive holds only the last part.
+- **Files only.** A commit made in between stays in history. The restored files
+  then show up as ordinary uncommitted changes.
+- **As long as the archive.** After retention removes it, undo is refused.
+
+`undone_at` and `undone_by` are recorded on the archive row, and `undone_at` on
+its `applied_changes` rows, in one transaction. Undone rows no longer wait for a
+commit. The captured evidence itself never changes. The implementation is
+`api/internal/sandbox/service_undo.go`.
+
 ## Process drain on stop
 
 Managed process-drain obligation: process admission MUST share the review-owner

@@ -121,7 +121,7 @@ describe("browser dictation", () => {
     connection.sendAudio(audio);
     expect(frame(socket, 1)).toMatchObject({ case: "audioChunk", value: audio });
     emit(socket, { event: { case: "partial", value: { text: "hello" } } });
-    expect(handlers.onEvent).toHaveBeenLastCalledWith({ type: "partial", text: "hello" });
+    expect(handlers.onEvent).toHaveBeenLastCalledWith({ type: "partial", text: "hello", segmentLocal: false });
     const segment = { event: { case: "segment" as const, value: { text: "hello world", segmentId: "segment-1", startSample: 160n, endSample: 320n } } };
     emit(socket, segment);
     expect(handlers.onEvent).toHaveBeenLastCalledWith(expect.objectContaining({

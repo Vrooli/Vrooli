@@ -57,7 +57,7 @@ func TestRefreshStateProviderLossReturnsUnavailableAndRetainsTokenForRecovery(t 
 		MachineBindings: repo.(accounts.MachineBindingStore), Clock: clock,
 	})
 	handler := NewConnectHandler(Deps{Service: service})
-	registered, err := handler.Register(ctx, connect.NewRequest(&accountsv1.RegisterRequest{Email: "refresh-recovery@example.test", Password: "FixturePassw0rd!"}))
+	registered, err := handler.Register(accounts.WithOwnerPresent(ctx), connect.NewRequest(&accountsv1.RegisterRequest{Email: "refresh-recovery@example.test", Password: "FixturePassw0rd!"}))
 	if err != nil {
 		t.Fatal("register fixture account")
 	}

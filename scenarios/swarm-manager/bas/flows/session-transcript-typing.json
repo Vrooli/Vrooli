@@ -4,6 +4,11 @@
   "name": "session-transcript-typing",
   "folder_path": "/bas/flows",
   "description": "Session transcript typing performance capture. Opens a session whose transcript contains a mermaid diagram, waits for the diagram to render, then types into the composer one character at a time. Each keystroke sets draft state on SessionDetailsPage, re-rendering the whole conversation pane — the path that used to remount every mermaid diagram and re-parse every message's markdown per keystroke.",
+  "metadata": {
+    "name": "session-transcript-typing",
+    "execution_mode": "mutating",
+    "labels": { "requires_confirmation": "true", "routed_isolation": "true", "reset": "none" }
+  },
   "tags": [
     "intent:performance",
     "reset:none",

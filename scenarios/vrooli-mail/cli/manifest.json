@@ -8,6 +8,64 @@
       "description": "Read captured mailbox messages",
       "commands": [
         {
+          "name": "list",
+          "description": "List captured mailbox messages; capture completeness is unknown",
+          "flags": [
+            {
+              "name": "account",
+              "required": true,
+              "bind": {
+                "field": "account_id"
+              }
+            },
+            {
+              "name": "query",
+              "required": false,
+              "bind": {
+                "field": "query"
+              },
+              "description": "Literal case-insensitive search in captured headers, snippets, and bounded text"
+            },
+            {
+              "name": "label",
+              "required": false,
+              "bind": {
+                "field": "label_id"
+              },
+              "description": "Only show captured messages carrying this provider label ID"
+            },
+            {
+              "name": "limit",
+              "default": "25",
+              "bind": {
+                "field": "limit"
+              }
+            },
+            {
+              "name": "cursor-id",
+              "local_only": true
+            },
+            {
+              "name": "cursor-time",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
           "name": "thread",
           "description": "List one account-scoped captured thread; capture completeness is unknown",
           "flags": [
@@ -1755,16 +1813,6 @@
       "service": "AccountsService",
       "method": "GetSyncStatus",
       "reason": "Sync CLI commands are not implemented; this operation requires independently authenticated human authorization."
-    },
-    {
-      "service": "MessagesService",
-      "method": "ListMessages",
-      "reason": "Message read CLI commands are not implemented; the authorized Connect API is available."
-    },
-    {
-      "service": "MessagesService",
-      "method": "GetMessage",
-      "reason": "Message read CLI commands are not implemented; the authorized Connect API is available."
     },
     {
       "service": "ProposalsService",

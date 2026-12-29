@@ -59,6 +59,10 @@ workspace-sandbox diff <sandbox-id>
 workspace-sandbox approve <sandbox-id>
 workspace-sandbox approve <sandbox-id> --files file1.go,file2.go
 
+# Put back what an approval changed (refuses if a file was edited since)
+workspace-sandbox change undo <sandbox-id> --check
+workspace-sandbox change undo <sandbox-id>
+
 # Reject and cleanup
 workspace-sandbox reject <sandbox-id>
 
@@ -78,6 +82,8 @@ workspace-sandbox gc --older-than 24h
 | GET | `/api/v1/sandboxes/:id` | Get sandbox details |
 | GET | `/api/v1/sandboxes/:id/diff` | Get unified diff |
 | POST | `/api/v1/sandboxes/:id/approve` | Approve and apply changes |
+| GET | `/api/v1/sandboxes/:id/undo` | Say whether an approval can be undone |
+| POST | `/api/v1/sandboxes/:id/undo` | Put back what an approval changed |
 | POST | `/api/v1/sandboxes/:id/reject` | Reject changes |
 | DELETE | `/api/v1/sandboxes/:id` | Delete sandbox |
 | POST | `/api/v1/gc` | Run garbage collection |
@@ -136,7 +142,14 @@ The sandbox has two distinct path concepts:
 
 ### Process Isolation
 
-Sandboxed processes run under bubblewrap (bwrap) with:
+Use `GET /api/v1/driver/info` to check the active driver before submitting work.
+`available` reports whether the driver can create a workspace.
+`protectedExecution` also requires the selected driver and its process
+containment backend to support protected launches. The copy driver can
+track edits and apply approved changes, but cannot run a protected job.
+Each launch checks again. Use `/api/v1/driver/options` to compare drivers.
+
+On Linux, protected processes run under bubblewrap (bwrap) with
 - Canonical repo mounted read-only
 - Sandbox merged view as working directory
 - Optional network restrictions
@@ -149,6 +162,13 @@ Sandboxed processes run under bubblewrap (bwrap) with:
 - Linux kernel 4.0+ (minimum) - Falls back to copy driver if user namespaces unavailable
 - bubblewrap package (`apt install bubblewrap`)
 - SQLite for metadata storage
+
+### Standalone plugin
+
+The packaged launcher uses `curl` to wait for the local API health check
+before forwarding a command. If startup fails, check `api.log` under
+`$XDG_STATE_HOME/workspace-sandbox` or `~/.local/state/workspace-sandbox`.
+The launcher leaves the requested command unexecuted until the API is ready.
 
 ### Driver Selection
 

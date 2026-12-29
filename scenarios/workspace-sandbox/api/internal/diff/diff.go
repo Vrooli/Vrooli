@@ -467,21 +467,23 @@ func (g *Generator) diffModifiedFile(ctx context.Context, lowerDir, upperDir, re
 	// Note: We use diffPath for labels so the diff output has correct project-relative paths
 	result := g.runner.Run(ctx, "", "", "diff", "-u", "--label", "a/"+diffPath, "--label", "b/"+diffPath, oldPath, newPath)
 
-	// diff returns exit code 1 when files differ, which is expected
-	if result.Err != nil {
-		if result.ExitCode == 1 {
-			// Files differ, output is in stdout
-			return "diff --git a/" + diffPath + " b/" + diffPath + "\n" + result.Stdout, nil
-		}
-		// Actual error or files are the same (exit code 0)
-		if result.ExitCode == 0 {
-			return "", nil // No difference
-		}
+	// diff exits 1 when the content differs, which is expected.
+	if result.Err != nil && result.ExitCode != 1 && result.ExitCode != 0 {
 		return "", fmt.Errorf("diff command failed: %v: %s", result.Err, result.Stderr)
 	}
-
-	// No difference (exit code 0, no error)
-	return "", nil
+	content := ""
+	if result.Err != nil && result.ExitCode == 1 {
+		content = result.Stdout
+	}
+	// The executable flag is part of the change, with or without new content.
+	mode := ""
+	if before, after := gitFileMode(oldInfo), gitFileMode(newInfo); before != after {
+		mode = fmt.Sprintf("old mode %06o\nnew mode %06o\n", before, after)
+	}
+	if content == "" && mode == "" {
+		return "", nil
+	}
+	return "diff --git a/" + diffPath + " b/" + diffPath + "\n" + mode + content, nil
 }
 
 // stageDiffLayerFile snapshots a regular file through an os.Root before it is
@@ -928,7 +930,7 @@ func NewPatcher(starter process.Starter) *Patcher {
 
 // NewPatcherWithRunner creates a patcher with a custom command runner.
 // This is the primary seam for test isolation - inject a MockCommandRunner
-// to test patch application without executing real git/patch commands.
+// to test patch application without executing real git commands.
 func NewPatcherWithRunner(runner CommandRunner) *Patcher {
 	return &Patcher{runner: runner}
 }
@@ -960,6 +962,8 @@ type ApplyResult struct {
 }
 
 // ApplyDiff applies a unified diff to the target directory.
+// git apply also works in a folder without a repository, reads every file name, and
+// changes nothing when one part does not fit.
 // Uses the CommandRunner seam for external command execution, enabling test isolation.
 func (p *Patcher) ApplyDiff(ctx context.Context, targetDir, diff string, opts ApplyOptions) (*ApplyResult, error) {
 	result := &ApplyResult{}
@@ -968,20 +972,6 @@ func (p *Patcher) ApplyDiff(ctx context.Context, targetDir, diff string, opts Ap
 		result.Success = true
 		return result, nil
 	}
-
-	// Git binary patches require git apply, which also supports non-repo roots.
-	if strings.Contains(diff, "\nGIT binary patch\n") || p.isGitRepo(ctx, targetDir) {
-		return p.applyWithGit(ctx, targetDir, diff, opts)
-	}
-
-	// Fall back to patch command
-	return p.applyWithPatch(ctx, targetDir, diff, opts)
-}
-
-// applyWithGit uses git apply for patch application.
-// Uses the CommandRunner seam for external command execution.
-func (p *Patcher) applyWithGit(ctx context.Context, targetDir, diff string, opts ApplyOptions) (*ApplyResult, error) {
-	result := &ApplyResult{}
 
 	// First check with --stat --summary (and --check for dry run)
 	args := []string{"git", "apply", "--stat", "--summary"}
@@ -1022,24 +1012,22 @@ func (p *Patcher) applyWithGit(ctx context.Context, targetDir, diff string, opts
 	return result, nil
 }
 
-// applyWithPatch uses the patch command for non-git directories.
-// Uses the CommandRunner seam for external command execution.
-func (p *Patcher) applyWithPatch(ctx context.Context, targetDir, diff string, opts ApplyOptions) (*ApplyResult, error) {
-	result := &ApplyResult{}
-
-	args := []string{"patch", "-p1", "-d", targetDir}
-	if opts.DryRun {
-		args = append(args, "--dry-run")
+// ReverseIn takes an applied patch back out of dir. dir must be a private
+// staging folder holding only the patched files: it becomes its own repository,
+// so no surrounding repository or its settings can redirect or skip a path.
+func (p *Patcher) ReverseIn(ctx context.Context, dir, patch string) error {
+	if patch == "" {
+		return nil
 	}
-
-	patchResult := p.runner.Run(ctx, "", diff, args...)
-	if patchResult.Err != nil {
-		result.Errors = append(result.Errors, fmt.Sprintf("patch failed: %v: %s", patchResult.Err, patchResult.Stderr))
-		return result, nil
+	if made := p.runner.Run(ctx, dir, "", "git", "init", "--quiet", "--template="); made.Err != nil {
+		return fmt.Errorf("prepare staging folder: %w", made.Err)
 	}
-
-	result.Success = true
-	return result, nil
+	undone := p.runner.Run(ctx, dir, patch, "git", "-c", "core.autocrlf=false", "-c", "core.fileMode=true",
+		"-c", "core.symlinks=true", "apply", "--reverse", "--whitespace=nowarn")
+	if undone.Err != nil {
+		return fmt.Errorf("reverse patch: %w", undone.Err)
+	}
+	return nil
 }
 
 // createCommit creates a git commit with the applied changes.
@@ -1096,13 +1084,6 @@ func (p *Patcher) createCommit(ctx context.Context, targetDir string, opts Apply
 // This is used for batch committing pending changes from multiple sandboxes.
 func (p *Patcher) CreateCommitFromFiles(ctx context.Context, targetDir string, opts ApplyOptions) (string, error) {
 	return p.createCommit(ctx, targetDir, opts)
-}
-
-// isGitRepo checks if a directory is a git repository.
-// This is a method to use the CommandRunner seam for test isolation.
-func (p *Patcher) isGitRepo(ctx context.Context, dir string) bool {
-	result := p.runner.Run(ctx, "", "", "git", "-C", dir, "rev-parse", "--git-dir")
-	return result.Err == nil
 }
 
 // CopyChanges copies changes from the sandbox upper layer to the target directory.
@@ -1265,7 +1246,8 @@ func ParseUnifiedDiff(diff string) []*ParsedFileDiff {
 			continue
 		}
 		if strings.HasPrefix(line, "---") || strings.HasPrefix(line, "+++") ||
-			strings.HasPrefix(line, "index ") {
+			strings.HasPrefix(line, "index ") ||
+			(currentHunk == nil && (strings.HasPrefix(line, "old mode ") || strings.HasPrefix(line, "new mode "))) {
 			currentFile.Header += "\n" + line
 			continue
 		}

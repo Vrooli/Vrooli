@@ -180,3 +180,50 @@ func TestFullSyncResumesAndDoesNotAdvanceOnFailureOrRevocation(t *testing.T) {
 		t.Fatalf("must not claim catchup complete: %v", err)
 	}
 }
+
+func TestCaptureRecentPreservesFullScanCursorAndDeduplicates(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	for _, schema := range []string{accounts.Schema(), Schema()} {
+		if _, err = db.Exec(schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = db.Exec(`INSERT INTO mail_accounts VALUES ('a','gmail','provider','binding','a','a@example.test'); INSERT INTO mail_account_bindings VALUES ('a','owner','connection','binding')`); err != nil {
+		t.Fatal(err)
+	}
+	b := &bindingFixture{binding: accounts.Binding{OwnerSubject: "owner", ConnectionID: "connection", BindingID: "binding", Provider: "gmail", ProviderAccountID: "provider", Address: "a@example.test"}}
+	p := &providerFixture{pages: map[string]gmail.MessagePage{}, messages: map[string]gmail.Message{
+		"recent": {ID: "recent", ThreadID: "trecent", Payload: &gmail.MessagePart{MimeType: "text/plain"}},
+	}}
+	store := Store{DB: db, Now: func() time.Time { return time.Unix(100, 0) }}
+	syncer := FullSync{DB: db, Store: store, Bindings: b, Provider: p}
+	ctx := context.Background()
+	initial, err := syncer.Begin(ctx, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.pages[""] = gmail.MessagePage{Messages: []gmail.MessageRef{{ID: "recent", ThreadID: "trecent"}}}
+	if err := syncer.CaptureRecent(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err = db.QueryRow(`SELECT count(*) FROM mail_captured_messages WHERE account_id='a' AND provider_message_id='recent'`).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("recent message not captured: count=%d err=%v", count, err)
+	}
+	after, err := store.Load(ctx, "a", "binding")
+	if err != nil || after.Revision != initial.Revision || after.CapturedCount != initial.CapturedCount || after.PageToken != initial.PageToken || after.Phase != initial.Phase {
+		t.Fatalf("recent capture advanced scan state: initial=%+v after=%+v err=%v", initial, after, err)
+	}
+	reads := p.messageCalls
+	if err := syncer.CaptureRecent(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if p.messageCalls != reads {
+		t.Fatalf("already captured message was fetched again: before=%d after=%d", reads, p.messageCalls)
+	}
+}

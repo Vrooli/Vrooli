@@ -120,7 +120,8 @@ func TestRemoteSTTTranscribe(t *testing.T) {
 		c := newTestClient(t)
 		stt := &fakeSTT{resp: &sttv1.TranscribeResponse{
 			Text: "hello world", ProviderTier: commonv1.ProviderTier_PROVIDER_TIER_LOCAL,
-			ProviderId: "whisper-stt", ModelId: "whisper-small",
+			PolicyDetails: map[string]string{"speaker_policy": "degraded"},
+			ProviderId:    "whisper-stt", ModelId: "whisper-small",
 		}}
 		c.ReplaceClients(audiotools.ClientSet{STT: stt})
 		r := &RemoteSpeechToText{Client: c}
@@ -128,7 +129,7 @@ func TestRemoteSTTTranscribe(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected err: %v", err)
 		}
-		want := STTResult{Text: "hello world", ProviderTier: ProviderTierLocal, ProviderID: "whisper-stt", ModelID: "whisper-small"}
+		want := STTResult{SpeakerPolicy: "degraded", Text: "hello world", ProviderTier: ProviderTierLocal, ProviderID: "whisper-stt", ModelID: "whisper-small"}
 		if got != want {
 			t.Errorf("result = %+v, want %+v", got, want)
 		}

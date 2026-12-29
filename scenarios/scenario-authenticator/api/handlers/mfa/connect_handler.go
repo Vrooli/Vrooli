@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -34,7 +35,7 @@ func NewConnectHandler(d Deps) *connectHandler {
 }
 
 func (h *connectHandler) BeginEnrollment(ctx context.Context, req *connect.Request[mfav1.BeginEnrollmentRequest]) (*connect.Response[mfav1.BeginEnrollmentResponse], error) {
-	identity, err := h.identity(ctx, req.Msg.GetAccessToken())
+	identity, err := h.typed(ctx, req.Msg.GetAccessToken())
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +51,7 @@ func (h *connectHandler) BeginEnrollment(ctx context.Context, req *connect.Reque
 }
 
 func (h *connectHandler) ConfirmEnrollment(ctx context.Context, req *connect.Request[mfav1.ConfirmEnrollmentRequest]) (*connect.Response[mfav1.ConfirmEnrollmentResponse], error) {
-	identity, err := h.identity(ctx, req.Msg.GetAccessToken())
+	identity, err := h.typed(ctx, req.Msg.GetAccessToken())
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +73,7 @@ func (h *connectHandler) ConfirmEnrollment(ctx context.Context, req *connect.Req
 }
 
 func (h *connectHandler) RemoveEnrollment(ctx context.Context, req *connect.Request[mfav1.RemoveEnrollmentRequest]) (*connect.Response[mfav1.RemoveEnrollmentResponse], error) {
-	identity, err := h.identity(ctx, req.Msg.GetAccessToken())
+	identity, err := h.typed(ctx, req.Msg.GetAccessToken())
 	if err != nil {
 		return nil, err
 	}
@@ -84,9 +85,10 @@ func (h *connectHandler) RemoveEnrollment(ctx context.Context, req *connect.Requ
 }
 
 type identity struct {
-	UserID string
-	Email  string
-	Realm  string
+	UserID  string
+	Email   string
+	Realm   string
+	Methods []string
 }
 
 func (h *connectHandler) identity(ctx context.Context, token string) (identity, error) {
@@ -97,7 +99,17 @@ func (h *connectHandler) identity(ctx context.Context, token string) (identity, 
 	if !ok {
 		return identity{}, connect.NewError(connect.CodeUnauthenticated, errors.New("invalid or expired token"))
 	}
-	return identity{UserID: validated.UserID, Email: validated.Email, Realm: validated.Realm}, nil
+	return identity{UserID: validated.UserID, Email: validated.Email, Realm: validated.Realm, Methods: validated.Methods}, nil
+}
+
+// typed is identity for a change to the second factor. A token had without a
+// password could otherwise enrol one and lock its account's holder out.
+func (h *connectHandler) typed(ctx context.Context, token string) (identity, error) {
+	got, err := h.identity(ctx, token)
+	if err == nil && !slices.Contains(got.Methods, "pwd") {
+		return identity{}, connect.NewError(connect.CodePermissionDenied, errors.New("sign in with your password to change multi-factor authentication"))
+	}
+	return got, err
 }
 
 func (h *connectHandler) internal(op string, err error) error {

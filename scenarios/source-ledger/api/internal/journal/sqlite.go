@@ -216,7 +216,7 @@ func (r *SQLiteRepository) ClassificationRetries(ctx context.Context, limit int)
 	if limit <= 0 {
 		return nil, nil
 	}
-	rows, err := r.read.QueryContext(ctx, `SELECT q.id,e.id,e.scope,e.body,e.facet_id,e.kind,e.actor_id,e.actor_kind,e.source_runtime,e.verification_status,e.harness_session_id,e.harness_kind,e.run_id,e.workflow_execution_id,e.import_key,e.source_harness,e.source_path,e.imported_at,e.created_at
+	rows, err := r.read.QueryContext(ctx, `SELECT q.id,e.id,e.scope,e.body,e.facet_id,e.kind,e.actor_id,e.actor_kind,e.source_runtime,e.verification_status,e.harness_session_id,e.harness_kind,e.run_id,e.workflow_execution_id,e.import_key,e.source_harness,e.source_path,e.imported_at,e.created_at,q.attempts
 FROM journal_retry_queue q JOIN entries e ON e.id=q.entry_id
 WHERE q.reason='classify' AND e.scope=? AND q.next_attempt_at<=? AND `+sourcepolicy.Visible+` AND NOT EXISTS (SELECT 1 FROM facet_assignments a WHERE a.entry_id=e.id AND a.facet_id<>?)
 ORDER BY q.created_at,q.id LIMIT ?`, policy.ScopeFromContext(ctx), time.Now().UnixMilli(), UnclassifiedFacet, limit)
@@ -229,7 +229,7 @@ ORDER BY q.created_at,q.id LIMIT ?`, policy.ScopeFromContext(ctx), time.Now().Un
 		var item RetryItem
 		var created string
 		var importKey, importedAt sql.NullString
-		if err := rows.Scan(&item.ID, &item.Entry.ID, &item.Entry.Scope, &item.Entry.Body, &item.Entry.FacetID, &item.Entry.Kind, &item.Entry.Attribution.ActorID, &item.Entry.Attribution.ActorKind, &item.Entry.Attribution.SourceRuntime, &item.Entry.Attribution.VerificationStatus, &item.Entry.Attribution.HarnessSessionID, &item.Entry.Attribution.HarnessKind, &item.Entry.Correlation.RunID, &item.Entry.Correlation.WorkflowExecutionID, &importKey, &item.Entry.Import.Harness, &item.Entry.Import.Path, &importedAt, &created); err != nil {
+		if err := rows.Scan(&item.ID, &item.Entry.ID, &item.Entry.Scope, &item.Entry.Body, &item.Entry.FacetID, &item.Entry.Kind, &item.Entry.Attribution.ActorID, &item.Entry.Attribution.ActorKind, &item.Entry.Attribution.SourceRuntime, &item.Entry.Attribution.VerificationStatus, &item.Entry.Attribution.HarnessSessionID, &item.Entry.Attribution.HarnessKind, &item.Entry.Correlation.RunID, &item.Entry.Correlation.WorkflowExecutionID, &importKey, &item.Entry.Import.Harness, &item.Entry.Import.Path, &importedAt, &created, &item.Attempts); err != nil {
 			return nil, err
 		}
 		item.Reason = "classify"
@@ -260,6 +260,18 @@ WHERE e.scope=? AND e.facet_id=? AND NOT EXISTS (SELECT 1 FROM facet_assignments
 func (r *SQLiteRepository) DeferClassificationRetry(ctx context.Context, id string) error {
 	_, err := r.db.ExecContext(ctx, deferRetrySQL+` WHERE id=? AND reason='classify' AND EXISTS (SELECT 1 FROM entries WHERE id=journal_retry_queue.entry_id AND scope=?)`,
 		time.Now().UnixMilli(), id, policy.ScopeFromContext(ctx))
+	return err
+}
+
+// RetireClassificationRetry drops a classification job that has stopped making
+// progress. Retiring the queue row is not destructive: the entry keeps its
+// unclassified facet, so an explicit repair (EnqueueUnclassified) can requeue it
+// later. Without this, an entry the classifier can never place stays queued and
+// is retried on every enrichment pass forever, spending an inference call each
+// time and flooding the log.
+func (r *SQLiteRepository) RetireClassificationRetry(ctx context.Context, id string) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM journal_retry_queue WHERE id=? AND reason='classify' AND EXISTS (SELECT 1 FROM entries WHERE id=journal_retry_queue.entry_id AND scope=?)`,
+		id, policy.ScopeFromContext(ctx))
 	return err
 }
 

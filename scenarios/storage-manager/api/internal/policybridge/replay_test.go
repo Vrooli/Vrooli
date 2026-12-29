@@ -297,11 +297,12 @@ func TestReplayOfTheHistoricalDeletionQuestions(t *testing.T) {
 		}
 	}
 	// The agent's own scratch is allowed, except inside data an owner protects:
-	// ask 24 is a scratch file in the research home, which is declared protected,
-	// so it keeps asking however sure the guard is that the session made it.
+	// ask 23 is a scratch file in the portfolio and ask 24 one in the research
+	// home. Both homes are declared protected, so they keep asking however sure
+	// the guard is that the session made the file.
 	for _, ask := range asks {
 		want := "allow"
-		if ask.N == 24 {
+		if ask.N == 23 || ask.N == 24 {
 			want = "not-allow"
 		}
 		if ask.Group == "B" && (results[ask.N] == "allow") != (want == "allow") {

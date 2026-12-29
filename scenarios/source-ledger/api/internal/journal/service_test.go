@@ -343,3 +343,61 @@ func TestEmbeddingRetryCancellationDoesNotReorderQueue(t *testing.T) {
 	_, err = NewService(repo, &mocks.FakeInference{EmbedErr: context.Canceled}).ProcessEmbeddingRetries(ctx, 10)
 	require.Error(t, err)
 }
+
+// unmatchedFacets is a resolver that never matches a rule, so classification
+// falls through to the inference client.
+type unmatchedFacets struct{}
+
+func (unmatchedFacets) Validate(context.Context, string) error { return nil }
+
+func (unmatchedFacets) MatchRule(context.Context, string, string, string, string, string) (string, string, bool, error) {
+	return "", "", false, nil
+}
+
+// seedClassificationRetry appends one unclassifiable entry and forces its
+// classification retry to the given attempt count.
+func seedClassificationRetry(t *testing.T, repo *SQLiteRepository, attempts int) string {
+	t.Helper()
+	ctx := context.Background()
+	require.NoError(t, apidb.EnsureSchemas(ctx, repo.db, apidb.SchemaProviderFunc(facets.Schema)))
+	entry, err := NewService(repo, &mocks.FakeInference{ClassifyErr: errors.New("unavailable")}).Append(ctx, Entry{Body: "unplaceable body", Kind: "memory"})
+	require.NoError(t, err)
+	require.Equal(t, UnclassifiedFacet, entry.FacetID)
+	_, err = repo.db.ExecContext(ctx, `UPDATE journal_retry_queue SET attempts=? WHERE reason='classify' AND entry_id=?`, attempts, entry.ID)
+	require.NoError(t, err)
+	return entry.ID
+}
+
+// A decisive failure — the classifier's own empty/unclassified answer, which
+// returns instantly and repeats identically — must not be retried forever.
+// Once its few attempts are spent the job is retired, so a permanently
+// unplaceable entry stops spending an inference call and logging on every pass.
+func TestClassificationRetryRetiresWhenItCannotMakeProgress(t *testing.T) {
+	repo := journalDB(t)
+	ctx := context.Background()
+	id := seedClassificationRetry(t, repo, maxClassificationDefinitiveAttempts-1)
+	service := NewService(repo, &mocks.FakeInference{ClassifyOut: UnclassifiedFacet}, unmatchedFacets{})
+	result, err := service.ProcessClassificationRetries(ctx, 10)
+	require.NoError(t, err)
+	require.Equal(t, 1, result.Retired)
+	require.Empty(t, result.Deferred)
+	var queued int
+	require.NoError(t, repo.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM journal_retry_queue WHERE reason='classify' AND entry_id=?`, id).Scan(&queued))
+	require.Zero(t, queued, "a retired classification job leaves no queue row")
+}
+
+// Before the cap is reached a job is deferred (not retired), so a genuine
+// transient outage still recovers.
+func TestClassificationRetryDefersBeforeItRetires(t *testing.T) {
+	repo := journalDB(t)
+	ctx := context.Background()
+	id := seedClassificationRetry(t, repo, 0)
+	service := NewService(repo, &mocks.FakeInference{ClassifyOut: UnclassifiedFacet}, unmatchedFacets{})
+	result, err := service.ProcessClassificationRetries(ctx, 10)
+	require.NoError(t, err)
+	require.Equal(t, 1, result.Deferred)
+	require.Zero(t, result.Retired)
+	var queued int
+	require.NoError(t, repo.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM journal_retry_queue WHERE reason='classify' AND entry_id=?`, id).Scan(&queued))
+	require.Equal(t, 1, queued, "a deferred classification job stays queued for its backoff")
+}

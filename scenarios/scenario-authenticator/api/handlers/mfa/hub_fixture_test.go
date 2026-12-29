@@ -58,7 +58,7 @@ func TestHubFixture(t *testing.T) {
 	svc := accounts.NewService(accounts.ServiceConfig{Repo: repo, Signer: signer, Sessions: sessions.NewManager(redisstate.NewMemory(), nil), Audit: logger, MachineBindings: repo.(accounts.MachineBindingStore), MFA: store, Clock: clk})
 	ah := auth.NewConnectHandler(auth.Deps{Service: svc})
 	mh := NewConnectHandler(Deps{Accounts: svc, Store: store, Audit: logger})
-	registered, err := ah.Register(ctx, connect.NewRequest(&accountsv1.RegisterRequest{Email: "owner@example.test", Password: "Passw0rd"}))
+	registered, err := ah.Register(accounts.WithOwnerPresent(ctx), connect.NewRequest(&accountsv1.RegisterRequest{Email: "owner@example.test", Password: "Passw0rd"}))
 	if err != nil {
 		t.Fatal(err)
 	}

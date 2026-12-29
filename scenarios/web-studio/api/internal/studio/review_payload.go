@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 // reviewPayloadTool is the shared design-proposal payload tool, relative to the repository root. Web Studio
@@ -44,7 +46,9 @@ func repoRoot() string {
 func ledgerRoots(repo string) []string {
 	roots := make([]string, 0, 4)
 	if home, err := os.UserHomeDir(); err == nil {
-		roots = append(roots, filepath.Join(home, ".vrooli"))
+		if root, err := repocontract.VrooliUserRoot(home); err == nil {
+			roots = append(roots, root)
+		}
 	}
 	if repo != "" {
 		roots = append(roots, repo)

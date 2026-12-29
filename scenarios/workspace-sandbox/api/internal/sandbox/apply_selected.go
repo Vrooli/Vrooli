@@ -2,7 +2,11 @@ package sandbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -221,6 +225,10 @@ func (s *Service) applyGeneratedChanges(ctx context.Context, sandbox *types.Sand
 		}, nil
 	}
 
+	if err := keepPermissions(sandbox, changes); err != nil {
+		slog.Default().Error("a kept file has other permissions than in its sandbox", "sandboxId", sandbox.ID, "error", err)
+	}
+
 	return &selectedApplyResult{
 		Success:         true,
 		Changes:         changes,
@@ -233,4 +241,29 @@ func (s *Service) applyGeneratedChanges(ctx context.Context, sandbox *types.Sand
 		AppliedAt:       s.clock.Now(),
 		PreparedArchive: prepared,
 	}, nil
+}
+
+// keepPermissions gives each applied file the permissions it has in the sandbox.
+// A patch carries only whether a file can be run, and git writes the rest anew from
+// the umask, which would open a private file to everybody on the computer.
+func keepPermissions(sandbox *types.Sandbox, changes []*types.FileChange) error {
+	root, err := os.OpenRoot(sandbox.ProjectRoot)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	var failed error
+	for _, change := range changes {
+		mode := os.FileMode(change.FileMode)
+		if change.ChangeType == types.ChangeTypeDeleted || mode.Perm() == 0 || !mode.IsRegular() {
+			continue
+		}
+		path := filepath.Join(filepath.FromSlash(scopePathPrefix(sandbox)), change.FilePath)
+		// A path may still be missing here when only some hunks were chosen.
+		if info, err := root.Lstat(path); errors.Is(err, os.ErrNotExist) || err == nil && (!info.Mode().IsRegular() || info.Mode().Perm() == mode.Perm()) {
+			continue
+		}
+		failed = errors.Join(failed, root.Chmod(path, mode.Perm()))
+	}
+	return failed
 }

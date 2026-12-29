@@ -45,6 +45,15 @@ authority (`~/.vrooli/bin` on the default installation); it is not inferred by
 walking arbitrary home directories. Tests use a fake filesystem and fake
 process-liveness seam.
 
+## One owner per folder
+
+`runtime-home-<entry>` is the general provider for a regenerable runtime-home
+entry of the repo contract. It is registered only for a folder that no other
+provider cleans and no `storage` declaration names: `tmp/go-work` belongs to
+`go-work-dirs`, `test-runs` to Test Genie. Because nobody speaks for what is
+inside, it never removes what a process holds, or anything written within the
+entry's `max_age`, under disk pressure or not.
+
 ## Orphaned non-live instance storage
 
 `orphaned-instance-storage` is a disabled-by-default, `safe_with_owner`
