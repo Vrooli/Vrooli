@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { insertTranscript } from "@vrooli/audio-capture-browser";
+import { recoverLocalDraft } from "../lib/localDrafts";
 import { useDraftPersistence } from "./useDraftPersistence";
 
 /**
@@ -41,7 +43,7 @@ export interface ComposerDraft {
   /** The session this draft is bound to right now. */
   getSessionId(): string | null;
   /** Insert text at the caret (focused draft textarea, else last-known selection). */
-  appendAtCaret(text: string): void;
+  appendAtCaret(text: string, source?: "speech"): boolean;
   /** Subscribe to value changes. Returns an unsubscribe fn. */
   subscribe(cb: (change: ComposerDraftChange) => void): () => void;
 }
@@ -60,7 +62,7 @@ export interface ComposerDraft {
  * typing lag. Consumers that MUST re-render on the draft (e.g. the AI-suggest
  * bar) opt in via `subscribe`.
  */
-export function useComposerDraft(sessionId?: string | null): ComposerDraft {
+export function useComposerDraft(sessionId?: string | null, ancestors?: string[]): ComposerDraft {
   const { readDraft, persistDraft, flushDraft, clearDraft } = useDraftPersistence(sessionId);
 
   // The session bound right now, readable from async callbacks that may fire
@@ -73,6 +75,7 @@ export function useComposerDraft(sessionId?: string | null): ComposerDraft {
   if (initialRef.current === null) initialRef.current = readDraft();
   const valueRef = useRef(initialRef.current);
   const selectionRef = useRef<{ start: number; end: number } | null>(null);
+  const fields = useRef(new WeakSet<HTMLTextAreaElement>());
   const subscribersRef = useRef(new Set<(change: ComposerDraftChange) => void>());
 
   const notify = useCallback((change: ComposerDraftChange) => {
@@ -81,23 +84,20 @@ export function useComposerDraft(sessionId?: string | null): ComposerDraft {
 
   const getValue = useCallback(() => valueRef.current, []);
 
+  const trackSelection = useCallback((el: HTMLTextAreaElement) => {
+    // A blur from an old surface can arrive after the draft was replaced.
+    if (el.value !== valueRef.current) return;
+    fields.current.add(el);
+    selectionRef.current = { start: el.selectionStart, end: el.selectionEnd };
+  }, []);
+
   const handleChange = useCallback((el: HTMLTextAreaElement) => {
     const value = el.value;
     valueRef.current = value;
-    selectionRef.current = {
-      start: el.selectionStart ?? value.length,
-      end: el.selectionEnd ?? value.length,
-    };
+    trackSelection(el);
     persistDraft(value);
-    notify({ value, caret: selectionRef.current.end, reason: "input" });
-  }, [persistDraft, notify]);
-
-  const trackSelection = useCallback((el: HTMLTextAreaElement) => {
-    selectionRef.current = {
-      start: el.selectionStart ?? el.value.length,
-      end: el.selectionEnd ?? el.value.length,
-    };
-  }, []);
+    notify({ value, caret: el.selectionEnd, reason: "input" });
+  }, [persistDraft, notify, trackSelection]);
 
   const setValue = useCallback((value: string, caret?: number) => {
     valueRef.current = value;
@@ -124,19 +124,16 @@ export function useComposerDraft(sessionId?: string | null): ComposerDraft {
     notify({ value: "", caret: 0, reason: "reset" });
   }, [clearDraft, notify]);
 
-  const appendAtCaret = useCallback((text: string) => {
+  const appendAtCaret = useCallback((text: string, source?: "speech") => {
     const prev = valueRef.current;
     let start = prev.length;
     let end = prev.length;
-    // Prefer the live caret of a focused DRAFT textarea (its value mirrors the
-    // draft, which is how we know it's ours). Otherwise fall back to the
-    // last-known selection; otherwise append to the end.
+    // Only a field bound to this draft may supply a live selection.
     const active = typeof document !== "undefined" ? document.activeElement : null;
     if (
       active instanceof HTMLTextAreaElement &&
-      active.value === prev &&
-      active.selectionStart !== null &&
-      active.selectionEnd !== null
+      fields.current.has(active) &&
+      active.value === prev
     ) {
       start = Math.min(active.selectionStart, prev.length);
       end = Math.min(active.selectionEnd, prev.length);
@@ -144,12 +141,20 @@ export function useComposerDraft(sessionId?: string | null): ComposerDraft {
       start = Math.min(selectionRef.current.start, prev.length);
       end = Math.min(selectionRef.current.end, prev.length);
     }
+    if (source === "speech") {
+      const edit = insertTranscript({ value: prev, start, end }, prev, text);
+      if (!edit) return false;
+      setValue(edit.value, edit.caret);
+      return true;
+    }
+    // Snippets and typed fragments can carry intentional whitespace.
     const before = prev.slice(0, start);
     const after = prev.slice(end);
     const lead = before.length > 0 && !/\s$/.test(before) && !/^\s/.test(text) ? " " : "";
     const trail = after.length > 0 && !/^\s/.test(after) && !/\s$/.test(text) ? " " : "";
     const insertEnd = before.length + lead.length + text.length;
     setValue(before + lead + text + trail + after, insertEnd);
+    return true;
   }, [setValue]);
 
   const subscribe = useCallback((cb: (change: ComposerDraftChange) => void) => {
@@ -175,6 +180,17 @@ export function useComposerDraft(sessionId?: string | null): ComposerDraft {
     selectionRef.current = null;
     notify({ value: draft, caret: draft.length, reason: "set" });
   }, [sessionId, readDraft, notify, flushDraft]);
+
+  // Recovery metadata can arrive after the pane itself. Run after switching
+  // so the outgoing session's last keystrokes have already been flushed.
+  useEffect(() => {
+    if (!sessionId || !ancestors?.length) return;
+    const value = recoverLocalDraft(sessionId, ancestors, !!valueRef.current);
+    if (!value) return;
+    valueRef.current = value;
+    selectionRef.current = null;
+    notify({ value, caret: value.length, reason: "set" });
+  }, [sessionId, ancestors, notify]);
 
   const initialValue = initialRef.current ?? "";
   return useMemo(

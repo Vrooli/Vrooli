@@ -49,10 +49,10 @@ func (p *browserTargetsProxy) mount(router *mux.Router) {
 	router.Handle(browserTargetsPath, p).Methods(http.MethodGet, http.MethodPost)
 	router.Handle(browserTargetsPath+"/profiles", p).Methods(http.MethodGet)
 	router.Handle(browserTargetsPath+"/default/open", p).Methods(http.MethodPost)
-	for _, action := range []string{"frame", "frame-stream", "activity", "state", "history", "history/{checkpoint}"} {
+	for _, action := range []string{"frame", "frame-stream", "activity", "state", "navigation-history", "history", "history/{checkpoint}"} {
 		router.Handle(browserTargetsPath+"/{target}/"+action, p).Methods(http.MethodGet)
 	}
-	for _, action := range []string{"open", "open-address", "claim", "release", "navigate", "viewport", "input", "share", "take-control", "return"} {
+	for _, action := range []string{"open", "open-address", "claim", "release", "extension-action", "navigate", "viewport", "input", "share", "take-control", "return"} {
 		router.Handle(browserTargetsPath+"/{target}/"+action, p).Methods(http.MethodPost)
 	}
 }
@@ -196,6 +196,12 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	defer response.Body.Close()
+	// A private step intentionally has no image. Preserve only the signal,
+	// never a provider body, a previous frame tag or any capture metadata.
+	if liveFrame && response.StatusCode == http.StatusLocked {
+		w.WriteHeader(http.StatusLocked)
+		return
+	}
 	responseTag := response.Header.Get("ETag")
 	if liveFrame && response.StatusCode == http.StatusNotModified && validBrowserFrameTag(responseTag) && responseTag == frameTag {
 		w.Header().Set("ETag", responseTag)
@@ -209,12 +215,31 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		if status != http.StatusBadRequest && status != http.StatusNotFound && status != http.StatusConflict && status != http.StatusForbidden && status != http.StatusServiceUnavailable {
 			status = http.StatusBadGateway
 		}
+		if status == http.StatusConflict && (strings.HasSuffix(r.URL.Path, "/navigate") || strings.HasSuffix(r.URL.Path, "/navigation-history")) {
+			var result struct {
+				Error string `json:"error"`
+			}
+			if json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&result) == nil {
+				if result.Error == "history_extension_outdated" {
+					writeTargetProxyError(w, r, operation, "history_extension_outdated", "Update or reload Vrooli Device Control in Chrome and share the tab again.")
+					return
+				}
+				if result.Error == "navigation_unavailable" && strings.HasSuffix(r.URL.Path, "/navigate") {
+					writeTargetProxyError(w, r, operation, "navigation_unavailable", "There is no available history entry in that direction.")
+					return
+				}
+			}
+		}
 		code, message := targetProviderError(status)
 		writeTargetProxyError(w, r, operation, code, message)
 		return
 	}
 	contentType := "application/json"
 	limit := int64(1 << 20)
+	if strings.HasSuffix(r.URL.Path, "/extension-action") {
+		// The popup can return a base64 PNG to its controlling workspace.
+		limit = 8 << 20
+	}
 	if checkpoint != "" || liveFrame {
 		contentType = "image/jpeg"
 		limit = 8 << 20

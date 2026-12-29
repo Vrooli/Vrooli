@@ -39,6 +39,21 @@ describe("managed browser frame cadence", () => {
     expect(starts).toHaveLength(3);
   });
 
+  it("backs off repeated capture failures and retries immediately when the network returns", async () => {
+    const owner = new AbortController();
+    const starts: number[] = [];
+    startWorkspaceFrameSampler(async () => {
+      starts.push(performance.now());
+      return "failed";
+    }, owner.signal);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(starts).toEqual([0, 500, 1500, 3500]);
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(starts.at(-1)).toBe(4000);
+    owner.abort();
+  });
+
   it("stops polling in a hidden window and refreshes when it becomes visible", async () => {
     const owner = new AbortController();
     const read = vi.fn(async () => "changed" as const);

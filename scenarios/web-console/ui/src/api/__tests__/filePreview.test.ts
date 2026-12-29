@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { create } from "@bufbuild/protobuf";
-import { PreviewKind, ResolveResponseSchema, ListArchiveResponseSchema, OpenArchiveEntryResponseSchema } from "@vrooli/proto-types/web-console/v1/file_preview/file_preview_pb";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { PreviewKind, ResolveResponseSchema, GetTextContentResponseSchema, WriteTextContentResponseSchema, ListArchiveResponseSchema, OpenArchiveEntryResponseSchema } from "@vrooli/proto-types/web-console/v1/file_preview/file_preview_pb";
 import type { PreviewModel } from "@vrooli/file-viewer";
 import { createSessionPreviewSource, filePreviewClient, previewBlobHref, resolveSessionPath, sessionPreviewSource } from "../filePreview";
 
@@ -29,7 +30,7 @@ describe("previewBlobHref", () => {
 describe("session preview source", () => {
   it("is scoped to its session and offers every capability the host serves", () => {
     expect(source.scope).toBe("session");
-    expect(source.capabilities).toEqual({ thumbnails: true, archives: true, htmlRuntime: true, locate: true, parentFolders: true });
+    expect(source.capabilities).toEqual({ thumbnails: true, archives: true, htmlRuntime: true, locate: true, parentFolders: true, edit: true });
   });
 
   it("hands equal sessions the same object, so identity comparisons hold", () => {
@@ -63,6 +64,43 @@ describe("publication preview transport", () => {
     const resolve = vi.spyOn(filePreviewClient, "resolve").mockResolvedValue(create(ResolveResponseSchema, { previewKind, previewId: "publication", basename, canPreview: true, canDownload: true, blobUrl: "/blob" }));
     try { expect(await resolveModel(basename)).toMatchObject({ kind, canPreview: true, textContentAvailable: false, blobHref: expect.stringContaining("/blob") }); }
     finally { resolve.mockRestore(); }
+  });
+});
+
+describe("text editing transport", () => {
+  it("decodes editability with resolve and carries the content revision with text", async () => {
+    const resolve = vi.spyOn(filePreviewClient, "resolve").mockResolvedValue(create(ResolveResponseSchema, {
+      previewKind: PreviewKind.MARKDOWN, previewId: "plan", basename: "plan.md", resolvedPath: "/plan.md",
+      canPreview: true, canDownload: true, textContentAvailable: true, canEdit: true, blobUrl: "/blob",
+    }));
+    const read = vi.spyOn(filePreviewClient, "getTextContent").mockResolvedValue(create(GetTextContentResponseSchema, {
+      resolvedPath: "/plan.md", previewKind: PreviewKind.MARKDOWN, mimeType: "text/markdown", content: "# Plan", revision: "rev-1",
+    }));
+    try {
+      const model = await resolveModel("/plan.md");
+      expect(model.canEdit).toBe(true);
+      expect(await source.readText?.(model)).toMatchObject({ content: "# Plan", revision: "rev-1" });
+    } finally { resolve.mockRestore(); read.mockRestore(); }
+  });
+
+  it("saves through the bound preview id with the loaded revision", async () => {
+    const write = vi.spyOn(filePreviewClient, "writeTextContent").mockResolvedValue(create(WriteTextContentResponseSchema, {
+      resolvedPath: "/plan.md", previewKind: PreviewKind.MARKDOWN, mimeType: "text/markdown", sizeBytes: 7n, revision: "rev-2",
+    }));
+    try {
+      const model = { previewId: "plan" } as PreviewModel;
+      expect(await source.writeText?.(model, "# Next", { expectedRevision: "rev-1" })).toEqual({
+        resolvedPath: "/plan.md", kind: "markdown", mimeType: "text/markdown", sizeBytes: 7, revision: "rev-2",
+      });
+      expect(write).toHaveBeenCalledWith({ sessionId: "session", previewId: "plan", content: "# Next", expectedRevision: "rev-1" }, { signal: undefined });
+    } finally { write.mockRestore(); }
+  });
+
+  it("maps a stale save failure to a localized conflict code", async () => {
+    const write = vi.spyOn(filePreviewClient, "writeTextContent").mockRejectedValue(new ConnectError("stale", Code.Aborted));
+    try {
+      await expect(source.writeText?.({ previewId: "plan" } as PreviewModel, "x", { expectedRevision: "old" })).rejects.toMatchObject({ name: "PreviewWriteError", code: "conflict" });
+    } finally { write.mockRestore(); }
   });
 });
 

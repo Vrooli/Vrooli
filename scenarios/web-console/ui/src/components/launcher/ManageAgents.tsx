@@ -53,10 +53,13 @@ export interface ManageAgentsProps {
   installs: AgentInstallsController;
   canInstall: boolean;
   onEditShortcuts?: () => void;
+  /** Each harness's own sign-in command, by agent ID. */
+  signInCommands: Readonly<Record<string, string>>;
+  onSignIn: (command: string) => void;
 }
 
 export function ManageAgents(props: ManageAgentsProps) {
-  const { page, onPage, returnFocusRef, target, cards, preferences, onOrder, onVisibility, updates, usages, usageLoading, declaredWindows, installs, canInstall, onEditShortcuts } = props;
+  const { page, onPage, returnFocusRef, target, cards, preferences, onOrder, onVisibility, updates, usages, usageLoading, declaredWindows, installs, canInstall, onEditShortcuts, signInCommands, onSignIn } = props;
   const { t, i18n } = useTranslation();
   const prefs = preferences?.preferences ?? null;
   const orderMode: AgentOrderMode = prefs?.orderMode ?? "custom";
@@ -68,6 +71,7 @@ export function ManageAgents(props: ManageAgentsProps) {
 
   const hidden = prefs?.hiddenAgentIds ?? [];
   const detail = page !== null && page !== "list" ? cards.find((card) => card.agentID === page.agentId) ?? null : null;
+  const signInCommand = detail ? signInCommands[detail.agentID] : undefined;
   const close = () => { onPage(null); reorder.reset(); };
   const back = () => { if (detail && !props.returnLabel) onPage("list"); else close(); };
 
@@ -91,7 +95,8 @@ export function ManageAgents(props: ManageAgentsProps) {
       headerLeading={<IconButton data-testid="launcher-management-back" aria-label={props.returnLabel ?? (detail ? t(strings.launcher.backToManage) : t(strings.launcher.backToLauncher))} onClick={back}><ChevronLeft aria-hidden className="rtl:rotate-180" /></IconButton>}>
       {detail ? (
         <ManageAgentDetail card={detail} targetId={target.id} targetKind={target.kind} updates={updates} usage={usages[detail.agentID]} usageLoading={usageLoading}
-          declared={declaredWindows(detail.agentID)} installs={installs} canInstall={canInstall} />
+          declared={declaredWindows(detail.agentID)} installs={installs} canInstall={canInstall}
+          onSignIn={signInCommand ? () => { onSignIn(signInCommand); } : undefined} />
       ) : (
         <div className="grid gap-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

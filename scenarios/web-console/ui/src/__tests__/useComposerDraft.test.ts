@@ -210,3 +210,113 @@ describe("useComposerDraft — session ownership of writes and clears", () => {
     expect(read("sess-a")).toBeNull();
   });
 });
+
+describe("unsent text during recovery", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("flushes the last keystroke before a browser navigation", () => {
+    const { result } = renderHook(() => useComposerDraft("old"));
+    act(() => result.current.setValue("last keystroke"));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem("wc-mobile-draft-old")).toBe("last keystroke");
+  });
+
+  it("moves a pending draft across a chain of replacement sessions only once", () => {
+    const { result, rerender } = renderHook(({ id }) => useComposerDraft(id, id === "new" ? ["middle", "old"] : []),
+      { initialProps: { id: "old" } });
+    act(() => result.current.setValue("recover me"));
+    rerender({ id: "new" });
+    expect(result.current.getValue()).toBe("recover me");
+    expect(localStorage.getItem("wc-mobile-draft-new")).toBe("recover me");
+    expect(localStorage.getItem("wc-mobile-draft-old")).toBeNull();
+    act(() => result.current.reset());
+    rerender({ id: "new" });
+    expect(result.current.getValue()).toBe("");
+  });
+
+  it("keeps an orphan for manual recovery if new text came first", () => {
+    localStorage.setItem("wc-mobile-draft-old", "orphan");
+    const { result, rerender } = renderHook(({ ready }) => useComposerDraft("new", ready ? ["old"] : undefined),
+      { initialProps: { ready: false } });
+    act(() => result.current.setValue("new text"));
+    rerender({ ready: true });
+    expect(result.current.getValue()).toBe("new text");
+    act(() => result.current.reset());
+    rerender({ ready: true });
+    expect(result.current.getValue()).toBe("");
+    expect(localStorage.getItem("wc-mobile-draft-old")).toBe("orphan");
+  });
+});
+
+describe("spoken composer edits", () => {
+  it("ignores a selection in an unrelated field with identical text", () => {
+    const { result } = renderHook(() => useComposerDraft());
+    const own = makeTextarea("Keep this");
+    const other = document.body.appendChild(makeTextarea(own.value));
+    try {
+      act(() => result.current.handleChange(own));
+      other.focus();
+      other.select();
+      act(() => result.current.appendAtCaret("please", "speech"));
+      expect(result.current.getValue()).toBe("Keep this please");
+      expect(other.value).toBe("Keep this");
+    } finally {
+      other.remove();
+    }
+  });
+
+  it("reads a live selection from the registered draft before a select event", () => {
+    const { result } = renderHook(() => useComposerDraft());
+    const field = document.body.appendChild(makeTextarea("Keep this"));
+    try {
+      act(() => result.current.handleChange(field));
+      field.focus();
+      field.setSelectionRange(5, 9);
+      act(() => result.current.appendAtCaret("that", "speech"));
+      expect(result.current.getValue()).toBe("Keep that");
+    } finally {
+      field.remove();
+    }
+  });
+
+  it.each([
+    ["Please wait.", 7, 11, " stop. ", "Please stop.", 11],
+    ["Keep (old) text", 6, 9, "new", "Keep (new) text", 9],
+    ["Hello world", 5, 5, ",", "Hello, world", 6],
+    ["One, two.", 0, 3, "First,", "First, two.", 5],
+  ] as const)("uses shared transcript boundaries in %s", (value, start, end, words, expected, caret) => {
+    const { result } = renderHook(() => useComposerDraft());
+    const field = makeTextarea(value);
+    field.setSelectionRange(start, end);
+    const changed = vi.fn();
+    act(() => {
+      result.current.handleChange(field);
+      result.current.subscribe(changed);
+      result.current.appendAtCaret(words, "speech");
+    });
+    expect(result.current.getValue()).toBe(expected);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalledWith({ value: expected, caret, reason: "set" });
+  });
+
+  it.each([["A🌱B", 2, 2, "hi"], ["Draft", 0, 5, "  "] ] as const)(
+    "leaves %s untouched on an invalid speech edit", (value, start, end, words) => {
+      const { result } = renderHook(() => useComposerDraft());
+      const field = makeTextarea(value);
+      field.setSelectionRange(start, end);
+      act(() => {
+        result.current.handleChange(field);
+        result.current.appendAtCaret(words, "speech");
+      });
+      expect(result.current.getValue()).toBe(value);
+    });
+
+  it("preserves supplied whitespace and punctuation in non-speech inserts", () => {
+    const { result } = renderHook(() => useComposerDraft());
+    act(() => {
+      result.current.setValue("left.", 4);
+      result.current.appendAtCaret("  code.  ");
+    });
+    expect(result.current.getValue()).toBe("left  code.  .");
+  });
+});

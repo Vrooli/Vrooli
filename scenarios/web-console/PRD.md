@@ -30,10 +30,10 @@ Customer positioning, evidence sources, and current desktop offer boundaries liv
 ### 🔴 P0 – Must ship for viability
 - [ ] OT-P0-001 | Pane-Based Terminal Workspace | Multi-pane terminal layout with simultaneous terminals, 2-column desktop and 1-column mobile behavior aligned with app-monitor workspace ergonomics
 - [ ] OT-P0-002 | Production-Grade Web Terminal Fidelity | Browser terminal supports interactive CLIs with PTY resize, cursor reporting, binary-safe I/O, and reconnect-safe input handling
-- [ ] OT-P0-003 | Durable Session Continuity | Default session expiration is never; reconnect restores live state, transcript history, and output generated while client was offline
+- [x] OT-P0-003 | Durable Session Continuity | Default session expiration is never; reconnect restores live state, transcript history, and output generated while client was offline
 - [ ] OT-P0-004 | Proxy-Correct Networking via api-base | UI uses shared api-base for HTTP/WebSocket routing under parent proxying with no direct-origin assumptions; terminal localhost HTTP links open through api-base's capability-protected loopback proxy on the existing Web Console origin, including arbitrary temporary service ports
 - [ ] OT-P0-005 | AI Input with Provider Fallback | AI command generation uses Ollama first with OpenRouter fallback and deterministic failover behavior
-- [x] OT-P0-009 | Account and Provider Source Surface | Settings can connect the device-scoped Vrooli subscription session or provision an OpenRouter BYOK key without returning secrets; the active source is visible.
+- [ ] OT-P0-009 | Account and Provider Source Surface | Settings can connect the device-scoped Vrooli subscription session or provision an OpenRouter BYOK key without returning secrets; the active source is visible.
 - [ ] OT-P0-006 | New Terminal Launcher with Configurable Shortcuts | New-terminal flow offers empty shell and configurable shortcut entries; default entries include `vrooli agent launch --runner claude --arg=--dangerously-skip-permissions` and `codex --yolo`
 - [ ] OT-P0-007 | Mobile Terminal Usability Toolbar | Floating keyboard toolbar provides required terminal keys/chords for practical mobile usage
 - [ ] OT-P0-008 | Sidebar/Drawer Controls Surface | Drawer exposes session/workspace status, sender-owned message snippets, bounded message actions, and core controls without blocking primary terminal workflow

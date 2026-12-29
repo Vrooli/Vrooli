@@ -171,7 +171,10 @@ export function useSessionManager() {
         // A layout cannot establish which sessions still exist. Never use a
         // failed listing to clear roles, activities, panes or pending links.
         if (sessionsResult.status === "rejected") {
-          setHydrationError(logActionFailure("sessions.list", sessionsResult.reason, {}, { retrySafeWhenUnclassified: true }));
+          const error = logActionFailure("sessions.list", sessionsResult.reason, {}, { retrySafeWhenUnclassified: true });
+          // A draining service or proxy may return a bare gateway error without a retry hint.
+          const unavailable = error.code === "http_error" && [502, 503, 504].includes(error.status ?? 0);
+          setHydrationError(unavailable ? { ...error, retry: true } : error);
           return;
         }
 
@@ -453,6 +456,8 @@ export function useSessionManager() {
     ttsPlaybackRegistry.stop(sessionId);
   }, []);
 
+  const retryBaseline = !hasSessionBaseline && hydrationError?.retry === true;
+
   // The stream carries invalidations, not an ordered log. Coalesce bursts,
   // discard reads overtaken by a new change and never prune on a partial list.
   useEffect(() => {
@@ -519,6 +524,8 @@ export function useSessionManager() {
         if (dirty && !disposed) schedule(delay);
       }
     };
+    // A failed first read can also mean the event stream is down.
+    if (retryBaseline) schedule(retryMs);
     const invalidate = () => schedule();
     const onVisible = () => { if (!document.hidden) invalidate(); };
     window.addEventListener("web-console:workspace-changed", invalidate);
@@ -529,7 +536,7 @@ export function useSessionManager() {
       window.removeEventListener("web-console:workspace-changed", invalidate);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [endExternalSession]);
+  }, [endExternalSession, retryBaseline]);
 
   const submitToActiveTerminal = useCallback(
     (data: string, intent: Exclude<InputIntent, "control">, targetId?: string): GateResult => {
@@ -617,14 +624,16 @@ export function useSessionManager() {
     if (target) terminalRefs.current.get(target)?.control.scroll(lines);
   }, [panes]);
 
+  // Workspace uses this command in its pane-switch effect. Session metadata
+  // refreshes must not schedule another focus while the user edits a draft.
   const focusActiveTerminal = useCallback(
     (targetId?: string) => {
-      const target = targetId ?? panes[panes.length - 1]?.session.id;
+      const target = targetId ?? panesRef.current.at(-1)?.session.id;
       if (target) {
         terminalRefs.current.get(target)?.control.focus();
       }
     },
-    [panes],
+    [],
   );
 
   const registerTerminalRef = useCallback(

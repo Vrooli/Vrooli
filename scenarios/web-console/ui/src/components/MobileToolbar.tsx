@@ -567,7 +567,7 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
 
   useImperativeHandle(ref, () => ({
     appendText: (text: string) => {
-      draft.appendAtCaret(text);
+      draft.appendAtCaret(text, "speech");
     },
     focusInput: () => {
       textareaRef.current?.focus();
@@ -869,6 +869,7 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
                 data-testid="mobile-command-input"
                 defaultValue={draft.getValue()}
                 onChange={handleTextareaChange}
+                onFocus={(e) => draft.trackSelection(e.currentTarget)}
                 onSelect={(e) => draft.trackSelection(e.currentTarget)}
                 onBlur={(e) => draft.trackSelection(e.currentTarget)}
                 inputMode="text"

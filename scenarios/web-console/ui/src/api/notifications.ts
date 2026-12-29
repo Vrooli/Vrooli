@@ -74,6 +74,17 @@ export async function fetchScenarioLink(scenario: string): Promise<string> {
   return typeof body.url === "string" ? body.url : "";
 }
 
+/**
+ * Where this person can open another app: an address of this computer for
+ * somebody at it or on its network, and otherwise only the published one. An
+ * empty string means there is no such place.
+ */
+export async function fetchOwnAppLink(app: string): Promise<string> {
+  const res = await authedFetch(`/api/v1/external-url?for=here&scenario=${encodeURIComponent(app)}`, { method: "GET" });
+  const body = (await res.json()) as { url?: string };
+  return typeof body.url === "string" ? body.url : "";
+}
+
 export async function updateNotificationPreference(
   pref: NotificationPreference,
 ): Promise<void> {

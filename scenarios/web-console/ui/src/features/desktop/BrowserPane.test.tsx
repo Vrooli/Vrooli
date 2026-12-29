@@ -1,5 +1,5 @@
 import { setLocale } from "../../i18n";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -164,6 +164,26 @@ describe("BrowserPane", () => {
     expect(onKeyboardOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("never delivers early typing to a grant that replaced the clicked one", async () => {
+    const onInput = vi.fn(async () => undefined);
+    let confirm!: (receipt: string) => void;
+    const clicked = new Promise<string>(resolve => { confirm = resolve; });
+    const target = { ...session, association: { source: "workspace-target" as const, verified: true } };
+    const { rerender } = render(<BrowserPane session={target} frame={<canvas />} onInput={onInput} onActivateSurface={() => clicked} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 50));
+    const tap = { pointerId: 3, isPrimary: true, button: 0, clientX: 50, clientY: 30 };
+    fireEvent.pointerDown(surface, tap);
+    fireEvent.pointerUp(surface, tap);
+    fireEvent.keyDown(surface, { key: "x" });
+    const replacement = { ...target, state: "controller" as const, controller: true, controlReceipt: "replacement", sessionEpoch: 2n };
+    rerender(<BrowserPane session={replacement} frame={<canvas />} onInput={onInput} />);
+    await act(async () => { confirm("original"); });
+    fireEvent.keyDown(surface, { key: "y" });
+    await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
+    expect(onInput.mock.calls[0]).toEqual(expect.arrayContaining([expect.objectContaining({ key: "y" })]));
+  });
+
   it("activates an eligible observed browser on a mapped tap or Enter and leaves swipes alone", () => {
     const onActivateSurface = vi.fn();
     const frame = <canvas />;
@@ -234,17 +254,16 @@ describe("BrowserPane", () => {
     expect(screen.queryByRole("button", { name: "Clipboard" })).not.toBeInTheDocument();
   });
 
-  it("types through the ordered owner input under the controller receipt and clears the local buffer", async () => {
+  it("streams typed text live through the ordered owner input under the controller receipt", async () => {
     const onInput = vi.fn(async (_input: BrowserSurfaceInput) => undefined);
     const controlled = { ...session, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n };
     render(<BrowserPane session={controlled} onInput={onInput} />);
     fireEvent.click(screen.getByRole("button", { name: "Type text" }));
     const entry = screen.getByRole("textbox", { name: "Text to enter in browser" });
     fireEvent.change(entry, { target: { value: "hello from phone" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send to browser" }));
     await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
     expect(onInput).toHaveBeenCalledWith({ type: "text", text: "hello from phone" }, 1, { receipt: "opaque", epoch: 3n });
-    expect(screen.getByRole("textbox", { name: "Text to enter in browser" })).toHaveValue("");
+    expect(entry).toHaveValue("hello from phone");
   });
 
   it("isolates the rendered frame from its child click handlers", () => {
@@ -287,6 +306,29 @@ describe("BrowserPane", () => {
     await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
     expect(onInput).toHaveBeenCalledWith({ type: "pointer", phase: "click", button: "left", x: 50, y: 5 }, 1,
       { receipt: "opaque", epoch: 3n }, expect.objectContaining({ viewport: session.viewport, inputSource: controlled.inputSource }));
+  });
+
+  it("accepts the next shared click after capture loss and handles Shift released before the letter", async () => {
+    const onInput = vi.fn(async (_input: BrowserSurfaceInput) => undefined);
+    const controlled = { ...session, mode: "user-attached" as const, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n };
+    render(<BrowserPane session={controlled} frame={<canvas />} onInput={onInput} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
+    const tap = { pointerType: "mouse", pointerId: 2, clientX: 50, clientY: 30, button: 0 };
+    fireEvent.pointerDown(surface, { ...tap, clientX: 10 });
+    fireEvent.lostPointerCapture(surface, tap);
+    fireEvent.pointerDown(surface, tap);
+    fireEvent.pointerUp(surface, tap);
+    for (let i = 0; i < 2; i++) {
+      fireEvent.keyDown(surface, { key: "Shift", code: "ShiftLeft", shiftKey: true });
+      fireEvent.keyDown(surface, { key: "A", code: "KeyA", shiftKey: true });
+      fireEvent.keyUp(surface, { key: "Shift", code: "ShiftLeft" });
+      fireEvent.keyUp(surface, { key: "a", code: "KeyA" });
+    }
+    await waitFor(() => expect(onInput.mock.calls.map(([event]) => event)).toEqual([
+      { type: "pointer", phase: "click", button: "left", x: 50, y: 5 },
+      { type: "text", text: "A" }, { type: "text", text: "A" },
+    ]));
   });
 
   it("maps HiDPI frame coordinates and queues typed input under the opaque lease epoch", async () => {
@@ -360,7 +402,7 @@ describe("BrowserPane", () => {
     const wheel = { clientX: 50, clientY: 30, deltaY: 8 };
     fireEvent.wheel(surface, wheel);
     await waitFor(() => expect(onInput).toHaveBeenCalledTimes(1));
-    for (let index = 0; index < 80; index += 1) fireEvent.wheel(surface, wheel);
+    for (let index = 0; index < 80; index += 1) fireEvent.wheel(surface, { ...wheel, clientX: 50 + index % 2 });
     fireEvent.pointerDown(surface, { pointerId: 4, clientX: 50, clientY: 30, button: 0 });
     fireEvent.wheel(surface, { ...wheel, deltaY: -8 });
     finishFirst();
@@ -370,6 +412,55 @@ describe("BrowserPane", () => {
       { type: "wheel", deltaY: 640 },
       { type: "pointer", phase: "down" },
       { type: "wheel", deltaY: -8 },
+    ]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("batches workspace Chrome typing behind a slow input without crossing a shortcut", async () => {
+    let finishFirst!: () => void;
+    const onInput = vi.fn<(input: BrowserSurfaceInput) => Promise<void>>()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { finishFirst = resolve; }))
+      .mockResolvedValue(undefined);
+    const controlled = { ...session, mode: "user-attached" as const, association: { source: "workspace-target" as const, verified: true },
+      state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n };
+    render(<BrowserPane session={controlled} frame={<canvas />} onInput={onInput} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    const type = (key: string) => {
+      fireEvent.keyDown(surface, { key });
+      fireEvent.keyUp(surface, { key });
+    };
+    type("a");
+    await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
+    for (const key of "b".repeat(80)) type(key);
+    type("Enter");
+    type("c");
+    finishFirst();
+    await waitFor(() => expect(onInput).toHaveBeenCalledTimes(4));
+    expect(onInput.mock.calls.map(([input]) => input)).toMatchObject([
+      { text: "a" }, { text: "b".repeat(80) }, { key: "Enter" }, { text: "c" },
+    ]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("sends immediately on a new grant while the previous grant is stalled", async () => {
+    let finishFirst!: () => void;
+    const onInput = vi.fn<(input: BrowserSurfaceInput) => Promise<void>>()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { finishFirst = resolve; }))
+      .mockResolvedValue(undefined);
+    const controlled = { ...session, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n };
+    const { rerender } = render(<BrowserPane session={controlled} frame={<canvas />} onInput={onInput} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    fireEvent.keyDown(surface, { key: "a" });
+    fireEvent.keyUp(surface, { key: "a" });
+    await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
+    rerender(<BrowserPane session={{ ...controlled, sessionEpoch: 4n }} frame={<canvas />} onInput={onInput} />);
+    fireEvent.keyDown(surface, { key: "b" });
+    await waitFor(() => expect(onInput).toHaveBeenCalledTimes(2));
+    finishFirst();
+    fireEvent.keyUp(surface, { key: "b" });
+    await waitFor(() => expect(onInput).toHaveBeenCalledTimes(3));
+    expect(onInput.mock.calls.map(([input]) => input)).toMatchObject([
+      { key: "a", phase: "down" }, { key: "b", phase: "down" }, { key: "b", phase: "up" },
     ]);
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -390,22 +481,17 @@ describe("BrowserPane", () => {
     expect(onInput).toHaveBeenLastCalledWith({ type: "pointer", phase: "up", button: "left", x: 50, y: 5, modifiers: [] }, 2, { receipt: "opaque", epoch: 3n }, { viewport: { width: 100, height: 50 }, inputSource: "a".repeat(32) });
   });
 
-  it("keeps composed text when the viewed tab changes before submission", async () => {
+  it("refuses to stream text after the viewed tab changes", async () => {
     const onInput = vi.fn(async (_input: BrowserSurfaceInput) => undefined);
     const controlled = { ...session, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n, inputSource: "a".repeat(32) };
     const { rerender } = render(<BrowserPane session={controlled} onInput={onInput} />);
     fireEvent.click(screen.getByRole("button", { name: "Type text" }));
     const text = screen.getByRole("textbox", { name: "Text to enter in browser" });
+    rerender(<BrowserPane session={{ ...controlled, inputSource: "b".repeat(32) }} onInput={onInput} />);
     fireEvent.change(text, { target: { value: "keep this draft" } });
-    const newSource = "b".repeat(32);
-    rerender(<BrowserPane session={{ ...controlled, inputSource: newSource }} onInput={onInput} />);
-    const send = screen.getByRole("button", { name: "Send to browser" });
-    fireEvent.click(send);
     expect(screen.getByRole("alert")).toHaveTextContent(/active browser tab changed/);
     expect(text).toHaveValue("keep this draft");
     expect(onInput).not.toHaveBeenCalled();
-    fireEvent.click(send);
-    await waitFor(() => expect(onInput).toHaveBeenCalledWith({ type: "text", text: "keep this draft" }, 1, { receipt: "opaque", epoch: 3n }, { inputSource: newSource, viewport: undefined }));
   });
 
   it("sends pointer-up at the clipped content edge when capture cancels outside the frame", async () => {

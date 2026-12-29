@@ -36,6 +36,7 @@ type Entry struct {
 	CanPreview           bool
 	TextContentAvailable bool
 	ListingAvailable     bool
+	CanEdit              bool
 	ExpiresAt            time.Time
 	// Data is immutable, bounded virtual member content. RootID ties its
 	// session, lifetime, freshness and shared work budget to the original file.
@@ -103,6 +104,7 @@ func (s *Store) Issue(sessionID string, t *Target) (string, time.Time, error) {
 		CanPreview:           t.CanPreview,
 		TextContentAvailable: t.TextContentAvailable,
 		ListingAvailable:     t.ListingAvailable,
+		CanEdit:              t.CanEdit,
 		ExpiresAt:            expiry,
 	}
 	return id, expiry, nil
@@ -125,6 +127,28 @@ func (s *Store) Lookup(sessionID, id string) (*Entry, error) {
 		return nil, ErrPreviewNotFound
 	}
 	return e, nil
+}
+
+// ReplaceAfterWrite publishes fresh metadata for an entry after a successful
+// save. Readers holding the old pointer finish on immutable data; subsequent
+// lookups see updated size, mtime, and editability under the same preview id.
+func (s *Store) ReplaceAfterWrite(sessionID, id string, canEdit bool, info os.FileInfo) error {
+	if info == nil {
+		return ErrPreviewNotFound
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.byID[id]
+	if !ok || e.SessionID != sessionID || !s.now().Before(e.ExpiresAt) || e.RootID != "" {
+		return ErrPreviewNotFound
+	}
+	next := *e
+	next.SourceInfo = info
+	next.SizeBytes = info.Size()
+	next.ModTimeUnixNano = info.ModTime().UnixNano()
+	next.CanEdit = canEdit
+	s.byID[id] = &next
+	return nil
 }
 
 // Sweep removes expired entries. Safe to call periodically; a no-op when empty.

@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
+import { strings } from "../../consts/strings";
 import { AgentPresentation } from "./AgentPresentation";
 
 vi.mock("../../lib/auth", () => ({ getAccessToken: vi.fn().mockResolvedValue(null) }));
@@ -56,4 +57,32 @@ it("follows a visible agent turn without a control lease and retires the connect
   await waitFor(() => { expect(requests).toHaveLength(4); });
   view.unmount();
   expect(requests[3]?.signal.aborted).toBe(true);
+});
+
+it("paints a streamed browser click at the displayed frame coordinates and cancels the feed on unmount", async () => {
+  const translate = vi.fn();
+  const context = {
+    translate, globalAlpha: 1, measureText: () => ({ width: 80 }),
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, roundRect() {},
+    fill() {}, stroke() {}, fillText() {},
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 60, 320, 240));
+  const cancel = vi.fn();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('{"kind":"click","at":{"x":160,"y":360}}\n'));
+    },
+    cancel,
+  });
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(stream, {
+    headers: { "Content-Type": "application/x-ndjson" },
+  })));
+  const view = render(<AgentPresentation source={{ target: { provider: "browser", id: "one" }, turn: "a" }}
+    viewport={{ width: 640, height: 480 }} frame={{ width: 1280, height: 960 }} />);
+  await waitFor(() => expect(translate).toHaveBeenCalledWith(80, 180));
+  expect(view.container.querySelector("[aria-live=polite]")).toHaveTextContent(strings.agentPresentation.click);
+  view.unmount();
+  expect(cancel).toHaveBeenCalledOnce();
 });

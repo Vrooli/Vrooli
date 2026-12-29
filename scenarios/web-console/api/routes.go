@@ -46,6 +46,7 @@ import (
 // of deliberate REST exceptions (WebSocket, SSE, uploads, and blob streaming).
 func (s *Server) setupRoutes() *sessionsH.Adapter {
 	s.router.Use(captureRouteOperation)
+	s.router.Use(s.remoteStreams.guard)
 	// Keep the remote browser surfaces on the owner's authority (see
 	// browser_access.go). This runs inside the framework's provenance layer.
 	s.router.Use(ownerDrivenBrowserSurface)
@@ -229,6 +230,7 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	s.mountBrowserTargets(paneResolver, targetActors)
 	s.mountDeviceTargets(paneResolver, targetActors)
 	s.router.HandleFunc(chromeExtensionPath, chromeExtensionHandler).Methods(http.MethodGet)
+	s.router.HandleFunc(browserExtensionsPath, browserExtensionsHandler).Methods(http.MethodGet)
 	s.router.HandleFunc(workspaceConversationTargetPath, targetActors.conversationTarget).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/internal/workspace/sessions/{id}/invocation",
 		workspaceNativeInvocationHandler(s.sessionStore, s.managedCodex.readWorkspaceInvocation)).Methods(http.MethodGet)
@@ -261,25 +263,6 @@ func (s *Server) setupRoutes() *sessionsH.Adapter {
 	s.router.HandleFunc("/api/v1/approvals", approvals.handleList).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/approvals/answer", approvals.handleAnswer).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/approvals/{id}", approvals.handleGet).Methods(http.MethodGet)
-	// Staging uses the durable Deployment Manager release operation contract.
-	// Start remains a blocked decision until all server-owned release and
-	// admitted-compute facts exist; Resume delegates only an eligible persisted
-	// operation after a fresh read-back.
-	staging := newDeploymentStagingFacade(func(ctx context.Context) (string, error) {
-		return discovery.ResolveScenarioURLDefault(ctx, "deployment-manager")
-	}, func(ctx context.Context) (string, error) {
-		return discovery.ResolveScenarioURLDefault(ctx, "scenario-to-cloud")
-	})
-	stagingPath, stagingHandler := mountStagingConnect(staging)
-	s.router.PathPrefix(stagingPath).Handler(stagingHandler)
-	s.router.HandleFunc("/api/v1/deployments/staging", staging.handleProfile).Methods(http.MethodGet)
-	s.router.HandleFunc("/api/v1/deployments/staging/start", staging.handleStart).Methods(http.MethodPost)
-	s.router.HandleFunc("/api/v1/deployments/staging/operations", staging.handleOperations).Methods(http.MethodGet)
-	s.router.HandleFunc("/api/v1/deployments/staging/operations/{operation_id}", staging.handleOperation).Methods(http.MethodGet)
-	s.router.HandleFunc("/api/v1/deployments/staging/operations/{operation_id}/resume", staging.handleResume).Methods(http.MethodPost)
-	s.router.HandleFunc("/api/v1/deployments/staging/operations/{operation_id}/recovery", staging.handleRecoveryStatus).Methods(http.MethodGet)
-	s.router.HandleFunc("/api/v1/deployments/staging/operations/{operation_id}/recovery/preview", staging.handleRecoveryPreview).Methods(http.MethodPost)
-	s.router.HandleFunc("/api/v1/deployments/staging/operations/{operation_id}/recovery/confirm", staging.handleRecoveryConfirm).Methods(http.MethodPost)
 	// Resolve a person-openable link to another scenario's interface, relative
 	// to the origin this browser used (tunnel subdomain when present, localhost
 	// otherwise). The Notifications tab uses it to link to Notification Hub.

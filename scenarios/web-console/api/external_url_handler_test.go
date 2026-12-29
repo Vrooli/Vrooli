@@ -20,6 +20,18 @@ func (scenarioLinkFixture) ResolveExternalURLForNotice(context.Context, string) 
 	return "https://tunnel.example.test", nil
 }
 
+func (scenarioLinkFixture) OwnerUIResolver(*http.Request) func(context.Context, string) (string, error) {
+	return func(_ context.Context, scenario string) (string, error) { return "https://" + scenario + ".here.test", nil }
+}
+
+// A way back asks where this browser can open the app, not where a notice would.
+func TestScenarioLinkForThisBrowser(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/api/v1/external-url?for=here&scenario=vrooli-onboarding", nil)
+	if got, err := resolveScenarioLink(r, "vrooli-onboarding", scenarioLinkFixture{}); err != nil || got != "https://vrooli-onboarding.here.test" {
+		t.Fatalf("unexpected destination %q, %v", got, err)
+	}
+}
+
 func TestScenarioLinkLocalStudioAndRemoteTunnel(t *testing.T) {
 	t.Setenv("UI_PORT", "31415")
 	for _, check := range []struct {

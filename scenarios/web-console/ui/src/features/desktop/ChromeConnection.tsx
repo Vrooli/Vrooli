@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppWindow, Globe, Loader2, MoreHorizontal, RefreshCw, RotateCw, ShieldCheck, Trash2 } from "lucide-react";
+import { AppWindow, Globe, Loader2, MoreHorizontal, RefreshCw, RotateCw, ShieldCheck, Trash2, X } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { SwipeActions } from "@vrooli/react-component-library/SwipeActions/1";
 import { Menu as RclMenu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@vrooli/react-component-library/Menu/2";
 import { useTranslation } from "react-i18next";
 import { APIError } from "../../lib/errors";
@@ -13,7 +14,7 @@ import { sessionPath, withSidePane } from "../../lib/workspaceRoutes";
 import { ChromeArt } from "../../../../../device-control/extension-client/ChromeArt";
 import { ChromeAgentPrompt, ChromeAgentTabs, ChromeChooser, ChromeInstall, ChromeShare, ChromeTimer } from "../../../../../device-control/extension-client/ChromeGuide";
 import { bundledVersion, needsUpdate, checkChromeRequest, detectBridge } from "../../../../../device-control/extension-client/bridge";
-import { chromeHosts, chromePending, reloadChromeHost, chromeTabs, type ChromeHost, type ChromeTabEntry, offerChromeRegistration, prepareBridge } from "./chromeBridge";
+import { chromeHosts, chromePending, requestChromeReload, chromeTabs, type ChromeHost, type ChromeTabEntry, offerChromeRegistration, prepareBridge } from "./chromeBridge";
 import { useHandoffRequestStore } from "../../stores/useHandoffRequestStore";
 import { discoverRunBrowser } from "./RunBrowserTarget";
 import type { BrowserPaneSession } from "./BrowserPane";
@@ -50,12 +51,22 @@ function tabFavicon(url: string) {
   catch { return ""; }
 }
 
-const tabRowClass = "flex w-full items-center gap-3 rounded-xl border border-wc-default bg-wc-surface-raised px-3 py-2.5 text-left transition-colors hover:border-wc-accent/60 hover:bg-wc-surface-base disabled:opacity-60 disabled:hover:border-wc-default disabled:hover:bg-wc-surface-raised";
+const tabRowClass = "flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-wc-default bg-wc-surface-raised px-3 py-2.5 text-left transition-colors hover:border-wc-accent/60 hover:bg-wc-surface-base disabled:opacity-60 disabled:hover:border-wc-default disabled:hover:bg-wc-surface-raised";
 
-// One open tab the owner can connect. Shows the site icon, the page title and
-// the address, so the choice is a real tab and not a bare button.
-function ChromeTabRow({ tab, disabled = false, onPick }: { tab: ChromeTabEntry; disabled?: boolean; onPick?: () => void }) {
+// One open tab the owner can connect or close. Shows the site icon, the page
+// title and the address, so the choice is a real tab and not a bare button.
+function ChromeTabRow({ tab, disabled = false, onPick, onClose, closeLabel, swipeLabel, testId }: {
+  tab: ChromeTabEntry;
+  disabled?: boolean;
+  onPick?: () => void;
+  onClose?: () => void;
+  closeLabel?: string;
+  swipeLabel?: string;
+  testId?: string;
+}) {
   const [broken, setBroken] = useState(false);
+  const [swipeOpen, setSwipeOpen] = useState(false);
+  const closeText = closeLabel || "Close tab";
   const icon = tab.fav_icon || tabFavicon(tab.url);
   const content = <>
     <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-md border border-wc-default bg-wc-surface-base" aria-hidden="true">
@@ -67,7 +78,7 @@ function ChromeTabRow({ tab, disabled = false, onPick }: { tab: ChromeTabEntry; 
       <span className="truncate text-xs text-wc-text-muted">{tab.url}</span>
     </span>
   </>;
-  return <li>
+  const row = <div className="flex min-w-0 items-stretch gap-1">
     {onPick ? (
       <button type="button" disabled={disabled} aria-label={tab.title || tab.url} onClick={onPick} className={tabRowClass}>
         {content}
@@ -75,6 +86,22 @@ function ChromeTabRow({ tab, disabled = false, onPick }: { tab: ChromeTabEntry; 
     ) : (
       <span className={tabRowClass.replace("hover:border-wc-accent/60 ", "").replace("hover:bg-wc-surface-base ", "")}>{content}</span>
     )}
+    {onClose && <IconButton type="button" size="sm" shape="rounded" surface="ghost" disabled={disabled}
+      aria-label={closeText} title={closeText} onClick={onClose} data-testid={testId ? `${testId}-close` : undefined}>
+      <X className="size-4" aria-hidden />
+    </IconButton>}
+  </div>;
+  return <li>
+    {onClose ? <SwipeActions
+      testId={testId}
+      actions={[{ id: "close", label: closeText, icon: <X className="size-4" aria-hidden />, tone: "destructive", onSelect: onClose }]}
+      actionLabels="hidden" releaseMode="rest"
+      label={swipeLabel}
+      open={swipeOpen}
+      onOpenChange={setSwipeOpen}
+      disabled={disabled}
+      className="rounded-xl"
+    >{row}</SwipeActions> : row}
   </li>;
 }
 
@@ -93,7 +120,7 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, onStudioTa
   mode?: "compact" | "connect";
 }) {
   const { t: translate } = useTranslation();
-  const t = (key: string) => (translate as (k: string) => string)("chromeConnection." + key);
+  const t = (key: string, values?: Record<string, unknown>) => (translate as (k: string, v?: Record<string, unknown>) => string)("chromeConnection." + key, values);
   const destination = new URLSearchParams(location.search).get("chromeStart");
   const forGoogle = destination === "google-cloud";
   const forSetup = autoStart && destination === "install";
@@ -110,6 +137,8 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, onStudioTa
   const [reloading, setReloading] = useState(false);
   const [remoteTabs, setRemoteTabs] = useState<ChromeTabEntry[]>([]);
   const [selectedTab, setSelectedTab] = useState<ChromeTabEntry>();
+  const [closingTab, setClosingTab] = useState<number>();
+  const [tabError, setTabError] = useState(false);
   const [stage, setStage] = useState<Stage>("idle");
   const [existingIssue, setExistingIssue] = useState<"inactive" | "failed" | "unavailable">("failed");
   const [remoteAction, setRemoteAction] = useState<"existing" | "new-tab" | "google-cloud" | "agent-tab">();
@@ -147,6 +176,25 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, onStudioTa
     void check();
   }, [sessionId]);
 
+  const canCloseTabs = Boolean(host?.capabilities?.includes("close-tabs"));
+  const closeTab = async (tab: ChromeTabEntry) => {
+    if (!host || pending || closingTab !== undefined) return;
+    const attempt = new AbortController();
+    setClosingTab(tab.id);
+    setTabError(false);
+    try {
+      const response = await chromeHosts(attempt.signal, {
+        host_id: host.id, web_console_session_id: sessionId, destination: "close-tab", tab_id: tab.id,
+      });
+      if (!response.ok) { setTabError(true); return; }
+      setRemoteTabs(items => items.filter(item => item.id !== tab.id));
+      setSelectedTab(current => current?.id === tab.id ? undefined : current);
+    } catch {
+      setTabError(true);
+    } finally {
+      setClosingTab(undefined);
+    }
+  };
   const hostAction = async (action: "forget" | "existing" | "new-tab" | "google-cloud" | "agent-tab" | "share-tab", targetHost = host, tabId?: number) => {
     if (!targetHost || pending) return;
     controller.current?.abort();
@@ -288,33 +336,12 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, onStudioTa
     controller.current = attempt;
     setReloading(true);
     try {
-      const response = await reloadChromeHost(attempt.signal, host.id);
-      const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+      const result = await requestChromeReload(attempt.signal, host, () => window.confirm(t("confirmStopReload", { host: host.label })));
       if (attempt.signal.aborted) return;
-      if (response.ok) {
-        if (result.status === "reloaded") {
-          const version = typeof result.extension_version === "string" ? result.extension_version : undefined;
-          const compatibility = result.compatibility && typeof result.compatibility === "object"
-            ? result.compatibility as ChromeHost["compatibility"] : undefined;
-          setHosts(items => items.map(item => item.id === host.id ? {
-            ...item, ...(version ? { extension_version: version } : {}),
-            ...(Array.isArray(result.protocol_versions) ? { protocol_versions: result.protocol_versions as string[] } : {}),
-            ...(Array.isArray(result.capabilities) ? { capabilities: result.capabilities as string[] } : {}),
-            ...(compatibility ? { compatibility } : {}),
-          } : item));
-          setRemoteStatus("reloaded");
-        } else {
-          // A queued or reconnecting reload is not success until Chrome reports
-          // the reloaded extension back over its host poll.
-          setRemoteStatus("reconnecting");
-        }
-        return;
+      if (result.status === "reloaded") {
+        setHosts(items => items.map(item => item.id === host.id ? result.host : item));
       }
-      if (response.status === 409) {
-        setRemoteStatus(result.code === "host_busy" ? "reloadBusy" : "offline");
-        return;
-      }
-      setRemoteStatus("failed");
+      setRemoteStatus(result.status);
     } catch {
       if (!attempt.signal.aborted) setRemoteStatus("failed");
     } finally {
@@ -723,7 +750,7 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, onStudioTa
   const renderConnect = () => {
     const restricted = inventoryRestricted || remoteStatus === "owner";
     const offline = Boolean(host && !host.online);
-    const problem = ["hostsFailed", "busy", "failed", "expired", "lookupFailed", "inactive", "browserUnavailable", "reloadBusy"].includes(remoteStatus);
+    const problem = ["hostsFailed", "busy", "failed", "expired", "lookupFailed", "inactive", "browserUnavailable", "reloadBusy", "reloadShareLost"].includes(remoteStatus);
     const status = remoteStatus !== "remote" && host ? remoteStatus : undefined;
     const cardsDisabled = disabled || pending || offline || restricted;
 
@@ -751,12 +778,19 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, onStudioTa
             <div className="grid gap-2">
               <h3 className="m-0 text-base font-semibold text-wc-text-primary">{t("connectExistingTab")}</h3>
               <p className="m-0 max-w-xl leading-6">{t("connectExistingHint")}</p>
-              <ul className="m-0 grid list-none gap-1 p-0">
-                {remoteTabs.map((tab) => (
-                  <ChromeTabRow key={tab.id} tab={tab} disabled={disabled || pending}
-                    onPick={() => { setSelectedTab(tab); void hostAction("share-tab", host, tab.id); }} />
-                ))}
-              </ul>
+              <>
+                <ul className="m-0 grid list-none gap-1 p-0">
+                  {remoteTabs.map((tab) => (
+                    <ChromeTabRow key={tab.id} tab={tab} disabled={disabled || pending || closingTab !== undefined}
+                      testId={`chrome-tab-${tab.id}`}
+                      onPick={() => { setSelectedTab(tab); void hostAction("share-tab", host, tab.id); }}
+                      onClose={canCloseTabs ? () => { void closeTab(tab); } : undefined}
+                      closeLabel={t("closeTabAria", { name: tab.title || tab.url })}
+                      swipeLabel={t("tabActions", { name: tab.title || tab.url })} />
+                  ))}
+                </ul>
+                {tabError && <p role="alert" className="m-0 text-sm text-wc-text-secondary">{t("closeTabFailed")}</p>}
+              </>
             </div>
           ) : (
             <div className="grid gap-3">
@@ -913,6 +947,7 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, onStudioTa
             <span>{t(host.online ? "online" : "offline")} · {host.label}{host.extension_version ? ` · v${host.extension_version}` : ""}</span>
           </div>
         )}
+        {host.compatibility?.status === "update_recommended" && <p role="status" className="m-0 text-sm text-wc-text-secondary">{t("bridgeUpdate")}</p>}
         {host.compatibility?.status === "update_required" && <p role="alert" className="m-0 max-w-xl text-sm leading-6 text-wc-text-secondary">
           {t("updateRequired")}
         </p>}
@@ -976,12 +1011,19 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, onStudioTa
   if (stage === "existing-waiting") {
     return <div className="grid gap-3 text-sm text-wc-text-secondary">
       {!remoteExisting ? <ChromeShare t={t} until={until} variant="existing" /> : remoteTabs.length > 0 ? (
-        <ul className="m-0 grid list-none gap-1 p-0">
-          {remoteTabs.map((tab) => (
-            <ChromeTabRow key={tab.id} tab={tab} disabled={disabled || pending}
-              onPick={() => { setSelectedTab(tab); void hostAction("share-tab", host, tab.id); }} />
-          ))}
-        </ul>
+        <>
+          <ul className="m-0 grid list-none gap-1 p-0">
+            {remoteTabs.map((tab) => (
+              <ChromeTabRow key={tab.id} tab={tab} disabled={disabled || pending || closingTab !== undefined}
+                testId={`chrome-tab-${tab.id}`}
+                onPick={() => { setSelectedTab(tab); void hostAction("share-tab", host, tab.id); }}
+                onClose={canCloseTabs ? () => { void closeTab(tab); } : undefined}
+                closeLabel={t("closeTabAria", { name: tab.title || tab.url })}
+                swipeLabel={t("tabActions", { name: tab.title || tab.url })} />
+            ))}
+          </ul>
+          {tabError && <p role="alert" className="m-0 text-sm text-wc-text-secondary">{t("closeTabFailed")}</p>}
+        </>
       ) : (
         <p className="m-0 flex items-center gap-2 leading-6" role="status">
           <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -1107,7 +1149,8 @@ export function ChromeConnection({ autoStart, sessionId, onConnected, onStudioTa
             </select>
           </label>
           {!host.online && <p>{t("offlineHint")}</p>}
-          {host.compatibility?.status === "update_required" && <p role="alert" className="m-0">
+          {host.compatibility?.status === "update_recommended" && <p role="status" className="m-0 text-sm text-wc-text-secondary">{t("bridgeUpdate")}</p>}
+        {host.compatibility?.status === "update_required" && <p role="alert" className="m-0">
             {t("updateRequired")}
           </p>}
           {confirmForget && <p>{t("forgetHint")}</p>}

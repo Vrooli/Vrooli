@@ -209,7 +209,7 @@ func TestTmuxPTY_Paste_CleansUpBuffer(t *testing.T) {
 	}
 
 	// list-buffers should show no `wc-paste-` buffers remaining. The
-	// socket is per-test (via requireIsolatedTmux) so any leftover
+	// socket is per-test (via requireTmux) so any leftover
 	// buffer is from THIS test.
 	out, err := tmuxCmd("list-buffers", "-F", "#{buffer_name}").Output()
 	if err != nil {

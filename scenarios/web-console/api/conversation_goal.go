@@ -22,6 +22,7 @@ func goalPromptDigest(text string) string {
 }
 
 type goalObservation struct {
+	InterruptedSummary                                                                    bool
 	DisplayPending, DisplayConfirmed                                                      bool
 	CreditLimited                                                                         bool
 	ReplyAt, UserAt                                                                       time.Time
@@ -76,7 +77,32 @@ type conversationGoal struct {
 	History   []goalEvent  `json:"history"`
 	Checks    []goalCheck  `json:"checks,omitempty"`
 }
+
+func (r goalRecord) progress(o goalObservation) string {
+	if r.Goal == nil || r.Goal.Mode != "managed" || r.Goal.Status != "running" {
+		return ""
+	}
+	switch {
+	case r.Reconnecting || r.RecoveryThread != "":
+		return "Reconnecting"
+	case r.Pending != nil:
+		return "Confirming delivery"
+	case r.Compaction != nil && r.Compaction.AwaitingQuiet:
+		return "Waiting for idle"
+	case r.Compaction != nil:
+		return "Compacting context"
+	case o.Idle && o.UsagePending:
+		return "Checking context usage"
+	case o.Idle && (o.InterruptedSummary || o.OutputSequence > r.After && (o.TurnID == "" || o.TurnID != r.LastTurn)):
+		return "Checking reply"
+	case o.Idle && !r.AwaitingReplySince.IsZero():
+		return "Waiting for reply"
+	}
+	return ""
+}
+
 type goalState struct {
+	Progress string            `json:"progress,omitempty"`
 	Recent   []goalEvent       `json:"recent,omitempty"`
 	CanTrack bool              `json:"canTrack,omitempty"`
 	Revision int64             `json:"revision"`
@@ -86,6 +112,7 @@ type goalState struct {
 	Goal     *conversationGoal `json:"goal,omitempty"`
 }
 type pendingGoalCompaction struct {
+	Retried                 bool
 	Edited                  bool
 	Terminal, AwaitingQuiet bool
 	Request, Reply          string
@@ -305,6 +332,7 @@ func (c *conversationGoals) process(ctx context.Context, id string, q goalReques
 				r.note("running", "Restoring conversation", "Waiting for the matching OpenCode transcript. No prompt was resent.")
 				err = c.save(ctx, id, &r)
 				state.Goal, state.Revision = r.Goal, r.Revision
+				state.Progress = r.progress(o)
 				return state, err
 			}
 		}
@@ -315,6 +343,7 @@ func (c *conversationGoals) process(ctx context.Context, id string, q goalReques
 	if r.Pending != nil && r.active() && r.Goal.Mode == "managed" && r.Goal.Status != "paused" && q.Action == "" {
 		err = c.checkReceipt(ctx, id, &r, o, tick)
 		state.Goal, state.Revision = r.Goal, r.Revision
+		state.Progress = r.progress(o)
 		return state, err
 	}
 	if err = c.reconcile(ctx, id, &r, o); err != nil {
@@ -329,6 +358,7 @@ func (c *conversationGoals) process(ctx context.Context, id string, q goalReques
 		err = c.advance(ctx, id, &r, o)
 	}
 	state.Goal, state.Revision = r.Goal, r.Revision
+	state.Progress = r.progress(o)
 	// Older records attributed a provider error with no text to usage lag.
 	// Explain current evidence on read without mutating the decision history.
 	if o.CreditLimited && r.active() && o.Binding == r.Binding && r.Goal.Mode == "managed" && r.Goal.Status == "stalled" {
@@ -602,7 +632,18 @@ func (c *conversationGoals) act(ctx context.Context, id string, r *goalRecord, o
 		return goalInvalid("Agent Manager is unavailable. No message was sent.")
 	}
 	r.Steering = input.Steering
+	if o.InterruptedSummary && q.Action != "start" {
+		d.Compact = true
+	}
 	d.Action = q.Action
+	// A manual continuation after an earlier stall can reuse the failure
+	// receipt, but always use the current decision and prompt.
+	if p := r.Compaction; p != nil && g.Status == "stalled" && d.Compact && c.compact != nil && !p.Terminal && p.Request != "" && p.Reply == o.ReplyID && p.Sequence == o.Sequence && canDeferGoalSummary(o, d) {
+		if state, err := c.compact(ctx, id, o, p.Request); err == nil && state == "summary_output_limit" {
+			r.IdleRetry, r.PreviousOutput, r.PreviousTools = false, "", 0
+			return c.deferGoalSummary(ctx, id, r, o, d)
+		}
+	}
 	r.Compaction = nil
 	r.IdleRetry, r.PreviousOutput, r.PreviousTools = false, "", 0
 	if q.Action == "start" {

@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-09-06T01:19:07-04:00"
+    "last_validated_at": "2026-12-29T02:07:54-05:00"
   },
   "requirements": [
     {
@@ -112,11 +112,19 @@
     {
       "id": "REQ-P1-004E2E-TARGET-SEED",
       "title": "Browser seeding targets the instance under test",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P1-004",
       "category": "core",
       "description": "When Device Control seeds web-console data, the seeder MUST require an explicit loopback target for the instance under test and MUST refuse a target that matches the live operator instance.",
-      "validation": [{"type": "automation", "ref": "bas/seeds/seed.sh", "phase": "integration", "status": "implemented", "notes": "The seeder validates explicit target variables and rejects the live API port."}]
+      "validation": [
+        {
+          "type": "automation",
+          "ref": "bas/seeds/seed.sh",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "The seeder validates explicit target variables and rejects the live API port."
+        }
+      ]
     }
   ]
 }

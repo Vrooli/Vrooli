@@ -403,3 +403,16 @@
   border-color: #8bc5ff;
   background: #8bc5ff;
 }
+
+.goal-progress {
+  color: #d9ff56;
+  stroke-width: 2.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .goal-progress {
+    animation: goal-spin 1s linear infinite;
+  }
+}
+@keyframes goal-spin {
+  to { transform: rotate(1turn); }
+}

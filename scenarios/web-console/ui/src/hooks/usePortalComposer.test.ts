@@ -1,3 +1,4 @@
+import { useTranscriptDelivery } from "@vrooli/audio-capture-browser";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { usePortalComposer } from "./usePortalComposer";
@@ -26,9 +27,17 @@ it("binds only the authorized direct parent to the focused draft and waits for s
   useWorkspaceStore.setState({ activePane: "a" });
   useMessagesViewStore.setState({ viewModes: { a: "messages" } });
   const sendVoiceMessage = vi.fn<(settled?: (ok: boolean) => void) => void>();
+  let loseWrite = false;
   const { result } = renderHook(() => {
     const draft = useComposerDraft("a");
+    const speech = useTranscriptDelivery({
+      field: () => field,
+      read: () => draft.getValue(),
+      write: (text, caret) => { draft.setValue(text, caret); },
+    });
     usePortalComposer({
+      dictate: text => { if (loseWrite) return true; speech.start(); return speech.finish(text); },
+      undoDictation: speech.undo,
       draft, pane: "a", messages: true, available: true, showMessages: vi.fn(),
       toolbar: { current: { voiceEditor: () => field, appendText: vi.fn(), clearInput: vi.fn(), focusInput: vi.fn(), sendVoiceMessage } },
     });
@@ -37,10 +46,11 @@ it("binds only the authorized direct parent to the focused draft and waits for s
   result.current.subscribe(change => { field.value = change.value; });
   await act(async () => {});
   const session = crypto.randomUUID();
-  const command = (action: string, origin = "https://portal.example", source = parent, id = crypto.randomUUID()) =>
-    child.dispatchEvent(new MessageEvent("message", { source, origin, data: {
-      channel: "vrooli.composer.v1", id, session, action, text: "hello", input: "speech",
-    } }));
+  const command = (action: string, origin = "https://portal.example", source = parent, id = crypto.randomUUID(), text = "hello") => {
+    act(() => { child.dispatchEvent(new MessageEvent("message", { source, origin, data: {
+      channel: "vrooli.composer.v1", id, session, action, text, input: "speech",
+    } })); });
+  };
   command("focus", "https://foreign.example");
   command("focus", undefined, child);
   expect(reply).not.toHaveBeenCalled();
@@ -50,6 +60,16 @@ it("binds only the authorized direct parent to the focused draft and waits for s
   command("insert", undefined, parent, id);
   command("insert", undefined, parent, id);
   expect(field.value).toBe("hello");
+  command("receipt", undefined, parent, id);
+  expect(reply).toHaveBeenLastCalledWith(expect.objectContaining({ ok: true, session, id }), "https://portal.example");
+  command("insert", undefined, parent, undefined, ", world.");
+  command("receipt", undefined, parent, id);
+  expect(reply).toHaveBeenLastCalledWith(expect.objectContaining({ ok: false, session, id }), "https://portal.example");
+  expect(field.value).toBe("hello, world.");
+  command("undo");
+  expect(field.value).toBe("hello");
+  command("insert", undefined, parent, undefined, ", world.");
+  expect(field.value).toBe("hello, world.");
   reply.mockClear();
   command("send");
   expect(reply).not.toHaveBeenCalled();
@@ -62,6 +82,27 @@ it("binds only the authorized direct parent to the focused draft and waits for s
   field.focus();
   command("insert");
   expect(field.value).toBe("");
+
+  // A rejected edit must not leave the prior text armed for a later send.
+  field.blur();
+  command("focus");
+  command("insert", undefined, parent, undefined, "🌱");
+  field.setSelectionRange(1, 1);
+  command("insert");
+  expect(field.value).toBe("🌱");
+  expect(reply).toHaveBeenLastCalledWith(expect.objectContaining({ ok: false, session }), "https://portal.example");
+  command("send");
+  expect(sendVoiceMessage).toHaveBeenCalledTimes(1);
+  result.current.reset();
+
+  // Attempted is not confirmed. A no-op owner cannot arm an old draft.
+  field.blur();
+  command("focus");
+  loseWrite = true;
+  command("insert");
+  expect(reply).toHaveBeenLastCalledWith(expect.objectContaining({ ok: false, session }), "https://portal.example");
+  expect(field.value).toBe("");
+  loseWrite = false;
 
   // Simulate WebKit denying focus once the original gesture has expired.
   field.blur();

@@ -80,3 +80,12 @@ describe("Web Console links", () => {
     expect(resolve("/home/a/test.md")).toBeUndefined();
   });
 });
+
+it("keeps local filenames intact across a copied preview link", () => {
+  const link = resolve("file://localhost/tmp/A%20%26%20B%2B1.mp4");
+  expect(link?.file).toBe("/tmp/A & B+1.mp4");
+  expect(resolve(link!.href)?.file).toBe(link?.file);
+  for (const invalid of ["file://other/tmp/x", "file:////other/x", "file:///tmp/%00", "file:///tmp/%ZZ"]) {
+    expect(resolve(invalid)).toBeUndefined();
+  }
+});

@@ -4,7 +4,11 @@ import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { useAgentVoice, selectAgentVoice } from "./useAgentVoice";
 
 /** One microphone surface; native transcripts never enter the text-input path. */
-export function useRoutedVoiceInput(onTranscript: (text: string) => void) {
+export function useRoutedVoiceInput(
+  onTranscript: (text: string) => void,
+  onRecoveredTranscript?: (text: string) => boolean,
+  onTurnStart?: () => void,
+) {
   const sessionId = useWorkspaceStore((s) => s.activePane);
   const mode = useWorkspaceStore((s) => s.agentVoiceMode);
   const persistentMode = useWorkspaceStore((s) => s.persistentMode);
@@ -14,7 +18,7 @@ export function useRoutedVoiceInput(onTranscript: (text: string) => void) {
   const dictationTarget = useRef<string | null>(sessionId);
   const dictation = useScenarioVoiceInput((text) => {
     if (dictationTarget.current === useWorkspaceStore.getState().activePane) onTranscript(text);
-  });
+  }, onRecoveredTranscript, onTurnStart);
   const native = useAgentVoice(sessionId);
   const dictationStop = useRef(dictation.stopRecording); dictationStop.current = dictation.stopRecording;
   const dictationCancel = useRef(dictation.cancelTranscription); dictationCancel.current = dictation.cancelTranscription;

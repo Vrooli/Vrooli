@@ -1319,6 +1319,57 @@
       ]
     },
     {
+      "id": "file_preview_write_text",
+      "path": "/vrooli.web_console.v1.file_preview.FilePreviewService/WriteTextContent",
+      "method": "POST",
+      "summary": "Save editable UTF-8 text content",
+      "description": "Atomically saves new UTF-8 text for an editable preview id (Markdown, code, text, or CSV), bounded to the inline text limit. The request must carry the content revision returned with the loaded text; a revision mismatch fails with ABORTED and writes nothing. The preview id remains valid and adopts the saved file's new size and modification time.",
+      "category": "file_preview",
+      "response": {
+        "type": "object",
+        "properties": {
+          "mime_type": "string",
+          "mtime_unix_nano": "int64",
+          "preview_kind": "PreviewKind",
+          "resolved_path": "string",
+          "revision": "string",
+          "size_bytes": "int64"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Missing fields, empty expected revision, or invalid text"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "File is read-only or cannot be written"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown/expired preview id or missing file"
+        },
+        {
+          "status": 409,
+          "code": "aborted",
+          "description": "The file changed since the loaded revision; reload before saving"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "Preview kind is not editable"
+        },
+        {
+          "status": 429,
+          "code": "resource_limit_reached",
+          "description": "Content exceeds the bounded save limit"
+        }
+      ]
+    },
+    {
       "id": "file_preview_list_directory",
       "path": "/vrooli.web_console.v1.file_preview.FilePreviewService/ListDirectory",
       "method": "POST",

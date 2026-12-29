@@ -711,3 +711,101 @@ func TestFilePreview_ReopenSessionLink(t *testing.T) {
 	}
 	reject(id)
 }
+
+func TestFilePreview_WriteTextContentSavesAndKeepsHandleFresh(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "plan.md")
+	if err := os.WriteFile(path, []byte("one\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv := newFilePreviewTestServer(t, root)
+	sessionID := newPreviewSession(t, srv)
+	adapter := newFilePreviewAdapter(srv)
+	preview := resolvePreview(t, srv, sessionID, path)
+	if !preview.CanEdit {
+		t.Fatal("writable markdown was not editable")
+	}
+	text, err := adapter.GetTextContent(context.Background(), sessionID, preview.PreviewID)
+	if err != nil || text.Revision == "" {
+		t.Fatalf("GetTextContent revision: %+v %v", text, err)
+	}
+	written, err := adapter.WriteTextContent(context.Background(), filePreviewH.WriteInput{
+		SessionID: sessionID, PreviewID: preview.PreviewID, Content: "two\n", ExpectedRevision: text.Revision,
+	})
+	if err != nil {
+		t.Fatalf("WriteTextContent: %v", err)
+	}
+	if written.Revision == "" || written.Revision == text.Revision || written.SizeBytes != 4 {
+		t.Fatalf("write result = %+v", written)
+	}
+	disk, _ := os.ReadFile(path)
+	if string(disk) != "two\n" {
+		t.Fatalf("disk content = %q", disk)
+	}
+	after, err := adapter.GetTextContent(context.Background(), sessionID, preview.PreviewID)
+	if err != nil || after.Content != "two\n" || after.Revision != written.Revision {
+		t.Fatalf("GetTextContent after write = %+v %v", after, err)
+	}
+	if rec := blobRequest(t, srv, http.MethodGet, sessionID, preview.PreviewID, ""); rec.Code != http.StatusOK || rec.Body.String() != "two\n" {
+		t.Fatalf("blob after write status=%d body=%q", rec.Code, rec.Body.String())
+	}
+}
+
+func TestFilePreview_WriteTextContentRejectsStaleRevision(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "notes.txt")
+	if err := os.WriteFile(path, []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv := newFilePreviewTestServer(t, root)
+	sessionID := newPreviewSession(t, srv)
+	adapter := newFilePreviewAdapter(srv)
+	preview := resolvePreview(t, srv, sessionID, path)
+	text, err := adapter.GetTextContent(context.Background(), sessionID, preview.PreviewID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("other\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = adapter.WriteTextContent(context.Background(), filePreviewH.WriteInput{
+		SessionID: sessionID, PreviewID: preview.PreviewID, Content: "mine\n", ExpectedRevision: text.Revision,
+	})
+	if !errors.Is(err, filePreviewH.ErrStale) {
+		t.Fatalf("stale save error = %v", err)
+	}
+	disk, _ := os.ReadFile(path)
+	if string(disk) != "other\n" {
+		t.Fatalf("conflicting save changed disk: %q", disk)
+	}
+}
+
+func TestFilePreview_WriteTextContentRejectsReadOnlyAndNonText(t *testing.T) {
+	root := t.TempDir()
+	readOnly := filepath.Join(root, "locked.txt")
+	if err := os.WriteFile(readOnly, []byte("locked\n"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	image := filepath.Join(root, "shot.png")
+	if err := os.WriteFile(image, []byte{0x89, 'P', 'N', 'G'}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv := newFilePreviewTestServer(t, root)
+	sessionID := newPreviewSession(t, srv)
+	adapter := newFilePreviewAdapter(srv)
+
+	locked := resolvePreview(t, srv, sessionID, readOnly)
+	if locked.CanEdit {
+		t.Fatal("read-only file resolved editable")
+	}
+	if _, err := adapter.WriteTextContent(context.Background(), filePreviewH.WriteInput{SessionID: sessionID, PreviewID: locked.PreviewID, Content: "x", ExpectedRevision: filepreview.ContentRevision("locked\n")}); !errors.Is(err, filePreviewH.ErrPermissionDenied) {
+		t.Fatalf("read-only save = %v", err)
+	}
+	unsupported := resolvePreview(t, srv, sessionID, image)
+	if unsupported.CanEdit {
+		t.Fatal("image resolved editable")
+	}
+	if _, err := adapter.WriteTextContent(context.Background(), filePreviewH.WriteInput{SessionID: sessionID, PreviewID: unsupported.PreviewID, Content: "x", ExpectedRevision: "r"}); !errors.Is(err, filePreviewH.ErrPermissionDenied) && !errors.Is(err, filePreviewH.ErrPreviewUnavailable) {
+		t.Fatalf("non-text save = %v", err)
+	}
+}

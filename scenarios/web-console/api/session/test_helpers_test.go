@@ -10,6 +10,7 @@ import (
 	"github.com/vrooli/repo-contract-go/repocontracttest"
 	"web-console/internal/pty"
 	"web-console/internal/ptyfake"
+	"web-console/internal/tmuxtest"
 )
 
 // tmuxSessionPrefix mirrors the package-main constant; duplicated so session
@@ -28,18 +29,13 @@ func requireTmux(t *testing.T) {
 // tmuxCmd runs a tmux command against the per-test socket (configured by
 // useIsolatedTmuxSocket via WC_TMUX_SOCKET). Mirrors the package-main helper.
 func tmuxCmd(args ...string) *exec.Cmd {
-	socket := os.Getenv("WC_TMUX_SOCKET")
-	if socket == "" {
-		socket = "default"
-	}
-	fullArgs := append([]string{"-L", socket}, args...)
-	return exec.Command("tmux", fullArgs...)
+	return tmuxCmdForSocket(os.Getenv("WC_TMUX_SOCKET"), args...)
 }
 
 // tmuxCmdForSocket runs a tmux command against an explicitly-named socket.
 // Used by tests that simulate cross-socket isolation.
 func tmuxCmdForSocket(socket string, args ...string) *exec.Cmd {
-	fullArgs := append([]string{"-L", socket}, args...)
+	fullArgs := append([]string{"-S", socket}, args...)
 	return exec.Command("tmux", fullArgs...)
 }
 
@@ -93,32 +89,7 @@ func setupRealTmuxHooks(t *testing.T, sm *Manager) {
 // integration tests can't collide with the live app's tmux server.
 func useIsolatedTmuxSocket(t *testing.T) string {
 	t.Helper()
-	socket := "wc-test-" + sanitizeTestIdentifier(t.Name()+"-"+filepath.Base(t.TempDir()))
+	socket := tmuxtest.Socket(t)
 	t.Setenv("WC_TMUX_SOCKET", socket)
-	t.Setenv("WC_TMUX_SCOPE_NAME", socket+"-scope")
 	return socket
-}
-
-func sanitizeTestIdentifier(name string) string {
-	var b strings.Builder
-	for _, r := range name {
-		switch {
-		case r >= 'a' && r <= 'z':
-			b.WriteRune(r)
-		case r >= 'A' && r <= 'Z':
-			b.WriteRune(r + ('a' - 'A'))
-		case r >= '0' && r <= '9':
-			b.WriteRune(r)
-		default:
-			b.WriteByte('-')
-		}
-	}
-	s := strings.Trim(b.String(), "-")
-	if s == "" {
-		return "test"
-	}
-	if len(s) > 48 {
-		s = s[:48]
-	}
-	return s
 }

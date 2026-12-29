@@ -71,6 +71,33 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 	},
 	{
+		ID:          "file_preview_write_text",
+		Path:        filepreviewconnect.FilePreviewServiceWriteTextContentProcedure,
+		Method:      "POST",
+		Summary:     "Save editable UTF-8 text content",
+		Description: "Atomically saves new UTF-8 text for an editable preview id (Markdown, code, text, or CSV), bounded to the inline text limit. The request must carry the content revision returned with the loaded text; a revision mismatch fails with ABORTED and writes nothing. The preview id remains valid and adopts the saved file's new size and modification time.",
+		Category:    "file_preview",
+		Response: &module.Schema{
+			Type: "object",
+			Properties: map[string]string{
+				"resolved_path":   "string",
+				"preview_kind":    "PreviewKind",
+				"mime_type":       "string",
+				"size_bytes":      "int64",
+				"mtime_unix_nano": "int64",
+				"revision":        "string",
+			},
+		},
+		Errors: []module.ErrorDesc{
+			{Status: 400, Code: "invalid_argument", Description: "Missing fields, empty expected revision, or invalid text"},
+			{Status: 403, Code: "permission_denied", Description: "File is read-only or cannot be written"},
+			{Status: 404, Code: "not_found", Description: "Unknown/expired preview id or missing file"},
+			{Status: 409, Code: "aborted", Description: "The file changed since the loaded revision; reload before saving"},
+			{Status: 412, Code: "failed_precondition", Description: "Preview kind is not editable"},
+			{Status: 429, Code: "resource_limit_reached", Description: "Content exceeds the bounded save limit"},
+		},
+	},
+	{
 		ID:          "file_preview_list_directory",
 		Path:        filepreviewconnect.FilePreviewServiceListDirectoryProcedure,
 		Method:      "POST",

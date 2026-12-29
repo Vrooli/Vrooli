@@ -16,7 +16,11 @@ func (f fakePreviewService) Resolve(context.Context, ResolveInput) (ResolveResul
 }
 
 func (f fakePreviewService) GetTextContent(context.Context, string, string) (TextResult, error) {
-	return TextResult{ResolvedPath: "/tmp/a.go", Kind: "markdown", MIMEType: "text/markdown", Content: "# hi", Truncated: true, Line: 2, HasLine: true}, f.err
+	return TextResult{ResolvedPath: "/tmp/a.go", Kind: "markdown", MIMEType: "text/markdown", Content: "# hi", Truncated: true, Line: 2, HasLine: true, Revision: "rev-1"}, f.err
+}
+
+func (f fakePreviewService) WriteTextContent(context.Context, WriteInput) (WriteResult, error) {
+	return WriteResult{ResolvedPath: "/tmp/a.go", Kind: "markdown", MIMEType: "text/markdown", SizeBytes: 12, ModTimeUnixNano: 99, Revision: "rev-2"}, f.err
 }
 
 func (f fakePreviewService) ListDirectory(context.Context, ListInput) (ListResult, error) {
@@ -27,12 +31,16 @@ func TestConnectHandlerPreviewOperations(t *testing.T) {
 	h := NewConnectHandler(Deps{Service: fakePreviewService{}})
 	ctx := context.Background()
 	res, err := h.Resolve(ctx, connect.NewRequest(&filepreviewv1.ResolveRequest{SessionId: "s1", Path: "src/a.go:4", SourceContext: filepreviewv1.SourceContext_SOURCE_CONTEXT_INLINE_CODE}))
-	if err != nil || res.Msg.PreviewId != "p1" || res.Msg.PreviewKind != filepreviewv1.PreviewKind_PREVIEW_KIND_CODE || res.Msg.Line != 4 {
+	if err != nil || res.Msg.PreviewId != "p1" || res.Msg.PreviewKind != filepreviewv1.PreviewKind_PREVIEW_KIND_CODE || res.Msg.Line != 4 || res.Msg.CanEdit {
 		t.Fatalf("resolve: %#v %v", res, err)
 	}
 	text, err := h.GetTextContent(ctx, connect.NewRequest(&filepreviewv1.GetTextContentRequest{SessionId: "s1", PreviewId: "p1"}))
-	if err != nil || text.Msg.Content != "# hi" || text.Msg.PreviewKind != filepreviewv1.PreviewKind_PREVIEW_KIND_MARKDOWN {
+	if err != nil || text.Msg.Content != "# hi" || text.Msg.PreviewKind != filepreviewv1.PreviewKind_PREVIEW_KIND_MARKDOWN || text.Msg.Revision != "rev-1" {
 		t.Fatalf("text: %#v %v", text, err)
+	}
+	written, err := h.WriteTextContent(ctx, connect.NewRequest(&filepreviewv1.WriteTextContentRequest{SessionId: "s1", PreviewId: "p1", Content: "# hi", ExpectedRevision: "rev-1"}))
+	if err != nil || written.Msg.Revision != "rev-2" || written.Msg.SizeBytes != 12 || written.Msg.PreviewKind != filepreviewv1.PreviewKind_PREVIEW_KIND_MARKDOWN {
+		t.Fatalf("write: %#v %v", written, err)
 	}
 	list, err := h.ListDirectory(ctx, connect.NewRequest(&filepreviewv1.ListDirectoryRequest{SessionId: "s1", PreviewId: "p1", Sort: filepreviewv1.DirectorySort_DIRECTORY_SORT_NAME, ShowHidden: true, PageSize: 20, PageToken: "page"}))
 	if err != nil || list.Msg.TotalEntries != 2 || len(list.Msg.Entries) != 1 || list.Msg.EffectiveSort != filepreviewv1.DirectorySort_DIRECTORY_SORT_NAME {
@@ -58,6 +66,10 @@ func TestConnectHandlerPreviewValidationAndErrorMapping(t *testing.T) {
 		},
 		func() error {
 			_, e := h.ListDirectory(ctx, connect.NewRequest(&filepreviewv1.ListDirectoryRequest{SessionId: "s"}))
+			return e
+		},
+		func() error {
+			_, e := h.WriteTextContent(ctx, connect.NewRequest(&filepreviewv1.WriteTextContentRequest{SessionId: "s", PreviewId: "p", Content: "x"}))
 			return e
 		},
 	} {

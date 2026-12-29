@@ -16,6 +16,7 @@ import (
 	"web-console/internal/pty"
 	"web-console/internal/ptyfake"
 	"web-console/internal/sessionstore"
+	"web-console/internal/tmuxtest"
 	"web-console/terminal"
 )
 
@@ -232,7 +233,7 @@ func TestRecover_UsesConfiguredTmuxSocketIsolation(t *testing.T) {
 
 	useIsolatedSessionState(t)
 	testSocket := useIsolatedTmuxSocket(t)
-	liveSocket := "wc-live-" + sanitizeTestIdentifier(t.TempDir())
+	liveSocket := tmuxtest.Socket(t)
 	liveSessionName := tmuxSessionPrefix + "live-simulated"
 	testSessionName := tmuxSessionPrefix + "test-simulated"
 

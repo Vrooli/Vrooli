@@ -3,6 +3,7 @@ import { fetchTarget, route, type TargetProvider } from "./workspaceTargetAPI";
 
 const headerLength = 12;
 const maxJPEGLength = 8 * 1024 * 1024;
+const firstBrowserFrameMs = 4_000;
 const heartbeatTimeoutMs = 20_000;
 const initialRetryMs = 250;
 const maxRetryMs = 8_000;
@@ -112,6 +113,7 @@ export function startWorkspaceFrameStream(provider: TargetProvider, targetId: st
             retryDelay = initialRetryMs;
             if (!streaming) {
               streaming = true;
+              armWatchdog(current, heartbeatTimeoutMs);
               onStreamingChange(true);
             }
           } finally {
@@ -148,18 +150,21 @@ export function startWorkspaceFrameStream(provider: TargetProvider, targetId: st
     }
   }
 
+  function armWatchdog(current: AbortController, delay: number) {
+    window.clearTimeout(watchdog);
+    watchdog = window.setTimeout(() => { finish(current, true); }, delay);
+  }
+
   function connect() {
     if (signal.aborted || document.hidden || attempt) return;
     const current = new AbortController();
     attempt = current;
-    const expectRecord = () => {
-      window.clearTimeout(watchdog);
-      watchdog = window.setTimeout(() => { finish(current, true); }, heartbeatTimeoutMs);
-    };
-    expectRecord();
+    // A heartbeat proves transport liveness, not that a new tab ever
+    // supplied pixels. Only a successful first paint switches deadlines.
+    armWatchdog(current, provider === "browser" ? firstBrowserFrameMs : heartbeatTimeoutMs);
     void read(current, (frame) => {
       if (current !== attempt) return;
-      expectRecord();
+      if (streaming || provider === "device") armWatchdog(current, heartbeatTimeoutMs);
       if (!frame) return;
       pending = { frame, attempt: current };
       void decodeLatest();
@@ -176,6 +181,12 @@ export function startWorkspaceFrameStream(provider: TargetProvider, targetId: st
       retryDelay = initialRetryMs;
       connect();
     }
+  }, { signal });
+  window.addEventListener("online", () => {
+    if (streaming) return;
+    stop();
+    retryDelay = initialRetryMs;
+    connect();
   }, { signal });
   signal.addEventListener("abort", stop, { once: true });
   connect();

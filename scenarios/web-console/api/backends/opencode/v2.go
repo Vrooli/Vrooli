@@ -175,7 +175,7 @@ func (c *V2Client) SessionStatus(ctx context.Context) (map[string]SessionStatus,
 	}
 	status := make(map[string]SessionStatus, len(page.Data))
 	for sessionID, item := range page.Data {
-		if item.Type == "running" {
+		if item.Type != "idle" {
 			status[sessionID] = SessionStatus{Type: "busy"}
 		}
 	}
@@ -292,7 +292,10 @@ func (c *V2Client) QueueCompaction(ctx context.Context, id string) (string, erro
 // CompactionState reads only the exact request accepted by this session.
 func (c *V2Client) CompactionState(ctx context.Context, id, request string) (string, error) {
 	var response struct {
-		Data struct{ ID, Type, Status, Summary string }
+		Data struct {
+			ID, Type, Status, Summary string
+			Error                     struct{ Type, Message string }
+		}
 	}
 	if err := c.request(ctx, http.MethodGet, "/api/session/"+url.PathEscape(id)+"/message/"+url.PathEscape(request), nil, &response); err != nil {
 		return "", err
@@ -300,6 +303,9 @@ func (c *V2Client) CompactionState(ctx context.Context, id, request string) (str
 	m := response.Data
 	if m.ID != request || m.Type != "compaction" {
 		return "", fmt.Errorf("unconfirmed compaction identity")
+	}
+	if m.Status == "failed" && m.Error.Type == "compaction.failed" && strings.Contains(strings.ToLower(m.Error.Message), "summary reached the output token limit") {
+		return "summary_output_limit", nil
 	}
 	if m.Status == "completed" && strings.TrimSpace(m.Summary) == "" {
 		return "failed", nil
@@ -356,4 +362,37 @@ func (c *V2Client) CompactionForReply(ctx context.Context, id, reply string) (st
 		}
 		cursor = page.Cursor.Next
 	}
+}
+
+// InterruptedCompaction checks the native tail because a failed automatic
+// summary ends a turn without an assistant verdict. A trailing successful
+// idle event can follow the failure. Never cross a newer user or step.
+func (c *V2Client) InterruptedCompaction(ctx context.Context, id string) (string, error) {
+	var page struct {
+		Data []struct{ ID, Type, Status, Reason, Finish, Summary string }
+	}
+	if err := c.request(ctx, http.MethodGet, "/api/session/"+url.PathEscape(id)+"/message?limit=32&order=desc", nil, &page); err != nil {
+		return "", err
+	}
+	idle, failed := false, false
+	for _, m := range page.Data {
+		switch m.Type {
+		case "idle":
+			idle = true
+		case "compaction":
+			if m.Status == "failed" || (m.Status == "completed" && strings.TrimSpace(m.Summary) == "") {
+				failed = failed || m.Reason == "auto" || m.Reason == "overflow"
+			} else if m.Status != "completed" {
+				return "", nil
+			}
+		case "assistant":
+			if idle && failed && m.Finish == "tool-calls" {
+				return m.ID, nil
+			}
+			return "", nil
+		default:
+			return "", nil
+		}
+	}
+	return "", nil
 }

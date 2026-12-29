@@ -1095,3 +1095,18 @@ describe("IntegrationsPanel", () => {
     expect(screen.queryByText("Use hosted models")).not.toBeInTheDocument();
   });
 });
+
+it("loads remote access on demand and offers recovery when the manager is unavailable", async () => {
+  vi.stubGlobal("location",new URL("http://localhost:21233"));
+  mocks.fetchCapabilities.mockResolvedValue(catalogue);
+  const api = await import("../api/client");
+  const endpoint = vi.spyOn(api,"authenticatedRestFetch").mockResolvedValue(new Response(null,{status:503}));
+  try {
+    renderWithProviders(<IntegrationsPanel open />);
+    expect(endpoint).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Remote access"));
+    expect(await screen.findByText(/Check that Tunnel Manager is running/)).toBeVisible();
+    expect(within(screen.getByRole("region",{name:"Remote access"})).getByRole("button",{name:"Check again"})).toBeEnabled();
+    expect(endpoint).toHaveBeenCalledWith("/api/v1/phone-access",undefined);
+  } finally {endpoint.mockRestore();}
+});

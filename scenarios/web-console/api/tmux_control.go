@@ -41,6 +41,16 @@ type tmuxControl struct {
 	nextTag     uint64
 }
 
+// Before tmux 3.7 a notification during -C startup can dereference an
+// uninitialized control_state and kill every session (upstream e5a2a25fafb8).
+// Check the running server, since updating the client leaves it unchanged.
+// Backports without a distinct version also use ordinary tmux commands.
+func tmuxControlSafe(version string) bool {
+	var major, minor uint
+	_, err := fmt.Sscanf(version, "%d.%d", &major, &minor)
+	return err == nil && (major > 3 || major == 3 && minor >= 7)
+}
+
 func newTmuxControl(sessionName string) (*tmuxControl, error) {
 	c := &tmuxControl{sessionName: sessionName}
 	if err := c.start(context.Background()); err != nil {

@@ -86,3 +86,11 @@ describe("Device Control Hub input adapter", () => {
     await expect(handler({ type: "text", text: "x" }, 4, { receipt: "opaque-ui-gate", epoch: 2n })).rejects.toThrow(/owner-admitted Device Control browser stream is not open/);
   });
 });
+
+it("requires a receipt for popup input and only sends the command", () => {
+  const command = { type: "extension-action", extension_id: "fixture", action: "popup_click", args: { x: 5, y: 8 } } as const;
+  const input = { ...command, receive: vi.fn() };
+  expect(encodeBrowserHubInput("session", input)).toBeUndefined();
+  expect(JSON.parse(encodeBrowserHubInput("session", input, "receipt") || "{}").input)
+    .toEqual({ ...command, input_id: "receipt" });
+});

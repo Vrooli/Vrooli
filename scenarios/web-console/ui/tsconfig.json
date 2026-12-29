@@ -32,6 +32,7 @@
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"],
     "baseUrl": ".",
     "paths": {
+      "@vrooli/audio-capture-browser": ["../../../packages/audio-capture-browser/dist/index.d.ts"],
       // Match Vite's generated-client alias and single protobuf runtime.
       "@vrooli/proto-types/*": ["../../../packages/proto/gen/typescript/*"],
       "@bufbuild/protobuf": ["./node_modules/@bufbuild/protobuf/dist/esm/index.d.ts"],

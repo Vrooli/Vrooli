@@ -1,3 +1,4 @@
+import { Profiler } from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../../../test-utils";
@@ -240,6 +241,21 @@ describe("plan-limit continuation sheet", () => {
     fireEvent.click(primary);
     await waitFor(() => { expect(continueSession).toHaveBeenCalledWith({ session_id: "s1", route_id: "local:ollama" }); });
     await waitFor(() => { expect(onRestarted).toHaveBeenCalledWith("s4"); });
+  });
+
+  it("never renders a zero-price payment while initializing the catalog", async () => {
+    getContinuationOffer.mockResolvedValue(offer({ routes: [creditsRoute("low")], credits: terms({ state: "low" }) }));
+    const paymentLabels: string[] = [];
+    render(<Profiler id="checkout" onRender={() => {
+      const label = screen.queryByTestId("coding-backup-primary")?.textContent;
+      if (label?.startsWith("Pay ")) paymentLabels.push(label);
+    }}>
+      <PlanLimitContinuation sessionId="s1" />
+    </Profiler>);
+    fireEvent.click(await screen.findByTestId("coding-backup-status"));
+    await screen.findByText("Pay $25 & continue");
+    expect(new Set(paymentLabels)).toEqual(new Set(["Pay $25 & continue"]));
+    expect(startFunding).not.toHaveBeenCalled();
   });
 
   it("composes a top-up from the live catalog and opens the secure payment", async () => {

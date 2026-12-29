@@ -1,10 +1,12 @@
+import type { ComposerDraft } from "../hooks/useComposerDraft";
 import type { VoiceRejection } from "../audio-integration";
 import { dispatchReportedActionFailureNotice } from "../lib/errors";
 import { getGoal } from "../api/sessionGoal";
 import { updateRole } from "../api/workspaceRoles";
 import type { TabGroupMeta, RoleMeta } from "../stores/useWorkspaceStore";
 import { renderWithProviders as render } from "../test-utils";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { useLocation } from "react-router-dom";
 import { screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { forwardRef, useEffect, useImperativeHandle } from "react";
 import Workspace from "../components/Workspace";
@@ -88,7 +90,7 @@ const { mockSyncPaneUpdate, mockSyncPaneOrder } = vi.hoisted(() => ({
   mockSyncPaneOrder: vi.fn(),
 }));
 const { mockVoiceInputState, voiceTranscriptCapture } = vi.hoisted(() => ({
-  voiceTranscriptCapture: { renders: 0, callback: null as null | ((text: string) => void) },
+  voiceTranscriptCapture: { start: null as null | (() => void), draft: null as ComposerDraft | null, recovery: null as null | ((text: string) => boolean), renders: 0, callback: null as null | ((text: string) => void) },
   mockVoiceInputState: {
     supported: true,
     backend: "whisper",
@@ -195,7 +197,9 @@ vi.mock("../hooks/useTouchControls", () => ({
 }));
 
 vi.mock("../audio-integration", () => ({
-  useScenarioVoiceInput: (onTranscript: (text: string) => void) => {
+  useScenarioVoiceInput: (onTranscript: (text: string) => void, recover: (text: string) => boolean, start: () => void) => {
+    voiceTranscriptCapture.start = start;
+    voiceTranscriptCapture.recovery = recover;
     voiceTranscriptCapture.renders++;
     voiceTranscriptCapture.callback = onTranscript;
     return mockVoiceInputState;
@@ -312,11 +316,16 @@ vi.mock("../components/file-preview/WorkspaceFilePreview", () => ({
 }));
 
 vi.mock("../components/TerminalLauncher", () => ({
-  default: vi.fn(({ open, onClose, onLaunch, onOpenMachines, onOpenAccount, isCreating: creating, createError, onRetryCreateError }: {
+  default: vi.fn(({ open, onClose, onLaunch, onOpenMachines, onOpenAccount, isCreating: creating, createError, onRetryCreateError, manage }: {
+    manage?: { page: "list" | { agentId: string }; onPage: (page: null) => void; returnLabel?: string } | null;
     open: boolean; onOpenAccount: () => void; onOpenMachines: () => void; onClose: () => void; onLaunch: (opts?: Record<string, unknown>) => void; isCreating: boolean;
     createError?: { message: string } | null; onRetryCreateError?: () => void;
   }) =>
-    open ? (
+    manage ? (
+      <div data-testid="mock-manage-agents" data-agent={manage.page === "list" ? "" : manage.page.agentId} data-return={manage.returnLabel ?? ""}>
+        <button data-testid="mock-manage-close" onClick={() => manage.onPage(null)}>Close</button>
+      </div>
+    ) : open ? (
       <div data-testid="mock-launcher">
         <button onClick={onOpenAccount}>Account</button>
         <button onClick={onOpenMachines}>Machines</button>
@@ -333,13 +342,24 @@ vi.mock("../components/TerminalLauncher", () => ({
   ),
 }));
 
-const mobileToolbarHandle = vi.hoisted(() => ({ appendText: vi.fn(), sendVoiceMessage: vi.fn(), focusInput: vi.fn(), clearInput: vi.fn() }));
+const mockOwnAppLink = vi.hoisted(() => vi.fn().mockResolvedValue("http://localhost:4200"));
+vi.mock("../api/notifications", async (importOriginal) => ({ ...(await importOriginal<typeof import("../api/notifications")>()), fetchOwnAppLink: mockOwnAppLink }));
+
+const mobileToolbarHandle = vi.hoisted(() => ({ voiceEditor: () => document.querySelector<HTMLTextAreaElement>('[data-testid="mock-editor"]'), appendText: vi.fn(), sendVoiceMessage: vi.fn(), focusInput: vi.fn(), clearInput: vi.fn() }));
 
 vi.mock("../components/MobileToolbar", () => ({
-  default: forwardRef<typeof mobileToolbarHandle, { visible?: boolean; onExpandComposer: () => void; onOpenAi?: () => void; onAiSuggestExecute?: (cmd: string) => void }>(function MockMobileToolbar({ visible = true, onExpandComposer, onOpenAi, onAiSuggestExecute }, ref) {
+  default: forwardRef<typeof mobileToolbarHandle, { draft: ComposerDraft; visible?: boolean; onExpandComposer: () => void; onOpenAi?: () => void; onAiSuggestExecute?: (cmd: string) => void }>(function MockMobileToolbar({ draft, visible = true, onExpandComposer, onOpenAi, onAiSuggestExecute }, ref) {
+    voiceTranscriptCapture.draft = draft;
     useImperativeHandle(ref, () => mobileToolbarHandle);
+    useEffect(() => draft.subscribe(({ value, caret }) => {
+      const field = mobileToolbarHandle.voiceEditor();
+      if (!field) return;
+      field.value = value;
+      if (caret !== null) field.setSelectionRange(caret, caret);
+    }), [draft]);
     if (!visible) return null;
     return <div data-testid="mock-mobile-toolbar">
+      <textarea data-testid="mock-editor" defaultValue={draft.getValue()} onChange={e => draft.handleChange(e.currentTarget)} />
       <button data-testid="mock-expand" onClick={onExpandComposer}>Expand</button>
       {onOpenAi && <button data-testid="mock-mobile-ai" onClick={onOpenAi}>AI</button>}
       {onAiSuggestExecute && <button data-testid="mock-mobile-ai-execute" onClick={() => onAiSuggestExecute("pwd")}>Execute</button>}
@@ -378,6 +398,11 @@ function openBrowserFromSidePane() {
 }
 
 describe("Workspace", () => {
+  // The app loads this surface on demand. Its first load compiles a large module,
+  // which can take longer than a query waits, so it is paid here and not by
+  // whichever test opens a browser first.
+  beforeAll(async () => { await import("../features/desktop/ManagedBrowserWorkspace"); });
+
   it("does not remove workspace panes when startup finishes without a session list", () => {
     hookState.hasSessionBaseline = false;
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "Active", headerColor: "transparent" }];
@@ -481,6 +506,22 @@ describe("Workspace", () => {
       } finally {
         vi.unstubAllGlobals();
       }
+    });
+
+    it("keeps send words in the expanded draft without submitting it", async () => {
+      render(<Workspace />);
+      fireEvent.click(screen.getByTestId("mock-expand"));
+      await screen.findByTestId("full-screen-composer");
+      const draft = voiceTranscriptCapture.draft!;
+      act(() => {
+        draft.setValue("Keep this", 9);
+        voiceTranscriptCapture.start?.();
+        voiceTranscriptCapture.callback?.("Send message!");
+      });
+      expect(draft.getValue()).toBe("Keep this Send message!");
+      expect(mobileToolbarHandle.sendVoiceMessage).not.toHaveBeenCalled();
+      expect(mockSendToActiveTerminal).not.toHaveBeenCalled();
+      act(() => draft.reset());
     });
 
     it("leaves goal mode when the expanded composer is minimized", async () => {
@@ -632,6 +673,41 @@ describe("Workspace", () => {
       fireEvent.click(within(screen.getByTestId("side-session")).getByText("Account"));
       expect(await screen.findByTestId("mock-settings-page")).toBeInTheDocument();
       expect(mockLaunchSession).not.toHaveBeenCalled();
+    });
+
+    it("keeps recovered command words literal and refuses a different pane", () => {
+      render(<Workspace />);
+      const recover = voiceTranscriptCapture.recovery!;
+      const draft = voiceTranscriptCapture.draft!;
+      act(() => {
+        draft.setValue("Keep this");
+        voiceTranscriptCapture.start?.();
+        expect(recover("Send message.")).toBe(true);
+      });
+      expect(draft.getValue()).toBe("Keep this Send message.");
+      expect(mobileToolbarHandle.sendVoiceMessage).not.toHaveBeenCalled();
+      expect(mockSendToActiveTerminal).not.toHaveBeenCalled();
+      mockStoreState.activePane = other.id;
+      expect(recover("different session")).toBe(false);
+      expect(draft.getValue()).toBe("Keep this Send message.");
+      act(() => draft.reset());
+    });
+
+    it("appends recovery with shared punctuation and paragraph spacing", () => {
+      render(<Workspace />);
+      const recover = voiceTranscriptCapture.recovery!;
+      const draft = voiceTranscriptCapture.draft!;
+      act(() => {
+        draft.setValue("Keep this");
+        voiceTranscriptCapture.start?.();
+        expect(recover(", please.")).toBe(true);
+        voiceTranscriptCapture.start?.();
+        expect(recover("\n\nNext paragraph.")).toBe(true);
+        expect(recover("   ")).toBe(false);
+      });
+      expect(draft.getValue()).toBe("Keep this, please.\n\nNext paragraph.");
+      expect(mockSendToActiveTerminal).not.toHaveBeenCalled();
+      act(() => draft.reset());
     });
 
     it("retries a rejected recording only after an explicit request", async () => {
@@ -894,6 +970,42 @@ describe("Workspace", () => {
     expect(statusFill()).toBe("#102039");
   });
 
+  describe("Manage agents by address", () => {
+    const openAt = (address: string) => {
+      hookState.panes = [{ session: mockSession }];
+      mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent" }];
+      mockStoreState.activePane = mockSession.id;
+      const Where = () => <output data-testid="where">{useLocation().pathname}</output>;
+      render(<><Workspace /><Where /></>, { initialEntries: [address] });
+    };
+
+    it("shows the named agent, and opening and closing it leaves the terminals alone", async () => {
+      openAt("/agents/claude");
+      expect(screen.getByTestId("mock-manage-agents")).toHaveAttribute("data-agent", "claude");
+      expect(screen.queryByTestId("mock-launcher")).toBeNull();
+      expect(screen.getByTestId(`mock-terminal-${mockSession.id}`)).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("mock-manage-close"));
+      await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/sessions/${mockSession.id}`));
+      expect(screen.queryByTestId("mock-manage-agents")).toBeNull();
+      expect(screen.getByTestId(`mock-terminal-${mockSession.id}`)).toBeInTheDocument();
+      expect(mockLaunchSession).not.toHaveBeenCalled();
+      expect(mockRemovePane).not.toHaveBeenCalled();
+      expect(mockSendToActiveTerminal).not.toHaveBeenCalled();
+    });
+
+    it("offers the way back once the sending app's address is known", async () => {
+      openAt("/agents?from=vrooli-onboarding&back=%2Frules");
+      await waitFor(() => expect(screen.getByTestId("mock-manage-agents")).not.toHaveAttribute("data-return", ""));
+      expect(mockOwnAppLink).toHaveBeenCalledWith("vrooli-onboarding");
+    });
+
+    it("ignores a way back that names a whole address", () => {
+      openAt("/agents?back=https%3A%2F%2Fevil.example");
+      expect(screen.getByTestId("mock-manage-agents")).toHaveAttribute("data-return", "");
+      expect(mockOwnAppLink).not.toHaveBeenCalled();
+    });
+  });
+
   it("sidebar home action opens session home", () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent" }];
@@ -949,6 +1061,16 @@ describe("Workspace", () => {
     expect(screen.getByTestId("mock-mobile-toolbar")).toBeTruthy();
   });
 
+  it("respects toolbar focus acquired before the pane paints", async () => {
+    hookState.panes = [{ session: mockSession }];
+    mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent" }];
+    mockStoreState.activePane = mockSession.id;
+    render(<><Workspace /><textarea aria-label="Draft" /></>);
+    screen.getByLabelText("Draft").focus();
+    await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+    expect(mockFocusActiveTerminal).not.toHaveBeenCalled();
+  });
+
   it("does not refocus the terminal when settings closes", async () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent" }];
@@ -974,13 +1096,17 @@ describe("Workspace", () => {
     expect(screen.getByTestId("mock-mobile-toolbar")).toBeTruthy();
     await waitFor(() => { expect(mobileToolbarHandle.focusInput).toHaveBeenCalled(); });
     mobileToolbarHandle.focusInput.mockClear();
+    act(() => voiceTranscriptCapture.start?.());
     act(() => voiceTranscriptCapture.callback?.("Focus message input."));
-    await waitFor(() => expect(mobileToolbarHandle.focusInput).toHaveBeenCalled());
-    act(() => voiceTranscriptCapture.callback?.("literal Send message."));
-    expect(mobileToolbarHandle.appendText).toHaveBeenCalledWith("Send message.");
-    expect(mobileToolbarHandle.sendVoiceMessage).not.toHaveBeenCalled();
+    expect(mobileToolbarHandle.focusInput).not.toHaveBeenCalled();
+    expect(screen.getByTestId("mock-editor")).toHaveValue("Focus message input.");
+    act(() => voiceTranscriptCapture.start?.());
     act(() => voiceTranscriptCapture.callback?.(" Send message."));
-    expect(mobileToolbarHandle.sendVoiceMessage).toHaveBeenCalledTimes(1);
+    act(() => voiceTranscriptCapture.callback?.(" Send message."));
+    expect(screen.getByTestId("mock-editor")).toHaveValue("Focus message input. Send message.");
+    expect(mobileToolbarHandle.sendVoiceMessage).not.toHaveBeenCalled();
+    act(() => voiceTranscriptCapture.draft?.reset());
+    expect(mockSendToActiveTerminal).not.toHaveBeenCalled();
     expect(mockFocusActiveTerminal).not.toHaveBeenCalled();
   });
 
@@ -996,9 +1122,10 @@ describe("Workspace", () => {
 
     await waitFor(() => { expect(voiceTranscriptCapture.callback).toBeTruthy(); });
     const onTranscript = voiceTranscriptCapture.callback;
+    act(() => voiceTranscriptCapture.start?.());
     act(() => { onTranscript?.("hello from voice"); });
-
-    expect(mobileToolbarHandle.appendText).toHaveBeenCalledWith("hello from voice");
+    expect(screen.getByTestId("mock-editor")).toHaveValue("hello from voice");
+    act(() => voiceTranscriptCapture.draft?.reset());
     expect(mockSendToActiveTerminal).not.toHaveBeenCalled();
   });
 
@@ -1012,9 +1139,10 @@ describe("Workspace", () => {
 
     await waitFor(() => { expect(voiceTranscriptCapture.callback).toBeTruthy(); });
     const onTranscript = voiceTranscriptCapture.callback;
+    act(() => voiceTranscriptCapture.start?.());
     act(() => { onTranscript?.("hello from voice"); });
-
-    expect(mobileToolbarHandle.appendText).toHaveBeenCalledWith("hello from voice");
+    expect(screen.getByTestId("mock-editor")).toHaveValue("hello from voice");
+    act(() => voiceTranscriptCapture.draft?.reset());
     expect(mockSendToActiveTerminal).not.toHaveBeenCalled();
   });
 

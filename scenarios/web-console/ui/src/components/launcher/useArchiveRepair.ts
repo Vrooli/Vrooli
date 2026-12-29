@@ -1,5 +1,18 @@
 import { useCallback, useState, type RefObject } from "react";
 
+import type { ManagePage } from "./ManageAgents";
+
+/** Manage agents opened from outside the launcher: by the archive, or by address. */
+export type ManageRequest = {
+  page: Exclude<ManagePage, null>;
+  onPage: (page: ManagePage) => void;
+  /** Names the place closing returns to, when that is not the launcher. */
+  returnLabel?: string;
+  trigger: RefObject<HTMLButtonElement | null>;
+  /** A sign-in terminal was started, so whatever covers it must close. */
+  onSignedIn?: () => void;
+};
+
 export type ArchiveRepair = {
   agentId: string;
   trigger: RefObject<HTMLButtonElement | null>;

@@ -357,13 +357,6 @@ when its shared readiness facts or server-side operator authorization fail.
 
 ### 4a. Sanctioned REST Exceptions (UI → API)
 
-Staging profile and operation reads, Start prerequisite checks, Resume, and recovery use
-`StagingService` over Connect. The typed and legacy routes share their profile
-policy, receipt validation, and operator identity forwarding. Resume verifies
-same origin and reads the latest Deployment Manager receipt before acting.
-Recovery requires a verified independent human. Preview and confirmation also
-require same origin, and confirmation rechecks the exact reviewed preview.
-
 Every UI → API call goes through Connect-RPC except for the endpoints
 below. All are template-sanctioned `RESTReason` values (see
 `api/internal/module/module.go::RESTReason*` in the react-vite

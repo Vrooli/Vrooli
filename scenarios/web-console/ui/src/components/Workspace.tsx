@@ -1,3 +1,4 @@
+import { TranscriptDeliveryStatus, useTranscriptDelivery, LocalRecordingReview } from "@vrooli/audio-capture-browser";
 import { useSessionGoal } from "./SessionGoal";
 import { usePortalComposer } from "../hooks/usePortalComposer";
 import { useChromeTabShare } from "../features/desktop/useChromeTabShare";
@@ -46,7 +47,8 @@ import type { LaunchOptions } from "./TerminalLauncher";
 import ErrorBanner from "./ErrorBanner";
 import ActivationSetupCard from "./ActivationSetupCard";
 import TerminalLauncher from "./TerminalLauncher";
-import { useArchiveRepair } from "./launcher/useArchiveRepair";
+import { useArchiveRepair, type ManageRequest } from "./launcher/useArchiveRepair";
+import { useWayBack } from "../lib/useWayBack";
 import MobileToolbar from "./MobileToolbar";
 import { isMobileLayout, sidePaneOverlay } from "../lib/layout";
 import type { MobileToolbarHandle } from "./MobileToolbar";
@@ -121,7 +123,7 @@ import { getTransport, usePlaybackPaused } from "../domains/tts-playback/transpo
 import { useTtsPlaybackController } from "../domains/tts-playback/useTtsPlaybackController";
 import { setupMediaSession } from "../domains/tts-playback/mediaSession";
 import { useTabLikeNavigationShortcuts } from "../hooks/useTabLikeNavigationShortcuts";
-import { attentionPath, archivePath, parseSidePane, parseWorkspaceRoute, sessionPath, settingsPath, withSidePane, loadLastWorkspaceRoute, saveLastWorkspaceRoute, type SidePage, type SidePaneState } from "../lib/workspaceRoutes";
+import { agentsPath, attentionPath, archivePath, parseSidePane, parseWorkspaceRoute, sessionPath, settingsPath, withSidePane, loadLastWorkspaceRoute, saveLastWorkspaceRoute, type SidePage, type SidePaneState } from "../lib/workspaceRoutes";
 
 const FleetDrawer = lazy(() => import("./fleet/FleetDrawer"));
 const SettingsPage = lazy(() => import("./SettingsPage"));
@@ -190,6 +192,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const initialSidePane = useMemo(() => parseSidePane(location.search), []);
   const settingsRouteActive = route.kind === "settings";
   const attentionRouteActive = route.kind === "attention";
+  const agentsRouteActive = route.kind === "agents";
   const queryClient = useQueryClient();
   const handoffRequest = useHandoffRequestStore((state) => state.request);
   const consumeHandoffRequest = useHandoffRequestStore((state) => state.consume);
@@ -388,11 +391,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const setWakeLockStatus = useWakeLockStatus((s) => s.setStatus);
   useEffect(() => { setWakeLockStatus(wakeLockStatus); }, [wakeLockStatus, setWakeLockStatus]);
   const mobileToolbarRef = useRef<MobileToolbarHandle>(null);
-  // The composer toolbar is the workspace's persistent input surface on every
-  // viewport; it carries snippets, history, attachments, voice and AI.
-  const composerBarVisible = true;
-  const composerBarVisibleRef = useRef(composerBarVisible);
-  composerBarVisibleRef.current = composerBarVisible;
   // The playback pill floats over the pane's foot, where an open reader keeps
   // its footer (hidden while a phone keyboard is up).
   const activeReaderOpen = useMessagesViewStore((state) => workspace.activePane != null && state.readers[workspace.activePane] != null);
@@ -401,7 +399,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
   // Single shared per-session draft: the collapsed toolbar input and the
   // full-screen composer read/write ONE value that cannot diverge.
-  const composerDraft = useComposerDraft(workspace.activePane);
+  const composerDraft = useComposerDraft(workspace.activePane, activeSession?.recovered_from);
   const composerAttachments = useComposerAttachments();
   const [composerOpen, setComposerOpen] = useState(false);
   // Viewport coords for the toolbar's attach source menu (null = closed).
@@ -462,8 +460,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     composerDraft.appendAtCaret(text);
     // With the bar on screen the text waits there and the operator keeps
     // reading; focusing it inside the tap is what raises a phone's keyboard.
-    if (composerBarVisibleRef.current) mobileToolbarRef.current?.focusInput();
-    else setComposerOpen(true);
+    mobileToolbarRef.current?.focusInput();
   }, [composerDraft]);
 
   const sendArchivedMessageToComposer = useCallback((text: string) => {
@@ -504,7 +501,11 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       logActionFailure("sessions.created.load_session", cause, { session_id: sessionId });
     });
   }, [markPendingIntents, mergeExternalSession]);
-  const handleArchiveReopened = useCallback((result: RecoverResult) => { handleCreatedSession(result.new_session_id); }, [handleCreatedSession]);
+  const handleArchiveReopened = useCallback((result: RecoverResult, focus = true) => {
+    handleCreatedSession(result.new_session_id, focus);
+    // Only the session list includes verified recovery ancestry for drafts.
+    if (result.old_session_id !== result.new_session_id) mergeRecoverySnapshot();
+  }, [handleCreatedSession, mergeRecoverySnapshot]);
 
   const [folders, setFolders] = useState<{ target: string; path: string }[]>([]);
   const [launcherRequested, setLauncherOpen] = useState(false);
@@ -523,8 +524,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const [sideHistory, setSideHistory] = useState<PaneHistoryEntry[]>([]);
   const paneActionRef = useRef<HTMLButtonElement | null>(null);
   const browserWorkspaceActive = Boolean(browserWorkspaceEntry);
-  const launcherOpen = !browserWorkspaceActive && !settingsRouteActive && !attentionRouteActive && route.kind !== "archive" && route.kind !== "devices" && (launcherRequested || (isHydrated && sessionPanes.length === 0));
-  const pageActive = browserWorkspaceActive || launcherOpen || settingsRouteActive || attentionRouteActive;
+  const launcherOpen = !browserWorkspaceActive && !settingsRouteActive && !attentionRouteActive && !agentsRouteActive && route.kind !== "archive" && route.kind !== "devices" && (launcherRequested || (isHydrated && sessionPanes.length === 0));
+  const pageActive = browserWorkspaceActive || launcherOpen || settingsRouteActive || attentionRouteActive || agentsRouteActive;
   const browserUnderlayStyle = pageActive ? { visibility: "hidden" as const, opacity: 0 } : undefined;
   const maskBrowserUnderlay = useCallback((node: HTMLDivElement | null) => {
     if (node) node.inert = pageActive;
@@ -553,8 +554,11 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       navigate(active ? sessionPath(active, mode) : "/new", { replace: true });
     }
   }, [location.pathname, navigate]);
+  const browserWasOpen = useRef(false);
   useEffect(() => {
-    if (browserWorkspaceActive || sideBrowser) return;
+    const wasOpen = browserWasOpen.current;
+    browserWasOpen.current = Boolean(browserWorkspaceActive || sideBrowser);
+    if (!wasOpen || browserWasOpen.current) return;
     const opener = browserWorkspaceOpener.current?.isConnected
       ? browserWorkspaceOpener.current
       : paneActionRef.current;
@@ -1229,7 +1233,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       clearConversationSession(sessionId);
       useMessagesViewStore.getState().forget(sessionId);
       exitedSessionsRef.current.delete(sessionId);
-      try { localStorage.removeItem(`wc-mobile-draft-${sessionId}`); } catch { /* ignore */ }
     },
     [clearConversationSession, removeWorkspacePane],
   );
@@ -1310,11 +1313,12 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       setPendingDeleteFailure(failure);
       return;
     }
+    composerDraft.reset(pendingDelete);
     releaseWorkspacePane(pendingDelete);
     closeGroupIfFinished(groupId);
     setPendingDeleteFailure(null);
     setPendingDelete(null);
-  }, [closeGroupIfFinished, deletePanePermanently, pendingDelete, releaseWorkspacePane, workspace.panes]);
+  }, [closeGroupIfFinished, composerDraft, deletePanePermanently, pendingDelete, releaseWorkspacePane, workspace.panes]);
 
   const requestPermanentDelete = useCallback((sessionId: string) => {
     setPendingDeleteFailure(null);
@@ -1436,7 +1440,10 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     // owns focus while open and restores it to the opener on close).
     if (workspace.settingsModalOpen || settingsRouteActive || attentionRouteActive || workspace.aiModalOpen || workspace.aiSuggestActive || workspace.appearanceModalPane !== null || composerOpen) return;
     const paneId = workspace.activePane;
+    const previousFocus = document.activeElement;
     const rafId = requestAnimationFrame(() => {
+      // A click or Tab during the transition takes precedence over autofocus.
+      if (document.activeElement !== previousFocus && document.activeElement !== document.body) return;
       // Messages shows no terminal; its composer bar takes the keys instead.
       if (activeViewMode === "messages" && !needsTouchControls) mobileToolbarRef.current?.focusInput();
       else focusActiveTerminal(paneId);
@@ -1444,56 +1451,46 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     return () => { cancelAnimationFrame(rafId); };
   }, [pageActive, workspace.activePane, isMobile, workspace.settingsModalOpen, settingsRouteActive, attentionRouteActive, workspace.aiModalOpen, workspace.aiSuggestActive, workspace.appearanceModalPane, composerOpen, focusActiveTerminal, activeViewMode, needsTouchControls]);
 
+  const fullEditorRef = useRef<HTMLTextAreaElement>(null);
+  const delivery = useTranscriptDelivery({
+    field: () => composerOpen ? fullEditorRef.current : mobileToolbarRef.current?.voiceEditor() ?? null,
+    read: () => composerDraft.getValue(),
+    write: (text, caret) => { composerDraft.setValue(text, caret); },
+    scope: activeWorkspacePane,
+    disabled: !activeWorkspacePane || pageActive || workspace.settingsModalOpen || workspace.aiModalOpen ||
+      workspace.aiSuggestActive || workspace.appearanceModalPane !== null,
+  });
+  const deliveryStatus = <TranscriptDeliveryStatus delivery={delivery} labels={{
+    undo: t(strings.dictationDelivery.undo), changed: t(strings.dictationDelivery.changed),
+    uncertain: t(strings.dictationDelivery.uncertain), dismiss: t(strings.recordingReview.close),
+  }} />;
+  // A manual retry can bypass speaker verification. Reuse the original
+  // selection and treat every word, including command phrases, as text.
+  const { finish: finishDictation } = delivery;
+  const recoverVoiceDraft = useCallback((text: string) => {
+    if (!activeWorkspacePane || composerDraft.getSessionId() !== activeWorkspacePane
+      || useWorkspaceStore.getState().activePane !== activeWorkspacePane) return false;
+    return finishDictation(text, "review");
+  }, [activeWorkspacePane, composerDraft, finishDictation]);
+  const voiceInput = useVoiceInput(delivery.finish, recoverVoiceDraft, delivery.start);
   usePortalComposer({
     pane: activeWorkspacePane,
     available: !!workspacePanes.find(item => item.sessionId === activeWorkspacePane)?.supportsMessagesView
-      && !pageActive && !composerOpen && !workspace.settingsModalOpen && !settingsRouteActive
-      && !attentionRouteActive && !workspace.aiModalOpen && !workspace.aiSuggestActive
+      && !pageActive && !composerOpen && !workspace.settingsModalOpen
+      && !workspace.aiModalOpen && !workspace.aiSuggestActive
       && workspace.appearanceModalPane === null && !composerAttachments.attachments.length,
     messages: activeViewMode === "messages",
-    showMessages: (pane) => setConversationViewMode(pane, "messages"),
+    showMessages: (pane) => { setConversationViewMode(pane, "messages"); },
     toolbar: mobileToolbarRef,
     draft: composerDraft,
+    dictate: text => {
+      if (voiceInput.isActive || voiceInput.isPreparing || voiceInput.isTranscribing) return false;
+      delivery.start();
+      return delivery.finish(text);
+    },
+    undoDictation: delivery.undo,
   });
 
-  const handleVoiceTranscript = useCallback((text: string) => {
-    const phrase = text.trim().replace(/[.!]$/, "").replace(/\s+/g, " ").toLowerCase();
-    if (phrase === "focus message input" || phrase === "send message") {
-      const pane = workspacePanes.find((item) => item.sessionId === activeWorkspacePane);
-      if (!pane?.supportsMessagesView || pageActive || composerOpen
-        || workspace.settingsModalOpen || workspace.aiModalOpen || workspace.aiSuggestActive
-        || document.querySelector('[aria-modal="true"]')) return;
-      if (phrase === "focus message input") {
-        if (activeViewMode !== "messages") setConversationViewMode(pane.sessionId, "messages");
-        requestAnimationFrame(() => {
-          if (useWorkspaceStore.getState().activePane === pane.sessionId
-            && useMessagesViewStore.getState().viewModes[pane.sessionId] === "messages") mobileToolbarRef.current?.focusInput();
-        });
-      } else if (activeViewMode === "messages" && !composerAttachments.attachments.length) {
-        mobileToolbarRef.current?.sendVoiceMessage();
-      }
-      return;
-    }
-    if (composerOpen || composerBarVisibleRef.current) {
-      text = text.replace(/^(\s*)literal[,:]?\s+/i, "$1");
-      if (!composerDraft.getValue()) text = text.trimStart();
-    }
-    if (composerOpen) {
-      // Dictating into the full-screen composer — insert at its caret.
-      composerDraft.appendAtCaret(text);
-    } else if (composerBarVisibleRef.current) {
-      // Whenever the composer bar is on screen it is the composer, so the
-      // transcript waits there for review before sending. That is every
-      // touch-controls device (not just phones) and Messages on any device.
-      mobileToolbarRef.current?.appendText(text);
-    } else {
-      handleSendToTerminal(text, "bulk_text");
-    }
-  }, [composerOpen, composerDraft, handleSendToTerminal, workspacePanes, activeWorkspacePane, pageActive,
-    workspace.settingsModalOpen, workspace.aiModalOpen,
-    workspace.aiSuggestActive, activeViewMode, setConversationViewMode, composerAttachments.attachments]);
-
-  const voiceInput = useVoiceInput(handleVoiceTranscript);
   const [voiceModeAnchor, setVoiceModeAnchor] = useState<HTMLElement | null>(null);
   useEffect(() => { setVoiceModeAnchor(null); }, [workspace.activePane]);
   const requestVoiceMode = useCallback((anchor: HTMLElement) => { setVoiceModeAnchor(anchor); }, []);
@@ -1568,11 +1565,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   // ── Post-mic-permission focus ──
   // After the user grants microphone permission (or the browser permission
   // dialog closes), the browser leaves focus in limbo — nothing is focused.
-  // This watches for the voice state to transition into "recording" and
-  // moves focus to a useful target:
-  //   • Composer bar on screen → its textarea (that is where the transcript
-  //     lands, so the user sees it arrive)
-  //   • Otherwise → terminal (so the user can keep typing)
+  // Return focus to the persistent composer where dictation lands.
   const prevVoiceState = useRef(voiceInput.voiceState);
   useEffect(() => {
     const wasNotRecording = prevVoiceState.current !== "recording";
@@ -1581,14 +1574,9 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
     // Small delay: the permission dialog may still be visually dismissing,
     // and focus calls during that animation are sometimes swallowed.
-    requestAnimationFrame(() => {
-      if (composerBarVisibleRef.current) {
-        mobileToolbarRef.current?.focusInput();
-      } else if (workspace.activePane) {
-        focusActiveTerminal(workspace.activePane);
-      }
-    });
-  }, [voiceInput.voiceState, workspace.activePane, focusActiveTerminal]);
+    const frame = requestAnimationFrame(() => mobileToolbarRef.current?.focusInput());
+    return () => cancelAnimationFrame(frame);
+  }, [voiceInput.voiceState, workspace.activePane]);
 
   // --- TTS speaking state ---
   // Track which panes are currently speaking so voice input can stop active TTS
@@ -2393,11 +2381,40 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       onRunCommand={openRunCommand}
     />
   );
+  // Manage agents, asked for by address or by an archived conversation.
+  const addressedTrigger = useRef<HTMLButtonElement>(null);
+  const wayBack = useWayBack(route.kind === "agents" ? location.search : "");
+  const manageRequest = (): ManageRequest | null => {
+    if (route.kind === "agents") {
+      // Someone who drilled in from the list goes back to the list first.
+      const fromList = (location.state as { fromAgentList?: boolean } | null)?.fromAgentList === true;
+      return {
+        page: route.agentId ? { agentId: route.agentId } : "list",
+        onPage: (page) => {
+          if (page === null) {
+            if (wayBack) window.location.assign(wayBack);
+            else leavePageRoute();
+            return;
+          }
+          navigate(agentsPath(page === "list" ? undefined : page.agentId, location.search), { replace: true, state: { fromAgentList: page !== "list" } });
+        },
+        returnLabel: wayBack && !fromList ? t(strings.launcher.backToCaller) : undefined,
+        trigger: addressedTrigger,
+      };
+    }
+    return repair && {
+      page: { agentId: repair.agentId },
+      onPage: repair.onClose,
+      returnLabel: t(strings.archiveDrawer.title),
+      trigger: repair.trigger,
+      onSignedIn: () => { resetRepair(); setArchiveDrawerOpen(false); },
+    };
+  };
   const renderLauncher = (side: boolean) => (
     <TerminalLauncher
       open={side || launcherOpen}
       folders={folders}
-      repair={side ? null : repair}
+      manage={side ? null : manageRequest()}
       onClose={side ? closeSideSession : closeLauncher}
       onLaunch={side && sidePage?.kind === "new" ? options => { void handleLaunch(options, undefined, sidePage, sideGroupId); } : requestLaunch}
       isCreating={isCreating}
@@ -2556,6 +2573,10 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         useWorkspaceStore.getState().setSidebarView?.("attention");
         if (route.itemId && !route.itemId.includes(":")) useApprovalsStore.getState().requestOpen(route.itemId);
         return;
+      case "agents":
+        setLauncherOpen(false);
+        setBrowserWorkspaceEntry(undefined);
+        return;
       case "devices":
         setLauncherOpen(false);
         setPaneChooserOpen(false);
@@ -2622,7 +2643,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
   // Persist the last navigable surface and resolve `/` to it.
   useEffect(() => {
-    if (route.kind !== "root") saveLastWorkspaceRoute(location.pathname);
+    // Manage agents by address is a visit from elsewhere, never where to resume.
+    if (route.kind !== "root" && route.kind !== "agents") saveLastWorkspaceRoute(location.pathname);
   }, [location.pathname, route.kind]);
 
   useEffect(() => {
@@ -2659,6 +2681,17 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   // whether any sessions exist.
   if (!isHydrated) {
     return <LaunchScreen />;
+  }
+
+  if (!hasSessionBaseline && hydrationError?.retry && !sessionPanes.length && !settingsRouteActive) {
+    return (
+      <div className="grid h-full place-items-center bg-wc-surface-base" role="status">
+        <div className="flex items-center gap-3">
+          {t(strings.workspaceSurface.state.reconnecting)}
+          <Button variant="ghost" onClick={() => window.location.reload()}>{t(strings.app.connectionBanner.retry)}</Button>
+        </div>
+      </div>
+    );
   }
 
   // With the mobile sidebar closed, this button is the only signal there is —
@@ -2762,6 +2795,17 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       data-wc-view-mode={activeViewMode}
     >
       <TopSafeArea testId="workspace-top-edge">
+        {!composerOpen && deliveryStatus}
+        <LocalRecordingReview labels={{
+          title: t(strings.recordingReview.title),
+          notice: t(strings.recordingReview.notice),
+          temporary: t(strings.recordingReview.temporary),
+          unsaved: t(strings.recordingReview.unsaved),
+          download: t(strings.recordingReview.download),
+          remove: t(strings.recordingReview.remove),
+          close: t(strings.recordingReview.close),
+          unavailable: t(strings.recordingReview.unavailable),
+        }} />
         <BannerRegion banners={banners} />
         {!browserWorkspaceActive && (
           <div
@@ -2865,6 +2909,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
             <div className="absolute inset-0 z-wc-chrome-raised" data-testid="settings-route">
               <Suspense fallback={null}>
                 <SettingsPage
+                  composerDraft={composerDraft}
+                  onOpenComposer={openComposer}
                   section={route.kind === "settings" ? route.section : undefined}
                   sessions={sessionPanes}
                   onDeleteSession={requestClosePane}
@@ -3039,6 +3085,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           (corner expand) and desktop (toolbar button + shortcut). It overlays
           the pane, so the xterm terminal stays mounted and never reflows. */}
       <FullScreenComposer
+        editorRef={fullEditorRef}
+        deliveryStatus={deliveryStatus}
         goalOption={sessionGoal.option}
         goalTask={sessionGoal.task}
         open={composerOpen}
@@ -3185,7 +3233,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         activeSessionId={workspace.activePane}
         onSendToComposer={sendArchivedMessageToComposer}
         onReopened={handleArchiveReopened}
-        onBackgroundResume={result => handleCreatedSession(result.new_session_id, false)}
+        onBackgroundResume={result => handleArchiveReopened(result, false)}
         livePanes={workspacePanes}
         onActivateSession={activateSidebarPane}
         preferOrphans={archivePreferOrphans}

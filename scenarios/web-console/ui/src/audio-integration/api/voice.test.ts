@@ -387,10 +387,10 @@ describe("voice runtime and speaker API adapters", () => {
 
   it("passes an exact selected local model route through the same-origin RPC", async () => {
     const blob = fakeBlob(new Uint8Array([4, 5]), "audio/wav");
-    rpcMocks.transcribe.mockResolvedValue({ text: "recovered" });
     const { transcribeAudioWithRetry } = await import("./voice");
     const route = { providerTier: "local" as const, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" };
 
+    rpcMocks.transcribe.mockResolvedValue({ text: "recovered", ...route, providerTier: 1 });
     await expect(transcribeAudioWithRetry(blob, 1, "en", route)).resolves.toBe("recovered");
 
     expect(rpcMocks.transcribe.mock.calls[0]?.[1]).toMatchObject({
@@ -400,6 +400,15 @@ describe("voice runtime and speaker API adapters", () => {
         "X-Audio-Model-ID": "whisper-large-v3-turbo",
       },
     });
+  });
+
+  it("does not retry a retained reply from a different model", async () => {
+    const blob = fakeBlob(new Uint8Array([4, 5]), "audio/wav");
+    const { transcribeAudioWithRetryDetailed } = await import("./voice");
+    const route = { providerTier: "local" as const, providerId: "whisper-stt", modelId: "selected" };
+    rpcMocks.transcribe.mockResolvedValue({ text: "wrong route", ...route, modelId: "other", providerTier: 1 });
+    await expect(transcribeAudioWithRetryDetailed(blob, 2, "en", route)).rejects.toThrow("route could not be verified");
+    expect(rpcMocks.transcribe).toHaveBeenCalledOnce();
   });
 
   it("rejects after exhausting retry attempts", async () => {

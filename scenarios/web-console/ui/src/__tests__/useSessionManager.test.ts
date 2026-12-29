@@ -170,6 +170,27 @@ describe("useSessionManager", () => {
     expect(useWorkspaceStore.getState().panes.map((pane) => pane.sessionId).sort()).toEqual(["known", "missing"]);
   });
 
+  it("retries a failed initial list without a stream or visibility event", async () => {
+    const { listSessionsWithRecovery } = await import("../api/sessions");
+    const { extractAPIError } = await import("../lib/errors");
+    mockListSessions.mockRejectedValueOnce(await extractAPIError(new Response("", { status: 503 }), "unavailable"));
+    vi.mocked(listSessionsWithRecovery).mockResolvedValueOnce({
+      sessions: [extSession("survivor")],
+      recovery: { in_progress: false, total: 0, adopted: 0, recovered: 0, awaiting_recovery: 0 },
+    });
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useSessionManager());
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(result.current.hasSessionBaseline).toBe(false);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
+      expect(result.current.panes.map(p => p.session.id)).toEqual(["survivor"]);
+      expect(result.current.hydrationError).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("preserves workspace state when the session list alone fails", async () => {
     const existing = useWorkspaceStore.getState().panes;
     mockListSessions.mockRejectedValueOnce(new Error("sessions unavailable"));
@@ -721,8 +742,10 @@ const handle = {
     act(() => result.current.registerTerminalRef("missing", null));
 
     const session = extSession("facade");
+    const focusBeforeLaunch = result.current.focusActiveTerminal;
     mockCreateSession.mockResolvedValueOnce(session);
     await act(async () => { await result.current.launchSession(); });
+    expect(result.current.focusActiveTerminal).toBe(focusBeforeLaunch);
     const handle = {
       input: {
         submit: vi.fn(() => ({ status: "sent" as const, offset: 4 })),

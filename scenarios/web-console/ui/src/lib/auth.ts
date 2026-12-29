@@ -37,7 +37,9 @@ interface StoredAccessToken {
 
 const authFetch: typeof fetch = async (input, init) => {
   const response = await fetch(input, init);
-  return requireSuccessfulResponse(response, "Sign-in request failed");
+  return requireSuccessfulResponse(response, response.status >= 500
+    ? "Web Console is temporarily unavailable"
+    : "Sign-in request failed");
 };
 
 const authClient = new AuthClient({ baseURL: window.location.origin, fetchImpl: authFetch });

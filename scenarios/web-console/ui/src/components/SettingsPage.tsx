@@ -1,3 +1,4 @@
+import type { DraftControls } from "./settings/LocalDrafts";
 import { useMemo } from "react";
 import type { ComponentType } from "react";
 import type { SessionInfo } from "../api/sessions";
@@ -6,7 +7,6 @@ import type { Machine } from "../api/machines";
 import { useSettingsTabs, DEFAULT_SETTINGS_TAB, SETTINGS_TAB_IDS, type SettingsTabId } from "./settings/settingsTabRegistry";
 import AccountSection from "./settings/AccountSection";
 import DevicesSection from "./settings/DevicesSection";
-import DeploymentsSection from "./settings/DeploymentsSection";
 import GroupTemplatesPanel from "./settings/GroupTemplatesPanel";
 import HandoffRulesPanel from "./settings/HandoffRulesPanel";
 import IntegrationsSection from "./settings/IntegrationsSection";
@@ -20,7 +20,7 @@ import TtsSettingsSection from "./settings/TtsSettingsSection";
 import VoiceInputSection from "./settings/VoiceInputSection";
 import WorkspaceSection from "./settings/WorkspaceSection";
 
-type SettingsSectionComponent = ComponentType<{
+type SettingsSectionComponent = ComponentType<DraftControls & {
   sessions: Array<{ session: SessionInfo }>;
   onDeleteSession: (id: string) => void;
   onRequestClose: () => void;
@@ -44,10 +44,9 @@ const SECTION_COMPONENTS: Record<SettingsTabId, SettingsSectionComponent> = {
   "handoff-rules": HandoffRulesPanel as SettingsSectionComponent,
   integrations: IntegrationsSection as SettingsSectionComponent,
   notifications: NotificationsSection as SettingsSectionComponent,
-  deployments: DeploymentsSection as SettingsSectionComponent,
 };
 
-export interface SettingsPageProps {
+export interface SettingsPageProps extends DraftControls {
   section?: string;
   sessions: Array<{ session: SessionInfo }>;
   onDeleteSession: (id: string) => void;
@@ -57,6 +56,8 @@ export interface SettingsPageProps {
 }
 
 export default function SettingsPage({
+  composerDraft,
+  onOpenComposer,
   section,
   sessions,
   onDeleteSession,
@@ -80,6 +81,8 @@ export default function SettingsPage({
       </div>
       <div key={activeDefinition?.id ?? DEFAULT_SETTINGS_TAB} className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         <Section
+          composerDraft={composerDraft}
+          onOpenComposer={onOpenComposer}
           sessions={sessions}
           onDeleteSession={onDeleteSession}
           onRequestClose={onRequestClose}

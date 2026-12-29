@@ -19,7 +19,7 @@ it("retains a toolbar draft while sending full keyboard keys and one-shot chords
   tap("#+=");
   tap("?");
   tap("Enter");
-  expect(send.mock.calls).toEqual([["a", ["Control"]], ["b", []], ["?", []]]);
+  expect(send.mock.calls).toEqual([["later", []], ["a", ["Control"]], ["b", []], ["?", []]]);
   expect(key).toHaveBeenCalledWith("Enter", []);
   tap("Toolbar");
   expect(screen.getByRole("textbox")).toHaveValue("later");
@@ -61,4 +61,19 @@ it.each(["toolbar", "full"])("repeats Backspace only while held on the %s keyboa
     vi.advanceTimersByTime(500);
     expect(key).toHaveBeenCalledTimes(3);
   } finally { vi.useRealTimers(); }
+});
+
+it("streams typed text and edits immediately to the remote surface", () => {
+  const send = vi.fn();
+  const key = vi.fn();
+  render(<BrowserKeyboard directKeys onSend={send} onKey={key} onInvalidShortcut={vi.fn()} />);
+  const field = screen.getByRole("textbox");
+  fireEvent.change(field, { target: { value: "hello" } });
+  expect(send).toHaveBeenLastCalledWith("hello", []);
+  fireEvent.change(field, { target: { value: "hel" } });
+  expect(key.mock.calls).toEqual([["Backspace", [], false], ["Backspace", [], false]]);
+  fireEvent.change(field, { target: { value: "hel\n" } });
+  expect(key).toHaveBeenLastCalledWith("Enter", [], false);
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(key.mock.calls.filter(([name]) => name === "Enter")).toHaveLength(2);
 });

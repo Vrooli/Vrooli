@@ -28,6 +28,7 @@ type Service interface {
 	Resolve(ctx context.Context, in ResolveInput) (ResolveResult, error)
 	GetTextContent(ctx context.Context, sessionID, previewID string) (TextResult, error)
 	ListDirectory(ctx context.Context, in ListInput) (ListResult, error)
+	WriteTextContent(ctx context.Context, in WriteInput) (WriteResult, error)
 	ListArchive(ctx context.Context, sessionID, previewID string) (ArchiveResult, error)
 	OpenArchiveEntry(ctx context.Context, sessionID, previewID, entryID string) (ArchiveOpenResult, error)
 }
@@ -59,6 +60,7 @@ type ResolveResult struct {
 	SupportsRange        bool
 	TextContentAvailable bool
 	ListingAvailable     bool
+	CanEdit              bool
 	BlobURL              string
 	ExpiresUnixNano      int64
 	Warnings             []string
@@ -90,6 +92,25 @@ type TextResult struct {
 	Truncated    bool
 	Line         int
 	HasLine      bool
+	Revision     string
+}
+
+// WriteInput carries one save request for an editable text preview.
+type WriteInput struct {
+	SessionID        string
+	PreviewID        string
+	Content          string
+	ExpectedRevision string
+}
+
+// WriteResult is the saved text metadata returned to the client.
+type WriteResult struct {
+	ResolvedPath    string
+	Kind            string
+	MIMEType        string
+	SizeBytes       int64
+	ModTimeUnixNano int64
+	Revision        string
 }
 
 // ListInput carries a directory-listing request. Sort is the string form of

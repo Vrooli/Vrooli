@@ -97,6 +97,7 @@ func (h *connectHandler) ListHarnesses(ctx context.Context, req *connect.Request
 			AgentId: d.AgentID, Resource: d.Resource, DisplayName: d.DisplayName, Icon: d.Icon,
 			SupportsContextLimit: d.SupportsContextLimit, SupportsUsageMode: d.SupportsUsageMode,
 			SupportsModelSelection: d.SupportsModelSelection, SupportsProviderSelection: d.SupportsProviderSelection,
+			SignInCommand: d.SignInCommand,
 		}
 		for _, w := range d.UsageWindows {
 			item.UsageWindows = append(item.UsageWindows, &capabilitiesv1.HarnessUsageWindow{Id: w.ID, WindowMinutes: w.WindowMinutes})

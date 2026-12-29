@@ -846,16 +846,44 @@ func (a *Adapter) rollbackCreate(ctx context.Context, sessionID string, cause er
 	return Session{}, fmt.Errorf("create session failed closed: %w", errors.Join(cleanupErrs...))
 }
 
+// Only carry browser drafts along explicit, unambiguous recovery edges.
+func recoveryAncestors(id string, sessions map[string]sessionstore.Metadata, predecessors map[string]string) []string {
+	current := sessions[id]
+	if current.AgentSessionID == "" {
+		return nil
+	}
+	var ids []string
+	seen := map[string]bool{id: true}
+	for prev := predecessors[id]; prev != ""; prev = predecessors[prev] {
+		if seen[prev] {
+			return nil
+		}
+		old := sessions[prev]
+		if !old.RecoveredAs(current) {
+			break
+		}
+		current = old
+		seen[prev] = true
+		ids = append(ids, prev)
+	}
+	return ids
+}
+
 func (a *Adapter) List(ctx context.Context) ([]Session, error) {
 	live := a.Manager.List()
 	// The store is the source of truth for provenance (origin/owner/label);
 	// the in-memory session carries only PTY/terminal state. Merge one store
 	// read into the live list rather than reading per-session.
 	provenance := a.provenanceByID(ctx)
-	recoveredAgents := make(map[string]sessionstore.Agent)
+	predecessors := make(map[string]string)
 	for _, meta := range provenance {
 		if meta.RecoveredInto != "" {
-			recoveredAgents[meta.RecoveredInto] = meta.AgentType
+			if _, duplicate := predecessors[meta.RecoveredInto]; duplicate {
+				// Ambiguous history must never select a draft by map order.
+				predecessors[meta.RecoveredInto] = ""
+			} else {
+				predecessors[meta.RecoveredInto] = meta.ID
+			}
 		}
 	}
 	titles := sync.OnceValue(func() map[string]string {
@@ -883,16 +911,17 @@ func (a *Adapter) List(ctx context.Context) ([]Session, error) {
 			s.NativeOwner, s.NativeTransport, s.ProviderVersion = p.NativeOwner, p.NativeTransport, p.ProviderVersion
 			s.NativeThreadID, s.LastVerifiedTurnID, s.ForkedFromNativeSession = p.NativeThreadID, p.LastVerifiedTurnID, p.ForkedFromNativeSession
 		}
+		s.RecoveredFrom = recoveryAncestors(s.ID, provenance, predecessors)
 		if needsSessionTitle(s) {
 			title := ""
 			if sess.Backend == backend.Persistent {
 				title = titles()[s.ID]
 			}
-			if label := sessionTitle(title, provenance[s.ID].AgentType, recoveredAgents[s.ID]); label != "" {
+			if label := sessionTitle(title, provenance[s.ID].AgentType, provenance[predecessors[s.ID]].AgentType); label != "" {
 				s.DisplayLabel = label
 			}
 		}
-		if recoveredAgents[s.ID] == sessionstore.AgentClaude && a.claudeTrackingDegraded(ctx, sess, provenance[s.ID]) {
+		if provenance[predecessors[s.ID]].AgentType == sessionstore.AgentClaude && a.claudeTrackingDegraded(ctx, sess, provenance[s.ID]) {
 			s.TrackingDegraded = true
 		}
 		if activity, ok := sess.Activity(); ok {

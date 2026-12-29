@@ -25,6 +25,14 @@ describe("voice command parser", () => {
   });
 });
 
-it.each(["Send message.", "send message tomorrow", "literal send", "focus message input"])("keeps %s out of terminal commands", (phrase) => {
+it.each(["Send message.", "Send, message!", "Send: message.", "send message tomorrow", "literal send", "focus message input"])("keeps %s out of terminal commands", (phrase) => {
   expect(parseCommandDirect(phrase)).toBeNull();
+});
+
+it.each(["Send the invoice.", "Enter the building.", "Submit a draft.", "Sand.", "Copy that into the notes.", "Stop by later.", "Tab three is broken."])("keeps prose %s available for dictation", phrase => {
+  expect(parseCommandDirect(phrase)).toBeNull();
+});
+
+it.each(["Send!", "Enter.", "Submit"])("retains explicit %s as a confirmation request", phrase => {
+  expect(parseCommandDirect(phrase)?.command.id).toBe("send-enter");
 });

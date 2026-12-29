@@ -47,7 +47,7 @@ it("suppresses the invitation after dismissal and in installed mode", () => {
 });
 it("only shows safe handoff URLs", () => {
   expect(phoneLink("https://console.example.com")).toBe("https://console.example.com/");
-  for (const bad of ["javascript:alert(1)", "http://example.com","https://user@host","https://host/?token=x"]) expect(phoneLink(bad)).toBeUndefined();
+  for (const bad of ["javascript:alert(1)", "http://example.com","https://user@host","https://host/?token=x","https://host/path","https://host/#fragment","https://host/a/../"]) expect(phoneLink(bad)).toBeUndefined();
   expect(phoneLink("https://example.com",true)).toBeUndefined();
 });
 it("keeps store and unrecognized builds out of web checkout and phone management", () => {
@@ -59,17 +59,58 @@ it("keeps store and unrecognized builds out of web checkout and phone management
   expect(policyFor("sideload").installPrompt).toBe(false);
 });
 
-it("hands off a clean HTTPS address without the session path or token", async () => {
+it("does not turn the current remote origin into a shareable address", async () => {
+  const { default: PhoneSection } = await import("../components/settings/PhoneSection");
+  vi.stubGlobal("location", new URL("https://console.example/session?token=secret"));
+  render(<PhoneSection open />);
+  expect(screen.queryByText("Copy address")).toBeNull();
+  expect(screen.queryByText(/secret/)).toBeNull();
+});
+
+it("reviews policy before enabling and suppresses the QR during cleanup", async () => {
   const { QueryClientProvider, QueryClient } = await import("@tanstack/react-query");
   const { default: PhoneSection } = await import("../components/settings/PhoneSection");
-  vi.stubGlobal("location", { origin: "https://console.example", protocol: "https:", href:"https://console.example/session?token=secret" });
+  const api = await import("../api/client");
+  const address = "https://web-console.example.com";
+  const requests: unknown[] = [];
+  const endpoint = vi.spyOn(api, "authenticatedRestFetch").mockImplementation(async (_, init) => {
+    if (typeof init?.body === "string") requests.push(JSON.parse(init.body));
+    return Response.json({
+      protected:true, review:"proof", policies:["Allow me@example.com"], address,
+      exposed:!!requests.length, cleanupPending:requests.length>1,
+      ...(requests.length ? {publicUrl:address, leaseId:"owned",untilStopped:true} : {}),
+    });
+  });
+  vi.stubGlobal("location",new URL("http://localhost:21233"));
   const writeText = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal("navigator", { userAgent:"Desktop", clipboard:{ writeText } });
-  render(<QueryClientProvider client={new QueryClient()}><PhoneSection open /></QueryClientProvider>);
-  fireEvent.click(screen.getByRole("button",{name:"Copy address"}));
-  expect(writeText).toHaveBeenCalledWith("https://console.example/");
-  expect(await screen.findByText("Address copied")).toBeVisible();
-  expect(screen.queryByText(/secret/)).toBeNull();
+  vi.stubGlobal("navigator",{userAgent:"Desktop",clipboard:{writeText}});
+  const client = new QueryClient();
+  const click = async (name: string) => {
+    const button = await screen.findByRole("button", { name });
+    await act(async () => { fireEvent.click(button); });
+  };
+  try {
+    render(<QueryClientProvider client={client}><PhoneSection open /></QueryClientProvider>);
+    await click("Connect my phone");
+    await click("Review access");
+    await click("Cancel");
+    expect(requests).toEqual([]);
+    await click("Connect my phone");
+    await click("Review access");
+    await click("Never ends");
+    expect(screen.getByText("Allow until I stop access")).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    await click("Allow until I stop access");
+    await click("Copy address");
+    expect(await screen.findByText("Address copied")).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith(address+"/");
+    expect(screen.getByTitle("Open Web Console on your phone")).toBeInTheDocument();
+    await click("Stop access");
+    await click("Stop now");
+    expect(await screen.findByText("Closing remote access")).toBeVisible();
+    expect(screen.queryByTitle("Open Web Console on your phone")).toBeNull();
+    expect(requests).toEqual([{action:"enable",review:"proof",untilStopped:true},{action:"disable",leaseId:"owned"}]);
+  } finally {endpoint.mockRestore();client.clear();}
 });
 
 it("saves the domain before offering access and never requests an automatic grant", async () => {
@@ -88,11 +129,75 @@ it("saves the domain before offering access and never requests an automatic gran
   const client = new QueryClient();
   try {
     render(<QueryClientProvider client={client}><PhoneSection open /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button",{name:"Connect my phone"}));
     fireEvent.change(await screen.findByLabelText("Your Cloudflare domain"),{target:{value:"example.com"}});
     fireEvent.click(screen.getByRole("button",{name:"Save address"}));
     expect(await screen.findByText("https://web-console.example.com")).toBeVisible();
-    expect(screen.getByRole("link",{name:"Set up Web Console in Tunnel Manager"})).toHaveAttribute("href","http://localhost:21240/settings?phone=web-console");
+    expect(screen.getByRole("link",{name:"Set up Web Console in Tunnel Manager"})).toHaveAttribute("href","http://localhost:21240/admin/settings?phone=web-console");
     expect(changes).toEqual([{action:"register",domain:"example.com"}]);
     expect(screen.queryByText("Allow access for one hour")).toBeNull();
   } finally {endpoint.mockRestore();client.clear();}
+});
+
+it("reviews a moved desktop port without granting access", async () => {
+  const { QueryClientProvider, QueryClient } = await import("@tanstack/react-query");
+  const { default: PhoneSection } = await import("../components/settings/PhoneSection");
+  const api = await import("../api/client");
+  const writes: unknown[] = [];
+  const endpoint = vi.spyOn(api, "authenticatedRestFetch").mockImplementation(async (_, init) => {
+    if (typeof init?.body === "string") {
+      writes.push(JSON.parse(init.body));
+      return new Response(null, { status: 204 });
+    }
+    return Response.json({
+      address: "https://web-console.example.com", protected: false, exposed: false,
+      portChange: writes.length ? undefined : { saved: 21232, current: 21233, review: "version" },
+    });
+  });
+  vi.stubGlobal("location", new URL("http://localhost:21233"));
+  try {
+    render(<QueryClientProvider client={new QueryClient()}><PhoneSection open /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Connect my phone" }));
+    expect(await screen.findByText(/21232 to 21233/)).toBeVisible();
+    expect(writes).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Update saved port" }));
+    expect(await screen.findByText("Protect the address first")).toBeVisible();
+    expect(writes).toEqual([{ action: "repair", review: "version" }]);
+    expect(screen.queryByText("Copy address")).toBeNull();
+  } finally {
+    endpoint.mockRestore();
+  }
+});
+
+it.each(["Stop access", "Edit expiry"])("requires fresh confirmation for %s after a lease changes", async (action) => {
+  const { QueryClientProvider, QueryClient } = await import("@tanstack/react-query");
+  const { default: PhoneSection } = await import("../components/settings/PhoneSection");
+  const api = await import("../api/client");
+  const address = "https://web-console.example.com";
+  let leaseId = "first";
+  const endpoint = vi.spyOn(api, "authenticatedRestFetch").mockImplementation(async () =>
+    Response.json({
+      protected: true, review: "same-policy", policies: ["Allow owner"], address,
+      exposed: true, publicUrl: address, leaseId, untilStopped: true,
+    }),
+  );
+  vi.stubGlobal("location", new URL("http://localhost:21233"));
+  const client = new QueryClient();
+  try {
+    render(<QueryClientProvider client={client}><PhoneSection open /></QueryClientProvider>);
+    const open = async () => fireEvent.click(await screen.findByRole("button", { name: new RegExp(action) }));
+    const title = action === "Stop access" ? "Stop remote access?" : "Edit expiry";
+    await open();
+    expect(await screen.findByRole("heading", { name: title })).toBeVisible();
+    leaseId = "replacement";
+    await act(async () => { await client.invalidateQueries(); });
+    expect(await screen.findByRole("heading", { name: "Access is on" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: title })).toBeNull();
+    await open();
+    expect(await screen.findByRole("heading", { name: title })).toBeVisible();
+    expect(endpoint.mock.calls.every(([, init]) => !init?.body)).toBe(true);
+  } finally {
+    endpoint.mockRestore();
+    client.clear();
+  }
 });

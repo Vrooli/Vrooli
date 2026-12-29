@@ -8,7 +8,8 @@ import { listFleet, type Fleet } from "../../api/machines";
 import { ManagedBrowserWorkspace } from "./ManagedBrowserWorkspace";
 
 vi.mock("../../lib/auth", () => ({ getAccessToken: vi.fn().mockResolvedValue(null) }));
-vi.mock("@vrooli/surface-presentation", () => ({
+vi.mock("@vrooli/surface-presentation", async (load) => ({
+  ...await load<typeof import("@vrooli/surface-presentation")>(),
   createPresentation: () => ({ follow() {}, clear() {}, destroy() {} }),
 }));
 vi.mock("../../api/machines", async (load) => ({
@@ -859,7 +860,7 @@ it("keeps decoded frame geometry after releasing its bitmap", async () => {
 });
 
 it("hides stale browser pixels and control during an outage until a new live frame arrives", async () => {
-  const ready = { ...defaultBrowser, availability: "ready" };
+  const ready = { ...defaultBrowser, availability: "ready", provider: "chrome", url: "https://example.test/" };
   const claimed = { ...ready, driver: "human", control_id: "before-outage", lease_id: "old-browser-lease",
     lease_expires_at: new Date(Date.now() + 60_000).toISOString() };
   let online = true;
@@ -868,11 +869,7 @@ it("hides stale browser pixels and control during an outage until a new live fra
   vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 800, height: 600, close() {} })));
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     if (url.endsWith("/default/open")) return Response.json(ready);
-    if (url.endsWith("/browser-default/open")) {
-      online = true;
-      current = ready;
-      return Response.json(ready);
-    }
+    if (url.endsWith("/browser-default/open")) throw new Error("Recovery must not reopen the tab");
     if (url.endsWith("/claim")) {
       current = claimed;
       return Response.json(claimed);
@@ -891,14 +888,19 @@ it("hides stale browser pixels and control during an outage until a new live fra
     const keyboard = await screen.findByRole("button", { name: strings.workspaceTargetCommand.browserKeyboard });
     expect(screen.queryByText(strings.workspaceTargetPicker.status.youHaveControl)).toBeNull();
     online = false;
-    const reconnect = await screen.findByRole("button", { name: "Reconnect" });
-    expect(screen.getByText(strings.workspaceTargetPicker.status.browserUnavailable)).toBeVisible();
+    expect(await screen.findByText(strings.workspaceTargetError.browserFramesRetrying, {}, { timeout: 2000 })).toBeVisible();
+    expect(screen.queryByText(strings.workspaceTargetPicker.status.browserUnavailable)).toBeNull();
+    expect(screen.queryByText(strings.workspaceTargetError.browserFramesUnavailable)).toBeNull();
     expect(screen.queryByText(strings.workspaceTargetPicker.status.ready)).not.toBeInTheDocument();
     expect(keyboard).not.toBeInTheDocument();
     expect(screen.queryByText(strings.workspaceTargetPicker.status.youHaveControl)).not.toBeInTheDocument();
     expect(frame).not.toBeVisible();
-    fireEvent.click(reconnect);
+    online = true;
+    fireEvent(window, new Event("online"));
     await idleSurface();
+    expect(await screen.findByRole("button", { name: strings.workspaceTargetCommand.browserKeyboard })).toBeVisible();
+    expect(screen.queryByText(strings.workspaceTargetError.browserFramesRetrying)).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/browser-default/open"))).toHaveLength(0);
     expect(frame).toBeVisible();
   } finally {
     result.unmount();
@@ -973,7 +975,31 @@ it("reopens a stalled TV preview with a fresh stream on retry", async () => {
   }
 });
 
-it("shares from Sessions and returns to the confirmed interrupted conversation", async () => {
+it.each(["managed", "chrome"])("copies the exact %s browser without sending control to a fallback session", async (provider) => {
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 800, height: 600, close() {} })));
+  const user = userEvent.setup();
+  const ready = { ...defaultBrowser, provider, availability: "ready", control_id: "idle-turn", url: "https://example.com/private" };
+  const requests = vi.fn(async (url: string) => {
+    if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
+    if (url.endsWith("/frame")) return new Response(new Uint8Array([1]));
+    return Response.json(ready);
+  });
+  vi.stubGlobal("fetch", requests);
+  try {
+    render(<ManagedBrowserWorkspace onClose={vi.fn()} handoffConversation={{ id: "unrelated", name: "Other" }} />);
+    await user.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.shareBrowser }));
+    expect(screen.queryByRole("button", { name: strings.workspaceTargetCommand.shareWithName })).toBeNull();
+    await user.click(await screen.findByRole("button", { name: strings.chromeConnection.copyPrompt }));
+    expect(await navigator.clipboard.readText()).toBe(provider === "chrome" ? `vrooli browser open --backend chrome --shared-tab ${ready.id}` : `${strings.workspaceTargetCommand.shareBrowserPrompt}\ndevice-control browser attach --session ${ready.id} --json`);
+    expect(requests.mock.calls.some(([url]) => url.endsWith("/share"))).toBe(false);
+    expect(requests.mock.calls.filter(([url]) => url.endsWith("/share-target"))).toHaveLength(provider === "chrome" ? 1 : 0);
+  } finally {
+    canvas.mockRestore();
+  }
+});
+
+it("shares only with the open conversation and returns to the confirmed interrupted conversation", async () => {
   const ready = { ...defaultBrowser, availability: "ready", control_id: "idle-turn" };
   const agent = { ...ready, driver: "agent", control_id: "agent-turn", agent_run_id: "run-a" };
   const human = { ...ready, driver: "human", control_id: "human-turn", return_to_run_id: "run-a",
@@ -986,6 +1012,7 @@ it("shares from Sessions and returns to the confirmed interrupted conversation",
   vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 800, height: 600, close() {} })));
   vi.stubGlobal("fetch", vi.fn(async (url: string, options: RequestInit) => {
     const action = url.split("/").at(-1)!;
+    if (action === "target") return Response.json({ target: { provider: "browser", id: ready.id } });
     if (action === "frame") return new Response(new Uint8Array([1]));
     if (action === "history") return Response.json({ checkpoints: [] });
     if (action === "open" || action === "state") return Response.json(current);
@@ -996,13 +1023,14 @@ it("shares from Sessions and returns to the confirmed interrupted conversation",
     else throw new Error(`Unexpected browser action: ${action}`);
     return Response.json(current);
   }));
-  const result = render(<ManagedBrowserWorkspace onClose={() => undefined} handoffConversation={{ id: "owned-thread", name: "Aquila test" }} />);
+  const result = render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "owned-thread", name: "Aquila test" }} />);
   try {
+    fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.shareBrowser }));
     fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.shareWithName }));
     expect(await screen.findByText(strings.workspaceTargetPicker.status.agentDriving)).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.takeControl }));
     await screen.findByRole("button", { name: strings.workspaceTargetCommand.returnToName });
-    result.rerender(<ManagedBrowserWorkspace onClose={() => undefined} handoffConversation={{ id: "another-thread", name: "Another agent" }} />);
+    result.rerender(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "owned-thread", name: "Aquila test" }} handoffConversation={{ id: "another-thread", name: "Another agent" }} />);
     fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.returnToName }));
     expect(await screen.findByText(strings.workspaceTargetPicker.status.agentDriving)).toBeVisible();
     expect(calls).toEqual([
@@ -1427,12 +1455,14 @@ it.each([
   const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
   vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 800, height: 600, close() {} })));
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/target")) return Response.json({ target: { provider: "browser", id: ready.id } });
     if (url.endsWith("/share")) return Response.json({ code, error: "Browser policy refused sharing" }, { status });
     if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
     if (url.endsWith("/frame")) return new Response(new Uint8Array([1]));
     return Response.json(ready);
   }));
-  render(<ManagedBrowserWorkspace onClose={() => undefined} handoffConversation={{ id: "thread", name: "Research" }} />);
+  render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "thread", name: "Research" }} />);
+  fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.shareBrowser }));
   fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.shareWithName }));
   expect(await screen.findByText(message)).toBeVisible();
   expect(screen.queryByText(strings.workspaceTargetPicker.status.agentDriving)).toBeNull();
@@ -1461,6 +1491,8 @@ it("removes private inventory after access is revoked without trying to open a p
 });
 
 it("takes an agent-driven browser on first tap and applies one click under the confirmed lease", async () => {
+  let grant!: (response: Response) => void;
+  const takeover = new Promise<Response>(resolve => { grant = resolve; });
   const agent = { ...defaultBrowser, availability: "ready", driver: "agent", control_id: "agent-turn", agent_run_id: "active-agent" };
   const claimed = { ...agent, driver: "human", lease_id: "human-lease", control_id: "human-turn",
     lease_expires_at: new Date(Date.now() + 60_000).toISOString() };
@@ -1470,7 +1502,8 @@ it("takes an agent-driven browser on first tap and applies one click under the c
   const fetch = vi.fn(async (url: string, _options: RequestInit) => {
     if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
     if (url.endsWith("/frame")) return new Response(new Uint8Array([1]));
-    if (url.endsWith("/take-control")) return Response.json(claimed);
+    if (url.endsWith("/take-control")) return takeover;
+    if (url.endsWith("/claim")) return Response.json(claimed);
     return Response.json(agent);
   });
   vi.stubGlobal("fetch", fetch);
@@ -1485,12 +1518,22 @@ it("takes an agent-driven browser on first tap and applies one click under the c
     const tap = { pointerId: 1, isPrimary: true, button: 0, clientX: 30, clientY: 40 };
     fireEvent.pointerDown(surface, tap);
     fireEvent.pointerUp(surface, tap);
-    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/input"))).toHaveLength(1));
+    fireEvent.keyDown(surface, { key: "a" });
+    fireEvent.keyUp(surface, { key: "a" });
+    expect(fetch.mock.calls.some(([url]) => url.endsWith("/input"))).toBe(false);
+    grant(Response.json(claimed));
+    const inputs = () => fetch.mock.calls.filter(([url]) => url.endsWith("/input"));
+    await waitFor(() => expect(inputs()).toHaveLength(2));
+    expect(JSON.parse(String(inputs()[1]![1].body))).toMatchObject({ type: "keyboard", key: "a" });
     expect(fetch.mock.calls.find(([url]) => url.endsWith("/take-control"))?.[1].body).toBe(JSON.stringify({ control_id: "agent-turn" }));
     expect(JSON.parse(String(fetch.mock.calls.find(([url]) => url.endsWith("/input"))?.[1].body))).toMatchObject({ action: "click", x: 60, y: 80 });
     expect(screen.getByRole("button", { name: strings.workspaceTargetCommand.releaseControl })).toBeVisible();
     expect(take).not.toBeInTheDocument();
     expect(overlay).not.toBeInTheDocument();
+    fireEvent.focus(window);
+    fireEvent(document, new Event("visibilitychange"));
+    fireEvent(window, new Event("online"));
+    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/claim"))).toHaveLength(1));
   } finally {
     result.unmount();
     canvas.mockRestore();
@@ -1563,6 +1606,7 @@ it("shows one address bar for an owner Chrome share and navigates it through the
     fireEvent.click(within(picker).getByRole("button", { name: strings.workspaceTargetPicker.chrome }));
     const surface = await screen.findByLabelText("Live browser surface");
     await waitFor(() => expect(surface).toHaveAttribute("aria-disabled", "false"));
+    expect(result.container.querySelector(".wc-browser-toolbar-status")).toBeNull();
     // The managed pane owns the single address bar; the shared tab must not stack
     // a second, non-functional one over the live stream.
     const address = await screen.findByRole("textbox");
@@ -1677,4 +1721,103 @@ it("still closes the pane from the picker's leading arrow when no pane options h
   fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetPicker.action.closePicker }));
 
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it("opens real tab history under one grant and traverses by entry ID, including repeated URLs", async () => {
+  const ready = { ...defaultBrowser, availability: "ready", url: "https://example.test/", driver: "idle" };
+  const claimed = { ...ready, driver: "human", lease_id: "history-grant", control_id: "history-control",
+    lease_expires_at: new Date(Date.now() + 60_000).toISOString() };
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 800, height: 600, close() {} })));
+  let outdated = false;
+  const moves: unknown[] = [];
+  const requests = vi.fn(async (url: string, options: RequestInit) => {
+    if (url.endsWith("/default/open")) return Response.json(ready);
+    if (url.endsWith("/claim") || url.endsWith("/state")) return Response.json(claimed);
+    if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
+    if (url.endsWith("/frame-stream")) return new Response(null, {status: 404});
+    if (url.endsWith("/frame")) return new Response(new Uint8Array([1]));
+    if (url.endsWith("/navigation-history") || url.endsWith("/navigate")) {
+      expect(new Headers(options.headers).get("X-Browser-Target-Lease")).toBe("history-grant");
+      if (outdated) return Response.json({ code: "history_extension_outdated", error: "Conflict" }, { status: 409 });
+      if (url.endsWith("/navigation-history")) return Response.json({ currentIndex: 2,
+        entries: ["Older", "Previous", "Current", "Next"].map((title, i) => ({ title, url: ready.url, id: String(i + 1) })) });
+      const move = JSON.parse(String(options.body));
+      moves.push(move);
+      if (move.operation === "go-back") return Response.json({ code: "navigation_unavailable", error: "Conflict" }, { status: 409 });
+      return Response.json({ url: ready.url });
+    }
+    throw new Error("Unexpected request " + url);
+  });
+  vi.stubGlobal("fetch", requests);
+  const result = render(<ManagedBrowserWorkspace onClose={vi.fn()} />);
+  try {
+    await idleSurface();
+    const back = screen.getByRole("button", { name: strings.workspaceBrowserNavigation.back });
+    fireEvent.contextMenu(back);
+    const older = await screen.findByRole("menuitem", { name: "Older" });
+    expect(screen.getAllByRole("menuitem").map(item => item.textContent)).toEqual(["Previous", "Older"]);
+    expect(moves).toHaveLength(0);
+    fireEvent.click(older);
+    await waitFor(() => expect(moves).toEqual([{ operation: "traverse", entryId: "1" }]));
+    const forward = screen.getByRole("button", { name: strings.workspaceTargetCommand.forward });
+    await waitFor(() => expect(forward).toBeEnabled());
+    fireEvent.contextMenu(forward);
+    const next = await screen.findByRole("menuitem", { name: "Next" });
+    fireEvent.keyDown(next, { key: "Escape" });
+    expect(screen.queryByRole("menuitem")).toBeNull();
+    fireEvent.click(back);
+    expect(await screen.findByText(strings.workspaceBrowserNavigation.noEarlier)).toBeVisible();
+    outdated = true;
+    fireEvent.contextMenu(back);
+    const guidance = await screen.findByText(strings.workspaceBrowserNavigation.historyExtensionOutdated);
+    expect(guidance).toBeVisible();
+    fireEvent.keyDown(guidance, { key: "Escape" });
+    fireEvent.click(back);
+    expect(await screen.findByText(strings.workspaceBrowserNavigation.historyExtensionOutdated)).toBeVisible();
+    expect(requests.mock.calls.filter(([url]) => url.endsWith("/claim"))).toHaveLength(1);
+  } finally {
+    result.unmount();
+    canvas.mockRestore();
+  }
+});
+
+it("uses the current managed target lease for opening, viewing and closing the real popup", async () => {
+  const ready = { ...defaultBrowser, availability: "ready", url: "https://example.test/", managed_extensions: { reader: "2" } };
+  const claimed = { ...ready, driver: "human", lease_id: "popup-grant", control_id: "popup-control",
+    lease_expires_at: new Date(Date.now() + 60_000).toISOString() };
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 800, height: 600, close() {} })));
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  const actions: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, options: RequestInit) => {
+    if (url.endsWith("/default/open")) return Response.json(ready);
+    if (url.endsWith("/claim") || url.endsWith("/state")) return Response.json(claimed);
+    if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
+    if (url.endsWith("/frame")) return new Response(new Uint8Array([1]));
+    if (url.endsWith("/browser/hosts")) return Response.json({ hosts: [] });
+    if (url.endsWith("/browser/extensions")) return Response.json({ extensions: [{ name: "Reader", id: "reader", popup: true }] });
+    if (url.endsWith("/browser/targets/browser-default/extension-action")) {
+      expect(new Headers(options.headers).get("X-Browser-Target-Lease")).toBe("popup-grant");
+      const body = JSON.parse(String(options.body));
+      expect(body.extension_id).toBe("reader");
+      actions.push(body.action);
+      return Response.json({ result: body.action === "open_popup" ? { opened: true } :
+        body.action === "popup_frame" ? { image_base64: "YWJj", width: 300, height: 200 } : { closed: true } });
+    }
+    return new Response(null, { status: 404 });
+  }));
+  const view = render(<ManagedBrowserWorkspace onClose={vi.fn()} />);
+  try {
+    await idleSurface();
+    fireEvent.click(screen.getByRole("button", { name: strings.workspaceBrowserNavigation.extensions }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Reader/ }));
+    await screen.findByRole("img", { name: "Reader" });
+    fireEvent.click(screen.getByRole("button", { name: strings.workspaceBrowserNavigation.closeExtension }));
+    await waitFor(() => expect(actions).toEqual(["open_popup", "popup_frame", "popup_close"]));
+  } finally {
+    view.unmount();
+    canvas.mockRestore();
+  }
 });

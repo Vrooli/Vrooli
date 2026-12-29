@@ -100,7 +100,7 @@ interface WorkspaceTargetPickerProps {
   onBrowseEmulators: (platform?: string) => void;
   onBrowsePhysical: () => void;
   onBrowseMachines?: () => void;
-  machineSetup?: { back: () => void; connect: (machineId: string) => void };
+  machineSetup?: { chromeMachine?: string; back: () => void; connect: (machineId: string) => void };
   physicalSetup?: {
     discovery?: PhysicalDeviceDiscovery;
     connecting?: DeviceTarget;
@@ -262,6 +262,10 @@ export function WorkspaceTargetPicker({
         </div>
       ) : machineSetup ? (
         <div className="space-y-3 p-4">
+          {machineSetup.chromeMachine !== undefined && <p className="text-sm text-wc-text-primary">
+            {t("workspaceTargetPicker.machines.chromeGuide")}
+            {machineSetup.chromeMachine && <strong className="block break-words">{machineSetup.chromeMachine}</strong>}
+          </p>}
           <MachineChoices busy={busy} connect={machineSetup.connect} />
           <BackButton onClick={machineSetup.back} disabled={busy}>{t("workspaceTargetPicker.action.back")}</BackButton>
         </div>

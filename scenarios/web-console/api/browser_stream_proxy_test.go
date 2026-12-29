@@ -239,6 +239,7 @@ func TestBrowserHubProxyMessageAllowlistIsSessionBound(t *testing.T) {
 	}{
 		{`{"type":"recording_input_rejected","session_id":"s-1","code":"TAB_INPUT_UNAVAILABLE","input_id":"wc-input-3"}`, true},
 		{`{"type":"recording_input_rejected","session_id":"s-1","code":"INPUT_SOURCE_CHANGED","input_id":"wc-input-3"}`, true},
+		{`{"type":"recording_input_rejected","session_id":"s-1","code":"EXTENSION_UNAVAILABLE","input_id":"wc-input-3"}`, true},
 		{`{"type":"recording_input_rejected","session_id":"s-2","code":"TAB_INPUT_UNAVAILABLE"}`, false},
 		{`{"type":"recording_input_rejected","session_id":"s-2","code":"INPUT_SOURCE_CHANGED"}`, false},
 		{`{"type":"recording_input_rejected","session_id":"s-1","code":"TAB_INPUT_UNAVAILABLE","detail":"private"}`, false},

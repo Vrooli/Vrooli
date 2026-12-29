@@ -68,3 +68,22 @@ it("offers the tunnel first for a local scenario link when reading from a remote
     launch.mockRestore();
   }
 });
+
+it.each(["natural", "demonstration"])("previews the %s recording from a file URL", async (mode) => {
+  const path = `/home/matthalloran8/Videos/Aquila/device-control-${mode}.mp4`;
+  const preview = vi.fn();
+  function Recording() {
+    const open = useMarkdownLinkClick();
+    return (
+      <MarkdownRenderer
+        content={`[Watch](file://${path})`}
+        onLinkClick={(href, event) => open(href, event, preview)}
+      />
+    );
+  }
+  render(<FileViewerHost><Recording /></FileViewerHost>);
+  const link = await screen.findByRole("link", { name: "Watch" });
+  expect(link).toHaveAttribute("href", "https://console.example.test/?file=" + encodeURIComponent(path));
+  expect(fireEvent.click(link)).toBe(false);
+  expect(preview).toHaveBeenCalledWith(path, "message_link");
+});

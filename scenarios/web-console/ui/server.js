@@ -51,6 +51,8 @@ startScenarioServer({
   apiPort,
   distDir: './dist',
   serviceName: 'web-console',
+  // Device Control shows a computer's screen through this app's /desktops page.
+  framedBy: ['device-control'],
   setupBeforeProxy(app) {
     app.post(/^\/api\/v1\/device\/targets\/emulators\/[^/]+\/start$/, (req, res, next) => {
       // Keep the UI hop open for the API's 145-second cold-boot budget.

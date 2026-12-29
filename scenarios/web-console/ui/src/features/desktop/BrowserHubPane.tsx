@@ -1,3 +1,5 @@
+import { type PopupResult } from "../../../../../device-control/extension-client/availability";
+import type { BrowserHistory } from "@vrooli/surface-presentation";
 import type { Presentation } from "@vrooli/surface-presentation";
 import { newRequestId } from "../../lib/requestId";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
@@ -21,6 +23,8 @@ export type HubMessage = {
   captured_at?: string;
   timestamp?: string;
   input_id?: string;
+  history?: BrowserHistory;
+  result?: PopupResult;
   code?: string;
   category?: ErrorCategory;
   recovery?: string;
@@ -158,7 +162,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
   }, [telemetry]);
   const [streamError, setStreamError] = useState("");
   const [inputSourceError, setInputSourceError] = useState("");
-  const pendingInput = useRef<{ id: string; settle: (error?: string) => void }>();
+  const pendingInput = useRef<{ id: string; settle: (error?: string, history?: BrowserHistory, result?: PopupResult) => void }>();
   const [streamRevoked, setStreamRevoked] = useState(false);
   const streamRevokedRef = useRef(false);
   const frameContextRef = useRef<{
@@ -195,6 +199,8 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
   const [reconnectAllowed, setReconnectAllowed] = useState(false);
   const [reconnectCount, setReconnectCount] = useState(0);
   const returnStartedRef = useRef(false);
+  const autoReconnectTimer = useRef<number>();
+  const autoReconnectAttempts = useRef(0);
   const revalidatePendingRef = useRef(false);
   const ownerRevalidationFailureReporter = useRef(createFailureSequenceReporter("browser.owner.revalidate"));
   const handbackFailureReporter = useRef(createFailureSequenceReporter("browser.control.handback"));
@@ -353,6 +359,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
         pauseTimer.current = window.setTimeout(() => { setPreviewPaused(true); }, 3000);
       }
       attemptedRecovery.current = false;
+      autoReconnectAttempts.current = 0;
       telemetry.recordFramePainted(performance.now(), capturedAt, Date.now());
       const size = { width: bitmap.width, height: bitmap.height };
       // A cropped or transitional image cannot locate a point across the full CSS viewport.
@@ -529,13 +536,14 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
         return;
       }
       if (message.type === "recording_input_applied" && message.session_id === sessionID) {
-        if (pendingInput.current?.id === message.input_id) pendingInput.current?.settle();
+        if (pendingInput.current?.id === message.input_id) pendingInput.current?.settle(undefined, message.history, message.result);
         telemetry.recordInputApplied(typeof message.input_id === "string" ? message.input_id : undefined, performance.now());
         scheduleStats();
         return;
       }
       if (message.type === "recording_input_rejected" && message.session_id === sessionID) {
         const feedback = message.code === "INPUT_SOURCE_CHANGED" ? staleSourceMessage
+          : message.code === "HISTORY_UNAVAILABLE" ? "Browser history is unavailable for this page or session."
           : message.code === "TAB_INPUT_UNAVAILABLE" ? "Chrome couldn’t confirm this action. Check the shared tab before trying again."
           : undefined;
         if (!feedback) {
@@ -569,6 +577,20 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
         setStreamError("Connection interrupted. Reconnect to try again.");
       }
       setConnectionState("disconnected");
+      // Recover a dropped observation or control stream automatically a bounded
+      // number of times. Never switch roles or release control on a reconnect.
+      if (!streamRevokedRef.current && autoReconnectAttempts.current < 2) {
+        autoReconnectAttempts.current += 1;
+        window.clearTimeout(autoReconnectTimer.current);
+        autoReconnectTimer.current = window.setTimeout(() => {
+          if (socketRef.current === socket || streamRevokedRef.current) return;
+          void (onRevalidateOwner ? revalidateOwner("stream-lost") : Promise.resolve(true)).then((active) => {
+            if (!active || streamRevokedRef.current) return;
+            dispatchHandoff({ type: "request", operation: "reconnect" });
+            setReconnectCount((count) => count + 1);
+          });
+        }, 350 * autoReconnectAttempts.current);
+      }
     });
     socket.addEventListener("error", () => {
       if (socketRef.current !== socket || streamRevokedRef.current || failureReported) return;
@@ -583,6 +605,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     return () => {
       window.clearTimeout(timer);
       window.clearTimeout(pauseTimer.current);
+      window.clearTimeout(autoReconnectTimer.current);
       pendingInput.current?.settle("The browser connection changed before input was confirmed.");
       frameContextRef.current.streamGeneration += 1;
       frameQueueRef.current?.clear();
@@ -613,17 +636,21 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     const motion = input.type === "wheel" || (input.type === "pointer" && input.phase === "move");
     const flush = motion ? frame?.flushMotion : undefined;
     const editing = input.type === "key" && isRepeatableBrowserKey(input.key);
-    const navigation = input.type === "navigate" || input.type === "history";
+    const navigation = input.type === "extension-action" || input.type === "navigate" || input.type === "history";
     const expectsReceipt = input.type === "text" || (navigation && (Boolean(frame?.inputSource) || session?.mode !== "user-attached"));
     if ((motion || editing || expectsReceipt) && !flush?.aborted) {
       receipt = new Promise((resolve, reject) => {
         const release = () => settle();
-        const settle = (message?: string) => {
+        const settle = (message?: string, history?: BrowserHistory, result?: PopupResult) => {
           flush?.removeEventListener("abort", release);
           window.clearTimeout(timer);
           pendingInput.current = undefined;
           if (message) reject(new Error(message));
-          else resolve();
+          else {
+            if (input.type === "extension-action" && result) input.receive(result);
+            if (input.type === "history" && input.operation === "list" && history) input.receive(history);
+            resolve();
+          }
         };
         const timer = motion || editing
           ? window.setTimeout(() => settle(), editing ? 500 : 80)
@@ -653,6 +680,8 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
   useEffect(() => { onDriverChange?.(driver); }, [driver, onDriverChange]);
   const liveSession = session ? { ...session, state: liveState, controller: controllerActive, controlReceipt: controllerActive ? localControlLease.receipt : undefined, sessionEpoch: controllerActive ? localControlLease.epoch : undefined, frameSize: renderedFrame?.size, viewport: renderedFrame?.viewport, pageOrigin: renderedFrame?.pageOrigin, inputSource: renderedFrame?.inputSource, stats, frameAgeMs: stats.frameAgeMs } : undefined;
   const reconnect = () => { void lifecycleRef.current.run("reconnect", async () => {
+    window.clearTimeout(autoReconnectTimer.current);
+    autoReconnectAttempts.current = 0;
     if (onRevalidateOwner && (streamRevoked || controlRoleRequested)) {
       attemptedRecovery.current = false;
       await revalidateOwner(streamRevoked ? "poll" : "stream-lost");

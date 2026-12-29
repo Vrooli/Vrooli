@@ -83,7 +83,7 @@ func TestBrowserPaneHandleKeepsRunAndBrowserIDsServerSide(t *testing.T) {
 						_, _ = w.Write([]byte(`{"error":"browser_run_not_active"}`))
 						return
 					}
-					_ = json.NewEncoder(w).Encode(paneSessionInternalResponse{RunID: "d28e41fa-c82a-4e6f-8c3b-0e6c50d9dc6c", ThreadID: "thread-private", Sessions: []paneSessionInternal{{SessionID: "bas-private", Mode: "managed", CanControl: true}}})
+					_ = json.NewEncoder(w).Encode(paneSessionInternalResponse{RunID: "d28e41fa-c82a-4e6f-8c3b-0e6c50d9dc6c", ThreadID: "thread-private", Sessions: []paneSessionInternal{{SessionID: "bas-private", Mode: "managed", CanControl: true, ManagedExtensions: map[string]string{"example": "1.2"}}}})
 				case "/api/v1/browser/pane/yield", "/api/v1/browser/pane/resolve":
 					issueBody, _ = io.ReadAll(r.Body)
 					var issue paneReceiptIssueRequest
@@ -126,6 +126,9 @@ func TestBrowserPaneHandleKeepsRunAndBrowserIDsServerSide(t *testing.T) {
 			listed, err := resolver.List(ctx, "wc-private")
 			if err != nil || len(listed.Sessions) != 1 {
 				t.Fatalf("list=%+v err=%v", listed, err)
+			}
+			if listed.Sessions[0].ManagedExtensions["example"] != "1.2" {
+				t.Fatal("verified extension version lost in owner pane projection")
 			}
 			terminalRun = true
 			finished, err := resolver.List(ctx, "wc-private")

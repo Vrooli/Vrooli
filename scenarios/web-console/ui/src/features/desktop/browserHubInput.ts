@@ -1,9 +1,11 @@
+import { type PopupCommand } from "../../../../../device-control/extension-client/availability";
 import { boundedRemoteTextInput, type BrowserSurfaceInput } from "./remoteSurface";
 import type { BrowserInputFrame } from "./BrowserPane";
 
 /** Typed payload accepted inside Device Control Hub's `recording_input` envelope. */
 export type BrowserHubInput =
-  | { type: "history"; operation: import("./ManagedBrowserNavigation").BrowserHistoryOperation }
+  | { type: "history"; operation: import("./ManagedBrowserNavigation").BrowserHistoryOperation | "list" | "traverse"; entryId?: string }
+  | (PopupCommand & { type: "extension-action"; extension_id: string })
   | { type: "navigate"; url: string }
   | { type: "keyboard"; text: string }
   | { type: "keyboard"; key: string; modifiers?: string[] }
@@ -40,7 +42,13 @@ export function toBrowserHubRecordingInput(sessionId: string, surfaceInput: Brow
   let input: BrowserHubInput;
   switch (surfaceInput.type) {
     case "history":
-      input = { type: "history", operation: surfaceInput.operation };
+      input = { type: "history", operation: surfaceInput.operation, ...(surfaceInput.operation === "traverse" && { entryId: surfaceInput.entryId }) };
+      break;
+    case "extension-action":
+      {
+        const { receive: _receive, ...command } = surfaceInput;
+        input = command;
+      }
       break;
     case "navigate":
       input = { type: "navigate", url: surfaceInput.url };
@@ -91,7 +99,7 @@ export function sendBrowserHubInput(socket: BrowserHubInputSocket, sessionId: st
 
 /** Encode one bounded input with the source of the frame used to compose it. */
 export function encodeBrowserHubInput(sessionId: string, surfaceInput: BrowserSurfaceInput, inputID?: string, frame?: BrowserInputFrame): string | undefined {
-  if ((surfaceInput.type === "navigate" || surfaceInput.type === "history") && !inputID) return undefined;
+  if ((surfaceInput.type === "navigate" || surfaceInput.type === "history" || surfaceInput.type === "extension-action") && !inputID) return undefined;
   const message = toBrowserHubRecordingInput(sessionId, surfaceInput);
   if (!message) return undefined;
   if (inputID) message.input.input_id = inputID;

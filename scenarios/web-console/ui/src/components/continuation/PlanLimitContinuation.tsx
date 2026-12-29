@@ -112,7 +112,7 @@ export function PlanLimitContinuation({ sessionId, onRestarted }: { sessionId: s
 }
 
 function ContinuationSheet({ sessionId, onClose, onRestarted, provider }: { provider: string | null; sessionId: string; onClose: () => void; onRestarted: (id: string) => void }) {
-  const intent = useRef(readIntent(sessionId));
+  const [intent] = useState(() => readIntent(sessionId));
   const [offer, setOffer] = useState<ContinuationOffer | null>(null);
   const [loadError, setLoadError] = useState<Failure | null>(null);
   const [selected, setSelected] = useState("");
@@ -122,9 +122,9 @@ function ContinuationSheet({ sessionId, onClose, onRestarted, provider }: { prov
   const [actionError, setActionError] = useState<Failure | null>(null);
   const [cap, setCap] = useState(0);
   const [automatic, setAutomatic] = useState(true);
-  const [currency, setCurrency] = useState("");
-  const [amount, setAmount] = useState(0);
-  const [amountDraft, setAmountDraft] = useState("");
+  const [chosenCurrency, chooseCurrency] = useState("");
+  const [chosenAmount, setAmount] = useState<number>();
+  const [draft, setAmountDraft] = useState<string>();
   const autoContinued = useRef(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -146,7 +146,7 @@ function ContinuationSheet({ sessionId, onClose, onRestarted, provider }: { prov
 
   const connect = useAccountConnect(sessionId, () => { void load(); });
   const { resume } = connect;
-  useEffect(() => { if (intent.current) resume(); }, [resume]);
+  useEffect(() => { if (intent) resume(); }, [intent, resume]);
   const approving = connect.state.phase === "approving" ? connect.state : null;
 
   // Defaults follow the offer; the user's edits survive refreshes.
@@ -157,23 +157,28 @@ function ContinuationSheet({ sessionId, onClose, onRestarted, provider }: { prov
     if (credits) {
       setCap((current) => current || credits.default_cap);
       setAutomatic((current) => current && credits.automatic_default);
-      setCurrency((current) => current || credits.currency || credits.top_ups[0]?.currency || "");
     }
   }, [offer]);
 
   const credits = offer?.credits;
+  // Derive the price on the first render of the offer. A payment action
+  // must never show a placeholder amount while waiting for an effect.
+  const currency = chosenCurrency || credits?.currency || credits?.top_ups[0]?.currency || "";
   const model = useMemo(() => credits && currency ? amountModel(credits.top_ups, currency) : null, [credits, currency]);
-  useEffect(() => {
-    if (!model || amount !== 0) return;
-    const wanted = intent.current?.amount_cents && intent.current.currency === model.currency ? settleAmount(model, intent.current.amount_cents) : model.initial;
-    setAmount(wanted); setAmountDraft(String(wanted / 100));
-  }, [model, amount]);
+  const amount = chosenAmount ?? (model && intent?.amount_cents && intent.currency === model.currency
+    ? settleAmount(model, intent.amount_cents) : model?.initial ?? 0);
+  const amountDraft = draft ?? String(amount / 100);
+  const setCurrency = (value: string) => {
+    chooseCurrency(value);
+    setAmount(undefined);
+    setAmountDraft(undefined);
+  };
 
   // The intent is spent once the account is connected (or there is no credit route to connect).
   useEffect(() => {
-    if (!offer || !intent.current) return;
+    if (!offer || !intent) return;
     if (!offer.routes.some((r) => isCreditRoute(r) && r.funding === "signed_out")) clearIntent();
-  }, [offer]);
+  }, [offer, intent]);
 
   const awaitingFunding = offer?.funding?.state === "awaiting";
   // While a purchase is open elsewhere, watch for the credits to land.
@@ -485,7 +490,7 @@ function AmountComposer({ input, model, estimate, after, label, currencies }: { 
           onBlur={(e) => { commit(e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") commit(e.currentTarget.value); }} />
       </label>
       {currencies.length > 1
-        ? <label className="pl-currency"><span className="pl-sr">Currency</span><select value={model.currency} onChange={(e) => { input.setCurrency(e.target.value); input.setAmount(0); }}>{currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+        ? <label className="pl-currency"><span className="pl-sr">Currency</span><select value={model.currency} onChange={(e) => { input.setCurrency(e.target.value); }}>{currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
         : <span className="pl-currency pl-currency--static" aria-label={`Currency ${model.currency}`}>{model.currency}</span>}
     </div>
     <p className="pl-hint">Tap the number to type an amount, or drag</p>

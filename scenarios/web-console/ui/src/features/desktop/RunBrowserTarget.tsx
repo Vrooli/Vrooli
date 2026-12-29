@@ -4,7 +4,7 @@ import { requireSuccessfulResponse } from "../../lib/errors";
 import { BrowserHubPane, type BrowserHubPaneHandle, type BrowserHubPaneProps } from "./BrowserHubPane";
 import type { BrowserPaneSession } from "./BrowserPane";
 
-type PaneDiscovery = { sessions: Array<{ pane_handle: string; mode: string; can_control: boolean; controller?: boolean }>; run_finished?: boolean };
+type PaneDiscovery = { sessions: Array<{ pane_handle: string; managed_extensions?: Record<string, string>; mode: string; can_control: boolean; controller?: boolean }>; run_finished?: boolean };
 const validModes: ReadonlySet<string> = new Set(["managed", "installed", "user-attached", "remote"]);
 
 /** The owner must attest to one active attachment before it can appear as a target. */
@@ -33,6 +33,7 @@ async function lookupRunBrowser(sessionId: string, signal?: AbortSignal): Promis
   return { session: {
     sessionId: active.pane_handle,
     refreshHandleAt,
+    managedExtensions: active.managed_extensions,
     mode: mode as BrowserPaneSession["mode"],
     state: controller ? "controller" : "viewer",
     controller,

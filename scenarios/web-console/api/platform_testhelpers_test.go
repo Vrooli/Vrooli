@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"web-console/internal/backend"
+	"web-console/internal/tmuxtest"
 
 	"github.com/vrooli/repo-contract-go/repocontracttest"
 )
@@ -20,16 +21,16 @@ func requireLocalPTY(t *testing.T) {
 }
 
 // requireTmux declares that a test talks to a real tmux server. Use the
-// per-test socket after the capability check so integration tests cannot
+// per-test socket for the capability check so integration tests cannot
 // touch an operator's default tmux server.
 func requireTmux(t *testing.T) {
 	t.Helper()
+	requireLocalPTY(t)
+	t.Setenv("WC_TMUX_SOCKET", tmuxtest.Socket(t))
 	available, reason := backend.CheckTmuxAvailable()
 	if !available {
 		repocontracttest.SkipPlatform(t, reason)
 	}
-	requireLocalPTY(t)
-	requireIsolatedTmux(t)
 }
 
 // requireUnixTools declares tests that invoke POSIX-only host tools directly.

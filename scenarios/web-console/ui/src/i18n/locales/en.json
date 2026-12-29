@@ -1,4 +1,19 @@
 {
+  "dictationDelivery": {
+    "undo": "Undo dictation",
+    "changed": "Your draft changed. Copy the dictation you want to keep.",
+    "uncertain": "Check the draft before copying any missing text."
+  },
+  "recordingReview": {
+    "title": "Saved dictation",
+    "notice": "Audio stays in this browser for up to 24 hours and may be incomplete.",
+    "unsaved": "Download now. Only the latest unsaved recording is available for 15 minutes or until you leave.",
+    "temporary": "Download your recording before reloading or leaving this page.",
+    "download": "Download WAV",
+    "remove": "Delete recording",
+    "close": "Close",
+    "unavailable": "Recording unavailable."
+  },
   "forms": {
     "search-input": {
       "search": "Search"
@@ -1004,6 +1019,10 @@
     "agentHasAction": "Action available in Manage",
     "noAgentsShown": "No coding agents are shown on this machine. Turn one on in Manage.",
     "backToManage": "Back to Manage agents",
+    "backToCaller": "Go back",
+    "signInTitle": "Signed out",
+    "signInBody": "Sign in opens a new terminal where {{name}} asks who you are.",
+    "signInAction": "Sign in",
     "cardOrder": "Card order",
     "orderCustom": "Custom",
     "orderRecent": "Recent",
@@ -1800,6 +1819,15 @@
       "title": "New pane defaults"
     },
     "sessionsSection": {
+      "draftsAppend": "Add to {{name}}",
+      "draftsCopied": "Copied",
+      "draftsCopy": "Copy",
+      "draftsCopyFailed": "Select the text above to copy it manually.",
+      "draftsDetached": "No open session",
+      "draftsEmpty": "No unsent drafts in this browser.",
+      "draftsHint": "Saved in this browser, including drafts from closed sessions. Adding a draft keeps the original and sends nothing.",
+      "draftsTitle": "Unsent drafts",
+      "draftsUnavailable": "Browser storage is unavailable.",
       "actionsLabel": "Session actions",
       "active": "Active",
       "archiveStorageError": "Couldn't measure archive storage.",
@@ -1883,7 +1911,7 @@
         "shortLabel": "Account"
       },
       "phone": {
-        "label": "Use on your phone",
+        "label": "Remote access",
         "shortLabel": "Phone",
         "description": "Connect to this computer and add Web Console to your Home Screen."
       },
@@ -1891,11 +1919,6 @@
         "description": "Computers you can run terminals on, and the screens this console is open from.",
         "label": "Devices",
         "shortLabel": "Devices"
-      },
-      "deployments": {
-        "description": "Review staging profiles and deployment status.",
-        "label": "Deployments",
-        "shortLabel": "Deployments"
       },
       "integrations": {
         "description": "Connected accounts and the services they enable.",
@@ -2680,6 +2703,8 @@
     "emptyDetail": "No words were recognized · {{duration}} kept — retry or record again",
     "emptyRetryTitle": "Try transcribing the kept audio again",
     "emptyTitle": "Couldn't transcribe your speech",
+    "repetitionTitle": "Possible repetition detected",
+    "repetitionDetail": "The transcript repeated a phrase, so nothing was inserted. Audio kept for {{duration}}.",
     "retry": "Retry",
     "retryTitle": "Transcribe the audio without speaker verification",
     "retryableDetail": "Audio kept for {{duration}}. Transcribe it without matching your voice, or record again.",
@@ -2769,6 +2794,9 @@
     "startControlledHint": "Opens a background tab in the Vrooli tab group. The agent can open, use and close these tabs in Chrome.",
     "connectExistingTab": "Connect an existing tab",
     "connectExistingHint": "Share a tab you already have open in Chrome. Only the tab you confirm is shared.",
+    "closeTabAria": "Close tab: {{name}}",
+    "tabActions": "Tab actions for {{name}}",
+    "closeTabFailed": "Couldn’t close the tab in Chrome. Try again.",
     "existingLooking": "Looking for your open tabs in Chrome…",
     "sharingTab": "Sharing this tab with Chrome…",
     "openLiveView": "Open live view",
@@ -2900,10 +2928,14 @@
     "agentTabsCardHint": "Turn on “Allow agents to open their own tabs” in the Vrooli Device Control extension to use controlled tabs on this browser.",
     "storeHint": "Add the extension once from the Chrome Web Store. Chrome keeps it updated automatically.",
     "storeUpdate": "Chrome Web Store keeps this extension updated automatically. Check again after the update finishes.",
+    "bridgeUpdate": "A newer Device Control extension is available. Finish sharing or recording, then reload the extension.",
     "reloadExtension": "Reload extension",
     "reloadingExtension": "Reloading extension…",
     "reloaded": "Extension reloaded.",
-    "reloadBusy": "Chrome is sharing, recording or has a pending request. Finish it before reloading the extension.",
+    "confirmStopReload": "Stop sharing the current tab on {{host}} and reload the extension? The tab will stay open. You’ll need to share it again.",
+    "reloadCancelled": "Reload cancelled. Sharing continues.",
+    "reloadBusy": "Chrome can’t safely reload yet. Your current session is still active. Try again when the tab is stable and no recording or request is pending.",
+    "reloadShareLost": "Chrome reconnected, but the original share could not resume. Select the tab again.",
     "reconnecting": "Reload requested. Waiting for Chrome to reconnect…",
     "updateRequired": "This browser extension reports an incompatible contract. Reload or update it before relying on browser sharing."
   },
@@ -2937,7 +2969,6 @@
       "youHaveControl": "You have control",
       "browserUnavailable": "Browser unavailable",
       "deviceUnavailable": "Device unavailable",
-      "tapToControl": "Tap to control",
       "inUse": "In use",
       "standby": "Standby",
       "screenOff": "Screen off",
@@ -3037,6 +3068,7 @@
       "listLabel": "Emulator profiles"
     },
     "machines": {
+      "chromeGuide": "Choose the computer running Chrome. View its display and take control to use the popup.",
       "refreshFailed": "Could not refresh paired machines.",
       "empty": "No paired machines with a linked desktop. Add a machine in Settings → Devices.",
       "listLabel": "Paired machines",
@@ -3076,6 +3108,11 @@
     "reloadPage": "Reload page",
     "takeControl": "Take control",
     "agentActivity": "Agent activity",
+    "shareBrowser": "Share browser",
+    "shareChromeLead": "Paste into your chosen conversation within 15 minutes. The agent will use this exact tab on its current site.",
+    "shareChromeUnavailable": "This tab is no longer connected to a compatible Chrome extension. Check Extensions and retry.",
+    "shareBrowserLead": "Paste this prompt into your chosen chat. To approve control, open this browser from that chat during the agent’s turn.",
+    "shareBrowserPrompt": "Use this exact Web Console browser. Ask me to approve control if needed, then connect with",
     "shareWithName": "Share with {{name}}",
     "returnToName": "Return to {{name}}",
     "returnToAgent": "Return to agent",
@@ -3100,6 +3137,12 @@
     "enterAddress": "Enter a website address",
     "go": "Go to website",
     "reload": "Reload",
+    "entryChanged": "This page is no longer in the tab’s history. Open history again.",
+    "loadingHistory": "Loading page history…",
+    "noEarlier": "No earlier pages in this tab.",
+    "noLater": "No later pages in this tab.",
+    "historyExtensionOutdated": "Stop sharing this tab, update or reload Vrooli Device Control in Chrome, then share the tab again.",
+    "historyFailed": "Couldn’t load this tab’s history.",
     "history": "Page history",
     "back": "Back",
     "pageBack": "Page back",
@@ -3109,7 +3152,38 @@
     "driverCanOpen": "The current driver can open a website.",
     "getStarted": "Enter a web address to get started.",
     "savedProfiles": "Saved profiles",
-    "browseTargets": "Browse targets"
+    "browseTargets": "Browse targets",
+    "extensions": "Extensions",
+    "extensionRouteHint": "Check that the app is running. For remote access, check its route in Tunnel Manager.",
+    "extensionPin": "Pin to toolbar",
+    "extensionUnpin": "Unpin from toolbar",
+    "extensionOpen": "Open popup",
+    "popupOpenedDesktop": "The popup is on the paired desktop. If it closes or needs access to this tab, reopen it from Chrome’s Extensions menu.",
+    "popupViewDesktop": "View and control desktop",
+    "popupTargetChanged": "This desktop isn’t sharing the selected tab. Reconnect the tab and try again.",
+    "popupOffline": "Chrome didn’t respond. Check that the desktop is online and try again.",
+    "popupUpdate": "Update Device Control in desktop Chrome to open a popup for this tab.",
+    "popupUnavailable": "Chrome couldn’t open the popup remotely. On the paired desktop, select the shared tab, then open this extension from Chrome’s Extensions menu.",
+    "extensionFailed": "The browser couldn’t open this popup. Check the extension and try again.",
+    "extensionLoaded": "Loaded in this browser",
+    "extensionChrome": "Shared Chrome tab",
+    "extensionBuiltIn": "Built into this browser",
+    "extensionAbsent": "Not loaded in this browser",
+    "extensionUnknown": "Installation unverified",
+    "extensionGrant": "Agent sign-in requires a separate vault grant.",
+    "extensionDisabled": "Disabled",
+    "extensionMissing": "Not installed",
+    "extensionReview": "To check installed extensions, open Device Control in desktop Chrome and choose Extension permissions → Review installed extensions.",
+    "extensionOffline": "No connected Chrome profile",
+    "extensionOther": "Desktop Chrome",
+    "extensionUnavailable": "Extensions could not be loaded.",
+    "noExtensions": "No extensions are available.",
+    "extensionNotConnected": "App unavailable",
+    "preferenceFailed": "Chrome didn’t confirm this change. Try again.",
+    "extensionDesktop": "Choose a paired desktop",
+    "extensionLive": "Connected Chrome",
+    "openInNewTab": "Open in new tab",
+    "closeExtension": "Close"
   },
   "workspaceTargetError": {
     "browserUnavailable": "Browser unavailable.",
@@ -3129,6 +3203,7 @@
     "browserControlExpired": "Browser control expired. Claim it again to continue.",
     "browserProfilesUnavailable": "Could not load browser profiles. Try again.",
     "copyTargetFailed": "Could not copy the target ID.",
+    "browserFramesRetrying": "Waiting for a fresh view of this tab. Control resumes automatically.",
     "browserFramesUnavailable": "Live frames are unavailable. Reconnect to the browser.",
     "physicalDiscoveryFailed": "Device Control could not check for Android devices. Check again to retry.",
     "androidApprovalRequired": "Unlock Android and approve the debugging prompt, then check again.",
@@ -3278,7 +3353,14 @@
       "reconnectDevice": "Reconnect device",
       "retryLiveView": "Retry live view",
       "checkDevice": "Check device"
-    }
+    },
+    "keyboard": "Device keyboard",
+    "hideKeyboard": "Hide device keyboard",
+    "keyboardText": "Text to enter on device",
+    "keyboardPlaceholder": "Type or paste into device",
+    "sendText": "Send to device",
+    "specialKeys": "Special keys",
+    "textTooLarge": "Text is too long for the device."
   },
   "liveScreenInspection": {
     "title": "Inspect Live",

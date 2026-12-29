@@ -94,6 +94,7 @@ type Server struct {
 	sessions        *session.Manager
 	hub             *ConversationHub
 	webSockets      *webSocketQuiescer
+	remoteStreams   remoteStreams
 	privateBrowsers privateBrowserLaunches
 	// agentTypes caches each session's agent harness for activity detection.
 	agentTypes agentTypeCache
@@ -317,6 +318,10 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 	// store, while its writes and transactions stay on the single writer.
 	readWrite := dbx.ReadWrite{Writes: db, Reads: db.Reader()}
 	sessionStore := sessionstore.NewSQL(readWrite)
+	sessionStore.OnRecovery = moveRecoveredGoal
+	if err := repairRecoveredGoals(ctx, readWrite); err != nil {
+		log.Printf("reconcile recovered managed goals: %v", err)
+	}
 	sessions.SetRegistry(backendRegistry)
 	sessions.SetStore(sessionStore)
 	sessions.SetMetrics(metrics)

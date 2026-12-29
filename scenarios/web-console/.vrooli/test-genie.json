@@ -1,0 +1,25 @@
+{
+  "$schema": "https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json",
+  "schemaVersion": "1.0.0",
+  "scenario": "web-console",
+  "evidenceProducers": {
+    "journey-qualification": {
+      "argv": ["python3", "scripts/qualify_desktop.py", "{output_dir}"],
+      "workingDirectory": ".",
+      "timeout": "15m",
+      "maximumOutputBytes": 1048576
+    },
+    "cloud-journey-qualification": {
+      "argv": ["python3", "scripts/qualify_cloud.py", "{output_dir}"],
+      "workingDirectory": ".",
+      "timeout": "10m",
+      "maximumOutputBytes": 1048576
+    },
+    "target-journey-verification": {
+      "argv": ["python3", "scripts/verify_cloud.py", "{output_dir}"],
+      "workingDirectory": ".",
+      "timeout": "3m",
+      "maximumOutputBytes": 1048576
+    }
+  }
+}

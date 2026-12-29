@@ -51,21 +51,23 @@ type paneReceiptIssueResponse struct {
 }
 
 type paneSessionSummary struct {
-	Handle     string `json:"pane_handle"`
-	Mode       string `json:"mode"`
-	CanControl bool   `json:"can_control"`
-	Controller bool   `json:"controller,omitempty"`
+	ManagedExtensions map[string]string `json:"managed_extensions,omitzero"`
+	Handle            string            `json:"pane_handle"`
+	Mode              string            `json:"mode"`
+	CanControl        bool              `json:"can_control"`
+	Controller        bool              `json:"controller,omitempty"`
 }
 type paneSessionListResponse struct {
 	Sessions    []paneSessionSummary `json:"sessions"`
 	RunFinished bool                 `json:"run_finished,omitempty"`
 }
 type paneSessionInternal struct {
-	UserSelected bool   `json:"user_selected,omitempty"`
-	SessionID    string `json:"session_id"`
-	Mode         string `json:"mode"`
-	CanControl   bool   `json:"can_control"`
-	Controller   bool   `json:"controller,omitempty"`
+	ManagedExtensions map[string]string `json:"managed_extensions,omitzero"`
+	UserSelected      bool              `json:"user_selected,omitempty"`
+	SessionID         string            `json:"session_id"`
+	Mode              string            `json:"mode"`
+	CanControl        bool              `json:"can_control"`
+	Controller        bool              `json:"controller,omitempty"`
 }
 type paneSessionInternalResponse struct {
 	RunID    string                `json:"run_id"`
@@ -368,7 +370,7 @@ func (r *webConsoleBrowserPaneReceiptResolver) List(ctx context.Context, webSess
 		}
 		r.handles[handle] = paneHandleRecord{WebSessionID: webSessionID, Owner: owner, RunID: result.RunID, ThreadID: thread, SessionID: session.SessionID, Mode: session.Mode, CanControl: session.CanControl, Resume: session.Controller, Expires: time.Now().Add(2 * time.Minute)}
 		r.handlesMu.Unlock()
-		public.Sessions = append(public.Sessions, paneSessionSummary{Handle: handle, Mode: session.Mode, CanControl: session.CanControl, Controller: session.Controller})
+		public.Sessions = append(public.Sessions, paneSessionSummary{ManagedExtensions: session.ManagedExtensions, Handle: handle, Mode: session.Mode, CanControl: session.CanControl, Controller: session.Controller})
 	}
 	r.hosts.confirmTab(chromeRun{ID: result.RunID, Session: webSessionID}, chromeDigest(owner), result.Sessions)
 	return public, nil

@@ -18,12 +18,17 @@ type scenarioLinkResponse struct {
 type scenarioLinkResolver interface {
 	ResolveExternalURL(context.Context, string, string) (string, error)
 	ResolveExternalURLForNotice(context.Context, string) (string, error)
+	OwnerUIResolver(*http.Request) func(context.Context, string) (string, error)
 }
 
 // The local Device Control UI is immediately usable on this machine. Routing
 // that browser through the public tunnel would ask the operator to sign in.
 // A tunnel can rewrite Host to loopback, so Host alone never selects this path.
 func resolveScenarioLink(r *http.Request, scenario string, resolver scenarioLinkResolver) (string, error) {
+	// A way back leads this browser, not a message read elsewhere.
+	if r.URL.Query().Get("for") == "here" {
+		return resolver.OwnerUIResolver(r)(r.Context(), scenario)
+	}
 	if scenario == "device-control" && localUIOrigin(r, os.Getenv("UI_PORT"), false, false) {
 		return resolver.ResolveExternalURL(r.Context(), scenario, "")
 	}

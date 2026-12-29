@@ -283,6 +283,29 @@ profile has its own preference record. New or previously unlisted agents remain
 visible unless explicitly hidden. A caller that supplies shortcuts directly
 owns that list and does not expose profile preference changes.
 
+### Manage agents by address
+
+Another app can send a person straight to Manage agents:
+
+| Address | Shows |
+|---------|-------|
+| `/agents` | the list |
+| `/agents/<agent id>` | that agent, such as `/agents/claude`; an unknown ID shows the list |
+| `?from=<app id>&back=/path` | closing returns to that path in that app |
+
+The sender names an app and a path, never a whole address, so a link cannot lead
+outside this Vrooli. Web Console asks where this browser can open the app (a port
+on this computer, or the published tunnel address when the page was reached
+through the tunnel). Without `from`, `back` is a path on Web Console. When there
+is no such address, closing returns to the workspace. Every app reads this form
+with `@vrooli/api-base/client/way-back`. The address of Manage agents always
+means this computer, is never restored as the last page visited, and opening or
+closing it starts, stops and types into no terminal.
+
+A missing agent is installed with one press there. A signed-out agent whose
+resource descriptor declares `harness.sign_in_args` offers **Sign in**, which
+opens a new terminal running that command; nothing else signs in by itself.
+
 ### Installing an agent
 
 A missing agent in management offers **Install**, which runs the governed resource

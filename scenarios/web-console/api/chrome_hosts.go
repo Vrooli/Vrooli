@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,8 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -40,7 +43,60 @@ const chromeHostSchema = `CREATE TABLE IF NOT EXISTS chrome_hosts (
 );
 CREATE INDEX IF NOT EXISTS chrome_hosts_owner ON chrome_hosts(owner_key);`
 
+// Only these popup preferences cross the host boundary. Chrome grants and
+// registration state stay out of the preference protocol.
+type chromePreferences struct {
+	ShowPointer    bool `json:"showPointer"`
+	CloseAgentTabs bool `json:"closeAgentTabs"`
+	Background     bool `json:"background"`
+}
+type chromePreference struct {
+	Key   string `json:"key"`
+	Value *bool  `json:"value"`
+}
+
+func (p chromePreference) valid() bool {
+	return p.Value != nil && (p.Key == "showPointer" || p.Key == "closeAgentTabs" || p.Key == "background")
+}
+
+var chromePopupActionID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+
+type chromePopupCommand struct {
+	Action string `json:"action"`
+}
+
+type chromePopupAction struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// Return only the display fields and opaque action IDs. A popup receipt
+// cannot pass arbitrary extension data, URLs or executable controls.
+type chromePopupState struct {
+	Title   string              `json:"title"`
+	Message *string             `json:"message"`
+	Actions []chromePopupAction `json:"actions"`
+}
+
+func (p chromePopupState) valid() bool {
+	if strings.TrimSpace(p.Title) == "" || len(p.Title) > 256 || p.Message == nil || len(*p.Message) > 1024 || p.Actions == nil || len(p.Actions) > 32 {
+		return false
+	}
+	seen := make(map[string]bool)
+	for _, a := range p.Actions {
+		if !chromePopupActionID.MatchString(a.ID) || seen[a.ID] || strings.TrimSpace(a.Label) == "" || len(a.Label) > 256 {
+			return false
+		}
+		seen[a.ID] = true
+	}
+	return true
+}
+
 type chromeRequest struct {
+	PopupCommand *chromePopupCommand `json:"popup_command,omitempty"`
+	ExtensionID  string              `json:"extension_id,omitempty"`
+	StopShareID  string              `json:"stop_share_id,omitempty"`
+	Preference   *chromePreference   `json:"preference,omitempty"`
 	panePairResponse
 	RequestID    string `json:"request_id"`
 	Destination  string `json:"destination"`
@@ -63,19 +119,68 @@ type chromeTabList struct {
 	expires time.Time
 	tabs    []chromeTabEntry
 }
+type chromeInventoryEntry struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+	Enabled bool   `json:"enabled"`
+}
+
+type chromeInventory struct {
+	InventoryStatus string                 `json:"inventory_status,omitempty"`
+	Inventory       []chromeInventoryEntry `json:"extension_inventory,omitempty"`
+}
+
+func (i chromeInventory) valid(version string) bool {
+	switch i.InventoryStatus {
+	case "":
+		return len(i.Inventory) == 0 // Legacy bridge
+	case "partial":
+		// Without management permission only responding workers are observable.
+		if slices.ContainsFunc(i.Inventory, func(entry chromeInventoryEntry) bool { return !entry.Enabled }) {
+			return false
+		}
+	case "complete":
+	default:
+		return false
+	}
+	seen := make(map[string]bool)
+	for _, entry := range i.Inventory {
+		if seen[entry.ID] || browserextension.ValidateVersion(entry.Version) != nil {
+			return false
+		}
+		if !slices.Contains(browserextension.InHouseExtensionIDs(), entry.ID) {
+			return false
+		}
+		if entry.ID == browserextension.DeviceControlExtensionID && (!entry.Enabled || entry.Version != version) {
+			return false
+		}
+		seen[entry.ID] = true
+	}
+	return seen[browserextension.DeviceControlExtensionID]
+}
+
 type chromeHostExtension struct {
-	Version      string   `json:"version,omitempty"`
-	Protocols    []string `json:"protocols,omitempty"`
-	Capabilities []string `json:"capabilities,omitempty"`
+	chromeInventory
+	StudioID     string             `json:"-"`
+	Preferences  *chromePreferences `json:"preferences,omitempty"`
+	Version      string             `json:"version,omitempty"`
+	Protocols    []string           `json:"protocols,omitempty"`
+	Capabilities []string           `json:"capabilities,omitempty"`
 }
-type chromeReloadCommand struct {
-	hostID   string
-	accepted bool
-	finished bool
-	result   chromeReloadResult
-	notify   chan struct{}
+type chromeOwnerCommand struct {
+	inlinePopup  bool
+	resumeStudio string
+	handoffKey   string
+	handoffUntil time.Time
+	destination  string
+	hostID       string
+	accepted     bool
+	finished     bool
+	result       chromeCommandResult
+	notify       chan struct{}
 }
-type chromeReloadResult struct {
+type chromeCommandResult struct {
+	popupState    *chromePopupState
 	status        string
 	reason        string
 	extension     chromeHostExtension
@@ -84,7 +189,17 @@ type chromeReloadResult struct {
 
 const defaultChromeReloadTimeout = 15 * time.Second
 
+func catalogBridgeVersion() string {
+	for _, extension := range browserextension.InHouseExtensions {
+		if extension.Scenario == "device-control" {
+			return extension.Version
+		}
+	}
+	return ""
+}
+
 var chromeExtensionRequirement = browserextension.CompatibilityRequirement{
+	RecommendedVersion:   catalogBridgeVersion(),
 	ProtocolVersions:     []string{browserextension.ProtocolVersion1},
 	RequiredCapabilities: []string{"host-poll"},
 }
@@ -162,33 +277,38 @@ type chromePending struct {
 	expires time.Time
 }
 type chromeHosts struct {
+	shared         map[string]chromePending
 	db             dbx.Handle
 	mu             sync.Mutex
 	offers         map[string]chromeOffer
 	listeners      map[string]chan chromeRequest
 	agentListeners map[string]chan chromeRequest
+	popupListeners map[string]chan chromeRequest
 	ready          map[string]string
 	launching      map[string]bool
 	access         map[string]chromeAccess
 	returns        map[string]chromeReturn
 	pending        map[string]chromePending
 	tabLists       map[string]chromeTabList
+	pollChanged    chan struct{}
 	lastSeen       map[string]time.Time
 	agentTabsSeen  map[string]bool
 	queued         map[string]chromeRequest
 	hub            *ConversationHub
 	hosts          map[string]chromeHostExtension
-	reloads        map[string]*chromeReloadCommand
+	commands       map[string]*chromeOwnerCommand
 	reloadTimeout  time.Duration
 	sharing        *chromeSharing
 }
 
 func newChromeHosts(db dbx.Handle) *chromeHosts {
 	return &chromeHosts{
-		db: db, offers: make(map[string]chromeOffer),
-		listeners: make(map[string]chan chromeRequest), agentListeners: make(map[string]chan chromeRequest),
+		shared: make(map[string]chromePending),
+		db:     db, offers: make(map[string]chromeOffer),
+		popupListeners: make(map[string]chan chromeRequest),
+		listeners:      make(map[string]chan chromeRequest), agentListeners: make(map[string]chan chromeRequest),
 		ready: make(map[string]string), launching: make(map[string]bool), access: make(map[string]chromeAccess), returns: make(map[string]chromeReturn),
-		pending: make(map[string]chromePending), hosts: make(map[string]chromeHostExtension), reloads: make(map[string]*chromeReloadCommand),
+		pending: make(map[string]chromePending), hosts: make(map[string]chromeHostExtension), commands: make(map[string]*chromeOwnerCommand),
 		tabLists:      make(map[string]chromeTabList),
 		lastSeen:      make(map[string]time.Time),
 		agentTabsSeen: make(map[string]bool),
@@ -277,20 +397,38 @@ func (h *chromeHosts) offer(r *http.Request, expires time.Time) (string, string)
 	return route.Token, route.API
 }
 
-func (h *chromeHosts) mount(router *mux.Router, resolver *webConsoleBrowserPaneReceiptResolver) {
-	for _, path := range []string{"", "/request", "/forget", "/offer", "/reload"} {
-		method := http.MethodPost
-		if path == "" {
-			method = http.MethodGet
+// Mount and local workspace authorization share this list. Extension callbacks
+// can use the same path with a different method and must keep their own proof.
+var chromeConsoleRoutes = []struct{ method, path string }{
+	{http.MethodGet, chromeHostsPath},
+	{http.MethodGet, chromeHostsPath + "/pending"},
+	{http.MethodGet, chromeHostsPath + "/tabs"},
+	{http.MethodPost, chromeHostsPath + "/request"},
+	{http.MethodPost, chromeHostsPath + "/forget"},
+	{http.MethodPost, chromeHostsPath + "/offer"},
+	{http.MethodPost, chromeHostsPath + "/reload"},
+	{http.MethodPost, chromeHostsPath + "/preference"},
+	{http.MethodPost, chromeHostsPath + "/open-extension"},
+	{http.MethodPost, chromeHostsPath + "/share-target"},
+}
+
+func isChromeConsoleRoute(method, path string) bool {
+	for _, route := range chromeConsoleRoutes {
+		if route.method == method && route.path == path {
+			return true
 		}
-		router.HandleFunc(chromeHostsPath+path, h.console(resolver)).Methods(method)
+	}
+	return false
+}
+
+func (h *chromeHosts) mount(router *mux.Router, resolver *webConsoleBrowserPaneReceiptResolver) {
+	for _, route := range chromeConsoleRoutes {
+		router.HandleFunc(route.path, h.console(resolver)).Methods(route.method)
 	}
 	router.HandleFunc(chromeHostsPath+"/agent", h.agent(resolver)).Methods(http.MethodPost)
 	router.HandleFunc(chromeHostsPath+"/agent", h.agentStatus(resolver)).Methods(http.MethodGet)
 	router.HandleFunc(chromeHostsPath+"/return", h.collectReturn(resolver)).Methods(http.MethodPost)
 	router.HandleFunc(chromeHostsPath+"/access", h.conversationAccess(resolver)).Methods(http.MethodPost)
-	router.HandleFunc(chromeHostsPath+"/pending", h.console(resolver)).Methods(http.MethodGet)
-	router.HandleFunc(chromeHostsPath+"/tabs", h.console(resolver)).Methods(http.MethodGet)
 	for _, path := range []string{"/register", "/poll", "/unregister", "/ready", "/pending", "/ack", "/tabs"} {
 		router.HandleFunc(chromeHostsPath+path, h.extension).Methods(http.MethodPost)
 	}
@@ -335,6 +473,10 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 			return
 		}
 		// Registration belongs to the host, independent of any agent run or tab.
+		if r.URL.Path == chromeHostsPath+"/share-target" {
+			h.offerSharedTab(w, r, owner)
+			return
+		}
 		if r.URL.Path == chromeHostsPath+"/offer" {
 			expires := time.Now().Add(5 * time.Minute)
 			code, origin := h.offer(r, expires)
@@ -346,10 +488,16 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 			return
 		}
 		var body struct {
-			Host        string `json:"host_id"`
-			Session     string `json:"web_console_session_id"`
-			Destination string `json:"destination"`
-			TabID       int    `json:"tab_id"`
+			PopupCommand *chromePopupCommand `json:"popup_command"`
+			PaneHandle   string              `json:"pane_handle"`
+			StudioID     string              `json:"studio_id"`
+			ExtensionID  string              `json:"extension_id"`
+			StopShareID  string              `json:"stop_share_id"`
+			Host         string              `json:"host_id"`
+			Preference   *chromePreference   `json:"preference"`
+			Session      string              `json:"web_console_session_id"`
+			Destination  string              `json:"destination"`
+			TabID        int                 `json:"tab_id"`
 		}
 		if !decodeChromeBody(w, r, &body) {
 			return
@@ -363,25 +511,98 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 			}
 			return
 		}
+		if cmd := body.PopupCommand; cmd != nil && (r.URL.Path != chromeHostsPath+"/open-extension" || !chromePopupActionID.MatchString(cmd.Action) || (body.PaneHandle == "" && !validBrowserSessionSelector(body.StudioID))) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if body.StopShareID != "" {
+			if _, err := hex.DecodeString(body.StopShareID); r.URL.Path != chromeHostsPath+"/reload" || len(body.StopShareID) != 32 || err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+		}
 		if r.URL.Path == chromeHostsPath+"/forget" {
 			h.remove(w, r, id)
 			return
 		}
-		if r.URL.Path == chromeHostsPath+"/reload" {
+		isPreference := r.URL.Path == chromeHostsPath+"/preference"
+		isPopup := r.URL.Path == chromeHostsPath+"/open-extension"
+		if isPopup != (body.ExtensionID != "") || (!isPopup && (body.StudioID != "" || body.PaneHandle != "")) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if isPopup || isPreference || r.URL.Path == chromeHostsPath+"/reload" {
+			destination := "reload-extension"
+			if isPreference {
+				if body.Preference == nil || !body.Preference.valid() {
+					w.WriteHeader(400)
+					return
+				}
+				destination = "preference"
+			} else if body.Preference != nil {
+				w.WriteHeader(400)
+				return
+			}
+			if isPopup {
+				destination = "open-extension"
+				if body.PaneHandle != "" {
+					// Agent-run panes expose only a short-lived alias. Resolve it
+					// here without minting a receipt or changing the controller.
+					if !validBrowserPaneHandle(body.PaneHandle) || body.StudioID != "" || resolver == nil {
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					resolver.handlesMu.Lock()
+					record, ok := resolver.handles[body.PaneHandle]
+					resolver.handlesMu.Unlock()
+					if !ok || chromeDigest(record.Owner) != owner || !record.Expires.After(time.Now()) ||
+						record.Mode != "user_attached" || !validBrowserSessionSelector(record.SessionID) {
+						writeNoStoreJSON(w, http.StatusConflict, map[string]string{"code": "popup_target_changed"})
+						return
+					}
+					body.StudioID = record.SessionID
+				}
+				if body.TabID != 0 || !slices.ContainsFunc(browserextension.InHouseExtensions, func(entry browserextension.BuiltInExtension) bool {
+					return entry.ID == body.ExtensionID && entry.Popup
+				}) {
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+			}
 			if strings.TrimSpace(body.Session) != "" || strings.TrimSpace(body.Destination) != "" {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
-			// Reload is an explicit owner command with an acknowledgement and
+			// Owner commands require an acknowledgement. Reload also requires
 			// a reconnect receipt. It carries no tab, session or pairing authority.
 			requestID, err := newChromeCommandID()
 			if err != nil {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}
-			command := &chromeReloadCommand{hostID: id, notify: make(chan struct{}, 1)}
+			command := &chromeOwnerCommand{inlinePopup: body.PopupCommand != nil, hostID: id, destination: destination, notify: make(chan struct{}, 1)}
 			h.mu.Lock()
+			// The MV3 worker renews its long poll after each command. Wait for
+			// that handoff without queueing a command against a stale lease.
+			h.waitForHostPollLocked(r.Context(), id)
+			if r.Context().Err() != nil {
+				h.mu.Unlock()
+				return
+			}
 			listener := h.listeners[id]
+			if isPopup && h.popupListeners[id] != nil {
+				if body.StudioID == "" {
+					h.mu.Unlock()
+					writeNoStoreJSON(w, http.StatusConflict, map[string]string{"code": "popup_target_changed"})
+					return
+				}
+				listener = h.popupListeners[id]
+			}
+			if isPreference && h.hosts[id].Preferences == nil {
+				h.mu.Unlock()
+				w.WriteHeader(409)
+				return
+			}
 			if listener == nil {
 				h.mu.Unlock()
 				w.Header().Set("Content-Type", "application/json")
@@ -389,21 +610,68 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 				_ = json.NewEncoder(w).Encode(map[string]any{"code": "host_offline", "status": "offline", "message": "Chrome is not connected right now."})
 				return
 			}
-			h.reloads[requestID] = command
+			if isPopup && body.StudioID != "" && body.StudioID != h.hosts[id].StudioID {
+				h.mu.Unlock()
+				writeNoStoreJSON(w, http.StatusConflict, map[string]string{"code": "popup_target_changed"})
+				return
+			}
+			if isPopup && (!slices.Contains(h.hosts[id].Capabilities, "open-extension") ||
+				(command.inlinePopup && !slices.Contains(h.hosts[id].Capabilities, "inline-popup")) ||
+				(body.StudioID != "" && !slices.Contains(h.hosts[id].Capabilities, "open-shared-extension"))) {
+				h.mu.Unlock()
+				writeNoStoreJSON(w, http.StatusConflict, map[string]string{"code": "extension_update_required", "message": "Update Device Control in Chrome to open popups."})
+				return
+			}
+			// Only the host's authenticated live poll selects a share to resume.
+			// A browser client cannot nominate a session or carry forward an
+			// earlier confirmation to stop a different share.
+			if command.destination == "reload-extension" && slices.Contains(h.hosts[id].Capabilities, "reload-studio") {
+				command.resumeStudio = h.hosts[id].StudioID
+				body.StudioID = command.resumeStudio
+				body.StopShareID = ""
+			}
+			h.commands[requestID] = command
 			select {
-			case listener <- chromeRequest{RequestID: requestID, Destination: "reload-extension"}:
+			case listener <- chromeRequest{RequestID: requestID, Destination: destination, StudioID: body.StudioID, ExtensionID: body.ExtensionID, PopupCommand: body.PopupCommand, Preference: body.Preference, StopShareID: body.StopShareID}:
+				// Each long poll carries one command. Retire it before another
+				// caller can deliver into the buffer after the worker reads it.
+				if h.listeners[id] == listener {
+					delete(h.listeners, id)
+					delete(h.agentListeners, id)
+				}
+				if h.popupListeners[id] == listener {
+					delete(h.popupListeners, id)
+				}
 				h.mu.Unlock()
 			default:
-				delete(h.reloads, requestID)
+				delete(h.commands, requestID)
 				h.mu.Unlock()
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}
-			h.waitForReload(w, r, requestID, command)
+			h.waitForCommand(w, r, requestID, command)
 			return
 		}
-		if strings.TrimSpace(body.Session) == "" || (body.Destination != "new-tab" && body.Destination != "existing" && body.Destination != "google-cloud" && body.Destination != "agent-tab" && body.Destination != "share-tab") {
+		if strings.TrimSpace(body.Session) == "" || (body.Destination != "new-tab" && body.Destination != "existing" && body.Destination != "google-cloud" && body.Destination != "agent-tab" && body.Destination != "share-tab" && body.Destination != "close-tab") {
 			w.WriteHeader(400)
+			return
+		}
+		if body.Destination == "close-tab" {
+			if body.TabID <= 0 {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			h.mu.Lock()
+			online := h.listeners[id] != nil
+			h.mu.Unlock()
+			if !online {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			expiry := time.Now().Add(15 * time.Minute)
+			h.queueOrDeliver(id, chromeRequest{Destination: body.Destination, RequestID: body.Session, TabID: body.TabID,
+				panePairResponse: panePairResponse{ExpiresAt: expiry}})
+			writeNoStoreJSON(w, http.StatusOK, map[string]any{"expires_at": expiry})
 			return
 		}
 		if body.Destination == "share-tab" || body.Destination == "existing" {
@@ -502,7 +770,40 @@ func (h *chromeHosts) console(resolver *webConsoleBrowserPaneReceiptResolver) ht
 	}
 }
 
-func (h *chromeHosts) waitForReload(w http.ResponseWriter, r *http.Request, requestID string, command *chromeReloadCommand) {
+// Called with h.mu held. Always return with it held so the caller
+// validates the latest target and capabilities before dispatch.
+func (h *chromeHosts) waitForHostPollLocked(ctx context.Context, id string) {
+	if h.listeners[id] != nil || h.popupListeners[id] != nil || time.Since(h.lastSeen[id]) >= chromePresenceGrace {
+		return
+	}
+	timer := time.NewTimer(2 * time.Second)
+	defer timer.Stop()
+	for h.listeners[id] == nil && h.popupListeners[id] == nil {
+		if h.pollChanged == nil {
+			h.pollChanged = make(chan struct{})
+		}
+		changed := h.pollChanged
+		h.mu.Unlock()
+		select {
+		case <-changed:
+			h.mu.Lock()
+		case <-ctx.Done():
+			h.mu.Lock()
+			return
+		case <-timer.C:
+			h.mu.Lock()
+			return
+		}
+	}
+}
+
+func (h *chromeHosts) waitForCommand(w http.ResponseWriter, r *http.Request, requestID string, command *chromeOwnerCommand) {
+	// Closing the phone menu after Chrome accepts a restart must not
+	// discard the in-flight recovery key. The command timer still bounds it.
+	cancelled := r.Context().Done()
+	if command.resumeStudio != "" {
+		cancelled = nil
+	}
 	timeout := h.reloadTimeout
 	if timeout <= 0 {
 		timeout = defaultChromeReloadTimeout
@@ -515,13 +816,38 @@ func (h *chromeHosts) waitForReload(w http.ResponseWriter, r *http.Request, requ
 		h.mu.Unlock()
 		if finished {
 			switch result.status {
+			case "opened":
+				response := map[string]any{"status": "opened"}
+				if result.popupState != nil {
+					response["popup_state"] = result.popupState
+				}
+				writeNoStoreJSON(w, http.StatusOK, response)
+			case "saved":
+				writeNoStoreJSON(w, 200, map[string]any{"preferences": result.extension.Preferences})
+			case "resume_failed":
+				writeNoStoreJSON(w, http.StatusConflict, map[string]string{"code": "share_not_restored", "message": "Chrome reconnected without confirming the original share. Reconnect the tab."})
 			case "reloaded":
 				writeNoStoreJSON(w, http.StatusOK, map[string]any{
-					"status": "reloaded", "extension_version": result.extension.Version,
+					"status": "reloaded", "share_restored": command.resumeStudio != "", "extension_version": result.extension.Version,
 					"protocol_versions": result.extension.Protocols, "capabilities": result.extension.Capabilities,
 					"compatibility": assessChromeExtension(result.extension),
 				})
 			case "refused":
+				if command.destination == "open-extension" {
+					if result.reason == "popup_target_changed" {
+						writeNoStoreJSON(w, http.StatusConflict, map[string]string{"code": result.reason})
+						return
+					}
+					writeNoStoreJSON(w, http.StatusConflict, map[string]string{"code": "popup_unavailable", "message": "Chrome could not open the extension popup."})
+					return
+				}
+				if result.reason == "sharing" && command.destination == "reload-extension" {
+					writeNoStoreJSON(w, http.StatusConflict, map[string]any{
+						"code": "host_busy", "status": "refused", "reason": result.reason,
+						"confirmation_id": requestID, "message": "Confirm stopping the current share to reload Chrome’s extension.",
+					})
+					return
+				}
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusConflict)
 				_ = json.NewEncoder(w).Encode(map[string]any{
@@ -531,7 +857,7 @@ func (h *chromeHosts) waitForReload(w http.ResponseWriter, r *http.Request, requ
 			default:
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusConflict)
-				_ = json.NewEncoder(w).Encode(map[string]any{"code": "host_offline", "status": "offline", "message": "Chrome disconnected before completing the reload."})
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "host_offline", "status": "offline", "message": "Chrome disconnected before completing the command."})
 			}
 			return
 		}
@@ -543,7 +869,7 @@ func (h *chromeHosts) waitForReload(w http.ResponseWriter, r *http.Request, requ
 			accepted = command.accepted
 			result = command.result
 			if !finished {
-				delete(h.reloads, requestID)
+				delete(h.commands, requestID)
 			}
 			h.mu.Unlock()
 			if finished {
@@ -554,12 +880,12 @@ func (h *chromeHosts) waitForReload(w http.ResponseWriter, r *http.Request, requ
 			} else {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusGatewayTimeout)
-				_ = json.NewEncoder(w).Encode(map[string]any{"code": "extension_timeout", "status": "failed", "message": "Chrome did not acknowledge the reload."})
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "extension_timeout", "status": "failed", "message": "Chrome did not acknowledge the command."})
 			}
 			return
-		case <-r.Context().Done():
+		case <-cancelled:
 			h.mu.Lock()
-			delete(h.reloads, requestID)
+			delete(h.commands, requestID)
 			h.mu.Unlock()
 			return
 		}
@@ -594,6 +920,13 @@ func (h *chromeHosts) list(w http.ResponseWriter, r *http.Request, owner string)
 		entry := map[string]any{"id": id, "label": "Chrome · " + hostname, "online": online, "agent_tabs": agentTabs}
 		if hasMeta {
 			entry["extension_version"] = meta.Version
+			if online && meta.InventoryStatus != "" {
+				entry["inventory_status"] = meta.InventoryStatus
+				entry["extension_inventory"] = meta.Inventory
+			}
+			if meta.Preferences != nil {
+				entry["preferences"] = meta.Preferences
+			}
 			entry["protocol_versions"] = meta.Protocols
 			entry["capabilities"] = meta.Capabilities
 			entry["compatibility"] = assessChromeExtension(meta)
@@ -694,19 +1027,23 @@ func (h *chromeHosts) remove(w http.ResponseWriter, r *http.Request, id string) 
 	delete(h.agentTabsSeen, id)
 	delete(h.agentListeners, id)
 	delete(h.hosts, id)
-	for requestID, command := range h.reloads {
+	for requestID, command := range h.commands {
 		if command.hostID != id {
 			continue
 		}
 		if !command.finished {
 			command.finished = true
-			command.result = chromeReloadResult{status: "offline"}
+			command.result = chromeCommandResult{status: "offline"}
 			select {
 			case command.notify <- struct{}{}:
 			default:
 			}
 		}
-		delete(h.reloads, requestID)
+		delete(h.commands, requestID)
+	}
+	if ch := h.popupListeners[id]; ch != nil {
+		delete(h.popupListeners, id)
+		close(ch)
 	}
 	if ch := h.listeners[id]; ch != nil {
 		delete(h.listeners, id)
@@ -762,19 +1099,29 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Token            string           `json:"token"`
-		AgentTabs        bool             `json:"agent_tabs"`
-		SessionID        string           `json:"session_id"`
-		RequestID        string           `json:"request_id"`
-		ExtensionVersion string           `json:"extension_version"`
-		ProtocolVersions []string         `json:"protocol_versions"`
-		Capabilities     []string         `json:"capabilities"`
-		Outcome          string           `json:"outcome"`
-		Reason           string           `json:"reason"`
-		ReloadRequestID  string           `json:"reload_request_id"`
-		Tabs             []chromeTabEntry `json:"tabs"`
+		Token     string `json:"token"`
+		AgentTabs bool   `json:"agent_tabs"`
+		SessionID string `json:"session_id"`
+		RequestID string `json:"request_id"`
+		chromeInventory
+		ExtensionVersion string             `json:"extension_version"`
+		ProtocolVersions []string           `json:"protocol_versions"`
+		Capabilities     []string           `json:"capabilities"`
+		PopupState       *chromePopupState  `json:"popup_state"`
+		Outcome          string             `json:"outcome"`
+		Reason           string             `json:"reason"`
+		Preferences      *chromePreferences `json:"preferences"`
+		StudioID         string             `json:"studio_id"`
+		HandoffKey       string             `json:"handoff_key"`
+		HandoffRequestID string             `json:"handoff_request_id"`
+		ReloadRequestID  string             `json:"reload_request_id"`
+		Tabs             []chromeTabEntry   `json:"tabs"`
 	}
 	if !decodeChromeBodyLimit(w, r, &body, chromeTabsBodyLimit) {
+		return
+	}
+	if body.PopupState != nil && (r.URL.Path != chromeHostsPath+"/ack" || !body.PopupState.valid()) {
+		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 	if len(body.Token) != 64 {
@@ -782,7 +1129,8 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	meta, validMeta := normalizeChromeHostExtension(body.ExtensionVersion, body.ProtocolVersions, body.Capabilities)
-	if !validMeta {
+	meta.chromeInventory = body.chromeInventory
+	if !validMeta || !meta.chromeInventory.valid(meta.Version) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
@@ -807,10 +1155,24 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		h.remove(w, r, id)
 		return
 	}
+	// A share is live only for the poll that reports it. Older workers
+	// may omit their version but must never inherit another poll's target.
+	if !meta.reported() && r.URL.Path == chromeHostsPath+"/poll" {
+		previous := h.hosts[id]
+		previous.StudioID = ""
+		h.hosts[id] = previous
+	}
 	if meta.reported() {
+		meta.Preferences = body.Preferences
+		meta.StudioID = body.StudioID
+		if body.SessionID != "" && r.URL.Path == chromeHostsPath+"/poll" {
+			meta.StudioID = body.SessionID
+		}
 		h.hosts[id] = meta
 	}
 	if r.URL.Path == chromeHostsPath+"/poll" || r.URL.Path == chromeHostsPath+"/register" {
+		w.Header().Set("Access-Control-Expose-Headers", "X-Vrooli-Host-Inventory")
+		w.Header().Set("X-Vrooli-Host-Inventory", "1")
 		h.lastSeen[id] = time.Now()
 		h.agentTabsSeen[id] = body.AgentTabs
 	}
@@ -821,16 +1183,52 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		command := h.reloads[body.RequestID]
+		command := h.commands[body.RequestID]
 		if command == nil || command.hostID != id {
 			h.mu.Unlock()
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
+		if command.accepted {
+			h.mu.Unlock()
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		if (body.PopupState != nil) != (command.inlinePopup && body.Outcome == "accepted") {
+			h.mu.Unlock()
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if command.resumeStudio != "" && body.Outcome == "accepted" {
+			key, err := base64.StdEncoding.Strict().DecodeString(body.HandoffKey)
+			if err != nil || len(key) != 32 || len(body.HandoffKey) != 44 {
+				h.mu.Unlock()
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			command.handoffKey = body.HandoffKey
+			command.handoffUntil = time.Now().Add(defaultChromeReloadTimeout)
+		}
 		if body.Outcome == "refused" {
 			command.finished = true
-			command.result = chromeReloadResult{status: "refused", reason: strings.TrimSpace(body.Reason)}
-			delete(h.reloads, body.RequestID)
+			command.result = chromeCommandResult{status: "refused", reason: strings.TrimSpace(body.Reason)}
+			delete(h.commands, body.RequestID)
+		} else if command.destination == "open-extension" {
+			command.finished = true
+			command.result = chromeCommandResult{status: "opened", popupState: body.PopupState}
+			delete(h.commands, body.RequestID)
+		} else if command.destination == "preference" {
+			if body.Preferences == nil {
+				h.mu.Unlock()
+				w.WriteHeader(400)
+				return
+			}
+			current := h.hosts[id]
+			current.Preferences = body.Preferences
+			h.hosts[id] = current
+			command.finished = true
+			command.result = chromeCommandResult{status: "saved", extension: current}
+			delete(h.commands, body.RequestID)
 		} else {
 			command.accepted = true
 		}
@@ -870,7 +1268,7 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == chromeHostsPath+"/tabs" {
-		if !validBrowserSessionSelector(body.RequestID) || len(body.Tabs) > 200 {
+		if !validBrowserSessionSelector(body.RequestID) || len(body.Tabs) > 500 {
 			h.mu.Unlock()
 			w.WriteHeader(http.StatusBadRequest)
 			return
@@ -900,16 +1298,36 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(204)
 		return
 	}
+	// The reload key exists only in this outstanding owner command. A
+	// matching host may claim it once, before reporting the restored share.
+	if body.HandoffRequestID != "" {
+		command := h.commands[body.HandoffRequestID]
+		if body.ReloadRequestID != "" || body.SessionID != "" || command == nil || command.hostID != id || !command.accepted ||
+			command.handoffKey == "" || !time.Now().Before(command.handoffUntil) {
+			h.mu.Unlock()
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		key := command.handoffKey
+		command.handoffKey = ""
+		h.mu.Unlock()
+		writeNoStoreJSON(w, http.StatusOK, map[string]string{"handoff_key": key})
+		return
+	}
 	if body.ReloadRequestID != "" {
 		if len(body.ReloadRequestID) > 128 {
 			h.mu.Unlock()
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if command := h.reloads[body.ReloadRequestID]; command != nil && command.hostID == id {
+		if command := h.commands[body.ReloadRequestID]; command != nil && command.destination == "reload-extension" && command.hostID == id {
 			command.finished = true
-			command.result = chromeReloadResult{status: "reloaded", extension: h.hosts[id]}
-			delete(h.reloads, body.ReloadRequestID)
+			if !command.accepted || !meta.reported() || (command.resumeStudio != "" && (command.handoffKey != "" || body.StudioID != command.resumeStudio || body.SessionID != "")) {
+				command.result = chromeCommandResult{status: "resume_failed"}
+			} else {
+				command.result = chromeCommandResult{status: "reloaded", extension: h.hosts[id]}
+			}
+			delete(h.commands, body.ReloadRequestID)
 			select {
 			case command.notify <- struct{}{}:
 			default:
@@ -921,26 +1339,40 @@ func (h *chromeHosts) extension(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	if queued, ok := h.queued[id]; ok {
+	// While an agent holds the tab the owner may open a bound toolbar
+	// popup. Keep this poll out of launch, reload and queued share delivery.
+	popupOnly := body.SessionID != ""
+	if queued, ok := h.queued[id]; ok && !popupOnly {
 		delete(h.queued, id)
 		h.mu.Unlock()
 		writeNoStoreJSON(w, http.StatusOK, queued)
 		return
 	}
-	if h.listeners[id] != nil {
+	if h.listeners[id] != nil || h.popupListeners[id] != nil {
 		h.mu.Unlock()
 		w.WriteHeader(409)
 		return
 	}
-	ch := make(chan chromeRequest)
-	delete(h.ready, id)
-	h.listeners[id] = ch
-	if body.AgentTabs {
-		h.agentListeners[id] = ch
+	ch := make(chan chromeRequest, 1)
+	if h.pollChanged != nil {
+		close(h.pollChanged)
+		h.pollChanged = nil
+	}
+	if popupOnly {
+		h.popupListeners[id] = ch
+	} else {
+		delete(h.ready, id)
+		h.listeners[id] = ch
+		if body.AgentTabs {
+			h.agentListeners[id] = ch
+		}
 	}
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
+		if h.popupListeners[id] == ch {
+			delete(h.popupListeners, id)
+		}
 		if h.listeners[id] == ch {
 			delete(h.agentListeners, id)
 			delete(h.listeners, id)

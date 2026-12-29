@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-08-26T09:02:31-04:00"
+    "last_validated_at": "2026-12-29T02:07:54-05:00"
   },
   "requirements": [
     {
@@ -161,11 +161,19 @@
     {
       "id": "REQ-P0-001E2E-SESSION-PRECONDITION",
       "title": "Browser cases establish a terminal session precondition",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-001",
       "category": "core",
       "description": "When a browser case opens the terminal workspace, web-console MUST establish or verify its own terminal session before the strict workspace assertion runs.",
-      "validation": [{"type": "automation", "ref": "bas/cases/01-foundation/01-terminal/multi-pane-independent-io.json", "phase": "integration", "status": "implemented", "notes": "The case invokes ensure-session before open-workspace."}]
+      "validation": [
+        {
+          "type": "automation",
+          "ref": "bas/cases/01-foundation/01-terminal/multi-pane-independent-io.json",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "The case invokes ensure-session before open-workspace."
+        }
+      ]
     }
   ]
 }

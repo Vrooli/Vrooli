@@ -45,11 +45,13 @@ type STTOptions struct {
 
 // STTResult is the deduplicated, hallucination-filtered transcription.
 type STTResult struct {
-	Text         string
-	ProviderTier int32
-	ProviderID   string
-	ModelID      string
-	LatencyMS    float64
+	SpeakerPolicy        string
+	RepetitionSuppressed bool
+	Text                 string
+	ProviderTier         int32
+	ProviderID           string
+	ModelID              string
+	LatencyMS            float64
 }
 
 // TextToSpeech renders text to audio bytes and lists available voices.

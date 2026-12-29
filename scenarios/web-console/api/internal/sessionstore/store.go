@@ -235,9 +235,21 @@ type Store interface {
 	SetProvenance(ctx context.Context, id string, origin Origin, owner, displayLabel string) error
 }
 
+// RecoveredAs verifies a durable, same-owner recovery of a known agent
+// conversation. Neither a matching label nor a shared working directory
+// is evidence that private session state belongs to a replacement pane.
+func (m Metadata) RecoveredAs(next Metadata) bool {
+	return m.Status == StatusDismissed && next.ID != "" && m.RecoveredInto == next.ID &&
+		m.AgentSessionID != "" && m.AgentSessionID == next.AgentSessionID &&
+		m.AgentType == next.AgentType && m.Owner == next.Owner
+}
+
 // SQLStore implements Store using SQLite.
 type SQLStore struct {
-	db dbx.Handle
+	// OnRecovery moves dependent state in the same transaction as the
+	// durable replacement edge. Configure before serving requests.
+	OnRecovery func(context.Context, *sql.Tx, string, string) error
+	db         dbx.Handle
 }
 
 // NewSQL creates a new SQLite-backed session metadata store.
@@ -589,7 +601,17 @@ func (s *SQLStore) transition(ctx context.Context, id string, target Status, at 
 	if affected != 1 {
 		return fmt.Errorf("session %s status changed during transition", id)
 	}
+	if target == StatusDismissed && recoveredInto != "" && s.OnRecovery != nil {
+		if err := s.OnRecovery(ctx, tx, id, recoveredInto); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
+}
+
+// GetTx reads the same metadata snapshot as a recovery transaction.
+func GetTx(ctx context.Context, tx *sql.Tx, id string) (Metadata, error) {
+	return scanMetadata(tx.QueryRowContext(ctx, "SELECT "+selectColumns+" FROM sessions WHERE id=?", id))
 }
 
 func (s *SQLStore) MarkArchived(ctx context.Context, id string, at time.Time, note string) error {

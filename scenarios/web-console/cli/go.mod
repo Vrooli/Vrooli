@@ -16,6 +16,7 @@ require (
 	github.com/santhosh-tekuri/jsonschema/v5 v5.3.1 // indirect
 	github.com/vrooli/envkit-go v0.0.0 // indirect
 	github.com/vrooli/repo-contract-go v0.0.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 )
 
 replace github.com/vrooli/api-core => ../../../packages/api-core

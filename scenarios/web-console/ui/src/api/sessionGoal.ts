@@ -60,6 +60,7 @@ export interface SessionGoal {
   checks?: { label: string; detail: string; verified: boolean }[];
 }
 export interface GoalView {
+  progress?: string;
   canTrack?: boolean;
   recent?: NonNullable<SessionGoal["history"]>;
   managed: boolean;

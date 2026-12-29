@@ -121,6 +121,14 @@ describe("voice rejection banner", () => {
     expect(screen.getByTestId(DISMISS)).toBeInTheDocument();
   });
 
+  it("explains repetition without offering speaker bypass", async () => {
+    await i18n.changeLanguage("en");
+    renderRejection(retryable({ cause: "empty-transcript", repetitionSuppressed: true, durationMs: 8200 }));
+    expect(screen.getByText("Possible repetition detected")).toBeInTheDocument();
+    expect(screen.getByText(/nothing was inserted.*8.2s/)).toBeInTheDocument();
+    expect(screen.getByTestId(RETRY)).toHaveTextContent("Retry");
+  });
+
   it("renders empty-transcript title/detail in en locale", async () => {
     await i18n.changeLanguage("en");
     renderRejection(retryable({ cause: "empty-transcript", durationMs: 8_200 }));

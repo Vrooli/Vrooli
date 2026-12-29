@@ -543,3 +543,22 @@ it.each([true, false])(
     confirm.mockRestore();
   },
 );
+
+it("shows resume immediately and keeps progress through the manager handoff", async () => {
+  vi.mocked(getGoal).mockResolvedValue({
+    ...running,
+    goal: { ...running.goal, status: "paused" },
+  });
+  let finish!: (view: GoalView) => void;
+  vi.mocked(updateGoal).mockReturnValueOnce(new Promise<GoalView>((resolve) => {
+    finish = resolve;
+  }));
+  render(<Harness />);
+  const badge = await screen.findByTestId("goal-status");
+  fireEvent.click(badge);
+  fireEvent.click(await screen.findByText("Resume"));
+  expect(badge).toHaveAccessibleName("Goal details · Resuming goal");
+  expect(badge).toHaveAttribute("aria-busy", "true");
+  finish({ ...running, revision: 2, progress: "Checking reply" });
+  await waitFor(() => expect(badge).toHaveAccessibleName("Goal details · Checking reply"));
+});

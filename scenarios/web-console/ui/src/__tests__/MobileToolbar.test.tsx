@@ -975,6 +975,18 @@ describe("MobileToolbar — appendText (voice transcript insertion)", () => {
     expect(textarea.value).toBe("keep NEW keep");
   });
 
+  it("keeps one closing period when replacing a dictated phrase", async () => {
+    const { ref, textarea } = renderWithRef();
+    fireEvent.change(textarea, { target: { value: "Please wait." } });
+    textarea.focus();
+    textarea.setSelectionRange(7, 11);
+    fireEvent.select(textarea);
+    act(() => getToolbarHandle(ref).appendText(" stop. "));
+    await flushRaf();
+    expect(textarea.value).toBe("Please stop.");
+    expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([11, 11]);
+  });
+
   it("uses the last-known caret even after focus has moved away (e.g. to mic button)", async () => {
     const { ref, textarea } = renderWithRef();
     fireEvent.change(textarea, { target: { value: "abc xyz" } });

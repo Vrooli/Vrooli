@@ -99,6 +99,7 @@ vi.mock("../../audio-integration/api/voice", async (importOriginal) => {
     transcribeAudioBypassFilter: vi.fn().mockResolvedValue(""),
     transcribeAudio: vi.fn().mockResolvedValue(""),
     transcribeAudioWithRetry: vi.fn().mockResolvedValue(""),
+    transcribeAudioWithRetryDetailed: vi.fn().mockResolvedValue({ text: "" }),
   };
 });
 vi.mock("../../audio-integration/hooks/voice/wakeword", async (importOriginal) => {
@@ -149,6 +150,7 @@ vi.mock("../../audio-integration", async (importOriginal) => {
     transcribeAudioBypassFilter: vi.fn().mockResolvedValue(""),
     transcribeAudio: vi.fn().mockResolvedValue(""),
     transcribeAudioWithRetry: vi.fn().mockResolvedValue(""),
+    transcribeAudioWithRetryDetailed: vi.fn().mockResolvedValue({ text: "" }),
   };
 });
 

@@ -1,3 +1,4 @@
+import RemoteAccess from "./settings/RemoteAccess";
 // DOC: docs/internal/SEAMS.md#capability-registry-seam-api
 // DOC: docs/internal/SEAMS.md#connected-scenarios-registry-seam-api-ui
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -379,6 +380,7 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
     enabled: Boolean(scope), staleTime: 30_000, retry: false,
     meta: { operation: "integrations.subscription_summary.get" },
   });
+  const [remoteOpen, setRemoteOpen] = useState(false);
   const caps = useMemo(() => capabilities.data?.capabilities ?? [], [capabilities.data]);
   const commercialCapabilityId = caps.find((cap) => cap.status === "unavailable")?.id ?? "";
   const queryClient = useQueryClient();
@@ -482,10 +484,14 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
         )}
         <GoogleAccountSetup onClose={() => { setGoogleSetupOpen(false); setOAuthReturn(undefined); }} oauthReturn={oauthReturn} />
       </> : <>
+        {distributionPolicy.phoneAccess && <details className="mb-4 rounded-xl border border-wc-border p-4" onToggle={event => setRemoteOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer font-semibold">Remote access</summary>
+          <RemoteAccess open={open && remoteOpen} />
+        </details>}
         <IntegrationsOverview
           header={header}
           groups={groups}
-          dependencies={caps}
+          dependencies={caps.filter(cap => cap.dependencySlug !== "tunnel-manager")}
           decorateDependency={(dependency) => {
             const cap = caps.find((item) => item.id === dependency.id);
             return cap ? dependencyDetails(cap, pendingId, outcome?.capabilityId === cap.id ? outcome : undefined, run, t) : {};

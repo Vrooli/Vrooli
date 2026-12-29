@@ -1,5 +1,5 @@
 import { createRef, type ComponentProps } from "react";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../../test-utils";
 import { strings } from "../../consts/strings";
@@ -175,6 +175,36 @@ describe("NativeDeviceWorkspacePane", () => {
     fireEvent.keyDown(canvas, { key: "Enter" });
     expect(props.onActivateSurface).toHaveBeenCalledTimes(1);
     expect(props.onInput).not.toHaveBeenCalled();
+  });
+
+
+  it("sends physical keyboard text and Android keys while controlling", async () => {
+    const onInput = vi.fn(async () => {});
+    const { canvas, pointer } = setup({ controller: true, onInput });
+    pointer("pointerdown");
+    expect(canvas).toHaveFocus();
+    fireEvent.keyDown(canvas, { key: "a" });
+    await waitFor(() => { expect(onInput).toHaveBeenCalledWith({ kind: "text", text: "a" }); });
+    fireEvent.keyDown(canvas, { key: "Enter" });
+    await waitFor(() => { expect(onInput).toHaveBeenCalledWith({ kind: "key", key: "KEYCODE_ENTER" }); });
+    fireEvent.keyDown(canvas, { key: "Backspace" });
+    await waitFor(() => { expect(onInput).toHaveBeenCalledWith({ kind: "key", key: "KEYCODE_DEL" }); });
+    const callsBeforeTab = onInput.mock.calls.length;
+    fireEvent.keyDown(canvas, { key: "Tab" });
+    expect(onInput).toHaveBeenCalledTimes(callsBeforeTab);
+  });
+
+  it("streams text and special keys from the on-screen device keyboard", async () => {
+    const onInput = vi.fn(async () => {});
+    setup({ controller: true, keyboardOpen: true, onInput });
+    const textbox = await screen.findByRole("textbox", { name: strings.nativeDeviceWorkspace.keyboardText });
+    expect(textbox).toHaveFocus();
+    fireEvent.change(textbox, { target: { value: "hello device" } });
+    await waitFor(() => { expect(onInput).toHaveBeenCalledWith({ kind: "text", text: "hello device" }); });
+    fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+    await waitFor(() => { expect(onInput).toHaveBeenCalledWith({ kind: "key", key: "KEYCODE_ENTER" }); });
+    fireEvent.change(textbox, { target: { value: "hello devic" } });
+    await waitFor(() => { expect(onInput).toHaveBeenCalledWith({ kind: "key", key: "KEYCODE_DEL" }); });
   });
 
   it("offers wake recovery when the device turns its screen off", () => {

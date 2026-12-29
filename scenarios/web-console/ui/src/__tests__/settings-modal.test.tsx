@@ -76,6 +76,16 @@ describe("SettingsModal", () => {
     setDesktopViewport();
   });
 
+  it("keeps the phone shortcut and opens remote access in the drawer", async () => {
+    const api = await import("../api/client");
+    const endpoint = vi.spyOn(api, "authenticatedRestFetch").mockResolvedValue(Response.json({ exposed: false, protected: false, canRegister: true }));
+    try {
+      mockStoreState.settingsInitialTab = "phone";
+      render(<SettingsModal sessions={[]} onDeleteSession={vi.fn()} />);
+      expect(await screen.findByRole("button", { name: "Connect my phone" })).toBeVisible();
+    } finally { endpoint.mockRestore(); }
+  });
+
   it("does not render when closed", () => {
     mockStoreState.settingsModalOpen = false;
     render(<SettingsModal sessions={[]} onDeleteSession={vi.fn()} />);
@@ -97,9 +107,9 @@ describe("SettingsModal", () => {
       expect(group).toHaveAccessibleName();
       return within(group).getAllByRole("tab").map((tab) => tab.getAttribute("data-testid"));
     });
-    expect(groupedTabIds).toHaveLength(15);
-    expect(new Set(groupedTabIds).size).toBe(15);
-    expect(groupedTabIds).toContain("settings-tab-deployments");
+    expect(groupedTabIds).toHaveLength(14);
+    expect(new Set(groupedTabIds).size).toBe(14);
+    expect(groupedTabIds).not.toContain("settings-tab-deployments");
     expect(groupedTabIds).toContain("settings-tab-phone");
   });
 
@@ -263,7 +273,7 @@ describe("SettingsModal", () => {
     expect(screen.getByTestId("settings-tab-voice-input")).toBeTruthy();
     expect(screen.getByTestId("settings-tab-voice-output")).toBeTruthy();
     expect(screen.queryByTestId("settings-tab-sessions")).toBeNull();
-    expect(screen.queryByTestId("settings-tab-deployments")).toBeNull();
+    expect(screen.queryByTestId("settings-tab-phone")).toBeNull();
 
     fireEvent.change(search, { target: { value: "font" } });
     expect(screen.getByTestId("settings-tab-workspace")).toBeTruthy();

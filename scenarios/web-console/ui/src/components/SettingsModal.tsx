@@ -27,7 +27,6 @@ import VoiceInputSection from "./settings/VoiceInputSection";
 import WorkspaceSection from "./settings/WorkspaceSection";
 import AccountSection from "./settings/AccountSection";
 import DevicesSection from "./settings/DevicesSection";
-import DeploymentsSection from "./settings/DeploymentsSection";
 import type { InstallOutcome } from "../api/capabilities";
 import type { Machine } from "../api/machines";
 import {
@@ -104,7 +103,6 @@ const SECTION_COMPONENTS: Record<SettingsTabId, SettingsSectionComponent> = {
   "handoff-rules": HandoffRulesPanel as SettingsSectionComponent,
   integrations: IntegrationsSection as SettingsSectionComponent,
   notifications: NotificationsSection as SettingsSectionComponent,
-  deployments: DeploymentsSection as SettingsSectionComponent,
 };
 
 /** The library keeps `settings-tab-<id>` reachable so existing flows still address a tab. */

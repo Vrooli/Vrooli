@@ -60,7 +60,7 @@ export default function OptionalDependencies({ open }: { open: boolean }) {
     <h3 className="m-0 text-base font-semibold">{t(P.title)}</h3>
     <p className="mt-1 text-sm text-wc-text-muted">{t(P.description)}</p>
     {(catalog.isError || catalogError) && <div role="alert" className="grid justify-items-start gap-2"><p className="m-0">{catalogError ?? t(P.unavailable)}</p><Button type="button" size="sm" variant="secondary" disabled={catalog.isFetching} onClick={refresh}>{catalog.isFetching ? t(P.retrying) : t(P.retry)}</Button></div>}
-    {entries.map((component) => {
+    {entries.filter(component => component.entry.owner !== "tunnel-manager").map((component) => {
       const installed = catalog.data?.installed.find((row) => row.signed.entry.id === component.entry.id);
       const available = catalog.data?.available.some(row => row.entry.id === component.entry.id);
       const update = installed && installed.signed.entry.version !== component.entry.version;

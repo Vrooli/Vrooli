@@ -1,3 +1,6 @@
+## WCX — in-place file editing (2026-12-23)
+
+Added file editing for writable Markdown, code, text, and CSV previews. The shared viewer's `PreviewSource` now declares an optional `edit` capability with `writeText` and a content-bound revision; `FileEditor` provides an in-place editor with line numbers, wrap/font preferences, Tab/Enter indentation, `Ctrl/⌘+S`, dirty-state confirmation, browser unload warning, and a draft-preserving conflict reload path. Web Console's `FilePreviewService` adds `WriteTextContent` with revision compare, atomic write, preserved mode, symlink-safe target resolution, read-only/archive/binary guards, and refreshed preview metadata. Evidence: file-viewer suite 81 files / 711 tests, focused Web Console UI suites 3 files / 33 tests plus Workspace/WorkspaceFilePreview 96 tests, API `handlers/file_preview` and `internal/filepreview` suites plus root `TestFilePreview` tests, `go test -run '^$' ./...` for API and CLI, proto `verify-committed-gen`, and production Vite build pass. Served 390/768/1440 geometry and live-browser save/conflict verification remain open.
 
 ## WCX3 — shared persistent attention entry point (2026-12-08)
 

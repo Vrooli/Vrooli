@@ -49,6 +49,9 @@ var (
 	// mutated between listing pages). CodeAborted, because retrying from the
 	// start is the correct client response.
 	ErrStale = errors.New("target changed")
+	// ErrContentTooLarge — a save payload exceeds the bounded inline text limit.
+	// CodeResourceExhausted so the client can explain the size limit.
+	ErrContentTooLarge = errors.New("content too large")
 )
 
 func (h *connectHandler) Resolve(ctx context.Context, req *connect.Request[filepreviewv1.ResolveRequest]) (*connect.Response[filepreviewv1.ResolveResponse], error) {
@@ -88,6 +91,36 @@ func (h *connectHandler) GetTextContent(ctx context.Context, req *connect.Reques
 		Truncated:    res.Truncated,
 		Line:         int32(res.Line),
 		HasLine:      res.HasLine,
+		Revision:     res.Revision,
+	}), nil
+}
+
+func (h *connectHandler) WriteTextContent(ctx context.Context, req *connect.Request[filepreviewv1.WriteTextContentRequest]) (*connect.Response[filepreviewv1.WriteTextContentResponse], error) {
+	sessionID := strings.TrimSpace(req.Msg.GetSessionId())
+	previewID := strings.TrimSpace(req.Msg.GetPreviewId())
+	expectedRevision := strings.TrimSpace(req.Msg.GetExpectedRevision())
+	if sessionID == "" || previewID == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id and preview_id are required"))
+	}
+	if expectedRevision == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expected_revision is required"))
+	}
+	res, err := h.deps.Service.WriteTextContent(ctx, WriteInput{
+		SessionID:        sessionID,
+		PreviewID:        previewID,
+		Content:          req.Msg.GetContent(),
+		ExpectedRevision: expectedRevision,
+	})
+	if err != nil {
+		return nil, h.classify(err, "file_preview.WriteTextContent")
+	}
+	return connect.NewResponse(&filepreviewv1.WriteTextContentResponse{
+		ResolvedPath:  res.ResolvedPath,
+		PreviewKind:   kindToProto(res.Kind),
+		MimeType:      res.MIMEType,
+		SizeBytes:     res.SizeBytes,
+		MtimeUnixNano: res.ModTimeUnixNano,
+		Revision:      res.Revision,
 	}), nil
 }
 
@@ -155,6 +188,8 @@ func (h *connectHandler) classify(err error, op string) error {
 		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, ErrPreviewUnavailable):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, ErrContentTooLarge):
+		return connect.NewError(connect.CodeResourceExhausted, err)
 	case errors.Is(err, ErrStale):
 		return connect.NewError(connect.CodeAborted, err)
 	default:
@@ -302,6 +337,7 @@ func resolveToProto(res ResolveResult) *filepreviewv1.ResolveResponse {
 		SupportsRange:        res.SupportsRange,
 		TextContentAvailable: res.TextContentAvailable,
 		ListingAvailable:     res.ListingAvailable,
+		CanEdit:              res.CanEdit,
 		BlobUrl:              res.BlobURL,
 		ExpiresUnixNano:      res.ExpiresUnixNano,
 		Warnings:             append([]string(nil), res.Warnings...),

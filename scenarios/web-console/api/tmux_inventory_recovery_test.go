@@ -4,28 +4,18 @@ package main
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 )
 
 func TestRecoveryInventoryDistinguishesMissingAndUnreadable(t *testing.T) {
-	requireIsolatedTmux(t)
-	// A unique short socket also isolates parallel runs of this exact test.
-	dir, err := os.MkdirTemp("", "wci-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	t.Setenv("WC_TMUX_SOCKET", filepath.Join(dir, "server.sock"))
+	requireTmux(t)
 	if ids, err := DiscoverTmuxSessions(); err != nil || len(ids) != 0 {
 		t.Fatalf("absent server: %v, %v", ids, err)
 	}
 	if out, err := tmuxCmd("new-session", "-d", "-s", tmuxSessionPrefix+"survivor", "/bin/sh").CombinedOutput(); err != nil {
 		t.Fatalf("create isolated server: %v %s", err, out)
 	}
-	t.Cleanup(func() { _ = tmuxCmd("kill-server").Run() })
 	t.Run("client unavailable", func(t *testing.T) {
 		t.Setenv("PATH", t.TempDir())
 		if _, err := DiscoverTmuxSessions(); err == nil {

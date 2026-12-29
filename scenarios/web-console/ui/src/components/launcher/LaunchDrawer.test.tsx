@@ -1570,3 +1570,49 @@ describe("OpenCode step limit", () => {
     expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ agentLaunch: expect.objectContaining({ agent_id: "opencode", step_limit: 25 }) }));
   });
 });
+
+describe("Manage agents opened by address", () => {
+  const signedOut = () => {
+    capabilities.listHarnesses.mockResolvedValue({ targetId: "local", harnesses: [harness("claude", { signInCommand: "claude auth login" }), harness("codex")] } as never);
+    capabilities.agentUpdate.mockImplementation(((request: { agentId: string }) => Promise.resolve(update(request.agentId, { signInState: "signed_out" }))) as never);
+  };
+  const addressed = (agentId: string, extra: Record<string, unknown> = {}) => {
+    const onPage = vi.fn();
+    render(<TerminalLauncher open={false} onClose={vi.fn()} onLaunch={onLaunch} shortcuts={AGENTS} availableTargets={[target()]}
+      manage={{ page: { agentId }, onPage, trigger: { current: null }, ...extra }} />);
+    return onPage;
+  };
+
+  it("shows the named agent without the launcher, and closing launches nothing", async () => {
+    const onPage = addressed("claude");
+    expect(await screen.findByTestId("launcher-agent-detail-claude")).toBeInTheDocument();
+    expect(screen.queryByTestId("terminal-launcher")).toBeNull();
+    fireEvent.click(screen.getByTestId("launcher-management-back"));
+    expect(onPage).toHaveBeenCalledWith("list");
+    expect(onLaunch).not.toHaveBeenCalled();
+  });
+
+  it("leaves for the caller in one press when it has somewhere to go back to", async () => {
+    const onPage = addressed("claude", { returnLabel: strings.launcher.backToCaller });
+    await screen.findByTestId("launcher-agent-detail-claude");
+    fireEvent.click(screen.getByTestId("launcher-management-back"));
+    expect(onPage).toHaveBeenCalledWith(null);
+  });
+
+  it("signs in with one press, in a new terminal running the harness's own command", async () => {
+    signedOut();
+    const onSignedIn = vi.fn();
+    addressed("claude", { onSignedIn });
+    fireEvent.click(await screen.findByTestId("launcher-sign-in-action-claude"));
+    expect(onLaunch).toHaveBeenCalledTimes(1);
+    expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({ command: "claude auth login" }));
+    expect(onSignedIn).toHaveBeenCalledOnce();
+  });
+
+  it("offers no sign-in button for a harness that declares no command", async () => {
+    signedOut();
+    addressed("codex");
+    await screen.findByTestId("launcher-agent-three-facts");
+    expect(screen.queryByTestId("launcher-sign-in-codex")).toBeNull();
+  });
+});

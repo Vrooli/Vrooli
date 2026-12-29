@@ -116,7 +116,7 @@ func workspaceOrigin(r *http.Request, port string, bindConversation bool) bool {
 	}
 	switch path {
 	case "/api/v1/desktop/{nodeID}/", "/api/v1/desktop-bridge/":
-	case chromeHostsPath, chromeHostsPath + "/access", chromeHostsPath + "/offer", chromeHostsPath + "/request", chromeHostsPath + "/forget", chromeHostsPath + "/reload", chromeHostsPath + "/pending", chromeHostsPath + "/tabs", chromeExtensionPath, workspaceConversationTargetPath, "/api/v1/browser/stream", "/api/v1/browser/pane/sessions", "/api/v1/browser/pane/pair", "/api/v1/browser/pane/return":
+	case browserExtensionsPath, chromeHostsPath + "/access", chromeExtensionPath, workspaceConversationTargetPath, "/api/v1/browser/stream", "/api/v1/browser/pane/sessions", "/api/v1/browser/pane/pair", "/api/v1/browser/pane/return":
 	case "/" + sessionsconnect.SessionsServiceName + "/":
 		// Connect mounts the entire service under one mux prefix. Restrict the
 		// proxy identity to exactly the two stable-create owner procedures.
@@ -125,7 +125,7 @@ func workspaceOrigin(r *http.Request, port string, bindConversation bool) bool {
 			return false
 		}
 	default:
-		if path != browserTargetsPath && path != deviceTargetsPath && !strings.HasPrefix(path, browserTargetsPath+"/") && !strings.HasPrefix(path, deviceTargetsPath+"/") {
+		if !isChromeConsoleRoute(r.Method, path) && path != browserTargetsPath && path != deviceTargetsPath && !strings.HasPrefix(path, browserTargetsPath+"/") && !strings.HasPrefix(path, deviceTargetsPath+"/") {
 			return false
 		}
 	}

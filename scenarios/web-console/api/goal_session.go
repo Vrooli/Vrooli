@@ -29,7 +29,11 @@ func goalSessionMetadata(m sessionstore.Metadata) sessionstore.Metadata {
 }
 
 func initialGoalBinding(m sessionstore.Metadata, owner string) string {
-	return fmt.Sprintf("%q/%d/%q/%q/%q", m.ID, m.Created.UnixNano(), m.AgentType, owner, "")
+	return goalBinding(m, owner, "")
+}
+
+func goalBinding(m sessionstore.Metadata, owner, thread string) string {
+	return fmt.Sprintf("%q/%d/%q/%q/%q", m.ID, m.Created.UnixNano(), m.AgentType, owner, thread)
 }
 
 func (s *Server) goalObserve(ctx context.Context, id string) (goalObservation, error) {
@@ -39,6 +43,9 @@ func (s *Server) goalObserve(ctx context.Context, id string) (goalObservation, e
 func (s *Server) goalObserveSettled(ctx context.Context, id string, retryRedraw bool) (goalObservation, error) {
 	var o goalObservation
 	var quietAt time.Time
+	var tail interface {
+		InterruptedCompaction(context.Context, string) (string, error)
+	}
 	if !validAgentHomeID(id) || s.sessionStore == nil || s.conversations == nil {
 		return o, errors.New("session or conversation history unavailable")
 	}
@@ -125,6 +132,9 @@ func (s *Server) goalObserveSettled(ctx context.Context, id string, retryRedraw 
 				return o, err
 			}
 			st, present := states[o.ThreadID]
+			tail, _ = client.(interface {
+				InterruptedCompaction(context.Context, string) (string, error)
+			})
 			// OpenCode omits idle sessions from its busy/retry map.
 			settled = ok && a.Prompt == nil && a.State != session.ActivityWaiting && (!present || st.Type == "idle") && !(a.Source == session.SourceHarnessEvent && a.State == session.ActivityWorking)
 		}
@@ -165,12 +175,19 @@ func (s *Server) goalObserveSettled(ctx context.Context, id string, retryRedraw 
 		}
 	}
 	o.InitialBinding = initialGoalBinding(m, o.NativeOwner)
-	o.Binding = fmt.Sprintf("%q/%d/%q/%q/%q", id, m.Created.UnixNano(), m.AgentType, o.NativeOwner, o.ThreadID)
+	o.Binding = goalBinding(m, o.NativeOwner, o.ThreadID)
 	if err := s.goalConversation(ctx, id, &o); err != nil {
 		return goalObservation{}, err
 	}
 	if m.AgentType == sessionstore.AgentOpenCode && o.ThreadID != "" {
+		eligible := o.Idle || o.DisplayPending
 		s.goalOpenCodeUsage(m, &o)
+		if eligible && tail != nil && !o.CreditLimited && (o.UsagePending || !o.Idle || o.OutputSequence == 0) {
+			if reply, err := tail.InterruptedCompaction(ctx, o.ThreadID); err == nil && reply != "" {
+				o.Idle, o.DisplayPending, o.UsagePending, o.InterruptedSummary = true, false, false, true
+				o.ReplyID, o.Reason = reply, "OpenCode stopped during automatic compaction. A verified summary is required before continuing."
+			}
+		}
 	} else if o.ThreadID != "" && o.NativeOwner == "" {
 		s.compactionMgr().terminalUsage(&o, terminalGoalSession(m))
 	}

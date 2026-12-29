@@ -7,7 +7,8 @@ import { BrowserHubPane, decodeBrowserHubBinaryFrame, decodeBrowserHubSessionFra
 import { BrowserNavigationSlot } from "./ManagedBrowserNavigation";
 
 const cue = vi.hoisted(() => vi.fn());
-vi.mock("@vrooli/surface-presentation", () => ({
+vi.mock("@vrooli/surface-presentation", async load => ({
+  ...await load<typeof import("@vrooli/surface-presentation")>(),
   createPresentation: () => ({ show: cue, clear() {}, destroy() {} }),
 }));
 
@@ -180,12 +181,28 @@ describe("BrowserHubPane", () => {
     expect(drawImage).not.toHaveBeenCalled();
   });
 
+  it.each(["managed", "user-attached"] as const)("loads and selects a %s history entry through the controller socket", async mode => {
+    const { socket } = await takeControlByTap(mode, true);
+    await screen.findByRole("button", { name: "Release control" });
+    const historyInputs = () => socket.sent.map(packet => JSON.parse(packet).input).filter(input => input?.type === "history");
+    const back = screen.getByTestId("navigation-slot").querySelector("nav button")!;
+    fireEvent.contextMenu(back);
+    await waitFor(() => expect(historyInputs()[0]?.operation).toBe("list"));
+    act(() => socket.message(JSON.stringify({ type: "recording_input_applied", session_id: "tap-session",
+      input_id: historyInputs()[0].input_id, history: { currentIndex: 1, entries: [
+        { id: "42", title: "Earlier page", url: "https://earlier.test" },
+        { id: "43", title: "Current page", url: "https://current.test" },
+      ] } })));
+    fireEvent.click(await screen.findByText("Earlier page"));
+    await waitFor(() => expect(historyInputs()[1]).toMatchObject({ operation: "traverse", entryId: "42" }));
+  });
+
   async function takeControlByTap(mode: "managed" | "user-attached", same: boolean, refuse?: () => Promise<void>) {
     vi.stubGlobal("WebSocket", FakeWebSocket);
     vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 100, height: 100, close() {} })));
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as unknown as CanvasRenderingContext2D);
-    render(<BrowserHubPane embedded fillWorkspace onControlReturned={refuse} session={{ sessionId: "tap-session", mode, state: "viewer", controller: false,
-      association: { source: "agent-run", verified: true }, capabilities: { observe: true, control: true, frames: true } }} />);
+    render(<NavigationHost><BrowserHubPane embedded fillWorkspace onControlReturned={refuse} session={{ sessionId: "tap-session", mode, state: "viewer", controller: false,
+      association: { source: "agent-run", verified: true }, capabilities: { observe: true, control: true, frames: true } }} /></NavigationHost>);
     const paint = (index: number, source: string) => {
       const socket = FakeWebSocket.created[index]!;
       act(() => {

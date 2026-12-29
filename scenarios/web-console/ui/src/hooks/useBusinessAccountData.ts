@@ -26,6 +26,7 @@ export async function invalidateBusinessAccountData(queryClient: QueryClient): P
 export function clearBusinessAccountData(queryClient: QueryClient): void {
   // Removing a query alone leaves mounted observers displaying their last result.
   queryClient.setQueriesData({ queryKey: [...INTEGRATION_ACCOUNT_KEY, "auth"] }, null);
+  queryClient.setQueriesData({ queryKey: [...INTEGRATION_ACCOUNT_KEY, "phone-access"] }, null);
   queryClient.removeQueries({ queryKey: INTEGRATION_ACCOUNT_KEY });
   queryClient.removeQueries({ queryKey: BUSINESS_ACCOUNTS_KEY });
   queryClient.removeQueries({ queryKey: BUSINESS_ACCOUNT_USAGE_KEY });

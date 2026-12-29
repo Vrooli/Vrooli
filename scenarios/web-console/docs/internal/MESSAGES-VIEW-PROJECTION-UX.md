@@ -320,6 +320,6 @@ see `docs/guides/CONVERSATION_TRACKING.md`). The reproducible served-browser saf
 
 ### Voice in Messages
 
-Choose Dictation and use persistent listening for consecutive phrases. Say “Focus message input” in a session that supports Messages. Pause, dictate a draft, review it in the composer bar, then say “Send message” as a separate phrase. This invokes Send and press Enter and keeps the field focused. “Literal send message” inserts those words. Expanded drafts and attachments still use their normal review controls.
+Choose Dictation and use persistent listening for consecutive phrases. Say “Focus message input” in a session that supports Messages. Dictate a draft, review it in the composer bar, then use the Send control. Both “Send message” and “Literal send message” insert the words into the draft. A pause or a transcription rewrite can produce the same phrase, so dictation alone cannot submit the draft. Expanded drafts and attachments still use their normal review controls.
 
-Only finalized dictation reaches this handler. The terminal command parser reserves the composer phrases before fuzzy matching. The active pane owns the draft. A future device integration should use the same focusInput, appendText and sendVoiceMessage operations through the active workspace, preserving session, focus and pending-send checks. Agent Voice has its own audio path.
+Only finalized dictation reaches this handler. The terminal command parser reserves the composer phrases before fuzzy matching. The active pane owns the draft. Portal uses a separate action path with session, focus and pending-send checks. Agent Voice has its own audio path.

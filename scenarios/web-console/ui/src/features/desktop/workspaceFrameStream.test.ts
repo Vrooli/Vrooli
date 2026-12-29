@@ -143,6 +143,20 @@ describe("workspace frame stream", () => {
     expect(onStreamingChange).toHaveBeenCalledWith(true);
   });
 
+  it("falls back when a browser sends heartbeats but never delivers its first image", async () => {
+    const feed = streamResponse();
+    const fallback = vi.fn();
+    fetch.mockResolvedValueOnce(feed.response);
+    startWorkspaceFrameStream("browser", "quiet", { signal: owner.signal, onFrame, onStreamingChange, onInitialFailure: fallback });
+    for (let i = 0; i < 4; i++) {
+      feed.write(record(0, 0, 0));
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(fallback).toHaveBeenCalledOnce();
+    expect(feed.cancel).toHaveBeenCalledOnce();
+    expect(onStreamingChange).not.toHaveBeenCalled();
+  });
+
   it("keeps a static frame alive while receiving heartbeats and reconnects after they stop", async () => {
     const first = streamResponse();
     const second = streamResponse();

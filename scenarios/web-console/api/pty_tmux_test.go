@@ -781,7 +781,6 @@ func TestTmuxLaunchIsolation(t *testing.T) {
 
 func TestTmuxReattachPreservesLiveProcess(t *testing.T) {
 	requireTmux(t)
-	t.Setenv("WC_TMUX_SCOPE_NAME", "")
 	spec := pty.LaunchSpec{SessionID: "reattach", Shell: "/bin/sh", Cols: 80, Rows: 24}
 	first, err := tmuxPTYFactory(spec)
 	if err != nil {

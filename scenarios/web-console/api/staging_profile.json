@@ -46,7 +46,7 @@
     "scenario": {
       "id": "web-console"
     },
-    "dependencies": {},
+    "dependencies": {"scenarios": ["web-console"], "resources": []},
     "bundle": {
       "include_packages": true,
       "include_autoheal": true,
@@ -60,6 +60,8 @@
     "ports": {},
     "edge": {
       "domain": "staging.vrooli.com",
+      "managed_dns_profile": "cloudflare-default",
+      "dns_policy": "warn",
       "caddy": {
         "enabled": true
       },

@@ -601,7 +601,7 @@ func tmuxCmdContext(ctx context.Context, args ...string) *exec.Cmd {
 }
 
 // tmuxOutput uses the persistent control client for session operations. The
-// nil-control path is intentionally retained for degraded hosts and for
+// nil-control path is intentionally retained for older servers and for
 // construction-time operations that happen before an attach client exists.
 func (p *tmuxPTY) tmuxOutput(ctx context.Context, args ...string) (string, error) {
 	p.mu.Lock()
@@ -1052,9 +1052,10 @@ func tmuxAttach(sessionName string) (*tmuxPTY, error) {
 	// still describe launch. A wider attach client draws padding in the
 	// composer, indistinguishable from draft input to terminal automation.
 	var initial *creackpty.Winsize
-	if out, err := tmuxCmdContext(ctx, "display-message", "-p", "-t", "="+sessionName+":", "#{window_width} #{window_height}").Output(); err == nil {
+	var serverVersion string
+	if out, err := tmuxCmdContext(ctx, "display-message", "-p", "-t", "="+sessionName+":", "#{window_width} #{window_height} #{version}").Output(); err == nil {
 		var cols, rows uint16
-		if _, err := fmt.Sscan(string(out), &cols, &rows); err == nil && cols > 0 && rows > 0 && int64(cols)*int64(rows) <= 1<<20 {
+		if _, err := fmt.Sscan(string(out), &cols, &rows, &serverVersion); err == nil && cols > 0 && rows > 0 && int64(cols)*int64(rows) <= 1<<20 {
 			initial = &creackpty.Winsize{Cols: cols, Rows: rows}
 		}
 	}
@@ -1069,6 +1070,9 @@ func tmuxAttach(sessionName string) (*tmuxPTY, error) {
 	}
 	if initial != nil {
 		p.attachedSize = *initial
+	}
+	if !tmuxControlSafe(serverVersion) {
+		return p, nil
 	}
 	control, controlErr := newTmuxControl(sessionName)
 	if controlErr != nil {

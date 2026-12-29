@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
-const DRAFT_KEY_PREFIX = "wc-mobile-draft";
+import { draftKey } from "../lib/localDrafts";
 const DEBOUNCE_MS = 300;
-
-function draftKey(sessionId?: string | null): string {
-  return sessionId ? `${DRAFT_KEY_PREFIX}-${sessionId}` : DRAFT_KEY_PREFIX;
-}
 
 /**
  * Persists a text draft to localStorage so it survives page reloads and
@@ -80,6 +76,7 @@ export function useDraftPersistence(sessionId?: string | null) {
    */
   const flushDraft = useCallback((session: string | null | undefined, value: string) => {
     const k = draftKey(session);
+    if (!pendingRef.current.has(k)) return;
     cancelPending(k);
     writeNow(k, value);
   }, [cancelPending, writeNow]);
@@ -103,12 +100,22 @@ export function useDraftPersistence(sessionId?: string | null) {
   // within the debounce window of a teardown would otherwise be lost.
   useEffect(() => {
     const pending = pendingRef.current;
-    return () => {
+    const flush = () => {
       for (const [k, entry] of pending) {
         clearTimeout(entry.timer);
         writeNow(k, entry.value);
       }
       pending.clear();
+    };
+    const onVisibility = () => {
+      if (document.hidden) flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+      flush();
     };
   }, [writeNow]);
 

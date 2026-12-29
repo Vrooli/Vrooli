@@ -53,6 +53,8 @@ export interface ChromeHost {
   online: boolean;
   agent_tabs?: boolean;
   extension_version?: string;
+  inventory_status?: "complete" | "partial";
+  extension_inventory?: Array<{ id: string; version: string; enabled: boolean }>;
   protocol_versions?: string[];
   capabilities?: string[];
   compatibility?: { status?: string; reason?: string };
@@ -61,7 +63,7 @@ export interface ChromeHost {
 type HostAction = { host_id: string } | {
   host_id: string;
   web_console_session_id: string;
-  destination: "google-cloud" | "new-tab" | "existing" | "agent-tab" | "share-tab";
+  destination: "google-cloud" | "new-tab" | "existing" | "agent-tab" | "share-tab" | "close-tab";
   tab_id?: number;
 };
 
@@ -91,10 +93,10 @@ export async function chromeTabs(id: string, signal: AbortSignal) {
   return Array.isArray(payload.tabs) ? (payload.tabs as ChromeTabEntry[]) : undefined;
 }
 
-export function reloadChromeHost(signal: AbortSignal, hostId: string) {
+export function reloadChromeHost(signal: AbortSignal, hostId: string, stopShareId?: string) {
   return authenticatedRestFetch("/api/v1/browser/hosts/reload", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ host_id: hostId }), signal, mode: "same-origin", redirect: "error", cache: "no-store",
+    body: JSON.stringify({ host_id: hostId, stop_share_id: stopShareId }), signal, mode: "same-origin", redirect: "error", cache: "no-store",
   });
 }
 
@@ -105,5 +107,70 @@ export function chromeHosts(signal: AbortSignal, action?: HostAction) {
     ...(action && {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
     }),
+  });
+}
+
+export type ChromePopupTarget = { studio_id: string } | { pane_handle: string };
+export type ChromePopupState = {
+  title: string;
+  message: string;
+  actions: Array<{ id: string; label: string }>;
+};
+
+export async function openChromeExtension(hostId: string, extensionId: string, target?: ChromePopupTarget, action?: string, signal?: AbortSignal) {
+  const response = await authenticatedRestFetch("/api/v1/browser/hosts/open-extension", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify({ host_id: hostId, extension_id: extensionId, ...target,
+      ...(action && { popup_command: { action } }) }),
+    mode: "same-origin", redirect: "error", cache: "no-store",
+  });
+  const result = await readChromeResponse(response).catch(() => undefined);
+  if (!response.ok || result?.status !== "opened") {
+    throw Object.assign(new Error("Chrome did not confirm the popup"), { code: result?.code });
+  }
+  if (action) {
+    const state = result.popup_state as ChromePopupState | undefined;
+    if (!state || typeof state.title !== "string" || typeof state.message !== "string" ||
+        !Array.isArray(state.actions) || state.actions.length > 32 ||
+        !state.actions.every(item => typeof item?.label === "string" && typeof item.id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(item.id))) {
+      throw new Error("Invalid extension response");
+    }
+    return state;
+  }
+}
+
+export async function requestChromeReload(signal: AbortSignal, host: ChromeHost, confirmStop?: () => boolean) {
+  let response = await reloadChromeHost(signal, host.id);
+  let result = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (response.status === 409 && result.reason === "sharing" && typeof result.confirmation_id === "string"
+      && !signal.aborted && confirmStop) {
+    if (!confirmStop()) return { status: "reloadCancelled" } as const;
+    response = await reloadChromeHost(signal, host.id, result.confirmation_id);
+    result = await response.json().catch(() => ({})) as Record<string, unknown>;
+  }
+  if (!response.ok) {
+    if (result.code === "share_not_restored") return { status: "reloadShareLost" } as const;
+    if (response.status !== 409) return { status: "failed" } as const;
+    return { status: result.code === "host_busy" ? "reloadBusy" : "offline" } as const;
+  }
+  // A request is complete only after the new service worker reports back.
+  if (result.status !== "reloaded") return { status: "reconnecting" } as const;
+  const updated: ChromeHost = {
+    ...host,
+    ...(typeof result.extension_version === "string" ? { extension_version: result.extension_version } : {}),
+    ...(Array.isArray(result.protocol_versions) ? { protocol_versions: result.protocol_versions as string[] } : {}),
+    ...(Array.isArray(result.capabilities) ? { capabilities: result.capabilities as string[] } : {}),
+    ...(result.compatibility && typeof result.compatibility === "object"
+      ? { compatibility: result.compatibility as ChromeHost["compatibility"] } : {}),
+  };
+  return { status: "reloaded", host: updated } as const;
+}
+
+export function offerSharedTab(targetId: string) {
+  return authenticatedRestFetch("/api/v1/browser/hosts/share-target", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target_id: targetId }),
+    mode: "same-origin", redirect: "error", cache: "no-store",
   });
 }

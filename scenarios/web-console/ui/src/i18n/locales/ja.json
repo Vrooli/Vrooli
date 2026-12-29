@@ -1,4 +1,19 @@
 {
+  "dictationDelivery": {
+    "undo": "音声入力を取り消す",
+    "changed": "下書きが変更されました。残したい音声入力の部分をコピーしてください。",
+    "uncertain": "不足しているテキストをコピーする前に下書きを確認してください。"
+  },
+  "recordingReview": {
+    "title": "保存された音声入力",
+    "notice": "音声はこのブラウザ内に最長24時間保存されます。一部が欠けている場合があります。",
+    "unsaved": "今すぐダウンロードしてください。未保存の録音は最新の1件のみ、15分間またはページを離れるまで利用できます。",
+    "temporary": "ページを再読み込みする前、または離れる前に録音をダウンロードしてください。",
+    "download": "WAVをダウンロード",
+    "remove": "録音を削除",
+    "close": "閉じる",
+    "unavailable": "録音を利用できません。"
+  },
   "browserAccess": {
     "expired": "Chrome タブの共有が終了しました",
     "again": "同じタブを最大 8 時間共有しますか？このエージェントはそのサイト上の現在のページを表示・操作できます。プライベートな操作を先に済ませてください。",
@@ -998,6 +1013,10 @@
     "agentHasAction": "管理で操作できます",
     "noAgentsShown": "このマシンに表示されるコーディングエージェントはありません。管理でオンにしてください。",
     "backToManage": "エージェントの管理に戻る",
+    "backToCaller": "戻る",
+    "signInTitle": "サインアウト中",
+    "signInBody": "サインインすると新しいターミナルが開き、{{name}} が案内します。",
+    "signInAction": "サインイン",
     "cardOrder": "カードの順序",
     "orderCustom": "カスタム",
     "orderRecent": "最近",
@@ -1941,6 +1960,15 @@
       "title": "新規ペインの既定値"
     },
     "sessionsSection": {
+      "draftsAppend": "{{name}} に追加",
+      "draftsCopied": "コピーしました",
+      "draftsCopy": "コピー",
+      "draftsCopyFailed": "上のテキストを選択して手動でコピーしてください。",
+      "draftsDetached": "開いているセッションなし",
+      "draftsEmpty": "このブラウザに未送信の下書きはありません。",
+      "draftsHint": "閉じたセッションを含め、このブラウザに保存された下書きです。追加しても元の下書きは残り、送信されません。",
+      "draftsTitle": "未送信の下書き",
+      "draftsUnavailable": "ブラウザのストレージを利用できません。",
       "actionsLabel": "セッションの操作",
       "active": "アクティブ",
       "archiveStorageError": "アーカイブ容量を計測できませんでした。",
@@ -2069,7 +2097,7 @@
         "shortLabel": "ワークスペース"
       },
       "phone": {
-        "label": "スマートフォンで使う",
+        "label": "リモートアクセス",
         "shortLabel": "スマホ",
         "description": "このコンピューターに接続し、ホーム画面に追加します。"
       },
@@ -2077,11 +2105,6 @@
         "description": "ターミナルを実行できるコンピューターと、このコンソールを開いている画面です。",
         "label": "デバイス",
         "shortLabel": "デバイス"
-      },
-      "deployments": {
-        "description": "ステージングプロファイルとデプロイ状況を確認します。",
-        "label": "デプロイ",
-        "shortLabel": "デプロイ"
       }
     },
     "title": "設定",
@@ -2682,6 +2705,8 @@
     "emptyDetail": "単語を認識できませんでした · {{duration}}保持 — 再試行するか録音し直してください",
     "emptyRetryTitle": "保持した音声をもう一度文字起こしする",
     "emptyTitle": "音声を文字起こしできませんでした",
+    "repetitionTitle": "繰り返しの可能性があります",
+    "repetitionDetail": "同じフレーズが繰り返されたため、テキストは挿入されませんでした。{{duration}}の音声を保持しています。",
     "retry": "再試行",
     "retryTitle": "話者検証なしで音声を文字起こしする",
     "retryableDetail": "音声を {{duration}} 保持しました。話者照合なしで文字起こしするか、録音し直せます。",
@@ -2747,6 +2772,9 @@
     "startControlledHint": "Vrooli タブグループにバックグラウンドタブを開きます。エージェントは Chrome でこのタブを開いて使用し、閉じることができます。",
     "connectExistingTab": "既存のタブを接続",
     "connectExistingHint": "Chrome ですでに開いているタブを共有します。確認したタブだけが共有されます。",
+    "closeTabAria": "タブを閉じる: {{name}}",
+    "tabActions": "{{name}} のタブ操作",
+    "closeTabFailed": "Chrome でタブを閉じられませんでした。もう一度お試しください。",
     "existingLooking": "Chrome で開いているタブを探しています…",
     "sharingTab": "このタブを Chrome と共有しています…",
     "openLiveView": "ライブビューを開く",
@@ -2878,9 +2906,12 @@
     "agentTabsCardHint": "このブラウザーで管理タブを使うには、Vrooli Device Control 拡張機能で「エージェントが独自のタブを開くことを許可する」をオンにします。",
     "storeHint": "Chrome ウェブストアから拡張機能を一度追加してください。以降は Chrome が自動的に更新します。",
     "storeUpdate": "Chrome ウェブストアがこの拡張機能を自動的に更新します。更新が終わったら再確認してください。",
+    "bridgeUpdate": "Device Control の新しい拡張機能があります。共有や録画を終了してから、拡張機能を再読み込みしてください。",
     "reloadExtension": "拡張機能を再読み込み",
     "reloadingExtension": "拡張機能を再読み込み中…",
     "reloaded": "拡張機能を再読み込みしました。",
+    "confirmStopReload": "{{host}} で現在のタブの共有を停止し、拡張機能を再読み込みしますか？ タブは開いたままですが、再度共有する必要があります。",
+    "reloadCancelled": "再読み込みをキャンセルしました。共有は続きます。",
     "reloadBusy": "Chrome はタブ共有、録画、または保留中のリクエストを処理中です。完了してから拡張機能を再読み込みしてください。",
     "reconnecting": "再読み込みを要求しました。Chrome の再接続を待っています…",
     "updateRequired": "このブラウザー拡張機能は非互換の契約を報告しています。ブラウザー共有を使用する前に再読み込みまたは更新してください。"
@@ -2915,7 +2946,6 @@
       "youHaveControl": "操作権を取得しました",
       "browserUnavailable": "ブラウザーを利用できません",
       "deviceUnavailable": "デバイスを利用できません",
-      "tapToControl": "タップして操作",
       "inUse": "使用中",
       "standby": "スタンバイ",
       "screenOff": "画面オフ",
@@ -3054,6 +3084,11 @@
     "reloadPage": "ページを再読み込み",
     "takeControl": "操作権を取得",
     "agentActivity": "エージェントのアクティビティ",
+    "shareBrowser": "ブラウザを共有",
+    "shareChromeLead": "15 分以内に会話に貼り付けてください。このタブの現在のサイトでエージェントが操作します。",
+    "shareChromeUnavailable": "このタブに対応する Chrome 拡張機能が接続されていません。拡張機能を確認して再試行してください。",
+    "shareBrowserLead": "目的のチャットに貼り付けてください。操作を承認するには、エージェントの実行中にそのチャットからこのブラウザを開いてください。",
+    "shareBrowserPrompt": "この Web Console ブラウザを使ってください。必要なら操作の承認を私に求め、次のコマンドで接続してください。",
     "shareWithName": "{{name}} と共有",
     "returnToName": "{{name}} に操作権を返す",
     "returnToAgent": "エージェントに操作権を返す",
@@ -3078,6 +3113,12 @@
     "enterAddress": "ウェブサイトのアドレスを入力",
     "go": "ウェブサイトを開く",
     "reload": "再読み込み",
+    "entryChanged": "このページはタブの履歴にありません。履歴を開き直してください。",
+    "loadingHistory": "履歴を読み込んでいます…",
+    "noEarlier": "このタブに前のページはありません。",
+    "noLater": "このタブに次のページはありません。",
+    "historyExtensionOutdated": "このタブの共有を停止し、Chrome で Vrooli Device Control を更新または再読み込みしてから、もう一度タブを共有してください。",
+    "historyFailed": "タブの履歴を読み込めませんでした。",
     "history": "ページ履歴",
     "back": "戻る",
     "pageBack": "前のページ",
@@ -3087,7 +3128,17 @@
     "driverCanOpen": "現在の操作担当者がウェブサイトを開けます。",
     "getStarted": "ウェブアドレスを入力して開始してください。",
     "savedProfiles": "保存済みプロファイル",
-    "browseTargets": "ターゲットを表示"
+    "browseTargets": "ターゲットを表示",
+    "extensions": "拡張機能",
+    "extensionRouteHint": "アプリが起動していることを確認してください。リモートアクセスには Tunnel Manager でルートを確認してください。",
+    "extensionUnavailable": "拡張機能を読み込めませんでした。",
+    "noExtensions": "利用できる拡張機能はありません。",
+    "extensionNotConnected": "アプリを開けません",
+    "preferenceFailed": "Chrome で変更を確認できませんでした。もう一度お試しください。",
+    "extensionDesktop": "ペア設定済みのデスクトップを選択",
+    "extensionLive": "接続中の Chrome",
+    "openInNewTab": "新しいタブで開く",
+    "closeExtension": "閉じる"
   },
   "workspaceTargetError": {
     "browserUnavailable": "ブラウザーを利用できません。",
@@ -3107,6 +3158,7 @@
     "browserControlExpired": "ブラウザーの操作権の有効期限が切れました。再度操作権を取得してください。",
     "browserProfilesUnavailable": "ブラウザープロファイルを読み込めませんでした。再試行してください。",
     "copyTargetFailed": "ターゲット ID をコピーできませんでした。",
+    "browserFramesRetrying": "このタブの新しい映像を待っています。操作は自動的に再開します。",
     "browserFramesUnavailable": "ライブフレームを利用できません。ブラウザーに再接続してください。",
     "physicalDiscoveryFailed": "Device Control で Android デバイスを確認できませんでした。もう一度確認して再試行してください。",
     "androidApprovalRequired": "Android のロックを解除し、デバッグ要求を承認してから再度確認してください。",
@@ -3256,7 +3308,14 @@
       "reconnectDevice": "デバイスに再接続",
       "retryLiveView": "ライブ表示を再試行",
       "checkDevice": "デバイスを確認"
-    }
+    },
+    "keyboard": "デバイス キーボード",
+    "hideKeyboard": "デバイス キーボードを隠す",
+    "keyboardText": "デバイスに入力するテキスト",
+    "keyboardPlaceholder": "デバイスに入力または貼り付け",
+    "sendText": "デバイスに送信",
+    "specialKeys": "特殊キー",
+    "textTooLarge": "テキストがデバイスには長すぎます。"
   },
   "liveScreenInspection": {
     "title": "ライブ画面を確認",

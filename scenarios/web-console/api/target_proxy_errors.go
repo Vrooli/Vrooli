@@ -23,6 +23,8 @@ func targetProviderError(status int) (code, message string) {
 		return "target_not_found", "The requested target was not found"
 	case http.StatusConflict:
 		return "target_state_conflict", "The target is not in a state that allows this action"
+	case http.StatusLocked:
+		return "private_content", "Finish this private step in Chrome, then return here"
 	case http.StatusServiceUnavailable:
 		return "dependency_unavailable", "The target service is temporarily unavailable"
 	default:

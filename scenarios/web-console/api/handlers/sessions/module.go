@@ -101,6 +101,7 @@ type Session struct {
 	SurvivesRestart   bool
 	Policy            Policy
 	Recovered         bool
+	RecoveredFrom     []string
 	// Provenance. Origin is the closed-set vocabulary
 	// "ui" | "programmatic" | "remote".
 	Origin                  string

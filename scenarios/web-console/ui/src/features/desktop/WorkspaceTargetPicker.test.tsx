@@ -148,3 +148,14 @@ it("groups emulator sessions by platform and opens the chosen session from setti
   fireEvent.click(screen.getByRole("button", { name: "Android emulator · four" }));
   expect(props.onSelect).toHaveBeenLastCalledWith(sessions[3]);
 });
+
+it("identifies the Chrome machine to choose without automatically connecting", () => {
+  const connect = vi.fn();
+  const setup = { back: vi.fn(), connect, chromeMachine: "Office Chrome" };
+  const { rerender } = render(<WorkspaceTargetPicker {...pickerProps()} machineSetup={setup} />);
+  expect(screen.getByText(strings.workspaceTargetPicker.machines.chromeGuide)).toBeVisible();
+  expect(screen.getByText("Office Chrome")).toBeVisible();
+  expect(connect).not.toHaveBeenCalled();
+  rerender(<WorkspaceTargetPicker {...pickerProps()} machineSetup={{back: setup.back, connect}} />);
+  expect(screen.queryByText(strings.workspaceTargetPicker.machines.chromeGuide)).not.toBeInTheDocument();
+});

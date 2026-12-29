@@ -58,24 +58,14 @@ const WORD_NUMBERS: Record<string, number> = {
   sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
 };
 
-/**
- * Extract a number from the text following a command pattern.
- * Handles both digits ("tab 3") and words ("tab three").
- */
-function extractNumber(text: string): number | null {
-  // Try digit match
-  const digitMatch = text.match(/\d+/);
-  if (digitMatch) {
-    const n = parseInt(digitMatch[0], 10);
-    if (n > 0 && n <= 100) return n;
+/** Only a single tab number can follow a command phrase. */
+function tabNumber(word: string): number | undefined {
+  if (/^\d+$/.test(word)) {
+    const n = Number(word);
+    return n > 0 && n <= 100 ? n : undefined;
   }
-  // Try word match
-  const words = text.toLowerCase().split(/\s+/);
-  for (const word of words) {
-    const n = WORD_NUMBERS[word];
-    if (n !== undefined) return n;
-  }
-  return null;
+  const n = WORD_NUMBERS[word];
+  return typeof n === "number" ? n : undefined;
 }
 
 /**
@@ -106,35 +96,27 @@ function maxEditDistance(pattern: string): number {
  * @returns Parsed command with confidence, or null if no command detected.
  */
 export function parseCommandDirect(text: string): ParsedCommand | null {
-  // Never fuzzy-match a composer phrase to terminal Enter.
-  if (/^\s*(?:literal|send\s+message|focus\s+message\s+input)\b/i.test(text)) return null;
   if (!text) return null;
 
   const normalizedText = stripPunctuation(text.toLowerCase());
+  // Apply the same punctuation normalization before reserving composer text
+  // and before fuzzy matching it against terminal commands.
+  if (/^(?:literal|send message|focus message input)\b/.test(normalizedText)) return null;
   if (!normalizedText) return null;
 
   let bestMatch: { command: VoiceCommand; distance: number; pattern: string; patternLen: number; args: Record<string, unknown> } | null = null;
 
+  const words = normalizedText.split(" ");
   for (const command of VOICE_COMMANDS) {
     for (const pattern of command.patterns) {
-      const textWords = normalizedText.split(/\s+/);
-      const patternWords = pattern.split(/\s+/);
-
-      // Try matching the pattern as a prefix of the text (for commands with arguments)
-      let textToMatch = normalizedText;
-      let trailingText = "";
-
-      if (textWords.length > patternWords.length) {
-        const candidateMatch = textWords.slice(0, patternWords.length).join(" ");
-        trailingText = textWords.slice(patternWords.length).join(" ");
-        const prefixDist = levenshtein(candidateMatch, pattern);
-        if (prefixDist <= maxEditDistance(pattern)) {
-          textToMatch = candidateMatch;
-        }
-      }
-
-      const distance = levenshtein(textToMatch, pattern);
-      const maxDist = maxEditDistance(pattern);
+      const length = pattern.split(" ").length;
+      const hasArgument = command.id === "switch-tab" && words.length === length + 1;
+      if (words.length !== length && !hasArgument) continue;
+      const number = hasArgument ? tabNumber(words[length]!) : undefined;
+      if (hasArgument && number === undefined) continue;
+      const phrase = hasArgument ? words.slice(0, length).join(" ") : normalizedText;
+      const distance = levenshtein(phrase, pattern);
+      const maxDist = command.id === "send-enter" ? 0 : maxEditDistance(pattern);
 
       if (distance <= maxDist) {
         // Prefer longer pattern matches (e.g., "stop listening" over "stop")
@@ -143,11 +125,7 @@ export function parseCommandDirect(text: string): ParsedCommand | null {
           || pattern.length > bestMatch.patternLen
           || (pattern.length === bestMatch.patternLen && distance < bestMatch.distance);
         if (isBetter) {
-          const args: Record<string, unknown> = {};
-          if (trailingText) {
-            const num = extractNumber(trailingText);
-            if (num !== null) args.number = num;
-          }
+          const args = number === undefined ? {} : { number };
           bestMatch = { command, distance, pattern, patternLen: pattern.length, args };
         }
       }

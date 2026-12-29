@@ -151,6 +151,7 @@ type HarnessUsageWindow struct {
 // HarnessDescriptor is one harness's identity and features on a target.
 type HarnessDescriptor struct {
 	AgentID, Resource, DisplayName, Icon string
+	SignInCommand                        string
 	UsageWindows                         []HarnessUsageWindow
 	SupportsContextLimit                 bool
 	SupportsUsageMode                    bool

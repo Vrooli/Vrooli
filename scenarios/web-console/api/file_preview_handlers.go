@@ -96,6 +96,7 @@ func (a *filePreviewAdapter) Resolve(ctx context.Context, in filePreviewH.Resolv
 		SupportsRange:        target.SupportsRange,
 		TextContentAvailable: target.TextContentAvailable,
 		ListingAvailable:     target.ListingAvailable,
+		CanEdit:              target.CanEdit,
 		BlobURL:              filePreviewBlobURL(in.SessionID, previewID),
 		ExpiresUnixNano:      expiry.UnixNano(),
 		Warnings:             target.Warnings,
@@ -148,7 +149,7 @@ func (a *filePreviewAdapter) GetTextContent(_ context.Context, sessionID, previe
 			}
 		}
 
-		return filePreviewH.TextResult{ResolvedPath: entry.ResolvedPath, Kind: string(entry.Kind), MIMEType: entry.MIMEType, Content: string(data), Truncated: truncated}, nil
+		return filePreviewH.TextResult{ResolvedPath: entry.ResolvedPath, Kind: string(entry.Kind), MIMEType: entry.MIMEType, Content: string(data), Truncated: truncated, Revision: filepreview.ContentRevision(string(data))}, nil
 	}
 	content, truncated, readErr := a.srv.filePreviewResolver.ReadText(&filepreview.Target{
 		SourceInfo:           entry.SourceInfo,
@@ -167,6 +168,48 @@ func (a *filePreviewAdapter) GetTextContent(_ context.Context, sessionID, previe
 		MIMEType:     entry.MIMEType,
 		Content:      content,
 		Truncated:    truncated,
+		Revision:     filepreview.ContentRevision(content),
+	}, nil
+}
+
+// WriteTextContent saves new content for an editable text preview after
+// verifying the loaded content revision still matches disk. The preview id is
+// kept alive and adopts the new size/mtime so subsequent reads stay fresh.
+func (a *filePreviewAdapter) WriteTextContent(_ context.Context, in filePreviewH.WriteInput) (filePreviewH.WriteResult, error) {
+	entry, err := a.srv.filePreviews.Lookup(in.SessionID, in.PreviewID)
+	if err != nil {
+		return filePreviewH.WriteResult{}, fmt.Errorf("preview %q: %w", sanitizeID(in.PreviewID), filePreviewH.ErrNotFound)
+	}
+	if entry.RootID != "" {
+		return filePreviewH.WriteResult{}, fmt.Errorf("archive members are read-only: %w", filePreviewH.ErrPreviewUnavailable)
+	}
+	if !entry.CanEdit || !entry.TextContentAvailable {
+		return filePreviewH.WriteResult{}, fmt.Errorf("preview is read-only: %w", filePreviewH.ErrPermissionDenied)
+	}
+	result, writeErr := a.srv.filePreviewResolver.WriteText(&filepreview.Target{
+		SourceInfo:           entry.SourceInfo,
+		ResolvedPath:         entry.ResolvedPath,
+		Basename:             entry.Basename,
+		Kind:                 entry.Kind,
+		MIMEType:             entry.MIMEType,
+		SizeBytes:            entry.SizeBytes,
+		ModTimeUnixNano:      entry.ModTimeUnixNano,
+		TextContentAvailable: entry.TextContentAvailable,
+		CanEdit:              entry.CanEdit,
+	}, in.ExpectedRevision, in.Content)
+	if writeErr != nil {
+		return filePreviewH.WriteResult{}, mapFilePreviewError(writeErr)
+	}
+	if replaceErr := a.srv.filePreviews.ReplaceAfterWrite(in.SessionID, in.PreviewID, result.CanEdit, result.Info); replaceErr != nil {
+		return filePreviewH.WriteResult{}, fmt.Errorf("preview %q: %w", sanitizeID(in.PreviewID), filePreviewH.ErrNotFound)
+	}
+	return filePreviewH.WriteResult{
+		ResolvedPath:    result.ResolvedPath,
+		Kind:            string(result.Kind),
+		MIMEType:        result.MIMEType,
+		SizeBytes:       result.SizeBytes,
+		ModTimeUnixNano: result.ModTimeUnixNano,
+		Revision:        result.Revision,
 	}, nil
 }
 
@@ -629,6 +672,8 @@ func mapFilePreviewError(err error) error {
 		return fmt.Errorf("%s: %w", fe.Message, filePreviewH.ErrNotFound)
 	case filepreview.CodeStale:
 		return fmt.Errorf("%s: %w", fe.Message, filePreviewH.ErrStale)
+	case filepreview.CodeTooLarge:
+		return fmt.Errorf("%s: %w", fe.Message, filePreviewH.ErrContentTooLarge)
 	default:
 		return fmt.Errorf("%s", fe.Message)
 	}

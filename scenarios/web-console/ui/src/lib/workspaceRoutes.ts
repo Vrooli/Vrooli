@@ -18,7 +18,8 @@ export type WorkspaceRoute =
   | { kind: "archive"; sessionId?: string; full?: boolean }
   | { kind: "settings"; section?: string }
   | { kind: "attention"; filter?: string; itemId?: string }
-  | { kind: "devices" };
+  | { kind: "devices" }
+  | { kind: "agents"; agentId?: string };
 
 const LAST_ROUTE_KEY = "wc-last-route";
 
@@ -37,6 +38,12 @@ export function settingsPath(section?: string): string {
 
 export function archivePath(sessionId?: string): string {
   return sessionId ? `/archive/${encodeURIComponent(sessionId)}` : "/archive";
+}
+
+/** Manage agents, optionally on one agent. `search` keeps a caller's way back. */
+export function agentsPath(agentId?: string, search = ""): string {
+  const base = agentId ? `/agents/${encodeURIComponent(agentId)}` : "/agents";
+  return `${base}${search}`;
 }
 
 export function attentionPath(filter?: string, itemId?: string): string {
@@ -65,6 +72,10 @@ export function parseWorkspaceRoute(pathname: string, search = ""): WorkspaceRou
     return { kind: "attention", filter: params.get("filter") ?? undefined };
   }
   if (path === "/devices") return { kind: "devices" };
+  if (path === "/agents" || path.startsWith("/agents/")) {
+    const agentId = path.split("/")[2];
+    return { kind: "agents", ...(agentId ? { agentId: safeDecode(agentId) } : {}) };
+  }
 
   const segments = path.split("/").filter(Boolean).map(safeDecode);
   if (segments[0] === "sessions" && segments[1]) {

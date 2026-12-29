@@ -527,6 +527,42 @@ it("lists the machine's open tabs and shares the tab the owner picks", async () 
   expect(screen.queryByRole("button", { name: "Docs" })).toBeNull();
 });
 
+it("closes an open Chrome tab from its row button or swipe action", async () => {
+  vi.stubGlobal("location", new URL("https://console.example.org/devices"));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({})));
+  vi.stubGlobal("chrome", undefined);
+  const tabs = [
+    { id: 11, title: "Gmail", url: "https://mail.google.com/", active: false },
+    { id: 12, title: "Docs", url: "https://docs.google.com/", active: true },
+  ];
+  const requests: Array<Record<string, unknown>> = [];
+  vi.mocked(authenticatedRestFetch).mockImplementation((path: string, init?: RequestInit) => {
+    if (path === "/api/v1/browser/hosts") return Promise.resolve(Response.json({
+      hosts: [{ id: "work", label: "Work", online: true, capabilities: ["close-tabs"] }],
+    }));
+    if (path.startsWith("/api/v1/browser/hosts/tabs")) return Promise.resolve(Response.json({ tabs }));
+    if (path === "/api/v1/browser/hosts/request") {
+      requests.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+      return Promise.resolve(Response.json({ expires_at: new Date(Date.now() + 60000).toISOString() }));
+    }
+    return Promise.reject(new Error(`unexpected request ${path}`));
+  });
+  render(<ChromeConnection mode="connect" autoStart sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(await screen.findByRole("button", { name: "chromeConnection.connectExistingTab" }));
+  await screen.findByRole("button", { name: "Gmail" });
+  expect(screen.getByTestId("chrome-tab-11")).toHaveAttribute("data-rcl-pan-x");
+  fireEvent.click(screen.getByTestId("chrome-tab-11-close"));
+  await waitFor(() => expect(requests).toContainEqual({
+    host_id: "work", web_console_session_id: "session", destination: "close-tab", tab_id: 11,
+  }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Gmail" })).toBeNull());
+  fireEvent.click(screen.getByTestId("chrome-tab-12.action.close"));
+  await waitFor(() => expect(requests).toContainEqual({
+    host_id: "work", web_console_session_id: "session", destination: "close-tab", tab_id: 12,
+  }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Docs" })).toBeNull());
+});
+
 it("offers a live view of the owner's shared tab with no agent, straight from the prompt", async () => {
   vi.stubGlobal("location", new URL("https://console.example.org/devices"));
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({})));
@@ -672,4 +708,26 @@ it("reports a busy refusal and an unconfirmed reload without claiming success", 
   fireEvent.click(await screen.findByRole("button", { name: "chromeConnection.reloadExtension" }));
   expect(await screen.findByText("chromeConnection.reconnecting")).toBeVisible();
   expect(screen.queryByText("chromeConnection.reloaded")).toBeNull();
+});
+
+it("only stops the current share after the owner confirms reload", async () => {
+  vi.stubGlobal("location", new URL("https://console.example.org/devices"));
+  vi.stubGlobal("chrome", undefined);
+  vi.stubGlobal("confirm", vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true));
+  const sharing = (id: string) => Response.json({ code: "host_busy", reason: "sharing", confirmation_id: id }, { status: 409 });
+  vi.mocked(authenticatedRestFetch)
+    .mockResolvedValueOnce(Response.json({ hosts: [{ id: "work", label: "Work", online: true }] }))
+    .mockResolvedValueOnce(sharing("first"))
+    .mockResolvedValueOnce(sharing("second"))
+    .mockResolvedValueOnce(Response.json({ status: "reloaded" }));
+  render(<ChromeConnection sessionId="session" onConnected={vi.fn()} disabled={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "chromeConnection.connect" }));
+  const reload = await screen.findByRole("button", { name: "chromeConnection.reloadExtension" });
+  fireEvent.click(reload);
+  expect(await screen.findByText("chromeConnection.reloadCancelled")).toBeVisible();
+  fireEvent.click(reload);
+  expect(await screen.findByText("chromeConnection.reloaded")).toBeVisible();
+  expect(authenticatedRestFetch).toHaveBeenLastCalledWith("/api/v1/browser/hosts/reload", expect.objectContaining({
+    body: JSON.stringify({ host_id: "work", stop_share_id: "second" }),
+  }));
 });

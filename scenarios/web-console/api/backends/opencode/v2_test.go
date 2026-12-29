@@ -174,6 +174,7 @@ func TestV2CompactionStateRequiresMatchingSummary(t *testing.T) {
 	}{
 		{`{"id":"ref","type":"compaction","status":"completed","summary":"handoff"}`, "completed", false},
 		{`{"id":"ref","type":"compaction","status":"completed","summary":" "}`, "failed", false},
+		{`{"id":"ref","type":"compaction","status":"failed","error":{"type":"compaction.failed","message":"Compaction summary reached the output token limit"}}`, "summary_output_limit", false},
 		{`{"id":"ref","type":"compaction","status":"running"}`, "running", false},
 		{`{"id":"other","type":"compaction","status":"completed","summary":"handoff"}`, "", true},
 	} {
@@ -225,5 +226,23 @@ func TestCompactionForReplyReconcilesRetry(t *testing.T) {
 				t.Fatal(got, posts, err)
 			}
 		})
+	}
+}
+
+func TestInterruptedCompaction(t *testing.T) {
+	const failed = `{"type":"idle","outcome":"succeeded"},{"type":"idle","outcome":"failed"},{"type":"compaction","status":"failed","reason":"auto"},`
+	const step = `{"id":"step","type":"assistant","finish":"tool-calls"}`
+	for _, tc := range []struct{ rows, want string }{
+		{failed + step, "step"},
+		{`{"type":"idle"},{"type":"compaction","status":"completed","summary":"ok"},` + failed + step, "step"},
+		{step, ""}, {`{"type":"user"},` + failed + step, ""}, {`{"type":"compaction","status":"running"},` + failed + step, ""},
+		{failed + `{"type":"assistant","finish":"stop"}`, ""},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, `{"data":[`+tc.rows+`]}`) }))
+		got, err := NewV2HTTPClient(srv.URL, "").InterruptedCompaction(t.Context(), "thread")
+		srv.Close()
+		if err != nil || got != tc.want {
+			t.Fatal(tc.rows, got, err)
+		}
 	}
 }

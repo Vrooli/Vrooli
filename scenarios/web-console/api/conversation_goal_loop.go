@@ -147,6 +147,11 @@ func (c *conversationGoals) advance(ctx context.Context, id string, r *goalRecor
 		return stall(goalCreditReason)
 	}
 	if p := r.Compaction; p != nil {
+		// A running native summary hides the interrupted tool step. Wait
+		// for the exact request to finish before comparing that step again.
+		if o.OpenCode && !o.Idle && p.Reply != o.ReplyID && p.Sequence == o.Sequence && p.InputRevision == o.InputRevision && time.Since(p.Started) < pendingSummaryTimeout(p) {
+			return nil
+		}
 		if p.Terminal != (o.Terminal.Transcript != "") || p.Reply != o.ReplyID || p.Sequence != o.Sequence {
 			return stall("The conversation changed during compaction. No follow-up was sent.")
 		}
@@ -184,8 +189,30 @@ func (c *conversationGoals) advance(ctx context.Context, id string, r *goalRecor
 			return stall("Missing compaction request. No follow-up was sent.")
 		}
 		state, err := c.compact(ctx, id, o, p.Request)
-		if state == "failed" {
-			return stall("Compaction failed. No follow-up was sent.")
+		if err == nil && state == "summary_output_limit" {
+			if !o.Idle && time.Since(p.Started) <= pendingSummaryTimeout(p) {
+				return nil
+			}
+			if canDeferGoalSummary(o, p.Decision) {
+				return c.deferGoalSummary(ctx, id, r, o, p.Decision)
+			}
+			if p.Retried || !o.Idle {
+				return stall("OpenCode reached the summary output limit. Could not confirm enough free context to continue safely. No follow-up was sent.")
+			}
+			state = "failed"
+			p.Decision.Reason = "OpenCode reached the summary output limit."
+		}
+		if err == nil && state == "failed" {
+			if o.OpenCode && !p.Retried && !p.Terminal && o.Idle {
+				// Only a definitive failed receipt permits one replacement.
+				// Reconcile the exact native step again before queueing.
+				p.Retried = true
+				p.Decision.Reason += " Retrying the failed summary once."
+				return c.applyGoalDecision(ctx, id, r, o, p.Decision)
+			}
+			if !o.OpenCode || o.Idle || time.Since(p.Started) > pendingSummaryTimeout(p) {
+				return stall("Compaction failed. No follow-up was sent. Check the provider and summary token limit before retrying.")
+			}
 		}
 		if err != nil || state != "completed" || !o.Idle {
 			if time.Since(p.Started) > pendingSummaryTimeout(p) {
@@ -203,6 +230,25 @@ func (c *conversationGoals) advance(ctx context.Context, id string, r *goalRecor
 			return c.save(ctx, id, r)
 		}
 		return nil
+	}
+	if o.InterruptedSummary {
+		if o.UserSequence == 0 || o.UserSequence < r.After || (o.UserSequence > r.After && (g.Turns != 1 || o.UserDigest != r.SubmissionDigest)) {
+			return stall("Could not match the interrupted turn to this goal.")
+		}
+		// Ask the ordinary policy for permission before spending another
+		// follow-up. A tool step is not a completion claim.
+		in := r.decisionInput(goalDecisionInput{Turn: g.Turns - 1, PreviousOutput: r.PreviousOutput, Tools: o.Tools, Steering: r.Steering})
+		d, err := c.decide(ctx, in)
+		if err != nil || d.Status != "running" || d.Prompt == "" {
+			return stall("Automatic compaction failed. Review the continuation budget and resume manually.")
+		}
+		in.Initial, in.Turn = true, 0
+		d, err = c.decide(ctx, in)
+		if err != nil || d.Prompt == "" {
+			return stall("Unable to restore the objective after interrupted compaction.")
+		}
+		d.Action, d.Compact, d.Reason = "continue", true, "OpenCode stopped during automatic compaction. Recovering the interrupted turn."
+		return c.applyGoalDecision(ctx, id, r, o, d)
 	}
 	if o.UsagePending || o.OutputSequence <= r.After || o.TurnID != "" && r.LastTurn == o.TurnID {
 		// OpenCode can report idle before the final message reaches the
@@ -249,6 +295,21 @@ func (c *conversationGoals) advance(ctx context.Context, id string, r *goalRecor
 	return c.applyGoalDecision(ctx, id, r, o, d)
 }
 
+// Only defer an elective summary. Reserve half the window for work after
+// the follow-up, conservatively counting each prompt byte as a token.
+func canDeferGoalSummary(o goalObservation, d goalDecision) bool {
+	return o.OpenCode && o.Idle && !o.InterruptedSummary && !o.UsagePending && !o.CreditLimited &&
+		o.Terminal.Transcript == "" && o.ReplyID != "" && o.ContextTokens > 0 &&
+		o.ContextLimit > 0 && o.ContextTokens <= o.ContextLimit/2-int64(len(d.Prompt))
+}
+
+func (c *conversationGoals) deferGoalSummary(ctx context.Context, id string, r *goalRecord, o goalObservation, d goalDecision) error {
+	r.Compaction = nil
+	d.Compact = false
+	r.note("running", "Compaction deferred", fmt.Sprintf("OpenCode reached the summary output limit. Continuing with the existing context (%.1f%% used).", 100*float64(o.ContextTokens)/float64(o.ContextLimit)))
+	return c.sendGoalDecision(ctx, id, r, o, d)
+}
+
 func (c *conversationGoals) applyGoalDecision(ctx context.Context, id string, r *goalRecord, o goalObservation, d goalDecision) error {
 	stall := func(reason string) error { r.note("stalled", "Needs review", reason); return c.save(ctx, id, r) }
 	if d.Compact {
@@ -272,12 +333,16 @@ func (c *conversationGoals) applyGoalDecision(ctx context.Context, id string, r 
 		if err != nil || request == "" {
 			return stall("The harness could not confirm the compaction request. No follow-up was sent.")
 		}
-		r.Compaction = &pendingGoalCompaction{Terminal: terminal, Request: request, Reply: o.ReplyID, Sequence: o.Sequence, InputRevision: o.InputRevision, Started: time.Now(), Decision: d}
+		r.Compaction = &pendingGoalCompaction{Retried: o.InterruptedSummary || (r.Compaction != nil && r.Compaction.Retried), Terminal: terminal, Request: request, Reply: o.ReplyID, Sequence: o.Sequence, InputRevision: o.InputRevision, Started: time.Now(), Decision: d}
 		if terminal {
 			// /compact and Enter each advance the input revision once.
 			r.Compaction.InputRevision += 2
 		}
-		r.note("running", "Compacting", strings.TrimSpace(d.Reason+" Waiting for a completed summary before sending the next turn."))
+		detail := " Waiting for a completed summary before sending the next turn."
+		if o.OpenCode {
+			detail = " OpenCode accepted the background summary request. Waiting for completion."
+		}
+		r.note("running", "Compacting", strings.TrimSpace(d.Reason+detail))
 		return c.save(ctx, id, r)
 	}
 	return c.sendGoalDecision(ctx, id, r, o, d)

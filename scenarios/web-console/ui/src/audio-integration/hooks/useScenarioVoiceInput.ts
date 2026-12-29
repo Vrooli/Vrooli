@@ -1,19 +1,17 @@
 //
 // Voice Input Hook — Web-Console Adapter
 // =======================================
-// HOST DIFFERENCE: web-console owns capability probing and command parsing.
+// HOST DIFFERENCE: web-console owns capability probing.
 //
 // Thin adapter over `useVoiceCore` (audio-integration). All of the state-
 // machine, VAD, RAF loop, wake-word, and provider lifecycle lives in the
 // generic core; this adapter wires in web-console-specific concerns:
 //   - workspace store reads (voice settings)
 //   - capability probe via the web-console `/api/capabilities` surface
-//   - voice-command parsing via the local commandParser
 
 import { useCallback, useEffect, useMemo } from "react";
 import type { CommandSuggestion, VoiceProviderFailure } from "@vrooli/audio-capture-browser";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { parseCommandDirect } from "../../hooks/voice/commandParser";
 import { logActionFailure } from "../../lib/errors";
 import { getVoiceStreamConfig } from "../api/voice";
 import { AUDIO_TOOLS_CAPABILITY_SLUG, featureSlug, AudioToolsFeature } from "../features";
@@ -115,25 +113,11 @@ export async function probeWhisperHealth(): Promise<VoiceCapabilityProbe> {
   return fromAudio(audio);
 }
 
-/**
- * Map a parsed-command result from `parseCommandDirect` into the
- * audio-integration `CommandSuggestion` shape the core expects.
- */
-function buildSuggestion(text: string): CommandSuggestion | null {
-  const parsed = parseCommandDirect(text);
-  if (!parsed) return null;
-  return {
-    id: `cmd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-    commandId: parsed.command.id,
-    description: parsed.command.description,
-    confidence: parsed.confidence,
-    rawText: parsed.rawText,
-    timestamp: Date.now(),
-    args: parsed.args,
-  };
-}
-
-export function useScenarioVoiceInput(onTranscript: (text: string) => void) {
+export function useScenarioVoiceInput(
+  onTranscript: (text: string) => void,
+  onRecoveredTranscript?: (text: string) => boolean,
+  onTurnStart?: () => void,
+) {
   const voiceEnabled = useWorkspaceStore((s) => s.voiceEnabled);
   const voiceLanguage = useWorkspaceStore((s) => s.voiceLanguage);
   const vadSilenceTimeoutMs = useWorkspaceStore((s) => s.vadSilenceTimeoutMs);
@@ -181,12 +165,12 @@ export function useScenarioVoiceInput(onTranscript: (text: string) => void) {
   // Capabilities probe is a stable, ref-driven function — recreating it on
   // every render would force the core to reinstall its capability refs.
   const capabilityCheck = useCallback(probeWhisperHealth, []);
-  const parseCommand = useCallback(buildSuggestion, []);
   const onProviderFailure = useCallback((failure: VoiceProviderFailure) => {
     logActionFailure(providerFailureOperations[failure.source], failure, { region: "audio.voice_input" });
   }, []);
 
   return useScenarioVoiceCore(useMemo(() => ({
+    deliveryMode: "turn" as const,
     voiceEnabled,
     voiceLanguage,
     vadSilenceTimeoutMs,
@@ -195,9 +179,10 @@ export function useScenarioVoiceInput(onTranscript: (text: string) => void) {
     wakeWordThreshold,
     segmentSilenceMs,
     capabilityCheck,
-    parseCommand,
+    onTurnStart,
     onProviderFailure,
     onTranscript,
+    onRecoveredTranscript,
   }), [
     voiceEnabled,
     voiceLanguage,
@@ -207,9 +192,10 @@ export function useScenarioVoiceInput(onTranscript: (text: string) => void) {
     wakeWordThreshold,
     segmentSilenceMs,
     capabilityCheck,
-    parseCommand,
+    onTurnStart,
     onProviderFailure,
     onTranscript,
+    onRecoveredTranscript,
   ])) as ReturnType<typeof useScenarioVoiceCore> & {
     capabilityReason?: string;
     operatorCommand?: string;

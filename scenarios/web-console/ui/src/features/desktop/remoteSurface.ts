@@ -1,3 +1,4 @@
+import { type PopupCommand, type PopupResult } from "../../../../../device-control/extension-client/availability";
 /** Transport-neutral client contract shared by browser and device panes. */
 export type RemoteSurfaceKind = "browser" | "device";
 export type RemoteSurfaceState =
@@ -52,7 +53,10 @@ export interface SurfaceFrameEnvelope {
 }
 
 export type BrowserSurfaceInput =
+  | { type: "history"; operation: "list"; receive: (history: import("@vrooli/surface-presentation").BrowserHistory) => void }
+  | { type: "history"; operation: "traverse"; entryId: string }
   | { type: "history"; operation: import("./ManagedBrowserNavigation").BrowserHistoryOperation }
+  | (PopupCommand & { type: "extension-action"; extension_id: string; receive: (result: PopupResult) => void })
   | { type: "navigate"; url: string }
   | { type: "pointer"; phase: "move" | "down" | "up" | "click"; button: "left" | "middle" | "right"; x: number; y: number; modifiers?: string[] }
   | { type: "pointer"; phase: "drag"; button: "left"; x: number; y: number; x2: number; y2: number }

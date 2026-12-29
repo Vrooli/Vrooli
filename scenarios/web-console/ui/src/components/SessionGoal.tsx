@@ -11,6 +11,7 @@ import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDial
 import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
 import {
   ArrowLeft,
+  LoaderCircle,
   Ellipsis,
   SlidersHorizontal,
   Pencil,
@@ -53,7 +54,8 @@ const phases = {
 function active(goal?: SessionGoal) {
   return !!goal && goal.status !== "completed" && goal.status !== "stopped";
 }
-function GoalIcon({ status }: { status: SessionGoal["status"] }) {
+function GoalIcon({ status, busy }: { status: SessionGoal["status"]; busy: boolean }) {
+  if (busy) return <LoaderCircle className="goal-progress" size={19} aria-hidden />;
   switch (status) {
     case "running":
       return <CirclePlay size={19} color="#d9ff56" />;
@@ -96,7 +98,8 @@ export function useSessionGoal(
     enabled: !!id,
     queryFn: ({ signal }) => getGoal(id ?? "", signal),
     retry: false,
-    refetchInterval: (q) => (active(q.state.data?.goal) ? 5000 : 30000),
+    refetchInterval: (q) =>
+      q.state.data?.progress ? 1500 : active(q.state.data?.goal) ? 5000 : 30000,
   });
   const view = query.data;
   const goal = view?.goal;
@@ -125,14 +128,17 @@ export function useSessionGoal(
   );
   const [scope, setScope] = useState(id);
   const [surface, show] = useState<Surface>();
-  const [pending, setPending] = useState(false);
+  const [operation, setOperation] = useState("");
+  const pending = !!operation;
+  const progress = operation || view?.progress;
+  const phase = progress || (goal && phases[goal.status]);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState(false);
   if (scope !== id) {
     setPicker(false);
     setScope(id);
     show(undefined);
-    setPending(false);
+    setOperation("");
     setError("");
   }
   const typed = useSyncExternalStore(
@@ -180,7 +186,15 @@ export function useSessionGoal(
       pending
     )
       throw new Error("The session changed. Reopen goal details.");
-    setPending(true);
+    const labels: Partial<Record<GoalCommand["action"], string>> = {
+      start: "Starting goal",
+      resume: "Resuming goal",
+      track: "Checking reply",
+      guide: "Preparing follow-up",
+      pause: "Pausing goal",
+      stop: "Stopping goal",
+    };
+    setOperation(labels[command.action] ?? "Updating goal");
     setError("");
     try {
       const result = await updateGoal(id, revision, command).catch(
@@ -207,7 +221,7 @@ export function useSessionGoal(
       void client.invalidateQueries({ queryKey: key });
       throw err;
     } finally {
-      if (draft.getSessionId() === id) setPending(false);
+      if (draft.getSessionId() === id) setOperation("");
     }
   }
   function act(
@@ -242,11 +256,12 @@ export function useSessionGoal(
       type="button"
       className="goal-badge"
       data-testid="goal-status"
-      aria-label={"Goal details · " + phases[goal.status]}
-      title={"Goal · " + phases[goal.status]}
+      aria-label={"Goal details · " + phase}
+      aria-busy={!!progress}
+      title={"Goal · " + phase}
       onClick={details}
     >
-      <GoalIcon status={goal.status} />
+      <GoalIcon status={goal.status} busy={!!progress} />
     </button>
   ) : null;
 
@@ -261,7 +276,7 @@ export function useSessionGoal(
               : "Goal history",
         icon:
           live && goal ? (
-            <GoalIcon status={goal.status} />
+            <GoalIcon status={goal.status} busy={!!progress} />
           ) : (
             <Target size={16} />
           ),
@@ -494,8 +509,8 @@ export function useSessionGoal(
             {!nested && (
               <div className="goal-top">
                 <header>
-                  <GoalIcon status={goal.status} />
-                  <strong>{phases[goal.status]}</strong>
+                  <GoalIcon status={goal.status} busy={!!progress} />
+                  <strong role="status">{phase}</strong>
                   <small>
                     {managed && "Turn " + String(goal.turns) + " · "}
                     {modes[goal.mode]}

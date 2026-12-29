@@ -43,7 +43,7 @@ it("ships the pinned Device Control extension with its full worker graph and man
   const worker = files.get(manifest.background.service_worker)!;
   const scripts = worker.match(/importScripts\(([^)]+)\)/)?.[1] ?? "";
   const imported = Array.from(scripts.matchAll(/['"]([^'"]+\.js)['"]/g), match => match[1]);
-  expect(imported).toEqual(expect.arrayContaining(["native-input.js", "targets.js", "recorder.js", "capture.js"]));
+  expect(imported).toEqual(expect.arrayContaining(["companions.js", "native-input.js", "targets.js", "recorder.js", "capture.js"]));
   const popup = files.get(manifest.action.default_popup)!;
   const popupScripts = Array.from(popup.matchAll(/<script src="([^"]+)"/g), match => match[1]);
   expect(popupScripts).toContain("popup.js");

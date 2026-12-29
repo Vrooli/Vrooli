@@ -77,6 +77,24 @@ export function resolveConsoleLink(
   origin: string,
   destinations: LinkDestination[],
 ): ConsoleLink | undefined {
+  if (/^file:\/\/(?:localhost)?\/(?![\/\\])/i.test(value)) {
+    const here = webUrl(origin);
+    if (!here) return;
+    try {
+      const source = new URL(value);
+      const file = decodeURIComponent(source.pathname);
+      if (source.host || /^\/[/\\]/.test(file) || file.includes("\0")) return;
+      const preview = new URL("/", here);
+      preview.searchParams.set("file", file);
+      preview.hash = source.hash;
+      return {
+        file: parseFilePreviewDeepLink(preview.search, preview.hash) ?? file,
+        href: preview.href,
+      };
+    } catch {
+      return;
+    }
+  }
   if (!/^(?:https?:\/\/|\/|\?file=)/i.test(value)) return;
   const here = webUrl(origin);
   const target = webUrl(value, origin);

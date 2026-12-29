@@ -468,7 +468,7 @@
             "delivery-tiers",
             "release-readiness"
           ],
-          "maturity": "missing",
+          "maturity": "active",
           "requiredBy": [
             "deployable"
           ],

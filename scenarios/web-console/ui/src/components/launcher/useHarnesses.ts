@@ -11,6 +11,8 @@ export interface Harness {
   supportsUsageMode: boolean;
   supportsModelSelection: boolean;
   supportsProviderSelection: boolean;
+  /** Signs a person in from a terminal. Empty when the harness declares none. */
+  signInCommand: string;
 }
 
 /** Rows reserved before any target has answered, so a first open rarely shifts. */
@@ -42,6 +44,7 @@ export function useHarnesses(enabled: boolean, targetId: string): HarnessCatalog
         supportsUsageMode: item.supportsUsageMode,
         supportsModelSelection: item.supportsModelSelection,
         supportsProviderSelection: item.supportsProviderSelection,
+        signInCommand: item.signInCommand,
       } satisfies Harness]));
       lastKnown.set(targetId, harnesses);
       setState({ harnesses, known: true });

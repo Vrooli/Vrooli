@@ -1,15 +1,20 @@
 package filepreview
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/vrooli/api-core/storage"
 )
 
 // DefaultMaxTextBytes caps the inline UTF-8 payload returned by GetTextContent.
@@ -36,6 +41,8 @@ const (
 	// directory mutated between listing pages). The client should restart the
 	// read rather than treat it as a hard failure.
 	CodeStale Code = "stale"
+	// CodeTooLarge means a save payload exceeds the inline text limit.
+	CodeTooLarge Code = "too_large"
 )
 
 // Error is a typed resolver failure carrying a stable Code plus a user-safe
@@ -69,7 +76,10 @@ type Target struct {
 	SupportsRange        bool
 	TextContentAvailable bool
 	ListingAvailable     bool
-	Warnings             []string
+	// CanEdit is true when the target is a writable regular text file whose
+	// inline content is complete and WriteText can save it.
+	CanEdit  bool
+	Warnings []string
 }
 
 // Resolver translates raw path strings into resolved Targets. It probes
@@ -362,7 +372,187 @@ func (r *Resolver) buildTarget(rawPath, resolvedPath, basis, warning string, inf
 			"File is %d bytes; inline text preview is capped at %d bytes — download to view the full file.",
 			target.SizeBytes, r.maxText()))
 	}
+	target.CanEdit = target.TextContentAvailable && fileWritable(resolvedPath)
 	return target, nil
+}
+
+// fileWritable checks the filesystem's own write permission without truncating
+// or modifying the file. A read-only target stays previewable but not editable.
+func fileWritable(path string) bool {
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		return false
+	}
+	_ = f.Close()
+	return true
+}
+
+// ContentRevision is the opaque revision for an exact text payload. It binds a
+// save to the bytes the editor loaded, so a stale editor cannot overwrite a
+// newer write.
+func ContentRevision(content string) string {
+	sum := sha256.Sum256([]byte(content))
+	return hex.EncodeToString(sum[:])
+}
+
+// WriteResult describes a successful WriteText save.
+type WriteResult struct {
+	ResolvedPath    string
+	Kind            Kind
+	MIMEType        string
+	SizeBytes       int64
+	ModTimeUnixNano int64
+	Revision        string
+	CanEdit         bool
+	// Info is the post-write metadata the preview-id store adopts so the same
+	// handle stays fresh for subsequent reads.
+	Info os.FileInfo
+}
+
+// WriteText atomically replaces t.ResolvedPath with content after validating
+// that the current bytes still match expectedRevision. Content input is kept
+// bounded, valid UTF-8, and free of NUL bytes, matching the preview limits.
+func (r *Resolver) WriteText(t *Target, expectedRevision, content string) (*WriteResult, error) {
+	if t == nil {
+		return nil, newError(CodeInvalid, "Referenced path is empty")
+	}
+	if !t.CanEdit || !t.TextContentAvailable || !t.Kind.TextContentAvailable() {
+		return nil, newError(CodeNotAllowed, "File is read-only or cannot be edited as text")
+	}
+	expectedRevision = strings.TrimSpace(expectedRevision)
+	if expectedRevision == "" {
+		return nil, newError(CodeInvalid, "Expected revision is required")
+	}
+	if !utf8.ValidString(content) || strings.IndexByte(content, 0) >= 0 {
+		return nil, newError(CodeInvalid, "Content must be valid UTF-8 text")
+	}
+	maxText := r.maxText()
+	if int64(len(content)) > maxText {
+		return nil, newError(CodeTooLarge, fmt.Sprintf("Content exceeds the %d-byte save limit", maxText))
+	}
+	current, before, err := readCurrentText(t.ResolvedPath, maxText)
+	if err != nil {
+		return nil, err
+	}
+	if ContentRevision(current) != expectedRevision {
+		return nil, newError(CodeStale, "File changed since it was opened; reload before saving")
+	}
+	writePath, err := editWritePath(t.ResolvedPath)
+	if err != nil {
+		return nil, err
+	}
+	// Re-check immediately before rename so an independent writer between the
+	// revision check and publication is not silently overwritten.
+	check, statErr := os.Stat(t.ResolvedPath)
+	if statErr != nil {
+		return nil, newError(CodeNotFound, "Referenced file was not found")
+	}
+	if textFileChanged(before, check) || !os.SameFile(before, check) {
+		return nil, newError(CodeStale, "File changed since it was opened; reload before saving")
+	}
+	if !fileWritable(writePath) {
+		return nil, newError(CodeNotAllowed, "File is not writable")
+	}
+	if err := storage.WriteFileAtomic(writePath, []byte(content), before.Mode().Perm()); err != nil {
+		if errors.Is(err, fs.ErrPermission) || os.IsPermission(err) {
+			return nil, newError(CodeNotAllowed, "File is not writable")
+		}
+		return nil, newError(CodeInternal, "Failed to save referenced file")
+	}
+	after, statErr := os.Stat(t.ResolvedPath)
+	if statErr != nil {
+		return nil, newError(CodeInternal, "Failed to verify saved file")
+	}
+	if !after.Mode().IsRegular() {
+		return nil, newError(CodeNotPreviewable, "Referenced path is no longer a regular file")
+	}
+	return &WriteResult{
+		ResolvedPath:    t.ResolvedPath,
+		Kind:            t.Kind,
+		MIMEType:        t.MIMEType,
+		SizeBytes:       after.Size(),
+		ModTimeUnixNano: after.ModTime().UnixNano(),
+		Revision:        ContentRevision(content),
+		CanEdit:         after.Size() <= maxText && fileWritable(t.ResolvedPath),
+		Info:            after,
+	}, nil
+}
+
+// editWritePath resolves a symlink to its real target before the atomic
+// replacement so saving through a link updates the link's target rather than
+// replacing the link with a regular file.
+func editWritePath(path string) (string, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", newError(CodeNotFound, "Referenced file was not found")
+		}
+		if os.IsPermission(err) {
+			return "", newError(CodeNotAllowed, "Referenced file is not readable")
+		}
+		return "", newError(CodeInternal, "Failed to inspect referenced file")
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		return path, nil
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", newError(CodeNotFound, "Referenced file was not found")
+		}
+		if os.IsPermission(err) {
+			return "", newError(CodeNotAllowed, "Referenced file is not writable")
+		}
+		return "", newError(CodeInternal, "Failed to resolve referenced file")
+	}
+	return resolved, nil
+}
+
+// readCurrentText reads a bounded UTF-8 file and verifies its identity and
+// metadata stayed stable across the read. It returns the text and the metadata
+// observed before the read.
+func readCurrentText(path string, maxText int64) (string, os.FileInfo, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		switch {
+		case os.IsNotExist(err):
+			return "", nil, newError(CodeNotFound, "Referenced file was not found")
+		case os.IsPermission(err):
+			return "", nil, newError(CodeNotAllowed, "Referenced file is not readable")
+		default:
+			return "", nil, newError(CodeInternal, "Failed to open referenced file")
+		}
+	}
+	defer f.Close()
+	before, err := f.Stat()
+	if err != nil {
+		return "", nil, newError(CodeInternal, "Failed to stat referenced file")
+	}
+	if !before.Mode().IsRegular() {
+		return "", nil, newError(CodeNotPreviewable, "Referenced path is not a regular file")
+	}
+	if before.Size() > maxText {
+		return "", nil, newError(CodeNotPreviewable, "File exceeds the inline text limit")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxText+1))
+	if err != nil {
+		return "", nil, newError(CodeInternal, "Failed to read referenced file")
+	}
+	if int64(len(data)) > maxText {
+		return "", nil, newError(CodeNotPreviewable, "File exceeds the inline text limit")
+	}
+	afterRead, err := f.Stat()
+	if err != nil {
+		return "", nil, newError(CodeInternal, "Failed to stat referenced file")
+	}
+	current, err := os.Stat(path)
+	if err != nil || textFileChanged(before, afterRead) || textFileChanged(before, current) || !os.SameFile(before, current) {
+		return "", nil, newError(CodeStale, "File changed while reading; try again")
+	}
+	if !utf8.Valid(data) || containsNUL(data) {
+		return "", nil, newError(CodeNotPreviewable, "File is not valid UTF-8 text")
+	}
+	return string(data), before, nil
 }
 
 // ReadText returns the bounded UTF-8 content of a text-kind target. It

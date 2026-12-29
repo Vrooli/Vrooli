@@ -136,3 +136,26 @@ WC_TEST_GOAL_DECISION_URL=http://localhost:18800 go test -tags integration . -ru
 ```
 
 Exercise native and managed choices on the same capable harness, a managed-only harness, and an unsupported session. Repeat on interactive and programmatic transports where available. Verify one conversation ID, one active controller, one follow-up per settled turn, no duplicate on reconnect, and no further messages after pause or stop. Race two tabs, user steering, a stale timer and a controller restart. Verify evidence links and keyboard focus at desktop and phone widths.
+
+## Failed OpenCode summaries
+
+A native automatic compaction can interrupt a tool loop before any assistant
+verdict is written. OpenCode may append both failed and successful idle rows.
+For an idle session with an empty composer, Web Console checks the native
+tail for the failed automatic summary and its exact tool step. It checks the
+goal submission and continuation policy before requesting a replacement
+and restoring the objective. A newer user or assistant row breaks the match.
+
+For a managed summary, only a confirmed failure permits one automatic
+replacement. Timeouts and ambiguous requests require review. A completed
+nonempty summary for the same step is reusable. OpenCode runs summaries
+in the background, so a quiet terminal can accompany a pending request.
+
+When OpenCode explicitly reports that a summary exhausted its output
+allowance, an elective summary can be deferred. The session must be idle
+with matched usage and at least half the window free after counting each
+follow-up byte as one token. Continue can reuse that failure receipt for the
+same reply and sequence. Delivery still requires the usual input checks
+and native receipt. Interrupted automatic compactions never qualify.
+Otherwise a failed replacement stalls for review. Check the summary
+model's output allowance, including reasoning, and provider availability.

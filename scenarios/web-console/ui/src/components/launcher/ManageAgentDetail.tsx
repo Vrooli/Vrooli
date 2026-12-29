@@ -207,6 +207,24 @@ function ActionCard({ card, update, state, run, updates, installs, canInstall }:
   );
 }
 
+/** Signing in is the harness's own dialogue, so it gets a terminal of its own. */
+function SignInCard({ card, onSignIn }: { card: AgentCard; onSignIn: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Card data-testid={`launcher-sign-in-${slugify(card.key)}`} className={CARD}>
+      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
+          <h4 className="text-sm font-semibold text-wc-text-primary">{t(strings.launcher.signInTitle)}</h4>
+          <p className={BODY}>{t(strings.launcher.signInBody, { name: card.label })}</p>
+        </div>
+        <Button type="button" variant="primary" size="md" shape="square" data-testid={`launcher-sign-in-action-${slugify(card.key)}`} onClick={onSignIn} className="flex-none font-semibold">
+          {t(strings.launcher.signInAction)}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 /** Reads the model list's provenance, so a stale list's notice has somewhere to lead. */
 function ModelListSection({ agentId, targetId, updates }: { agentId: string; targetId: string; updates: AgentUpdatesController }) {
   const { t, i18n } = useTranslation();
@@ -253,9 +271,11 @@ export interface ManageAgentDetailProps {
   declared: number;
   installs: AgentInstallsController;
   canInstall: boolean;
+  /** Absent when this harness declares no way to sign in. */
+  onSignIn?: () => void;
 }
 
-export function ManageAgentDetail({ card, targetId, updates, usage, usageLoading, declared, installs, canInstall }: ManageAgentDetailProps) {
+export function ManageAgentDetail({ card, targetId, updates, usage, usageLoading, declared, installs, canInstall, onSignIn }: ManageAgentDetailProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
   const update = updates.updates[card.agentID];
@@ -293,6 +313,7 @@ export function ManageAgentDetail({ card, targetId, updates, usage, usageLoading
       <div className="grid gap-2.5">
         {run && <RunNote run={run} />}
         <ActionCard card={card} update={update} state={state} run={run} updates={updates} installs={installs} canInstall={canInstall} />
+        {onSignIn && signInState === "signed_out" && state !== "missing" && <SignInCard card={card} onSignIn={onSignIn} />}
       </div>
 
       {(card.state === "ready" || card.state === "unknown") && !usageNotReported && (

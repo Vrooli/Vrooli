@@ -75,6 +75,9 @@ func TestListHarnessesReturnsDescriptorsAndRefusesAnUnknownTarget(t *testing.T) 
 	if !reflect.DeepEqual(codex.UsageWindows, []capsH.HarnessUsageWindow{{ID: "weekly", WindowMinutes: 10080}}) {
 		t.Errorf("codex windows: %+v", codex.UsageWindows)
 	}
+	if claude.SignInCommand != "claude auth login" || codex.SignInCommand != "codex login --device-auth" || grok.SignInCommand != "grok login --device-auth" || opencode.SignInCommand != "" {
+		t.Errorf("sign-in commands: %q %q %q %q", claude.SignInCommand, codex.SignInCommand, grok.SignInCommand, opencode.SignInCommand)
+	}
 	if !opencode.SupportsProviderSelection || opencode.SupportsContextLimit || opencode.SupportsUsageMode {
 		t.Errorf("opencode: %+v", opencode)
 	}

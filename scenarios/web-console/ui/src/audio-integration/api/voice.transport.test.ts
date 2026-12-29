@@ -2,7 +2,7 @@ import { create, fromBinary, toBinary, toJson } from "@bufbuild/protobuf";
 import { afterEach, expect, it, vi } from "vitest";
 import { AudioFormat, ProviderTier } from "@vrooli/proto-types/web-console/v1/audio_common/audio_common_pb";
 import { TranscribeRequestSchema, TranscribeResponseSchema } from "@vrooli/proto-types/web-console/v1/audio_runtime/audio_runtime_pb";
-import { getVoiceStreamConfig, transcribeAudioWithRetry } from "./voice";
+import { getVoiceStreamConfig, transcribeAudioWithRetryDetailed } from "./voice";
 
 vi.mock("../../lib/auth", () => ({ getAccessToken: async () => "fixture-access" }));
 vi.mock("../../lib/deviceIdentity", () => ({ deviceIdentity: () => ({ id: "fixture-device" }) }));
@@ -15,7 +15,7 @@ it("sends binary runtime audio and preserves same-origin authorization, route, a
   Object.defineProperty(clip, "arrayBuffer", { value: async () => audio.buffer });
   const route = { providerTier: "local" as const, providerId: "whisper-stt", modelId: "whisper-small" };
   const reply = toBinary(TranscribeResponseSchema, create(TranscribeResponseSchema, {
-    text: "local transcript", providerTier: ProviderTier.LOCAL, providerId: route.providerId, modelId: route.modelId,
+    text: "local transcript", speakerPolicy: "degraded", providerTier: ProviderTier.LOCAL, providerId: route.providerId, modelId: route.modelId,
   }));
   vi.stubGlobal("desktop", { auth: { getLocalSessionToken: async () => "fixture-local-session" } });
   let transcriptions = 0;
@@ -51,7 +51,7 @@ it("sends binary runtime audio and preserves same-origin authorization, route, a
   });
   vi.stubGlobal("fetch", fetch);
 
-  expect(await transcribeAudioWithRetry(clip, 2, "en", route)).toBe("local transcript");
+  expect(await transcribeAudioWithRetryDetailed(clip, 2, "en", route)).toMatchObject({ text: "local transcript", speakerPolicy: "degraded", providerIdentity: route });
   expect(transcriptions).toBe(2);
   expect(await getVoiceStreamConfig()).toMatchObject({ vadSilenceMs: 420 });
   expect(fetch).toHaveBeenCalledTimes(3);

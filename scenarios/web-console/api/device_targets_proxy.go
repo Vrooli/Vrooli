@@ -160,7 +160,7 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 				return
 			}
 		case "input", "take-control":
-			body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<10))
+			body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<10))
 			if err != nil {
 				writeRequestBodyError(w, r, operation, err)
 				return

@@ -1,3 +1,4 @@
+import { LocalDrafts, type DraftControls } from "./LocalDrafts";
 import { useCallback, useEffect, useState } from "react";
 import {
   Archive,
@@ -557,13 +558,15 @@ function SheetAction({
   );
 }
 
-interface SessionManagementSectionProps {
+interface SessionManagementSectionProps extends DraftControls {
   sessions: Array<{ session: SessionInfo }>;
   onDeleteSession: (id: string) => void;
   onRequestClose: () => void;
 }
 
 export default function SessionManagementSection({
+  composerDraft,
+  onOpenComposer,
   sessions,
   onDeleteSession,
   onRequestClose,
@@ -645,6 +648,8 @@ export default function SessionManagementSection({
         )}
 
         <SessionDefaultsControl />
+
+        <LocalDrafts composerDraft={composerDraft} onOpenComposer={onOpenComposer} panes={panes} onRequestClose={onRequestClose} />
 
         <ArchiveStorageSummary onRequestClose={onRequestClose} />
 

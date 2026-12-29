@@ -496,6 +496,7 @@ func sessionToProto(s Session) *sessionsv1.Session {
 		SurvivesRestart:         s.SurvivesRestart,
 		Policy:                  policyToProto(s.Policy),
 		Recovered:               s.Recovered,
+		RecoveredFrom:           s.RecoveredFrom,
 		Origin:                  originToEnum(s.Origin),
 		Owner:                   s.Owner,
 		DisplayLabel:            s.DisplayLabel,

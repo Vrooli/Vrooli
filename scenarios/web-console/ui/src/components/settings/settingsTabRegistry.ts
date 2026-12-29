@@ -16,7 +16,6 @@ import {
   Volume2,
   Waves,
   CircleUserRound,
-  CloudCog,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../../consts/strings";
@@ -36,14 +35,13 @@ export const SETTINGS_TAB_IDS = [
   "handoff-rules",
   "integrations",
   "notifications",
-  "deployments",
 ] as const;
 
 export type SettingsTabId = typeof SETTINGS_TAB_IDS[number];
 
 export const SETTINGS_TAB_GROUPS = [
   { id: "workspace", labelKey: strings.settings.groups.workspace, tabIds: ["sessions", "workspace", "new-pane-defaults"] },
-  { id: "connections", labelKey: strings.settings.groups.connections, tabIds: ["phone", "devices", "integrations", "deployments"] },
+  { id: "connections", labelKey: strings.settings.groups.connections, tabIds: ["phone", "devices", "integrations"] },
   { id: "workflows", labelKey: strings.settings.groups.workflows, tabIds: ["templates", "snippets", "handoff-rules"] },
   { id: "interaction", labelKey: strings.settings.groups.interaction, tabIds: ["voice-input", "voice-output", "shortcuts"] },
   { id: "account", labelKey: strings.settings.groups.account, tabIds: ["account", "notifications"] },
@@ -92,7 +90,6 @@ const TAB_ICONS: Record<SettingsTabId, typeof TerminalSquare> = {
   "handoff-rules": Send,
   integrations: PlugZap,
   notifications: Bell,
-  deployments: CloudCog,
 };
 
 const TAB_STRING_KEYS = {
@@ -162,11 +159,6 @@ const TAB_STRING_KEYS = {
     shortLabel: strings.settings.tabs.notifications.shortLabel,
     description: strings.settings.tabs.notifications.description,
   },
-  deployments: {
-    label: strings.settings.tabs.deployments.label,
-    shortLabel: strings.settings.tabs.deployments.shortLabel,
-    description: strings.settings.tabs.deployments.description,
-  },
 } as const;
 
 const TAB_KEYWORDS: Record<SettingsTabId, string> = {
@@ -184,7 +176,6 @@ const TAB_KEYWORDS: Record<SettingsTabId, string> = {
   "handoff-rules": "send share route capture rules",
   integrations: "services connect provider api configuration",
   notifications: "alerts events notify scenarios urgency",
-  deployments: "staging release publish deploy operations",
 };
 
 export function useSettingsTabs(): SettingsTabDefinition[] {

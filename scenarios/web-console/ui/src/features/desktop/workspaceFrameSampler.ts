@@ -12,6 +12,7 @@ export function startWorkspaceFrameSampler(
   let reading = false;
   let lastStartedAt = -Infinity;
   let activeUntil = 0;
+  let recoveryDelay = recoveryIntervalMs;
 
   const schedule = (interval: number) => {
     window.clearTimeout(timer);
@@ -33,7 +34,16 @@ export function startWorkspaceFrameSampler(
     }
     const now = performance.now();
     if (result === "changed") activeUntil = now + activeWindowMs;
-    const nextInterval = result === "failed" ? recoveryIntervalMs : now < activeUntil ? activeIntervalMs : idleIntervalMs;
+    // Back off from completion, not request start. A slow failed capture must
+    // not immediately trigger another expensive capture on the same tab.
+    if (result === "failed") {
+      lastStartedAt = now;
+      schedule(recoveryDelay);
+      recoveryDelay = Math.min(4_000, recoveryDelay * 2);
+      return;
+    }
+    recoveryDelay = recoveryIntervalMs;
+    const nextInterval = now < activeUntil ? activeIntervalMs : idleIntervalMs;
     schedule(nextInterval);
   }
 
@@ -45,6 +55,7 @@ export function startWorkspaceFrameSampler(
     if (document.hidden) window.clearTimeout(timer);
     else refresh();
   };
+  window.addEventListener("online", refresh, { signal });
   document.addEventListener("visibilitychange", onVisibility, { signal });
   signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
   if (!document.hidden) void read();

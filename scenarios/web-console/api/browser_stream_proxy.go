@@ -452,7 +452,7 @@ func allowedBrowserHubOutput(messageType int, payload []byte, sessionID string) 
 	case "recording_input_rejected":
 		var fields map[string]json.RawMessage
 		var code, inputID string
-		if json.Unmarshal(payload, &fields) != nil || json.Unmarshal(fields["code"], &code) != nil || (code != "INPUT_SOURCE_CHANGED" && code != "TAB_INPUT_UNAVAILABLE") {
+		if json.Unmarshal(payload, &fields) != nil || json.Unmarshal(fields["code"], &code) != nil || (code != "INPUT_SOURCE_CHANGED" && code != "TAB_INPUT_UNAVAILABLE" && code != "EXTENSION_UNAVAILABLE") {
 			return false
 		}
 		if rawID, ok := fields["input_id"]; ok {

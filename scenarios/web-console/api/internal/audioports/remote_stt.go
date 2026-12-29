@@ -66,7 +66,9 @@ func (r *RemoteSpeechToText) Transcribe(ctx context.Context, audio []byte, opts 
 		return STTResult{}, errors.New("audiotools: empty transcribe response")
 	}
 	return STTResult{
-		Text: resp.Msg.Text, ProviderTier: int32(resp.Msg.ProviderTier),
+		SpeakerPolicy:        resp.Msg.GetPolicyDetails()["speaker_policy"],
+		RepetitionSuppressed: resp.Msg.Filtered && resp.Msg.Text == "" && resp.Msg.GetPolicyDetails()["suppression_rule"] == "dominant_repetition",
+		Text:                 resp.Msg.Text, ProviderTier: int32(resp.Msg.ProviderTier),
 		ProviderID: resp.Msg.ProviderId, ModelID: resp.Msg.ModelId, LatencyMS: resp.Msg.LatencyMs,
 	}, nil
 }

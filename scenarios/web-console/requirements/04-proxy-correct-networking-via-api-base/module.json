@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-08-26T09:02:31-04:00"
+    "last_validated_at": "2026-12-29T02:07:54-05:00"
   },
   "requirements": [
     {
@@ -71,7 +71,7 @@
     {
       "id": "REQ-P0-004c",
       "title": "Terminal localhost links use the secure loopback proxy",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-004",
       "category": "integration",
       "description": "Opening an HTTP localhost or loopback URL detected in terminal output routes it through the Web Console origin, including temporary ports outside scenario metadata. The shared api-base proxy accepts only loopback client connections, dials 127.0.0.1 or ::1 as selected, excludes Web Console listener ports, requires a short-lived capability bound to loopback family and port, preserves path/query behavior, and sandboxes HTML without exposing its token through wildcard CORS.",
@@ -80,14 +80,14 @@
           "type": "test",
           "ref": "ui/src/lib/terminalFileLinks.test.ts",
           "phase": "unit",
-          "status": "passed",
+          "status": "implemented",
           "notes": "Loopback URL rewriting preserves the URL while selecting the same-origin IPv4 or IPv6 proxy route."
         },
         {
           "type": "test",
           "ref": "packages/api-base/src/__tests__/server/local-port-proxy.test.ts",
           "phase": "unit",
-          "status": "passed",
+          "status": "implemented",
           "notes": "Covers arbitrary ports, capability and CORS boundaries, HTML/CSS/redirect rewriting, WebSockets, and IPv6 loopback."
         }
       ]

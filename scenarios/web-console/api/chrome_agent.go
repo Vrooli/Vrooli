@@ -9,10 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/vrooli/api-core/discovery"
 )
 
-// No agent-supplied host, session, owner, URL or pairing code. Only AM can
+// Only an owner-offered Studio share can be selected. No agent-supplied host, conversation, owner, URL or pairing code. Only AM can
 // derive this binding from the signature and current process lease.
 type chromeRun struct {
 	ID      string `json:"run_id"`
@@ -228,7 +229,10 @@ func (h *chromeHosts) agent(resolver *webConsoleBrowserPaneReceiptResolver) http
 			fail(403, "chrome_identity_required")
 			return
 		}
-		if !decodeChromeBody(w, req, &struct{}{}) {
+		var selection struct {
+			SharedTab string `json:"shared_tab"`
+		}
+		if !decodeChromeBody(w, req, &selection) {
 			return
 		}
 		ctx, cancel := context.WithTimeout(req.Context(), 35*time.Second)
@@ -264,7 +268,11 @@ func (h *chromeHosts) agent(resolver *webConsoleBrowserPaneReceiptResolver) http
 			if clear {
 				h.accessChanged(run.Session)
 			}
-			writeNoStoreJSON(w, 200, map[string]any{"mode": "user_attached", "session_id": id, "reused": reused})
+			payload := map[string]any{"mode": "user_attached", "session_id": id, "reused": reused}
+			if selection.SharedTab != "" {
+				payload["shared_tab"] = selection.SharedTab
+			}
+			writeNoStoreJSON(w, 200, payload)
 		}
 		// Recheck the current owner on every retry. The initial approval
 		// prompt disappears after delivery, but the same signed run still owns
@@ -275,55 +283,84 @@ func (h *chromeHosts) agent(resolver *webConsoleBrowserPaneReceiptResolver) http
 				return
 			}
 		}
-		if tab, waiting := h.approvedTab(run, owner, sessions); tab != "" {
-			success(tab, true)
-			return
-		} else if waiting {
-			writeNoStoreJSON(w, 409, map[string]any{"error": "chrome_opt_in_required", "approval_pending": true})
-			return
-		}
-		if len(sessions) == 1 && sessions[0].UserSelected && sessions[0].Mode == "user_attached" &&
-			sessions[0].CanControl && validBrowserSessionSelector(sessions[0].SessionID) {
-			success(sessions[0].SessionID, true)
-			return
-		}
-		h.mu.Lock()
-		reminder := h.returns[run.Session]
-		h.mu.Unlock()
-		selected := reminder.owner == owner && reminder.run == run.ID && reminder.until.After(time.Now())
-		if selected && (reminder.available || reminder.pairingUntil.After(time.Now())) {
-			writeNoStoreJSON(w, 409, map[string]any{"error": "chrome_opt_in_required", "approval_pending": true})
-			return
-		}
-		host, session, problem := h.chromeTarget(ctx, owner, sessions)
-		if selected && session == "" && host != "" && problem == "" {
-			// Chrome may have just disconnected and not yet announced the
-			// dormant locator. A retry cannot replace it with a new tab.
-			problem = "chrome_opt_in_required"
-		}
-		if problem == "chrome_offline" || problem == "chrome_opt_in_required" {
-			writeNoStoreJSON(w, 409, map[string]any{"error": problem, "approval_pending": h.requestAccess(run, owner)})
-			return
-		}
-		if problem != "" {
-			fail(409, problem)
-			return
-		}
-		if session != "" {
-			success(session, true)
-			return
-		}
+		var host, subject string
+		destination := "agent-tab"
+		if selection.SharedTab != "" {
+			if len(sessions) != 0 {
+				fail(409, "chrome_busy")
+				return
+			}
+			meta, lookup := resolver.store.Get(ctx, run.Session)
+			if lookup != nil || chromeDigest(meta.Owner) != owner {
+				fail(403, "chrome_identity_required")
+				return
+			}
+			subject = meta.Owner
+			host = h.consumeSharedTab(selection.SharedTab, owner)
+			if host == "" {
+				fail(409, "chrome_share_unavailable")
+				return
+			}
+			destination = "shared-tab"
+		} else {
+			if tab, waiting := h.approvedTab(run, owner, sessions); tab != "" {
+				success(tab, true)
+				return
+			} else if waiting {
+				writeNoStoreJSON(w, 409, map[string]any{"error": "chrome_opt_in_required", "approval_pending": true})
+				return
+			}
+			if len(sessions) == 1 && sessions[0].UserSelected && sessions[0].Mode == "user_attached" &&
+				sessions[0].CanControl && validBrowserSessionSelector(sessions[0].SessionID) {
+				success(sessions[0].SessionID, true)
+				return
+			}
+			h.mu.Lock()
+			reminder := h.returns[run.Session]
+			h.mu.Unlock()
+			selected := reminder.owner == owner && reminder.run == run.ID && reminder.until.After(time.Now())
+			if selected && (reminder.available || reminder.pairingUntil.After(time.Now())) {
+				writeNoStoreJSON(w, 409, map[string]any{"error": "chrome_opt_in_required", "approval_pending": true})
+				return
+			}
+			var session, problem string
+			host, session, problem = h.chromeTarget(ctx, owner, sessions)
+			if selected && session == "" && host != "" && problem == "" {
+				// Chrome may have just disconnected and not yet announced the
+				// dormant locator. A retry cannot replace it with a new tab.
+				problem = "chrome_opt_in_required"
+			}
+			if problem == "chrome_offline" || problem == "chrome_opt_in_required" {
+				writeNoStoreJSON(w, 409, map[string]any{"error": problem, "approval_pending": h.requestAccess(run, owner)})
+				return
+			}
+			if problem != "" {
+				fail(409, problem)
+				return
+			}
+			if session != "" {
+				success(session, true)
+				return
+			}
 
-		grant, err := resolver.chromePair(ctx, run, "", owner)
+		}
+		grant, err := resolver.chromePair(ctx, run, subject, owner)
 		if err != nil {
 			fail(503, "chrome_unavailable")
 			return
 		}
 		h.mu.Lock()
 		sent := false
-		if ch := h.agentListeners[host]; ch != nil && ctx.Err() == nil {
+		ch := h.agentListeners[host]
+		if selection.SharedTab != "" {
+			ch = h.listeners[host]
+			if h.hosts[host].StudioID != selection.SharedTab {
+				ch = nil
+			}
+		}
+		if ch != nil && ctx.Err() == nil {
 			select {
-			case ch <- chromeRequest{panePairResponse: grant.panePairResponse, RequestID: run.Session, Destination: "agent-tab"}:
+			case ch <- chromeRequest{panePairResponse: grant.panePairResponse, RequestID: run.Session, Destination: destination, StudioID: selection.SharedTab}:
 				sent = true
 			default:
 			}
@@ -360,4 +397,66 @@ func (h *chromeHosts) agent(resolver *webConsoleBrowserPaneReceiptResolver) http
 			}
 		}
 	}
+}
+
+// The operator's existing Share action offers just the current tab. The
+// identifier alone never authorizes a turn. A signed run from the same owner
+// consumes the offer once and pairs through the normal selected-tab broker.
+func (h *chromeHosts) offerSharedTab(w http.ResponseWriter, r *http.Request, owner string) {
+	var body struct {
+		Target string `json:"target_id"`
+	}
+	if !decodeChromeBody(w, r, &body) {
+		return
+	}
+	id, err := uuid.Parse(body.Target)
+	if err != nil || id == uuid.Nil || id.String() != body.Target {
+		w.WriteHeader(400)
+		return
+	}
+	rows, err := h.db.QueryContext(r.Context(), "SELECT id FROM chrome_hosts WHERE owner_key=?", owner)
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	defer rows.Close()
+	var hosts []string
+	for rows.Next() {
+		var host string
+		if rows.Scan(&host) != nil {
+			w.WriteHeader(503)
+			return
+		}
+		hosts = append(hosts, host)
+	}
+	if rows.Err() != nil {
+		w.WriteHeader(503)
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := time.Now()
+	for key, offer := range h.shared {
+		if !now.Before(offer.expires) {
+			delete(h.shared, key)
+		}
+	}
+	for _, host := range hosts {
+		if h.hosts[host].StudioID == body.Target && h.listeners[host] != nil {
+			h.shared[body.Target] = chromePending{owner: owner, host: host, expires: now.Add(15 * time.Minute)}
+			w.WriteHeader(204)
+			return
+		}
+	}
+	failJSON(w, 409, "chrome_share_unavailable")
+}
+func (h *chromeHosts) consumeSharedTab(target, owner string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	offer, ok := h.shared[target]
+	if !ok || offer.owner != owner || !time.Now().Before(offer.expires) || h.hosts[offer.host].StudioID != target || h.listeners[offer.host] == nil {
+		return ""
+	}
+	delete(h.shared, target)
+	return offer.host
 }

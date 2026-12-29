@@ -119,7 +119,7 @@ func TestChromeHosts(t *testing.T) {
 		go func() { w := httptest.NewRecorder(); router.ServeHTTP(w, req.WithContext(ctx)); ch <- w }()
 		for i := 0; i < 200; i++ {
 			h.mu.Lock()
-			online := h.listeners[id] != nil
+			online := h.listeners[id] != nil || h.popupListeners[id] != nil
 			h.mu.Unlock()
 			if online {
 				return ch
@@ -130,9 +130,9 @@ func TestChromeHosts(t *testing.T) {
 		return nil
 	}
 	metadata := `,"extension_version":"1.6.3","protocol_versions":["1"],"capabilities":["host-poll","selected-tab-control"]`
-	result := poll(metadata)
+	result := poll(metadata + `,"inventory_status":"partial","extension_inventory":[{"id":"offokopcpedbcbhcpgfclbhgnibkjeem","version":"1.6.3","enabled":true}]`)
 	inventory := run(hostConsoleRequest("owner", "", ""), 200)
-	if !strings.Contains(inventory, `"extension_version":"1.6.3"`) || !strings.Contains(inventory, `"status":"compatible"`) {
+	if !strings.Contains(inventory, `"inventory_status":"partial"`) || !strings.Contains(inventory, `"extension_version":"1.6.3"`) || !strings.Contains(inventory, `"status":"update_recommended"`) {
 		t.Fatal("host metadata missing from inventory", inventory)
 	}
 	run(hostConsoleRequest("owner", "/request", strings.Replace(request, `"wc"`, `"other"`, 1)), 403)
@@ -146,8 +146,18 @@ func TestChromeHosts(t *testing.T) {
 		t.Fatal("unsafe response")
 	}
 	delivered := <-result
+	if delivered.Header().Get("X-Vrooli-Host-Inventory") != "1" {
+		t.Fatal("missing inventory negotiation")
+	}
 	if delivered.Code != 200 || !strings.Contains(delivered.Body.String(), "fixture-private") || !strings.Contains(delivered.Body.String(), "google-cloud") {
 		t.Fatal("request not delivered")
+	}
+	closeResult := poll(metadata)
+	closeRequest := fmt.Sprintf(`{"host_id":%q,"destination":"close-tab","web_console_session_id":"wc","tab_id":42}`, id)
+	run(hostConsoleRequest("owner", "/request", closeRequest), 200)
+	closed := <-closeResult
+	if closed.Code != 200 || !strings.Contains(closed.Body.String(), `"destination":"close-tab"`) || !strings.Contains(closed.Body.String(), `"tab_id":42`) {
+		t.Fatal("close-tab request not delivered", closed.Code, closed.Body.String())
 	}
 	reload := fmt.Sprintf(`{"host_id":%q}`, id)
 	run(hostConsoleRequest("other", "/reload", reload), 404)
@@ -166,14 +176,173 @@ func TestChromeHosts(t *testing.T) {
 		return w
 	}
 
+	popup := fmt.Sprintf(`{"host_id":%q,"extension_id":"glkbmfelkldgpbiogkcbagnifkiedgkb"}`, id)
+	run(hostConsoleRequest("other", "/open-extension", popup), 404)
+	run(hostConsoleRequest("owner", "/open-extension", strings.Replace(popup, "glkbmfelkldgpbiogkcbagnifkiedgkb", strings.Repeat("a", 32), 1)), 400)
+	targeted := strings.Replace(popup, "{", `{"studio_id":"session-1",`, 1)
+	// An online desktop renews its one-shot poll after each response.
+	// A command arriving in the gap must wait, then validate the new target.
+	stale := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, hostConsoleRequest("owner", "/open-extension", targeted))
+		stale <- w
+	}()
+	for i := 0; i < 100; i++ {
+		h.mu.Lock()
+		waiting := h.pollChanged != nil
+		h.mu.Unlock()
+		if waiting {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	pending := poll(strings.Replace(metadata, "selected-tab-control", "open-extension", 1) + `,"studio_id":"session-2"`)
+	if reply := <-stale; reply.Code != 409 || !strings.Contains(reply.Body.String(), "popup_target_changed") {
+		t.Fatal("did not revalidate after reconnect", reply.Code, reply.Body.String())
+	}
+	releasePoll := startReload()
+	var gapCommand chromeRequest
+	if err := json.Unmarshal((<-pending).Body.Bytes(), &gapCommand); err != nil {
+		t.Fatal(err)
+	}
+	if ack(gapCommand.RequestID, "refused", "busy").Code != 204 || (<-releasePoll).Code != 409 {
+		t.Fatal("could not finish poll")
+	}
+	inlineBody := func(target, action string) string {
+		return strings.Replace(target, "{", fmt.Sprintf(`{"popup_command":{"action":%q},`, action), 1)
+	}
+	run(hostConsoleRequest("owner", "/open-extension", inlineBody(popup, "open")), 400)
+	for _, invalid := range []string{"", "a.b", strings.Repeat("a", 129)} {
+		run(hostConsoleRequest("owner", "/open-extension", inlineBody(targeted, invalid)), 400)
+	}
+	for _, outcome := range []string{"accepted", "refused", "agent", "inline", "inline-agent"} {
+		fields := strings.Replace(metadata, "selected-tab-control", "open-extension", 1)
+		body := popup
+		inline := strings.HasPrefix(outcome, "inline")
+		agent := outcome == "agent" || outcome == "inline-agent"
+		if inline {
+			fields = strings.Replace(fields, "open-extension", `open-extension","inline-popup`, 1)
+		}
+		if agent || inline {
+			outcome = "accepted"
+		}
+		if outcome == "refused" || agent || inline {
+			fields = strings.Replace(fields, "open-extension", `open-extension","open-shared-extension`, 1)
+			body = targeted
+		}
+		if agent {
+			handle := strings.Repeat("a", 48)
+			body = strings.Replace(popup, "{", `{"pane_handle":"`+handle+`",`, 1)
+			record := paneHandleRecord{Owner: "other", SessionID: "session-1", Mode: "user_attached", Expires: time.Now().Add(time.Minute)}
+			resolver.handles[handle] = record
+			run(hostConsoleRequest("owner", "/open-extension", body), 409)
+			record.Owner = "owner"
+			record.Expires = time.Now().Add(-time.Minute)
+			resolver.handles[handle] = record
+			run(hostConsoleRequest("owner", "/open-extension", body), 409)
+			record.Expires = time.Now().Add(time.Minute)
+			resolver.handles[handle] = record
+			result = poll(fields + `,"session_id":"session-1"`)
+			run(hostConsoleRequest("owner", "/reload", reload), 409)
+			run(hostConsoleRequest("owner", "/open-extension", popup), 409)
+			h.mu.Lock()
+			ordinary := h.listeners[id] != nil || h.agentListeners[id] != nil
+			h.mu.Unlock()
+			if ordinary {
+				t.Fatal("agent popup poll advertised for other commands")
+			}
+		} else {
+			result = poll(fields + `,"studio_id":"session-1"`)
+		}
+		if inline {
+			body = inlineBody(body, "do_work-1")
+		} else if outcome == "refused" {
+			if !strings.Contains(run(hostConsoleRequest("owner", "/open-extension", inlineBody(targeted, "open")), 409), "extension_update_required") {
+				t.Fatal("legacy worker received inline command")
+			}
+		} else if outcome == "accepted" && !agent {
+			if !strings.Contains(run(hostConsoleRequest("owner", "/open-extension", targeted), 409), "extension_update_required") {
+				t.Fatal("legacy worker would ignore a shared target")
+			}
+		}
+		if !strings.Contains(run(hostConsoleRequest("owner", "/open-extension", strings.Replace(targeted, "session-1", "other", 1)), 409), "popup_target_changed") {
+			t.Fatal("stale target dispatched")
+		}
+		opened := make(chan *httptest.ResponseRecorder, 1)
+		go func() {
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, hostConsoleRequest("owner", "/open-extension", body))
+			opened <- w
+		}()
+		var cmd chromeRequest
+		if err := json.Unmarshal((<-result).Body.Bytes(), &cmd); err != nil || cmd.Destination != "open-extension" || cmd.ExtensionID != "glkbmfelkldgpbiogkcbagnifkiedgkb" {
+			t.Fatal("popup command not delivered", err)
+		}
+		if (agent || outcome == "refused") && cmd.StudioID != "session-1" {
+			t.Fatal("missing target")
+		}
+		if inline {
+			if cmd.StudioID != "session-1" || cmd.PopupCommand == nil || cmd.PopupCommand.Action != "do_work-1" {
+				t.Fatal("lost inline command or share")
+			}
+			if ack(cmd.RequestID, "accepted", "").Code != 400 {
+				t.Fatal("accepted missing popup state")
+			}
+			receipt := func(state string) *http.Request {
+				req := hostExtensionRequest("/ack", token)
+				req.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q,"request_id":%q,"outcome":"accepted","popup_state":%s}`, token, cmd.RequestID, state)))
+				return req
+			}
+			state := `{"title":"Settings","message":"Ready","actions":[{"id":"apply","label":"Apply"}]}`
+			for _, bad := range []string{
+				strings.Replace(state, "Ready", strings.Repeat("x", 1025), 1),
+				strings.Replace(state, "apply", "a.b", 1),
+				strings.Replace(state, "{", `{"token":"secret",`, 1),
+				strings.Replace(state, "[", `[{"id":"apply","label":"Duplicate"},`, 1),
+			} {
+				run(receipt(bad), 400)
+			}
+			run(receipt(state), 204)
+			if response := <-opened; response.Code != 200 || !strings.Contains(response.Body.String(), `"popup_state":`+state) || !strings.Contains(response.Body.String(), `"status":"opened"`) {
+				t.Fatal("incorrect inline state", response.Code, response.Body.String())
+			}
+			continue
+		}
+		if ack(cmd.RequestID, outcome, "popup_target_changed").Code != 204 {
+			t.Fatal("popup receipt rejected")
+		}
+		response := <-opened
+		if outcome == "accepted" && (response.Code != 200 || !strings.Contains(response.Body.String(), `"status":"opened"`)) || outcome == "refused" && (response.Code != 409 || !strings.Contains(response.Body.String(), "popup_target_changed")) {
+			t.Fatal("incorrect popup response", response.Code, response.Body.String())
+		}
+	}
+	// The registered extension owns popup state. Wait for its storage receipt.
+	result = poll(metadata + `,"preferences":{"showPointer":true,"background":true}`)
+	preference := fmt.Sprintf(`{"host_id":%q,"preference":{"key":"showPointer","value":false}}`, id)
+	run(hostConsoleRequest("other", "/preference", preference), 404)
+	run(hostConsoleRequest("owner", "/preference", strings.Replace(preference, "showPointer", "agentTabsAllowed", 1)), 400)
+	saved := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, hostConsoleRequest("owner", "/preference", preference))
+		saved <- w
+	}()
+	var preferenceRequest chromeRequest
+	if err := json.Unmarshal((<-result).Body.Bytes(), &preferenceRequest); err != nil || preferenceRequest.Destination != "preference" || preferenceRequest.Preference == nil || *preferenceRequest.Preference.Value {
+		t.Fatal("preference not preferenceRequest", err)
+	}
+	receipt := hostExtensionRequest("/ack", token)
+	receipt.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q,"request_id":%q,"outcome":"accepted","preferences":{"showPointer":false,"background":true}}`, token, preferenceRequest.RequestID)))
+	run(receipt, 204)
+	if r := <-saved; r.Code != 200 || !strings.Contains(r.Body.String(), `"showPointer":false`) {
+		t.Fatal("missing storage receipt", r.Code)
+	}
 	// An explicit busy refusal must come back as a refusal, not success.
 	result = poll("")
 	reloadReply := startReload()
 	reloaded := <-result
-	var deliveredReload struct {
-		RequestID   string `json:"request_id"`
-		Destination string `json:"destination"`
-	}
+	var deliveredReload chromeRequest
 	if reloaded.Code != 200 || json.Unmarshal(reloaded.Body.Bytes(), &deliveredReload) != nil ||
 		deliveredReload.RequestID == "" || deliveredReload.Destination != "reload-extension" || deliveredReload.RequestID == "extension-reload" {
 		t.Fatal("reload request not delivered", reloaded.Code, reloaded.Body.String())
@@ -185,6 +354,17 @@ func TestChromeHosts(t *testing.T) {
 		t.Fatal("reload refusal was reported as success", reply.Code, reply.Body.String())
 	}
 
+	result = poll("")
+	reloadReply = startReload()
+	if json.Unmarshal((<-result).Body.Bytes(), &deliveredReload) != nil || ack(deliveredReload.RequestID, "refused", "sharing").Code != 204 {
+		t.Fatal("failed to request confirmation")
+	}
+	confirmation := deliveredReload.RequestID
+	if reply := <-reloadReply; reply.Code != 409 || !strings.Contains(reply.Body.String(), `"confirmation_id":"`+confirmation+`"`) {
+		t.Fatal("missing share confirmation", reply.Body.String())
+	}
+	reload = fmt.Sprintf(`{"host_id":%q,"stop_share_id":%q}`, id, confirmation)
+	run(hostConsoleRequest("other", "/reload", reload), 404)
 	// Accepted reload completes only when the new extension version reconnects.
 	result = poll("")
 	reloadReply = startReload()
@@ -192,6 +372,10 @@ func TestChromeHosts(t *testing.T) {
 	if reloaded.Code != 200 || json.Unmarshal(reloaded.Body.Bytes(), &deliveredReload) != nil || deliveredReload.Destination != "reload-extension" {
 		t.Fatal("second reload request not delivered", reloaded.Code, reloaded.Body.String())
 	}
+	if deliveredReload.StopShareID != confirmation {
+		t.Fatal("missing confirmed share")
+	}
+	reload = fmt.Sprintf(`{"host_id":%q}`, id)
 	if reply := ack(deliveredReload.RequestID, "accepted", ""); reply.Code != 204 {
 		t.Fatal("reload acceptance was not acknowledged", reply.Code)
 	}
@@ -204,6 +388,40 @@ func TestChromeHosts(t *testing.T) {
 		t.Fatal("reload did not wait for reconnected metadata", reply.Code, reply.Body.String())
 	}
 
+	// A worker restart alone must never count as restoring a shared tab.
+	for _, resumed := range []string{"different", "", "session-1"} {
+		fields := strings.Replace(metadata, "selected-tab-control", "reload-studio", 1)
+		result = poll(fields + `,"studio_id":"session-1"`)
+		reloadReply = startReload()
+		var request chromeRequest
+		if err := json.Unmarshal((<-result).Body.Bytes(), &request); err != nil || request.StudioID != "session-1" || request.StopShareID != "" {
+			t.Fatalf("reload did not bind the active share: %v", err)
+		}
+		key := strings.Repeat("A", 43) + "="
+		accept := hostExtensionRequest("/ack", token)
+		accept.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q,"request_id":%q,"outcome":"accepted","handoff_key":%q}`, token, request.RequestID, key)))
+		run(accept, 204)
+		fetchKey := func(code int) string {
+			req := hostExtensionRequest("/poll", token)
+			req.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q,"handoff_request_id":%q}`, token, request.RequestID)))
+			return run(req, code)
+		}
+		if !strings.Contains(fetchKey(200), key) {
+			t.Fatal("no handoff")
+		}
+		fetchKey(404)
+		receipt := hostExtensionRequest("/poll", token)
+		receipt.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q,"reload_request_id":%q,"studio_id":%q%s}`, token, request.RequestID, resumed, fields)))
+		run(receipt, 204)
+		reply := <-reloadReply
+		if resumed == "session-1" {
+			if reply.Code != 200 || !strings.Contains(reply.Body.String(), `"share_restored":true`) {
+				t.Fatal(reply.Code, reply.Body.String())
+			}
+		} else if reply.Code != 409 || !strings.Contains(reply.Body.String(), "share_not_restored") {
+			t.Fatal("lost share reported restored", reply.Code, reply.Body.String())
+		}
+	}
 	// Acceptance without a reconnect receipt is not success.
 	h.reloadTimeout = 30 * time.Millisecond
 	result = poll("")
@@ -536,6 +754,56 @@ func TestChromeAgentLaunch(t *testing.T) {
 			t.Fatal("verified remote share unavailable")
 		}
 	})
+	t.Run("exact owner offer uses selected-tab grant and cannot be replayed", func(t *testing.T) {
+		const id = "7c004fa5-62c3-46b1-ba3d-ea3da57bece2"
+		var host string
+		if err := db.QueryRowContext(t.Context(), "SELECT id FROM chrome_hosts WHERE owner_key=?", chromeDigest("owner")).Scan(&host); err != nil {
+			t.Fatal(err)
+		}
+		messages := make(chan chromeRequest, 1)
+		h.listeners[host] = messages
+		h.hosts[host] = chromeHostExtension{StudioID: id}
+		defer func() {
+			delete(h.listeners, host)
+			delete(h.ready, host)
+			delete(h.hosts, host)
+			connected.Store(false)
+		}()
+		body := `{"shared_tab":"` + id + `"}`
+		offer := `{"target_id":"` + id + `"}`
+		if launch("signed", body).Code != 409 || call(hostConsoleRequest("other", "/share-target", offer)).Code != 409 {
+			t.Fatal("unoffered share")
+		}
+		if call(hostConsoleRequest("owner", "/share-target", offer)).Code != 204 {
+			t.Fatal("could not offer exact share")
+		}
+		result := make(chan *httptest.ResponseRecorder, 1)
+		go func() { result <- launch("signed", body) }()
+		select {
+		case cmd := <-messages:
+			if cmd.StudioID != id || cmd.Destination != "shared-tab" || dedicated.Load() {
+				t.Fatal("wrong share or grant")
+			}
+		case <-time.After(time.Second):
+			t.Fatal("not delivered")
+		}
+		connected.Store(true)
+		h.mu.Lock()
+		h.ready[host] = "new"
+		h.mu.Unlock()
+		select {
+		case resp := <-result:
+			if resp.Code != 200 || !strings.Contains(resp.Body.String(), id) {
+				t.Fatal(resp.Code, resp.Body.String())
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("no receipt")
+		}
+		connected.Store(false)
+		if launch("signed", body).Code != 409 {
+			t.Fatal("offer replayed")
+		}
+	})
 	poll := hostExtensionRequest("/poll", token)
 	poll.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"token":%q,"agent_tabs":true}`, token)))
 	done := make(chan *httptest.ResponseRecorder, 1)
@@ -590,8 +858,12 @@ func TestChromeHostCompatibilityAssessment(t *testing.T) {
 	if legacy.Status != "compatible" {
 		t.Fatalf("legacy protocol-v1 host was flagged: %#v", legacy)
 	}
+	old := assessChromeExtension(chromeHostExtension{Version: "1.9.17", Protocols: []string{"1"}, Capabilities: []string{"host-poll"}})
+	if old.Status != "update_recommended" {
+		t.Fatalf("older bridge not identified: %#v", old)
+	}
 	compatible := assessChromeExtension(chromeHostExtension{
-		Version: "1.6.3", Protocols: []string{"1"}, Capabilities: []string{"host-poll"},
+		Version: catalogBridgeVersion(), Protocols: []string{"1"}, Capabilities: []string{"host-poll"},
 	})
 	if compatible.Status != "compatible" {
 		t.Fatalf("compatible metadata was flagged: %#v", compatible)

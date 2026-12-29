@@ -12,6 +12,19 @@ adapter; the Windows build is cross-compiled in validation, while tmux
 persistence remains Unix-only. Platform claims and evidence live in
 `.vrooli/service.json`.
 
+## Private desktop builds
+
+See [Deliver Web Console](docs/operations/DEPLOYMENT.md) for target selection, verification and release requirements.
+
+Choose Web Console in [Deployment Manager](../deployment-manager/docs/release-planner.md).
+For generated desktop manifests, Scenario to Desktop calls the UI’s
+`build:desktop` script before collecting assets. This refreshes the renderer
+even when an earlier `ui/dist` exists. The exporter checks the built entry
+point digest. Offline qualification checks the extracted renderer files,
+their sizes and digests, then launches the exact AppImage. Supporting UI
+tests run against the checkout. A public release still needs an approved
+signed candidate and the matching committed source.
+
 ## Browser access in a conversation
 
 Ordinary agents can open an isolated browser, visit websites and test local
@@ -50,6 +63,25 @@ This option lasts up to a day while the same run and Chrome session are
 open. **Forget tab** removes the reminder and leaves the tab open. If
 you changed sites, stopped sharing or restarted Chrome, choose the tab
 again through the extension.
+
+## Use a browser extension
+
+Open the puzzle piece in the browser toolbar. Choose a loaded extension
+to open its popup, or pin it for future visits. The separate app link
+opens the full scenario. A catalog listing alone cannot confirm that the
+selected browser has the extension.
+
+In a managed browser, claim control first. The popup stays attached to
+the current tab. Click and type in the viewer, refresh after asynchronous
+changes and close it to return to the page. Managed profiles are isolated
+from desktop native hosts. For agent sign-in, use the protected credential
+flow in [Browser Agent Access](../device-control/skills/browser-agent-access/SKILL.md).
+
+For personal Chrome, select the registered computer under the extension.
+The native popup opens on that computer's active tab. Check the active site
+before filling. Known companions can report their own presence. Chrome's optional inventory permission lets the bridge confirm absence.
+If inventory is partial, check Chrome's extension controls on that computer.
+Reload unpacked extensions after updating their files.
 
 ## Open Device Control Studio
 
@@ -105,11 +137,19 @@ Web Console is designed for personal server use — a single operator running th
 - Mobile: single-column stacked pane layout.
 - Layout should preserve active session continuity while resizing.
 
-### File inspection
+### File inspection and editing
 
 The file drawer supports HTML, audio, images, PDF, video, Markdown, JSON/YAML,
 CSV/TSV, code/logs, unified patches, Excel workbooks, Word documents, PowerPoint,
-EPUB, archives, 3D models, and folders. Source readers provide
+EPUB, archives, 3D models, and folders. Writable files that load as complete
+UTF-8 text previews have **Edit**, **Save**, and **Cancel** controls. This includes
+Markdown, code, plain text, CSV/TSV, and unified patches. Saving a `.diff` or
+`.patch` updates the patch file without applying it.
+`Ctrl/⌘+S` saves, `Tab` indents, and leaving with unsaved changes asks before
+discarding. Saves are atomic and preserve file mode. If the content revision
+has changed on disk, the draft stays open with a **Reload from disk** action.
+The editor stays hidden for read-only files, archive members, directories,
+SVGs, binary formats, and oversized files. Source readers provide
 literal search, original-line navigation, range copying, and log severity filters.
 Change review includes file/hunk navigation, old/new line numbers, and wide
 comparison views. Excel (.xlsx, .xls, .xlsm, .xlsb) provides worksheet selection,

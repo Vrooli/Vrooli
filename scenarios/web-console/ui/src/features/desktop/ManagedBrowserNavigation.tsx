@@ -1,9 +1,13 @@
+import { APIError } from "../../lib/errors";
+import { openBrowserHistory, startHistoryPress, type BrowserHistory } from "@vrooli/surface-presentation";
 import { ArrowLeft, ArrowRight, Globe, Loader2, RotateCw } from "lucide-react";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
-import { createContext, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../../consts/strings";
+import { ExtensionMenu } from "./ExtensionMenu";
 
+export const BrowseChromeDesktop = createContext<((label?: string) => void) | undefined>(undefined);
 export const BrowserNavigationSlot = createContext<HTMLDivElement | null>(null);
 
 export function browserDestination(value: string): string | undefined {
@@ -22,6 +26,7 @@ export function browserDestination(value: string): string | undefined {
 }
 
 interface ManagedBrowserNavigationProps {
+  extensionContext?: import("../../../../../device-control/extension-client/availability").ExtensionContext;
   start: boolean;
   profileName?: string;
   value: string;
@@ -33,21 +38,47 @@ interface ManagedBrowserNavigationProps {
   onChange: (value: string) => void;
   onNavigate: (destination: string) => void;
   history?: (operation: BrowserHistoryOperation) => void;
+  navigationHistory?: { targetId: string; load: () => Promise<BrowserHistory>; select: (id: string) => void };
   edited?: boolean;
   onReset?: () => void;
   startActions?: ReactNode;
   onForward?: () => void;
+  onBrowseDesktops?: (label?: string) => void;
   canGoForwardFromStart?: boolean;
 }
 
 export type BrowserHistoryOperation = "go-back" | "go-forward" | "reload";
 
 export function ManagedBrowserNavigation({
-  start, profileName, value, busy, opening, starting, readOnly, error, onChange, onNavigate, history, edited, onReset, startActions, onForward, canGoForwardFromStart,
+  extensionContext, onBrowseDesktops, start, profileName, value, busy, opening, starting, readOnly, error, onChange, onNavigate, history, navigationHistory, edited, onReset, startActions, onForward, canGoForwardFromStart,
 }: ManagedBrowserNavigationProps) {
   const { t: translateRaw } = useTranslation();
   const t = translateRaw as (key: string) => string;
+  const browseDesktop = useContext(BrowseChromeDesktop);
   const toolbar = !start;
+  const dismiss = useRef<() => void>();
+  const current = useRef(navigationHistory);
+  useLayoutEffect(() => { current.current = navigationHistory; });
+  useLayoutEffect(() => () => { dismiss.current?.(); }, [navigationHistory?.targetId, start]);
+  const historyEvents = (operation: "go-back" | "go-forward") => navigationHistory ? {
+    onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => startHistoryPress(event.nativeEvent),
+    onContextMenu: (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      if (busy || readOnly) return;
+      dismiss.current?.();
+      dismiss.current = openBrowserHistory(event.currentTarget, operation, navigationHistory.load, id => {
+        if (current.current?.targetId !== navigationHistory.targetId) return;
+        onReset?.();
+        current.current.select(id);
+      }, {
+        loading: t(strings.workspaceBrowserNavigation.loadingHistory),
+        empty: t(operation === "go-back" ? strings.workspaceBrowserNavigation.noEarlier : strings.workspaceBrowserNavigation.noLater),
+        error: cause => t(cause instanceof APIError && cause.code === "history_extension_outdated"
+          ? strings.workspaceBrowserNavigation.historyExtensionOutdated
+          : strings.workspaceBrowserNavigation.historyFailed),
+      });
+    },
+  } : {};
   const destination = browserDestination(value);
   const field = (
     <form aria-label={t(strings.workspaceBrowserNavigation.form)}
@@ -78,12 +109,13 @@ export function ManagedBrowserNavigation({
           ["go-forward", strings.workspaceTargetCommand.forward, ArrowRight],
           ["reload", strings.workspaceBrowserNavigation.reload, RotateCw],
         ] as const).map(([operation, label, Icon]) => (
-          <button key={operation} type="button" aria-label={t(label)} title={t(label)}
+          <button key={operation} {...(operation === "reload" ? {} : historyEvents(operation))} type="button" aria-label={t(label)} title={t(label)}
             className="grid size-8 place-items-center rounded-full text-wc-text-secondary transition-colors hover:bg-wc-accent/10 hover:text-wc-text-primary focus-visible:outline-wc-accent disabled:opacity-40"
             disabled={busy || !history || readOnly} onClick={() => { onReset?.(); history?.(operation); }}>
             <Icon className="size-4" aria-hidden="true" />
           </button>
         ))}
+        <ExtensionMenu key={extensionContext?.targetId} context={extensionContext} onBrowseDesktops={onBrowseDesktops ?? browseDesktop} />
       </nav>}
     </form>
   );
@@ -111,7 +143,7 @@ export function ManagedBrowserNavigation({
         {start && <p role={error ? "alert" : "status"} className="mt-2 text-xs leading-relaxed text-wc-text-secondary">
           {error || (opening ? t(strings.workspaceBrowserNavigation.opening) : starting ? t(strings.workspaceBrowserNavigation.starting) : readOnly ? t(strings.workspaceBrowserNavigation.driverCanOpen) : t(strings.workspaceBrowserNavigation.getStarted))}
         </p>}
-        {start && onForward && canGoForwardFromStart && <IconButton type="button" size="sm" aria-label={t(strings.workspaceTargetCommand.forward)} title={t(strings.workspaceTargetCommand.forward)} disabled={busy} onClick={onForward}>
+        {start && onForward && canGoForwardFromStart && <IconButton {...historyEvents("go-forward")} type="button" size="sm" aria-label={t(strings.workspaceTargetCommand.forward)} title={t(strings.workspaceTargetCommand.forward)} disabled={busy} onClick={onForward}>
           <ArrowRight aria-hidden="true" />
         </IconButton>}
         {start && startActions && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-wc-default pt-2">{startActions}</div>}

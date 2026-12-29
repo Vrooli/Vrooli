@@ -460,17 +460,15 @@ export function voiceRejectionBanner(
   const retrying = rejection.status === "retrying";
   const failed = rejection.status === "failed";
   const empty = rejection.cause === "empty-transcript";
+  const repeated = empty && rejection.repetitionSuppressed;
+  const copy = strings.voiceRejection;
 
   return {
     ...base,
-    title: empty ? t(strings.voiceRejection.emptyTitle) : t(strings.voiceRejection.title),
-    description: empty
-      ? t(strings.voiceRejection.emptyDetail, {
-          duration: formatDurationMs(rejection.durationMs),
-        })
-      : t(strings.voiceRejection.retryableDetail, {
-          duration: formatDurationMs(rejection.durationMs),
-        }),
+    title: t(repeated ? copy.repetitionTitle : empty ? copy.emptyTitle : copy.title),
+    description: t(repeated ? copy.repetitionDetail : empty ? copy.emptyDetail : copy.retryableDetail, {
+      duration: formatDurationMs(rejection.durationMs),
+    }),
     detail: failed && rejection.errorMessage ? rejection.errorMessage : empty ? undefined : matchDetails,
     data: {
       "data-audio-state": "rejection",

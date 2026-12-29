@@ -335,7 +335,7 @@
     "support": {
       "issues": "https://github.com/Vrooli/Vrooli/issues"
     },
-    "system_required": true
+    "restore_first": true
   },
   "runtime": {
     "kind": "long_running",

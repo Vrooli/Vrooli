@@ -58,6 +58,7 @@ export interface SessionInfo {
   survives_restart: boolean;
   policy: ExpirationPolicy;
   recovered?: boolean;
+  recovered_from?: string[];
   /** Session provenance for sidebar bucketing (see SessionOriginName). */
   origin: SessionOriginName;
   /** Free-form owner tag set by the creator (empty for anonymous UI creates). */
@@ -179,6 +180,7 @@ type ProtoSession = {
   survivesRestart: boolean;
   policy?: { mode: string; duration: string };
   recovered: boolean;
+  recoveredFrom?: string[];
   origin?: SessionOrigin;
   owner?: string;
   displayLabel?: string;
@@ -236,6 +238,7 @@ export function decodeSession(s: ProtoSession | undefined): SessionInfo {
       mode: (policy?.mode ?? "never") as PolicyMode,
       ...(policy?.duration ? { duration: policy.duration } : {}),
     },
+    ...(s?.recoveredFrom?.length ? { recovered_from: s.recoveredFrom } : {}),
     ...(s?.recovered ? { recovered: true } : {}),
     origin: originName(s?.origin),
     owner: s?.owner ?? "",

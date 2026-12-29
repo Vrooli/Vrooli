@@ -25,6 +25,8 @@ import { useCommandHistory } from "../hooks/useCommandHistory";
 type ComposerSendStatus = "idle" | "uploading" | "sending" | "queued" | "failed";
 
 interface FullScreenComposerProps {
+  editorRef?: React.RefObject<HTMLTextAreaElement>;
+  deliveryStatus?: ReactNode;
   goalOption?: ReactNode;
   goalTask?: { title: string; placeholder: string; label: string; submit: (payload: string) => Promise<void> };
   /** Whether the composer overlay is open. */
@@ -94,6 +96,8 @@ interface FullScreenComposerProps {
  * composer, not a terminal-key surface.
  */
 export default function FullScreenComposer({
+  editorRef,
+  deliveryStatus,
   goalOption,
   goalTask,
   open,
@@ -119,7 +123,8 @@ export default function FullScreenComposer({
   headerColor,
 }: FullScreenComposerProps) {
   const { t } = useTranslation();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const localRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = editorRef ?? localRef;
   // The attach menu opens at the button's own position rather than anchored to
   // it: an anchored desktop ContextMenu is placed below its anchor with no
   // viewport clamp, and this button sits on the bottom edge. A position is
@@ -154,7 +159,7 @@ export default function FullScreenComposer({
         }
       }
     });
-  }, [draft, open]);
+  }, [draft, open, textareaRef]);
 
   // Auto-focus the textarea on open and restore focus to the opener on close.
   const openerRef = useRef<HTMLElement | null>(null);
@@ -182,7 +187,7 @@ export default function FullScreenComposer({
       const opener = openerRef.current;
       if (opener && typeof opener.focus === "function") opener.focus();
     };
-  }, [open, draft]);
+  }, [open, draft, textareaRef]);
 
   // Never leave the attach menu hanging open behind a closed composer.
   useEffect(() => {
@@ -352,6 +357,7 @@ export default function FullScreenComposer({
     onClearAttachments,
     onClose,
     onFocusTerminal,
+    textareaRef,
     t,
   ]);
 
@@ -417,6 +423,7 @@ export default function FullScreenComposer({
           <button type="button" data-testid="composer-open-history" onClick={() => { setShowHistory(true); }} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs text-wc-text-secondary hover:bg-wc-surface-input hover:text-wc-text-primary"><History className="h-4 w-4" />{t(strings.sentHistory.control)}</button>
           {goalOption}
         </div>
+        {deliveryStatus}
         {/* The overlay is absolutely positioned against this box, so its
             metrics must match the textarea's exactly — same padding, same
             type scale, same leading. */}
@@ -436,6 +443,7 @@ export default function FullScreenComposer({
             data-testid="composer-input"
             defaultValue={draft.getValue()}
             onChange={handleChange}
+            onFocus={(e) => draft.trackSelection(e.currentTarget)}
             onSelect={(e) => draft.trackSelection(e.currentTarget)}
             onBlur={(e) => draft.trackSelection(e.currentTarget)}
             inputMode="text"

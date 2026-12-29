@@ -172,6 +172,7 @@ For another scenario with a confirmed tunnel route, a remote browser can choose 
 |---|---|---|
 | POST | `FilePreviewService/Resolve` (Connect-RPC) | `file_preview.connectHandler.Resolve` |
 | POST | `FilePreviewService/GetTextContent` (Connect-RPC) | `file_preview.connectHandler.GetTextContent` |
+| POST | `FilePreviewService/WriteTextContent` (Connect-RPC) | `file_preview.connectHandler.WriteTextContent` |
 | GET/HEAD | `/api/v1/sessions/{id}/file-previews/{previewId}/blob` | `Server.handleFilePreviewBlob` (REST exception, `ops_probe`) |
 | GET/HEAD | `/api/v1/sessions/{id}/file-previews/{previewId}/runtime/{resource}` | `Server.handleFilePreviewRuntime` (HTML and directory-confined presentation resources) |
 
@@ -200,7 +201,7 @@ The HTML runtime uses the same streaming/range transport for allowed audio and v
 | POST | `/api/v1/browser/pane/return` | After the observer stream confirms release, send the current `pane_handle` to confirm return to the same agent run. |
 | POST | `/api/v1/browser/pane/pair` | Prepare a short-lived Chrome connection for the active conversation. Tab sharing still requires approval in Chrome. |
 | POST | `/api/v1/browser/hosts/agent` | A signed agent sends `{}` for its live conversation. Reuse a confirmed share or open a dedicated Chrome tab with prior opt-in. A 409 with `approval_pending: true` requests one tab in the conversation. Retry after the person confirms in Chrome. |
-| POST | `/api/v1/browser/hosts/request` | Delivers an owner-requested tab action to the selected online Chrome host. When no agent run is active, returns `pending: true` so the extension can open or share the tab before an agent connects. |
+| POST | `/api/v1/browser/hosts/request` | Delivers an owner-requested tab action to the selected online Chrome host, including `close-tab` with the exact listed `tab_id`. When no agent run is active, returns `pending: true` so the extension can open or share the tab before an agent connects. |
 | GET | `/api/v1/browser/hosts/pending?session_id=…` | Owner-only check for whether the selected host has prepared a pending tab. Returns `pending` and `expires_at`; no matching tab content or pairing material is exposed. |
 | POST | `/api/v1/browser/hosts/access` | The verified conversation owner sends `web_console_session_id` and `action`. Use `check` for the current state, `approve` or `decline` for a new request, and `resume` or `forget` for an expired share. Decisions require the current `request_id`. Only `approve` accepts an optional online registered `host_id`. A local approval prepares one pairing. A remote approval delivers it only to that host. |
 | POST | `/api/v1/browser/hosts/return` | Internal loopback route restricted to the installed Device Control extension. Chrome can wake viewer discovery once after a connection, announce an expired share, check for a fresh decision, report a blocked page, collect one pairing or forget the route. Web Console verifies availability through Agent Manager. No page content or browser tab number crosses this route. |

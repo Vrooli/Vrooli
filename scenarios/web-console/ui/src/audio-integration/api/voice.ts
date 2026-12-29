@@ -34,7 +34,7 @@ import {
 } from "@vrooli/proto-types/web-console/v1/audio_admin/audio_admin_pb";
 import { AudioFormat } from "@vrooli/proto-types/web-console/v1/audio_common/audio_common_pb";
 import { AudioRuntimeService, TranscribeStreamEventSchema, TranscribeStreamRequestSchema, type TranscribeStreamEvent, type TranscribeStreamRequest } from "@vrooli/proto-types/web-console/v1/audio_runtime/audio_runtime_pb";
-import type { RetainedTranscriptionRoute } from "@vrooli/audio-capture-browser";
+import { createRelayTranscription } from "@vrooli/audio-capture-browser";
 import type {
   SpeakerConfig,
   SpeakerProfile,
@@ -263,42 +263,9 @@ function decodeSpeakerProfile(p: SpeakerProfile): SpeakerVerificationProfile {
   };
 }
 
-export async function transcribeAudio(audioBlob: Blob, language?: string, route?: RetainedTranscriptionRoute): Promise<string> {
-  const resp = await audioRuntimeClient.transcribe({
-    audio: await blobToBytes(audioBlob),
-    format: audioFormatFromString(blobFormat(audioBlob)),
-    language: language ?? "",
-    skipSpeakerVerification: false,
-    initialPrompt: "",
-  }, route ? { headers: { "X-Audio-Provider-Tier": route.providerTier, ...(route.providerId ? { "X-Audio-Provider-ID": route.providerId } : {}), "X-Audio-Model-ID": route.modelId } } : undefined);
-  return resp.text;
-}
-
-export async function transcribeAudioBypassFilter(audioBlob: Blob, language?: string): Promise<string> {
-  const resp = await audioRuntimeClient.transcribe({
-    audio: await blobToBytes(audioBlob),
-    format: audioFormatFromString(blobFormat(audioBlob)),
-    language: language ?? "",
-    skipSpeakerVerification: true,
-    initialPrompt: "",
-  });
-  return resp.text;
-}
-
-export async function transcribeAudioWithRetry(audioBlob: Blob, maxAttempts = 2, language?: string, route?: RetainedTranscriptionRoute): Promise<string> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    try {
-      return await transcribeAudio(audioBlob, language, route);
-    } catch (err) {
-      lastError = err;
-      if (attempt < maxAttempts - 1) {
-        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
-      }
-    }
-  }
-  throw lastError;
-}
+export const {
+  transcribeAudio, transcribeAudioBypassFilter, transcribeAudioWithRetry, transcribeAudioWithRetryDetailed,
+} = createRelayTranscription(audioRuntimeClient);
 
 export async function getVoiceStreamConfig(): Promise<VoiceStreamConfig> {
   const resp = await audioAdminClient.getStreamConfig({});

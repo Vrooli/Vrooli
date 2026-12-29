@@ -45,6 +45,9 @@ func (s *Server) listHarnesses(_ context.Context, targetID string) ([]capsH.Harn
 			SupportsContextLimit: d.Features.ContextLimit != nil, SupportsUsageMode: d.Features.UsageMode != nil,
 			SupportsModelSelection: d.Features.ModelSelection != nil, SupportsProviderSelection: d.Features.ProviderSelection,
 		}
+		if len(d.SignInArgs) > 0 {
+			item.SignInCommand = strings.Join(append([]string{d.Binary}, d.SignInArgs...), " ")
+		}
 		for _, window := range d.UsageWindows {
 			item.UsageWindows = append(item.UsageWindows, capsH.HarnessUsageWindow{ID: window.ID, WindowMinutes: window.Minutes})
 		}

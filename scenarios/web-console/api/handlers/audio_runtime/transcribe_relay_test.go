@@ -29,10 +29,17 @@ type sttReceiptOwner struct {
 }
 
 func (o *sttReceiptOwner) Transcribe(_ context.Context, req *connect.Request[ownerstt.TranscribeRequest]) (*connect.Response[ownerstt.TranscribeResponse], error) {
+	if req.Msg.InitialPrompt == "repeat fixture" {
+		return connect.NewResponse(&ownerstt.TranscribeResponse{
+			Filtered: true, FilterReason: "hallucination",
+			PolicyDetails: map[string]string{"suppression_rule": "dominant_repetition", "private": "internal"},
+		}), nil
+	}
 	o.requests <- req
 	return connect.NewResponse(&ownerstt.TranscribeResponse{
 		Text: "recognized local speech", ProviderTier: ownercommon.ProviderTier_PROVIDER_TIER_LOCAL,
-		ProviderId: "whisper-stt", ModelId: "whisper-small",
+		PolicyDetails: map[string]string{"speaker_policy": "degraded", "private": "internal"},
+		ProviderId:    "whisper-stt", ModelId: "whisper-small",
 	}), nil
 }
 
@@ -82,9 +89,19 @@ func TestTranscribeRelayPreservesDeclaredInputAndObservedRoute(t *testing.T) {
 				t.Fatal("no upstream transcription request")
 			}
 			msg := result.Msg
-			if msg.GetText() != "recognized local speech" || msg.GetProviderTier() != relaycommon.ProviderTier_PROVIDER_TIER_LOCAL || msg.GetProviderId() != "whisper-stt" || msg.GetModelId() != "whisper-small" {
+			if msg.GetSpeakerPolicy() != "degraded" || msg.GetText() != "recognized local speech" || msg.GetProviderTier() != relaycommon.ProviderTier_PROVIDER_TIER_LOCAL || msg.GetProviderId() != "whisper-stt" || msg.GetModelId() != "whisper-small" {
 				t.Errorf("observed transcription route disappeared across the relay: %v", msg)
 			}
 		})
 	}
+	repeated, err := client.Transcribe(context.Background(), connect.NewRequest(&relay.TranscribeRequest{
+		Audio: audio, InitialPrompt: "repeat fixture",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !repeated.Msg.RepetitionSuppressed || repeated.Msg.Text != "" || repeated.Msg.SpeakerPolicy != "" || bytes.Contains([]byte(repeated.Msg.String()), []byte("internal")) {
+		t.Errorf("unexpected repetition response: %v", repeated.Msg)
+	}
+
 }

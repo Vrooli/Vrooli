@@ -1,4 +1,4 @@
-import { createClient } from "@connectrpc/connect";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import {
   DirectorySort as ProtoDirectorySort,
   EntryType as ProtoEntryType,
@@ -7,15 +7,17 @@ import {
   SourceContext as ProtoSourceContext,
   type ResolveResponse,
 } from "@vrooli/proto-types/web-console/v1/file_preview/file_preview_pb";
-import type {
-  DirectoryEntryType,
-  DirectorySort,
-  PreviewCandidate,
-  PreviewKind,
-  PreviewModel,
-  PreviewSource,
-  PreviewSourceContext,
-  ResolveOutcome,
+import {
+  PreviewWriteError,
+  type DirectoryEntryType,
+  type DirectorySort,
+  type PreviewCandidate,
+  type PreviewKind,
+  type PreviewModel,
+  type PreviewSource,
+  type PreviewSourceContext,
+  type PreviewWriteFailureCode,
+  type ResolveOutcome,
 } from "@vrooli/file-viewer";
 
 import { transport, API_BASE } from "./client";
@@ -146,6 +148,7 @@ function decodeTarget(resp: ResolveResponse): PreviewModel {
     canDownload: resp.canDownload,
     textContentAvailable: resp.textContentAvailable,
     listingAvailable: resp.listingAvailable,
+    canEdit: resp.canEdit,
     blobHref: previewBlobHref(resp.blobUrl),
     runtimeHref: previewRuntimeHref(resp.blobUrl),
     expiresMs: Number(resp.expiresUnixNano / 1_000_000n),
@@ -161,6 +164,28 @@ function decodeResolve(resp: ResolveResponse): ResolveOutcome {
   return { outcome: "resolved", model: decodeTarget(resp) };
 }
 
+function previewWriteFailureCode(error: ConnectError): PreviewWriteFailureCode {
+  switch (error.code) {
+    case Code.Aborted: return "conflict";
+    case Code.PermissionDenied: return "permission";
+    case Code.NotFound: return "not_found";
+    case Code.ResourceExhausted: return "too_large";
+    case Code.InvalidArgument:
+    case Code.FailedPrecondition:
+    case Code.OutOfRange: return "invalid";
+    case Code.Unimplemented: return "unsupported";
+    default: return "invalid";
+  }
+}
+
+function previewWriteError(error: unknown): unknown {
+  if (error instanceof ConnectError) {
+    const code = previewWriteFailureCode(error);
+    return new PreviewWriteError(code, error.rawMessage || error.message);
+  }
+  return error;
+}
+
 /**
  * The file viewer's source for one terminal session: paths resolve against the
  * session's machine, and every handle the host issues is bound to the session.
@@ -169,7 +194,7 @@ function decodeResolve(resp: ResolveResponse): ResolveOutcome {
 export function createSessionPreviewSource(sessionId: string): PreviewSource {
   return {
     scope: sessionId,
-    capabilities: { thumbnails: true, archives: true, htmlRuntime: true, locate: true, parentFolders: true },
+    capabilities: { thumbnails: true, archives: true, htmlRuntime: true, locate: true, parentFolders: true, edit: true },
 
     async resolve(path, options) {
       const resp = await filePreviewClient.resolve(
@@ -188,7 +213,28 @@ export function createSessionPreviewSource(sessionId: string): PreviewSource {
         content: resp.content,
         truncated: resp.truncated,
         line: resp.hasLine ? resp.line : undefined,
+        revision: resp.revision,
       };
+    },
+
+    async writeText(model, content, options) {
+      try {
+        const resp = await filePreviewClient.writeTextContent({
+          sessionId,
+          previewId: model.previewId,
+          content,
+          expectedRevision: options?.expectedRevision ?? "",
+        }, { signal: options?.signal });
+        return {
+          resolvedPath: resp.resolvedPath,
+          kind: decodeKind(resp.previewKind),
+          mimeType: resp.mimeType,
+          sizeBytes: Number(resp.sizeBytes),
+          revision: resp.revision,
+        };
+      } catch (error) {
+        throw previewWriteError(error);
+      }
     },
 
     async listDirectory(model, options) {

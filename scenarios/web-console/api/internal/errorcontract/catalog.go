@@ -185,6 +185,18 @@ var catalog = map[string]Definition{
 		Message:  "An upstream service failed to complete the request",
 		Recovery: "Retry shortly; if the problem continues, check the service logs",
 	},
+	"history_extension_outdated": {
+		Status:   http.StatusConflict,
+		Category: apihttp.FailureCategoryDependency,
+		Message:  "This version of Vrooli Device Control cannot access tab history.",
+		Recovery: "Update or reload the extension in Chrome and share the tab again.",
+	},
+	"navigation_unavailable": {
+		Status:   http.StatusConflict,
+		Category: apihttp.FailureCategoryValidation,
+		Message:  "There is no available history entry in that direction.",
+		Recovery: "Open page history to see the available entries.",
+	},
 	"target_state_conflict": {
 		Status:   http.StatusConflict,
 		Category: apihttp.FailureCategoryValidation,

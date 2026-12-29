@@ -1,12 +1,14 @@
 import { AgentPresentation, type AgentView } from "./AgentPresentation";
+import { DeviceKeyboard } from "./DeviceKeyboard";
 import { useSurfaceZoom } from "./useSurfaceZoom";
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, House, Loader2, Smartphone, Tv } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { mapSurfacePoint, type SurfaceBounds, type SurfaceSize } from "./remoteSurface";
 import { deviceScreenBlocked, type DeviceControllerAction, type DeviceTarget } from "./workspaceTargetAPI";
+import { isWorkspaceNavigationKey } from "./workspaceSurfaceContract";
 import { FloatingTVRemote } from "./FloatingTVRemote";
 import { strings } from "../../consts/strings";
 import { createFailureSequenceReporter } from "../../lib/errors";
@@ -19,9 +21,40 @@ interface DeviceFramePoint extends SurfaceSize {
 export type DeviceInput =
   | (DeviceFramePoint & { kind: "tap" })
   | (DeviceFramePoint & { kind: "swipe"; end_x: number; end_y: number; duration_ms: number })
-  | DeviceKeyInput;
+  | DeviceKeyInput
+  | { kind: "text"; text: string }
+  | { kind: "key"; key: string };
 
 export type DeviceKeyInput = { kind: DeviceControllerAction };
+
+const DEVICE_TEXT_LIMIT_BYTES = 4096;
+const androidKeyCodes: Record<string, string> = {
+  ArrowLeft: "KEYCODE_DPAD_LEFT",
+  ArrowUp: "KEYCODE_DPAD_UP",
+  ArrowRight: "KEYCODE_DPAD_RIGHT",
+  ArrowDown: "KEYCODE_DPAD_DOWN",
+  Backspace: "KEYCODE_DEL",
+  Escape: "KEYCODE_BACK",
+  Enter: "KEYCODE_ENTER",
+  Tab: "KEYCODE_TAB",
+  " ": "KEYCODE_SPACE",
+  Delete: "KEYCODE_FORWARD_DEL",
+  Home: "KEYCODE_HOME",
+  End: "KEYCODE_MOVE_END",
+  PageUp: "KEYCODE_PAGE_UP",
+  PageDown: "KEYCODE_PAGE_DOWN",
+};
+
+function deviceInputForKey(key: string, modifiers: { ctrlKey: boolean; altKey: boolean; metaKey: boolean }, tv: boolean): DeviceInput | undefined {
+  if (modifiers.ctrlKey || modifiers.altKey || modifiers.metaKey) return undefined;
+  const code = androidKeyCodes[key];
+  if (code) {
+    const keyCode = tv && key === "Enter" ? "KEYCODE_DPAD_CENTER" : code;
+    return { kind: "key", key: keyCode };
+  }
+  if (Array.from(key).length === 1 && !/\p{C}/u.test(key)) return { kind: "text", text: key };
+  return undefined;
+}
 
 interface DeviceGesture {
   pointer: number;
@@ -61,17 +94,19 @@ interface NativeDeviceWorkspacePaneProps {
   onActivateTVKey?: (input: DeviceKeyInput) => void;
   onRetry: () => void;
   onPrepare?: () => void;
+  keyboardOpen?: boolean;
+  onKeyboardOpenChange?: (open: boolean) => void;
   onInput: (input: DeviceInput) => Promise<void>;
 }
 
 export function NativeDeviceWorkspacePane({
-  agentView, canvasRef, target, size, viewport = size, controller, busy, frameError, error, onRelease, onActivateSurface, onActivateTVKey, onRetry, onPrepare, onInput,
+  agentView, canvasRef, target, size, viewport = size, controller, busy, frameError, error, onRelease, onActivateSurface, onActivateTVKey, onRetry, onPrepare, keyboardOpen, onKeyboardOpenChange, onInput,
 }: NativeDeviceWorkspacePaneProps) {
   const { t: translateRaw } = useTranslation();
   const t = translateRaw as (key: string) => string;
   const down = useRef<DeviceGesture>();
   const sending = useRef(false);
-  const queued = useRef<{ send: () => void; at: number }>();
+  const queued = useRef<Array<{ input: DeviceInput; at: number; resolve?: (accepted: boolean) => void }>>([]);
   const inputGeneration = useRef(0);
   const inputFailureReporter = useRef(createFailureSequenceReporter("device.input.send"));
   const [inputError, setInputError] = useState("");
@@ -108,39 +143,95 @@ export function NativeDeviceWorkspacePane({
   useLayoutEffect(() => {
     down.current = undefined;
     return () => {
-      queued.current = undefined;
+      for (const item of queued.current.splice(0)) item.resolve?.(false);
       inputGeneration.current++;
     };
   }, [canActivate, canInput, canSendRemote, size?.width, size?.height, viewport?.width, viewport?.height, target.control_id, target.id]);
   useEffect(() => {
     if (controller) setInputError("");
   }, [controller]);
+  useEffect(() => {
+    if (keyboardOpen && !canInput) onKeyboardOpenChange?.(false);
+  }, [canInput, keyboardOpen, onKeyboardOpenChange]);
 
-  const dispatchInput = async (input: DeviceInput): Promise<void> => {
+  const dispatchInput = async (input: DeviceInput): Promise<boolean> => {
     const generation = inputGeneration.current;
     sending.current = true;
     setInputError("");
+    let accepted = true;
     try {
       await onInput(input);
       inputFailureReporter.current.reset();
     } catch (failure) {
+      accepted = false;
       if (generation === inputGeneration.current) {
         inputFailureReporter.current.report(failure, { target_id: target.id });
-        queued.current = undefined;
+        for (const item of queued.current.splice(0)) item.resolve?.(false);
         setInputError(failure instanceof Error ? failure.message : t(strings.nativeDeviceWorkspace.inputRejected));
       }
     } finally {
       sending.current = false;
     }
-    const next = queued.current;
-    queued.current = undefined;
-    if (next && performance.now() - next.at <= maxQueuedInputAgeMs) next.send();
+    while (queued.current.length) {
+      const next = queued.current.shift();
+      if (!next) break;
+      const keyboard = next.input.kind === "text" || next.input.kind === "key";
+      const ageLimit = keyboard ? 5000 : maxQueuedInputAgeMs;
+      if (performance.now() - next.at > ageLimit) {
+        next.resolve?.(false);
+        continue;
+      }
+      void dispatchInput(next.input).then((ok) => { next.resolve?.(ok); });
+      break;
+    }
+    return accepted;
+  };
+
+  const submitDeviceInput = (input: DeviceInput): Promise<boolean> => {
+    if (!sending.current) return dispatchInput(input);
+    if (queued.current.length >= 64) return Promise.resolve(false);
+    // Preserve a quick follow-up gesture without replaying a backlog of old
+    // taps. Keyboard events are ordered because typing can outrun one request.
+    const keyboard = input.kind === "text" || input.kind === "key";
+    if (!keyboard && queued.current.length > 0) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      queued.current.push({ input, at: performance.now(), resolve });
+    });
   };
 
   const queueDeviceInput = (input: DeviceInput) => {
-    if (!sending.current) void dispatchInput(input);
-    // Preserve a quick follow-up gesture without replaying a backlog of old taps.
-    else queued.current ??= { send: () => { void dispatchInput(input); }, at: performance.now() };
+    void submitDeviceInput(input);
+  };
+
+  const sendDeviceText = async (text: string): Promise<boolean> => {
+    if (!canInput || !text) return false;
+    if (new TextEncoder().encode(text).byteLength > DEVICE_TEXT_LIMIT_BYTES) {
+      setInputError(t(strings.nativeDeviceWorkspace.textTooLarge));
+      return false;
+    }
+    return submitDeviceInput({ kind: "text", text });
+  };
+
+  const sendDeviceKey = (key: string) => {
+    if (!canInput) return;
+    const input = deviceInputForKey(key, { ctrlKey: false, altKey: false, metaKey: false }, tv);
+    if (input) queueDeviceInput(input);
+  };
+
+  const handleCanvasKeyDown = (event: KeyboardEvent<HTMLCanvasElement>) => {
+    if (canActivate) {
+      if (event.repeat || !["Enter", " "].includes(event.key)) return;
+      event.preventDefault();
+      down.current = undefined;
+      onActivateSurface?.();
+      return;
+    }
+    if (!canInput || event.nativeEvent.isComposing || isWorkspaceNavigationKey(event)) return;
+    const input = deviceInputForKey(event.key, event, tv);
+    if (!input) return;
+    event.preventDefault();
+    event.stopPropagation();
+    queueDeviceInput(input);
   };
 
   const zoom = useSurfaceZoom(status ? undefined : target.id, () => { down.current = undefined; });
@@ -159,31 +250,27 @@ export function NativeDeviceWorkspacePane({
       </div>}
       <div {...zoom.handlers} data-preview-status={status ? true : undefined} className={`wc-device-screen relative grid min-h-0 flex-1 place-items-center overflow-hidden [container-type:size] ${status ? "bg-wc-surface-base" : "bg-black"}`}>
         <canvas ref={canvasRef} aria-label={t(strings.nativeDeviceWorkspace.liveFrame)} hidden={Boolean(status)}
-          role={canActivate ? "button" : undefined} tabIndex={canActivate ? 0 : undefined}
+          role={canActivate ? "button" : undefined} tabIndex={canActivate || canInput ? 0 : undefined}
           className={`block h-auto w-full object-contain focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-wc-accent ${canActivate ? "cursor-pointer" : ""}`}
           style={{
             transform: zoom.transform,
-            width: size ? `min(100cqw, ${100 * size.width / size.height}cqh)` : undefined,
+            width: size ? `min(100cqw, ${String(100 * size.width / size.height)}cqh)` : undefined,
             touchAction: canInput || canActivate ? "none" : undefined,
             display: status ? "none" : undefined,
           }}
-          onKeyDown={(event) => {
-            if (!canActivate || event.repeat || !["Enter", " "].includes(event.key)) return;
-            event.preventDefault();
-            down.current = undefined;
-            onActivateSurface?.();
-          }}
+          onKeyDown={handleCanvasKeyDown}
           onPointerDown={(event) => {
             down.current = undefined;
             if ((!canInput && !canActivate) || !size || !viewport) return;
             if (!event.isPrimary || event.button !== 0) return;
             if (event.currentTarget.width !== size.width || event.currentTarget.height !== size.height) return;
+            event.currentTarget.focus({ preventScroll: true });
             const bounds = event.currentTarget.getBoundingClientRect();
             const point = mapSurfacePoint(event.clientX, event.clientY, bounds, size, viewport);
             if (!point) return;
             down.current = { pointer: event.pointerId, clientX: event.clientX, clientY: event.clientY,
               point: { ...point, ...viewport }, frame: size, bounds, at: event.timeStamp, moved: false };
-            event.currentTarget.setPointerCapture?.(event.pointerId);
+            if (typeof event.currentTarget.setPointerCapture === "function") event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onPointerMove={(event) => {
             const start = down.current;
@@ -236,11 +323,12 @@ export function NativeDeviceWorkspacePane({
         {remote && <FloatingTVRemote key={remote.id} targetKey={target.id} profile={remote}
           available={canSendRemote || canActivateRemote} onAction={sendTVKey} />}
       </div>
+      {canInput && (keyboardOpen ?? false) && <DeviceKeyboard onSend={sendDeviceText} onKey={sendDeviceKey} />}
       {!tv && !remote && !status && <nav aria-label={t(strings.nativeDeviceWorkspace.navigation)} className="flex shrink-0 justify-center gap-1 border-t border-wc-default bg-wc-surface-raised">
         <IconButton type="button" size="sm" disabled={!canInput} title={t(strings.nativeDeviceWorkspace.back)} aria-label={t(strings.nativeDeviceWorkspace.back)}
-          onClick={() => queueDeviceInput({ kind: "back" })}><ArrowLeft aria-hidden="true" /></IconButton>
+          onClick={() => { queueDeviceInput({ kind: "back" }); }}><ArrowLeft aria-hidden="true" /></IconButton>
         <IconButton type="button" size="sm" disabled={!canInput} title={t(strings.nativeDeviceWorkspace.home)} aria-label={t(strings.nativeDeviceWorkspace.home)}
-          onClick={() => queueDeviceInput({ kind: "home" })}><House aria-hidden="true" /></IconButton>
+          onClick={() => { queueDeviceInput({ kind: "home" }); }}><House aria-hidden="true" /></IconButton>
       </nav>}
       {(error || inputError) && <p role="alert" className="shrink-0 px-2 py-1 text-sm text-wc-text-primary">{error || inputError}</p>}
     </section>

@@ -1169,11 +1169,9 @@ and query duration; terminate the worker on close/replacement or deadline.
 Encrypted/corrupt/non-SQLite/oversized sources get recovery and download options.
 Snapshots are point-in-time; Refresh obtains a new preview handle and snapshot.
 
-### Settings IA refinement — 2026-12-08
+### Settings navigation
 
-The 14 existing settings destinations are now grouped for faster scanning while preserving each tab ID, selector, deep link, stored location, and section behavior. The groups are Workspace (`sessions`, `workspace`, `new-pane-defaults`), Connections (`devices`, `integrations`, `deployments`), Workflows (`templates`, `snippets`, `handoff-rules`), Input & voice (`voice-input`, `voice-output`, `shortcuts`), and Account & notifications (`account`, `notifications`). Desktop headings and mobile category sections use the same localized grouping; search filters out groups with no matching destinations. The change also localizes Deployments navigation text and corrects the existing Handoff rules label in English, Arabic, and Japanese. The comparison and rationale are in `docs/mockups/settings-ia-20261208/`.
-
-Focused settings and locale tests, generated-string and selector checks, and the production UI build pass. This does not establish served-browser acceptance: current lifecycle freshness is stale, and the full viewport, theme, RTL, and language visual matrix remains open.
+Desktop and mobile settings share the groups and search terms in `ui/src/components/settings/settingsTabRegistry.ts`. Connections includes phone access, devices, and integrations. Use Deployment Manager to deploy Web Console and manage release recovery.
 
 ### Appearance editor refinement — agent-authored, 2026-12-08
 

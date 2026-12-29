@@ -37,7 +37,7 @@ import { RemoteAIConsentSettings } from "./launcher/RemoteAIConsentSettings";
 import { LaunchExtras } from "./launcher/LaunchExtras";
 import MachinePicker from "./launcher/MachinePicker";
 import { ManageAgents, type ManagePage } from "./launcher/ManageAgents";
-import type { ArchiveRepair } from "./launcher/useArchiveRepair";
+import type { ManageRequest } from "./launcher/useArchiveRepair";
 import { ShellPanel } from "./launcher/ShellPanel";
 import { useAgentInstalls } from "./launcher/useAgentInstalls";
 import { useAgentPreferences } from "./launcher/useAgentPreferences";
@@ -71,7 +71,8 @@ export interface LaunchOptions {
 }
 
 interface TerminalLauncherProps {
-  repair?: ArchiveRepair | null;
+  /** Shows Manage agents alone, whether or not the launcher is open. */
+  manage?: ManageRequest | null;
   open: boolean;
   onClose: () => void;
   folders?: readonly { target: string; path: string }[];
@@ -142,7 +143,7 @@ const EMPTY_IDS: readonly string[] = [];
 export default function TerminalLauncher({
   open,
   folders = [],
-  repair,
+  manage,
   onLaunch,
   shortcuts: shortcutsProp,
   isCreating = false,
@@ -220,9 +221,11 @@ export default function TerminalLauncher({
   }, [initialTarget?.id, open, pendingGroupId]);
 
   const agentModeOpen = open && sessionType === "agent";
+  const managing = Boolean(manage);
+  const agentsShown = agentModeOpen || managing;
   // Agent and Shell share the same profile throughout a drawer visit.
-  const { shortcuts, profileId, loading: shortcutsLoading } = useEffectiveShortcuts(open, shortcutsProp);
-  const agentPreferences = useAgentPreferences(open && sessionType !== "shell" && !shortcutsProp && profileId !== null, profileId);
+  const { shortcuts, profileId, loading: shortcutsLoading } = useEffectiveShortcuts(open || managing, shortcutsProp);
+  const agentPreferences = useAgentPreferences((managing || (open && sessionType !== "shell")) && !shortcutsProp && profileId !== null, profileId);
   const prefs = agentPreferences.preferences;
   const hiddenAgentIds = prefs?.hiddenAgentIds ?? EMPTY_IDS;
 
@@ -242,7 +245,7 @@ export default function TerminalLauncher({
     };
     return [local, ...catalogWithInitial.filter((target) => target.id !== "local")] as [TerminalTarget, ...TerminalTarget[]];
   }, [catalogTargets, initialTarget, t]);
-  const selected = repair ? targets[0] : targets.find((target) => target.id === selectedTarget) ?? targets[0];
+  const selected = manage ? targets[0] : targets.find((target) => target.id === selectedTarget) ?? targets[0];
 
   useEffect(() => {
     if (!targets.some((target) => target.id === selectedTarget)) setSelectedTarget(targets[0].id);
@@ -287,12 +290,12 @@ export default function TerminalLauncher({
     ? { ...primaryCard, command: shortcut.command, description: shortcut.description }
     : primaryCard;
 
-  const harnesses = useHarnesses(agentModeOpen, selected.id);
+  const harnesses = useHarnesses(agentsShown, selected.id);
   const harness = selectedAgentId ? harnesses.harnesses[selectedAgentId] : undefined;
   const declaredWindows = useCallback((agentId: string) => declaredWindowsFor(harnesses, agentId), [harnesses]);
 
-  const usageState = useAgentUsage(agentModeOpen && selected.available, selected.id, railCards.map((card) => card.agentID).join(","));
-  const updateState = useAgentUpdates((agentModeOpen || Boolean(repair)) && selected.available, selected.id, agents.filter((card) => card.state !== "not-applicable").map((card) => card.agentID).join(","), onAgentChange);
+  const usageState = useAgentUsage(agentsShown && selected.available, selected.id, railCards.map((card) => card.agentID).join(","));
+  const updateState = useAgentUpdates(agentsShown && selected.available, selected.id, agents.filter((card) => card.state !== "not-applicable").map((card) => card.agentID).join(","), onAgentChange);
 
   const reportedSlots = reservedUsageRows(railCards.map((card) => declaredWindows(card.agentID)), railCards.map((card) => usageState.usages[card.agentID]));
   // Resolving descriptors or hiding a card must not shrink the rail under a
@@ -572,11 +575,18 @@ export default function TerminalLauncher({
     </div>
   );
 
+  const signInCommands = Object.fromEntries(Object.values(harnesses.harnesses).filter((item) => item.signInCommand).map((item) => [item.agentId, item.signInCommand]));
+  const signIn = (command: string) => {
+    onLaunch(buildLaunchOptions(command));
+    setManagePage(null);
+    manage?.onSignedIn?.();
+  };
   const manager = (
-      <ManageAgents page={repair ? { agentId: repair.agentId } : managePage}
-        onPage={repair ? repair.onClose : setManagePage}
-        returnLabel={repair ? t(strings.archiveDrawer.title) : undefined}
-        returnFocusRef={repair?.trigger ?? manageButton} target={selected} cards={agents}
+      <ManageAgents page={manage ? manage.page : managePage}
+        onPage={manage ? manage.onPage : setManagePage}
+        returnLabel={manage?.returnLabel}
+        returnFocusRef={manage?.trigger ?? manageButton} target={selected} cards={agents}
+        signInCommands={signInCommands} onSignIn={signIn}
         preferences={shortcutsProp ? null : agentPreferences}
         onOrder={(ids) => { if (prefs) void agentPreferences.update({ orderedAgentIds: mergeAgentOrder(prefs.orderedAgentIds, ids) }); }}
         onVisibility={(id, hide) => {
@@ -586,7 +596,7 @@ export default function TerminalLauncher({
         }}
         updates={updateState} usages={usageState.usages} usageLoading={usageState.loading} declaredWindows={declaredWindows} installs={installs} canInstall={Boolean(onInstallCapability)} onEditShortcuts={onEditShortcuts} />
   );
-  if (repair) return manager;
+  if (manage) return manager;
 
   if (!open) return null;
   const agent = sessionType === "agent";

@@ -289,6 +289,8 @@ func TestBrowserTargetProxyGuardsHistoryImages(t *testing.T) {
 
 func TestBrowserTargetProxyRoutesViewportAndLiveFrameGeometry(t *testing.T) {
 	const target = "91a62783-2737-4042-9bb3-205a0108d502"
+	var staleHistory atomic.Bool
+	var private atomic.Bool
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "" || r.Header.Get("X-Browser-Target-Owner") != fmt.Sprintf("%x", sha256.Sum256([]byte("human-owner"))) {
 			t.Error("provider request did not carry exactly the verified owner scope")
@@ -316,7 +318,34 @@ func TestBrowserTargetProxyRoutesViewportAndLiveFrameGeometry(t *testing.T) {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = fmt.Fprintf(w, `{"id":%q,"driver":"human","lease_id":"active-lease","viewport":{"width":390,"height":844}}`, target)
+		case "GET " + browserTargetsPath + "/" + target + "/navigation-history":
+			if staleHistory.Load() {
+				w.WriteHeader(http.StatusConflict)
+				_, _ = fmt.Fprint(w, `{"error":"history_extension_outdated","details":"private-provider-detail"}`)
+				return
+			}
+			if r.Header.Get(browserTargetLeaseHeader) != "active-lease" {
+				t.Error("missing history lease")
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprint(w, `{"entries":[{"id":"123","title":"Earlier","url":"https://fixture.test/"}],"currentIndex":0}`)
+		case "POST " + browserTargetsPath + "/" + target + "/extension-action":
+			var action map[string]string
+			if r.Header.Get(browserTargetLeaseHeader) != "active-lease" || json.NewDecoder(r.Body).Decode(&action) != nil || action["extension_id"] != "fixture" || action["action"] != "open_popup" {
+				t.Error("missing extension action or lease")
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprint(w, `{"result":{"opened":true}}`)
+		case "POST " + browserTargetsPath + "/" + target + "/navigate":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			_, _ = fmt.Fprint(w, `{"error":"navigation_unavailable","details":"private-provider-detail"}`)
 		case "GET " + browserTargetsPath + "/" + target + "/frame":
+			if private.Load() {
+				w.Header().Set("ETag", "private")
+				http.Error(w, "private page details", http.StatusLocked)
+				return
+			}
 			w.Header().Set("Content-Type", "image/jpeg")
 			w.Header().Set("X-Browser-Frame-Width", "390")
 			w.Header().Set("X-Browser-Frame-Height", "844")
@@ -357,5 +386,23 @@ func TestBrowserTargetProxyRoutesViewportAndLiveFrameGeometry(t *testing.T) {
 	if resp.Code != http.StatusOK || resp.Header().Get("X-Browser-Frame-Width") != "390" ||
 		resp.Header().Get("X-Browser-Frame-Height") != "844" || resp.Body.Len() != 4 {
 		t.Fatalf("frame returned status=%d, headers=%v, bytes=%d", resp.Code, resp.Header(), resp.Body.Len())
+	}
+	if action := request(http.MethodPost, "extension-action", `{"extension_id":"fixture","action":"open_popup"}`); action.Code != http.StatusOK || action.Body.String() != `{"result":{"opened":true}}` {
+		t.Fatalf("extension action: %d %s", action.Code, action.Body)
+	}
+	if history := request(http.MethodGet, "navigation-history", ""); history.Code != http.StatusOK || !strings.Contains(history.Body.String(), `"currentIndex":0`) {
+		t.Fatalf("history unavailable: %d %s", history.Code, history.Body)
+	}
+	staleHistory.Store(true)
+	if res := request(http.MethodGet, "navigation-history", ""); res.Code != http.StatusConflict || !strings.Contains(res.Body.String(), "history_extension_outdated") || strings.Contains(res.Body.String(), "private-provider-detail") {
+		t.Fatalf("unexpected extension update response: %d %s", res.Code, res.Body)
+	}
+	if navigation := request(http.MethodPost, "navigate", `{"operation":"go-back"}`); navigation.Code != http.StatusConflict || !strings.Contains(navigation.Body.String(), "navigation_unavailable") || strings.Contains(navigation.Body.String(), "private-provider-detail") {
+		t.Fatalf("unexpected history boundary response: %d %s", navigation.Code, navigation.Body)
+	}
+	private.Store(true)
+	resp = request(http.MethodGet, "frame", "")
+	if resp.Code != http.StatusLocked || resp.Body.Len() != 0 || resp.Header().Get("ETag") != "" {
+		t.Fatalf("private frame must carry only the locked status, got %d, headers=%v, bytes=%d", resp.Code, resp.Header(), resp.Body.Len())
 	}
 }

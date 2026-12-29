@@ -874,7 +874,7 @@ describe("TerminalLauncher", () => {
     const install = vi.fn();
     const target = missingCodexTarget();
     render(<TerminalLauncher open={false} onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts}
-      repair={{ agentId: "codex", trigger: { current: null }, onClose: back }}
+      manage={{ page: { agentId: "codex" }, trigger: { current: null }, onPage: back, returnLabel: "Archive" }}
       initialTarget={{ ...target, id: "other" }} availableTargets={[target]} onInstallCapability={install} />);
     expect(await screen.findByTestId("launcher-agent-install-codex")).toBeEnabled();
     expect(install).not.toHaveBeenCalled();

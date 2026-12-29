@@ -12,6 +12,8 @@ interface Composer {
   showMessages(pane: string): void;
   toolbar: RefObject<MobileToolbarHandle | null>;
   draft: ComposerDraft;
+  dictate(text: string): boolean;
+  undoDictation(): void;
 }
 
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -24,7 +26,7 @@ export function usePortalComposer(composer: Composer) {
     const parent = window.parent;
     const controller = new AbortController();
     const seen = new Set<string>();
-    let binding: { session: string; origin: string; field: HTMLTextAreaElement; inserted?: string; suspended?: boolean; voiceOnly?: boolean } | undefined;
+    let binding: { session: string; origin: string; field: HTMLTextAreaElement; inserted?: string; receipt?: string; suspended?: boolean; voiceOnly?: boolean } | undefined;
     let busy = false;
     const pane = latest.current.pane;
     const eligible = () => !controller.signal.aborted && pane && latest.current.available
@@ -63,6 +65,14 @@ export function usePortalComposer(composer: Composer) {
       const { id, session, action, text } = data;
       if (typeof id !== "string" || !uuid.test(id) || typeof session !== "string" || !uuid.test(session)) return;
       const reply = (ok: boolean) => { parent.postMessage({ channel: "vrooli.composer.result.v1", id, session, ok }, origin); };
+      if (action === "receipt") {
+        const field = binding?.field;
+        reply(!!field && !busy && !!eligible() && !!inMessages() && binding?.session === session &&
+          binding.origin === origin && binding.receipt === id && !binding.suspended &&
+          field === latest.current.toolbar.current?.voiceEditor() && !field.disabled && !field.readOnly &&
+          field.value === binding.inserted && field.value === latest.current.draft.getValue());
+        return;
+      }
       if (seen.has(id)) return;
       if (seen.size >= 4096) { reply(false); return; }
       seen.add(id);
@@ -88,6 +98,7 @@ export function usePortalComposer(composer: Composer) {
             if (data.input !== "speech" || !selectable(field)) { reply(false); return; }
             field.dataset.portalVoice = "selected";
           }
+          latest.current.draft.trackSelection(field);
           binding = { session, origin, field, voiceOnly };
           reply(true); return;
         }
@@ -115,15 +126,34 @@ export function usePortalComposer(composer: Composer) {
           invalidate();
           reply(false); return;
         }
-        if (action === "insert" && typeof text === "string" && text.trim() && text.length <= 8192
-          && !/\p{Cc}/u.test(text)) {
-          draft.appendAtCaret(text);
+        if (action === "undo" && binding.receipt && binding.inserted) {
+          const before = binding.inserted;
+          latest.current.undoDictation();
+          binding.receipt = undefined;
           binding.inserted = draft.getValue();
-          reply(field.value === binding.inserted); return;
+          if (binding.inserted === before || field.value !== binding.inserted) {
+            invalidate();
+            reply(false); return;
+          }
+          reply(true); return;
+        }
+        if (action === "insert" && typeof text === "string" && text.trim() && text.length <= 8192
+          && !/\p{Cc}/u.test(text.replace(/[\n\t]/g, ""))) {
+          const before = field.value;
+          const accepted = data.input === "speech" ? latest.current.dictate(text) : draft.appendAtCaret(text);
+          if (!accepted || field.value === before) {
+            invalidate();
+            reply(false); return;
+          }
+          binding.inserted = draft.getValue();
+          if (field.value !== binding.inserted) { invalidate(); reply(false); return; }
+          binding.receipt = id;
+          reply(true); return;
         }
         if (action === "send" && binding.inserted) {
           const selected = binding.voiceOnly ? field : undefined;
           binding.inserted = undefined;
+          binding.receipt = undefined;
           const ok = await new Promise<boolean>(resolve => {
             const timer = setTimeout(() => { resolve(false); }, 5000);
             toolbar.sendVoiceMessage(result => {
