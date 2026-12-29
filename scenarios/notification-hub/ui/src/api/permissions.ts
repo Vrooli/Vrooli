@@ -53,3 +53,17 @@ export async function updatePermissionPolicy(expectedRevision: bigint, changes: 
     throw policyError(error);
   }
 }
+
+// setProtectionSuspension opens or clears one bounded, audited window during
+// which the catalog's actor checks are suspended (for testing). Authentication
+// and capability are never suspended; forSeconds 0 clears the window.
+export async function setProtectionSuspension(expectedRevision: bigint, forSeconds: number, reason: string): Promise<PermissionPolicyRecord> {
+  try {
+    const response = await client.setProtectionSuspension({ expectedRevision, suspendedForSeconds: forSeconds, reason });
+    if (!response.policy) throw new PermissionPolicyError("invalid_response", "Permission policy response did not include a policy");
+    return response.policy;
+  } catch (error) {
+    if (error instanceof PermissionPolicyError) throw error;
+    throw policyError(error);
+  }
+}

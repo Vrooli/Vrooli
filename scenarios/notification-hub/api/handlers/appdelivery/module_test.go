@@ -81,6 +81,7 @@ func TestAppDeliveryServiceEnablesConfirmsListsAndDisablesAnApp(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, devices.Msg.GetDevices(), 1)
 	require.Len(t, devices.Msg.GetDevices()[0].GetApps(), 2)
+	require.Equal(t, v1.DeviceKind_DEVICE_KIND_PHONE, devices.Msg.GetDevices()[0].GetKind())
 
 	_, err = client.DisableApp(ctx, request(&v1.DisableAppRequest{Endpoint: "https://web.push.apple.com/app"}, "web-console"))
 	require.NoError(t, err)

@@ -395,6 +395,7 @@ func main() {
 		slog.Warn("vrooli-events webhook secret unavailable; signed event deliveries are rejected until it resolves", "error", err)
 	})
 	slog.Info("vrooli-events webhook secret", "resolved", webhookSecret() != "")
+	service.SetPermissionResolution(permissionsH.ResolveApproved(permissionStore))
 	service.SetResolutionPublisher(integrations.EventsPublisher{BaseURL: func() string { return eventsBase(context.Background()) }})
 	configureAskDefaultFloor(service)
 	configurePushBudget(service, os.Getenv)

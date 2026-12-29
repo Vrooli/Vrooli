@@ -9,13 +9,40 @@ import { makeAsk } from "../mocks/askFactory";
 import { emptyDraft } from "../model/draft";
 import { StatusAnswerBar } from "./StatusAnswerBar";
 
+const media = vi.hoisted(() => ({ phone: false }));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => media.phone }));
+
 vi.mock("../../../api/notifications", () => ({ conversationsClient: { answer: vi.fn(), markRead: vi.fn() } }));
 
 describe("status update answer bar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    media.phone = false;
     vi.mocked(conversationsClient.answer).mockResolvedValue({} as never);
     vi.mocked(conversationsClient.markRead).mockResolvedValue({} as never);
+  });
+
+  it("offers attachment controls on a plain status with no existing response", async () => {
+    media.phone = true;
+    const user = userEvent.setup();
+    renderWithProviders(<StatusAnswerBar ask={makeAsk({ kind: "status", options: [], state: "pending" })} draft={emptyDraft()} onDraftChange={() => undefined} onRefresh={() => undefined} />);
+    await user.click(screen.getByRole("button", { name: strings.packet.statusBar.review }));
+    await user.click(screen.getByRole("button", { name: strings.packet.statusBar.addNote }));
+    expect(screen.getByLabelText(strings.packet.responseFiles.attach)).toBeInTheDocument();
+  });
+
+  it("lets a phone user attach a file to a plain status response", async () => {
+    media.phone = true;
+    const user = userEvent.setup();
+    const file = { name: "notes.txt", sha256: "a".repeat(64), mediaType: "application/octet-stream", sizeBytes: 3 };
+    const draft = { ...emptyDraft(), answerAttachments: [file] };
+    renderWithProviders(<StatusAnswerBar ask={makeAsk({ kind: "status", options: [], state: "pending" })} draft={draft} onDraftChange={() => undefined} onRefresh={() => undefined} />);
+
+    await user.click(screen.getByRole("button", { name: strings.packet.statusBar.review }));
+    expect(screen.getByLabelText(strings.packet.responseFiles.attach)).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: strings.packet.statusBar.send })[0]!);
+    await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledWith(expect.objectContaining({ attachments: [{ ...file, sizeBytes: 3n }] }), expect.anything()));
+    expect(conversationsClient.markRead).not.toHaveBeenCalled();
   });
 
   it("sends optional note and page changes as steering", async () => {

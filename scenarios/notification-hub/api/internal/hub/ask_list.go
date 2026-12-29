@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/vrooli/api-core/operatordecision"
 )
 
@@ -186,6 +187,7 @@ type AskListOptions struct {
 	// PendingDecisionOnly restricts the result to pending event-sourced
 	// operator decisions; status asks and direct asks are excluded before paging.
 	PendingDecisionOnly bool
+	AgentManagerRunID   string
 }
 
 type AskListPage struct {
@@ -356,7 +358,15 @@ func (s *Service) ListAsksPageFor(ctx context.Context, recipient string, audienc
 	if opts.PendingDecisionOnly && state != AskPending {
 		return AskListPage{}, fmt.Errorf("%w: pending decision projection requires the pending state", ErrInvalidArgument)
 	}
-	scopeBytes, _ := json.Marshal([]any{recipient, opts.Query, state, audience.scopeKey(), string(order), urgencies, senders, opts.PendingDecisionOnly})
+	scopeFields := []any{recipient, opts.Query, state, audience.scopeKey(), string(order), urgencies, senders, opts.PendingDecisionOnly}
+	if runID := opts.AgentManagerRunID; runID != "" {
+		id, err := uuid.Parse(runID)
+		if err != nil || id == uuid.Nil || id.String() != runID {
+			return AskListPage{}, fmt.Errorf("%w: agent_manager_run_id must be a canonical nonzero UUID", ErrInvalidArgument)
+		}
+		scopeFields = append(scopeFields, runID)
+	}
+	scopeBytes, _ := json.Marshal(scopeFields)
 	scope := fmt.Sprintf("%x", sha256.Sum256(scopeBytes))
 	// The reference time is read once, by the first page, and carried in the
 	// cursor: the band of asks closing soon is measured against it on every page.
@@ -373,7 +383,7 @@ func (s *Service) ListAsksPageFor(ctx context.Context, recipient string, audienc
 	if after != nil && len(after.Keys) != len(columns) {
 		return AskListPage{}, fmt.Errorf("%w: cursor does not match this search", ErrInvalidArgument)
 	}
-	base := askBaseWhere(recipient, visible, visibleArgs, state, opts.Query, opts.PendingDecisionOnly)
+	base := askBaseWhere(recipient, visible, visibleArgs, state, opts)
 	query, args := askListSQL(base, urgencies, senders, columns, after, opts.Limit+1)
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -480,7 +490,7 @@ type askWhere struct {
 	args []any
 }
 
-func askBaseWhere(recipient, visible string, visibleArgs []any, state, text string, pendingDecisionOnly bool) askWhere {
+func askBaseWhere(recipient, visible string, visibleArgs []any, state string, opts AskListOptions) askWhere {
 	where := ` WHERE ` + forRecipientSQL + visible
 	args := append([]any{recipient}, visibleArgs...)
 	if state == "awaiting" {
@@ -491,11 +501,16 @@ func askBaseWhere(recipient, visible string, visibleArgs []any, state, text stri
 		where += ` AND a.state = ?`
 		args = append(args, state)
 	}
-	if pendingDecisionOnly {
+	if opts.AgentManagerRunID != "" {
+		where += ` AND a.source = 'agent-manager' AND a.source_event_type = ?
+			AND CASE WHEN json_valid(a.correlation_json) THEN json_extract(a.correlation_json, '$.run_id') END = ?`
+		args = append(args, agentManagerRunDecisionRequestEventType, opts.AgentManagerRunID)
+	}
+	if opts.PendingDecisionOnly {
 		where += ` AND substr(a.source_event_type, -length(?)) = ? AND a.source <> '' AND a.kind <> 'status'`
 		args = append(args, operatordecision.DecisionRequestedSuffix, operatordecision.DecisionRequestedSuffix)
 	}
-	if text != "" {
+	if text := opts.Query; text != "" {
 		// User wildcards are literal. Include option labels so readable answers,
 		// not only their machine keys, are searchable without loading all records.
 		pattern := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(text)) + "%"

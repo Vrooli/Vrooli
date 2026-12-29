@@ -152,6 +152,10 @@ func (h *handler) authorizeLinkedArtifact(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return false
 	}
+	if audience.Degraded {
+		http.Error(w, "verified owner or portfolio-steward identity is required", http.StatusUnauthorized)
+		return false
+	}
 	recipient := h.service.ResolveRecipient(r.Context())
 	if audience.Owner {
 		owner, err := identity.Subject(r.Context(), r.Header, h.verifier)
@@ -261,6 +265,9 @@ func (h *handler) readerFromPeer(ctx context.Context, headers http.Header, peerA
 		peerAddr = ""
 	}
 	audience, err := identity.ReaderForPeer(ctx, headers, h.verifier, h.services, peerAddr)
+	if audience.Degraded && h.permissions == nil {
+		return hub.AskAudience{}, connect.NewError(connect.CodeUnauthenticated, errors.New("unverified reader requires an active permission policy"))
+	}
 	if err == nil && audience.Owner {
 		subject, subjectErr := identity.ReadSubject(ctx, headers, h.verifier)
 		recipient := h.service.ResolveRecipient(ctx)
@@ -421,10 +428,22 @@ func (h *handler) Answer(ctx context.Context, req *connect.Request[v1.AnswerRequ
 
 func (h *handler) MarkRead(ctx context.Context, req *connect.Request[v1.MarkReadRequest]) (*connect.Response[v1.MarkReadResponse], error) {
 	actor, err := h.owner(ctx, req.Header())
+	permissionActor := permissionpolicy.OwnerActor
 	if err != nil {
-		return nil, err
+		// Identity is attribution, not a gate: an agent-class caller (a verified
+		// run or a route the open reader admitted) updates a decision under the
+		// configured agent permission policy.
+		audience, readErr := h.readerFromPeer(ctx, req.Header(), req.Peer().Addr)
+		if readErr != nil || audience.Owner || !audience.All {
+			return nil, err
+		}
+		actor = h.service.ResolveRecipient(ctx)
+		if actor == "" {
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("Notification Hub recipient is not configured"))
+		}
+		permissionActor = permissionpolicy.AgentActor
 	}
-	if err := h.requirePermission(ctx, permissionpolicy.OwnerActor, "decisions", "mark_read"); err != nil {
+	if err := h.requirePermission(ctx, permissionActor, "decisions", "mark_read"); err != nil {
 		return nil, err
 	}
 	ask, err := h.service.MarkReadStatus(ctx, req.Msg.GetAskId(), actor)
@@ -436,10 +455,19 @@ func (h *handler) MarkRead(ctx context.Context, req *connect.Request[v1.MarkRead
 
 func (h *handler) Dismiss(ctx context.Context, req *connect.Request[v1.DismissRequest]) (*connect.Response[v1.DismissResponse], error) {
 	actor, err := h.owner(ctx, req.Header())
+	permissionActor := permissionpolicy.OwnerActor
 	if err != nil {
-		return nil, err
+		audience, readErr := h.readerFromPeer(ctx, req.Header(), req.Peer().Addr)
+		if readErr != nil || audience.Owner || !audience.All {
+			return nil, err
+		}
+		actor = h.service.ResolveRecipient(ctx)
+		if actor == "" {
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("Notification Hub recipient is not configured"))
+		}
+		permissionActor = permissionpolicy.AgentActor
 	}
-	if err := h.requirePermission(ctx, permissionpolicy.OwnerActor, "decisions", "dismiss"); err != nil {
+	if err := h.requirePermission(ctx, permissionActor, "decisions", "dismiss"); err != nil {
 		return nil, err
 	}
 	ask, err := h.service.DismissAsk(ctx, req.Msg.GetAskId(), actor, req.Msg.GetNote())
@@ -874,8 +902,15 @@ func (h *handler) ListAsks(ctx context.Context, req *connect.Request[v1.ListAsks
 	if recipient == "" {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("recipient not found"))
 	}
+	if req.Msg.GetAgentManagerRunId() != "" {
+		kind, _ := identity.AnswerIdentity(ctx)
+		if !audience.Owner || kind != hub.AnswerIdentityKindHuman {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("run review requires a verified human owner"))
+		}
+	}
 	page, err := h.service.ListAsksPageFor(ctx, recipient, audience, hub.AskListOptions{
-		OpenOnly: req.Msg.GetOpenOnly(), Limit: int(req.Msg.GetLimit()),
+		AgentManagerRunID: req.Msg.GetAgentManagerRunId(),
+		OpenOnly:          req.Msg.GetOpenOnly(), Limit: int(req.Msg.GetLimit()),
 		Cursor: req.Msg.GetCursor(), Query: req.Msg.GetQuery(), StateFilter: req.Msg.GetStateFilter(),
 		Order: askOrder(req.Msg.GetOrder()), Urgencies: req.Msg.GetUrgencies(), Senders: req.Msg.GetSenders(),
 	})

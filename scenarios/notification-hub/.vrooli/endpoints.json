@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -475,6 +475,14 @@
       "path": "/vrooli.notification_hub.v1.permissions.PermissionPolicyService/UpdatePolicy",
       "method": "POST",
       "summary": "Update Notification Hub permissions using an expected policy revision",
+      "description": "",
+      "category": "permissions"
+    },
+    {
+      "id": "permissions_set_protection_suspension",
+      "path": "/vrooli.notification_hub.v1.permissions.PermissionPolicyService/SetProtectionSuspension",
+      "method": "POST",
+      "summary": "Set or end a bounded Notification Hub testing window as the owner",
       "description": "",
       "category": "permissions"
     },

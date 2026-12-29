@@ -37,12 +37,13 @@ identity selects a separate source bucket; an invalid supplied credential is
 still rejected. A dedicated Treasury identity is not required.
 
 Creating a notification or ask does not grant read or answer rights. Agent
-decision reads and answers use the configured `agent` permission policy for
-verified runs and credential-free direct loopback callers; an enabled answer
-grant implies decision-read access. Supplied invalid credentials fail closed.
-Owner-only dismissals, preferences, subscriptions and other recipient
-mutations retain their existing checks. See the canonical
-[Permission Policy](../concepts/PERMISSIONS.md).
+decision reads, answers, dismissals and read receipts use the configured
+`agent` permission policy, which is open by default: identity is attribution,
+not a gate. A supplied credential the Hub cannot resolve is admitted as a
+best-effort agent (marked degraded) rather than refused; only routes that serve
+the owner's host-file bytes stay owner/steward-only. Owner-only preferences,
+subscriptions and other recipient mutations retain their existing checks. See
+the canonical [Permission Policy](../concepts/PERMISSIONS.md).
 
 All direct sends, relays and asks share one in-memory leaky bucket per source:
 

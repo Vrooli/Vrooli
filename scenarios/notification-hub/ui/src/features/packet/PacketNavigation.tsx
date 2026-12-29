@@ -3,9 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-import { conversationsClient } from "../../api/notifications";
-import { listViewRequest, readListView } from "../asks/askListView";
-import { parseStateFilter } from "../asks/askState";
+import { readDecisionPage } from "../asks/readDecisionPage";
 import { preserveRoutedTestMode } from "../routedTestMode";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -15,7 +13,7 @@ export function usePacketNavigation(currentId: string, returnTo: string, enabled
   const navigate = useNavigate();
   const location = useLocation();
   const queue = !returnTo.startsWith("/history");
-  const params = new URLSearchParams(returnTo.split("?")[1] ?? "");
+  const params = new URL(returnTo, window.location.origin).searchParams;
   const list = useQuery({
     queryKey: ["asks", "packet-navigation", returnTo],
     enabled,
@@ -25,11 +23,7 @@ export function usePacketNavigation(currentId: string, returnTo: string, enabled
       const ids: string[] = [];
       let cursor = "";
       do {
-        const page = await conversationsClient.listAsks({
-          limit: 200, cursor, query: (params.get("q") ?? "").trim(),
-          stateFilter: queue ? "awaiting" : parseStateFilter(params.get("state")),
-          ...listViewRequest(readListView(params, queue), queue),
-        }, { signal });
+        const page = await readDecisionPage(params, queue, 200, cursor, signal);
         ids.push(...page.asks.map((ask) => ask.id));
         cursor = page.nextCursor;
       } while (cursor);

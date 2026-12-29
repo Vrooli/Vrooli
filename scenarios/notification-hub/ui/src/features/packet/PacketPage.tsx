@@ -257,7 +257,10 @@ function PacketBody({ ask, embedded, subject, attemptSubject, signedIn, rootRead
       paged={paged}
       open={open}
       dismissing={flow.dismissing}
-      onSubmit={flow.submit}
+      onSubmit={() => {
+        setDrawerOpen(false);
+        flow.submit();
+      }}
       onDismiss={flow.dismiss}
       onRequestContext={() => setAskingContext(true)}
       onOpenAttachment={openAttachment}
@@ -270,7 +273,7 @@ function PacketBody({ ask, embedded, subject, attemptSubject, signedIn, rootRead
     </Button>
   );
   const settled = flow.outcome === "recorded" || flow.outcome === "dismissed";
-  const hasAnswerColumn = canAnswer && (!signedIn || showForm || (flow.settling && !settled));
+  const hasAnswerColumn = (canAnswer && (!signedIn || showForm)) || (flow.settling && !settled && (canAnswer || flow.readError));
   const splitPacket = hasPacket && showCover && hasAnswerColumn;
   const packetWidth = splitPacket || explainer || ask.templateName ? "max-w-6xl" : "max-w-3xl";
   const showPhoneAnswerBar = phone && showForm && !passwordAnswer && !flow.settling;

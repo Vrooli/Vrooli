@@ -206,12 +206,19 @@ func TestReaderForAdmitsASenderOnlyToItsOwnAsks(t *testing.T) {
 	if err != nil || got != (hub.AskAudience{CreatedBy: "service:treasury", DirectSubjectSource: "treasury"}) {
 		t.Fatalf("sender reader = %+v, err=%v", got, err)
 	}
-	if _, err := ReaderFor(context.Background(), headers, nil, ServiceVerifiers{}); err == nil {
-		t.Fatal("without a sender verifier a service bearer reads nothing")
+	// Identity is attribution, not a gate: a service bearer whose sender role
+	// cannot be resolved is admitted as a degraded best-effort agent, never
+	// refused. (The decision read surface is open by operator intent.)
+	if got, err := ReaderFor(context.Background(), headers, nil, ServiceVerifiers{}); err != nil || got != (hub.AskAudience{All: true, Degraded: true}) {
+		t.Fatalf("unresolvable service bearer = %+v, err=%v; want a degraded agent", got, err)
 	}
 }
 
-func TestReaderForPeerUsesConfiguredAgentPolicyOnlyForCredentialFreeLoopback(t *testing.T) {
+// Identity is attribution, not a hard gate. A caller that presents a credential
+// the Hub cannot resolve is admitted as a degraded best-effort agent (the
+// decision reader is open); a caller that offers no identity at all from a
+// non-loopback peer is still refused.
+func TestReaderForPeerAdmitsUnresolvableCredentialAsDegradedAgent(t *testing.T) {
 	local, err := ReaderForPeer(context.Background(), http.Header{}, nil, ServiceVerifiers{}, "127.0.0.1:4567")
 	if err != nil || local != (hub.AskAudience{All: true}) {
 		t.Fatalf("local CLI reader = %+v, err=%v", local, err)
@@ -221,8 +228,9 @@ func TestReaderForPeerUsesConfiguredAgentPolicyOnlyForCredentialFreeLoopback(t *
 	}
 	invalid := http.Header{}
 	invalid.Set(cliutil.HeaderAgentIdentityToken, "expired-run-token")
-	if _, err := ReaderForPeer(context.Background(), invalid, nil, ServiceVerifiers{}, "127.0.0.1:4567"); err == nil {
-		t.Fatal("an invalid supplied identity must not fall back to local permissions")
+	got, err := ReaderForPeer(context.Background(), invalid, nil, ServiceVerifiers{}, "127.0.0.1:4567")
+	if err != nil || got != (hub.AskAudience{All: true, Degraded: true}) {
+		t.Fatalf("an unresolvable supplied identity = %+v, err=%v; want a degraded agent, not a refusal", got, err)
 	}
 }
 

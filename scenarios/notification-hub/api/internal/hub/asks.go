@@ -512,13 +512,24 @@ type ResolutionPublisher interface {
 	PublishDomainEvent(context.Context, eventbus.DomainEvent) error
 }
 
+const PermissionChangeFamily = "notification-hub-permission-change"
+
 type askResolutions struct {
-	mu        sync.Mutex
-	publisher ResolutionPublisher
-	running   bool
+	applyPermission func(context.Context, AskRecord) (string, error)
+	mu              sync.Mutex
+	publisher       ResolutionPublisher
+	running         bool
 	// drain serializes outbox drains so the sweep and a post-answer kick never
 	// publish the same resolution twice.
 	drain sync.Mutex
+}
+
+// SetPermissionResolution binds the owner of permission proposals to the
+// durable answer outbox. Transient failures leave the resolution pending.
+func (s *Service) SetPermissionResolution(apply func(context.Context, AskRecord) (string, error)) {
+	s.resolutions.mu.Lock()
+	defer s.resolutions.mu.Unlock()
+	s.resolutions.applyPermission = apply
 }
 
 // SetResolutionPublisher wires the ask-resolved event publisher. Without
@@ -1416,6 +1427,11 @@ func (s *Service) AnswerAsk(ctx context.Context, in AnswerInput) (AskRecord, err
 		(identitySource != AnswerIdentitySourceAccess && identitySource != AnswerIdentitySourceLocal && identitySource != AnswerIdentitySourcePassword) {
 		identityKind, identitySource = AnswerIdentityKindUnknown, ""
 	}
+	if record.DecisionFamily == PermissionChangeFamily {
+		if replacement || late || identityKind != AnswerIdentityKindHuman || strings.TrimSpace(in.AnsweredBy) == "" {
+			return AskRecord{}, fmt.Errorf("%w: permission changes require a fresh verified human answer", ErrInvalidArgument)
+		}
+	}
 	if hook := s.beforeAnswerCommit.Load(); hook != nil {
 		(*hook)()
 	}
@@ -1977,6 +1993,7 @@ func (s *Service) kickResolutions(ctx context.Context) {
 // deduplicated by vrooli-events rather than delivered twice.
 func (s *Service) PublishPendingResolutions(ctx context.Context) error {
 	s.resolutions.mu.Lock()
+	applyPermission := s.resolutions.applyPermission
 	publisher := s.resolutions.publisher
 	s.resolutions.mu.Unlock()
 	if publisher == nil {
@@ -2017,7 +2034,16 @@ func (s *Service) PublishPendingResolutions(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := publisher.PublishDomainEvent(ctx, AskResolvedEvent(record)); err != nil {
+		event := AskResolvedEvent(record)
+		if record.DecisionFamily == PermissionChangeFamily && applyPermission != nil && record.State == AskAnswered && record.Answer == "approve" {
+			result, err := applyPermission(ctx, record)
+			if err != nil {
+				publishErrors = append(publishErrors, fmt.Errorf("apply approved permission proposal %s: %w", id, err))
+				continue
+			}
+			event.Payload["permission_application"] = result
+		}
+		if err := publisher.PublishDomainEvent(ctx, event); err != nil {
 			publishErrors = append(publishErrors, fmt.Errorf("publish %s for ask %s: %w", AskResolvedEventType, id, err))
 			continue
 		}

@@ -136,10 +136,15 @@ func (h *handler) DisableApp(ctx context.Context, req *connect.Request[v1.Disabl
 	return connect.NewResponse(&v1.DisableAppResponse{}), nil
 }
 
+var deviceKinds = map[hub.DeviceKind]v1.DeviceKind{
+	hub.DevicePhone: v1.DeviceKind_DEVICE_KIND_PHONE, hub.DeviceTablet: v1.DeviceKind_DEVICE_KIND_TABLET, hub.DeviceComputer: v1.DeviceKind_DEVICE_KIND_COMPUTER,
+}
+
+// ListDeviceApps changes nothing, so the right to read is enough.
 func (h *handler) ListDeviceApps(ctx context.Context, req *connect.Request[v1.ListDeviceAppsRequest]) (*connect.Response[v1.ListDeviceAppsResponse], error) {
-	subject, err := h.owner(ctx, req.Header())
+	subject, err := identity.ReadSubject(ctx, req.Header(), h.verifier)
 	if err != nil {
-		return nil, err
+		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
 	devices, err := h.service.ListDeviceApps(ctx, subject)
 	if err != nil {
@@ -147,7 +152,7 @@ func (h *handler) ListDeviceApps(ctx context.Context, req *connect.Request[v1.Li
 	}
 	out := &v1.ListDeviceAppsResponse{}
 	for _, d := range devices {
-		dev := &v1.DeviceApps{Group: d.Group, Label: d.Label, LastUsed: d.LastUsed}
+		dev := &v1.DeviceApps{Group: d.Group, Label: d.Label, LastUsed: d.LastUsed, Kind: deviceKinds[d.Kind]}
 		for _, a := range d.Apps {
 			dev.Apps = append(dev.Apps, &v1.DeviceAppEntry{SubscriptionId: a.SubscriptionID, Scenario: a.Scenario, DisplayName: a.DisplayName, Healthy: a.Healthy, Status: a.Status, ConfirmedAt: a.ConfirmedAt})
 		}

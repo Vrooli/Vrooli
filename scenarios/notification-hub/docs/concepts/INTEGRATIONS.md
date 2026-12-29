@@ -21,6 +21,7 @@ Use this document to answer:
 | `scenario-authenticator` | scenario | yes | Every authenticated surface | JWKS verified locally via `api-core/owneridentity` | Authenticated surfaces fail closed; accepted notifications keep draining. |
 | `vrooli-bridge` | scenario | no | Cross-node delivery | Durable dispatch of this scenario's cataloged `notifications relay` CLI verb to a remote machine | Host-bound channels are marked unroutable with a reason. |
 | `vrooli-events` | scenario | no | Event-driven ingress | Inbound subscription webhook to this scenario's receiver | Event ingress unavailable; direct requests unaffected. |
+| `prompt-manager` | scenario | no | CLI decision-writing guide receipt | The CLI checks whether the current agent run read the `notification-hub` skill before writing a decision | The ask is still sent; the CLI marks the guide receipt unconfirmed. |
 | `agent-manager` | scenario | no | Native consent projection in Needs You | Lifecycle-resolved loopback status GET; source approval page remains authoritative | Current consent stays visibly unverified. The Hub does not start the source or grant permissions. |
 | `tunnel-manager` | scenario | yes | Push subscription origin | Core-tier public hostname, never auto-expired | No new device can subscribe; existing subscriptions keep working while the origin resolves. |
 | Browser push service | third-party | yes | Web Push adapter | RFC 8030 Web Push with VAPID; payload encrypted under RFC 8291 | Deliveries fail retryably, then terminally with a stated reason. `410 Gone` deletes the subscription. |
@@ -58,9 +59,9 @@ process.
 
 ## Scenario Dependencies
 
-Declared in `.vrooli/service.json` under `dependencies.scenarios`. All
-four are `runtime_only`: this scenario imports no Go package from any of
-them, so no import-graph edge should be expected as evidence.
+Declared in `.vrooli/service.json` under `dependencies.scenarios`. All six
+are `runtime_only`: their APIs are resolved across scenario boundaries, so
+no scenario-owned Go package import should be expected as evidence.
 
 | Scenario | Status | Startup Policy | Contract |
 |---|---|---|---|
@@ -68,6 +69,8 @@ them, so no import-graph edge should be expected as evidence.
 | `tunnel-manager` | required | `try_start` | Stable public origin for the installed progressive web app. A Web Push subscription is bound to an origin and dies with it, so this scenario is a core-seed member and its hostname is never auto-expired (OT-P0-015). |
 | `vrooli-bridge` | optional | `ignore` | The **reach plane** only: which machines exist, whether they are online, and whether this caller may send them anything. Cross-node delivery dispatches this scenario's cataloged `notification-hub notifications relay` verb to a remote machine; the bridge vocabulary is derived from the shared scope catalog. Durable dispatch is chosen over a synchronous relay call so a delivery survives a node that is briefly offline (OT-P1-001). |
 | `vrooli-events` | optional | `ignore` | Inbound webhook delivery from durable subscriptions to this scenario's REST receiver (OT-P1-003). |
+| `prompt-manager` | optional | `ignore` | The CLI asks Prompt Manager's `SkillsService.GetSkillReadReceipt` whether the current agent run read the `notification-hub` decision-writing skill. If Prompt Manager is unreachable, the CLI still sends the ask and marks the receipt unconfirmed. The API and UI do not call Prompt Manager. |
+| `agent-manager` | optional | `ignore` | A lifecycle-resolved loopback status read supports the read-only native-consent view. The Hub does not start Agent Manager, send owner credentials, or grant native permissions; the original Agent Manager consent page remains authoritative. The dependency also declares profiles that Agent Manager reconciles, but the Hub process does not launch them. |
 
 ## Third-Party Services
 
@@ -415,3 +418,9 @@ context links.
 A push transport receipt means provider acceptance, not OS display. This repair
 does not create requests, resend notifications, or claim that an iPhone displayed
 an existing receipt. Device display verification remains a separate operator test.
+
+## Agent Manager run review history
+
+Open `/history?run=<canonical lowercase nonzero UUID>` for the signed-in recipient's sandbox reviews of one run. The History page and packet navigation pass `ListAsksRequest.agent_manager_run_id` across search, filters and pages. The filter requires a verified owner and applies before pagination and facet counts. The inbox total remains global.
+
+The Hub matches source `agent-manager`, event type `agent_manager.run.decision_requested.v1` and exact `correlation.run_id`. A run can produce several review generations. Use the selected request's identity for its packet. The run ID grants no authority to see or answer a request.

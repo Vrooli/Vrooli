@@ -43,6 +43,9 @@
             },
             {
               "name": "digest-window-seconds"
+            },
+            {
+              "name": "context-url"
             }
           ],
           "binding": {
@@ -1350,6 +1353,177 @@
           }
         }
       ]
+    },
+    {
+      "name": "permissions",
+      "description": "Inspect and change the Notification Hub permission catalog, and open a bounded protection-suspension window for testing. The owner changes the catalog directly; the portfolio steward may only propose changes for owner approval.",
+      "commands": [
+        {
+          "name": "get",
+          "description": "Read the permission catalog: its revision, the active protection-suspension window, and each entry's effective state.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "PermissionPolicyService",
+            "method": "GetPolicy"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "update",
+          "description": "Owner-only: enable or disable catalog permissions. Give one --grant id=true|false per change.",
+          "flags": [
+            {
+              "name": "grant",
+              "repeatable": true,
+              "description": "A permission change as id=true or id=false; repeat one time per change."
+            },
+            {
+              "name": "expected-revision",
+              "description": "The catalog revision you read; omit to use the current revision."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "PermissionPolicyService",
+            "method": "UpdatePolicy"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "suspend",
+          "description": "Owner-only: suspend the catalog's actor checks for a bounded window, for testing. Authentication and capability are never suspended, and the window always expires.",
+          "flags": [
+            {
+              "name": "seconds",
+              "required": true,
+              "description": "How long to suspend, in seconds (at most 86400)."
+            },
+            {
+              "name": "reason",
+              "required": true,
+              "description": "Why protections are suspended; recorded in the audit history."
+            },
+            {
+              "name": "expected-revision",
+              "description": "The catalog revision you read; omit to use the current revision."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "PermissionPolicyService",
+            "method": "SetProtectionSuspension"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "resume",
+          "description": "Owner-only: clear any active protection-suspension window now.",
+          "flags": [
+            {
+              "name": "expected-revision",
+              "description": "The catalog revision you read; omit to use the current revision."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "propose",
+          "description": "Portfolio-steward-only: propose catalog changes or a protection-suspension window for the owner to approve. Set NOTIFICATION_HUB_SEND_AS=portfolio-steward.",
+          "flags": [
+            {
+              "name": "expected-revision",
+              "description": "Pin a policy revision. Defaults to the current revision read as the steward."
+            },
+            {
+              "name": "grant",
+              "repeatable": true,
+              "description": "A permission change as id=true or id=false; repeat one time per change."
+            },
+            {
+              "name": "suspend-seconds",
+              "description": "Propose a protection-suspension window of this many seconds instead of grants."
+            },
+            {
+              "name": "reason",
+              "required": true,
+              "description": "Why the change is requested."
+            },
+            {
+              "name": "request-id",
+              "required": true,
+              "description": "A stable UUID, so a retry is safe."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "PermissionPolicyService",
+            "method": "RequestChange"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "apply",
+          "description": "Portfolio-steward-only: apply the proposal bound to its exact owner-approved ask. Set NOTIFICATION_HUB_SEND_AS=portfolio-steward.",
+          "flags": [
+            {
+              "name": "ask-id",
+              "required": true,
+              "description": "The approved decision ask id."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "PermissionPolicyService",
+            "method": "ApplyApprovedChange"
+          },
+          "needs_api": true,
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
     }
   ],
   "measures": {
@@ -1451,26 +1625,6 @@
       "service": "RecipientsService",
       "method": "UpdateChannelAddress",
       "reason": "Settings-page form with update-only semantics; the CLI's `recipients address-upsert` covers updating an address."
-    },
-    {
-      "service": "PermissionPolicyService",
-      "method": "GetPolicy",
-      "reason": "Owner settings page for the inspectable Hub permission catalog; CLI permissions are managed through the owner UI."
-    },
-    {
-      "service": "PermissionPolicyService",
-      "method": "UpdatePolicy",
-      "reason": "Owner settings page for direct permission changes; policy changes are not exposed as CLI arguments."
-    },
-    {
-      "service": "PermissionPolicyService",
-      "method": "RequestChange",
-      "reason": "Portfolio Steward submits a policy proposal for an owner decision; no user-facing CLI command is needed."
-    },
-    {
-      "service": "PermissionPolicyService",
-      "method": "ApplyApprovedChange",
-      "reason": "Portfolio Steward applies only the proposal bound to its exact owner-approved Hub ask; no user-facing CLI command is needed."
     },
     {
       "service": "ConversationsService",

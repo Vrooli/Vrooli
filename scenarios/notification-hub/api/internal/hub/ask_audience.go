@@ -42,6 +42,12 @@ type AskAudience struct {
 	// DirectSubjectSource names a verified service whose exact direct asks may
 	// be recovered only through a durable ask/source/recipient attestation.
 	DirectSubjectSource string
+	// Degraded marks a reader admitted with an identity the Hub could not
+	// resolve (a best-effort agent). The decision text is open to it by operator
+	// intent, but routes that serve the owner's host files must refuse it: set
+	// this only on the presented-but-unresolved path, never for a verified
+	// identity or a credential-free direct loopback caller.
+	Degraded bool
 }
 
 // OwnerAudience is the audience of the verified owner.

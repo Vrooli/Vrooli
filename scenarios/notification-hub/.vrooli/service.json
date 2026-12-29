@@ -332,7 +332,8 @@
     ]
   },
   "environment": {
-    "VROOLI_AUTH_PROVIDER_DECISION_AUDIENCE": "scenario-authenticator:notification-hub-provider-decision"
+    "VROOLI_AUTH_PROVIDER_DECISION_AUDIENCE": "scenario-authenticator:notification-hub-provider-decision",
+    "NOTIFICATION_HUB_PROTECTIONS_OFF_UNTIL": "2027-01-03T05:14:03Z"
   },
   "components": {
     "api": {

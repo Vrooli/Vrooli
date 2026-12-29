@@ -53,7 +53,7 @@ func (h *handlers) send(ctx cliapp.RunContext) error {
 			return fmt.Errorf("scheduled-at must be RFC3339: %w", err)
 		}
 	}
-	resp, err := h.client.Send(context.Background(), connect.NewRequest(&v1.SendRequest{Title: ctx.Flag("title"), Body: ctx.Flag("body"), Urgency: ctx.Flag("urgency"), SensitivityLabel: ctx.Flag("sensitivity-label"), IdempotencyKey: ctx.Flag("idempotency-key"), DedupeKey: ctx.Flag("dedupe-key"), ScheduledAt: ctx.Flag("scheduled-at"), DigestWindowSeconds: int32(digestWindow)}))
+	resp, err := h.client.Send(context.Background(), connect.NewRequest(&v1.SendRequest{Title: ctx.Flag("title"), Body: ctx.Flag("body"), Urgency: ctx.Flag("urgency"), SensitivityLabel: ctx.Flag("sensitivity-label"), IdempotencyKey: ctx.Flag("idempotency-key"), DedupeKey: ctx.Flag("dedupe-key"), ScheduledAt: ctx.Flag("scheduled-at"), DigestWindowSeconds: int32(digestWindow), ContextUrl: ctx.Flag("context-url")}))
 	if err != nil {
 		return cliapp.WrapAPIError("send notification", err, nil)
 	}

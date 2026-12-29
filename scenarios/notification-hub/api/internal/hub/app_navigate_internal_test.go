@@ -33,3 +33,22 @@ func TestDeviceLabelNamesDevicesForPeople(t *testing.T) {
 		}
 	}
 }
+
+// The kind comes from the browser's own words, never from the label a person sees.
+func TestADeviceSaysWhetherItIsAPhone(t *testing.T) {
+	for userAgent, want := range map[string]DeviceKind{
+		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Safari/604.1":        DevicePhone,
+		"Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) Safari/604.1":                 DeviceTablet,
+		"Mozilla/5.0 (Linux; Android 15) Chrome/141.0 Mobile Safari/537.36":          DevicePhone,
+		"Mozilla/5.0 (Linux; Android 15) Chrome/141.0 Safari/537.36":                 DeviceTablet,
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/141.0 Safari/537.36": DeviceComputer,
+		"": "",
+	} {
+		if got := deviceKind(userAgent); got != want {
+			t.Errorf("%q is a %q, want %q", userAgent, got, want)
+		}
+	}
+	if got := deviceLabel("Mozilla/5.0 (Linux; Android 15) Chrome/141.0 Safari/537.36", ""); got != "Android tablet" {
+		t.Errorf("a tablet is called %q", got)
+	}
+}

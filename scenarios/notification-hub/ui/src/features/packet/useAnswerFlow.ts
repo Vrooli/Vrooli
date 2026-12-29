@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { answerFields, matchesReceipt } from "./model/receipt";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Ask } from "@vrooli/proto-types/notification-hub/v1/conversations/conversations_pb";
@@ -9,7 +10,7 @@ import { blockerFor, buildAnswer, type AnswerPayload } from "./model/answer";
 import type { PacketDraft } from "./model/draft";
 import { clearAskAttempt, clearAskDraft, readAskAttempt, writeAskAttempt } from "./model/draftStore";
 
-export type Outcome = "uncertain" | "open" | "defaulted" | "recorded" | "dismissed" | "conflict" | "changed";
+export type Outcome = "uncertain" | "open" | "defaulted" | "recorded" | "dismissed" | "conflict" | "differentDetails" | "changed";
 
 const isAskChanged = (error: unknown): boolean => hasHubReason(error, REASON_ASK_CHANGED);
 
@@ -28,18 +29,26 @@ export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: As
   const [recordedLabel, setRecordedLabel] = useState("");
   const [readError, setReadError] = useState(false);
 
+  const rejectedRevision = useRef<number | null>(null);
   const readback = useMutation({
     retry: false,
     mutationFn: () => conversationsClient.getAsk({ askId: ask.id }),
     onSuccess: async (response) => {
       const current = response.ask;
-      if (!current) {
+      if (!current || current.id !== ask.id || current.revisionCount < ask.revisionCount ||
+          (rejectedRevision.current !== null && current.revisionCount <= rejectedRevision.current)) {
         setReadError(true);
         return;
       }
+      rejectedRevision.current = null;
       setReadError(false);
       queryClient.setQueryData(["ask", ask.id, subject], current);
-      if (current.state === "answered" && attempt && current.answer === attempt.answer && current.note === attempt.note) {
+      if (current.answerable && attempt?.revision !== undefined && current.revisionCount > attempt.revision) {
+        // Only a fresh read of the new version can unlock the preserved draft.
+        clearAskAttempt(subject, ask.id);
+        setAttempt(null);
+        setOutcome("changed");
+      } else if (attempt && matchesReceipt(current, attempt)) {
         setOutcome("recorded");
         setRevising(false);
         setRecordedLabel(current.answerLabel || current.answer);
@@ -54,7 +63,7 @@ export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: As
         setDismissAttempt(false);
         clearAskDraft(subject, ask.id);
       } else if (current.state === "answered" || current.state === "expired" || current.state === "withdrawn") {
-        setOutcome("conflict");
+        setOutcome(current.state === "answered" && attempt?.answer === current.answer ? "differentDetails" : "conflict");
         setRecordedLabel(current.answerLabel || current.answer || current.state);
       }
       await queryClient.invalidateQueries({ queryKey: ["asks"] });
@@ -64,16 +73,20 @@ export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: As
       if (error instanceof ConnectError && error.code === Code.Unauthenticated) setOutcome("uncertain");
     },
   });
+  // A losing tab can reload after another reviewer finished. Confirm its
+  // restored attempt through a fresh owner read, never a cached queue row.
+  const restored = useRef(Boolean(attempt));
+  const check = readback.mutate;
+  useEffect(() => {
+    if (!restored.current || !subject || subject !== attemptSubject) return;
+    restored.current = false;
+    if (attempt && (!ask.answerable || (attempt.revision !== undefined && ask.revisionCount > attempt.revision))) check();
+  }, [ask.answerable, ask.revisionCount, attempt, attemptSubject, check, subject]);
+
   const answer = useMutation({
     retry: false,
     mutationFn: (payload: AnswerPayload) => {
-      const { attachments, ...answer } = payload;
-      return conversationsClient.answer({
-        askId: ask.id,
-        ...answer,
-        images: payload.images.map((image) => ({ ...image, sizeBytes: BigInt(image.sizeBytes) })),
-        ...(attachments?.length ? { attachments: attachments.map((file) => ({ ...file, sizeBytes: BigInt(file.sizeBytes) })) } : {}),
-      }, {
+      return conversationsClient.answer({ askId: ask.id, ...answerFields(payload) }, {
         headers: {
           ...answerRevision(ask.revisionCount).headers,
           ...(revising && ask.answeredAt ? { "Hub-Answer-Replacement": ask.answeredAt } : {}),
@@ -85,15 +98,14 @@ export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: As
     onSuccess: () => readback.mutate(),
     onError: (error) => {
       if (isAskChanged(error)) {
-        // Nothing was stored: the answers were checked against a form that no
-        // longer exists. Show the revised ask and keep the draft to re-check.
-        setAttempt(null);
-        clearAskAttempt(subject, ask.id);
-        setOutcome("changed");
-        void queryClient.invalidateQueries({ queryKey: ["ask", ask.id, subject] });
+        rejectedRevision.current = attempt?.revision ?? ask.revisionCount;
+        readback.mutate();
         return;
       }
       setOutcome("uncertain");
+      // Another tab may already have resolved or withdrawn this request.
+      // Read the winner once. Never retry the write.
+      if (error instanceof ConnectError && error.code === Code.FailedPrecondition) readback.mutate();
     },
   });
   const dismissMutation = useMutation({
@@ -108,7 +120,7 @@ export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: As
     if (!subject || attempt || busy || blockerFor(ask, next)) return;
     setOutcome(null);
     const payload = buildAnswer(ask, next);
-    const saved = { ...payload, subject };
+    const saved = { ...payload, subject, revision: ask.revisionCount };
     setAttempt(saved);
     writeAskAttempt(subject, ask.id, saved);
     answer.mutate(payload);

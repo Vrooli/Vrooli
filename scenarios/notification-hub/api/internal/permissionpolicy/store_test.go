@@ -3,14 +3,13 @@ package permissionpolicy
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 )
 
-func TestDefaultsAreSecureAndElapsedTimeDoesNotEnableSteward(t *testing.T) {
+func TestDefaultsAreSecureAndTheStewardMayPropose(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "policy.json")
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 	store := newTestStore(path, &now)
@@ -21,17 +20,17 @@ func TestDefaultsAreSecureAndElapsedTimeDoesNotEnableSteward(t *testing.T) {
 	if policy.UpdatedAt != formatTime(now) {
 		t.Fatalf("default updatedAt = %q, want injected clock %q", policy.UpdatedAt, formatTime(now))
 	}
-	if policy.StewardChangePermissionDisabledUntil != "2026-12-17T14:50:15Z" {
-		t.Fatalf("steward disabled-until = %q", policy.StewardChangePermissionDisabledUntil)
-	}
-	if policy.Allows(StewardActor, "permission_policy", "propose", now) {
-		t.Fatal("elapsed disabled-until timestamp enabled the steward grant")
+	if !policy.Allows(StewardActor, "permission_policy", "propose", now) {
+		t.Fatal("the steward proposal permission should be enabled by default; it is proposal-only")
 	}
 	if policy.Allows(AgentActor, "decisions", "manage", now) {
 		t.Fatal("unlisted agent grant did not fail closed")
 	}
-	if policy.Status != "steward_proposals_disabled" || policy.CatalogDigest == "" {
+	if policy.Status != "ready" || policy.CatalogDigest == "" {
 		t.Fatalf("policy signal fields not populated: status=%q digest=%q", policy.Status, policy.CatalogDigest)
+	}
+	if policy.ProtectionsSuspendedUntil != "" {
+		t.Fatalf("defaults must not suspend protections: %q", policy.ProtectionsSuspendedUntil)
 	}
 }
 
@@ -58,17 +57,35 @@ func TestWriteGrantAlsoAllowsReadOnlyForTheSameActorAndResource(t *testing.T) {
 func TestUpdatePolicyUsesRevisionAndCooldownErrors(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "policy.json")
 	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	// A permission carrying a future disabled-until cannot be enabled early.
+	base, err := DefaultPolicy()
+	if err != nil {
+		t.Fatalf("DefaultPolicy: %v", err)
+	}
+	base.Revision = 1
+	base.UpdatedAt = formatTime(now)
+	base.UpdatedBy = "owner-1"
+	for i := range base.Permissions {
+		if base.Permissions[i].ID == "agent.answer_decisions" {
+			base.Permissions[i].Enabled = false
+			base.Permissions[i].DisabledUntil = formatTime(now.Add(24 * time.Hour))
+		}
+	}
+	encoded, err := json.Marshal(document{Policy: base, Proposals: []Proposal{}, History: []AuditEntry{}})
+	if err != nil {
+		t.Fatalf("encode policy: %v", err)
+	}
+	if err := os.WriteFile(path, encoded, 0o600); err != nil {
+		t.Fatalf("write policy: %v", err)
+	}
 	store := newTestStore(path, &now)
-	_, err := store.UpdatePolicy(context.Background(), 1, "owner-1", []PermissionGrant{{PermissionID: StewardProposalPermissionID, Enabled: true}})
+	_, err = store.UpdatePolicy(context.Background(), 1, "owner-1", []PermissionGrant{{PermissionID: "agent.answer_decisions", Enabled: true}})
 	if !IsKind(err, ErrorCooldownActive) {
 		t.Fatalf("UpdatePolicy error = %v, want cooldown error", err)
 	}
-	_, err = store.UpdatePolicy(context.Background(), 2, "owner-1", []PermissionGrant{{PermissionID: "owner.answer_decisions", Enabled: false}})
+	_, err = store.UpdatePolicy(context.Background(), 2, "owner-1", []PermissionGrant{{PermissionID: "agent.answer_decisions", Enabled: false}})
 	if !IsKind(err, ErrorRevisionConflict) {
 		t.Fatalf("UpdatePolicy error = %v, want revision conflict", err)
-	}
-	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("failed update persisted a file: stat error=%v", err)
 	}
 }
 
@@ -85,8 +102,7 @@ func TestCatalogMigrationAddsNewWriteGrantsDisabled(t *testing.T) {
 	}
 	legacy := Policy{
 		Revision: 4, UpdatedAt: formatTime(now), UpdatedBy: "legacy-policy",
-		StewardChangePermissionDisabledUntil: base.StewardChangePermissionDisabledUntil,
-		Permissions:                          []Permission{steward},
+		Permissions: []Permission{steward},
 	}
 	encoded, err := json.Marshal(document{Policy: legacy, Proposals: []Proposal{}, History: []AuditEntry{}})
 	if err != nil {
@@ -115,24 +131,29 @@ func TestProposalRequiresEnabledStewardGrantAndConfiguredOwnerRecipient(t *testi
 	path := filepath.Join(t.TempDir(), "policy.json")
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	store := newTestStore(path, &now)
-	err := store.RecordProposal(context.Background(), "ask-disabled", 1, "steward-1", StewardActor, "owner-1", "needs permission", []PermissionGrant{{PermissionID: "owner.answer_decisions", Enabled: true}})
-	if !IsKind(err, ErrorPermissionDisabled) {
+	changes := []PermissionGrant{{PermissionID: "owner.answer_decisions", Enabled: true}}
+
+	// With the steward proposal capability disabled, no proposal is accepted.
+	if _, err := store.UpdatePolicy(context.Background(), 1, "owner-1", []PermissionGrant{{PermissionID: StewardProposalPermissionID, Enabled: false}}); err != nil {
+		t.Fatalf("disable steward: %v", err)
+	}
+	if err := store.RecordProposal(context.Background(), "ask-disabled", 2, "steward-1", StewardActor, "owner-1", "needs permission", changes, 0); !IsKind(err, ErrorPermissionDisabled) {
 		t.Fatalf("RecordProposal error = %v, want disabled permission", err)
 	}
 
-	if _, err := store.UpdatePolicy(context.Background(), 1, "owner-1", []PermissionGrant{{PermissionID: StewardProposalPermissionID, Enabled: true}}); err != nil {
-		t.Fatalf("enable after cooldown: %v", err)
+	if _, err := store.UpdatePolicy(context.Background(), 2, "owner-1", []PermissionGrant{{PermissionID: StewardProposalPermissionID, Enabled: true}}); err != nil {
+		t.Fatalf("re-enable steward: %v", err)
 	}
-	if err := store.RecordProposal(context.Background(), "ask-1", 2, "steward-1", StewardActor, "wrong-owner", "needs permission", []PermissionGrant{{PermissionID: "owner.answer_decisions", Enabled: false}}); !IsKind(err, ErrorForbidden) {
+	if err := store.RecordProposal(context.Background(), "ask-1", 3, "steward-1", StewardActor, "wrong-owner", "needs permission", changes, 0); !IsKind(err, ErrorForbidden) {
 		t.Fatalf("wrong recipient error = %v, want forbidden", err)
 	}
-	if err := store.RecordProposal(context.Background(), "ask-1", 2, "steward-1", StewardActor, "owner-1", "needs permission", []PermissionGrant{{PermissionID: "owner.answer_decisions", Enabled: false}}); err != nil {
+	if err := store.RecordProposal(context.Background(), "ask-1", 3, "steward-1", StewardActor, "owner-1", "needs permission", changes, 0); err != nil {
 		t.Fatalf("RecordProposal: %v", err)
 	}
-	if err := store.RecordProposal(context.Background(), "ask-1", 2, "steward-1", StewardActor, "owner-1", "needs permission", []PermissionGrant{{PermissionID: "owner.answer_decisions", Enabled: false}}); err != nil {
+	if err := store.RecordProposal(context.Background(), "ask-1", 3, "steward-1", StewardActor, "owner-1", "needs permission", changes, 0); err != nil {
 		t.Fatalf("idempotent RecordProposal retry: %v", err)
 	}
-	if err := store.RecordProposal(context.Background(), "ask-1", 2, "steward-1", StewardActor, "owner-1", "different reason", []PermissionGrant{{PermissionID: "owner.answer_decisions", Enabled: false}}); !IsKind(err, ErrorProposalConflict) {
+	if err := store.RecordProposal(context.Background(), "ask-1", 3, "steward-1", StewardActor, "owner-1", "different reason", changes, 0); !IsKind(err, ErrorProposalConflict) {
 		t.Fatalf("conflicting request id error = %v, want proposal conflict", err)
 	}
 	proposals, err := store.Proposals(context.Background())
@@ -149,9 +170,9 @@ func TestApplyRequiresExactApprovedAskAndPersistsHistoryAtomically(t *testing.T)
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	store := newTestStore(path, &now)
 	if _, err := store.UpdatePolicy(context.Background(), 1, "owner-1", []PermissionGrant{{PermissionID: StewardProposalPermissionID, Enabled: true}}); err != nil {
-		t.Fatalf("enable after cooldown: %v", err)
+		t.Fatalf("enable steward: %v", err)
 	}
-	if err := store.RecordProposal(context.Background(), "ask-1", 2, "steward-1", StewardActor, "owner-1", "temporary access", []PermissionGrant{{PermissionID: "owner.dismiss_decisions", Enabled: false}}); err != nil {
+	if err := store.RecordProposal(context.Background(), "ask-1", 2, "steward-1", StewardActor, "owner-1", "temporary access", []PermissionGrant{{PermissionID: "owner.dismiss_decisions", Enabled: false}}, 0); err != nil {
 		t.Fatalf("RecordProposal: %v", err)
 	}
 	evidence := ApprovalEvidence{
@@ -182,6 +203,146 @@ func TestApplyRequiresExactApprovedAskAndPersistsHistoryAtomically(t *testing.T)
 	}
 }
 
+func TestProtectionSuspensionOpensCatalogChecksThenExpires(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	clock := now
+	store := newTestStore(path, &clock)
+	policy, err := store.SetProtectionsSuspension(context.Background(), 1, "owner-1", 3600, "testing the onboarding flow")
+	if err != nil {
+		t.Fatalf("SetProtectionsSuspension: %v", err)
+	}
+	if policy.Revision != 2 {
+		t.Fatalf("revision = %d, want 2", policy.Revision)
+	}
+	if !policy.ProtectionsSuspended(now) {
+		t.Fatal("a fresh suspension should be active")
+	}
+	// Any catalogued actor/resource/action is allowed while suspended...
+	if policy.Allows(AgentActor, "decisions", "manage", now) || policy.Allows("unknown", "decisions", "answer", now) {
+		t.Fatal("a window may only relax catalogued actions")
+	}
+	for i := range policy.Permissions {
+		if policy.Permissions[i].ID == "agent.answer_decisions" {
+			policy.Permissions[i].Enabled = false
+		}
+	}
+	if !policy.Allows(AgentActor, "decisions", "answer", now) || policy.Allows(AgentActor, "decisions", "answer", now.Add(time.Hour)) {
+		t.Fatal("suspension did not allow an otherwise-forbidden action")
+	}
+	// ...but the catalog's per-permission enabled bits are untouched.
+	for _, permission := range policy.Permissions {
+		if permission.ID == "owner.answer_decisions" && !permission.Enabled {
+			t.Fatal("suspension must not change the catalog's enabled bits")
+		}
+	}
+	// Time passing past the window re-closes the catalog.
+	clock = now.Add(2 * time.Hour)
+	loaded, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if loaded.ProtectionsSuspended(clock) {
+		t.Fatal("expired suspension still active")
+	}
+	if loaded.Allows(AgentActor, "decisions", "manage", clock) {
+		t.Fatal("expired suspension still allowed a forbidden action")
+	}
+	if len(loaded.History) == 0 || loaded.History[len(loaded.History)-1].ChangedBy != "owner-1" {
+		t.Fatalf("suspension not audited: %+v", loaded.History)
+	}
+}
+
+func TestTwoWeekSuspensionIsAllowedByDefault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	store := newTestStore(path, &now)
+	twoWeeks := uint32((14 * 24 * time.Hour) / time.Second)
+	policy, err := store.SetProtectionsSuspension(context.Background(), 1, "owner-1", twoWeeks, "repairing the permission model")
+	if err != nil {
+		t.Fatalf("a two-week repair window must be allowed by default: %v", err)
+	}
+	if !policy.ProtectionsSuspended(now.Add(13 * 24 * time.Hour)) {
+		t.Fatal("two-week suspension is not active mid-window")
+	}
+	if policy.ProtectionsSuspended(now.Add(15 * 24 * time.Hour)) {
+		t.Fatal("two-week suspension outlived its window")
+	}
+}
+
+func TestSetProtectionsSuspensionValidatesBoundsReasonAndRevision(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	t.Setenv(MaxProtectionSuspensionEnv, "1h")
+	store := newTestStore(path, &now)
+	tooLong := uint32((2 * time.Hour) / time.Second)
+	if _, err := store.SetProtectionsSuspension(context.Background(), 1, "owner-1", tooLong, "too long"); !IsKind(err, ErrorInvalidRequest) {
+		t.Fatalf("over-long suspension error = %v, want invalid request", err)
+	}
+	if _, err := store.SetProtectionsSuspension(context.Background(), 1, "owner-1", 3600, "   "); !IsKind(err, ErrorInvalidRequest) {
+		t.Fatalf("missing reason error = %v, want invalid request", err)
+	}
+	if _, err := store.SetProtectionsSuspension(context.Background(), 99, "owner-1", 3600, "reason"); !IsKind(err, ErrorRevisionConflict) {
+		t.Fatalf("revision conflict error = %v, want revision conflict", err)
+	}
+	if _, err := store.SetProtectionsSuspension(context.Background(), 1, "owner-1", 0, ""); err != nil {
+		t.Fatalf("clearing an inactive suspension should succeed: %v", err)
+	}
+}
+
+func TestStewardCanProposeAndOwnerAppliesSuspension(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	store := newTestStore(path, &now)
+	if err := store.RecordProposal(context.Background(), "ask-susp", 1, "steward-1", StewardActor, "owner-1", "unblock testing", nil, 1800); err != nil {
+		t.Fatalf("RecordProposal suspension: %v", err)
+	}
+	if err := store.RecordProposal(context.Background(), "ask-both", 1, "steward-1", StewardActor, "owner-1", "bad", []PermissionGrant{{PermissionID: "owner.answer_decisions", Enabled: true}}, 1800); !IsKind(err, ErrorInvalidRequest) {
+		t.Fatalf("grant+suspension error = %v, want invalid request", err)
+	}
+	evidence := ApprovalEvidence{
+		AskID: "ask-susp", Recipient: "owner-1", RequesterSource: StewardActor,
+		Status: ExpectedApprovalStatus, Answer: ExpectedApprovalAnswer,
+		ApprovedBy: "owner-1", ApprovedAt: formatTime(now),
+	}
+	updated, err := store.ApplyApprovedChange(context.Background(), "ask-susp", "owner-1", evidence)
+	if err != nil {
+		t.Fatalf("ApplyApprovedChange: %v", err)
+	}
+	if !updated.ProtectionsSuspended(now) || updated.ProtectionsSuspendedReason != "unblock testing" {
+		t.Fatalf("approved suspension not applied: %+v", updated)
+	}
+	if updated.ProtectionsSuspendedBy != "owner-1" {
+		t.Fatalf("suspension attribution = %q, want the approving owner", updated.ProtectionsSuspendedBy)
+	}
+}
+
+func TestDeploymentProtectionWindowSuspendsAndFailsClosed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	clock := now
+	store := newTestStore(path, &clock)
+
+	t.Setenv(ProtectionsOffUntilEnv, formatTime(now.Add(14*24*time.Hour)))
+	policy, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !policy.ProtectionsSuspended(now) || policy.ProtectionsSuspendedBy != "deployment" {
+		t.Fatalf("deployment window not applied: %+v", policy)
+	}
+
+	// Over the ceiling, and a past instant, both fail closed to the catalog.
+	t.Setenv(ProtectionsOffUntilEnv, formatTime(now.Add(40*24*time.Hour)))
+	if over, _ := store.Load(context.Background()); over.ProtectionsSuspended(now) {
+		t.Fatal("over-ceiling deployment window must fail closed")
+	}
+	t.Setenv(ProtectionsOffUntilEnv, formatTime(now.Add(-time.Hour)))
+	if past, _ := store.Load(context.Background()); past.ProtectionsSuspended(now) {
+		t.Fatal("past deployment window must be inactive")
+	}
+}
+
 func TestCorruptPolicyReturnsCategorizedSignal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "policy.json")
 	if err := os.WriteFile(path, []byte(`{"unexpected":true}`), 0o600); err != nil {
@@ -204,4 +365,53 @@ func newTestStore(path string, clock *time.Time) *Store {
 			return *clock
 		},
 	})
+}
+
+func TestOwnerCanEndDeploymentWindowAcrossRestart(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "policy.json")
+	t.Setenv(ProtectionsOffUntilEnv, formatTime(now.Add(14*24*time.Hour)))
+	store := newTestStore(path, &now)
+	changed, err := store.UpdatePolicy(ctx, 1, "owner-1", []PermissionGrant{{PermissionID: "agent.answer_decisions", Enabled: false}})
+	if err != nil || !changed.ProtectionsSuspended(now) {
+		t.Fatal("write hid deployment window", err)
+	}
+	resumed, err := store.SetProtectionsSuspension(ctx, 2, "owner-1", 0, "finished")
+	if err != nil || resumed.ProtectionsSuspended(now) {
+		t.Fatal("resume failed", err)
+	}
+	store = newTestStore(path, &now)
+	if ok, err := store.IsAllowed(ctx, AgentActor, "decisions", "answer"); err != nil || ok {
+		t.Fatal("deployment reopened after restart", err)
+	}
+	t.Setenv(ProtectionsOffUntilEnv, formatTime(now.Add(2*time.Hour)))
+	if ok, err := store.IsAllowed(ctx, AgentActor, "decisions", "answer"); err != nil || !ok {
+		t.Fatal("new deployment window ignored", err)
+	}
+}
+
+func TestApprovalRechecksCurrentCeilingAndExpiresFromHumanAnswer(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 20, 1, 0, 0, 0, time.UTC)
+	store := newTestStore(filepath.Join(t.TempDir(), "policy.json"), &now)
+	t.Setenv(ProtectionsOffUntilEnv, "")
+	t.Setenv(MaxProtectionSuspensionEnv, "336h")
+	if err := store.RecordProposal(ctx, "window", 1, StewardActor, StewardActor, "owner-1", "repair", nil, 14*86400); err != nil {
+		t.Fatal(err)
+	}
+	proof := ApprovalEvidence{AskID: "window", RequesterSource: StewardActor, Recipient: "owner-1", Status: ExpectedApprovalStatus, Answer: ExpectedApprovalAnswer, ApprovedBy: "owner-1", ApprovedAt: formatTime(now)}
+	t.Setenv(MaxProtectionSuspensionEnv, "1h")
+	if _, err := store.ApplyApprovedChange(ctx, "window", "owner-1", proof); !IsKind(err, ErrorInvalidRequest) {
+		t.Fatalf("smaller ceiling: %v", err)
+	}
+	t.Setenv(MaxProtectionSuspensionEnv, "336h")
+	now = now.Add(14 * 24 * time.Hour)
+	if _, err := store.ApplyApprovedChange(ctx, "window", "owner-1", proof); !IsKind(err, ErrorInvalidRequest) {
+		t.Fatalf("expired approval: %v", err)
+	}
+	policy, err := store.Load(ctx)
+	if err != nil || policy.Revision != 1 || policy.ProtectionsSuspended(now) {
+		t.Fatalf("stale approval changed policy: %v", err)
+	}
 }

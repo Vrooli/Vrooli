@@ -74,6 +74,15 @@ type sendAsSettings struct {
 	timeout       time.Duration
 }
 
+// SenderHTTPClient shares the authenticated sender transport with other Hub services.
+func SenderHTTPClient(core *cliapp.ScenarioApp, inner connect.HTTPClient, base string) connect.HTTPClient {
+	var timeout time.Duration
+	if core != nil && core.HTTPClient != nil {
+		timeout = core.HTTPClient.Timeout()
+	}
+	return hubHTTPClient(core, inner, base, timeout)
+}
+
 // hubHTTPClient is the HTTP client of a conversations client: the one cli-core
 // builds, or, under NOTIFICATION_HUB_SEND_AS, one that presents the source's
 // sender token.

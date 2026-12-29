@@ -50,7 +50,7 @@ export function StatusAnswerBar({ ask, draft, onDraftChange, onRefresh, navigati
   const changes = Object.entries(draft.answerChanges).filter(([key]) => key !== "notes");
   const verdictCount = changes.filter(([key, change]) => key.startsWith("evidence.") && (change.value === "looks-right" || change.value === "off")).length;
   const changeCount = changes.length - verdictCount;
-  const hasUpdates = changeCount > 0 || noteCount > 0;
+  const hasUpdates = changes.length > 0 || noteCount > 0 || Boolean(draft.note.trim()) || draft.answerImages.length > 0 || draft.answerAttachments.length > 0;
   const [noting, setNoting] = useState(false);
   const removeChange = (key: string) => {
     window.dispatchEvent(new CustomEvent("hub:answer-remove", { detail: { askId: ask.id, key } }));
@@ -131,7 +131,7 @@ export function StatusAnswerBar({ ask, draft, onDraftChange, onRefresh, navigati
         <>
           {phone && <div className="flex items-center justify-between gap-2">
             {navigation && <PacketNavigationButton navigation={navigation} direction="previous" />}
-            {(interactive || changeCount > 0 || noteCount > 0) && <button type="button" className="min-h-11 flex-1 text-start text-sm" aria-expanded={reviewing} onClick={() => setReviewing(!reviewing)}>{noteCount ? t(strings.packet.statusBar.notes, { count: noteCount }) : changeCount ? t(strings.packet.statusBar.changes, { count: changeCount }) : verdictCount ? t(strings.packet.statusBar.verdicts, { count: verdictCount }) : t(strings.packet.statusBar.review)}</button>}
+            <button type="button" className="min-h-11 flex-1 text-start text-sm" aria-expanded={reviewing} onClick={() => setReviewing(!reviewing)}>{noteCount ? t(strings.packet.statusBar.notes, { count: noteCount }) : changeCount ? t(strings.packet.statusBar.changes, { count: changeCount }) : verdictCount ? t(strings.packet.statusBar.verdicts, { count: verdictCount }) : t(strings.packet.statusBar.review)}</button>
             {hasUpdates ? <Button type="button" variant="primary" disabled={busy || uploading} onClick={() => void send()}>{t(strings.packet.statusBar.send)}</Button> : <Button type="button" variant="primary" disabled={busy || uploading} onClick={() => void markRead()}>{t(strings.packet.statusBar.markRead)}</Button>}
             {navigation && <PacketNavigationButton navigation={navigation} direction="next" />}
           </div>}

@@ -84,9 +84,19 @@ type DeviceAppEntry struct {
 	Healthy                                                    bool
 }
 
+// DeviceKind is what a browser said its device is. Empty: it did not say.
+type DeviceKind string
+
+const (
+	DevicePhone    DeviceKind = "phone"
+	DeviceTablet   DeviceKind = "tablet"
+	DeviceComputer DeviceKind = "computer"
+)
+
 // DeviceApps is one device and its apps.
 type DeviceApps struct {
 	Group, Label, LastUsed string
+	Kind                   DeviceKind
 	Apps                   []DeviceAppEntry
 }
 
@@ -490,6 +500,9 @@ func (s *Service) ListDeviceApps(ctx context.Context, recipient string) ([]Devic
 			byGroup[d.Group] = dev
 			order = append(order, d.Group)
 		}
+		if dev.Kind == "" {
+			dev.Kind = deviceKind(d.UserAgent)
+		}
 		entry := DeviceAppEntry{SubscriptionID: d.ID, Scenario: d.App, ConfirmedAt: d.ConfirmedAt}
 		if d.App == "" {
 			entry.DisplayName, entry.Healthy, entry.Status = "Chimesail", true, "Receives every app not listed here"
@@ -607,6 +620,25 @@ func platformOf(userAgent string) string {
 	return ""
 }
 
+// deviceKind tells a phone from a tablet and a computer. Android names itself
+// "Mobile" only on phones.
+func deviceKind(userAgent string) DeviceKind {
+	switch platformOf(userAgent) {
+	case "":
+		return ""
+	case "iPhone":
+		return DevicePhone
+	case "iPad":
+		return DeviceTablet
+	case "Android":
+		if strings.Contains(userAgent, "Mobile") {
+			return DevicePhone
+		}
+		return DeviceTablet
+	}
+	return DeviceComputer
+}
+
 func browserOf(userAgent string) string {
 	ua := userAgent
 	switch {
@@ -631,7 +663,7 @@ func deviceLabel(userAgent, endpoint string) string {
 	case "iPhone", "iPad":
 		return platform
 	case "Android":
-		return "Android phone"
+		return "Android " + string(deviceKind(userAgent))
 	case "":
 	default:
 		if browser := browserOf(userAgent); browser != "" {

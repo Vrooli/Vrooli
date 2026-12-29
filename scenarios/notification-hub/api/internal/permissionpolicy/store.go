@@ -86,6 +86,25 @@ func defaultPath(_ context.Context) (string, error) {
 	return resolver.Path(storage.Options{ScenarioID: scenarioID}, storage.ClassData, "permission-policy.json")
 }
 
+// maxProtectionSuspension is the host's ceiling for one suspension window, from
+// MaxProtectionSuspensionEnv or the default. An unparseable or non-positive
+// value falls back to the default rather than removing the bound.
+func maxProtectionSuspension() time.Duration {
+	raw := strings.TrimSpace(os.Getenv(MaxProtectionSuspensionEnv))
+	if raw == "" {
+		return DefaultMaxProtectionSuspension
+	}
+	value, err := time.ParseDuration(raw)
+	if err != nil || value <= 0 {
+		return DefaultMaxProtectionSuspension
+	}
+	return value
+}
+
+// MaxSuspensionSeconds exposes the host's effective suspension ceiling so the
+// API can report it and a caller can size a repair window.
+func MaxSuspensionSeconds() int64 { return int64(maxProtectionSuspension() / time.Second) }
+
 // DefaultPolicy loads the inspectable embedded policy catalog. Its steward
 // proposal grant remains disabled after the timestamp; time passing never
 // changes the enabled bit.
@@ -116,7 +135,36 @@ func (s *Store) Load(ctx context.Context) (Policy, error) {
 	if err != nil {
 		return Policy{}, err
 	}
-	return clonePolicy(doc.Policy), nil
+	return effectivePolicy(doc, s.now().UTC()), nil
+}
+
+func effectivePolicy(doc document, now time.Time) Policy {
+	policy := clonePolicy(doc.Policy)
+	if end, active := DeploymentProtectionWindow(now); active && formatTime(end) != doc.OverriddenDeploymentUntil {
+		applyDeploymentProtectionWindow(&policy, end)
+	}
+	return policy
+}
+
+func overrideDeployment(doc *document, now time.Time) {
+	if end, active := DeploymentProtectionWindow(now); active {
+		doc.OverriddenDeploymentUntil = formatTime(end)
+	}
+
+}
+
+// applyDeploymentProtectionWindow overlays the deployment-configured window on
+// a policy value (never on the stored document), so the effective suspension is
+// the later of the owner's window and the deployment's.
+func applyDeploymentProtectionWindow(policy *Policy, until time.Time) {
+	if policy.ProtectionsSuspendedUntil != "" {
+		if existing, err := time.Parse(time.RFC3339Nano, policy.ProtectionsSuspendedUntil); err == nil && !existing.Before(until) {
+			return
+		}
+	}
+	policy.ProtectionsSuspendedUntil = formatTime(until)
+	policy.ProtectionsSuspendedBy = "deployment"
+	policy.ProtectionsSuspendedReason = "deployment protection window (" + ProtectionsOffUntilEnv + ")"
 }
 
 // IsAllowed reads the active policy for a single operation. Unknown actor,
@@ -162,13 +210,97 @@ func (s *Store) UpdatePolicy(ctx context.Context, expectedRevision int64, update
 	if err := s.writeDocument(ctx, doc); err != nil {
 		return Policy{}, err
 	}
-	return clonePolicy(doc.Policy), nil
+	return effectivePolicy(doc, s.now().UTC()), nil
+}
+
+// SetProtectionsSuspension opens or clears one bounded, audited window during
+// which the catalog's actor checks are suspended. A zero forSeconds clears any
+// active window. Authentication and coarse capability are separate and are
+// never suspended; the window always expires on its own.
+func (s *Store) SetProtectionsSuspension(ctx context.Context, expectedRevision int64, updatedBy string, forSeconds uint32, reason string) (Policy, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	updatedBy = strings.TrimSpace(updatedBy)
+	if updatedBy == "" {
+		return Policy{}, policyError(ErrorInvalidRequest, "updatedBy", "is required", nil)
+	}
+	if time.Duration(forSeconds)*time.Second > maxProtectionSuspension() {
+		return Policy{}, policyError(ErrorInvalidRequest, "suspendedForSeconds", fmt.Sprintf("must be at most %s", maxProtectionSuspension()), nil)
+	}
+	reason = strings.TrimSpace(reason)
+	if forSeconds > 0 && reason == "" {
+		return Policy{}, policyError(ErrorInvalidRequest, "reason", "is required to suspend protections", nil)
+	}
+	doc, err := s.readDocument(ctx)
+	if err != nil {
+		return Policy{}, err
+	}
+	if doc.Policy.Revision != expectedRevision {
+		return Policy{}, policyError(ErrorRevisionConflict, "expectedRevision", fmt.Sprintf("expected %d; current revision is %d", expectedRevision, doc.Policy.Revision), nil)
+	}
+	now := s.now().UTC()
+	overrideDeployment(&doc, now)
+	previous := doc.Policy.Revision
+	action, summary := "protections_resumed", "Protections resumed"
+	if forSeconds == 0 {
+		doc.Policy.ProtectionsSuspendedUntil = ""
+		doc.Policy.ProtectionsSuspendedBy = ""
+		doc.Policy.ProtectionsSuspendedReason = ""
+	} else {
+		window := time.Duration(forSeconds) * time.Second
+		doc.Policy.ProtectionsSuspendedUntil = formatTime(now.Add(window))
+		doc.Policy.ProtectionsSuspendedBy = updatedBy
+		doc.Policy.ProtectionsSuspendedReason = reason
+		action = "protections_suspended"
+		summary = fmt.Sprintf("Protections suspended for %s: %s", window, reason)
+	}
+	doc.Policy.Revision++
+	doc.Policy.UpdatedBy = updatedBy
+	doc.Policy.UpdatedAt = formatTime(now)
+	doc.History = append(doc.History, AuditEntry{
+		At: doc.Policy.UpdatedAt, Actor: updatedBy, Action: action,
+		FromRevision: previous, ToRevision: doc.Policy.Revision, Reason: reason, Summary: summary,
+	})
+	refreshSignals(&doc, now)
+	if err := s.writeDocument(ctx, doc); err != nil {
+		return Policy{}, err
+	}
+	return effectivePolicy(doc, s.now().UTC()), nil
+}
+
+// ValidateProposal checks the exact change before the owner is notified.
+// RecordProposal repeats it under the policy lock.
+func ValidateProposal(policy Policy, changes []PermissionGrant, suspendedForSeconds int, now time.Time) error {
+	// A proposal is either a set of permission grants or one protection
+	// suspension, never both.
+	if suspendedForSeconds != 0 {
+		if len(changes) != 0 {
+			return policyError(ErrorInvalidRequest, "changes", "must be empty when proposing a protection suspension", nil)
+		}
+		if suspendedForSeconds < 0 || int64(suspendedForSeconds) > MaxSuspensionSeconds() {
+			return policyError(ErrorInvalidRequest, "suspendedForSeconds", fmt.Sprintf("must be at most %s", maxProtectionSuspension()), nil)
+		}
+	} else {
+		if err := validateGrants(changes); err != nil {
+			return err
+		}
+		for _, grant := range changes {
+			if grant.PermissionID == StewardProposalPermissionID {
+				return policyError(ErrorForbidden, "changes", "the steward cannot propose changes to its own proposal capability", nil)
+			}
+		}
+	}
+	if suspendedForSeconds == 0 {
+		_, err := applyGrants(policy, changes, now)
+		return err
+	}
+	return nil
 }
 
 // RecordProposal binds one portfolio-steward proposal to the Hub ask ID that
 // carries it to the configured owner. The authenticated API is responsible for
 // verifying the sender token before invoking this method.
-func (s *Store) RecordProposal(ctx context.Context, askID string, expectedRevision int64, requester, requesterSource, recipient, reason string, changes []PermissionGrant) error {
+func (s *Store) RecordProposal(ctx context.Context, askID string, expectedRevision int64, requester, requesterSource, recipient, reason string, changes []PermissionGrant, suspendedForSeconds int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	askID, requester, requesterSource, recipient, reason = strings.TrimSpace(askID), strings.TrimSpace(requester), strings.TrimSpace(requesterSource), strings.TrimSpace(recipient), strings.TrimSpace(reason)
@@ -181,21 +313,13 @@ func (s *Store) RecordProposal(ctx context.Context, askID string, expectedRevisi
 	if expectedRevision < 1 {
 		return policyError(ErrorInvalidRequest, "expectedRevision", "must be positive", nil)
 	}
-	if err := validateGrants(changes); err != nil {
-		return err
-	}
-	for _, grant := range changes {
-		if grant.PermissionID == StewardProposalPermissionID {
-			return policyError(ErrorForbidden, "changes", "the steward cannot propose changes to its own proposal capability", nil)
-		}
-	}
 	doc, err := s.readDocument(ctx)
 	if err != nil {
 		return err
 	}
 	for _, proposal := range doc.Proposals {
 		if proposal.AskID == askID {
-			if proposal.ExpectedRevision == expectedRevision && proposal.Requester == requester && proposal.RequesterSource == requesterSource && proposal.Recipient == recipient && proposal.Reason == reason && sameGrants(proposal.Changes, changes) {
+			if proposal.ExpectedRevision == expectedRevision && proposal.Requester == requester && proposal.RequesterSource == requesterSource && proposal.Recipient == recipient && proposal.Reason == reason && proposal.SuspendedForSeconds == suspendedForSeconds && sameGrants(proposal.Changes, changes) {
 				return nil
 			}
 			return policyError(ErrorProposalConflict, "askId", "already identifies a different permission proposal", nil)
@@ -207,13 +331,17 @@ func (s *Store) RecordProposal(ctx context.Context, askID string, expectedRevisi
 	if recipient != strings.TrimSpace(s.ownerIdentity(ctx)) {
 		return policyError(ErrorForbidden, "recipient", "proposal recipient does not match the configured owner", nil)
 	}
-	if !permissionEnabled(doc.Policy, StewardProposalPermissionID, s.now().UTC()) {
+	if !effectivePolicy(doc, s.now().UTC()).Allows(StewardActor, "permission_policy", "propose", s.now().UTC()) {
 		return policyError(ErrorPermissionDisabled, StewardProposalPermissionID, "portfolio-steward permission proposals are disabled", nil)
+	}
+	if err := ValidateProposal(doc.Policy, changes, suspendedForSeconds, s.now().UTC()); err != nil {
+		return err
 	}
 	proposal := Proposal{
 		AskID: askID, ExpectedRevision: expectedRevision, Requester: requester,
 		RequesterSource: requesterSource, Recipient: recipient, Reason: reason,
-		Changes: cloneGrants(changes), Status: ProposalPending, RequestedAt: formatTime(s.now()),
+		Changes: cloneGrants(changes), SuspendedForSeconds: suspendedForSeconds,
+		Status: ProposalPending, RequestedAt: formatTime(s.now()),
 	}
 	doc.Proposals = append(doc.Proposals, proposal)
 	doc.History = append(doc.History, AuditEntry{
@@ -243,6 +371,12 @@ func (s *Store) ApplyApprovedChange(ctx context.Context, askID, updatedBy string
 		return Policy{}, policyError(ErrorProposalNotFound, "askId", "no permission change proposal is recorded for this ask", nil)
 	}
 	proposal := doc.Proposals[index]
+	if proposal.Status == ProposalApplied && proposal.Approval != nil && *proposal.Approval == normalizeApproval(evidence) {
+		if err := validateApproval(askID, updatedBy, proposal, evidence, strings.TrimSpace(s.ownerIdentity(ctx))); err != nil {
+			return Policy{}, err
+		}
+		return effectivePolicy(doc, s.now().UTC()), nil
+	}
 	if proposal.Status != ProposalPending {
 		return Policy{}, policyError(ErrorProposalConflict, "askId", "proposal has already been applied or resolved", nil)
 	}
@@ -253,13 +387,24 @@ func (s *Store) ApplyApprovedChange(ctx context.Context, askID, updatedBy string
 		return Policy{}, err
 	}
 	evidence = normalizeApproval(evidence)
-	updated, err := applyGrants(doc.Policy, proposal.Changes, s.now().UTC())
+	now := s.now().UTC()
+	approvedAt, _ := time.Parse(time.RFC3339Nano, evidence.ApprovedAt)
+	if approvedAt.After(now) {
+		return Policy{}, policyError(ErrorApprovalRequired, "approvedAt", "approval is in the future", nil)
+	}
+	if proposal.SuspendedForSeconds > 0 {
+		if int64(proposal.SuspendedForSeconds) > MaxSuspensionSeconds() || !approvedAt.Add(time.Duration(proposal.SuspendedForSeconds)*time.Second).After(now) {
+			return Policy{}, policyError(ErrorInvalidRequest, "suspendedForSeconds", "approved window expired or exceeds the current ceiling", nil)
+		}
+		overrideDeployment(&doc, now)
+	}
+	updated, err := applyProposal(doc.Policy, proposal, updatedBy, approvedAt)
 	if err != nil {
 		return Policy{}, err
 	}
 	updated.Revision++
 	updated.UpdatedBy = updatedBy
-	updated.UpdatedAt = formatTime(s.now())
+	updated.UpdatedAt = formatTime(now)
 	proposal.Status = ProposalApplied
 	proposal.Approval = cloneApproval(&evidence)
 	proposal.AppliedAt = updated.UpdatedAt
@@ -275,7 +420,7 @@ func (s *Store) ApplyApprovedChange(ctx context.Context, askID, updatedBy string
 	if err := s.writeDocument(ctx, doc); err != nil {
 		return Policy{}, err
 	}
-	return clonePolicy(doc.Policy), nil
+	return effectivePolicy(doc, s.now().UTC()), nil
 }
 
 func (s *Store) History(ctx context.Context, limit int) ([]AuditEntry, error) {
@@ -328,7 +473,6 @@ func (s *Store) readDocument(ctx context.Context) (document, error) {
 		if policy.UpdatedAt == "" {
 			policy.UpdatedAt = formatTime(s.now())
 		}
-		policy.StewardChangePermissionDisabledUntil = stewardDisabledUntil(policy)
 		if err := validatePolicy(policy); err != nil {
 			return document{}, err
 		}
@@ -370,6 +514,12 @@ func (s *Store) readDocument(ctx context.Context) (document, error) {
 	for _, proposal := range doc.Proposals {
 		if proposal.AskID == "" || (proposal.Status != ProposalPending && proposal.Status != ProposalApplied) {
 			return document{}, policyError(ErrorCorruptState, "proposals", "stored proposal has invalid identity or status", nil)
+		}
+		if proposal.SuspendedForSeconds > 0 {
+			if len(proposal.Changes) != 0 {
+				return document{}, policyError(ErrorCorruptState, "proposals", "a suspension proposal must not carry permission grants", nil)
+			}
+			continue
 		}
 		if err := validateGrants(proposal.Changes); err != nil {
 			return document{}, policyError(ErrorCorruptState, "proposals", "stored proposal changes are invalid", err)
@@ -488,8 +638,8 @@ func validatePolicy(policy Policy) error {
 	if strings.TrimSpace(policy.UpdatedBy) == "" {
 		return policyError(ErrorInvalidPolicy, "updatedBy", "is required", nil)
 	}
-	if _, err := time.Parse(time.RFC3339Nano, policy.StewardChangePermissionDisabledUntil); err != nil {
-		return policyError(ErrorInvalidPolicy, "stewardChangePermissionDisabledUntil", "must be an RFC3339 timestamp", err)
+	if err := validateSuspension(policy); err != nil {
+		return err
 	}
 	if policy.Permissions == nil {
 		return policyError(ErrorInvalidPolicy, "permissions", "must be an array", nil)
@@ -525,8 +675,25 @@ func validatePolicy(policy Policy) error {
 	if permission, ok := findPermission(policy, StewardProposalPermissionID); !ok || permission.Actor != StewardActor || permission.Resource != "permission_policy" || permission.Action != "propose" {
 		return policyError(ErrorInvalidPolicy, "permissions", "catalog must retain the portfolio-steward proposal-only permission", nil)
 	}
-	if policy.StewardChangePermissionDisabledUntil != stewardDisabledUntil(policy) {
-		return policyError(ErrorInvalidPolicy, "stewardChangePermissionDisabledUntil", "must match the proposal permission's catalog entry", nil)
+	return nil
+}
+
+// validateSuspension checks the protection-suspension window: an empty instant
+// means no suspension and no attribution; a set instant must parse and carry a
+// stated actor and reason.
+func validateSuspension(policy Policy) error {
+	until := strings.TrimSpace(policy.ProtectionsSuspendedUntil)
+	if until == "" {
+		if strings.TrimSpace(policy.ProtectionsSuspendedBy) != "" || strings.TrimSpace(policy.ProtectionsSuspendedReason) != "" {
+			return policyError(ErrorInvalidPolicy, "protectionsSuspendedUntil", "must be set when a suspending actor or reason is present", nil)
+		}
+		return nil
+	}
+	if _, err := time.Parse(time.RFC3339Nano, until); err != nil {
+		return policyError(ErrorInvalidPolicy, "protectionsSuspendedUntil", "must be an RFC3339 timestamp", err)
+	}
+	if strings.TrimSpace(policy.ProtectionsSuspendedBy) == "" || strings.TrimSpace(policy.ProtectionsSuspendedReason) == "" {
+		return policyError(ErrorInvalidPolicy, "protectionsSuspendedBy", "actor and reason are required while protections are suspended", nil)
 	}
 	return nil
 }
@@ -561,6 +728,19 @@ func sameGrants(left, right []PermissionGrant) bool {
 	return true
 }
 
+// applyProposal applies one approved proposal to the policy: either its
+// permission grants, or one protection-suspension window.
+func applyProposal(policy Policy, proposal Proposal, approvedBy string, now time.Time) (Policy, error) {
+	if proposal.SuspendedForSeconds > 0 {
+		updated := clonePolicy(policy)
+		updated.ProtectionsSuspendedUntil = formatTime(now.Add(time.Duration(proposal.SuspendedForSeconds) * time.Second))
+		updated.ProtectionsSuspendedBy = approvedBy
+		updated.ProtectionsSuspendedReason = proposal.Reason
+		return updated, nil
+	}
+	return applyGrants(policy, proposal.Changes, now)
+}
+
 func applyGrants(policy Policy, changes []PermissionGrant, now time.Time) (Policy, error) {
 	updated := clonePolicy(policy)
 	byID := make(map[string]int, len(updated.Permissions))
@@ -591,14 +771,6 @@ func permissionEnabled(policy Policy, id string, now time.Time) bool {
 		return false
 	}
 	return true
-}
-
-func stewardDisabledUntil(policy Policy) string {
-	permission, ok := findPermission(policy, StewardProposalPermissionID)
-	if !ok {
-		return ""
-	}
-	return permission.DisabledUntil
 }
 
 func summarizeChanges(changes []PermissionGrant) string {

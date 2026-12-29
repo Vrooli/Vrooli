@@ -136,6 +136,12 @@ func (h *handler) serveAttachment(w http.ResponseWriter, r *http.Request) {
 	if !audienceOK {
 		return
 	}
+	if audience.Degraded {
+		// Host-file bytes are the owner's data: a best-effort (degraded) identity
+		// is refused here even though the open decision reader admits it.
+		http.Error(w, "verified owner or portfolio-steward identity is required", http.StatusUnauthorized)
+		return
+	}
 	var content hub.AttachmentContent
 	var err error
 	if audience.Owner {
@@ -196,6 +202,12 @@ func (h *handler) serveAnswerImage(w http.ResponseWriter, r *http.Request) {
 	if !audienceOK {
 		return
 	}
+	if audience.Degraded {
+		// Host-file bytes are the owner's data: a best-effort (degraded) identity
+		// is refused here even though the open decision reader admits it.
+		http.Error(w, "verified owner or portfolio-steward identity is required", http.StatusUnauthorized)
+		return
+	}
 	var image hub.AnswerImage
 	var content []byte
 	var err error
@@ -234,6 +246,12 @@ func (h *handler) serveAnswerFile(w http.ResponseWriter, r *http.Request) {
 	var err error
 	audience, audienceOK := h.readAudienceHTTP(w, r)
 	if !audienceOK {
+		return
+	}
+	if audience.Degraded {
+		// Host-file bytes are the owner's data: a best-effort (degraded) identity
+		// is refused here even though the open decision reader admits it.
+		http.Error(w, "verified owner or portfolio-steward identity is required", http.StatusUnauthorized)
 		return
 	}
 	if audience.Owner {

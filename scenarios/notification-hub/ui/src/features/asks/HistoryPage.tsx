@@ -5,7 +5,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { CheckCircle2, Inbox, Play, Search, SearchX, X } from "lucide-react";
 
-import { conversationsClient } from "../../api/notifications";
+import { historyRun, readDecisionPage } from "./readDecisionPage";
 import { FilterChips } from "../../components/FilterChips";
 import { ListGroup } from "../../components/ListRow";
 import { Page } from "../../components/Page";
@@ -22,7 +22,7 @@ import { preserveRoutedTestMode } from "../routedTestMode";
 import { useSession } from "../session/useSession";
 import { SignedOutCard } from "../session/SignedOutCard";
 import { SessionUnavailable } from "../session/SessionGate";
-import { closingHours as hoursOf, filterCount, groupByAttentionAndFamily, listViewRequest, readListView, TIER_LABEL, writeListView, type ListView } from "./askListView";
+import { closingHours as hoursOf, filterCount, groupByAttentionAndFamily, readListView, TIER_LABEL, writeListView, type ListView } from "./askListView";
 import { parseStateFilter, STATE_FILTERS, STATE_LABEL } from "./askState";
 import { DecisionRow } from "./DecisionRow";
 import { ListControls } from "./ListControls";
@@ -34,7 +34,18 @@ const HEADING_ID = "request-list-heading";
 let returnPosition = { from: "", top: 0, askId: "", index: 0 };
 
 export function HistoryPage() {
-  return <RequestList />;
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const run = historyRun(params);
+  if (run === null) {
+    return (
+      <Page testId={selectors.pages.history} headingId={HEADING_ID} title={t(strings.pages.history.title)}>
+        <p role="alert">{t(strings.pages.history.invalidRun)}</p>
+        <Link className="text-app-primary underline" to={preserveRoutedTestMode("/history", params.toString())}>{t(strings.pages.history.seeHistory)}</Link>
+      </Page>
+    );
+  }
+  return <RequestList key={run} run={run} />;
 }
 
 /**
@@ -42,7 +53,7 @@ export function HistoryPage() {
  * and keeps search behind an icon; History keeps search open and offers every
  * status. Both search the full authorized scope on the server before paging.
  */
-export function RequestList({ queue = false }: { queue?: boolean }) {
+export function RequestList({ queue = false, run }: { queue?: boolean; run?: string }) {
   const { t } = useTranslation();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -68,13 +79,10 @@ export function RequestList({ queue = false }: { queue?: boolean }) {
   }, [queue, searchOpen]);
   const searching = query !== search.trim();
   const list = useInfiniteQuery({
-    queryKey: ["asks", subject, queue ? "open" : "history", query, state, view],
+    queryKey: ["asks", subject, queue ? "open" : "history", query, state, view, ...(run ? [run] : [])],
     enabled: signedIn,
     initialPageParam: "",
-    queryFn: async ({ pageParam, signal }) => conversationsClient.listAsks({
-      limit: PAGE_SIZE, cursor: pageParam, query, stateFilter: state,
-      ...listViewRequest(view, queue),
-    }, { signal }),
+    queryFn: ({ pageParam, signal }) => readDecisionPage(params, queue, PAGE_SIZE, pageParam, signal, query),
     // Changing a filter keeps the last answer's facets on screen, so the open
     // filter sheet does not vanish under the finger that just touched it.
     placeholderData: (previousData, previousQuery) => previousQuery?.queryKey[1] === subject ? previousData : undefined,
@@ -85,7 +93,7 @@ export function RequestList({ queue = false }: { queue?: boolean }) {
   });
   // While a new search or filter is being read, the previous answer stays under
   // the controls (their facets) but its rows are not shown as the new result.
-  const answered = list.isPlaceholderData ? undefined : list.data;
+  const answered = searching || list.isPlaceholderData ? undefined : list.data;
   const facets = list.data?.pages[0]?.facets;
   const closingHours = hoursOf(list.data?.pages[0]?.closingWindowSeconds);
   // A live state change can move a row between pages; show each identity once.
@@ -209,7 +217,7 @@ export function RequestList({ queue = false }: { queue?: boolean }) {
       testId={queue ? selectors.pages.asks : selectors.pages.history}
       headingId={HEADING_ID}
       title={queue ? t(strings.asks.list.title) : t(strings.pages.history.title)}
-      description={description}
+      description={run ? <span className="break-all">{t(strings.pages.history.runScope)} <bdi dir="ltr">{run}</bdi></span> : description}
       actions={queue && (
         <div className="flex items-center gap-1">
           {rows.length > 0 && (
@@ -274,7 +282,7 @@ export function RequestList({ queue = false }: { queue?: boolean }) {
           <EmptyNotice
             icon={hasFilters ? <SearchX size={32} /> : queue ? <CheckCircle2 size={32} /> : <Inbox size={32} />}
             title={t(hasFilters ? strings.pages.history.noMatches : queue ? strings.pages.history.noAwaiting : strings.pages.history.empty)}
-            detail={t(hasFilters ? strings.pages.history.trySearch : queue ? strings.pages.history.awaitingEmptyDetail : strings.pages.history.emptyDetail)}
+            detail={t(hasFilters ? strings.pages.history.trySearch : queue ? strings.pages.history.awaitingEmptyDetail : run ? strings.pages.history.runEmpty : strings.pages.history.emptyDetail)}
           >
             {queue && !hasFilters && (
               <Link to={preserveRoutedTestMode("/history", location.search)} className="inline-flex min-h-11 items-center text-sm font-medium text-app-primary hover:underline">

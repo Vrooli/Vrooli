@@ -9,6 +9,8 @@ import { emptyDraft, normalizeDraft, type AttachmentNoteDraft, type PacketDraft 
  * replays this payload.
  */
 export interface AskAttempt extends AnswerPayload {
+  /** Absent on attempts saved before revision-aware receipts. */
+  revision?: number;
   subject: string;
 }
 
@@ -45,7 +47,8 @@ function normalizeAttempt(value: unknown): AskAttempt | undefined {
   const images = Array.isArray(value.images) ? value.images.flatMap((item) => isRecord(item) && typeof item.name === "string" && typeof item.sha256 === "string" && typeof item.mediaType === "string" && typeof item.sizeBytes === "number" ? [{ name: item.name, sha256: item.sha256, mediaType: item.mediaType, sizeBytes: item.sizeBytes }] : []) : [];
   const attachments = Array.isArray(value.attachments) ? value.attachments.flatMap((item) => isRecord(item) && typeof item.name === "string" && typeof item.sha256 === "string" && typeof item.mediaType === "string" && typeof item.sizeBytes === "number" ? [{ name: item.name, sha256: item.sha256, mediaType: item.mediaType, sizeBytes: item.sizeBytes }] : []) : [];
   const changes = isRecord(value.changes) ? value.changes as JsonObject : {};
-  return { answer: value.answer, note: value.note, subject: value.subject, responses, attachmentNotes, changes, images, ...(attachments.length ? { attachments } : {}) };
+  const revision = typeof value.revision === "number" && Number.isSafeInteger(value.revision) ? value.revision : undefined;
+  return { revision, answer: value.answer, note: value.note, subject: value.subject, responses, attachmentNotes, changes, images, ...(attachments.length ? { attachments } : {}) };
 }
 
 function normalizeState(value: unknown): AskState | null {

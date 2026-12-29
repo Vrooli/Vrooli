@@ -500,7 +500,7 @@ describe("what protects the operator's answer", () => {
     expect(note).toHaveValue("keep this attempt");
     expect(note).toBeDisabled();
     expect(screen.queryByRole("button", { name: text.form.submit })).not.toBeInTheDocument();
-    expect(readAskAttempt("owner-1", "ask-1")).toEqual({ answer: "close", note: "keep this attempt", subject: "owner-1", responses: [], attachmentNotes: [], changes: {}, images: [] });
+    expect(readAskAttempt("owner-1", "ask-1")).toEqual({ answer: "close", note: "keep this attempt", subject: "owner-1", revision: 0, responses: [], attachmentNotes: [], changes: {}, images: [] });
 
     await user.click(screen.getByRole("button", { name: text.outcome.checkStatus }));
     expect(await screen.findByText(text.outcome.stillOpen)).toBeInTheDocument();
@@ -537,6 +537,25 @@ describe("what protects the operator's answer", () => {
     expect(screen.queryByText(text.outcome.changed)).not.toBeInTheDocument();
   });
 
+  it("keeps a refused draft locked until the revised request is verified", async () => {
+    const user = userEvent.setup();
+    vi.mocked(conversationsClient.getAsk)
+      .mockResolvedValueOnce({ ask: makeAsk() } as never)
+      .mockResolvedValueOnce({ ask: makeAsk() } as never)
+      .mockResolvedValueOnce({ ask: makeAsk({ revisionCount: 1 }) } as never);
+    vi.mocked(conversationsClient.answer).mockRejectedValueOnce(
+      new ConnectError("ask_changed", Code.FailedPrecondition, new Headers({ "Hub-Error-Reason": "ask_changed" })));
+    renderAsk();
+    await user.click(await optionByKey("close"));
+    await user.click(send());
+    expect(await screen.findByText(text.outcome.readbackFailed)).toBeVisible();
+    expect(screen.queryByTestId(selectors.packet.send)).toBeNull();
+    await user.click(screen.getByRole("button", { name: text.outcome.checkStatus }));
+    expect(await screen.findByText(text.outcome.changed)).toBeVisible();
+    expect(send()).toBeEnabled();
+    expect(conversationsClient.answer).toHaveBeenCalledTimes(1);
+  });
+
   it("confirms an uncertain answer from readback without replaying the mutation", async () => {
     const user = userEvent.setup();
     vi.mocked(conversationsClient.getAsk)
@@ -552,6 +571,53 @@ describe("what protects the operator's answer", () => {
 
     expect(await screen.findByText(text.outcome.recorded.replace("{{option}}", "Close the goal"))).toBeInTheDocument();
     expect(conversationsClient.answer).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a concurrent winner without replaying the losing answer", async () => {
+    const user = userEvent.setup();
+    vi.mocked(conversationsClient.getAsk)
+      .mockResolvedValueOnce({ ask: makeAsk() } as never)
+      .mockResolvedValueOnce({ ask: makeAsk({ state: "answered", answer: "re-aim", answerLabel: "Re-aim at quality" }) } as never);
+    vi.mocked(conversationsClient.answer).mockRejectedValueOnce(new ConnectError("resolved", Code.FailedPrecondition));
+    renderAsk();
+    await user.click(await optionByKey("close"));
+    await user.click(send());
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Re-aim at quality"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Close the goal");
+    expect(conversationsClient.answer).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId(selectors.packet.answerRecorded)).toBeNull();
+  });
+
+  it("keeps a same-choice submission unconfirmed when a different note won, including after reload", async () => {
+    const user = userEvent.setup();
+    vi.mocked(conversationsClient.getAsk)
+      .mockResolvedValueOnce({ ask: makeAsk() } as never)
+      .mockResolvedValue({ ask: makeAsk({ state: "answered", answer: "close", answerLabel: "Close the goal", note: "Other tab" }) } as never);
+    vi.mocked(conversationsClient.answer).mockRejectedValueOnce(new ConnectError("resolved", Code.FailedPrecondition));
+    const first = renderAsk();
+    await user.click(await optionByKey("close"));
+    await user.click(send());
+    const notice = text.outcome.differentDetails.replace("{{option}}", "Close the goal");
+    expect(await screen.findByText(notice)).toBeVisible();
+    first.unmount();
+    renderAsk();
+    expect(await screen.findByText(notice)).toBeVisible();
+    expect(screen.queryByTestId(selectors.packet.answerRecorded)).toBeNull();
+    expect(conversationsClient.answer).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses to cache a readback for a different request", async () => {
+    const user = userEvent.setup();
+    vi.mocked(conversationsClient.getAsk)
+      .mockResolvedValueOnce({ ask: makeAsk() } as never)
+      .mockResolvedValueOnce({ ask: makeAsk({ id: "another", question: "Unrelated review", state: "answered", answer: "close" }) } as never);
+    vi.mocked(conversationsClient.answer).mockResolvedValue({} as never);
+    renderAsk();
+    await user.click(await optionByKey("close"));
+    await user.click(send());
+    expect(await screen.findByText(text.outcome.readbackFailed)).toBeVisible();
+    expect(screen.queryByText("Unrelated review")).toBeNull();
+    expect(screen.queryByTestId(selectors.packet.answerRecorded)).toBeNull();
   });
 
   it("reports a different recorded result as a conflict", async () => {
@@ -641,6 +707,24 @@ describe("what protects the operator's answer", () => {
     finishAnswer({});
     expect(await screen.findByText(text.outcome.recorded.replace("{{option}}", "Close the goal"))).toBeInTheDocument();
     expect(conversationsClient.answer).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a run review receipt out of the global next-decision queue", async () => {
+    const user = userEvent.setup();
+    const run = "19eb0ff3-9088-4229-b142-76584252f27e";
+    const from = "/history?run=" + run;
+    vi.mocked(conversationsClient.getAsk)
+      .mockResolvedValueOnce({ ask: makeAsk() } as never)
+      .mockResolvedValueOnce({ ask: makeAsk({ state: "answered", answer: "close", answerLabel: "Close the goal" }) } as never);
+    vi.mocked(conversationsClient.answer).mockResolvedValue({} as never);
+    vi.mocked(conversationsClient.listAsks).mockResolvedValue({ asks: [], totalAwaiting: 0 } as never);
+    renderAsk("ask-1", from);
+    await user.click(await optionByKey("close"));
+    await user.click(send());
+    const receipt = await screen.findByTestId(selectors.packet.answerRecorded);
+    expect(within(receipt.parentElement!).getAllByRole("link", { name: en.layout.nav.history }).some(link => link.getAttribute("href") === from)).toBe(true);
+    expect(conversationsClient.listAsks).not.toHaveBeenCalledWith({ limit: 25, stateFilter: "awaiting" });
+    expect(screen.queryByTestId(selectors.packet.nextDecision)).not.toBeInTheDocument();
   });
 
   it("offers the next waiting decision once an answer is recorded", async () => {

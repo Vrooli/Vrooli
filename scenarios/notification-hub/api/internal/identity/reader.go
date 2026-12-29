@@ -54,17 +54,10 @@ func (p Producer) Audience() hub.AskAudience {
 
 // ReaderFor resolves which asks the caller of GetAsk, ListAsks or Wait may see.
 //
-// A request that presents an agent identity is that run and never the owner,
-// even where a loopback caller would otherwise be the owner. A verified run may
-// request its configured inbox audience; a credential-free direct loopback
-// call receives the local-agent audience, and the handler applies the same
-// data-driven decision permission to both. Otherwise the owner's verified login,
-// cookie or bearer makes an
-// owner reader; otherwise a bearer that is a verified ask-reader service token
-// reads the asks that service raised as events; a bearer that is a verified
-// sender service token reads the asks that service sent directly. A caller
-// with no identity outside direct loopback, or whose supplied credential does
-// not verify, gets owneridentity.ErrUnauthenticated.
+// Identity is attribution, not a read gate (operator intent, 2026-12-18): the
+// owner sees the owner view, a verified run or service keeps its own scope, and
+// an unresolvable credential is admitted as a best-effort agent whose access the
+// handler governs with the configured agent permission policy. See ReaderForPeer.
 func ReaderFor(ctx context.Context, headers http.Header, owner Verifier, services ServiceVerifiers) (hub.AskAudience, error) {
 	return ReaderForPeer(ctx, headers, owner, services, "")
 }
@@ -72,25 +65,30 @@ func ReaderFor(ctx context.Context, headers http.Header, owner Verifier, service
 // ReaderForPeer resolves the caller's ask audience. A credential-free caller
 // connected directly from loopback is admitted as a local agent; its access is
 // still subject to the data-driven agent permission policy in the handler.
-// Supplied credentials, including invalid ones, are always verified and never
-// downgraded to the local-agent path.
+//
+// A caller that PRESENTS a credential the Hub cannot resolve — an unverifiable
+// run token, a refused owner assertion, or a service credential whose exchange
+// failed — is not refused. Identity is attribution, not a hard gate (operator
+// intent, 2026-12-18): it is admitted as a best-effort local agent, and the
+// configured agent permission policy (open by default) governs. A caller with
+// no credential at all from a non-loopback peer is still refused, so an
+// anonymous remote caller cannot enumerate every decision.
 func ReaderForPeer(ctx context.Context, headers http.Header, owner Verifier, services ServiceVerifiers, peerAddr string) (hub.AskAudience, error) {
-	if ownerCtx, ok := ownerFromContext(ctx); ok && ownerCtx.refused {
-		return hub.AskAudience{}, owneridentity.ErrUnauthenticated
-	}
-	if !hasProducerCredential(headers) && strings.TrimSpace(headers.Get("X-Vrooli-Identity-Subject")) == "" && loopbackPeer(peerAddr) {
-		return hub.AskAudience{All: true}, nil
-	}
+	// A presented agent run identity is never the owner, even with an owner
+	// header: the run governs. A presented-but-unverified run token is the
+	// best-effort local-agent class.
 	agent := provenance.FromContext(ctx)
 	if strings.TrimSpace(headers.Get(cliutil.HeaderAgentIdentityToken)) != "" || agent.IsAgent() {
-		if !agent.IsVerifiedAgent() || strings.TrimSpace(agent.RunID) == "" {
-			return hub.AskAudience{}, owneridentity.ErrUnauthenticated
+		if agent.IsVerifiedAgent() && strings.TrimSpace(agent.RunID) != "" {
+			return hub.AskAudience{
+				CreatedBy:    "run:" + strings.TrimSpace(agent.RunID),
+				Conversation: strings.TrimSpace(agent.ConversationID),
+				Subject:      strings.TrimSpace(agent.Subject),
+			}, nil
 		}
-		return hub.AskAudience{
-			CreatedBy:    "run:" + strings.TrimSpace(agent.RunID),
-			Conversation: strings.TrimSpace(agent.ConversationID),
-			Subject:      strings.TrimSpace(agent.Subject),
-		}, nil
+		// A presented-but-unverified run token is the best-effort local-agent
+		// class, marked degraded so host-file routes still refuse it.
+		return hub.AskAudience{All: true, Degraded: true}, nil
 	}
 	if _, err := ReadSubject(ctx, headers, owner); err == nil {
 		return hub.OwnerAudience(), nil
@@ -108,7 +106,33 @@ func ReaderForPeer(ctx context.Context, headers http.Header, owner Verifier, ser
 		// asks another scenario raised.
 		return hub.AskAudience{CreatedBy: serviceKeyPrefix + source, DirectSubjectSource: source}, nil
 	}
+	// A credential-free direct loopback caller is the trusted local-agent class
+	// (not degraded). A presented-but-unresolvable credential is the same class
+	// but marked degraded, so host-file routes still refuse it while the open
+	// decision surface admits it. A caller that offered no credential at all from
+	// a non-loopback peer is still refused.
+	trustedLocal := loopbackPeer(peerAddr) && !credentialPresented(ctx, headers)
+	if trustedLocal {
+		return hub.AskAudience{All: true}, nil
+	}
+	if credentialPresented(ctx, headers) || loopbackPeer(peerAddr) {
+		return hub.AskAudience{All: true, Degraded: true}, nil
+	}
 	return hub.AskAudience{}, owneridentity.ErrUnauthenticated
+}
+
+// isOwnerRefused reports a request whose presented owner credential failed to
+// verify. It is used to decide the best-effort agent class.
+func isOwnerRefused(ctx context.Context) bool {
+	owner, ok := ownerFromContext(ctx)
+	return ok && owner.refused
+}
+
+// credentialPresented reports that the caller offered an identity the Hub tried
+// and failed to resolve, so it may be admitted as a best-effort agent. A
+// refused owner context is a presented owner credential that failed to verify.
+func credentialPresented(ctx context.Context, headers http.Header) bool {
+	return isOwnerRefused(ctx) || hasProducerCredential(headers) || strings.TrimSpace(headers.Get("X-Vrooli-Identity-Subject")) != ""
 }
 
 func loopbackPeer(peerAddr string) bool {

@@ -314,6 +314,7 @@ function FocusCard({ ask, queueAsks, subject, position, total, onNext }: { ask: 
       {flow.outcome === "changed" && <p role="alert" className="rounded-panel border border-app-warning/60 bg-app-warning/15 p-3 text-sm">{t(strings.packet.outcome.changed)}</p>}
       {flow.outcome === "open" && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.packet.outcome.stillOpen)}</p>}
       {flow.outcome === "defaulted" && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.packet.outcome.defaultPending)}</p>}
+      {flow.outcome === "differentDetails" && <p role="alert">{t(strings.packet.outcome.differentDetails, { option: flow.recordedLabel })}</p>}
       {flow.outcome === "conflict" && <p role="alert" className="text-sm">{t(strings.packet.outcome.conflict, { option: flow.recordedLabel, attempted: optionLabel(full, draft.answer) })}</p>}
       {flow.readError && <p role="alert" className="text-sm text-app-danger">{t(strings.packet.outcome.readbackFailed)}</p>}
       {(flow.readError || flow.outcome === "open" || flow.outcome === "changed") && (

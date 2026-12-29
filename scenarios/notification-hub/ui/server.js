@@ -27,6 +27,8 @@ startScenarioServer({
   apiPort,
   distDir: './dist',
   serviceName: 'notification-hub',
+  // Web Console shows a question's packet beside the conversation it belongs to.
+  framedBy: ['web-console'],
   setupBeforeProxy(app) {
     app.use((req, res, next) => {
       if (!allowCredentialTransport(req.path, req.socket)) {

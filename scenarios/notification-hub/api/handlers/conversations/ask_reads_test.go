@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -795,5 +796,128 @@ func TestAWaitBySubjectKeyFollowsAReplacementOfTheAsk(t *testing.T) {
 		require.Equal(t, "go", got.resp.Msg.GetAnswer())
 	case <-time.After(15 * time.Second):
 		t.Fatal("the wait by subject key did not follow the replaced ask")
+	}
+}
+
+func TestListAsksAgentManagerRun(t *testing.T) {
+	ctx := context.Background()
+	f := newReaderFixtureBehind(t, identity.OwnerAuthenticator{
+		Providers:    []authn.Provider{verifiedHumanProvider{}},
+		OwnerSubject: func(context.Context) string { return "alice" },
+	}.Middleware)
+	human := func(msg *v1.ListAsksRequest) *connect.Request[v1.ListAsksRequest] {
+		req := connect.NewRequest(msg)
+		req.Header().Set("Cf-Access-Jwt-Assertion", "valid-assertion")
+		return req
+	}
+	const run = "8e7e4dcb-0a70-48ee-a1cc-87de690fc866"
+	const other = "8e7e4dcb-0a70-48ee-a1cc-87de690fc867"
+	const event = "agent_manager.run.decision_requested.v1"
+	add := func(key, recipient, source, eventType, runID string) string {
+		t.Helper()
+		result, err := f.service.AskDecision(ctx, hub.AskSpec{
+			Recipient: recipient, Source: source, SourceEventType: eventType, Question: "Review " + key + " for " + run + "?",
+			Options:  []hub.AskOption{{Key: "approve", Label: "Approve"}, {Key: "reject", Label: "Reject"}},
+			Deadline: time.Now().Add(time.Hour), DeadlineSpecified: true, SensitivityLabel: "private", IdempotencyKey: key,
+			Correlation: map[string]string{"run_id": runID},
+		}, "")
+		require.NoError(t, err)
+		return result.Ask.ID
+	}
+	a := add("a", "alice", "agent-manager", event, run)
+	b := add("b", "alice", "agent-manager", event, run)
+	add("other", "alice", "agent-manager", event, other)
+	add("source", "alice", "other-service", event, run)
+	add("type", "alice", "agent-manager", autohealEventType, run)
+	add("recipient", "bob", "agent-manager", event, run)
+	req := &v1.ListAsksRequest{AgentManagerRunId: run, Limit: 1}
+	for _, caller := range []string{"owner", "run:valid-run-1", "bearer:svc-agent-manager"} {
+		_, err := f.client.ListAsks(ctx, reading(caller, req))
+		require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), caller)
+	}
+	first, err := f.client.ListAsks(ctx, human(req))
+	require.NoError(t, err)
+	require.Len(t, first.Msg.GetAsks(), 1)
+	counts := first.Msg.GetFacets().GetSenders()
+	require.Len(t, counts, 1)
+	require.EqualValues(t, 2, counts[0].GetCount())
+	require.EqualValues(t, 5, first.Msg.GetTotalAwaiting())
+	req.Cursor = first.Msg.GetNextCursor()
+	require.NotEmpty(t, req.Cursor)
+	second, err := f.client.ListAsks(ctx, human(req))
+	require.NoError(t, err)
+	require.Empty(t, second.Msg.GetNextCursor())
+	require.ElementsMatch(t, []string{a, b}, append(ids(first.Msg.GetAsks()), ids(second.Msg.GetAsks())...))
+	for _, id := range []string{"", other} {
+		req.AgentManagerRunId = id
+		_, err = f.client.ListAsks(ctx, human(req))
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	}
+	for _, id := range []string{" ", strings.ToUpper(run), run[:8], "00000000-0000-0000-0000-000000000000"} {
+		_, err = f.client.ListAsks(ctx, human(&v1.ListAsksRequest{AgentManagerRunId: id}))
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	}
+}
+
+func TestRunReviewConcurrentAnswerReadback(t *testing.T) {
+	ctx := context.Background()
+	f := newReaderFixtureBehind(t, identity.OwnerAuthenticator{
+		Providers:    []authn.Provider{verifiedHumanProvider{}},
+		OwnerSubject: func(context.Context) string { return "alice" },
+	}.Middleware)
+	const run = "c8306074-2278-4ca0-8bcc-89bf08d894cb"
+	result, err := f.service.AskDecision(ctx, hub.AskSpec{
+		Recipient: "alice", Source: "agent-manager", SourceEventType: "agent_manager.run.decision_requested.v1",
+		Question: "Apply synthetic changes?", Options: []hub.AskOption{{Key: "approve", Label: "Apply changes"}, {Key: "reject", Label: "Reject changes"}},
+		Deadline: time.Now().Add(time.Hour), DeadlineSpecified: true, SensitivityLabel: "private", IdempotencyKey: "run-review-race",
+		Correlation: map[string]string{"run_id": run},
+	}, "")
+	require.NoError(t, err)
+	id := result.Ask.ID
+	list := func() *v1.Ask {
+		req := connect.NewRequest(&v1.ListAsksRequest{AgentManagerRunId: run})
+		req.Header().Set("Cf-Access-Jwt-Assertion", "valid-assertion")
+		page, err := f.client.ListAsks(ctx, req)
+		require.NoError(t, err)
+		require.Len(t, page.Msg.Asks, 1)
+		return page.Msg.Asks[0]
+	}
+	first := list()
+	require.Equal(t, id, first.Id)
+	type outcome struct {
+		choice string
+		err    error
+	}
+	results := make(chan outcome, 2)
+	start := make(chan struct{})
+	for _, choice := range []string{"approve", "reject"} {
+		go func(choice string) {
+			req := connect.NewRequest(&v1.AnswerRequest{AskId: id, Answer: choice, Note: "review-" + choice})
+			req.Header().Set("Cf-Access-Jwt-Assertion", "valid-assertion")
+			req.Header().Set("Hub-Answer-Revision", strconv.Itoa(int(first.RevisionCount)))
+			<-start
+			_, err := f.client.Answer(ctx, req)
+			results <- outcome{choice, err}
+		}(choice)
+	}
+	close(start)
+	winner, loser := <-results, <-results
+	if winner.err != nil {
+		winner, loser = loser, winner
+	}
+	require.NoError(t, winner.err)
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(loser.err), "%v", loser.err)
+	req := connect.NewRequest(&v1.GetAskRequest{AskId: id})
+	req.Header().Set("Cf-Access-Jwt-Assertion", "valid-assertion")
+	detail, err := f.client.GetAsk(ctx, req)
+	require.NoError(t, err)
+	for _, ask := range []*v1.Ask{detail.Msg.Ask, list()} {
+		require.Equal(t, id, ask.Id)
+		require.Equal(t, "answered", ask.State)
+		require.Equal(t, winner.choice, ask.Answer)
+		require.Equal(t, "review-"+winner.choice, ask.Note)
+		require.Equal(t, first.RevisionCount, ask.RevisionCount)
+		require.False(t, ask.Answerable)
+		require.Equal(t, run, ask.Correlation["run_id"])
 	}
 }

@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Switch } from "@vrooli/react-component-library/Switch/1";
-import { getPermissionPolicy, PermissionPolicyError, updatePermissionPolicy, type PermissionPolicyRecord, type PermissionRecord } from "../../api/permissions";
+import { getPermissionPolicy, PermissionPolicyError, setProtectionSuspension, updatePermissionPolicy, type PermissionPolicyRecord, type PermissionRecord } from "../../api/permissions";
 import { QueryError } from "../../components/QueryNotice";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { strings } from "../../consts/strings";
@@ -12,6 +12,21 @@ import { OwnerGate } from "./OwnerGate";
 import { SettingsScreen } from "./SettingsScreen";
 
 const policyQuery = { queryKey: ["permission-policy"] as const, queryFn: getPermissionPolicy };
+
+const durations = [
+  [900, strings.settings.permissions.duration15m],
+  [3600, strings.settings.permissions.duration1h],
+  [28800, strings.settings.permissions.duration8h],
+  [86400, strings.settings.permissions.duration24h],
+  [604800, strings.settings.permissions.duration7d],
+  [1209600, strings.settings.permissions.duration2w],
+] as const;
+
+function durationLabel(seconds: number, locale: string) {
+  const units = [[86400, "day"], [3600, "hour"], [60, "minute"], [1, "second"]] as const;
+  const [size, unit] = units.find(([size]) => seconds % size === 0) ?? units[3];
+  return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(seconds / size);
+}
 
 function dateLabel(value: string, locale: string): string {
   if (!value) return "";
@@ -51,10 +66,45 @@ function PermissionsContent() {
     },
   });
 
+  const [suspendSeconds, setSuspendSeconds] = useState(3600);
+  const [suspendReason, setSuspendReason] = useState("");
+  const suspend = useMutation({
+    mutationFn: (input: { expectedRevision: bigint; forSeconds: number; reason: string }) =>
+      setProtectionSuspension(input.expectedRevision, input.forSeconds, input.reason),
+    onSuccess: async (next) => {
+      setSuspendReason("");
+      queryClient.setQueryData(policyQuery.queryKey, next);
+    },
+    onError: (error) => {
+      if (error instanceof PermissionPolicyError && error.isRevisionConflict) {
+        void queryClient.invalidateQueries({ queryKey: policyQuery.queryKey });
+      }
+    },
+  });
+
   const changes = useMemo(() => policy.data?.permissions.flatMap((permission) => {
     const enabled = draft[permission.id];
     return enabled === undefined || enabled === permission.enabled ? [] : [{ permissionId: permission.id, enabled }];
   }) ?? [], [policy.data, draft]);
+
+  const expiry = Date.parse(policy.data?.protectionsSuspendedUntil ?? "");
+  const [, setClock] = useState(Date.now);
+  useEffect(() => {
+    if (!(expiry > Date.now())) return;
+    // A configured window can outlast the browser's maximum timeout.
+    let timer: number;
+    function checkExpiry() {
+      const remaining = expiry - Date.now();
+      if (remaining > 0) {
+        timer = window.setTimeout(checkExpiry, Math.min(remaining, 2 ** 31 - 1));
+      } else {
+        setClock(Date.now());
+        void queryClient.invalidateQueries({ queryKey: policyQuery.queryKey });
+      }
+    }
+    checkExpiry();
+    return () => window.clearTimeout(timer);
+  }, [expiry, queryClient]);
 
   if (policy.isPending) return <SkeletonRows rows={5} />;
   if (policy.isError && !policy.data) {
@@ -66,7 +116,16 @@ function PermissionsContent() {
   }
 
   const current = policy.data as PermissionPolicyRecord;
-  const stewardProposal = current.permissions.find((permission) => permission.id === "portfolio_steward.propose_permission_changes");
+  const suspended = expiry > Date.now();
+  const limit = Number(current.maxSuspensionSeconds);
+  const choices = durations.filter(([seconds]) => seconds <= limit)
+    .map(([seconds, key]) => ({ seconds: Number(seconds), label: t(key) }));
+  if (limit > 0 && !choices.some(({ seconds }) => seconds === limit)) {
+    choices.push({ seconds: limit, label: durationLabel(limit, i18n.language) });
+  }
+  const selected = choices.some(({ seconds }) => seconds === suspendSeconds) ? suspendSeconds : choices[0]?.seconds;
+  const resumeFailed = suspend.isSuccess && suspend.variables.forSeconds === 0 &&
+    suspend.data.revision === current.revision && suspended;
   const failure = save.error;
   const conflict = failure instanceof PermissionPolicyError && failure.isRevisionConflict;
   const formatDate = (date: string) => dateLabel(date, i18n.language);
@@ -87,11 +146,44 @@ function PermissionsContent() {
           <div><dt className="font-medium">{t(strings.settings.permissions.updatedBy)}</dt><dd className="text-app-muted-foreground">{current.updatedBy || t(strings.settings.permissions.notRecorded)}</dd></div>
           <div className="sm:col-span-2"><dt className="font-medium">{t(strings.settings.permissions.catalogDigest)}</dt><dd className="break-all font-mono text-xs text-app-muted-foreground">{current.catalogDigest || t(strings.settings.permissions.notRecorded)}</dd></div>
         </dl>
-        {current.stewardChangePermissionDisabledUntil && !stewardProposal?.enabled && (
-          <Notice tone="warning" className="mt-4" title={t(strings.settings.permissions.stewardPaused)}>
-            {t(strings.settings.permissions.stewardPausedUntil, { date: formatDate(current.stewardChangePermissionDisabledUntil) })}
-          </Notice>
+      </section>
+
+      <section aria-label={t(strings.settings.permissions.protectionsTitle)} className="rounded-xl border border-app-border bg-app-surface p-4">
+        <h2 className="text-base font-semibold">{t(strings.settings.permissions.protectionsTitle)}</h2>
+        <p className="mt-1 text-sm text-app-muted-foreground">{t(strings.settings.permissions.protectionsDescription)}</p>
+        {suspended ? (
+          <div className="mt-4 flex flex-col gap-3">
+            <Notice tone="warning" title={t(strings.settings.permissions.protectionsActive, { date: formatDate(current.protectionsSuspendedUntil), actor: current.protectionsSuspendedBy || t(strings.settings.permissions.notRecorded) })}>
+              {t(strings.settings.permissions.protectionsReason, { reason: current.protectionsSuspendedReason || t(strings.settings.permissions.noReason) })}
+            </Notice>
+            <div>
+              <Button type="button" variant="primary" disabled={suspend.isPending} onClick={() => suspend.mutate({ expectedRevision: current.revision, forSeconds: 0, reason: "" })}>
+                {suspend.isPending ? t(strings.settings.action.saving) : t(strings.settings.permissions.protectionsResume)}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-end">
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="font-medium">{t(strings.settings.permissions.protectionsDuration)}</span>
+              <select className="rounded-md border border-app-border bg-app-background px-2 py-1" value={selected ?? ""} onChange={(event) => setSuspendSeconds(Number(event.target.value))} disabled={suspend.isPending}>
+                {choices.map(({ seconds, label }) => <option key={seconds} value={seconds}>{label}</option>)}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1 text-sm">
+              <span className="font-medium">{t(strings.settings.permissions.protectionsReasonLabel)}</span>
+              <input type="text" className="rounded-md border border-app-border bg-app-background px-2 py-1" value={suspendReason} placeholder={t(strings.settings.permissions.protectionsReasonPlaceholder)} onChange={(event) => setSuspendReason(event.target.value)} disabled={suspend.isPending} />
+            </label>
+            <Button type="button" variant="primary" disabled={suspend.isPending || !selected || suspendReason.trim() === ""} onClick={() => selected && suspend.mutate({ expectedRevision: current.revision, forSeconds: selected, reason: suspendReason.trim() })}>
+              {suspend.isPending ? t(strings.settings.action.saving) : t(strings.settings.permissions.protectionsSuspend)}
+            </Button>
+          </div>
         )}
+        <p className="mt-3 text-xs text-app-muted-foreground">{limit > 0
+          ? t(strings.settings.permissions.protectionsMaxNote, { duration: durationLabel(limit, i18n.language) })
+          : t(strings.settings.permissions.protectionsUnavailable)}</p>
+        {resumeFailed && <Notice tone="danger" title={t(strings.settings.permissions.protectionsResumeFailed)}>{t(strings.settings.permissions.protectionsStillActive)}</Notice>}
+        {suspend.isError && <Notice tone="danger" title={suspend.variables?.forSeconds === 0 ? t(strings.settings.permissions.protectionsResumeFailed) : t(strings.settings.permissions.protectionsSuspendFailed)}>{suspend.error instanceof Error ? suspend.error.message : ""}</Notice>}
       </section>
 
       {policy.isError && policy.data && <Notice tone="warning" title={t(strings.settings.permissions.refreshFailed)}>{t(strings.settings.permissions.refreshFailedDetail)}</Notice>}

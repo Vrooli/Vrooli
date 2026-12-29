@@ -31,7 +31,10 @@ export function OutcomeNotices({ ask, outcome, recordedLabel, attemptedAnswer, s
   const { t } = useTranslation();
   const location = useLocation();
   const finished = outcome === "recorded" || outcome === "dismissed";
-  const next = useNextDecision(ask.id, finished);
+  // Global queue suggestions can take someone reviewing a single run into
+  // another project's decision. Keep the receipt in the originating list.
+  const scoped = returnTo.startsWith("/history?") && new URL(returnTo, window.location.origin).searchParams.has("run");
+  const next = useNextDecision(ask.id, finished && !scoped);
   return (
     <>
       {sending && <p role="status">{t(strings.packet.outcome.sending)}</p>}
@@ -46,11 +49,12 @@ export function OutcomeNotices({ ask, outcome, recordedLabel, attemptedAnswer, s
       {outcome === "changed" && <p role="alert" className="rounded-panel border border-app-warning/60 bg-app-warning/15 p-3">{t(strings.packet.outcome.changed)}</p>}
       {outcome === "open" && <p role="status">{t(strings.packet.outcome.stillOpen)}</p>}
       {outcome === "defaulted" && <p role="status">{t(strings.packet.outcome.defaultPending)}</p>}
+      {outcome === "differentDetails" && <p role="alert">{t(strings.packet.outcome.differentDetails, { option: recordedLabel })}</p>}
       {outcome === "conflict" && <p role="alert">{t(strings.packet.outcome.conflict, { option: recordedLabel, attempted: attemptedAnswer ? optionLabel(ask, attemptedAnswer) : "" })}</p>}
       {readError && <p role="alert">{t(strings.packet.outcome.readbackFailed)}</p>}
       {finished && (
         <nav aria-label={t(strings.packet.outcome.nextLabel)} className="flex flex-col gap-2">
-          {next.data && (
+          {!scoped && next.data && (
             <Link
               data-testid={selectors.packet.nextDecision}
               to={preserveRoutedTestMode(`/asks/${encodeURIComponent(next.data.id)}`, location.search)}
@@ -64,9 +68,9 @@ export function OutcomeNotices({ ask, outcome, recordedLabel, attemptedAnswer, s
               <ArrowRight size={18} aria-hidden="true" className="shrink-0 rtl:rotate-180" />
             </Link>
           )}
-          {next.isSuccess && !next.data && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.packet.outcome.allDone)}</p>}
+          {!scoped && next.isSuccess && !next.data && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.packet.outcome.allDone)}</p>}
           <Link to={returnTo} className="inline-flex min-h-11 items-center self-start text-sm font-medium underline underline-offset-4">
-            {t(strings.packet.outcome.allDecisions)}
+            {t(scoped ? strings.layout.nav.history : strings.packet.outcome.allDecisions)}
           </Link>
         </nav>
       )}

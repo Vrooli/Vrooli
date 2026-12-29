@@ -171,6 +171,7 @@
     "recorded": "Answer recorded: {{option}}",
     "uncertain": "We could not confirm whether this answer was recorded. Your attempted answer is preserved. Check status; do not submit it again.",
     "stillOpen": "The request still appears open, but the earlier answer may still finish. Keep checking status; do not submit again.",
+    "differentDetails": "The recorded choice is also “{{option}}”. Its details or request version could not be matched to your submission. Review the saved answer before taking further action.",
     "conflict": "A different result is recorded: {{option}}. Your attempted answer was {{attempted}}.",
     "readbackFailed": "The request status could not be checked. Your attempted answer is still preserved. Try checking status again; do not resubmit.",
     "defaultPending": "The default is still recorded. Your later answer may still finish. Check status; do not submit again.",

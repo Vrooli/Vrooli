@@ -18,10 +18,12 @@ import (
 	"notification-hub/internal/identity"
 	integration "notification-hub/internal/integrationconfig"
 	notification "notification-hub/internal/notifications"
+	"notification-hub/internal/permissionpolicy"
 	preference "notification-hub/internal/preferences"
 	recipient "notification-hub/internal/recipients"
 	routing "notification-hub/internal/routing"
 	"notification-hub/internal/testutil/hubtest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -113,11 +115,14 @@ func TestRootPasswordAnswerPersistsOnceAndKeepsSecretsOutOfResponse(t *testing.T
 		t.Fatal(err)
 	}
 	svc.SetDefaultRecipient("owner")
-	reader := &handler{service: svc, verifier: fakeRootVerifier{}}
+	policyPath := filepath.Join(t.TempDir(), "policy.json")
+	reader := &handler{service: svc, verifier: fakeRootVerifier{}, permissions: permissionpolicy.NewStore(permissionpolicy.Options{ResolvePath: func(context.Context) (string, error) { return policyPath, nil }})}
 	headers := http.Header{"Authorization": []string{"Bearer private-token"}}
 	t.Setenv("VROOLI_AUTH_OWNER_BINDINGS", `[]`)
-	if _, err := reader.reader(ctx, headers); connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatal("unbound native account read recipient asks")
+	if _, err := reader.reader(ctx, headers); err != nil {
+		// Identity is attribution, not a gate: an unresolvable owner credential is
+		// admitted as a degraded best-effort agent (the decision reader is open).
+		t.Fatalf("an unresolvable owner credential is a degraded agent, not a refusal: %v", err)
 	}
 	t.Setenv("VROOLI_AUTH_OWNER_BINDINGS", `[{"source":"scenario_authenticator","subject":"account","canonical_subject":"owner","scopes":["notification-hub:write"]}]`)
 	if _, err := reader.reader(ctx, headers); err != nil {

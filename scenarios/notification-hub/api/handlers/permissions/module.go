@@ -28,7 +28,7 @@ import (
 const (
 	stewardSource          = permissionpolicy.StewardActor
 	proposalReasonHeader   = "Hub-Permission-Error-Reason"
-	permissionChangeFamily = "notification-hub-permission-change"
+	permissionChangeFamily = hub.PermissionChangeFamily
 )
 
 // askService is the decision boundary seam. Tests can inject a fake Hub ask
@@ -42,7 +42,8 @@ type policyStore interface {
 	Load(context.Context) (permissionpolicy.Policy, error)
 	IsAllowed(context.Context, string, string, string) (bool, error)
 	UpdatePolicy(context.Context, int64, string, []permissionpolicy.PermissionGrant) (permissionpolicy.Policy, error)
-	RecordProposal(context.Context, string, int64, string, string, string, string, []permissionpolicy.PermissionGrant) error
+	SetProtectionsSuspension(context.Context, int64, string, uint32, string) (permissionpolicy.Policy, error)
+	RecordProposal(context.Context, string, int64, string, string, string, string, []permissionpolicy.PermissionGrant, int) error
 	ApplyApprovedChange(context.Context, string, string, permissionpolicy.ApprovalEvidence) (permissionpolicy.Policy, error)
 }
 
@@ -109,6 +110,27 @@ func (h *handler) UpdatePolicy(ctx context.Context, req *connect.Request[v1.Upda
 	return connect.NewResponse(&v1.UpdatePolicyResponse{Policy: policyMessage(policy)}), nil
 }
 
+// SetProtectionSuspension opens or clears one bounded testing window. It is the
+// owner's direct path; the steward proposes the same effect and awaits approval.
+func (h *handler) SetProtectionSuspension(ctx context.Context, req *connect.Request[v1.SetProtectionSuspensionRequest]) (*connect.Response[v1.SetProtectionSuspensionResponse], error) {
+	owner, err := identity.Owner(ctx, req.Header(), h.owner)
+	if err != nil || !h.isConfiguredOwner(ctx, owner.Subject) {
+		if err == nil {
+			err = owneridentity.ErrUnauthenticated
+		}
+		return nil, ownerAuthError(err)
+	}
+	actor := identity.AnsweredBy(ctx)
+	if actor == "" {
+		actor = owner.Subject
+	}
+	policy, err := h.store.SetProtectionsSuspension(ctx, req.Msg.GetExpectedRevision(), actor, req.Msg.GetSuspendedForSeconds(), req.Msg.GetReason())
+	if err != nil {
+		return nil, policyError(err)
+	}
+	return connect.NewResponse(&v1.SetProtectionSuspensionResponse{Policy: policyMessage(policy)}), nil
+}
+
 // isConfiguredOwner binds the settings boundary to the identity that receives
 // this Hub's notifications. A successfully verified identity alone is not
 // sufficient authority to inspect or change the owner-wide permission catalog.
@@ -138,9 +160,13 @@ func (h *handler) RequestChange(ctx context.Context, req *connect.Request[v1.Req
 		return nil, failedPrecondition("permission_disabled", "portfolio-steward permission proposals are disabled")
 	}
 	changes := grantsFromProto(req.Msg.GetChanges())
+	suspendedForSeconds := int(req.Msg.GetSuspendedForSeconds())
 	reason := strings.TrimSpace(req.Msg.GetReason())
-	if len(changes) == 0 || reason == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("permission changes and a reason are required"))
+	if reason == "" || (len(changes) == 0 && suspendedForSeconds == 0) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a reason and either permission changes or a suspension duration are required"))
+	}
+	if len(changes) > 0 && suspendedForSeconds > 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("propose permission changes or a protection suspension, not both"))
 	}
 	if req.Msg.GetExpectedRevision() != policy.Revision {
 		return nil, failedPrecondition("revision_conflict", "permission policy changed; reload the catalog before proposing an update")
@@ -153,13 +179,25 @@ func (h *handler) RequestChange(ctx context.Context, req *connect.Request[v1.Req
 	if _, err := uuid.Parse(requestKey); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request_id must be a UUID and remain stable across retries"))
 	}
+	if err := permissionpolicy.ValidateProposal(policy, changes, suspendedForSeconds, time.Now().UTC()); err != nil {
+		return nil, policyError(err)
+	}
+	return h.createProposal(ctx, policy, recipient, requestKey, reason, changes, suspendedForSeconds)
+}
+
+func (h *handler) createProposal(ctx context.Context, policy permissionpolicy.Policy, recipient, requestKey, reason string, changes []permissionpolicy.PermissionGrant, suspendedForSeconds int) (*connect.Response[v1.RequestPermissionChangeResponse], error) {
 	askSpec := hub.AskSpec{
 		DecisionFamily:   permissionChangeFamily,
-		DecisionKind:     "permission-change",
+		DecisionKind:     "approve",
+		DecisionCause:    "Portfolio Steward requests a change to the Notification Hub permission catalog.",
+		CreatedBy:        "service:" + stewardSource,
+		Deadline:         time.Now().UTC().Add(hub.DefaultAskDeadline),
+		AnswerWindow:     hub.AnswerWindowDeadline,
 		Kind:             "decision",
 		Recipient:        recipient,
 		Title:            "Portfolio Steward proposes a permission change",
-		Body:             formatProposal(policy, changes, reason),
+		Body:             formatProposal(policy, changes, reason, suspendedForSeconds),
+		TechnicalDetails: formatProposal(policy, changes, reason, suspendedForSeconds),
 		Question:         "Approve this Notification Hub permission change?",
 		Options:          []hub.AskOption{{Key: "approve", Label: "Approve change"}, {Key: "deny", Label: "Do not approve"}},
 		Urgency:          "normal",
@@ -175,7 +213,7 @@ func (h *handler) RequestChange(ctx context.Context, req *connect.Request[v1.Req
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("create owner approval ask: %w", err))
 	}
-	if err := h.store.RecordProposal(ctx, ask.ID, policy.Revision, stewardSource, stewardSource, recipient, reason, changes); err != nil {
+	if err := h.store.RecordProposal(ctx, ask.ID, policy.Revision, stewardSource, stewardSource, recipient, reason, changes, suspendedForSeconds); err != nil {
 		return nil, policyError(err)
 	}
 	return connect.NewResponse(&v1.RequestPermissionChangeResponse{AskId: ask.ID, PolicyRevision: policy.Revision}), nil
@@ -201,19 +239,45 @@ func (h *handler) ApplyApprovedChange(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, failedPrecondition("approval_ask_unavailable", "the owner approval ask is missing or not available to Portfolio Steward")
 	}
-	if ask.Source != stewardSource || ask.State != hub.AskAnswered || ask.Answer != permissionpolicy.ExpectedApprovalAnswer || ask.AnsweredBy == "" || ask.AnsweredBy == hub.DefaultAnsweredBy {
-		return nil, failedPrecondition("approval_required", "the exact owner approval ask must be answered with Approve change before the policy is applied")
-	}
-	evidence := permissionpolicy.ApprovalEvidence{
-		AskID: askID, Recipient: recipient, RequesterSource: stewardSource,
-		Status: ask.State, Answer: ask.Answer, ApprovedBy: ask.AnsweredBy,
-		ApprovedAt: ask.AnsweredAt,
-	}
-	policy, err := h.store.ApplyApprovedChange(ctx, askID, evidence.ApprovedBy, evidence)
+	policy, err := applyAnswer(ctx, h.store, ask)
 	if err != nil {
 		return nil, policyError(err)
 	}
 	return connect.NewResponse(&v1.ApplyApprovedPermissionChangeResponse{Policy: policyMessage(policy)}), nil
+}
+
+// ResolveApproved consumes only durable Hub records, never caller-supplied
+// event payloads. Owner approval and a successful write are distinct facts.
+func ResolveApproved(store *permissionpolicy.Store) func(context.Context, hub.AskRecord) (string, error) {
+	return func(ctx context.Context, ask hub.AskRecord) (string, error) {
+		_, err := applyAnswer(ctx, store, ask)
+		if err == nil {
+			return "applied", nil
+		}
+		// Publish permanent refusals so the steward can correct a stale
+		// proposal. A storage outage must leave the outbox retryable.
+		var failure *permissionpolicy.PolicyError
+		if errors.As(err, &failure) {
+			switch failure.Kind {
+			case permissionpolicy.ErrorRevisionConflict, permissionpolicy.ErrorApprovalRequired, permissionpolicy.ErrorProposalConflict, permissionpolicy.ErrorInvalidRequest, permissionpolicy.ErrorForbidden, permissionpolicy.ErrorCooldownActive, permissionpolicy.ErrorPermissionDisabled:
+				return string(failure.Kind), nil
+			}
+		}
+		return "", err
+	}
+}
+
+func applyAnswer(ctx context.Context, store policyStore, ask hub.AskRecord) (permissionpolicy.Policy, error) {
+	deadline, dErr := time.Parse(time.RFC3339Nano, ask.Deadline)
+	at, aErr := time.Parse(time.RFC3339Nano, ask.AnsweredAt)
+	if ask.DecisionFamily != permissionChangeFamily || ask.DecisionKind != "approve" || ask.CreatedBy != "service:"+stewardSource ||
+		ask.Source != stewardSource || ask.State != hub.AskAnswered || ask.Answer != permissionpolicy.ExpectedApprovalAnswer ||
+		ask.AnsweredByIdentityKind != hub.AnswerIdentityKindHuman || ask.AnsweredBy == "" || ask.AnsweredBy == hub.DefaultAnsweredBy ||
+		ask.RevisionCount != 0 || ask.Late || dErr != nil || aErr != nil || !at.Before(deadline) {
+		return permissionpolicy.Policy{}, &permissionpolicy.PolicyError{Kind: permissionpolicy.ErrorApprovalRequired, Reason: "a verified human must approve the exact steward proposal before expiry"}
+	}
+	evidence := permissionpolicy.ApprovalEvidence{AskID: ask.ID, Recipient: ask.Recipient, RequesterSource: stewardSource, Status: ask.State, Answer: ask.Answer, ApprovedBy: ask.AnsweredBy, ApprovedAt: ask.AnsweredAt}
+	return store.ApplyApprovedChange(ctx, ask.ID, ask.AnsweredBy, evidence)
 }
 
 func (h *handler) configuredRecipient(ctx context.Context) string {
@@ -237,8 +301,11 @@ func policyMessage(in permissionpolicy.Policy) *v1.PermissionPolicy {
 	now := time.Now().UTC()
 	policy := &v1.PermissionPolicy{
 		Revision: in.Revision, UpdatedAt: in.UpdatedAt, UpdatedBy: in.UpdatedBy,
-		StewardChangePermissionDisabledUntil: in.StewardChangePermissionDisabledUntil,
-		CatalogDigest:                        in.CatalogDigest, Status: in.Status, Diagnostic: in.Diagnostic,
+		ProtectionsSuspendedUntil:  in.ProtectionsSuspendedUntil,
+		ProtectionsSuspendedBy:     in.ProtectionsSuspendedBy,
+		ProtectionsSuspendedReason: in.ProtectionsSuspendedReason,
+		MaxSuspensionSeconds:       permissionpolicy.MaxSuspensionSeconds(),
+		CatalogDigest:              in.CatalogDigest, Status: in.Status, Diagnostic: in.Diagnostic,
 	}
 	for _, permission := range in.Permissions {
 		permission.EffectiveEnabled = in.Allows(permission.Actor, permission.Resource, permission.Action, now)
@@ -258,9 +325,14 @@ func policyMessage(in permissionpolicy.Policy) *v1.PermissionPolicy {
 	return policy
 }
 
-func formatProposal(policy permissionpolicy.Policy, changes []permissionpolicy.PermissionGrant, reason string) string {
+func formatProposal(policy permissionpolicy.Policy, changes []permissionpolicy.PermissionGrant, reason string, suspendedForSeconds int) string {
 	var lines []string
-	lines = append(lines, "Requested by Portfolio Steward.", "Reason: "+reason, fmt.Sprintf("Expected policy revision: %d", policy.Revision), "", "Requested permission changes:")
+	lines = append(lines, "Requested by Portfolio Steward.", "Reason: "+reason, fmt.Sprintf("Expected policy revision: %d", policy.Revision), "")
+	if suspendedForSeconds > 0 {
+		lines = append(lines, fmt.Sprintf("Requested effect: suspend protections for %s (catalog actor checks off; authentication untouched; expires automatically).", time.Duration(suspendedForSeconds)*time.Second))
+		return strings.Join(lines, "\n")
+	}
+	lines = append(lines, "Requested permission changes:")
 	for _, change := range changes {
 		name := change.PermissionID
 		for _, permission := range policy.Permissions {

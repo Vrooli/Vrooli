@@ -29,6 +29,51 @@ describe("History request browser", () => {
   beforeEach(async () => { vi.resetAllMocks(); vi.mocked(conversationsClient.listNativeConsents).mockResolvedValue({ consents: [], nextCursor: "" } as never); vi.mocked(identityClient.getSession).mockResolvedValue({ signedIn: true, subject: "owner-1" } as never); Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() }); await setLocale("en"); });
   afterEach(() => vi.clearAllMocks());
 
+  const run = "01234567-89ab-4cde-8fab-000000000001";
+  const review = ask("review", "pending", { sourceEventType: "agent_manager.run.decision_requested.v1", correlation: { run_id: run } });
+
+  it("keeps the run when clearing search and status and returning from a review", async () => {
+    listAsks.mockImplementation(listAsksFor(() => ({ asks: [review] })));
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({ ask: review } as never);
+    const user = userEvent.setup();
+    show(`/history?run=${run}&q=review&state=awaiting`);
+    await screen.findByText(review.question);
+    expect(listAsks).toHaveBeenCalledWith(expect.objectContaining({ agentManagerRunId: run, query: "review", stateFilter: "awaiting" }), expect.anything());
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await user.click(await screen.findByText(review.question));
+    await waitFor(() => expect(listAsks).toHaveBeenCalledWith(expect.objectContaining({ limit: 200, agentManagerRunId: run, query: "", stateFilter: "all" }), expect.anything()));
+    await user.click(within(screen.getByRole("main")).getByRole("link", { name: en.layout.nav.history }));
+    expect(await screen.findByText(run)).toBeInTheDocument();
+    expect(conversationsClient.answer).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "00000000-0000-0000-0000-000000000000", run.toUpperCase(), run + "&run=" + run])("rejects invalid run scope %s without loading history", async (value) => {
+    const read = vi.fn(() => ({ asks: [review] }));
+    listAsks.mockImplementation(listAsksFor(read));
+    show(`/history?run=${value}`);
+    expect(await screen.findByText(en.pages.history.invalidRun)).toBeInTheDocument();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("rejects a mixed page from an incompatible server", async () => {
+    listAsks.mockImplementation(listAsksFor(() => ({ asks: [review, ask("unrelated")] })));
+    show(`/history?run=${run}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent(en.pages.history.loadError);
+    expect(screen.queryByText(review.question)).not.toBeInTheDocument();
+    expect(screen.queryByText(ask("unrelated").question)).not.toBeInTheDocument();
+  });
+
+  it("hides scoped rows immediately when leaving a run, even during a pending read", async () => {
+    listAsks.mockImplementation(listAsksFor(() => ({ asks: [review] })));
+    show(`/history?run=${run}`);
+    await screen.findByText(review.question);
+    listAsks.mockImplementation(listAsksFor(() => new Promise(() => {})));
+    const history = screen.getAllByRole("link", { name: en.layout.nav.history }).find(link => link.getAttribute("href") === "/history");
+    await userEvent.click(history!);
+    await waitFor(() => expect(screen.queryByText(run)).not.toBeInTheDocument());
+    expect(screen.queryByText(review.question)).not.toBeInTheDocument();
+  });
+
   it("includes outstanding and resolved lifecycle states without a fixed-inventory warning", async () => {
     listAsks.mockImplementation(listAsksFor(() => ({ asks: [ask("open", "pending"), ask("escalated", "escalated"), ask("done"), ask("expired", "expired"), ask("withdrawn", "withdrawn")], nextCursor: "" })));
     show();

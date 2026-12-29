@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "notification-hub",
   "generator": "v1.0.0",
-  "manifest_hash": "a62637c841f1b2505bdd5d32aa149bd1baaf149e75754e54aad89d005a6868dc",
+  "manifest_hash": "9210c7059612ff479c07848446ea1afd46eb3aaf49a5238c3367ef5ad39d9949",
   "commands": [
     {
       "path": "channels status",
@@ -179,6 +179,42 @@
       "group": "pages",
       "command": "shoot",
       "binding": "."
+    },
+    {
+      "path": "permissions apply",
+      "group": "permissions",
+      "command": "apply",
+      "binding": "PermissionPolicyService.ApplyApprovedChange"
+    },
+    {
+      "path": "permissions get",
+      "group": "permissions",
+      "command": "get",
+      "binding": "PermissionPolicyService.GetPolicy"
+    },
+    {
+      "path": "permissions propose",
+      "group": "permissions",
+      "command": "propose",
+      "binding": "PermissionPolicyService.RequestChange"
+    },
+    {
+      "path": "permissions resume",
+      "group": "permissions",
+      "command": "resume",
+      "binding": "."
+    },
+    {
+      "path": "permissions suspend",
+      "group": "permissions",
+      "command": "suspend",
+      "binding": "PermissionPolicyService.SetProtectionSuspension"
+    },
+    {
+      "path": "permissions update",
+      "group": "permissions",
+      "command": "update",
+      "binding": "PermissionPolicyService.UpdatePolicy"
     },
     {
       "path": "recipients address-remove",
