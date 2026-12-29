@@ -1,0 +1,43 @@
+{
+  "schema": "vrooli.video.citations/v1",
+  "film": "every wave is a circle",
+  "topic": "every wave is a circle",
+  "claims": [
+    {
+      "id": "claim-1",
+      "section": "worked-example",
+      "text": "The partial sums of the square wave's Fourier series approach the square wave as more harmonic terms are added.",
+      "citation": "Wikipedia, 'Square wave' (revision 1279230098) \u2014 https://en.wikipedia.org/w/index.php?title=Square_wave&oldid=1279230098 (retrieved 2026-12-22)",
+      "status": "sourced"
+    },
+    {
+      "id": "claim-2",
+      "section": "the-rule",
+      "text": "The odd square wave equals (4/pi) times the sum over odd n of sin(n*theta)/n.",
+      "citation": "Wikipedia, 'Square wave' (revision 1279230098) \u2014 https://en.wikipedia.org/w/index.php?title=Square_wave&oldid=1279230098 (retrieved 2026-12-22)",
+      "status": "sourced"
+    },
+    {
+      "id": "claim-3",
+      "section": "practice-together",
+      "text": "Only odd harmonics appear for a half-wave-symmetric square wave; even harmonics vanish.",
+      "citation": "Wikipedia, 'Fourier series' (revision 1389118395) \u2014 https://en.wikipedia.org/w/index.php?title=Fourier_series&oldid=1389118395 (retrieved 2026-12-22)",
+      "status": "sourced"
+    },
+    {
+      "id": "claim-4",
+      "section": "practice-together",
+      "text": "Near a jump the partial sums overshoot and oscillate (the Gibbs phenomenon); the error falls to zero elsewhere as terms increase.",
+      "citation": "Wikipedia, 'Gibbs phenomenon' (revision 1378651518) \u2014 https://en.wikipedia.org/w/index.php?title=Gibbs_phenomenon&oldid=1378651518 (retrieved 2026-12-22)",
+      "status": "sourced"
+    },
+    {
+      "id": "claim-5",
+      "section": "your-turn",
+      "text": "Any periodic signal can be represented as a Fourier series; Fourier introduced the idea studying heat conduction.",
+      "citation": "Wikipedia, 'Fourier series' (revision 1389118395) \u2014 https://en.wikipedia.org/w/index.php?title=Fourier_series&oldid=1389118395 (retrieved 2026-12-22)",
+      "status": "sourced"
+    }
+  ],
+  "uncited": 0
+}

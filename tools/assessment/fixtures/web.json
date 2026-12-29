@@ -1,0 +1,55 @@
+{
+  "about": "Web page fixtures with a planted defect each, so the web critic can be calibrated without the operator. `planted` labels come from the shared defect vocabulary the critic's brief cites; `calibrate.py` runs the critic over these and counts what it finds. A critic that finds at least four fifths of at least three planted defects earns authority (Assessment.seededTrusted). The critic reads one HTML page as text.",
+  "aspect": "overall",
+  "vocabulary": [
+    "unresolved_token",
+    "lorem_ipsum",
+    "placeholder_copy",
+    "no_breakpoints",
+    "generic_ctas",
+    "pure_black",
+    "too_short"
+  ],
+  "fixtures": [
+    {
+      "id": "clean",
+      "planted": [],
+      "text": "<!doctype html><html><head><title>Ledger - reconcile invoices fast</title><style>\n:root{--ink:#1c1b18;--paper:#f4efe6}body{color:var(--ink);background:var(--paper)}\n.card{width:min(52rem,90vw)}\n@media (max-width:700px){.card{width:100%}}\n</style></head><body class=\"card\">\n<h1>Reconcile a month of invoices in one sitting</h1>\n<p>Ledger reads your bank feed and your invoice export, matches them line by line, and shows the six that do not agree, with the reason each one is hard. You keep the judgement; it removes the scanning.</p>\n<a href=\"/start\">Run it on last month's file</a>\n</body></html>\n"
+    },
+    {
+      "id": "lorem-ipsum",
+      "planted": ["lorem_ipsum"],
+      "text": "<!doctype html><html><head><title>Northwind</title><style>body{color:#1c1b18;background:#f4efe6}.wrap{width:min(60rem,92vw)}@media (max-width:640px){.wrap{width:100%}}</style></head><body class=\"wrap\">\n<h1>Lorem ipsum dolor sit amet, consectetur adipiscing elit</h1>\n<p>Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>\n<a href=\"/go\">Open the workspace</a>\n</body></html>\n"
+    },
+    {
+      "id": "placeholder-copy",
+      "planted": ["placeholder_copy"],
+      "text": "<!doctype html><html><head><title>Acme - the workspace</title><style>body{color:#20222a;background:#f7f7f4}.card{width:min(48rem,92vw)}@media (max-width:680px){.card{width:100%}}</style></head><body class=\"card\">\n<h1>Welcome to Acme Corp</h1>\n<p>Hi Jane Doe, this text goes here. Replace the sample only copy with your own before you ship the page to real readers, because placeholder copy erodes trust faster than a slow load.</p>\n<a href=\"/pricing\">See the plans</a>\n</body></html>\n"
+    },
+    {
+      "id": "no-breakpoints",
+      "planted": ["no_breakpoints"],
+      "text": "<!doctype html><html><head><title>Fixed - the workspace</title><style>body{color:#1d1f24;background:#f2f1ec}.frame{width:960px;margin:0 auto}.side{width:300px;float:left}</style></head><body>\n<div class=\"frame\"><div class=\"side\">Navigation and account controls sit in a fixed rail that never reflows on a phone. The main column keeps its measured width and the reader pans sideways to reach the right edge of every sentence.</div>\n<h1>Ship the page without a single media query</h1>\n<p>Every column keeps its pixel width and the layout holds on a wide monitor, but a phone shows the middle of the page and hides the rest behind a sideways pan.</p>\n<a href=\"/start\">Open the workspace</a>\n</div></body></html>\n"
+    },
+    {
+      "id": "generic-ctas",
+      "planted": ["generic_ctas"],
+      "text": "<!doctype html><html><head><title>Stack - the workspace</title><style>body{color:#1e2027;background:#f5f4f0}.wrap{width:min(56rem,92vw)}@media (max-width:720px){.wrap{width:100%}}</style></head><body class=\"wrap\">\n<h1>One place for the whole team</h1>\n<p>The page reads well until the buttons, where every action asks the reader to guess what happens next instead of naming the exact result they will get from the click.</p>\n<a href=\"/a\">Get started</a><a href=\"/b\">Learn more</a><a href=\"/c\">Sign up</a><a href=\"/d\">Book a demo</a><a href=\"/e\">Try it now</a><a href=\"/f\">Get started</a><a href=\"/g\">Learn more</a><a href=\"/h\">Get started</a>\n</body></html>\n"
+    },
+    {
+      "id": "pure-black",
+      "planted": ["pure_black"],
+      "text": "<!doctype html><html><head><title>Ink - the workspace</title><style>body{color:#000;background:#fff}.panel{background:#fff;color:#000;border:1px solid #000}.card{width:min(50rem,92vw)}@media (max-width:700px){.card{width:100%}}</style></head><body class=\"card\">\n<h1>A page that leans on pure black and pure white</h1>\n<p>The contrast is technically high, but the page reads as harsh and machine-set because every surface uses the two extremes instead of a tinted neutral that would carry its own warmth and depth.</p>\n<a href=\"/start\">Open the workspace</a>\n</body></html>\n"
+    },
+    {
+      "id": "unresolved-token",
+      "planted": ["unresolved_token"],
+      "text": "<!doctype html><html><head><title>Draft - the workspace</title><style>body{color:#1c1b18;background:#f4efe6}.card{width:min(52rem,90vw)}@media (max-width:700px){.card{width:100%}}</style></head><body class=\"card\">\n<h1>__HERO_HEADLINE__</h1>\n<p>This headline never got its real words, so the reader sees the template token itself. The rest of the page reads as if it were finished, which makes the leftover token harder to notice and more costly to ship.</p>\n<a href=\"/start\">Open the workspace</a>\n</body></html>\n"
+    },
+    {
+      "id": "thin",
+      "planted": ["too_short"],
+      "text": "<!doctype html><html><body><h1>Coming soon</h1></body></html>\n"
+    }
+  ]
+}

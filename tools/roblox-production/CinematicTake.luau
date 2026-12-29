@@ -62,7 +62,14 @@ function CinematicTake.mount(shots, pose, options)
     local duration = validateShots(shots)
     assert(type(pose) == "function", "A take needs a pose callback")
     options = options or {}
+    local speed = options.playbackSpeed
+    if speed == nil then speed = 1 end
+    assert(type(speed) == "number" and speed > 0 and speed <= 1,
+        "Capture playback speed must be greater than zero and at most one")
     local isPortrait = options.portrait ~= false
+    local rollAfter = options.rollAfterSeconds
+    assert(rollAfter == nil or (type(rollAfter) == "number" and rollAfter >= 0.5 and rollAfter < math.huge),
+        "Automatic roll needs a finite slate hold of at least half a second")
     local run = game:GetService("RunService")
     local input = game:GetService("UserInputService")
     local playerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
@@ -89,6 +96,15 @@ function CinematicTake.mount(shots, pose, options)
     gui.Parent = playerGui
 
     local startPending = false
+    local automaticRoll = rollAfter ~= nil
+    if automaticRoll then
+        task.delay(rollAfter, function()
+            if automaticRoll then
+                automaticRoll = false
+                startPending = true
+            end
+        end)
+    end
     local startedAt
     local viewport
     input.InputBegan:Connect(function(key, processed)
@@ -96,8 +112,10 @@ function CinematicTake.mount(shots, pose, options)
             return
         end
         if key.KeyCode == Enum.KeyCode.P then
+            automaticRoll = false
             startPending = true
         elseif key.KeyCode == Enum.KeyCode.R then
+            automaticRoll = false
             startPending = false
             startedAt = nil
         end
@@ -115,7 +133,7 @@ function CinematicTake.mount(shots, pose, options)
 
         local now = workspace:GetServerTimeNow()
         local waiting = startedAt == nil and not startPending
-        local elapsed = startedAt and now - startedAt or 0
+        local elapsed = startedAt and (now - startedAt) * speed or 0
         local time = startPending and 0 or math.clamp(elapsed, 0, duration)
         local ended = not waiting and not startPending and elapsed >= duration
         local shot, index, alpha = sampleShot(shots, time)

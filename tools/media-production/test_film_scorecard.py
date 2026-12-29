@@ -25,7 +25,7 @@ BENCHMARK_FIXTURE = """# Video quality and production benchmark
 | Animated or mathematical explainer | Show the problem before the machinery. |
 | Generated and hybrid | Check identity and motion. |
 
-4. Score 1–10 per dimension with anchors at 3 major problems, 6 functional and 10 exceptional. Record it.
+4. Use calibrated 1–10 anchors only for dimensions supported by the critic configuration. Record unknown where evidence is insufficient.
 """
 
 
@@ -241,7 +241,7 @@ class Build(unittest.TestCase):
         self.assertEqual([o["role"] for o in card["compared"]], ["previous"])
         self.assertTrue(list((out / "packet/previous/sheets").glob("sheet-*.jpg")))
         self.assertIn("`previous/`", (out / "packet/README.md").read_text())
-        self.assertIn(f"the last version {out / 'packet/previous'}", fs.critic_brief(out))
+        self.assertIn("the best kept version", fs.critic_brief(out))
         self.assertIn("previous", fs.critic_template(card))
         with self.assertRaisesRegex(fs.ScorecardError, "previous.result"):
             fs.validate_critic(critic_answer(), card)
@@ -253,11 +253,25 @@ class Build(unittest.TestCase):
         for sentence in ("You did not make it and owe its maker nothing.", "Name any part you could not take in and score it 1."):
             self.assertIn(sentence, shared)
             self.assertIn(sentence, brief)
-        self.assertNotRegex(brief.split("## Film-packet notes")[0], r"<[^>]+>")
+        filled_header = brief.split("## Film-packet notes")[0]
+        for unresolved in ("<artifact and exact version>", "<tier and paths>", "<rubric path>",
+                           "<play it start to finish"):
+            self.assertNotIn(unresolved, filled_header)
         self.assertIn("`voice-and-sound`", brief)
-        self.assertIn("anchors at 3 major problems", brief)
+        self.assertIn("missing perceptual evidence stays unknown", brief)
+        self.assertIn("## 10/10 target", brief)
         self.assertIn(str(Path(self.tmp.name) / "answer.json"), brief)
         self.assertNotIn("secret-film-name", brief)
+
+    def test_critic_brief_reopens_scorecard_with_legacy_anchors(self):
+        record = self.out / "scorecard.json"
+        scorecard = json.loads(record.read_text())
+        rubric = scorecard["rubric"]
+        rubric["anchors"] = rubric.pop("score_boundary")
+        del rubric["ten_target"]
+        record.write_text(json.dumps(scorecard))
+
+        self.assertIn(rubric["anchors"], fs.critic_brief(self.out))
 
     def record_with(self, answer, scan_sha=None, records=None, references=()):
         folder = Path(self.tmp.name) / f"record-{id(answer)}"
@@ -330,15 +344,32 @@ class Build(unittest.TestCase):
 class LiveSources(unittest.TestCase):
     def test_shared_critic_brief_has_every_placeholder_the_tool_fills(self):
         shared = fs.shared_critic_text()
-        self.assertIn("<artifact and exact version>", shared)
-        self.assertIn("the rubric at <path>", shared)
+        for placeholder in ("<play it start to finish with sound, then muted, from its tools/media-production/film_scorecard.py packet | read every page and do the reader's task>",
+                            "<tier and paths>", "<rubric path>"):
+            self.assertIn(placeholder, shared)
+        self.assertNotIn("<artifact and exact version>", shared)
 
     @unittest.skipUnless((Path.home() / ".vrooli" / fs.BENCHMARK).exists(), "needs the video quality benchmark")
     def test_real_benchmark_yields_six_dimensions_and_the_lanes(self):
         rub = fs.rubric(Path.home() / ".vrooli")
         self.assertEqual(len(rub["dimensions"]), 6)
         self.assertGreaterEqual(len(rub["lanes"]), 6)
-        self.assertIn("anchors at 3 major problems", rub["anchors"])
+        self.assertIn("awaits the operator's explicit go", rub["score_boundary"])
+        self.assertIn("10/10 target", rub["ten_target"])
+        self.assertEqual(len(rub["dimensions"]), 6)
+
+    def test_benchmark_parser_preserves_boundary_and_rejects_missing_boundary(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            path = home / fs.BENCHMARK
+            path.parent.mkdir(parents=True)
+            path.write_text("# benchmark\n\n## Evidence and score boundary\n\n"
+                            "A unified scorecard awaits the operator's explicit go.\n\n"
+                            "| Shared dimension | Evidence an exceptional cut supplies |\n|---|---|\n"
+                            "| Promise, story and ending | A cold viewer can say why. |\n\n"
+                            "## What changes by category\n\n| Lane | Distinctive tests |\n|---|---|\n"
+                            "| Animated or mathematical explainer | Show the problem. |\n")
+            self.assertEqual(len(fs.rubric(home)["dimensions"]), 1)
 
 
 if __name__ == "__main__":

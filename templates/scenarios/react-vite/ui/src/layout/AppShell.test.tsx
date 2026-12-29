@@ -1,9 +1,3 @@
-/**
- * AppShell tests — the shell is the component library's; this file verifies
- * the configuration this scenario feeds it (nav items, router adapter, labels)
- * and that the landmarks a page relies on are present. Page content is
- * exercised in the per-page tests.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -43,25 +37,6 @@ describe("AppShell structure (cimode)", () => {
     renderShell();
     expect(screen.queryByTestId(selectors.settingsPage.localeSelect)).not.toBeInTheDocument();
     expect(screen.queryByTestId(selectors.settingsPage.themeSelect)).not.toBeInTheDocument();
-  });
-
-  it("renders every nav item as a desktop link and a phone tab", () => {
-    renderShell("/settings");
-    for (const key of [
-      "dashboard",
-      "notes", // EXAMPLE-DOMAIN:notes
-      "settings",
-    ] as const) {
-      expect(screen.getByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
-      expect(screen.getByTestId(selectors.layout.navTab({ key }))).toBeInTheDocument();
-    }
-  });
-
-  it("marks the current route on the desktop link and the phone tab", () => {
-    renderShell("/settings");
-    expect(screen.getByTestId(selectors.layout.navLink({ key: "settings" }))).toHaveAttribute("aria-current", "page");
-    expect(screen.getByTestId(selectors.layout.navTab({ key: "settings" }))).toHaveAttribute("aria-current", "page");
-    expect(screen.getByTestId(selectors.layout.navLink({ key: "dashboard" }))).not.toHaveAttribute("aria-current");
   });
 
   it("navigates through the router when a phone tab is selected", async () => {

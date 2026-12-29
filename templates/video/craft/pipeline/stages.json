@@ -1,0 +1,209 @@
+{
+  "schema": "vrooli.video.pipeline/v1",
+  "name": "Video production stage-gate pipeline",
+  "description": "A film advances only when the stage's required context exists and its data-driven checks pass. Gates read plans, scripts, manifests and floor reports, never an uncalibrated whole-film score. Operator ratings are recorded at the review stage and outrank checks.",
+  "stages": [
+    {
+      "id": "brief",
+      "order": 10,
+      "name": "Brief and insight",
+      "description": "Audience, one decision, offer/idea, approved claims and success metric.",
+      "required": [
+        "production.objective",
+        "production.audience",
+        "production.offer",
+        "production.success_metric"
+      ],
+      "checks": [],
+      "gate": "Every field states one concrete decision or audience; no generic topic.",
+      "outputs": [
+        "brief"
+      ]
+    },
+    {
+      "id": "format",
+      "order": 20,
+      "name": "Format and style card",
+      "description": "Pick a launch approach from templates/video/launch/approaches.json and extract the scenario design style (canonical design tokens when available; seeded fallback), plus seeded style dimensions and campaign diversity guard.",
+      "required": [
+        "style_card.format",
+        "style_card.design_aesthetics",
+        "style_card.style_key",
+        "artifact.launch_direction"
+      ],
+      "checks": [
+        {
+          "type": "report_ok",
+          "path": "artifact.launch_direction",
+          "message": "Attach the launch_director.py direction record (ok=true) as artifact.launch_direction; it must name the approach, scenario design style source, dials and signature move."
+        }
+      ],
+      "gate": "The chosen direction combines a distinct launch approach with the scenario's canonical design style and an orthogonal style card. No two active productions in the same campaign share the style key; flagship work compares three approaches/directions differing on at least four dials, with one deliberately bold.",
+      "outputs": [
+        "style_card",
+        "hook",
+        "directions",
+        "launch_direction"
+      ]
+    },
+    {
+      "id": "script",
+      "order": 30,
+      "name": "Story and script",
+      "description": "Hook candidates, beat sheet, declared joins, ending payoff and package expectation contract.",
+      "required": [
+        "artifact.script",
+        "artifact.package",
+        "artifact.lint_report"
+      ],
+      "checks": [
+        {
+          "type": "report_ok",
+          "path": "artifact.lint_report",
+          "message": "Attach the script_lint.py --json output as artifact.lint_report; its top-level ok must be true."
+        },
+        {
+          "type": "floor_report",
+          "path": "artifact.lint_report.floor_report",
+          "message": "The attached script/package floor report must contain no failed rules."
+        }
+      ],
+      "gate": "Run tools/media-production/script_lint.py and attach its JSON report; blocked on hard failures before spending production time.",
+      "outputs": [
+        "script",
+        "package"
+      ]
+    },
+    {
+      "id": "previs",
+      "order": 40,
+      "name": "Design and previs",
+      "description": "Styleframes, shot list, storyboard/animatic and key visual checked before expensive production.",
+      "required": [
+        "artifact.previs"
+      ],
+      "checks": [],
+      "gate": "Animatic or styleframes reviewed against the format's shot grammar before asset capture.",
+      "outputs": [
+        "previs",
+        "shot_list"
+      ]
+    },
+    {
+      "id": "assets",
+      "order": 50,
+      "name": "Assets and capture",
+      "description": "Product capture, original 3D/art, voice auditions, music/SFX plan, editable sources and rights/provenance.",
+      "required": [
+        "artifact.assets"
+      ],
+      "checks": [],
+      "gate": "Source resolution, identity consistency and rights/provenance recorded; no placeholder or demo labels in frame.",
+      "outputs": [
+        "assets",
+        "sources"
+      ]
+    },
+    {
+      "id": "edit",
+      "order": 60,
+      "name": "Edit and craft",
+      "description": "Motion/type/transitions, caption/overlay families, pacing, grade, sound design, stems and mix sidecars.",
+      "required": [
+        "artifact.edit",
+        "artifact.edit.floor_report"
+      ],
+      "checks": [
+        {
+          "type": "floor_report",
+          "path": "artifact.edit.floor_report",
+          "message": "Compile text layers with tools/media-production/text_layers.py and attach its floor_report under artifact.edit; no failed rules."
+        }
+      ],
+      "gate": "Text layers compiled and evaluated by video-floors; full-motion and sound-only review.",
+      "outputs": [
+        "edit",
+        "text_layers",
+        "audio"
+      ]
+    },
+    {
+      "id": "master",
+      "order": 70,
+      "name": "Master and package",
+      "description": "Silent picture master, captions, stems, manifest, channel variants, thumbnail/poster and share copy.",
+      "required": [
+        "artifact.master",
+        "artifact.master.floor_report"
+      ],
+      "checks": [
+        {
+          "type": "report_ok",
+          "path": "artifact.master.floor_report",
+          "message": "Attach the film.py lint/check or video-floors report under artifact.master.floor_report and make it pass."
+        },
+        {
+          "type": "floor_report",
+          "path": "artifact.master.floor_report",
+          "message": "The film/master floor report must contain no failed rules."
+        }
+      ],
+      "gate": "film.py lint/check pass; format, container, loudness, safe-zone and hash checks recorded.",
+      "outputs": [
+        "master",
+        "captions",
+        "stems",
+        "poster"
+      ]
+    },
+    {
+      "id": "review",
+      "order": 80,
+      "name": "Review",
+      "description": "Exact-version operator rating, blind reference comparison and defects routed to owning stage.",
+      "required": [
+        "artifact.review.version_id",
+        "artifact.review.operator_rating",
+        "artifact.review.decision"
+      ],
+      "checks": [
+        {
+          "type": "review_record",
+          "version_path": "artifact.review.version_id",
+          "rating_path": "artifact.review.operator_rating",
+          "decision_path": "artifact.review.decision",
+          "min_rating": 9.5,
+          "allowed_decisions": [
+            "publish_as_is",
+            "publishable"
+          ],
+          "flagship_min_rating": 10,
+          "flagship_decisions": [
+            "publish_as_is"
+          ],
+          "message": "Attach the exact work version id and a matching operator review in Video Studio. Standard films need >= 9.5 and publishable; production.plan.flagship=true requires 10/10 and publish_as_is."
+        }
+      ],
+      "gate": "Only exact-version operator approval counts; flagship requires 10/10 and publish_as_is, and the review must exist on the referenced version.",
+      "outputs": [
+        "review",
+        "valuation"
+      ]
+    },
+    {
+      "id": "learn",
+      "order": 90,
+      "name": "Learn and distribute",
+      "description": "Style card, outcome measurement, published variants and lessons fed back into format/rule data.",
+      "required": [
+        "artifact.learn"
+      ],
+      "checks": [],
+      "gate": "Outcome ledger updated; no uncalibrated AI score; claims and disclosure preserved.",
+      "outputs": [
+        "outcomes",
+        "lessons"
+      ]
+    }
+  ]
+}

@@ -139,3 +139,51 @@ keyPressed({ KeyCode = "P" }, false)
 renderAt(112)
 assert(not cover.Visible and poseTime == 0, "P must restart a rehearsal from zero")
 print("CinematicTake render, slate, timing, and shot boundary checks passed")
+
+for _, invalidSpeed in { false, "slow", 0, -1, math.huge, 0/0, 1.01 } do
+    assert(not pcall(CinematicTake.mount, { shot(2, 0, 45) }, function() end,
+        { playbackSpeed = invalidSpeed }), "Invalid playback speed must be rejected")
+end
+
+local firstFrame = #frames + 1
+CinematicTake.mount({ shot(2, 0, 45), shot(5, 50, 50) }, function(t, index)
+    poseTime, poseIndex = t, index
+end, { playbackSpeed = 1/3 })
+local slowCover = frames[firstFrame]
+keyPressed({ KeyCode = "P" }, false)
+renderAt(1000)
+assert(not slowCover.Visible and poseTime == 0)
+renderAt(1003)
+assert(poseTime == 1 and poseIndex == 1 and camera.CFrame.eye.X == 8)
+renderAt(1006)
+assert(poseTime == 2 and poseIndex == 2 and camera.CFrame.eye.X == 50)
+renderAt(1015)
+assert(poseTime == 5 and slowCover.Visible, "Slow capture must end at the scaled duration")
+keyPressed({ KeyCode = "P" }, false)
+renderAt(1016)
+assert(not slowCover.Visible and poseTime == 0)
+print("CinematicTake slow capture timing and validation passed")
+
+local scheduled, delaySeconds
+runtime.task = {
+    delay = function(seconds, callback)
+        scheduled, delaySeconds = callback, seconds
+    end,
+}
+CinematicTake.mount({ shot(3, 0, 45) }, function(t)
+    poseTime = t
+end, { playbackSpeed = 0.5, rollAfterSeconds = 8 })
+assert(delaySeconds == 8, "The real slate hold must be independent of the scene clock")
+scheduled()
+renderAt(1040)
+renderAt(1042)
+assert(poseTime == 1)
+CinematicTake.mount({ shot(3, 0, 45) }, function(t)
+    poseTime = t
+end, { playbackSpeed = 0.5, rollAfterSeconds = 8 })
+keyPressed({ KeyCode = "R" }, false)
+scheduled()
+renderAt(1050)
+renderAt(1052)
+assert(poseTime == 0, "A cancelled slow roll must stay on the slate")
+print("CinematicTake automatic slow roll and cancellation passed")

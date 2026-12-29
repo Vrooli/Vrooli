@@ -1,0 +1,349 @@
+{
+  "schema_version": "vrooli.video.categories/v1",
+  "categories": [
+    {
+      "id": "product-launch",
+      "name": "Product Launch and Demo Films",
+      "description": "Product-led films where the interface, object or rendered product proves the claim.",
+      "formats": [
+        "editorial-launch-film",
+        "ui-launch-film",
+        "screen-demo-voiceover",
+        "kinetic-type-film",
+        "product-3d-render",
+        "founder-to-camera",
+        "changelog-roundup",
+        "device-hero",
+        "montage-of-uses",
+        "teaser-countdown",
+        "showreel",
+        "title-sequence",
+        "one-take-hands-demo"
+      ]
+    },
+    {
+      "id": "social-ads",
+      "name": "Social Ads and Proof",
+      "description": "Short-form paid and organic ads built on creator-native formats, proof and one measurable next action.",
+      "formats": [
+        "ugc-native-ad",
+        "winning-ad-remix",
+        "testimonial-proof",
+        "before-after-demo",
+        "meme-native"
+      ]
+    },
+    {
+      "id": "explainer",
+      "name": "Explainers and Education",
+      "description": "Animated or 3D explanations of one mechanism, fact or idea with verified visuals and a prediction/reveal.",
+      "formats": [
+        "motion-explainer",
+        "3d-explainer",
+        "character-animation-explainer"
+      ]
+    },
+    {
+      "id": "story",
+      "name": "Story and Entertainment Films",
+      "description": "Short narrative films and code-animated vignettes with a visual turn and designed sound.",
+      "formats": [
+        "cinematic-ai-film",
+        "3d-couple-story",
+        "live-action-story",
+        "abstract-brand-film",
+        "documentary-behind-the-scenes",
+        "colour-set-sketch",
+        "product-as-character",
+        "culture-montage",
+        "genre-parody"
+      ]
+    },
+    {
+      "id": "game-world",
+      "name": "Game-World Stories",
+      "description": "Native or rendered game-world shorts, skits and machinima with staged actors and observable state.",
+      "formats": [
+        "in-this-town-roblox",
+        "roblox-visual-story",
+        "minecraft-story"
+      ]
+    },
+    {
+      "id": "direct-response",
+      "name": "Direct-Response and Faceless Channels",
+      "description": "Faceless channel promos, podcast clips and process reels that connect a niche payoff to a next action.",
+      "formats": [
+        "faceless-promo",
+        "repo-listicle-motion",
+        "podcast-clip",
+        "self-install-reel"
+      ]
+    },
+    {
+      "id": "code-drawn",
+      "name": "Code-Drawn Style Films",
+      "description": "Short films authored frame-by-frame in code using named visual styles from templates/video/styles, with deterministic rendering, original sound and distinct medium grammars.",
+      "formats": [
+        "code-drawn-film"
+      ]
+    },
+    {
+      "id": "longform-education",
+      "name": "Long-Form Education and Documentary",
+      "description": "Publishable long-form educational, science, history, engineering and documentary films with cited evidence and a real production process.",
+      "formats": [
+        "math-visual-essay",
+        "science-animation-explainer",
+        "desk-science-explainer",
+        "history-narrative-documentary",
+        "video-essay",
+        "archive-documentary",
+        "clip-commentary",
+        "engineering-breakdown",
+        "tech-explainer-short",
+        "guided-lesson"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "id": "video-production",
+      "name": "Video Production",
+      "modes": [
+        "practice"
+      ],
+      "icon": "video",
+      "description": "Assemble a video production from independent capability choices (research, prose, capture, b-roll, voice, music, edit, approaches, review, delivery), pick a format/approach/design style through seeded data, and verify the exact export without locking into one tool or house method.",
+      "tags": [
+        "video",
+        "production",
+        "design",
+        "craft",
+        "format",
+        "media"
+      ],
+      "requires": {
+        "scenarios": [
+          "prompt-manager",
+          "prose-studio",
+          "audio-tools",
+          "asset-studio",
+          "video-studio"
+        ],
+        "commands": [
+          "python3 tools/media-production/video_capabilities.py plan",
+          "python3 tools/media-production/video_capabilities.py show",
+          "python3 tools/media-production/video_registry.py pick",
+          "python3 tools/media-production/launch_director.py directions",
+          "python3 tools/media-production/script_lint.py lint",
+          "python3 tools/media-production/storyboard.py validate",
+          "python3 tools/media-production/storyboard.py compile",
+          "python3 tools/media-production/text_layers.py compile",
+          "python3 tools/media-production/film.py check",
+          "node packages/video-floors/bin/rules.mjs evaluate",
+          "video-studio productions stage",
+          "PYTHONPATH=scenarios/graphics-studio python3 -m poster_library pick"
+        ]
+      },
+      "workflow": [
+        "Resolve the destination: audience, offer/idea, channel, runtime, aspect, approved evidence and next action. Build a seeded, overridable production plan: `python3 tools/media-production/video_capabilities.py plan --brief <brief.json> --seed <seed>`; override a route with `--set capability=route` only with a recorded reason.",
+        "Read `templates/video/capabilities/` and the matching capability skills (`video-research`, `video-prose`, `video-capture`, `video-broll`, `video-voice`, `video-music`, `video-edit`, `video-approaches`, `video-review`, `video-delivery`) before choosing methods. Routes are starting suggestions, not mandates; when a trusted tool or recurring idea is missing, add a route/adapter/approach/format record so later films reuse it.",
+        "Choose the format/approach separately from design style: use `video_registry.py pick|show` or `launch_director.py` seeded directions for launch work; default design style to the scenario's canonical tokens when present (report Brand Manager drift), fallback to seeded aesthetics. For flagship work compare three materially distinct full-runtime story treatments/directions; attach the chosen record as `artifact.launch_direction` at the format stage.",
+        "Shape story/script/hooks/prose through `video-story`/`video-prose` and Prose Studio; lint the script/package record (`script_lint.py`) and compile captions/overlays with `text_layers.py` using the craft kits/safe-zone/reading data. For any film over 15 s or any multi-shot intent, write a `vrooli.video.storyboard/v1` record (`storyboard.py new` scaffolds from the format + craft shot plan; fill timings, roles, visual kinds, joins, claims, package and disclosure), validate it (`storyboard.py validate`) and compile the animatic/captions (`storyboard.py compile`). Do not stop at one repeated card: enforce the runtime, shot count and visual-kind variety rules in `templates/video/craft/story/storyboard-rules.json`.",
+        "Use the capability routes that fit for capture, b-roll, voice and music (real product evidence; qualified inserts; narration/music only when the approach earns them; separate stems/word timings). Keep editable source and provenance, and substitute any qualified route rather than fighting a tool.",
+        "Choose the compositor/renderer from the approach and assets — HTML Film, HyperFrames, Remotion, Blender, Three.js, FFmpeg or another registered adapter/route — and render deterministically with receipts. Run storyboard/representative-frame checks, the route's relevant composition/layout audit, and `film.py lint|check`/video-floors; fix defects before declaring the film complete.",
+        "Review the exact export for comprehension, phone-width muted, sound-only, claims/disclosure and craft; attach reports to the Video Studio stages, keep the exact master in managed storage and promote selected bytes to Asset Studio. Publishing and external account actions remain operator-gated; packaging uses Graphics Studio poster archetypes/layouts."
+      ],
+      "failure_modes": [
+        "Choosing a technology/approach first and forcing the story into it",
+        "Following a capability skill as a mandatory method instead of choosing a fitting route",
+        "Locking into one renderer or the seven-approach catalog instead of using or registering what fits",
+        "Generic feature list or slideshow narration",
+        "Copying a reference's surface instead of its mechanism",
+        "Skipping phone-width, muted or sound-only review",
+        "Leaving deliverables only in a temporary research/work folder",
+        "Three directions that are only reskins of one look, or short excerpts passed off as complete story candidates"
+      ],
+      "sources": [
+        "templates/video/capabilities/",
+        "templates/video/formats/",
+        "templates/video/adapters/",
+        "templates/video/categories.json",
+        "templates/video/craft/",
+        "packages/video-floors/README.md",
+        "~/.vrooli/research/library/video-production-craft/",
+        "~/.vrooli/research/library/video-story-and-formats/",
+        "~/.vrooli/research/library/marketing-creative/",
+        "~/.vrooli/research/library/design-intelligence/",
+        "scenarios/graphics-studio/catalog/poster-archetypes.json",
+        "templates/video/craft/story/storyboard-rules.json",
+        "tools/media-production/storyboard.py"
+      ]
+    },
+    {
+      "id": "video-marketing-ads",
+      "name": "Marketing Video and Ad Formats",
+      "description": "Choose or remix a marketing video format from the ad-format and style evidence, connect it to one audience/objective/offer, and produce original on-brand short-form video with honest claims and disclosure.",
+      "modes": [
+        "practice"
+      ],
+      "icon": "megaphone",
+      "tags": [
+        "marketing",
+        "ads",
+        "video",
+        "ugc",
+        "direct-response",
+        "formats"
+      ],
+      "requires": {
+        "scenarios": [
+          "prompt-manager",
+          "prose-studio",
+          "content-desk",
+          "asset-studio"
+        ],
+        "commands": [
+          "python3 tools/media-production/video_registry.py",
+          "python3 tools/media-production/script_lint.py",
+          "python3 tools/media-production/text_layers.py",
+          "video-studio list",
+          "video-studio outcomes --format ui-launch-film",
+          "PYTHONPATH=scenarios/graphics-studio python3 -m poster_library"
+        ]
+      },
+      "workflow": [
+        "State objective, channel, funnel stage, audience, offer and the one measurable action.",
+        "Choose an ad format from the complete 113-format library (`templates/video/marketing/ad-formats.json`; import/verify with `ad_formats_import.py`) and a poster archetype (`scenarios/graphics-studio/catalog/poster-archetypes.json`); the library includes measured hit-rate/leaderboard/sample fields where the corpus has them, with policy notes on comparison and before/after formats.",
+        "Select a format from `templates/video/formats/` (UGC, winning-ad remix, testimonial, before/after, faceless promo) and a hook form; record the mechanism borrowed and what is original.",
+        "Write hooks and script via Prose Studio situations (`hooks`, `ai-ugc`, `marketing`), keeping one idea per beat and legal/disclosure lines.",
+        "Produce original assets or capture; cut vertical-first; make channel variants; check paused frames, muted comprehension, disclosure and claims.",
+        "Keep the ad variant, exact reviews, source and measured performance outcomes as records (`video-studio productions variant-update` / `outcomes`); never quote ungraded platform numbers as truth or claim proof without an exact-version operator review.",
+        "Compile packaging with `poster_library compose` and confirm poster floors pass; attach the packaging and exact-version outcome to the production."
+      ],
+      "failure_modes": [
+        "Generic template with no mechanism",
+        "Copying a creator's exact script, likeness, audio or protected character",
+        "Quote ungraded engagement numbers as benchmarks",
+        "Missing paid/AI/affiliate disclosure",
+        "One creative when the format is cheap to test in variants"
+      ],
+      "sources": [
+        "library/marketing-creative/lists/01-video-style-vocabulary.md",
+        "library/marketing-creative/lists/05-ad-formats-and-hit-rates.md",
+        "library/marketing-creative/lists/06-top-ads-tiktok-meta.md",
+        "https://agent.enrichlabs.ai/ads?lv=0039bd3d-2ff4-4741-b1fb-f5ade3800b25",
+        "https://dsrx.vercel.app/",
+        "templates/video/marketing/ad-formats.json",
+        "scenarios/graphics-studio/catalog/poster-archetypes.json",
+        "templates/video/marketing/post-types.json"
+      ]
+    },
+    {
+      "id": "video-craft",
+      "name": "Video Craft Floors",
+      "description": "Apply the data-driven film-folder, stem, caption/overlay, loudness and craft-floor contract for whatever edit/review route the film uses; routes and tools remain substitutable.",
+      "modes": [
+        "practice"
+      ],
+      "icon": "sliders-horizontal",
+      "tags": [
+        "video",
+        "craft",
+        "film",
+        "audio",
+        "captions",
+        "overlays",
+        "quality"
+      ],
+      "requires": {
+        "scenarios": [
+          "prompt-manager",
+          "audio-tools",
+          "asset-studio"
+        ],
+        "commands": [
+          "python3 tools/media-production/film.py",
+          "python3 tools/media-production/text_layers.py",
+          "node packages/video-floors/bin/rules.mjs"
+        ]
+      },
+      "workflow": [
+        "Read the capability records for edit/review/delivery; apply the film-folder, stems, captions/overlays, loudness and floor contract from the data rather than from prose.",
+        "Create the film folder with `film.py init`, attach a silent picture master, and keep immutable source under `10_source` separate from derived audio/picture/text.",
+        "Choose a text kit from `templates/video/craft/text/kits.json`; compile captions/overlays with `text_layers.py` and use a second caption family on films over 30 seconds.",
+        "Keep dialogue, music and effects as separate `dia`/`mx`/`fx` stems; swap music or a voice stem with `film.py swap-*` so the picture stream is copied and untouched stems keep their hashes.",
+        "Read loudness/true-peak target from `templates/video/craft/audio/targets.json`; correct with one static gain and a true-peak limiter, then measure the delivered file.",
+        "Run `film.py lint` and `film.py check` / `node packages/video-floors/bin/rules.mjs evaluate`; read judgment prompts separately and let operator ratings outrank checks."
+      ],
+      "failure_modes": [
+        "One baked final.mp4 where a caption or music change re-encodes picture",
+        "Spaces or illegal characters in film folder names",
+        "One caption family for a film over 30 seconds",
+        "Linear overlay keys and text leaving the destination safe zone",
+        "Loudness set by ear or a single-pass dynamic normalizer",
+        "Untouched stems or the silent picture changing during an audio swap"
+      ],
+      "sources": [
+        "packages/video-floors/README.md",
+        "templates/video/craft/README.md",
+        "docs/research/video/corpora/video-production-craft/ADOPTION.md",
+        "docs/research/video/corpora/video-production-craft/lists/07-mix-and-loudness.md",
+        "docs/research/video/corpora/video-production-craft/lists/08-project-folder-and-naming.md",
+        "docs/research/video/corpora/video-production-craft/lists/09-timelines-stems-and-rerender.md"
+      ]
+    },
+    {
+      "id": "video-story",
+      "name": "Video Story, Hook and Packaging",
+      "description": "Shape story structure, hooks, titles/packaging and the script/package record; route authored prose through video-prose/Prose Studio and lint the record without treating lint as a whole-film score.",
+      "modes": [
+        "practice"
+      ],
+      "icon": "book-open",
+      "tags": [
+        "video",
+        "story",
+        "hook",
+        "script",
+        "packaging",
+        "storytelling"
+      ],
+      "requires": {
+        "scenarios": [
+          "prompt-manager",
+          "prose-studio"
+        ],
+        "commands": [
+          "python3 tools/media-production/video_ideation.py",
+          "python3 tools/media-production/editorial.py --script-record",
+          "python3 tools/media-production/script_lint.py",
+          "python3 tools/media-production/video_registry.py",
+          "node packages/video-floors/bin/rules.mjs"
+        ]
+      },
+      "workflow": [
+        "Write ten candidates per slot with `video_ideation.py new` and `video_ideation.py packet --lane <lane>`: seven bricks, concrete proof note (or honest no-lane-proof reason), six checks, demand stems, package and chosen hook.",
+        "Generate six hook candidates with `video_ideation.py hooks --subject ... --idea ...`, one per archetype, then choose the strongest contrast with a visual you can actually make.",
+        "Write three title candidates, one thumbnail concept and the expectation contract before production; validate the candidate with `video_ideation.py validate` and rank with `table`.",
+        "Compile a `vrooli.video.script/v1` record from the enriched brief with `editorial.py brief.json --script-record --out script.json`: format, runtime with basis, structure id, hook, beats with declared joins and ending payoff.",
+        "Run `script_lint.py lint`; repair hard failures, discuss warnings, then read the printed judgment prompts with a cold viewer. Keep thresholds in `packages/video-floors` and data in `templates/video`."
+      ],
+      "failure_modes": [
+        "Greeting or topic-announcement opening that does not name the subject",
+        "A run of `and then` beats with no turn or consequence",
+        "No title/thumbnail/expectation contract before spending production hours",
+        "A package promise the first minute does not show",
+        "Treating a lint pass or AI judgment as an operator 10/10"
+      ],
+      "sources": [
+        "packages/video-floors/README.md",
+        "docs/research/video/corpora/video-story-and-formats/lists/03-hooks.md",
+        "docs/research/video/corpora/video-story-and-formats/lists/04-story-structure.md",
+        "docs/research/video/corpora/video-story-and-formats/lists/07-titles-thumbnails-packaging.md",
+        "docs/research/video/corpora/video-story-and-formats/ADOPTION.md"
+      ]
+    }
+  ]
+}

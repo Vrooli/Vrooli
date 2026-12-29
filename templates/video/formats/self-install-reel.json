@@ -1,0 +1,110 @@
+{
+  "id": "self-install-reel",
+  "name": "Self-Install Process Reel",
+  "category": "direct-response",
+  "description": "Turn job-site photos or a short process sequence into an animated step-by-step reel where the install builds itself.",
+  "promise": "A viewer sees every step and believes the process is simpler than they feared.",
+  "runtime_seconds": {
+    "min": 15,
+    "max": 45,
+    "default": 25
+  },
+  "aspect_ratios": [
+    "9:16",
+    "4:5"
+  ],
+  "channels": [
+    "tiktok",
+    "reels",
+    "youtube-shorts"
+  ],
+  "hook": {
+    "archetype": "result-then-rewind",
+    "first_seconds": 2,
+    "guidance": "Show the finished install first, then snap to step 1; overlay 'Watch it install itself' or a concrete outcome."
+  },
+  "structure": [
+    {
+      "role": "result-hook",
+      "seconds": [
+        0,
+        3
+      ],
+      "guidance": "Finished object + one line of outcome."
+    },
+    {
+      "role": "steps",
+      "seconds": [
+        3,
+        19
+      ],
+      "guidance": "3-7 crisp steps; each photo/asset animates into place with a short label; show a tool or measurement where it matters."
+    },
+    {
+      "role": "result-return",
+      "seconds": [
+        19,
+        23
+      ],
+      "guidance": "Return to finished state with the key benefit/result."
+    },
+    {
+      "role": "cta",
+      "seconds": [
+        23,
+        25
+      ],
+      "guidance": "One quote/booking/follow action."
+    }
+  ],
+  "visual_grammar": "Real job photos or short clips as source plates, cut out/parallax into a consistent scene; step number and label in one place; same room/object stays spatially coherent across steps; brand palette but not sterile.",
+  "typography": "Step number + 2-5 word label; big readable on phone; consistent placement; captions for spoken explanation; avoid covering the installed item.",
+  "motion": "Each step enters with one motion (slide, drop, snap, reveal); use spring/settle; keep sequence additive so viewer tracks progress; step changes on beat.",
+  "sound": "Satisfying tactile clicks/snaps per step; short synth/percussion bed; optional synthetic voice reading steps; keep total <= 45 s.",
+  "design_aesthetics": [
+    "surfaces-materials-finishes-felt",
+    "botanical"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "Steps match the real process and order; do not invent steps, safety or results.",
+    "Source photos/clips are owned or rights-cleared; cutout edges inspected."
+  ],
+  "technologies": [
+    "image-tools",
+    "hyperframes",
+    "remotion",
+    "audio-tools",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "hammer",
+  "skill_description": "Make a self-install process reel from real photos/clips: result hook, animated step sequence, satisfying motion/sound and honest process/CTA.",
+  "workflow": [
+    "Collect real process evidence and verify step order; note safety/tool requirements.",
+    "Choose the consistent scene and cutout treatment; storyboard 3-7 steps + result return.",
+    "Animate each step, add minimal labels/sound, test phone legibility and process accuracy."
+  ],
+  "failure_modes": [
+    "Invented or missing step",
+    "Static slideshow",
+    "Labels covering the work",
+    "Overlong intro before the result"
+  ],
+  "disclosure": "Disclose synthetic voice/imagery; show real work and avoid misleading before/after or safety claims.",
+  "sources": [
+    "https://dsrx.vercel.app/r/self-install-reel-skill"
+  ],
+  "evidence_grade": "E2",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

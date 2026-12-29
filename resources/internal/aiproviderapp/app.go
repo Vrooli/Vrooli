@@ -440,25 +440,38 @@ type liveChecker struct {
 	client *openai.Client
 }
 
-func (c liveChecker) Present(ctx context.Context, _ []string, models []string) (map[string]bool, error) {
-	raw, err := c.client.ListModels(ctx)
-	if err != nil {
-		return nil, err
-	}
-	response, err := openai.NormalizeModels(raw, "live", "", 0)
-	if err != nil {
-		return nil, err
-	}
-	want := map[string]bool{}
-	for _, model := range models {
-		want[model] = false
-	}
-	for _, model := range response.Models {
-		if _, tracked := want[model.ID]; tracked {
-			want[model.ID] = true
+func (c liveChecker) Present(ctx context.Context, endpoint string, models []string) (map[string]bool, error) {
+	return ensure.ObserveCatalog(ctx, []string{endpoint}, models, func(ctx context.Context, _ string) ([]string, error) {
+		raw, err := c.client.ListModels(ctx)
+		if err != nil {
+			return nil, err
 		}
-	}
-	return want, nil
+		var envelope struct {
+			Data   []json.RawMessage `json:"data"`
+			Models []json.RawMessage `json:"models"`
+		}
+		if err := json.Unmarshal(raw, &envelope); err != nil {
+			return nil, err
+		}
+		entries := envelope.Data
+		if entries == nil {
+			entries = envelope.Models
+		}
+		if entries == nil {
+			return nil, errors.New("provider model catalog has no complete data array")
+		}
+		ids := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			var model struct {
+				ID string `json:"id"`
+			}
+			if err := json.Unmarshal(entry, &model); err != nil {
+				return ids, err
+			}
+			ids = append(ids, strings.TrimSpace(model.ID))
+		}
+		return ids, nil
+	})
 }
 
 func redact(key string) string {

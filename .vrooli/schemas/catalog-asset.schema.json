@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "catalog-asset/v1",
   "title": "UI Catalog Asset",
-  "description": "The desired-state UI asset catalog, living in `scenarios/react-component-library/catalog/` (config.json + assets/<domain>/<name>.json). One schema covers two document kinds discriminated by the top-level `kind`: `catalog-config` (the vocabularies and per-kind defaults, authored once) and `catalog-asset` (one file per desired asset).\n\nDOCTRINE:\n\n1. THE CATALOG DESCRIBES INTENT; `component.json` DESCRIBES REALITY. Nothing here records whether an asset exists, builds, or passes anything. An entry with no implementation is normal — that is the point. Coverage is computed by joining catalog ids against implementation manifests, which carry a nullable `catalogId` back-reference; an implementation with no catalog entry is a legitimate *supplemental* asset, not an error. Never add `implemented`, `coverage`, or `status` fields here.\n\n2. ONE ASSET, MANY TARGETS. An asset id is language- and framework-neutral. `targets` declares which platforms the asset is *wanted* for; implementations are discovered per target and never recorded here. Coverage is an (asset x target) matrix. This is what lets a future SwiftUI or egui library share this catalog, the experience contract, and the capability registry without sharing a line of source.\n\n3. DEPENDENCIES POINT ONE WAY, AND ONLY `requires` IS COPIED. `kind` carries a dependency rank: foundation < runtime-hook = runtime-service = adapter < primitive < component < pattern < page-template. An asset may `requires` only assets of equal or lower rank; a Button must never know about a form. Adoption copies the transitive `requires` closure and nothing else. `suggests` is offered at adopt time and never copied. `expects` is a port satisfied by the target's existing template `provides` block or an already-adopted asset, so a satisfied port copies nothing — which is what keeps deep layering affordable under copy-adoption.\n\n4. TASTE LIVES ON THE DESIGN KIT, NOT HERE. Benchmarks, art direction, material model, motion character, and content rhythm are kit-level properties. The only per-asset aesthetic fields are `signatureMoment` (the one interaction a user would recognize) and `avoid` (negative constraints, which are more actionable than positive ones and several of which are lintable).\n\n5. CAPABILITIES ARE REFERENCES, NOT PROSE. `requiredCapabilities` and `expects` resolve against experience-capability-registry/v1 — the first against capabilities carrying the `promises` facet, the second against the `port` facet. The parser enforces facet correctness. Whether a required capability is currently provable is derived there, never asserted here.\n\n6. THERE IS NO INDEX FILE. The directory tree is the registry; a flat catalog manifest is a generated artifact. A hand-maintained index of several hundred entries would be wrong within a week.",
+  "description": "The desired-state UI asset catalog, living in `scenarios/react-component-library/catalog/` (config.json + assets/<domain>/<name>.json). One schema covers two document kinds discriminated by the top-level `kind`: `catalog-config` (the vocabularies and per-kind defaults, authored once) and `catalog-asset` (one file per desired asset).\n\nDOCTRINE:\n\n1. THE CATALOG DESCRIBES INTENT; `component.json` DESCRIBES REALITY. Nothing here records whether an asset exists, builds, or passes anything. An entry with no implementation is normal — that is the point. Coverage is computed by joining catalog ids against implementation manifests, which carry a nullable `catalogId` back-reference; an implementation with no catalog entry is a legitimate *supplemental* asset, not an error. Never add `implemented`, `coverage`, or `status` fields here.\n\n2. ONE ASSET, MANY TARGETS. An asset id is language- and framework-neutral. `targets` declares which platforms the asset is *wanted* for; implementations are discovered per target and never recorded here. Coverage is an (asset x target) matrix. This is what lets a future SwiftUI or egui library share this catalog, the experience contract, and the capability registry without sharing a line of source.\n\n3. DEPENDENCIES POINT ONE WAY, AND ONLY `requires` IS COPIED. `kind` carries a dependency rank: foundation < runtime-hook = runtime-service = adapter < primitive < component < pattern < page-template. An asset may `requires` only assets of equal or lower rank; a Button must never know about a form. Adoption copies the transitive `requires` closure and nothing else. `suggests` is offered at adopt time and never copied. `expects` is a port satisfied by the target's existing template `provides` block or an already-adopted asset, so a satisfied port copies nothing — which is what keeps deep layering affordable under copy-adoption.\n\n4. TASTE LIVES ON THE DESIGN KIT; BEHAVIOR LIVES IN THE ASSET DESCRIPTION. Benchmarks, art direction, material model, motion character, and content rhythm are kit-level properties. Describe a distinctive interaction in the asset's user-facing description rather than adding a per-asset aesthetic vocabulary.\n\n5. CAPABILITIES ARE REFERENCES, NOT PROSE. `requiredCapabilities` and `expects` resolve against experience-capability-registry/v1 — the first against capabilities carrying the `promises` facet, the second against the `port` facet. The parser enforces facet correctness. Whether a required capability is currently provable is derived there, never asserted here.\n\n6. THERE IS NO INDEX FILE. The directory tree is the registry; a flat catalog manifest is a generated artifact. A hand-maintained index of several hundred entries would be wrong within a week.",
   "oneOf": [
     { "$ref": "#/$defs/ConfigDocument" },
     { "$ref": "#/$defs/AssetDocument" }
@@ -155,21 +155,6 @@
             "patternProperties": { "^x-": {} },
             "additionalProperties": false
           }
-        },
-        "avoidVocabulary": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["id", "description"],
-            "properties": {
-              "id": { "$ref": "#/$defs/Slug" },
-              "description": { "type": "string", "minLength": 15 },
-              "lintable": { "type": "boolean", "default": false, "description": "Whether this constraint can be checked statically today." }
-            },
-            "patternProperties": { "^x-": {} },
-            "additionalProperties": false
-          },
-          "description": "Canonical negative constraints assets may cite in `avoid`. Open in the asset document, enumerated here so the common ones stay consistent and the lintable subset is knowable."
         }
       },
       "patternProperties": { "^x-": {} },
@@ -257,7 +242,6 @@
           },
           "description": "Removes a default gate. Requires a human-readable reason, mirroring the experience spec's floorOptOuts. A blocking gate may not be opted out of without also lowering the asset's target maturity."
         },
-        "beauty": { "$ref": "#/$defs/Beauty" },
         "deprecation": {
           "type": "object",
           "required": ["reason", "replacedBy"],
@@ -490,35 +474,6 @@
           },
           "patternProperties": { "^x-": {} },
           "additionalProperties": false
-        }
-      },
-      "patternProperties": { "^x-": {} },
-      "additionalProperties": false
-    },
-
-    "Beauty": {
-      "type": "object",
-      "description": "The only per-asset aesthetic fields. Everything else about visual character — benchmarks, art direction, material model, motion character, content rhythm — belongs to the design kit, because at catalog scale per-asset taste vocabularies become thousands of unvalidated strings no checker reads.",
-      "properties": {
-        "signatureMoment": {
-          "type": "object",
-          "required": ["description"],
-          "properties": {
-            "description": {
-              "type": "string",
-              "minLength": 25,
-              "description": "The one interaction a user would recognize without a logo. Most of the value is in forcing the question at authoring time: an asset that cannot name its signature moment usually does not have one."
-            },
-            "required": { "type": "boolean", "default": false, "description": "Whether reaching target maturity requires this moment to be realized and attested." }
-          },
-          "patternProperties": { "^x-": {} },
-          "additionalProperties": false
-        },
-        "avoid": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/Slug" },
-          "uniqueItems": true,
-          "description": "Negative constraints, drawn from config's avoidVocabulary where one fits. Open set — an unlisted value parses and is advisory until promoted."
         }
       },
       "patternProperties": { "^x-": {} },

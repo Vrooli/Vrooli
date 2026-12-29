@@ -190,7 +190,7 @@ What Changed:
   
   Trigger: Operator requested a light investigation and seven-day strategy for Aquila marketing, marketing-team maturity, capability search, and Prompt Manager objectives/HUD/chat; preserve every requirement.
   Approach: Read local discovery results, existing marketing instruments, capability documentation, team configuration, limited UI surfaces, and family orchestration guidance. Preserve 30 requirements and a proposed ownership/delivery strategy; avoid implementation investigation.
-  Evidence: /home/matthalloran8/Vrooli/.vrooli/artifacts/aquila-launch-2026-09-17/brief.md
+  Evidence: .vrooli/artifacts/aquila-launch-2026-09-17/brief.md
   Outcome: Captured source intent, 19 capability categories, preliminary evidence, five proposed workstreams, Sept 17 launch target, acceptance cases and search question corpus. Document Manager ingestion unavailable due to disabled doc-parse and setup build failure. No execution family started or marketing assets produced.
 Next Command:
   `recall <query>` — retrieve related memory

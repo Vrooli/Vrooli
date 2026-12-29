@@ -1,0 +1,65 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "oversimplified",
+  "name": "OverSimplified",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@OverSimplified",
+  "promise": "Retell a historical event as a funny, fast story of motives and mistakes, with an animated map.",
+  "audience": "A broad entertainment-first audience who will happily learn history if it is a good story.",
+  "runtime": {
+    "min": 480,
+    "max": 1500,
+    "default": 780
+  },
+  "topic_selection": "Pick an event with real drama and one strange true detail; favour wars, revolutions and characters with strong motives.",
+  "narrative": "Cast the event as a story: strange detail, the board (map and period), actors with wants, the turn, the aftermath and a dry joke. Comedy from irony, not from mangling facts.",
+  "audio": "Dry, funny narration with character voices; an original period-inflected score; SFX on map moves; no copyrighted music.",
+  "visual_grammar": "Simple animated maps and character staging in a period palette; the map is a live actor; comedy in timing; two-part format for big events.",
+  "pacing": "Fast and joke-dense but the plot stays legible; map push-ins and token moves; hard cuts between chapters.",
+  "packaging": "Irreverent story titles naming the event; thumbnails are a dramatic, funny still with the map/characters; two-part releases for large events.",
+  "signature_devices": [
+    "Animated map that moves with the armies",
+    "A cast given wants and reasons",
+    "A dry joke on the historical irony",
+    "Chaptered two-part structure"
+  ],
+  "copy_without": [
+    "Copying their character style, jokes or scripts",
+    "Comedy that mangles the facts",
+    "Uncited contested interpretation as settled",
+    "A date-by-date timeline with no story"
+  ],
+  "routes": {
+    "formats": [
+      "history-narrative-documentary"
+    ],
+    "styles": [
+      "halftone-dossier"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "html-film",
+      "ffmpeg",
+      "image-tools"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@OverSimplified",
+    "templates/video/formats/history-narrative-documentary.json",
+    "docs/research/video/corpora/video-story-and-formats/lists/02-viral-formats-by-lane.md"
+  ]
+}

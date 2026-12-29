@@ -1,0 +1,118 @@
+{
+  "id": "winning-ad-remix",
+  "name": "Winning Ad Remix",
+  "category": "social-ads",
+  "description": "Pick a live ad whose format is visibly working in a target category, extract its mechanism, and remake it for our brand with original assets and own claims.",
+  "promise": "A platform-native ad built on a proven format and offer structure, not a generic template.",
+  "runtime_seconds": {
+    "min": 8,
+    "max": 45,
+    "default": 20
+  },
+  "aspect_ratios": [
+    "9:16",
+    "4:5",
+    "1:1"
+  ],
+  "channels": [
+    "meta-ads",
+    "tiktok",
+    "reels",
+    "youtube-shorts"
+  ],
+  "hook": {
+    "archetype": "borrowed-format-or-offer-first",
+    "first_seconds": 1,
+    "guidance": "Use the format's native stopping device: POV caption, reply-to-comment card, warning line, confession/list promise, before/after split, header band or offer-first."
+  },
+  "structure": [
+    {
+      "role": "format-hook",
+      "seconds": [
+        0,
+        3
+      ],
+      "guidance": "Reproduce the mechanism only: text device, framing and opening action; change the brand surface."
+    },
+    {
+      "role": "mechanism",
+      "seconds": [
+        3,
+        12
+      ],
+      "guidance": "The ad's persuasion mechanism (demo, comparison, problem-agitation, testimonial) with our evidence."
+    },
+    {
+      "role": "proof-or-offer",
+      "seconds": [
+        12,
+        18
+      ],
+      "guidance": "One concrete proof, price, or outcome allowed by approved claims."
+    },
+    {
+      "role": "cta",
+      "seconds": [
+        18,
+        20
+      ],
+      "guidance": "One verb or one button-shaped end card; 1-2 s hold."
+    }
+  ],
+  "visual_grammar": "Match the format's native editing grammar (creator-to-camera, hands-only demo, unboxing reaction, whiteboard numbers, screen+presenter, game three-shapes, short drama cliffhanger) while replacing all people, footage, logos and scripts with original or rights-cleared assets.",
+  "typography": "Use the observed caption family as a preset: labelled box, colour pill, keyword highlight, word-by-word caps or fixed label; keep within the central safe area; one typography voice per ad.",
+  "motion": "Follow observed cut cadence for the chosen format; every beat answers 'what changed'; no default all-layer fade.",
+  "sound": "Voice-first when the format has a spoken hook; trend sound only if rights-cleared; keep mix per destination; record source/licence of every borrowed element.",
+  "design_aesthetics": [
+    "reference-seeds-y2k-sony-ads",
+    "botanical",
+    "surfaces-materials-finishes-thermal-gradient"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "Record a style card (format, aesthetic ids, typography, motion, palette, seed), exact source/prompt/provenance, and export hashes.",
+    "Never copy a creator's exact script, audio, likeness or protected characters; lift the mechanism and change the surface.",
+    "Quote ad performance only with its platform, date, objective and grade; ranks are not conversion rates."
+  ],
+  "technologies": [
+    "prose-studio",
+    "hyperframes",
+    "image-tools",
+    "audio-tools",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production",
+    "video-marketing-ads"
+  ],
+  "generate_skill": true,
+  "skill_icon": "sparkles",
+  "skill_description": "Audit a reference ad's mechanism inside a data-driven ad format, then produce an original, rights-clean remix for our product and objective.",
+  "workflow": [
+    "State objective, funnel stage, audience, channel, offer and permitted claims.",
+    "Select an ad format and hook form from the registry; record the observed reference mechanism and what is different.",
+    "Write 3 hook variants using one mechanism each; pick with a measurable test.",
+    "Produce original assets, assemble, check captions/disclosure/safe zones and export channel variants."
+  ],
+  "failure_modes": [
+    "Copying a winner's surface or exact script",
+    "Quoting an ungraded performance number",
+    "Generic template with no mechanism",
+    "Missing legal/disclosure line in regulated categories"
+  ],
+  "disclosure": "Disclose AI generation and paid relationships; mark legal lines inside frame when regulated claims appear.",
+  "sources": [
+    "library/marketing-creative/lists/05-ad-formats-and-hit-rates.md",
+    "library/marketing-creative/lists/06-top-ads-tiktok-meta.md",
+    "https://agent.enrichlabs.ai/ads?lv=0039bd3d-2ff4-4741-b1fb-f5ade3800b25"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

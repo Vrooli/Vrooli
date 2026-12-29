@@ -34,10 +34,28 @@ DELIVERABLE_RECORDS = REPO / "tools/deliverable-records/deliverable_records.py"
 BENCHMARK = Path("research/topics/ai-video-production-and-funnels/knowledge/VIDEO-QUALITY-BENCHMARK.md")
 
 # Measurement thresholds. Each finding in the scorecard names the threshold it was measured against.
+# Loudness, true peak and sentence reading speed come from templates/video/craft/.
+def _craft_thresholds():
+    try:
+        targets = json.loads((REPO / "templates/video/craft/audio/targets.json").read_text())
+        row = targets["destinations"][targets.get("default", "short_form")]
+        reading = json.loads((REPO / "templates/video/craft/text/reading.json").read_text())
+        return {
+            "loudness_target_lufs": float(row["integrated_lufs"]),
+            "loudness_tolerance_lu": float(row["tolerance_lu"]),
+            "true_peak_max_dbtp": float(row["hard_peak_dbtp"]),
+            "caption_cps_flag": float(reading["sentence"]["reading_speed_cps_adult"]),
+        }
+    except Exception:
+        return {"loudness_target_lufs": -14.0, "loudness_tolerance_lu": 1.0,
+                "true_peak_max_dbtp": -1.0, "caption_cps_flag": 17.0}
+
+
+_CRAFT_THRESHOLDS = _craft_thresholds()
 PROFILE = {
-    "loudness_target_lufs": -14.0,      # online video delivery
-    "loudness_tolerance_lu": 2.0,
-    "true_peak_max_dbtp": -1.0,
+    "loudness_target_lufs": _CRAFT_THRESHOLDS["loudness_target_lufs"],
+    "loudness_tolerance_lu": _CRAFT_THRESHOLDS["loudness_tolerance_lu"],
+    "true_peak_max_dbtp": _CRAFT_THRESHOLDS["true_peak_max_dbtp"],
     "silence_floor_db": -50,
     "silence_min_s": 1.0,
     "internal_silence_flag_s": 2.0,
@@ -55,7 +73,7 @@ PROFILE = {
     "floor_frames_per_film": 60,        # a 10-minute film gets a frame at least every 10 s
     "merge_frames_s": 0.35,
     "caption_offset_flag_s": 0.3,
-    "caption_cps_flag": 20.0,
+    "caption_cps_flag": _CRAFT_THRESHOLDS["caption_cps_flag"],
     "wer_flag": 0.05,
     "uncertain_word": 0.7,              # marked (?) in the transcript
     "motion_strips": 8,                 # the most animated seconds, each shown as 4 frames 1/3 s apart
@@ -1016,7 +1034,7 @@ def pinned(path):
 
 
 def rubric(runtime_home):
-    """Dimensions, score anchors and lane tests, read from the video quality benchmark."""
+    """Dimensions, lane tests and scoring boundary read from the benchmark."""
     path = Path(runtime_home) / BENCHMARK
     text = path.read_text()
 
@@ -1033,12 +1051,18 @@ def rubric(runtime_home):
             rows.append({"id": re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"), "name": name, "evidence": evidence})
         return rows
 
-    anchors = re.search(r"Score 1[–-]10 per dimension with anchors at ([^.]+)\.", text)
-    if not anchors:
-        raise ScorecardError(f"{path} states no score anchors")
+    if "## Evidence and score boundary" in text and "## What changes by category" in text:
+        boundary = text.split("## What changes by category", 1)[0]
+        evidence = text.split("## Evidence and score boundary", 1)[1].split("\n| Shared dimension |", 1)[0]
+    else:
+        # Small fixture/legacy benchmark: retain its actual scoring statement without inventing policy.
+        boundary = text.split("\n| Shared dimension |", 1)[0]
+        evidence = "\n".join(line for line in text.splitlines() if re.match(r"\d+\. ", line))
+    if not boundary or not evidence.strip():
+        raise ScorecardError(f"{path} does not declare the benchmark's score boundary")
     return {"source": str(path), "sha256": hashlib.sha256(text.encode()).hexdigest(),
             "dimensions": table("Shared dimension"), "lanes": table("Lane"),
-            "anchors": f"Score 1-10 per dimension with anchors at {anchors.group(1)}."}
+            "score_boundary": evidence.strip(), "ten_target": boundary.strip()}
 
 
 def build(cut, out, *, script=None, brief=None, captions=None, references=(), previous=None,
@@ -1137,40 +1161,46 @@ def critic_brief(folder, packet=None, answer=None):
     packet = Path(packet).resolve() if packet else folder / "packet"
     answer = Path(answer).resolve() if answer else folder / "critic.json"
     refs = [o for o in scorecard["compared"] if o["role"] == "reference"]
-    previous = next((o for o in scorecard["compared"] if o["role"] == "previous"), None)
     shared = shared_critic_text()
     fills = {
-        "<artifact and exact version>": f"the film in the packet {packet}, measured from one exact cut",
-        "<play it start to finish with sound, then muted | read every page and do the reader's task>":
+        "<play it start to finish with sound, then muted, from its tools/media-production/film_scorecard.py packet | read every page and do the reader's task>":
             "go through every contact sheet in time order beside the timed transcript, then the measurements of "
             "sound, speech, cuts, motion and captions",
-        "the last version <path>": f"the last version {packet / 'previous'}" if previous else "the last version (none given)",
-        "the reference examples <paths>": "the reference examples " + (", ".join(str(packet / 'references' / o['label']) for o in refs) or "(none given)"),
-        "the rubric at <path>": "the rubric below",
+        "the lane's frozen reference tier <tier and paths>": "the lane's frozen reference tier " +
+            (", ".join(str(packet / "references" / o["label"]) for o in refs) or "(none given)"),
+        "<rubric path>": "the rubric below",
     }
     for placeholder, value in fills.items():
         if placeholder not in shared:
             raise ScorecardError(f"the shared critic brief no longer has '{placeholder}'; update film_scorecard.py")
         shared = shared.replace(placeholder, value)
-    if re.search(r"<[^>]+>", shared):
-        raise ScorecardError("the shared critic brief has a placeholder film_scorecard.py does not fill")
+    owned_placeholders = ("<artifact and exact version>", "<tier and paths>", "<rubric path>")
+    if any(token in shared for token in owned_placeholders):
+        raise ScorecardError("the shared critic brief has a film-packet placeholder film_scorecard.py does not fill")
     rub = scorecard["rubric"]
-    lines = [shared, "",
+    score_boundary = rub.get("score_boundary") or rub.get("anchors")
+    if not score_boundary:
+        raise ScorecardError("the saved scorecard does not include its scoring guidance")
+    previous_note = (f"The best kept version's packet is {packet / 'previous'}. Compare it as requested above."
+                     if any(o["role"] == "previous" for o in scorecard["compared"]) else "")
+    lines = [shared, "", previous_note,
              f"(Shared critic brief: {REVIEW_BRIEFS.relative_to(REPO)}. The film-packet notes below say how it applies when the film is a packet.)", "",
              "## Film-packet notes", "",
              f"You cannot play this film. {packet}/README.md says what stands in for it. Read in that order:",
              "contact sheets with the transcript first, then answer the cold-viewer questions, then the measurements"
              + (", then the brief" if (packet / "brief.md").exists() else "") + ".",
-             "The measurements in summary.md are facts measured from the exact cut. They replace listening and playback.",
-             "Judge sound, voice, motion and pacing from them, the transcript, the frames and the motion strips.",
+             "The measurements in summary.md describe this exact cut; missing perceptual evidence stays unknown.",
+             "Judge only dimensions supported by the packet modalities; mark unsupported perception unknown.",
              "A word marked (?) was heard with low confidence: do not count it as a defect unless the captions or picture confirm it.",
              "In this packet, 'could not take in'",
              "means a packet part that is missing, unknown or unreadable. Name it, and score 1 any dimension that depends only on it.",
              "Do not open anything outside the packet. Do not look for other scores of this film.", "",
-             "## Rubric", "", rub["anchors"], "", "| Dimension id | Dimension | Evidence an exceptional cut supplies |", "| --- | --- | --- |"]
+             "## Rubric", "", score_boundary, "", "| Dimension id | Dimension | Evidence an exceptional cut supplies |", "| --- | --- | --- |"]
     lines += [f"| `{d['id']}` | {d['name']} | {d['evidence']} |" for d in rub["dimensions"]]
     lines += ["", "Apply the lane that fits the film:", "", "| Lane | Distinctive tests |", "| --- | --- |"]
     lines += [f"| {d['name']} | {d['evidence']} |" for d in rub["lanes"]]
+    if rub.get("ten_target"):
+        lines += ["", "## 10/10 target", "", rub["ten_target"]]
     lines += ["", "## Cold-viewer questions", "", "Answer these from the sheets and transcript alone, before the measurements" +
               (" and brief" if (packet / "brief.md").exists() else "") + ":", ""]
     lines += [f"- `{key}`: {question}" for key, question in COLD_QUESTIONS.items()]

@@ -4,9 +4,9 @@ on:
   schedule:
     - cron: '17 3 * * *'
   push:
-    branches: [master]
+    branches: [master, main]
   pull_request:
-    branches: [master]
+    branches: [master, main]
   workflow_dispatch:
 
 # Limit permissions to only what's needed
@@ -40,13 +40,23 @@ jobs:
         with:
           go-version: ${{ steps.go-version.outputs.value }}
 
+      - name: Read pinned Node version
+        id: node-version
+        shell: bash
+        run: echo "value=$(jq -r '.version' internal/tools/node/tool.json)" >> "$GITHUB_OUTPUT"
+
       - name: Setup Node and pnpm
         uses: actions/setup-node@cdca7365b2dadb8aad0a33bc7601856ffabcc48e # v4.3.0
         with:
-          node-version: 22
+          node-version: ${{ steps.node-version.outputs.value }}
+
+      - name: Read pinned pnpm version
+        id: pnpm-version
+        shell: bash
+        run: echo "value=$(jq -r '.version' internal/tools/pnpm/tool.json)" >> "$GITHUB_OUTPUT"
 
       - name: Enable pnpm
-        run: corepack enable && corepack prepare pnpm@10.14.0 --activate
+        run: corepack enable && corepack prepare pnpm@${{ steps.pnpm-version.outputs.value }} --activate
 
       - name: Run setup with no pre-existing package output
         run: |
@@ -666,6 +676,60 @@ jobs:
         with:
           go-version: ${{ steps.go-version.outputs.value }}
 
+      - name: Check release source archive member names and links
+        if: runner.os != 'Windows'
+        run: go test -count=1 ./cmd/vrooli-dist -run '^TestReleaseSource'
+
+      - name: Run node bootstrap engine and shim contract tests
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -count=1 ./internal/releaseinstall ./internal/nodebundle ./internal/nodebootstrap ./internal/cli/vroolicli
+          VROOLI_NODE_BUNDLE_REAL_BUILD=1 VROOLI_NODE_BUNDLE_REAL_TARGET=windows/amd64 go test -count=1 ./internal/nodebundle -run '^TestBuildRealNodeBundleIncludesSatisfiableSupportArtifacts$'
+          go test -count=1 ./internal/cliinstall -run '^TestStopRecordedWindowsTaskUsesSharedNativeUninstaller$'
+          bash install/install_test.sh
+          bash install/bridge_node_test.sh
+          bash scenarios/vrooli-bridge/bootstrap/bootstrap_test.sh
+
+      - name: Parse PowerShell node bootstrap scripts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($path in @('install/install.ps1', 'install/bridge-node.ps1', 'install/install_test.ps1', 'scenarios/vrooli-bridge/bootstrap/bootstrap.ps1', 'packages/cli-core/install/Platform.ps1', 'packages/cli-core/install.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $failed = $true
+              $errors | ForEach-Object { Write-Error "${path}:$($_.Extent.StartLineNumber): $($_.Message)" }
+            }
+          }
+          if ($failed) { exit 1 }
+          Write-Output 'PowerShell bootstrap scripts parsed cleanly.'
+
+      - name: Run Windows node bootstrap and agent-service tests
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -count=1 ./internal/nodebootstrap -run '^TestWindows'
+          go test -count=1 ./internal/clifreshness -run '^TestFirstInstallUsesOnlyTheStagedReleaseImage$'
+          go test -count=1 ./internal/config -run '^TestDurableOwned'
+          go test -count=1 ./internal/releaseinstall -run '^Test(ExtractSourceArchiveLink|ExtractSourceArchiveRejectsTraversal|SourceSymlinkFallback)'
+          go test -count=1 ./packages/node-join ./packages/setup-contract
+          go test -count=1 ./internal/releaseinstall -run '^(TestInstallMinimalProfileSkipsManagedServiceArtifacts|TestInstallRejectsIncompleteNodeBundleBeforeMutation|TestInstallRecordsAuthenticatedReleaseReceipt|TestInstallRejectsMismatchedReleaseProvenance|TestInstallRejectsProvenanceMissingTarget|TestReadReceiptRejectsCorruptAndUnsupportedRecords)$'
+          (cd scenarios/vrooli-bridge/api && go test -count=1 ./handlers/readiness)
+          (cd scenarios/vrooli-bridge/cli && go test -count=1 ./domains/readiness ./domains/pairing)
+          cd scenarios/vrooli-bridge/agent
+          go test -count=1 ./internal/service
+
+      - name: Run Windows installer PowerShell fixture tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./install/install_test.ps1
+
       - name: Run native typed-executor conformance
         id: executor
         shell: bash
@@ -685,6 +749,28 @@ jobs:
         working-directory: packages/platform-go
         run: go test -count=1 ./...
 
+      - name: Verify native CLI refresh and installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -count=1 ./internal/cliinstall -run '^TestRefresh(CLIRequiresManagerDiscoveredCanonicalExecutable|LockCancellationReleasesTarget)$'
+          cd packages/cli-core
+          go test -count=1 ./cmd/cli-installer
+          go test -count=1 ./cliutil ./cliapp \
+            -run '^Test(RefreshLaunchLock|RefreshChildReceipt|InvalidRefreshReceipt|ReplacementCannotBypassReceipt|FailedSourceReadBlocksOnlyForeground)'
+
+      - name: Verify native lifecycle ownership and transition decisions
+        id: lifecycle_host
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence_dir="$RUNNER_TEMP/unit-health-native-evidence"
+          mkdir -p "$evidence_dir"
+          go test -json -count=1 ./internal/lifecycle/transition | tee "$evidence_dir/transition-tests.json"
+          go test -json -count=1 ./internal/process ./internal/lifecycle \
+            -run '^Test(Teardown|DescendantGroups|DescribeAuthentication|AgentManagerRestart(Preserves|Retains)|BackgroundServiceIsReaped)' \
+            | tee "$evidence_dir/lifecycle-host-tests.json"
+
       # platform-go owns every OS-specific body in the fleet — containment,
       # identity, process, locks — and it is a separate module, so the
       # repo-root cross-build of ./internal/... ./cmd/... never reaches it.
@@ -700,7 +786,7 @@ jobs:
         working-directory: packages/platform-go
         run: |
           set -euo pipefail
-          for target in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64 freebsd/amd64; do
+          for target in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64 windows/arm64 freebsd/amd64; do
             os=${target%/*}
             arch=${target#*/}
             echo "::group::$os/$arch"
@@ -744,10 +830,11 @@ jobs:
             --arg generated_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --arg executor_outcome "${{ steps.executor.outcome }}" \
             --arg platform_go_outcome "${{ steps.platform_go.outcome }}" \
+            --arg lifecycle_host_outcome "${{ steps.lifecycle_host.outcome }}" \
             --arg api_e2e_outcome "${{ steps.api_e2e.outcome }}" \
             --arg compile_adapters_outcome "${{ steps.compile_adapters.outcome }}" \
             --arg targeted_conformance_outcome "${{ steps.targeted_conformance.outcome }}" \
-            '{schemaVersion: 1, runnerOS: $runner_os, runnerArch: $runner_arch, goOS: $goos, goArch: $goarch, commit: $sha, generatedAt: $generated_at, outcomes: {executor: $executor_outcome, platformGo: $platform_go_outcome, apiE2E: $api_e2e_outcome, compileAdapters: $compile_adapters_outcome, targetedConformance: $targeted_conformance_outcome}}' \
+            '{schemaVersion: 1, runnerOS: $runner_os, runnerArch: $runner_arch, goOS: $goos, goArch: $goarch, commit: $sha, generatedAt: $generated_at, outcomes: {executor: $executor_outcome, platformGo: $platform_go_outcome, lifecycleHost: $lifecycle_host_outcome, apiE2E: $api_e2e_outcome, compileAdapters: $compile_adapters_outcome, targetedConformance: $targeted_conformance_outcome}}' \
             > "$evidence_dir/manifest.json"
           mkdir -p "$GITHUB_WORKSPACE/.vrooli/evidence/native-platform"
           cp "$evidence_dir/manifest.json" "$GITHUB_WORKSPACE/.vrooli/evidence/native-platform/${RUNNER_OS}-$(go env GOARCH).json"
@@ -760,6 +847,19 @@ jobs:
           path: ${{ runner.temp }}/unit-health-native-evidence
           if-no-files-found: error
           retention-days: 14
+
+  audio-tools-evidence-rule:
+    name: Audio tools evidence selection rule
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check data-only selection rule and evidence tests
+        working-directory: scenarios/audio-tools
+        run: |
+          python3 scripts/check_selection_rule.py
+          cd api && GOWORK=off go test ./internal/evidence -run 'TestSelectionRule|TestSensors|TestNaturalness|TestNoSilentDefault|TestCanaryOnDrift'
 
   platforms:
     name: Scheduled platform gate

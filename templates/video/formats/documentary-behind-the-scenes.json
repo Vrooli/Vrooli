@@ -1,0 +1,112 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "documentary-behind-the-scenes",
+  "name": "Documentary Behind the Scenes",
+  "category": "story",
+  "description": "Real people, process and place footage as proof, with the platform or product as the stage rather than a narrated feature tour.",
+  "promise": "The viewer believes the work is real because they watched it happen.",
+  "runtime_seconds": {
+    "min": 45,
+    "max": 180,
+    "default": 90
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "real-moment-in-progress",
+    "first_seconds": 2,
+    "guidance": "Open on real work already happening with natural sound; no title card or interview setup first."
+  },
+  "structure": [
+    {
+      "role": "open",
+      "seconds": [
+        0,
+        10
+      ],
+      "guidance": "A real process moment in progress, with hands, tools, place and natural sound."
+    },
+    {
+      "role": "work",
+      "seconds": [
+        10,
+        45
+      ],
+      "guidance": "The real work and its constraint: a decision, a failure, a fix; product as the place it happens."
+    },
+    {
+      "role": "payoff",
+      "seconds": [
+        45,
+        75
+      ],
+      "guidance": "The visible result and the person's reaction or explanation."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        75,
+        90
+      ],
+      "guidance": "One-line context/name and destination; no marketing slogans over the process."
+    }
+  ],
+  "visual_grammar": "Observational handheld or locked documentary framing, natural light, real workspace; product appears as the actual tool used; cutaways show genuine process, not stock.",
+  "typography": "Minimal lower-thirds at 2.5-3.5% frame height; captions 2.2-2.8%; no giant marketing cards over the work.",
+  "motion": "Let actions finish; cut on process beats; 2-4 shots per 10 s; no hyperactive zooms or decorative transitions.",
+  "sound": "Natural sound and real speech are primary; music quiet or absent under dialogue; do not drown process foley.",
+  "design_aesthetics": [
+    "soft-focus-bare",
+    "magazine-cover",
+    "historic-movements-bauhaus-1919-1933"
+  ],
+  "quality_rules": [
+    "Footage and people are real, consented and rights-cleared; disclose synthetic stand-ins.",
+    "Show an actual process and result, not a staged feature demo pretending to be documentary.",
+    "Product claims stay within what the captured work proves.",
+    "Sound records real speech and process foley; no wall-to-wall stock music.",
+    "No fabricated interviews, testimonials or outcomes.",
+    "Keep captions inside safe zones and off faces."
+  ],
+  "technologies": [
+    "browser-automation-studio",
+    "device-studio",
+    "ffmpeg",
+    "audio-tools",
+    "image-tools"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer believes the work is real because they watched it happen.",
+  "workflow": [
+    "Find one real process with a visible constraint, decision and payoff.",
+    "Get consent and capture natural sound plus multiple angles of the work.",
+    "Log the process beats and choose the honest story spine.",
+    "Cut on actions, keep real sound primary, and verify every claim against the footage.",
+    "Export with consent, provenance and disclosure."
+  ],
+  "failure_modes": [
+    "Staged fake documentary",
+    "Uncredited process footage",
+    "Marketing slogan over real work",
+    "Feature tour disguised as behind the scenes"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#documentary-behind-the-scenes"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

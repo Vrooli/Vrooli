@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vrooli.plan-kernel/v1",
+  "title": "Plan kernel shapes",
+  "description": "The JSON shapes of tools/plan-kernel/plan_kernel.py. The ref pattern is plan_kernel.REF_PATTERN; a test pins every copy to it.",
+  "$defs": {
+    "ref": {
+      "type": "string",
+      "description": "A typed reference: step:<line>:M<n>, line:<line>, goal:<id>, cap:cap.<id>, risk:<line>:R<n>, route:<line>:H<n>, proposed:<line>:P<n>, work:<topic>:<ws> (a research workstream), work:<line>:<row> (a line's own Work row), topic:<slug> or none.",
+      "pattern": "^(step:[A-Z][A-Z0-9]{0,15}:M[0-9]+[a-z]?|line:[A-Z][A-Z0-9]{0,15}|goal:[a-z][a-z0-9-]*|cap:cap\\.[a-z0-9][a-z0-9-]*|risk:[A-Z][A-Z0-9]{0,15}:R[0-9]+|route:[A-Z][A-Z0-9]{0,15}:H[0-9]+[a-z]?|proposed:[A-Z][A-Z0-9]{0,15}:P[0-9]+|work:(?:[a-z0-9][a-z0-9-]*|[A-Z][A-Z0-9]{0,15}):[A-Za-z0-9][A-Za-z0-9._-]*|topic:[a-z0-9][a-z0-9-]*|none)$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "basis": {
+      "enum": [
+        "measured",
+        "sourced",
+        "assumed",
+        "unknown"
+      ],
+      "description": "How the value is known, best first."
+    },
+    "need": {
+      "enum": [
+        "measure",
+        "unblock",
+        "respond",
+        "push"
+      ]
+    },
+    "dayRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "earliest",
+        "expected",
+        "latest"
+      ],
+      "description": "earliest <= expected <= latest.",
+      "properties": {
+        "earliest": {
+          "$ref": "#/$defs/date"
+        },
+        "expected": {
+          "$ref": "#/$defs/date"
+        },
+        "latest": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "range",
+        "beyond_horizon"
+      ],
+      "description": "plan_kernel.projection_json: a DayRange, or null when unknown or beyond. beyond_horizon is true when the work does not finish within HORIZON_DAYS (a century) at its pace: a known state, behind any needed-by day.",
+      "properties": {
+        "range": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/dayRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "beyond_horizon": {
+          "type": "boolean"
+        }
+      },
+      "if": {
+        "properties": {
+          "beyond_horizon": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "range": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "amount",
+        "currency"
+      ],
+      "properties": {
+        "amount": {
+          "type": [
+            "number",
+            "string",
+            "null"
+          ],
+          "description": "A number or an exact fraction text n/d; null is unknown."
+        },
+        "currency": {
+          "type": "string"
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "subject",
+        "kind",
+        "value",
+        "source"
+      ],
+      "description": "One history row projected by events.read; history files are never rewritten.",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "subject": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "value": {},
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The row's line in its file (newline-delimited); null when not read from a file."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,857 @@
+{
+  "schema": "vrooli.video.launch-approaches/v1",
+  "source": "docs/research/video/external-skills-2026-12-16.md; templates/video/craft/pipeline/style-dimensions.json",
+  "note": "Launch approaches are the second axis beside design style. Style is extracted from the scenario's canonical design tokens when available; approach is chosen by brief, seed or RNG. This catalog is an open set of starting points, not a closed taxonomy or a mandate: adapt/combine them, or add a record via `launch_director.py new-approach` / `templates/video/launch/approaches/<id>.json`. Never reskin one approach three times for flagship directions; approach beats scale to the full target runtime and short look excerpts are not complete candidates.",
+  "design_style": {
+    "precedence": [
+      {
+        "id": "scenario-design-tokens",
+        "path": "scenarios/<scenario>/ui/src/design-tokens.css",
+        "standard": "canonical --color-* / --font-* contract read by brand-manager discovery; updated standard (Aquila/web-console is the reference implementation)",
+        "required_roles": [
+          "background",
+          "surface",
+          "foreground",
+          "primary",
+          "primary_foreground",
+          "font_sans"
+        ]
+      },
+      {
+        "id": "scenario-styling-json",
+        "path": "scenarios/<scenario>/.vrooli/styling.json",
+        "standard": "landing-page template structured styling pack"
+      },
+      {
+        "id": "brand-manager",
+        "path": "brand-manager assignments status <scenario> + brands tokens",
+        "standard": "owner projection, but report drift when scenario design-tokens.css exists and differs"
+      },
+      {
+        "id": "seeded-aesthetics",
+        "path": "templates/design/aesthetics/*.json + templates/video/craft/pipeline/style-dimensions.json",
+        "standard": "seeded fallback when the scenario has no canonical visual identity"
+      }
+    ],
+    "never": [
+      "invent a palette that ignores scenario tokens",
+      "use the stale brand-manager record over a newer scenario design-tokens.css without reporting the conflict",
+      "reuse the last film's look as the default"
+    ]
+  },
+  "approaches": [
+    {
+      "id": "ui-choreography",
+      "name": "UI Choreography",
+      "format": "ui-launch-film",
+      "thesis": "The real interface is the actor: one workflow on a continuous stage, shown through a committed camera, a legible cursor and kinetic type.",
+      "promise": "A stranger can name what the product does and why it matters after one muted pass, and believes the UI really did it.",
+      "signature_move": "One real UI fragment is the continuous stage; the camera pushes through a lime state change that becomes the next beat's ground.",
+      "dials": {
+        "energy": "kinetic",
+        "density": "single-focus",
+        "ground": "product-surface",
+        "depth": "3d-parallax",
+        "camera": "continuous-glide",
+        "type": "brand-grotesk",
+        "texture": "fine-grain",
+        "colour": "brand-palette",
+        "product": "literal-capture",
+        "sound": "sound-design-led",
+        "voice": "optional-narrator",
+        "arc": "single-workflow",
+        "rhetorical_device": "pure-demonstration",
+        "turn": "mid-proof",
+        "climax": "state-change",
+        "ending": "product-in-use",
+        "opening_state": "mid-action",
+        "copy_placement": "centred-statements",
+        "human_presence": "cursor-only"
+      },
+      "structure": [
+        {
+          "role": "hook",
+          "seconds": [
+            0,
+            4
+          ],
+          "buys": "Buys attention: the viewer sees a real result already moving and a claim they can parse on mute.",
+          "guidance": "Open on the changed UI state or a typed prompt already completing; one readable statement, no page chrome."
+        },
+        {
+          "role": "proof",
+          "seconds": [
+            4,
+            12
+          ],
+          "buys": "Buys trust: the viewer watches one workflow change state because of a visible action.",
+          "guidance": "Magnify one UI object to >=0.04H text and >=0.55W; park cursor, press, show target answering one frame later."
+        },
+        {
+          "role": "proof-two",
+          "seconds": [
+            12,
+            20
+          ],
+          "buys": "Buys depth: a second capability appears as the same object changing state, not a menu tour.",
+          "guidance": "Keep one ground and one camera family; vary shot distance and focus, not the visual language."
+        },
+        {
+          "role": "close",
+          "seconds": [
+            20,
+            24
+          ],
+          "buys": "Buys the next action: the result resolves into a small wordmark and one destination.",
+          "guidance": "End on the product still in use or a short lockup; final hold 0.6-1.4 s, never a footer bar."
+        }
+      ],
+      "shot_grammar": [
+        "Crop to one readable UI object at a time (prompt, message, diff, result); never hold a full editor window at capture size.",
+        "Two-node camera rig: outer node owns dolly scale, inner node owns 3D turn. Everything the camera moves lives inside the rig.",
+        "Cursor is a 44x54 white-fill/dark-stroke stage prop with a real shadow; parks before pressing and presses for 2-3 frames.",
+        "Show no browser/OS chrome or fake laptop shell; the UI plane floats as a designed object with brand identity.",
+        "Each beat starts already moving and resolves for a readable hold before the cut."
+      ],
+      "ground": "Brand surface with one physical light source, subtle grain and a screen-fixed dot grid; never a flat swatch behind a tiny card.",
+      "typography": "Brand type only. Statements centred in the optical band at 7-11% frame height with a written emphasis budget; UI text stays inside the real capture.",
+      "motion": "Decelerating arrivals (most travel in 4-8 frames then a long tail), hard cuts mid-motion, one visible spring at most; no CSS transitions or wall-clock animation.",
+      "sound": "Measured UI ticks tied to real actions, one quiet bed, silence before the decisive state change; no whoosh on every cut.",
+      "required_assets": [
+        "real product capture or current fixture capture",
+        "scenario design tokens",
+        "brand mark asset",
+        "approved claims"
+      ],
+      "technologies": [
+        "html-film",
+        "hyperframes",
+        "remotion",
+        "browser-automation-studio",
+        "ffmpeg"
+      ],
+      "quality_rules": [
+        "Frame 0 is not black or a bare logo; the claim or result is legible by 1.0 s.",
+        "No page chrome: no corner labels, tracked-caps kickers, counters, progress bars or footer bars.",
+        "One hero per frame; two equal panels never share a claim frame.",
+        "UI proof text is >=0.04H and the fragment fills >=0.55W or is deliberately cropped by the frame edge.",
+        "Every cut lands on motion; every shot resolves; end hold is 0.6-1.4 s.",
+        "No unapproved copy, invented metrics or decorative mock interface."
+      ],
+      "failure_modes": [
+        "Static screenshot panned like a slideshow",
+        "Tiny UI card on a dark void",
+        "Cursor too small to see on a saturated button",
+        "Full-window capture with unreadable chrome"
+      ],
+      "best_for": [
+        "workspace products",
+        "AI tools",
+        "developer tools",
+        "dashboard features"
+      ],
+      "sources": [
+        "AbubakrChan/product-launch-motion",
+        "pritamux/ui-perspective-shots",
+        "Tejashmakwana/motionmaxxing",
+        "templates/video/formats/ui-launch-film.json"
+      ]
+    },
+    {
+      "id": "kinetic-type-manifesto",
+      "name": "Kinetic Type Manifesto",
+      "format": "kinetic-type-film",
+      "thesis": "The claim is an argument built out of type and one designed world; real product proof arrives as hard-cut evidence, not as the wallpaper.",
+      "promise": "The viewer repeats the film's core sentence and remembers one visual transformation that belongs to the brand's verb.",
+      "signature_move": "The claim's key verb reshapes into the product's real control, so the next proof cut lands on the object the word became.",
+      "dials": {
+        "energy": "driving",
+        "density": "layered",
+        "ground": "flat-graphic",
+        "depth": "flat-2d",
+        "camera": "locked-cuts",
+        "type": "expressive-display",
+        "texture": "print-grain",
+        "colour": "duotone-brand",
+        "product": "abstracted-insert",
+        "sound": "music-led",
+        "voice": "none",
+        "arc": "question-open",
+        "rhetorical_device": "contradiction",
+        "turn": "early",
+        "climax": "type-morph",
+        "ending": "mid-motion",
+        "opening_state": "full-subtract",
+        "copy_placement": "split-phrase",
+        "human_presence": "none"
+      },
+      "structure": [
+        {
+          "role": "hook",
+          "seconds": [
+            0,
+            3
+          ],
+          "buys": "Buys a belief: one sentence lands word-by-word as a claim the viewer wants resolved.",
+          "guidance": "Whole words arrive 2-5 frames apart, no typewriter headline; spend scale once."
+        },
+        {
+          "role": "turn",
+          "seconds": [
+            3,
+            6
+          ],
+          "buys": "Buys the turn: a key word changes identity or opens a gap for the product object.",
+          "guidance": "Per-glyph swap or split-phrase opening; hard cut on motion."
+        },
+        {
+          "role": "proof",
+          "seconds": [
+            6,
+            14
+          ],
+          "buys": "Buys evidence: hard-cut real UI fragments prove the claim is operable.",
+          "guidance": "Crop one readable product state per proof; no card-on-void; carry one edge or shape across the cut."
+        },
+        {
+          "role": "close",
+          "seconds": [
+            14,
+            17
+          ],
+          "buys": "Buys the next action: the sentence resolves to a compact wordmark and one destination.",
+          "guidance": "End loud or mid-motion; no web-footer end card."
+        }
+      ],
+      "shot_grammar": [
+        "One focal word or phrase per beat, placed by role: centred statement at y 0.50-0.54, split phrases at x 0.10/0.72.",
+        "Words arrive whole from 0.03-0.24H offsets with blur clearing in 4-8 frames; no letter-by-letter headline typing.",
+        "Use one carried shape, letterform or colour block to hand off across cuts.",
+        "Real product proof is a magnified fragment with identity, not a generic white card.",
+        "Vary at least four dials from any UI-choreography direction: this approach may share brand colours but not layout, ground or pacing."
+      ],
+      "ground": "One graphic world built from the brand's ink, one accent and a deterministic texture/tile field; flat only where the brand is flat.",
+      "typography": "Brand display face at 7-16% frame height; tight display tracking; at most one accent word per beat; wordmark only at the close.",
+      "motion": "Word-level timing on speech/beat rhythm, hard cuts mid-motion, one signature morph, no uniform fade or bounce on every object.",
+      "sound": "Music-led with designed accents on the type morph and hard cuts; no narration unless the brief calls for it.",
+      "required_assets": [
+        "scenario design tokens",
+        "real product proof fragments",
+        "brand mark",
+        "licensed or original music"
+      ],
+      "technologies": [
+        "html-film",
+        "hyperframes",
+        "remotion",
+        "ffmpeg"
+      ],
+      "quality_rules": [
+        "Words arrive whole, not as a default fade; headlines are never typed with a caret.",
+        "One emphasis word or colour event per beat; no glow, gradient text or default bounce.",
+        "Product proof is real, magnified and readable; no invented UI or stats.",
+        "No corner labels, chapter counters, progress bars or kicker-above-headline decks.",
+        "Hard cuts land on motion and every transition carries something from the previous frame.",
+        "Muted comprehension works: the type alone tells the claim, the proof alone supports it."
+      ],
+      "failure_modes": [
+        "Giant cropped word with no product proof",
+        "Three centred title cards in a row",
+        "Every word entering with the same fade and slide",
+        "Type world that could belong to any brand"
+      ],
+      "best_for": [
+        "brand-led launches",
+        "manifestos",
+        "feature announcements with short claims",
+        "teaser cuts"
+      ],
+      "sources": [
+        "Tejashmakwana/motionmaxxing",
+        "bangtutorial/bang-motion",
+        "AbubakrChan/product-launch-motion",
+        "templates/video/formats/kinetic-type-film.json"
+      ]
+    },
+    {
+      "id": "editorial-evidence",
+      "name": "Editorial Evidence",
+      "format": "editorial-launch-film",
+      "thesis": "A calm, designed document world where real product artifacts are presented like evidence in a considered field report.",
+      "promise": "The viewer trusts the product more because the claim is handled with restraint, clear typography and visible proof.",
+      "signature_move": "Each real UI artifact sits like a printed field note; one continuous rule connects proof to proof across the film.",
+      "dials": {
+        "energy": "contemplative",
+        "density": "airy",
+        "ground": "paper",
+        "depth": "shallow-stack",
+        "camera": "locked-slow-push",
+        "type": "brand-grotesk-editorial",
+        "texture": "paper-grain",
+        "colour": "ink-plus-signal",
+        "product": "framed-artifact",
+        "sound": "organic-texture",
+        "voice": "narrated",
+        "arc": "day-in-the-life",
+        "rhetorical_device": "single-object-examined",
+        "turn": "late",
+        "climax": "quiet-proof",
+        "ending": "problem-absent",
+        "opening_state": "document-on-desk",
+        "copy_placement": "marginalia",
+        "human_presence": "voice-only"
+      },
+      "structure": [
+        {
+          "role": "hook",
+          "seconds": [
+            0,
+            5
+          ],
+          "buys": "Buys curiosity: one concrete artifact and a single restraint statement establish the subject.",
+          "guidance": "Open on a real captured artifact at readable size; one line of copy, generous negative space."
+        },
+        {
+          "role": "proof-one",
+          "seconds": [
+            5,
+            13
+          ],
+          "buys": "Buys belief: the artifact changes state while a sparse annotation explains only what changed.",
+          "guidance": "Use a real capture or crop; animate a line/annotation, not the whole page."
+        },
+        {
+          "role": "proof-two",
+          "seconds": [
+            13,
+            21
+          ],
+          "buys": "Buys trust: a second artifact shares the same editorial grammar and advances the story.",
+          "guidance": "Vary the artifact scale and crop; keep one continuous ground and rule system."
+        },
+        {
+          "role": "close",
+          "seconds": [
+            21,
+            26
+          ],
+          "buys": "Buys action: the evidence resolves to a small mark and one clear next step.",
+          "guidance": "End with a spacious held lockup or product still in use; no end-card footer."
+        }
+      ],
+      "shot_grammar": [
+        "Artifacts sit on a paper ground as framed objects with real margins and contact shadows; never on a dark void.",
+        "Marginalia type at 4-7% height sits in deliberate grid columns aligned to artifact edges.",
+        "Use one continuous rule or connector that moves between beats to carry continuity.",
+        "Slow push or held frame only; motion comes from the artifact state change, annotation draw or light shift.",
+        "Keep edges generous: no text in the outer 10% band; avoid dense full-page captures."
+      ],
+      "ground": "Warm paper or brand light surface with deterministic print grain and one signal colour reserved for proof/action.",
+      "typography": "Brand sans or a deliberate editorial pairing; high hierarchy contrast, quiet body copy, no decorative tracked-caps kickers.",
+      "motion": "Slow, eased, few events; annotation draws and one artifact reveal per beat; no constant drifting or decorative particles.",
+      "sound": "Organic texture: felt piano/mallets, room tone, soft paper/UI cues; calm narration with silence around the proof.",
+      "required_assets": [
+        "real captured artifacts or current fixture captures",
+        "scenario design tokens",
+        "approved claims",
+        "brand mark"
+      ],
+      "technologies": [
+        "html-film",
+        "hyperframes",
+        "remotion",
+        "ffmpeg"
+      ],
+      "quality_rules": [
+        "Artifacts are real captures, never reconstructed UI; any fictional data is recorded in provenance.",
+        "No page-chrome labels, corner counters or kicker-over-headline layouts.",
+        "Reading holds are real: no line of copy is on screen for less than its reading time.",
+        "One signal colour with one meaning; paper/ground texture stays deterministic fixed.",
+        "Every beat adds a new piece of evidence; nothing is decoration.",
+        "End on the product or a quiet lockup, not a footer bar."
+      ],
+      "failure_modes": [
+        "Scrapbook collage of unrelated screenshots",
+        "Tiny screenshot on a huge flat paper field",
+        "Decorative stamps and pseudo-editorial labels",
+        "Slow pace with no state change"
+      ],
+      "best_for": [
+        "trust-heavy products",
+        "case studies",
+        "founder/company launches",
+        "documentation and workflow tools"
+      ],
+      "sources": [
+        "Tejashmakwana/motionmaxxing",
+        "AbubakrChan/product-launch-motion",
+        "Vincentwei1021/video-shotcraft",
+        "templates/video/formats/editorial-launch-film.json"
+      ]
+    },
+    {
+      "id": "cinematic-product-hero",
+      "name": "Cinematic Product Hero",
+      "format": "product-3d-render",
+      "thesis": "A single product or material object is staged under real light and camera physics; the core verb is performed physically before the interface proves it.",
+      "promise": "The viewer feels the product is a designed object of quality and understands the one mechanism by watching it act.",
+      "signature_move": "A physical material object performs the product's core verb; the brand accent arrives only at the moment the mechanism resolves.",
+      "dials": {
+        "energy": "building",
+        "density": "hero-only",
+        "ground": "material-stage",
+        "depth": "deep-3d",
+        "camera": "orbit-macro",
+        "type": "minimal-mono-meta",
+        "texture": "cinematic-grain",
+        "colour": "monochrome-plus-signal",
+        "product": "hero-object",
+        "sound": "cinematic-pulse",
+        "voice": "narrated",
+        "arc": "problem-solve",
+        "rhetorical_device": "single-object-examined",
+        "turn": "mid",
+        "climax": "light-reveal",
+        "ending": "brand-mark",
+        "opening_state": "close-macro",
+        "copy_placement": "single-caption",
+        "human_presence": "none"
+      },
+      "structure": [
+        {
+          "role": "hook",
+          "seconds": [
+            0,
+            5
+          ],
+          "buys": "Buys intrigue: a close macro of a real object/motion establishes material and stakes.",
+          "guidance": "Start on a physical close-up or real product hardware motion; one short line names the subject."
+        },
+        {
+          "role": "mechanism",
+          "seconds": [
+            5,
+            13
+          ],
+          "buys": "Buys understanding: the object performs the core verb under a motivated camera move.",
+          "guidance": "Use Blender/Three.js/asset-3d or real captured hardware; one camera move per shot, physically lit."
+        },
+        {
+          "role": "proof",
+          "seconds": [
+            13,
+            20
+          ],
+          "buys": "Buys credibility: hard cut to the real interface proving the same verb happens in software.",
+          "guidance": "Carry the object's silhouette or accent into the UI proof; keep UI readable."
+        },
+        {
+          "role": "close",
+          "seconds": [
+            20,
+            25
+          ],
+          "buys": "Buys resolution: brand mark and one destination after the mechanism resolves.",
+          "guidance": "Land on a small mark with a living light/shadow hold; no web-footer card."
+        }
+      ],
+      "shot_grammar": [
+        "Use real 3D/material assets or hardware capture; declare generated surfaces and never fake product claims with generic stock objects.",
+        "Macro to medium framing with shallow depth of field; one motivated orbit/dolly/push per shot.",
+        "Light has a visible source, direction and falloff; no flat void behind a small object.",
+        "Hard cut from physical object to real UI proof, carrying shape/colour/pose.",
+        "Readable type is a single caption per beat, not a slide deck."
+      ],
+      "ground": "A physical or physically rendered stage: material surface, studio light, contact shadow, grain; never an arbitrary gradient blob.",
+      "typography": "Sparse brand type or one deliberate role-driven secondary face; captions small, centred or aligned to light, no chrome.",
+      "motion": "Camera orbit/dolly/push with real optical feel, object acting under physics, one key light reveal; cuts on motion.",
+      "sound": "Low cinematic pulse, tactile material foley and one payoff hit; narration optional and short.",
+      "required_assets": [
+        "3D/modeled or captured product object",
+        "lighting/staging plan",
+        "real UI proof",
+        "scenario design tokens"
+      ],
+      "technologies": [
+        "blender",
+        "threejs",
+        "asset-3d",
+        "image-tools",
+        "html-film",
+        "ffmpeg"
+      ],
+      "quality_rules": [
+        "The physical object must perform the product's core verb, not sit as an arbitrary trophy.",
+        "Never imply invented hardware capability; label generated/illustrative surfaces in provenance.",
+        "One hero per frame, physically lit with depth and contact shadow.",
+        "Hard cut to real product proof; no fake UI or reconstructed interface.",
+        "No page chrome, counters, progress bars or deck layouts.",
+        "End hold is short and designed; no generic logo+tagline+button footer."
+      ],
+      "failure_modes": [
+        "Generic glowing orb unrelated to the product",
+        "3D object on empty void with no proof",
+        "Camera spin with no meaning",
+        "Stock object standing in for real hardware"
+      ],
+      "best_for": [
+        "hardware",
+        "installed software",
+        "spatial products",
+        "flagship brand moments"
+      ],
+      "sources": [
+        "Vincentwei1021/video-shotcraft",
+        "Phantom-Con-Artist/unparalleled-motion-design",
+        "Tejashmakwana/motionmaxxing",
+        "templates/video/formats/product-3d-render.json"
+      ]
+    },
+    {
+      "id": "task-demo-voiceover",
+      "name": "Task Demo with Voiceover",
+      "format": "screen-demo-voiceover",
+      "thesis": "One real task is demonstrated end-to-end at readable scale with a calm narrator and callouts that only mark state changes.",
+      "promise": "The viewer can repeat the task themselves and knows exactly what the product changes.",
+      "signature_move": "No cut until the task completes; every overlay points only at the state that just changed.",
+      "dials": {
+        "energy": "measured",
+        "density": "task-focused",
+        "ground": "screen-world",
+        "depth": "flat-2d",
+        "camera": "locked-holds",
+        "type": "brand-grotesk",
+        "texture": "clean",
+        "colour": "brand-palette",
+        "product": "literal-capture",
+        "sound": "narrator-forward",
+        "voice": "narrated",
+        "arc": "single-task",
+        "rhetorical_device": "pure-demonstration",
+        "turn": "payoff-late",
+        "climax": "result-reveal",
+        "ending": "next-action",
+        "opening_state": "screen-ready",
+        "copy_placement": "overlay-callouts",
+        "human_presence": "presenter-cursor"
+      },
+      "structure": [
+        {
+          "role": "hook",
+          "seconds": [
+            0,
+            3
+          ],
+          "buys": "Buys relevance: the viewer sees the task's start state and hears one concrete outcome.",
+          "guidance": "Name the task and the user in one line over the real start state."
+        },
+        {
+          "role": "steps",
+          "seconds": [
+            3,
+            13
+          ],
+          "buys": "Buys competence: each visible action causes the next state with one callout.",
+          "guidance": "Keep cursor/action and state change readable; never cut mid-step; voice leads with pauses."
+        },
+        {
+          "role": "payoff",
+          "seconds": [
+            13,
+            18
+          ],
+          "buys": "Buys proof: let the result breathe on screen without covering it.",
+          "guidance": "Hold the completed state; callout names the concrete result only."
+        },
+        {
+          "role": "next",
+          "seconds": [
+            18,
+            21
+          ],
+          "buys": "Buys action: one destination or next step, short and clear.",
+          "guidance": "One next action; no feature list or generic end-card footer."
+        }
+      ],
+      "shot_grammar": [
+        "Frame the real task at a readable crop; UI text in the action area is >=0.04H or magnified.",
+        "Cursor/action and resulting state change stay in the same shot; cut only on completed steps or the payoff.",
+        "Callouts sit near the changed state and exit before the next action.",
+        "No fake browser chrome around the product; use a designed surface or direct full-bleed capture.",
+        "One task per film; keep navigation chrome minimal or cropped out."
+      ],
+      "ground": "Brand surface or direct product capture with a controlled frame; generous margins around the action.",
+      "typography": "Brand sans; one clear headline per act, callouts 2.6-4% height, captions readable, no page chrome.",
+      "motion": "Mostly locked holds with UI motion carrying the story; subtle push-in only to reveal a result; cuts on completed state changes.",
+      "sound": "Narrator-forward with clear pauses; light bed and action-tied UI cues; no busy sound effects.",
+      "required_assets": [
+        "real task capture or current fixture capture",
+        "approved script and claims",
+        "scenario design tokens",
+        "narrator audio"
+      ],
+      "technologies": [
+        "browser-automation-studio",
+        "device-studio",
+        "html-film",
+        "audio-tools",
+        "ffmpeg"
+      ],
+      "quality_rules": [
+        "The task completes on screen; no cut before the result.",
+        "Every overlay is tied to a visible state change and never covers the result.",
+        "Narration wording matches approved copy; captions and sidecar timing match.",
+        "Readable UI and captions at phone width; no tiny full-window tour.",
+        "No page chrome or template deck layout.",
+        "End on the completed result or one next action."
+      ],
+      "failure_modes": [
+        "Speed-run montage with no readable state",
+        "Callouts floating over unrelated UI",
+        "Narrator describing features not visible",
+        "Too much chrome, unreadable text"
+      ],
+      "best_for": [
+        "how-to launches",
+        "workflow products",
+        "feature demos",
+        "sales-call attachments"
+      ],
+      "sources": [
+        "Video Shotcraft",
+        "AbubakrChan/product-launch-motion",
+        "templates/video/formats/screen-demo-voiceover.json"
+      ]
+    },
+    {
+      "id": "sizzle-montage",
+      "name": "Sizzle Montage",
+      "format": "showreel",
+      "thesis": "A fast, rhythmic sequence of real product states and designed type where every cut lands on visible change.",
+      "promise": "The viewer feels range, speed and craft in one pass and wants the next project or product.",
+      "signature_move": "Every cut hides a real state change in the first frame of the next shot, so the montage never plays as random pretty clips.",
+      "dials": {
+        "energy": "relentless",
+        "density": "maximal",
+        "ground": "full-bleed-capture",
+        "depth": "mixed-2d-3d",
+        "camera": "whip-hard-cuts",
+        "type": "type-as-image",
+        "texture": "high-contrast",
+        "colour": "full-brand-spectrum",
+        "product": "rapid-montage",
+        "sound": "beat-led",
+        "voice": "none",
+        "arc": "question-held",
+        "rhetorical_device": "absence",
+        "turn": "early",
+        "climax": "pattern-break",
+        "ending": "mid-motion",
+        "opening_state": "full-frame-motion",
+        "copy_placement": "single-verb",
+        "human_presence": "hands-cursor"
+      },
+      "structure": [
+        {
+          "role": "hook",
+          "seconds": [
+            0,
+            3
+          ],
+          "buys": "Buys energy: the strongest real state change appears on frame 0 with one short verb.",
+          "guidance": "Start mid-action; no title slate."
+        },
+        {
+          "role": "montage",
+          "seconds": [
+            3,
+            11
+          ],
+          "buys": "Buys range: 3-5 real states cut on strong changes with one visual rule carried through.",
+          "guidance": "Each clip shows one action/result; cuts on motion; avoid repeated layouts."
+        },
+        {
+          "role": "turn",
+          "seconds": [
+            11,
+            14
+          ],
+          "buys": "Buys meaning: a short designed type beat names what the montage adds up to.",
+          "guidance": "One clear statement, not three feature bullets."
+        },
+        {
+          "role": "close",
+          "seconds": [
+            14,
+            17
+          ],
+          "buys": "Buys action: land on the product or mark while motion still resolves.",
+          "guidance": "Short held end; no footer card."
+        }
+      ],
+      "shot_grammar": [
+        "Every shot contains a visible state change; no static clip without a moving UI element or camera.",
+        "Cut on peak motion/beat; carry one colour, shape or cursor gesture across cuts.",
+        "One readable subject per clip; no equal split-screen panels unless the claim is a comparison.",
+        "Mix full-bleed real capture with one designed type beat; do not make every shot a card.",
+        "End before the idea is spent; keep the final held card under 1.4 s."
+      ],
+      "ground": "Real captures dominate; graphic ground only for the turn beat, tied to the brand palette.",
+      "typography": "Short verbs/statements as image, giant scale spent once; no metadata, counters or page chrome.",
+      "motion": "Beat-synced hard cuts, whip/scale acceleration where motivated, no random transitions; each clip resolves visually before cut? cut on motion with carried action.",
+      "sound": "Beat-led electronic/organic bed with designed accents on the turn and final hit; no narration by default.",
+      "required_assets": [
+        "multiple real product state captures",
+        "music with beat map",
+        "scenario design tokens",
+        "brand mark"
+      ],
+      "technologies": [
+        "html-film",
+        "hyperframes",
+        "remotion",
+        "ffmpeg"
+      ],
+      "quality_rules": [
+        "Every cut exposes a new real state or idea; no filler beauty shot.",
+        "No repeated layout for consecutive beats; vary crop, scale and ground.",
+        "Readable at phone width and muted; no tiny UI texture claiming proof.",
+        "No page chrome, counters, progress bars or footer bars.",
+        "Use one accent meaning and avoid random colour per clip.",
+        "End under 1.4 s hold with motion resolving."
+      ],
+      "failure_modes": [
+        "Fast random clips with no through-line",
+        "Every beat same crop/layout",
+        "Music louder than designed cues",
+        "No actual product proof"
+      ],
+      "best_for": [
+        "launch-day sizzle",
+        "portfolio reel",
+        "multi-feature announcements",
+        "social teasers"
+      ],
+      "sources": [
+        "Vincentwei1021/video-shotcraft",
+        "Phantom-Con-Artist/unparalleled-motion-design",
+        "templates/video/formats/showreel.json"
+      ]
+    },
+    {
+      "id": "founder-manifesto",
+      "name": "Founder Manifesto",
+      "format": "founder-to-camera",
+      "thesis": "A real human names the belief and friction, then the film cuts to the product proving it before returning to the face.",
+      "promise": "The viewer trusts the person and the product because a specific belief is demonstrated rather than performed.",
+      "signature_move": "The presenter names a belief, then the film cuts mid-sentence to the product proving it before returning to the face.",
+      "dials": {
+        "energy": "conversational",
+        "density": "sparse",
+        "ground": "real-room-or-field",
+        "depth": "shallow",
+        "camera": "locked-eyeline",
+        "type": "documentary-subtitle",
+        "texture": "natural-grain",
+        "colour": "warm-neutral-plus-signal",
+        "product": "proof-inserts",
+        "sound": "room-tone-voice",
+        "voice": "narrated",
+        "arc": "origin-build-log",
+        "rhetorical_device": "testimony",
+        "turn": "late",
+        "climax": "demonstrated-result",
+        "ending": "direct-address",
+        "opening_state": "face-already-talking",
+        "copy_placement": "lower-third-then-inserts",
+        "human_presence": "presenter-face"
+      },
+      "structure": [
+        {
+          "role": "hook",
+          "seconds": [
+            0,
+            5
+          ],
+          "buys": "Buys trust: a real person names a specific belief/problem in their own voice.",
+          "guidance": "Open on the speaker already mid-thought in a real environment; subtitles readable, no logo slate."
+        },
+        {
+          "role": "proof",
+          "seconds": [
+            5,
+            13
+          ],
+          "buys": "Buys credibility: the film cuts from the speaker to a real product proof of the claim.",
+          "guidance": "Carry the spoken word across the cut into a visible action/result."
+        },
+        {
+          "role": "proof-two",
+          "seconds": [
+            13,
+            19
+          ],
+          "buys": "Buys depth: return to the speaker for a short turn, then a second proof.",
+          "guidance": "Keep speech and image tightly word-synced; cut on the noun/verb."
+        },
+        {
+          "role": "close",
+          "seconds": [
+            19,
+            24
+          ],
+          "buys": "Buys action: direct address plus one destination or action.",
+          "guidance": "End on the person or product in use, not a logo card."
+        }
+      ],
+      "shot_grammar": [
+        "Real eyeline, natural framing and honest room light; no uncanny synthetic face presented as a real founder.",
+        "Cut on the spoken word from face to product proof; carry the object or gesture across the cut.",
+        "Subtitles/captions carry full comprehension muted; no decorative lower-third labels.",
+        "Proof inserts are real captures, magnified and readable; not stock footage.",
+        "One speaker/one place/one promise; avoid montage overload."
+      ],
+      "ground": "Real environment or honest material surface; no invented stage if the speaker is not real.",
+      "typography": "Documentary captions/subtitles clear at phone width; one restrained title or end action; no tracked-caps chrome.",
+      "motion": "Natural speaker motion, hard cuts on spoken word to proof inserts, minimal decorative movement.",
+      "sound": "Real voice and room tone primary; light score only where it supports pacing; no fake applause or hype.",
+      "required_assets": [
+        "real consented speaker or clearly disclosed synthetic persona",
+        "approved script/claims",
+        "real product proof capture",
+        "scenario design tokens"
+      ],
+      "technologies": [
+        "browser-automation-studio",
+        "device-studio",
+        "audio-tools",
+        "html-film",
+        "ffmpeg"
+      ],
+      "quality_rules": [
+        "Any synthetic presenter is disclosed; never fabricate a customer or founder testimonial.",
+        "Word-synced cut from face to product proof; captions accurate.",
+        "One belief/claim is proven on screen; no feature list.",
+        "No page chrome, counters or generic lower-third labels.",
+        "Phone-width readability and muted comprehension are checked.",
+        "End on a person/product action, not a logo+tagline+button footer."
+      ],
+      "failure_modes": [
+        "Generic talking head with no proof",
+        "Synthetic face presented as a real customer",
+        "Script reading features, not a belief",
+        "Cut to unrelated b-roll"
+      ],
+      "best_for": [
+        "founder-led brands",
+        "trust-heavy B2B",
+        "community products",
+        "kickstarters"
+      ],
+      "sources": [
+        "AbubakrChan/product-launch-motion",
+        "templates/video/formats/founder-to-camera.json"
+      ]
+    }
+  ]
+}

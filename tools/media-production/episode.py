@@ -54,6 +54,9 @@ def inspect(root, manifest, *, lock=False, visited=frozenset()):
             raise ValueError(f"Missing source or usage note: {entry['id']}")
 
     parent = record.get("continues")
+    inherited = [item for item in assets if "reuses" in item]
+    if inherited and not parent:
+        raise ValueError("Inherited files require a pinned parent episode")
     if parent:
         path = asset_path(root, root, parent["path"])
         if not DIGEST.fullmatch(parent["sha256"]) or file_hash(path) != parent["sha256"]:
@@ -61,9 +64,16 @@ def inspect(root, manifest, *, lock=False, visited=frozenset()):
         previous = inspect(root, path, visited=visited | {manifest})
         if previous["series"] != record["series"] or previous["episode"] == record["episode"]:
             raise ValueError("A continuation needs another episode from the same series")
-        promised = {item["id"] for item in previous["files"] if item.get("carry_forward")}
-        if not set(parent["reuse"]) <= promised or len(parent["reuse"]) != len(set(parent["reuse"])):
+        promised = {item["id"]: item for item in previous["files"] if item.get("carry_forward")}
+        if not set(parent["reuse"]) <= promised.keys() or len(parent["reuse"]) != len(set(parent["reuse"])):
             raise ValueError("Referenced assets must be unique and released for this handoff")
+        if inherited:
+            reused = [item["reuses"] for item in inherited]
+            if sorted(reused) != sorted(parent["reuse"]):
+                raise ValueError("Inherited files must cover each declared parent asset once")
+            for item in inherited:
+                if item["sha256"] != promised[item["reuses"]]["sha256"]:
+                    raise ValueError(f"Reused asset differs from parent: {item['id']}")
     return record
 
 

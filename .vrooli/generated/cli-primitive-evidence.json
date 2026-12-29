@@ -1,0 +1,387 @@
+{
+  "schema": "cli-primitive-evidence/v1",
+  "do_not_edit": "GENERATED FILE — do not edit by hand. Regenerate it from the scenario's CLI evidence test (UPDATE_CLI_EVIDENCE=1), which rebuilds this artifact from cli/manifest.json and the cli-core primitive handlers.",
+  "source_manifest": "cli/manifest.json",
+  "scenario": "vrooli",
+  "generator": "v1.0.0",
+  "manifest_hash": "5314e0258c3ef690edccef3f6f0b5610de84252bf125b964cba1e4cb886896a9",
+  "commands": [
+    {
+      "path": "break-glass issue",
+      "group": "break-glass",
+      "command": "issue",
+      "binding": "."
+    },
+    {
+      "path": "break-glass provision",
+      "group": "break-glass",
+      "command": "provision",
+      "binding": "."
+    },
+    {
+      "path": "break-glass reset",
+      "group": "break-glass",
+      "command": "reset",
+      "binding": "."
+    },
+    {
+      "path": "break-glass rotate",
+      "group": "break-glass",
+      "command": "rotate",
+      "binding": "."
+    },
+    {
+      "path": "break-glass status",
+      "group": "break-glass",
+      "command": "status",
+      "binding": "."
+    },
+    {
+      "path": "capability fleet",
+      "group": "capability",
+      "command": "fleet",
+      "binding": "."
+    },
+    {
+      "path": "capability ledger",
+      "group": "capability",
+      "command": "ledger",
+      "binding": "."
+    },
+    {
+      "path": "credentials delete",
+      "group": "credentials",
+      "command": "delete",
+      "binding": "."
+    },
+    {
+      "path": "credentials doctor",
+      "group": "credentials",
+      "command": "doctor",
+      "binding": "."
+    },
+    {
+      "path": "credentials list",
+      "group": "credentials",
+      "command": "list",
+      "binding": "."
+    },
+    {
+      "path": "credentials provision",
+      "group": "credentials",
+      "command": "provision",
+      "binding": "."
+    },
+    {
+      "path": "credentials status",
+      "group": "credentials",
+      "command": "status",
+      "binding": "."
+    },
+    {
+      "path": "host cron",
+      "group": "host",
+      "command": "cron",
+      "binding": "."
+    },
+    {
+      "path": "host desktop-session",
+      "group": "host",
+      "command": "desktop-session",
+      "binding": "."
+    },
+    {
+      "path": "host go-cache",
+      "group": "host",
+      "command": "go-cache",
+      "binding": "."
+    },
+    {
+      "path": "host hyperframes",
+      "group": "host",
+      "command": "hyperframes",
+      "binding": "."
+    },
+    {
+      "path": "host install",
+      "group": "host",
+      "command": "install",
+      "binding": "."
+    },
+    {
+      "path": "host inventory",
+      "group": "host",
+      "command": "inventory",
+      "binding": "."
+    },
+    {
+      "path": "host kernel-memory",
+      "group": "host",
+      "command": "kernel-memory",
+      "binding": "."
+    },
+    {
+      "path": "host reboot",
+      "group": "host",
+      "command": "reboot",
+      "binding": "."
+    },
+    {
+      "path": "host renderer-cache-repair",
+      "group": "host",
+      "command": "renderer-cache-repair",
+      "binding": "."
+    },
+    {
+      "path": "host renderer-profile",
+      "group": "host",
+      "command": "renderer-profile",
+      "binding": "."
+    },
+    {
+      "path": "host safeguard",
+      "group": "host",
+      "command": "safeguard",
+      "binding": "."
+    },
+    {
+      "path": "host service",
+      "group": "host",
+      "command": "service",
+      "binding": "."
+    },
+    {
+      "path": "host storage",
+      "group": "host",
+      "command": "storage",
+      "binding": "."
+    },
+    {
+      "path": "host triposr-source",
+      "group": "host",
+      "command": "triposr-source",
+      "binding": "."
+    },
+    {
+      "path": "host volume",
+      "group": "host",
+      "command": "volume",
+      "binding": "."
+    },
+    {
+      "path": "host wireless",
+      "group": "host",
+      "command": "wireless",
+      "binding": "."
+    },
+    {
+      "path": "keyring inspect",
+      "group": "keyring",
+      "command": "inspect"
+    },
+    {
+      "path": "keyring repair",
+      "group": "keyring",
+      "command": "repair"
+    },
+    {
+      "path": "keyring status",
+      "group": "keyring",
+      "command": "status"
+    },
+    {
+      "path": "keyring unlock",
+      "group": "keyring",
+      "command": "unlock"
+    },
+    {
+      "path": "policy list",
+      "group": "policy",
+      "command": "list"
+    },
+    {
+      "path": "policy set",
+      "group": "policy",
+      "command": "set"
+    },
+    {
+      "path": "recovery export",
+      "group": "recovery",
+      "command": "export"
+    },
+    {
+      "path": "recovery restore",
+      "group": "recovery",
+      "command": "restore",
+      "binding": "."
+    },
+    {
+      "path": "recovery verify",
+      "group": "recovery",
+      "command": "verify"
+    },
+    {
+      "path": "scenario deploy-report",
+      "group": "scenario",
+      "command": "deploy-report",
+      "binding": ".",
+      "declared_primitive": "proto_list"
+    },
+    {
+      "path": "scenario freshness",
+      "group": "scenario",
+      "command": "freshness",
+      "binding": ".",
+      "declared_primitive": "proto_list"
+    },
+    {
+      "path": "scenario list",
+      "group": "scenario",
+      "command": "list",
+      "binding": "ScenarioControlPlaneService.ListScenarios",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "scenario logs",
+      "group": "scenario",
+      "command": "logs",
+      "binding": "ScenarioControlPlaneService.GetScenarioLogs",
+      "declared_primitive": "proto_list"
+    },
+    {
+      "path": "scenario profile",
+      "group": "scenario",
+      "command": "profile",
+      "binding": "."
+    },
+    {
+      "path": "scenario restart",
+      "group": "scenario",
+      "command": "restart",
+      "binding": "ScenarioControlPlaneService.RestartScenario",
+      "declared_primitive": "proto_mutation"
+    },
+    {
+      "path": "scenario setup",
+      "group": "scenario",
+      "command": "setup",
+      "binding": "ScenarioControlPlaneService.SetupScenario",
+      "declared_primitive": "proto_mutation"
+    },
+    {
+      "path": "scenario start",
+      "group": "scenario",
+      "command": "start",
+      "binding": "ScenarioControlPlaneService.StartScenario",
+      "declared_primitive": "proto_mutation"
+    },
+    {
+      "path": "scenario status",
+      "group": "scenario",
+      "command": "status",
+      "binding": "ScenarioControlPlaneService.GetScenarioStatus",
+      "declared_primitive": "proto_list"
+    },
+    {
+      "path": "scenario stop",
+      "group": "scenario",
+      "command": "stop",
+      "binding": "ScenarioControlPlaneService.StopScenario",
+      "declared_primitive": "proto_mutation"
+    },
+    {
+      "path": "scenario validate",
+      "group": "scenario",
+      "command": "validate",
+      "binding": "."
+    },
+    {
+      "path": "scenario wait",
+      "group": "scenario",
+      "command": "wait",
+      "binding": ".",
+      "declared_primitive": "proto_list"
+    },
+    {
+      "path": "store add-passphrase",
+      "group": "store",
+      "command": "add-passphrase"
+    },
+    {
+      "path": "store change-passphrase",
+      "group": "store",
+      "command": "change-passphrase"
+    },
+    {
+      "path": "store copy",
+      "group": "store",
+      "command": "copy"
+    },
+    {
+      "path": "store copy-configure",
+      "group": "store",
+      "command": "copy-configure"
+    },
+    {
+      "path": "store copy-scheduled",
+      "group": "store",
+      "command": "copy-scheduled"
+    },
+    {
+      "path": "store init",
+      "group": "store",
+      "command": "init"
+    },
+    {
+      "path": "store lock",
+      "group": "store",
+      "command": "lock"
+    },
+    {
+      "path": "store passphrase-only",
+      "group": "store",
+      "command": "passphrase-only"
+    },
+    {
+      "path": "store rewrap",
+      "group": "store",
+      "command": "rewrap"
+    },
+    {
+      "path": "store status",
+      "group": "store",
+      "command": "status"
+    },
+    {
+      "path": "store unlock",
+      "group": "store",
+      "command": "unlock"
+    },
+    {
+      "path": "store verify-passphrase",
+      "group": "store",
+      "command": "verify-passphrase"
+    },
+    {
+      "path": "supervisor install",
+      "group": "supervisor",
+      "command": "install"
+    },
+    {
+      "path": "supervisor run",
+      "group": "supervisor",
+      "command": "run"
+    },
+    {
+      "path": "supervisor status",
+      "group": "supervisor",
+      "command": "status"
+    },
+    {
+      "path": "supervisor uninstall",
+      "group": "supervisor",
+      "command": "uninstall"
+    }
+  ]
+}

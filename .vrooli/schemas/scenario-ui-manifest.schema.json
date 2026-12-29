@@ -114,6 +114,16 @@
         }
       },
       "additionalProperties": false
+    },
+    "routes": {
+      "type": "array",
+      "description": "Concrete application paths for served UI evaluation. Readiness surfaces remain in experience data when available; this list preserves route coverage without an experience folder.",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^/"
+      },
+      "uniqueItems": true
     }
   },
   "additionalProperties": false,

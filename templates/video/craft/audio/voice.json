@@ -1,0 +1,19 @@
+{
+  "schema": "vrooli.video.audio-voice/v1",
+  "wpm_bands": {
+    "short_form": [
+      190,
+      230
+    ],
+    "explainer": [
+      135,
+      155
+    ]
+  },
+  "quality": [
+    "dialogue_first",
+    "audition_external_mic",
+    "phone_speaker_check",
+    "subtract_breaths_do_not_pump"
+  ]
+}

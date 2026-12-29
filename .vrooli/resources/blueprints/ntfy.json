@@ -1,0 +1,65 @@
+{
+  "$schema": "../schemas/resource-blueprint.schema.json",
+  "name": "ntfy",
+  "display_name": "ntfy",
+  "category": "notifications",
+  "summary": "Self-hostable publish/subscribe notification server that delivers push messages to phones and desktops over HTTP, SSE, or WebSocket.",
+  "why_it_matters": "ntfy is the strongest available answer when many unrelated scripts and services need a dead-simple curl-able notification endpoint, and its Android app can hold a direct connection to a self-hosted server with no Google push infrastructure at all. Vrooli did not adopt it because notification-hub reaches the owner's phone through Web Push from an installed scenario PWA instead, which needs no extra server, no third-party wake relay, and no separate mobile app. The capability is worth preserving because the trade-off could reverse.",
+  "when_to_use": [
+    "Arbitrary scripts, cron jobs, or non-Vrooli services need a one-line HTTP notification endpoint that does not require a PWA install.",
+    "Fully self-hosted Android delivery matters and the owner wants to avoid Firebase Cloud Messaging entirely, which the F-Droid ntfy app plus a self-hosted server can do.",
+    "A notification consumer cannot install a progressive web app, so Web Push subscription is unavailable to it.",
+    "The owner wants a notification path that survives notification-hub itself being down."
+  ],
+  "example_scenarios": [
+    "Shell scripts outside Vrooli posting completion alerts",
+    "Degoogled Android delivery with a direct server connection",
+    "A fallback alert channel independent of the notification-hub PWA origin"
+  ],
+  "integration_kind": "native-cli",
+  "platform_support": {
+    "notes": "ntfy publishes single static Go server binaries per platform, which suits the portable managed-service acquisition contract rather than a container image. The server is portable; the delivery path to an iPhone still terminates at Apple's push service regardless of where the server runs.",
+    "linux": "supported",
+    "macos": "supported",
+    "windows": "supported"
+  },
+  "prerequisites": [
+    "A publicly reachable HTTPS origin for the server, since a phone must reach it to subscribe and to fetch message bodies",
+    "Access control on the server, because an unauthenticated topic name is the only secret protecting published content",
+    "An upstream wake relay configured when iOS delivery is required, since iOS cannot hold a background connection to a self-hosted server",
+    "Credential storage for any server auth tokens"
+  ],
+  "dependencies": [],
+  "suggested_template": "native-cli",
+  "implementation_notes": [
+    "Promote to the managed-service template rather than native-cli when this is built. The blueprint schema's suggested_template enum predates managed-service, so native-cli is recorded as the closest available value; the actual target is a managed-service manifest with url acquisition, one pinned target per platform, per-target sha256 digests, and gpg-checksums provenance, following the searxng contract.",
+    "Never adopt the oci-image acquisition path. That is what leaves postgres and redis recorded unsupported on macOS and Windows, and it would prevent the resource from running on a macOS fleet node.",
+    "Keep the resource CLI to a provider-check surface, following the twilio resource. The send call belongs to notification-hub's channel adapter, not to the resource.",
+    "For iOS, self-hosting alone is not sufficient. The documented arrangement forwards a content-free poll request upstream so Apple can wake the app, after which the app fetches the body directly from the self-hosted server. Verify that behavior against the current upstream documentation before relying on it, and note that a server the phone cannot reach degrades to a contentless placeholder notification.",
+    "Declare it optional on any consuming scenario so no core scenario gains a required resource dependency."
+  ],
+  "operational_notes": [
+    "Validation must prove a real delivery to a real device. A reachable health endpoint is not evidence that a notification arrived.",
+    "Server exposure is the main operational risk surface: topic names are guessable, so authentication must be configured before any non-trivial content is published.",
+    "Version pinning matters more than usual here, because an unattended notification server that silently stops delivering is indistinguishable from having nothing to say."
+  ],
+  "risks": [
+    "External and self-hosted notification providers are easy to add and easy to leave stale.",
+    "A shallow wrapper over a single HTTP POST duplicates work without earning its keep, which is the same reason the pushover resource was archived.",
+    "Adopting it alongside Web Push creates two delivery mechanisms with different failure modes and two places to configure, which is a maintenance cost that needs a concrete justification.",
+    "The iOS path depends on an upstream relay operated by a third party, so full self-hosting is achievable on Android but not on iPhone."
+  ],
+  "status": "candidate",
+  "replacement_for": [],
+  "references": [
+    {
+      "kind": "doc",
+      "value": "docs/resources/resource-templates.md"
+    },
+    {
+      "kind": "scenario",
+      "value": "notification-hub"
+    }
+  ],
+  "last_reviewed": "2026-08-18"
+}

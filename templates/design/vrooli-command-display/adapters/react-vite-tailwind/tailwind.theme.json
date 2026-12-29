@@ -1,9 +1,9 @@
 {
   "borderRadius": {
     "control": "var(--radius-control)",
-    "display-panel": "var(--display-radius-panel)",
-    "display-pill": "var(--display-radius-pill)",
-    "display-tile": "var(--display-radius-tile)",
+    "display-panel": "var(--radius-panel)",
+    "display-pill": "var(--radius-pill)",
+    "display-tile": "var(--radius-overlay)",
     "overlay": "var(--radius-overlay)",
     "panel": "var(--radius-panel)",
     "pill": "var(--radius-pill)",
@@ -17,8 +17,8 @@
     "thin": "var(--border-thin)"
   },
   "boxShadow": {
-    "display-glow": "var(--display-glow)",
-    "display-panel": "var(--display-panel-shadow)",
+    "display-glow": "var(--glow-primary)",
+    "display-panel": "var(--elev-floating)",
     "flat": "var(--elev-flat)",
     "floating": "var(--elev-floating)",
     "modal": "var(--elev-modal)",
@@ -43,25 +43,25 @@
     "app-surface-muted": "var(--color-surface-muted)",
     "app-surface-raised": "var(--color-surface-raised)",
     "app-warning": "var(--color-warning)",
-    "display-accent": "var(--display-accent)",
-    "display-background": "var(--display-background)",
-    "display-background-deep": "var(--display-background-deep)",
-    "display-border": "var(--display-border)",
-    "display-danger": "var(--display-danger)",
-    "display-foreground": "var(--display-foreground)",
-    "display-gap": "var(--display-gap)",
-    "display-muted-foreground": "var(--display-muted-foreground)",
-    "display-primary": "var(--display-primary)",
-    "display-primary-foreground": "var(--display-primary-foreground)",
-    "display-stale": "var(--display-stale)",
-    "display-success": "var(--display-success)",
-    "display-surface": "var(--display-surface)",
-    "display-surface-muted": "var(--display-surface-muted)",
-    "display-warning": "var(--display-warning)"
+    "display-accent": "var(--color-accent)",
+    "display-background": "var(--color-shell)",
+    "display-background-deep": "var(--color-background)",
+    "display-border": "var(--color-border)",
+    "display-danger": "var(--color-danger)",
+    "display-foreground": "var(--color-foreground)",
+    "display-gap": "var(--color-info-foreground)",
+    "display-muted-foreground": "var(--color-muted-foreground)",
+    "display-primary": "var(--color-primary)",
+    "display-primary-foreground": "var(--color-primary-foreground)",
+    "display-stale": "var(--color-warning-foreground)",
+    "display-success": "var(--color-success)",
+    "display-surface": "var(--color-surface)",
+    "display-surface-muted": "var(--color-surface-muted)",
+    "display-warning": "var(--color-warning)"
   },
   "fontFamily": {
-    "display": "var(--display-font)",
-    "display-numeric": "var(--display-font-numeric)",
+    "display": "var(--font-sans)",
+    "display-numeric": "var(--font-mono)",
     "mono": "var(--font-mono)",
     "sans": "var(--font-sans)"
   },
@@ -132,10 +132,10 @@
     "sidebar": "var(--sidebar-max-width)"
   },
   "minHeight": {
-    "remote": "var(--display-remote-target)"
+    "remote": "var(--tap-target-min)"
   },
   "minWidth": {
-    "remote": "var(--display-remote-target)",
+    "remote": "var(--tap-target-min)",
     "sidebar": "var(--sidebar-min-width)",
     "touch": "var(--touch-target)"
   },
@@ -145,8 +145,8 @@
     "scrim": "var(--opacity-scrim)"
   },
   "spacing": {
-    "display": "var(--display-viewport-padding)",
-    "remote": "var(--display-remote-target)",
+    "display": "var(--panel-padding)",
+    "remote": "var(--tap-target-min)",
     "sidebar": "var(--sidebar-width)",
     "space-2xl": "var(--space-2xl)",
     "space-2xs": "var(--space-2xs)",

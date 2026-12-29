@@ -1,0 +1,243 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "mood-print-looks",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Mood, lifestyle and print looks",
+  "records": [
+    {
+      "id": "mood-print-looks-dark-academia-tiktok-early-2020s",
+      "name": "Dark academia (TikTok, early 2020s)",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Dark academia** (TikTok, early 2020s)",
+        "traits": "black, beige, browns, dark green, occasional navy; libraries, candlelight, Gothic and Collegiate architecture, classical sculpture, tweed, autumn; cluttered \"moody maximalism\"",
+        "type_free": "old-style serifs, small caps, italic → Cormorant Garamond, EB Garamond, IM Fell English (web also lists Playfair)",
+        "recipe_anchor": "**Light academia** variant: cream, linen, sunlight"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "black, beige, browns, dark green, occasional navy; libraries, candlelight, Gothic and Collegiate architecture, classical sculpture, tweed, autumn; cluttered \"moody maximalism\"",
+        "ground": "**Light academia** variant: cream, linen, sunlight",
+        "headlineFace": "old-style serifs, small caps, italic → Cormorant Garamond, EB Garamond, IM Fell English (web also lists Playfair)",
+        "colors": "**Light academia** variant: cream, linen, sunlight",
+        "repeatingDevice": "black, beige, browns, dark green, occasional navy; libraries, candlelight, Gothic and Collegiate architecture, classical sculpture, tweed, autumn; cluttered \"moody maximalism\""
+      }
+    },
+    {
+      "id": "mood-print-looks-cottagecore-named-2018-surged-2020",
+      "name": "Cottagecore (named 2018, surged 2020)",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Cottagecore** (named 2018, surged 2020)",
+        "traits": "muted palette, floral prints, gingham, lace, cottage gardens, bread, farm animals, handmade objects",
+        "type_free": "soft serifs + hand script → Lora, Caveat, Homemade Apple (web also lists Fraunces)",
+        "recipe_anchor": "relatives: goblincore, hygge"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "muted palette, floral prints, gingham, lace, cottage gardens, bread, farm animals, handmade objects",
+        "ground": "relatives: goblincore, hygge",
+        "headlineFace": "soft serifs + hand script → Lora, Caveat, Homemade Apple (web also lists Fraunces)",
+        "colors": "relatives: goblincore, hygge",
+        "repeatingDevice": "muted palette, floral prints, gingham, lace, cottage gardens, bread, farm animals, handmade objects"
+      }
+    },
+    {
+      "id": "mood-print-looks-botanical-general",
+      "name": "Botanical (general)",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Botanical (general)**",
+        "traits": "scientific plates (engraving, stipple or watercolour), specimen labels with Latin names, cream paper, sage/olive/ink-black, centred plate with generous margins",
+        "type_free": "classical serif + small-caps captions → Cormorant, Libre Caslon",
+        "recipe_anchor": "\"One big plant running off the page, a classic serif, old paper, line drawings of its parts.\" The tested version is under poster looks"
+      },
+      "distinctFrom": [
+        "botanical",
+        "poster-look-fusions-old-masters-oil-c-1400-1700"
+      ],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [▶ Botanical][v-botanical]"
+      ],
+      "look": {
+        "picture": "scientific plates (engraving, stipple or watercolour), specimen labels with Latin names, cream paper, sage/olive/ink-black, centred plate with generous margins",
+        "ground": "\"One big plant running off the page, a classic serif, old paper, line drawings of its parts.\" The tested version is under poster looks",
+        "headlineFace": "classical serif + small-caps captions → Cormorant, Libre Caslon",
+        "colors": "\"One big plant running off the page, a classic serif, old paper, line drawings of its parts.\" The tested version is under poster looks",
+        "repeatingDevice": "scientific plates (engraving, stipple or watercolour), specimen labels with Latin names, cream paper, sage/olive/ink-black, centred plate with generous margins"
+      }
+    },
+    {
+      "id": "mood-print-looks-risograph",
+      "name": "Risograph",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Risograph**",
+        "traits": "1–4 spot inks (fluorescent pink, blue, yellow and black are classic), overprint mixing (blue + yellow → green), visible grain, halftone tints, slight misregistration, uncoated paper",
+        "type_free": "",
+        "recipe_anchor": "Never set small text across two overlapping inks, because misregistration makes it illegible. For real riso output, separate each ink as a greyscale layer"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] ([riso guides][riso])"
+      ],
+      "look": {
+        "picture": "1–4 spot inks (fluorescent pink, blue, yellow and black are classic), overprint mixing (blue + yellow → green), visible grain, halftone tints, slight misregistration, uncoated paper",
+        "ground": "Never set small text across two overlapping inks, because misregistration makes it illegible. For real riso output, separate each ink as a greyscale layer",
+        "headlineFace": "",
+        "colors": "Never set small text across two overlapping inks, because misregistration makes it illegible. For real riso output, separate each ink as a greyscale layer",
+        "repeatingDevice": "1–4 spot inks (fluorescent pink, blue, yellow and black are classic), overprint mixing (blue + yellow → green), visible grain, halftone tints, slight misregistration, uncoated paper"
+      }
+    },
+    {
+      "id": "mood-print-looks-old-masters-renaissance-branding",
+      "name": "Old masters / Renaissance branding",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Old masters / Renaissance branding**",
+        "traits": "a museum oil painting or marble bust; a cream border; serif type in the corners. AI brands use Botticelli or Monet beside a serif headline on cream with a tiny sans nav",
+        "type_free": "lettered serifs of the painting's own country and century",
+        "recipe_anchor": "Old art makes AI and tech brands feel timeless, but it is now an AI-trend tell. \"Renaissance\" means only about 1400–1600; Vermeer is the Dutch Golden Age (1660s)"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[skill: looks.md][ea-looks] · [▶ AI trends][v-trends]"
+      ],
+      "look": {
+        "picture": "a museum oil painting or marble bust; a cream border; serif type in the corners. AI brands use Botticelli or Monet beside a serif headline on cream with a tiny sans nav",
+        "ground": "Old art makes AI and tech brands feel timeless, but it is now an AI-trend tell. \"Renaissance\" means only about 1400–1600; Vermeer is the Dutch Golden Age (1660s)",
+        "headlineFace": "lettered serifs of the painting's own country and century",
+        "colors": "Old art makes AI and tech brands feel timeless, but it is now an AI-trend tell. \"Renaissance\" means only about 1400–1600; Vermeer is the Dutch Golden Age (1660s)",
+        "repeatingDevice": "a museum oil painting or marble bust; a cream border; serif type in the corners. AI brands use Botticelli or Monet beside a serif headline on cream with a tiny sans nav"
+      }
+    },
+    {
+      "id": "mood-print-looks-ukiyo-e",
+      "name": "Ukiyo-e",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Ukiyo-e**",
+        "traits": "woodblock keylines, flat fills, curling waves, kanji as big as the picture, a graded sky (*bokashi*), cartouches, seals",
+        "type_free": "",
+        "recipe_anchor": "Hokusai's Great Wave (c. 1831); flower prints are *kachō-e*"
+      },
+      "distinctFrom": [
+        "japanese-swiss"
+      ],
+      "failureModes": [],
+      "sources": [
+        "[skill: looks.md][ea-looks] · [skill: fusion-looks.md][cg-fusionlooks]"
+      ],
+      "look": {
+        "picture": "woodblock keylines, flat fills, curling waves, kanji as big as the picture, a graded sky (*bokashi*), cartouches, seals",
+        "ground": "Hokusai's Great Wave (c. 1831); flower prints are *kachō-e*",
+        "headlineFace": "",
+        "colors": "Hokusai's Great Wave (c. 1831); flower prints are *kachō-e*",
+        "repeatingDevice": "woodblock keylines, flat fills, curling waves, kanji as big as the picture, a graded sky (*bokashi*), cartouches, seals"
+      }
+    },
+    {
+      "id": "mood-print-looks-techwear-label",
+      "name": "Techwear label",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Techwear label**",
+        "traits": "looks like a tag, ticket or lab label: boxes of tiny text, barcodes, warnings, codes",
+        "type_free": "mono",
+        "recipe_anchor": "industrial labelling, taken into fashion by Virgil Abloh's Off-White"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[skill: looks.md][ea-looks]"
+      ],
+      "look": {
+        "picture": "looks like a tag, ticket or lab label: boxes of tiny text, barcodes, warnings, codes",
+        "ground": "industrial labelling, taken into fashion by Virgil Abloh's Off-White",
+        "headlineFace": "mono",
+        "colors": "industrial labelling, taken into fashion by Virgil Abloh's Off-White",
+        "repeatingDevice": "looks like a tag, ticket or lab label: boxes of tiny text, barcodes, warnings, codes"
+      }
+    },
+    {
+      "id": "mood-print-looks-art-history-glitch",
+      "name": "Art-history glitch",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Art-history glitch**",
+        "traits": "a famous painting cut into tiles that slip out of place or turn to flat colour",
+        "type_free": "",
+        "recipe_anchor": "needs a face everyone knows"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[skill: looks.md][ea-looks]"
+      ],
+      "look": {
+        "picture": "a famous painting cut into tiles that slip out of place or turn to flat colour",
+        "ground": "needs a face everyone knows",
+        "headlineFace": "",
+        "colors": "needs a face everyone knows",
+        "repeatingDevice": "a famous painting cut into tiles that slip out of place or turn to flat colour"
+      }
+    },
+    {
+      "id": "mood-print-looks-one-colour-perfume-ad",
+      "name": "One-colour perfume ad",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**One-colour perfume ad**",
+        "traits": "the whole ad in one hue (Obsession in blue, Gucci Rush in red, an amber one)",
+        "type_free": "",
+        "recipe_anchor": "a reference for single-hue grading"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ niche graphics][v-niche]"
+      ],
+      "look": {
+        "picture": "the whole ad in one hue (Obsession in blue, Gucci Rush in red, an amber one)",
+        "ground": "a reference for single-hue grading",
+        "headlineFace": "",
+        "colors": "a reference for single-hue grading",
+        "repeatingDevice": "the whole ad in one hue (Obsession in blue, Gucci Rush in red, an amber one)"
+      }
+    },
+    {
+      "id": "mood-print-looks-koichi-sato-gradients",
+      "name": "Koichi Sato gradients",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Koichi Sato gradients**",
+        "traits": "one glowing gradient object on a flat field (a red peak on pink, a green glow in a dark orb)",
+        "type_free": "",
+        "recipe_anchor": "a precursor of the grainy-gradient look"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ niche graphics][v-niche]"
+      ],
+      "look": {
+        "picture": "one glowing gradient object on a flat field (a red peak on pink, a green glow in a dark orb)",
+        "ground": "a precursor of the grainy-gradient look",
+        "headlineFace": "",
+        "colors": "a precursor of the grainy-gradient look",
+        "repeatingDevice": "one glowing gradient object on a flat field (a red peak on pink, a green glow in a dark orb)"
+      }
+    }
+  ]
+}

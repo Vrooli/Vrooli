@@ -1,0 +1,114 @@
+{
+  "id": "ugc-native-ad",
+  "name": "UGC Native Ad",
+  "category": "social-ads",
+  "description": "Phone-native creator-style vertical ad: one presenter, real product handling, captions, a visible result and a clear synthetic disclosure.",
+  "promise": "A viewer stops because it looks like a real person solving a real problem, not a produced commercial.",
+  "runtime_seconds": {
+    "min": 10,
+    "max": 60,
+    "default": 25
+  },
+  "aspect_ratios": [
+    "9:16",
+    "4:5"
+  ],
+  "channels": [
+    "tiktok",
+    "reels",
+    "youtube-shorts",
+    "meta-ads"
+  ],
+  "hook": {
+    "archetype": "objection-or-visible-result",
+    "first_seconds": 1,
+    "guidance": "Frame 0 is a face, the result or one bold line; name the problem or POV in <= 10 words by 1 s and show a matching action."
+  },
+  "structure": [
+    {
+      "role": "hook",
+      "seconds": [
+        0,
+        3
+      ],
+      "guidance": "Objection, POV or visible result; text and visual point at the same thing."
+    },
+    {
+      "role": "demo",
+      "seconds": [
+        3,
+        16
+      ],
+      "guidance": "Uninterrupted insert where the product or result actually changes; one idea per 2-4 s."
+    },
+    {
+      "role": "proof-hold",
+      "seconds": [
+        16,
+        22
+      ],
+      "guidance": "Let the result breathe; do not cover it with text."
+    },
+    {
+      "role": "next-step",
+      "seconds": [
+        22,
+        25
+      ],
+      "guidance": "One instruction or end card; optional because title copy may carry the offer."
+    }
+  ],
+  "visual_grammar": "Handheld/phone-native framing, one original adult presenter locked across cuts (appearance, prop, framing, light), real product capture, natural window light, captions lower-third or centre clear of platform UI; no fake product screens or invented customer proof.",
+  "typography": "Burned-in captions 3-7 words, 1.5-3 s per card, white sans on soft label or 2-colour ceiling; one keyword highlight colour; keep inside central 80% width, above bottom 15%.",
+  "motion": "Jump cuts on action, punch-in on the product, no decorative zooms; 4-8 changes per 10 s; keep the decisive change uninterrupted.",
+  "sound": "Direct voice recording or synthetic presenter with natural pauses; room tone and one light bed optional; no clickbait sound-effect spam.",
+  "design_aesthetics": [
+    "surfaces-materials-finishes-felt",
+    "botanical"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "No manufactured testimonial, fake comments, impersonation or unsupported health/finance claim.",
+    "Identify synthetic presentation and paid relationship clearly; real product proof uses real capture."
+  ],
+  "technologies": [
+    "hyperframes",
+    "audio-tools",
+    "ffmpeg",
+    "prose-studio"
+  ],
+  "skills": [
+    "video-production",
+    "video-marketing-ads"
+  ],
+  "generate_skill": true,
+  "skill_icon": "smartphone",
+  "skill_description": "Create a phone-native UGC-style video ad with a strong 1-second hook, one real demonstration, honest synthetic disclosure and readable vertical captions.",
+  "workflow": [
+    "Choose one viewer, one objection and one visible result supported by evidence.",
+    "Write 20-25 s script with exact speech, per-beat picture and overlay cues; run prose-studio ai-ugc or hooks.",
+    "Lock one presenter identity and one product interval; capture real product proof.",
+    "Cut vertical first, check muted comprehension and paid/synthetic disclosure; export sidecars and manifest."
+  ],
+  "failure_modes": [
+    "Manufactured testimonial or invented comment",
+    "Product screen fake or proof missing",
+    "Captions collide with platform UI",
+    "Hype claim not in evidence"
+  ],
+  "disclosure": "Synthetic presenter, generated voice and paid relationship must be clearly disclosed to viewers; never fabricate personal use, customer status or endorsement.",
+  "sources": [
+    "library/marketing-creative/lists/05-ad-formats-and-hit-rates.md",
+    "library/marketing-creative/lists/06-top-ads-tiktok-meta.md",
+    "https://dsrx.vercel.app/r/ai-ugc-skill"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "../../.vrooli/schemas/design-kit.schema.json",
+  "id": "vrooli-command-display",
+  "name": "Vrooli Command Display",
+  "version": "0.2.0",
+  "extends": "_base",
+  "default": false,
+  "feel": ["confident", "optimistic"],
+  "aesthetics": [],
+  "density": "comfortable",
+  "modes": ["dark"],
+  "type": "display",
+  "radius": "subtle",
+  "motion": "expressive",
+  "imagery": "mixed",
+  "avoid": ["editorial-serif", "card-in-card"],
+  "surfaceProfile": "operational",
+  "adapters": {
+    "react-vite-tailwind": {
+      "path": "adapters/react-vite-tailwind",
+      "supports": ["templates/scenarios/react-vite", "scenarios/command-center"]
+    }
+  }
+}

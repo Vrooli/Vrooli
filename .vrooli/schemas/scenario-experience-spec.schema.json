@@ -656,7 +656,7 @@
         "states": {
           "type": "array",
           "items": { "$ref": "#/$defs/ComponentState" },
-          "description": "Perceivable component states. Each state is anchored to a named catalog specimen."
+          "description": "Perceivable component states. A document with a specimen source anchors each state to a named specimen."
         },
         "elements": {
           "type": "array",
@@ -674,15 +674,27 @@
         }
       },
       "patternProperties": { "^x-": {} },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "component": {
+                "anyOf": [
+                  { "required": ["examplesRef"] },
+                  { "required": ["storyRef"] }
+                ]
+              }
+            }
+          },
+          "then": { "properties": { "states": { "items": { "required": ["example"] } } } }
+        }
+      ]
     },
     "ComponentIdentity": {
       "type": "object",
       "required": ["id", "title", "purpose"],
-      "anyOf": [
-        { "required": ["examplesRef"] },
-        { "required": ["storyRef"] }
-      ],
+      "description": "A component indexed as draft may omit its specimen source. The scenario parser checks promotion requirements against the index.",
       "properties": {
         "id": { "$ref": "#/$defs/Id" },
         "title": { "type": "string", "minLength": 1 },
@@ -698,8 +710,8 @@
         },
         "storyRef": {
           "type": "string",
-          "pattern": "(?:^\\.\\./(library/(components|hooks|primitives)|\\.\\./library/(components|hooks|primitives)|\\.\\./\\.\\./react-component-library/library/(components|hooks|primitives))/[A-Za-z0-9_-]+/versions/[^/]+/story\\.json$|^\\.\\./\\.\\./ui/src/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.story\\.json$)",
-          "description": "Path from experience/components/ to an immutable library story.json or a local UI source-adjacent page story. Adopted components may reference the shared library catalog."
+          "pattern": "(?:^react-component-library:[A-Za-z0-9_-]+$|^\\.\\./(library/(components|hooks|primitives)|\\.\\./library/(components|hooks|primitives)|\\.\\./\\.\\./react-component-library/library/(components|hooks|primitives))/[A-Za-z0-9_-]+/versions/[^/]+/story\\.json$|^\\.\\./\\.\\./ui/src/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.story\\.json$)",
+          "description": "Stable react-component-library asset id resolved to the latest published story at read time, or a legacy exact-version library story or local UI page story path."
         },
         "extends": {
           "$ref": "#/$defs/LibraryComponentReference",
@@ -731,13 +743,13 @@
     },
     "ComponentState": {
       "type": "object",
-      "required": ["id", "example"],
+      "required": ["id"],
       "properties": {
         "id": { "$ref": "#/$defs/StateId" },
         "example": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
-          "description": "Named example in the referenced examples.json file."
+          "description": "Named specimen in the referenced story.json or examples.json file."
         },
         "description": { "type": "string" }
       },

@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Five Checks Before You Post</title>
+<style>
+  @font-face { font-family: "Archivo"; src: url("../../../../../packages/design-fonts/fonts/Archivo-variable.ttf") format("truetype"); font-weight: 100 900; }
+  @font-face { font-family: "Literata"; src: url("../../../../../packages/design-fonts/fonts/Literata-variable.ttf") format("truetype"); font-weight: 200 900; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f2ede3; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background:
+    radial-gradient(1100px 900px at 12% 4%, #fbf7ee 0%, rgba(251,247,238,0) 60%),
+    radial-gradient(900px 900px at 92% 96%, #e9e1d3 0%, rgba(233,225,211,0) 62%),
+    linear-gradient(165deg, #f4efe6 0%, #efe8dc 58%, #e7dfd1 100%); }
+  #grain { position: absolute; inset: 0; pointer-events: none; opacity: .075; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.85'/%3E%3C/svg%3E"); }
+  .scene { position: absolute; inset: 0; }
+  .t { position: absolute; margin: 0; font-family: "Archivo", sans-serif; color: #171717; letter-spacing: -.035em; line-height: .95; white-space: nowrap; }
+  .red { color: #de3f22; }
+  .serif { font-family: "Literata", serif; font-weight: 560; letter-spacing: -.04em; }
+  .scene svg { position: absolute; overflow: visible; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grain"></div>
+
+  <section id="s1" class="scene">
+    <div id="h1a" class="t" style="left:128px;top:296px;font-size:222px;font-weight:880;">looks</div>
+    <div id="h1b" class="t serif" style="left:126px;top:602px;font-size:238px;font-weight:560;">fine.</div>
+    <div id="h1c" class="t red" style="left:128px;top:602px;font-size:222px;font-weight:880;">fails.</div>
+    <div id="h1d" class="t" style="left:136px;top:912px;font-size:88px;font-weight:620;">on a phone.</div>
+    <div id="phone1" style="position:absolute;left:319px;top:1052px;width:442px;height:632px;">
+      <svg viewBox="0 0 468 670" width="442" height="632">
+        <defs>
+          <linearGradient id="phoneScreen" x1="0" y1="0" x2="0.8" y2="1">
+            <stop offset="0" stop-color="#2a2d31"/><stop offset="0.55" stop-color="#1b1d20"/><stop offset="1" stop-color="#0e1012"/>
+          </linearGradient>
+          <linearGradient id="phoneBody" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#202327"/><stop offset="1" stop-color="#0d0f11"/>
+          </linearGradient>
+        </defs>
+        <rect x="6" y="6" width="456" height="658" rx="58" fill="#171717" opacity=".16" transform="translate(0 16)"/>
+        <rect x="6" y="6" width="456" height="658" rx="58" fill="url(#phoneBody)"/>
+        <rect x="24" y="24" width="420" height="622" rx="44" fill="url(#phoneScreen)"/>
+        <rect x="70" y="112" width="328" height="372" rx="26" fill="#f2ede3" opacity=".93"/>
+        <circle cx="234" cy="282" r="52" fill="#171717"/>
+        <path d="M222 254 L272 282 L222 310 Z" fill="#f5f0e7"/>
+        <rect x="96" y="392" width="222" height="18" rx="9" fill="#171717" opacity=".86"/>
+        <rect x="96" y="426" width="150" height="18" rx="9" fill="#171717" opacity=".38"/>
+        <rect x="24" y="24" width="420" height="120" rx="44" fill="#de3f22" opacity=".24"/>
+        <rect x="24" y="536" width="420" height="110" rx="44" fill="#de3f22" opacity=".20"/>
+        <circle cx="366" cy="80" r="16" fill="#de3f22"/>
+        <rect x="392" y="68" width="24" height="24" rx="6" fill="#de3f22" opacity=".7"/>
+        <path d="M44 566 L66 588 M66 566 L44 588" stroke="#de3f22" stroke-width="8" stroke-linecap="round"/>
+        <rect x="44" y="600" width="182" height="14" rx="7" fill="#de3f22" opacity=".85"/>
+      </svg>
+    </div>
+  </section>
+
+  <section id="s2" class="scene">
+    <div id="n5bg" style="position:absolute;left:176px;top:404px;width:420px;height:420px;border-radius:18px;background:#de3f22;"></div>
+    <div id="n5" class="t" style="left:122px;top:262px;font-size:570px;font-weight:880;letter-spacing:-.07em;">5</div>
+    <div id="promise1" class="t" style="left:128px;top:920px;font-size:188px;font-weight:860;">checks</div>
+    <div id="promise2" class="t" style="left:134px;top:1196px;font-size:84px;font-weight:600;letter-spacing:-.02em;">before you post.</div>
+    <svg id="tickrow" viewBox="0 0 820 130" width="820" height="130" style="left:130px;top:1360px;">
+      <g id="tk1"><circle cx="58" cy="62" r="46" fill="none" stroke="#171717" stroke-width="6"/><path d="M36 63 L52 79 L82 45" fill="none" stroke="#de3f22" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="tk2"><circle cx="228" cy="62" r="46" fill="none" stroke="#171717" stroke-width="6"/><path d="M206 63 L222 79 L252 45" fill="none" stroke="#de3f22" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="tk3"><circle cx="398" cy="62" r="46" fill="none" stroke="#171717" stroke-width="6"/><path d="M376 63 L392 79 L422 45" fill="none" stroke="#de3f22" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="tk4"><circle cx="568" cy="62" r="46" fill="none" stroke="#171717" stroke-width="6"/><path d="M546 63 L562 79 L592 45" fill="none" stroke="#de3f22" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="tk5"><circle cx="738" cy="62" r="46" fill="none" stroke="#171717" stroke-width="6"/><path d="M716 63 L732 79 L762 45" fill="none" stroke="#de3f22" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </svg>
+  </section>
+
+  <section id="s3" class="scene">
+    <div id="c1idx" class="t red" style="left:130px;top:218px;font-size:96px;font-weight:800;">01</div>
+    <div id="c1title" class="t" style="left:128px;top:338px;font-size:124px;font-weight:860;">Loudness.</div>
+    <div id="c1num" class="t" style="left:116px;top:592px;font-size:350px;font-weight:880;letter-spacing:-.06em;">-14</div>
+    <div id="c1unit" class="t" style="left:672px;top:842px;font-size:82px;font-weight:700;letter-spacing:-.02em;">LUFS</div>
+    <svg id="c1ruler" viewBox="0 0 820 196" width="820" height="196" style="left:130px;top:1030px;">
+      <line x1="10" y1="96" x2="810" y2="96" stroke="#171717" stroke-width="4" opacity=".16"/>
+      <line x1="10" y1="96" x2="810" y2="96" stroke="#171717" stroke-width="3" stroke-dasharray="2 0"/>
+      <g id="rulerTicks" stroke="#171717" stroke-width="3" opacity=".45"></g>
+      <rect id="c1band" x="448" y="34" width="164" height="124" rx="16" fill="#de3f22" opacity=".14"/>
+      <g id="c1marker" transform="translate(590 0)">
+        <line x1="0" y1="26" x2="0" y2="166" stroke="#de3f22" stroke-width="7" stroke-linecap="round"/>
+        <path d="M0 18 L-18 -6 L18 -6 Z" fill="#de3f22"/>
+        <circle cx="0" cy="96" r="13" fill="#de3f22"/>
+      </g>
+    </svg>
+    <div id="c1label" class="t" style="left:132px;top:1260px;font-size:56px;font-weight:600;letter-spacing:-.02em;">peaks under -1.5 dBTP</div>
+    <svg id="c1wave" viewBox="0 0 820 220" width="820" height="220" style="left:130px;top:1378px;">
+      <line x1="0" y1="34" x2="820" y2="34" stroke="#de3f22" stroke-width="3" stroke-dasharray="12 10" opacity=".75"/>
+      <g id="waveBars"></g>
+    </svg>
+    <svg id="c1check" viewBox="0 0 130 130" width="130" height="130" style="left:806px;top:336px;">
+      <circle cx="65" cy="65" r="56" fill="none" stroke="#171717" stroke-width="8"/>
+      <path d="M36 67 L57 88 L96 42" fill="none" stroke="#de3f22" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </section>
+
+  <section id="s4" class="scene">
+    <div id="c2idx" class="t red" style="left:130px;top:218px;font-size:96px;font-weight:800;">02</div>
+    <div id="c2title" class="t" style="left:128px;top:338px;font-size:124px;font-weight:860;">Captions.</div>
+    <div id="c2card" style="position:absolute;left:130px;top:548px;width:820px;height:336px;border-radius:36px;background:#171717;box-shadow:0 24px 44px rgba(30,22,16,.20);"></div>
+    <div id="c2line1" class="t" style="left:186px;top:606px;font-size:82px;font-weight:680;color:#f5f0e7;letter-spacing:-.03em;">Every word needs</div>
+    <div id="c2line2" class="t" style="left:186px;top:716px;font-size:82px;font-weight:680;color:#f5f0e7;letter-spacing:-.03em;">time to land.</div>
+    <div id="c2rule" style="position:absolute;left:186px;top:830px;width:104px;height:10px;border-radius:99px;background:#de3f22;"></div>
+    <div id="c2num" class="t" style="left:120px;top:982px;font-size:310px;font-weight:880;letter-spacing:-.06em;">17</div>
+    <div id="c2unit" class="t" style="left:552px;top:1134px;font-size:66px;font-weight:660;letter-spacing:-.02em;">chars / sec</div>
+    <div id="c2lineLimit" class="t" style="left:130px;top:1372px;font-size:92px;font-weight:760;letter-spacing:-.03em;">max 2 lines</div>
+    <svg id="c2bars" viewBox="0 0 820 120" width="820" height="120" style="left:130px;top:1532px;">
+      <rect x="0" y="42" width="820" height="18" rx="9" fill="#171717" opacity=".12"/>
+      <g id="c2chunks"></g>
+      <line id="c2redline" x1="0" y1="8" x2="0" y2="104" stroke="#de3f22" stroke-width="6" stroke-linecap="round"/>
+    </svg>
+  </section>
+
+  <section id="s5" class="scene">
+    <div id="c3idx" class="t red" style="left:130px;top:218px;font-size:96px;font-weight:800;">03</div>
+    <div id="c3title" class="t" style="left:128px;top:338px;font-size:124px;font-weight:860;">Safe zones.</div>
+    <div id="phone3" style="position:absolute;left:318px;top:520px;width:444px;height:1080px;">
+      <svg viewBox="0 0 444 1080" width="444" height="1080">
+        <rect x="6" y="6" width="432" height="1068" rx="52" fill="#fbf8f1" stroke="#171717" stroke-width="8"/>
+        <rect x="6" y="6" width="432" height="150" rx="52" fill="#de3f22" opacity=".20"/>
+        <rect x="6" y="900" width="432" height="174" rx="52" fill="#de3f22" opacity=".22"/>
+        <rect x="368" y="156" width="70" height="744" fill="#de3f22" opacity=".16"/>
+        <rect id="safeBox" x="42" y="188" width="314" height="680" rx="22" fill="none" stroke="#171717" stroke-width="4" stroke-dasharray="14 12" opacity=".7"/>
+        <path d="M18 48 L18 24 M18 24 L42 24" stroke="#de3f22" stroke-width="6" stroke-linecap="round"/>
+        <path d="M426 1032 L426 1056 M402 1056 L426 1056" stroke="#de3f22" stroke-width="6" stroke-linecap="round"/>
+      </svg>
+      <div id="c3label" class="t" style="left:64px;top:214px;font-size:42px;font-weight:600;letter-spacing:-.01em;color:#5d574d;">safe area</div>
+      <div id="c3text" class="t" style="left:58px;top:830px;width:290px;font-size:58px;font-weight:800;line-height:1.06;letter-spacing:-.03em;white-space:normal;">Keep text inside</div>
+    </div>
+    <svg id="c3check" viewBox="0 0 116 116" width="116" height="116" style="left:790px;top:520px;">
+      <circle cx="58" cy="58" r="48" fill="#f2ede3" stroke="#171717" stroke-width="7"/>
+      <path d="M32 60 L50 78 L85 38" fill="none" stroke="#de3f22" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </section>
+
+  <section id="s6" class="scene">
+    <div id="c4idx" class="t red" style="left:130px;top:218px;font-size:96px;font-weight:800;">04</div>
+    <div id="c4title" class="t" style="left:128px;top:338px;font-size:124px;font-weight:860;">Entry ease.</div>
+    <svg id="graph" viewBox="0 0 820 600" width="820" height="600" style="left:130px;top:590px;">
+      <rect x="0" y="0" width="820" height="600" rx="26" fill="#fbf8f1" stroke="#171717" stroke-width="4" opacity=".96"/>
+      <line x1="70" y1="520" x2="770" y2="520" stroke="#171717" stroke-width="3" opacity=".28"/>
+      <line x1="70" y1="520" x2="70" y2="70" stroke="#171717" stroke-width="3" opacity=".28"/>
+      <polyline id="linCurve" fill="none" stroke="#de3f22" stroke-width="7" stroke-linecap="round" points="70,520 770,70"/>
+      <polyline id="easeCurve" fill="none" stroke="#171717" stroke-width="7" stroke-linecap="round"/>
+      <circle id="linDot" cx="70" cy="520" r="16" fill="#de3f22"/>
+      <circle id="easeDot" cx="70" cy="520" r="16" fill="#171717"/>
+      <g id="linX" transform="translate(770 70)">
+        <path d="M-13 -13 L13 13 M13 -13 L-13 13" stroke="#de3f22" stroke-width="8" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <div id="c4linLabel" class="t red" style="left:130px;top:1234px;font-size:56px;font-weight:760;letter-spacing:-.02em;">Linear</div>
+    <div id="c4easeLabel" class="t" style="left:624px;top:1234px;font-size:56px;font-weight:760;letter-spacing:-.02em;">Eased</div>
+    <div id="c4statement" class="t" style="left:130px;top:1384px;width:820px;font-size:74px;font-weight:780;line-height:1.12;letter-spacing:-.03em;white-space:normal;">Linear arrivals<br>look like a bug.</div>
+  </section>
+
+  <section id="s7" class="scene">
+    <div id="c5idx" class="t red" style="left:130px;top:218px;font-size:96px;font-weight:800;">05</div>
+    <div id="c5title" class="t" style="left:128px;top:338px;font-size:124px;font-weight:860;">Stems.</div>
+    <div id="c5pill" style="position:absolute;left:604px;top:352px;width:344px;height:88px;border-radius:44px;border:4px solid #171717;background:#fbf8f1;"></div>
+    <div id="c5pillText" class="t" style="left:642px;top:371px;font-size:40px;font-weight:720;letter-spacing:-.02em;">picture locked</div>
+    <div id="rail1bg" style="position:absolute;left:130px;top:548px;width:820px;height:156px;border-radius:26px;background:#fbf8f1;border:4px solid #171717;"></div>
+    <div id="rail2bg" style="position:absolute;left:130px;top:744px;width:820px;height:156px;border-radius:26px;background:#fbf8f1;border:4px solid #171717;"></div>
+    <div id="rail3bg" style="position:absolute;left:130px;top:940px;width:820px;height:156px;border-radius:26px;background:#fbf8f1;border:4px solid #171717;"></div>
+    <div id="rail1label" class="t" style="left:164px;top:601px;font-size:52px;font-weight:760;letter-spacing:-.02em;">voice</div>
+    <div id="rail2label" class="t" style="left:164px;top:797px;font-size:52px;font-weight:760;letter-spacing:-.02em;">music</div>
+    <div id="rail3label" class="t" style="left:164px;top:993px;font-size:52px;font-weight:760;letter-spacing:-.02em;">fx</div>
+    <svg id="rail1wave" viewBox="0 0 600 140" width="600" height="140" style="left:336px;top:556px;"><g id="wave1"></g></svg>
+    <svg id="rail2wave" viewBox="0 0 600 140" width="600" height="140" style="left:336px;top:752px;"><g id="wave2"></g></svg>
+    <svg id="rail3wave" viewBox="0 0 600 140" width="600" height="140" style="left:336px;top:948px;"><g id="wave3"></g></svg>
+    <div id="c5hash" class="t" style="left:130px;top:1174px;font-size:56px;font-weight:620;letter-spacing:-.02em;">picture hash unchanged</div>
+    <div id="c5statement" class="t" style="left:130px;top:1362px;width:820px;font-size:86px;font-weight:820;line-height:1.12;letter-spacing:-.03em;white-space:normal;">Swap audio.<br>Keep the picture.</div>
+  </section>
+
+  <section id="s8" class="scene">
+    <div id="b20bg" style="position:absolute;left:182px;top:352px;width:360px;height:360px;border-radius:16px;background:#de3f22;transform:rotate(-4deg);"></div>
+    <div id="b20" class="t" style="left:122px;top:292px;font-size:430px;font-weight:880;letter-spacing:-.07em;">20</div>
+    <div id="bcal" class="t" style="left:130px;top:752px;font-size:126px;font-weight:860;">calibrated</div>
+    <div id="bfloors" class="t" style="left:130px;top:890px;font-size:126px;font-weight:860;">floors.</div>
+    <div id="bexact" class="t" style="left:134px;top:1050px;font-size:70px;font-weight:600;letter-spacing:-.025em;">across the film pipeline.</div>
+    <svg id="bchecks" viewBox="0 0 820 470" width="820" height="470" style="left:130px;top:1192px;">
+      <g id="br1"><circle cx="28" cy="28" r="22" fill="none" stroke="#171717" stroke-width="5"/><path d="M17 29 L25 37 L41 17" fill="none" stroke="#de3f22" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="br2"><circle cx="28" cy="178" r="22" fill="none" stroke="#171717" stroke-width="5"/><path d="M17 179 L25 187 L41 167" fill="none" stroke="#de3f22" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="br3"><circle cx="28" cy="328" r="22" fill="none" stroke="#171717" stroke-width="5"/><path d="M17 329 L25 337 L41 317" fill="none" stroke="#de3f22" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="br4"><circle cx="458" cy="28" r="22" fill="none" stroke="#171717" stroke-width="5"/><path d="M447 29 L455 37 L471 17" fill="none" stroke="#de3f22" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="br5"><circle cx="458" cy="178" r="22" fill="none" stroke="#171717" stroke-width="5"/><path d="M447 179 L455 187 L471 167" fill="none" stroke="#de3f22" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="br6"><circle cx="458" cy="328" r="22" fill="none" stroke="#171717" stroke-width="5"/><path d="M447 329 L455 337 L471 317" fill="none" stroke="#de3f22" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </svg>
+    <div id="bl1" class="t" style="left:202px;top:1200px;font-size:48px;font-weight:680;letter-spacing:-.02em;">Loudness</div>
+    <div id="bl2" class="t" style="left:202px;top:1350px;font-size:48px;font-weight:680;letter-spacing:-.02em;">Captions</div>
+    <div id="bl3" class="t" style="left:202px;top:1500px;font-size:48px;font-weight:680;letter-spacing:-.02em;">Safe zones</div>
+    <div id="bl4" class="t" style="left:632px;top:1200px;font-size:48px;font-weight:680;letter-spacing:-.02em;">Entry ease</div>
+    <div id="bl5" class="t" style="left:632px;top:1350px;font-size:48px;font-weight:680;letter-spacing:-.02em;">Stems</div>
+    <div id="bl6" class="t" style="left:632px;top:1500px;font-size:48px;font-weight:680;letter-spacing:-.02em;">Exact version</div>
+  </section>
+
+  <section id="s9" class="scene" style="background:#161616;">
+    <div id="ctaGlow" style="position:absolute;left:-180px;top:1300px;width:900px;height:900px;border-radius:50%;background:radial-gradient(circle, rgba(222,63,34,.42) 0%, rgba(222,63,34,0) 66%);"></div>
+    <div id="cta1" class="t" style="left:130px;top:372px;font-size:100px;font-weight:850;color:#f5f0e7;">Pick a format.</div>
+    <div id="cta2" class="t red" style="left:130px;top:512px;font-size:100px;font-weight:850;">Make the film.</div>
+    <div id="cta3" class="t" style="left:130px;top:652px;font-size:100px;font-weight:850;color:#f5f0e7;">Check it first.</div>
+    <div id="ctabar" style="position:absolute;left:130px;top:844px;width:120px;height:12px;border-radius:99px;background:#de3f22;"></div>
+    <div id="ctabrand" class="t" style="left:130px;top:920px;font-size:68px;font-weight:760;color:#f5f0e7;letter-spacing:-.03em;">Vrooli Video Studio</div>
+    <div id="ctaSub" class="t" style="left:130px;top:1034px;font-size:54px;font-weight:560;color:#bdb4a6;letter-spacing:-.02em;">20 floors. Exact-version review.</div>
+    <div id="ctaDisc" class="t" style="left:130px;top:1576px;font-size:36px;font-weight:560;color:#b7ae9f;letter-spacing:-.01em;">Original motion graphics. Synthetic voice.</div>
+    <svg id="ctaring" viewBox="0 0 180 180" width="180" height="180" style="left:760px;top:1330px;">
+      <circle cx="90" cy="90" r="72" fill="none" stroke="#de3f22" stroke-width="10" opacity=".85"/>
+      <circle cx="90" cy="90" r="28" fill="#de3f22" opacity=".9"/>
+    </svg>
+  </section>
+</div>
+<script>
+  const DURATION = 40.6;
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const prog = (t, start, dur) => clamp((t - start) / dur);
+  const outCubic = (x) => 1 - Math.pow(1 - x, 3);
+  const outQuint = (x) => 1 - Math.pow(1 - x, 5);
+  const inOutCubic = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const inCubic = (x) => x * x * x;
+  const lerp = (a, b, x) => a + (b - a) * x;
+  const $ = (id) => document.getElementById(id);
+
+  function vis(el, on, op = 1) {
+    el.style.opacity = on ? String(op) : "0";
+    el.style.visibility = on ? "visible" : "hidden";
+  }
+  function scene(id, on) {
+    $(id).style.display = on ? "block" : "none";
+  }
+  function enter(el, t, start, dur, dy = 46, dx = 0, scale = null, ease = outCubic) {
+    const p = ease(prog(t, start, dur));
+    const on = t >= start && p > 0.005;
+    vis(el, on, p);
+    const x = dx * (1 - p), y = dy * (1 - p);
+    el.style.transform = (scale === null ? "" : ` scale(${lerp(scale, 1, p)})`) + ` translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
+  }
+  function exitFade(el, t, start, dur, dy = -30, dx = 0) {
+    const p = inCubic(prog(t, start, dur));
+    if (p <= 0) return true;
+    vis(el, p < 0.995, 1 - p);
+    el.style.transform = ` translate(${(dx * p).toFixed(2)}px, ${(dy * p).toFixed(2)}px)`;
+    return p < 0.995;
+  }
+  function staggeredEnter(ids, t, start, gap, dur, dy = 36) {
+    ids.forEach((id, i) => enter($(id), t, start + i * gap, dur, dy));
+  }
+  function staggerOpacity(ids, t, start, gap, dur) {
+    ids.forEach((id, i) => {
+      const p = outCubic(prog(t, start + i * gap, dur));
+      vis($(id), p > 0.004, p);
+    });
+  }
+
+  // Static SVG construction
+  (function init() {
+    const ticks = $("rulerTicks");
+    let html = "";
+    for (let i = 0; i <= 16; i++) {
+      const x = 10 + i * 50;
+      const tall = i % 4 === 0 ? 34 : 20;
+      html += `<line x1="${x}" y1="${96 - tall / 2}" x2="${x}" y2="${96 + tall / 2}" />`;
+    }
+    ticks.innerHTML = html;
+
+    const waveBars = $("waveBars");
+    let bars = "";
+    const barW = 14, gap = 9;
+    for (let i = 0; i < 35; i++) {
+      bars += `<rect class="wbar" data-i="${i}" x="${i * (barW + gap)}" y="110" width="${barW}" height="20" rx="6" fill="#171717"/>`;
+    }
+    waveBars.innerHTML = bars;
+
+    const chunks = $("c2chunks");
+    let chunkHtml = "";
+    for (let i = 0; i < 12; i++) {
+      chunkHtml += `<rect x="${i * 68}" y="52" width="${46 + (i % 3) * 6}" height="34" rx="9" fill="${i === 7 ? '#de3f22' : '#171717'}" opacity=".82"/>`;
+    }
+    chunks.innerHTML = chunkHtml;
+
+    for (let r = 1; r <= 3; r++) {
+      const g = $("wave" + r);
+      let w = "";
+      for (let i = 0; i < 26; i++) {
+        const h = 24 + ((i * 37 + r * 17) % 78);
+        w += `<rect class="railbar" data-r="${r}" data-i="${i}" x="${i * 22}" y="${70 - h / 2}" width="11" height="${h}" rx="5.5" fill="${r === 3 ? '#de3f22' : '#171717'}" opacity="${r === 3 ? '.82' : '.72'}" transform="translate(0 0)"/>`;
+      }
+      g.innerHTML = w;
+    }
+  })();
+
+  window.__renderAt = function (seconds) {
+    const t = clamp(seconds, 0, DURATION);
+
+    // Scene windows
+    scene("s1", t >= 0.0 && t < 4.4);
+    scene("s2", t >= 4.4 && t < 6.8);
+    scene("s3", t >= 6.8 && t < 13.1);
+    scene("s4", t >= 13.1 && t < 18.0);
+    scene("s5", t >= 18.0 && t < 22.0);
+    scene("s6", t >= 22.0 && t < 26.4);
+    scene("s7", t >= 26.4 && t < 31.0);
+    scene("s8", t >= 31.0 && t < 35.8);
+    scene("s9", t >= 35.8 && t <= DURATION);
+
+    // S1: looks fine -> fails on a phone
+    {
+      enter($("h1a"), t, -0.28, 0.72, 64);
+      enter($("h1b"), t, 0.18, 0.64, 54);
+      const bOut = prog(t, 2.05, 0.30);
+      if (bOut > 0) {
+        const p = inCubic(bOut);
+        vis($("h1b"), bOut < 0.99, 1 - p);
+        $("h1b").style.transform = `translateY(${(-46 * p).toFixed(2)}px)`;
+      }
+      enter($("h1c"), t, 2.22, 0.56, 48, 0, 1.08);
+      enter($("h1d"), t, 2.62, 0.58, 38);
+      const pe = outCubic(prog(t, 1.52, 0.95));
+      const pOn = pe > 0.004;
+      vis($("phone1"), pOn, 0.35 + 0.65 * pe);
+      const drift = Math.sin(t * 1.35) * 6;
+      $("phone1").style.transform = `translateY(${(250 * (1 - pe) + drift).toFixed(2)}px) rotate(${(-5.5 * (1 - pe)).toFixed(2)}deg)`;
+    }
+
+    // S2: five checks
+    {
+      const s = 1 + 0.06 * outCubic(prog(t, 4.4, 0.4)) * (1 - outCubic(prog(t, 4.8, 0.3)));
+      enter($("n5bg"), t, 4.42, 0.5, 22, 0, 0.94);
+      enter($("n5"), t, 4.42, 0.58, 70, 0, 0.9);
+      $("n5").style.transform += ` scale(${s.toFixed(3)})`;
+      enter($("promise1"), t, 4.68, 0.52, 44);
+      enter($("promise2"), t, 5.02, 0.5, 34);
+      for (let i = 1; i <= 5; i++) {
+        const p = outCubic(prog(t, 5.0 + (i - 1) * 0.13, 0.32));
+        const g = $("tk" + i);
+        vis(g, p > 0.005, p);
+        g.style.transform = `scale(${(0.82 + 0.18 * p).toFixed(3)})`;
+        g.style.transformOrigin = `${58 + (i - 1) * 170}px 62px`;
+      }
+    }
+
+    // S3: loudness
+    {
+      enter($("c1idx"), t, 6.86, 0.4, 30);
+      enter($("c1title"), t, 6.94, 0.5, 44);
+      enter($("c1num"), t, 7.28, 0.62, 60, 0, 1.16);
+      enter($("c1unit"), t, 7.68, 0.46, 26);
+      const p = outCubic(prog(t, 8.18, 1.5));
+      const markerX = lerp(760, 530, p);
+      $("c1marker").setAttribute("transform", `translate(${markerX.toFixed(2)} 0)`);
+      enter($("c1ruler"), t, 7.82, 0.6, 26);
+      enter($("c1band"), t, 8.2, 0.8, 0);
+      enter($("c1label"), t, 9.34, 0.46, 26);
+      const wb = document.querySelectorAll("#waveBars .wbar");
+      wb.forEach((bar) => {
+        const i = Number(bar.dataset.i);
+        const amp = 0.35 + 0.32 * Math.sin(t * 7.2 + i * 0.62) + 0.22 * Math.sin(t * 11.4 - i * 0.37 + 1.2);
+        const h = Math.max(16, Math.min(150, 88 + amp * 70));
+        bar.setAttribute("y", (110 - h / 2).toFixed(1));
+        bar.setAttribute("height", h.toFixed(1));
+        bar.setAttribute("opacity", (0.28 + 0.62 * clamp(Math.abs(amp) * 1.3)).toFixed(3));
+      });
+      const cp = outCubic(prog(t, 11.12, 0.46));
+      const c1 = $("c1check");
+      vis(c1, cp > 0.004, cp);
+      c1.style.transform = `scale(${(0.78 + 0.22 * cp).toFixed(3)}) rotate(${(8 * (1 - cp)).toFixed(2)}deg)`;
+      c1.style.transformOrigin = "65px 65px";
+    }
+
+    // S4: captions
+    {
+      enter($("c2idx"), t, 13.16, 0.4, 30);
+      enter($("c2title"), t, 13.24, 0.5, 44);
+      enter($("c2card"), t, 13.42, 0.58, 52);
+      enter($("c2line1"), t, 13.76, 0.46, 28);
+      enter($("c2line2"), t, 14.24, 0.46, 28);
+      enter($("c2rule"), t, 14.56, 0.34, 0);
+      enter($("c2num"), t, 14.62, 0.56, 54, 0, 1.12);
+      enter($("c2unit"), t, 15.02, 0.44, 26);
+      enter($("c2lineLimit"), t, 15.54, 0.46, 32);
+      enter($("c2bars"), t, 15.78, 0.54, 24);
+      const rp = inOutCubic(prog(t, 15.9, 1.55));
+      const rl = $("c2redline");
+      rl.setAttribute("x1", (12 + 796 * rp).toFixed(1));
+      rl.setAttribute("x2", (12 + 796 * rp).toFixed(1));
+    }
+
+    // S5: safe zones
+    {
+      enter($("c3idx"), t, 18.06, 0.4, 30);
+      enter($("c3title"), t, 18.14, 0.5, 44);
+      enter($("phone3"), t, 18.3, 0.56, 56);
+      const mp = inOutCubic(prog(t, 19.05, 1.0));
+      const txt = $("c3text");
+      txt.style.top = lerp(830, 392, mp).toFixed(2) + "px";
+      enter($("c3text"), t, 18.56, 0.34, 18);
+      vis(txt, t >= 18.5, t >= 18.56 ? Math.min(1, outCubic(prog(t, 18.56, 0.34))) : 0);
+      const lp = outCubic(prog(t, 18.58, 0.42));
+      vis($("c3label"), lp > 0.004, lp);
+      const cp = outCubic(prog(t, 20.05, 0.42));
+      const c3 = $("c3check");
+      vis(c3, cp > 0.004, cp);
+      c3.style.transform = `scale(${(0.78 + 0.22 * cp).toFixed(3)}) rotate(${(7 * (1 - cp)).toFixed(2)}deg)`;
+      c3.style.transformOrigin = "58px 58px";
+    }
+
+    // S6: entry ease
+    {
+      enter($("c4idx"), t, 22.06, 0.4, 30);
+      enter($("c4title"), t, 22.14, 0.5, 44);
+      enter($("graph"), t, 22.3, 0.5, 46);
+      // Draw curves via dash offset
+      const drawP = outCubic(prog(t, 22.45, 0.72));
+      const linCurve = $("linCurve");
+      const easeCurve = $("easeCurve");
+      const totalLen = 980;
+      // Build ease polyline points once per frame
+      let pts = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = i / 40;
+        pts.push(`${(70 + 700 * u).toFixed(1)},${(520 - 450 * outCubic(u)).toFixed(1)}`);
+      }
+      easeCurve.setAttribute("points", pts.join(" "));
+      [linCurve, easeCurve].forEach((curve) => {
+        curve.setAttribute("stroke-dasharray", `${totalLen}`);
+        curve.setAttribute("stroke-dashoffset", `${(totalLen * (1 - drawP)).toFixed(1)}`);
+      });
+      const mov = inOutCubic(prog(t, 23.05, 1.85));
+      const x = 70 + 700 * mov;
+      const yLin = 520 - 450 * mov;
+      const yEase = 520 - 450 * outCubic(mov);
+      $("linDot").setAttribute("cx", x.toFixed(1));
+      $("linDot").setAttribute("cy", yLin.toFixed(1));
+      $("easeDot").setAttribute("cx", x.toFixed(1));
+      $("easeDot").setAttribute("cy", yEase.toFixed(1));
+      const xp = outCubic(prog(t, 24.76, 0.34));
+      const lx = $("linX");
+      lx.setAttribute("transform", `translate(770 70) scale(${(0.4 + 0.6 * xp).toFixed(3)})`);
+      vis(lx, xp > 0.004, xp);
+      enter($("c4linLabel"), t, 23.22, 0.42, 22);
+      enter($("c4easeLabel"), t, 23.46, 0.42, 22);
+      enter($("c4statement"), t, 24.62, 0.52, 38);
+    }
+
+    // S7: stems
+    {
+      enter($("c5idx"), t, 26.46, 0.4, 30);
+      enter($("c5title"), t, 26.54, 0.5, 44);
+      enter($("c5pill"), t, 26.82, 0.46, 26);
+      enter($("c5pillText"), t, 26.88, 0.42, 18);
+      const rails = [["rail1bg","rail1label","rail1wave"], ["rail2bg","rail2label","rail2wave"], ["rail3bg","rail3label","rail3wave"]];
+      rails.forEach((group, gi) => {
+        enter($(group[0]), t, 27.02 + gi * 0.14, 0.46, 0, -44);
+        enter($(group[1]), t, 27.08 + gi * 0.14, 0.42, 0, -30);
+        enter($(group[2]), t, 27.1 + gi * 0.14, 0.42, 0, -30);
+      });
+      const swapPulse = Math.exp(-Math.pow((t - 29.25) / 0.36, 2));
+      const r3bg = $("rail3bg");
+      r3bg.style.borderColor = `rgb(${Math.round(lerp(23, 222, swapPulse))}, ${Math.round(lerp(23, 63, swapPulse))}, ${Math.round(lerp(23, 34, swapPulse))})`;
+      r3bg.style.transform = `scale(${(1 + 0.018 * swapPulse).toFixed(4)})`;
+      const phase = t >= 29.0 ? 1.7 : 0;
+      document.querySelectorAll(".railbar").forEach((bar) => {
+        const r = Number(bar.dataset.r);
+        const i = Number(bar.dataset.i);
+        const base = 26 + ((i * 37 + r * 17) % 66);
+        const amp = 0.55 + 0.45 * Math.sin(t * (r === 3 ? 9.4 : 5.2 + r) + i * 0.7 + phase);
+        const h = Math.max(14, Math.min(112, base + amp * 26));
+        bar.setAttribute("height", h.toFixed(1));
+        bar.setAttribute("y", (70 - h / 2).toFixed(1));
+      });
+      enter($("c5hash"), t, 29.32, 0.44, 24);
+      enter($("c5statement"), t, 27.5, 0.52, 40);
+    }
+
+    // S8: twenty floors
+    {
+      enter($("b20bg"), t, 31.1, 0.5, 26, 0, 0.92);
+      enter($("b20"), t, 31.12, 0.6, 66, 0, 0.9);
+      enter($("bcal"), t, 31.46, 0.5, 44);
+      enter($("bfloors"), t, 31.72, 0.48, 38);
+      enter($("bexact"), t, 32.08, 0.46, 28);
+      const rowIds = ["br1","br2","br3","br4","br5","br6"];
+      const labelIds = ["bl1","bl2","bl3","bl4","bl5","bl6"];
+      for (let i = 0; i < rowIds.length; i++) {
+        const p = outCubic(prog(t, 32.38 + i * 0.16, 0.34));
+        const g = $(rowIds[i]);
+        vis(g, p > 0.004, p);
+        g.style.transform = `scale(${(0.76 + 0.24 * p).toFixed(3)})`;
+        g.style.transformOrigin = `${28 + (i >= 3 ? 430 : 0)}px ${28 + (i % 3) * 150}px`;
+        const lp = outCubic(prog(t, 32.4 + i * 0.16, 0.34));
+        const label = $(labelIds[i]);
+        vis(label, lp > 0.004, lp);
+        label.style.transform = `translateX(${(-18 * (1 - lp)).toFixed(2)}px)`;
+      }
+    }
+
+    // S9: CTA
+    {
+      enter($("cta1"), t, 36.0, 0.46, 40, 0, 1.04);
+      enter($("cta2"), t, 36.28, 0.46, 40, 0, 1.04);
+      enter($("cta3"), t, 36.56, 0.46, 40, 0, 1.04);
+      enter($("ctabar"), t, 36.82, 0.4, 0);
+      enter($("ctabrand"), t, 37.16, 0.48, 28);
+      enter($("ctaSub"), t, 37.42, 0.46, 24);
+      enter($("ctaDisc"), t, 37.7, 0.46, 18);
+      const rp = outCubic(prog(t, 37.3, 0.7));
+      const ring = $("ctaring");
+      vis(ring, rp > 0.004, 0.9 * rp);
+      const drift = Math.sin(t * 1.15) * 6;
+      ring.style.transform = `translateY(${(22 * (1 - rp) + drift).toFixed(2)}px) rotate(${(18 * (t - 36.8)).toFixed(2)}deg)`;
+      ring.style.transformOrigin = "90px 90px";
+      const glow = $("ctaGlow");
+      glow.style.transform = `translate(${(Math.sin(t * 0.7) * 24).toFixed(2)}px, ${(Math.cos(t * 0.9) * 18).toFixed(2)}px)`;
+      // Keep a tiny living drift on the end lockup
+      const endScale = 1 + 0.012 * clamp((t - 37.8) / 2.4);
+      $("s9").style.transform = `scale(${endScale.toFixed(4)})`;
+      $("s9").style.transformOrigin = "540px 900px";
+    }
+    return true;
+  };
+
+  window.__renderAt(0);
+</script>
+</body>
+</html>

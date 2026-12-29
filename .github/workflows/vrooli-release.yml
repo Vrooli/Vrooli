@@ -1,7 +1,10 @@
-name: Vrooli CLI release
+name: Vrooli CLI and node release
 
 on:
   push:
+    branches:
+      - main
+      - master
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+*"
   workflow_dispatch:
@@ -14,15 +17,42 @@ on:
 permissions:
   contents: write
 
+# Serialize releases for the same ref. Every push to main publishes/updates the
+# rolling `edge` release, and concurrent clobbers would leave a mixed manifest
+# and asset set visible to installers.
+concurrency:
+  group: vrooli-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      edge: ${{ steps.meta.outputs.edge }}
+    steps:
+      - name: Resolve release identity
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            printf 'version=%s\nrelease_tag=%s\nedge=false\n' "${GITHUB_REF_NAME}" "${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          elif [[ "${GITHUB_EVENT_NAME}" == "push" && ( "${GITHUB_REF}" == "refs/heads/main" || "${GITHUB_REF}" == "refs/heads/master" ) ]]; then
+            version="v0.0.0-edge.${GITHUB_SHA:0:12}"
+            printf 'version=%s\nrelease_tag=edge\nedge=true\n' "${version}" >> "$GITHUB_OUTPUT"
+          else
+            printf 'version=%s\nrelease_tag=\nedge=false\n' "${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          fi
   # The macOS Keychain adapter is guarded by `//go:build darwin && cgo` and needs
   # the macOS SDK to link the Security framework. Cross-compiling darwin from
   # Ubuntu silently selects the no-backend fallback, so darwin is built here and
   # handed to the packaging job.
   darwin:
+    needs: prepare
     runs-on: macos-latest
     env:
-      RELEASE_VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -48,16 +78,8 @@ jobs:
             --out-dir "${RUNNER_TEMP}/vrooli-darwin" \
             --version "${RELEASE_VERSION}"
 
-      # BuildDistribution already refuses a cgo-free darwin artifact; this is the
-      # same guarantee restated where a human reading the log will see it.
-      - name: Assert the Keychain adapter is linked
-        run: |
-          for binary in "${RUNNER_TEMP}"/vrooli-darwin/vrooli_darwin_*; do
-            case "${binary}" in *.fp) continue ;; esac
-            go version -m "${binary}" | grep -q 'CGO_ENABLED=1' \
-              || { echo "::error::$(basename "${binary}") has no macOS Keychain adapter"; exit 1; }
-          done
-          "${RUNNER_TEMP}"/vrooli-darwin/vrooli_darwin_$(go env GOARCH) credentials doctor --format json
+      - name: Exercise the Keychain adapter on the macOS runner
+        run: "${RUNNER_TEMP}/vrooli-darwin/vrooli_darwin_$(go env GOARCH) credentials doctor --format json"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -67,10 +89,10 @@ jobs:
           retention-days: 1
 
   package:
-    needs: darwin
+    needs: [prepare, darwin]
     runs-on: ubuntu-latest
     env:
-      RELEASE_VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -115,12 +137,14 @@ jobs:
         run: |
           file "${RUNNER_TEMP}"/vrooli-release/vrooli_*
           tar -tzf "${RUNNER_TEMP}/vrooli-release/vrooli-source.tar.gz" | grep -Fx 'Vrooli/go.mod'
+          test -f "${RUNNER_TEMP}/vrooli-release/bridge-node.sh"
+          test -f "${RUNNER_TEMP}/vrooli-release/bridge-node.ps1"
+          test -f "${RUNNER_TEMP}/vrooli-release/release-info.json"
+          jq -e --arg version "${RELEASE_VERSION}" --arg revision "${GITHUB_SHA}" \
+            '.schema_version == 1 and .version == $version and .revision == $revision and (.targets | index("windows/amd64")) != null and (.source_sha256 | length == 64)' \
+            "${RUNNER_TEMP}/vrooli-release/release-info.json" >/dev/null
+          go run ./cmd/vrooli-dist --verify-node-bundle --out-dir "${RUNNER_TEMP}/vrooli-release"
           "${RUNNER_TEMP}/vrooli-release/vrooli_linux_amd64" version | grep -F "${RELEASE_VERSION#v}"
-          for darwin_binary in "${RUNNER_TEMP}"/vrooli-release/vrooli_darwin_*; do
-            case "${darwin_binary}" in *.fp) continue ;; esac
-            go version -m "${darwin_binary}" | grep -q 'CGO_ENABLED=1' \
-              || { echo "::error::$(basename "${darwin_binary}") shipped without a macOS Keychain adapter"; exit 1; }
-          done
           openssl base64 -d -A \
             -in "${RUNNER_TEMP}/vrooli-release/SHA256SUMS.sig" \
             -out "${RUNNER_TEMP}/SHA256SUMS.sig.bin"
@@ -159,10 +183,25 @@ jobs:
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          EDGE_RELEASE: ${{ needs.prepare.outputs.edge }}
         run: |
-          if gh release view "${RELEASE_VERSION}" >/dev/null 2>&1; then
-            gh release upload "${RELEASE_VERSION}" "${RUNNER_TEMP}"/vrooli-release/* --clobber
+          assets=("${RUNNER_TEMP}"/vrooli-release/*)
+          if [[ "${EDGE_RELEASE}" == "true" ]]; then
+            if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+              gh release upload "${RELEASE_TAG}" "${assets[@]}" --clobber
+              gh release edit "${RELEASE_TAG}" --prerelease \
+                --title "Vrooli edge (main)" \
+                --notes "Rolling edge build from main commit ${GITHUB_SHA}."
+            else
+              gh release create "${RELEASE_TAG}" "${assets[@]}" --prerelease \
+                --target "${GITHUB_SHA}" \
+                --title "Vrooli edge (main)" \
+                --notes "Rolling edge build from main commit ${GITHUB_SHA}."
+            fi
+          elif gh release view "${RELEASE_VERSION}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_VERSION}" "${assets[@]}" --clobber
           else
-            gh release create "${RELEASE_VERSION}" "${RUNNER_TEMP}"/vrooli-release/* \
+            gh release create "${RELEASE_VERSION}" "${assets[@]}" \
               --verify-tag --generate-notes --title "Vrooli ${RELEASE_VERSION}"
           fi

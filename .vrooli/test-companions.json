@@ -1,0 +1,816 @@
+{
+  "schema_version": "1.0.0",
+  "companions": [
+    {
+      "owner": "ai-go/search",
+      "import_path": "github.com/vrooli/ai-go/search/searchtest",
+      "symbols": [
+        {
+          "name": "Embedder",
+          "kind": "type",
+          "methods": [
+            "Available",
+            "Embed"
+          ]
+        },
+        {
+          "name": "Lexical",
+          "kind": "type",
+          "methods": [
+            "SearchLexical"
+          ]
+        },
+        {
+          "name": "NewVectorStore",
+          "kind": "function",
+          "signature": "func() *VectorStore"
+        },
+        {
+          "name": "PagedSource",
+          "kind": "type",
+          "methods": [
+            "LoadPage"
+          ]
+        },
+        {
+          "name": "Reranker",
+          "kind": "type",
+          "methods": [
+            "Available",
+            "Name",
+            "Rerank"
+          ]
+        },
+        {
+          "name": "Semantic",
+          "kind": "type",
+          "methods": [
+            "SearchSemantic"
+          ]
+        },
+        {
+          "name": "VectorStore",
+          "kind": "type",
+          "methods": [
+            "Available",
+            "BatchDelete",
+            "CountPoints",
+            "EnsureCollection",
+            "Query",
+            "ScrollIDs",
+            "SetPayload",
+            "Upsert"
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "api-core/apihttp",
+      "owner_import_path": "github.com/vrooli/api-core/apihttp",
+      "import_path": "github.com/vrooli/api-core/apihttptest",
+      "symbols": [
+        {
+          "name": "AssertMethod",
+          "kind": "function",
+          "signature": "func(t *testing.T, req *http.Request, want string)"
+        },
+        {
+          "name": "AssertStatus",
+          "kind": "function",
+          "signature": "func(t *testing.T, resp *http.Response, want int)"
+        },
+        {
+          "name": "ContainsString",
+          "kind": "function",
+          "signature": "func(t *testing.T, values []string, expected string)"
+        },
+        {
+          "name": "DoerFunc",
+          "kind": "type",
+          "methods": [
+            "Do"
+          ]
+        },
+        {
+          "name": "FakeDoer",
+          "kind": "type",
+          "methods": [
+            "AddError",
+            "AddResponse",
+            "Do"
+          ]
+        },
+        {
+          "name": "MustDecodeJSON",
+          "kind": "function",
+          "signature": "func[T any](t *testing.T, body []byte) T"
+        },
+        {
+          "name": "MustUnmarshalProto",
+          "kind": "function",
+          "signature": "func[T any, PT interface { *T proto.Message }](t *testing.T, body []byte) PT"
+        },
+        {
+          "name": "Response",
+          "kind": "function",
+          "signature": "func(status int, body string) *http.Response"
+        },
+        {
+          "name": "WriteJSON",
+          "kind": "function",
+          "signature": "func(t *testing.T, w http.ResponseWriter, status int, value any)"
+        }
+      ]
+    },
+    {
+      "owner": "api-core/boot",
+      "import_path": "github.com/vrooli/api-core/boottest",
+      "symbols": [
+        {
+          "name": "Config",
+          "kind": "type"
+        },
+        {
+          "name": "Run",
+          "kind": "function",
+          "signature": "func(t *testing.T, cfg Config)"
+        }
+      ]
+    },
+    {
+      "owner": "api-core/connectx",
+      "owner_import_path": "github.com/vrooli/api-core/connectx",
+      "import_path": "github.com/vrooli/api-core/connectxtest",
+      "symbols": [
+        {
+          "name": "NewLogger",
+          "kind": "function",
+          "signature": "func(t *testing.T) (*log.Logger, *bytes.Buffer)"
+        },
+        {
+          "name": "StartTestServer",
+          "kind": "function",
+          "signature": "func(t *testing.T, services ...connectx.ServiceMount) *httptest.Server"
+        }
+      ]
+    },
+    {
+      "owner": "api-core/database",
+      "owner_import_path": "github.com/vrooli/api-core/database",
+      "import_path": "github.com/vrooli/api-core/databasetest",
+      "symbols": [
+        {
+          "name": "AssertEmptySystemSchema",
+          "kind": "function",
+          "signature": "func(t *testing.T, systemSchema func() string)"
+        },
+        {
+          "name": "FakeExecer",
+          "kind": "type",
+          "methods": [
+            "ExecContext",
+            "SetExecErr",
+            "SnapshotQueries"
+          ]
+        },
+        {
+          "name": "FakePinger",
+          "kind": "type",
+          "methods": [
+            "PingContext"
+          ]
+        },
+        {
+          "name": "NewSQLite",
+          "kind": "function",
+          "signature": "func(t *testing.T) *sql.DB"
+        },
+        {
+          "name": "NewSliceRepo",
+          "kind": "function",
+          "signature": "func[T any](getID func(T) string, setID func(*T, string), notFound func(id string) error) *SliceRepo[T]"
+        },
+        {
+          "name": "OpenSQLiteFile",
+          "kind": "function",
+          "signature": "func(t *testing.T, filename string) *sql.DB"
+        },
+        {
+          "name": "OpenSQLiteMemory",
+          "kind": "function",
+          "signature": "func(t *testing.T) *sql.DB"
+        },
+        {
+          "name": "SliceRepo",
+          "kind": "type",
+          "methods": [
+            "Create",
+            "Get",
+            "List"
+          ],
+          "method_signatures": {
+            "Create": "func(context.Context, T) (T, error)",
+            "Get": "func(context.Context, string) (T, error)",
+            "List": "func(context.Context, int) ([]T, error)"
+          }
+        }
+      ]
+    },
+    {
+      "owner": "api-core/health",
+      "owner_import_path": "github.com/vrooli/api-core/health",
+      "import_path": "github.com/vrooli/api-core/healthtest",
+      "symbols": [
+        {
+          "name": "AssertDatabaseContract",
+          "kind": "function",
+          "signature": "func(t *testing.T, service, version string, roundTrip DatabaseRoundTrip)"
+        },
+        {
+          "name": "DatabaseRoundTrip",
+          "kind": "type"
+        }
+      ]
+    },
+    {
+      "owner": "api-core/module",
+      "owner_import_path": "github.com/vrooli/api-core/module",
+      "import_path": "github.com/vrooli/api-core/moduletest",
+      "symbols": [
+        {
+          "name": "AssertProtoConnectParity",
+          "kind": "function",
+          "signature": "func(t *testing.T, endpoints []module.EndpointDescriptor, files []ProtoFile, requireFiles bool)"
+        },
+        {
+          "name": "AssertRegistryContracts",
+          "kind": "function",
+          "signature": "func(t *testing.T, allEndpoints func() []module.EndpointDescriptor, allSchemas func() []database.SchemaProvider, systemSchema func() string, protoFiles func() []ProtoFile, requireProtoFiles bool)"
+        },
+        {
+          "name": "ProtoFile",
+          "kind": "type"
+        }
+      ]
+    },
+    {
+      "owner": "api-core/schedule",
+      "owner_import_path": "github.com/vrooli/api-core/schedule",
+      "import_path": "github.com/vrooli/api-core/scheduletest",
+      "symbols": [
+        {
+          "name": "FakeClock",
+          "kind": "type",
+          "methods": [
+            "Advance",
+            "LastTicker",
+            "NewTicker",
+            "NewTimer",
+            "Now",
+            "SetNow",
+            "Sleep"
+          ]
+        },
+        {
+          "name": "FakeTicker",
+          "kind": "type",
+          "methods": [
+            "Fire"
+          ]
+        },
+        {
+          "name": "New",
+          "kind": "function",
+          "signature": "func(start time.Time) *FakeClock"
+        },
+        {
+          "name": "NewImmediate",
+          "kind": "function",
+          "signature": "func(start time.Time, onTimer func(time.Duration)) *FakeClock"
+        }
+      ]
+    },
+    {
+      "owner": "api-core/server",
+      "owner_import_path": "github.com/vrooli/api-core/server",
+      "import_path": "github.com/vrooli/api-core/servertest",
+      "symbols": [
+        {
+          "name": "AssertMethod",
+          "kind": "function",
+          "signature": "func(t *testing.T, req *http.Request, want string)"
+        },
+        {
+          "name": "DecodeJSON",
+          "kind": "function",
+          "signature": "func[T any](t *testing.T, r *http.Request) T"
+        },
+        {
+          "name": "HandlerProvider",
+          "kind": "interface",
+          "methods": [
+            "Handler"
+          ]
+        },
+        {
+          "name": "HandlerProviderFunc",
+          "kind": "type",
+          "methods": [
+            "Handler"
+          ]
+        },
+        {
+          "name": "LiveServer",
+          "kind": "type",
+          "methods": [
+            "Do",
+            "DoJSON"
+          ]
+        },
+        {
+          "name": "NewHandlerServer",
+          "kind": "function",
+          "signature": "func(t *testing.T, handler http.Handler) *httptest.Server"
+        },
+        {
+          "name": "NewLiveServer",
+          "kind": "function",
+          "signature": "func(t *testing.T, s HandlerProvider) *LiveServer"
+        },
+        {
+          "name": "NewServer",
+          "kind": "function",
+          "signature": "func(t *testing.T, routes map[string]http.HandlerFunc) *httptest.Server"
+        },
+        {
+          "name": "TestClient",
+          "kind": "function",
+          "signature": "func() *http.Client"
+        },
+        {
+          "name": "WriteJSON",
+          "kind": "function",
+          "signature": "func(t *testing.T, w http.ResponseWriter, status int, value any)"
+        }
+      ]
+    },
+    {
+      "owner": "api-core/storage",
+      "import_path": "github.com/vrooli/api-core/storage/storagetest",
+      "symbols": [
+        {
+          "name": "IsolateStorage",
+          "kind": "function",
+          "signature": "func(tb testing.TB) string"
+        },
+        {
+          "name": "RunWithIsolatedStorage",
+          "kind": "function",
+          "signature": "func(m *testing.M) int"
+        },
+        {
+          "name": "RunWithPrivateHome",
+          "kind": "function",
+          "signature": "func(m *testing.M) int"
+        }
+      ]
+    },
+    {
+      "owner": "cli-core/cliapp",
+      "owner_import_path": "github.com/vrooli/cli-core/cliapp",
+      "import_path": "github.com/vrooli/cli-core/cliapptest",
+      "symbols": [
+        {
+          "name": "AssertDeclaredArchitecture",
+          "kind": "function",
+          "signature": "func(tb testing.TB, cmd cliapp.Command, want cliapp.CommandArchitecture)"
+        },
+        {
+          "name": "AssertNoProductionImports",
+          "kind": "function",
+          "signature": "func(t testing.TB, root, forbiddenSuffix string)"
+        },
+        {
+          "name": "AssertPrimitiveEvidence",
+          "kind": "function",
+          "signature": "func(tb testing.TB, cmd cliapp.Command, want cliapp.PrimitiveClass)"
+        },
+        {
+          "name": "CaptureStdout",
+          "kind": "function",
+          "signature": "func(tb testing.TB, fn func() error) string"
+        },
+        {
+          "name": "FindCommand",
+          "kind": "function",
+          "signature": "func(tb testing.TB, groups []cliapp.SubcommandGroup, group, name string) cliapp.Command"
+        },
+        {
+          "name": "IsolateAgentEnvironment",
+          "kind": "function",
+          "signature": "func(tb testing.TB)"
+        },
+        {
+          "name": "MustMarshalProto",
+          "kind": "function",
+          "signature": "func(tb testing.TB, msg proto.Message) []byte"
+        },
+        {
+          "name": "NewAPIServer",
+          "kind": "function",
+          "signature": "func(tb testing.TB, handler http.Handler) *httptest.Server"
+        },
+        {
+          "name": "NewCapturedRunContext",
+          "kind": "function",
+          "signature": "func(core *cliapp.ScenarioApp, schema cliapp.ArgSchema, opts TestRunContextOptions) (cliapp.RunContext, *bytes.Buffer)"
+        },
+        {
+          "name": "NewHTTPServer",
+          "kind": "function",
+          "signature": "func(tb testing.TB, handler http.Handler) *httptest.Server"
+        },
+        {
+          "name": "NewTestApp",
+          "kind": "function",
+          "signature": "func(tb testing.TB, handler http.Handler, opts ...TestAppOption) *cliapp.ScenarioApp"
+        },
+        {
+          "name": "NewTestRunContext",
+          "kind": "function",
+          "signature": "func(opts TestRunContextOptions) cliapp.RunContext"
+        },
+        {
+          "name": "NewTestRunContextFromArgs",
+          "kind": "function",
+          "signature": "func(schema cliapp.ArgSchema, args []string, core *cliapp.ScenarioApp, stdout, stderr io.Writer) (cliapp.RunContext, error)"
+        },
+        {
+          "name": "PrimitiveModes",
+          "kind": "type"
+        },
+        {
+          "name": "ReadManifest",
+          "kind": "function",
+          "signature": "func(tb testing.TB) []byte"
+        },
+        {
+          "name": "RequirePrimitiveEvidence",
+          "kind": "function",
+          "signature": "func(tb testing.TB, path string, input cliapp.EvidenceExportInput, update bool)"
+        },
+        {
+          "name": "RunCommand",
+          "kind": "function",
+          "signature": "func(tb testing.TB, cmd cliapp.Command, core *cliapp.ScenarioApp, argv ...string) (string, error)"
+        },
+        {
+          "name": "RunPrimitiveHandlerModes",
+          "kind": "function",
+          "signature": "func(tb testing.TB, ph cliapp.PrimitiveHandler, schema cliapp.ArgSchema, args []string, core *cliapp.ScenarioApp) PrimitiveModes"
+        },
+        {
+          "name": "RunPrimitiveModes",
+          "kind": "function",
+          "signature": "func(tb testing.TB, handler func(cliapp.RunContext) error, schema cliapp.ArgSchema, args []string, core *cliapp.ScenarioApp) PrimitiveModes"
+        },
+        {
+          "name": "RunWithoutAgentSession",
+          "kind": "function",
+          "signature": "func(m *testing.M) int"
+        },
+        {
+          "name": "TestAppOption",
+          "kind": "type"
+        },
+        {
+          "name": "WithAPIBase",
+          "kind": "function",
+          "signature": "func(tb testing.TB, apiBase string)"
+        },
+        {
+          "name": "WithAppDescription",
+          "kind": "function",
+          "signature": "func(description string) TestAppOption"
+        },
+        {
+          "name": "WithAppName",
+          "kind": "function",
+          "signature": "func(name string) TestAppOption"
+        },
+        {
+          "name": "WithAppVersion",
+          "kind": "function",
+          "signature": "func(version string) TestAppOption"
+        }
+      ]
+    },
+    {
+      "owner": "repo-contract-go/repocontract",
+      "owner_import_path": "github.com/vrooli/repo-contract-go",
+      "import_path": "github.com/vrooli/repo-contract-go/repocontracttest",
+      "symbols": [
+        {
+          "name": "DefaultDisplayName",
+          "kind": "function",
+          "signature": "func(name string) string"
+        },
+        {
+          "name": "NewRepoFixture",
+          "kind": "function",
+          "signature": "func(t *testing.T, opts ...RepoFixtureOption) RepoFixture"
+        },
+        {
+          "name": "PlatformSkipRecord",
+          "kind": "type"
+        },
+        {
+          "name": "ProjectRoot",
+          "kind": "function",
+          "signature": "func(t *testing.T) string"
+        },
+        {
+          "name": "ReadJSONFile",
+          "kind": "function",
+          "signature": "func(t *testing.T, path string) map[string]any"
+        },
+        {
+          "name": "ReadJSONFileInto",
+          "kind": "function",
+          "signature": "func[T any](t *testing.T, path string) T"
+        },
+        {
+          "name": "RecordPlatformSkip",
+          "kind": "function",
+          "signature": "func(t *testing.T, reason string) error"
+        },
+        {
+          "name": "RepoFixture",
+          "kind": "type",
+          "methods": [
+            "WriteRepoContract",
+            "WriteResourceStub",
+            "WriteScenarioStub"
+          ]
+        },
+        {
+          "name": "RepoFixtureOption",
+          "kind": "type"
+        },
+        {
+          "name": "ReserveFreePort",
+          "kind": "function",
+          "signature": "func(t *testing.T) int"
+        },
+        {
+          "name": "SkipPlatform",
+          "kind": "function",
+          "signature": "func(t *testing.T, reason string)"
+        },
+        {
+          "name": "SkipPlatformf",
+          "kind": "function",
+          "signature": "func(t *testing.T, format string, args ...any)"
+        },
+        {
+          "name": "WaitForFile",
+          "kind": "function",
+          "signature": "func(t *testing.T, path string)"
+        },
+        {
+          "name": "WithScenarioDir",
+          "kind": "function",
+          "signature": "func(name string) RepoFixtureOption"
+        },
+        {
+          "name": "WriteExecutable",
+          "kind": "function",
+          "signature": "func(t *testing.T, path, contents string) string"
+        },
+        {
+          "name": "WriteExecutableOnPath",
+          "kind": "function",
+          "signature": "func(t *testing.T, name, contents string) string"
+        },
+        {
+          "name": "WriteFile",
+          "kind": "function",
+          "signature": "func(t *testing.T, path, contents string)"
+        },
+        {
+          "name": "WriteJSON",
+          "kind": "function",
+          "signature": "func(t *testing.T, path string, value any)"
+        },
+        {
+          "name": "WriteJSONMode",
+          "kind": "function",
+          "signature": "func(t *testing.T, path string, value any, mode os.FileMode)"
+        },
+        {
+          "name": "WriteMalformedJSON",
+          "kind": "function",
+          "signature": "func(t *testing.T, path, raw string, mode os.FileMode)"
+        },
+        {
+          "name": "WriteRawJSON",
+          "kind": "function",
+          "signature": "func(t *testing.T, path, raw string, mode os.FileMode)"
+        },
+        {
+          "name": "WriteRelativeExecutable",
+          "kind": "function",
+          "signature": "func(t *testing.T, root, relPath, contents string) string"
+        },
+        {
+          "name": "WriteRelativeFile",
+          "kind": "function",
+          "signature": "func(t *testing.T, root, relPath, contents string)"
+        },
+        {
+          "name": "WriteRelativeMalformedJSON",
+          "kind": "function",
+          "signature": "func(t *testing.T, root, relPath, raw string, mode os.FileMode)"
+        },
+        {
+          "name": "WriteRepoContract",
+          "kind": "function",
+          "signature": "func(t *testing.T, root, scenarioDir string)"
+        },
+        {
+          "name": "WriteResourceStub",
+          "kind": "function",
+          "signature": "func(t *testing.T, root, name string)"
+        },
+        {
+          "name": "WriteScenarioStub",
+          "kind": "function",
+          "signature": "func(t *testing.T, root, scenarioDir, name string)"
+        }
+      ]
+    },
+    {
+      "owner": "proto/model",
+      "import_path": "github.com/vrooli/vrooli/packages/proto/modeltest",
+      "symbols": [
+        {
+          "name": "AssertFormalArtifactFresh",
+          "kind": "function",
+          "signature": "func(t TestingT, artifact FormalArtifact, expected FormalArtifactExpectation)"
+        },
+        {
+          "name": "AssertFormalTracesReplay",
+          "kind": "function",
+          "signature": "func[S comparable, E comparable](t TestingT, artifact FormalArtifact, statuses []S, events []E, transition Transition[S, E])"
+        },
+        {
+          "name": "AssertFormalTransitionsReplay",
+          "kind": "function",
+          "signature": "func[S comparable, E comparable](t TestingT, artifact FormalArtifact, statuses []S, events []E, transition Transition[S, E])"
+        },
+        {
+          "name": "AssertProductObservation",
+          "kind": "function",
+          "signature": "func(t testing.TB, label string, want, got ProductObservation)"
+        },
+        {
+          "name": "AssertProductTraceObservations",
+          "kind": "function",
+          "signature": "func(t testing.TB, trace string, want, got []ProductObservation)"
+        },
+        {
+          "name": "AssertTransitionMatrix",
+          "kind": "function",
+          "signature": "func[S comparable, E comparable](t TestingT, statuses []S, events []E, rows []MatrixRow[S, E], transition Transition[S, E])"
+        },
+        {
+          "name": "FormalArtifact",
+          "kind": "type"
+        },
+        {
+          "name": "FormalArtifactChecks",
+          "kind": "type"
+        },
+        {
+          "name": "FormalArtifactCoverage",
+          "kind": "type"
+        },
+        {
+          "name": "FormalArtifactExpectation",
+          "kind": "type"
+        },
+        {
+          "name": "FormalArtifactSource",
+          "kind": "type"
+        },
+        {
+          "name": "FormalArtifactTrace",
+          "kind": "type"
+        },
+        {
+          "name": "FormalArtifactTraceCoverage",
+          "kind": "type"
+        },
+        {
+          "name": "FormalArtifactTraceStep",
+          "kind": "type"
+        },
+        {
+          "name": "FormalArtifactTransition",
+          "kind": "type"
+        },
+        {
+          "name": "LoadFormalArtifact",
+          "kind": "function",
+          "signature": "func(t TestingT, path string) FormalArtifact"
+        },
+        {
+          "name": "MatrixRow",
+          "kind": "type"
+        },
+        {
+          "name": "ProductObservation",
+          "kind": "type"
+        },
+        {
+          "name": "ProductObservationKeys",
+          "kind": "function",
+          "signature": "func(observation ProductObservation) []string"
+        },
+        {
+          "name": "ReplayTraces",
+          "kind": "function",
+          "signature": "func[S comparable, E comparable](t TestingT, traces []Trace[S, E], transition Transition[S, E])"
+        },
+        {
+          "name": "TestingT",
+          "kind": "interface",
+          "methods": [
+            "Fatalf",
+            "Helper"
+          ]
+        },
+        {
+          "name": "Trace",
+          "kind": "type"
+        },
+        {
+          "name": "TraceStep",
+          "kind": "type"
+        },
+        {
+          "name": "Transition",
+          "kind": "type"
+        },
+        {
+          "name": "ValidateFormalArtifactFresh",
+          "kind": "function",
+          "signature": "func(artifact FormalArtifact, expected FormalArtifactExpectation) []error"
+        },
+        {
+          "name": "ValidateFormalTracesReplay",
+          "kind": "function",
+          "signature": "func[S comparable, E comparable](artifact FormalArtifact, statuses []S, events []E, transition Transition[S, E]) []error"
+        },
+        {
+          "name": "ValidateFormalTransitionsReplay",
+          "kind": "function",
+          "signature": "func[S comparable, E comparable](artifact FormalArtifact, statuses []S, events []E, transition Transition[S, E]) []error"
+        },
+        {
+          "name": "ValidateProductObservation",
+          "kind": "function",
+          "signature": "func(want, got ProductObservation) []error"
+        },
+        {
+          "name": "ValidateTraces",
+          "kind": "function",
+          "signature": "func[S comparable, E comparable](traces []Trace[S, E], transition Transition[S, E]) []error"
+        },
+        {
+          "name": "ValidateTransitionMatrix",
+          "kind": "function",
+          "signature": "func[S comparable, E comparable](statuses []S, events []E, rows []MatrixRow[S, E], transition Transition[S, E]) []error"
+        }
+      ]
+    }
+  ],
+  "seams": [
+    {
+      "owner": "api-core/schedule",
+      "import_path": "github.com/vrooli/api-core/schedule",
+      "symbols": [
+        {
+          "name": "Clock",
+          "kind": "interface",
+          "methods": [
+            "Now",
+            "Sleep",
+            "NewTimer",
+            "NewTicker"
+          ]
+        }
+      ]
+    }
+  ]
+}

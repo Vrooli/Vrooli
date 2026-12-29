@@ -1,0 +1,105 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "showreel",
+  "name": "Showreel",
+  "category": "product-launch",
+  "description": "A rhythmic reel of work, studio craft or customer output where the outputs themselves are the argument and the editing makes the range legible.",
+  "promise": "The viewer sees range, taste and craft in one pass and wants the next project or product.",
+  "runtime_seconds": {
+    "min": 20,
+    "max": 90,
+    "default": 45
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "best-work-first",
+    "first_seconds": 1,
+    "guidance": "Open on the strongest output already moving, not a studio logo or title card."
+  },
+  "structure": [
+    {
+      "role": "open",
+      "seconds": [
+        0,
+        5
+      ],
+      "guidance": "Strongest work or output in motion, with only a small title or none."
+    },
+    {
+      "role": "run",
+      "seconds": [
+        5,
+        35
+      ],
+      "guidance": "A run of 6-12 pieces grouped by rhythm or capability, each held long enough to read."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        35,
+        45
+      ],
+      "guidance": "Name, one-line positioning and one contact action."
+    }
+  ],
+  "visual_grammar": "Full-bleed outputs with varied scale and format; a small persistent label system may name the medium; no fake project thumbnails or stock work.",
+  "typography": "Minimal: one label family and a 3-5 word close; let the work carry the frame.",
+  "motion": "Cuts land on the beat; transitions match a shape or motion in the work; 5-8 cuts per 10 s; do not use the same transition every time.",
+  "sound": "Music-led with beat-matched cuts and sound bites from the works; no voiceover tour.",
+  "design_aesthetics": [
+    "neo-swiss",
+    "supergraphics",
+    "surfaces-materials-finishes-halftone"
+  ],
+  "quality_rules": [
+    "Every shown piece is real, rights-cleared work; never substitute stock or generated work without disclosure.",
+    "Open on the strongest output, never a logo card.",
+    "Hold each piece long enough to read its idea; do not flash frames for speed.",
+    "Group by a legible rhythm or capability, not an arbitrary dump.",
+    "End on the name and one contact action in <=5 words.",
+    "Disclose AI-generated pieces where used."
+  ],
+  "technologies": [
+    "remotion",
+    "ffmpeg",
+    "hyperframes",
+    "asset-3d",
+    "browser-automation-studio",
+    "audio-tools"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer sees range, taste and craft in one pass and wants the next project or product.",
+  "workflow": [
+    "Inventory real, cleared outputs and pick the strongest opener.",
+    "Group pieces by rhythm or capability and map cuts to the track.",
+    "Export each clip at a consistent master resolution and check readability.",
+    "Cut, balance volume, and ensure every piece is attributed or cleared.",
+    "Export with source list and rights in the manifest."
+  ],
+  "failure_modes": [
+    "Logo-first opener",
+    "Stock or uncredited work",
+    "Dumping every project with no rhythm",
+    "Flash cuts that hide unreadable work"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#showreel"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

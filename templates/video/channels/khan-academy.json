@@ -1,0 +1,67 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "khan-academy",
+  "name": "Khan Academy",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@khanacademy",
+  "promise": "Teach one skill step by step, slowly enough that a learner can follow and then try it alone.",
+  "audience": "Students and self-learners who want to be able to do the thing, not just hear about it.",
+  "runtime": {
+    "min": 300,
+    "max": 1200,
+    "default": 600
+  },
+  "topic_selection": "Work backwards from a curriculum skill (a procedure, a worked problem type) that a learner must be able to perform; choose the clearest example.",
+  "narrative": "State the goal, work one example step by step with pauses, name the rule the steps shared, do a second example with the viewer predicting the next step, then pose a sibling problem.",
+  "audio": "Calm instructional voice, slow and clear; quiet room-tone bed; no music competing with the explanation; deliberate pauses.",
+  "visual_grammar": "A whiteboard/tablet surface with one step per beat, colour-coded by meaning, generous negative space, the working written live; no page chrome.",
+  "pacing": "Slow and pedagogical; a beat per step; pauses after each step; pace set by comprehension, not retention editing.",
+  "packaging": "Plain skill-named titles; thumbnails are a readable board or problem; content is organised as courses and units.",
+  "signature_devices": [
+    "One step on screen at a time with a pause",
+    "A worked example followed by a 'your turn' sibling problem",
+    "One colour per quantity",
+    "The rule stated only after the steps"
+  ],
+  "copy_without": [
+    "Going too fast with no pauses",
+    "Showing the whole working before explaining a step",
+    "Dense paragraphs on screen",
+    "Copying a specific lesson verbatim"
+  ],
+  "routes": {
+    "formats": [
+      "guided-lesson",
+      "math-visual-essay"
+    ],
+    "styles": [
+      "manim-math",
+      "hand-drawn-doodle"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "html-film",
+      "ffmpeg",
+      "audio-tools",
+      "prose-studio"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@khanacademy",
+    "templates/video/formats/guided-lesson.json"
+  ]
+}

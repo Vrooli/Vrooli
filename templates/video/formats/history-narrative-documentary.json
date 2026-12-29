@@ -1,0 +1,120 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "history-narrative-documentary",
+  "name": "Animated History Narrative",
+  "category": "longform-education",
+  "description": "A funny, fast but rigorous retelling of a historical event as a story with a cast of motives, an animated map and a turn.",
+  "promise": "The viewer can retell the event and why it happened, and laughs at least twice without losing the facts.",
+  "runtime_seconds": {
+    "min": 480,
+    "max": 1500,
+    "default": 780
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16"
+  ],
+  "channels": [
+    "youtube",
+    "youtube-shorts"
+  ],
+  "hook": {
+    "archetype": "investigator",
+    "first_seconds": 10,
+    "guidance": "Open on the strangest concrete detail of the event and promise the story that explains it, without a topic announcement."
+  },
+  "structure": [
+    {
+      "role": "strange-detail",
+      "seconds": [
+        0,
+        40
+      ],
+      "guidance": "One odd true detail that raises the question the film answers."
+    },
+    {
+      "role": "set-the-board",
+      "seconds": [
+        40,
+        200
+      ],
+      "guidance": "Map and period in one clear move; who and where, no jargon."
+    },
+    {
+      "role": "actors-and-motives",
+      "seconds": [
+        200,
+        420
+      ],
+      "guidance": "Give each actor a want and a reason; animate the decision, not the dates."
+    },
+    {
+      "role": "the-turn",
+      "seconds": [
+        420,
+        620
+      ],
+      "guidance": "The decision or accident that changed the outcome; the comedy lives on the irony."
+    },
+    {
+      "role": "aftermath",
+      "seconds": [
+        620,
+        780
+      ],
+      "guidance": "Consequence and one dry joke; no moralising slide."
+    }
+  ],
+  "visual_grammar": "Simplified animated map-and-character staging; flat shapes with period colour; the map is a live actor that moves with the armies; comedy in timing, not in clutter.",
+  "typography": "Period-flavoured display type for place and year; readable labels on the map; captions optional.",
+  "motion": "Map push-ins, army/token moves, character pops and holds on the irony; hard cuts between chapters.",
+  "sound": "An original period-inflected score under a dry narrator; SFX on map moves; no copyrighted music.",
+  "design_aesthetics": [
+    "historic-movements-googie-mid-century-kitsch-1940-1960",
+    "mood-print-looks-old-masters-renaissance-branding"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; the first seconds name the subject, artefact or question.",
+    "Every factual claim traces to a cited source or a captured artefact, or is explicitly marked as a gap or an intuition.",
+    "No page chrome: no section labels, slide numbers, headers, footers, counters or progress bars ever appear in frame.",
+    "One idea per beat; every beat resolves before the next begins.",
+    "Type is legible at phone width and stays inside platform masks; captions are timed to the mix."
+  ],
+  "technologies": [
+    "html-film",
+    "ffmpeg",
+    "image-tools"
+  ],
+  "skills": [
+    "video-research",
+    "video-prose",
+    "video-story",
+    "video-voice",
+    "video-styles",
+    "video-review",
+    "video-channel-oversimplified"
+  ],
+  "workflow": [
+    "Research the event to real sources; write the story as motives and a turn, not a timeline.",
+    "Draw the board and the cast; keep one consistent map grammar and period palette.",
+    "Record the dry narration; time the comedy to the map moves.",
+    "Render and audit; check every fact against the source map and keep contested points flagged.",
+    "Register the exact master with a cited source list."
+  ],
+  "failure_modes": [
+    "A date-by-date timeline with no motive or turn",
+    "Comedy that mangles the facts",
+    "Inconsistent map grammar between chapters",
+    "Uncited contested interpretation presented as settled",
+    "A moralising summary slide"
+  ],
+  "skill_description": "Produce an animated history narrative with a real cast of motives, a live animated map and a turn, kept factually honest and cited.",
+  "disclosure": "Flag contested interpretations and cite sources; comedy may exaggerate tone, never facts.",
+  "sources": [
+    "templates/video/channels/oversimplified.json",
+    "docs/research/video/corpora/video-story-and-formats/lists/02-viral-formats-by-lane.md"
+  ],
+  "evidence_grade": "directional",
+  "status": "active",
+  "generate_skill": true
+}

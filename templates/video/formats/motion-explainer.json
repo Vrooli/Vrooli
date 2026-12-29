@@ -1,0 +1,117 @@
+{
+  "id": "motion-explainer",
+  "name": "Motion Graphics Explainer",
+  "category": "explainer",
+  "description": "A short animated explanation of one mechanism or idea using vector shapes, type, diagrams and a constant visual object.",
+  "promise": "The viewer can explain the mechanism back after one watch.",
+  "runtime_seconds": {
+    "min": 30,
+    "max": 180,
+    "default": 75
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16"
+  ],
+  "channels": [
+    "youtube",
+    "landing-page",
+    "x",
+    "help-center"
+  ],
+  "hook": {
+    "archetype": "question-or-paradox",
+    "first_seconds": 3,
+    "guidance": "Start on the puzzling visual or a concrete question; never on a title slate or 'in this video'."
+  },
+  "structure": [
+    {
+      "role": "question",
+      "seconds": [
+        0,
+        8
+      ],
+      "guidance": "One concrete example or paradox on screen."
+    },
+    {
+      "role": "mechanics",
+      "seconds": [
+        8,
+        40
+      ],
+      "guidance": "Animate the same object as the rule changes; one idea per scene; prediction beat before reveal."
+    },
+    {
+      "role": "proof",
+      "seconds": [
+        40,
+        62
+      ],
+      "guidance": "Show the result/computed check; label boundary conditions."
+    },
+    {
+      "role": "payoff",
+      "seconds": [
+        62,
+        75
+      ],
+      "guidance": "Name the abstraction and revisit the opening question."
+    }
+  ],
+  "visual_grammar": "One visual object persists across scenes; dark calm canvas or one material ground; vector/diagram shapes with strong silhouettes; optional guide character with limited screen time; colour encodes one variable at a time.",
+  "typography": "One family for labels/equations; animate notation by highlighting the changed symbol rather than redrawing the whole board; captions calm word-rise or broadcast style.",
+  "motion": "Stagger and overshoot on key pop; ease both ends; same object morphs between states; no scene-ahead-of-voice; animatic before final render.",
+  "sound": "Narration-led 2.2-2.5 words/s; sparse generative/score bed cut to scene changes; one signature sound for the key transformation; silence before prediction.",
+  "design_aesthetics": [
+    "japanese-swiss",
+    "surfaces-materials-finishes-fluted-reeded-glass",
+    "space-age",
+    "surfaces-materials-finishes-paper",
+    "botanical"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "Every mathematical or factual anchor is checked at its exact frame.",
+    "A prediction beat and a boundary condition are present for teaching films."
+  ],
+  "technologies": [
+    "motion-desk",
+    "hyperframes",
+    "remotion",
+    "blender",
+    "ffmpeg",
+    "prose-studio"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "shapes",
+  "skill_description": "Build an animated explainer with one persistent visual object, an animatic-first process, prediction beat, truthful diagram motion and calm legible typography.",
+  "workflow": [
+    "Write one question, mechanism, example and boundary; source-check every number.",
+    "Storyboard beats with the exact object and what changes; build an animatic before polish.",
+    "Pick one visual style/aesthetic and one typography family; animate state transitions and chapter markers.",
+    "Check the maths at anchors, caption timing, audio/silence design and comprehension."
+  ],
+  "failure_modes": [
+    "Slides narrating",
+    "Decorative animation that does not show the mechanism",
+    "Too many simultaneous variables",
+    "Unchecked numbers in motion graphics"
+  ],
+  "disclosure": "Disclose synthetic voice/imagery; teach only verified claims and cite sources in the description/sidecar.",
+  "sources": [
+    "library/video-production-craft/lists/16-explainer-motion-design.md",
+    "library/design-intelligence/lists/19-video-craft.md"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

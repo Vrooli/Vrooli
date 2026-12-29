@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-kit/v1",
+  "title": "Design kit",
+  "type": "object",
+  "required": ["id", "name", "version", "extends", "default", "feel", "aesthetics", "density", "modes", "type", "radius", "motion", "imagery", "avoid", "surfaceProfile", "adapters"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "extends": { "const": "_base" },
+    "default": { "type": "boolean" },
+    "feel": { "$ref": "#/$defs/ids" },
+    "aesthetics": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }, "uniqueItems": true },
+    "density": { "enum": ["compact", "balanced", "comfortable"] },
+    "modes": { "type": "array", "items": { "enum": ["light", "dark"] }, "minItems": 1, "uniqueItems": true },
+    "type": { "enum": ["ui", "mono", "display"] },
+    "radius": { "enum": ["none", "subtle", "rounded", "pill"] },
+    "motion": { "enum": ["none", "reduced", "standard", "expressive"] },
+    "imagery": { "enum": ["none", "illustration", "photography", "mixed"] },
+    "avoid": { "$ref": "#/$defs/ids" },
+    "surfaceProfile": { "enum": ["operational", "marketing", "editorial"] },
+    "adapters": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["path", "supports"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "supports": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "ids": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+      "uniqueItems": true
+    }
+  },
+  "additionalProperties": false
+}

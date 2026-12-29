@@ -1,0 +1,113 @@
+{
+  "id": "roblox-visual-story",
+  "name": "Roblox Visual Story",
+  "category": "game-world",
+  "description": "A wordless short built from a shared prop, two opposing reactions and a scored physical payoff.",
+  "promise": "A viewer can explain the choice that changes the relationship with the sound muted.",
+  "runtime_seconds": {
+    "min": 20,
+    "max": 120,
+    "default": 78
+  },
+  "aspect_ratios": [
+    "1:1",
+    "9:16",
+    "16:9"
+  ],
+  "channels": [
+    "youtube-shorts",
+    "reels"
+  ],
+  "hook": {
+    "archetype": "gesture",
+    "first_seconds": 3,
+    "guidance": "Show who has the thing both people need. Let a glance connect the two."
+  },
+  "structure": [
+    {
+      "role": "want",
+      "seconds": [
+        0,
+        15
+      ],
+      "guidance": "Establish a contrast through silhouette and posture."
+    },
+    {
+      "role": "choice",
+      "seconds": [
+        15,
+        23
+      ],
+      "guidance": "One person gives up an advantage to help the other."
+    },
+    {
+      "role": "reversal",
+      "seconds": [
+        23,
+        42
+      ],
+      "guidance": "Let the prop escape. Keep the direction of travel clear."
+    },
+    {
+      "role": "discovery",
+      "seconds": [
+        42,
+        59
+      ],
+      "guidance": "Hold the loss. Let one small movement suggest a different kind of success."
+    },
+    {
+      "role": "answer",
+      "seconds": [
+        59,
+        78
+      ],
+      "guidance": "Repeat the gesture together. Bring back the prop in an unexpected role."
+    }
+  ],
+  "visual_grammar": "Use native Studio Play, original articulated rigs, distinct silhouettes and clear eye lines. Check both edges during a chase.",
+  "typography": "Let acting tell the story. Supply timed sound descriptions separately.",
+  "motion": "Block hands on the prop, feet on the ground and head turns toward the next action. Rehearse each transition at real speed.",
+  "sound": "Write a motif for a physical action. Withdraw the music for the reversal. Time Foley against the recorded landing frames.",
+  "design_aesthetics": [
+    "space-age",
+    "surfaces-materials-finishes-felt"
+  ],
+  "quality_rules": [
+    "Time every musical accent to the encoded action and inspect playback at phone size.",
+    "Identify each actor in silhouette and follow the shared prop through every cut.",
+    "Check Studio chrome, overlays, cursor and duplicate frames on the encoded master.",
+    "Verify a muted viewer can describe the ending. Keep the result unknown until tested."
+  ],
+  "technologies": [
+    "roblox-production",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production",
+    "video-studio-roblox"
+  ],
+  "generate_skill": true,
+  "skill_icon": "gamepad",
+  "skill_description": "Direct a wordless Roblox Studio film with original characters, a shared prop and a musical payoff.",
+  "workflow": [
+    "Storyboard the exchange and stage a mute rehearsal.",
+    "Record a slate and a short proof in Play. Confirm the crop contains both actors.",
+    "Capture a continuous take and inspect the exported edges and contact frames.",
+    "Mix original stems, write sound descriptions and register the clean master."
+  ],
+  "failure_modes": [
+    "Unclear prop ownership",
+    "Actor leaves the intended crop",
+    "Rigid sliding feet",
+    "Music explains an unreadable gesture"
+  ],
+  "disclosure": "Document original geometry, performance source, production tools and audio rights.",
+  "sources": [
+    "tools/roblox-production/CINEMATIC-TAKE.md",
+    "tools/media-production/README.md"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

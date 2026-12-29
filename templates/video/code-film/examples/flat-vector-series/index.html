@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Always Room for Half</title>
+<style>
+  @font-face { font-family: "Inter"; src: url("../../../../../scenarios/video-studio/ui/public/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b2239; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background: #0b2239; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .title { position: absolute; left: 0; width: 1920px; text-align: center; top: 122px; margin: 0;
+           color: #f4efe6; font-family: "Inter", system-ui, sans-serif; font-weight: 720;
+           font-size: 74px; letter-spacing: -0.01em; opacity: 0; }
+  .caption { position: absolute; left: 0; width: 1920px; text-align: center; top: 916px; margin: 0;
+             color: #f4efe6; font-family: "Inter", system-ui, sans-serif; font-weight: 480;
+             font-size: 42px; opacity: 0; }
+  .eq { position: absolute; left: 0; width: 1920px; text-align: center; top: 916px; margin: 0;
+        color: #f6c445; font-family: "Inter", system-ui, sans-serif; font-weight: 640;
+        font-size: 46px; letter-spacing: 0.01em; opacity: 0; }
+  .label { position: absolute; margin: 0; color: #f4efe6; font-family: "Inter", system-ui, sans-serif;
+           font-weight: 600; font-size: 30px; opacity: 0; }
+  #lab2 { left: 566px; top: 700px; }
+  #lab4 { left: 566px; top: 792px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="art" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <radialGradient id="vig" cx="50%" cy="46%" r="62%">
+        <stop offset="0%" stop-color="#0b2239" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#061423" stop-opacity="0.85"/>
+      </radialGradient>
+      <radialGradient id="glow" cx="50%" cy="50%" r="55%">
+        <stop offset="0%" stop-color="#f6c445" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#f6c445" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect x="0" y="0" width="1920" height="1080" fill="#0b2239"/>
+    <g id="bg">
+      <circle id="bokeh1" cx="300" cy="270" r="120" fill="#2a9d8f" opacity="0"/>
+      <circle id="bokeh2" cx="1660" cy="820" r="150" fill="#e5504d" opacity="0"/>
+      <circle id="bokeh3" cx="1560" cy="210" r="90" fill="#f6c445" opacity="0"/>
+    </g>
+    <ellipse id="glowDisc" cx="960" cy="560" rx="520" ry="470" fill="url(#glow)" opacity="0"/>
+    <g id="roomOuter">
+      <rect id="room" x="660" y="240" width="600" height="600" rx="14" fill="none"
+            stroke="#f4efe6" stroke-width="3" stroke-opacity="0"/>
+      <g id="tiles">
+        <rect id="t1" x="660" y="240" width="300" height="600" rx="10" fill="#e5504d" opacity="0"/>
+        <rect id="t2" x="960" y="540" width="300" height="300" rx="8" fill="#2a9d8f" opacity="0"/>
+        <rect id="t3" x="960" y="240" width="150" height="300" rx="6" fill="#f6c445" opacity="0"/>
+        <rect id="t4" x="1110" y="390" width="150" height="150" rx="5" fill="#e5504d" opacity="0"/>
+        <rect id="t5" x="1110" y="240" width="75" height="150" rx="4" fill="#2a9d8f" opacity="0"/>
+        <rect id="t6" x="1185" y="315" width="75" height="75" rx="4" fill="#f6c445" opacity="0"/>
+        <rect id="t7" x="1185" y="240" width="37.5" height="75" rx="3" fill="#e5504d" opacity="0"/>
+      </g>
+      <rect id="remainder" x="1222.5" y="240" width="37.5" height="600" rx="3" fill="#f4efe6" opacity="0"/>
+    </g>
+    <g id="bird" opacity="0">
+      <ellipse cx="556" cy="248" rx="30" ry="23" fill="#f4efe6"/>
+      <circle cx="592" cy="234" r="15" fill="#f4efe6"/>
+      <circle cx="597" cy="231" r="3.4" fill="#0b2239"/>
+      <polygon points="606,236 622,240 606,244" fill="#f6c445"/>
+      <path d="M528,236 q-20,-16 -34,-2 q16,2 30,10 z" fill="#f4efe6"/>
+      <rect x="548" y="262" width="4" height="16" rx="2" fill="#f6c445"/>
+      <rect x="562" y="262" width="4" height="16" rx="2" fill="#f6c445"/>
+    </g>
+    <rect x="0" y="0" width="1920" height="1080" fill="url(#vig)"/>
+  </svg>
+  <p class="title" id="title">Always room for half</p>
+  <p class="label" id="lab2">1 / 2</p>
+  <p class="label" id="lab4">1 / 4</p>
+  <p class="caption" id="caption">cut a square in half, then half of what is left</p>
+  <p class="eq" id="eq">1/2 + 1/4 + 1/8 + &#8230; = 1</p>
+</div>
+<script>
+(function () {
+  const el = {
+    bg: document.getElementById("bg"),
+    bokeh1: document.getElementById("bokeh1"),
+    bokeh2: document.getElementById("bokeh2"),
+    bokeh3: document.getElementById("bokeh3"),
+    glowDisc: document.getElementById("glowDisc"),
+    room: document.getElementById("room"),
+    roomOuter: document.getElementById("roomOuter"),
+    bird: document.getElementById("bird"),
+    remainder: document.getElementById("remainder"),
+    title: document.getElementById("title"),
+    caption: document.getElementById("caption"),
+    eq: document.getElementById("eq"),
+    lab2: document.getElementById("lab2"),
+    lab4: document.getElementById("lab4"),
+  };
+  const tiles = [1, 2, 3, 4, 5, 6, 7].map((n) => document.getElementById("t" + n));
+
+  const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const ramp = (t, a, b) => clamp01((t - a) / (b - a));
+  const smooth = (t, a, b) => { const u = ramp(t, a, b); return u * u * (3 - 2 * u); };
+  const fade = (t, a, b, peak) => Number((peak * smooth(t, a, b)).toFixed(3));
+  const show = (node, v) => { node.style.opacity = Number(v).toFixed(3); };
+
+  window.__renderAt = function (t) {
+    // Background parallax: slow drift, different speeds per plate.
+    el.bokeh1.setAttribute("cy", (270 + 26 * Math.sin(t * 0.5)).toFixed(2));
+    el.bokeh2.setAttribute("cy", (820 + 30 * Math.sin(t * 0.34 + 1.2)).toFixed(2));
+    el.bokeh3.setAttribute("cy", (210 + 18 * Math.sin(t * 0.62 + 2.1)).toFixed(2));
+
+    el.bokeh1.setAttribute("opacity", fade(t, 0.2, 2.4, 0.14));
+    el.bokeh2.setAttribute("opacity", fade(t, 0.4, 2.6, 0.12));
+    el.bokeh3.setAttribute("opacity", fade(t, 0.6, 2.8, 0.13));
+    el.glowDisc.setAttribute("opacity", fade(t, 0.3, 2.5, 0.9));
+
+    el.room.setAttribute("stroke-opacity", fade(t, 2.0, 3.0, 0.85));
+
+    // The square fills, half of what remains each time.
+    const starts = [3.2, 4.2, 5.2, 6.2, 7.2, 8.2, 9.2];
+    tiles.forEach((node, i) => node.setAttribute("opacity", fade(t, starts[i], starts[i] + 0.7, 1)));
+
+    // The tiny remainder breathes so the eye sees it is never zero.
+    const pulse = 0.55 + 0.35 * Math.sin((t - 10.4) * 3.2);
+    el.remainder.setAttribute("opacity", fade(t, 10.4, 11.2, 1) * (t > 11.4 ? pulse : 1));
+
+    // Labels arrive with the first two cuts.
+    show(el.lab2, fade(t, 3.7, 4.4, 0.95));
+    show(el.lab4, fade(t, 4.7, 5.4, 0.95));
+
+    // The bird watches the work, hops once at the end.
+    const hop = 14 * smooth(t, 14.6, 15.2) * (1 - smooth(t, 15.6, 16.1));
+    el.bird.setAttribute("transform", "translate(0," + (-hop).toFixed(2) + ")");
+    el.bird.setAttribute("opacity", fade(t, 2.6, 3.6, 1));
+
+    show(el.title, fade(t, 0.4, 1.8, 1) - fade(t, 16.6, 17.4, 1));
+    show(el.caption, fade(t, 12.2, 13.4, 1) - fade(t, 16.4, 17.2, 1));
+    show(el.eq, fade(t, 17.6, 19.0, 1));
+  };
+
+  window.__renderAt(0);
+})();
+</script>
+</body>
+</html>

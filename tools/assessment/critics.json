@@ -1,0 +1,25 @@
+{
+  "about": "How to calibrate each declared critic without the operator. A critic is declared in sensors.json (its class, kinds and owner); this file adds the runnable brief: the `command` to run over a fixture set, and the `fixtures`. The command reads one draft file and prints JSON {\"score\": 0..10, \"defects\": [<label>, ...]}. `calibrate.py` runs it, counts the planted defects it finds, and writes calibration.json, which the engine loads so the critic earns authority from planted defects instead of waiting on the operator. A critic with no entry here cannot be calibrated automatically; add one when its brief is ready.",
+  "critics": {
+    "critic:prose-reader-v1": {
+      "command": ["python3", "tools/assessment/critics/prose_reader_v1.py"],
+      "aspect": "overall",
+      "fixtures": "tools/assessment/fixtures/prose.json"
+    },
+    "critic:book-reader-v1": {
+      "command": ["python3", "tools/assessment/critics/book_reader_v1.py"],
+      "aspect": "overall",
+      "fixtures": "tools/assessment/fixtures/book.json"
+    },
+    "critic:film-viewer-v1": {
+      "command": ["python3", "tools/assessment/critics/film_viewer_v1.py"],
+      "aspect": "overall",
+      "fixtures": "tools/assessment/fixtures/film.json"
+    },
+    "critic:web-reviewer-v1": {
+      "command": ["python3", "tools/assessment/critics/web_reviewer_v1.py"],
+      "aspect": "overall",
+      "fixtures": "tools/assessment/fixtures/web.json"
+    }
+  }
+}

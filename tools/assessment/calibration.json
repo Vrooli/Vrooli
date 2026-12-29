@@ -1,0 +1,22 @@
+{
+  "critic:book-reader-v1": {
+    "found": 4,
+    "planted": 4,
+    "trusted": true
+  },
+  "critic:film-viewer-v1": {
+    "found": 3,
+    "planted": 3,
+    "trusted": true
+  },
+  "critic:prose-reader-v1": {
+    "found": 7,
+    "planted": 7,
+    "trusted": true
+  },
+  "critic:web-reviewer-v1": {
+    "found": 7,
+    "planted": 7,
+    "trusted": true
+  }
+}

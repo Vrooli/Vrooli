@@ -1,0 +1,255 @@
+{
+  "schema": "vrooli.video.overlay-roles/v1",
+  "source": "docs/research/video/corpora/video-production-craft/lists/02-overlay-roles.md",
+  "roles": [
+    {
+      "id": "kinetic-word-sequence",
+      "job": "build the sentence as layout",
+      "trigger": "spoken idea line / hook",
+      "typical_hold": "voice-over length",
+      "zone": "whole-frame",
+      "caption_interplay": "replaces captions for that line",
+      "reveal_choices": [
+        "reveal-per-letter-rise",
+        "reveal-crop-slide"
+      ]
+    },
+    {
+      "id": "title-reveal-slot",
+      "job": "title rises out of an invisible edge",
+      "trigger": "section title / hook word",
+      "typical_hold": "about 1 s in",
+      "zone": "centre",
+      "caption_interplay": "captions off or on face band",
+      "reveal_choices": [
+        "reveal-slot",
+        "reveal-per-letter-rise"
+      ]
+    },
+    {
+      "id": "cinematic-blur-title",
+      "job": "letters resolve from blur then drift",
+      "trigger": "cinematic opener",
+      "typical_hold": "reveal 2 s plus drift",
+      "zone": "centre",
+      "caption_interplay": "captions off",
+      "reveal_choices": [
+        "reveal-blur-resolve"
+      ]
+    },
+    {
+      "id": "line-reveal-title",
+      "job": "a line produces the words",
+      "trigger": "name / logo / two-word title",
+      "typical_hold": "2 s each way",
+      "zone": "centre",
+      "caption_interplay": "captions off",
+      "reveal_choices": [
+        "reveal-line-split",
+        "reveal-line-swap"
+      ]
+    },
+    {
+      "id": "write-on-title",
+      "job": "handwriting or light stroke reveals the word",
+      "trigger": "warm / personal / magical tone",
+      "typical_hold": "1-3 s",
+      "zone": "centre",
+      "caption_interplay": "captions off",
+      "reveal_choices": [
+        "reveal-write-on",
+        "reveal-light-stroke",
+        "reveal-glow-bar"
+      ]
+    },
+    {
+      "id": "weight-morph-word",
+      "job": "one word morphs heavy to thin",
+      "trigger": "word means weight or flex",
+      "typical_hold": "n/s",
+      "zone": "centre",
+      "caption_interplay": "optional",
+      "reveal_choices": [
+        "reveal-weight-morph"
+      ]
+    },
+    {
+      "id": "intersect-3d-type",
+      "job": "two words crossing in 3D",
+      "trigger": "duality title",
+      "typical_hold": "few seconds",
+      "zone": "centre",
+      "caption_interplay": "off",
+      "reveal_choices": [
+        "reveal-matte-window"
+      ]
+    },
+    {
+      "id": "lower-third",
+      "job": "identify a person or give context",
+      "trigger": "first appearance / chapter / matchup",
+      "typical_hold": "3-6 s",
+      "zone": "lower-area",
+      "caption_interplay": "conflicts with caption zone; move one",
+      "reveal_choices": [
+        "reveal-crop-slide",
+        "reveal-per-letter-rise"
+      ]
+    },
+    {
+      "id": "callout-pointer",
+      "job": "name a detail inside the shot",
+      "trigger": "object / price / label on footage",
+      "typical_hold": "n/s",
+      "zone": "on-object",
+      "caption_interplay": "label stays still",
+      "reveal_choices": [
+        "reveal-matte-window",
+        "reveal-crop-slide"
+      ]
+    },
+    {
+      "id": "text-behind-subject",
+      "job": "title as scenery with depth",
+      "trigger": "big word subject interacts with",
+      "typical_hold": "n/s",
+      "zone": "frame-width",
+      "caption_interplay": "captions on face band",
+      "reveal_choices": [
+        "reveal-per-letter-rise"
+      ]
+    },
+    {
+      "id": "text-message-bubble",
+      "job": "show a message exchange",
+      "trigger": "conversation story beat",
+      "typical_hold": "pop 8 frames; hold until read",
+      "zone": "on-phone",
+      "caption_interplay": "lower-third zone free",
+      "reveal_choices": [
+        "entry-pop-5f"
+      ]
+    },
+    {
+      "id": "notification-banner",
+      "job": "alert dropping from top",
+      "trigger": "text-message beat / phone UI",
+      "typical_hold": "3 s total",
+      "zone": "top-centre",
+      "caption_interplay": "free",
+      "reveal_choices": [
+        "entry-slide-up-fade-12f"
+      ]
+    },
+    {
+      "id": "type-on",
+      "job": "text types itself",
+      "trigger": "terminal / search / reveal",
+      "typical_hold": "by character rate",
+      "zone": "as-layout",
+      "caption_interplay": "free",
+      "reveal_choices": [
+        "reveal-type-trail"
+      ]
+    },
+    {
+      "id": "news-ticker-diegetic",
+      "job": "text inside a screen in the world",
+      "trigger": "TV or sign in the scene",
+      "typical_hold": "scroll length",
+      "zone": "inside-mask",
+      "caption_interplay": "free",
+      "reveal_choices": [
+        "reveal-linear-wipe-fade"
+      ]
+    },
+    {
+      "id": "locator-stamp",
+      "job": "place/date/label burned into picture",
+      "trigger": "documentary or story establishing shot",
+      "typical_hold": "as on-screen text",
+      "zone": "corner-or-lower",
+      "caption_interplay": "caption moves to top if clash",
+      "reveal_choices": [
+        "reveal-crop-slide"
+      ]
+    },
+    {
+      "id": "forced-narrative",
+      "job": "translate story-relevant on-screen text",
+      "trigger": "other-language sign/note/lyric",
+      "typical_hold": "same as on-screen text",
+      "zone": "bottom-centre",
+      "caption_interplay": "never combined with dialogue",
+      "reveal_choices": [
+        "none"
+      ]
+    },
+    {
+      "id": "end-credits",
+      "job": "names over picture or graphics",
+      "trigger": "film end",
+      "typical_hold": "roll",
+      "zone": "full-frame",
+      "caption_interplay": "none",
+      "reveal_choices": [
+        "reveal-linear-wipe-fade"
+      ]
+    },
+    {
+      "id": "title-card-rules",
+      "job": "chapter title and numbered rules",
+      "trigger": "tutorial structure",
+      "typical_hold": "n/s",
+      "zone": "full-frame",
+      "caption_interplay": "none",
+      "reveal_choices": [
+        "reveal-crop-slide"
+      ]
+    },
+    {
+      "id": "sequential-labels",
+      "job": "labels appear above parts in order",
+      "trigger": "explainer vocabulary",
+      "typical_hold": "in sequence",
+      "zone": "above-item",
+      "caption_interplay": "none",
+      "reveal_choices": [
+        "reveal-per-letter-rise"
+      ]
+    },
+    {
+      "id": "source-credit",
+      "job": "small credit line",
+      "trigger": "footage or music credit",
+      "typical_hold": "n/s",
+      "zone": "lower-right",
+      "caption_interplay": "none",
+      "reveal_choices": [
+        "none"
+      ]
+    },
+    {
+      "id": "emphasis-sticker",
+      "job": "sticker points at key word",
+      "trigger": "key word needs a nudge",
+      "typical_hold": "few frames after word",
+      "zone": "beside-word",
+      "caption_interplay": "sits with captions",
+      "reveal_choices": [
+        "entry-pop-5f"
+      ]
+    },
+    {
+      "id": "thumbnail-title",
+      "job": "one to three words on the still",
+      "trigger": "every upload",
+      "typical_hold": "still",
+      "zone": "one-focus-point",
+      "caption_interplay": "n/a",
+      "reveal_choices": [
+        "none"
+      ]
+    }
+  ]
+}

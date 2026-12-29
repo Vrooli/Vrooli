@@ -1,0 +1,109 @@
+{
+  "id": "screen-demo-voiceover",
+  "name": "Screen Demo Voiceover",
+  "category": "product-launch",
+  "description": "A real screen recording of one task, narrated in a presenter or synthetic voice, used for onboarding, how-to and deeper product demos.",
+  "promise": "A viewer who already cares learns the exact task and result without a feature tour.",
+  "runtime_seconds": {
+    "min": 45,
+    "max": 270,
+    "default": 120
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16"
+  ],
+  "channels": [
+    "youtube",
+    "landing-page",
+    "help-center",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "answer-first",
+    "first_seconds": 3,
+    "guidance": "Open on the first step already in progress or the finished answer; no greeting, no 'today we are going to talk about'."
+  },
+  "structure": [
+    {
+      "role": "hook",
+      "seconds": [
+        0,
+        5
+      ],
+      "guidance": "State the outcome in the voice and show its first step at once."
+    },
+    {
+      "role": "staged-task",
+      "seconds": [
+        5,
+        60
+      ],
+      "guidance": "One scenario from empty/real state to a visible result; new state every 2-3 s."
+    },
+    {
+      "role": "zoom-proof",
+      "seconds": [
+        60,
+        90
+      ],
+      "guidance": "Punch in 150-250% on the decisive field or result."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        90,
+        120
+      ],
+      "guidance": "Show the finished artifact and the next action; no summary of every menu."
+    }
+  ],
+  "visual_grammar": "Full-frame real UI or a clean macOS window near 90% width; 150-250% zoom crops on the decisive field; system cursor; optional presenter bubble <= 24% frame height; never split 50/50 with unreadable UI.",
+  "typography": "UI text only unless a callout names the decisive change; callouts 2-4 words, placed beside not over the subject; reading speed <= 20 chars/s for captions.",
+  "motion": "Pace comes from cursor and state changes; cut on action; smooth zoom pushes with ease both ends; no random sweep transitions.",
+  "sound": "One clear voice at 2.2-2.5 words/s, music almost absent or very low (-30 LUFS relative) under explanation; silence can mark the proof moment.",
+  "design_aesthetics": [
+    "japanese-swiss",
+    "surfaces-materials-finishes-fluted-reeded-glass"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "No tooltip or menu is held for more than 4 s without a zoom or change.",
+    "Captions match spoken words and stay within safe zones; sidecar text retained."
+  ],
+  "technologies": [
+    "browser-automation-studio",
+    "device-studio",
+    "hyperframes",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "monitor-play",
+  "skill_description": "Produce a narrated screen-demo or how-to video from one real task, with answer-first hook, planned zoom proof and clean voice/caption timing.",
+  "workflow": [
+    "Write the task and the observable result; define what is deliberately out of scope.",
+    "Record at sufficient source resolution with a dressed real state; keep reject takes.",
+    "Build the edit around state changes and zooms; time narration after picture lock or to marked cues.",
+    "Check phone-width readability, caption alignment and the decisive result."
+  ],
+  "failure_modes": [
+    "Menu-order feature tour",
+    "50/50 split with shrunken UI",
+    "Unreadable UI with 'pause the video'",
+    "Greeting opener"
+  ],
+  "disclosure": "Disclose synthetic voice or generated b-roll at birth and apply platform AI-content labelling where required.",
+  "sources": [
+    "library/marketing-creative/lists/01-video-style-vocabulary.md#screen-demo-voiceover",
+    "library/video-production-craft/lists/03-safe-zones-and-legibility.md"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

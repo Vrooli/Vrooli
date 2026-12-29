@@ -1,0 +1,140 @@
+{
+ "$schema": "./schemas/capability-vocabulary.schema.json",
+ "version": 1,
+ "capabilities": [
+  "credential-storage",
+  "process-containment",
+  "crash-forensics",
+  "hardware-error-telemetry",
+  "headless-gui",
+  "graphical-session",
+  "network-host-config",
+  "clock-accuracy",
+  "service-resource-limits",
+  "gpu-driver-health",
+  "remote-desktop",
+  "ai-cli",
+  "code-analysis",
+  "test-execution",
+  "protobuf-toolchain",
+  "source-control",
+  "container-runtime",
+  "media-processing",
+  "data-query",
+  "build-toolchain",
+  "package-management",
+  "network-transfer",
+  "runtime-language",
+  "load-testing",
+  "backup-storage",
+  "web-proxy",
+  "terminal-multiplexing",
+  "developer-utility",
+  "system-monitor-cpu",
+  "system-monitor-memory",
+  "system-monitor-disk",
+  "system-monitor-network",
+  "system-monitor-process",
+  "system-monitor-gpu",
+  "autoheal-health-monitoring",
+  "autoheal-host-integrity",
+  "autoheal-service-recovery",
+  "autoheal-watchdog",
+  "system-monitor-device-graph",
+  "system-monitor-storage-health",
+  "system-monitor-thermal",
+  "system-monitor-memory-errors"
+  ,"host-pressure-detection"
+  ,"workload-ownership-reconciliation"
+  ,"workload-disposal"
+  ,"evicted-service-reclaim"
+  ,"agent-hooks"
+  ,"file-preview"
+  ,"session-working-dir"
+  ,"terminal-echo-state"
+  ,"terminal-persistent-tmux"
+  ,"terminal-remote-bridge"
+  ,"bridge-node-channel"
+  ,"bridge-relay-transport"
+  ,"bridge-session-transport"
+  ,"terminal-standard-pty"
+  ,"agent-orchestration"
+  ,"heartbeat-orchestration"
+ ],
+ "platform_policies": {
+  "hardware-persistence": {
+   "ceiling": "build_verified",
+   "scope": "hardware-persistence",
+   "not_platform_ceiling": "true",
+   "review_by": "2027-09-01",
+   "dedicated_machines": "minimouse darwin/amd64",
+   "rationale": "Hardware-persistence claims remain build_verified when no dedicated native machine exists. CI qualifies darwin/arm64 and windows/amd64; minimouse is the dedicated Intel macOS persistence surface and must be reviewed before the Fall 2027 Intel macOS runner retirement."
+  },
+  "host-pressure-detection": {
+   "macos": "no_work_required",
+   "windows": "no_work_required"
+  },
+  "hardware-error-telemetry": {
+   "macos": {"status":"no_equivalent_ever","rationale":"Current macOS releases do not expose the Linux EDAC and machine-check telemetry interfaces used by this host safeguard.","review_by":"2027-08-26"},
+   "linux/arm64": {"status":"no_equivalent_ever","rationale":"The supported ARM64 Linux fleet does not expose the server EDAC telemetry interface required by this capability.","review_by":"2027-08-26"},
+   "windows": {"status":"no_equivalent_ever","rationale":"Windows exposes WHEA and Event Log through a different provider model; it does not expose the Linux EDAC interface required by this capability.","review_by":"2027-08-26"}
+  },
+  "credential-storage": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "process-containment": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "crash-forensics": {"linux":"no_work_required","macos":"no_work_required"},
+  "headless-gui": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "network-host-config": {"linux":"no_work_required","macos":"no_work_required"},
+  "clock-accuracy": {"linux":"no_work_required","macos":"no_work_required"},
+  "service-resource-limits": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "gpu-driver-health": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "remote-desktop": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "ai-cli": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "code-analysis": {"linux":"no_work_required","macos":"no_work_required"},
+  "test-execution": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "protobuf-toolchain": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "source-control": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "container-runtime": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "media-processing": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "data-query": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "build-toolchain": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "package-management": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "network-transfer": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "runtime-language": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "load-testing": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "backup-storage": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "web-proxy": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "terminal-multiplexing": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "developer-utility": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "system-monitor-cpu": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "system-monitor-memory": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "system-monitor-disk": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "system-monitor-network": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "system-monitor-process": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "system-monitor-gpu": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "autoheal-health-monitoring": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "autoheal-host-integrity": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "autoheal-service-recovery": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "autoheal-watchdog": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "system-monitor-device-graph": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "system-monitor-storage-health": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "system-monitor-thermal": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "system-monitor-memory-errors": {"linux":"no_work_required","macos":"no_work_required"},
+  "workload-ownership-reconciliation": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "workload-disposal": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"},
+  "evicted-service-reclaim": {"linux":"no_work_required","macos":"no_work_required","windows":"no_work_required"}
+ },
+ "control_policies": {
+  "container-runtime": {"docker_host_firewall": {"macos":"no_work_required","windows":"no_work_required"}},
+  "credential-storage": {"keyring_daemon_limits": {"macos":"no_work_required","windows":"no_work_required"},"login_keyring_unlock": {"macos":"no_work_required","windows":"no_work_required"},"tpm_credential_access": {"macos":"no_work_required","windows":"no_work_required"}},
+  "gpu-driver-health": {"nvidia_driver": {"macos":"no_work_required","windows":"no_work_required"}},
+  "service-resource-limits": {"autoheal_recovery_privileges": {"macos":"no_work_required","windows":"no_work_required"},"log_volume_bounds": {"macos":"no_work_required","windows":"no_work_required"},"ollama_resource_controls": {"macos":"no_work_required","windows":"no_work_required"}},
+  "developer-utility": {"generated_tree_ownership": {"windows":"no_work_required"},"onboarding_apply_privileges": {"macos":"no_work_required","windows":"no_work_required"},"path_hygiene": {"macos":"no_work_required","windows":"no_work_required"},"vrooli_launcher": {"macos":"no_work_required","windows":"no_work_required"}}
+ },
+ "control_policy_reasons": {
+  "container-runtime": {"docker_host_firewall": {"macos":"Docker Desktop owns its host firewall integration on macOS; no Vrooli safeguard mutation is required.","windows":"Docker Desktop owns its host firewall integration on Windows; no Vrooli safeguard mutation is required."}},
+  "credential-storage": {"keyring_daemon_limits": {"macos":"macOS Keychain runs as a system service with no gnome-keyring-daemon descriptor limit to raise; the Linux keyring-daemon safeguard is not applicable.","windows":"Windows Credential Manager runs as a system service with no gnome-keyring-daemon descriptor limit to raise; the Linux keyring-daemon safeguard is not applicable."},"login_keyring_unlock": {"macos":"macOS Keychain is unlocked by the user session; the Linux login-keyring safeguard is not applicable.","windows":"Windows Credential Manager is unlocked by the user session; the Linux login-keyring safeguard is not applicable."},"tpm_credential_access": {"macos":"Apple Keychain and Secure Enclave provide the native credential boundary; the Linux TPM safeguard is not applicable.","windows":"Windows Credential Manager and platform security provide the native credential boundary; the Linux TPM safeguard is not applicable."}},
+  "gpu-driver-health": {"nvidia_driver": {"macos":"macOS owns graphics-driver lifecycle through system updates; the Linux NVIDIA module safeguard is not applicable.","windows":"Windows owns graphics-driver lifecycle through its driver model; the Linux NVIDIA module safeguard is not applicable."}},
+  "service-resource-limits": {"autoheal_recovery_privileges": {"macos":"launchd and the signed-in user session own service recovery privileges on macOS.","windows":"Task Scheduler and the signed-in user session own service recovery privileges on Windows."},"log_volume_bounds": {"macos":"macOS unified logging bounds its own store by size and age; there is no flat rsyslog store for the Linux log-volume safeguard to bound.","windows":"The Windows Event Log bounds each channel by its configured maximum size; there is no flat rsyslog store for the Linux log-volume safeguard to bound."},"ollama_resource_controls": {"macos":"Ollama is an optional host service on macOS and has no Vrooli-owned resource-control mutation.","windows":"Ollama is an optional host service on Windows and has no Vrooli-owned resource-control mutation."}},
+  "developer-utility": {"generated_tree_ownership": {"windows":"Windows uses file ACLs and has no Unix root-owned generated tree to reclaim."},"onboarding_apply_privileges": {"macos":"macOS onboarding uses its native authorization boundary; the Linux privilege safeguard is not applicable.","windows":"Windows onboarding uses its native UAC boundary; the Linux privilege safeguard is not applicable."},"path_hygiene": {"macos":"macOS path policy is enforced by the native shell and signed application layout.","windows":"Windows path policy is enforced by the native shell and executable search rules."},"vrooli_launcher": {"macos":"macOS launch services own application launch registration; the Linux launcher safeguard is not applicable.","windows":"Windows application registration owns launch behavior; the Linux launcher safeguard is not applicable."}}
+  }
+ }

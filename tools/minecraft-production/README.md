@@ -245,3 +245,83 @@ whole visible tile at the first and last cue frames and at the flip. The
 server's acknowledgment time can precede the visible pixel change. A
 locked overhead gives a stable grid for registration. The underlying
 color change can carry the teaching beat if geometry cannot be confirmed.
+
+### Check a single speaker before summing narration
+
+Record final start seconds and measured duration after trimming and speed changes, in timeline order. For example, save the following as placements.json.
+
+```json
+[{"id":"wait","at":13.55,"duration":2.12},{"id":"left","at":15.58,"duration":1.14}]
+```
+
+Run `python3 tools/minecraft-production/check_voice_joins.py placements.json`. The example exits 1 because “left” starts 90 ms before “wait” ends. Move the reaction to 15.74 s and rerun to see 70 ms of separation. Run separately for each speaker. Keep intentional interruptions documented. Check internal silence on the assembled dry stem with `python3 tools/media-production/game_rehearsal.py pauses dialogue.wav`. A summed stem can conceal overlap, and a clean join can still sound hesitant.
+
+## Pumpkin two-actor capture
+
+`record_pumpkin_exchange.py` records a resettable private scene in the managed
+Pumpkin Rust release and connects an offline synthetic Minecraft Java 26.3
+camera client. The Pumpkin release is the resource's pinned
+`0.2.2+26.3-26.60` artifact from `Pumpkin-MC/Pumpkin`; its metadata pins the
+binary SHA-256 but does not pin a source commit. The client version is pinned
+separately by `stage_client.py` and is used as the renderer/camera only.
+
+The runner creates an isolated world per take, disables online authentication,
+uses loopback only, stages two tagged villagers and records timed server cues.
+Each take retains the Pumpkin config/world, logs, camera clips, scene source,
+actor cues, exact hashes and timing metadata. The `full` mode records wide,
+reaction and reveal shots. `selected-shot-replay` resets to a clean world,
+recreates the prior false start and repeats only the final reveal sequence.
+Neither mode creates audio, captions or a whole film by itself.
+
+```sh
+python3 tools/minecraft-production/stage_client.py /tmp/vrooli-minecraft-client-26.3
+python3 tools/minecraft-production/private_network_check.py \
+  --pumpkin "$HOME/.vrooli/artifacts/pumpkin/0.2.2+26.3-26.60/pumpkin" \
+  --work /tmp/pumpkin-private-admission
+python3 tools/minecraft-production/record_pumpkin_exchange.py \
+  --client /tmp/vrooli-minecraft-client-26.3 --take /tmp/pumpkin-exchange-full \
+  --network-receipt /tmp/pumpkin-private-admission/private-network-receipt.json
+python3 tools/minecraft-production/record_pumpkin_exchange.py \
+  --client /tmp/vrooli-minecraft-client-26.3 \
+  --take /tmp/pumpkin-exchange-selected-replay --mode selected-shot-replay \
+  --network-receipt /tmp/pumpkin-private-admission/private-network-receipt.json
+```
+
+The runner exposed a chunk-load failure on the first world fill. Pumpkin
+acknowledged a `forceload add` request in v9 and v10, but the next fill still
+failed. A source-only candidate moved the set into the spawn chunk and matched
+the known-good seed and view distance. Under a capacity claim, v14 then passed
+the floor/path fills, both actor spawns, actor existence checks and initial
+camera movement. Its first timed cue hung because the runner batched the cue
+command and confirmation `say` in one console write. A second try confirmed
+the `say` text is not echoed by this Pumpkin console. The runner now sends each
+game command separately and records Pumpkin's actual `fill`/`tp` acknowledgement
+as the cue confirmation. This fix is not yet runtime verified; prior attempts
+and cleanup receipts remain in the run evidence.
+
+**Network admission is required before every camera-client run.** Run
+`private_network_check.py` first. It launches Pumpkin only inside
+`bwrap --unshare-net`, verifies the namespace has only loopback and no routes,
+connects to the local Pumpkin listener, and checks that a numeric external
+route is denied before packets can be sent. It stops Pumpkin and writes a
+receipt. Pass that receipt with `--network-receipt` to the exchange runner;
+the runner checks its timestamp, Pumpkin binary hash, loopback proof, egress
+denial, exact local peer port, and clean server exit before creating a client process. The admission
+receipt proves only the server-only sandbox and TCP loopback; a Java client
+must remain stopped if either proof fails. This route also needs a separate
+preflight proving the client can reach the local endpoint while egress remains
+denied.
+
+For AV8's 2026-12-22 run, the server-only receipt passed for artifact SHA
+`3755df414cdece664223388a93421c5c674682f5b9264387416b8a9074cd8d59`; see
+`runs/steward-class-fix-engine-o7-20261222/evidence/private-network-admission/`.
+The port-25589 receipt matches the exchange runner's default exactly and its
+guard rejects a mismatched port or a planted successful external-connect
+result. The client run remained inside the namespace and failed at the first
+world fill with `That position is not loaded`; Pumpkin acknowledged a
+four-chunk force-load request. Client Realms and Bedrock discovery requests
+failed because the sandbox has no route. They remain sanitized local log
+evidence, with no external packets sent by the admission probe. Earlier direct
+synthetic-client attempts were outside this network guard and are not examples
+to repeat. The next run still needs the same admission receipt and namespace
+guard.

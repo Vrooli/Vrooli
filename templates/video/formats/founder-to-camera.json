@@ -1,0 +1,114 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "founder-to-camera",
+  "name": "Founder to Camera",
+  "category": "product-launch",
+  "description": "A founder or presenter speaks directly to camera about a news, price, access or belief change, with the product arriving as proof rather than a feature tour.",
+  "promise": "The viewer hears a credible person own one change and can repeat it in a sentence.",
+  "runtime_seconds": {
+    "min": 30,
+    "max": 180,
+    "default": 75
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "hard-claim-or-news",
+    "first_seconds": 2,
+    "guidance": "Start mid-breath on the hard sentence, the changed price or the access fact; no greeting, logo sting or premise run-up."
+  },
+  "structure": [
+    {
+      "role": "hook",
+      "seconds": [
+        0,
+        5
+      ],
+      "guidance": "The changed fact or belief stated in one hard sentence while the speaker is already on screen."
+    },
+    {
+      "role": "argument",
+      "seconds": [
+        5,
+        30
+      ],
+      "guidance": "Why the change matters, with one product insert or a dedicated screen zone proving the claim."
+    },
+    {
+      "role": "proof",
+      "seconds": [
+        30,
+        60
+      ],
+      "guidance": "A concrete demo, number or before/after shown full-bleed or punched to 150-250%; never a shrunken 50/50 split."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        60,
+        75
+      ],
+      "guidance": "Name, one-line promise and one action; stop."
+    }
+  ],
+  "visual_grammar": "One frontal, eye-level medium shot in a real room; product inserts are full-bleed or sit in a fixed screen zone beside the presenter. No studio void, no split frame with unreadable UI.",
+  "typography": "One or two families; two-line name super at 2.5-3.5% frame height; claim cards <=6 words; product UI punched 150-250% when it carries the proof.",
+  "motion": "Cut on sentence and argument changes, not on every breath; occasional 4-6% punch-ins; inserts land on the spoken noun; no drifting Ken Burns on a talking head.",
+  "sound": "On-camera speech at 2.5-3.2 words/s with real room tone; music silent or below -24 LUFS under speech; no whoosh on every cut.",
+  "design_aesthetics": [
+    "editorial-brutalism",
+    "japanese-swiss",
+    "american-dynamism"
+  ],
+  "quality_rules": [
+    "First frame is the speaker mid-sentence or the changed fact, never a logo or fade from black.",
+    "Name the product and the change within 10 seconds unless the brand already has attention.",
+    "Every number or policy claim is backed by supplied evidence; no invented user counts.",
+    "The presenter is the person entitled to announce the news; do not fake a founder or customer.",
+    "Text stays <=6 words per claim card and inside platform safe zones.",
+    "Close in 4-5 words with one destination; no feature-list end card.",
+    "Give one concrete product proof instead of a feature tour."
+  ],
+  "technologies": [
+    "browser-automation-studio",
+    "device-studio",
+    "ffmpeg",
+    "audio-tools",
+    "image-tools",
+    "hyperframes"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer hears a credible person own one change and can repeat it in a sentence.",
+  "workflow": [
+    "Resolve the one change the founder owns and the evidence for it.",
+    "Capture a clean frontal take plus the product proof insert at source pixels.",
+    "Pick the style card and write the hard opening sentence before the rest of the script.",
+    "Cut on sentences, keep one screen zone for the product, and review phone-width legibility.",
+    "Export with exact captions, claims and disclosure recorded."
+  ],
+  "failure_modes": [
+    "Twenty seconds of premise before the first product shot",
+    "Greeting or logo-first opener",
+    "Shrunk 50/50 presenter-and-UI split",
+    "Putting a policy claim in someone else's mouth"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#founder-to-camera"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

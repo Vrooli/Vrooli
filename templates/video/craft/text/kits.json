@@ -1,0 +1,117 @@
+{
+  "schema": "vrooli.video.text-kits/v1",
+  "rules": {
+    "film_over_seconds": 30,
+    "min_distinct_families": 2,
+    "no_repeat_kit_for_series": true,
+    "one_mover_in_lower_third": true,
+    "require_contrast_or_stroke": true,
+    "forbid_linear_entry_ease": true,
+    "source": "docs/research/video/corpora/video-production-craft/ADOPTION.md#R3 + lists/01-caption-styles.md"
+  },
+  "kits": [
+    {
+      "id": "clean-explainer",
+      "description": "Calm, premium explanation: word rise captions, a title lockup and sparse callouts.",
+      "caption_family": "word-rise-fade",
+      "hook_lockup_family": "stacked-lockup",
+      "overlay_roles": [
+        "title-reveal-slot",
+        "callout-pointer",
+        "sequential-labels",
+        "source-credit"
+      ],
+      "reveals": [
+        "reveal-per-letter-rise",
+        "reveal-crop-slide",
+        "reveal-blur-fade-char"
+      ]
+    },
+    {
+      "id": "fast-social",
+      "description": "Phone-native short-form: fast chunk pop captions, pop hook words, one emoji accent and lower thirds.",
+      "caption_family": "fast-chunk-pop",
+      "hook_lockup_family": "pop-word-caps",
+      "overlay_roles": [
+        "lower-third",
+        "emoji-accent",
+        "callout-pointer",
+        "source-credit"
+      ],
+      "reveals": [
+        "reveal-bounce",
+        "reveal-shiny-sweep",
+        "reveal-flicker",
+        "entry-slide-up-fade-12f"
+      ]
+    },
+    {
+      "id": "cinematic-film",
+      "description": "Documentary/film voice: broadcast subtitles, line-reveal titles, locators and forced narrative.",
+      "caption_family": "broadcast-subtitle",
+      "hook_lockup_family": "line-reveal-title",
+      "overlay_roles": [
+        "locator-stamp",
+        "forced-narrative",
+        "source-credit",
+        "end-credits"
+      ],
+      "reveals": [
+        "reveal-matte-window",
+        "reveal-line-split",
+        "reveal-write-on",
+        "reveal-glow-bar"
+      ]
+    },
+    {
+      "id": "podcast-reels",
+      "description": "Podcast clip: big/small minimal captions, stacked hook lockup, name lower thirds and notifications.",
+      "caption_family": "big-small-minimal",
+      "hook_lockup_family": "stacked-lockup",
+      "overlay_roles": [
+        "lower-third",
+        "notification-banner",
+        "emphasis-sticker"
+      ],
+      "reveals": [
+        "reveal-slot",
+        "reveal-per-char-resolve",
+        "reveal-light-stroke"
+      ]
+    },
+    {
+      "id": "game-story",
+      "description": "Minecraft/Roblox story: speaker-colour subtitles, cinematic blur title, locator stamps and callouts.",
+      "caption_family": "speaker-colour-subtitle",
+      "hook_lockup_family": "cinematic-blur-title",
+      "overlay_roles": [
+        "locator-stamp",
+        "callout-pointer",
+        "title-reveal-slot",
+        "source-credit"
+      ],
+      "reveals": [
+        "reveal-blur-resolve",
+        "reveal-matte-window",
+        "entry-slide-up-fade-12f"
+      ]
+    },
+    {
+      "id": "kinetic-launch",
+      "description": "Kinetic type launch film: word-art-block captions, stacked hook lockup, bold title slot reveals.",
+      "caption_family": "word-art-block",
+      "hook_lockup_family": "stacked-lockup",
+      "overlay_roles": [
+        "sequential-labels",
+        "source-credit",
+        "lower-third"
+      ],
+      "reveals": [
+        "reveal-per-letter-rise",
+        "reveal-crop-slide",
+        "reveal-line-swap",
+        "reveal-shiny-sweep"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5 Video Systems Built In</title>
+<style>
+  @font-face { font-family: "Archivo"; src: url("../../../../../packages/design-fonts/fonts/Archivo-variable.ttf") format("truetype"); font-weight: 100 900; }
+  @font-face { font-family: "Literata"; src: url("../../../../../packages/design-fonts/fonts/Literata-variable.ttf") format("truetype"); font-weight: 200 900; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #ff6a3d; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background:
+    radial-gradient(1000px 900px at 12% 8%, #ffb347 0%, rgba(255,179,71,0) 58%),
+    radial-gradient(1100px 1000px at 92% 22%, #ff4d6d 0%, rgba(255,77,109,0) 60%),
+    linear-gradient(160deg, #ff8a3c 0%, #f9446c 46%, #4b216f 100%); }
+  #mesh { position: absolute; inset: 0; opacity: .55; background:
+    radial-gradient(520px 420px at 78% 78%, rgba(216,255,106,.5), transparent 68%),
+    radial-gradient(620px 500px at 18% 72%, rgba(125,230,255,.35), transparent 68%); }
+  #grain { position: absolute; inset: 0; pointer-events: none; opacity: .13; mix-blend-mode: soft-light;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E"); }
+  #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, transparent 48%, rgba(29,6,40,.42) 100%); }
+
+  #top { position: absolute; left: 66px; top: 86px; width: 948px; z-index: 30; display: flex; gap: 22px; align-items: center; }
+  #topBadge { width: 132px; height: 132px; flex: 0 0 132px; border-radius: 36px; background: #d8ff6a; color: #190d26;
+    display: flex; align-items: center; justify-content: center; font-family: "Archivo", sans-serif; font-weight: 860; font-size: 104px; line-height: 1;
+    box-shadow: 0 16px 34px rgba(51,10,52,.30), inset 0 -7px 0 rgba(25,13,38,.12); }
+  #topText { display: flex; flex-direction: column; gap: 4px; }
+  #topTitle { margin: 0; color: #fff8ec; font-family: "Archivo", sans-serif; font-weight: 850; font-size: 78px; line-height: 1.05; letter-spacing: -.035em; text-shadow: 0 8px 24px rgba(55,8,48,.32); }
+  #topSub { color: #fff3df; font-family: "Archivo", sans-serif; font-weight: 600; font-size: 33px; line-height: 1.1; letter-spacing: -.01em; opacity: .92; }
+
+  .scene { position: absolute; inset: 0; opacity: 0; will-change: opacity, transform; }
+  .card { position: absolute; border-radius: 50px; overflow: hidden; box-shadow: 0 38px 80px rgba(48,8,52,.38), 0 10px 22px rgba(48,8,52,.22); }
+  .cream { background: #fff7ea; color: #190d26; }
+  .ink { background: #190d26; color: #fff7ea; }
+  .lime { background: #d8ff6a; color: #190d26; }
+  .rank { position: absolute; display: flex; align-items: center; justify-content: center; font-family: "Archivo", sans-serif; font-weight: 860; line-height: 1; }
+  .big-title { position: absolute; margin: 0; font-family: "Archivo", sans-serif; font-weight: 850; letter-spacing: -.035em; line-height: .98; }
+  .benefit { position: absolute; margin: 0; font-family: "Archivo", sans-serif; font-weight: 560; letter-spacing: -.015em; line-height: 1.12; }
+
+  /* Hook */
+  #hook { z-index: 5; }
+  .hookTile { position: absolute; width: 286px; height: 370px; border-radius: 40px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 28px 54px rgba(43,8,54,.32); overflow: hidden; }
+  .hookTile .num { font-family: "Archivo", sans-serif; font-weight: 880; font-size: 148px; line-height: .82; letter-spacing: -.06em; }
+  .hookTile .word { font-family: "Archivo", sans-serif; font-weight: 760; font-size: 34px; line-height: 1.06; letter-spacing: -.02em; }
+  .mini-row { display: flex; gap: 8px; align-items: center; }
+  .mini-frame { width: 46px; height: 62px; border-radius: 10px; border: 3px solid currentColor; opacity: .85; }
+  .mini-bar { height: 12px; border-radius: 99px; background: currentColor; opacity: .72; }
+  .mini-check { width: 52px; height: 52px; border-radius: 50%; border: 5px solid currentColor; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; }
+  #hookCaption { position: absolute; left: 96px; top: 1420px; width: 888px; padding: 18px 28px; border-radius: 99px; background: #190d26; color: #fff7ea;
+    font-family: "Archivo", sans-serif; font-weight: 760; font-size: 46px; text-align: center; letter-spacing: -.02em; box-shadow: 0 18px 38px rgba(31,4,35,.34); }
+
+  /* Entry 1 — HTML Film */
+  #e1 .card { left: 62px; top: 386px; width: 956px; height: 1132px; }
+  #e1 .rank { left: 34px; top: 34px; width: 126px; height: 126px; border-radius: 34px; background: #d8ff6a; font-size: 90px; }
+  #e1 .big-title { left: 188px; top: 30px; font-size: 102px; }
+  #e1 .benefit { left: 190px; top: 148px; width: 650px; font-size: 40px; color: #5b4266; }
+  .e1-demo { position: absolute; left: 40px; top: 220px; width: 876px; height: 866px; border-radius: 36px; background: #1b0d28; color: #fff7ea; overflow: hidden; }
+  .e1-code { position: absolute; left: 38px; top: 30px; font-family: "Archivo", sans-serif; font-weight: 650; font-size: 38px; color: #d8ff6a; letter-spacing: -.01em; }
+  .filmstrip { position: absolute; left: 0; top: 104px; width: 876px; height: 478px; overflow: hidden; }
+  .frames { position: absolute; left: 0; top: 0; display: flex; gap: 18px; padding-left: 34px; }
+  .frame { width: 240px; height: 450px; flex: 0 0 240px; border-radius: 20px; background: #fff7ea; position: relative; overflow: hidden; box-shadow: 0 12px 24px rgba(0,0,0,.25); }
+  .frame svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .e1-time { position: absolute; left: 38px; top: 602px; font-family: "Archivo", sans-serif; font-weight: 620; font-size: 38px; color: #fff7ea; }
+  .e1-progress { position: absolute; left: 38px; top: 674px; width: 800px; height: 26px; border-radius: 99px; background: rgba(255,247,234,.16); overflow: hidden; }
+  .e1-progress-fill { position: absolute; left: 0; top: 0; height: 26px; border-radius: 99px; background: #ffb347; }
+  .e1-progress-head { position: absolute; top: -10px; width: 46px; height: 46px; border-radius: 50%; background: #fff7ea; box-shadow: 0 8px 18px rgba(0,0,0,.28); }
+  .e1-hint { position: absolute; left: 38px; top: 748px; font-family: "Archivo", sans-serif; font-weight: 520; font-size: 34px; color: #ffb9c9; }
+
+  /* Entry 2 — Swappable stems */
+  #e2 .card { left: 70px; top: 404px; width: 940px; height: 1110px; }
+  #e2 .rank { right: 38px; top: 34px; width: 124px; height: 124px; border-radius: 50%; border: 7px solid #d8ff6a; color: #d8ff6a; font-size: 82px; }
+  #e2 .big-title { left: 54px; top: 40px; font-size: 82px; color: #fff7ea; }
+  #e2 .benefit { left: 56px; top: 152px; width: 710px; font-size: 41px; color: #d8ff6a; }
+  .e2-picture { position: absolute; left: 54px; top: 244px; width: 832px; height: 118px; border-radius: 26px; border: 2px solid rgba(255,247,234,.22); background: rgba(255,247,234,.06); display: flex; align-items: center; gap: 18px; padding: 0 26px; }
+  .e2-lock { width: 72px; height: 72px; border-radius: 22px; background: #d8ff6a; color: #190d26; display: flex; align-items: center; justify-content: center; font-family: "Archivo", sans-serif; font-weight: 850; font-size: 38px; flex: 0 0 72px; }
+  .e2-picture-text { font-family: "Archivo", sans-serif; font-weight: 640; font-size: 36px; color: #fff7ea; }
+  .e2-hash { margin-left: auto; font-family: "Archivo", sans-serif; font-weight: 600; font-size: 30px; color: #ffb9c9; }
+  .e2-rails { position: absolute; left: 54px; top: 398px; width: 832px; height: 640px; }
+  .e2-rail-label { position: absolute; left: 0; width: 150px; font-family: "Archivo", sans-serif; font-weight: 760; font-size: 38px; color: #fff7ea; }
+  .e2-wave { position: absolute; left: 168px; width: 640px; height: 150px; border-radius: 22px; background: rgba(255,247,234,.07); overflow: hidden; }
+  .e2-wave svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .e2-swap { position: absolute; left: 640px; top: 470px; padding: 10px 22px; border-radius: 99px; background: #d8ff6a; color: #190d26; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 34px; box-shadow: 0 14px 26px rgba(0,0,0,.28); }
+
+  /* Entry 3 — Video floors */
+  #e3 .card { left: 54px; top: 392px; width: 972px; height: 1124px; border: 7px solid #190d26; }
+  #e3 .rank { left: 40px; top: 36px; width: 118px; height: 118px; border-radius: 28px; background: #190d26; color: #d8ff6a; font-size: 82px; }
+  #e3 .big-title { left: 184px; top: 30px; font-size: 98px; }
+  #e3 .benefit { left: 186px; top: 148px; width: 730px; font-size: 40px; color: #3c3150; }
+  .e3-body { position: absolute; left: 40px; top: 234px; width: 892px; height: 848px; display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 26px; }
+  .e3-count { border-radius: 34px; background: #190d26; color: #d8ff6a; padding: 30px 24px; display: flex; flex-direction: column; justify-content: space-between; }
+  .e3-number { font-family: "Archivo", sans-serif; font-weight: 880; font-size: 208px; line-height: .9; letter-spacing: -.07em; margin-bottom: 36px; }
+  .e3-number-label { font-family: "Archivo", sans-serif; font-weight: 720; font-size: 42px; line-height: 1.08; color: #fff7ea; }
+  .e3-meter { height: 24px; border-radius: 99px; background: rgba(255,247,234,.15); position: relative; overflow: hidden; margin-top: 18px; }
+  .e3-meter-fill { position: absolute; left: 0; top: 0; height: 24px; border-radius: 99px; background: #ff8a3c; }
+  .e3-rules { display: flex; flex-direction: column; gap: 16px; }
+  .rule-row { display: flex; align-items: center; gap: 16px; background: #fffdf6; border: 3px solid #190d26; border-radius: 22px; padding: 20px 20px; }
+  .rule-check { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 50%; background: #190d26; color: #d8ff6a; display: flex; align-items: center; justify-content: center; font-family: "Archivo", sans-serif; font-weight: 860; font-size: 34px; }
+  .rule-name { font-family: "Archivo", sans-serif; font-weight: 640; font-size: 34px; letter-spacing: -.02em; color: #190d26; }
+
+  /* Entry 4 — 17 film styles */
+  #e4 .card { left: 60px; top: 396px; width: 960px; height: 1126px; }
+  #e4 .rank { right: 36px; top: 30px; width: 128px; height: 128px; border-radius: 38px; background: #ff4d6d; color: #fff7ea; font-size: 90px; }
+  #e4 .big-title { left: 46px; top: 34px; font-size: 100px; }
+  #e4 .benefit { left: 48px; top: 150px; width: 560px; font-size: 38px; color: #5b4266; }
+  .e4-grid { position: absolute; left: 52px; top: 252px; width: 856px; height: 824px; display: grid; grid-template-columns: repeat(3, 252px); grid-template-rows: 252px 252px; gap: 26px 20px; justify-content: center; align-content: center; }
+  .style-tile { width: 252px; height: 252px; border-radius: 30px; position: relative; overflow: hidden; border: 4px solid #190d26; box-shadow: 0 12px 20px rgba(45,8,50,.14); }
+  .style-label { position: absolute; left: 16px; bottom: 12px; font-family: "Archivo", sans-serif; font-weight: 780; font-size: 32px; letter-spacing: -.02em; }
+  .tile-paper { background: linear-gradient(150deg, #123540 0%, #0c2530 62%, #ffc56e 160%); color: #fff3d6; }
+  .tile-blueprint { background: #10334e; color: #d8f3ff; }
+  .tile-swiss { background: #f1ece1; color: #111214; }
+  .tile-crt { background: #08110b; color: #8dffa2; }
+  .tile-pixel { background: #2a1a5e; color: #fff7ea; }
+  .tile-deco { background: #0c2530; color: #fff3d6; }
+  .tile-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .e4-big17 { position: absolute; left: 646px; top: 30px; font-family: "Archivo", sans-serif; font-weight: 880; font-size: 112px; color: #d8ff6a; letter-spacing: -.06em; opacity: .92; }
+
+  /* Entry 5 — Review room */
+  #e5 .card { left: 66px; top: 400px; width: 948px; height: 1120px; }
+  #e5 .rank { left: 36px; top: 34px; width: 124px; height: 124px; border-radius: 34px; background: #ff4d6d; color: #fff7ea; font-size: 88px; }
+  #e5 .big-title { left: 184px; top: 30px; font-size: 98px; color: #fff7ea; }
+  #e5 .benefit { left: 186px; top: 148px; width: 700px; font-size: 39px; color: #d8ff6a; }
+  .e5-player { position: absolute; left: 44px; top: 230px; width: 416px; height: 470px; border-radius: 30px; background: linear-gradient(155deg, #ff8a3c, #f9446c 52%, #4b216f); overflow: hidden; border: 3px solid rgba(255,247,234,.2); }
+  .e5-scene-a { position: absolute; width: 250px; height: 250px; border-radius: 50%; background: #d8ff6a; }
+  .e5-scene-b { position: absolute; width: 280px; height: 110px; border-radius: 26px; background: #fff7ea; }
+  .e5-scene-c { position: absolute; width: 110px; height: 110px; border-radius: 30px; background: #190d26; }
+  .e5-playline { position: absolute; left: 24px; right: 24px; bottom: 24px; height: 18px; border-radius: 99px; background: rgba(25,13,38,.32); }
+  .e5-playfill { position: absolute; left: 0; top: 0; height: 18px; border-radius: 99px; background: #fff7ea; }
+  .e5-rating { position: absolute; left: 516px; top: 230px; width: 380px; }
+  .e5-score { font-family: "Archivo", sans-serif; font-weight: 880; font-size: 170px; line-height: .82; color: #fff7ea; letter-spacing: -.06em; }
+  .e5-score span { font-size: 58px; color: #ffb9c9; font-weight: 700; letter-spacing: -.02em; }
+  .e5-rating-label { font-family: "Archivo", sans-serif; font-weight: 700; font-size: 38px; color: #d8ff6a; margin-top: 36px; }
+  .e5-facets { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+  .e5-facet { padding: 9px 18px; border-radius: 99px; background: rgba(255,247,234,.1); border: 2px solid rgba(255,247,234,.25); color: #fff7ea; font-family: "Archivo", sans-serif; font-weight: 640; font-size: 30px; }
+  .e5-facet.on { background: #d8ff6a; color: #190d26; border-color: #d8ff6a; }
+  .e5-finding { position: absolute; left: 44px; top: 760px; width: 410px; height: 270px; border-radius: 28px; background: #fff7ea; color: #190d26; padding: 24px 24px; box-shadow: 0 14px 26px rgba(0,0,0,.2); }
+  .e5-finding-facet { display: inline-block; padding: 6px 16px; border-radius: 99px; background: #190d26; color: #d8ff6a; font-family: "Archivo", sans-serif; font-weight: 720; font-size: 30px; }
+  .e5-finding-text { margin-top: 16px; font-family: "Archivo", sans-serif; font-weight: 650; font-size: 38px; line-height: 1.12; letter-spacing: -.02em; }
+  .e5-links { position: absolute; left: 440px; top: 700px; width: 470px; height: 390px; }
+  .e5-links svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .e5-target { position: absolute; left: 148px; width: 330px; height: 92px; border-radius: 20px; background: rgba(255,247,234,.1); border: 2px solid rgba(255,247,234,.28); display: flex; align-items: center; padding: 0 18px; font-family: "Archivo", sans-serif; font-weight: 640; font-size: 30px; color: #fff7ea; }
+  .e5-target b { color: #d8ff6a; margin-right: 8px; font-weight: 840; }
+
+  /* Summary */
+  #summary .card { left: 70px; top: 410px; width: 940px; height: 1090px; }
+  .summary-head { position: absolute; left: 52px; top: 34px; font-family: "Archivo", sans-serif; font-weight: 850; font-size: 88px; letter-spacing: -.035em; }
+  .summary-sub { position: absolute; left: 54px; top: 134px; font-family: "Archivo", sans-serif; font-weight: 600; font-size: 38px; color: #5b4266; }
+  .summary-rows { position: absolute; left: 46px; top: 210px; width: 848px; display: flex; flex-direction: column; gap: 14px; }
+  .summary-row { display: flex; align-items: center; gap: 18px; background: #fffdf6; border: 3px solid #190d26; border-radius: 24px; padding: 17px 20px; }
+  .summary-num { width: 58px; height: 58px; flex: 0 0 58px; border-radius: 18px; background: #190d26; color: #d8ff6a; display: flex; align-items: center; justify-content: center; font-family: "Archivo", sans-serif; font-weight: 860; font-size: 38px; }
+  .summary-name { font-family: "Archivo", sans-serif; font-weight: 780; font-size: 39px; letter-spacing: -.02em; }
+  .summary-why { margin-left: auto; font-family: "Archivo", sans-serif; font-weight: 560; font-size: 30px; color: #5b4266; }
+
+  /* CTA */
+  #cta .card { left: 84px; top: 456px; width: 912px; height: 900px; border-radius: 58px; }
+  .cta-line1 { position: absolute; left: 54px; top: 68px; margin: 0; font-family: "Archivo", sans-serif; font-weight: 870; font-size: 112px; line-height: .94; letter-spacing: -.045em; color: #fff7ea; }
+  .cta-line2 { position: absolute; left: 56px; top: 270px; margin: 0; font-family: "Archivo", sans-serif; font-weight: 760; font-size: 76px; line-height: 1; letter-spacing: -.035em; color: #d8ff6a; }
+  .cta-counts { position: absolute; left: 56px; top: 448px; width: 800px; padding: 20px 24px; border-radius: 26px; background: rgba(255,247,234,.09); border: 2px solid rgba(255,247,234,.24); font-family: "Archivo", sans-serif; font-weight: 640; font-size: 42px; color: #fff7ea; line-height: 1.16; }
+  .cta-note { position: absolute; left: 56px; top: 668px; width: 800px; font-family: "Archivo", sans-serif; font-weight: 600; font-size: 38px; color: #ffb9c9; line-height: 1.2; }
+  .cta-disclosure { position: absolute; left: 56px; top: 812px; width: 800px; font-family: "Archivo", sans-serif; font-weight: 520; font-size: 30px; color: #c9b7d4; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="mesh"></div>
+  <div id="grain"></div>
+  <div id="vignette"></div>
+
+  <div id="top">
+    <div id="topBadge">5</div>
+    <div id="topText">
+      <h1 id="topTitle">video systems<br>built in</h1>
+      <div id="topSub">Real renderer. Real checks. Real review.</div>
+    </div>
+  </div>
+
+  <div id="hook" class="scene">
+    <div id="hook1" class="hookTile cream"><div class="num">1</div><div class="word">HTML Film</div><div class="mini-row"><div class="mini-frame"></div><div class="mini-frame"></div><div class="mini-frame"></div></div></div>
+    <div id="hook2" class="hookTile ink"><div class="num">2</div><div class="word">Stems</div><div style="display:flex;flex-direction:column;gap:10px"><div class="mini-bar" style="width:78%"></div><div class="mini-bar" style="width:52%"></div><div class="mini-bar" style="width:92%"></div></div></div>
+    <div id="hook3" class="hookTile lime"><div class="num">3</div><div class="word">Floors</div><div class="mini-check">✓</div></div>
+    <div id="hook4" class="hookTile" style="background:#ff4d6d;color:#fff7ea"><div class="num">4</div><div class="word">Styles</div><div class="mini-row"><div class="mini-frame" style="border-radius:50%"></div><div class="mini-frame" style="transform:rotate(14deg)"></div><div class="mini-frame" style="border-radius:12px 50% 12px 50%"></div></div></div>
+    <div id="hook5" class="hookTile" style="background:#fff7ea;color:#190d26"><div class="num">5</div><div class="word">Review</div><div style="font-family:'Archivo',sans-serif;font-weight:820;font-size:56px;line-height:1;letter-spacing:-.04em">9.5<span style="font-size:30px;color:#5b4266"> / 10</span></div></div>
+    <div id="hookCaption">The film pipeline, in five moves.</div>
+  </div>
+
+  <div id="e1" class="scene">
+    <div class="card cream">
+      <div class="rank">1</div>
+      <h2 class="big-title">HTML Film</h2>
+      <p class="benefit">Every frame is a function of time.</p>
+      <div class="e1-demo">
+        <div class="e1-code">window.__renderAt(t)</div>
+        <div class="filmstrip"><div class="frames" id="frames"></div></div>
+        <div class="e1-time" id="e1Time">t = 0.0 s</div>
+        <div class="e1-progress"><div class="e1-progress-fill" id="e1Fill"></div></div>
+        <div class="e1-progress-head" id="e1Head"></div>
+        <div class="e1-hint">Code in. Exact frames out.</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="e2" class="scene">
+    <div class="card ink">
+      <div class="rank">2</div>
+      <h2 class="big-title">Swappable stems</h2>
+      <p class="benefit">Swap music or voice. Picture stays untouched.</p>
+      <div class="e2-picture">
+        <div class="e2-lock">✓</div>
+        <div class="e2-picture-text">picture locked</div>
+        <div class="e2-hash" id="e2Hash">sha 4e746db7</div>
+      </div>
+      <div class="e2-rails">
+        <div class="e2-rail-label" style="top:14px">voice</div>
+        <div class="e2-wave" style="top:0"><svg viewBox="0 0 640 150" preserveAspectRatio="none"><path id="wVoice" fill="none" stroke="#fff7ea" stroke-width="5" stroke-linecap="round"/></svg></div>
+        <div class="e2-rail-label" style="top:184px">music</div>
+        <div class="e2-wave" style="top:170px"><svg viewBox="0 0 640 150" preserveAspectRatio="none"><path id="wMusicA" fill="none" stroke="#ff8a3c" stroke-width="5" stroke-linecap="round"/><path id="wMusicB" fill="none" stroke="#d8ff6a" stroke-width="5" stroke-linecap="round"/></svg></div>
+        <div class="e2-rail-label" style="top:354px">fx</div>
+        <div class="e2-wave" style="top:340px"><svg viewBox="0 0 640 150" preserveAspectRatio="none"><path id="wFx" fill="none" stroke="#7de6ff" stroke-width="5" stroke-linecap="round"/></svg></div>
+        <div class="e2-swap" id="e2Swap">new mix</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="e3" class="scene">
+    <div class="card lime">
+      <div class="rank">3</div>
+      <h2 class="big-title">Video floors</h2>
+      <p class="benefit">Calibrated rules catch slop before you ship.</p>
+      <div class="e3-body">
+        <div class="e3-count">
+          <div>
+            <div class="e3-number" id="e3Number">0</div>
+            <div class="e3-number-label">calibrated<br>floors</div>
+          </div>
+          <div>
+            <div class="e3-meter"><div class="e3-meter-fill" id="e3Meter"></div></div>
+          </div>
+        </div>
+        <div class="e3-rules" id="e3Rules"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="e4" class="scene">
+    <div class="card cream">
+      <div class="rank">4</div>
+      <h2 class="big-title">Film styles</h2>
+      <p class="benefit">Seventeen looks. One seed away.</p>
+      <div class="e4-big17" id="e4Count">17</div>
+      <div class="e4-grid" id="e4Grid">
+        <div class="style-tile tile-paper">
+          <svg class="tile-art" viewBox="0 0 252 252"><defs><radialGradient id="tp" cx="52%" cy="38%" r="62%"><stop offset="0%" stop-color="#ffd58a"/><stop offset="55%" stop-color="#c97d39" stop-opacity=".65"/><stop offset="100%" stop-color="#0c2530" stop-opacity="0"/></radialGradient></defs><path d="M0 178 C48 146 92 168 134 154 C182 138 216 160 252 146 L252 252 L0 252 Z" fill="#0c2530"/><path d="M0 198 C54 174 100 194 148 182 C194 170 224 190 252 178 L252 252 L0 252 Z" fill="#123540"/><circle cx="166" cy="104" r="64" fill="url(#tp)"/><path d="M120 126 L120 184 L136 184 L136 126 Z" fill="#fff0c3"/><path d="M102 126 L154 126 L140 96 L116 96 Z" fill="#f0dcae"/></svg>
+          <span class="style-label">Paper</span>
+        </div>
+        <div class="style-tile tile-blueprint">
+          <svg class="tile-art" viewBox="0 0 252 252"><g stroke="#7de6ff" stroke-opacity=".35" stroke-width="2"><path d="M0 42 H252 M0 84 H252 M0 126 H252 M0 168 H252 M0 210 H252 M42 0 V252 M84 0 V252 M126 0 V252 M168 0 V252 M210 0 V252"/></g><circle id="bpCircle" cx="126" cy="126" r="58" fill="none" stroke="#d8f3ff" stroke-width="4"/><path id="bpArm" d="M126 126 L176 84" stroke="#d8ff6a" stroke-width="5" stroke-linecap="round"/><circle cx="126" cy="126" r="8" fill="#d8ff6a"/></svg>
+          <span class="style-label">Blueprint</span>
+        </div>
+        <div class="style-tile tile-swiss">
+          <svg class="tile-art" viewBox="0 0 252 252"><rect id="swBlock1" x="0" y="0" width="128" height="128" fill="#f04a2a"/><rect id="swBlock2" x="150" y="38" width="86" height="86" fill="#111214"/><rect id="swBlock3" x="32" y="158" width="190" height="24" fill="#111214"/><circle id="swDisc" cx="196" cy="196" r="38" fill="#111214"/></svg>
+          <span class="style-label">Swiss</span>
+        </div>
+        <div class="style-tile tile-crt">
+          <svg class="tile-art" viewBox="0 0 252 252"><g id="crtLines" stroke="#8dffa2" stroke-width="5" fill="none"><path d="M20 60 H190 M20 92 H150 M20 124 H210 M20 156 H130 M20 188 H176"/></g><rect x="0" y="0" width="252" height="252" fill="url(#scan)" opacity=".28"/><defs><pattern id="scan" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="3" fill="#000"/></pattern></defs></svg>
+          <span class="style-label">CRT</span>
+        </div>
+        <div class="style-tile tile-pixel">
+          <svg class="tile-art" viewBox="0 0 252 252"><g id="pixelGrid"></g><polygon points="126,54 170,88 154,136 126,122 98,136 82,88" fill="#ffcc66"/><polygon points="126,122 154,136 144,178 126,166 108,178 98,136" fill="#ff4d6d"/></svg>
+          <span class="style-label">Pixel</span>
+        </div>
+        <div class="style-tile tile-deco">
+          <svg class="tile-art" viewBox="0 0 252 252">
+            <rect width="252" height="252" fill="#0c2530"/>
+            <g id="decoRays" stroke="#ffc56e" stroke-width="4" stroke-linecap="round">
+              <path d="M126 196 L126 50"/><path d="M126 196 L70 72"/><path d="M126 196 L182 72"/>
+              <path d="M126 196 L34 118"/><path d="M126 196 L218 118"/>
+              <path d="M126 196 L26 166"/><path d="M126 196 L226 166"/>
+            </g>
+            <path d="M42 196 H210" stroke="#fff3d6" stroke-width="5"/>
+            <path d="M78 218 H174" stroke="#d8ff6a" stroke-width="5"/>
+            <circle id="decoDisc" cx="126" cy="126" r="40" fill="none" stroke="#fff3d6" stroke-width="5"/>
+            <circle cx="126" cy="126" r="16" fill="#ffc56e"/>
+          </svg>
+          <span class="style-label">Deco</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="e5" class="scene">
+    <div class="card ink">
+      <div class="rank">5</div>
+      <h2 class="big-title">Review room</h2>
+      <p class="benefit">Rate the exact cut. Flag every related work.</p>
+      <div class="e5-player">
+        <div class="e5-scene-a" id="e5a"></div>
+        <div class="e5-scene-b" id="e5b"></div>
+        <div class="e5-scene-c" id="e5c"></div>
+        <div class="e5-playline"><div class="e5-playfill" id="e5play"></div></div>
+      </div>
+      <div class="e5-rating">
+        <div class="e5-score">9.5<span> / 10</span></div>
+        <div class="e5-rating-label">operator rating</div>
+        <div class="e5-facets">
+          <span class="e5-facet on">visuals</span>
+          <span class="e5-facet">motion</span>
+          <span class="e5-facet">voice</span>
+          <span class="e5-facet">claims</span>
+        </div>
+      </div>
+      <div class="e5-finding" id="e5finding">
+        <span class="e5-finding-facet">typography high</span>
+        <div class="e5-finding-text">Captions clip at phone width.</div>
+      </div>
+      <div class="e5-links">
+        <svg viewBox="0 0 470 390" preserveAspectRatio="none">
+          <path id="e5line1" d="M0 270 C72 270 76 110 148 110" fill="none" stroke="#d8ff6a" stroke-width="5" stroke-linecap="round"/>
+          <path id="e5line2" d="M0 270 C76 270 74 202 148 202" fill="none" stroke="#d8ff6a" stroke-width="5" stroke-linecap="round"/>
+          <path id="e5line3" d="M0 270 C72 270 72 294 148 294" fill="none" stroke="#d8ff6a" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+        <div class="e5-target" id="e5t1" style="top:64px"><b>→</b> Related film flagged</div>
+        <div class="e5-target" id="e5t2" style="top:156px"><b>→</b> Same style flagged</div>
+        <div class="e5-target" id="e5t3" style="top:248px"><b>→</b> Same format flagged</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="summary" class="scene">
+    <div class="card cream">
+      <div class="summary-head">The stack</div>
+      <div class="summary-sub">Five systems. One production pipeline.</div>
+      <div class="summary-rows" id="summaryRows"></div>
+    </div>
+  </div>
+
+  <div id="cta" class="scene">
+    <div class="card ink">
+      <p class="cta-line1">Pick a format.</p>
+      <p class="cta-line2">Make the film.</p>
+      <div class="cta-counts">37 formats · 17 styles · 16 adapters</div>
+      <div class="cta-note">Open the video kit inside Vrooli.</div>
+      <div class="cta-disclosure">Original visuals, music and AI voice.</div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const DURATION = Number(params.get("duration") || 46);
+  const stage = document.getElementById("stage");
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const span = (t, a, b) => clamp((t - a) / (b - a));
+  const outCubic = (x) => 1 - Math.pow(1 - clamp(x), 3);
+  const inCubic = (x) => Math.pow(clamp(x), 3);
+  const inOutCubic = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  const outQuart = (x) => 1 - Math.pow(1 - clamp(x), 4);
+  const seg = (t, a, b) => outCubic(span(t, a, b));
+  const enter = (t, a, dur = .42) => outQuart(span(t, a, a + dur));
+  const exit = (t, a, dur = .18) => 1 - inCubic(span(t, a, a + dur));
+  const n = (id) => document.getElementById(id);
+
+  const BEAT = {
+    hook: [0, 4.8], e1: [4.8, 11.2], e2: [11.2, 17.8], e3: [17.8, 24.4],
+    e4: [24.4, 31.0], e5: [31.0, 37.6], summary: [37.6, 42.4], cta: [42.4, 46.0]
+  };
+  function sceneState(t, name) {
+    const [a, b] = BEAT[name];
+    if (t < a - 0.001 || t > b + 0.001) return { on: false, local: t - a, progress: 0 };
+    const local = t - a;
+    const dur = b - a;
+    const opacity = Math.min(seg(t, a, a + .3), exit(t, b - .16, .16));
+    return { on: opacity > 0.01, local, progress: clamp(local / dur), opacity };
+  }
+  function applyScene(name, visible, extraTransform = "") {
+    const el = n(name);
+    el.style.opacity = visible ? "1" : "0";
+    el.style.transform = visible ? extraTransform : "translateY(18px)";
+    el.style.pointerEvents = "none";
+  }
+
+  // Build deterministic film frames for entry 1.
+  const framesHost = n("frames");
+  for (let i = 0; i < 7; i++) {
+    const div = document.createElement("div");
+    div.className = "frame";
+    const hue = [24, 344, 266, 186, 88, 28, 338][i];
+    div.innerHTML = `<svg viewBox="0 0 240 450" preserveAspectRatio="none">
+      <rect width="240" height="450" fill="#fff7ea"/>
+      <circle cx="${80 + (i * 24) % 90}" cy="${150 + (i * 30) % 70}" r="54" fill="hsl(${hue} 88% 62%)"/>
+      <rect x="32" y="${250 + (i % 3) * 18}" width="${150 - i * 10}" height="26" rx="8" fill="#190d26"/>
+      <rect x="32" y="${296 + (i % 3) * 18}" width="${108 + i * 8}" height="18" rx="7" fill="#5b4266" opacity=".55"/>
+      <path d="M0 ${round(366 + (i % 2) * 12)} C 60 ${round(328 + i * 4)} 130 ${round(392 - i * 4)} 240 ${round(350 + i * 6)} L240 450 L0 450 Z" fill="#ff8a3c" opacity=".88"/>
+    </svg>`;
+    framesHost.appendChild(div);
+  }
+  function round(v) { return Math.round(v); }
+
+  // Build rules for entry 3.
+  const ruleNames = ["audio-loudness", "caption-reading-speed", "text-safe-zone", "film-picture-audio-length", "overlay-linear-ease"];
+  const rulesHost = n("e3Rules");
+  ruleNames.forEach((name, i) => {
+    const row = document.createElement("div");
+    row.className = "rule-row";
+    row.id = "rule" + i;
+    row.innerHTML = `<div class="rule-check" id="ruleCheck${i}">✓</div><div class="rule-name">${name}</div>`;
+    rulesHost.appendChild(row);
+  });
+
+  // Build pixel grid for style tile.
+  const pixelGrid = n("pixelGrid");
+  for (let x = 0; x < 252; x += 28) for (let y = 0; y < 252; y += 28) {
+    const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    r.setAttribute("x", x + 4); r.setAttribute("y", y + 4); r.setAttribute("width", 20); r.setAttribute("height", 20);
+    r.setAttribute("fill", ((x + y) / 28 % 2 === 0) ? "#4a34a8" : "#34207a");
+    r.setAttribute("opacity", ".55");
+    pixelGrid.appendChild(r);
+  }
+
+  // Build summary rows.
+  const summaryData = [
+    ["1", "HTML Film", "code to exact frames"],
+    ["2", "Swappable stems", "re-mix without re-encode"],
+    ["3", "Video floors", "29 calibrated checks"],
+    ["4", "Film styles", "17 distinct grammars"],
+    ["5", "Review room", "exact version, related flags"],
+  ];
+  const summaryHost = n("summaryRows");
+  summaryData.forEach((row, i) => {
+    const div = document.createElement("div");
+    div.className = "summary-row"; div.id = "sum" + i;
+    div.innerHTML = `<div class="summary-num">${row[0]}</div><div class="summary-name">${row[1]}</div><div class="summary-why">${row[2]}</div>`;
+    summaryHost.appendChild(div);
+  });
+
+  // Waveform paths, deterministic per style/swapped.
+  function wavePath(seed, amp, freq, phaseShift = 0, envShift = 0, count = 76) {
+    const pts = [];
+    for (let i = 0; i < count; i++) {
+      const x = (i / (count - 1)) * 640;
+      const env = 0.35 + 0.65 * Math.pow(Math.sin(Math.PI * clamp(i / (count - 1) * 1.05 + envShift)), 1.4);
+      const y = 75 + Math.sin(i * freq + phaseShift + seed * 0.7) * amp * env + Math.sin(i * freq * 2.3 + seed) * amp * 0.36 * env;
+      pts.push(`${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`);
+    }
+    return pts.join(" ");
+  }
+  n("wVoice").setAttribute("d", wavePath(1, 42, .36, 0.4, 0.0));
+  n("wMusicA").setAttribute("d", wavePath(2, 48, .31, 1.1, 0.02));
+  n("wMusicB").setAttribute("d", wavePath(7, 54, .24, 2.2, 0.05));
+  n("wFx").setAttribute("d", wavePath(5, 34, .48, 2.6, 0.04));
+  const musicB = n("wMusicB");
+  musicB.style.opacity = "0";
+
+  function setStyle(id, styles) {
+    const el = n(id);
+    if (!el) return;
+    for (const [k, v] of Object.entries(styles)) el.style[k] = v;
+  }
+
+  window.__renderAt = (t) => {
+    t = clamp(Number(t) || 0, 0, DURATION);
+
+    // ---------- Hook: five preview tiles fly in ----------
+    const hk = sceneState(t, "hook");
+    applyScene("hook", hk.on);
+    if (hk.on) {
+      const lt = hk.local;
+      const specs = [
+        ["hook1", 96, 550, -7, 0.04, 1400],
+        ["hook2", 410, 720, 5, 0.12, 1500],
+        ["hook3", 704, 520, -4, 0.20, 1380],
+        ["hook4", 250, 990, 6, 0.28, 1520],
+        ["hook5", 560, 1040, -5, 0.36, 1460],
+      ];
+      specs.forEach(([id, x, y, rot, delay, fromY], idx) => {
+        const p = enter(lt, delay, .52);
+        const drift = Math.sin(lt * 1.1 + idx) * 12;
+        const el = n(id);
+        el.style.opacity = String(clamp(p * 1.2));
+        el.style.transform = `translate(${(x + (1 - p) * (idx % 2 ? 280 : -280)).toFixed(1)}px, ${(y + (1 - p) * fromY + drift).toFixed(1)}px) rotate(${(rot + (1 - p) * 16).toFixed(2)}deg) scale(${(.82 + .18 * p).toFixed(3)})`;
+      });
+      const cap = n("hookCaption");
+      const cp = enter(lt, .7, .45);
+      cap.style.opacity = String(cp);
+      cap.style.transform = `translateY(${((1 - cp) * 44).toFixed(1)}px) scale(${(.94 + .06 * cp).toFixed(3)})`;
+    }
+
+    // ---------- Entry 1 ----------
+    const s1 = sceneState(t, "e1");
+    applyScene("e1", s1.on);
+    if (s1.on) {
+      const lt = s1.local;
+      const card = n("e1").querySelector(".card");
+      const p = enter(lt, 0, .40);
+      card.style.opacity = "1";
+      card.style.transform = `translateY(${((1 - p) * 70).toFixed(1)}px) rotate(${(-1.5 + (1 - p) * -4).toFixed(2)}deg) scale(${(.94 + .06 * p).toFixed(3)})`;
+      const tt = Math.min(6.2, lt);
+      n("e1Time").textContent = `t = ${tt.toFixed(1)} s`;
+      const prog = clamp(lt / 6.1);
+      const fill = n("e1Fill");
+      fill.style.width = `${(800 * prog).toFixed(1)}px`;
+      const head = n("e1Head");
+      head.style.left = `${(38 + 800 * prog - 23).toFixed(1)}px`;
+      head.style.top = "663px";
+      const frames = n("frames");
+      const slide = (lt * 118) % 258;
+      frames.style.transform = `translateX(${(-slide).toFixed(1)}px)`;
+      // e1 subtle tilt breathing on playhead
+      head.style.transform = `scale(${(1 + .08 * Math.sin(lt * 4)).toFixed(3)})`;
+    }
+
+    // ---------- Entry 2 ----------
+    const s2 = sceneState(t, "e2");
+    applyScene("e2", s2.on);
+    if (s2.on) {
+      const lt = s2.local;
+      const card = n("e2").querySelector(".card");
+      const p = enter(lt, 0, .40);
+      card.style.opacity = "1";
+      card.style.transform = `translateX(${((1 - p) * 110).toFixed(1)}px) rotate(${(1.1 - (1 - p) * 3).toFixed(2)}deg) scale(${(.95 + .05 * p).toFixed(3)})`;
+      const swapAt = 2.75;
+      const sp = span(lt, swapAt, swapAt + .45);
+      musicB.style.opacity = String(outCubic(sp));
+      n("wMusicA").style.opacity = String(1 - inOutCubic(sp) * .86);
+      const sw = n("e2Swap");
+      const swp = enter(lt, swapAt - .08, .35);
+      sw.style.opacity = String(swp);
+      sw.style.transform = `translateY(${((1 - swp) * 26).toFixed(1)}px) scale(${(.88 + .12 * swp).toFixed(3)})`;
+      // gentle waveform shimmer via stroke dash offset
+      ["wVoice", "wMusicA", "wMusicB", "wFx"].forEach((id, idx) => {
+        const path = n(id);
+        path.style.strokeDasharray = "12 6";
+        path.style.strokeDashoffset = String((lt * (34 + idx * 12)) % 360);
+      });
+      const waveCards = n("e2").querySelectorAll(".e2-wave");
+      waveCards.forEach((w, idx) => {
+        w.style.transform = `translateX(${(Math.sin(lt * 1.4 + idx * .8) * 5).toFixed(1)}px)`;
+      });
+      // lock hash stays visually stable
+      n("e2Hash").textContent = "sha 4e746db7";
+    }
+
+    // ---------- Entry 3 ----------
+    const s3 = sceneState(t, "e3");
+    applyScene("e3", s3.on);
+    if (s3.on) {
+      const lt = s3.local;
+      const card = n("e3").querySelector(".card");
+      const p = enter(lt, 0, .38);
+      card.style.opacity = "1";
+      card.style.transform = `translateY(${((1 - p) * 80).toFixed(1)}px) rotate(${(-.7 + (1 - p) * 3).toFixed(2)}deg) scale(${(.95 + .05 * p).toFixed(3)})`;
+      const count = Math.round(29 * seg(lt, .1, 1.3));
+      n("e3Number").textContent = String(count);
+      n("e3Meter").style.width = `${(62 + 34 * Math.sin(lt * 1.8) * .5 + 16 * seg(lt, 0, 2)).toFixed(1)}%`;
+      ruleNames.forEach((_, i) => {
+        const at = .35 + i * .32;
+        const rp = enter(lt, at, .28);
+        const row = n("rule" + i);
+        row.style.opacity = String(clamp(rp * 1.2));
+        row.style.transform = `translateX(${((1 - rp) * 34).toFixed(1)}px)`;
+        const chk = n("ruleCheck" + i);
+        chk.style.transform = `scale(${(.6 + .4 * rp).toFixed(3)})`;
+        chk.style.background = lt > at + .1 ? "#190d26" : "#8a7a9a";
+      });
+    }
+
+    // ---------- Entry 4 ----------
+    const s4 = sceneState(t, "e4");
+    applyScene("e4", s4.on);
+    if (s4.on) {
+      const lt = s4.local;
+      const card = n("e4").querySelector(".card");
+      const p = enter(lt, 0, .38);
+      card.style.opacity = "1";
+      card.style.transform = `translateY(${((1 - p) * 76).toFixed(1)}px) rotate(${(.8 - (1 - p) * 3).toFixed(2)}deg) scale(${(.95 + .05 * p).toFixed(3)})`;
+      const tiles = Array.from(n("e4Grid").querySelectorAll(".style-tile"));
+      tiles.forEach((tile, i) => {
+        const at = .15 + i * .16;
+        const tp = enter(lt, at, .34);
+        tile.style.opacity = String(clamp(tp * 1.2));
+        const xoff = i === 0 ? -60 : i === 1 ? 0 : i === 2 ? 60 : i === 3 ? -30 : 30;
+        tile.style.transform = `translate(${((1 - tp) * xoff).toFixed(1)}px, ${((1 - tp) * 40).toFixed(1)}px) rotate(${((i % 2 ? 1 : -1) * (1 - tp) * 7 + Math.sin(lt * 1.5 + i) * .6).toFixed(2)}deg) scale(${(.84 + .16 * tp).toFixed(3)})`;
+      });
+      // Count flips from 5 up to 17.
+      const countP = seg(lt, .35, 1.5);
+      const count = Math.round(5 + 12 * countP);
+      n("e4Count").textContent = count === 17 ? "17" : String(count);
+      n("e4Count").style.transform = `scale(${(1 + .04 * Math.sin(lt * 5)).toFixed(3)}) rotate(${(Math.sin(lt * 1.2) * 2).toFixed(2)}deg)`;
+      // tile micro-motion
+      const bpCircle = n("bpCircle"); bpCircle.setAttribute("r", String(58 + 5 * Math.sin(lt * 2)));
+      const bpArm = n("bpArm"); bpArm.setAttribute("transform", `rotate(${(lt * 38).toFixed(1)} 126 126)`);
+      n("swBlock1").setAttribute("x", String(-18 + 18 * Math.sin(lt * 1.4)));
+      n("swDisc").setAttribute("cy", String(196 - 10 * Math.max(0, Math.sin(lt * 2))));
+      const crtLines = n("crtLines");
+      crtLines.setAttribute("transform", `translate(${(Math.sin(lt * 3) * 5).toFixed(1)} 0)`);
+      n("pixelGrid").setAttribute("opacity", String(.72 + .18 * Math.sin(lt * 2.4)));
+      const decoRays = n("decoRays");
+      decoRays.setAttribute("transform", `rotate(${(Math.sin(lt * 1.6) * 8).toFixed(2)} 126 196)`);
+      n("decoDisc").setAttribute("r", String(40 + 5 * Math.sin(lt * 2.1)));
+    }
+
+    // ---------- Entry 5 ----------
+    const s5 = sceneState(t, "e5");
+    applyScene("e5", s5.on);
+    if (s5.on) {
+      const lt = s5.local;
+      const card = n("e5").querySelector(".card");
+      const p = enter(lt, 0, .38);
+      card.style.opacity = "1";
+      card.style.transform = `translateY(${((1 - p) * 80).toFixed(1)}px) rotate(${(-1.0 + (1 - p) * -3).toFixed(2)}deg) scale(${(.95 + .05 * p).toFixed(3)})`;
+      // player scene moves
+      setStyle("e5a", { left: `${(18 + Math.sin(lt * 1.1) * 26).toFixed(1)}px`, top: `${(44 + Math.sin(lt * 1.6 + 1) * 18).toFixed(1)}px` });
+      setStyle("e5b", { left: `${(84 + Math.cos(lt * 1.2) * 22).toFixed(1)}px`, top: `${(186 + Math.sin(lt * 1.4) * 12).toFixed(1)}px` });
+      setStyle("e5c", { left: `${(252 + Math.sin(lt * 1.7) * 16).toFixed(1)}px`, top: `${(286 + Math.cos(lt * 1.2) * 10).toFixed(1)}px` });
+      n("e5play").style.width = `${(35 + 58 * clamp(lt / 6.2)).toFixed(1)}%`;
+      // finding appears, then propagation lines and targets
+      const fp = enter(lt, .45, .34);
+      setStyle("e5finding", { opacity: String(clamp(fp * 1.2)), transform: `translateY(${((1 - fp) * 30).toFixed(1)}px)` });
+      const lineP = seg(lt, 1.05, 1.95);
+      ["e5line1", "e5line2", "e5line3"].forEach((id, i) => {
+        const path = n(id);
+        const len = path.getTotalLength ? path.getTotalLength() : 260;
+        path.style.strokeDasharray = `${len} ${len}`;
+        path.style.strokeDashoffset = String(len * (1 - seg(lt, 1.0 + i * .1, 1.85 + i * .1)));
+      });
+      [0, 1, 2].forEach((i) => {
+        const tp = enter(lt, 1.55 + i * .18, .3);
+        const el = n("e5t" + (i + 1));
+        el.style.opacity = String(clamp(tp * 1.2));
+        el.style.transform = `translateX(${((1 - tp) * 38).toFixed(1)}px)`;
+      });
+      const activeFacet = Math.floor(clamp(lt / 6.2) * 4) % 4;
+      Array.from(n("e5").querySelectorAll(".e5-facet")).forEach((el, i) => {
+        el.classList.toggle("on", i === activeFacet);
+      });
+    }
+
+    // ---------- Summary ----------
+    const ss = sceneState(t, "summary");
+    applyScene("summary", ss.on);
+    if (ss.on) {
+      const lt = ss.local;
+      const card = n("summary").querySelector(".card");
+      const p = enter(lt, 0, .38);
+      card.style.opacity = "1";
+      card.style.transform = `translateY(${((1 - p) * 72).toFixed(1)}px) scale(${(.96 + .04 * p).toFixed(3)})`;
+      summaryData.forEach((_, i) => {
+        const rp = enter(lt, .18 + i * .13, .28);
+        const row = n("sum" + i);
+        row.style.opacity = String(clamp(rp * 1.2));
+        row.style.transform = `translateX(${((1 - rp) * 46).toFixed(1)}px)`;
+      });
+    }
+
+    // ---------- CTA ----------
+    const sc = sceneState(t, "cta");
+    applyScene("cta", sc.on);
+    if (sc.on) {
+      const lt = sc.local;
+      const card = n("cta").querySelector(".card");
+      const p = enter(lt, 0, .4);
+      card.style.opacity = "1";
+      card.style.transform = `translateY(${((1 - p) * 64).toFixed(1)}px) scale(${(.94 + .06 * p).toFixed(3)})`;
+      const line1 = n("cta").querySelector(".cta-line1");
+      const line2 = n("cta").querySelector(".cta-line2");
+      const a = enter(lt, .05, .45), b = enter(lt, .24, .45);
+      line1.style.opacity = "1";
+      line1.style.transform = `translateY(${((1 - a) * 34).toFixed(1)}px)`;
+      line2.style.opacity = "1";
+      line2.style.transform = `translateY(${((1 - b) * 34).toFixed(1)}px)`;
+      const counts = n("cta").querySelector(".cta-counts");
+      const cp = enter(lt, .45, .4);
+      counts.style.opacity = String(cp);
+      counts.style.transform = `translateY(${((1 - cp) * 22).toFixed(1)}px)`;
+      const note = n("cta").querySelector(".cta-note");
+      note.style.opacity = String(enter(lt, .58, .35));
+      const disc = n("cta").querySelector(".cta-disclosure");
+      disc.style.opacity = String(enter(lt, .7, .35));
+    }
+  };
+
+  // Initial render so first frame is complete even before the renderer steps.
+  window.__renderAt(0);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.dev/schemas/react-component-library-runtime-status.schema.json",
+  "title": "React Component Library runtime status",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "packageName", "candidateIdentity", "selectedArtifact", "candidateArtifact", "reason", "compatibility", "updatedAt"],
+  "properties": {
+    "status": { "enum": ["verified", "degraded", "failed"] },
+    "packageName": { "const": "@vrooli/react-component-library" },
+    "candidateIdentity": { "type": "string", "minLength": 1 },
+    "selectedArtifact": { "type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$" },
+    "candidateArtifact": { "type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$" },
+    "reason": { "type": "string", "minLength": 1 },
+    "compatibility": { "enum": ["verified", "unverified", "missing", "incompatible"] },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}

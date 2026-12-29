@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.dev/schemas/onboarding-profile.schema.json",
+  "title": "Vrooli onboarding profile",
+  "description": "Bounded, declarative onboarding recommendations. Profiles contain metadata and registered references only; they cannot carry secrets or executable actions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "version", "titleKey", "descriptionKey", "owner", "compatibleCatalogMajor", "questions", "rules", "manualSelection", "provenance"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "id": { "$ref": "#/$defs/Identifier" },
+    "version": { "$ref": "#/$defs/Version" },
+    "default": { "type": "boolean" },
+    "titleKey": { "type": "string", "minLength": 1 },
+    "descriptionKey": { "type": "string", "minLength": 1 },
+    "owner": { "type": "string", "minLength": 1 },
+    "compatibleCatalogMajor": { "const": 1 },
+    "questions": { "type": "array", "maxItems": 250, "items": { "$ref": "#/$defs/Question" } },
+    "rules": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/Rule" } },
+    "manualSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available"],
+      "properties": { "available": { "type": "boolean" } }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "reviewRevision"],
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "reviewRevision": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "Identifier": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$" },
+    "Version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "Reference": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._/-]*$" },
+    "Question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "promptKey", "required"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Identifier" },
+        "type": { "enum": ["multi-select", "single-select", "text", "boolean"] },
+        "promptKey": { "type": "string", "minLength": 1 },
+        "required": { "type": "boolean" },
+        "options": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Option" } },
+        "minSelections": { "type": "integer", "minimum": 0 },
+        "maxSelections": { "type": "integer", "minimum": 0 },
+        "default": {},
+        "visibleWhen": { "$ref": "#/$defs/Condition" }
+      }
+    },
+    "Option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "labelKey"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Identifier" },
+        "labelKey": { "type": "string", "minLength": 1 }
+      }
+    },
+    "Rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "recommend"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Identifier" },
+        "when": { "$ref": "#/$defs/Condition" },
+        "recommend": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/Recommendation" } }
+      }
+    },
+    "Recommendation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reasonKey"],
+      "properties": {
+        "capabilityRef": { "$ref": "#/$defs/Reference" },
+        "scenarioRefs": { "type": "array", "items": { "$ref": "#/$defs/Identifier" } },
+        "reasonKey": { "type": "string", "minLength": 1 },
+        "required": { "type": "boolean" }
+      }
+    },
+    "Operand": {
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [
+        { "required": ["answer"] },
+        { "required": ["context"] },
+        { "required": ["setting"] }
+      ],
+      "properties": {
+        "answer": { "$ref": "#/$defs/Identifier" },
+        "context": { "type": "string", "minLength": 1 },
+        "setting": { "type": "string", "minLength": 1 },
+        "value": {},
+        "values": { "type": "array", "minItems": 1 }
+      }
+    },
+    "Condition": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "oneOf": [
+        { "required": ["all"], "properties": { "all": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Condition" } } } },
+        { "required": ["any"], "properties": { "any": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Condition" } } } },
+        { "required": ["not"], "properties": { "not": { "$ref": "#/$defs/Condition" } } },
+        { "required": ["contains"], "properties": { "contains": { "$ref": "#/$defs/Operand" } } },
+        { "required": ["eq"], "properties": { "eq": { "$ref": "#/$defs/Operand" } } },
+        { "required": ["in"], "properties": { "in": { "$ref": "#/$defs/Operand" } } }
+      ]
+    }
+  }
+}

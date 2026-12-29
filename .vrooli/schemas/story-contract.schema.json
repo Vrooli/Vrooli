@@ -1,0 +1,730 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "story-contract/v5",
+  "title": "React Component Library Story Contract",
+  "description": "The version-local declarative preview and test contract. Schema version 5 gives every story an explicit role and records rendered axis coverage separately from input args.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "environment",
+    "stories"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 5
+    },
+    "kind": {
+      "enum": [
+        "component",
+        "hook",
+        "page"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "args": {
+      "$ref": "#/$defs/args"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "composition": {
+      "$ref": "#/$defs/composition"
+    },
+    "notApplicable": {
+      "type": "object",
+      "description": "Waives a prop-derived story state the component cannot truthfully render, keyed by state with a reason of at least 20 characters. Anatomy and axis requirements cannot be waived.",
+      "propertyNames": {
+        "enum": [
+          "empty",
+          "one",
+          "many",
+          "overflow",
+          "loading",
+          "error",
+          "disabled"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 20
+      }
+    },
+    "aliases": {
+      "type": "array",
+      "description": "Enum options the component draws exactly as another option of the same prop, so no story is needed to render each. An alias counts as rendered when its target is, and is checked against the compiler's options and, when stories render both, against their measured drawings.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prop",
+          "options",
+          "sameAs",
+          "reason"
+        ],
+        "properties": {
+          "prop": {
+            "type": "string",
+            "description": "The enum prop path."
+          },
+          "options": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "The options that draw as sameAs."
+          },
+          "sameAs": {
+            "type": "string",
+            "description": "The option they draw as; it is not itself aliased."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 20,
+            "description": "Why the component draws them the same way."
+          }
+        }
+      }
+    },
+    "retired": {
+      "type": "array",
+      "description": "Stories an earlier release carried and this one dropped on purpose. Publication compares story ids with the previous release and refuses an unexplained removal of a story that had interactions, an expectation other than `visible`, or a specimen.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id the earlier release gave the story."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 20,
+            "description": "Why the story is gone."
+          },
+          "replacedBy": {
+            "type": "string",
+            "description": "A story id in this contract that now covers the same ground."
+          }
+        }
+      }
+    },
+    "stories": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/story"
+      }
+    },
+    "route": {
+      "type": "string",
+      "pattern": "^/([^/:*?#][^:*?#]*)?([?#].*)?$"
+    }
+  },
+  "$defs": {
+    "args": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fields"
+      ],
+      "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "kind"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)*$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "number",
+            "boolean",
+            "enum",
+            "object",
+            "array",
+            "structured"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "default": {
+          "$ref": "#/$defs/argValue"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argValue"
+          }
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "minLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "format": {
+          "type": "string"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/condition"
+        },
+        "region": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Optional catalog semantic region filled by this exact prop path."
+        }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "equals"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "equals": {}
+      }
+    },
+    "argValue": {
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argValue"
+          }
+        },
+        {
+          "$ref": "#/$defs/argObject"
+        },
+        {
+          "$ref": "#/$defs/textValue"
+        }
+      ]
+    },
+    "argObject": {
+      "type": "object",
+      "propertyNames": {
+        "not": {
+          "pattern": "^\\$"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/argValue"
+      }
+    },
+    "textValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "$text"
+      ],
+      "properties": {
+        "$text": {
+          "type": "string",
+          "not": {
+            "enum": [
+              "div",
+              "p",
+              "span",
+              "button",
+              "nav",
+              "section",
+              "article",
+              "ul",
+              "ol",
+              "li",
+              "h1",
+              "h2",
+              "h3",
+              "h4",
+              "h5",
+              "h6",
+              "header",
+              "footer",
+              "main",
+              "aside",
+              "table",
+              "form",
+              "label",
+              "img",
+              "a",
+              "strong",
+              "em",
+              "small",
+              "code",
+              "pre"
+            ]
+          }
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixtures"
+      ],
+      "properties": {
+        "fixtures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fixture"
+          }
+        }
+      }
+    },
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "adapter",
+        "options"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "adapter": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "harness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset",
+        "version",
+        "export"
+      ],
+      "properties": {
+        "asset": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$"
+        },
+        "export": {
+          "type": "string"
+        },
+        "config": {}
+      }
+    },
+    "specimen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module",
+        "export"
+      ],
+      "properties": {
+        "module": {
+          "const": "./story.tsx"
+        },
+        "export": {
+          "type": "string"
+        }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset",
+        "region",
+        "fixture"
+      ],
+      "properties": {
+        "asset": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "capability": {
+          "type": "string"
+        },
+        "fixture": {
+          "type": "string"
+        }
+      }
+    },
+    "fixtureRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset",
+        "version"
+      ],
+      "properties": {
+        "asset": {
+          "type": "string",
+          "pattern": "^fixtures\\."
+        },
+        "version": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      }
+    },
+    "inert": {
+      "type": "object",
+      "description": "Declares that this story draws the same DOM as the story named by sameAs, so the condition is recorded without a padded duplicate. The component test compares the two stories' measured DOM: identical stories without this declaration are padding, and a declaration whose stories draw different DOM is a false claim. An inert story cannot be the anatomy or name states.",
+      "additionalProperties": false,
+      "required": [
+        "sameAs",
+        "reason"
+      ],
+      "properties": {
+        "sameAs": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 20
+        }
+      }
+    },
+    "host": {
+      "type": "object",
+      "description": "Declares that the specimen renders the smallest semantic host the component requires. Absent means the fixture is the component itself; page and scene context belong to the In Context tab.",
+      "additionalProperties": false,
+      "required": [
+        "element",
+        "reason"
+      ],
+      "properties": {
+        "element": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Lowercase tag or role name, for example ul, ol, dl, table, tbody, form, dialog, menu, listbox, or provider. The story-grammar gate checks the allowlist and that the specimen renders the element."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 20
+        }
+      }
+    },
+    "composition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "specimen": {
+          "$ref": "#/$defs/specimen"
+        },
+        "harness": {
+          "$ref": "#/$defs/harness"
+        },
+        "fixture": {
+          "$ref": "#/$defs/fixtureRef"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        }
+      }
+    },
+    "story": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "role"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "anatomy",
+            "axis",
+            "boundary"
+          ]
+        },
+        "rendersNothing": {
+          "type": "boolean",
+          "description": "Explicit opt-out for an intentionally non-visual anatomy story. Requires a reason of at least 20 characters."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 20
+        },
+        "axis": {
+          "type": "string"
+        },
+        "covers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/argValue"
+            }
+          }
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "empty",
+              "one",
+              "many",
+              "overflow",
+              "loading",
+              "error",
+              "disabled",
+              "truncate",
+              "rtl",
+              "forced-colors"
+            ]
+          }
+        },
+        "description": {
+          "type": "string"
+        },
+        "mode": {
+          "deprecated": true,
+          "description": "Deprecated: has no authored meaning. Accepted so released contracts keep validating; parsing warns.",
+          "enum": [
+            "pinned",
+            "live"
+          ]
+        },
+        "host": {
+          "$ref": "#/$defs/host"
+        },
+        "inert": {
+          "$ref": "#/$defs/inert"
+        },
+        "composition": {
+          "$ref": "#/$defs/composition"
+        },
+        "geometry": {
+          "type": "object"
+        },
+        "evidence": {
+          "deprecated": true,
+          "description": "Deprecated: write-only. Accepted so released contracts keep validating; parsing warns.",
+          "type": "object"
+        },
+        "args": {
+          "$ref": "#/$defs/argObject"
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "interactions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "expect": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "apiState": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/apiResponse"
+          }
+        },
+        "route": {
+          "type": "string",
+          "pattern": "^/([^/:*?#][^:*?#]*)?([?#].*)?$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "rendersNothing": { "const": true } },
+            "required": ["rendersNothing"]
+          },
+          "then": { "required": ["reason"] }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "axis"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "required": [
+              "axis"
+            ]
+          }
+        }
+      ]
+    },
+    "apiResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "method",
+        "status",
+        "body"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^/([^/:*?#][^:*?#]*)?([?#].*)?$"
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST"
+          ]
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 599
+        },
+        "body": {}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "page"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "route"
+        ],
+        "properties": {
+          "args": {
+            "properties": {
+              "fields": {
+                "maxItems": 0
+              }
+            }
+          },
+          "stories": {
+            "items": {
+              "properties": {
+                "args": {
+                  "maxProperties": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "required": [
+          "args"
+        ],
+        "not": {
+          "required": [
+            "route"
+          ]
+        },
+        "properties": {
+          "stories": {
+            "items": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "apiState"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "route"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

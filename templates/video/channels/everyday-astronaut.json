@@ -1,0 +1,68 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "everyday-astronaut",
+  "name": "Everyday Astronaut",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@EverydayAstronaut",
+  "promise": "Follow a real space mission or rocket in depth using the actual public-domain footage and the mission's own telemetry.",
+  "audience": "Space enthusiasts who want the engineering detail and the real timeline, not a highlight reel.",
+  "runtime": {
+    "min": 600,
+    "max": 2400,
+    "default": 1200
+  },
+  "topic_selection": "Pick a mission, launch or vehicle with abundant public-domain footage and telemetry; go deep on one mission rather than broad.",
+  "narrative": "Follow the real timeline: what happened, the footage that shows it, the engineering that explains it, and what we still don't know; long, patient, host-led.",
+  "audio": "Host narration over the real mission audio (public-domain NASA/agency audio), a restrained score; capsule audio and mission loops as texture.",
+  "visual_grammar": "Real public-domain agency footage and stills as the spine, plus clean diagrams and 3D; the actual launch/descent footage is shown in full frame, not as a picture-in-picture slide.",
+  "pacing": "Patience and depth; holds on the real footage; diagrams explain what the footage cannot; no slide-in-video/PowerPoint feel.",
+  "packaging": "Mission/vehicle titles; thumbnails show the vehicle or the footage; long-form deep dives with named series.",
+  "signature_devices": [
+    "Real agency footage shown full-frame",
+    "Timeline tied to mission telemetry/audio",
+    "Clean diagrams for the mechanism",
+    "Explicit 'what we don't know' about the mission"
+  ],
+  "copy_without": [
+    "Unattributed or non-public-domain footage",
+    "Picture-in-picture slide layouts over key footage",
+    "Copying their scripts or host",
+    "Hype over the real engineering"
+  ],
+  "routes": {
+    "formats": [
+      "archive-documentary",
+      "engineering-breakdown"
+    ],
+    "styles": [
+      "blueprint-teardown"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "clip-harvest",
+      "ffmpeg",
+      "html-film",
+      "audio-tools",
+      "video-studio"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@EverydayAstronaut",
+    "templates/video/formats/archive-documentary.json",
+    "templates/video/capabilities/sourcing.json"
+  ]
+}

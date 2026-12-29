@@ -1,0 +1,17 @@
+{
+  "schema": "vrooli.video.craft.sound/v1",
+  "source": "unparalleled-motion-design sound library + directions library, adapted",
+  "note": "Sound-design palettes and direction recipes. Pair with templates/video/craft/audio/{targets,mix,voice}.json for measured loudness/true-peak floors. Choose one palette per film and use it consistently.",
+  "palettes": [
+    {"id": "felted-low", "name": "Felted and low", "how": "Low, muted sounds only: soft thump on impacts, one low riser, no bright whooshes; 3-5 accents, humanised repeats.", "fits": "premium, product, craft"},
+    {"id": "impact-after-silence", "name": "Impact after silence", "how": "Near silence with room tone; one riser ending exactly on the key frame and one low impact; everything else quiet.", "fits": "luxury, reveal, single hero moment"},
+    {"id": "mechanical-click-system", "name": "Mechanical click system", "how": "One consistent family of clicks, latches and settles from the product mechanism; the same object always makes the same sound.", "fits": "hardware, tools, interfaces"},
+    {"id": "rhythm-grid", "name": "Rhythm grid", "how": "Music carries it; hits and cuts land on chosen phrase and section cues; no decorative whooshes.", "fits": "music, events, social energy"},
+    {"id": "voice-led-duck", "name": "Voice-led, music ducked", "how": "The voice is the clock; music sits under speech (about 12 dB down, carved around dialogue); SFX only at joins that need one.", "fits": "explainers, narrated product films"},
+    {"id": "airy-bed", "name": "Airy bed", "how": "Soft pad or room tone, no effects; motion reads from picture alone.", "fits": "calm, editorial, wellness"}
+  ],
+  "direction_recipes": [
+    {"id": "mechanism-as-camera", "name": "The mechanism is the camera", "fits": ["physical-product", "software", "service"], "tones": ["precise", "bold"], "idea": "The product's own mechanism is the camera path; every move performs the product's verb at scale.", "joins": ["camera-through-object-fill", "bar-becomes-line", "numeral-carry", "hard-cut-on-impact"], "sound": ["felted-low", "mechanical-click-system"], "risk": "The camera enters the product itself.", "disagrees": "spinning render on a gradient with slide-in specs"},
+    {"id": "object-carries-the-cut", "name": "One object carries every cut", "fits": ["physical-product", "brand-launch", "social-ad", "reel"], "tones": ["bold", "editorial"], "idea": "A single object or shape persists across all joins, becoming each scene's container, ground or divider.", "joins": ["bar-becomes-line", "numeral-carry", "shape-match", "brand-shape-mask"], "sound": ["rhythm-grid", "mechanical-click-system"], "risk": "The carrier must resolve into the end card's layout.", "disagrees": "template scene cards with swapped text"}
+  ]
+}

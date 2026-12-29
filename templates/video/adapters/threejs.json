@@ -1,0 +1,42 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "threejs",
+  "name": "Three.js",
+  "kind": "compositor",
+  "owner_type": "external",
+  "owner": "vrooli",
+  "description": "Browser/WebGL 3D motion route for procedural explainers and 3D UI worlds.",
+  "capabilities": [
+    "3d",
+    "webgl",
+    "motion-graphics",
+    "browser"
+  ],
+  "inputs": [
+    "scene-code",
+    "glb-models",
+    "style-card",
+    "assets",
+    "audio-stems"
+  ],
+  "outputs": [
+    "webm",
+    "mp4",
+    "frames",
+    "source-project",
+    "glb",
+    "es-module",
+    "preview-html"
+  ],
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "tools/asset-3d exports canonical GLB assets as a Three.js ES module + preview page; full animated captures still route through browser/device projects and are verified per host."
+}

@@ -24,8 +24,7 @@
       "bypass": { "kind": "literal", "pattern": "^VROOLI_(SOURCE_ROOT|ROOT|REPO_ROOT)$" },
       "scope": { "include": ["internal/**", "cmd/**"], "exclude": ["internal/buildinfo/**", "internal/**/*_test.go", "cmd/**/*_test.go"] },
       "severity": "high",
-      "budget": 5,
-      "reserve_reason": "Measured 2026-11-19 from a live repository scan; this budget may only decrease."
+      "budget": 0
     },
     {
       "id": "service-manifest-decoding",
@@ -161,8 +160,7 @@
       "bypass": { "kind": "literal", "pattern": "^fmt\\.Fprintf:.*\\t.*\\t" },
       "scope": { "include": ["internal/**"], "exclude": ["internal/cliout/**", "internal/**/*_test.go"] },
       "severity": "high",
-      "budget": 2,
-      "reserve_reason": "Measured 2026-11-19 from a live repository scan; this budget may only decrease."
+      "budget": 0
     },
     {
       "id": "flagset-call-sites",
@@ -245,8 +243,7 @@
       "bypass": { "kind": "call", "pattern": "^os\\.Stat$" },
       "scope": { "include": ["internal/packagegov/load.go"], "exclude": [] },
       "severity": "high",
-      "budget": 3,
-      "reserve_reason": "Measured 2026-11-19 from a live repository scan; this budget may only decrease."
+      "budget": 0
     },
     {
       "id": "clock-contract-shapes",
@@ -277,8 +274,7 @@
       "bypass": { "kind": "shape", "pattern": ".*", "shapeKind": "json_nesting", "outerKey": "dependencies", "innerKey": "resources" },
       "scope": { "include": ["internal/**"], "exclude": ["internal/scenario/**", "internal/**/*_test.go"] },
       "severity": "high",
-      "budget": 1,
-      "reserve_reason": "Measured 2026-11-19 from a live repository scan; this budget may only decrease."
+      "budget": 0
     },
     {
       "id": "private-binder-dialects",
@@ -298,8 +294,7 @@
       "bypass": { "kind": "declaration", "pattern": "^write[A-Za-z]*JSON$", "declKind": "func" },
       "scope": { "include": ["internal/**"], "exclude": ["internal/cliout/**", "internal/**/*_test.go"] },
       "severity": "high",
-      "budget": 4,
-      "reserve_reason": "Measured 2026-11-19 from a live repository scan; this budget may only decrease."
+      "budget": 0
     },
     {
       "id": "private-json-writers",
@@ -530,8 +525,7 @@
       "bypass": { "kind": "absence", "pattern": "^$", "requireFor": "internal/app/credentials/*.go", "requirePresent": "__json_contract_assertion__" },
       "scope": { "include": ["internal/app/credentials/**"], "exclude": [] },
       "severity": "critical",
-      "budget": 2,
-      "reserve_reason": "Measured 2026-11-19 from a live repository scan; this budget may only decrease."
+      "budget": 0
     },
     {
       "id": "app-cli-duplicate-symbols",

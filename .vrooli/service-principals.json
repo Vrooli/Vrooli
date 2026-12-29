@@ -1,0 +1,10 @@
+{
+  "principals": [
+    {
+      "name": "root-rebaseline",
+      "resource": "notification-hub-root-rebaseline",
+      "audience": "scenario-authenticator:notification-hub-root-rebaseline",
+      "scopes": ["notification-hub:root-rebaseline"]
+    }
+  ]
+}

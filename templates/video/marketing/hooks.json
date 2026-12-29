@@ -1,0 +1,87 @@
+{
+  "schema": "vrooli.video.hooks/v1",
+  "source": "docs/research/video/corpora/video-story-and-formats/lists/03-hooks.md",
+  "note": "Six mechanism-level hook archetypes. Each builds contrast between what the viewer believes (A) and what you show (B). Lift numbers are directional TikTok priors from the cited vendor benchmark, not guarantees or gates.",
+  "archetypes": [
+    {
+      "id": "fortune-teller",
+      "name": "Fortune teller",
+      "mechanism": "Position the present against a future",
+      "template": "This is going to change [category] forever.",
+      "steps": ["State current reality", "Say how the future changes", "Tease it as a claim or question"],
+      "use_for": ["product-launch", "tech-news"],
+      "evidence": "Kallaway hook formats; launch-film teardown guidance",
+      "evidence_grade": "A",
+      "source": "video-story-and-formats/lists/03-hooks.md#hook-fortune-teller"
+    },
+    {
+      "id": "experimenter",
+      "name": "Experimenter",
+      "mechanism": "Peer-to-peer demo or experiment",
+      "template": "I tried [new method] so you can see if [outcome] actually works.",
+      "steps": ["Name the base pain point", "Show you tried a new method", "Explain why it differs"],
+      "use_for": ["demo", "ui-launch-film", "minecraft-story", "social-ads"],
+      "evidence": "Kallaway hook formats; TikTok prior 11-15 word lines 1.38x, problem hooks 1.97x (vendor sample)",
+      "evidence_grade": "A",
+      "source": "video-story-and-formats/lists/03-hooks.md#hook-experimenter"
+    },
+    {
+      "id": "teacher",
+      "name": "Teacher",
+      "mechanism": "Teacher-to-student lesson frame",
+      "template": "Three things you can learn from [subject].",
+      "steps": ["Name the pain point", "Promise a solve through learnings", "State why the steps worked"],
+      "use_for": ["explainer", "how-to", "faceless-promo"],
+      "evidence": "Kallaway hook formats",
+      "evidence_grade": "A",
+      "source": "video-story-and-formats/lists/03-hooks.md#hook-teacher"
+    },
+    {
+      "id": "magician-stun-gun",
+      "name": "Magician / stun gun",
+      "mechanism": "A visual or phrase that forces attention to one thing; stacks on another archetype",
+      "template": "Check this out. [unexpected visual or match cut]",
+      "steps": ["Interrupt with a visual or phrase", "Land the actual promise of the video", "Payoff must be real"],
+      "use_for": ["shorts", "game-world", "ui-launch-film", "social-ads"],
+      "evidence": "Kallaway hook formats; visual-audio-visual alignment",
+      "evidence_grade": "A",
+      "source": "video-story-and-formats/lists/03-hooks.md#hook-magician-stun-gun"
+    },
+    {
+      "id": "investigator",
+      "name": "Investigator",
+      "mechanism": "Contrast against an unknown; tee up that a secret exists",
+      "template": "This is one of the [strangest/unseen] [things] I've found.",
+      "steps": ["Frame the unknown", "Show one piece of evidence", "Open the question that the film answers"],
+      "use_for": ["explainer", "documentary", "game-world"],
+      "evidence": "Kallaway hook formats; curiosity gap prior 1.48x on TikTok (vendor sample)",
+      "evidence_grade": "A",
+      "source": "video-story-and-formats/lists/03-hooks.md#hook-investigator"
+    },
+    {
+      "id": "contrarian",
+      "name": "Contrarian",
+      "mechanism": "State what you believe that differs from conventional wisdom",
+      "template": "Stop [common practice]. Here's what actually works.",
+      "steps": ["State the common belief", "State the contrary claim", "Ensure the payoff earns the reversal"],
+      "use_for": ["opinion", "explainer", "problem-agitation"],
+      "evidence": "Kallaway hook formats; requires a payoff gate",
+      "evidence_grade": "A",
+      "source": "video-story-and-formats/lists/03-hooks.md#hook-contrarian"
+    }
+  ],
+  "measured_priors": {
+    "source": "ShortsIntel TikTok benchmark, 480 analysed videos, 1 Nov 2026 (vendor sample, directional)",
+    "hook_type_lift_vs_niche_median": {
+      "problem": 1.97,
+      "curiosity_gap": 1.48,
+      "question": 1.35,
+      "bold_claim": 1.16,
+      "direct_address": 0.97,
+      "demonstration": 0.85,
+      "no_hook": 0.4
+    },
+    "opening_line_words": {"1-5": 0.74, "6-10": 0.97, "11-15": 1.38, "16-25": 1.04, "26+": 0.96}
+  },
+  "anti_patterns": ["Opening with a greeting", "Promising to explain later", "Demonstration-only opening with no line or text hook", "Two-sentence hook that needs a second sentence to make sense"]
+}

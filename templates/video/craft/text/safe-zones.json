@@ -1,0 +1,131 @@
+{
+  "schema": "vrooli.video.safe-zones/v1",
+  "note": "Third-party short-form margins are estimates, not published platform values. Landscape safe areas are from UK broadcast technical guidance.",
+  "profiles": {
+    "tiktok": {
+      "frame": [
+        1080,
+        1920
+      ],
+      "margins": {
+        "top": 108,
+        "bottom": 320,
+        "left": 60,
+        "right": 120
+      },
+      "source": "estimate",
+      "note": "AdaptlyPost conservative guide"
+    },
+    "reels": {
+      "frame": [
+        1080,
+        1920
+      ],
+      "margins": {
+        "top": 210,
+        "bottom": 310,
+        "left": 84,
+        "right": 84
+      },
+      "source": "estimate",
+      "note": "AdaptlyPost; left margin mirrored from right where the guide is silent"
+    },
+    "shorts": {
+      "frame": [
+        1080,
+        1920
+      ],
+      "margins": {
+        "top": 120,
+        "bottom": 300,
+        "left": 96,
+        "right": 96
+      },
+      "source": "estimate",
+      "note": "AdaptlyPost; left margin mirrored from right where the guide is silent"
+    },
+    "shorts_description_expanded": {
+      "frame": [
+        1080,
+        1920
+      ],
+      "margins": {
+        "top": 120,
+        "bottom": 360,
+        "left": 96,
+        "right": 96
+      },
+      "source": "estimate",
+      "note": "AdaptlyPost expanded description"
+    },
+    "stories": {
+      "frame": [
+        1080,
+        1920
+      ],
+      "margins": {
+        "top": 100,
+        "bottom": 200,
+        "left": 0,
+        "right": 0
+      },
+      "source": "estimate",
+      "note": "Instagram Stories guide"
+    },
+    "facebook_reels": {
+      "frame": [
+        1080,
+        1920
+      ],
+      "margins": {
+        "top": 100,
+        "bottom": 300,
+        "left": 0,
+        "right": 0
+      },
+      "source": "estimate"
+    },
+    "short_form_envelope": {
+      "frame": [
+        1080,
+        1920
+      ],
+      "margins": {
+        "top": 288,
+        "bottom": 480,
+        "left": 108,
+        "right": 162
+      },
+      "source": "estimate",
+      "note": "Conservative envelope clearing TikTok, Reels and Shorts"
+    },
+    "landscape_safe": {
+      "frame": [
+        1920,
+        1080
+      ],
+      "margins": {
+        "top": 54,
+        "bottom": 54,
+        "left": 288,
+        "right": 288
+      },
+      "source": "spec",
+      "note": "UK 16:9 caption-safe: 70% active width, 90% active height"
+    },
+    "landscape_4_3_safe": {
+      "frame": [
+        1920,
+        1080
+      ],
+      "margins": {
+        "top": 54,
+        "bottom": 54,
+        "left": 336,
+        "right": 336
+      },
+      "source": "spec",
+      "note": "UK 4:3-safe: 65% width, 90% height"
+    }
+  }
+}

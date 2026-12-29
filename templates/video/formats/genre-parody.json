@@ -1,0 +1,113 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "genre-parody",
+  "name": "Genre Parody",
+  "category": "story",
+  "description": "The film wears a known format (movie trailer, infomercial, game HUD, telethon) and spends most of its time on a story, with the product acting as one beat or prop.",
+  "promise": "The viewer recognizes the genre immediately and enjoys the product-sized twist.",
+  "runtime_seconds": {
+    "min": 15,
+    "max": 60,
+    "default": 35
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "genre-premise-in-two-shots",
+    "first_seconds": 2,
+    "guidance": "Signal the borrowed genre in the first two shots and land its first beat before explaining the product."
+  },
+  "structure": [
+    {
+      "role": "premise",
+      "seconds": [
+        0,
+        8
+      ],
+      "guidance": "Two visual genre signals and one line establish the parody premise."
+    },
+    {
+      "role": "escalation",
+      "seconds": [
+        8,
+        25
+      ],
+      "guidance": "The genre story escalates with 2-4 beats; product enters as prop or twist."
+    },
+    {
+      "role": "payoff",
+      "seconds": [
+        25,
+        32
+      ],
+      "guidance": "The genre payoff lands together with the product's honest utility."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        32,
+        35
+      ],
+      "guidance": "Genre-styled name card and one destination."
+    }
+  ],
+  "visual_grammar": "Commit to the genre's grammar (trailer cards, infomercial lower-thirds, game HUD, late-night set); product is real inside the genre world; do not mix unrelated parody genres.",
+  "typography": "Genre-appropriate display face; title/intertitle cards 4-8% frame height, 1-5 words; obey the genre's own typography rules.",
+  "motion": "Use the genre's editing grammar (trailer hit cuts, infomercial wipes, HUD state changes); each parody beat must land clearly.",
+  "sound": "Genre-appropriate music, stingers and Foley; voice may be in-character; do not reuse copyrighted franchise themes without clearance.",
+  "design_aesthetics": [
+    "futurisms-80s-synthwave-vhs",
+    "reference-seeds-vhs-tape-covers",
+    "american-dynamism"
+  ],
+  "quality_rules": [
+    "The audience must recognize the genre in the first 2 seconds.",
+    "The product twist must be honest; no fake results hidden by the joke.",
+    "Do not copy protected characters, franchise marks, music or exact scenes.",
+    "Commit to one genre grammar; reject mixing three parodies.",
+    "Cards are <=5 words and readable at phone width.",
+    "Land the product payoff, not only a parody sketch."
+  ],
+  "technologies": [
+    "remotion",
+    "hyperframes",
+    "ffmpeg",
+    "audio-tools",
+    "image-tools",
+    "browser-automation-studio"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer recognizes the genre immediately and enjoys the product-sized twist.",
+  "workflow": [
+    "Choose a genre the audience knows and confirm clearance for its tropes/assets.",
+    "Write the genre beats and the honest product twist before designing titles.",
+    "Stage or capture the product as a real prop inside the genre world.",
+    "Edit with genre grammar, music and acted voice; review the twist muted.",
+    "Export with rights, disclosure and a truthful claims record."
+  ],
+  "failure_modes": [
+    "Genre signal arrives after 5 seconds",
+    "Copying exact franchise scenes or music",
+    "Joke buries an unsupported claim",
+    "Mixing genres with no payoff"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#genre-parody"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

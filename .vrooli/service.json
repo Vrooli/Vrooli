@@ -64,11 +64,155 @@
         "obtain_url": "https://www.make.com/",
         "provisioning": "operator",
         "required": false
+      },
+      {
+        "description": "Canonical HTTPS origin of the operator's production Landing Page Business Suite host (the DigitalOcean VPS), recovered from the host and held in the credential authority.",
+        "field": "public-base-url",
+        "label": "Production VPS public base URL",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
+      },
+      {
+        "description": "Admin email for the operator's production Landing Page Business Suite host, recovered from the host and held in the credential authority.",
+        "field": "admin-email",
+        "label": "Production VPS admin email",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
+      },
+      {
+        "description": "Root OS password for the operator's production VPS, recovered from the host and held in the credential authority.",
+        "field": "root-password",
+        "label": "Production VPS root password",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
+      },
+      {
+        "description": "Application database password for the operator's production VPS, recovered from the host and held in the credential authority.",
+        "field": "db-password",
+        "label": "Production VPS database password",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
+      },
+      {
+        "description": "Current PostgreSQL password for the operator's production VPS, recovered from the host and held in the credential authority.",
+        "field": "current-postgres-password",
+        "label": "Production VPS current Postgres password",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
+      },
+      {
+        "description": "JWT passphrase for the operator's production VPS, recovered from the host and held in the credential authority.",
+        "field": "jwt-pass",
+        "label": "Production VPS JWT passphrase",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
+      },
+      {
+        "description": "JWT signing secret for the operator's production VPS, recovered from the host and held in the credential authority.",
+        "field": "jwt-secret",
+        "label": "Production VPS JWT secret",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
+      },
+      {
+        "description": "Legacy admin password for the operator's production VPS, recovered from the host and held in the credential authority.",
+        "field": "legacy-admin-password",
+        "label": "Production VPS legacy admin password",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
+      },
+      {
+        "description": "Outbound site email password for the operator's production VPS, recovered from the host and held in the credential authority.",
+        "field": "site-email-password",
+        "label": "Production VPS site email password",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
+      },
+      {
+        "description": "Stripe backup code for the operator's production VPS account, recovered from the host and held in the credential authority.",
+        "field": "stripe-backup-code",
+        "label": "Production VPS Stripe backup code",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
+      },
+      {
+        "description": "Current LPBS service-to-service secret for the operator's production VPS, recovered from the host and held in the credential authority.",
+        "field": "current-lpbs-service-secret",
+        "label": "Production VPS current LPBS service secret",
+        "logical_id": "vrooli/production-vps",
+        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs",
+        "provisioning": "operator",
+        "required": false
       }
     ]
   },
   "dependencies": {
     "resources": {
+      "llama-cpp-server": {
+        "description": "Managed local SenseNova CPU server with an owner-built, digest-pinned llama.cpp runtime.",
+        "enabled": false,
+        "required": false
+      },
+      "mathlib": {
+        "description": "Pinned local Lean toolchain and Mathlib proof environment with proof-based readiness and machine-readable library paths.",
+        "enabled": false,
+        "required": false
+      },
+      "model-forge": {
+        "description": "Managed transformation control plane for local models: reviewed recipes, rights-pinned datasets, deterministic plans, durable jobs, multi-arm experiments, held-out gates, text-adapter compatibility and serving recipes, owner-specific serving plans, model cards, and a read-only operator studio. It owns no inference runtime; training engines execute through pinned tools, including a Wav2Vec2 CTC reference route.",
+        "enabled": false,
+        "required": false
+      },
+      "nemotron-stt": {
+        "description": "Local live speech recognition with NVIDIA Nemotron 3.5 ASR and NeMo-Speech.cpp.",
+        "enabled": false,
+        "required": false
+      },
+      "prose": {
+        "description": "Slashy Prose writing model exposed through an OpenAI-compatible chat completions API.",
+        "enabled": false,
+        "required": false
+      },
+      "pumpkin": {
+        "description": "Private Rust Minecraft Java server for scripted worlds and production capture.",
+        "enabled": false,
+        "required": false
+      },
+      "roblox-studio": {
+        "description": "Interactive Roblox Studio authoring on Linux x86-64 through a per-user Wine runtime and isolated Wine prefix.",
+        "enabled": false,
+        "required": false
+      },
+      "speech-activity": {
+        "description": "Optional local CPU Silero ONNX speech activity scoring for 16 kHz audio streams.",
+        "enabled": false,
+        "required": false
+      },
+      "subq": {
+        "description": "Hosted SubQ Savant long-context models exposed through OpenAI-compatible chat completions and model endpoints.",
+        "enabled": false,
+        "required": false
+      },
       "abliteration": {
         "description": "Explicit-only hosted research and red-team models",
         "enabled": true,
@@ -379,8 +523,8 @@
     },
     {
       "name": "nat_protection",
-      "notes": "Scans iptables -t nat OUTPUT for REDIRECT rules whose target ports have no listener and removes them",
-      "reason": "Detect and remove dead NAT iptables REDIRECT rules that hijack web traffic",
+      "notes": "Scans iptables -t nat OUTPUT for simple TCP REDIRECT rules whose target ports have no listener; refuses unsupported rule forms",
+      "reason": "Detect and remove dead simple TCP NAT REDIRECT rules that hijack web traffic",
       "required": false,
       "when": [
         "setup",
@@ -709,16 +853,16 @@
     {
       "environments": [
         "development",
-        "production",
-        "minimal"
+        "production"
       ],
       "name": "ast-grep",
-      "notes": "Installed from the checksum-verified ast-grep release (internal/tools/ast-grep acquisition) on Linux and macOS, amd64 and arm64; brew is only a fallback because an Intel Mac compiles it and Rust from source. Required on macOS; on Linux it remains an operator-installed tool until Linux hosts that never build UIs are gated separately.",
+      "notes": "The tool catalog supplies verified amd64 and arm64 releases for Linux and macOS. The minimal profile skips repository package builds.",
       "platforms": [
+        "linux",
         "macos"
       ],
-      "rationale": "The shared @vrooli/react-component-library runtime build scans module specifiers with ast-grep, and every React scenario start runs that build.",
-      "reason": "On 2026-09-15 a Mac could not restart any React scenario: ast-grep was never installed by setup, and the component-library build died on a TypeError",
+      "rationale": "Development and production hosts need the shared component library scanner on their first UI build. A headless production join defers UI-only builds until a consumer needs them.",
+      "reason": "Scan component imports when building the shared UI runtime",
       "required": true,
       "when": [
         "setup",

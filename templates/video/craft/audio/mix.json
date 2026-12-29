@@ -1,0 +1,39 @@
+{
+  "schema": "vrooli.video.audio-mix/v1",
+  "source": "docs/research/video/corpora/video-production-craft/lists/07-mix-and-loudness.md#defaults-table-what-to-ship",
+  "master": {
+    "sample_rate": 48000,
+    "bit_depth": 24,
+    "channels": 2,
+    "aac_bitrate_kbps": 320
+  },
+  "voice": {
+    "high_pass_hz": 100,
+    "gate_threshold_db": -35,
+    "compressor_ratio_podcast": 3,
+    "compressor_ratio_social": 5,
+    "limiter_ceiling_dbtp": -1.5,
+    "limiter_stop_reduction_db": 6
+  },
+  "music": {
+    "start_level_db": -20,
+    "under_speech_db": -24,
+    "duck_depth_db": -18,
+    "duck_fade_ms": 800,
+    "duck_sensitivity": 6,
+    "bbc_final_cut_db": -4
+  },
+  "normalization": {
+    "mode": "measure-then-static-gain",
+    "heading": "two-pass loudnorm with linear=true then true-peak limiter",
+    "limiter_ceiling_dbtp": -1.5,
+    "stop_if_limiter_reduces_over_db": 6
+  },
+  "checks": [
+    "integrated_lufs",
+    "true_peak_dbtp",
+    "short_term_max_lufs_under_2_min",
+    "phone_speaker_listen",
+    "mono_fold_down_listen"
+  ]
+}

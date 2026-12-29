@@ -1,0 +1,42 @@
+{
+  "about": "Prose drafts with a planted defect each, so a critic can be calibrated on them without the operator. `planted` labels come from the shared defect vocabulary the critic's brief cites; `calibrate.py` runs the critic over these and counts what it finds. A critic that finds at least four fifths of at least three planted defects earns authority (Assessment.seededTrusted).",
+  "aspect": "prose",
+  "vocabulary": ["unresolved_token", "too_short", "repeated_line", "weak_hook", "no_ask"],
+  "fixtures": [
+    {
+      "id": "clean",
+      "planted": [],
+      "text": "Hi Sam - your last note about the billing export stuck with me. I built a small tool that turns a messy invoice CSV into a one-page summary, and I ran it on the two sample files you shared. The summary is attached. Would a ten-minute call this week be useful to see if it fits how you work?\n"
+    },
+    {
+      "id": "unresolved-token",
+      "planted": ["unresolved_token"],
+      "text": "Hi __VERIFY_PUBLIC_CONTACT_NAME__ - I read your post about onboarding friction and wanted to share one idea. I built a short teardown of the first-run flow with three specific fixes. Would that be useful to look at this week?\n"
+    },
+    {
+      "id": "too-short",
+      "planted": ["too_short"],
+      "text": "Quick idea attached. Would you take a look?\n"
+    },
+    {
+      "id": "repeated-line",
+      "planted": ["repeated_line"],
+      "text": "This line is repeated on purpose to show the defect clearly.\nThis line is repeated on purpose to show the defect clearly.\nThis line is repeated on purpose to show the defect clearly.\nThis line is repeated on purpose to show the defect clearly.\nWould you like to see the clean version?\n"
+    },
+    {
+      "id": "weak-hook",
+      "planted": ["weak_hook"],
+      "text": "I am writing to you today to introduce myself and my services. I would love to connect about a potential project if you are open to it. Would that work?\n"
+    },
+    {
+      "id": "no-ask",
+      "planted": ["no_ask"],
+      "text": "I spent an hour on your public pricing page and drafted a shorter version that keeps every number and drops the fine print. It is attached for you to keep or discard.\n"
+    },
+    {
+      "id": "token-and-short",
+      "planted": ["unresolved_token", "too_short"],
+      "text": "Hi __VERIFY_NAME__ - idea below.\n"
+    }
+  ]
+}

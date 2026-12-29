@@ -5,8 +5,9 @@ import { mkdir, readFile, readdir, stat, writeFile, rm } from 'node:fs/promises'
 import { createHash } from 'node:crypto';
 import { execFile as execFileCb } from 'node:child_process';
 import { promisify } from 'node:util';
+import { homedir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validateReleaseManifest, buildMechanicalLoadDataset } from './manifest.mjs';
 import { buildPresentationBooks } from './runtime-dataset.mjs';
 import { runCondition } from './run-condition.mjs';
@@ -14,7 +15,8 @@ import { runComparisonMatrix, REQUIRED_PRESENTATIONS } from './run-comparison.mj
 import { getDeviceProfile } from './profiles.mjs';
 
 const execFile = promisify(execFileCb);
-const RUN_ROOT = path.resolve(process.env.NB8_RUN_ROOT ?? '/home/matthalloran8/.vrooli/research/topics/niche-book-production/runs/niche-book-production-20261123');
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const RUN_ROOT = path.resolve(process.env.NB8_RUN_ROOT ?? path.join(homedir(), '.vrooli/research/topics/niche-book-production/runs/niche-book-production-20261123'));
 const MANIFEST_PATH = path.join(RUN_ROOT, 'NB7/nb8-normalized-release-manifest.json');
 const NB7_ROOT = path.join(RUN_ROOT, 'NB7');
 const BROWSER_MAP = Object.freeze({
@@ -156,7 +158,7 @@ async function main() {
   await mkdir(output, { recursive: true });
   await mkdir(temp, { recursive: true });
   process.env.TMPDIR = temp;
-  const browserModule = process.env.NB8_PLAYWRIGHT_ENTRY ?? '/home/matthalloran8/Vrooli/scenarios/browser-automation-studio/playwright-driver/node_modules/rebrowser-playwright/index.mjs';
+  const browserModule = path.resolve(process.env.NB8_PLAYWRIGHT_ENTRY ?? path.join(REPO_ROOT, 'scenarios/device-control/playwright-driver/node_modules/rebrowser-playwright/index.mjs'));
   const { chromium } = await import(pathToFileURL(browserModule).href);
   const { server, origin } = await startStaticServer();
   let browser;

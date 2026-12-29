@@ -8,11 +8,8 @@ import sys
 from pathlib import Path
 
 FRAME_TIME = re.compile(rb"\bn:\s*\d+\s+pts:\s*\S+\s+pts_time:(\S+)")
-SAMPLE_FILTER = (
-    # Sample the bottom stripe of both tiles. Studio controls can overlap the top.
-    "format=rgb24,crop=iw*0.12:ih*0.012:iw*0.02:ih*0.066:exact=1,"
-    "scale=2:1:flags=area,showinfo"
-)
+# Sample the bottom stripe of both tiles. Studio controls can overlap the top.
+DEFAULT_SAMPLE = "iw*0.12:ih*0.012:iw*0.02:ih*0.066"
 
 
 def slate_visible(pixels: bytes) -> bool:
@@ -23,12 +20,20 @@ def slate_visible(pixels: bytes) -> bool:
     )
 
 
-def detect(input_path: Path, scan_seconds: int) -> str:
+def sample_region(value: str) -> str:
+    match = re.fullmatch(r"([1-9][0-9]*)x([1-9][0-9]*)\+([0-9]+)\+([0-9]+)", value)
+    if not match or int(match[1]) < 2:
+        raise argparse.ArgumentTypeError("use WIDTHxHEIGHT+X+Y covering both slate tiles")
+    return ":".join(match.groups())
+
+
+def detect(input_path: Path, scan_seconds: int, sample: str = DEFAULT_SAMPLE) -> str:
+    sample_filter = f"format=rgb24,crop={sample}:exact=1,scale=2:1:flags=area,showinfo"
     result = subprocess.run(
         [
             "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "info",
             "-filter_threads", "1", "-t", str(scan_seconds), "-i", str(input_path.resolve()),
-            "-map", "0:v:0", "-an", "-vf", SAMPLE_FILTER, "-fps_mode", "passthrough",
+            "-map", "0:v:0", "-an", "-vf", sample_filter, "-fps_mode", "passthrough",
             "-c:v", "rawvideo", "-threads:v", "1", "-f", "rawvideo", "pipe:1",
         ],
         capture_output=True,
@@ -63,9 +68,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("take", type=Path, help="local captured video")
     parser.add_argument("--scan-seconds", type=int, default=15, choices=range(1, 121), metavar="1–120")
+    parser.add_argument("--sample-region", type=sample_region, default=None, metavar="WIDTHxHEIGHT+X+Y",
+                        help="sample both slate tiles at this pixel rectangle in a shifted crop")
     args = parser.parse_args()
     try:
-        print(detect(args.take, args.scan_seconds))
+        print(detect(args.take, args.scan_seconds, args.sample_region or DEFAULT_SAMPLE))
     except (OSError, ValueError) as error:
         print(f"slate-trim: {error}", file=sys.stderr)
         return 1

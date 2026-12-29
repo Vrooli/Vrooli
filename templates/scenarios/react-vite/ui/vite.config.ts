@@ -74,11 +74,12 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
       environment: 'jsdom',
       // Transform api-base through Vite so resolve.dedupe applies to its
       // imports; an externalized package resolves its own pinned copies.
-      server: { deps: { inline: [/@vrooli\/api-base/] } },
+      // Transform library usage-contract JSON imports before Node loads them.
+      server: { deps: { inline: [/@vrooli\/api-base/, /react-component-library/] } },
       setupFiles: ['./src/test-setup.ts'],
-      // `scripts/*.test.mjs` are node:test suites run by `pnpm test:template-library`;
+      // Other `scripts/*.test.mjs` are node:test suites run by `pnpm test:template-library`;
       // vitest must not collect them.
-      include: ['src/**/*.{test,spec}.{ts,tsx}'],
+      include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/gen-strings.test.mjs'],
       coverage: {
         provider: 'v8',
         reporter: ['text', 'json-summary', 'json'],

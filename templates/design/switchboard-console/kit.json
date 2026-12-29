@@ -1,0 +1,24 @@
+{
+  "$schema": "../../.vrooli/schemas/design-kit.schema.json",
+  "id": "switchboard-console",
+  "name": "Switchboard Conversation Console",
+  "version": "1.0.0",
+  "extends": "_base",
+  "default": false,
+  "feel": ["confident", "almost-borderless"],
+  "aesthetics": [],
+  "density": "compact",
+  "modes": ["light", "dark"],
+  "type": "ui",
+  "radius": "subtle",
+  "motion": "standard",
+  "imagery": "none",
+  "avoid": ["dark-terminal", "editorial-serif", "card-in-card", "pill-per-status"],
+  "surfaceProfile": "operational",
+  "adapters": {
+    "react-vite-tailwind": {
+      "path": "adapters/react-vite-tailwind",
+      "supports": ["templates/scenarios/react-vite"]
+    }
+  }
+}

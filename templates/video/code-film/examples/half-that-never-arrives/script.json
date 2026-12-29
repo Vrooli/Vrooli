@@ -1,0 +1,32 @@
+{
+  "schema": "vrooli.video.episode-script/v1",
+  "topic": "the half that never arrives",
+  "voice": "voice.neutral.default",
+  "beats": {
+    "goal": {
+      "text": "Cut a square in half. Then cut what is left in half, again and again. Something always seems left over.",
+      "voice": "voice.neutral.default",
+      "emotion": "calm"
+    },
+    "worked-example": {
+      "text": "Take the first half — that's one half of the square. Now take half of what remains: a quarter. Half of that: an eighth. Keep going and the pieces are a sixteenth, a thirty-second, a sixty-fourth. After four cuts you have fifteen sixteenths of the square filled. After five, thirty-one thirty-seconds. Watch the numbers: three quarters, seven eighths, fifteen sixteenths. Each sum is one whole, minus the little piece you just left behind. The filled shape races to cover the square, but there is always one thin sliver of room — exactly the size of the last piece you cut.",
+      "voice": "voice.neutral.default",
+      "emotion": "warm"
+    },
+    "the-rule": {
+      "text": "So write down what we are adding. One half, plus one quarter, plus one eighth, plus one sixteenth, and on forever. This is a geometric series: each term is the one before it, times a half. The question is not whether it grows — the terms shrink toward nothing. The real question is whether all those shrinking pieces, added up, ever finish the job. Because each cut fills half of what is left, the leftover after any number of cuts is never zero. And yet the total keeps climbing toward something.",
+      "voice": "voice.neutral.default",
+      "emotion": "neutral"
+    },
+    "practice-together": {
+      "text": "Let's find that something. A geometric series with first term a, and ratio r smaller than one, sums to a divided by one minus r. Here the first term is one half, and the ratio is one half. So the sum is one half, divided by one minus one half — that is one half divided by one half — which is one. Exactly the whole square. The formula agrees with the picture: the leftover halves shrink, and their total converges to the single unit we started with. Notice this only works because the ratio is smaller than one. If each piece kept its size, or grew, the total would run away. Convergence is the whole story.",
+      "voice": "voice.neutral.default",
+      "emotion": "warm"
+    },
+    "your-turn": {
+      "text": "So try it yourself: cut a square in half, then half again, forever. The pieces you take add up to one — the whole square — even though you never, at any single step, fill that last sliver. The half that never arrives turns out to be nothing at all, and everything else adds up to the whole. That is the strange comfort of an infinite sum that converges: infinitely many steps, a finite place to land.",
+      "voice": "voice.neutral.default",
+      "emotion": "calm"
+    }
+  }
+}

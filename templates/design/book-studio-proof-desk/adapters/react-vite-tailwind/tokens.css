@@ -1,0 +1,176 @@
+/* Book Studio Proof Desk kit 1.0.0. Source: scenarios/book-studio/DESIGN.md. */
+@font-face {
+  font-family: "Literata";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url(./fonts/Literata-variable.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url(./fonts/Archivo-variable.woff2) format("woff2");
+}
+
+:root {
+  color-scheme: light;
+  --scrollbar-thumb: #B4B1A8;
+  --scrollbar-thumb-hover: #8A877F;
+  --color-background: #ECEBE7;
+  --color-shell: #14161A;
+  --color-surface: #F7F6F3;
+  --color-surface-muted: #E2E0DA;
+  --color-surface-raised: #FFFFFF;
+  --color-foreground: #17191D;
+  --color-muted-foreground: #5C5F66;
+  --color-border: #CECBC3;
+  --color-primary: #1D4FA5;
+  --color-primary-foreground: #FFFFFF;
+  --color-accent: #D4432B;
+  --color-focus: #1D4FA5;
+  --color-success: #2A6F47;
+  --color-warning: #8A5800;
+  --color-danger: #B42318;
+  --color-info: #2A6F97;
+  --studio-paper: #FBFAF7;
+  --studio-pencil-tint: #A4DDED;
+  --studio-pencil-wash: color-mix(in srgb, var(--studio-pencil-tint) 34%, var(--color-surface));
+  --rcl-font-sans-id: archivo;
+  --rcl-font-sans-family: "Archivo";
+  --font-sans: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-book: "Literata", "Iowan Old Style", Georgia, serif;
+  --text-display: 600 var(--text-display-size) / var(--text-display-line) var(--font-book);
+  --text-title: 600 var(--text-title-size) / var(--text-title-line) var(--font-book);
+  --text-heading-sm: 600 16px / 22px var(--font-sans);
+  --text-heading-sm-size: 16px;
+  --text-heading-sm-line: 22px;
+  --text-body-size: 15px;
+  --text-body-line: 23px;
+  --radius-control: 0.25rem;
+  --radius-panel: 0.375rem;
+  --radius-card: 0.375rem;
+  --radius-overlay: 0.5rem;
+  --radius-sheet: 0.875rem;
+  --studio-pencil: var(--color-primary);
+  --studio-stamp: var(--color-accent);
+  --studio-stamp-text: color-mix(in srgb, var(--color-accent) 80%, var(--color-foreground));
+  --studio-mark: color-mix(in srgb, var(--color-foreground) 72%, transparent);
+  --studio-ease-flight: cubic-bezier(.77, 0, .175, 1);
+  --studio-ease-out: cubic-bezier(.32, .72, 0, 1);
+  --studio-cover-shadow: 0 1px 1px color-mix(in srgb, var(--color-shell) 22%, transparent), 0 10px 22px -8px color-mix(in srgb, var(--color-shell) 38%, transparent);
+}
+:root[data-resolved-theme="dark"], :root[data-theme="dark"], .dark {
+  color-scheme: dark;
+  --scrollbar-thumb: #4A4842;
+  --scrollbar-thumb-hover: #6B6860;
+  --color-background: #131211;
+  --color-shell: #000000;
+  --color-surface: #1B1A18;
+  --color-surface-muted: #24231F;
+  --color-surface-raised: #2A2925;
+  --color-foreground: #EDEBE6;
+  --color-muted-foreground: #A6A39B;
+  --color-border: #3A3833;
+  --color-primary: #8FB8F5;
+  --color-primary-foreground: #0E1A2E;
+  --color-accent: #FF6B4A;
+  --color-focus: #8FB8F5;
+  --color-success: #6CC08B;
+  --color-warning: #E2A63B;
+  --color-danger: #F2857A;
+  --color-info: #7DBADB;
+  --studio-paper: #F1EFE8;
+  --studio-pencil-wash: color-mix(in srgb, var(--studio-pencil-tint) 13%, var(--color-surface));
+  --elev-raised: 0 1px 2px rgba(0, 0, 0, .45), 0 10px 28px rgba(0, 0, 0, .35);
+  --elev-subtle: 0 1px 2px rgba(0, 0, 0, .45);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-resolved-theme]):not([data-theme="light"]) {
+  color-scheme: dark;
+  --scrollbar-thumb: #4A4842;
+  --scrollbar-thumb-hover: #6B6860;
+  --color-background: #131211;
+  --color-shell: #000000;
+  --color-surface: #1B1A18;
+  --color-surface-muted: #24231F;
+  --color-surface-raised: #2A2925;
+  --color-foreground: #EDEBE6;
+  --color-muted-foreground: #A6A39B;
+  --color-border: #3A3833;
+  --color-primary: #8FB8F5;
+  --color-primary-foreground: #0E1A2E;
+  --color-accent: #FF6B4A;
+  --color-focus: #8FB8F5;
+  --color-success: #6CC08B;
+  --color-warning: #E2A63B;
+  --color-danger: #F2857A;
+  --color-info: #7DBADB;
+  --studio-paper: #F1EFE8;
+  --studio-pencil-wash: color-mix(in srgb, var(--studio-pencil-tint) 13%, var(--color-surface));
+  --elev-raised: 0 1px 2px rgba(0, 0, 0, .45), 0 10px 28px rgba(0, 0, 0, .35);
+  --elev-subtle: 0 1px 2px rgba(0, 0, 0, .45);
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: content-box;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.touch-target {
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}

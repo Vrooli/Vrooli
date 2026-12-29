@@ -1,7 +1,7 @@
-# Force all line endings to be LF, since the project is
-# always ran in a Unix-based environment.
-* text=auto
-* text eol=lf
+# Normalize detected text files to LF in the repository and working tree.
+# Keep Git's binary detection enabled for extensionless executables and assets.
+* text=auto eol=lf
+*.pdf binary
 
 #
 # The above will handle all files NOT found below
@@ -15,7 +15,6 @@
 *.properties text
 *.sh text
 *.ts text
-*.txt text
 *.xml text
 
 # These files are binary and should be left untouched

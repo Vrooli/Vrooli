@@ -1,0 +1,141 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "poster-look-fusions",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Poster treatments for source imagery",
+  "records": [
+    {
+      "id": "poster-look-fusions-old-masters-oil-c-1400-1700",
+      "name": "Old masters (oil, c. 1400–1700)",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Old masters** (oil, c. 1400–1700)",
+        "reads_as": "a figure in period dress with visible paint: craquelure, soft edges, light from one window",
+        "on_a_sheet": "the figure cut from its room onto the sheet's flat field, large; the sheet's dark is the painting's own darkest tone; 2 source px per CSS px",
+        "faces_colours": "lettered serifs of the painting's country and century (Dutch 17th c. → Fell types); 3–4 colours sampled from the painting (Vermeer: lead-tin yellow, ultramarine, warm white)",
+        "failed": "a photo set inside the painted room; the whole painting dark with type over busy parts (\"murky\"); old varnish yellow left over everything"
+      },
+      "distinctFrom": [
+        "botanical",
+        "mood-print-looks-botanical-general"
+      ],
+      "failureModes": [
+        "a photo set inside the painted room; the whole painting dark with type over busy parts (\"murky\"); old varnish yellow left over everything"
+      ],
+      "sources": [
+        "List 12: Poster treatments for source imagery"
+      ],
+      "look": {
+        "picture": "a figure in period dress with visible paint: craquelure, soft edges, light from one window",
+        "ground": "lettered serifs of the painting's country and century (Dutch 17th c. → Fell types); 3–4 colours sampled from the painting (Vermeer: lead-tin yellow, ultramarine, warm white)",
+        "headlineFace": "lettered serifs of the painting's country and century (Dutch 17th c. → Fell types); 3–4 colours sampled from the painting (Vermeer: lead-tin yellow, ultramarine, warm white)",
+        "colors": "lettered serifs of the painting's country and century (Dutch 17th c. → Fell types); 3–4 colours sampled from the painting (Vermeer: lead-tin yellow, ultramarine, warm white)",
+        "repeatingDevice": "the figure cut from its room onto the sheet's flat field, large; the sheet's dark is the painting's own darkest tone; 2 source px per CSS px"
+      }
+    },
+    {
+      "id": "poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+      "name": "Colour woodblock prints (c. 1760–1860)",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Colour woodblock prints** (c. 1760–1860)",
+        "reads_as": "flat colour inside black key-block lines, *bokashi* sky, cartouches, seals",
+        "on_a_sheet": "the print's own colours, never one ink; its paper becomes the sheet; crop until one form fills it",
+        "faces_colours": "the other look's faces; Japanese only if it is the print's real title, set vertically; Prussian blue, paper, one full-strength red",
+        "failed": "imitation lines drawn on (\"scratches\"); the Great Wave with a vermilion disc (\"a gift-shop tote bag\")"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "imitation lines drawn on (\"scratches\"); the Great Wave with a vermilion disc (\"a gift-shop tote bag\")"
+      ],
+      "sources": [
+        "List 12: Poster treatments for source imagery"
+      ],
+      "look": {
+        "picture": "flat colour inside black key-block lines, *bokashi* sky, cartouches, seals",
+        "ground": "the other look's faces; Japanese only if it is the print's real title, set vertically; Prussian blue, paper, one full-strength red",
+        "headlineFace": "the other look's faces; Japanese only if it is the print's real title, set vertically; Prussian blue, paper, one full-strength red",
+        "colors": "the other look's faces; Japanese only if it is the print's real title, set vertically; Prussian blue, paper, one full-strength red",
+        "repeatingDevice": "the print's own colours, never one ink; its paper becomes the sheet; crop until one form fills it"
+      }
+    },
+    {
+      "id": "poster-look-fusions-19th-century-display-type-c-1810-1890",
+      "name": "19th-century display type (c. 1810–1890)",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**19th-century display type** (c. 1810–1890)",
+        "reads_as": "a justified stack of unlike faces, each line its own size; fat face, Egyptian, condensed gothic, one ornamented line; shades, inlines, thick-and-thin rules",
+        "on_a_sheet": "every line set to one measure; largest line 3–5× the smallest; shade falls down-right at 6–9% of letter height; shade rays ≥6 px apart",
+        "faces_colours": "3–4 faces that differ in width and weight; a Tuscan or French Clarendon alone \"reads as a saloon sign\"",
+        "failed": "\"word, centred flower, word\"; one face for the whole sheet"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "\"word, centred flower, word\"; one face for the whole sheet"
+      ],
+      "sources": [
+        "List 12: Poster treatments for source imagery"
+      ],
+      "look": {
+        "picture": "a justified stack of unlike faces, each line its own size; fat face, Egyptian, condensed gothic, one ornamented line; shades, inlines, thick-and-thin rules",
+        "ground": "3–4 faces that differ in width and weight; a Tuscan or French Clarendon alone \"reads as a saloon sign\"",
+        "headlineFace": "3–4 faces that differ in width and weight; a Tuscan or French Clarendon alone \"reads as a saloon sign\"",
+        "colors": "3–4 faces that differ in width and weight; a Tuscan or French Clarendon alone \"reads as a saloon sign\"",
+        "repeatingDevice": "every line set to one measure; largest line 3–5× the smallest; shade falls down-right at 6–9% of letter height; shade rays ≥6 px apart"
+      }
+    },
+    {
+      "id": "poster-look-fusions-sports-photographs",
+      "name": "Sports photographs",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Sports photographs**",
+        "reads_as": "one body at the height of a move, or a court seen from above with its painted lines",
+        "on_a_sheet": "full bleed; athlete ≥45% of sheet height; graded in a hue the photo holds while keeping 20–40% of its colour, plus one second colour the grade lacks",
+        "faces_colours": "condensed grotesk numeral (Barlow Condensed, Big Shoulders), mono labels; true court geometry (lane 1.22 m, tennis court 23.77 m)",
+        "failed": "one warm grade over everything (\"a preset filter\"); a small blurred silhouette as the hero"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "one warm grade over everything (\"a preset filter\"); a small blurred silhouette as the hero"
+      ],
+      "sources": [
+        "List 12: Poster treatments for source imagery"
+      ],
+      "look": {
+        "picture": "one body at the height of a move, or a court seen from above with its painted lines",
+        "ground": "condensed grotesk numeral (Barlow Condensed, Big Shoulders), mono labels; true court geometry (lane 1.22 m, tennis court 23.77 m)",
+        "headlineFace": "condensed grotesk numeral (Barlow Condensed, Big Shoulders), mono labels; true court geometry (lane 1.22 m, tennis court 23.77 m)",
+        "colors": "condensed grotesk numeral (Barlow Condensed, Big Shoulders), mono labels; true court geometry (lane 1.22 m, tennis court 23.77 m)",
+        "repeatingDevice": "full bleed; athlete ≥45% of sheet height; graded in a hue the photo holds while keeping 20–40% of its colour, plus one second colour the grade lacks"
+      }
+    },
+    {
+      "id": "poster-look-fusions-instrument-layer-hud-micrographics",
+      "name": "Instrument layer (HUD, micrographics)",
+      "kind": "aesthetic",
+      "fields": {
+        "look": "**Instrument layer** (HUD, micrographics)",
+        "reads_as": "hairline brackets round one thing, a tick scale, mono caps, one very large numeral",
+        "on_a_sheet": "every mark starts from a line or point in the picture and measures it in a unit it names; hairlines 2–3 px; labels ≥20 px caps (at 14 px they vanish on a phone)",
+        "faces_colours": "IBM Plex Mono or JetBrains Mono labels, Michroma for one line, condensed grotesk numeral; one hot colour for the one reading that matters",
+        "failed": "the stock set (barcode, hazard stripes, wireframe globe, weather icons, \"SYSTEMS INTEGRATION PROTOCOL\") is \"a techwear overlay kit\""
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "the stock set (barcode, hazard stripes, wireframe globe, weather icons, \"SYSTEMS INTEGRATION PROTOCOL\") is \"a techwear overlay kit\""
+      ],
+      "sources": [
+        "List 12: Poster treatments for source imagery"
+      ],
+      "look": {
+        "picture": "hairline brackets round one thing, a tick scale, mono caps, one very large numeral",
+        "ground": "IBM Plex Mono or JetBrains Mono labels, Michroma for one line, condensed grotesk numeral; one hot colour for the one reading that matters",
+        "headlineFace": "IBM Plex Mono or JetBrains Mono labels, Michroma for one line, condensed grotesk numeral; one hot colour for the one reading that matters",
+        "colors": "IBM Plex Mono or JetBrains Mono labels, Michroma for one line, condensed grotesk numeral; one hot colour for the one reading that matters",
+        "repeatingDevice": "every mark starts from a line or point in the picture and measures it in a unit it names; hairlines 2–3 px; labels ≥20 px caps (at 14 px they vanish on a phone)"
+      }
+    }
+  ]
+}

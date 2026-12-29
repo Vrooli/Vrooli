@@ -1,0 +1,61 @@
+{
+  "schema": "vrooli.video.production-kit/v1",
+  "id": "engineering-breakdown",
+  "name": "Engineering Breakdown Kit",
+  "kind": "educational",
+  "description": "The environment for a first-principles explanation of a real machine with honest trade-offs and correct units.",
+  "promise": "Produce an engineering breakdown that shows why a machine is built the way it is.",
+  "audience": "Engineering-curious viewers who want the mechanism and the trade-offs.",
+  "objective": "A 8-20 minute film deriving the physics, weighing the trade-offs and tearing down the chosen design.",
+  "runtime": {
+    "min": 480,
+    "max": 1200,
+    "default": 720
+  },
+  "adapters": [
+    "html-film",
+    "ffmpeg",
+    "blender",
+    "manim"
+  ],
+  "formats": [
+    "engineering-breakdown"
+  ],
+  "styles": [
+    "blueprint-teardown"
+  ],
+  "capabilities": [
+    "research",
+    "prose",
+    "edit",
+    "broll",
+    "styles",
+    "review",
+    "delivery",
+    "sourcing"
+  ],
+  "tools": [
+    "python3 tools/media-production/html_film.py render --audit",
+    "manim render derivation.py -qh"
+  ],
+  "prerequisites": [
+    "A cited set of real performance figures and constraints; a diagram toolchain."
+  ],
+  "research": [
+    "templates/video/channels/real-engineering.json"
+  ],
+  "evidence": [
+    "Cited figures with correct units",
+    "A diagram set that shows the losing trade-off too",
+    "An operator rating >= 9.5 publishable for the first master"
+  ],
+  "failure_modes": [
+    "Hand-waving the physics",
+    "Uncited performance numbers",
+    "Decoration over mechanism"
+  ],
+  "status": "active",
+  "sources": [
+    "templates/video/formats/engineering-breakdown.json"
+  ]
+}

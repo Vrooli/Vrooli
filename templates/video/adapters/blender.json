@@ -1,0 +1,48 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "blender",
+  "name": "Blender",
+  "kind": "renderer",
+  "owner_type": "local",
+  "owner": "vrooli",
+  "description": "Blender 3D animation/render pipeline for explainers, 3D product hero and story vignettes.",
+  "capabilities": [
+    "3d",
+    "render",
+    "animation",
+    "camera",
+    "lighting",
+    "procedural"
+  ],
+  "inputs": [
+    "blend-scenes",
+    "glb-models",
+    "style-card",
+    "audio-stems",
+    "shot-plan",
+    "staging-recipes"
+  ],
+  "outputs": [
+    "mp4",
+    "png-frames",
+    "exr-frames",
+    "source-project",
+    "glb",
+    "obj",
+    "fbx",
+    "stl",
+    "blend"
+  ],
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "Binaries on the current host include /usr/bin/blender; scenes remain editable source. tools/asset-3d produces staged .blend scenes and interchange exports from canonical GLB assets using templates/video/craft/3d/staging.json."
+}

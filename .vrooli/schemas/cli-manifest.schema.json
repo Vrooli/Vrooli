@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cli-manifest/v1",
   "title": "Scenario CLI Manifest",
-  "description": "Declarative contract for a scenario's CLI command surface. Single source of truth for command groups, commands, arg shapes, governance metadata, and bindings: Connect-RPC bindings are registered through cli-core, while explicit local bindings catalog real locally implemented commands. Resolved at scenario.well_known_paths.cli_manifest in .vrooli/repo-contract.json. Consumed by packages/cli-core/cliapp/LoadFromManifest (registers Connect-RPC commands) and by prompt-manager (derives action certainty from governance).",
+  "description": "Declarative contract for a scenario's CLI command surface. Single source of truth for command groups, commands, arg shapes, governance metadata, and bindings: Connect-RPC bindings, local handlers, and reusable handler-family operations are registered through cli-core. Resolved at scenario.well_known_paths.cli_manifest in .vrooli/repo-contract.json. Consumed by packages/cli-core/cliapp/LoadFromManifest and by prompt-manager (derives action certainty from governance).",
   "type": "object",
   "required": ["name", "groups"],
   "additionalProperties": false,
@@ -127,7 +127,7 @@
         "aliases": {
           "type": "array",
           "description": "Alternative names that dispatch to this command. Declare one only when it names exactly the same operation; cli-core already resolves singular/plural forms and suggests near verbs.",
-          "items": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "items": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9][a-z0-9_-]*$" },
           "uniqueItems": true
         },
         "description": { "type": "string" },
@@ -338,7 +338,7 @@
       "type": "object",
       "required": ["kind"],
       "properties": {
-        "kind": { "type": "string", "enum": ["connect-rpc", "local"] }
+        "kind": { "type": "string", "enum": ["connect-rpc", "local", "handler-family"] }
       },
       "allOf": [
         {
@@ -376,6 +376,22 @@
                 "minLength": 1,
                 "description": "The owning CLI handler key used when LoadFromManifest constructs a local command."
               }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "handler-family" } }, "required": ["kind"] },
+          "then": {
+            "required": ["family", "operation"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "handler-family",
+                "description": "A reusable CLI handler family that dispatches declared operations using manifest-owned arguments and governance."
+              },
+              "family": { "type": "string", "minLength": 1, "description": "Registered handler-family name supplied to LoadFromManifestWithHandlerFamilies." },
+              "operation": { "type": "string", "minLength": 1, "description": "Operation key resolved by the named handler family." }
             }
           }
         }
@@ -424,6 +440,11 @@
         "service": { "type": "string", "minLength": 1 },
         "method": { "type": "string", "minLength": 1 },
         "reason": { "type": "string", "minLength": 1 },
+        "effect": {
+          "type": "string",
+          "enum": ["read", "write", "destructive"],
+          "description": "What the RPC does, for one that other computers may call through Vrooli Bridge. Without it Bridge does not carry the call."
+        },
         "program_only": {
           "$ref": "#/$defs/ProgramOnlyBinding",
           "description": "Optional private Program Runtime capability. It remains omitted from CLI discovery and is callable only by the exact declared contract digest."

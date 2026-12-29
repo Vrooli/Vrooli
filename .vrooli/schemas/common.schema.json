@@ -438,6 +438,7 @@
           "enum": [
             "config",
             "data",
+            "credential",
             "cache",
             "logs",
             "state",
@@ -468,6 +469,23 @@
             "sqlite",
             "json"
           ]
+        },
+        "sqlite_maintenance": {
+          "type": "object",
+          "description": "Storage Manager's declared maintenance policy for an eligible main SQLite file. Incremental maintenance names the repository-owned implementation; reuse requires a positive entry budget; external is for upstream-managed or read-only access.",
+          "required": ["mode", "rationale"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": { "type": "string", "enum": ["incremental", "reuse", "external"] },
+            "rationale": { "type": "string", "minLength": 1, "pattern": ".*\\S.*" },
+            "owner": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Repository-relative implementation path required by incremental mode. The owner gate verifies that it resolves to an existing regular file inside the repository."
+            }
+          },
+          "if": { "properties": { "mode": { "const": "incremental" } }, "required": ["mode"] },
+          "then": { "required": ["owner"] }
         },
         "sensitive": {
           "type": "boolean"
@@ -622,6 +640,31 @@
               "relocation"
             ]
           }
+        },
+        {
+          "if": { "required": ["sqlite_maintenance"] },
+          "then": {
+            "properties": {
+              "kind": { "const": "file" },
+              "format": { "const": "sqlite" }
+            },
+            "required": ["kind", "format"]
+          }
+        },
+        {
+          "if": {
+            "properties": { "sqlite_maintenance": { "properties": { "mode": { "const": "reuse" } }, "required": ["mode"] } },
+            "required": ["sqlite_maintenance"]
+          },
+          "then": {
+            "properties": {
+              "budget": {
+                "required": ["max_bytes"],
+                "properties": { "max_bytes": { "pattern": "^[1-9][0-9]*(B|KiB|MiB|GiB|TiB)$" } }
+              }
+            },
+            "required": ["budget"]
+          }
         }
       ]
     },
@@ -711,6 +754,7 @@
               "enum": [
                 "config",
                 "data",
+                "credential",
                 "cache",
                 "logs",
                 "state",

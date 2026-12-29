@@ -1,4 +1,4 @@
-.PHONY: help setup dev develop build install verify-supervisory verify-supervisory-build status stop fmt lint fmt-ts format-ts lint-ts type test proto-preflight debt cross-compile check-platforms vrooli-dist vrooli-dist-all capability-conformance acquisition-schema-check fleet-contract-check lint-portability lint-library-contracts lint-artifact-paths check hygiene fmt-packages lint-packages type-packages test-packages check-packages clean
+.PHONY: help setup dev develop build install rebaseline rebaseline-check verify-supervisory verify-supervisory-build status stop fmt lint fmt-ts format-ts lint-ts type test proto-preflight debt cross-compile check-platforms vrooli-dist vrooli-dist-all capability-conformance acquisition-schema-check fleet-contract-check lint-portability lint-library-contracts lint-artifact-paths check hygiene fmt-packages lint-packages type-packages test-packages check-packages clean
 
 .DEFAULT_GOAL := help
 
@@ -10,6 +10,60 @@ BUILD_DIR := .vrooli/build
 INSTALL_DIR := $(HOME)/.vrooli/bin
 SOURCE_ROOT_POINTER := $(HOME)/.vrooli/source-root
 VROOLI := go run ./cmd/vrooli
+# A shell opened by an installed CLI can still point at another checkout.
+# Build, fingerprint and hand off the same source tree.
+BUNDLE_TARGETS := build install install-resume install-abort install-dry-run rebaseline rebaseline-dry-run rebaseline-check rebaseline-prepare
+$(BUNDLE_TARGETS): override export VROOLI_SOURCE_ROOT := $(CURDIR)
+$(BUNDLE_TARGETS): override export VROOLI_ROOT := $(CURDIR)
+$(BUNDLE_TARGETS): override export VROOLI_LOCAL_REFRESH := 0
+
+# Run the checkout's builder in the caller's shell environment. With managed
+# Go, "go run" puts the real driver ahead of the launcher on PATH, changing
+# the compiler identity and forcing a rebuild on the first ordinary command.
+# Pass a supplied rehearsal fingerprint as one argument, even when empty.
+# An unset VROOLI_EXPECTED_SOURCE leaves the ordinary checkout check in place.
+# Retry only source drift, never an explicit source selection.
+BUILD_STAGE = \
+	for attempt in 1 2; do \
+		$(VERIFY_SUPERVISORY_BUILD); \
+		stage="$$work/build-$$attempt"; mkdir "$$stage"; \
+		go build -o "$$stage/.vrooli-builder" ./cmd/vrooli; \
+		VROOLI_BUILD_DIR="$$stage" "$$stage/.vrooli-builder" build; \
+		rm -f -- "$$stage/.vrooli-builder"; \
+		if "$$stage/vrooli" version --check-source $${VROOLI_EXPECTED_SOURCE+"$$VROOLI_EXPECTED_SOURCE"}; then break; else code=$$?; fi; \
+		if [ "$$code" != 3 ] || [ "$$attempt" = 2 ] || [ "$${VROOLI_EXPECTED_SOURCE+x}" = x ]; then exit "$$code"; fi; \
+		echo "Checkout and build differ. Rebuilding once from a fresh snapshot..." >&2; \
+	done
+
+# Select by manifest digest. The selected executables cannot verify themselves.
+# Check the retained directory and private copy before using either tool.
+REVIEWED_DIR := $(abspath $(BUILD_DIR))/reviewed
+REBASELINE_TOOLS = \
+	$(BUNDLE_WORK); \
+	if [ "$${VROOLI_REVIEWED_BUNDLE+x}" = x ]; then \
+		pin="$$VROOLI_REVIEWED_BUNDLE"; \
+		if [ "$${VROOLI_EXPECTED_SOURCE+x}" = x ]; then \
+			echo "Choose either VROOLI_EXPECTED_SOURCE or VROOLI_REVIEWED_BUNDLE." >&2; exit 2; \
+		fi; \
+		case "$$pin" in *[!0123456789abcdef]*) pin= ;; esac; \
+		if [ "$${\#pin}" -ne 64 ]; then echo "VROOLI_REVIEWED_BUNDLE must be a lowercase SHA-256 digest." >&2; exit 2; fi; \
+		stage="$(REVIEWED_DIR)/$$pin"; \
+	fi; \
+	installer="$$work/verifier"; \
+	go build -o "$$installer" ./cmd/vrooli-atomic-install
+
+# Copy directly into the final private directory. Only the checkout's
+# verifier handles retained files until the destination passes its pin.
+PREPARE_PRIVATE_BUNDLE = \
+	"$$installer" --prepare-bundle "$$stage" "$$bundle" >&2; \
+	if [ "$${VROOLI_REVIEWED_BUNDLE+x}" = x ]; then "$$installer" --verify-bundle "$$bundle" "$$pin"; fi
+
+BUNDLE_WORK = \
+	mkdir -p "$(BUILD_DIR)"; \
+	work=$$(mktemp -d "$(abspath $(BUILD_DIR))/.$(if $(filter install%,$@),install,rebaseline).XXXXXX"); \
+	trap 'rm -rf -- "$$work"' EXIT; \
+	trap 'exit 1' HUP INT TERM
+
 SETUP_ARGS ?=
 DEVELOP_ARGS ?=
 help: ## Show the supported repo-level entrypoints
@@ -30,42 +84,141 @@ develop: ## Start the development stack
 build: require-no-root-wildcard ## Build project-level binaries via the CLI
 	@$(VROOLI) build
 
-install: build verify-supervisory-build ## Install project-level binaries into ~/.vrooli/bin (refuses while a supervisory module does not build)
-	@mkdir -p "$(INSTALL_DIR)"
-	@go run ./cmd/vrooli-atomic-install "$(BUILD_DIR)/vrooli-api" "$(INSTALL_DIR)/vrooli-api"
-	@go run ./cmd/vrooli-atomic-install "$(BUILD_DIR)/vrooli" "$(INSTALL_DIR)/vrooli"
-	@go run ./cmd/vrooli-atomic-install "$(BUILD_DIR)/vrooli-agent-launcher" "$(INSTALL_DIR)/vrooli-agent-launcher"
-	@go run ./cmd/vrooli-atomic-install "$(BUILD_DIR)/vrooli-policy-runner" "$(INSTALL_DIR)/vrooli-policy-runner"
-	@printf '%s\n' "$(CURDIR)" > "$(SOURCE_ROOT_POINTER).new"
-	@mv -f "$(SOURCE_ROOT_POINTER).new" "$(SOURCE_ROOT_POINTER)"
+# A checkout refresh can replace the shared root between build and capture.
+# Install only the seven images produced by this invocation, including the
+# installer itself. Keep the ordinary build target available for development.
+.PHONY: install-dry-run rebaseline-dry-run
+install-dry-run: ## Build, vet and qualify against this installation without publishing
+rebaseline-dry-run: ## Build and rehearse the operator transition without activation or resume
 
-SUPERVISORY_MODULES := $(shell grep -v '^\#' tools/supervisory-modules.txt | grep -v '^$$')
-SUPERVISORY_ROOT_PKGS := ./cmd/vrooli ./cmd/vrooli-watchdog ./internal/runtimesupervisor/... ./internal/safeguards/... ./internal/cli/rootcli/...
-SUPERVISORY_TARGETS := darwin/amd64 darwin/arm64 windows/amd64 linux/arm64
+install: ## Qualify and install a private project bundle into ~/.vrooli/bin
+install-dry-run install: require-no-root-wildcard
+	@set -eu; \
+	if [ "$${VROOLI_REVIEWED_BUNDLE+x}" = x ]; then echo "Use make rebaseline for a reviewed build." >&2; exit 2; fi; \
+	$(BUNDLE_WORK); \
+	$(BUILD_STAGE); \
+	"$$stage/vrooli-atomic-install" $(if $(filter install-dry-run,$@),--check-project-bundle,--install-project-bundle) "$$stage" "$(INSTALL_DIR)" "$(SOURCE_ROOT_POINTER)" "$$VROOLI_SOURCE_ROOT"
 
-verify-supervisory-build: ## Build and vet every module on the boot-recovery path (fast gate used by make install)
-	@set -e; \
-	echo "verify-supervisory: root packages"; \
-	GOWORK=off go build -o /dev/null $(SUPERVISORY_ROOT_PKGS) && GOWORK=off go vet $(SUPERVISORY_ROOT_PKGS); \
-	for m in $(SUPERVISORY_MODULES); do \
-		echo "verify-supervisory: $$m"; \
-		(cd "$$m" && GOWORK=off go build -o /dev/null ./... && GOWORK=off go vet ./...) || { echo "verify-supervisory: $$m does not build; refusing to continue" >&2; exit 1; }; \
+# The recovery directory is data. Compile the coordinator independently
+# even if the previous install was interrupted before it published a CLI.
+.PHONY: install-resume install-abort
+install-resume: ## Resume a verified interrupted installation
+install-abort: ## Discard an interrupted installation only if prior images still match
+install-resume install-abort: require-no-root-wildcard
+	@set -eu; \
+	if [ "$${VROOLI_REVIEWED_BUNDLE+x}$${VROOLI_EXPECTED_SOURCE+x}" ]; then echo "Unset build selections before recovering the recorded installation." >&2; exit 2; fi; \
+	go run ./cmd/vrooli-atomic-install --$(@:install-%=%)-bundle "$(INSTALL_DIR)"
+
+# Retain the cohort for an independent rehearsal. The digest identifies the
+# bytes only. The operator decides which build has passed review.
+.PHONY: rebaseline-prepare
+rebaseline-prepare: require-no-root-wildcard ## Build and retain a Linux upgrade candidate without installing
+	@set -eu; \
+	if [ "$${VROOLI_REVIEWED_BUNDLE+x}" = x ]; then echo "Unset VROOLI_REVIEWED_BUNDLE to prepare a new build." >&2; exit 2; fi; \
+	$(BUNDLE_WORK); \
+	$(BUILD_STAGE); \
+	"$$stage/vrooli-atomic-install" --retain-reviewed-bundle "$$stage" "$(REVIEWED_DIR)"
+
+rebaseline-check: require-no-root-wildcard ## Preview app modes and task conflicts without installing (JSON=1 for structured output)
+	@set -eu; \
+	if [ "$${VROOLI_REVIEWED_BUNDLE+x}" = x ]; then \
+		$(REBASELINE_TOOLS); \
+		"$$installer" --verify-bundle "$$stage" "$$pin"; \
+		bundle="$$work/reviewed"; \
+		$(PREPARE_PRIVATE_BUNDLE); \
+		"$$bundle/vrooli" runtime update preflight $(if $(filter 1,$(JSON)),--json); \
+	else \
+		$(VROOLI) runtime update preflight $(if $(filter 1,$(JSON)),--json); \
+	fi
+
+rebaseline: ## Review and rebaseline root state/runtime-home contract changes on Linux
+rebaseline-dry-run rebaseline: require-no-root-wildcard
+	@set -eu; \
+	case "$$(uname -s)" in Linux) ;; *) echo "make rebaseline requires a Linux host" >&2; exit 2;; esac; \
+	echo "Checking for an interrupted root transition..."; \
+	$(REBASELINE_TOOLS); \
+	resume_status=$$("$$installer" --rebaseline-status); \
+	case "$$resume_status" in \
+		pending) \
+			if [ "$@" = rebaseline-dry-run ]; then echo "Interrupted transition pending. Operator recovery is required before a fresh rehearsal." >&2; exit 1; fi; \
+			echo "Resuming the interrupted root transition..."; go run ./cmd/vrooli runtime update resume; exit 0 ;; \
+		none) ;; \
+		*) echo "unexpected rebaseline status: $$resume_status" >&2; exit 1;; \
+	esac; \
+	if [ "$${VROOLI_REVIEWED_BUNDLE+x}" = x ]; then \
+		echo "Checking the reviewed project bundle..."; \
+		"$$installer" --verify-bundle "$$stage" "$$pin"; \
+	else \
+		echo "Building the project bundle needed for rebaseline..."; \
+		$(BUILD_STAGE); \
+		installer="$$stage/vrooli-atomic-install"; \
+	fi; \
+	echo "Preparing the immutable rebaseline bundle..."; \
+	snapshot_root=$$("$$installer" --snapshot-root); \
+	bundle=$$(mktemp -d "$$snapshot_root/rebaseline-bundle.XXXXXX"); \
+	trap 'rm -rf -- "$$bundle" "$$work"' EXIT; \
+	rmdir "$$bundle"; \
+	$(PREPARE_PRIVATE_BUNDLE); \
+	"$$bundle/vrooli" runtime update rebaseline "$$bundle/vrooli" $(if $(filter rebaseline-dry-run,$@),--dry-run)
+
+# Read the list only when running a gate. Make's $(shell ...) discards
+# read errors and would silently qualify just the root packages.
+READ_SUPERVISORY_MODULES = \
+	modules=$$(awk ' \
+		{ sub(/\r$$/, "") } \
+		!NF || $$1 ~ /^\#/ { next } \
+		NF != 1 || $$1 !~ /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*(\/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$$/ || seen[$$1]++ { \
+			bad = 1; print FILENAME ":" FNR ": invalid or duplicate module: " $$0; exit 1 \
+		} \
+		{ list = list $$1 " " } END { if (!bad && list) print list }' tools/supervisory-modules.txt) || { printf '%s\n' "$$modules" >&2; exit 1; }; \
+	[ -n "$$modules" ] || { echo "Empty supervisory module list" >&2; exit 1; }; \
+	for m in $$modules; do \
+		[ -f "$$m/go.mod" ] || { echo "Missing supervisory module $$m/go.mod" >&2; exit 1; }; \
 	done
 
+SUPERVISORY_ROOT_PKGS := ./cmd/vrooli ./cmd/vrooli-atomic-install ./cmd/vrooli-watchdog ./internal/runtimesupervisor/... ./internal/safeguards/... ./internal/cli/rootcli/...
+SUPERVISORY_TARGETS := darwin/amd64 darwin/arm64 windows/amd64 linux/arm64
+
+# Keep failures from independent modules together. A fresh snapshot after
+# source drift must pass the same gate. Retained recovery never calls this.
+VERIFY_SUPERVISORY_BUILD = ( \
+	$(READ_SUPERVISORY_MODULES); \
+	export GOWORK=off; failed=; \
+	for m in . $$modules; do \
+		if [ "$$m" = . ]; then set -- $(SUPERVISORY_ROOT_PKGS); else set -- ./...; fi; \
+		echo "verify-supervisory: $$m"; \
+		if ! (cd "./$$m" && go build -o $(PLATFORM_TEST_OUTPUT) "$$@" && go vet "$$@"); then \
+			failed="$$failed $$m"; \
+		fi; \
+	done; \
+	if [ -n "$$failed" ]; then echo "Build or vet failed in:$$failed" >&2; exit 1; fi \
+)
+
+verify-supervisory-build: ## Build and vet every module on the boot-recovery path
+	@set -eu; $(VERIFY_SUPERVISORY_BUILD)
+
+# The gate includes whole journey packages that each run multiple nested
+# integration checks. Go's ten-minute default can interrupt a healthy suite
+# before the cleanup hooks run. Keep the outer budget finite.
+SUPERVISORY_TEST_PKGS := ./cmd/vrooli ./cmd/vrooli-atomic-install ./internal/cliinstall ./internal/cli/runtimehandlers ./internal/rebaselineprogress ./internal/cli/rootcli/...
+
 verify-supervisory: verify-supervisory-build ## Full boot-recovery gate: tests, cross-compilation, bootstrap script tests, invoker registry
-	@set -e; \
-	for m in $(SUPERVISORY_MODULES); do \
+	@set -eu; \
+	$(READ_SUPERVISORY_MODULES); \
+	export GOWORK=off; failed=; \
+	for m in . $$modules; do \
 		echo "verify-supervisory: test $$m"; \
-		(cd "$$m" && GOWORK=off go test ./...) || exit 1; \
+		if [ "$$m" = . ]; then set -- $(SUPERVISORY_TEST_PKGS); else set -- ./...; fi; \
+		(cd "./$$m" && go test -timeout=45m "$$@") || failed="$$failed $$m:test"; \
+		if [ "$$m" = . ]; then set -- $(SUPERVISORY_ROOT_PKGS); fi; \
 		for t in $(SUPERVISORY_TARGETS); do \
-			(cd "$$m" && GOWORK=off GOOS=$${t%/*} GOARCH=$${t#*/} go build -o /dev/null ./...) || { echo "verify-supervisory: $$m fails to cross-compile for $$t" >&2; exit 1; }; \
+			(cd "./$$m" && GOOS=$${t%/*} GOARCH=$${t#*/} go build -o $(PLATFORM_TEST_OUTPUT) "$$@") || failed="$$failed $$m:$$t"; \
 		done; \
 	done; \
-	for t in $(SUPERVISORY_TARGETS); do \
-		GOWORK=off GOOS=$${t%/*} GOARCH=$${t#*/} go build -o /dev/null ./cmd/vrooli-watchdog ./internal/runtimesupervisor/... ./internal/safeguards/... || exit 1; \
+	for script in install/bridge_node_test.sh scenarios/vrooli-bridge/bootstrap/bootstrap_test.sh; do \
+		bash "$$script" >/dev/null || failed="$$failed $$script"; \
 	done; \
-	bash scenarios/vrooli-bridge/bootstrap/bootstrap_test.sh >/dev/null; \
-	GOWORK=off go test ./internal/cli/rootcli/...
+	if [ -n "$$failed" ]; then echo "Supervisory checks failed:$$failed" >&2; exit 1; fi
 
 status: ## Show project status
 	@$(VROOLI) status
@@ -105,9 +258,26 @@ format-ts: fmt-ts ## Alias for format-ts
 lint-ts: ## Check formatting for the onboarding UI files touched by this work
 	@pnpm --dir scenarios/vrooli-onboarding/ui exec prettier --check $(ONBOARDING_TS_FILES)
 
-cross-compile: ## Cross-compile every repository Go module discovered from repo-contract target roots.
+PLATFORM_TARGETS := windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 linux/amd64 linux/arm64
+PLATFORM_TEST_OUTPUT := $(if $(filter Windows_NT,$(OS)),NUL,/dev/null)
+
+.PHONY: verify-lifecycle-platforms verify-cli-platforms
+verify-lifecycle-platforms: PLATFORM_TESTS := ./internal/lifecycle/... ./internal/process github.com/vrooli/platform-go
+verify-cli-platforms: PLATFORM_TESTS := ./cmd/vrooli-atomic-install ./internal/cliinstall ./internal/clifreshness ./internal/buildinfo github.com/vrooli/cli-core/cliutil/... github.com/vrooli/cli-core/cmd/cli-installer
+
+verify-lifecycle-platforms: ## Link lifecycle and process tests across supported hosts
+verify-cli-platforms: ## Link CLI installation and refresh tests across supported hosts
+verify-lifecycle-platforms verify-cli-platforms:
 	@set -eu; \
-	for target in windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do \
+	for target in $(PLATFORM_TARGETS); do \
+		echo "$@ - link tests for $$target"; \
+		GOOS=$${target%/*} GOARCH=$${target#*/} CGO_ENABLED=0 GOWORK=off \
+			$(GO) test -c -vet=off -o $(PLATFORM_TEST_OUTPUT) $(PLATFORM_TESTS); \
+	done
+
+cross-compile: ## Vet lifecycle, package governance and shared CLI and API packages across supported hosts
+	@set -eu; \
+	for target in $(PLATFORM_TARGETS); do \
 		os=$${target%/*}; arch=$${target#*/}; \
 		echo "go vet $${os}/$${arch}"; \
 		GOOS=$${os} GOARCH=$${arch} GOWORK=off go vet ./internal/lifecycle/... ./internal/packagegov/...; \
@@ -115,7 +285,7 @@ cross-compile: ## Cross-compile every repository Go module discovered from repo-
 		(cd packages/api-core && GOOS=$${os} GOARCH=$${arch} GOWORK=off go vet ./staleness/... ./preflight/...); \
 		done
 
-check-platforms: cross-compile capability-conformance ## Run the scheduled cross-platform compilation and vet gate.
+check-platforms: capability-conformance verify-lifecycle-platforms verify-cli-platforms ## Run capability conformance and link lifecycle and CLI tests across supported hosts
 
 generate-tuning-docs: ## Regenerate the operator-visible tuning lever reference.
 	@go run ./cmd/vrooli-tuning-docs --root .

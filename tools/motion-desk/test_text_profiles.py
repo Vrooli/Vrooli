@@ -17,6 +17,17 @@ class TextProfileTests(unittest.TestCase):
         self.data = json.loads((RUN / "platform-profiles-v1.json").read_text())
         self.scene = json.loads((RUN / "board-rule-proof.json").read_text())["scenes"][0]
 
+    def test_caption_cannot_cover_the_story_even_inside_safe_area(self):
+        p = self.data["profiles"][0]
+        scene = {"focus": [{"id": "hand", "rect": [.2,.4,.5,.6]}],
+                 "overlays": [{"id": "caption", "rect": [.3,.5,.7,.6]}]}
+        self.assertEqual(collisions(scene, p)["collisions"],
+                         [{"kind": "covers_focus", "id": "hand", "overlay": "caption"}])
+        scene["overlays"][0]["rect"] = [.3,.6,.7,.7]
+        self.assertEqual(collisions(scene, p)["collisions"], [])
+        scene["focus"][0]["rect"] = [.8,.4,.9,.5]
+        self.assertEqual(collisions(scene, p)["collisions"][0]["kind"], "focus_behind_ui")
+
     def test_all_three_profiles_validate_and_title_fits_fixture_masks(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "profiles.json"

@@ -12,7 +12,10 @@ import time
 
 from PIL import Image, ImageDraw, ImageFont
 
-RUN = Path("/home/matthalloran8/.vrooli/research/topics/ai-video-production-and-funnels/runs/video-and-book-production-20261202/av8/evidence").resolve()
+RUN = Path(os.environ.get(
+    "AV8_EVIDENCE_ROOT",
+    Path.home() / ".vrooli/research/topics/ai-video-production-and-funnels/runs/video-and-book-production-20261202/av8/evidence",
+)).resolve()
 CLIPS = {"04-path-reveal", "05-crossing", "06-together"}
 WIDTH, HEIGHT, LABEL = 240, 427, 24
 

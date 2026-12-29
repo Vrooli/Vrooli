@@ -30,6 +30,16 @@
       "type": "string",
       "description": "Human-readable purpose of the safeguard"
     },
+    "plain": {
+      "type": "object",
+      "description": "The safeguard in words for a person who has never seen Vrooli. Lengths are enforced by internal/safeguards.",
+      "additionalProperties": false,
+      "required": ["name", "line"],
+      "properties": {
+        "name": { "type": "string", "description": "At most 5 words." },
+        "line": { "type": "string", "description": "One sentence of at most 14 words: what the person gets, not how." }
+      }
+    },
     "handler": {
       "type": "string",
       "description": "Name of the Go handler that implements Inspect and Apply for this safeguard"

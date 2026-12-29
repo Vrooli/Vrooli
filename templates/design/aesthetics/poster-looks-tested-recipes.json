@@ -1,0 +1,648 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "poster-looks-tested-recipes",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Poster looks: tested recipes",
+  "records": [
+    {
+      "id": "botanical",
+      "name": "Botanical (\"herbarium\", \"an old plate\")",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Botanical** (\"herbarium\", \"an old plate\")",
+        "one_line_recipe": "A real 16th–19th-c. plate from an open collection, cropped so hard it fills the sheet, multiplied into bone paper (its whites become the paper), a few true words set small. Video version: one plant running off the page, a classic Didone serif with the Latin name in italic, old paper, a sage-blue panel the flowers break out of, field-guide labels (\"No. 1\" in red, family line, fig. 1/fig. 2 dissections)",
+        "ground_inks": "paper `#F3EAD9`–`#EFE5D2` (poster `#F1E8D6`); ink `oklch(0.21 0.025 70)` brown-black, because the plates' line work is brown; \"lines on dark\" `#100f0d` with lines `#E6DCC8`; plate prep `--density` 1.1–1.3, `--chroma` 1.08–1.16",
+        "faces": "one period family from the plate's date: Fell, Caslon, Garamond, Bodoni Moda, Old Standard, Newsreader (Cormorant Garamond for foil). Title 4.5–6× the capitals",
+        "never_failure_mode": "a generated plate; a pale plate on lots of paper (\"clip art\"); every piece in one serif with one italic word (\"a template\"); a second family"
+      },
+      "distinctFrom": [
+        "mood-print-looks-botanical-general",
+        "poster-look-fusions-old-masters-oil-c-1400-1700"
+      ],
+      "failureModes": [
+        "a generated plate; a pale plate on lots of paper (\"clip art\"); every piece in one serif with one italic word (\"a template\"); a second family"
+      ],
+      "sources": [
+        "[skill][cg-botanical] · [skill: poster][cg-botposter] · [▶][v-botanical]"
+      ],
+      "look": {
+        "picture": "A real 16th–19th-c. plate from an open collection, cropped so hard it fills the sheet, multiplied into bone paper (its whites become the paper), a few true words set small. Video version: one plant running off the page, a classic Didone serif with the Latin name in italic, old paper, a sage-blue panel the flowers break out of, field-guide labels (\"No. 1\" in red, family line, fig. 1/fig. 2 dissections)",
+        "ground": "paper `#F3EAD9`–`#EFE5D2` (poster `#F1E8D6`); ink `oklch(0.21 0.025 70)` brown-black, because the plates' line work is brown; \"lines on dark\" `#100f0d` with lines `#E6DCC8`; plate prep `--density` 1.1–1.3, `--chroma` 1.08–1.16",
+        "headlineFace": "one period family from the plate's date: Fell, Caslon, Garamond, Bodoni Moda, Old Standard, Newsreader (Cormorant Garamond for foil). Title 4.5–6× the capitals",
+        "colors": "paper `#F3EAD9`–`#EFE5D2` (poster `#F1E8D6`); ink `oklch(0.21 0.025 70)` brown-black, because the plates' line work is brown; \"lines on dark\" `#100f0d` with lines `#E6DCC8`; plate prep `--density` 1.1–1.3, `--chroma` 1.08–1.16",
+        "repeatingDevice": "A real 16th–19th-c. plate from an open collection, cropped so hard it fills the sheet, multiplied into bone paper (its whites become the paper), a few true words set small. Video version: one plant running off the page, a classic Didone serif with the Latin name in italic, old paper, a sage-blue panel the flowers break out of, field-guide labels (\"No. 1\" in red, family line, fig. 1/fig. 2 dissections)"
+      }
+    },
+    {
+      "id": "space-age",
+      "name": "Space age (\"NASA\")",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Space age** (\"NASA\")",
+        "one_line_recipe": "One real NASA photograph in grain on a black sheet or bone paper, one second ink taken from a real thing in it (a cord that really is gold), the record's numbers set as one press of the time set them (offset caption, letterpress bill, teletype log)",
+        "ground_inks": "dark sheet `#101114` or bone paper; the second ink from the subject (video: tether recoloured gold, approx. `#D4A62A`); lines on paper cobalt `oklch(0.47 0.17 262)`; photo grain 0.22–0.3",
+        "faces": "Archivo (offset, letterpress) or IBM Plex Mono (teletype), one family per piece; video: ultra-bold wide grotesque stacked SPACE / WALK, mono facts block",
+        "never_failure_mode": "no serif, no rounded \"space\" face, no JetBrains Mono at display size; no chrome lettering, rainbow stripes, badge or generated astronaut"
+      },
+      "distinctFrom": [
+        "american-dynamism",
+        "futurisms-space-age",
+        "hard-tech"
+      ],
+      "failureModes": [
+        "no serif, no rounded \"space\" face, no JetBrains Mono at display size; no chrome lettering, rainbow stripes, badge or generated astronaut"
+      ],
+      "sources": [
+        "[skill][cg-spaceage] · [▶][v-spaceage]"
+      ],
+      "look": {
+        "picture": "One real NASA photograph in grain on a black sheet or bone paper, one second ink taken from a real thing in it (a cord that really is gold), the record's numbers set as one press of the time set them (offset caption, letterpress bill, teletype log)",
+        "ground": "dark sheet `#101114` or bone paper; the second ink from the subject (video: tether recoloured gold, approx. `#D4A62A`); lines on paper cobalt `oklch(0.47 0.17 262)`; photo grain 0.22–0.3",
+        "headlineFace": "Archivo (offset, letterpress) or IBM Plex Mono (teletype), one family per piece; video: ultra-bold wide grotesque stacked SPACE / WALK, mono facts block",
+        "colors": "dark sheet `#101114` or bone paper; the second ink from the subject (video: tether recoloured gold, approx. `#D4A62A`); lines on paper cobalt `oklch(0.47 0.17 262)`; photo grain 0.22–0.3",
+        "repeatingDevice": "One real NASA photograph in grain on a black sheet or bone paper, one second ink taken from a real thing in it (a cord that really is gold), the record's numbers set as one press of the time set them (offset caption, letterpress bill, teletype log)"
+      }
+    },
+    {
+      "id": "japanese-swiss",
+      "name": "Japanese Swiss (\"red sun\", kanji, Kamekura)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Japanese Swiss** (\"red sun\", kanji, Kamekura)",
+        "one_line_recipe": "Bone paper, black ink, one red sun behind a real monochrome photograph or ink painting, true vertical Japanese, a few checked facts. The sun must mean something (the hour the year's first light reaches the summit, a season)",
+        "ground_inks": "paper `oklch(0.925 0.014 85)`, ink `oklch(0.19 0.006 80)`, red `oklch(0.585 0.21 29)`; haze and sky go to bare paper (0.96–1), the nearest ridge 0.02–0.10; grain 0.075",
+        "faces": "Noto Sans JP (poster) or Shippori Mincho (over ink painting); Latin title Archivo 700, −0.03em, top-left; date and coordinates in mono at 2.5%",
+        "never_failure_mode": "no faux-Asian display face or brush script; no Inter; no `grain` mode on photos (\"snow into sugar\"); a disc with no reason is \"the flag on a postcard\""
+      },
+      "distinctFrom": [
+        "mood-print-looks-ukiyo-e",
+        "neo-swiss"
+      ],
+      "failureModes": [
+        "no faux-Asian display face or brush script; no Inter; no `grain` mode on photos (\"snow into sugar\"); a disc with no reason is \"the flag on a postcard\""
+      ],
+      "sources": [
+        "[skill][cg-jswiss] · [▶][v-jswiss]"
+      ],
+      "look": {
+        "picture": "Bone paper, black ink, one red sun behind a real monochrome photograph or ink painting, true vertical Japanese, a few checked facts. The sun must mean something (the hour the year's first light reaches the summit, a season)",
+        "ground": "paper `oklch(0.925 0.014 85)`, ink `oklch(0.19 0.006 80)`, red `oklch(0.585 0.21 29)`; haze and sky go to bare paper (0.96–1), the nearest ridge 0.02–0.10; grain 0.075",
+        "headlineFace": "Noto Sans JP (poster) or Shippori Mincho (over ink painting); Latin title Archivo 700, −0.03em, top-left; date and coordinates in mono at 2.5%",
+        "colors": "paper `oklch(0.925 0.014 85)`, ink `oklch(0.19 0.006 80)`, red `oklch(0.585 0.21 29)`; haze and sky go to bare paper (0.96–1), the nearest ridge 0.02–0.10; grain 0.075",
+        "repeatingDevice": "Bone paper, black ink, one red sun behind a real monochrome photograph or ink painting, true vertical Japanese, a few checked facts. The sun must mean something (the hour the year's first light reaches the summit, a season)"
+      }
+    },
+    {
+      "id": "neo-swiss",
+      "name": "Neo-Swiss (\"Swiss\", \"International Style\", \"brutalist\")",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Neo-Swiss** (\"Swiss\", \"International Style\", \"brutalist\")",
+        "one_line_recipe": "A real monochrome photograph (cut-out, photocopy or tonal), or a grainy gradient whose fields the subject's own numbers divide. A grotesk headline states the one fact the photograph proves, with small type from the record and one hot colour",
+        "ground_inks": "one colour from signal yellow `#FFDD12`, vermilion `#F0431F`, magenta `#FF3F86`, teal `#39AC9E`, cobalt `#2A49C9` (bone type); paper `#E8E5DC`, bone `#EDE9DF`; video build uses orange-red ≈`#F04E23` falling to near-black",
+        "faces": "grotesk (Archivo; Anton for a condensed word); small type in mono for codes, grotesk for names; Noto Sans JP for checked Japanese",
+        "never_failure_mode": "a gradient with a slogan (\"a grainy-gradient preset with a headline\"); manifesto copy that fits any subject; ornament with no job"
+      },
+      "distinctFrom": [
+        "editorial-brutalism",
+        "grainy-gradient",
+        "japanese-swiss"
+      ],
+      "failureModes": [
+        "a gradient with a slogan (\"a grainy-gradient preset with a headline\"); manifesto copy that fits any subject; ornament with no job"
+      ],
+      "sources": [
+        "[skill][cg-neoswiss] · [▶][v-neoswiss]"
+      ],
+      "look": {
+        "picture": "A real monochrome photograph (cut-out, photocopy or tonal), or a grainy gradient whose fields the subject's own numbers divide. A grotesk headline states the one fact the photograph proves, with small type from the record and one hot colour",
+        "ground": "one colour from signal yellow `#FFDD12`, vermilion `#F0431F`, magenta `#FF3F86`, teal `#39AC9E`, cobalt `#2A49C9` (bone type); paper `#E8E5DC`, bone `#EDE9DF`; video build uses orange-red ≈`#F04E23` falling to near-black",
+        "headlineFace": "grotesk (Archivo; Anton for a condensed word); small type in mono for codes, grotesk for names; Noto Sans JP for checked Japanese",
+        "colors": "one colour from signal yellow `#FFDD12`, vermilion `#F0431F`, magenta `#FF3F86`, teal `#39AC9E`, cobalt `#2A49C9` (bone type); paper `#E8E5DC`, bone `#EDE9DF`; video build uses orange-red ≈`#F04E23` falling to near-black",
+        "repeatingDevice": "A real monochrome photograph (cut-out, photocopy or tonal), or a grainy gradient whose fields the subject's own numbers divide. A grotesk headline states the one fact the photograph proves, with small type from the record and one hot colour"
+      }
+    },
+    {
+      "id": "motion-blur-sports-poster-micrographics",
+      "name": "Motion blur sports poster / micrographics",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Motion blur sports poster / micrographics**",
+        "one_line_recipe": "One athlete smeared by a slow shutter along its travel, graded into one quiet colour over lifted blacks with no lit face, filed like equipment in small white paperwork on all four margins: a giant numeral in a corner, a mono column, or a form on a black scrim. 77–88% of the sheet stays bare photograph",
+        "ground_inks": "all type and marks `#FFFFFF`, printed into the photo (flat white inside letters, no grain); grades from the video: navy (swim), amber (cycling), dark green (fencing)",
+        "faces": "numeral Geist 750, cap 26% W, −0.03em; labels Geist 600 caps 1.0–2.1% W, +0.04em; data Martian Mono at width 112.5% (wide, squared), cap 0.84% W, +0.06em; ≤6 sizes",
+        "never_failure_mode": "a teal-and-orange grade, warm-lit skin, one even blur, crisp type laid on top, a thin or narrow mono, a real athlete or brand"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "a teal-and-orange grade, warm-lit skin, one even blur, crisp type laid on top, a thin or narrow mono, a real athlete or brand"
+      ],
+      "sources": [
+        "[skill][cg-sports] · [▶][v-sports]"
+      ],
+      "look": {
+        "picture": "One athlete smeared by a slow shutter along its travel, graded into one quiet colour over lifted blacks with no lit face, filed like equipment in small white paperwork on all four margins: a giant numeral in a corner, a mono column, or a form on a black scrim. 77–88% of the sheet stays bare photograph",
+        "ground": "all type and marks `#FFFFFF`, printed into the photo (flat white inside letters, no grain); grades from the video: navy (swim), amber (cycling), dark green (fencing)",
+        "headlineFace": "numeral Geist 750, cap 26% W, −0.03em; labels Geist 600 caps 1.0–2.1% W, +0.04em; data Martian Mono at width 112.5% (wide, squared), cap 0.84% W, +0.06em; ≤6 sizes",
+        "colors": "all type and marks `#FFFFFF`, printed into the photo (flat white inside letters, no grain); grades from the video: navy (swim), amber (cycling), dark green (fencing)",
+        "repeatingDevice": "One athlete smeared by a slow shutter along its travel, graded into one quiet colour over lifted blacks with no lit face, filed like equipment in small white paperwork on all four margins: a giant numeral in a corner, a mono column, or a form on a black scrim. 77–88% of the sheet stays bare photograph"
+      }
+    },
+    {
+      "id": "hard-tech",
+      "name": "Hard tech (\"X-ray\", \"defence tech\")",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Hard tech** (\"X-ray\", \"defence tech\")",
+        "one_line_recipe": "One mechanism seen through, as an X-ray, white shells on black, with the one joint that makes the key figure lit in safety orange. The name in a heavy grotesk fitted to both margins; leaders go to mono data so small it reads as texture",
+        "ground_inks": "sheet `#0a0a0b` (+ a dot every 27 px at 10%, grain 0.14); orange `#ff5512`; type `#f2f0ea`; data `#a5a199` mono caps 18 px, +0.08em; band `#171718`; orange sheet `#ee6018`; margin 0.05 W",
+        "faces": "Archivo + JetBrains Mono",
+        "never_failure_mode": "\"the stock glass robot\" (a whole posed humanoid); toes on a machine; a lens that reads as an eye; a count the drawing disproves"
+      },
+      "distinctFrom": [
+        "american-dynamism",
+        "futurisms-space-age",
+        "space-age",
+        "tech-spec"
+      ],
+      "failureModes": [
+        "\"the stock glass robot\" (a whole posed humanoid); toes on a machine; a lens that reads as an eye; a count the drawing disproves"
+      ],
+      "sources": [
+        "[skill][cg-hardtech]"
+      ],
+      "look": {
+        "picture": "One mechanism seen through, as an X-ray, white shells on black, with the one joint that makes the key figure lit in safety orange. The name in a heavy grotesk fitted to both margins; leaders go to mono data so small it reads as texture",
+        "ground": "sheet `#0a0a0b` (+ a dot every 27 px at 10%, grain 0.14); orange `#ff5512`; type `#f2f0ea`; data `#a5a199` mono caps 18 px, +0.08em; band `#171718`; orange sheet `#ee6018`; margin 0.05 W",
+        "headlineFace": "Archivo + JetBrains Mono",
+        "colors": "sheet `#0a0a0b` (+ a dot every 27 px at 10%, grain 0.14); orange `#ff5512`; type `#f2f0ea`; data `#a5a199` mono caps 18 px, +0.08em; band `#171718`; orange sheet `#ee6018`; margin 0.05 W",
+        "repeatingDevice": "One mechanism seen through, as an X-ray, white shells on black, with the one joint that makes the key figure lit in safety orange. The name in a heavy grotesk fitted to both margins; leaders go to mono data so small it reads as texture"
+      }
+    },
+    {
+      "id": "american-dynamism",
+      "name": "American dynamism (\"neo-industrial\", \"machine age\", a job ticket)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**American dynamism** (\"neo-industrial\", \"machine age\", a job ticket)",
+        "one_line_recipe": "No picture: drawing-office grid paper, one giant piece of type, squared mono rows set like a works' job ticket, one drawing made of bars. Every edge sits on a cell line",
+        "ground_inks": "cream grid `#dccfad` with an orange line on every cell edge; safety orange `#f05a1a`; olive-black `#1c1e18` (only for night facts); black `#161513`",
+        "faces": "condensed black caps (Archivo) or a condensed serif line (Roboto Serif); Martian Mono rows",
+        "never_failure_mode": "dates in boxes (\"web tabs\"); a drawn switch (\"website UI\"); a second giant headline"
+      },
+      "distinctFrom": [
+        "futurisms-space-age",
+        "hard-tech",
+        "space-age",
+        "visible-grid"
+      ],
+      "failureModes": [
+        "dates in boxes (\"web tabs\"); a drawn switch (\"website UI\"); a second giant headline"
+      ],
+      "sources": [
+        "[skill][cg-amdyn]"
+      ],
+      "look": {
+        "picture": "No picture: drawing-office grid paper, one giant piece of type, squared mono rows set like a works' job ticket, one drawing made of bars. Every edge sits on a cell line",
+        "ground": "cream grid `#dccfad` with an orange line on every cell edge; safety orange `#f05a1a`; olive-black `#1c1e18` (only for night facts); black `#161513`",
+        "headlineFace": "condensed black caps (Archivo) or a condensed serif line (Roboto Serif); Martian Mono rows",
+        "colors": "cream grid `#dccfad` with an orange line on every cell edge; safety orange `#f05a1a`; olive-black `#1c1e18` (only for night facts); black `#161513`",
+        "repeatingDevice": "No picture: drawing-office grid paper, one giant piece of type, squared mono rows set like a works' job ticket, one drawing made of bars. Every edge sits on a cell line"
+      }
+    },
+    {
+      "id": "magazine-cover",
+      "name": "Magazine cover",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Magazine cover**",
+        "one_line_recipe": "One person's polished studio portrait run through one heavy treatment (dot screen, black and white, duotone or blur), shown again in hard-edged windows, eye strips or framed insets. One deep hue on frames, tabs and sparkles, a giant title crossing everything, a few slogans; laid out by hand, never a newsstand cover",
+        "ground_inks": "grounds white `#FBFAF8`, lavender-white `#EEEDF9`, pale grey `#EAE9E8`, satin `#D8D5D6`; neutrals `#0B0B0F`, `#2E2E2E`, `#FDFCFB`, cream `#FFF5E7` on hue tabs",
+        "faces": "Anton, Bebas Neue, Noto Serif Display (width 62.5, weight 450), Playfair Display, Archivo 900, Michroma tracked 0.1em, Jost bold caps; title cap 10–25% W",
+        "never_failure_mode": "a newsstand masthead; a hue used once (it must repeat to be the signature)"
+      },
+      "distinctFrom": [
+        "duotone-anime",
+        "halftone-poem"
+      ],
+      "failureModes": [
+        "a newsstand masthead; a hue used once (it must repeat to be the signature)"
+      ],
+      "sources": [
+        "[skill][cg-magazine]"
+      ],
+      "look": {
+        "picture": "One person's polished studio portrait run through one heavy treatment (dot screen, black and white, duotone or blur), shown again in hard-edged windows, eye strips or framed insets. One deep hue on frames, tabs and sparkles, a giant title crossing everything, a few slogans; laid out by hand, never a newsstand cover",
+        "ground": "grounds white `#FBFAF8`, lavender-white `#EEEDF9`, pale grey `#EAE9E8`, satin `#D8D5D6`; neutrals `#0B0B0F`, `#2E2E2E`, `#FDFCFB`, cream `#FFF5E7` on hue tabs",
+        "headlineFace": "Anton, Bebas Neue, Noto Serif Display (width 62.5, weight 450), Playfair Display, Archivo 900, Michroma tracked 0.1em, Jost bold caps; title cap 10–25% W",
+        "colors": "grounds white `#FBFAF8`, lavender-white `#EEEDF9`, pale grey `#EAE9E8`, satin `#D8D5D6`; neutrals `#0B0B0F`, `#2E2E2E`, `#FDFCFB`, cream `#FFF5E7` on hue tabs",
+        "repeatingDevice": "One person's polished studio portrait run through one heavy treatment (dot screen, black and white, duotone or blur), shown again in hard-edged windows, eye strips or framed insets. One deep hue on frames, tabs and sparkles, a giant title crossing everything, a few slogans; laid out by hand, never a newsstand cover"
+      }
+    },
+    {
+      "id": "supergraphics",
+      "name": "Supergraphics (\"70s stripes\", racing stripe)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Supergraphics** (\"70s stripes\", racing stripe)",
+        "one_line_recipe": "One stripe device (a bend, an echo or an arc) in a flat stepped warm spectrum, running off the sheet the way paint runs off a wall, in the faces of 1968–1985. The brightest ink faces the type",
+        "ground_inks": "harvest gold `#f4c23e`, amber `#f29b2e`, orange `#ec6f2a`, vermilion `#da4a2b`, red `#b8302f`, maroon `#7c2433`; words in chocolate `#3a2117`; trim tan `#dcc9a6`; cream card `#efe3c9` or warm black card `#1d1511`; grain 0.10",
+        "faces": "Jost Light (model number), Archivo extended italic 800 (stacked caps), soft Fraunces (SOFT 100, WONK 1); facts Jost Medium caps +0.1em",
+        "never_failure_mode": "a neutral UI grotesk, mono or high-contrast display serif (\"the stock 2020s retro poster kit\"); grids, tables, brackets; foil, chrome or glass"
+      },
+      "distinctFrom": [
+        "line-and-spectrum"
+      ],
+      "failureModes": [
+        "a neutral UI grotesk, mono or high-contrast display serif (\"the stock 2020s retro poster kit\"); grids, tables, brackets; foil, chrome or glass"
+      ],
+      "sources": [
+        "[skill][cg-supergraphics]"
+      ],
+      "look": {
+        "picture": "One stripe device (a bend, an echo or an arc) in a flat stepped warm spectrum, running off the sheet the way paint runs off a wall, in the faces of 1968–1985. The brightest ink faces the type",
+        "ground": "harvest gold `#f4c23e`, amber `#f29b2e`, orange `#ec6f2a`, vermilion `#da4a2b`, red `#b8302f`, maroon `#7c2433`; words in chocolate `#3a2117`; trim tan `#dcc9a6`; cream card `#efe3c9` or warm black card `#1d1511`; grain 0.10",
+        "headlineFace": "Jost Light (model number), Archivo extended italic 800 (stacked caps), soft Fraunces (SOFT 100, WONK 1); facts Jost Medium caps +0.1em",
+        "colors": "harvest gold `#f4c23e`, amber `#f29b2e`, orange `#ec6f2a`, vermilion `#da4a2b`, red `#b8302f`, maroon `#7c2433`; words in chocolate `#3a2117`; trim tan `#dcc9a6`; cream card `#efe3c9` or warm black card `#1d1511`; grain 0.10",
+        "repeatingDevice": "One stripe device (a bend, an echo or an arc) in a flat stepped warm spectrum, running off the sheet the way paint runs off a wall, in the faces of 1968–1985. The brightest ink faces the type"
+      }
+    },
+    {
+      "id": "soft-focus-screened",
+      "name": "Soft focus, screened",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Soft focus, screened**",
+        "one_line_recipe": "A real nature photograph thrown out of focus until it is the sheet's colour, under a fine screen of small white squares and hairline contours taken from it, with one frosted (milk) glass object and a light grotesk headline set large",
+        "ground_inks": "ink `#26211d` or white, never grey",
+        "faces": "Geist only",
+        "never_failure_mode": "adding a foil or chrome finish; its glass is the one material"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "adding a foil or chrome finish; its glass is the one material"
+      ],
+      "sources": [
+        "[skill][cg-softfocus]"
+      ],
+      "look": {
+        "picture": "A real nature photograph thrown out of focus until it is the sheet's colour, under a fine screen of small white squares and hairline contours taken from it, with one frosted (milk) glass object and a light grotesk headline set large",
+        "ground": "ink `#26211d` or white, never grey",
+        "headlineFace": "Geist only",
+        "colors": "ink `#26211d` or white, never grey",
+        "repeatingDevice": "A real nature photograph thrown out of focus until it is the sheet's colour, under a fine screen of small white squares and hairline contours taken from it, with one frosted (milk) glass object and a light grotesk headline set large"
+      }
+    },
+    {
+      "id": "soft-focus-bare",
+      "name": "Soft focus, bare",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Soft focus, bare**",
+        "one_line_recipe": "A daylight nature photograph swept by a slow shutter or blurred to its edges, with film grain and one small white mark or line dead centre. Nothing else on it",
+        "ground_inks": "type and mark flat warm white `#F6F5F0` straight on the photo (no box or pill); ink `#3D352D` for one word on a pale photo",
+        "faces": "Geist 500, sentence case, default spacing",
+        "never_failure_mode": "a card or pill under the mark"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "a card or pill under the mark"
+      ],
+      "sources": [
+        "[skill][cg-softbare]"
+      ],
+      "look": {
+        "picture": "A daylight nature photograph swept by a slow shutter or blurred to its edges, with film grain and one small white mark or line dead centre. Nothing else on it",
+        "ground": "type and mark flat warm white `#F6F5F0` straight on the photo (no box or pill); ink `#3D352D` for one word on a pale photo",
+        "headlineFace": "Geist 500, sentence case, default spacing",
+        "colors": "type and mark flat warm white `#F6F5F0` straight on the photo (no box or pill); ink `#3D352D` for one word on a pale photo",
+        "repeatingDevice": "A daylight nature photograph swept by a slow shutter or blurred to its edges, with film grain and one small white mark or line dead centre. Nothing else on it"
+      }
+    },
+    {
+      "id": "halftone-poem",
+      "name": "Halftone poem",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Halftone poem**",
+        "one_line_recipe": "A sunlit colour photograph hazing up into warm ivory paper through soft specks, with one giant packed serif word behind the subject, printed in a bled dot screen of the photo's own red or green. Two typed couplets; top right, the original photograph labelled ORIGINAL",
+        "ground_inks": "paper `#FAF2E2` (L 0.94–0.97); reds `#AA120C`, `#C5271D`; olive `#4D5310`; deep teal `#072F22`",
+        "faces": "DM Serif Display caps (a chunky wedge serif, stems 0.22–0.28 of cap height); poem in Courier Prime 25 px on a 30 px pitch; ORIGINAL in JetBrains Mono",
+        "never_failure_mode": ""
+      },
+      "distinctFrom": [
+        "duotone-anime",
+        "magazine-cover",
+        "second-world"
+      ],
+      "failureModes": [],
+      "sources": [
+        "[skill][cg-halftone]"
+      ],
+      "look": {
+        "picture": "A sunlit colour photograph hazing up into warm ivory paper through soft specks, with one giant packed serif word behind the subject, printed in a bled dot screen of the photo's own red or green. Two typed couplets; top right, the original photograph labelled ORIGINAL",
+        "ground": "paper `#FAF2E2` (L 0.94–0.97); reds `#AA120C`, `#C5271D`; olive `#4D5310`; deep teal `#072F22`",
+        "headlineFace": "DM Serif Display caps (a chunky wedge serif, stems 0.22–0.28 of cap height); poem in Courier Prime 25 px on a 30 px pitch; ORIGINAL in JetBrains Mono",
+        "colors": "paper `#FAF2E2` (L 0.94–0.97); reds `#AA120C`, `#C5271D`; olive `#4D5310`; deep teal `#072F22`",
+        "repeatingDevice": "A sunlit colour photograph hazing up into warm ivory paper through soft specks, with one giant packed serif word behind the subject, printed in a bled dot screen of the photo's own red or green. Two typed couplets; top right, the original photograph labelled ORIGINAL"
+      }
+    },
+    {
+      "id": "ethereal-night-glow",
+      "name": "Ethereal / night glow",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Ethereal / night glow**",
+        "one_line_recipe": "A night photograph built from several and graded to one dark hue, in which one subject gives off the only light and glows onto what is nearest it. Video build: drop the exposure almost to black, layer rain, a giant faded word in dark desaturated teal behind the subject, a script tight against its top, tiny white captions",
+        "ground_inks": "grade stops `#07060a`, `#1d1a24`, `#4a4558`, `#8f88a3` (median 0.27); cool halo `#d7fafb` or warm light `#e4b460`; teal mid such as `#3b826f`",
+        "faces": "small type Helvetica regular, white at full strength, never dimmed; ghost word Archivo 900, cap 17–27% W, −0.04em; solemn block Bodoni Moda 600 caps",
+        "never_failure_mode": "more than one light source; grey small type"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "more than one light source; grey small type"
+      ],
+      "sources": [
+        "[skill][cg-nightglow] · [▶][v-ethereal]"
+      ],
+      "look": {
+        "picture": "A night photograph built from several and graded to one dark hue, in which one subject gives off the only light and glows onto what is nearest it. Video build: drop the exposure almost to black, layer rain, a giant faded word in dark desaturated teal behind the subject, a script tight against its top, tiny white captions",
+        "ground": "grade stops `#07060a`, `#1d1a24`, `#4a4558`, `#8f88a3` (median 0.27); cool halo `#d7fafb` or warm light `#e4b460`; teal mid such as `#3b826f`",
+        "headlineFace": "small type Helvetica regular, white at full strength, never dimmed; ghost word Archivo 900, cap 17–27% W, −0.04em; solemn block Bodoni Moda 600 caps",
+        "colors": "grade stops `#07060a`, `#1d1a24`, `#4a4558`, `#8f88a3` (median 0.27); cool halo `#d7fafb` or warm light `#e4b460`; teal mid such as `#3b826f`",
+        "repeatingDevice": "A night photograph built from several and graded to one dark hue, in which one subject gives off the only light and glows onto what is nearest it. Video build: drop the exposure almost to black, layer rain, a giant faded word in dark desaturated teal behind the subject, a script tight against its top, tiny white captions"
+      }
+    },
+    {
+      "id": "tech-spec",
+      "name": "Tech spec (\"blueprint\", \"schematic\", codename + serial)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Tech spec** (\"blueprint\", \"schematic\", codename + serial)",
+        "one_line_recipe": "A technology's datasheet as a poster. Its name is stacked giant in a drawn stencil or techno face and its code giant elsewhere in a heavy grotesk; flat panels of one saturated accent cross each other and the type; dozens of tiny caps hang on the edges of things. Depth behind: a pale ghost, a faded photo of its world, or a glow on near-black",
+        "ground_inks": "light `#FDFDFD` (zone `#DCDCDC`, ink `#131314`, ghost `#E2E2E2`); grey `#D0D0D0`; dark `#141211` (type `#F2F3F1`); field `#0C0B0B`; accents cobalt `#1014DA`, lime `#B8F668` (type `#131031`), red `#F52F2E`, red-orange `#F0573C` glow, orange-red `#DF3D11` field",
+        "faces": "hero Wallpoet or Tektur (stencil/techno); code Mona Sans 860, caps 6–13% W; small type Mona Sans 500 11.5 px, JetBrains Mono 500 10.5 px, or Space Mono Bold 10.5 px",
+        "never_failure_mode": "stock display type (\"a plain heavy grotesk with thin lines sliced across it\")"
+      },
+      "distinctFrom": [
+        "hard-tech"
+      ],
+      "failureModes": [
+        "stock display type (\"a plain heavy grotesk with thin lines sliced across it\")"
+      ],
+      "sources": [
+        "[skill][cg-techspec]"
+      ],
+      "look": {
+        "picture": "A technology's datasheet as a poster. Its name is stacked giant in a drawn stencil or techno face and its code giant elsewhere in a heavy grotesk; flat panels of one saturated accent cross each other and the type; dozens of tiny caps hang on the edges of things. Depth behind: a pale ghost, a faded photo of its world, or a glow on near-black",
+        "ground": "light `#FDFDFD` (zone `#DCDCDC`, ink `#131314`, ghost `#E2E2E2`); grey `#D0D0D0`; dark `#141211` (type `#F2F3F1`); field `#0C0B0B`; accents cobalt `#1014DA`, lime `#B8F668` (type `#131031`), red `#F52F2E`, red-orange `#F0573C` glow, orange-red `#DF3D11` field",
+        "headlineFace": "hero Wallpoet or Tektur (stencil/techno); code Mona Sans 860, caps 6–13% W; small type Mona Sans 500 11.5 px, JetBrains Mono 500 10.5 px, or Space Mono Bold 10.5 px",
+        "colors": "light `#FDFDFD` (zone `#DCDCDC`, ink `#131314`, ghost `#E2E2E2`); grey `#D0D0D0`; dark `#141211` (type `#F2F3F1`); field `#0C0B0B`; accents cobalt `#1014DA`, lime `#B8F668` (type `#131031`), red `#F52F2E`, red-orange `#F0573C` glow, orange-red `#DF3D11` field",
+        "repeatingDevice": "A technology's datasheet as a poster. Its name is stacked giant in a drawn stencil or techno face and its code giant elsewhere in a heavy grotesk; flat panels of one saturated accent cross each other and the type; dozens of tiny caps hang on the edges of things. Depth behind: a pale ghost, a faded photo of its world, or a glow on near-black"
+      }
+    },
+    {
+      "id": "bitmap-editorial",
+      "name": "Bitmap editorial (\"1-bit\", poster-a-day)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Bitmap editorial** (\"1-bit\", poster-a-day)",
+        "one_line_recipe": "A scrappy daily-poster notebook page: one photo of the theme's most literal sign, run through a cheap copier in one pale tint's own dark ink, cut by the trim, pinned to cold white paper ruled edge to edge with pale hairlines that cross the picture and the type. One worn headline; small worn notes; nothing crisp",
+        "ground_inks": "paper `#FDFDFC`; tints salmon `#E9D6CE`, teal `#AED8D9` (ink `#1A3C39`), pink `#DCC6D4` (`#463841`), mint `#BAE4D9` (`#173730`); red `#E53654` on under 7% of the sheet; black `#121211`",
+        "faces": "condensed Archivo (width 62, weight 850, caps, −0.01em), Archivo 700, Geist 300 numerals, Silkscreen Bold (pixel), Pinyon Script",
+        "never_failure_mode": "crisp type"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "crisp type"
+      ],
+      "sources": [
+        "[skill][cg-bitmap]"
+      ],
+      "look": {
+        "picture": "A scrappy daily-poster notebook page: one photo of the theme's most literal sign, run through a cheap copier in one pale tint's own dark ink, cut by the trim, pinned to cold white paper ruled edge to edge with pale hairlines that cross the picture and the type. One worn headline; small worn notes; nothing crisp",
+        "ground": "paper `#FDFDFC`; tints salmon `#E9D6CE`, teal `#AED8D9` (ink `#1A3C39`), pink `#DCC6D4` (`#463841`), mint `#BAE4D9` (`#173730`); red `#E53654` on under 7% of the sheet; black `#121211`",
+        "headlineFace": "condensed Archivo (width 62, weight 850, caps, −0.01em), Archivo 700, Geist 300 numerals, Silkscreen Bold (pixel), Pinyon Script",
+        "colors": "paper `#FDFDFC`; tints salmon `#E9D6CE`, teal `#AED8D9` (ink `#1A3C39`), pink `#DCC6D4` (`#463841`), mint `#BAE4D9` (`#173730`); red `#E53654` on under 7% of the sheet; black `#121211`",
+        "repeatingDevice": "A scrappy daily-poster notebook page: one photo of the theme's most literal sign, run through a cheap copier in one pale tint's own dark ink, cut by the trim, pinned to cold white paper ruled edge to edge with pale hairlines that cross the picture and the type. One worn headline; small worn notes; nothing crisp"
+      }
+    },
+    {
+      "id": "duotone-anime",
+      "name": "Duotone anime",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Duotone anime**",
+        "one_line_recipe": "One drawn face of an original character pushed through a hard cut into one hue plus charcoal, cropped hard, its silhouette breaking into the series name in condensed caps as big as the sheet allows; one grain through every ink",
+        "ground_inks": "hue + charcoal on hue, charcoal grit or grey stock",
+        "faces": "Big Shoulders Stencil Display Black, Saira Extra Condensed Black, or Anton worn (one per sheet); small type Archivo 600 caps 22 px +0.04em; Noto Sans JP vertical",
+        "never_failure_mode": "a plain grotesk title set crisp"
+      },
+      "distinctFrom": [
+        "halftone-poem",
+        "magazine-cover"
+      ],
+      "failureModes": [
+        "a plain grotesk title set crisp"
+      ],
+      "sources": [
+        "[skill][cg-anime]"
+      ],
+      "look": {
+        "picture": "One drawn face of an original character pushed through a hard cut into one hue plus charcoal, cropped hard, its silhouette breaking into the series name in condensed caps as big as the sheet allows; one grain through every ink",
+        "ground": "hue + charcoal on hue, charcoal grit or grey stock",
+        "headlineFace": "Big Shoulders Stencil Display Black, Saira Extra Condensed Black, or Anton worn (one per sheet); small type Archivo 600 caps 22 px +0.04em; Noto Sans JP vertical",
+        "colors": "hue + charcoal on hue, charcoal grit or grey stock",
+        "repeatingDevice": "One drawn face of an original character pushed through a hard cut into one hue plus charcoal, cropped hard, its silhouette breaking into the series name in condensed caps as big as the sheet allows; one grain through every ink"
+      }
+    },
+    {
+      "id": "torn-paper-portrait",
+      "name": "Torn paper portrait",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Torn paper portrait**",
+        "one_line_recipe": "One face large and close, torn through the eyes and put back visibly wrong, with real torn paper at every tear (a grey core on one edge, a contact shadow) and the title in one deep ink laid into the damage",
+        "ground_inks": "paper `#ECEDE8`, cream `#E7E4D9`, grey `#ECE9E6`, black `#0B0C0A`; inks ultramarine `#0E11B8`, electric blue `#0B1BE0`, red `#E90A2A`, oxblood `#831D1E`, green `#1BB759`, turquoise `#44D5C6`, lime `#91CD1C`, pink `#F64B6C`, yellow `#D5DD15`",
+        "faces": "Anton, Bodoni, Archivo",
+        "never_failure_mode": "frames, tabs, labels or sparkles (those make it a magazine cover)"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "frames, tabs, labels or sparkles (those make it a magazine cover)"
+      ],
+      "sources": [
+        "[skill][cg-torn]"
+      ],
+      "look": {
+        "picture": "One face large and close, torn through the eyes and put back visibly wrong, with real torn paper at every tear (a grey core on one edge, a contact shadow) and the title in one deep ink laid into the damage",
+        "ground": "paper `#ECEDE8`, cream `#E7E4D9`, grey `#ECE9E6`, black `#0B0C0A`; inks ultramarine `#0E11B8`, electric blue `#0B1BE0`, red `#E90A2A`, oxblood `#831D1E`, green `#1BB759`, turquoise `#44D5C6`, lime `#91CD1C`, pink `#F64B6C`, yellow `#D5DD15`",
+        "headlineFace": "Anton, Bodoni, Archivo",
+        "colors": "paper `#ECEDE8`, cream `#E7E4D9`, grey `#ECE9E6`, black `#0B0C0A`; inks ultramarine `#0E11B8`, electric blue `#0B1BE0`, red `#E90A2A`, oxblood `#831D1E`, green `#1BB759`, turquoise `#44D5C6`, lime `#91CD1C`, pink `#F64B6C`, yellow `#D5DD15`",
+        "repeatingDevice": "One face large and close, torn through the eyes and put back visibly wrong, with real torn paper at every tear (a grey core on one edge, a contact shadow) and the title in one deep ink laid into the damage"
+      }
+    },
+    {
+      "id": "editorial-brutalism",
+      "name": "Editorial brutalism (blocks)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Editorial brutalism** (blocks)",
+        "one_line_recipe": "The sheet tiled edge to edge into hard rectangles: two or more close black-and-white photographs butt blocks of flat black type in one grotesk at the two ends of the scale. One big move crosses the grid: the name's letters change ink at the photos' edges, or the name or date runs over an edge",
+        "ground_inks": "neutral white `#fefefe` (never cream); type `#09080a`; dark `#09080a` / `#201e21`; accent none (6 of 12 originals) or one of pale blue `#88a8d9`, violet `#4a2aa3`, pink `#f73a6f`, yellow `#feee00`",
+        "faces": "Geist + Geist Mono only",
+        "never_failure_mode": "mottled ink, a condensed black display face, a serif paragraph, a coding mono, grey panels"
+      },
+      "distinctFrom": [
+        "neo-swiss"
+      ],
+      "failureModes": [
+        "mottled ink, a condensed black display face, a serif paragraph, a coding mono, grey panels"
+      ],
+      "sources": [
+        "[skill][cg-blocks]"
+      ],
+      "look": {
+        "picture": "The sheet tiled edge to edge into hard rectangles: two or more close black-and-white photographs butt blocks of flat black type in one grotesk at the two ends of the scale. One big move crosses the grid: the name's letters change ink at the photos' edges, or the name or date runs over an edge",
+        "ground": "neutral white `#fefefe` (never cream); type `#09080a`; dark `#09080a` / `#201e21`; accent none (6 of 12 originals) or one of pale blue `#88a8d9`, violet `#4a2aa3`, pink `#f73a6f`, yellow `#feee00`",
+        "headlineFace": "Geist + Geist Mono only",
+        "colors": "neutral white `#fefefe` (never cream); type `#09080a`; dark `#09080a` / `#201e21`; accent none (6 of 12 originals) or one of pale blue `#88a8d9`, violet `#4a2aa3`, pink `#f73a6f`, yellow `#feee00`",
+        "repeatingDevice": "The sheet tiled edge to edge into hard rectangles: two or more close black-and-white photographs butt blocks of flat black type in one grotesk at the two ends of the scale. One big move crosses the grid: the name's letters change ink at the photos' edges, or the name or date runs over an edge"
+      }
+    },
+    {
+      "id": "line-and-spectrum",
+      "name": "Line and spectrum (1980s Japanese geometric)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Line and spectrum** (1980s Japanese geometric)",
+        "one_line_recipe": "One constructed object or scene in ruled hairlines of one weight plus flat hard-edged inks on near-black or a drawn night sky, with the spectrum in printed steps round the printer's wheel and light graded off hard edges. Facts small; no photograph",
+        "ground_inks": "near-black `#141412`; spectrum yellow `#E0D653`, amber `#E9B021`, orange `#D1671D`, red `#A92227`, magenta `#9D2767`, violet `#492676`, blue `#204DAF`, teal `#218695`, green `#397945`; light inks `#EEEBE5`, ice `#8DB8D8`, gold `#8C7452`",
+        "faces": "Noto Sans JP + Shippori Mincho + Archivo caps",
+        "never_failure_mode": "any photograph or generated picture"
+      },
+      "distinctFrom": [
+        "supergraphics"
+      ],
+      "failureModes": [
+        "any photograph or generated picture"
+      ],
+      "sources": [
+        "[skill][cg-linespec]"
+      ],
+      "look": {
+        "picture": "One constructed object or scene in ruled hairlines of one weight plus flat hard-edged inks on near-black or a drawn night sky, with the spectrum in printed steps round the printer's wheel and light graded off hard edges. Facts small; no photograph",
+        "ground": "near-black `#141412`; spectrum yellow `#E0D653`, amber `#E9B021`, orange `#D1671D`, red `#A92227`, magenta `#9D2767`, violet `#492676`, blue `#204DAF`, teal `#218695`, green `#397945`; light inks `#EEEBE5`, ice `#8DB8D8`, gold `#8C7452`",
+        "headlineFace": "Noto Sans JP + Shippori Mincho + Archivo caps",
+        "colors": "near-black `#141412`; spectrum yellow `#E0D653`, amber `#E9B021`, orange `#D1671D`, red `#A92227`, magenta `#9D2767`, violet `#492676`, blue `#204DAF`, teal `#218695`, green `#397945`; light inks `#EEEBE5`, ice `#8DB8D8`, gold `#8C7452`",
+        "repeatingDevice": "One constructed object or scene in ruled hairlines of one weight plus flat hard-edged inks on near-black or a drawn night sky, with the spectrum in printed steps round the printer's wheel and light graded off hard edges. Facts small; no photograph"
+      }
+    },
+    {
+      "id": "visible-grid",
+      "name": "Visible grid (construction grid)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Visible grid** (construction grid)",
+        "one_line_recipe": "The layout's own grid drawn on the sheet, either a few big square cells running off the trim or a fine module grid the letters are built from. Every word and photo is placed on the lines and cut by them; calm, architectural",
+        "ground_inks": "one stock, white `#f3f3f1` or pale grey `#e3e3e1` (never cream); one ink `#151515`; grid ink black or pale `#a3a3a1`/`#9b9b99`; photo greyed back (darkest tone `#707070`/`#666666`, L 0.42–0.61)",
+        "faces": "Geist 300 (−0.035 tracking; Archivo is the free swap), Geist 700 for a bold name; small type Geist 400, one size, 20–26 px, line height 1.2",
+        "never_failure_mode": "a second colour; cream paper"
+      },
+      "distinctFrom": [
+        "american-dynamism"
+      ],
+      "failureModes": [
+        "a second colour; cream paper"
+      ],
+      "sources": [
+        "[skill][cg-grid]"
+      ],
+      "look": {
+        "picture": "The layout's own grid drawn on the sheet, either a few big square cells running off the trim or a fine module grid the letters are built from. Every word and photo is placed on the lines and cut by them; calm, architectural",
+        "ground": "one stock, white `#f3f3f1` or pale grey `#e3e3e1` (never cream); one ink `#151515`; grid ink black or pale `#a3a3a1`/`#9b9b99`; photo greyed back (darkest tone `#707070`/`#666666`, L 0.42–0.61)",
+        "headlineFace": "Geist 300 (−0.035 tracking; Archivo is the free swap), Geist 700 for a bold name; small type Geist 400, one size, 20–26 px, line height 1.2",
+        "colors": "one stock, white `#f3f3f1` or pale grey `#e3e3e1` (never cream); one ink `#151515`; grid ink black or pale `#a3a3a1`/`#9b9b99`; photo greyed back (darkest tone `#707070`/`#666666`, L 0.42–0.61)",
+        "repeatingDevice": "The layout's own grid drawn on the sheet, either a few big square cells running off the trim or a fine module grid the letters are built from. Every word and photo is placed on the lines and cut by them; calm, architectural"
+      }
+    },
+    {
+      "id": "second-world",
+      "name": "Second world (photo doodle, 第二世界)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Second world** (photo doodle, 第二世界)",
+        "one_line_recipe": "A colour travel photograph that stops at a clean cut along its own lowest row of things above bare warm cream paper. On the paper, one tiny felt-tip person uses something in the photo for a second job, with one short handwritten aside",
+        "ground_inks": "cream `#F2EAD8` (L 0.91–0.95); pen `#1E170E`, never `#000`",
+        "faces": "handwriting",
+        "never_failure_mode": ""
+      },
+      "distinctFrom": [
+        "halftone-poem"
+      ],
+      "failureModes": [],
+      "sources": [
+        "[skill][cg-second]"
+      ],
+      "look": {
+        "picture": "A colour travel photograph that stops at a clean cut along its own lowest row of things above bare warm cream paper. On the paper, one tiny felt-tip person uses something in the photo for a second job, with one short handwritten aside",
+        "ground": "cream `#F2EAD8` (L 0.91–0.95); pen `#1E170E`, never `#000`",
+        "headlineFace": "handwriting",
+        "colors": "cream `#F2EAD8` (L 0.91–0.95); pen `#1E170E`, never `#000`",
+        "repeatingDevice": "A colour travel photograph that stops at a clean cut along its own lowest row of things above bare warm cream paper. On the paper, one tiny felt-tip person uses something in the photo for a second job, with one short handwritten aside"
+      }
+    },
+    {
+      "id": "grainy-gradient",
+      "name": "Grainy gradient (horizon / noise gradient)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Grainy gradient** (horizon / noise gradient)",
+        "one_line_recipe": "One soft field of screen-bright colour, a red or magenta core against a cool, pale or dark field, bowed like lens rings, set on a horizon as a wide low sun or held in one orb running off one side. A faint mono grain; it falls into a calm ground where plain near-black type sets small true facts",
+        "ground_inks": "paper `#ECE5E1`, grey `#C6C0BB`, lavender `#DBD2E1`, haze `#F4EEEA`, near-black `#180C0C`; example stops `#E7A97B` → `#F23C14` → `#B45170`",
+        "faces": "Bodoni Moda 500 (name), Shippori Mincho 400 (Japanese, glyphs 6–13% W), Archivo 200 caps (date and act)",
+        "never_failure_mode": "a didone at caption size (its hairlines break on a phone)"
+      },
+      "distinctFrom": [
+        "neo-swiss"
+      ],
+      "failureModes": [
+        "a didone at caption size (its hairlines break on a phone)"
+      ],
+      "sources": [
+        "[skill][cg-grain]"
+      ],
+      "look": {
+        "picture": "One soft field of screen-bright colour, a red or magenta core against a cool, pale or dark field, bowed like lens rings, set on a horizon as a wide low sun or held in one orb running off one side. A faint mono grain; it falls into a calm ground where plain near-black type sets small true facts",
+        "ground": "paper `#ECE5E1`, grey `#C6C0BB`, lavender `#DBD2E1`, haze `#F4EEEA`, near-black `#180C0C`; example stops `#E7A97B` → `#F23C14` → `#B45170`",
+        "headlineFace": "Bodoni Moda 500 (name), Shippori Mincho 400 (Japanese, glyphs 6–13% W), Archivo 200 caps (date and act)",
+        "colors": "paper `#ECE5E1`, grey `#C6C0BB`, lavender `#DBD2E1`, haze `#F4EEEA`, near-black `#180C0C`; example stops `#E7A97B` → `#F23C14` → `#B45170`",
+        "repeatingDevice": "One soft field of screen-bright colour, a red or magenta core against a cool, pale or dark field, bowed like lens rings, set on a horizon as a wide low sun or held in one orb running off one side. A faint mono grain; it falls into a calm ground where plain near-black type sets small true facts"
+      }
+    },
+    {
+      "id": "stamp",
+      "name": "Stamp (format, any look)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_they_say": "**Stamp** (format, any look)",
+        "one_line_recipe": "The object's numbers were measured on 15 reference stamps. The issue's printing process and decade decide its face, frame and value style. One finish per piece",
+        "ground_inks": "",
+        "faces": "the issue's period face",
+        "never_failure_mode": ""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[skill][cg-stamp]"
+      ],
+      "look": {
+        "picture": "The object's numbers were measured on 15 reference stamps. The issue's printing process and decade decide its face, frame and value style. One finish per piece",
+        "ground": "",
+        "headlineFace": "the issue's period face",
+        "colors": "",
+        "repeatingDevice": "The object's numbers were measured on 15 reference stamps. The issue's printing process and decade decide its face, frame and value style. One finish per piece"
+      }
+    }
+  ]
+}

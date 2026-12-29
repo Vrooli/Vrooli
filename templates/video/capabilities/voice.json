@@ -1,0 +1,212 @@
+{
+  "schema": "vrooli.video.capability/v1",
+  "updated_at": "2026-12-16",
+  "id": "voice",
+  "name": "Voice, Narration and Timing",
+  "skill": "video-voice",
+  "description": "Create or select the film's spoken voice, keep it aligned to the approved words and picture, and carry word-level timing into captions, reveals and the editable mix; narration is a deliberate choice, not a default.",
+  "concern": "generate and align voices and narration",
+  "purpose": "If a voice serves the film, it is intelligible, directed, truthful, word-synced to what the viewer sees and editable without touching picture.",
+  "when_to_use": [
+    "When the approach/format/brief calls for narration, presenter voice or spoken proof.",
+    "When selecting a synthetic/local voice or recording a real speaker.",
+    "When driving shot reveals/actions/captions from word timings or replacing a voice line without re-encoding picture."
+  ],
+  "inputs": [
+    "approved script/voice lines",
+    "voice direction/performance brief",
+    "narration-on/off decision and runtime",
+    "reference/listening anchors or consent",
+    "timeline/shot/proof plan"
+  ],
+  "outputs": [
+    "auditioned/selected voice takes with receipts",
+    "word-level alignment and caption/action timings",
+    "editable dia stem (and music/effects separation)",
+    "mix with ducking/loudness check",
+    "disclosure and provenance"
+  ],
+  "selection": {
+    "mode": "all"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "audio-tools",
+      "prose-studio"
+    ],
+    "commands": [
+      "audio-tools tts --help",
+      "audio-tools audio --help",
+      "python3 tools/media-production/narration.py --help",
+      "python3 tools/media-production/film.py swap-voice-line --help"
+    ]
+  },
+  "routes": [
+    {
+      "id": "audio-tools-tts",
+      "name": "Audio Tools speech synthesis",
+      "owner": "audio-tools",
+      "when": "When synthetic narration/presenter voice is appropriate and a governed local/BYOK route is qualified.",
+      "strengths": [
+        "TTS synthesize/stream, canonical voices and format capability matrix",
+        "Provider routing/settings, usage, model registry and deterministic defaults",
+        "Reproducible runs/receipts alongside STT/audio processing"
+      ],
+      "limits": [
+        "Provider availability is not quality or qualification; audition actual audio",
+        "Do not silently enter a billable/BYOK route or transmit external generated inserts without authorization",
+        "Model/voice/format/settings/provenance must be retained; check accent/pronunciation/pace"
+      ],
+      "scenarios": [
+        "audio-tools"
+      ],
+      "adapter": "audio-tools",
+      "skill": "audio-tools",
+      "commands": [
+        "audio-tools tts voices --json",
+        "audio-tools tts formats --json",
+        "audio-tools tts synthesize --help",
+        "audio-tools model --help"
+      ]
+    },
+    {
+      "id": "recorded-human",
+      "name": "Human presenter or recorded narration",
+      "owner": "operator/recording production",
+      "when": "When authenticity, performance, consent or a real founder/speaker is part of the promise.",
+      "strengths": [
+        "Natural performance and room tone",
+        "Can support founder/manifesto approaches with real presence"
+      ],
+      "limits": [
+        "Requires a real consented speaker; never invent a customer/founder testimonial",
+        "Retain clean takes, room tone, consent/usage and disclosure; external egress/synthetic editing needs authorization"
+      ],
+      "source_paths": [
+        "scenarios/device-control"
+      ]
+    },
+    {
+      "id": "narration-alignment",
+      "name": "Narration alignment and scene audio package",
+      "owner": "tools/media-production",
+      "when": "After voice lines/takes exist, to align selected lines to script/timeline, derive caption/action cues and assemble an editable mix.",
+      "strengths": [
+        "`narration.py` aligns Audio Tools audition lines/word timings into a production timeline with glossary/external-line handling",
+        "`scene_audio.py` renders separate music/game/effects/ambience stems plus master; `film.py` keeps dia/mx/fx swappable with picture copy"
+      ],
+      "limits": [
+        "Alignment depends on ASR/transcript evidence; verify low-confidence/pronunciation mismatches against actual audio",
+        "It does not judge delivery quality or prove listener comprehension"
+      ],
+      "scenarios": [
+        "prompt-manager"
+      ],
+      "commands": [
+        "python3 tools/media-production/narration.py --help",
+        "python3 tools/media-production/scene_audio.py --help",
+        "python3 tools/media-production/film.py swap-voice-line --help"
+      ],
+      "source_paths": [
+        "tools/media-production/narration.py",
+        "tools/media-production/scene_audio.py",
+        "templates/video/craft/audio/voice.json",
+        "templates/video/craft/audio/mix.json"
+      ]
+    },
+    {
+      "id": "prose-voice-lines",
+      "name": "Voice-script writing and direction",
+      "owner": "prose-studio",
+      "when": "Before synthesis/recording, when lines need to be written for the ear and the delivery direction stated.",
+      "strengths": [
+        "Governed prose writing/revision runs and situations",
+        "Can give reader/decision/proof/constraints for spoken lines"
+      ],
+      "limits": [
+        "Scripts still need claim/time/readability checks and cold listening",
+        "Do not read visible UI text verbatim"
+      ],
+      "scenarios": [
+        "prose-studio"
+      ],
+      "skill": "prose-studio",
+      "commands": [
+        "prose-studio write situations list --json"
+      ]
+    }
+  ],
+  "methods": [
+    {
+      "id": "narration-is-opt-in",
+      "name": "Choose narration deliberately",
+      "guidance": "Decide whether a voice serves this approach/format and audience. Music-led, kinetic-type, sizzle and many product-proof films may need no voice at all; a narrated task/demo or founder film needs one. Never add default voiceover to check a box."
+    },
+    {
+      "id": "write-and-direct-for-the-ear",
+      "name": "Write for the ear and direct performance",
+      "guidance": "Use short spoken clauses, concrete verbs and natural pauses. Do not read on-screen text word for word; say what the picture does not. Before committing, audition/compare level-matched excerpts with the approved reference and record pace, pronunciation, emotion, accent and fit. Keep exact model/voice/settings/take and listening notes; do not choose the first successful job."
+    },
+    {
+      "id": "voice-first-word-timing",
+      "name": "Render voice first; let word timings drive picture",
+      "guidance": "Generate/record and select narration before locking reveals, actions and sound. Align word timings to the script (`narration.py`) and drive reveals/captions/accents from actual timings. Leave silence around the decisive proof; let the proof settle. Verify captions/timing against the delivered audio, not just the script text."
+    },
+    {
+      "id": "mix-duck-and-stems",
+      "name": "Mix for intelligibility with swappable stems",
+      "guidance": "Keep dialogue (`dia`), music (`mx`) and effects (`fx`) separate. Duck music under speech, leave gaps around proof, and correct loudness/true peak by one static gain plus limiter using the craft audio targets. Swap a voice line/music through `film.py` so picture is copied; verify untouched stems retain hashes and the delivered mix re-measures. Do not let music mask dialogue."
+    },
+    {
+      "id": "disclose-voice-origin",
+      "name": "Disclose synthetic vs real voice",
+      "guidance": "A synthetic presenter is not a real founder, customer or testimonial. Record whether voice is human or generated, consent/rights, provider/model/price/terms/retention for external inserts, and apply destination disclosure. Do not fabricate a customer quote or impersonate a real person."
+    },
+    {
+      "id": "listening-review",
+      "name": "Critique by listening to the shipped file",
+      "guidance": "Review the exact delivered audio (or state honestly that it could not be auditioned). Check intelligibility, pronunciation, breathing/pauses, sync to action, ducking, music-vs-voice balance and ending. Compare with the strongest reference/anchor and record findings; if hearing is unavailable, keep the choice provisional."
+    }
+  ],
+  "quality_signals": [
+    "The narration decision fits the approach/brief; no default voiceover is added without reason.",
+    "Voice/audio selection came from auditioned excerpts with recorded observations and provenance.",
+    "Word timings/captions match the delivered audio and drive reveals/actions where intended.",
+    "Dialogue stem is separable; mix meets craft loudness/true-peak target and speech stays intelligible over music.",
+    "Voice origin/consent/disclosure is recorded; no invented testimonial or impersonation."
+  ],
+  "pitfalls": [
+    "Default voiceover reading a feature list or reading visible UI text aloud.",
+    "Selecting the first TTS success without auditioning pronunciation/pace/emotion.",
+    "Cloud/BYOK synthesis or external generated insert without explicit permission.",
+    "Music drowning speech or ducking missing around decisive lines.",
+    "Captions/reveals out of sync with the actual delivered audio.",
+    "One baked mix where a voice-line change re-encodes picture.",
+    "Presenting a synthetic presenter as a real founder/customer."
+  ],
+  "related_skills": [
+    "video-production",
+    "video-prose",
+    "video-music",
+    "video-edit",
+    "video-review",
+    "audio-tools",
+    "prose-studio"
+  ],
+  "sources": [
+    "docs/research/video/external-skills-2026-12-16.md",
+    "scenarios/audio-tools/skills/audio-tools/SKILL.md",
+    "tools/media-production/narration.py",
+    "tools/media-production/scene_audio.py",
+    "tools/media-production/film.py",
+    "templates/video/craft/audio/"
+  ],
+  "extension": {
+    "how": "Add or edit a route/capability JSON record under templates/video/capabilities/, keep the source and limits honest, then run `python3 tools/media-production/video_registry.py validate` and `python3 tools/media-production/video_registry.py sync-skills`. A new tool also needs an adapter record under templates/video/adapters/ when it is a reusable technology.",
+    "paths": [
+      "templates/video/capabilities/voice.json"
+    ],
+    "validate": "python3 tools/media-production/video_registry.py validate && python3 tools/media-production/video_registry.py sync-skills"
+  }
+}

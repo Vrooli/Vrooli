@@ -1,0 +1,114 @@
+{
+  "id": "podcast-clip",
+  "name": "Podcast Clip / AI Podcast Short",
+  "category": "direct-response",
+  "description": "A vertical clip from a longer conversation, opener cut to the claim or reveal, with speaker-attributed captions, a clean mix and one takeaway.",
+  "promise": "A viewer gets a complete insight and reason to watch the full episode or follow.",
+  "runtime_seconds": {
+    "min": 15,
+    "max": 90,
+    "default": 45
+  },
+  "aspect_ratios": [
+    "9:16",
+    "1:1",
+    "16:9"
+  ],
+  "channels": [
+    "youtube-shorts",
+    "tiktok",
+    "reels",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "claim-or-reveal-mid-sentence",
+    "first_seconds": 1,
+    "guidance": "Start exactly at the claim or reveal, no question/setup; package the promise in the title."
+  },
+  "structure": [
+    {
+      "role": "claim",
+      "seconds": [
+        0,
+        5
+      ],
+      "guidance": "Mid-claim cold open; speaker immediately visible/audible."
+    },
+    {
+      "role": "development",
+      "seconds": [
+        5,
+        30
+      ],
+      "guidance": "One contiguous insight with enough context; speaker changes marked."
+    },
+    {
+      "role": "takeaway",
+      "seconds": [
+        30,
+        42
+      ],
+      "guidance": "Land the useful line/action; no abrupt mid-sentence cut."
+    },
+    {
+      "role": "tag",
+      "seconds": [
+        42,
+        45
+      ],
+      "guidance": "Optional one-line follow/episode pointer."
+    }
+  ],
+  "visual_grammar": "Vertical crop with speaker framing, blurred/side-fill allowed if intentional, alternating speaker or speaker+content; large face or content detail; edit out filler; keep original frame or branded consistent kit.",
+  "typography": "Big-small minimal or word-by-word captions, speaker-colour subtitles; name tag only on first introduction; lower-third or centre safe area; captions <= 20 chars for fast shorts or broadcast style for long.",
+  "motion": "Cut on words/idea; punch-ins on the key word; b-roll/content inserts only when they add context; no whip-pans on every sentence.",
+  "sound": "Re-record or clean audio; voice primary; light music bed if any; match levels between speakers; no clipping; short silence allowed before the reveal.",
+  "design_aesthetics": [
+    "japanese-swiss",
+    "surfaces-materials-finishes-felt"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "Clip is coherent without the rest of the episode; no fabricated quote or context change.",
+    "Speaker attribution and synthetic voice disclosure where applicable."
+  ],
+  "technologies": [
+    "audio-tools",
+    "prose-studio",
+    "hyperframes",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "mic",
+  "skill_description": "Select and produce a vertical podcast or AI-podcast clip that opens on the claim, holds a complete insight and keeps speaker identity and captions clear.",
+  "workflow": [
+    "Read/transcribe the source and mark complete claim/reveal spans.",
+    "Check factual accuracy and permissions; cut a coherent excerpt with a landing line.",
+    "Frame vertical, assign speaker colours/name tags, clean mix and captions, review without audio and with."
+  ],
+  "failure_modes": [
+    "Opening on a question/setup",
+    "Abrupt cut before payoff",
+    "Captions cover faces/wrong speaker colour",
+    "Unattributed or altered quote"
+  ],
+  "disclosure": "Disclose AI-generated hosts/voices; preserve real speaker attribution and consent where applicable.",
+  "sources": [
+    "https://dsrx.vercel.app/r/ai-podcast-skill",
+    "library/video-story-and-formats/lists/02-viral-formats-by-lane.md",
+    "library/video-production-craft/lists/01-caption-styles.md"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

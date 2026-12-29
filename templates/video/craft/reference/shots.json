@@ -1,0 +1,143 @@
+{
+  "schema": "vrooli.video.craft.shots/v1",
+  "source": "unparalleled-motion-design join library + ui-perspective-shots camera families + motionmaxxing layout rules, adapted",
+  "note": "Open shot and join vocabulary for planning and directing code-drawn or captured films. Shot cards are starting recipes; combine, adapt or author new cards in a production and record the strongest choice.",
+  "camera_families": [
+    {
+      "id": "standard-angle",
+      "name": "Standard angle",
+      "use_when": "Feeds, tables and record pages; keep one angle and distance for a whole reel.",
+      "params": {"rz_deg": [-60, -54], "rx_deg": [50, 54], "perspective_px": [1450, 1600], "dz_px": [540, 680], "depth_band_px": [200, 240], "blur_near_px": [2, 2.2], "blur_far_px": [6, 6.5]},
+      "note": "Spinning the page about 55 deg flat then tilting back leaves text running up-right into depth at about 30-35 deg on screen."
+    },
+    {
+      "id": "macro-truck",
+      "name": "Macro sideways truck",
+      "use_when": "Pans across a long value, table columns, feed or label-to-value.",
+      "params": {"rz_deg": [-60, -4], "rx_deg": [55, 64], "dz_px": [820, 1000], "depth_band_px": [110, 170], "blur_near_px": [2.6, 2.8], "blur_far_px": [7.5, 8], "speed_pct_frame_width_per_second": [5, 8]},
+      "variants": {"long_value": {"rz_deg": [-14, -10], "rx_deg": [62, 64]}, "table_columns": {"rz_deg": [-8, -4], "rx_deg": [58, 60]}, "feed": {"rz_deg": [-60, -56], "rx_deg": [55, 57]}}
+    },
+    {
+      "id": "arc",
+      "name": "Arc around a pivot",
+      "use_when": "One showcase moment per reel: sweep, orbit or crane around a fixed pivot, constant camera distance.",
+      "params": {"duration_seconds": 5, "max_sweep_deg": 40, "speed": "constant with soft ramps over first and last quarter", "keep_dz_constant": true},
+      "variants": {"sweep": {"rz_deg": [-78, -38], "dz_px": [420, 450], "rx_deg": [56, 56]}, "orbit": {"rz_deg": [-62, -34], "rx_deg": [56, 56]}, "crane": {"rx_deg": [44, 64], "rz_deg": [-56, -56]}}
+    }
+  ],
+  "camera_rules": [
+    "Aim from measured coordinates, never from a screenshot guess.",
+    "Pick one move family for the whole film; pans plus holds are the default.",
+    "One move per shot: a pan keeps dz constant; a push-in keeps tx/ty/ox constant.",
+    "Keep angle and distance identical across the reel; only the target moves.",
+    "Run pans in the same direction; cut on motion, not from a still.",
+    "Drift at about 5-8% of frame width per second; faster tracks up to 12.5% read as a whip.",
+    "Holds of 1.5-5 s at zero are valid; never hold-glide-hold inside one shot.",
+    "First frame must read muted on a phone; never fade in from black.",
+    "End card: hard cut to clean card, then logo/title/URL focus in one after another around 0.15/0.35/0.9 s."
+  ],
+  "shot_cards": [
+    {
+      "id": "hook-object-arrival",
+      "roles": ["hook"],
+      "duration_seconds": [2, 3],
+      "move": "Subject already moving in frame 0; one hero plus at most one support.",
+      "layout": "Hero at optical centre; 40-57% of frame left free above and below the statement.",
+      "motion": {"entry_frames": [12, 14], "ease": "soft", "note": "Spend giant scale once and give it a physical cause."}
+    },
+    {
+      "id": "live-surface-pan",
+      "roles": ["demo", "proof", "turn"],
+      "duration_seconds": [3, 5],
+      "move": "Pan across a live surface at constant speed; rows/values change while the camera drifts.",
+      "layout": "Subject occupies 40-60% of frame height; UI reaches at least three frame edges.",
+      "motion": {"speed_pct_width_per_second": [5, 8], "ease": "linear drift", "cut": "in and out already moving"}
+    },
+    {
+      "id": "state-change-close",
+      "roles": ["proof", "demo"],
+      "duration_seconds": [3, 5],
+      "move": "Locked or slow constant pan focused on one record/value that visibly changes state.",
+      "layout": "Focus point sits on the changing element; one idea, no decorative zoom.",
+      "motion": {"value_swap_ms": 320, "highlight_settle_seconds": 1.25}
+    },
+    {
+      "id": "progressive-reveal",
+      "roles": ["proof", "demo", "turn"],
+      "duration_seconds": [4, 6],
+      "move": "Stacked rows/cards/labels arrive on a causal order; each arrival is a visible change.",
+      "layout": "One object or list column owns the frame; supporting elements replace rather than pile up.",
+      "motion": {"stagger_frames": [1, 3], "ease": "soft", "note": "Run moves about twice as long as the gap so tails overlap."}
+    },
+    {
+      "id": "comparison-match",
+      "roles": ["proof", "turn"],
+      "duration_seconds": [3, 4],
+      "move": "Before/after or us/them with matched framing and one visible change between states.",
+      "layout": "Equal height and shared baseline; in motion the two states share one hero frame or a camera pan links them.",
+      "motion": {"wipe_frames": [21, 30], "note": "Do not park two equal static panels side by side."}
+    },
+    {
+      "id": "counter-payoff",
+      "roles": ["proof"],
+      "duration_seconds": [2, 3],
+      "move": "A number physically counts, accumulates or resolves as a quantity the viewer can watch.",
+      "layout": "Hero number 22-29% of frame height; one supporting unit label at most.",
+      "motion": {"entry_blur_px": [2.5, 10], "ease": "firm"}
+    },
+    {
+      "id": "diagram-build",
+      "roles": ["turn", "proof", "demo"],
+      "duration_seconds": [4, 6],
+      "move": "Parts of a diagram build in causal order; camera stays still or drifts; final state is readable.",
+      "layout": "One diagram hero; labels only where the diagram needs them; quiet zones kept free.",
+      "motion": {"component_stagger_frames": [2, 5], "ease": "soft"}
+    },
+    {
+      "id": "hero-statement",
+      "roles": ["hook", "turn", "cta"],
+      "duration_seconds": [2, 3],
+      "move": "One centred line paced to speech, with a second visual voice still moving behind or beside it.",
+      "layout": "Baseline around y 0.52-0.54; ink 0.30-0.56 W for 3-5 words at 6.5-10% H; no kicker or sub-line.",
+      "motion": {"word_stagger_frames": [4, 6], "ease": "soft"}
+    },
+    {
+      "id": "proof-card-stack",
+      "roles": ["proof", "turn"],
+      "duration_seconds": [3, 5],
+      "move": "Real proof cards/spreads/covers arrive, separate and settle into a stack or grid.",
+      "layout": "One hero card plus supporting cards; keep outer safe band empty of text.",
+      "motion": {"stagger_frames": [3, 5], "ease": "glide / soft"}
+    },
+    {
+      "id": "end-card-focus-in",
+      "roles": ["cta"],
+      "duration_seconds": [2, 3],
+      "move": "Hard cut to clean card; mark, title and URL resolve from blur in sequence.",
+      "layout": "Lockup centred optically at x 0.46-0.50; one accent colour with one written meaning.",
+      "motion": {"focus_in_seconds": 0.7, "offsets_seconds": [0.15, 0.35, 0.9], "hold_max_seconds": 1.4}
+    }
+  ],
+  "joins": [
+    {"id": "numeral-carry", "name": "Numeral carry", "frames": [20, 30], "needs": "any", "how": "A big number or glyph in shot A scales and moves until it becomes the counter, label or ground of shot B; same glyph, ease in-out, motion blur on the move.", "payoff": "claim number becomes working number"},
+    {"id": "camera-through-object-fill", "name": "Camera into the object", "frames": [6, 24], "needs": "3d", "how": "Camera pushes into the product until one face fills the frame, cuts to a flat layer of the rendered colour, then retracts.", "payoff": "object becomes its facts"},
+    {"id": "bar-becomes-line", "name": "Bar becomes the line", "frames": [24, 30], "needs": "2d", "how": "A band from shot A thins and travels to become a rule, underline, desk line or horizon in shot B.", "payoff": "the claim is shown, not said"},
+    {"id": "push-through-type", "name": "Camera through the type", "frames": [30, 45], "needs": "any", "how": "Headline scales 1 to 1.8 with growing blur while the camera passes it and the next scene resolves behind.", "payoff": "tension to release"},
+    {"id": "zoom-into-subframe", "name": "Zoom into a sub-frame", "frames": [10, 14], "needs": "ui", "how": "Find a frame inside the frame (screen, window, cursor target) and zoom to it until it is the next shot, scale to about 160 percent with blur then settle.", "payoff": "the next scene is inside this one"},
+    {"id": "shape-match", "name": "Shape match", "frames": [8, 15], "needs": "any", "how": "A shape at the end of A is matched in size and position by a different thing at the start of B; cut at the shape's fastest movement.", "payoff": "focus shift with no seam"},
+    {"id": "object-wipe", "name": "Object wipe", "frames": [8, 15], "needs": "any", "how": "A foreground object passes or fills the lens; the cut hides at full cover.", "payoff": "time or place change"},
+    {"id": "brand-shape-mask", "name": "Brand-shape mask", "frames": [15, 24], "needs": "any", "how": "The incoming scene opens through a mask drawn from the brand's own geometry; mask covers the frame fully.", "payoff": "brand moment"},
+    {"id": "caret-grows-ground", "name": "Cursor grows into the ground", "frames": [30, 45], "needs": "ui", "how": "A blinking caret or cursor block grows until it fills the frame and becomes the next scene's ground colour.", "payoff": "the interface becomes the page"},
+    {"id": "frame-becomes-card", "name": "Frame becomes card", "frames": [12, 15], "needs": "any", "how": "A full-bleed picture shrinks into a rounded card on the next ground while its caption stays put.", "payoff": "memory to object"},
+    {"id": "hard-cut-on-impact", "name": "Hard cut on impact", "frames": [1, 1], "needs": "any", "how": "Cut on the exact frame of an impact cue; sound lands first by 0-2 frames; no transition effect.", "payoff": "decisive beat"},
+    {"id": "sound-bridge", "name": "Sound bridge", "frames": [12, 24], "needs": "any", "how": "One sound (riser, tone, hum) carries across the join and resolves on the arrival frame.", "payoff": "scene continuity"}
+  ],
+  "review_rules": [
+    "One idea per beat; hook/statement frames carry 1 hero plus at most 2 supports.",
+    "Page chrome is banned: no recurring corner labels, tracked-caps kickers, chapter counters, timecodes, header/footer bars or progress hairlines.",
+    "Two equal side-by-side panels are a deck layout unless one is clearly hero or the camera moves between them.",
+    "Camera stays alive on holds; no dead frame over 3 frames.",
+    "Hard cuts land on motion; incoming shot starts with something already moving.",
+    "Look at frames from the delivered file before claiming completion; green checks are necessary, not sufficient."
+  ]
+}

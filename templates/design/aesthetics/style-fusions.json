@@ -1,0 +1,128 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "style-fusions",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Combining two styles",
+  "records": [
+    {
+      "id": "style-fusions-space-age-dutch-golden-age",
+      "name": "Space Age + Dutch Golden Age",
+      "kind": "fusion",
+      "fields": {
+        "pair": "Space Age + Dutch Golden Age",
+        "hinge": "a liquid stream (word: *Melkweg*)",
+        "poster": "Vermeer's milkmaid pours milk that becomes the Gaia star map; \"MELK WEG\" in a heavy white grotesk on black"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Combining two styles"
+      ]
+    },
+    {
+      "id": "style-fusions-japanese-prints-swiss-design",
+      "name": "Japanese prints + Swiss design",
+      "kind": "fusion",
+      "fields": {
+        "pair": "Japanese prints + Swiss design",
+        "hinge": "parallel vertical lines",
+        "poster": "Hokusai's Kirifuri Falls continuing into a Swiss barcode stripe; bold sans over Prussian blue, red Japanese"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Combining two styles"
+      ]
+    },
+    {
+      "id": "style-fusions-vintage-type-botanical-prints",
+      "name": "Vintage type + botanical prints",
+      "kind": "fusion",
+      "fields": {
+        "pair": "Vintage type + botanical prints",
+        "hinge": "old-print ornament and engraving",
+        "poster": "a giant ornate serif \"&\" with peaches, poppies and peonies growing through it on dark plum"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Combining two styles"
+      ]
+    },
+    {
+      "id": "style-fusions-sports-photo-hud-graphics",
+      "name": "Sports photo + HUD graphics",
+      "kind": "fusion",
+      "fields": {
+        "pair": "Sports photo + HUD graphics",
+        "hinge": "the vault bar becomes the HUD's axis",
+        "poster": "a pole-vaulter on blue with a measuring bar and angle arc; giant yellow \"1/4000\""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Combining two styles"
+      ]
+    },
+    {
+      "id": "style-fusions-botanical-holographic-foil",
+      "name": "Botanical + holographic foil",
+      "kind": "fusion",
+      "fields": {
+        "pair": "Botanical + holographic foil",
+        "hinge": "the iris's name means \"rainbow\"",
+        "poster": "\"Named for the rainbow\": a Besler (1613) iris engraving in rainbow foil on black"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Combining two styles"
+      ]
+    },
+    {
+      "id": "style-fusions-nasa-photo-liquid-chrome",
+      "name": "NASA photo + liquid chrome",
+      "kind": "fusion",
+      "fields": {
+        "pair": "NASA photo + liquid chrome",
+        "hinge": "the reflection is the subject",
+        "poster": "\"REFLECTED\": a helmet-visor photo on bone, a ruled spec table"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Combining two styles"
+      ]
+    },
+    {
+      "id": "style-fusions-medieval-painting-gold-leaf",
+      "name": "Medieval painting + gold leaf",
+      "kind": "fusion",
+      "fields": {
+        "pair": "Medieval painting + gold leaf",
+        "hinge": "the halo already is gold",
+        "poster": "\"Aureola\": Simone Martini (c. 1326) cropped large on black, gold italic serif"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Combining two styles"
+      ]
+    },
+    {
+      "id": "style-fusions-japanese-ink-reeded-glass",
+      "name": "Japanese ink + reeded glass",
+      "kind": "fusion",
+      "fields": {
+        "pair": "Japanese ink + reeded glass",
+        "hinge": "",
+        "poster": "\"Pine Trees\": a Tōhaku pine and red sun on cream, a fluted glass strip refracting the right edge, a month timeline"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Combining two styles"
+      ]
+    }
+  ]
+}

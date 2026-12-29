@@ -1,0 +1,24 @@
+{
+  "$schema": "../../.vrooli/schemas/design-kit.schema.json",
+  "id": "book-studio-proof-desk",
+  "name": "Book Studio Proof Desk",
+  "version": "1.0.0",
+  "extends": "_base",
+  "default": false,
+  "feel": ["confident", "almost-borderless"],
+  "aesthetics": [],
+  "density": "balanced",
+  "modes": ["light", "dark"],
+  "type": "ui",
+  "radius": "subtle",
+  "motion": "expressive",
+  "imagery": "illustration",
+  "avoid": ["dark-terminal", "card-in-card", "pill-per-status"],
+  "surfaceProfile": "editorial",
+  "adapters": {
+    "react-vite-tailwind": {
+      "path": "adapters/react-vite-tailwind",
+      "supports": ["templates/scenarios/react-vite"]
+    }
+  }
+}

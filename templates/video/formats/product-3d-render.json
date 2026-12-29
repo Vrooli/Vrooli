@@ -1,0 +1,114 @@
+{
+  "id": "product-3d-render",
+  "name": "3D Product Hero / Device Film",
+  "category": "product-launch",
+  "description": "A fully rendered or high-craft object film: dark tease, reveal, macro mechanism tour and end card.",
+  "promise": "The product feels physically desirable and its mechanism is understood.",
+  "runtime_seconds": {
+    "min": 20,
+    "max": 75,
+    "default": 40
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "product-hunt"
+  ],
+  "hook": {
+    "archetype": "withheld-hero-object",
+    "first_seconds": 2,
+    "guidance": "Open on a macro sliver or one vivid material detail under rim light, not the whole product or a logo."
+  },
+  "structure": [
+    {
+      "role": "tease",
+      "seconds": [
+        0,
+        8
+      ],
+      "guidance": "Macro/metaphor in the dark under one rim light; withhold the whole object."
+    },
+    {
+      "role": "reveal",
+      "seconds": [
+        8,
+        18
+      ],
+      "guidance": "Match-cut or boot moment reveals the product and its defining form."
+    },
+    {
+      "role": "mechanism-tour",
+      "seconds": [
+        18,
+        34
+      ],
+      "guidance": "Three macro movements each explain/feel like one capability; page reads on beats."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        34,
+        40
+      ],
+      "guidance": "2-word payoff then 1-word mark/URL."
+    }
+  ],
+  "visual_grammar": "Product as lit object; consistent palette with one accent material/colour; controlled reflections; macro depth of field; negative space; mechanism shown by cutaway/exploded/assembly motion; no generic floating UI.",
+  "typography": "Lowercase light grotesk or editorial serif; white on dark ground; 2-3 word cards; wordmark last.",
+  "motion": "Continuous camera moves/morphs; ease both ends; anticipation before mechanical action; hold the hero after reveal; no linear turntable for 20 s.",
+  "sound": "Score/ambient design; mechanical tactile sound on movement; minimal or no voice; end on a clean hit.",
+  "design_aesthetics": [
+    "surfaces-materials-finishes-thermal-gradient",
+    "space-age"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "Every rendered frame matches approved product geometry/marks; no imaginary feature.",
+    "Model and material sources are reproducible and licensed."
+  ],
+  "technologies": [
+    "blender",
+    "asset-3d",
+    "image-tools",
+    "hyperframes",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "box",
+  "skill_description": "Produce a 3D product/device hero film with a withheld tease, clear reveal, macro mechanism moments, coherent material/light and clean sound design.",
+  "workflow": [
+    "Define the one hero form/material and the mechanism to reveal.",
+    "Build or source an accurate model: batch a brief through `tools/asset-3d` (Dust/TripoSR/authored or existing mesh) with a data-driven staging recipe, or model it directly; keep the editable source and canonical GLB; light with one key/rim and a controlled ground.",
+    "Storyboard macro movements and match cuts; render stills/animatic before full motion.",
+    "Animate camera/materials, sound design, check marks/geometry and export."
+  ],
+  "failure_modes": [
+    "Whole device in first second",
+    "Feature labels over a static turntable",
+    "Unlicensed model/mark",
+    "Generic dark-void glow"
+  ],
+  "disclosure": "Disclose rendered/generated product imagery; do not show unavailable features or alter shipped marks.",
+  "sources": [
+    "library/marketing-creative/lists/01-video-style-vocabulary.md#3d-product-render",
+    "library/video-production-craft/lists/13-animation-principles-and-timing.md"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

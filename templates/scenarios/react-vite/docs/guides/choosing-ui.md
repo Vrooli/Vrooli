@@ -36,8 +36,8 @@ that down. The gate checks that the question was asked.
 
 ## 2. Configure
 
-The shell is `AppShell` from the component library. `ui/src/layout/AppShell.tsx`
-sets three constants and plugs in the router; it draws nothing.
+Set the shell options on `LibraryAppShell` in `ui/src/layout/AppShell.tsx`.
+The template adapter also connects the router, translated labels, and brand.
 
 | Setting | Options | Choose |
 |---|---|---|
@@ -94,7 +94,7 @@ What the template already links, and what to reach for next:
 
 | Need | Library asset | Notes |
 |---|---|---|
-| Page title, description, actions | `PageHeader/2` | Every routed page opens with one. `level={2}` for a section; `density="compact"` inside a pane. |
+| Routed content | Named `section` with `PageHeader/2` | Use the shell's existing main landmark. `Page/1` supplies a main landmark of its own for standalone layouts. Use `PageHeader` with `level={2}` for subsection headings and `density="compact"` inside a pane. |
 | Settings rows | `SettingsList/1` + `Select/1` | Group by what a setting changes. Rows label their control for you; `RadioGroup/1` `variant="card"` when a choice needs a sentence of consequence. |
 | Nothing here yet | `EmptyState/1` | Say what would fill it. Never an empty box. |
 | Loading, empty, partial, error | `AsyncPanel/1` or `ExperienceSurface/1` | Every declared region renders through one so the state is machine-checkable. |

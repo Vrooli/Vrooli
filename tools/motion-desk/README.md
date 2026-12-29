@@ -57,10 +57,14 @@ python3 -s text_profiles.py PROFILE_SET.json EPISODE.json
 The selected profile must match the requested aspect. Storyboards use the
 existing 720×1280/1280×720 renderer raster. `preview_targets.py` can then
 produce a 1080×1920/1920×1080 review image with a clearly labeled fixture mask.
-`text_profiles.py` currently measures heading boxes against the profile safe
-rectangle and listed UI zones; it does not certify every animated glyph,
-caption or scene element. The platform profiles in the AV10 run document their
-source dates and limits.
+For each sampled beat in the target crop, you can declare `focus` (face, hand,
+equation, changed product state) and `overlays` (caption or callout). Both use
+lists of `{"id":"speaker","rect":[0.2,0.3,0.4,0.5]}` in normalized left, top,
+right, bottom coordinates. The existing heading check also respects focus.
+The command reports subject and overlay collisions with platform controls,
+plus overlays covering subjects. Use a separate scene for each crop and time.
+Bounds are supplied by the producer. Unsampled motion and device UI remain
+unverified. See AV10 work/focus-samples.json for two measured export examples.
 
 Episode data and retained voice takes are enough to reconstruct the pilot.
 The follow-up teaser uses the same renderer, voice, caption and verification

@@ -1,0 +1,117 @@
+{
+  "schema": "vrooli.video.research-dossier/v1",
+  "topic": "every wave is a circle",
+  "channel": "3blue1brown",
+  "format": "guided-lesson",
+  "question": "Can smooth, spinning circles add up to a sharp, repeating shape?",
+  "direction": {
+    "spine": "3blue1brown",
+    "look": "manim-math"
+  },
+  "claims": [
+    {
+      "id": "claim-1",
+      "beat": "worked-example",
+      "statement": "The partial sums of the square wave's Fourier series approach the square wave as more harmonic terms are added.",
+      "source": {
+        "url": "https://en.wikipedia.org/w/index.php?title=Square_wave&oldid=1279230098",
+        "title": "Wikipedia, 'Square wave' (revision 1279230098)",
+        "retrieved_at": "2026-12-22",
+        "hash": "f66848a53a66dd5559ecb688be89b6149922f1115d4ffe6fe820036a6524ae09"
+      },
+      "status": "sourced",
+      "note": ""
+    },
+    {
+      "id": "claim-2",
+      "beat": "the-rule",
+      "statement": "The odd square wave equals (4/pi) times the sum over odd n of sin(n*theta)/n.",
+      "source": {
+        "url": "https://en.wikipedia.org/w/index.php?title=Square_wave&oldid=1279230098",
+        "title": "Wikipedia, 'Square wave' (revision 1279230098)",
+        "retrieved_at": "2026-12-22",
+        "hash": "f66848a53a66dd5559ecb688be89b6149922f1115d4ffe6fe820036a6524ae09"
+      },
+      "status": "sourced",
+      "note": ""
+    },
+    {
+      "id": "claim-3",
+      "beat": "practice-together",
+      "statement": "Only odd harmonics appear for a half-wave-symmetric square wave; even harmonics vanish.",
+      "source": {
+        "url": "https://en.wikipedia.org/w/index.php?title=Fourier_series&oldid=1389118395",
+        "title": "Wikipedia, 'Fourier series' (revision 1389118395)",
+        "retrieved_at": "2026-12-22",
+        "hash": "011b03167c4f75862024672c276f5e16b96a8aeeabb8e18e439f397fa4cfd3bb"
+      },
+      "status": "sourced",
+      "note": ""
+    },
+    {
+      "id": "claim-4",
+      "beat": "practice-together",
+      "statement": "Near a jump the partial sums overshoot and oscillate (the Gibbs phenomenon); the error falls to zero elsewhere as terms increase.",
+      "source": {
+        "url": "https://en.wikipedia.org/w/index.php?title=Gibbs_phenomenon&oldid=1378651518",
+        "title": "Wikipedia, 'Gibbs phenomenon' (revision 1378651518)",
+        "retrieved_at": "2026-12-22",
+        "hash": "1eca417a363c0266d23e5e85facb0c3d39fa3285ce8599c770ad5e31829a0fc0"
+      },
+      "status": "sourced",
+      "note": ""
+    },
+    {
+      "id": "claim-5",
+      "beat": "your-turn",
+      "statement": "Any periodic signal can be represented as a Fourier series; Fourier introduced the idea studying heat conduction.",
+      "source": {
+        "url": "https://en.wikipedia.org/w/index.php?title=Fourier_series&oldid=1389118395",
+        "title": "Wikipedia, 'Fourier series' (revision 1389118395)",
+        "retrieved_at": "2026-12-22",
+        "hash": "011b03167c4f75862024672c276f5e16b96a8aeeabb8e18e439f397fa4cfd3bb"
+      },
+      "status": "sourced",
+      "note": ""
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://en.wikipedia.org/w/index.php?title=Fourier_series&oldid=1389118395",
+      "title": "Wikipedia, 'Fourier series' (revision 1389118395)",
+      "retrieved_at": "2026-12-22",
+      "hash": "011b03167c4f75862024672c276f5e16b96a8aeeabb8e18e439f397fa4cfd3bb"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?title=Gibbs_phenomenon&oldid=1378651518",
+      "title": "Wikipedia, 'Gibbs phenomenon' (revision 1378651518)",
+      "retrieved_at": "2026-12-22",
+      "hash": "1eca417a363c0266d23e5e85facb0c3d39fa3285ce8599c770ad5e31829a0fc0"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?title=Square_wave&oldid=1279230098",
+      "title": "Wikipedia, 'Square wave' (revision 1279230098)",
+      "retrieved_at": "2026-12-22",
+      "hash": "f66848a53a66dd5559ecb688be89b6149922f1115d4ffe6fe820036a6524ae09"
+    }
+  ],
+  "assets": [
+    {
+      "id": "anim-epicycles",
+      "kind": "broll",
+      "description": "Procedural epicycle (Fourier) animation drawing a square wave",
+      "source_url": "local://templates/video/code-film/examples/every-wave-is-a-circle",
+      "licence": "local-original",
+      "status": "cleared"
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "description": "Procedural ambient bed (A minor i-VI-III-VII), ducked under narration",
+      "source_url": "local://film_assemble.py#synth_music_bed",
+      "licence": "local-original",
+      "status": "cleared"
+    }
+  ],
+  "gaps": []
+}

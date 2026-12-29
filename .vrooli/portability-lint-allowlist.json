@@ -654,8 +654,8 @@
     },
     {
       "rule": "no-unguarded-shell-out",
-      "path": "scenarios/vrooli-onboarding/api/coverage_gaps_test.go",
-      "line": 165,
+      "path": "scenarios/vrooli-onboarding/api/internal/engine/executor_test.go",
+      "line": 92,
       "reason": "Existing shell boundary is platform-specific and retained pending native split; revisit during portability remediation.",
       "review_by": "2027-08-26"
     },
@@ -664,20 +664,6 @@
       "path": "resources/claude-code/cli/internal/statusline/statusline.go",
       "line": 190,
       "reason": "The statusline intentionally re-runs the operator-configured previous status command from its own state; this is the feature contract, not a toolchain or lifecycle spawn.",
-      "review_by": "2027-11-19"
-    },
-    {
-      "rule": "no-unguarded-kernel-fs",
-      "path": "internal/lifecycle/authentication_mode.go",
-      "line": 142,
-      "reason": "Existing kernel-filesystem read is platform-specific or already isolated by package contract; revisit during portability remediation.",
-      "review_by": "2027-11-19"
-    },
-    {
-      "rule": "no-unguarded-kernel-fs",
-      "path": "internal/lifecycle/deploy_report.go",
-      "line": 520,
-      "reason": "Existing kernel-filesystem read is platform-specific or already isolated by package contract; revisit during portability remediation.",
       "review_by": "2027-11-19"
     },
     {
@@ -917,6 +903,13 @@
       "line": 547,
       "reason": "Existing kernel-filesystem read is platform-specific or already isolated by package contract; revisit during portability remediation.",
       "review_by": "2027-11-19"
+    },
+    {
+      "rule": "no-unguarded-shell-out",
+      "path": "resources/claude-code/cli/internal/statusline/statusline.go",
+      "line": 216,
+      "reason": "This command intentionally preserves the operator's previously configured shell statusline; keep shell interpretation explicit and revisit when Claude Code's supported shell contract is portable across resource platforms.",
+      "review_by": "2027-06-10"
     }
   ]
 }

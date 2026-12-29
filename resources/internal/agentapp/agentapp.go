@@ -44,6 +44,9 @@ type Spec struct {
 	NoModelDiscovery bool
 	// WrapInstall extends the install-direct command.
 	WrapInstall func(cliapp.Command) cliapp.Command
+	// WrapUpdate extends the native update command. Resources whose update must
+	// pass through a shared lifecycle owner use this to avoid bypassing it.
+	WrapUpdate func(cliapp.Command) cliapp.Command
 	// InstallCommands follow install-direct and update in the Installation group.
 	InstallCommands []cliapp.Command
 	// CommandGroups follow the Installation group.
@@ -106,7 +109,11 @@ func New(spec Spec) (*cliapp.ResourceApp, error) {
 	if spec.WrapInstall != nil {
 		direct = spec.WrapInstall(direct)
 	}
-	installation := append([]cliapp.Command{direct, agentinstall.UpdateCommand(install)}, spec.InstallCommands...)
+	update := agentinstall.UpdateCommand(install)
+	if spec.WrapUpdate != nil {
+		update = spec.WrapUpdate(update)
+	}
+	installation := append([]cliapp.Command{direct, update}, spec.InstallCommands...)
 	commands := append(app.StandardLifecycleCommands(),
 		cliapp.CommandGroup{Title: "Installation", Commands: installation},
 		cliapp.CommandGroup{Title: "Configuration", Commands: []cliapp.Command{ensureCommand(spec, descriptor.Binary)}})

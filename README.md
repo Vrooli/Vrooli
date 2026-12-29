@@ -33,27 +33,24 @@ Vrooli is a local, cross-platform, self-improving software foundry. It gives you
 
 ## Quick Start
 
-Setup-path evidence tiers are maintained in the [platform support matrix](docs/reference/platform-support.md). The current paths are:
-
-- Linux
-- macOS (build-verified; hardware qualification in progress)
-- Windows via WSL2
-
-Native Windows setup is not yet supported for the full `vrooli setup` and `vrooli develop` lifecycle.
+The signed installer needs only a POSIX shell and `curl`; setup owns the selected host posture. Platform evidence tiers are in the [platform support matrix](docs/reference/platform-support.md), and platform-specific setup paths (macOS and native Windows) are in [Setup And First Run](#setup-and-first-run) and [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
 ```bash
-# Install the signed CLI + its matching source tree (no Go or git required)
+# Install the signed CLI + matching source tree
 curl -fsSL https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/install.sh | sh
 export PATH="$HOME/.vrooli/bin:$PATH"
 
-# Setup installs git, Go, and the selected host requirements
+# Inspect canonical setup profiles (development | production | minimal)
+vrooli setup profiles
+
+# Setup installs the selected host posture (default: development)
 vrooli setup
+
+# Or install + run setup in one command, e.g. a low-resource connected node:
+# curl -fsSL https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/install.sh | sh -s -- --run-setup --profile minimal
 
 # Start the development stack
 vrooli develop
-
-# Explore the CLI
-vrooli help
 ```
 
 <div align="center">
@@ -74,7 +71,7 @@ vrooli help
 - [What You Can Do Today](#what-you-can-do-today)
 - [Current State](#current-state)
 - [Core Concepts](#core-concepts)
-- [Quick Start](#quick-start-1)
+- [Setup And First Run](#setup-and-first-run)
 - [Development Workflow](#development-workflow)
 - [Repository Guide](#repository-guide)
 - [Roadmap Direction](#roadmap-direction)
@@ -235,7 +232,7 @@ Vrooli no longer assumes there is one packaging story for everything. Deployment
 
 See [docs/deployment/README.md](docs/deployment/README.md).
 
-## Quick Start
+## Setup And First Run
 
 ### 1. Set Up The Project
 
@@ -243,25 +240,32 @@ Setup availability is tiered; see the [platform support matrix](docs/reference/p
 
 - Linux is supported.
 - macOS (Intel and Apple Silicon) is build-verified; real-hardware qualification is in progress.
-- Windows via WSL2 follows the Linux path.
+- Windows native node setup is implemented through PowerShell; WSL2 follows the Linux path for full development.
 
-Native Windows setup is not yet supported for the full project lifecycle.
+Native Windows full-lifecycle qualification is still pending, but the signed PowerShell installer now installs the CLI, matching source tree, and Bridge node bundle, and `-RunSetup -Profile` runs native setup.
 
-The fresh-machine path needs only a POSIX shell and `curl`. If the standard OS
-archive or cryptography utilities are absent, the installer obtains `tar` or
-OpenSSL through the native package manager before authenticating the release.
-It does **not** require Go, git, Node, pnpm, Docker, or Homebrew up front:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/install.sh | sh
-export PATH="$HOME/.vrooli/bin:$PATH"
-vrooli setup
-```
+The fresh-machine path needs only a POSIX shell and `curl`. If OpenSSL is
+absent, the installer obtains it through the native package manager before
+authenticating the release. It does **not** require Go, git, tar, Node, pnpm,
+Docker, or Homebrew up front. On an interactive terminal, setup uses your
+normal sudo prompt when lightweight bootstrap tools or required safeguards need
+privilege; unattended onboarding uses passwordless sudo/provisioning instead.
+Set `VROOLI_NONINTERACTIVE=1` to force the unattended posture even inside a
+terminal. Run the install command from [Quick Start](#quick-start).
 
 The authenticated installer places the CLI in `~/.vrooli/bin` and a matching
-source archive under `~/.vrooli/src`; setup then installs git and Go before any
-source build needs them. Docker is demanded only when an enabled resource uses
-the Docker service/Compose runtime.
+source archive under `~/.vrooli/src`; setup owns the selected host posture.
+Profiles are named contracts rather than flag bundles: `development` installs
+the full toolchain and generated packages, `production` selects the production
+environment, and `minimal` is the low-resource connected-node posture (no
+resources or scenarios, no generated-package or scenario-CLI builds, no
+onboarding UI, and no Go requirement). The release installer honors that
+footprint too: `minimal` skips managed-service resource artifacts (or pass
+`--no-resources` to the `bridge-node` wrappers or
+`install.sh`/`vrooli node install-release`).
+`vrooli setup profiles --json` is the
+machine-readable query surface. Docker is demanded only when an enabled resource
+uses the Docker service/Compose runtime.
 
 For an existing contributor checkout, `make setup` remains the convenience
 entrypoint. It uses an installed `vrooli` when available and retains the
@@ -273,7 +277,7 @@ cd Vrooli
 make setup
 ```
 
-After setup, Vrooli attempts to open `vrooli-onboarding` automatically. That onboarding flow is the intended place to configure Vrooli behavior, select or review resources, validate secrets, and manage access-related setup before you start using the stack heavily.
+After setup, Vrooli opens `vrooli-onboarding` when it can, and prints its address when it cannot. Say there what you want from this computer. It shows the whole plan before it does anything, and later it is where you add and remove apps, bring keys, and change how Vrooli runs.
 
 ### macOS
 
@@ -288,16 +292,51 @@ Known platform limits and evidence tiers are in the [platform support matrix](do
 
 ### Windows
 
-If you are on Windows, use WSL2 with a Linux distribution such as Ubuntu, then
-run the POSIX installer and normal setup flow inside WSL. The PowerShell
-installer supplies the standalone native CLI, but the full project lifecycle is
-not yet supported on native Windows.
+For an attended trial of an inventory-only worker without a checkout, see
+[Managed Windows connection](docs/deployment/reference/windows-managed-connection.md).
+That qualification path covers fixed releases, task removal and recovery.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/install.sh | sh
-export PATH="$HOME/.vrooli/bin:$PATH"
-vrooli setup
+From a normal (non-WSL) PowerShell window, the signed installer supplies the
+native CLI, matching source tree, Bridge CLI, and node agent, and adds the
+install directory to your user PATH:
+
+```powershell
+$tmp = Join-Path $env:TEMP 'install-vrooli.ps1'
+Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/install.ps1 -OutFile $tmp
+& $tmp -Profile minimal
 ```
+
+Or install and run setup in one command from an **Administrator** PowerShell
+(native setup installs host packages and must run elevated; the Bridge node
+entrypoint below self-elevates through UAC for you):
+
+```powershell
+$tmp = Join-Path $env:TEMP 'install-vrooli.ps1'
+Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/install.ps1 -OutFile $tmp
+& $tmp -RunSetup -Profile minimal
+```
+
+To join this machine to a Vrooli Bridge control plane with no pre-shared pairing
+code (it prints confirmation words and waits for owner approval):
+
+```powershell
+irm https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/bridge-node.ps1 -OutFile "$env:TEMP\vrooli-bridge-node.ps1"
+& "$env:TEMP\vrooli-bridge-node.ps1" -ControlPlaneUrl http://swarminator:18767 -NodeName my-windows-node
+```
+
+The join command installs the signed `edge` node bundle with the low-resource
+`minimal` profile (which skips managed-service resource artifacts) and waits for
+owner approval on the control plane. No inbound ports are required; Windows
+may show one UAC prompt. Re-running converges or upgrades in place while
+preserving pairing; `vrooli.exe node plan --json` previews the resolved steps
+without executing them, and `vrooli.exe node status --check` reports local
+health, the last join outcome, the installed release revision/receipt, and next
+commands. Linux/macOS use the matching `install/bridge-node.sh`. Start with the
+[Add a Machine guide](scenarios/vrooli-bridge/docs/guides/add-a-machine.md) for
+exact commands and pairing approval; the
+[node bootstrap reference](scenarios/vrooli-bridge/bootstrap/README.md) carries
+flags, firewall admission, and recovery. WSL2 remains the fallback for the full
+development stack while native Windows qualification is completed.
 
 ### 2. Start The Development Environment
 
@@ -449,7 +488,7 @@ Vrooli is designed around local sovereignty, but deployment strategy depends on 
 
 - If you want the most complete and current experience, use the Tier 1 local/developer stack.
 - If you are evaluating desktop, mobile, SaaS, or appliance deployment paths, use the Deployment Hub to understand the current maturity and gaps before committing.
-- If you are on Windows today, treat WSL2 as the supported development path rather than native Windows setup.
+- If you are on Windows today, native node setup and Bridge join are available, while WSL2 remains the fallback for the full development stack until real-host qualification is complete.
 - If you want reliable off-network access from a phone or other remote device, plan on secure tunnel configuration as part of your Tier 1 setup rather than assuming local services are exposed automatically.
 
 See:

@@ -1,0 +1,119 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "tech-explainer-short",
+  "name": "Fast Tech Explainer (Short)",
+  "category": "longform-education",
+  "description": "A dense, funny short that explains one technology idea fast, names the three things that matter, and delivers the gotcha.",
+  "promise": "The viewer gets a working mental model of the technology in a few minutes and remembers the trade-off.",
+  "runtime_seconds": {
+    "min": 180,
+    "max": 600,
+    "default": 300
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16"
+  ],
+  "channels": [
+    "youtube",
+    "youtube-shorts",
+    "tiktok"
+  ],
+  "hook": {
+    "archetype": "magician-stun-gun",
+    "first_seconds": 3,
+    "guidance": "Open on the most surprising consequence and name the technology in the same breath."
+  },
+  "structure": [
+    {
+      "role": "hook",
+      "seconds": [
+        0,
+        6
+      ],
+      "guidance": "The surprising consequence; no intro, no channel name."
+    },
+    {
+      "role": "the-thing",
+      "seconds": [
+        6,
+        60
+      ],
+      "guidance": "What it is in one plain sentence, then one concrete comparison."
+    },
+    {
+      "role": "three-moves",
+      "seconds": [
+        60,
+        180
+      ],
+      "guidance": "Three things that matter, each shown not told; keep one idea per item."
+    },
+    {
+      "role": "gotcha",
+      "seconds": [
+        180,
+        240
+      ],
+      "guidance": "The catch or trade-off nobody mentions."
+    },
+    {
+      "role": "verdict",
+      "seconds": [
+        240,
+        300
+      ],
+      "guidance": "One-line verdict and, if useful, the one command or next step."
+    }
+  ],
+  "visual_grammar": "Screen-native: code, terminals, UI and fast motion graphics with a strong type system; high information density but one idea per beat; dark editor look.",
+  "typography": "Monospace plus a bold grotesque; code highlighted and legible; captions on and punchy.",
+  "motion": "Hard cuts on syllables, whip-pans, zooms to the exact line of code; motion is punctuation, not decoration.",
+  "sound": "No music or a driving bed; keyboard and terminal SFX; the voice is fast and clear.",
+  "design_aesthetics": [
+    "screen-internet-the-2024-26-ai-default-look",
+    "tech-spec"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; the first seconds name the subject, artefact or question.",
+    "Every factual claim traces to a cited source or a captured artefact, or is explicitly marked as a gap or an intuition.",
+    "No page chrome: no section labels, slide numbers, headers, footers, counters or progress bars ever appear in frame.",
+    "One idea per beat; every beat resolves before the next begins.",
+    "Type is legible at phone width and stays inside platform masks; captions are timed to the mix."
+  ],
+  "technologies": [
+    "html-film",
+    "ffmpeg",
+    "clip-harvest"
+  ],
+  "skills": [
+    "video-research",
+    "video-prose",
+    "video-edit",
+    "video-review",
+    "video-channel-fireship"
+  ],
+  "workflow": [
+    "Boil the idea to three things that matter and one gotcha.",
+    "Write the script at the pace of the edit; every line earns its seconds.",
+    "Build the screen-native graphics and code highlights; verify the code actually runs.",
+    "Cut to syllables and check muted comprehension.",
+    "Register the master; link the working code or command in the description."
+  ],
+  "failure_modes": [
+    "Explaining nothing but vibes and jump cuts",
+    "Code shown that does not compile or a command that does not run",
+    "Information density with no model to hang it on",
+    "Filler intro or outro",
+    "Copyrighted meme clips used as the substance"
+  ],
+  "skill_description": "Produce a dense, funny short that gives a real mental model of one technology and names the trade-off, with runnable code.",
+  "disclosure": "Show and link real, runnable code; disclose when a demo is simulated.",
+  "sources": [
+    "templates/video/channels/fireship.json",
+    "docs/research/video/corpora/video-story-and-formats/lists/02-viral-formats-by-lane.md"
+  ],
+  "evidence_grade": "directional",
+  "status": "active",
+  "generate_skill": true
+}

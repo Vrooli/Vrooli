@@ -1,0 +1,112 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "live-action-story",
+  "name": "Live-Action Story",
+  "category": "story",
+  "description": "A scripted or staged scene with people where the product arrives as the answer or as one beat, with the human problem spending real time before the product.",
+  "promise": "The viewer feels the human problem and recognizes the product as the turn of the story.",
+  "runtime_seconds": {
+    "min": 25,
+    "max": 90,
+    "default": 45
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "human-tension-before-product",
+    "first_seconds": 2,
+    "guidance": "Open on the person and the tension in one concrete action; do not open on the product or a logo."
+  },
+  "structure": [
+    {
+      "role": "tension",
+      "seconds": [
+        0,
+        10
+      ],
+      "guidance": "A person in a real situation with a concrete problem or desire, product absent."
+    },
+    {
+      "role": "turn",
+      "seconds": [
+        10,
+        22
+      ],
+      "guidance": "The product enters as the answer or one beat; the action changes state visibly."
+    },
+    {
+      "role": "result",
+      "seconds": [
+        22,
+        36
+      ],
+      "guidance": "The human consequence of the result, shown through face, hand or action."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        36,
+        45
+      ],
+      "guidance": "One-line slogan or name, held 2-4 s; no feature list."
+    }
+  ],
+  "visual_grammar": "Staged real scenes with motivated light and practical colour; product in hand or as a real prop; shallow depth of field; no fake UI mockups or generic AI montage look.",
+  "typography": "Almost no added type; one end slogan of 2-6 words; dialogue/captions at 2.2-2.8% frame height; no HUD labels.",
+  "motion": "Camera follows the actor's action; cut on action and reaction; 3-6 shots per 10 s; hold the turn long enough to read; avoid slow-motion clich\u00e9.",
+  "sound": "Dialogue and real room sound carry the scene; music enters at the turn; no wall-to-wall voiceover explaining the joke or feeling.",
+  "design_aesthetics": [
+    "magazine-cover",
+    "torn-paper-portrait",
+    "soft-focus-screened"
+  ],
+  "quality_rules": [
+    "The human problem gets meaningful screen time before the product enters.",
+    "Every person is real, consented or clearly disclosed synthetic talent; no fake testimonial.",
+    "The product's turn is visible and honest; no miracle result unsupported by evidence.",
+    "No feature list or bullet takeaway; one slogan at most.",
+    "Text captions stay inside safe zones and never cover a face or the decisive action.",
+    "Disclose AI-generated footage/voices at birth and on the platform."
+  ],
+  "technologies": [
+    "image-tools",
+    "audio-tools",
+    "ffmpeg",
+    "remotion",
+    "browser-automation-studio"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer feels the human problem and recognizes the product as the turn of the story.",
+  "workflow": [
+    "Write the one human tension and the turn; keep the script visual and short.",
+    "Cast or generate consented talent and lock the scene, wardrobe and light.",
+    "Shoot/stage the tension, turn and result with clear actions and reactions.",
+    "Sound-design the turn, add one slogan, and review muted.",
+    "Export with talent/disclosure and a truthful claims record."
+  ],
+  "failure_modes": [
+    "Opening on the product",
+    "A product feature list as the punchline",
+    "Unsupported miracle result",
+    "Fabricated customer story"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#live-action-story"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

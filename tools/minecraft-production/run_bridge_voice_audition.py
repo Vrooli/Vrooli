@@ -9,9 +9,12 @@ import subprocess
 import sys
 import time
 
-REPO = Path("/home/matthalloran8/Vrooli")
-RUN = Path("/home/matthalloran8/.vrooli/research/topics/ai-video-production-and-funnels/runs/video-and-book-production-20261202/av8")
-CLI = Path("/home/matthalloran8/.vrooli/bin/audio-tools")
+REPO = Path(os.environ.get("VROOLI_REPO_ROOT", str(Path(__file__).resolve().parents[2]))).resolve()
+RUN = Path(os.environ.get(
+    "AV8_RUN_ROOT",
+    Path.home() / ".vrooli/research/topics/ai-video-production-and-funnels/runs/video-and-book-production-20261202/av8",
+)).resolve()
+CLI = Path(os.environ.get("VROOLI_BIN_DIR", str(Path.home() / ".vrooli/bin"))) / "audio-tools"
 AUDITION = REPO / "scenarios/audio-tools/scripts/audition-narration.py"
 
 

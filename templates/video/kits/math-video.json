@@ -1,0 +1,69 @@
+{
+  "schema": "vrooli.video.production-kit/v1",
+  "id": "math-video",
+  "name": "Math Video Kit",
+  "kind": "educational",
+  "description": "The environment for a publishable mathematical film: Manim for continuous transforming maths, Lean for machine-checked proof claims, and the math-visual-essay format and Manim stage style.",
+  "promise": "Produce a mathematics video at 3Blue1Brown-level clarity where the idea is seen before it is named and proof-based claims are checked.",
+  "audience": "Curious adults and students who want to genuinely understand the maths.",
+  "objective": "A long-form maths essay whose claims are machine-checked where possible and whose visuals transform continuously.",
+  "runtime": {
+    "min": 240,
+    "max": 1500,
+    "default": 600
+  },
+  "adapters": [
+    "manim",
+    "lean-proof",
+    "ffmpeg",
+    "html-film"
+  ],
+  "formats": [
+    "math-visual-essay",
+    "guided-lesson"
+  ],
+  "styles": [
+    "manim-math"
+  ],
+  "capabilities": [
+    "research",
+    "prose",
+    "edit",
+    "styles",
+    "review",
+    "delivery",
+    "sourcing"
+  ],
+  "tools": [
+    "lean templates/video/math/claims-example.lean",
+    "manim render <scene.py> -qh",
+    "python3 tools/media-production/storyboard.py validate",
+    "video-studio productions create --title \"<title>\" --format math-visual-essay"
+  ],
+  "prerequisites": [
+    "Manim and a LaTeX toolchain installed; Lean 4 + lake for formal verification; FFmpeg; a narration voice.",
+    "The `lean-proof` adapter is `available` (verified on Lean 4.37.1 with templates/video/math/claims-example.lean); the `manim` adapter is still `planned`, so the first production must prove the render route before scaling."
+  ],
+  "research": [
+    "templates/video/channels/3blue1brown.json",
+    "templates/video/channels/khan-academy.json",
+    "docs/research/video/corpora/video-production-craft/lists/16-explainer-motion-design.md"
+  ],
+  "evidence": [
+    "One rendered proof film in the manim-math style with a render receipt",
+    "A Lean claims file that compiles and maps stated lemmas to proof terms (done: Lean 4.37.1, ~/.vrooli/evidence/video-lean-proof-2026-12-22/)",
+    "An operator exact-version rating >= 9.5 publishable for the first master"
+  ],
+  "failure_modes": [
+    "Baking maths as images so steps cannot transform",
+    "Stating a proof that was never proved",
+    "Section labels or slide numbers on screen"
+  ],
+  "status": "active",
+  "sources": [
+    "templates/video/formats/math-visual-essay.json",
+    "templates/video/styles/catalog.json",
+    "templates/video/adapters/manim.json",
+    "templates/video/adapters/lean-proof.json"
+  ]
+}

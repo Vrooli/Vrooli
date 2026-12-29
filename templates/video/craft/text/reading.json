@@ -1,0 +1,30 @@
+{
+  "schema": "vrooli.video.text-reading/v1",
+  "sentence": {
+    "reading_speed_cps_adult": 17,
+    "reading_speed_cps_children": 13,
+    "max_chars_per_line": 42,
+    "max_lines": 2,
+    "min_duration_seconds": 0.8,
+    "out_linger_seconds": 0.5,
+    "gap_frames": {
+      "allowed_small_max": 2,
+      "allowed_large_min": 12
+    }
+  },
+  "chunk": {
+    "reading_speed_cps": 20,
+    "max_chars_per_line": 20,
+    "max_lines": 1,
+    "min_duration_seconds": 1.2,
+    "gap_frames": {
+      "allowed_small_max": 0,
+      "allowed_large_min": 12
+    }
+  },
+  "variety": {
+    "film_over_seconds": 30,
+    "min_distinct_families": 2,
+    "source": "video-production-craft/lists/01-caption-styles.md#variety-rule"
+  }
+}

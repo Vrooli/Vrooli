@@ -1,0 +1,32 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "lean-proof",
+  "name": "Lean 4 Proof Checker",
+  "kind": "script",
+  "owner_type": "local",
+  "owner": "vrooli",
+  "description": "Machine-checked formalization of a film's mathematical claims, so a proof-based educational film states only lemmas that actually compile and marks every unproven assumption.",
+  "capabilities": [
+    "research",
+    "review"
+  ],
+  "inputs": [
+    "claim list",
+    "lemma statements",
+    "Lean project or single file"
+  ],
+  "outputs": [
+    "compiled proof terms",
+    "axiom/assumption report",
+    "claim-to-lemma map"
+  ],
+  "aspect_ratios": [
+    "16:9"
+  ],
+  "deterministic_seed": false,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "Entrypoint: `lean <file.lean>` or `lake build`. Verified on Lean 4.37.1 with the four-lemma starter `templates/video/math/claims-example.lean` (`lean claims-example.lean` exits 0); evidence at ~/.vrooli/evidence/video-lean-proof-2026-12-22/. This verifies the mathematics only, never the story, visuals or rights. A claim that cannot be formalized cheaply stays in the film only as an explicitly labelled intuition, not a proof. Mathlib is not bundled; a film needing analysis records the added library and build."
+}

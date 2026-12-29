@@ -1,0 +1,115 @@
+{
+  "id": "3d-explainer",
+  "name": "3D Story Explainer",
+  "category": "explainer",
+  "description": "A 3D scenes-and-camera explanation in the Zack D. Films / Deser style: one question, fast visual scenes, a narrator and a reveal or twist.",
+  "promise": "A complex fact becomes a sequence of concrete 3D images a viewer can retell.",
+  "runtime_seconds": {
+    "min": 35,
+    "max": 90,
+    "default": 55
+  },
+  "aspect_ratios": [
+    "9:16",
+    "16:9"
+  ],
+  "channels": [
+    "youtube-shorts",
+    "tiktok",
+    "reels",
+    "youtube"
+  ],
+  "hook": {
+    "archetype": "what-if-or-forbidden-question",
+    "first_seconds": 2,
+    "guidance": "Open on the first impossible/curious 3D image with a concrete question or claim; no logo."
+  },
+  "structure": [
+    {
+      "role": "hook",
+      "seconds": [
+        0,
+        4
+      ],
+      "guidance": "One arresting 3D image + question in <= 12 words."
+    },
+    {
+      "role": "scenario-one",
+      "seconds": [
+        4,
+        20
+      ],
+      "guidance": "Show the first consequence as a moving 3D scene; one camera move."
+    },
+    {
+      "role": "turn",
+      "seconds": [
+        20,
+        42
+      ],
+      "guidance": "Escalate or reveal the hidden mechanism/twist; keep causality visible."
+    },
+    {
+      "role": "landing",
+      "seconds": [
+        42,
+        55
+      ],
+      "guidance": "Brief explanation and closing image; no recap montage."
+    }
+  ],
+  "visual_grammar": "Simple 3D models with clear silhouettes, strong single key/rim light, one dominant palette per scene, camera motivated; motion comes from scene mechanics and camera moves, not random shake; text labels only for names/numbers.",
+  "typography": "Large short captions (3-6 words) or one bold keyword; minimal labels; avoid covering the action; vertical safe-zone checked.",
+  "motion": "Fast scene changes on narration beats; ease camera at both ends; animate anticipation and consequence; 4-8 visual changes per 10 s but each readable.",
+  "sound": "Synthetic or directed voice at 2.5-3.0 words/s; ambient bed and one impact/stinger on the turn; no wall-to-wall effects; mix -14 LUFS.",
+  "design_aesthetics": [
+    "space-age",
+    "surfaces-materials-finishes-thermal-gradient",
+    "neighbouring-looks-neo-swiss-japanese-swiss"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "Every scene has one visible cause and one effect; no scene exists only to decorate narration.",
+    "3D claim accuracy and model placement checked at anchor frames."
+  ],
+  "technologies": [
+    "blender",
+    "asset-3d",
+    "hyperframes",
+    "audio-tools",
+    "image-tools",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "box",
+  "skill_description": "Produce a fast 3D story-explainer reel with a curiosity question, visible causal scenes, a turn/twist and directed voice/sound.",
+  "workflow": [
+    "Choose one fact and the exact misconception/curiosity behind it.",
+    "Write 4-6 scenes with one visual consequence each and a turn; budget words by runtime.",
+    "Prototype one scene in Blender/code; reuse the staging camera/light recipes in `templates/video/craft/3d/staging.json` and generate props with `tools/asset-3d`, set the light/palette system, then build the rest.",
+    "Render, check scene causality and caption safe zones, review muted and with sound."
+  ],
+  "failure_modes": [
+    "Scenes that only illustrate narration",
+    "Logo/title opener",
+    "Generic dark-void glow",
+    "Unclear geography or cause"
+  ],
+  "disclosure": "Disclose synthetic visuals/voice; do not fabricate facts or present speculative outcomes as settled science.",
+  "sources": [
+    "https://dsrx.vercel.app/r/zack-style-explainer-skill",
+    "library/marketing-creative/lists/01-video-style-vocabulary.md"
+  ],
+  "evidence_grade": "E2",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

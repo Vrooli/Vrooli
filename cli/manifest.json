@@ -12,9 +12,42 @@
           "description": "Launch an allowlisted coding-agent CLI with inherited terminal input and output.",
           "flags": [
             {
+              "name": "runner",
+              "description": "Coding-agent runner.",
+              "default": "claude",
+              "values": ["claude", "codex", "opencode", "grok", "antigravity"]
+            },
+            {
+              "name": "prompt",
+              "description": "Optional non-interactive prompt."
+            },
+            {
+              "name": "timeout",
+              "description": "Bound a waiting agent invocation; zero uses the caller deadline."
+            },
+            {
+              "name": "cwd",
+              "description": "Optional working directory."
+            },
+            {
+              "name": "arg",
+              "repeatable": true,
+              "description": "Additional argv token passed to the runner."
+            },
+            {
               "name": "claim",
               "repeatable": true,
               "description": "Path this session will edit; a live holder of an overlapping claim is named and the launch continues (advisory)."
+            },
+            {
+              "name": "mcp",
+              "repeatable": true,
+              "description": "MCP server ID from the shared catalog; supported only by verified harness adapters."
+            },
+            {
+              "name": "require-native-identity",
+              "bool": true,
+              "description": "Refuse protected startup without native identity; broker refusal is terminal."
             }
           ],
           "binding": {
@@ -26,7 +59,8 @@
             "permissions": [
               "filesystem:read",
               "filesystem:write",
-              "network:external"
+              "network:external",
+              "process:spawn"
             ]
           },
           "architecture": {
@@ -395,6 +429,23 @@
           ],
           "flags": [
             {
+              "name": "operation-id",
+              "bind": {
+                "field": "operation_id"
+              },
+              "description": "Follow the exact attempt returned by status or a previous wait."
+            },
+            {
+              "name": "instance",
+              "local_only": true,
+              "description": "Select the client connection target before RPC dispatch"
+            },
+            {
+              "name": "node",
+              "local_only": true,
+              "description": "Select the client connection target before RPC dispatch"
+            },
+            {
               "name": "timeout",
               "bind": {
                 "field": "timeout_seconds"
@@ -434,6 +485,13 @@
               "name": "name",
               "required": true,
               "description": "Scenario name."
+            }
+          ],
+          "flags": [
+            {
+              "name": "path",
+              "local_only": true,
+              "description": "Resolve the local scenario from a custom path."
             }
           ],
           "binding": {
@@ -691,6 +749,7 @@
           "flags": [
             {
               "name": "path",
+              "local_only": true,
               "description": "Resolve a running scenario started from this physical scenario directory"
             },
             {
@@ -1178,6 +1237,349 @@
               }
             },
             {
+              "name": "offers",
+              "description": "Show added apps, apps on offer and what can be updated.",
+              "flags": [
+                {
+                  "name": "refresh",
+                  "bool": true,
+                  "description": "Ask the site first; the last good list stays when that fails."
+                },
+                {
+                  "name": "json",
+                  "bool": true,
+                  "description": "Print the list as JSON."
+                }
+              ],
+              "binding": {
+                "kind": "local"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": true,
+                "permissions": [
+                  "filesystem:read",
+                  "network:external"
+                ]
+              }
+            },
+            {
+              "name": "add",
+              "description": "Add an app that vrooli.com offers. Shows the plan until --yes or --plan.",
+              "positionals": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "description": "App id."
+                }
+              ],
+              "flags": [
+                {
+                  "name": "yes",
+                  "bool": true,
+                  "description": "Do it now."
+                },
+                {
+                  "name": "plan",
+                  "description": "Do exactly the plan with this digest, or nothing."
+                },
+                {
+                  "name": "json",
+                  "bool": true,
+                  "description": "One JSON line for each step; the last line is the answer."
+                }
+              ],
+              "binding": {
+                "kind": "local"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "filesystem:read",
+                  "filesystem:write",
+                  "network:external",
+                  "process:spawn"
+                ],
+                "requires_confirmation": true
+              }
+            },
+            {
+              "name": "update",
+              "description": "Update an app to the release on offer. The old one stays until the new one answers.",
+              "positionals": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "description": "App id."
+                }
+              ],
+              "flags": [
+                {
+                  "name": "yes",
+                  "bool": true,
+                  "description": "Do it now."
+                },
+                {
+                  "name": "plan",
+                  "description": "Do exactly the plan with this digest, or nothing."
+                },
+                {
+                  "name": "set-mine-aside",
+                  "bool": true,
+                  "description": "Update an app that was changed here too, and keep the changed copy beside the new one."
+                },
+                {
+                  "name": "json",
+                  "bool": true,
+                  "description": "One JSON line for each step; the last line is the answer."
+                }
+              ],
+              "binding": {
+                "kind": "local"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "filesystem:read",
+                  "filesystem:write",
+                  "network:external",
+                  "process:spawn"
+                ],
+                "requires_confirmation": true
+              }
+            },
+            {
+              "name": "go-back",
+              "description": "Go back to the release an added app had before its update.",
+              "positionals": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "description": "App id."
+                }
+              ],
+              "flags": [
+                {
+                  "name": "yes",
+                  "bool": true,
+                  "description": "Do it now."
+                },
+                {
+                  "name": "plan",
+                  "description": "Do exactly the plan with this digest, or nothing."
+                },
+                {
+                  "name": "copy",
+                  "description": "Go back to this changed copy instead of the previous release."
+                },
+                {
+                  "name": "data",
+                  "description": "Use this older copy of what was made with it. The plan lists them."
+                },
+                {
+                  "name": "json",
+                  "bool": true,
+                  "description": "One JSON line for each step; the last line is the answer."
+                }
+              ],
+              "binding": {
+                "kind": "local"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "filesystem:read",
+                  "filesystem:write",
+                  "process:spawn"
+                ],
+                "requires_confirmation": true
+              }
+            },
+            {
+              "name": "remove",
+              "description": "Remove an added app. What was made with it stays unless --delete-data.",
+              "positionals": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "description": "App id."
+                }
+              ],
+              "flags": [
+                {
+                  "name": "yes",
+                  "bool": true,
+                  "description": "Do it now."
+                },
+                {
+                  "name": "plan",
+                  "description": "Do exactly the plan with this digest, or nothing."
+                },
+                {
+                  "name": "delete-data",
+                  "bool": true,
+                  "description": "Also delete everything that was made with it."
+                },
+                {
+                  "name": "copy",
+                  "description": "Delete only this changed copy. The app stays."
+                },
+                {
+                  "name": "data",
+                  "description": "Use this older copy of what was made with it for the app that came with Vrooli."
+                },
+                {
+                  "name": "json",
+                  "bool": true,
+                  "description": "One JSON line for each step; the last line is the answer."
+                }
+              ],
+              "binding": {
+                "kind": "local"
+              },
+              "governance": {
+                "effect": "destructive",
+                "run_eligible": false,
+                "permissions": [
+                  "filesystem:read",
+                  "filesystem:write",
+                  "process:spawn"
+                ],
+                "requires_confirmation": true
+              }
+            },
+            {
+              "name": "package",
+              "description": "Make an unsigned app package from an app in this repository.",
+              "positionals": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "description": "App id."
+                }
+              ],
+              "flags": [
+                {
+                  "name": "stage",
+                  "description": "New or empty folder for the package and its unsigned entry."
+                },
+                {
+                  "name": "publisher",
+                  "description": "Who publishes it."
+                },
+                {
+                  "name": "license",
+                  "description": "Its license."
+                },
+                {
+                  "name": "json",
+                  "bool": true,
+                  "description": "Print the entry as JSON."
+                }
+              ],
+              "binding": {
+                "kind": "local"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": true,
+                "permissions": [
+                  "filesystem:read",
+                  "filesystem:write",
+                  "process:spawn"
+                ]
+              }
+            },
+            {
+              "name": "mode",
+              "description": "Show or choose how an app runs: always_on, when_needed or put_away.",
+              "positionals": [
+                {
+                  "name": "app",
+                  "description": "App name. Leave it out to list every app."
+                },
+                {
+                  "name": "mode",
+                  "description": "always_on, when_needed or put_away. Leave it out to only show it."
+                }
+              ],
+              "flags": [
+                {
+                  "name": "move-over",
+                  "bool": true,
+                  "description": "Give every app its first mode, once, from the older settings. A copy of those is kept."
+                },
+                {
+                  "name": "dry-run",
+                  "bool": true,
+                  "description": "With --move-over: only print the list and its name."
+                },
+                {
+                  "name": "keep-on",
+                  "description": "With --move-over, keep selected open apps always on. Give comma-separated names from the review list or all."
+                },
+                {
+                  "name": "plan",
+                  "description": "With --move-over: the list you saw, by the name --dry-run gave it."
+                },
+                {
+                  "name": "undo",
+                  "bool": true,
+                  "description": "With --move-over: take the move back. Other settings stay as they are."
+                },
+                {
+                  "name": "json",
+                  "bool": true,
+                  "description": "Emit JSON output."
+                }
+              ],
+              "binding": {
+                "kind": "local"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": true,
+                "permissions": [
+                  "filesystem:read",
+                  "filesystem:write",
+                  "process:spawn"
+                ]
+              }
+            },
+            {
+              "name": "wake",
+              "description": "Open an app: start it when it sleeps, wait until it answers and print its address.",
+              "positionals": [
+                {
+                  "name": "app",
+                  "required": true,
+                  "description": "App name."
+                }
+              ],
+              "flags": [
+                {
+                  "name": "json",
+                  "bool": true,
+                  "description": "Emit JSON output."
+                }
+              ],
+              "binding": {
+                "kind": "local"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": true,
+                "permissions": [
+                  "filesystem:read",
+                  "filesystem:write",
+                  "process:spawn"
+                ]
+              }
+            },
+            {
               "name": "timings",
               "description": "Read recorded scenario lifecycle timing observations.",
               "binding": {
@@ -1479,6 +1881,21 @@
               "filesystem:write",
               "network:internal",
               "process:spawn"
+            ]
+          }
+        },
+        {
+          "name": "jobs",
+          "description": "Root command entry: jobs.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
             ]
           }
         },
@@ -2909,6 +3326,28 @@
               }
             },
             {
+              "name": "preflight",
+              "description": "Preview the app preference migration and check for competing tasks or an interrupted transition without activating the checkout.",
+              "flags": [
+                {
+                  "name": "json",
+                  "description": "Emit JSON output.",
+                  "bool": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "preflight"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "filesystem:read"
+                ]
+              }
+            },
+            {
               "name": "apply",
               "description": "Qualify and activate a candidate root executable with independent rollback.",
               "flags": [
@@ -4094,19 +4533,29 @@
         },
         {
           "name": "desktop-session",
-          "description": "Inspect a live Linux desktop session and X-server peer association using an explicit peer PID or display.",
+          "description": "Inspect a Linux desktop login using one peer PID, X11 display or Wayland user peer.",
           "flags": [
             {
               "name": "session-id",
-              "description": "Exact logind session ID."
+              "description": "Exact logind session ID or active-user for Wayland discovery."
             },
             {
               "name": "peer-pid",
-              "description": "Positive peer PID from a trusted local caller; select exactly one of peer-pid or display."
+              "description": "Positive peer PID from a trusted local caller."
             },
             {
               "name": "display",
-              "description": "Explicit local X11 display number (0 through 65535); peer identity is read from its Unix socket. Select exactly one of display or peer-pid."
+              "description": "Local X11 display number (0 through 65535). The host reads peer identity from its Unix socket."
+            },
+            {
+              "name": "wayland-user-peer",
+              "bool": true,
+              "description": "Discover the current user's Wayland peer for the selected login."
+            },
+            {
+              "name": "stdio",
+              "bool": true,
+              "description": "Read check requests on stdin and emit fresh session facts for active-user with --wayland-user-peer."
             }
           ],
           "binding": {
@@ -4520,7 +4969,7 @@
             {
               "name": "action",
               "required": true,
-              "description": "status, plan, reclaim, activate, or deactivate"
+              "description": "status, plan, reclaim, enforce (resume and verify the default budget), activate, or deactivate"
             }
           ],
           "flags": [
@@ -4536,6 +4985,10 @@
             {
               "name": "token",
               "description": "Plan token that binds reclaim to one plan and store; without it reclaim plans afresh."
+            },
+            {
+              "name": "target-bytes",
+              "description": "Plan or reclaim an idle alternate --cache down to this many bytes, below the shared cache budget."
             },
             {
               "name": "max-bytes",
@@ -4804,6 +5257,200 @@
             "permissions": [
               "filesystem:read",
               "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "queue",
+          "description": "Show queued work on this host: what waits and why, what runs, what finished.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "kinds",
+          "description": "List the ready-made kinds of work this host can run and what each needs.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "job-show",
+          "description": "Show one queued job, its runs, what it used and its log.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "defer-kind",
+          "description": "Queue a ready-made kind of work. The host makes the command; --asked-by names who asked.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write",
+              "process:spawn"
+            ]
+          }
+        },
+        {
+          "name": "job-cancel",
+          "description": "Withdraw a queued job; running work is asked to stop, then stopped.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "job-reschedule",
+          "description": "Change when a waiting job starts: at a time or in a quiet spell.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "job-now",
+          "description": "Start a waiting job as soon as there is room.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "job-extend",
+          "description": "Let a job with a time limit run longer, also while it runs.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "defer",
+          "description": "Queue a typed command on this host. Other computers send one through System Monitor, which names who asked.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write",
+              "process:spawn"
+            ]
+          }
+        },
+        {
+          "name": "queue-run",
+          "description": "Run the queue in the foreground; the runtime supervisor normally does.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write",
+              "process:spawn"
+            ]
+          }
+        },
+        {
+          "name": "run",
+          "description": "Run a command now under a capacity claim.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write",
+              "process:spawn"
+            ]
+          }
+        },
+        {
+          "name": "usage",
+          "description": "Show how full this host has been and what the next day should bring.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "consumers",
+          "description": "Show who is using this host and what they reserve.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
             ]
           }
         }
@@ -5132,6 +5779,22 @@
               "binding": {
                 "kind": "local",
                 "handler": "change-passphrase"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": true,
+                "permissions": [
+                  "filesystem:read",
+                  "filesystem:write"
+                ]
+              }
+            },
+            {
+              "name": "passphrase-only",
+              "description": "Take this computer's own key away from the credential store, so that only the passphrase (typed, or read from stdin) opens it.",
+              "binding": {
+                "kind": "local",
+                "handler": "passphrase-only"
               },
               "governance": {
                 "effect": "write",
@@ -5473,6 +6136,15 @@
                   "bool": true
                 },
                 {
+                  "name": "record",
+                  "default": "recovery",
+                  "values": [
+                    "recovery",
+                    "sheet",
+                    "none"
+                  ]
+                },
+                {
                   "name": "format",
                   "default": "text",
                   "values": [
@@ -5530,6 +6202,18 @@
                 {
                   "name": "input",
                   "required": true
+                },
+                {
+                  "name": "only-missing",
+                  "bool": true
+                },
+                {
+                  "name": "format",
+                  "default": "text",
+                  "values": [
+                    "text",
+                    "json"
+                  ]
                 }
               ],
               "binding": {
@@ -5706,6 +6390,76 @@
       ]
     },
     {
+      "name": "jobs",
+      "description": "The shared clock: commands that apps run at a set time.",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List the jobs, when each runs next and how it went last.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "run",
+          "description": "Run a job now, also one that is switched off, and wait for it.",
+          "positionals": [
+            {
+              "name": "job",
+              "required": true,
+              "description": "Name of the job."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "history",
+          "description": "List past runs, newest first.",
+          "positionals": [
+            {
+              "name": "job",
+              "description": "Name of the job. Leave it out for every job."
+            }
+          ],
+          "flags": [
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "20",
+              "description": "How many runs to show."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "tuning",
       "description": "Inspect operator-visible control-plane timing levers.",
       "commands": [
@@ -5784,6 +6538,33 @@
               "filesystem:read",
               "filesystem:write"
             ]
+          }
+        },
+        {
+          "name": "sign-app-list",
+          "description": "Sign the public list of apps that the website prepared.",
+          "flags": [
+            {
+              "name": "stage",
+              "description": "Folder that holds app-list.bin."
+            },
+            {
+              "name": "overwrite",
+              "bool": true,
+              "description": "Replace an existing app-list.signed.json."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ],
+            "requires_confirmation": true
           }
         },
         {
@@ -6855,7 +7636,129 @@
           ]
         }
       ]
+    },
+    {
+      "name": "mcp",
+      "description": "Inspect and manage the shared MCP server catalog and its local protocol evidence.",
+      "commands": [
+        {
+          "name": "inventory",
+          "description": "List MCP server definitions, host eligibility, local protocol evidence, and native-client drift.",
+          "flags": [
+            { "name": "check-updates", "description": "Check pinned package metadata and save update receipts; does not contact MCP providers.", "bool": true },
+            { "name": "json", "description": "Emit structured JSON.", "bool": true }
+          ],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": ["filesystem:read", "network:external"]
+          }
+        },
+        {
+          "name": "status",
+          "description": "Alias for MCP inventory.",
+          "aliases": ["list"],
+          "flags": [
+            { "name": "check-updates", "description": "Check pinned package metadata and save update receipts; does not contact MCP providers.", "bool": true },
+            { "name": "json", "description": "Emit structured JSON.", "bool": true }
+          ],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": ["filesystem:read", "network:external"]
+          }
+        },
+        {
+          "name": "update-check",
+          "description": "Check published package versions for pinned MCP servers and record the result.",
+          "positionals": [{ "name": "id", "description": "Optional MCP server id." }],
+          "flags": [{ "name": "json", "description": "Emit structured JSON.", "bool": true }],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": ["filesystem:read", "filesystem:write", "network:external"]
+          }
+        },
+        {
+          "name": "probe",
+          "description": "Run initialize and tools/list against one configured MCP server; stdio probes may execute the configured launcher.",
+          "positionals": [{ "name": "id", "description": "MCP server id.", "required": true }],
+          "flags": [{ "name": "json", "description": "Emit structured JSON.", "bool": true }],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": ["filesystem:read", "filesystem:write", "network:external", "process:spawn"]
+          }
+        },
+        {
+          "name": "show",
+          "description": "Show one shared MCP server definition with credential-bearing values redacted.",
+          "positionals": [{ "name": "id", "description": "MCP server id.", "required": true }],
+          "flags": [{ "name": "json", "description": "Emit structured JSON.", "bool": true }],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": ["filesystem:read"]
+          }
+        },
+        {
+          "name": "enable",
+          "description": "Enable a shared MCP server for explicit Vrooli per-run selection.",
+          "positionals": [{ "name": "id", "description": "MCP server id.", "required": true }],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": ["filesystem:read", "filesystem:write"]
+          }
+        },
+        {
+          "name": "disable",
+          "description": "Disable a shared MCP server for explicit Vrooli per-run selection.",
+          "positionals": [{ "name": "id", "description": "MCP server id.", "required": true }],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": ["filesystem:read", "filesystem:write"]
+          }
+        },
+        {
+          "name": "add",
+          "description": "Add or replace a custom MCP server definition in the shared catalog.",
+          "flags": [{ "name": "file", "description": "JSON file containing one MCP server definition.", "required": true }],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": ["filesystem:read", "filesystem:write"]
+          }
+        },
+        {
+          "name": "remove",
+          "description": "Remove a custom MCP definition; built-in catalog entries cannot be removed.",
+          "positionals": [{ "name": "id", "description": "Custom MCP server id.", "required": true }],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": ["filesystem:read", "filesystem:write"]
+          }
+        }
+      ]
     }
   ],
-  "omitted": []
+  "omitted": [
+    {
+      "service": "OllamaOptimizationService",
+      "method": "InspectRoleCandidates",
+      "reason": "Private Program Runtime adapter for the Ollama resource; it is intentionally not an operator-facing CLI command."
+    }
+  ]
 }

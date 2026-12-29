@@ -2,10 +2,14 @@
 """Verify hashes for the private SC8 connector-response snapshot and local evidence."""
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
-ROOT = Path('/home/matthalloran8/.vrooli/research/topics/scryr-campaigns/runs/scryr-20261124/evidence/SC8')
+ROOT = Path(os.environ.get(
+    "SC8_EVIDENCE_ROOT",
+    Path.home() / ".vrooli/research/topics/scryr-campaigns/runs/scryr-20261124/evidence/SC8",
+))
 
 def check_manifest(path, records, key='path'):
     failures = []

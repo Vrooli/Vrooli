@@ -1,0 +1,63 @@
+{
+  "schema": "vrooli.video.production-kit/v1",
+  "id": "clip-commentary",
+  "name": "Clip Commentary Kit",
+  "kind": "documentary",
+  "description": "The environment for a response film built on short, attributed third-party clips or a specific post, with fair analysis and a verdict.",
+  "promise": "Produce a clip-commentary film that shows the exact attributed source and adds genuine analysis.",
+  "audience": "Viewers who want to see the thing being discussed and a sharper read of it.",
+  "objective": "A 6-15 minute commentary film with attributed clips, context and a clear verdict.",
+  "runtime": {
+    "min": 360,
+    "max": 900,
+    "default": 540
+  },
+  "adapters": [
+    "clip-harvest",
+    "ffmpeg",
+    "html-film"
+  ],
+  "formats": [
+    "clip-commentary",
+    "video-essay"
+  ],
+  "styles": [
+    "swiss-motion"
+  ],
+  "capabilities": [
+    "research",
+    "sourcing",
+    "prose",
+    "approaches",
+    "edit",
+    "review",
+    "delivery"
+  ],
+  "tools": [
+    "yt-dlp --download-sections \"*00:01:00-00:01:20\" <url>",
+    "video-studio register-location <version> --uri file://<clip> --rights fair-use-commentary"
+  ],
+  "prerequisites": [
+    "The clip licence/rights captured; the operator confirms rights before public release; the use stays transformative (commentary/critique)."
+  ],
+  "research": [
+    "templates/video/channels/fireship.json",
+    "templates/video/capabilities/sourcing.json",
+    "templates/video/adapters/clip-harvest.json"
+  ],
+  "evidence": [
+    "Every clip attributed on screen with a source and timestamp",
+    "A fair counterargument present",
+    "An operator rating >= 9.5 publishable for the first master"
+  ],
+  "failure_modes": [
+    "Re-uploading a whole third-party video",
+    "Misleading trims",
+    "A pile-on with no counterargument"
+  ],
+  "status": "active",
+  "sources": [
+    "templates/video/formats/clip-commentary.json",
+    "templates/video/capabilities/sourcing.json"
+  ]
+}

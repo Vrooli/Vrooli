@@ -1,0 +1,12 @@
+{
+  "id": "react-vite-tailwind",
+  "requires": "react-vite-tailwind",
+  "copy": [
+    { "from": "tokens.css", "to": "ui/src/design-tokens.css" },
+    { "from": "tailwind.theme.json", "to": "ui/tailwind.theme.json" },
+    { "from": "fonts/Literata-variable.woff2", "to": "ui/src/fonts/Literata-variable.woff2" },
+    { "from": "fonts/Archivo-variable.woff2", "to": "ui/src/fonts/Archivo-variable.woff2" },
+    { "from": "fonts/Literata-OFL.txt", "to": "ui/src/fonts/Literata-OFL.txt" },
+    { "from": "fonts/Archivo-OFL.txt", "to": "ui/src/fonts/Archivo-OFL.txt" }
+  ]
+}

@@ -93,7 +93,8 @@ def kind_info(kind):
     Records made before the list existed may name a kind it lacks; they read as unlabelled outcomes.
     """
     row = KINDS.get(kind, UNLISTED_KIND)
-    return {"label": row["label"], "group": row["group"], "listed": kind in KINDS}
+    return {"label": row["label"], "group": row["group"], "listed": kind in KINDS,
+            "operator_review": row.get("operator_review", row["group"] == "outcome")}
 
 
 def _one_line(value, name, limit):
@@ -508,6 +509,26 @@ def _comparisons(value):
     return out
 
 
+def _parts(value):
+    """The part(s) of a version a finding is about: each a `kind` (a page, a spread, a passage) and a `ref`, with an
+    optional `quote`. A part finding is filed under the parts it names, so a reader can turn to them."""
+    if not isinstance(value, list) or not value:
+        raise RecordError("parts must be a nonempty list")
+    out, seen = [], set()
+    for item in value:
+        _fields(item, ("kind", "ref"), ("quote",))
+        kind = _token(item["kind"], "parts.kind")
+        ref = _one_line(item["ref"], "parts.ref", 200)
+        if (kind, ref) in seen:
+            raise RecordError(f"parts name {kind}:{ref} twice")
+        seen.add((kind, ref))
+        row = {"kind": kind, "ref": ref}
+        if "quote" in item:
+            row["quote"] = _one_line(item["quote"], "parts.quote", 400)
+        out.append(row)
+    return out
+
+
 def _judgement(out):
     """Check who judged and what the judgement claims. A critic scores and compares; only the operator approves,
     asks for a revision, answers the partner question or rates the review experience."""
@@ -554,12 +575,22 @@ def _verdict(record, *, persisted=False):
     if persisted:
         required.extend(("schema_version", "manifest_sha256"))
     _fields(record, required, ("note", "score", "review_scope", "schema_version", "manifest_sha256", "reviewed_sha256", "partner",
-                               "judge", "scale", "publish_as_is", "comparisons"))
+                               "judge", "scale", "publish_as_is", "comparisons", "aspect", "owner", "judge_frozen_at", "parts"))
     out = dict(record)
     if "partner" in out:
         out["partner"] = _partner(out["partner"])
     for field in ("deliverable_id", "version"):
         _token(out[field], field)
+    # `aspect` names the part of the version judged (absent means the whole); `owner` names the improvable artifact a
+    # process-level finding points at (a skill, tool, template or process id from the assessment registry). Both are the
+    # same lowercase identifiers the rest of the record uses, so the reader never guesses at a spelling.
+    for field in ("aspect", "owner"):
+        if field in out:
+            _token(out[field], field)
+    # `parts` names the part(s) of the version the finding is about (a page, a spread, a passage): a part finding,
+    # where an absent `parts` and `owner` is a whole-version finding and an `owner` is a process finding.
+    if "parts" in out:
+        out["parts"] = _parts(out["parts"])
     if not DIGEST.fullmatch(_text(out["sha256"], "sha256")):
         raise RecordError("sha256 must be a lowercase SHA-256 digest")
     if "manifest_sha256" in out and not DIGEST.fullmatch(_text(out["manifest_sha256"], "manifest_sha256")):
@@ -583,6 +614,8 @@ def _verdict(record, *, persisted=False):
     elif out["decision"] == "rate_only":
         raise RecordError("rate_only requires an explicit operator score")
     out["at"] = _timestamp(out["at"], "at")
+    if "judge_frozen_at" in out:
+        out["judge_frozen_at"] = _timestamp(out["judge_frozen_at"], "judge_frozen_at")
     out["schema_version"] = SCHEMA
     return out
 
@@ -615,6 +648,8 @@ def record_verdict(owner, verdict):
     manifest = _manifest(raw, owner, verify=False)
     _check_location(target, manifest)
     _check_subject(record, manifest, manifest_sha256)
+    if "judge_frozen_at" in record and _instant(record["judge_frozen_at"], "judge_frozen_at") > _instant(manifest["recorded_at"], "recorded_at"):
+        raise RecordError("a judge is frozen before the attempt it scores: judge_frozen_at is after the version was registered")
     record["manifest_sha256"] = manifest_sha256
     path = target.parent / "verdicts" / _event_name(record)
     if path.exists() or path.is_symlink():
@@ -698,6 +733,108 @@ def record_disposition(owner, disposition):
     if _append(path, record) or _owner_disposition(_read(path), persisted=True) == record:
         return record
     raise RecordError(f"owner disposition already recorded with different content: {path}")
+
+
+FLAG_SEVERITIES = ("low", "medium", "high")
+FLAG_DIRECTORY = "flags"
+DISMISS_DIRECTORY = "dismissals"
+
+
+def _source_finding(record):
+    """The finding a flag propagates from: a deliverable id, a version, and the ref of the verdict that raised it."""
+    _fields(record, ("deliverable_id", "version", "ref"))
+    return {"deliverable_id": _token(record["deliverable_id"], "from.deliverable_id"),
+            "version": _token(record["version"], "from.version"),
+            "ref": _one_line(record["ref"], "from.ref", 200)}
+
+
+def _flag(record, *, persisted=False):
+    """A related-work flag: one finding on one version also concerns another version's aspect, so that version is open
+    for it until it is independently assessed or the flag is dismissed. A flag carries no score: it opens work, it is
+    not evidence."""
+    required = ["deliverable_id", "version", "aspect", "from", "severity", "by", "at"]
+    if persisted:
+        required.append("schema_version")
+    _fields(record, required, ("note", "id", "schema_version"))
+    out = dict(record)
+    for field in ("deliverable_id", "version"):
+        _token(out[field], field)
+    out["aspect"] = _token(out["aspect"], "aspect")
+    out["from"] = _source_finding(out["from"])
+    if out["severity"] not in FLAG_SEVERITIES:
+        raise RecordError(f"severity must be one of {', '.join(FLAG_SEVERITIES)}")
+    _one_line(out["by"], "by", 128)
+    if "note" in out and out["note"] != "":
+        out["note"] = _one_line(out["note"], "note", 400)
+    out["at"] = _timestamp(out["at"], "at")
+    out["schema_version"] = SCHEMA
+    return out
+
+
+def _flag_name(record):
+    key = json.dumps([record["from"]["deliverable_id"], record["from"]["version"], record["from"]["ref"], record["aspect"]],
+                     ensure_ascii=False)
+    return hashlib.sha256(key.encode()).hexdigest() + ".json"
+
+
+def record_flag(owner, flag):
+    """Append a related-work flag on exactly one registered target version."""
+    owner = _directory(owner)
+    record = _flag(flag)
+    target = _version_dir(owner, record) / "manifest.json"
+    manifest = _manifest(_read(target), owner, verify=False)
+    _check_location(target, manifest)
+    record["id"] = _flag_name(record)[:-len(".json")]
+    path = target.parent / FLAG_DIRECTORY / _flag_name(record)
+    if path.exists() or path.is_symlink():
+        if _flag(_read(path), persisted=True) == record:
+            return record
+        raise RecordError(f"a different flag already names {record['from']['ref']} for aspect {record['aspect']}")
+    _mkdirs(target.parent, FLAG_DIRECTORY)
+    if _append(path, record) or _flag(_read(path), persisted=True) == record:
+        return record
+    raise RecordError(f"a different flag already names {record['from']['ref']} for aspect {record['aspect']}")
+
+
+def _dismissal(record, *, persisted=False):
+    """An owner's dismissal of one related-work flag: it no longer opens work on this version."""
+    required = ["deliverable_id", "version", "flag_id", "by", "note", "at"]
+    if persisted:
+        required.append("schema_version")
+    _fields(record, required, ("schema_version",))
+    out = dict(record)
+    for field in ("deliverable_id", "version"):
+        _token(out[field], field)
+    _token(out["flag_id"], "flag_id")
+    _one_line(out["by"], "by", 128)
+    _text(out["note"], "note")
+    out["at"] = _timestamp(out["at"], "at")
+    out["schema_version"] = SCHEMA
+    return out
+
+
+def _dismissal_name(record):
+    key = json.dumps([record["flag_id"], record["by"], record["at"]], ensure_ascii=False)
+    return hashlib.sha256(key.encode()).hexdigest() + ".json"
+
+
+def record_dismissal(owner, dismissal):
+    """Append an owner's dismissal of a flag on exactly one registered version."""
+    owner = _directory(owner)
+    record = _dismissal(dismissal)
+    target = _version_dir(owner, record) / "manifest.json"
+    manifest = _manifest(_read(target), owner, verify=False)
+    _check_location(target, manifest)
+    flag = target.parent / FLAG_DIRECTORY / (record["flag_id"] + ".json")
+    if not flag.is_file():
+        raise RecordError("flag_id must name a flag recorded on this exact version")
+    path = target.parent / DISMISS_DIRECTORY / _dismissal_name(record)
+    if path.is_file() and _dismissal(_read(path), persisted=True) == record:
+        return record
+    _mkdirs(target.parent, DISMISS_DIRECTORY)
+    if _append(path, record) or _dismissal(_read(path), persisted=True) == record:
+        return record
+    raise RecordError(f"a different dismissal already recorded at {path}")
 
 
 AMENDMENTS = ("withdraw", "describe")
@@ -1053,6 +1190,33 @@ def _scan_entry(path, owner, issues):
                 dispositions.append(disposition)
             except (OSError, RuntimeError, RecordError) as error:
                 _issue(issues, "invalid_disposition", event, error)
+    flags = []
+    flag_directory = path.parent / FLAG_DIRECTORY
+    if flag_directory.exists() or flag_directory.is_symlink():
+        for event in _children(flag_directory, issues, directories=False):
+            try:
+                flag = _flag(_read(event), persisted=True)
+                if (flag["deliverable_id"], flag["version"]) != (manifest["deliverable_id"], manifest["version"]):
+                    raise RecordError("related-work flag does not match its version")
+                if event.name != _flag_name(flag):
+                    raise RecordError("related-work flag provenance does not match its location")
+                flags.append(flag)
+            except (OSError, RuntimeError, RecordError) as error:
+                _issue(issues, "invalid_flag", event, error)
+    dismissals = []
+    dismissal_directory = path.parent / DISMISS_DIRECTORY
+    if dismissal_directory.exists() or dismissal_directory.is_symlink():
+        flag_ids = {flag["id"] for flag in flags}
+        for event in _children(dismissal_directory, issues, directories=False):
+            try:
+                dismissal = _dismissal(_read(event), persisted=True)
+                if (dismissal["deliverable_id"], dismissal["version"]) != (manifest["deliverable_id"], manifest["version"]):
+                    raise RecordError("flag dismissal does not match its version")
+                if dismissal["flag_id"] not in flag_ids or event.name != _dismissal_name(dismissal):
+                    raise RecordError("flag dismissal does not match a flag on this version or its location")
+                dismissals.append(dismissal)
+            except (OSError, RuntimeError, RecordError) as error:
+                _issue(issues, "invalid_dismissal", event, error)
     decisions_at = {}
     for event in verdicts:
         if event["decision"] in DISPOSITIONS:
@@ -1070,6 +1234,8 @@ def _scan_entry(path, owner, issues):
         "critiques": in_time(critiques),
         "verdicts_valid": verdicts_valid,
         "dispositions": sorted(dispositions, key=lambda event: _instant(event["at"], "at")),
+        "flags": sorted(flags, key=lambda event: (_instant(event["at"], "at"), event["id"])),
+        "dismissals": sorted(dismissals, key=lambda event: _instant(event["at"], "at")),
         "owner": str(owner),
         "manifest_path": str(path),
         "manifest_sha256": manifest_sha256,
@@ -1085,6 +1251,21 @@ def owner_roots(runtime_home, *, portfolio=None):
     host = Path(runtime_home).expanduser()
     portfolio = Path(portfolio).expanduser() if portfolio is not None else host / "portfolio"
     return (host / "research" / "topics", portfolio / "pages", portfolio / "steward" / "delegations")
+
+
+def scenario_storage_root(runtime_home):
+    """Canonical scenario-owned storage container: `<runtime-home>/data/vrooli`."""
+    return Path(runtime_home).expanduser() / "data" / "vrooli"
+
+
+def _scenario_owners(runtime_home):
+    """Scenario storage roots (the scenario itself or one declared entry) that hold `.deliverables`."""
+    container = scenario_storage_root(runtime_home)
+    owners = []
+    for scenario in _owner_children(container):
+        candidates = [scenario, *_owner_children(scenario)]
+        owners.extend(path for path in candidates if os.path.lexists(path / DIRECTORY))
+    return owners
 
 
 def _owner_children(container):
@@ -1110,6 +1291,13 @@ def is_portfolio_owner(owner, runtime_home, *, portfolio=None):
             if set(owner.parts) & SKIP_DIRECTORIES or any(part.startswith(".") for part in parts):
                 return False
             return len(parts) <= 1 or (index == 0 and len(parts) == 3 and parts[1] in ("runs", "work", "support"))
+    scenario_root = Path(os.path.abspath(scenario_storage_root(runtime_home)))
+    if owner.is_relative_to(scenario_root):
+        parts = owner.relative_to(scenario_root).parts
+        # The scenario data root itself, or one declared class/entry directory below it.
+        if not parts or len(parts) > 2 or set(parts) & SKIP_DIRECTORIES or any(part.startswith(".") for part in parts):
+            return False
+        return True
     return False
 
 
@@ -1125,7 +1313,8 @@ def _portfolio_owners(runtime_home, portfolio=None):
     topics, pages, delegations = owner_roots(runtime_home, portfolio=portfolio)
     candidates = [topics, pages, delegations, *_owner_children(pages), *_owner_children(delegations)]
     found = [path for path in candidates if os.path.lexists(path / DIRECTORY)]
-    return found + [owner for topic in _owner_children(topics) for owner in topic_owners(topic)]
+    found = found + [owner for topic in _owner_children(topics) for owner in topic_owners(topic)]
+    return found + _scenario_owners(runtime_home)
 
 
 def _refuse_other_owner(owner, manifest, runtime_home, portfolio):
@@ -1141,7 +1330,7 @@ def _refuse_other_owner(owner, manifest, runtime_home, portfolio):
 
 
 def scan_portfolio(runtime_home, *, portfolio=None, extra_owners=()):
-    """Scan topic, run, support, page and steward-delegation owner homes."""
+    """Scan topic, run, support, page, steward-delegation and scenario-storage owner homes."""
     owners = [*owner_roots(runtime_home, portfolio=portfolio), *extra_owners, *_portfolio_owners(runtime_home, portfolio)]
     return scan(owners, recursive=False)
 
@@ -1311,6 +1500,17 @@ def judgements(entry):
                   key=lambda event: _instant(event["at"], "at"))
 
 
+def flags(entry):
+    """The related-work flags a version carries, in time order. A flag opens work on this version; it is never evidence
+    and carries no score, so it is kept out of `judgements`."""
+    return entry.get("flags", [])
+
+
+def flag_dismissed(entry, flag):
+    """Whether the owner dismissed one related-work flag on this version."""
+    return any(row["flag_id"] == flag["id"] for row in entry.get("dismissals", []))
+
+
 def event_path(entry, verdict):
     """The event file that holds one of a scanned version's verdicts or critiques."""
     return Path(entry["manifest_path"]).parent / "verdicts" / _event_name(verdict)
@@ -1415,7 +1615,7 @@ def anchors(topic, work=None):
                 row[field] = stated[-1] if stated else None
             for event in judged:
                 said = {"at": event["at"], "decision": event["decision"], "source": event["source"], "ref": event["ref"]}
-                said |= {field: event[field] for field in ("score", "scale", "publish_as_is", "note") if field in event}
+                said |= {field: event[field] for field in ("score", "scale", "publish_as_is", "aspect", "owner", "note") if field in event}
                 problem = _problem(event, entry["dispositions"])
                 if problem:
                     said["problem"] = problem
@@ -1479,10 +1679,145 @@ def _anchors_text(result):
     return "\n".join(lines)
 
 
+def _choice(record, *, persisted=False):
+    """One choice among candidates, keeping every option so a style can be ranked over time.
+
+    The ledger's `comparisons` compare a version against a frozen reference; a *choice* records the pick
+    among several candidates (a cover, a direction, a hero) and, crucially, what it beat — including each
+    option's style — so "which styles win" is derivable instead of thrown away when the pick changes."""
+    required = ["deliverable_id", "at", "by", "criterion", "options", "chosen", "source", "ref"]
+    if persisted:
+        required.append("schema_version")
+    _fields(record, required, ("note", "schema_version"))
+    out = dict(record)
+    _token(out["deliverable_id"], "deliverable_id")
+    _text(out["by"], "by")
+    _token(out["criterion"], "criterion")
+    if out["source"] not in OPERATOR_SOURCES:
+        raise RecordError(f"source must be one of {', '.join(OPERATOR_SOURCES)}")
+    _text(out["ref"], "ref")
+    if "note" in out and out["note"] != "":
+        _text(out["note"], "note")
+    options = out["options"]
+    if not isinstance(options, list) or len(options) < 2:
+        raise RecordError("options must list at least two candidates (the chosen and what it beat)")
+    seen = set()
+    for item in options:
+        _fields(item, ("id",), ("style", "score"))
+        oid = _token(item["id"], "options.id")
+        if oid in seen:
+            raise RecordError(f"options name {oid!r} twice")
+        seen.add(oid)
+        if item.get("style"):
+            _token(item["style"], "options.style")
+        if "score" in item and (type(item["score"]) not in (int, float) or not 0 <= item["score"] <= 10):
+            raise RecordError("options.score must be a number between 0 and 10")
+    if out["chosen"] not in seen:
+        raise RecordError("chosen must name one of the options")
+    out["at"] = _timestamp(out["at"], "at")
+    out["schema_version"] = SCHEMA
+    return out
+
+
+def _choice_name(record):
+    key = json.dumps([record["at"], record["ref"]], ensure_ascii=False)
+    return hashlib.sha256(key.encode()).hexdigest() + ".json"
+
+
+def record_choice(owner, choice):
+    """Append a choice among candidates, keeping every option so styles can be ranked. Nothing is overwritten."""
+    owner = _directory(owner)
+    record = _choice(choice)
+    directory = owner / DIRECTORY / record["deliverable_id"] / "choices"
+    path = directory / _choice_name(record)
+    if path.is_file() and _choice(_read(path), persisted=True) == record:
+        return record
+    _mkdirs(owner, DIRECTORY, record["deliverable_id"], "choices")
+    if _append(path, record) or _choice(_read(path), persisted=True) == record:
+        return record
+    raise RecordError(f"choice already recorded with different content: {path}")
+
+
+def read_choices(owner):
+    """Every choice an owner recorded, in time order."""
+    owner = _directory(owner)
+    base = owner / DIRECTORY
+    out = []
+    if not base.is_dir() or base.is_symlink():
+        return out
+    for identity in sorted(base.iterdir()):
+        choices = identity / "choices"
+        if not choices.is_dir() or choices.is_symlink():
+            continue
+        for event in sorted(choices.iterdir()):
+            if event.name.startswith(".") or not event.is_file():
+                continue
+            try:
+                record = _choice(_read(event), persisted=True)
+            except (OSError, RuntimeError, RecordError):
+                continue
+            record["_source"] = str(event)
+            out.append(record)
+    return sorted(out, key=lambda record: _instant(record["at"], "at"))
+
+
+def style_standings(owner):
+    """Per-style pick record derived from the choices: appearances, wins and win rate, best first.
+
+    This is the style ranking the operator's picks would otherwise lose: a style that keeps winning is a
+    signal to keep making it; a style that keeps losing is a signal to improve the skill or tool behind it."""
+    standings = {}
+    for choice in read_choices(owner):
+        for option in choice["options"]:
+            style = option.get("style")
+            if not style:
+                continue
+            row = standings.setdefault(style, {"style": style, "appearances": 0, "wins": 0})
+            row["appearances"] += 1
+            if option["id"] == choice["chosen"]:
+                row["wins"] += 1
+    for row in standings.values():
+        row["win_rate"] = round(row["wins"] / row["appearances"], 3)
+    return sorted(standings.values(), key=lambda row: (-row["win_rate"], -row["wins"], row["style"]))
+
+
+def rating_context(owner, deliverable_id):
+    """What a studio's rating sliders need, derived once from the records instead of rebuilt per studio.
+
+    For every version and aspect: the operator's score, the AI critics' scores (each under its judge, so the UI
+    can mark them), and the `prior` version's operator score — what the slider rests on, with the version label,
+    so the rating reads as "better or worse than before" and stays valid as taste moves. The operator's score is
+    the only one a slider sets; the AI scores are opinions, and a maker never scores its own work."""
+    owner = _directory(owner)
+    entries = [entry for entry in scan([owner], recursive=False)["entries"]
+               if entry["manifest"]["deliverable_id"] == deliverable_id]
+    versions = sorted(entries, key=version_order)
+    aspects, prior = {}, {}
+    for entry in versions:
+        version = entry["manifest"]["version"]
+        slot = {}
+        for judge, verdict in scores(entry).items():
+            aspect = verdict.get("aspect", "overall")
+            bucket = slot.setdefault(aspect, {"operator": None, "ai": {}})
+            if judge == "operator":
+                bucket["operator"] = verdict["score"]
+            else:
+                bucket["ai"][judge] = verdict["score"]
+        for aspect, bucket in slot.items():
+            aspects.setdefault(aspect, []).append({"version": version, "at": entry["manifest"]["at"],
+                                                   "operator": bucket["operator"], "ai": bucket["ai"],
+                                                   "prior": prior.get(aspect)})
+            if bucket["operator"] is not None:
+                prior[aspect] = {"version": version, "score": bucket["operator"]}
+    return {"deliverable_id": deliverable_id,
+            "versions": [entry["manifest"]["version"] for entry in versions],
+            "aspects": aspects}
+
+
 def _cli(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for action in ("register", "verdict", "dispose", "amend"):
+    for action in ("register", "verdict", "dispose", "amend", "choice", "flag", "dismiss"):
         change = commands.add_parser(action)
         change.add_argument("--owner", required=True)
         change.add_argument("--record", required=True, help="JSON input file or - for stdin")
@@ -1499,6 +1834,13 @@ def _cli(argv=None):
     anchor.add_argument("--topic", required=True, help="research topic directory")
     anchor.add_argument("--work", help="one deliverable_id")
     anchor.add_argument("--json", action="store_true")
+    picks = commands.add_parser("choices", help="per-style standings derived from an owner's recorded choices")
+    picks.add_argument("--owner", required=True)
+    picks.add_argument("--json", action="store_true")
+    ratings = commands.add_parser("ratings", help="per-version, per-aspect operator + AI scores and the prior score, for rating sliders")
+    ratings.add_argument("--owner", required=True)
+    ratings.add_argument("--id", required=True, help="the deliverable_id")
+    ratings.add_argument("--json", action="store_true")
     for action in ("scan", "audit"):
         read = commands.add_parser(action)
         scope = read.add_mutually_exclusive_group(required=True)
@@ -1515,6 +1857,10 @@ def _cli(argv=None):
                 return 0
         elif args.command == "relocate":
             result = relocate(args.owner, args.source, args.target, by=args.by, note=args.note)
+        elif args.command == "choices":
+            result = {"owner": args.owner, "styles": style_standings(args.owner)}
+        elif args.command == "ratings":
+            result = rating_context(args.owner, args.id)
         elif args.command in ("scan", "audit"):
             result = scan_portfolio(args.runtime_home) if args.runtime_home is not None else scan(args.root)
         else:
@@ -1530,6 +1876,12 @@ def _cli(argv=None):
                 result = record_disposition(args.owner, record)
             elif args.command == "amend":
                 result = record_amendment(args.owner, record)
+            elif args.command == "choice":
+                result = record_choice(args.owner, record)
+            elif args.command == "flag":
+                result = record_flag(args.owner, record)
+            elif args.command == "dismiss":
+                result = record_dismissal(args.owner, record)
             else:
                 result = record_verdict(args.owner, record)
     except (OSError, RuntimeError, ValueError) as error:

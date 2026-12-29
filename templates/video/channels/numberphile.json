@@ -1,0 +1,66 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "numberphile",
+  "name": "Numberphile",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@numberphile",
+  "promise": "Let a real mathematician play with real objects on a desk until a number does something astonishing.",
+  "audience": "People who enjoy pure maths and the pleasure of a curious fact, watched for the presenter and the object.",
+  "runtime": {
+    "min": 480,
+    "max": 1200,
+    "default": 720
+  },
+  "topic_selection": "Start from a single surprising number, object or paradox (brown paper cards, a large prime, a strange base); the guest's own curiosity picks the topic.",
+  "narrative": "No formal arc: the presenter and guest pursue one fact in real time, following interest and tangents. The 'story' is the genuine process of figuring it out.",
+  "audio": "Unprocessed, room-real audio: the presenter's and guest's voices with card/paper sounds and room tone, a very light bed; the voice is the mix.",
+  "visual_grammar": "Real objects and handwriting on brown paper, shot close with shallow depth of field; hands always visible; no computer animation for the core idea.",
+  "pacing": "Unhurried and conversational (10-20 min); cut-in close-ups on the object; the edit follows the conversation, not a preset rhythm.",
+  "packaging": "Curiosity-led titles naming the number or fact; thumbnails show an object or board; the channel is a long-running interview series with stable framing.",
+  "signature_devices": [
+    "Macro top-down cut-in on the manipulated object",
+    "Genuine confusion/tangent left in the edit",
+    "Handwritten working captured live",
+    "Guest-led exploration rather than a scripted lesson"
+  ],
+  "copy_without": [
+    "Replacing the real object with flat animation",
+    "Over-processing the voice until the room vanishes",
+    "Scripting away the genuine exploration",
+    "Copying a specific video's puzzle or guest"
+  ],
+  "routes": {
+    "formats": [
+      "desk-science-explainer"
+    ],
+    "styles": [
+      "desk-object-demo"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "ffmpeg",
+      "device-studio",
+      "audio-tools",
+      "video-studio"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@numberphile",
+    "templates/video/formats/desk-science-explainer.json",
+    "templates/video/styles/catalog.json"
+  ]
+}

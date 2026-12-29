@@ -1,0 +1,304 @@
+{
+  "schema": "vrooli.video.capability/v1",
+  "updated_at": "2026-12-16",
+  "id": "review",
+  "name": "Review, Quality Floors and Judgment",
+  "skill": "video-review",
+  "description": "Evaluate the exact delivered export against the destination—technical floors, viewer comprehension, craft, claims/disclosure and exact-version operator judgment—and route defects to the owning stage instead of substituting a green check or AI score for taste.",
+  "concern": "review the film and enforce quality floors",
+  "purpose": "Only a genuinely understood, craft-finished, honest exact version clears review; measurable defects are caught mechanically and taste belongs to operator judgment.",
+  "when_to_use": [
+    "After every export/master and whenever a revision, variant, crop, encode, caption or audio swap changes the exact delivered file.",
+    "Before closing a direction/film or attaching artifacts to production stages.",
+    "When a technical check passes but the film still feels weak, confusing or unpolished."
+  ],
+  "inputs": [
+    "exact delivered master (video file + hash)",
+    "script/package/lint records",
+    "text layer record/floor report",
+    "film folder/manifest/stems + audio measurements",
+    "claims/disclosure/source provenance",
+    "approved format/approach/runtime and channel/audience brief"
+  ],
+  "outputs": [
+    "exact-version review record with sha/reviewer/method/timestamps",
+    "technical/comprehension/craft findings separated",
+    "defect list with severity/owner/disposition and resolved evidence",
+    "floor reports/calibration evidence",
+    "operator rating/decision on exact version; defects routed to stages"
+  ],
+  "selection": {
+    "mode": "all"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ],
+    "commands": [
+      "python3 tools/media-production/film.py lint --help",
+      "python3 tools/media-production/film.py check --help",
+      "python3 tools/media-production/script_lint.py lint --help",
+      "python3 tools/media-production/text_layers.py lint --help",
+      "python3 tools/media-production/html_film.py audit --help",
+      "node packages/video-floors/bin/rules.mjs evaluate --help",
+      "video-studio review --help"
+    ]
+  },
+  "routes": [
+    {
+      "id": "video-floors",
+      "name": "Executable video floors and judgment prompts",
+      "owner": "packages/video-floors",
+      "when": "For calibrated data-driven checks across film/text/audio/script/package/poster and printed judgment prompts.",
+      "strengths": [
+        "Single rule registry with evidence grades, thresholds and planted broken/clean calibration pairs",
+        "Covers film folder/stems/sync, captions/overlays/readability, loudness, script hook/joins/pacing, package and poster rules",
+        "CLI reports per-rule pass/warn/fail/na and measurements; rules are auditable/improved in one place"
+      ],
+      "limits": [
+        "Not a whole-film critic or taste score; judgment prompts are never pass/fail",
+        "Green floors are necessary, not sufficient; do not paste thresholds into prose or bypass failed rules",
+        "Calibration/evidence is scoped; operator ratings outrank checks"
+      ],
+      "commands": [
+        "node packages/video-floors/bin/rules.mjs validate",
+        "node packages/video-floors/bin/rules.mjs evaluate --input <report.json> --domain film,text,audio,script,package --json",
+        "node packages/video-floors/bin/rules.mjs list"
+      ],
+      "source_paths": [
+        "packages/video-floors/README.md",
+        "packages/video-floors/catalog/",
+        "templates/video/craft/reference/"
+      ]
+    },
+    {
+      "id": "film-folder",
+      "name": "Film folder lint/check",
+      "owner": "tools/media-production/film.py",
+      "when": "For manifest/checksum integrity, stems-sum-to-mix residual, picture/audio sync, loudness/true-peak and swappable-stem verification.",
+      "strengths": [
+        "Checks folder/naming, manifest, hashes, required dia/mx/fx stems, residual, picture geometry/fps, duration match and audio targets",
+        "Works with swap workflows and archive deliveries; catches untouched-stem drift",
+        "Provides editability evidence for review"
+      ],
+      "limits": [
+        "Requires the film folder contract; legacy/baked-only files need migration or separate inspection",
+        "Measures technical/audio facts, not viewer meaning or taste",
+        "A passing check doesn't replace frame/audio review"
+      ],
+      "commands": [
+        "python3 tools/media-production/film.py lint <film-folder> --json",
+        "python3 tools/media-production/film.py check <film-folder> --json",
+        "python3 tools/media-production/film.py show <film-folder>"
+      ],
+      "source_paths": [
+        "tools/media-production/film.py",
+        "templates/video/craft/film/"
+      ]
+    },
+    {
+      "id": "text-and-script-floors",
+      "name": "Script, package and text layer checks",
+      "owner": "tools/media-production",
+      "when": "For hooks/joins/pacing/package-promise checks and caption/overlay readability/safe-zone/contrast/clash/reveal checks.",
+      "strengths": [
+        "`script_lint.py` validates script/package records and prints cold-reader judgment prompts",
+        "`text_layers.py lint` evaluates the compiled text-layer record against the text rules/kits/safe zones",
+        "Checks are executable and tied to evidence data"
+      ],
+      "limits": [
+        "Script lint is not a whole-film score; warnings still require judgment; package promise must appear in film",
+        "Text lint checks records/timing, not whether the line is true or tasteful",
+        "Thresholds live in craft/packages; don't duplicate them in skill prose"
+      ],
+      "commands": [
+        "python3 tools/media-production/script_lint.py lint <script.json> --json",
+        "python3 tools/media-production/text_layers.py lint <layers.json> --json",
+        "python3 tools/media-production/text_layers.py compile --help"
+      ],
+      "source_paths": [
+        "tools/media-production/script_lint.py",
+        "tools/media-production/text_layers.py",
+        "templates/video/craft/text/"
+      ]
+    },
+    {
+      "id": "composition-audit",
+      "name": "DOM composition geometry audit",
+      "owner": "tools/media-production/html_film.py",
+      "when": "For HTML/DOM compositions before rendering: catch layout defects mechanically while fixing exact frames/times.",
+      "strengths": [
+        "Checks off-canvas text, overflow-clipped text, text overlap, tiny DOM text and known page-chrome patterns at sampled times",
+        "Fast, deterministic headless Chrome check with readable JSON issue reports",
+        "Complements full-frame/storyboard and visual review"
+      ],
+      "limits": [
+        "Only inspects rendered DOM text geometry at sampled times, not pixels baked into canvas/images or taste",
+        "Other renderers need an equivalent visual/full-frame check",
+        "Not a substitute for reviewing the delivered export or operator exact review"
+      ],
+      "commands": [
+        "python3 tools/media-production/html_film.py audit <composition> --duration <s> --width 1920 --height 1080 --times <t,...> --json"
+      ],
+      "source_paths": [
+        "tools/media-production/html_film.py",
+        "tools/media-production/test_html_film.py"
+      ]
+    },
+    {
+      "id": "visual-and-listening-review",
+      "name": "Agent/human full-export inspection",
+      "owner": "reviewer + delivered file",
+      "when": "Always: inspect exact encoded frames/storyboard/full playback, phone width, muted and sound-only, plus claims/disclosure.",
+      "strengths": [
+        "Catches meaning, readability, pacing, framing, continuity, audio quality and taste issues that mechanical checks miss",
+        "Frame-by-frame/timestamps and decoded audio evidence can be attached to the exact file hash",
+        "Can compare strongest reference and notes from prior operator feedback"
+      ],
+      "limits": [
+        "Label self-review honestly; independent reviewers only when authorized/delegated",
+        "Contact sheet alone cannot prove motion or audio; inspect dense sequences/playback and both sides of cuts",
+        "Not an AI whole-film score; operator acceptance is separate and binds exact version"
+      ],
+      "source_paths": [
+        "tools/media-production/film_scorecard.py",
+        "tools/media-production/launch/production.py",
+        "packages/video-floors/catalog/judgments/"
+      ]
+    },
+    {
+      "id": "exact-version-operator-review",
+      "name": "Exact-version operator review in Video Studio",
+      "owner": "video-studio",
+      "when": "When the operator judges a delivered exact version; this is the only acceptance authority for publishability.",
+      "strengths": [
+        "Review attaches to a version ID only and preserves rating/decision/feedback",
+        "Production review gate verifies the referenced version + matching exact operator review; flagship requires 10/10 publish_as_is",
+        "Durable ledger for proof status, kits and outcomes"
+      ],
+      "limits": [
+        "Agents must never record a self/AI score as operator acceptance",
+        "Standard films need >=9.5 publishable; flagship 10/10 publish_as_is (thresholds live in stage data)",
+        "A mismatched version/title/bundle review does not count"
+      ],
+      "scenarios": [
+        "video-studio"
+      ],
+      "adapter": "video-studio",
+      "skill": "video-studio",
+      "commands": [
+        "video-studio review <version-id> --rating <0-10> --decision publish_as_is --feedback \"<text>\"",
+        "video-studio productions stage <production-id> review --artifact <json> --status passed"
+      ],
+      "source_paths": [
+        "scenarios/video-studio/README.md",
+        "templates/video/craft/pipeline/stages.json"
+      ]
+    },
+    {
+      "id": "formal-verification",
+      "name": "Formal verification (Lean) and fact check",
+      "owner": "local Lean project + claims ledger",
+      "when": "For proof-based, mathematical or factual educational films before review: check that stated lemmas compile and that numbers trace to a source.",
+      "strengths": [
+        "Machine-checks mathematical claims",
+        "Forces assumptions to be explicit",
+        "Separates proof from intuition"
+      ],
+      "limits": [
+        "Verifies mathematics only, never story, visuals or rights",
+        "Not installed yet; a claim that will not formalize cheaply becomes a labelled intuition, not a proof"
+      ],
+      "adapter": "lean-proof",
+      "commands": [
+        "lake build"
+      ],
+      "source_paths": [
+        "templates/video/adapters/lean-proof.json"
+      ],
+      "provenance": "adapter registry"
+    }
+  ],
+  "methods": [
+    {
+      "id": "critique-shipped-file",
+      "name": "Critique the exact shipped file",
+      "guidance": "After all cuts, mastering, captions and encodes, record exact SHA-256/reviewer/method/timestamps. Separate technical checks, viewer-comprehension review and craft review; keep all three. Inspect both sides of cuts, delayed element entrances, dense motion/playback and decoded audio—not only a contact sheet. Label self-review honestly; don't claim an independent review unless authorized/delegated. Operator acceptance is separate from self-review and publication authority."
+    },
+    {
+      "id": "viewer-comprehension",
+      "name": "Watch muted as the named audience",
+      "guidance": "Use only context the film supplies. For each scene, write what the dominant text/image makes a viewer infer. A first-time viewer should explain what the product is/does, when it helps, what result was demonstrated and what the next action provides. Do not give intended answers first; check visual implications as well as literal words (mobile, providers, ecosystem, setup). Separate story, offer accuracy, craft and conversion judgments."
+    },
+    {
+      "id": "claims-and-disclosure-integrity",
+      "name": "Check claims, evidence and disclosure",
+      "guidance": "Verify every on-screen claim/number traces to approved truth/source with qualifiers intact; no search query/fixture/sample result/benchmark promoted to a claim. Check generative/fixture/voice/music origins and required platform disclosure/labels. No invented metrics, reconstructed UI, personal data, fake customer/testimonial or unsupported hardware/system implication. Persistent demo/status labels are avoided unless operator directs—provenance lives in reports/share context."
+    },
+    {
+      "id": "defect-routing",
+      "name": "Route defects to the owning stage with disposition",
+      "guidance": "Record each defect with timestamp, severity (blocking/major/minor), category, observation, consequence, recommendation and disposition; unresolved blocking/major defects block. Note old beat, what changed in the export and what remains unresolved. Separate sound-vs-picture vs reorder hypotheses; reorder over one track cannot prove better music/voice acting—compare sound separately then joined film. Keep unavailable baselines visible as recovery issues, not silent passes."
+    },
+    {
+      "id": "green-checks-not-taste",
+      "name": "Green checks are necessary, not sufficient",
+      "guidance": "Use mechanical floors/gates to eliminate known defects, then read judgment prompts and inspect the exact export. Never convert an AI/critic/self score into operator 10/10. A clean technical check, frame-0 pass or no dark frames does not establish taste, meaning or finish. If a recurring defect class is missed by checks, add/repair a calibrated rule or data record rather than relying on prose."
+    },
+    {
+      "id": "reference-and-version-discipline",
+      "name": "Compare references and exact versions",
+      "guidance": "Compare against the strongest relevant retained reference/operator feedback without copying its surface. If a baseline film is unavailable, record that gap. A changed exact version needs its own review/hash; a revised deliverable preserves old exports/feedback rather than rewriting earlier successes. Keep decision/feedback attached to the exact version."
+    },
+    {
+      "id": "review-delivered-frames-with-craft-priors",
+      "name": "Judge delivered frames against measured craft priors",
+      "guidance": "Compare the delivered file, not the source intent, against the craft reference (page-chrome ban, one hero per beat, entry/exit eases, dead-frame/hold rules, type scale and safe band). Name the worst defect by timecode and owner; green checks never replace looking at the film."
+    }
+  ],
+  "quality_signals": [
+    "Review record binds the exact delivered SHA-256/file, reviewer, method, time and separates technical/comprehension/craft.",
+    "All applicable floor reports pass or warnings are understood; blocking/major defects resolved with evidence.",
+    "Phone-width, muted comprehension, sound-only and frame/cut-boundary reviews are recorded for the delivered file.",
+    "Claims/disclosure/provenance checked; no invented numbers, unapproved copy or fixture/label leakage.",
+    "Operator review references the exact version with rating/decision; no self/AI score substituted."
+  ],
+  "pitfalls": [
+    "Reviewing a browser preview/styleframe instead of the encoded export.",
+    "Calling self-review 'operator review' or inventing an independent reviewer.",
+    "Contact sheet only; missing motion/flicker/audio/sync defects.",
+    "Treating green floors or a lint pass as aesthetic approval.",
+    "Ignoring silent/audio balance or comparing only reordered picture.",
+    "Unresolved major defects left in a 'done' film.",
+    "Reviewing a title/bundle rather than the exact version.",
+    "Leaving deliverables only in temporary research folders or publishing without operator authority."
+  ],
+  "related_skills": [
+    "video-production",
+    "video-research",
+    "video-prose",
+    "video-capture",
+    "video-broll",
+    "video-voice",
+    "video-music",
+    "video-edit",
+    "video-delivery",
+    "video-craft"
+  ],
+  "sources": [
+    "docs/research/video/external-skills-2026-12-16.md",
+    "packages/video-floors/README.md",
+    "tools/media-production/film.py",
+    "tools/media-production/html_film.py",
+    "tools/media-production/script_lint.py",
+    "templates/video/craft/pipeline/stages.json"
+  ],
+  "extension": {
+    "how": "Add or edit a route/capability JSON record under templates/video/capabilities/, keep the source and limits honest, then run `python3 tools/media-production/video_registry.py validate` and `python3 tools/media-production/video_registry.py sync-skills`. A new tool also needs an adapter record under templates/video/adapters/ when it is a reusable technology.",
+    "paths": [
+      "templates/video/capabilities/review.json"
+    ],
+    "validate": "python3 tools/media-production/video_registry.py validate && python3 tools/media-production/video_registry.py sync-skills"
+  }
+}

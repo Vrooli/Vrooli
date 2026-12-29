@@ -1,0 +1,38 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "clip-harvest",
+  "name": "Clip and Archive Sourcing (yt-dlp + FFmpeg)",
+  "kind": "capture",
+  "owner_type": "local",
+  "owner": "vrooli",
+  "description": "Rights-aware acquisition of source footage for commentary, reaction, documentary and archive films: public-domain archives, licensed stock, fairly-used news/social clips and stills, captured with provenance, timestamps and licence notes.",
+  "capabilities": [
+    "research",
+    "broll",
+    "capture",
+    "sourcing"
+  ],
+  "inputs": [
+    "source url or archive id",
+    "licence/rights note",
+    "time range",
+    "target aspect"
+  ],
+  "outputs": [
+    "trimmed clip",
+    "still/screenshot",
+    "provenance record with licence and timestamp"
+  ],
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+  ],
+  "deterministic_seed": false,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "free-or-licensed",
+  "status": "planned",
+  "notes": "Entrypoint: `yt-dlp --download-sections` piped to `ffmpeg` (local credentials/cookies supplied by the operator, never committed). Prefer public-domain archives first; for third-party clips capture the licence, the exact source URL and a timestamp, keep the clip minimal and transformative, and never treat 'downloadable' as 'cleared'. Status stays planned until the sourcing capability has a real proof with a provenance record. The operator confirms rights before any public release."
+}

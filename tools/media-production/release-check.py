@@ -45,7 +45,7 @@ def seconds(value):
     return time
 
 
-def video_duration(path):
+def video_duration(path, expected_aspect=Fraction(9, 16)):
     metadata = probe(path)
     video = next((stream for stream in metadata["streams"]
                   if stream["codec_type"] == "video"
@@ -62,14 +62,29 @@ def video_duration(path):
                      if "rotation" in side), 0)
     if rotation % 180 == 90:
         display_ratio = 1 / display_ratio
-    if display_ratio != Fraction(9, 16) or rotation % 90:
-        raise ValueError("expected a 9:16 display aspect ratio")
+    if display_ratio != expected_aspect or rotation % 90:
+        raise ValueError(f"expected a {expected_aspect.numerator}:{expected_aspect.denominator} display aspect ratio")
 
     duration = seconds(video.get("duration", metadata["format"].get("duration")))
     if duration <= 0:
         raise ValueError("expected a positive video duration")
     decode(path, f'0:{video["index"]}', f'0:{audio["index"]}')
     return duration
+
+
+def check_picture_motion(path, maximum_hold):
+    """Reject a near-static hold longer than the delivery's allowed interval."""
+    if maximum_hold <= 0:
+        raise ValueError("max_picture_hold_seconds must be positive")
+    metadata = run_tool(
+        "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(path),
+        "-map", "0:v:0", "-an",
+        "-vf", f"freezedetect=n=-55dB:d={maximum_hold},metadata=mode=print:file=-",
+        "-f", "null", "-",
+    )
+    # freeze_start is emitted even when the hold continues to end of file.
+    if match := re.search(r"lavfi\.freezedetect\.freeze_start=(\S+)", metadata):
+        raise ValueError(f"near-static picture starts at {match[1]}s and reaches {maximum_hold}s")
 
 
 def caption_time(value):
@@ -101,6 +116,56 @@ def check_cover(path):
     decode(path, "0:v:0")
 
 
+def check_audio(path, minimum_voice_lufs, maximum_peak_dbtp):
+    """Measure integrated loudness and peak; measurements do not replace listening."""
+    # FFmpeg prints the final ebur128 summary to stderr.
+    completed = subprocess.run(["ffmpeg", "-nostats", "-hide_banner", "-i", str(path), "-map", "0:a:0",
+                                "-af", "ebur128=peak=true", "-f", "null", "-"],
+                               capture_output=True, text=True)
+    if completed.returncode:
+        raise ValueError(completed.stderr.strip() or "audio measurement failed")
+    summary = completed.stderr[completed.stderr.rfind("Summary:"):]
+    loudness = re.search(r"I:\s*(-?[\d.]+) LUFS", summary)
+    peak = re.search(r"Peak:\s*(-?[\d.]+) dBFS", summary[summary.find("True peak"):])
+    if not loudness or not peak:
+        raise ValueError("could not read integrated loudness and true peak")
+    lufs, dbtp = float(loudness.group(1)), float(peak.group(1))
+    if lufs < minimum_voice_lufs:
+        raise ValueError(f"integrated loudness {lufs:.1f} LUFS is below configured floor {minimum_voice_lufs:.1f}")
+    if dbtp > maximum_peak_dbtp:
+        raise ValueError(f"true peak {dbtp:.1f} dBFS exceeds configured ceiling {maximum_peak_dbtp:.1f}")
+    return {"integrated_lufs": lufs, "true_peak_dbtp": dbtp}
+
+
+def check_review_map(directory, value, duration):
+    """Require an explicit, time-bounded creative review map for four story functions."""
+    path = local_file(directory, value)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    beats = data.get("beats") if isinstance(data, dict) else None
+    required = {"hook", "mechanism", "proof", "payoff"}
+    if not isinstance(beats, list):
+        raise ValueError("review_map must contain a beats array")
+    found, times = set(), set()
+    for beat in beats:
+        if not isinstance(beat, dict) or beat.get("role") not in required:
+            raise ValueError("each review beat needs role hook, mechanism, proof, or payoff")
+        role, at = beat["role"], seconds(beat.get("at"))
+        if role in found:
+            raise ValueError(f"duplicate review beat: {role}")
+        if not 0 <= at < duration:
+            raise ValueError(f"review beat {role} at {at}s falls outside the video")
+        if at in times:
+            raise ValueError(f"review beat {role} shares a timestamp with another beat")
+        if not isinstance(beat.get("question"), str) or not beat["question"].strip():
+            raise ValueError(f"review beat {role} needs a cold-viewer question")
+        found.add(role)
+        times.add(at)
+    missing = sorted(required - found)
+    if missing:
+        raise ValueError("review_map is missing: " + ", ".join(missing))
+    return {"file": str(value), "beats": len(beats), "roles": sorted(found)}
+
+
 def local_file(directory, value):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("expected a path relative to publish.json")
@@ -117,19 +182,41 @@ def verify(manifest):
     platforms = publish.get("platforms") if isinstance(publish, dict) else None
     if not isinstance(platforms, dict) or not platforms:
         raise ValueError("expected a nonempty platforms object")
-    videos, captions, covers = {}, {}, set()
+    videos, captions, covers, motion_checks = {}, {}, set(), set()
     receipt = {}
     for platform, delivery in platforms.items():
         try:
             if not isinstance(delivery, dict):
                 raise ValueError("expected a platform delivery object")
             video = local_file(directory, delivery.get("video"))
-            if video not in videos:
+            aspect_value = delivery.get("display_aspect", "9:16")
+            if not isinstance(aspect_value, str) or not re.fullmatch(r"\d{1,4}:\d{1,4}", aspect_value):
+                raise ValueError("display_aspect must be a width:height ratio such as 9:16 or 16:9")
+            try:
+                expected_aspect = Fraction(aspect_value.replace(":", "/"))
+            except (ValueError, ZeroDivisionError):
+                raise ValueError(f"invalid display_aspect: {aspect_value!r}") from None
+            video_key = (video, expected_aspect)
+            if video_key not in videos:
                 try:
-                    videos[video] = video_duration(video)
+                    videos[video_key] = video_duration(video, expected_aspect)
                 except ValueError as error:
                     raise ValueError(f"{video.name}: {error}") from error
-            duration = videos[video]
+            duration = videos[video_key]
+            platform_receipt = {"video": delivery["video"], "duration_seconds": str(duration),
+                                "display_aspect": aspect_value}
+            if "min_integrated_lufs" in delivery or "max_true_peak_dbtp" in delivery:
+                audio_result = check_audio(video,
+                    float(delivery.get("min_integrated_lufs", -70)),
+                    float(delivery.get("max_true_peak_dbtp", 0)))
+                platform_receipt["audio"] = audio_result
+            if "review_map" in delivery:
+                platform_receipt["review_map"] = check_review_map(directory, delivery["review_map"], duration)
+            if "max_picture_hold_seconds" in delivery:
+                maximum_hold = seconds(delivery["max_picture_hold_seconds"])
+                if (video, maximum_hold) not in motion_checks:
+                    check_picture_motion(video, maximum_hold)
+                    motion_checks.add((video, maximum_hold))
             subtitle = delivery.get("captions")
             if subtitle != "burned-in":
                 srt = local_file(directory, subtitle)
@@ -155,10 +242,10 @@ def verify(manifest):
                 timestamp = seconds(delivery["select_cover_in_video_at_seconds"])
                 if not 0 <= timestamp < duration:
                     raise ValueError(f"cover frame {timestamp}s outside video interval [0, {duration})")
-            receipt[platform] = {"video": delivery["video"], "duration_seconds": str(duration)}
+            receipt[platform] = platform_receipt
         except (OSError, ValueError) as error:
             raise ValueError(f"{platform}: {error}") from error
-    return {"status": "passed", "platforms": receipt, "decoded_videos": len(videos),
+    return {"status": "passed", "platforms": receipt, "decoded_videos": len({video for video, _ in videos}),
             "checked_srt_files": len(captions), "decoded_covers": len(covers)}
 
 

@@ -1,0 +1,121 @@
+{
+  "id": "editorial-launch-film",
+  "name": "Editorial Launch Film",
+  "category": "product-launch",
+  "description": "A calm evidence-led product film where real product artifacts sit in a designed editorial world and one continuous rule connects proof to proof.",
+  "promise": "A considered, readable launch film that earns trust through restraint, real artifacts and visible state change rather than spectacle.",
+  "runtime_seconds": {
+    "min": 20,
+    "max": 60,
+    "default": 30
+  },
+  "aspect_ratios": [
+    "16:9",
+    "4:5",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "linkedin",
+    "product-hunt",
+    "sales-call"
+  ],
+  "hook": {
+    "archetype": "artifact-on-desk",
+    "first_seconds": 2,
+    "guidance": "Open on one real product artifact already readable, with a single restrained statement that names the subject; no logo slate or page chrome."
+  },
+  "structure": [
+    {
+      "role": "artifact-hook",
+      "seconds": [
+        0,
+        5
+      ],
+      "guidance": "One real captured artifact on the editorial ground plus one short claim or question."
+    },
+    {
+      "role": "proof-one",
+      "seconds": [
+        5,
+        13
+      ],
+      "guidance": "The artifact changes state; annotate only the changed state with one continuous rule."
+    },
+    {
+      "role": "proof-two",
+      "seconds": [
+        13,
+        21
+      ],
+      "guidance": "A second real artifact/crop advances the same promise in the same editorial grammar."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        21,
+        26
+      ],
+      "guidance": "Quiet resolution to the product still in use or a small mark and one destination; no footer bar."
+    }
+  ],
+  "visual_grammar": "Real product artifacts framed on a paper or brand-light ground with generous margins and contact shadows; one continuous rule/connector carries continuity across beats; no reconstructed interface and no dark-void card.",
+  "typography": "Brand display or deliberate editorial sans with clear hierarchy; marginalia aligned to artifact grid; body/marginalia >=4% frame height; no tracked-caps kickers or page chrome.",
+  "motion": "Contemplative, finite motion: slow push or held frame, annotation line draws, one artifact state reveal per beat; deterministic grain fixed to screen; cuts land after proof resolves.",
+  "sound": "Organic texture: felt piano or mallets, room tone, soft paper/UI cues; calm narration with silence around the decisive proof.",
+  "design_aesthetics": [
+    "surfaces-materials-finishes-paper",
+    "neo-swiss",
+    "japanese-swiss",
+    "magazine-cover"
+  ],
+  "quality_rules": [
+    "Frame 0 shows a real artifact or readable claim; never black or a bare logo.",
+    "Artifacts are real captures or current fixture captures with provenance; never rebuild the product UI by hand.",
+    "No page chrome: no corner labels, tracked-caps kickers, counters, progress bars or footer bars.",
+    "One hero per frame; two equal proof panels only for a fair comparison and never as a slide.",
+    "Reading holds match the copy; slow does not mean static\u2014annotations or artifact state keep the frame alive.",
+    "End on the product in use or a quiet mark; no web-footer end card."
+  ],
+  "technologies": [
+    "html-film",
+    "hyperframes",
+    "remotion",
+    "browser-automation-studio",
+    "ffmpeg",
+    "prose-studio"
+  ],
+  "skills": [
+    "video-production",
+    "launch-video"
+  ],
+  "generate_skill": true,
+  "skill_icon": "newspaper",
+  "skill_description": "Make an evidence-led editorial launch film: real product artifacts in a calm designed world, one continuous rule, visible state change and restrained motion.",
+  "workflow": [
+    "Call launch_director.py scenario-style to extract the scenario's canonical design tokens; resolve conflicts before picking a palette.",
+    "Select the editorial-evidence approach and record the direction card plus three materially different alternatives.",
+    "Capture or reuse real product artifacts and write the one-claim script with approved sources.",
+    "Build the composition with artifact-scale proof, one continuous rule and deterministic motion; run composition audit before rendering.",
+    "Review frames from the delivered MP4 at phone size and muted; repair layout/readability defects before review."
+  ],
+  "failure_modes": [
+    "Scrapbook collage of unrelated screenshots",
+    "Tiny artifact on an empty paper field",
+    "Decorative stamps and pseudo-editorial labels",
+    "Slow pace with no artifact state change",
+    "Rebuilding the product interface in HTML"
+  ],
+  "disclosure": "If any footage, voice, imagery or representative artifact is AI-generated or fixture-based, disclose it at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/external-skills-2026-12-16.md",
+    "templates/video/launch/approaches.json",
+    "templates/video/craft/pipeline/style-dimensions.json",
+    "AbubakrChan/product-launch-motion#creative-direction"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

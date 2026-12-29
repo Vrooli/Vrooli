@@ -1,0 +1,120 @@
+{
+  "id": "in-this-town-roblox",
+  "name": "In This Town Roblox Skit",
+  "category": "game-world",
+  "description": "A short 3D Roblox skit built around one absurd town rule, escalating consequences and a visible reveal, using native Studio staging or code.",
+  "promise": "Viewers can read the rule in the opening frame and stay for the escalating absurdity and payoff.",
+  "runtime_seconds": {
+    "min": 25,
+    "max": 75,
+    "default": 45
+  },
+  "aspect_ratios": [
+    "9:16",
+    "16:9"
+  ],
+  "channels": [
+    "youtube-shorts",
+    "tiktok",
+    "reels"
+  ],
+  "hook": {
+    "archetype": "rule-stated-in-frame",
+    "first_seconds": 2,
+    "guidance": "Frame 0 shows the town rule as a readable sign/overlay and a character already testing it."
+  },
+  "structure": [
+    {
+      "role": "rule",
+      "seconds": [
+        0,
+        4
+      ],
+      "guidance": "State the strange town rule plainly; show the world and a character."
+    },
+    {
+      "role": "consequence-one",
+      "seconds": [
+        4,
+        16
+      ],
+      "guidance": "First logical consequence; character reacts."
+    },
+    {
+      "role": "escalation",
+      "seconds": [
+        16,
+        32
+      ],
+      "guidance": "Second/third consequence that builds on the rule; faster cuts."
+    },
+    {
+      "role": "reveal",
+      "seconds": [
+        32,
+        42
+      ],
+      "guidance": "Contradiction or punchline already visible in the set."
+    },
+    {
+      "role": "button",
+      "seconds": [
+        42,
+        45
+      ],
+      "guidance": "One reaction shot or short tag."
+    }
+  ],
+  "visual_grammar": "Native Roblox Studio world (or code-built 3D equivalent) with readable signs, distinct character blockers/costumes, one clear object/palette per scene; camera holds character action in portrait; set pieces serve the rule.",
+  "typography": "Bold rule card/text pinned briefly or sign in world; short dialogue captions 3-6 words with speaker colour; keep within vertical safe area.",
+  "motion": "Blocking and camera follow the rule; character reactions at beat; 4-6 cuts per 10 s; one establishing geography before faster escalation.",
+  "sound": "Synthetic/directed voices distinct per character; sparse music and rule-tied sound cue; final sound beat on reveal; no copyrighted audio.",
+  "design_aesthetics": [
+    "space-age",
+    "surfaces-materials-finishes-felt"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "The rule, its consequences and the reveal share one visible logic; no unrelated random gag.",
+    "Character identity, costume and voice stay consistent across shots."
+  ],
+  "technologies": [
+    "roblox-production",
+    "audio-tools",
+    "hyperframes",
+    "ffmpeg",
+    "blender"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "gamepad",
+  "skill_description": "Create an 'In This Town' style Roblox story short: one absurd rule, escalating logical consequences, native/code staging and a clear reveal.",
+  "workflow": [
+    "Write the rule and the contradiction already visible in the set.",
+    "Write 4-6 beats with character reactions and exact spoken lines; lock cast and voices.",
+    "Build/stage shots in Studio or code; capture with timed camera and verify world state.",
+    "Cut, caption, mix and review comprehension with sound off and picture off."
+  ],
+  "failure_modes": [
+    "Rule unclear until later",
+    "Consequences unrelated to rule",
+    "Static talking heads",
+    "Copied creator script/audio"
+  ],
+  "disclosure": "Disclose synthetic voices/characters; original scripts only; no real-person or creator likeness/audio without rights.",
+  "sources": [
+    "https://dsrx.vercel.app/r/in-this-town-skill",
+    "library/video-production-craft/lists/15-roblox-production.md",
+    "library/video-story-and-formats/lists/02-viral-formats-by-lane.md"
+  ],
+  "evidence_grade": "E2",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

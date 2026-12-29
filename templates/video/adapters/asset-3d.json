@@ -1,0 +1,48 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "asset-3d",
+  "name": "3D Asset Pipeline",
+  "kind": "asset",
+  "owner_type": "tool",
+  "owner": "vrooli",
+  "description": "Batch image/text-to-3D generation (Dust 3D-as-code, TripoSR, authored Sand3D/Blender) with normalization and programmatic transfer to Blender, Three.js, C++, Minecraft and Roblox plus interchange formats.",
+  "capabilities": [
+    "3d-assets",
+    "image-to-3d",
+    "text-to-3d",
+    "batch",
+    "cross-technology-transfer",
+    "voxel",
+    "staging",
+    "preview-render"
+  ],
+  "inputs": [
+    "text-brief",
+    "image",
+    "program",
+    "glb",
+    "staging-recipe"
+  ],
+  "outputs": [
+    "glb",
+    "blend",
+    "threejs-module",
+    "cpp-header",
+    "minecraft-datapack",
+    "roblox-rbxmx",
+    "obj",
+    "fbx",
+    "stl",
+    "preview-png",
+    "manifest"
+  ],
+  "aspect_ratios": [
+    "any"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local; route-dependent (authored/import free, MIT TripoSR local, Dust research weights non-commercial)",
+  "status": "available",
+  "notes": "Registry and routes live in packages/asset-3d; pipeline in tools/asset-3d; staging recipes in templates/video/craft/3d/staging.json. Dust model weights are CC-BY-NC-4.0; use --license-policy commercial to restrict to commercially cleared routes."
+}

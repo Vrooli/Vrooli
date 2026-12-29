@@ -1,0 +1,103 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "one-take-hands-demo",
+  "name": "One-Take Hands Demo",
+  "category": "product-launch",
+  "description": "One unedited shot of hands using the product, with no cuts and no overlays; the object and touch interface are legible when played.",
+  "promise": "The viewer believes the product really works after watching one continuous take.",
+  "runtime_seconds": {
+    "min": 30,
+    "max": 240,
+    "default": 90
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "product-in-frame-first",
+    "first_seconds": 1,
+    "guidance": "Put the product and a real hand in frame on the first beat; no title card or intro pan."
+  },
+  "structure": [
+    {
+      "role": "establish",
+      "seconds": [
+        0,
+        8
+      ],
+      "guidance": "Product and surface are already in frame; one hand enters and begins the real task."
+    },
+    {
+      "role": "use",
+      "seconds": [
+        8,
+        72
+      ],
+      "guidance": "Continuous unedited use from start to result; one camera, no cuts, no overlay graphics."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        72,
+        90
+      ],
+      "guidance": "Hands leave or the result remains; optional end card after the take, not over it."
+    }
+  ],
+  "visual_grammar": "Overhead or fixed 30-45 degree locked camera on a neutral real surface; soft even light; the product screen or mechanism faces camera; no cuts or overlay text inside the take.",
+  "typography": "No type inside the take; optional end card in one clean family at 4-6% frame height.",
+  "motion": "No editorial cuts or speed ramps; the pace is the hand and the product; keep the full take for trust.",
+  "sound": "Real foley only or one quiet bed; no voiceover describing what is already visible; no whoosh transitions.",
+  "design_aesthetics": [
+    "soft-focus-screened",
+    "surfaces-materials-finishes-paper",
+    "japanese-swiss"
+  ],
+  "quality_rules": [
+    "The take is genuinely one continuous shot; do not hide cuts with wipes or masks.",
+    "The product works unedited; reject a demo that needs post-production to look functional.",
+    "Hands are visible and the object is in focus at phone width.",
+    "No overlay captions or highlight boxes inside the take.",
+    "Keep lighting and surface consistent for the full take.",
+    "End with the real result or pristine product, not a feature list."
+  ],
+  "technologies": [
+    "device-studio",
+    "browser-automation-studio",
+    "ffmpeg",
+    "audio-tools"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer believes the product really works after watching one continuous take.",
+  "workflow": [
+    "Confirm the product works unedited and choose one continuous task.",
+    "Lock the camera, light the surface, and place product and hands in frame.",
+    "Record a full clean take with real foley and no stopping.",
+    "Review at phone width and confirm the result is visible; do not cut the take.",
+    "Export the take plus optional end card separately."
+  ],
+  "failure_modes": [
+    "Hidden cuts disguised as a one-take",
+    "Product that only works with post tricks",
+    "Overlay labels covering the screen",
+    "Shaky uncontrolled camera"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#one-take-hands-demo"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

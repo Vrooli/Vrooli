@@ -2,14 +2,58 @@ package aiproviderapp
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/ai-provider-go/openai"
 )
+
+type modelListClient string
+
+func (c modelListClient) Do(req *http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     make(http.Header),
+		Body:       io.NopCloser(strings.NewReader(string(c))),
+		Request:    req,
+	}, nil
+}
+
+func TestLiveCheckerDistinguishesCatalogAbsenceFromUnknown(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		body    string
+		present bool
+		known   bool
+		wantErr bool
+	}{
+		{name: "complete empty", body: `{"data":[]}`, known: true},
+		{name: "missing data", body: `{}`, wantErr: true},
+		{name: "null data", body: `{"data":null}`, wantErr: true},
+		{name: "partial positive", body: `{"data":[{"id":"vendor/model"},42]}`, present: true, known: true, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := openai.New(openai.Config{
+				ProviderName: "fixture",
+				BaseURL:      "https://provider.invalid/v1",
+				APIKey:       "fixture-key",
+				HTTPClient:   modelListClient(tc.body),
+			})
+			observed, err := (liveChecker{client: client}).Present(context.Background(), "chat", []string{"vendor/model"})
+			got, known := observed["vendor/model"]
+			if known != tc.known || (known && got != tc.present) || (err != nil) != tc.wantErr {
+				t.Fatalf("observation=%v error=%v, want present=%t known=%t error=%t", observed, err, tc.present, tc.known, tc.wantErr)
+			}
+		})
+	}
+}
 
 func testConfig(t *testing.T) (Config, func()) {
 	t.Helper()

@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Anatomy of a Ten-Second Film</title>
+<style>
+  @font-face { font-family: "Archivo"; src: url("../../../../../packages/design-fonts/fonts/Archivo-variable.ttf") format("truetype"); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #042039; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(120% 110% at 62% 48%, #0a446e 0%, #052f50 48%, #031c31 100%); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #wash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 100% at 50% 45%, transparent 52%, rgba(0, 8, 18, .55) 100%); }
+  #grain { position: absolute; inset: 0; pointer-events: none; opacity: .17; mix-blend-mode: screen; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E"); }
+  #title { position: absolute; left: 86px; top: 62px; width: 920px; margin: 0; color: #eefaff; font-family: "Archivo", sans-serif; font-weight: 620; font-size: 62px; line-height: 1.02; letter-spacing: -0.035em; opacity: 0; text-shadow: 0 4px 24px rgba(0, 8, 18, .45); }
+  #subtitle { position: absolute; left: 88px; top: 900px; width: 760px; margin: 0; color: #f4fbff; font-family: "Archivo", sans-serif; font-weight: 480; font-size: 42px; line-height: 1.18; letter-spacing: -0.015em; opacity: 0; text-shadow: 0 4px 22px rgba(0, 8, 18, .55); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="plate" width="1920" height="1080"></canvas>
+  <div id="grain"></div>
+  <div id="wash"></div>
+  <p id="title">Anatomy of a ten-second film</p>
+  <p id="subtitle">Every frame is a stack of decisions.</p>
+</div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const DURATION = Number(params.get("duration") || 15);
+  const W = window.innerWidth || 1920;
+  const H = window.innerHeight || 1080;
+  const stage = document.getElementById("stage");
+  stage.style.width = W + "px";
+  stage.style.height = H + "px";
+  const canvas = document.getElementById("plate");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  const title = document.getElementById("title");
+  const subtitle = document.getElementById("subtitle");
+
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const span = (t, a, b) => clamp((t - a) / (b - a));
+  const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+  const easeInOut = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  const eased = (t, a, b) => easeOut(span(t, a, b));
+  const mix = (a, b, k) => a + (b - a) * k;
+
+  const CYAN = "127,227,255";
+  const WHITE = "238,250,255";
+  const AMBER = "255,200,87";
+  const BASE_W = 1920, BASE_H = 1080;
+
+  // Isometric plate basis in screen space (base 1920x1080).
+  const U = { x: 433, y: 250 };
+  const V = { x: -243, y: 141 };
+  const ORIGIN = { x: 782, y: 628 };
+  const LAYER_STEP = { x: -18, y: -86 };
+
+  const layers = [
+    { n: "01", name: "GROUND", desc: "Palette, grid and world before anything moves.", accent: "127,227,255" },
+    { n: "02", name: "SUBJECT", desc: "One hero object with a readable silhouette.", accent: "127,227,255" },
+    { n: "03", name: "MOTION", desc: "Easing, timing and one medium-native move.", accent: "127,227,255" },
+    { n: "04", name: "TYPE", desc: "Three words that carry the idea at phone size.", accent: "127,227,255" },
+    { n: "05", name: "LIGHT", desc: "One motivated source, shadow and atmosphere.", accent: "255,200,87" },
+    { n: "06", name: "SOUND", desc: "Foley, score and silence landing on the cut.", accent: "255,200,87" },
+  ];
+
+  function offsetFor(i, t) {
+    const start = 0.65 + i * 0.16;
+    const out = easeInOut(span(t, start, start + 0.95));
+    const collapse = easeInOut(span(t, 9.75, 11.35));
+    const scale = out * (1 - 0.90 * collapse);
+    return { x: LAYER_STEP.x * i * scale, y: LAYER_STEP.y * i * scale };
+  }
+
+  function p(a, b, off) {
+    return { x: ORIGIN.x + off.x + U.x * a + V.x * b, y: ORIGIN.y + off.y + U.y * a + V.y * b };
+  }
+
+  function poly(points, fill, stroke, lineWidth = 1.4) {
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+  }
+
+  function line(a, b, stroke, width = 1.3, dash = []) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash(dash);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGridBackground(t) {
+    const reveal = eased(t, 0, 0.65);
+    ctx.fillStyle = "#042039";
+    ctx.fillRect(0, 0, BASE_W, BASE_H);
+    const grad = ctx.createRadialGradient(930, 560, 40, 930, 560, 1200);
+    grad.addColorStop(0, "rgba(11,79,124,.92)");
+    grad.addColorStop(.5, "rgba(5,47,80,.9)");
+    grad.addColorStop(1, "rgba(3,24,42,1)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, BASE_W, BASE_H);
+
+    ctx.save();
+    ctx.globalAlpha = reveal;
+    for (let x = 0; x <= BASE_W; x += 32) {
+      const major = x % 160 === 0;
+      ctx.strokeStyle = `rgba(${CYAN},${major ? .16 : .065})`;
+      ctx.lineWidth = major ? 1.2 : .7;
+      ctx.beginPath(); ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, BASE_H); ctx.stroke();
+    }
+    for (let y = 0; y <= BASE_H; y += 32) {
+      const major = y % 160 === 0;
+      ctx.strokeStyle = `rgba(${CYAN},${major ? .16 : .065})`;
+      ctx.lineWidth = major ? 1.2 : .7;
+      ctx.beginPath(); ctx.moveTo(0, y + .5); ctx.lineTo(BASE_W, y + .5); ctx.stroke();
+    }
+    // sheet frame
+    const m = 34;
+    ctx.strokeStyle = `rgba(${WHITE},.55)`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(m, m, BASE_W - m * 2, BASE_H - m * 2);
+    ctx.strokeStyle = `rgba(${CYAN},.32)`;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(m + 9, m + 9, BASE_W - (m + 9) * 2, BASE_H - (m + 9) * 2);
+    // corner ticks
+    ctx.strokeStyle = `rgba(${WHITE},.8)`;
+    ctx.lineWidth = 2;
+    const tick = 28;
+    for (const [cx, cy, dx, dy] of [[m, m, 1, 1], [BASE_W - m, m, -1, 1], [m, BASE_H - m, 1, -1], [BASE_W - m, BASE_H - m, -1, -1]]) {
+      ctx.beginPath(); ctx.moveTo(cx + dx * tick, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + dy * tick); ctx.stroke();
+    }
+    ctx.fillStyle = `rgba(${CYAN},.65)`;
+    ctx.font = '600 20px Archivo, sans-serif';
+    ctx.textAlign = "right";
+    ctx.fillText("SHEET 01 / 6 LAYERS / 10.0 s", BASE_W - 58, BASE_H - 48);
+    ctx.textAlign = "left";
+    ctx.restore();
+  }
+
+  function drawPlate(i, off, t) {
+    const L = layers[i];
+    const expanded = Math.hypot(off.x, off.y) / (Math.hypot(LAYER_STEP.x * 5, LAYER_STEP.y * 5) || 1);
+    const entrance = eased(t, 0.65 + i * 0.16, 1.55 + i * 0.16);
+    const collapse = easeInOut(span(t, 9.75, 11.35));
+    const labelAlpha = clamp(span(t, 1.5 + i * 0.16, 2.2 + i * 0.16)) * (1 - collapse);
+    const active = mathBump(t, 1.5 + i * 0.16, 3.6 + i * 0.16, 4.9 + i * 0.16);
+    const accent = active > 0.35 ? AMBER : L.accent;
+    const alpha = entrance * (1 - collapse * 0.78);
+    const p00 = p(0, 0, off), p10 = p(1, 0, off), p11 = p(1, 1, off), p01 = p(0, 1, off);
+
+    // shadow cast on layer below
+    if (expanded > 0.15) {
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 8, 18, .55)";
+      ctx.shadowBlur = 30;
+      ctx.shadowOffsetY = 20;
+      poly([p00, p10, p11, p01], `rgba(4, 32, 55, ${0.42 * alpha})`, null);
+      ctx.restore();
+    }
+
+    // plate glass fill
+    ctx.save();
+    if (active > 0.35) {
+      ctx.shadowColor = `rgba(${AMBER},.38)`;
+      ctx.shadowBlur = 24;
+    }
+    poly([p00, p10, p11, p01], `rgba(${accent},${(0.075 + 0.05 * active) * alpha})`, `rgba(${accent},${(0.74 + 0.2 * active) * alpha})`, 2 + active * .8);
+    ctx.restore();
+
+    // inner grid lines on plate
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.55;
+    for (let k = 1; k <= 5; k++) {
+      const a = k / 6;
+      line(p(a, 0, off), p(a, 1, off), `rgba(${CYAN},.26)`, 1);
+      line(p(0, a, off), p(1, a, off), `rgba(${CYAN},.2)`, 1);
+    }
+    ctx.restore();
+
+    // layer icon in the plane
+    drawLayerIcon(i, off, alpha, accent, active, t);
+
+    // corner registration marks
+    ctx.save();
+    ctx.globalAlpha = alpha * .7;
+    for (const corner of [p00, p10, p11, p01]) {
+      ctx.fillStyle = `rgba(${WHITE},.82)`;
+      ctx.fillRect(corner.x - 3, corner.y - 3, 6, 6);
+    }
+    ctx.restore();
+
+    // dashed registration axis connecting plate centers
+    if (i > 0) {
+      const prev = offsetFor(i - 1, t);
+      const center = p(.5, .5, off);
+      const prevCenter = p(.5, .5, prev);
+      ctx.save();
+      ctx.globalAlpha = 0.35 * alpha;
+      line(prevCenter, center, `rgba(${CYAN},.6)`, 1.2, [5, 7]);
+      ctx.restore();
+    }
+
+    // callout leader and label
+    if (labelAlpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = labelAlpha;
+      const anchor = p(1, .5, off);
+      const elbowX = 1268;
+      const labelX = 1294;
+      ctx.strokeStyle = `rgba(${accent},.72)`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(anchor.x, anchor.y);
+      ctx.lineTo(elbowX, anchor.y);
+      ctx.lineTo(elbowX + 16, anchor.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(anchor.x, anchor.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${accent},.9)`;
+      ctx.fill();
+      ctx.fillStyle = active > .35 ? "rgb(255,224,160)" : "#eefaff";
+      ctx.font = '680 27px Archivo, sans-serif';
+      ctx.textAlign = "left";
+      ctx.fillText(`${L.n} / ${L.name}`, labelX, anchor.y - 5);
+      ctx.fillStyle = "rgba(178,225,241,.86)";
+      ctx.font = '460 22px Archivo, sans-serif';
+      ctx.fillText(L.desc, labelX, anchor.y + 25);
+      ctx.restore();
+    }
+  }
+
+  function mathBump(t, a, peak, b) {
+    if (t <= a || t >= b) return 0;
+    if (t < peak) return easeOut((t - a) / (peak - a));
+    return 1 - easeOut((t - peak) / (b - peak));
+  }
+
+  function drawLayerIcon(i, off, alpha, accent, active, t) {
+    const O = { x: ORIGIN.x + off.x, y: ORIGIN.y + off.y };
+    const map = (a, b) => ({ x: O.x + U.x * a + V.x * b, y: O.y + U.y * a + V.y * b });
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.strokeStyle = `rgba(${accent},.85)`;
+    ctx.fillStyle = `rgba(${accent},.24)`;
+    ctx.lineWidth = 2.2;
+    if (i === 0) {
+      // ground: perspective grid
+      for (let k = 1; k < 6; k++) {
+        line(map(k / 6, 0.12), map(k / 6, 0.88), `rgba(${accent},.4)`, 1.1);
+        line(map(0.12, k / 6), map(0.88, k / 6), `rgba(${accent},.4)`, 1.1);
+      }
+      ctx.beginPath(); ctx.ellipse(map(.5,.5).x, map(.5,.5).y, 46, 26, 0.36, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${accent},.10)`; ctx.fill();
+    } else if (i === 1) {
+      // subject: simple hero mountain + sun silhouette
+      const pts = [map(.25,.68), map(.44,.28), map(.55,.50), map(.64,.34), map(.78,.68)];
+      poly(pts, `rgba(${accent},.20)`, `rgba(${accent},.9)`, 2.2);
+      const c = map(.72,.28);
+      ctx.beginPath(); ctx.arc(c.x, c.y, 16, 0, Math.PI * 2); ctx.fillStyle = `rgba(${accent},.5)`; ctx.fill();
+    } else if (i === 2) {
+      // motion arcs + arrowhead
+      for (let k = 0; k < 3; k++) {
+        const a0 = .18 + k * .08, a1 = .82 - k * .08;
+        ctx.beginPath();
+        const p0 = map(a0, .68 - k * .07), p1 = map(.5, .26 + k * .03), p2 = map(a1, .60 - k * .05);
+        ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
+        ctx.stroke();
+      }
+      const tip = map(.82,.58);
+      ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.lineTo(tip.x - 15, tip.y - 12); ctx.lineTo(tip.x - 3, tip.y - 19); ctx.closePath(); ctx.fillStyle = `rgba(${accent},.8)`; ctx.fill();
+    } else if (i === 3) {
+      // type specimen, skewed to the plate
+      const c = map(.5,.5);
+      ctx.save();
+      ctx.translate(c.x, c.y - 18);
+      ctx.transform(.88, .36, -.88, .36, 0, 0);
+      ctx.font = '720 60px Archivo, sans-serif';
+      ctx.fillStyle = `rgba(${accent},.82)`;
+      ctx.textAlign = "center";
+      ctx.fillText("Aa", 0, 0);
+      ctx.restore();
+    } else if (i === 4) {
+      // light: rays from a point
+      const c = map(.5,.48);
+      ctx.beginPath(); ctx.arc(c.x, c.y, 17, 0, Math.PI * 2); ctx.fillStyle = `rgba(${accent},.78)`; ctx.fill();
+      for (let k = 0; k < 8; k++) {
+        const ang = k * Math.PI / 4 + .25;
+        const end = map(.5 + Math.cos(ang) * .28, .48 + Math.sin(ang) * .17);
+        line(c, end, `rgba(${accent},.58)`, 1.6);
+      }
+    } else {
+      // sound: waveform bars
+      const bars = [0.18, 0.36, 0.62, 0.88, 0.48, 0.72, 0.3, 0.55, 0.22];
+      bars.forEach((h, k) => {
+        const a = .18 + k * .075;
+        const p0 = map(a, .5 - h * .22), p1 = map(a, .5 + h * .22);
+        line(p0, p1, `rgba(${accent},.72)`, 5);
+      });
+    }
+    ctx.restore();
+  }
+
+  function drawDimensionOverlay(t) {
+    // measurement bracket around the highest plate and exposed when exploded
+    const out = easeInOut(span(t, 2.2, 4.0));
+    const fade = 1 - easeInOut(span(t, 9.6, 10.4));
+    const a = out * fade;
+    if (a < 0.02) return;
+    const off = offsetFor(5, t);
+    const p01 = p(0, 1, off), p00 = p(0, 0, off), p11 = p(1, 1, off);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = `rgba(${CYAN},.68)`;
+    ctx.lineWidth = 1.3;
+    const leftX = p01.x - 42;
+    line({ x: leftX, y: p01.y }, { x: leftX, y: p00.y }, `rgba(${CYAN},.55)`, 1.2);
+    line({ x: leftX - 10, y: p01.y }, { x: leftX + 10, y: p01.y }, `rgba(${CYAN},.55)`, 1.2);
+    line({ x: leftX - 10, y: p00.y }, { x: leftX + 10, y: p00.y }, `rgba(${CYAN},.55)`, 1.2);
+    ctx.fillStyle = "rgba(178,225,241,.9)";
+    ctx.font = '560 22px Archivo, sans-serif';
+    ctx.save();
+    ctx.translate(leftX - 16, (p01.y + p00.y) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center";
+    ctx.fillText("TEN SECONDS / ONE IDEA", 0, 0);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawTimeline(t) {
+    const a = eased(t, 4.2, 5.2) * (1 - easeInOut(span(t, 11.4, 12.2)) * .55);
+    if (a < 0.02) return;
+    const x = 1310, y = 92, w = 500, h = 52;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = "rgba(4,28,49,.62)";
+    ctx.strokeStyle = `rgba(${CYAN},.42)`;
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = "rgba(178,225,241,.86)";
+    ctx.font = '520 20px Archivo, sans-serif';
+    ctx.textAlign = "left";
+    ctx.fillText("TIMING / 6 TRACKS", x, y - 10);
+    const trackColors = ["127,227,255", "127,227,255", "127,227,255", "127,227,255", "255,200,87", "255,200,87"];
+    const play = clamp(t / DURATION);
+    for (let i = 0; i < 6; i++) {
+      const ty = y + 9 + i * 6.4;
+      ctx.fillStyle = "rgba(127,227,255,.16)";
+      ctx.fillRect(x + 12, ty, w - 24, 2.5);
+      const barStart = 0.04 + (i % 3) * 0.12;
+      const barEnd = 0.28 + i * 0.105 + (i === 5 ? 0.1 : 0);
+      const fillEnd = barStart + (Math.min(play, barEnd) - barStart) * (play > barStart ? 1 : 0);
+      if (play > barStart) {
+        ctx.fillStyle = `rgba(${trackColors[i]},${i === 4 || i === 5 ? .85 : .66})`;
+        ctx.fillRect(x + 12 + barStart * (w - 24), ty - 1, Math.max(2, (fillEnd - barStart) * (w - 24)), 4.5);
+      }
+    }
+    // playhead
+    const px = x + 12 + play * (w - 24);
+    ctx.strokeStyle = `rgba(${WHITE},.85)`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(px, y + 4); ctx.lineTo(px, y + h - 4); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawAssembledFlash(t) {
+    const k = span(t, 10.7, 11.4) * (1 - span(t, 12.4, 13.4));
+    if (k <= 0) return;
+    const off = offsetFor(0, t);
+    const p00 = p(0, 0, off), p10 = p(1, 0, off), p11 = p(1, 1, off), p01 = p(0, 1, off);
+    ctx.save();
+    ctx.globalAlpha = k;
+    ctx.shadowColor = `rgba(${CYAN},.75)`;
+    ctx.shadowBlur = 36;
+    poly([p00, p10, p11, p01], null, `rgba(${WHITE},.9)`, 2.6);
+    ctx.restore();
+  }
+
+  function setCopy(node, text, alpha, yShift, blur) {
+    if (node.textContent !== text) node.textContent = text;
+    node.style.opacity = alpha.toFixed(3);
+    node.style.transform = `translateY(${yShift.toFixed(2)}px)`;
+    node.style.filter = blur > 0.01 ? `blur(${blur.toFixed(2)}px)` : "none";
+  }
+
+  const copyBeats = [
+    { text: "Every frame is a stack of decisions.", in: [0.75, 1.5], out: [4.1, 4.6] },
+    { text: "Motion, type, light and sound land together.", in: [4.6, 5.35], out: [8.8, 9.3] },
+    { text: "Then they snap into one frame.", in: [9.45, 10.15], out: [11.45, 11.85] },
+    { text: "A film is an argument made of layers.", in: [11.95, 12.65], out: [14.45, 14.95] },
+  ];
+
+  window.__renderAt = (t) => {
+    t = Math.max(0, Math.min(DURATION, Number(t) || 0));
+    const s = W / BASE_W;
+    const sy = H / BASE_H;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(s, 0, 0, sy, 0, 0);
+
+    drawGridBackground(t);
+
+    // gentle camera push around the drawing centre
+    const zoom = 1 + 0.045 * easeInOut(span(t, 0.4, 10.6)) - 0.025 * easeInOut(span(t, 10.8, 12.6));
+    const focus = { x: 900, y: 560 };
+    ctx.save();
+    ctx.translate(focus.x, focus.y);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-focus.x, -focus.y);
+
+    // back-to-front, bottom layer first
+    for (let i = 0; i < layers.length; i++) {
+      const off = offsetFor(i, t);
+      drawPlate(i, off, t);
+    }
+    drawDimensionOverlay(t);
+    drawAssembledFlash(t);
+    ctx.restore();
+
+    drawTimeline(t);
+
+    // title reveal
+    const ta = eased(t, 0.15, 1.0);
+    title.style.opacity = ta.toFixed(3);
+    title.style.transform = `translateY(${((1 - ta) * 22).toFixed(2)}px)`;
+    title.style.filter = ta < 0.999 ? `blur(${((1 - ta) * 9).toFixed(2)}px)` : "none";
+
+    // subtitle beats: one line at a time
+    let subText = copyBeats[0].text, subAlpha = 0;
+    for (const beat of copyBeats) {
+      const inn = eased(t, beat.in[0], beat.in[1]);
+      const out = 1 - eased(t, beat.out[0], beat.out[1]);
+      if (inn * out > 0.001) {
+        subText = beat.text;
+        subAlpha = inn * out;
+        setCopy(subtitle, subText, subAlpha, (1 - inn) * 18, (1 - inn) * 8 + (1 - out) * 6);
+      }
+    }
+    if (subAlpha <= 0.001) subtitle.style.opacity = "0";
+  };
+
+  window.__renderAt(0);
+})();
+</script>
+</body>
+</html>

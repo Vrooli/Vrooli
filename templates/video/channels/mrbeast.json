@@ -1,0 +1,65 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "mrbeast",
+  "name": "MrBeast",
+  "kind": "entertainment",
+  "url": "https://www.youtube.com/@MrBeast",
+  "promise": "Design a spectacle around one impossible goal and make the stakes and the payoff unmistakable.",
+  "audience": "A mass, all-ages entertainment audience who watch for scale, stakes and a satisfying result.",
+  "runtime": {
+    "min": 600,
+    "max": 2400,
+    "default": 1200
+  },
+  "topic_selection": "Start from a title-and-thumbnail idea that promises an impossible, quantifiable outcome; test the idea before filming.",
+  "narrative": "State the impossible goal, show the rules and the stakes in the first minute, escalate with a complication, then deliver the payoff; the first minute must deliver what the title promised.",
+  "audio": "High-energy host audio, story-driven; music drives emotion; big SFX; frequent sound design on reveals and stakes.",
+  "visual_grammar": "Cinematic scale (drones, huge sets, many cameras), bold graphics for counts/stakes, dramatic thumbnails; the spectacle is the picture.",
+  "pacing": "Fast with deliberate hold on emotional beats; a new element every few seconds early; payoff held.",
+  "packaging": "Title and thumbnail are designed together first and tested; enormous bold thumbnails with a face and a dramatic scene; recurring formats.",
+  "signature_devices": [
+    "The first minute pays off the title",
+    "Visible stakes/counter throughout",
+    "A designed complication mid-film",
+    "Character/story editors capturing emotion"
+  ],
+  "copy_without": [
+    "Copying their challenges, sets, branding or thumbnails",
+    "Clickbait the film does not pay off",
+    "Retention tricks over substance",
+    "Using a real person's likeness without consent"
+  ],
+  "routes": {
+    "formats": [
+      "video-essay",
+      "archive-documentary"
+    ],
+    "styles": [
+      "lowpoly-island"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "clip-harvest",
+      "ffmpeg",
+      "html-film"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@MrBeast",
+    "docs/research/video/corpora/video-story-and-formats/lists/07-titles-thumbnails-packaging.md"
+  ]
+}

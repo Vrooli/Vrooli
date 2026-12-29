@@ -1,0 +1,281 @@
+{
+  "schema": "vrooli.video.reveals/v1",
+  "source": "docs/research/video/corpora/video-production-craft/lists/02-overlay-roles.md#reveal-bank-for-titles-and-hooks + lists/01-caption-styles.md#entry-animation-bank",
+  "reveals": [
+    {
+      "id": "reveal-per-letter-rise",
+      "name": "Per-letter rise",
+      "kind": "entry",
+      "property": "position-y",
+      "unit": "letter",
+      "duration_seconds": 1.0,
+      "ease": "ramp-up/out-cubic",
+      "flourish": "direction chosen by start value",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-matte-window",
+      "name": "Matte window",
+      "kind": "entry",
+      "property": "position-y",
+      "unit": "line",
+      "duration_seconds": 1.0,
+      "ease": "easy-ease",
+      "flourish": "20-degree rotation, starts at zero if stiff",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-blur-resolve",
+      "name": "Blur resolve",
+      "kind": "entry",
+      "property": "blur+scale+opacity",
+      "unit": "letter",
+      "duration_seconds": 2.0,
+      "ease": "ramp-up",
+      "flourish": "tracking drifts after reveal",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-crop-slide",
+      "name": "Crop slide",
+      "kind": "both",
+      "property": "position-x",
+      "unit": "line",
+      "duration_seconds": 1.0,
+      "ease": "ease-in-out",
+      "flourish": "saved smooth in/out presets",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-linear-wipe-fade",
+      "name": "Linear wipe fade",
+      "kind": "both",
+      "property": "masks",
+      "unit": "line",
+      "duration_seconds": 2.5,
+      "ease": "soft-wipe",
+      "flourish": "soft edge instead of opacity",
+      "motion_blur": false
+    },
+    {
+      "id": "reveal-per-char-resolve",
+      "name": "Per-char resolve",
+      "kind": "entry",
+      "property": "shading-offset+opacity",
+      "unit": "character",
+      "duration_seconds": 0.5,
+      "ease": "out-cubic",
+      "flourish": "15 frames, 2-frame delay",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-blur-fade-char",
+      "name": "Blur fade char",
+      "kind": "entry",
+      "property": "softness+opacity",
+      "unit": "character",
+      "duration_seconds": 0.67,
+      "ease": "out-cubic",
+      "flourish": "20 frames, 1-frame delay",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-flicker",
+      "name": "Flicker",
+      "kind": "entry",
+      "property": "opacity",
+      "unit": "letter",
+      "duration_seconds": 0.25,
+      "ease": "none",
+      "flourish": "2-3 two-frame on/off flashes",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-shiny-sweep",
+      "name": "Shiny sweep",
+      "kind": "entry",
+      "property": "brightness-mask",
+      "unit": "line",
+      "duration_seconds": 1.0,
+      "ease": "ease-out",
+      "flourish": "rim highlight via mask",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-bounce",
+      "name": "Bounce",
+      "kind": "entry",
+      "property": "offset",
+      "unit": "word",
+      "duration_seconds": 1.0,
+      "ease": "elastic-out",
+      "flourish": "subtle bounce; words or characters",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-line-split",
+      "name": "Line split",
+      "kind": "entry",
+      "property": "line-scale+halves",
+      "unit": "line",
+      "duration_seconds": 2.0,
+      "ease": "easy-ease",
+      "flourish": "stagger halves if slow",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-line-swap",
+      "name": "Line swap",
+      "kind": "entry",
+      "property": "line-sweep",
+      "unit": "word",
+      "duration_seconds": 2.0,
+      "ease": "easy-ease",
+      "flourish": "two words swapped through a line",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-write-on",
+      "name": "Write on",
+      "kind": "entry",
+      "property": "stroke-end",
+      "unit": "stroke",
+      "duration_seconds": 2.0,
+      "ease": "easy-ease",
+      "flourish": "brush covers the stroke",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-light-stroke",
+      "name": "Light stroke",
+      "kind": "entry",
+      "property": "stroke-end",
+      "unit": "stroke",
+      "duration_seconds": 2.0,
+      "ease": "ease-out",
+      "flourish": "lens flare per mask",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-glow-bar",
+      "name": "Glow bar",
+      "kind": "entry",
+      "property": "mask-position",
+      "unit": "line",
+      "duration_seconds": 1.0,
+      "ease": "easy-ease",
+      "flourish": "glowing bar sweeps across the text",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-type-trail",
+      "name": "Type trail",
+      "kind": "entry",
+      "property": "repeat-offset",
+      "unit": "character",
+      "duration_seconds": 2.0,
+      "ease": "custom",
+      "flourish": "speed-driven tail",
+      "motion_blur": true
+    },
+    {
+      "id": "reveal-slot",
+      "name": "Slot in/hold/out",
+      "kind": "both",
+      "property": "position-y",
+      "unit": "word",
+      "duration_seconds": 1.33,
+      "ease": "out-cubic",
+      "flourish": "10 in, 20 hold, 10 out at 30 fps",
+      "motion_blur": true
+    },
+    {
+      "id": "entry-pop-5f",
+      "name": "Pop 5f",
+      "kind": "entry",
+      "property": "scale",
+      "unit": "word",
+      "duration_seconds": 0.17,
+      "ease": "ease-out",
+      "flourish": "scale 75-125-100",
+      "motion_blur": true
+    },
+    {
+      "id": "entry-pop-6f",
+      "name": "Pop 6f",
+      "kind": "entry",
+      "property": "scale",
+      "unit": "word",
+      "duration_seconds": 0.2,
+      "ease": "ease-out",
+      "flourish": "scale 75/0-125-100, motion blur",
+      "motion_blur": true
+    },
+    {
+      "id": "entry-pop-subtle",
+      "name": "Pop subtle",
+      "kind": "entry",
+      "property": "scale",
+      "unit": "chunk",
+      "duration_seconds": 0.17,
+      "ease": "ease-out",
+      "flourish": "scale 95-105-100",
+      "motion_blur": true
+    },
+    {
+      "id": "entry-slide-up-fade-12f",
+      "name": "Slide up fade 12f",
+      "kind": "entry",
+      "property": "position-y+opacity",
+      "unit": "line",
+      "duration_seconds": 0.4,
+      "ease": "quad-ease",
+      "flourish": "fast start, slow landing",
+      "motion_blur": true
+    },
+    {
+      "id": "entry-rise-resolve",
+      "name": "Rise resolve",
+      "kind": "entry",
+      "property": "offset+opacity",
+      "unit": "character",
+      "duration_seconds": 0.5,
+      "ease": "out-cubic",
+      "flourish": "15 frames, 2-frame stagger",
+      "motion_blur": true
+    },
+    {
+      "id": "entry-blur-in",
+      "name": "Blur in",
+      "kind": "entry",
+      "property": "blur+opacity",
+      "unit": "line",
+      "duration_seconds": 0.5,
+      "ease": "ease-out",
+      "flourish": "blur 35 to 0",
+      "motion_blur": true
+    },
+    {
+      "id": "entry-movement-kit",
+      "name": "Movement kit",
+      "kind": "entry",
+      "property": "slide-left/right/up+opacity",
+      "unit": "chunk",
+      "duration_seconds": 0.33,
+      "ease": "auto-curve",
+      "flourish": "vary start side per word",
+      "motion_blur": true
+    },
+    {
+      "id": "none",
+      "name": "No reveal (hard cut)",
+      "kind": "none",
+      "property": "none",
+      "unit": "none",
+      "duration_seconds": 0.0,
+      "ease": "none",
+      "flourish": "documentary/subtitle families use hard cuts or fades in the editor",
+      "motion_blur": true
+    }
+  ]
+}

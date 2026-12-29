@@ -1,0 +1,111 @@
+{
+  "id": "testimonial-proof",
+  "name": "Testimonial Proof Film",
+  "category": "social-ads",
+  "description": "Named customers or users speak about the result; the product is shown through what they made rather than a feature list.",
+  "promise": "A new buyer trusts the outcome because a real person states it in their own words.",
+  "runtime_seconds": {
+    "min": 20,
+    "max": 120,
+    "default": 60
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "linkedin",
+    "meta-ads"
+  ],
+  "hook": {
+    "archetype": "customer-claim",
+    "first_seconds": 2,
+    "guidance": "Cold-open on the strongest verbatim customer line or result, with the speaker already on screen; no intro slate."
+  },
+  "structure": [
+    {
+      "role": "hook",
+      "seconds": [
+        0,
+        6
+      ],
+      "guidance": "Strongest customer line over the person and result."
+    },
+    {
+      "role": "before",
+      "seconds": [
+        6,
+        18
+      ],
+      "guidance": "What was broken or slow; concrete stakes."
+    },
+    {
+      "role": "build",
+      "seconds": [
+        18,
+        42
+      ],
+      "guidance": "What they built/used with the product; screen or artifact proof."
+    },
+    {
+      "role": "result",
+      "seconds": [
+        42,
+        54
+      ],
+      "guidance": "Specific outcome and closing reaction; mark and one action."
+    }
+  ],
+  "visual_grammar": "Two-camera interview coverage, bright lounge/workshop, shallow depth of field; product shown through the user's output; lower-third name/role only when truthful; no stock spokesperson.",
+  "typography": "Lower-third chyron + 1-3 word emphasis flip of the remembered claim; end mark; captions broadcast style 42 chars/line and <= 17 cps for accessibility.",
+  "motion": "Interviews 3-6 s per shot, screen recordings 6-12 s, cuts on emotion/claim; no decorative transitions.",
+  "sound": "Verbatim speech primary, natural room tone; light score under cuts; no music masking the claim; legal line inside frame if regulated.",
+  "design_aesthetics": [
+    "botanical",
+    "surfaces-materials-finishes-felt"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Every quote is verbatim and attributable; never fabricate a customer, logo, rating or result.",
+    "Disclose paid or incentivized endorsements and AI-generated imagery; no real-person likeness without consent."
+  ],
+  "technologies": [
+    "browser-automation-studio",
+    "audio-tools",
+    "hyperframes",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production",
+    "video-marketing-ads"
+  ],
+  "generate_skill": true,
+  "skill_icon": "quote",
+  "skill_description": "Produce a testimonial proof film from real customer evidence with truthful claims, strong cold-open, product-through-output visual grammar and broadcast captions.",
+  "workflow": [
+    "Collect verified quotes, names, roles, permissions and outcome evidence.",
+    "Select one through-line and three proof artifacts; reject unsupported claims.",
+    "Cut cold-open, before/build/result with captions and legal lines; test comprehension with sound and picture separately."
+  ],
+  "failure_modes": [
+    "Invented or paraphrased testimonial",
+    "Logo wall replacing proof",
+    "Product feature tour",
+    "Unmarked paid endorsement"
+  ],
+  "disclosure": "Mark paid/incentivized endorsements; synthetic media disclosed at birth; no fabricated endorsements or real-person likeness.",
+  "sources": [
+    "library/marketing-creative/lists/01-video-style-vocabulary.md#testimonial-proof",
+    "library/video-production-craft/lists/03-safe-zones-and-legibility.md"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

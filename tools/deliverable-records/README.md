@@ -4,7 +4,7 @@ The retained output's owner keeps one manifest for each named version. Private o
 
 ## Register a version
 
-A topic, a direct run within a topic, a steward delegation, and the portfolio pages directory are owner homes. Point the manifest input to the exact file the operator should review. Topics, runs, and pages use stable, versioned source paths. Delegation registration retains a copy of the finished source files with the manifest.
+A topic, a direct run within a topic, a steward delegation, the portfolio pages directory, and a scenario-owned storage root are owner homes. Point the manifest input to the exact file the operator should review. Topics, runs, and pages use stable, versioned source paths. Delegation registration retains a copy of the finished source files with the manifest. Scenario storage owners (`<runtime-home>/data/vrooli/<scenario>` or one declared storage entry below it) reference their own retained bytes in place, so a book edition or managed video is never copied into a research folder to become reviewable.
 
 ```json
 {
@@ -35,7 +35,7 @@ Use the active runtime home for portfolio work. `--runtime-home` checks that dis
 
 Required fields are `deliverable_id`, `version`, `title`, `kind`, `at` (delivery day), `path`, and `provenance` (`source` and `ref`). An optional `note` belongs to the owner’s private record.
 
-`kind` is one of the kinds in [`kinds.json`](kinds.json); `deliverable_records.py kinds` prints them. Each kind has the label a reader sees and a group: `outcome` for work the operator would review or count, `process` for a record of how work was done. Registration refuses a kind that is not listed and names the replacement for an old spelling. Add a kind to that file when no listed kind describes the output.
+`kind` is one of the kinds in [`kinds.json`](kinds.json); `deliverable_records.py kinds` prints them. Each kind has the label a reader sees, a group (`outcome` for work the operator would review or count, `process` for a record of how work was done), and `operator_review` for whether it belongs in the operator's decision queue. Plans, reports, audits and process evidence remain in the proof inventory without becoming operator decisions. Registration refuses a kind that is not listed and names the replacement for an old spelling. Add a kind to that file when no listed kind describes the output.
 
 An outcome also needs `summary`: one or two plain sentences on one line, at most 400 characters, saying what this is and what it shows. The operator’s weekly review lists every registered outcome of the week with this sentence, its kind, `line`, his rating and its review state, and lets him search, filter and sort them. Name the income `line` the output serves when there is one. When a record is one part of a larger work, title it `<work> · <part>` (for example `Example Book · Print cover`): the review gathers the records of one topic that share the work name into one row, and lists each record's versions together so he can choose which to open. `summary` is private to the operator.
 
@@ -73,6 +73,9 @@ Every verdict may carry these optional fields, which the [research model](../../
 | `scale` | `relative` (scored against our earlier work) or `absolute` (scored against real releases) |
 | `publish_as_is` | `true` or `false`: would this exact version be published in this condition |
 | `comparisons` | blind comparisons against frozen references: `[{"reference": "<reference id>", "result": "win" \| "lose" \| "tie", "critical": <critical defects found>, "cites": ["<page or timestamp>", ...]}]` |
+| `aspect` | the part of the version judged, as a lowercase identifier (for example `prose`, `cover`, `type`); absent means the whole version |
+| `owner` | for a process-level finding, the improvable artifact it points at, as a lowercase identifier from the assessment registry (for example `prose-quality`); the owner is not the maker, and what it names is improved in the owner's own home |
+| `parts` | the part(s) of the version the finding is about, a nonempty list of `{"kind": "<page\|spread\|passage>", "ref": "<id>", "quote": "<optional>"}`; a part finding, where an absent `parts` and `owner` is a whole-version finding and an `owner` is a process finding |
 
 A verdict without `judge` is the operator's. Before critic verdicts existed the writer accepted only operator sources (`hub`, `operator-chat`, `operator-file`), each of which names him; an explicit `judge: operator` also needs one of them. A critic verdict names `critic:<id>`, uses source `critic-file` with the critic's filled scorecard as `ref`, and is `rate_only` (with its `score`) or `feedback_only`. Only the operator approves, asks for a revision, answers the partner question or rates the review experience. Scans keep the two apart: `verdicts` holds his decisions only, and `critiques` holds critic verdicts, so no reader of his verdicts can take a critic's score for his. An owner's disposition answers an operator verdict only.
 
@@ -104,6 +107,34 @@ python3 tools/deliverable-records/deliverable_records.py dispose --owner /path/t
 For an applied revision, include `applied_version` to link to the verified version of the same deliverable that incorporates the feedback.
 
 Dispositions live in the version's `dispositions/` directory and appear in scans as `dispositions`. A `revising` promise is kept when a later version of the same deliverable is registered.
+
+## Flag related work
+
+A finding on one version can concern another version that shares a feature. Record a *related-work flag* on the target version, naming the finding it propagates from:
+
+```json
+{"deliverable_id": "target-copy", "version": "v1", "aspect": "prose",
+ "from": {"deliverable_id": "source-copy", "version": "v1", "ref": "<the source verdict ref>"},
+ "severity": "high", "by": "critic:prose-reader-v1", "at": "2026-12-18T05:00:00Z",
+ "note": "Optional one line."}
+```
+
+```sh
+python3 tools/deliverable-records/deliverable_records.py flag --owner /path/to/owner --record flag.json
+```
+
+A flag carries **no score**: it opens work on the target's aspect, it is not evidence about the work, so it never enters the judgements a number is computed from. It lives in the version's `flags/` directory and appears in scans as `flags`. It stays open until the owner **dismisses** it, or the target is independently assessed for that aspect (a confident number):
+
+```json
+{"deliverable_id": "target-copy", "version": "v1", "flag_id": "<the flag id>",
+ "by": "prose-studio", "note": "Does not share the defect.", "at": "2026-12-18T05:05:00Z"}
+```
+
+```sh
+python3 tools/deliverable-records/deliverable_records.py dismiss --owner /path/to/owner --record dismissal.json
+```
+
+Dismissals live in the version's `dismissals/` directory. The rule — a flag closes only on a dismissal or the target's own confident number, never on a provisional one — is proved in [`Assessment.lean`](../assessment/Assessment.lean) and read by `tools/assessment`.
 
 ## Withdraw or describe a recorded version
 
@@ -150,7 +181,7 @@ If the move is interrupted, run the same command again to complete it. The tool 
 python3 tools/deliverable-records/deliverable_records.py audit --runtime-home ~/.vrooli
 ```
 
-The normal portfolio scan checks topic homes and their direct `runs`, `work`, and `support` owners, portfolio pages and their direct directories, and the steward's delegation homes. An explicit `--root /path` recursively checks an alternate canonical tree. You can repeat `--root` to check several trees. Scans skip symlink directories and backup paths. Audit reports missing or malformed records, mismatched bytes, duplicate version IDs across owners, conflicting decisions, and repeated verdict provenance. An audit with issues exits 2.
+The normal portfolio scan checks topic homes and their direct `runs`, `work`, and `support` owners, portfolio pages and their direct directories, the steward's delegation homes, and scenario storage roots (the scenario root or one declared entry below it) that hold `.deliverables`. An explicit `--root /path` recursively checks an alternate canonical tree. You can repeat `--root` to check several trees. Scans skip symlink directories and backup paths. Audit reports missing or malformed records, mismatched bytes, duplicate version IDs across owners, conflicting decisions, and repeated verdict provenance. An audit with issues exits 2.
 
 From Python, use `register(owner, manifest, runtime_home=runtime_home)`, `record_verdict(owner, verdict)`, `relocate(owner, source, target, by=..., note=...)`, `scan_portfolio(runtime_home)`, or `scan(owners, recursive=False)`. Scan returns `entries` and `issues`. Each entry provides the parsed manifest, exact manifest digest, owner and file locations, artifact verification status, any valid operator verdicts (`verdicts`) and critic verdicts (`critiques`). `anchors(topic, work)`, `keep(entries)` and `version_order(entry)` give the anchors and the keep rule above to other tools.
 

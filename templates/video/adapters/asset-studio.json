@@ -1,0 +1,35 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "asset-studio",
+  "name": "Asset Studio",
+  "kind": "asset",
+  "owner_type": "scenario",
+  "owner": "vrooli",
+  "description": "Durable asset identity, provenance, conformance, release state and BlobStore byte authority.",
+  "capabilities": [
+    "asset-bytes",
+    "provenance",
+    "identity",
+    "conformance",
+    "release"
+  ],
+  "inputs": [
+    "asset-candidate",
+    "spec",
+    "identity-version"
+  ],
+  "outputs": [
+    "asset-record",
+    "asset-uri",
+    "receipt"
+  ],
+  "aspect_ratios": [
+    "any"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "scenarios/asset-studio; Video Studio registers asset:// references and prompts promotion."
+}

@@ -1,0 +1,42 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "html-film",
+  "name": "HTML Film (Chrome frame driver)",
+  "kind": "compositor",
+  "owner_type": "local",
+  "owner": "vrooli",
+  "description": "Deterministic HTML/CSS/JS composition renderer: Chrome DevTools drives window.__renderAt(t) per frame, FFmpeg encodes the silent master and a receipt pins composition bytes.",
+  "capabilities": [
+    "composition",
+    "typography",
+    "motion-graphics",
+    "browser-rendering",
+    "data-driven-style-card"
+  ],
+  "inputs": [
+    "html-composition",
+    "style-card",
+    "assets",
+    "audio-stems",
+    "captions-data"
+  ],
+  "outputs": [
+    "mp4",
+    "frames",
+    "storyboard",
+    "source-project",
+    "render-receipt"
+  ],
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "Implemented by tools/media-production/html_film.py using Chrome DevTools and FFmpeg; audio comes from scene_audio.py/film.py. A composition exposes window.__renderAt(seconds)."
+}

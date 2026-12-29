@@ -1,7 +1,7 @@
 {
   "borderRadius": {
     "control": "var(--radius-control)",
-    "landing-card": "var(--radius-card)",
+    "landing-card": "var(--radius-overlay)",
     "landing-control": "var(--radius-control)",
     "landing-panel": "var(--radius-panel)",
     "overlay": "var(--radius-overlay)",
@@ -19,8 +19,8 @@
   "boxShadow": {
     "flat": "var(--elev-flat)",
     "floating": "var(--elev-floating)",
-    "landing-card": "var(--shadow-card)",
-    "landing-panel": "var(--shadow-panel)",
+    "landing-card": "var(--elev-floating)",
+    "landing-panel": "var(--elev-subtle)",
     "modal": "var(--elev-modal)",
     "overlay": "var(--elev-overlay)",
     "raised": "var(--elev-raised)",
@@ -43,26 +43,26 @@
     "app-surface-muted": "var(--color-surface-muted)",
     "app-surface-raised": "var(--color-surface-raised)",
     "app-warning": "var(--color-warning)",
-    "landing-accent-primary": "var(--color-accent-primary)",
-    "landing-accent-secondary": "var(--color-accent-secondary)",
-    "landing-accent-tertiary": "var(--color-accent-tertiary)",
+    "landing-accent-primary": "var(--color-primary)",
+    "landing-accent-secondary": "var(--color-accent)",
+    "landing-accent-tertiary": "var(--color-danger-foreground)",
     "landing-background": "var(--color-background)",
-    "landing-border-subtle": "var(--color-border-subtle)",
+    "landing-border-subtle": "var(--color-border)",
     "landing-danger": "var(--color-danger)",
     "landing-success": "var(--color-success)",
-    "landing-surface-alt": "var(--color-surface-alt)",
-    "landing-surface-darker": "var(--color-surface-darker)",
-    "landing-surface-deep": "var(--color-surface-deep)",
+    "landing-surface-alt": "var(--color-field)",
+    "landing-surface-darker": "var(--color-surface-sunken)",
+    "landing-surface-deep": "var(--color-overlay)",
     "landing-surface-muted": "var(--color-surface-muted)",
-    "landing-surface-primary": "var(--color-surface-primary)",
-    "landing-text-muted": "var(--color-text-muted)",
-    "landing-text-primary": "var(--color-text-primary)",
-    "landing-text-secondary": "var(--color-text-secondary)",
+    "landing-surface-primary": "var(--color-surface)",
+    "landing-text-muted": "var(--color-info-foreground)",
+    "landing-text-primary": "var(--color-foreground)",
+    "landing-text-secondary": "var(--color-muted-foreground)",
     "landing-warning": "var(--color-warning)"
   },
   "fontFamily": {
-    "landing-body": "var(--font-body)",
-    "landing-headline": "var(--font-headline)",
+    "landing-body": "var(--font-sans)",
+    "landing-headline": "Space Grotesk, Inter, ui-sans-serif, system-ui, sans-serif",
     "mono": "var(--font-mono)",
     "sans": "var(--font-sans)"
   },
@@ -130,7 +130,7 @@
     ]
   },
   "maxWidth": {
-    "landing-container": "var(--container-max-width)",
+    "landing-container": "var(--container-wide)",
     "sidebar": "var(--sidebar-max-width)"
   },
   "minWidth": {
@@ -143,7 +143,7 @@
     "scrim": "var(--opacity-scrim)"
   },
   "spacing": {
-    "landing-section": "var(--section-spacing)",
+    "landing-section": "var(--space-4xl)",
     "sidebar": "var(--sidebar-width)",
     "space-2xl": "var(--space-2xl)",
     "space-2xs": "var(--space-2xs)",

@@ -14,7 +14,23 @@ import wave
 from episode import file_hash
 
 SCHEMA = "vrooli.media.scene-audio/v1"
-RATE = 48000
+ROOT = Path(__file__).resolve().parents[2]
+CRAFT_AUDIO = ROOT / "templates" / "video" / "craft" / "audio"
+
+
+def _craft_audio():
+    try:
+        mixes = json.loads((CRAFT_AUDIO / "mix.json").read_text())
+        targets = json.loads((CRAFT_AUDIO / "targets.json").read_text())
+        destination = targets.get("default", "short_form")
+        target = targets["destinations"][destination]
+        return mixes, target
+    except Exception:
+        return {}, {"integrated_lufs": -14, "true_peak_dbtp": -1.5, "tolerance_lu": 1}
+
+
+CRAFT_MIX, CRAFT_TARGET = _craft_audio()
+RATE = int((CRAFT_MIX.get("master") or {}).get("sample_rate") or 48000)
 ROLES = {"game", "music", "effects", "ambience"}
 AMBIENCE = {
     "wind": ("anoisesrc=color=brown:amplitude=.45", "highpass=f=55,lowpass=f=420", .28),
@@ -196,9 +212,33 @@ def make_stem(role, track, root, total, output):
     return dict(file=output.name, sha256=file_hash(output), source=identity, provenance=provenance)
 
 
+def _loudnorm_target():
+    voice = CRAFT_MIX.get("voice") or {}
+    normalization = CRAFT_MIX.get("normalization") or {}
+    target_lufs = float(CRAFT_TARGET.get("integrated_lufs", -14))
+    true_peak = float(voice.get("limiter_ceiling_dbtp", normalization.get("limiter_ceiling_dbtp", -1.5)))
+    return target_lufs, true_peak, 7.0
+
+
+def _measure_loudnorm(path, target_lufs, true_peak, lra):
+    completed = subprocess.run([
+        "ffmpeg", "-nostats", "-hide_banner", "-i", str(path),
+        "-af", f"loudnorm=I={target_lufs}:TP={true_peak}:LRA={lra}:print_format=json",
+        "-f", "null", "-",
+    ], capture_output=True, text=True, timeout=180)
+    if completed.returncode:
+        raise ValueError(completed.stderr.strip()[-500:] or "loudness analysis failed")
+    start = completed.stderr.rfind("{")
+    end = completed.stderr.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("loudness analysis produced no JSON report")
+    return json.loads(completed.stderr[start:end + 1])
+
+
 def mix(stems, output, total):
     inputs = [item for path in stems for item in ("-i", str(path))]
-    tracks = ["[0:a]highpass=f=75[dialogue]"]
+    high_pass = int((CRAFT_MIX.get("voice") or {}).get("high_pass_hz", 100))
+    tracks = [f"[0:a]highpass=f={high_pass}[dialogue]"]
     label = "[dialogue]"
     if len(stems) > 1:
         bed = "".join(f"[{index}:a]" for index in range(1, len(stems)))
@@ -209,8 +249,28 @@ def mix(stems, output, total):
             "[voice][ducked]amix=inputs=2:normalize=0[blend]",
         ])
         label = "[blend]"
-    tracks.append(f"{label}loudnorm=I=-16:TP=-1.5:LRA=8,aresample={RATE},{conform(total)}[mix]")
-    ffmpeg([*inputs, "-filter_complex", ";".join(tracks), "-map", "[mix]"], output)
+    tracks.append(f"{label}aresample={RATE},{conform(total)}[mix]")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".scene-mix-", dir=output.parent) as scratch:
+        raw = Path(scratch) / "blend.wav"
+        ffmpeg([*inputs, "-filter_complex", ";".join(tracks), "-map", "[mix]"], raw)
+        target_lufs, true_peak, lra = _loudnorm_target()
+        measured = _measure_loudnorm(raw, target_lufs, true_peak, lra)
+        # Two-pass loudness normalisation with linear=true: measure the whole
+        # file, then apply one static correction and a true-peak limit.
+        second = (
+            f"loudnorm=I={target_lufs}:TP={true_peak}:LRA={lra}"
+            f":measured_I={measured.get('input_i', target_lufs)}"
+            f":measured_LRA={measured.get('input_lra', lra)}"
+            f":measured_TP={measured.get('input_tp', true_peak)}"
+            f":measured_thresh={measured.get('input_thresh', target_lufs)}"
+            f":offset={measured.get('target_offset', 0)}:linear=true,"
+            f"aresample={RATE},{conform(total)}"
+        )
+        subprocess.run([
+            "ffmpeg", "-nostdin", "-v", "error", "-i", str(raw),
+            "-af", second, "-ar", str(RATE), "-ac", "2", "-c:a", "pcm_s24le", str(output),
+        ], check=True, timeout=180)
 
 
 def utc_now():

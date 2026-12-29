@@ -1,0 +1,19 @@
+{
+  "schema": "vrooli.video.film-stems/v1",
+  "required_roles": [
+    "dia",
+    "mx",
+    "fx"
+  ],
+  "roles": {
+    "dia": "dialogue / voice",
+    "mx": "music (undipped) and dipped copy",
+    "fx": "effects",
+    "bg": "ambience / backgrounds",
+    "narr": "added narration or audio description",
+    "me": "music and effects mix-minus-dialogue",
+    "pm": "print master / full mix"
+  },
+  "null_sum_tolerance_dbfs": -60,
+  "source": "docs/research/video/corpora/video-production-craft/lists/09-timelines-stems-and-rerender.md#stems-sum-to-mix"
+}

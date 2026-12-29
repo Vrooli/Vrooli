@@ -1,5 +1,51 @@
 #!/bin/sh
+# Authenticated Vrooli release installer (POSIX).
+#
+# This shim owns only the small pre-execution trust boundary: it obtains the
+# record-verification tools, fetches the release manifest and signature, checks
+# them with the embedded release public key, verifies the downloaded CLI binary
+# and its freshness sidecar, and then hands those verified files to
+# `vrooli node install-release`. All source, resource-artifact, node-bundle,
+# PATH, and setup handling is shared Go code across Linux, macOS, and Windows.
 set -eu
+
+run_setup=0
+setup_profile=
+install_source=${VROOLI_INSTALL_SOURCE:-1}
+install_resources=1
+cli_only=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --run-setup) run_setup=1; shift ;;
+        --profile)
+            [ $# -ge 2 ] || { printf '%s\n' '--profile requires a value' >&2; exit 2; }
+            [ -n "$2" ] || { printf '%s\n' '--profile must not be empty' >&2; exit 2; }
+            setup_profile=$2
+            shift 2
+            ;;
+        --profile=*)
+            setup_profile=${1#--profile=}
+            [ -n "$setup_profile" ] || { printf '%s\n' '--profile must not be empty' >&2; exit 2; }
+            shift
+            ;;
+        --no-source) install_source=0; shift ;;
+        --no-resources) install_resources=0; shift ;;
+        --cli-only) cli_only=1; shift ;;
+        -h|--help)
+            printf '%s\n' 'Usage: install.sh [--run-setup] [--profile NAME] [--no-source] [--no-resources] [--cli-only]'
+            printf '%s\n' 'Set VROOLI_NONINTERACTIVE=1 to disable sudo prompts (requires passwordless sudo).'
+            exit 0
+            ;;
+        *)
+            printf 'unknown install argument: %s\n' "$1" >&2
+            exit 2
+            ;;
+    esac
+done
+if [ "$run_setup" = 1 ] && { [ "$install_source" = 0 ] || [ "$cli_only" = 1 ]; }; then
+    printf '%s\n' '--run-setup requires source installation (do not combine it with --no-source or --cli-only)' >&2
+    exit 1
+fi
 
 repository=${VROOLI_GITHUB_REPOSITORY:-Vrooli/Vrooli}
 version=${VROOLI_VERSION:-latest}
@@ -8,7 +54,11 @@ if [ -n "${VROOLI_RELEASE_BASE_URL:-}" ]; then
 elif [ "${version}" = latest ]; then
     release_base="https://github.com/${repository}/releases/latest/download"
 else
-    case "${version}" in v*) tag=${version} ;; *) tag=v${version} ;; esac
+    case "${version}" in
+        edge) tag=edge ;;
+        v*) tag=${version} ;;
+        *) tag=v${version} ;;
+    esac
     release_base="https://github.com/${repository}/releases/download/${tag}"
 fi
 
@@ -16,7 +66,16 @@ if ! command -v curl >/dev/null 2>&1; then
     printf '%s\n' 'curl is required to install Vrooli' >&2
     exit 1
 fi
-install_source=${VROOLI_INSTALL_SOURCE:-1}
+
+has_controlling_terminal() {
+    case "${VROOLI_NONINTERACTIVE:-}" in
+        1|true|TRUE|yes|YES) return 1 ;;
+    esac
+    if [ -t 0 ]; then
+        return 0
+    fi
+    ( : </dev/tty ) 2>/dev/null
+}
 
 run_bootstrap_privileged() {
     if [ "$(id -u)" = 0 ]; then
@@ -24,8 +83,13 @@ run_bootstrap_privileged() {
         return
     fi
     if command -v sudo >/dev/null 2>&1; then
-        printf 'Vrooli needs administrator access to install release verification tools: %s\n' "$*"
-        sudo "$@"
+        if has_controlling_terminal; then
+            printf 'Vrooli needs administrator access to install release verification tools: %s\n' "$*"
+            sudo "$@"
+        else
+            printf 'Vrooli needs administrator access to install release verification tools (non-interactive sudo): %s\n' "$*"
+            sudo -n "$@"
+        fi
         return
     fi
     printf '%s\n' 'Release verification tools are missing and sudo is unavailable' >&2
@@ -46,6 +110,9 @@ install_bootstrap_tools() {
     elif command -v yum >/dev/null 2>&1; then
         # shellcheck disable=SC2086
         run_bootstrap_privileged yum install -y ${packages}
+    elif command -v zypper >/dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        run_bootstrap_privileged zypper --non-interactive install ${packages}
     elif command -v pacman >/dev/null 2>&1; then
         # shellcheck disable=SC2086
         run_bootstrap_privileged pacman -Sy --needed --noconfirm ${packages}
@@ -58,26 +125,19 @@ install_bootstrap_tools() {
     fi
 }
 
-bootstrap_packages=
 if ! command -v openssl >/dev/null 2>&1; then
-    bootstrap_packages=openssl
-fi
-if [ "${install_source}" = 1 ] && ! command -v tar >/dev/null 2>&1; then
-    bootstrap_packages="${bootstrap_packages}${bootstrap_packages:+ }tar"
-fi
-if [ -n "${bootstrap_packages}" ]; then
-    install_bootstrap_tools "${bootstrap_packages}"
+    if ! install_bootstrap_tools openssl; then
+        printf '%s\n' 'OpenSSL is required to authenticate the Vrooli release manifest and automatic installation failed' >&2
+        exit 1
+    fi
 fi
 if ! command -v openssl >/dev/null 2>&1; then
     printf '%s\n' 'OpenSSL is required to authenticate the Vrooli release manifest and automatic installation failed' >&2
     exit 1
 fi
-if [ "${install_source}" = 1 ] && ! command -v tar >/dev/null 2>&1; then
-    printf '%s\n' 'tar is required to install the authenticated Vrooli source tree and automatic installation failed' >&2
-    exit 1
-fi
 
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/vrooli-install.XXXXXX")
+# shellcheck disable=SC2317 # invoked by the EXIT/HUP/INT/TERM trap below
 cleanup() { rm -rf "${work_dir}"; }
 trap cleanup EXIT HUP INT TERM
 
@@ -135,140 +195,25 @@ suffix=
 if [ "${os_name}" = windows ]; then suffix=.exe; fi
 asset="vrooli_${os_name}_${arch_name}${suffix}"
 sidecar_asset="${asset}.fp"
-source_asset=vrooli-source.tar.gz
 vrooli_download "${release_base}/${asset}" "${work_dir}/${asset}"
 vrooli_download "${release_base}/${sidecar_asset}" "${work_dir}/${sidecar_asset}"
-if [ "${install_source}" = 1 ]; then
-    vrooli_download "${release_base}/${source_asset}" "${work_dir}/${source_asset}"
-fi
-vrooli_verify_signature "${work_dir}/${manifest_asset}" "${work_dir}/${signature_asset}" "${work_dir}/vrooli-release.pub"
 vrooli_verify_checksum "${work_dir}/${manifest_asset}" "${asset}" "${work_dir}/${asset}"
 vrooli_verify_checksum "${work_dir}/${manifest_asset}" "${sidecar_asset}" "${work_dir}/${sidecar_asset}"
-if [ "${install_source}" = 1 ]; then
-    vrooli_verify_checksum "${work_dir}/${manifest_asset}" "${source_asset}" "${work_dir}/${source_asset}"
-fi
-
-# Managed-service servers are release assets in their own right. Install the
-# target-specific files only after the release manifest has been authenticated
-# and each file's digest verified. The compact index is generated by the
-# release packager; strict field validation prevents it from choosing paths
-# outside the per-user artifact store.
-resource_index_asset=resource-artifacts-v1.txt
-if resource_index_digest=$(vrooli_expected_sha256 "${work_dir}/${manifest_asset}" "${resource_index_asset}" 2>/dev/null); then
-    vrooli_download "${release_base}/${resource_index_asset}" "${work_dir}/${resource_index_asset}"
-    vrooli_verify_checksum "${work_dir}/${manifest_asset}" "${resource_index_asset}" "${work_dir}/${resource_index_asset}"
-    artifact_root=${VROOLI_RESOURCE_ARTIFACT_DIR:-${HOME}/.vrooli/artifacts}
-    while IFS="$(printf '\t')" read -r resource_name resource_version resource_os resource_arch resource_asset; do
-        [ -n "${resource_name}" ] || continue
-        case "${resource_name}" in ""|*[!A-Za-z0-9._-]*|*..*)
-            printf '%s\n' 'resource artifact index contains unsafe fields' >&2
-            exit 1
-            ;;
-        esac
-        case "${resource_version}" in ""|*[!A-Za-z0-9._-]*|*..*)
-            printf '%s\n' 'resource artifact index contains unsafe fields' >&2
-            exit 1
-            ;;
-        esac
-        case "${resource_os}" in ""|*[!A-Za-z0-9_-]*|*..*)
-            printf '%s\n' 'resource artifact index contains unsafe fields' >&2
-            exit 1
-            ;;
-        esac
-        case "${resource_arch}" in ""|*[!A-Za-z0-9_-]*|*..*)
-            printf '%s\n' 'resource artifact index contains unsafe fields' >&2
-            exit 1
-            ;;
-        esac
-        case "${resource_asset}" in ""|*[!A-Za-z0-9._-]*|*..*|*/*|*\\*)
-                printf '%s\n' 'resource artifact index contains unsafe fields' >&2
-                exit 1
-                ;;
-        esac
-        [ "${resource_os}" = "${os_name}" ] || continue
-        [ "${resource_arch}" = "${arch_name}" ] || continue
-        vrooli_download "${release_base}/${resource_asset}" "${work_dir}/${resource_asset}"
-        vrooli_verify_checksum "${work_dir}/${manifest_asset}" "${resource_asset}" "${work_dir}/${resource_asset}"
-        resource_destination="${artifact_root}/${resource_name}/${resource_version}/${resource_asset}"
-        mkdir -p "$(dirname "${resource_destination}")"
-        chmod 0755 "${work_dir}/${resource_asset}"
-        mv "${work_dir}/${resource_asset}" "${resource_destination}"
-        printf 'Installed authenticated %s service artifact to %s\n' "${resource_name}" "${resource_destination}"
-    done < "${work_dir}/${resource_index_asset}"
-fi
-
-source_root=
-if [ "${install_source}" = 1 ]; then
-    source_key=
-    while read -r digest filename _rest; do
-        filename=${filename#\*}
-        if [ "${filename}" = "${source_asset}" ]; then source_key=${digest}; break; fi
-    done < "${work_dir}/${manifest_asset}"
-    if [ "${#source_key}" -ne 64 ]; then
-        printf '%s\n' 'Vrooli release manifest has no valid source archive digest' >&2
-        exit 1
-    fi
-    case "${source_key}" in
-        *[!A-Fa-f0-9]*)
-            printf '%s\n' 'Vrooli source archive digest cannot safely name the installed source tree' >&2
-            exit 1
-            ;;
-    esac
-    source_extract="${work_dir}/source-extract"
-    mkdir -p "${source_extract}"
-    tar -xzf "${work_dir}/${source_asset}" -C "${source_extract}"
-    if [ ! -f "${source_extract}/Vrooli/go.mod" ]; then
-        printf '%s\n' 'Authenticated Vrooli source archive has no Vrooli/go.mod root' >&2
-        exit 1
-    fi
-    if [ -n "${VROOLI_SOURCE_DIR:-}" ]; then
-        source_root=${VROOLI_SOURCE_DIR}
-        if [ -e "${source_root}" ]; then
-            printf 'Refusing to replace existing VROOLI_SOURCE_DIR: %s\n' "${source_root}" >&2
-            exit 1
-        fi
-        mkdir -p "$(dirname "${source_root}")"
-        mv "${source_extract}/Vrooli" "${source_root}"
-    else
-        source_parent="${HOME}/.vrooli/src/${source_key}"
-        source_root="${source_parent}/Vrooli"
-        if [ ! -f "${source_root}/go.mod" ]; then
-            source_stage="${source_parent}.new.$$"
-            rm -rf "${source_stage}"
-            mkdir -p "${source_stage}"
-            mv "${source_extract}/Vrooli" "${source_stage}/Vrooli"
-            rm -rf "${source_parent}"
-            mv "${source_stage}" "${source_parent}"
-        fi
-    fi
-fi
-
-install_dir=${VROOLI_INSTALL_DIR:-$(vrooli_default_install_dir)}
-mkdir -p "${install_dir}"
 chmod 0755 "${work_dir}/${asset}"
-mv "${work_dir}/${sidecar_asset}" "${install_dir}/vrooli${suffix}.fp"
-mv "${work_dir}/${asset}" "${install_dir}/vrooli${suffix}"
 
-if [ -n "${source_root}" ]; then
-    pointer_dir="${HOME}/.vrooli"
-    mkdir -p "${pointer_dir}"
-    pointer_tmp="${pointer_dir}/source-root.tmp.$$"
-    printf '%s\n' "${source_root}" > "${pointer_tmp}"
-    mv "${pointer_tmp}" "${pointer_dir}/source-root"
-fi
+set -- node install-release \
+    --release-base-url "${release_base}" \
+    --manifest "${work_dir}/${manifest_asset}" \
+    --signature "${work_dir}/${signature_asset}" \
+    --public-key "${work_dir}/vrooli-release.pub" \
+    --binary "${work_dir}/${asset}" \
+    --sidecar "${work_dir}/${sidecar_asset}"
+if [ "$install_source" = 0 ]; then set -- "$@" --no-source; fi
+if [ "$install_resources" = 0 ]; then set -- "$@" --no-resources; fi
+if [ "$cli_only" = 1 ]; then set -- "$@" --cli-only; fi
+if [ "$run_setup" = 1 ]; then set -- "$@" --run-setup; fi
+if [ -n "${setup_profile}" ]; then set -- "$@" --profile "${setup_profile}"; fi
 
-printf 'Installed authenticated Vrooli CLI to %s\n' "${install_dir}/vrooli${suffix}"
-if [ -n "${source_root}" ]; then
-    printf 'Installed authenticated Vrooli source to %s\n' "${source_root}"
-fi
-case ":${PATH:-}:" in
-    *:"${install_dir}":*) ;;
-    *) printf 'Add %s to PATH, then run: vrooli setup\n' "${install_dir}" ;;
-esac
-if [ "${VROOLI_RUN_SETUP:-0}" = 1 ]; then
-    if [ -z "${source_root}" ]; then
-        printf '%s\n' 'VROOLI_RUN_SETUP=1 requires source installation (do not set VROOLI_INSTALL_SOURCE=0)' >&2
-        exit 1
-    fi
-    VROOLI_SOURCE_ROOT="${source_root}" "${install_dir}/vrooli${suffix}" setup
-fi
+status=0
+"${work_dir}/${asset}" "$@" || status=$?
+exit "${status}"

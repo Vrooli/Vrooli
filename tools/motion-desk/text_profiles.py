@@ -76,17 +76,38 @@ def title_box(scene, profile):
     return box, (measured_width, measured_height)
 
 
+def overlaps(a, b):
+    return a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
+
+
 def collisions(scene, profile):
-    box, _ = title_box(scene, profile)
+    """One sampled beat per scene. Supply measured boxes in the target crop."""
     safe = rect(profile["safe_rect"], f"{profile['id']}.safe_rect")
+    ui = [(z["id"], rect(z["rect"], z["id"])) for z in profile.get("fixture_ui_rectangles", [])]
+    focus = [(z["id"], rect(z["rect"], z["id"])) for z in scene.get("focus", [])]
+    overlays = [(z["id"], rect(z["rect"], z["id"])) for z in scene.get("overlays", [])]
+    title = None
+    if scene.get("heading"):
+        title, _ = title_box(scene, profile)
+        overlays.append((None, title))
+    if not overlays and not focus:
+        raise ValueError("Supply a heading, overlay or focus area")
     found = []
-    if box[0] < safe[0] or box[1] < safe[1] or box[2] > safe[2] or box[3] > safe[3]:
-        found.append({"kind": "outside_safe_rect", "id": "safe_rect"})
-    for zone in profile.get("fixture_ui_rectangles", []):
-        other = rect(zone["rect"], f"{profile['id']}.{zone['id']}")
-        if box[0] < other[2] and box[2] > other[0] and box[1] < other[3] and box[3] > other[1]:
-            found.append({"kind": "overlaps_ui", "id": zone["id"]})
-    return {"profile": profile["id"], "heading_box_normalized": list(box),
+    for key, box in overlays:
+        who = {"overlay": key} if key is not None else {}
+        if box[0] < safe[0] or box[1] < safe[1] or box[2] > safe[2] or box[3] > safe[3]:
+            found.append(dict(kind="outside_safe_rect", id="safe_rect", **who))
+        for zone, other in ui:
+            if overlaps(box, other):
+                found.append(dict(kind="overlaps_ui", id=zone, **who))
+        for subject, other in focus:
+            if overlaps(box, other):
+                found.append(dict(kind="covers_focus", id=subject, **who))
+    for subject, box in focus:
+        for zone, other in ui:
+            if overlaps(box, other):
+                found.append(dict(kind="focus_behind_ui", id=subject, zone=zone))
+    return {"profile": profile["id"], "heading_box_normalized": list(title) if title else None,
             "mask_status": profile.get("mask_status", "unqualified"), "collisions": found}
 
 

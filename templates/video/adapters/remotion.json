@@ -1,0 +1,42 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "remotion",
+  "name": "Remotion",
+  "kind": "compositor",
+  "owner_type": "external",
+  "owner": "vrooli",
+  "description": "Remotion React-based programmatic video compositor for data-driven compositions, typography and motion graphics.",
+  "capabilities": [
+    "composition",
+    "typography",
+    "motion-graphics",
+    "react",
+    "data-driven-style-card"
+  ],
+  "inputs": [
+    "react-props",
+    "style-card",
+    "assets",
+    "audio-stems",
+    "captions-data"
+  ],
+  "outputs": [
+    "mp4",
+    "webm",
+    "frames",
+    "srt",
+    "source-project"
+  ],
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "supported",
+  "notes": "Templates and format records describe Remotion projects; render in a local pnpm project."
+}

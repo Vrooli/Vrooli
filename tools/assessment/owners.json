@@ -1,0 +1,24 @@
+{
+  "about": "The improvable owners a finding can point at. A verdict's `owner` (or a sensor's default) names one of these; the assessment engine routes the finding there instead of leaving it on the deliverable. `kind` is how the owner is improved: `scenario` (its code and data), `skill` (its guidance), `tool` (the shared tool), or `process` (a workflow with no single file). `path` is where the owner lives so the improve skill opens the right thing. Add an owner here when a new capability is improvable; a finding that names an unknown owner is surfaced as a data gap, never silently dropped.",
+  "owners": {
+    "assessment": {"kind": "tool", "path": "tools/assessment", "description": "The shared self-assessment engine: sensors, trust and the routed worklist."},
+    "browser-automation-studio": {"kind": "scenario", "path": "scenarios/browser-automation-studio", "description": "Owns the one UI capture (`ux-capture.v1`): pixels, frozen page, outline, style census, data and states."},
+    "design-floors": {"kind": "tool", "path": "packages/design-floors", "description": "The shared design-rule registry: slop tells, token/type/color/spacing/conformance rules."},
+    "design-proposal": {"kind": "tool", "path": "templates/design/proposal", "description": "The configurable, capture-first contract for proposing or redesigning a web/app experience."},
+    "device-control": {"kind": "scenario", "path": "scenarios/device-control", "description": "Owns real-device and native render/observe evidence (its visual intelligence)."},
+    "templates-design": {"kind": "tool", "path": "templates/design", "description": "The style kits, aesthetics and archetypes a proposal derives its visual system from."},
+    "web-experience-design": {"kind": "skill", "path": "scenarios/prompt-manager/store/skills/packs/core/web-experience-design/SKILL.md", "description": "Designs distinctive, high-trust public web pages; stack-neutral."},
+    "experiential-ui-design": {"kind": "skill", "path": "scenarios/prompt-manager/store/skills/packs/core/experiential-ui-design/SKILL.md", "description": "Designs scenario UIs around real tasks; desktop and mobile as co-equal media."},
+    "book-studio": {"kind": "scenario", "path": "scenarios/book-studio", "description": "Owns retained book editions, covers, proofs and their review surfaces."},
+    "book-studio-book-design": {"kind": "skill", "path": "scenarios/book-studio/skills/book-studio-book-design/SKILL.md", "description": "Designs type-specific books from the shared interiors: page systems, typography, critic checks."},
+    "book-studio-cover-design": {"kind": "skill", "path": "scenarios/book-studio/skills/book-studio-cover-design/SKILL.md", "description": "Generates and judges cover directions from shared styles and routes."},
+    "book-studio-illustration-design": {"kind": "skill", "path": "scenarios/book-studio/skills/book-studio-illustration-design/SKILL.md", "description": "Generates interiors and ornaments with consistent hand and print checks."},
+    "book-studio-interactive-design": {"kind": "skill", "path": "scenarios/book-studio/skills/book-studio-interactive-design/SKILL.md", "description": "Builds web-first interactive books and lessons."},
+    "book-studio-release": {"kind": "skill", "path": "scenarios/book-studio/skills/book-studio-release/SKILL.md", "description": "Moves an approved edition to a release packet and evidence-backed marketing."},
+    "video-studio": {"kind": "scenario", "path": "scenarios/video-studio", "description": "Owns managed videos, films and their quality resolution loop."},
+    "web-studio": {"kind": "scenario", "path": "scenarios/web-studio", "description": "Owns web deliverables and their review loop."},
+    "prose-studio": {"kind": "scenario", "path": "scenarios/prose-studio", "description": "Owns styled prose production and the drafts content-desk and others declare."},
+    "image-tools": {"kind": "scenario", "path": "scenarios/image-tools", "description": "Owns local and BYOK image generation and its model routes."},
+    "graphics-studio": {"kind": "scenario", "path": "scenarios/graphics-studio", "description": "Owns posters, postcards and print graphics from a classified style catalog."}
+  }
+}

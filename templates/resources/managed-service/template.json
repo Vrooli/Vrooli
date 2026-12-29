@@ -10,6 +10,8 @@
     "RESOURCE_DISPLAY_NAME": {"flag": "display-name", "description": "Human-readable display name."},
     "RESOURCE_DESCRIPTION": {"flag": "description", "description": "Short operator-facing summary."},
     "RESOURCE_CATEGORY": {"flag": "category", "description": "Resource category label.", "default": "storage"},
+    "RESOURCE_JOB": {"flag": "job", "description": "The one thing it is for: store, think, speech, make, read, link or whole.", "default": "store"},
+    "RESOURCE_PLAIN_NAME": {"flag": "plain-name", "description": "Everyday words for what it does, such as Records.", "default": "{{RESOURCE_DISPLAY_NAME}}"},
     "RESOURCE_PORTABILITY_TIER": {"flag": "portability-tier", "description": "Portability tier for the generated scaffold.", "default": "full"},
     "RESOURCE_CLI_COMMAND": {"flag": "cli-command", "description": "Installed command name for the generated resource CLI.", "default": "resource-{{RESOURCE_NAME}}"},
     "SERVICE_VERSION": {"flag": "service-version", "description": "Pinned server version.", "default": "0.0.0"},

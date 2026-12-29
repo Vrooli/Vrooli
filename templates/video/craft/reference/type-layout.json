@@ -1,0 +1,170 @@
+{
+  "schema": "vrooli.video.craft.type-layout/v1",
+  "source": "motionmaxxing layout.md and type.md measured priors, adapted",
+  "note": "Type scale, placement zones, ink budget and banned page-chrome patterns. Sizes are em (font-size) as a percentage of frame height H unless noted. Use as a starting prior; keep one type family and one accent colour with one written meaning.",
+  "type_roles": [
+    {
+      "role": "annotation-inside-interface",
+      "em_pct_h": [
+        1.3,
+        1.9
+      ],
+      "weight": 400,
+      "note": "Only inside UI/diagram; never a free-standing label or corner chip.",
+      "id": "annotation-inside-interface"
+    },
+    {
+      "role": "menu-item",
+      "em_pct_h": 2.4,
+      "weight": 450,
+      "note": "Inactive grey, active ink; colour only, never weight.",
+      "id": "menu-item"
+    },
+    {
+      "role": "ui-card-title",
+      "em_pct_h": [
+        2.2,
+        2.5
+      ],
+      "weight": 400,
+      "id": "ui-card-title"
+    },
+    {
+      "role": "supporting-phrase",
+      "em_pct_h": [
+        5,
+        7
+      ],
+      "weight": [
+        350,
+        450
+      ],
+      "tracking_em_pct": [
+        -3.5,
+        -2
+      ],
+      "id": "supporting-phrase"
+    },
+    {
+      "role": "headline",
+      "em_pct_h": [
+        7,
+        11
+      ],
+      "weight": [
+        400,
+        550
+      ],
+      "tracking_em_pct": [
+        -5.5,
+        -1.5
+      ],
+      "id": "headline"
+    },
+    {
+      "role": "hero-number",
+      "em_pct_h": [
+        22,
+        29
+      ],
+      "weight": [
+        400,
+        500
+      ],
+      "id": "hero-number"
+    },
+    {
+      "role": "opening-thesis-word",
+      "em_pct_h": 33,
+      "weight": 400,
+      "note": "Spend giant scale once; give the word a physical cause.",
+      "id": "opening-thesis-word"
+    },
+    {
+      "role": "wordmark",
+      "em_pct_h": [
+        9,
+        13
+      ],
+      "weight": [
+        500,
+        600
+      ],
+      "note": "Semibold only here; tight tracking.",
+      "id": "wordmark"
+    }
+  ],
+  "placement_zones": {
+    "centre_statement": {
+      "baseline_y": [
+        0.52,
+        0.54
+      ],
+      "ink_width": [
+        0.3,
+        0.56
+      ],
+      "note": "3-5 words at 6.5-10% H; up to 0.72-0.78 W for 5-6 words at 10%."
+    },
+    "final_title": {
+      "x": [
+        0.46,
+        0.47
+      ],
+      "y": [
+        0.5,
+        0.53
+      ],
+      "note": "Slight optical offset; exact centre reads as template."
+    },
+    "outer_safe_band": {
+      "x_margin": 0.12,
+      "y_margin": 0.1,
+      "note": "No free-standing text, label, logo or counter in the outer band unless cropped content is the point."
+    },
+    "ink_budget_area": [
+      0.05,
+      0.44
+    ],
+    "statement_free_area": [
+      0.85,
+      0.95
+    ]
+  },
+  "typography_rules": [
+    "One family for the whole film unless a deliberate second voice is part of the brand.",
+    "Sentence case or lowercase; proper nouns kept. No tracked-caps labels, kickers or taglines.",
+    "Weight 400 default; 450-550 headlines/names; 600 only on the wordmark; no all-bold template look.",
+    "Ink colour charcoal rather than pure black on light grounds; white on dark.",
+    "Emphasis through size, one-word colour or second face, not bold.",
+    "Whole words on the speech rhythm; headline typewriter typing is banned (only the product's own input field types)."
+  ],
+  "copy_tells_to_remove": [
+    "Not just X. It's Y.",
+    "One-word slogan triplets (Faster. Smarter. Yours.).",
+    "Unlock your potential, Meet X, Introducing the future of, superpowers, seamless, effortless, reimagined, all-in-one.",
+    "Invented numbers, users, testimonials or stats nothing on screen backs up.",
+    "Production notes or disclaimers baked into audience frames."
+  ],
+  "banned_page_chrome": [
+    "corner or edge label repeating across frames in the outer band",
+    "tracked-caps brand label",
+    "chapter counter such as 02 / SPEAK or Step 2",
+    "timecode, bar count, BPM, FPS or resolution metadata",
+    "header or footer bar holding a logo, nav, price or URL",
+    "kicker above a headline",
+    "progress bar or hairline filling across the frame",
+    "corner brackets or crop marks",
+    "scene label chip naming the current screen",
+    "held left-headline plus right-media deck layout",
+    "same persistent pill or caption at identical coordinates for 3+ shots"
+  ],
+  "composition_rules": [
+    "One hero plus at most two supporting elements per beat.",
+    "Statements are one centred line paced to speech; never title plus sub-line plus kicker.",
+    "Designed text should not sit outside the 12% width / 10% height safe band; outside a phone safe zone check.",
+    "Two equal side-by-side panels read as a slide unless one is clearly hero or the camera moves between them.",
+    "A comparison may give two things equal height and a shared baseline when the claim is the comparison.",
+    "A hold needs something alive on it: drift, caret, counter, sway or light motion."
+  ]
+}

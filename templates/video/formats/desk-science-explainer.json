@@ -1,0 +1,122 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "desk-science-explainer",
+  "name": "Desk / Hands-On Science Explainer",
+  "category": "longform-education",
+  "description": "A patient, presenter-led film where real objects or a live calculation on a desk demonstrate one idea, with asides and honest confusion left in.",
+  "promise": "The viewer trusts the idea because a real person manipulated real things to show it, and can follow the working.",
+  "runtime_seconds": {
+    "min": 480,
+    "max": 1200,
+    "default": 720
+  },
+  "aspect_ratios": [
+    "16:9"
+  ],
+  "channels": [
+    "youtube"
+  ],
+  "hook": {
+    "archetype": "teacher",
+    "first_seconds": 10,
+    "guidance": "Start mid-task with the presenter's hands on a concrete object or calculation and say what is interesting about it."
+  },
+  "structure": [
+    {
+      "role": "object-on-the-desk",
+      "seconds": [
+        0,
+        30
+      ],
+      "guidance": "Show the object or the first line of the calculation; name the thing, not the topic."
+    },
+    {
+      "role": "first-attempt",
+      "seconds": [
+        30,
+        180
+      ],
+      "guidance": "Try the obvious method and let it get somewhere or fail visibly."
+    },
+    {
+      "role": "complication",
+      "seconds": [
+        180,
+        420
+      ],
+      "guidance": "A counterexample, a bigger object or a harder case that forces a better idea."
+    },
+    {
+      "role": "the-real-idea",
+      "seconds": [
+        420,
+        660
+      ],
+      "guidance": "Build the actual idea on the board or with the objects; one step at a time, hand-paced."
+    },
+    {
+      "role": "aside-and-close",
+      "seconds": [
+        660,
+        720
+      ],
+      "guidance": "An aside or a related curiosity, then a plain close; no summary card."
+    }
+  ],
+  "visual_grammar": "Real objects on a real desk captured close: cards, counters, chalkboard maths and handwriting; hands and material visible; warm shallow depth of field; one accent.",
+  "typography": "Handwritten or chalk board maths; an occasional lower-third name card only; no paragraph text.",
+  "motion": "Real-time handling, cut-in over-the-shoulder close-ups, occasional top-down; motion is the hand's, not the edit's.",
+  "sound": "Room tone, paper and material sounds, a soft bed; the voice is the mix; minimal SFX.",
+  "design_aesthetics": [
+    "surfaces-materials-finishes-paper",
+    "mood-print-looks-botanical-general"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; the first seconds name the subject, artefact or question.",
+    "Every factual claim traces to a cited source or a captured artefact, or is explicitly marked as a gap or an intuition.",
+    "No page chrome: no section labels, slide numbers, headers, footers, counters or progress bars ever appear in frame.",
+    "One idea per beat; every beat resolves before the next begins.",
+    "Type is legible at phone width and stays inside platform masks; captions are timed to the mix.",
+    "The core demonstration is a real object or a handwritten/chalk calculation, not computer animation."
+  ],
+  "technologies": [
+    "ffmpeg",
+    "video-studio",
+    "device-studio",
+    "audio-tools"
+  ],
+  "skills": [
+    "video-research",
+    "video-prose",
+    "video-capture",
+    "video-voice",
+    "video-styles",
+    "video-review",
+    "video-channel-numberphile",
+    "video-kit-desk-science"
+  ],
+  "workflow": [
+    "Choose one idea that needs an object or a worked calculation to make sense.",
+    "Rehearse the demonstration; keep the camera on the hands and the material, and caption the board maths.",
+    "Shoot the main camera plus macro top-down cut-ins; keep the asides and the honest confusion.",
+    "Mix naturally: room tone and material sounds with a soft bed; the voice leads.",
+    "Register the exact master with source notes; no animation stand-in for a real object."
+  ],
+  "failure_modes": [
+    "Replacing real objects with flat animation",
+    "Processing the voice until the room disappears",
+    "Ad-style pacing that removes the thinking",
+    "Chalk or board maths too small to read",
+    "Editing out every mistake and aside so the thinking looks artificial"
+  ],
+  "skill_description": "Produce a presenter-led desk explainer where real objects or a worked calculation carry the idea, captured patiently and mixed naturally.",
+  "disclosure": "Disclose any staged or re-shot demonstration; keep the material factual.",
+  "sources": [
+    "templates/video/channels/numberphile.json",
+    "templates/video/channels/computerphile.json",
+    "templates/video/styles/catalog.json"
+  ],
+  "evidence_grade": "directional",
+  "status": "active",
+  "generate_skill": true
+}

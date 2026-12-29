@@ -1,0 +1,36 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "roblox-production",
+  "name": "Roblox Production Tools",
+  "kind": "game-production",
+  "owner_type": "tool",
+  "owner": "vrooli",
+  "description": "Vrooli Roblox Studio/capture recipes for staged Roblox stories and skits.",
+  "capabilities": [
+    "game-capture",
+    "staging",
+    "camera",
+    "character-direction"
+  ],
+  "inputs": [
+    "place-plan",
+    "shot-list",
+    "voice-lines",
+    "music-sfx"
+  ],
+  "outputs": [
+    "game-capture",
+    "mp4",
+    "receipts"
+  ],
+  "aspect_ratios": [
+    "9:16",
+    "16:9"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "tools/roblox-production; Studio capture requires an authorized Roblox session."
+}

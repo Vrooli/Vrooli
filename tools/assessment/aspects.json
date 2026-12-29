@@ -1,0 +1,26 @@
+{
+  "about": "The aspects a version may be judged on, by deliverable kind, declared once so every studio and every process finding names them the same way. A finding's `aspect` is one of these ids; absent means the whole version. `clear_rating` is the score at or above which a message is filed under an aspect but is not open work. A kind with no entry falls back to `default`. Add an aspect here when a studio can judge it; never edit the engine.",
+  "default": ["overall"],
+  "clear_rating": 7,
+  "kinds": {
+    "copy": ["overall", "prose", "hook", "clarity", "mechanics", "tone"],
+    "documentation": ["overall", "clarity", "accuracy", "mechanics"],
+    "proposal-register": ["overall", "clarity", "proof", "mechanics"],
+    "offer": ["overall", "value", "clarity", "proof"],
+    "book": ["overall", "prose", "story", "type", "cover", "illustration"],
+    "book-page": ["overall", "prose", "type", "illustration"],
+    "cover": ["overall", "art", "type", "legibility"],
+    "cover-set": ["overall", "art", "type", "legibility"],
+    "illustration": ["overall", "art", "consistency"],
+    "workbook": ["overall", "prose", "type", "exercises"],
+    "film": ["overall", "story", "pacing", "capture", "sound", "captions"],
+    "video": ["overall", "story", "pacing", "capture", "sound", "captions"],
+    "animatic": ["overall", "story", "pacing"],
+    "landing-page": ["overall", "copy", "layout", "contrast", "accessibility"],
+    "prototype": ["overall", "copy", "layout", "contrast", "accessibility"],
+    "ux-preview": ["overall", "copy", "layout", "contrast", "accessibility"],
+    "walkthrough": ["overall", "copy", "layout", "clarity"],
+    "postcard": ["overall", "art", "copy"],
+    "image": ["overall", "art", "fidelity"]
+  }
+}

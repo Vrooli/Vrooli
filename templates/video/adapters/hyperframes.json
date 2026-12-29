@@ -1,0 +1,38 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "hyperframes",
+  "name": "HyperFrames",
+  "kind": "compositor",
+  "owner_type": "local",
+  "owner": "vrooli",
+  "description": "HyperFrames composition route for product-launch films and motion systems.",
+  "capabilities": [
+    "composition",
+    "typography",
+    "motion-graphics",
+    "product-ui"
+  ],
+  "inputs": [
+    "style-card",
+    "assets",
+    "audio-stems",
+    "captions-data"
+  ],
+  "outputs": [
+    "mp4",
+    "webm",
+    "frames",
+    "source-project"
+  ],
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "supported",
+  "notes": "Used in launch-video plans; verify the installed CLI per host before claiming ready."
+}

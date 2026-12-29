@@ -164,6 +164,38 @@ class RealLean(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
+    def test_compiled_checker_rechecks_witness_and_binds_ordered_imports(self):
+        with tempfile.TemporaryDirectory() as temp, mock.patch.dict(os.environ, {"HOME": temp}):
+            root = Path(temp)
+            source = root / "Facts.lean"
+            source.write_text("def base : Nat := 2\n")
+            checker = b"import Facts\ndef answer := base + 2\n"
+            def check(value, prefix=checker, **options):
+                proof = prefix + f"theorem t : answer = {value} := by decide +kernel\n#print axioms t\n".encode()
+                return lr.run(proof, 1, refused="false claim", imports=[source], checker=prefix, **options)
+
+            original = check(4)
+            cache = lr._checker_cache()
+            first = cache.stat()
+            with self.assertRaisesRegex(lr.VerificationError, "false claim"):
+                check(5)
+            self.assertEqual(cache.stat().st_ino, first.st_ino)
+            self.assertEqual(cache.stat().st_mtime_ns, first.st_mtime_ns)
+            data = cache.read_bytes()
+            cache.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+            self.assertEqual(check(4), original)
+            self.assertNotEqual(cache.read_bytes(), data[:-1] + bytes([data[-1] ^ 1]))
+            source.write_text("def base : Nat := 3\n")
+            with self.assertRaisesRegex(lr.VerificationError, "false claim"):
+                check(4)
+            check(6, checker.replace(b"+ 2", b"+ 3"))
+            saved = root / "Replay.lean"
+            self.assertEqual(check(5, proof_output=saved), original)
+            self.assertTrue(saved.read_bytes().startswith(checker))
+            cache.parent.chmod(0o777)
+            self.assertIsNone(lr._checker_cache())
+            check(5)
+
     def test_a_decided_theorem_depends_on_no_axioms(self):
         version, audit = lr.run(b"theorem t : 2 + 2 = 4 := by decide\n#print axioms t\n", 1, refused="refused")
         self.assertIn(f"(version {lr.VERSION},", version)

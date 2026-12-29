@@ -45,6 +45,8 @@
       "audit",
       "bin",
       "dependencies",
+      "deploy-candidate",
+      "deploy-worktrees",
       "generated",
       "capability-vocabulary.json",
       "repo-contract.json",
@@ -139,6 +141,15 @@
     "dir_name": ".vrooli",
     "env_overrides": [],
     "entries": {
+      "apps": {
+        "path": "apps",
+        "kind": "dir",
+        "regenerable": false,
+        "owner": "control_plane",
+        "protected": true,
+        "cleanup": "never",
+        "rationale": "Apps a person added as signed packages, one folder per release, and apps a person made here. It is outside the versioned Vrooli folder so that they survive a Vrooli update. Only the app installer removes a release."
+      },
       "artifacts": {
         "path": "artifacts",
         "kind": "dir",
@@ -216,6 +227,20 @@
         "cleanup": "never",
         "rationale": "Effort acceptance evidence written by delivery and goal workers under evidence/<effort>/. Agent Manager declares it (storage entry effort_evidence) because effort enrollments are the only lifecycle signal; its owner pruner removes only unreferenced regenerable intermediates of finished efforts, with receipts. Generic cleanup must never touch it."
       },
+      "go_work": {
+        "path": "tmp/go-work",
+        "kind": "dir",
+        "regenerable": true,
+        "owner": "control_plane",
+        "cleanup": "storage_manager",
+        "retention": {
+          "max_age": "6h",
+          "max_bytes": "20GiB",
+          "keep_count": 0,
+          "protect_active": true
+        },
+        "rationale": "Temporary Go work directories are bounded by the go-work-dirs storage policy and are observed for active process references before cleanup."
+      },
       "logs": {
         "path": "logs",
         "kind": "dir",
@@ -249,6 +274,15 @@
         "owner": "control_plane",
         "protected": true,
         "cleanup": "never"
+      },
+      "portfolio": {
+        "path": "portfolio",
+        "kind": "dir",
+        "regenerable": false,
+        "owner": "portfolio",
+        "protected": true,
+        "cleanup": "never",
+        "rationale": "Independent user-owned Portfolio install and working tree. Host Reboot invokes its steward as the selected account, and local integrations discover its read-only CLI. Preserve it as durable user content; generic runtime cleanup must never prune it."
       },
       "plan_artifacts": {
         "path": "plan-artifacts",
@@ -306,6 +340,16 @@
         "protected": true,
         "cleanup": "never"
       },
+      "secrets_key": {
+        "path": "secrets.key",
+        "kind": "file",
+        "regenerable": true,
+        "sensitive": true,
+        "owner": "control_plane",
+        "protected": true,
+        "cleanup": "never",
+        "rationale": "The key this computer made for secrets.enc.json when it has no TPM and no desktop key store. Regenerable only in the backup sense: it is never backed up or carried to another computer, because a copy beside the store would open it. Deleting it locks the store, so nothing cleans it up."
+      },
       "shims": {
         "path": "shims",
         "kind": "dir",
@@ -345,7 +389,7 @@
   "storage": {
     "roots": [
       { "id": "go-work-dirs", "root": "$VROOLI_HOME/tmp/go-work", "class": "tmp", "tier": "safe", "max_age": "6h", "max_bytes": "20GiB", "protect": [], "lease_check": "open_handle", "platforms": ["linux", "macos", "windows"], "rationale": "policy: bounded Go work directories are disposable after six hours once no process holds a handle, cwd, or mapping inside them; name markers such as *.lock and .keep left in a test fixture home are advisory under this check" },
-      { "id": "go-build-cache", "root": "$USER_HOME/.cache/go-build", "class": "cache", "tier": "safe_with_owner", "max_age": "14d", "max_bytes": "40GiB", "protect": ["trim.txt", "README", "*.lock"], "lease_check": "owner", "platforms": ["linux", "macos", "windows"], "owner_reclaim_command": ["vrooli", "host", "go-cache"], "proof": { "derived": true, "tool_recreates": true, "exact_root": true, "no_lease": false }, "rationale": "Shared Go outputs stay in use from a cache Get or Put until the go command exits, without continuously open handles, so neither file age nor open-handle scans prove an output is released. The control plane owns the proof: GOCACHEPROG routes every go command of this user through vrooli-gocacheprog, whose session journals pin each output a live build holds, and the owner audits the host for go commands outside the protocol before every deletion batch. Storage Manager plans and invokes `vrooli host go-cache`; the owner removes least-recently-used entries idle for at least two hours down to the 40GiB budget declared in internal/tools/go/tool.json. go clean -cache and file walks stay refused." },
+      { "id": "go-build-cache", "root": "$GOCACHE", "class": "cache", "tier": "safe_with_owner", "max_age": "14d", "max_bytes": "40GiB", "protect": ["trim.txt", "README", "*.lock"], "lease_check": "owner", "platforms": ["linux", "macos", "windows"], "owner_reclaim_command": ["vrooli", "host", "go-cache"], "proof": { "derived": true, "tool_recreates": true, "exact_root": true, "no_lease": false }, "rationale": "The effective GOCACHE is resolved from the process environment, selected GOENV file, or platform default by api-core storage. Shared Go outputs stay in use from a cache Get or Put until the go command exits, without continuously open handles, so neither file age nor open-handle scans prove an output is released. The control plane owns the proof: GOCACHEPROG routes every go command of this user through vrooli-gocacheprog, whose session journals pin each output a live build holds, and the owner audits the host for go commands outside the protocol before every deletion batch. Storage Manager plans and invokes `vrooli host go-cache`; the owner removes least-recently-used entries idle for at least two hours down to the 40GiB budget declared in internal/tools/go/tool.json. go clean -cache and file walks stay refused." },
       { "id": "uv-cache", "root": "$USER_HOME/.cache/uv", "class": "cache", "tier": "regenerable", "max_age": "30d", "max_bytes": "8GiB", "protect": [], "lease_check": "none", "platforms": ["linux", "macos"], "tool_prune_command": ["uv", "cache", "prune"], "proof": { "derived": true, "tool_recreates": true, "exact_root": true, "no_lease": true }, "rationale": "policy: bounded working-set share for a reproducible Python cache" },
       { "id": "huggingface-cache", "root": "$USER_HOME/.cache/huggingface/hub", "class": "cache", "tier": "regenerable", "max_age": "30d", "max_bytes": "20GiB", "protect": [], "lease_check": "model_pin", "platforms": ["linux", "macos"], "proof": { "derived": true, "tool_recreates": true, "exact_root": true, "no_lease": true }, "rationale": "policy: bounded downloadable model cache; pinned models require a future lease-aware provider" },
       { "id": "playwright-cache", "root": "$USER_HOME/.cache/ms-playwright", "class": "cache", "tier": "regenerable", "max_age": "30d", "max_bytes": "20GiB", "protect": [], "lease_check": "open_handle", "platforms": ["linux", "macos"], "proof": { "derived": true, "tool_recreates": true, "exact_root": true, "no_lease": true }, "rationale": "policy: bounded browser installation cache" },
@@ -355,8 +399,8 @@
       { "id": "windows-temp", "root": "$USER_HOME/AppData/Local/Temp", "class": "tmp", "tier": "safe", "max_age": "6h", "max_bytes": "20GiB", "protect": [], "lease_check": "open_handle", "platforms": ["windows"], "rationale": "policy: user-scoped temporary files are disposable after six hours; active handles remain protected" },
       { "id": "winget-packages-cache", "root": "$USER_HOME/AppData/Local/Microsoft/WinGet/Packages", "class": "cache", "tier": "regenerable", "max_age": "30d", "max_bytes": "12GiB", "protect": [], "lease_check": "open_handle", "platforms": ["windows"], "tool_prune_command": ["winget", "cache", "clean"], "proof": { "derived": true, "tool_recreates": true, "exact_root": true, "no_lease": true }, "rationale": "policy: WinGet package cache is reproducible; Windows-only" },
       { "id": "scenario-desktop-staging", "root": "$VROOLI_HOME/cache/vrooli/scenario-to-desktop/staging", "class": "cache", "tier": "safe_with_owner", "max_age": "7d", "max_bytes": "20GiB", "protect": ["*/.building"], "lease_check": "lease_file", "platforms": ["linux", "macos", "windows"], "proof": { "derived": true, "tool_recreates": true, "exact_root": true, "no_lease": true }, "rationale": "Owner enforces staging retention from its storage declaration; pipeline and desktop-session state are required to protect live bundles." },
-      { "id": "browser-recordings", "root": "$VROOLI_HOME/data/vrooli/browser-automation-studio/recordings", "class": "data", "tier": "safe_with_owner", "max_age": "7d", "max_bytes": "150GiB", "protect": [], "lease_check": "owner", "platforms": ["linux", "macos", "windows"] },
-      { "id": "browser-captures", "root": "$VROOLI_HOME/data/vrooli/browser-automation-studio/captures", "class": "data", "tier": "safe_with_owner", "max_age": "7d", "max_bytes": "40GiB", "protect": [], "lease_check": "owner", "platforms": ["linux", "macos", "windows"] },
+      { "id": "browser-recordings", "root": "$VROOLI_HOME/data/vrooli/device-control/recordings", "class": "data", "tier": "safe_with_owner", "max_age": "7d", "max_bytes": "150GiB", "protect": [], "lease_check": "owner", "platforms": ["linux", "macos", "windows"] },
+      { "id": "browser-captures", "root": "$VROOLI_HOME/data/vrooli/device-control/captures", "class": "data", "tier": "safe_with_owner", "max_age": "7d", "max_bytes": "40GiB", "protect": [], "lease_check": "owner", "platforms": ["linux", "macos", "windows"] },
       { "id": "web-console-sessions", "root": "$VROOLI_HOME/state/vrooli/web-console/sessions", "class": "state", "tier": "safe_with_owner", "max_age": "30d", "max_bytes": "60GiB", "protect": [], "lease_check": "owner", "platforms": ["linux", "macos", "windows"] },
       { "id": "test-runs", "root": "$VROOLI_HOME/test-runs", "class": "test_runs", "tier": "safe_with_owner", "max_age": "30d", "max_bytes": "20GiB", "protect": [], "lease_check": "owner", "platforms": ["linux", "macos", "windows"] }
     ],
@@ -457,8 +501,27 @@
         "**/.git/**",
         "**/node_modules/**",
         "**/coverage/**",
+        "**/coverage*.out",
+        "**/*.freshness.json",
         "**/dist-electron/**",
         "**/data/**",
+        ".vrooli/build/**",
+        ".vrooli/deploy-candidate/**",
+        ".vrooli/deploy-worktrees/**",
+        ".vrooli/work/**",
+        ".vrooli/tmp/**",
+        ".vrooli/state/**",
+        ".vrooli/evidence/**",
+        ".vrooli/artifacts/**",
+        ".vrooli/template-validation/**",
+        "packages/proto/.tmp/**",
+        "packages/proto/.tmp-artifacts/**",
+        "packages/proto/.tmp-proto-artifacts/**",
+        "packages/proto/.proto-artifacts*/**",
+        "packages/proto/.proto-compatibility-*/**",
+        "packages/proto/.runtime-artifacts/**",
+        "**/api/*-api",
+        "**/api/api",
         ".vrooli/secrets.json",
         "**/.vrooli/secrets.json",
         "cli/**"

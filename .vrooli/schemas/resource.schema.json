@@ -36,7 +36,25 @@
       "minLength": 1
     },
     "display_name": {
-      "type": "string"
+      "type": "string",
+      "description": "The product's own name, such as PostgreSQL Database."
+    },
+    "plain_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Everyday words for what it does, such as Records. Shown to people who have never seen Vrooli. Required for managed services."
+    },
+    "job": {
+      "enum": ["store", "think", "speech", "make", "read", "link", "whole"],
+      "description": "The one thing this service is for: store (storing things), think (thinking), speech (hearing and speaking), make (music and film), read (reading and finding), link (connecting), whole (whole programs). Required for managed services."
+    },
+    "restore_first": {
+      "type": "boolean",
+      "description": "True when this is brought back before the others after a failure, because a person needs it to reach or repair the rest."
+    },
+    "sleeps_when_unused": {
+      "type": "boolean",
+      "description": "Every use of this service is an open connection to one of its declared ports, so Vrooli may stop it cleanly after ten minutes without one and start it again when an app needs it. Leave it out for a service that works without being connected to, such as a tunnel or a DNS filter."
     },
     "description": {
       "type": "string"
@@ -87,6 +105,12 @@
             "signed_in_prefixes": {"type":"array", "minItems":1, "items":{"type":"string", "minLength":1}},
             "signed_out_lines": {"type":"array", "minItems":1, "items":{"type":"string", "minLength":1}}
           }
+        },
+        "sign_in_args": {
+          "type": "array",
+          "description": "Arguments after the binary that sign a person in, run in a terminal they can see.",
+          "minItems": 1,
+          "items": {"type": "string", "pattern": "^(--?)?[a-z][a-z0-9_.-]*$"}
         },
         "native_artifacts": {
           "type": "object",
@@ -187,7 +211,7 @@
               }
             },
             "context_window_source": {
-              "enum": ["claude-statusline", "codex-models-cache"],
+              "enum": ["claude-statusline/v1", "codex-models-cache/v1", "opencode-models-cache/v1"],
               "description": "Where this harness reports model context windows. Without one, every window is unknown."
             },
             "usage_mode": {
@@ -220,6 +244,11 @@
             "mcp": { "type": "boolean" },
             "hooks": { "type": "boolean" }
           }
+        },
+        "model_source_protocol": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Endpoint wire protocol supported by the native launcher for per-session model source routing. Empty means no qualified adapter."
         }
       }
     },
@@ -1358,6 +1387,16 @@
       "additionalProperties": false
     }
   },
+  "allOf": [
+    {
+      "if": {"required": ["driver"], "properties": {"driver": {"const": "managed-service"}}},
+      "then": {"required": ["job", "plain_name"]}
+    },
+    {
+      "if": {"required": ["sleeps_when_unused"], "properties": {"sleeps_when_unused": {"const": true}}},
+      "then": {"required": ["ports"], "properties": {"driver": {"const": "managed-service"}}}
+    }
+  ],
   "definitions": {
     "harnessName": {
       "type": "string",
@@ -1588,6 +1627,22 @@
               "host_tool_version"
             ]
           }
+        },
+        {
+          "if": {
+            "properties": { "working_directory": { "const": "config" } },
+            "required": ["working_directory"]
+          },
+          "then": {
+            "required": ["config"],
+            "not": {
+              "anyOf": [
+                { "required": ["update_policy"] },
+                { "required": ["task_scoped_container"], "properties": { "task_scoped_container": { "const": true } } },
+                { "properties": { "artifact": { "required": ["layout"], "properties": { "layout": { "const": "dir" } } } } }
+              ]
+            }
+          }
         }
       ],
       "type": "object",
@@ -1769,6 +1824,15 @@
           "description": "Declared source, verification, and host-fact selection contract for the managed-service artifact."
         },
         "minimum_data_groups": {"type": "integer", "minimum": 0, "description": "Minimum complete on-demand data groups required before starting. Runtime-only installation can succeed without groups."},
+        "attach_health_check_on_unsupported_platform": {
+          "type": "boolean",
+          "description": "For consumers that explicitly attach to this resource, continue health probing when the resource itself declares the current platform unsupported."
+        },
+        "working_directory": {
+          "type": "string",
+          "enum": ["config"],
+          "description": "Use the resource config root as the working directory. Supported only with a config-backed file artifact and the standard managed process."
+        },
         "data_artifacts": {
           "type": "array",
           "items": {
@@ -2204,8 +2268,7 @@
             }
           },
           "required": [
-            "steps",
-            "apply"
+            "steps"
           ],
           "additionalProperties": false
         }
@@ -2236,6 +2299,9 @@
             "properties": {
               "yield_when_idle": {
                 "const": true
+              },
+              "profile": {
+                "required": ["apply"]
               }
             }
           }

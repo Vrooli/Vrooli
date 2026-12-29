@@ -1,0 +1,24 @@
+{
+  "$schema": "../../.vrooli/schemas/design-kit.schema.json",
+  "id": "vrooli-conversion-landing",
+  "name": "Vrooli Conversion Landing",
+  "version": "0.2.0",
+  "extends": "_base",
+  "default": false,
+  "feel": ["confident", "optimistic"],
+  "aesthetics": [],
+  "density": "balanced",
+  "modes": ["light", "dark"],
+  "type": "ui",
+  "radius": "rounded",
+  "motion": "standard",
+  "imagery": "mixed",
+  "avoid": ["dark-terminal", "editorial-serif", "pill-per-status"],
+  "surfaceProfile": "marketing",
+  "adapters": {
+    "react-vite-tailwind": {
+      "path": "adapters/react-vite-tailwind",
+      "supports": ["templates/scenarios/landing-page-react-vite"]
+    }
+  }
+}

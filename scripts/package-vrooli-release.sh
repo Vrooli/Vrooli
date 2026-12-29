@@ -36,10 +36,6 @@ if ! command -v openssl >/dev/null 2>&1; then
     printf '%s\n' 'OpenSSL is required to sign release artifacts' >&2
     exit 1
 fi
-if ! command -v tar >/dev/null 2>&1; then
-    printf '%s\n' 'tar is required to package the release source tree' >&2
-    exit 1
-fi
 
 rm -rf "${OUT}"
 mkdir -p "${OUT}"
@@ -65,48 +61,37 @@ if [[ -n "${PREBUILT}" ]]; then
     fi
     printf 'Adopted %s prebuilt release files from %s\n' "${staged}" "${PREBUILT}"
 fi
-go run "${ROOT}/cmd/vrooli-dist" --root "${ROOT}" --all --skip-existing --out-dir "${OUT}" --version "${VERSION}"
+# Build (or adopt already-staged) the complete node bundle for the release
+# matrix through one typed contract: Vrooli CLI, Bridge CLI, node agent, and
+# their shared freshness sidecars. The agent and Bridge CLI are cgo-free so a
+# release-installed machine can bootstrap in prebuilt mode with no Go or git.
+go run "${ROOT}/cmd/vrooli-dist" --root "${ROOT}" --node-bundle --release-layout --all --skip-existing --out-dir "${OUT}" --version "${VERSION}"
 
-# Prebuilt binaries bypass the build-time check inside BuildDistribution, so the
-# guarantee is re-asserted here against whatever actually landed in the release.
-for path in "${OUT}"/vrooli_darwin_*; do
-    [[ -f "${path}" ]] || continue
-    case "${path}" in *.fp) continue ;; esac
-    if ! go version -m "${path}" | grep -q 'CGO_ENABLED=1'; then
-        printf '%s was built without cgo, so it has no macOS Keychain adapter; build darwin targets on a macOS runner\n' "$(basename "${path}")" >&2
-        exit 1
-    fi
-done
+# --node-bundle --all --release-layout verifies the complete release layout after
+# adopting any prebuilt files, including the Darwin Keychain cgo linkage.
 # Resource artifacts are built by the native release tool, once, for every
 # manifest that declares a prebuilt distribution. They are included in
 # SHA256SUMS and the release signature below; deployed desktops never run a
 # resource source build.
 go run "${ROOT}/cmd/vrooli-dist" --root "${ROOT}" --resource-artifacts --out-dir "${OUT}"
-cp "${ROOT}/packages/cli-core/install/platform.sh" "${OUT}/vrooli-install-lib.sh"
-cp "${ROOT}/packages/cli-core/install/Platform.ps1" "${OUT}/vrooli-install-lib.ps1"
-cp "${ROOT}/install/install.sh" "${OUT}/install.sh"
-cp "${ROOT}/install/install.ps1" "${OUT}/install.ps1"
-cp "${ROOT}/install/vrooli-release.pub" "${OUT}/vrooli-release.pub"
+for asset in \
+    "packages/cli-core/install/platform.sh:vrooli-install-lib.sh" \
+    "packages/cli-core/install/Platform.ps1:vrooli-install-lib.ps1" \
+    "install/install.sh:install.sh" \
+    "install/install.ps1:install.ps1" \
+    "install/bridge-node.sh:bridge-node.sh" \
+    "install/bridge-node.ps1:bridge-node.ps1" \
+    "install/vrooli-release.pub:vrooli-release.pub"; do
+    cp "${ROOT}/${asset%%:*}" "${OUT}/${asset##*:}"
+done
 
 # Package the exact visible working tree (tracked + untracked non-ignored) under
 # one Vrooli/ prefix. Tagged CI runs are clean; local dry-runs may be dirty, and
 # the archive must still match the binary fingerprint they just built.
-source_list_raw="${OUT}/.source-files.raw"
-source_list="${OUT}/.source-files"
-git -C "${ROOT}" ls-files -z -c -o --exclude-standard > "${source_list_raw}"
-: > "${source_list}"
-while IFS= read -r -d '' rel; do
-    if [[ -e "${ROOT}/${rel}" || -L "${ROOT}/${rel}" ]]; then
-        printf '%s\0' "${rel}" >> "${source_list}"
-    fi
-done < "${source_list_raw}"
-if tar --help 2>&1 | grep -q -- '--transform'; then
-    tar -C "${ROOT}" --ignore-failed-read --null --files-from="${source_list}" --transform='s,^,Vrooli/,' -czf "${OUT}/vrooli-source.tar.gz"
-else
-    # BSD tar (macOS) spells GNU tar's --transform as -s.
-    tar -C "${ROOT}" --null --files-from="${source_list}" -s ',^,Vrooli/,' -czf "${OUT}/vrooli-source.tar.gz"
-fi
-rm -f "${source_list_raw}" "${source_list}"
+# Prefix member names in the archive header. Host tar substitutions can also
+# rewrite symlink destinations, breaking relative links on installation.
+git -C "${ROOT}" ls-files -z -c -o --exclude-standard |
+    go run "${ROOT}/cmd/vrooli-dist" --source-archive --root "${ROOT}" --output "${OUT}/vrooli-source.tar.gz"
 
 derived_public_key="${OUT}/.derived-release-public.pem"
 openssl pkey -in "${SIGNING_KEY}" -pubout -out "${derived_public_key}" >/dev/null 2>&1
@@ -118,6 +103,57 @@ rm -f "${derived_public_key}"
 
 # shellcheck source=../packages/cli-core/install/platform.sh
 source "${ROOT}/packages/cli-core/install/platform.sh"
+
+# Authenticated release provenance: defines the exact version/revision/source
+# digest/target matrix the signed manifest covers so `vrooli node status` and
+# the release installer can report and verify what was installed.
+if [[ ! "${VERSION}" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; then
+    printf 'release version contains unsafe characters: %s\n' "${VERSION}" >&2
+    exit 1
+fi
+channel="${VROOLI_RELEASE_CHANNEL:-}"
+if [[ -z "${channel}" ]]; then
+    case "${VERSION}" in
+        *-edge.*|*-edge|edge) channel=edge ;;
+        *) channel=release ;;
+    esac
+fi
+if [[ "${channel}" != "edge" && "${channel}" != "release" ]]; then
+    printf 'release channel must be edge or release: %s\n' "${channel}" >&2
+    exit 1
+fi
+revision="${VROOLI_RELEASE_REVISION:-}"
+if [[ -z "${revision}" ]]; then
+    revision=$(git -C "${ROOT}" rev-parse HEAD 2>/dev/null || true)
+fi
+if [[ ! "${revision}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+    printf 'unable to resolve a valid git revision for release provenance; set VROOLI_RELEASE_REVISION\n' >&2
+    exit 1
+fi
+dirty=false
+if [[ -n "$(git -C "${ROOT}" status --porcelain 2>/dev/null || true)" ]]; then
+    dirty=true
+fi
+built_at="${VROOLI_RELEASE_BUILT_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+if [[ ! "${built_at}" =~ ^[0-9A-Za-z:._+-]+$ ]]; then
+    printf 'release build timestamp contains unsafe characters: %s\n' "${built_at}" >&2
+    exit 1
+fi
+release_source_digest=$(vrooli_sha256 "${OUT}/vrooli-source.tar.gz")
+release_targets_json=$(go run "${ROOT}/cmd/vrooli-dist" --print-node-targets)
+cat > "${OUT}/release-info.json" <<JSON
+{
+  "schema_version": 1,
+  "version": "${VERSION}",
+  "channel": "${channel}",
+  "revision": "${revision}",
+  "dirty": ${dirty},
+  "built_at": "${built_at}",
+  "source_sha256": "${release_source_digest}",
+  "targets": ${release_targets_json}
+}
+JSON
+
 manifest="${OUT}/SHA256SUMS"
 : > "${manifest}"
 for path in "${OUT}"/*; do
@@ -129,10 +165,6 @@ done
 openssl dgst -sha256 -sign "${SIGNING_KEY}" "${manifest}" | openssl base64 -A > "${OUT}/SHA256SUMS.sig"
 vrooli_verify_signature "${manifest}" "${OUT}/SHA256SUMS.sig" "${ROOT}/install/vrooli-release.pub"
 
-expected_targets=$(go run "${ROOT}/cmd/vrooli-dist" --matrix-json | tr -cd '{' | wc -c)
-actual_targets=$(find "${OUT}" -maxdepth 1 -type f \( -name 'vrooli_linux_*' -o -name 'vrooli_darwin_*' -o -name 'vrooli_windows_*.exe' \) ! -name '*.fp' | wc -l)
-if [[ "${actual_targets}" -ne "${expected_targets}" ]]; then
-    printf 'release contains %s platform binaries, want %s\n' "${actual_targets}" "${expected_targets}" >&2
-    exit 1
-fi
-printf 'Packaged %s signed Vrooli release assets in %s\n' "${actual_targets}" "${OUT}"
+# --node-bundle --all succeeded above, which proves every supported target's
+# CLI/bridge/agent/support bundle exists in the output directory.
+printf 'Packaged signed Vrooli release assets in %s\n' "${OUT}"

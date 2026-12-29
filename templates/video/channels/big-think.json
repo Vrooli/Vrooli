@@ -1,0 +1,65 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "big-think",
+  "name": "Big Think",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@bigthink",
+  "promise": "Put a serious expert's argument in front of the viewer and let them make the case, with evidence and nuance.",
+  "audience": "Intellectually curious adults who want a considered argument, not a hot take.",
+  "runtime": {
+    "min": 300,
+    "max": 1500,
+    "default": 720
+  },
+  "topic_selection": "Recruit a credible expert with a real thesis; topics are big questions (mind, society, science) with an argument the expert can defend.",
+  "narrative": "A clear thesis, the expert's reasoning, the evidence, and the strongest counterpoint; the argument is the story.",
+  "audio": "Interview-quality audio, a restrained score, expert's voice leading; archive is ducked.",
+  "visual_grammar": "A talking-head interview plus archive, maps and simple graphics; editorial titles for the thesis; a clean, sober look.",
+  "pacing": "Measured; cuts on argument beats; graphics support the claim; not fast-cut.",
+  "packaging": "Thesis-led titles; thumbnails show the expert and a single idea; published as short argument clips and long interviews.",
+  "signature_devices": [
+    "Expert thesis stated plainly at the top",
+    "On-screen citation of the evidence",
+    "The counterargument stated fairly",
+    "Editorial lower-thirds for claims"
+  ],
+  "copy_without": [
+    "A rant with no expert or evidence",
+    "Clip-mining a person out of context",
+    "Copying an expert's likeness/clip without licence",
+    "Missing the counterargument"
+  ],
+  "routes": {
+    "formats": [
+      "video-essay"
+    ],
+    "styles": [
+      "swiss-motion"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "clip-harvest",
+      "ffmpeg",
+      "html-film",
+      "ai-avatar"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@bigthink",
+    "templates/video/formats/video-essay.json"
+  ]
+}

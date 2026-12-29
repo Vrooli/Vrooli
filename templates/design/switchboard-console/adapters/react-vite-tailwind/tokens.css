@@ -74,30 +74,11 @@
   --color-danger: #93412D;
   --color-success: #176A61;
   --color-info: #246F8C;
-  --font-display: "Archivo", sans-serif;
-  --font-body: "IBM Plex Sans", sans-serif;
-  --font-sans: var(--font-body);
+  --font-sans: "IBM Plex Sans", sans-serif;
   --font-mono: "IBM Plex Mono", monospace;
-  --text-display: 700 var(--text-display-size) / var(--text-display-line) var(--font-display);
-  --text-heading: 600 var(--text-heading-size) / var(--text-heading-line) var(--font-display);
-  --text-heading-lg: 600 20px / 26px var(--font-display);
-  --text-heading-sm: 600 16px / 22px var(--font-display);
-  --color-background-dark: #0B1211;
-  --color-shell-dark: #0B1211;
-  --color-surface-dark: #121A19;
-  --color-surface-muted-dark: #18221F;
-  --color-surface-raised-dark: #1C2925;
-  --color-foreground-dark: #E7EFEC;
-  --color-muted-foreground-dark: #AEBEB9;
-  --color-border-dark: #2A3835;
-  --color-primary-dark: #5FC3B4;
-  --color-primary-foreground-dark: #0B1211;
-  --color-accent-dark: #E8A459;
-  --color-focus-dark: #5FC3B4;
-  --color-warning-dark: #E8A459;
-  --color-danger-dark: #E1917A;
-  --color-success-dark: #5FC3B4;
-  --color-info-dark: #79C2DA;
+  --text-display: 700 var(--text-display-size) / var(--text-display-line) "Archivo", sans-serif;
+  --text-heading: 600 var(--text-heading-size) / var(--text-heading-line) "Archivo", sans-serif;
+  --text-heading-sm: 600 16px / 22px "Archivo", sans-serif;
 }
 :root[data-resolved-theme="dark"], :root[data-theme="dark"], .dark {
   color-scheme: dark;
@@ -143,7 +124,7 @@
   --color-info: #79C2DA;
   }
 }
-h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); }
+h1, h2, h3, h4, h5, h6 { font-family: "Archivo", sans-serif; }
 
 
 * {

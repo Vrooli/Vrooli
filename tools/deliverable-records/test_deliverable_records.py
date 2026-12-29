@@ -59,8 +59,10 @@ class DeliverableRecordsTests(unittest.TestCase):
         # A record an owner keeps about how work was done needs no reader's summary.
         process = records.register(self.owner, outcome | {"kind": "work-record"})
         self.assertNotIn("summary", process)
-        self.assertEqual(records.kind_info("work-record"), {"label": "Work record", "group": "process", "listed": True})
-        self.assertEqual(records.kind_info("made-up-kind"), {"label": "Deliverable", "group": "outcome", "listed": False})
+        self.assertEqual(records.kind_info("work-record"), {"label": "Work record", "group": "process", "listed": True,
+                                                            "operator_review": False})
+        self.assertEqual(records.kind_info("made-up-kind"), {"label": "Deliverable", "group": "outcome", "listed": False,
+                                                             "operator_review": True})
 
     def test_media_records_say_what_shaped_them_and_carry_any_license_concern(self):
         recorded = self.register()
@@ -813,6 +815,28 @@ class DeliverableRecordsTests(unittest.TestCase):
         self.assertEqual(rated["path"], "runs/graphics/cut.png")
         self.assertEqual(rated["sha256"], hashlib.sha256((runs["graphics"] / "cut.png").read_bytes()).hexdigest())
         self.assertIn(f"artifact: {rated['path']} · {rated['status']} · SHA-256 {rated['sha256']}", text)
+
+    def test_scenario_storage_entry_is_an_owner_without_copying_bytes(self):
+        runtime = self.root / "runtime"
+        for root in records.owner_roots(runtime):
+            root.mkdir(parents=True, exist_ok=True)
+        scenario = runtime / "data" / "vrooli" / "book-studio"
+        entry = scenario / "editions"
+        nested = entry / "edition-1"
+        nested.mkdir(parents=True)
+        source = nested / "interior.pdf"
+        source.write_bytes(b"%PDF-1.7 book proof")
+        manifest = self.manifest | {"kind": "report", "path": "edition-1/interior.pdf"}
+        del manifest["made_with"]
+        records.register(entry, manifest, runtime_home=runtime)
+        result = records.scan_portfolio(runtime)
+        self.assertFalse(result["issues"])
+        self.assertEqual((result["entries"][0]["owner"], result["entries"][0]["path"]),
+                         (str(entry), str(source)))
+        self.assertTrue(records.is_portfolio_owner(entry, runtime))
+        self.assertTrue(records.is_portfolio_owner(scenario, runtime))
+        with self.assertRaisesRegex(records.RecordError, "outside the portfolio discovery layout"):
+            records.register(nested, manifest | {"deliverable_id": "nested"}, runtime_home=runtime)
 
     def test_empty_version_directory_is_an_audit_issue(self):
         directory = self.owner / records.DIRECTORY / "work" / "v1"

@@ -1,0 +1,1287 @@
+{
+  "schema": "vrooli.video.film-styles/v1",
+  "updated_at": "2026-12-22",
+  "owner": "templates/video/styles/catalog.json",
+  "note": "Data-driven catalogue of code-drawn film styles. A style record is a fixed visual grammar (palette, type, motion, camera, sound invariants) plus a code technique and honest limits. Direct the story yourself for the brief; never copy a reference film's characters, shots, logos or protected assets. Add a record with `video_registry.py new-style <id>` then validate and sync-skills.",
+  "categories": [
+    {
+      "id": "paper-print",
+      "label": "Paper, Print and Illustration"
+    },
+    {
+      "id": "line-diagrams",
+      "label": "Line Diagrams and Technical Plates"
+    },
+    {
+      "id": "graphic-type",
+      "label": "Graphic Design and Typography"
+    },
+    {
+      "id": "screen-terminal",
+      "label": "Screens, Interfaces and Terminals"
+    },
+    {
+      "id": "games-miniature",
+      "label": "Games and Miniature Worlds"
+    },
+    {
+      "id": "light-data",
+      "label": "Light, Lines, Data and Maps"
+    },
+    {
+      "id": "explainer",
+      "label": "Educational and Explainer Visual Worlds"
+    }
+  ],
+  "statuses": [
+    "active",
+    "incubating",
+    "retired"
+  ],
+  "styles": [
+    {
+      "id": "paper-lightbox",
+      "name": "Paper-Cut Lightbox",
+      "category": "paper-print",
+      "description": "Layered cut-paper silhouettes lit from behind like a shadowbox theatre, with warm translucent glow, crisp scissor edges and slow parallax depth.",
+      "promise": "A story that feels like a small handmade world waking up behind frosted glass.",
+      "invariants": [
+        "Every active element is a flat cut-paper layer with a visible edge and soft cast shadow onto the layer behind it.",
+        "One warm internal light source motivates the palette; backgrounds stay in deep mineral teals or indigo so the light reads.",
+        "Depth comes from stacked layers sliding at different speeds, never from blur or 3D shading.",
+        "Composition keeps one clear silhouette subject per shot with generous layered negative space.",
+        "Paper texture and subtle fibre grain remain visible on all layers."
+      ],
+      "palette": [
+        {
+          "name": "midnight teal",
+          "hex": "#0d2730"
+        },
+        {
+          "name": "deep indigo",
+          "hex": "#17213b"
+        },
+        {
+          "name": "sea glass",
+          "hex": "#2f6f6d"
+        },
+        {
+          "name": "warm amber",
+          "hex": "#ffc56e"
+        },
+        {
+          "name": "lamp gold",
+          "hex": "#ffe9b0"
+        },
+        {
+          "name": "paper cream",
+          "hex": "#f4ecd8"
+        }
+      ],
+      "typography": "A warm humanist serif or bookish display face set in quiet, generous lines; titles are part of the paper world as cut letterforms with soft shadow, never a generic caption bar.",
+      "motion_grammar": "Layered parallax drift, slow breathing light pulses and one decisive moving object crossing the light; everything eases like real paper under gentle air.",
+      "camera": "Slow dolly-in and lateral glide with depth shifts between foreground, subject and background layers; hold after moves to let the light settle.",
+      "native_moves": [
+        "A foreground paper cloud or wave folds down into a transition between scenes",
+        "The internal light ramps up and reveals a hidden cut-paper layer behind the silhouette"
+      ],
+      "sound_palette": "Soft paper rustles, warm felt-piano or music-box notes, low airy pad, a small bell when the light turns.",
+      "code_technique": "Build each scene as layered SVG path groups under a warm radial-gradient light and feTurbulence paper grain; animate layer transforms and opacity from window.__renderAt(t). Cast shadows via feDropShadow on each layer.",
+      "pitfalls": [
+        "Using flat vector shapes without shadows, texture or a motivated light source",
+        "Animating every layer at the same speed and flattening the depth",
+        "Putting busy text over a high-contrast paper edge",
+        "Turning the light into a neon cyber glow instead of warm translucent paper light"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "paper-layers",
+      "demo": "Proof film The Keeper of Small Lights (9:16, 14s) rendered from templates/video/code-film/examples/paper-lightbox/index.html; see work code-paper-lightbox-keeper in Video Studio (review pending).",
+      "status": "active",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md",
+        "templates/design/aesthetics/"
+      ],
+      "proof": {
+        "work_id": "code-paper-lightbox-keeper",
+        "version_id": "code-paper-lightbox-keeper-v001",
+        "film_id": "keeper-of-small-lights",
+        "title": "The Keeper of Small Lights",
+        "aspect": "9:16",
+        "duration_seconds": 14,
+        "delivery_sha256": "3fd62bd0ee3c7c5d538242f2d63a3ae839ea024169ffbd097532a0a6eaf9d3f5",
+        "evidence": "~/.vrooli/evidence/video-code-drawn-films-2026-12-16/paper-lightbox/",
+        "composition": "templates/video/code-film/examples/paper-lightbox/index.html"
+      }
+    },
+    {
+      "id": "risograph-zine",
+      "name": "Risograph Zine",
+      "category": "paper-print",
+      "description": "Two-to-three spot-ink print energy with visible misregistration, coarse halftone grain, bold cut-paper collages and confident editorial type.",
+      "promise": "Loud, tactile and immediate, like a poster pulled off a risograph by hand.",
+      "invariants": [
+        "Two or three spot inks only, printed with visible overprint and slight misregistration between plates.",
+        "Halftone grain, paper tooth and ink dropout stay visible in every plate.",
+        "One oversized graphic gesture or numeral per composition carries the hierarchy.",
+        "Type is heavy, tight and unapologetic; supporting copy stays tiny only if it is not needed to read the message."
+      ],
+      "palette": [
+        {
+          "name": "fluorescent pink",
+          "hex": "#ff4f73"
+        },
+        {
+          "name": "riso blue",
+          "hex": "#1f5fbf"
+        },
+        {
+          "name": "sunflower",
+          "hex": "#ffc83d"
+        },
+        {
+          "name": "ink black",
+          "hex": "#18141a"
+        },
+        {
+          "name": "paper stock",
+          "hex": "#f5f0e4"
+        }
+      ],
+      "typography": "Ultra-bold condensed or grotesque display type in solid ink or knock-out, with one accent line; numbers can become giant poster shapes.",
+      "motion_grammar": "Snappy poster-like changes on a beat: ink plates slide into registration, halftone fields sweep, paper cut collages snap into place; hold long enough to read.",
+      "camera": "Flat poster staging with occasional whole-frame jumps, punch-ins and short snap-zooms; no smooth cinematic drone.",
+      "native_moves": [
+        "A second ink plate kisses the paper one beat late, snapping the image into focus",
+        "A giant numeral becomes the container for the next scene's picture"
+      ],
+      "sound_palette": "Dry paper taps, ink roller whoosh, punchy drums or claps, bright muted synth bass.",
+      "code_technique": "Compose in SVG/CSS with a pale stock ground, mix-blend-mode multiply colour plates, procedural halftone or grain via SVG feTurbulence/mask patterns, and deterministic plate offsets.",
+      "pitfalls": [
+        "Using clean digital colours without grain or misregistration",
+        "More than three inks or a rainbow gradient",
+        "Thin delicate typography that fights the poster energy",
+        "Constant fast cuts with no readable hold"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "risograph-print",
+      "demo": "Proposed proof: a typographic zine poster sequence about making loud ideas by hand.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md",
+        "templates/design/aesthetics/"
+      ]
+    },
+    {
+      "id": "ink-wash",
+      "name": "Chinese Ink Wash",
+      "category": "paper-print",
+      "description": "Monochrome sumi-e brushwork on rice paper: wet ink blooming into shapes, dry brush texture, breathing negative space and one restrained red seal.",
+      "promise": "A calm, confident, mysteriously alive image where every stroke feels hand-made.",
+      "invariants": [
+        "Ink is the main character: black-to-grey washes, dry-brush edges and visible bleed on rice paper.",
+        "Generous empty paper carries as much meaning as painted areas; never fill the frame with noise.",
+        "At most one vermilion accent (seal, sun or mark) per shot.",
+        "Vertical brush rhythm and sweeping gestures feel calligraphic rather than mechanical."
+      ],
+      "palette": [
+        {
+          "name": "rice paper",
+          "hex": "#f2ead8"
+        },
+        {
+          "name": "wet ink",
+          "hex": "#121416"
+        },
+        {
+          "name": "diluted grey",
+          "hex": "#7d8588"
+        },
+        {
+          "name": "cinnabar seal",
+          "hex": "#b2352a"
+        }
+      ],
+      "typography": "Brush-written or elegant high-contrast serif; sparse vertical or quiet horizontal lines with ample space, never dense blocks.",
+      "motion_grammar": "Ink blooms and spreads along a path, dry strokes scratch in, birds or boats drift slowly across empty paper; motion follows brush pressure and breath.",
+      "camera": "Gentle lateral handscroll pans, slow push-ins into an ink detail, and one reveal where a wash resolves from abstraction into a subject.",
+      "native_moves": [
+        "An abstract ink blot blooms and resolves into the next scene's mountain or bird",
+        "A dry brush stroke sweeps across and wipes the old scene into blank paper"
+      ],
+      "sound_palette": "Quiet room air, single guqin or plucked string notes, soft water drops, brush bristles on paper.",
+      "code_technique": "Use SVG filters (feTurbulence displacement + blur + threshold masks) or Canvas procedural brush stamps along bezier paths with ink-bleed halos; animate stroke-dashoffset and mask reveal deterministically.",
+      "pitfalls": [
+        "Hard geometric vector mountains that look like clip-art rather than ink",
+        "Filling the frame instead of preserving paper",
+        "Using many colours",
+        "Fast western action cutting that breaks the meditative breath"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "ink-brush",
+      "demo": "Incubating: needs a brush-engine proof with real ink-bleed motion.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "blueprint-teardown",
+      "name": "Blueprint Teardown",
+      "category": "line-diagrams",
+      "description": "Cyanotype engineering-drawing aesthetic with precise white linework, drafting grids, exploded axonometric layers, dimension lines and measured callouts.",
+      "promise": "The viewer sees exactly how something is built and trusts the explanation.",
+      "invariants": [
+        "Blueprint ground with a fine drafting grid, major/minor ticks and visible sheet border.",
+        "Linework is thin, precise and white/cyan; filled values are reserved for one accent material or highlight.",
+        "Every label connects to its object with a leader line or dimension bracket; nothing floats unexplained.",
+        "Exploded layers share one projection axis and stay aligned by dashed registration lines.",
+        "Measurements, numerals and labels are set in clean technical mono/sans with generous spacing."
+      ],
+      "palette": [
+        {
+          "name": "blueprint ground",
+          "hex": "#063356"
+        },
+        {
+          "name": "deep drafting blue",
+          "hex": "#04243d"
+        },
+        {
+          "name": "cyan line",
+          "hex": "#7fe3ff"
+        },
+        {
+          "name": "chalk white",
+          "hex": "#eefaff"
+        },
+        {
+          "name": "signal amber",
+          "hex": "#ffc857"
+        }
+      ],
+      "typography": "Technical monospace for callouts and dimensions, a strong condensed or geometric sans for the large title; uppercase used only for real drawing labels inside the sheet.",
+      "motion_grammar": "Objects are drawn stroke-by-stroke, layers slide apart along an exploded axis, dimension brackets extend to meet the object, callout lines snap in; one satisfying snap-together at the turning point.",
+      "camera": "Slow schematic dolly across the sheet, punch-ins on one detail, and an exploded isometric lift; crisp snaps between drafting states.",
+      "native_moves": [
+        "All exploded layers reverse and snap into a single assembled object with a registration flash",
+        "A dimension line travels along the object and rewrites itself as the measurement changes"
+      ],
+      "sound_palette": "Drafting pencil scratches, ruler ticks, mechanical clicks, subtle low technical hum and a clean latch/snap on assembly.",
+      "code_technique": "Draw an isometric/axonometric projection in Canvas or SVG using deterministic geometry helpers; layer thin strokes, dashed projection lines, hatch fills, and labels as HTML or canvas text; animate stroke reveal and layer offsets.",
+      "pitfalls": [
+        "Fake scribble lines and tilted photos instead of real measurable geometry",
+        "Too many callouts with tiny type",
+        "Exploded parts that do not align to a shared axis",
+        "Breaking the drafting style with unrelated gradients or drop shadows"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "blueprint-axonometric",
+      "demo": "Proof film Anatomy of a Ten-Second Film (16:9, 15s) rendered from templates/video/code-film/examples/blueprint-teardown/index.html; see work code-blueprint-anatomy in Video Studio (review pending).",
+      "status": "active",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md",
+        "templates/video/craft/pipeline/stages.json"
+      ],
+      "proof": {
+        "work_id": "code-blueprint-anatomy",
+        "version_id": "code-blueprint-anatomy-v001",
+        "film_id": "anatomy-of-a-ten-second-film",
+        "title": "Anatomy of a Ten-Second Film",
+        "aspect": "16:9",
+        "duration_seconds": 15,
+        "delivery_sha256": "adc8bdaba305327f128acf2067ca27cbfc906556d195ce921901c8e79d7dc143",
+        "evidence": "~/.vrooli/evidence/video-code-drawn-films-2026-12-16/blueprint-teardown/",
+        "composition": "templates/video/code-film/examples/blueprint-teardown/index.html"
+      }
+    },
+    {
+      "id": "isometric-infographic",
+      "name": "Isometric Infographic",
+      "category": "line-diagrams",
+      "description": "Warm flat isometric diagrams with tiny figures, simple machinery and a clear visual flow from left to right or bottom to top.",
+      "promise": "A complicated process becomes a friendly little machine you can follow step by step.",
+      "invariants": [
+        "Strict 2:1 or 30-degree isometric grid with consistent light from top-left.",
+        "Flat material colours with minimal shading, no photorealism or texture noise.",
+        "Tiny proportional people or tokens make scale legible without becoming characters.",
+        "One continuous track or conveyor guides the eye through the process; each station changes state visibly."
+      ],
+      "palette": [
+        {
+          "name": "warm paper",
+          "hex": "#f8f2e6"
+        },
+        {
+          "name": "ink navy",
+          "hex": "#1d2d44"
+        },
+        {
+          "name": "coral",
+          "hex": "#ff6b57"
+        },
+        {
+          "name": "mint",
+          "hex": "#37b59a"
+        },
+        {
+          "name": "sun",
+          "hex": "#ffca55"
+        },
+        {
+          "name": "slate",
+          "hex": "#73839a"
+        }
+      ],
+      "typography": "Friendly geometric sans with medium-bold station labels; large step numbers, short verb labels, never paragraphs on the isometric plane.",
+      "motion_grammar": "Tokens travel along the path station to station; machine parts rotate or lift with mechanical cause and effect; camera pans or zooms smoothly to follow the active station.",
+      "camera": "2.5D isometric camera pans, slow zoom-ins on one station and lateral tracking with the moving token.",
+      "native_moves": [
+        "A station folds up from the ground plane as the token arrives",
+        "The whole isometric factory zooms out to reveal it as one tile in a larger system"
+      ],
+      "sound_palette": "Soft mechanical clacks, marimba/mallet notes, light conveyor ticks and friendly confirmation chimes.",
+      "code_technique": "Use SVG/Canvas isometric transform helpers (project x,y,z), flat polygon facets, simple animated machines and path-following tokens; keep all colors in data tokens.",
+      "pitfalls": [
+        "Inconsistent isometric angles between objects",
+        "Unreadable tiny labels floating off-plane",
+        "Too many simultaneous moving parts",
+        "Over-rendered shadows that break the flat diagram style"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "isometric-infographic",
+      "demo": "Incubating: proposed proof of a tiny film-production pipeline with tokens moving station to station.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "swiss-motion",
+      "name": "Swiss Motion Graphics",
+      "category": "graphic-type",
+      "description": "International Typographic Style in motion: strict grid, asymmetric balance, one bold accent, oversized grotesque type, geometric bars and numbers that snap on a beat.",
+      "promise": "Sharp, confident and modern — every frame looks like a designed poster that moves.",
+      "invariants": [
+        "Visible grid discipline: elements align to strong columns, edges and baselines.",
+        "One near-black ink, one warm paper ground and one signal accent colour only.",
+        "Typographic hierarchy is extreme: one giant headline weight per frame, minimal supporting text.",
+        "Geometric shapes are flat, hard-edged and purposeful; no gradients, glows or drop shadows.",
+        "Motion uses decisive snaps, wipes and offset crops on a clear rhythm; no soft default fades."
+      ],
+      "palette": [
+        {
+          "name": "bone paper",
+          "hex": "#f1ece1"
+        },
+        {
+          "name": "ink black",
+          "hex": "#111214"
+        },
+        {
+          "name": "signal vermilion",
+          "hex": "#f04a2a"
+        },
+        {
+          "name": "cobalt",
+          "hex": "#1e4ed8"
+        }
+      ],
+      "typography": "Tight neo-grotesque display in sentence or all-caps at huge scale, paired with small disciplined sans labels only where they carry meaning; use tabular numerals for counters.",
+      "motion_grammar": "Bars, blocks and words enter with fast eased snaps and hard wipes on a beat; type changes weight or breaks across the grid; one held punchline frame per beat.",
+      "camera": "Flat screen with occasional hard punch-ins and crop shifts on the grid; motion lives in composition changes rather than simulated camera drift.",
+      "native_moves": [
+        "A giant numeral or word breaks into bars that become the next beat's layout",
+        "A solid accent block wipes across and becomes the ground of the next poster"
+      ],
+      "sound_palette": "Tight kick/clap or click pattern, short tonal snaps on type hits, one low synth pulse; silence before the final lockup.",
+      "code_technique": "Author with HTML/CSS transforms and SVG/CSS clip-path wipes driven by window.__renderAt(t); use CSS grid variables for the poster composition, a single display font (Archivo variable), and deterministic eased timing functions.",
+      "pitfalls": [
+        "Using several accent colours or soft gradients",
+        "Centering everything and losing asymmetric tension",
+        "Animating with slow fades instead of decisive graphic moves",
+        "Small decorative labels that add no information"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "swiss-grid",
+      "demo": "Proof film Form Follows Frame (9:16, 12s) rendered from templates/video/code-film/examples/swiss-motion/index.html; see work code-swiss-one-idea in Video Studio (review pending).",
+      "status": "active",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md",
+        "packages/design-fonts"
+      ],
+      "proof": {
+        "work_id": "code-swiss-one-idea",
+        "version_id": "code-swiss-one-idea-v001",
+        "film_id": "form-follows-frame",
+        "title": "Form Follows Frame",
+        "aspect": "9:16",
+        "duration_seconds": 12,
+        "delivery_sha256": "7f26add68cde070cf1c15d0570b5ad759c45c52e85ee112edff10b10c76225e3",
+        "evidence": "~/.vrooli/evidence/video-code-drawn-films-2026-12-16/swiss-motion/",
+        "composition": "templates/video/code-film/examples/swiss-motion/index.html"
+      }
+    },
+    {
+      "id": "art-deco",
+      "name": "Art Deco",
+      "category": "graphic-type",
+      "description": "Symmetrical deco geometry in emerald, black and antique gold: fan rays, stepped frames, sunburst arches and elegant display type.",
+      "promise": "Luxurious, theatrical and precise, like a 1920s cinema title card.",
+      "invariants": [
+        "Strong symmetry around a central axis with stepped or arched frames.",
+        "Emerald/deep green or midnight ground, black depth and restrained metallic gold linework.",
+        "Fan rays, sunbursts and chevrons are drawn precisely, never sketchy.",
+        "Display type is high-contrast, wide-tracked and framed as part of the architecture."
+      ],
+      "palette": [
+        {
+          "name": "emerald",
+          "hex": "#0d4a3a"
+        },
+        {
+          "name": "night",
+          "hex": "#0b1014"
+        },
+        {
+          "name": "antique gold",
+          "hex": "#d9b56d"
+        },
+        {
+          "name": "ivory",
+          "hex": "#f6eedb"
+        }
+      ],
+      "typography": "Wide-tracked high-contrast display serif or deco geometric capitals for titles; minimal supporting type in disciplined small caps.",
+      "motion_grammar": "Symmetrical fan rays unfold, frames slide open from center, gold lines draw on, type lifts into place with precise mechanical ease.",
+      "camera": "Frontal symmetry with slow push-ins through an arch or a mirrored reveal; no handheld drift.",
+      "native_moves": [
+        "A fan of rays opens like a stage curtain to reveal the next scene",
+        "A stepped frame shrinks inward and becomes a portal to the next shot"
+      ],
+      "sound_palette": "Brushed snare or soft cymbal swells, plucked harp or pizzicato, warm brass pedal, room reverb.",
+      "code_technique": "SVG symmetrical paths, radial fan arrays, gold stroke gradients and CSS/SVG transforms; build around a fixed central axis and animate line reveals and frame steps.",
+      "pitfalls": [
+        "Cluttered ornament with no central focal point",
+        "Bright yellow instead of restrained antique gold",
+        "Off-axis wobble or sloppy geometry",
+        "Reading as generic vintage filter without structural symmetry"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "art-deco",
+      "demo": "Incubating: needs a proof with custom deco frame geometry and gold line reveals.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "crt-ascii",
+      "name": "CRT ASCII Terminal",
+      "category": "screen-terminal",
+      "description": "Phosphor-green or amber monochrome terminal on a curved CRT: scanlines, slight bloom, blinking block cursor, monospaced ASCII diagrams and typed logs.",
+      "promise": "Feels like peering into a small machine that is thinking out loud.",
+      "invariants": [
+        "Strict monochrome phosphor palette (green or amber) on near-black, with one dim secondary shade.",
+        "CRT physicality: scanlines, subtle barrel shine, soft phosphor bloom, vignette and occasional one-frame glitch.",
+        "Everything is monospaced terminal text or ASCII art; no modern smooth colour UI.",
+        "Typing and cursor movement follow a readable cadence with intentional holds and silences."
+      ],
+      "palette": [
+        {
+          "name": "crt black",
+          "hex": "#040b08"
+        },
+        {
+          "name": "phosphor green",
+          "hex": "#7dff9c"
+        },
+        {
+          "name": "dim scan",
+          "hex": "#1d5b33"
+        },
+        {
+          "name": "amber alternate",
+          "hex": "#ffc466"
+        }
+      ],
+      "typography": "Monospaced terminal face throughout, large enough to read on a phone; bright foreground on near-black with generous line spacing.",
+      "motion_grammar": "Character-by-character typing, line feeds, scrolling logs, ASCII progress bars filling, cursor heartbeat and rare horizontal tear glitches.",
+      "camera": "Locked-off CRT frame with slow micro-push and occasional channel-change jitter; the screen is the stage.",
+      "native_moves": [
+        "An ASCII progress bar completes and collapses into the next scene's ASCII artwork",
+        "The terminal types a command that redraws the whole frame into a new ASCII illustration"
+      ],
+      "sound_palette": "Mechanical key clicks, terminal beeps, low fan hum, soft CRT whine and one warm synth swell on reveal.",
+      "code_technique": "Monospaced DOM text for typed logs plus a Canvas or SVG ASCII glyph grid for illustrations; overlay CSS scanline gradient, vignette and text-shadow bloom; deterministic substring typing from window.__renderAt(t).",
+      "pitfalls": [
+        "Tiny terminal text that is unreadable on mobile",
+        "Fake green filter over a normal UI",
+        "Constant random glitching that hides the message",
+        "Using fixed-width ASCII art that breaks layout at other aspect ratios"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "terminal-ascii",
+      "demo": "Proof film Every Frame Is a Decision (16:9, 12s) rendered from templates/video/code-film/examples/crt-ascii/index.html; see work code-crt-render-log in Video Studio (review pending).",
+      "status": "active",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ],
+      "proof": {
+        "work_id": "code-crt-render-log",
+        "version_id": "code-crt-render-log-v001",
+        "film_id": "every-frame-is-a-decision",
+        "title": "Every Frame Is a Decision",
+        "aspect": "16:9",
+        "duration_seconds": 12,
+        "delivery_sha256": "959089c5f7081c5a0c0f3243c5e142fd4b78bd877de676526a8e9ec6c2522ce0",
+        "evidence": "~/.vrooli/evidence/video-code-drawn-films-2026-12-16/crt-ascii/",
+        "composition": "templates/video/code-film/examples/crt-ascii/index.html"
+      }
+    },
+    {
+      "id": "one-bit-dither",
+      "name": "1-bit Dither",
+      "category": "screen-terminal",
+      "description": "Strict two-colour black-and-white pixel dithering with checkerboard/Bayer patterns, chunky bitmap shapes and raw lo-fi composition.",
+      "promise": "A bold constraint makes the image feel graphic, honest and instantly distinctive.",
+      "invariants": [
+        "Only black and one paper tone; all midtones are produced by ordered dither patterns, never grey fills.",
+        "Chunky pixels are visible; no anti-aliased smooth edges.",
+        "One strong silhouette or icon per frame with high black/white contrast.",
+        "Motion is stepped and deliberate, with pattern shifts rather than smooth gradients."
+      ],
+      "palette": [
+        {
+          "name": "ink black",
+          "hex": "#111111"
+        },
+        {
+          "name": "paper white",
+          "hex": "#f4f1e8"
+        }
+      ],
+      "typography": "Chunky bitmap or bold pixel-adjacent display type; short words only, aligned to a visible pixel/character grid.",
+      "motion_grammar": "Sprite-like stepped moves, dither-pattern dissolves, hard black inversions and marching pixel bars.",
+      "camera": "Locked pixel grid with occasional whole-frame inversion flashes and scaled sprite moves.",
+      "native_moves": [
+        "A Bayer-dither dissolve turns one silhouette into the next",
+        "The entire frame inverts for one beat to reveal the hidden shape"
+      ],
+      "sound_palette": "Chip blips, crunchy bit-crushed percussion, short noise bursts and dry room silence.",
+      "code_technique": "Canvas at low internal resolution with imageSmoothingEnabled=false; quantize shapes to a Bayer 4x4/8x8 threshold in JS and upscale with nearest-neighbour.",
+      "pitfalls": [
+        "Grey gradients sneaking in through CSS anti-aliasing",
+        "Too much tiny detail that turns into noise",
+        "Using the style for a long film without pacing variation",
+        "Mixed fonts that break the pixel grid"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "dither-1bit",
+      "demo": "Incubating: proposed proof with a simple dither dissolve between two bold icons.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "dark-keynote",
+      "name": "Dark Tech Keynote",
+      "category": "screen-terminal",
+      "description": "Deep-charcoal stage, spotlight pools and floating interface fragments with restrained accent light and cinematic product-film pacing.",
+      "promise": "Calm, premium and focused: one object at a time on a dark stage, lit like a product reveal.",
+      "invariants": [
+        "Near-black charcoal ground with one cool-white key light and at most one accent hue.",
+        "Only one hero object/card per frame, large enough to read; generous negative space.",
+        "Glass/panel edges are subtle; no neon overload, no cyberpunk clutter.",
+        "Lighting and camera moves are smooth and expensive-feeling, never bouncy."
+      ],
+      "palette": [
+        {
+          "name": "charcoal",
+          "hex": "#0b0e13"
+        },
+        {
+          "name": "graphite",
+          "hex": "#171d26"
+        },
+        {
+          "name": "frost",
+          "hex": "#e9f0f7"
+        },
+        {
+          "name": "cool blue",
+          "hex": "#6ea8ff"
+        },
+        {
+          "name": "signal lime",
+          "hex": "#d7ff5f"
+        }
+      ],
+      "typography": "Clean neo-grotesque sans with tight display headlines and disciplined small labels; sentence case, one accent word at most.",
+      "motion_grammar": "Slow spotlight sweeps, layered panel parallax, one object morphing or gliding into focus, type rising by small offsets with blur clearing.",
+      "camera": "Slow dolly/orbit around the hero object, rack focus between layers and smooth pull-backs to reveal context.",
+      "native_moves": [
+        "A spotlight pool tightens into the shape of the next product objective",
+        "The hero card turns through 3D and its surface becomes the next scene"
+      ],
+      "sound_palette": "Soft sub pulse, glassy pads, airy whooshes, precise UI clicks; ducked music under sparse voice.",
+      "code_technique": "CSS 3D transforms/perspective cards, radial spotlight gradients, layered shadows and SVG/CSS type; animate only from window.__renderAt(t).",
+      "pitfalls": [
+        "Full desktop UI screenshots shrunk into an unreadable tiny window",
+        "Neon cyberpunk colour clash",
+        "Bouncy cartoon easing that breaks premium tone",
+        "More than one competing hero object per frame"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "dark-keynote",
+      "demo": "Incubating: should pair with real product captures and wait for a current-build UI proof.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md",
+        "docs/research/video/external-skills-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "flow-field",
+      "name": "Flow-Field Light Lines",
+      "category": "light-data",
+      "description": "Glowing particle trails and silky vector lines following a curl-noise flow field on a deep ground, revealing structure and motion in continuous space.",
+      "promise": "Mesmerising, intelligent motion that makes invisible systems feel tangible.",
+      "invariants": [
+        "Continuous smooth trails that visibly follow a shared field; no random confetti.",
+        "Dark ground with luminous cool lines and one warm accent stream to mark the idea.",
+        "A clear revealed structure (contour, word, object) emerges from the field rather than lines looping forever.",
+        "Composition keeps a calm focal area and avoids cluttering the full frame with equal brightness."
+      ],
+      "palette": [
+        {
+          "name": "void",
+          "hex": "#050811"
+        },
+        {
+          "name": "ice cyan",
+          "hex": "#7be3ff"
+        },
+        {
+          "name": "electric blue",
+          "hex": "#4f7dff"
+        },
+        {
+          "name": "warm ember",
+          "hex": "#ff9a55"
+        },
+        {
+          "name": "mist",
+          "hex": "#c8d9ee"
+        }
+      ],
+      "typography": "Sparse thin-to-medium geometric sans with wide spacing for titles, placed in a quiet area away from the brightest trails.",
+      "motion_grammar": "Particles spawn, follow curl-noise streamlines and fade into trails; a sequence of attraction targets bends the flow into a shape; slow build and release.",
+      "camera": "Canvas-wide drift and slow zoom into a dense region; no hard cuts unless the flow itself snaps to a new field.",
+      "native_moves": [
+        "The flow field bends toward an invisible silhouette and traces its contour in light",
+        "All streams converge into a single bright line that draws the next title"
+      ],
+      "sound_palette": "Airy granular pad, soft wind, glassy plucks on field changes, deep sub swell on reveal.",
+      "code_technique": "Canvas 2D particle system seeded deterministically; compute curl-like flow from layered sin/cos fields or simplex noise, accumulate trail alpha and composite with 'lighter'; guide particles with target attractors to form shapes.",
+      "pitfalls": [
+        "Pure random walks with no structure or focal reveal",
+        "Over-bright bloom that washes out the frame",
+        "No narrative shape beyond generic pretty lines",
+        "Using Math.random without a deterministic seed so renders differ per frame"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "flow-field",
+      "demo": "Incubating: needs a proof with a seeded flow field forming a legible shape and controlled brightness.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "dataviz-story",
+      "name": "Data Storytelling",
+      "category": "light-data",
+      "description": "Editorial animated data graphics with clear scales, honest axes, progressive annotation and one narrative takeaway per beat.",
+      "promise": "A viewer actually understands the number and remembers what it means.",
+      "invariants": [
+        "Axes, units and sources are visible whenever a chart appears; no chartjunk or truncated axes without a clear warning.",
+        "One key number or comparison per frame, giant enough to read on a phone.",
+        "Colour encodes meaning consistently; highlight one series in the accent colour and mute the rest.",
+        "Every transition preserves object identity so the viewer tracks what changed."
+      ],
+      "palette": [
+        {
+          "name": "paper",
+          "hex": "#f5f1e8"
+        },
+        {
+          "name": "ink",
+          "hex": "#172027"
+        },
+        {
+          "name": "muted slate",
+          "hex": "#8a99a6"
+        },
+        {
+          "name": "signal orange",
+          "hex": "#e8642c"
+        },
+        {
+          "name": "teal",
+          "hex": "#1f7a7a"
+        }
+      ],
+      "typography": "Editorial serif or strong grotesque headline with tabular numerals for data; labels clear and sparse, source lines readable but not dominant.",
+      "motion_grammar": "Bars grow from a zero baseline, lines trace along axes, counters roll, one annotation draws in at the moment the insight lands; hold the finished chart before moving on.",
+      "camera": "Locked chart frame with occasional pan/zoom across a wider graphic and clean cut to a single-number card.",
+      "native_moves": [
+        "A highlighted bar lifts out of the chart and becomes the next frame's giant numeral",
+        "The axes fold away while the data marks rearrange into a ranked list"
+      ],
+      "sound_palette": "Soft tick/counter sounds on growth, minimal marimba or electric piano bed, clean accent on the insight.",
+      "code_technique": "SVG charts computed from explicit data arrays with animated paths/rects and text counters; include source/notes in small DOM text; keep every value traceable in the composition source.",
+      "pitfalls": [
+        "Fabricated or unlabeled numbers",
+        "Too many chart types and competing encodings",
+        "Animating bars from zero without readable end holds",
+        "Colour only decoration, not meaning"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "dataviz",
+      "demo": "Incubating: needs a real sourced dataset before production.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md",
+        "docs/research/video/corpora/video-production-craft/"
+      ]
+    },
+    {
+      "id": "transit-map",
+      "name": "Transit Map",
+      "category": "light-data",
+      "description": "Clean schematic metro-map geometry with rounded route lines, evenly spaced stations, interchange rings and an animated route trace or train token.",
+      "promise": "A journey or process reads instantly as a clean path with clear stops and transfers.",
+      "invariants": [
+        "Routes use only 45/90-degree schematic geometry with consistent stroke widths and rounded corners.",
+        "Stations are simple ticks or circles; interchanges use clear double rings.",
+        "One highlighted route is active; background routes stay muted so the journey is unmistakable.",
+        "A small legend or station labels use consistent placement without clutter."
+      ],
+      "palette": [
+        {
+          "name": "map paper",
+          "hex": "#f7f4ec"
+        },
+        {
+          "name": "ink",
+          "hex": "#182126"
+        },
+        {
+          "name": "muted line",
+          "hex": "#aab4bb"
+        },
+        {
+          "name": "route red",
+          "hex": "#e5484d"
+        },
+        {
+          "name": "route blue",
+          "hex": "#2f6fed"
+        },
+        {
+          "name": "route green",
+          "hex": "#1a9e6b"
+        }
+      ],
+      "typography": "Transit-style sans with bold station names and small disciplined labels; route numbers in roundels; no long text blocks.",
+      "motion_grammar": "Active route draws station to station, a train/token slides along the line, stations pop as reached, transfers pulse once and labels reveal with each stop.",
+      "camera": "Smooth map pan and zoom following the active token; tight framing on the current station and occasional pull-back to show network context.",
+      "native_moves": [
+        "The active route folds up into a simplified loop that becomes the next concept's diagram",
+        "Transfer rings link two routes and the camera zooms through the interchange into the next scene"
+      ],
+      "sound_palette": "Station chimes, soft train rumble, clickety rhythm, clean tonal pad.",
+      "code_technique": "SVG polylines with rounded joins, station arrays from data, animated stroke-dashoffset path tracing and token transform along arc-length; use explicit station coordinates.",
+      "pitfalls": [
+        "Diagonal spaghetti routes that break schematic clarity",
+        "Too many labels overlapping",
+        "Token moving off the line or ignoring stops",
+        "No narrative reason for the map"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "transit-map",
+      "demo": "Incubating: proposed proof for a process journey with 5 numbered stations.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "pixel-rpg",
+      "name": "16-bit Pixel RPG",
+      "category": "games-miniature",
+      "description": "Top-down or side-view 16-bit RPG scene with tile-based terrain, chunky sprites, dialogue box and warm adventure palette.",
+      "promise": "Tactile game nostalgia where a small character's movement tells the story.",
+      "invariants": [
+        "Visible pixel grid with nearest-neighbour scaling and a limited 16-24 colour palette.",
+        "Tile-based world with consistent perspective and readable sprite silhouettes.",
+        "UI panels use chunky borders and bitmap-style text inside safe margins.",
+        "Animation is stepped sprite frames (walk cycle, idle bob, chest open) rather than smooth vector tweens."
+      ],
+      "palette": [
+        {
+          "name": "night blue",
+          "hex": "#1b1f3b"
+        },
+        {
+          "name": "moss",
+          "hex": "#3d7a4b"
+        },
+        {
+          "name": "leaf",
+          "hex": "#7fbf5a"
+        },
+        {
+          "name": "warm wood",
+          "hex": "#b9793f"
+        },
+        {
+          "name": "lantern",
+          "hex": "#ffd166"
+        },
+        {
+          "name": "snow",
+          "hex": "#f4f1e8"
+        }
+      ],
+      "typography": "Bold blocky pixel-style display and UI text, short lines, high contrast; dialogue windows hold 1-2 brief lines at a time.",
+      "motion_grammar": "Stepped character walks, tile reveals, flickering lanterns, text typing and small screen shakes on a dramatic beat.",
+      "camera": "Tile-aligned follow camera snapping or smoothly sliding between rooms with occasional zoom-in to a dialogue box.",
+      "native_moves": [
+        "The world scrolls sideways as a single tile-map reveal into a new area",
+        "A dialogue choice window appears and the selected action changes the world state"
+      ],
+      "sound_palette": "Chiptune arpeggios, square/triangle bass, soft footstep blips and a short save/confirm jingle.",
+      "code_technique": "Canvas at low resolution (e.g. 320x180) scaled up with imageSmoothingEnabled=false; draw terrain from tile arrays, sprites from pixel matrices and UI in bitmap-like font; step animation frames from window.__renderAt(t).",
+      "pitfalls": [
+        "Smooth vector shapes pretending to be pixel art",
+        "Unreadable pixel fonts at small size",
+        "Too many colours or muddy contrast",
+        "Copying known game sprites, characters or level maps"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "pixel-tiles",
+      "demo": "Incubating: needs an original tile map and sprite set.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "lowpoly-island",
+      "name": "Low-Poly Isometric World",
+      "category": "games-miniature",
+      "description": "Faceted low-poly miniature landscape with soft directional light, tiny stylized trees/buildings and a gently drifting isometric camera.",
+      "promise": "A tiny world you want to step into that makes an idea feel spatial and real.",
+      "invariants": [
+        "All geometry is visibly faceted low-poly with flat per-face shading, no detailed textures.",
+        "Consistent directional light and a clear ground/ocean plane anchor the miniature.",
+        "One small hero element (tree, tower, figure) sits at the focus with generous surrounding space.",
+        "Camera stays within a gentle isometric arc; sky gradient remains simple and atmospheric."
+      ],
+      "palette": [
+        {
+          "name": "sky",
+          "hex": "#b9d7de"
+        },
+        {
+          "name": "sea",
+          "hex": "#3e7f8c"
+        },
+        {
+          "name": "moss",
+          "hex": "#688a4e"
+        },
+        {
+          "name": "sand",
+          "hex": "#e3c48d"
+        },
+        {
+          "name": "clay",
+          "hex": "#c76d4a"
+        },
+        {
+          "name": "cloud",
+          "hex": "#f7f3e8"
+        }
+      ],
+      "typography": "Friendly geometric sans with light-to-medium weight and modest scale, placed in sky or clear ground; avoid slabs or heavy futuristic faces.",
+      "motion_grammar": "Slow orbit/parallax, bobbing clouds, small flag or windmill motion, gentle waves; one focused task or light change as the turn.",
+      "camera": "Slow isometric orbit or pan around the miniature with a push-in to the hero element and pull-back for scale.",
+      "native_moves": [
+        "The camera pulls back to reveal the island sits inside a larger diagram or hand-held snow globe",
+        "Night lights glow across the island as the sun sets in one continuous move"
+      ],
+      "sound_palette": "Soft kalimba/mallets, gentle wind, distant bird chirps, warm pad.",
+      "code_technique": "Canvas 2D isometric polygon renderer with deterministic prism/tree/house builders, flat shading by face normal and animated camera projection; or lightweight Three.js export if needed.",
+      "pitfalls": [
+        "Using heavy 3D assets that lose the low-poly miniature charm",
+        "Clutter filling every tile and hiding the focal object",
+        "Flat lighting with no facet contrast",
+        "Drone-like chaotic camera motion"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "isometric-polygons",
+      "demo": "Incubating: needs a proof with faceted island geometry and gentle day-to-night light.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "halftone-dossier",
+      "name": "Halftone Dossier",
+      "category": "paper-print",
+      "description": "Newsprint evidence-file aesthetic with black halftone photography-like shapes, redaction bars, typewriter labels, rubber stamps and torn paper layers.",
+      "promise": "Feels like opening a confidential case file where every clue is pinned to the page.",
+      "invariants": [
+        "Off-white newsprint ground with black halftone dots and one warning-red stamp or redaction colour.",
+        "Evidence items are mounted as clipped photos/cards with typewriter labels and case numbers.",
+        "At least one physical file gesture (paper clip, redaction bar, stamp) appears in the composition.",
+        "Typography mixes heavy condensed headlines with typewriter or mono evidence labels."
+      ],
+      "palette": [
+        {
+          "name": "newsprint",
+          "hex": "#ece7da"
+        },
+        {
+          "name": "black ink",
+          "hex": "#151515"
+        },
+        {
+          "name": "warm grey",
+          "hex": "#8b8377"
+        },
+        {
+          "name": "case red",
+          "hex": "#c5322b"
+        }
+      ],
+      "typography": "Bold condensed headlines, typewriter mono for file labels and annotations, oversized case numbers; ensure text never becomes unreadably small.",
+      "motion_grammar": "Evidence cards slide and stamp onto the board, redaction bars wipe across, halftone zoom reveals, case file flips open; snappy editorial pacing.",
+      "camera": "Top-down table pans/zooms between pinned cards, with quick snap-ins on key evidence and one pull-back to the whole board.",
+      "native_moves": [
+        "A redaction bar slides away to reveal the key clue and becomes a transition",
+        "A card stamps down and its halftone image expands to fill the full frame"
+      ],
+      "sound_palette": "Paper shuffles, typewriter keys, rubber stamp thuds, camera shutter, low noir pulse.",
+      "code_technique": "HTML/SVG collage with procedural halftone patterns or CSS radial-gradient dots, clip-path cards, stamp rotation transforms, mono/condensed font stack; animate from window.__renderAt(t).",
+      "pitfalls": [
+        "Illegible tiny evidence labels",
+        "Too many clippings destroying hierarchy",
+        "Using real logos or private documents",
+        "Clean digital drop shadows instead of physical paper staging"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "halftone-dossier",
+      "demo": "Incubating: proposed proof for a case file about a hidden production defect.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "colored-pencil",
+      "name": "Colored-Pencil Science Plate",
+      "category": "paper-print",
+      "description": "Warm textured-paper notebook illustration with visible coloured-pencil hatching, hand-drawn diagram labels and gentle animated drawing-on.",
+      "promise": "Clear, curious and human, like a beautiful field notebook page that comes alive.",
+      "invariants": [
+        "Visible pencil hatching on warm textured paper; no flat clean fills or glossy gradients.",
+        "A limited set of natural pencil colours on cream paper with graphite outlines.",
+        "Labels look hand-lettered but remain large and legible; diagrams are accurate to the subject.",
+        "Composition leaves open paper around the drawing, with one small red or blue accent note."
+      ],
+      "palette": [
+        {
+          "name": "cream paper",
+          "hex": "#f6f0df"
+        },
+        {
+          "name": "graphite",
+          "hex": "#3b3a36"
+        },
+        {
+          "name": "leaf green",
+          "hex": "#6a9a55"
+        },
+        {
+          "name": "sky blue",
+          "hex": "#5f8fb5"
+        },
+        {
+          "name": "ochre",
+          "hex": "#cc9a45"
+        },
+        {
+          "name": "berry red",
+          "hex": "#b94a48"
+        }
+      ],
+      "typography": "Hand-lettered marker or humanist script-like sans for labels, with a clean handwritten headline; readable at phone width, no tiny footnotes.",
+      "motion_grammar": "Pencil lines draw on, hatched colour fills sweep in, labels hand-write, one object turns or opens in simple cross-section motion.",
+      "camera": "Gentle page pan and push-in across the notebook drawing, with breaks to a magnified detail.",
+      "native_moves": [
+        "A pencil line draws itself out of the page and becomes the axis of the next diagram",
+        "Hatching fills sweep across the page to reveal a cross-section of the subject"
+      ],
+      "sound_palette": "Soft graphite scratches, paper turns, warm acoustic plucks, light room tone.",
+      "code_technique": "SVG with hand-drawn roughened paths, hatch pattern fills and grain filters, plus animation of stroke-dashoffset and mask wipes; avoid perfectly straight machine lines for drawn strokes.",
+      "pitfalls": [
+        "Clean vector shapes with no pencil texture or hatch",
+        "Too much tiny label text",
+        "Inaccurate diagrams presented as science",
+        "Uniform wobble applied to everything so it looks like a filter"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "colored-pencil",
+      "demo": "Incubating: needs a proof with hand-hatched illustration and accurate diagram labels.",
+      "status": "incubating",
+      "sources": [
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ]
+    },
+    {
+      "id": "manim-math",
+      "name": "Mathematical Manim Stage",
+      "category": "explainer",
+      "description": "A dark mathematical stage where thin luminous strokes, coordinate systems and typeset formulae grow and transform so an idea is seen before it is named.",
+      "promise": "A viewer watches the structure of an idea move under their eyes and trusts the derivation because every step is continuous.",
+      "invariants": [
+        "A near-black ground holds all attention; no headers, footers, section labels or slide numbers ever appear.",
+        "Math is set as real typeset formulae (LaTeX/Typst), never baked images or screenshots, and every glyph position is derived per frame.",
+        "Every visual change is a continuous transformation of the previous state (a linear map, a morph, a camera move); nothing cuts in from nowhere.",
+        "Narration names the idea only after the picture has shown it, and colour carries one fixed meaning for the whole film.",
+        "One concept per shot; the camera frames the object of thought, not a slide."
+      ],
+      "palette": [
+        {
+          "name": "stage",
+          "hex": "#0e1116"
+        },
+        {
+          "name": "ink",
+          "hex": "#e8e6df"
+        },
+        {
+          "name": "blue-1",
+          "hex": "#58c4dd"
+        },
+        {
+          "name": "green-1",
+          "hex": "#83c167"
+        },
+        {
+          "name": "yellow-1",
+          "hex": "#ffff00"
+        }
+      ],
+      "typography": "Typeset math in a CMU/serif-like face at generous size; spoken captions are optional and off by default when the narration carries; labels belong to the diagram, not a caption bar.",
+      "motion_grammar": "Grow-on, transform, morph and trace: objects scale from a point, vectors stretch under a matrix, graphs sweep as a parameter changes; slow-in/slow-out eases; holds let a result land before the next move.",
+      "camera": "Planar and top-down by default with asserted continuity; the camera moves only to reveal scale or a new region, never for decoration.",
+      "native_moves": [
+        "Continuous linear-map morph of a grid or plane",
+        "Graph that sweeps as a parameter is dragged",
+        "Value/vector that grows from a point tracked to narration"
+      ],
+      "sound_palette": "Quiet and precise: a low music bed under a calm spoken voice, soft whooshes on transforms, no meme SFX; silence carries the reveal.",
+      "code_technique": "Manim (Python) scene graph with ValueTracker-driven updates and LaTeX/Typst; deterministic seed, render to frames, encode with FFmpeg. SVG/HTML is a fallback only for simple static diagrams.",
+      "pitfalls": [
+        "Baking math as images so steps cannot transform",
+        "Leaving section labels like '01/HOOK' or slide numbers on screen",
+        "Cutting between static states instead of transforming",
+        "Overusing camera movement or colour without one fixed meaning"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "manim",
+      "demo": "No proof film yet; incubating. First proof target: a 4-6 minute math-visual-essay in the math-video kit with Lean-checked lemmas.",
+      "status": "incubating",
+      "sources": [
+        "templates/video/channels/3blue1brown.json",
+        "docs/research/video/corpora/video-production-craft/lists/16-explainer-motion-design.md"
+      ]
+    },
+    {
+      "id": "flat-vector-explainer",
+      "name": "Flat-Vector Explainer World",
+      "category": "explainer",
+      "description": "Soft flat-vector scenes in deep saturated colour: characters, birds and objects drawn as clean rounded shapes that act out one idea with hand-paced motion and layered parallax.",
+      "promise": "A viewer feels a large abstract idea made humane and slightly wondrous, carried by objects and characters rather than charts.",
+      "invariants": [
+        "Flat vector shapes with rounded corners and no outlines; depth comes from layered parallax and a soft vignette, never 3D shading.",
+        "A deep saturated palette on a dark ground; exactly one accent colour marks the thing being explained.",
+        "Every scene is a stage with foreground, midground and background plates moving at different speeds.",
+        "Characters are simple readable silhouettes with clear gaze; motion is hand-paced, never uniform.",
+        "One drawn metaphor per beat, extended across the beat; never a bullet list or a slide."
+      ],
+      "palette": [
+        {
+          "name": "deep-navy",
+          "hex": "#0b2239"
+        },
+        {
+          "name": "coral",
+          "hex": "#e5504d"
+        },
+        {
+          "name": "duck",
+          "hex": "#f6c445"
+        },
+        {
+          "name": "cream",
+          "hex": "#f4efe6"
+        },
+        {
+          "name": "teal",
+          "hex": "#2a9d8f"
+        }
+      ],
+      "typography": "Bold rounded sans for the rare on-screen word; the metaphor carries meaning; captions optional and unobtrusive.",
+      "motion_grammar": "Hand-paced entrances with slight overshoot, character pops, continuous parallax drift and layered reveals; holds run longer than ad pacing.",
+      "camera": "Slow push-ins and parallax pans across the illustrated stage; the camera creates wonder, not cuts, with occasional hard cuts between distinct scenes.",
+      "native_moves": [
+        "Multi-plane parallax pan across a scene",
+        "Character or object pops in with overshoot and settles",
+        "One flat shape morphs into the next metaphor"
+      ],
+      "sound_palette": "Cinematic and warm: felt/pad music under a friendly narrator, subtle whooshes for arrivals, one tonal sting on the bittersweet turn.",
+      "code_technique": "Layered SVG/Canvas flat shapes animated in the html-film compositor with data-seeded motion, or an After Effects-equivalent route; no photographic textures.",
+      "pitfalls": [
+        "3D shading or photoreal texture that breaks the flat-vector world",
+        "Uniform corporate motion instead of hand-paced character acting",
+        "Bullet lists and slide layouts instead of a drawn metaphor",
+        "A palette with many competing accent colours"
+      ],
+      "needs_image_generation": true,
+      "renderer_family": "flat-vector",
+      "demo": "No proof film yet; incubating. First proof target: a 5-8 minute science-animation-explainer in the science-explainer kit.",
+      "status": "incubating",
+      "sources": [
+        "templates/video/channels/kurzgesagt.json",
+        "docs/research/video/corpora/video-production-craft/lists/16-explainer-motion-design.md"
+      ]
+    },
+    {
+      "id": "hand-drawn-doodle",
+      "name": "Hand-Drawn Doodle Board",
+      "category": "explainer",
+      "description": "A thinking-out-loud board of hand-drawn ink doodles: imperfect lines, scribbles, arrows and stick figures that act out an idea at the speed the narrator thinks it.",
+      "promise": "A viewer feels they are figuring the idea out alongside the maker, which makes a hard idea feel approachable and alive.",
+      "invariants": [
+        "Line work looks hand-drawn and slightly imperfect (seeded jitter), on a warm paper ground.",
+        "Anything can become a character or a diagram; the drawing is the explanation, not decoration.",
+        "The narrator's thinking is visible: questions, crossed-out attempts and arrows appear in sync with the voice.",
+        "Two or three ink colours plus one accent highlighter; no gradients or photographic texture."
+      ],
+      "palette": [
+        {
+          "name": "paper",
+          "hex": "#f7f5ef"
+        },
+        {
+          "name": "ink",
+          "hex": "#141414"
+        },
+        {
+          "name": "accent",
+          "hex": "#e0472b"
+        },
+        {
+          "name": "highlight",
+          "hex": "#ffd23f"
+        }
+      ],
+      "typography": "Hand-lettered uppercase titles for gags, tiny handwriting for labels; type is drawn, not a font.",
+      "motion_grammar": "Line-by-line ink reveals, quick scribbles, morphing doodles and whip-pans for emphasis; timing follows the voice.",
+      "camera": "Mostly a static board with occasional zoom to a detail or a whip across the page; the hand is implied.",
+      "native_moves": [
+        "Ink line that draws itself on in the narrator's cadence",
+        "Doodle that morphs into a different object",
+        "Whip-pan or scribble that resets the board"
+      ],
+      "sound_palette": "Sparse and playful: pencil-scratch SFX, one theme motif, minimal music that never fights the voice.",
+      "code_technique": "SVG stroke-dashoffset handwriting with a deterministic seeded wobble, or stylized raster doodles; render via html-film without CSS transitions.",
+      "pitfalls": [
+        "Clean vector lines that kill the hand-drawn feel",
+        "Too much text; the drawing should carry the idea",
+        "Revealing a finished diagram instead of the thinking",
+        "Music louder than the voice"
+      ],
+      "needs_image_generation": true,
+      "renderer_family": "html-film",
+      "demo": "No proof film yet; incubating. First proof target: a 4-minute science-animation-explainer or video-essay beat map.",
+      "status": "incubating",
+      "sources": [
+        "templates/video/channels/minutephysics.json",
+        "docs/research/video/corpora/video-story-and-formats/lists/02-viral-formats-by-lane.md"
+      ]
+    },
+    {
+      "id": "desk-object-demo",
+      "name": "Desk-Object Demonstration",
+      "category": "explainer",
+      "description": "Real objects on a real desk, filmed close: cards, counters, chalkboard math and handwriting, with the presenter's hands and voice showing one idea, unhurried.",
+      "promise": "A viewer trusts the idea because a real person is manipulating real objects to demonstrate it, with asides and mistakes left in.",
+      "invariants": [
+        "The subject is a physical object or a hand-drawn mark on paper or board, captured in a real place.",
+        "Hands and material are always visible; the core demonstration is never a pure computer graphic.",
+        "A warm shallow-depth-of-field look (paper brown, chalk white, ink black) with one accent.",
+        "The presenter talks to the object rather than to a script; mistakes and asides are kept."
+      ],
+      "palette": [
+        {
+          "name": "paper",
+          "hex": "#b98a55"
+        },
+        {
+          "name": "chalk",
+          "hex": "#f4f1e8"
+        },
+        {
+          "name": "ink",
+          "hex": "#1c1b18"
+        },
+        {
+          "name": "accent",
+          "hex": "#8c2f2b"
+        }
+      ],
+      "typography": "Handwritten or chalk board math; an occasional lower-third name card only; no paragraph text.",
+      "motion_grammar": "Real-time object handling, cut-in over-the-shoulder close-ups on the object, occasional top-down; the motion is the hand's, not the edit's.",
+      "camera": "Locked-off main camera plus cut-ins to a macro top-down of the desk; focus pulls to the object; deliberately unhurried.",
+      "native_moves": [
+        "Macro top-down cut-in on the manipulated object",
+        "Overhead reveal of a written calculation",
+        "Slow focus rack between the presenter and the object"
+      ],
+      "sound_palette": "Room tone, paper and card sounds, a soft music bed; the voice is the mix; minimal SFX.",
+      "code_technique": "Not code-drawn: requires real capture (device-studio or camera) or a high-fidelity photographic simulation. This record directs capture and editing, not SVG rendering.",
+      "pitfalls": [
+        "Replacing real objects with flat animation",
+        "Processing the voice until the room disappears",
+        "Fast ad-style pacing that removes the thinking",
+        "Chalk or board math too small to read"
+      ],
+      "needs_image_generation": false,
+      "renderer_family": "capture",
+      "demo": "No proof film yet; incubating. First proof target: a 6-10 minute desk-science-explainer.",
+      "status": "incubating",
+      "sources": [
+        "templates/video/channels/numberphile.json",
+        "templates/video/channels/computerphile.json"
+      ]
+    }
+  ]
+}

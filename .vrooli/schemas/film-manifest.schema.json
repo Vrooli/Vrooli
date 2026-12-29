@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/film-manifest.schema.json",
+  "title": "Vrooli film manifest",
+  "type": "object",
+  "required": ["schema", "id", "title", "version", "timebase", "audio", "picture", "stems", "cues", "delivery", "outputs"],
+  "properties": {
+    "schema": { "const": "vrooli.media.film/v1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9._-]+$" },
+    "title": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "pattern": "^v[0-9]{3}$" },
+    "timebase": {
+      "type": "object",
+      "required": ["fps", "width", "height", "duration_frames"],
+      "properties": {
+        "fps": { "type": "number", "exclusiveMinimum": 0 },
+        "width": { "type": "integer", "minimum": 16, "multipleOf": 4 },
+        "height": { "type": "integer", "minimum": 16, "multipleOf": 4 },
+        "duration_frames": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "required": ["sample_rate", "bit_depth", "channels", "mix"],
+      "properties": {
+        "sample_rate": { "const": 48000 },
+        "bit_depth": { "const": 24 },
+        "channels": { "type": "integer", "minimum": 1 },
+        "mix": { "type": "string" },
+        "mix_version": { "type": "string" },
+        "mix_hash": { "type": "string" }
+      }
+    },
+    "picture": {
+      "type": "object",
+      "required": ["master"],
+      "properties": {
+        "master": { "type": "string" },
+        "hash": { "type": "string" },
+        "kind": { "enum": ["clean", "textless", "captioned"] }
+      }
+    },
+    "stems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["role", "file", "version", "hash"],
+        "properties": {
+          "role": { "enum": ["dia", "mx", "fx", "bg", "narr", "opt-a", "opt-b", "opt-c", "me", "pm"] },
+          "file": { "type": "string" },
+          "version": { "type": "string", "pattern": "^v[0-9]{3}$" },
+          "hash": { "type": "string" },
+          "gain_db": { "type": "number" },
+          "dipped": { "type": "boolean" }
+        }
+      }
+    },
+    "cues": { "type": "array" },
+    "text": { "type": "object" },
+    "delivery": {
+      "type": "object",
+      "required": ["destination", "language"],
+      "properties": {
+        "destination": { "type": "string" },
+        "language": { "type": "string" },
+        "current": { "type": "string" }
+      }
+    },
+    "outputs": { "type": "array" },
+    "parent": { "type": ["object", "null"] },
+    "baseline": { "type": ["object", "null"] }
+  }
+}

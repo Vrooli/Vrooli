@@ -1,0 +1,128 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "brand-object-fusions",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Concept fusion: brand plus object",
+  "records": [
+    {
+      "id": "brand-object-fusions-microsoft-stained-glass",
+      "name": "Microsoft + stained glass",
+      "kind": "fusion",
+      "fields": {
+        "brand_object": "Microsoft + stained glass",
+        "bridge": "name pun + four-colour logo",
+        "line": "\"Windows\""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Concept fusion: brand plus object"
+      ]
+    },
+    {
+      "id": "brand-object-fusions-toblerone-matterhorn",
+      "name": "Toblerone + Matterhorn",
+      "kind": "fusion",
+      "fields": {
+        "brand_object": "Toblerone + Matterhorn",
+        "bridge": "product shape = the logo's hidden mountain",
+        "line": "the mountains they took off the box"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Concept fusion: brand plus object"
+      ]
+    },
+    {
+      "id": "brand-object-fusions-mastercard-blood-orange-and-lemon",
+      "name": "Mastercard + blood orange and lemon",
+      "kind": "fusion",
+      "fields": {
+        "brand_object": "Mastercard + blood orange and lemon",
+        "bridge": "Venn of two citrus slices = the logo circles",
+        "line": "\"priceless\""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Concept fusion: brand plus object"
+      ]
+    },
+    {
+      "id": "brand-object-fusions-spacex-chopsticks",
+      "name": "SpaceX + chopsticks",
+      "kind": "fusion",
+      "fields": {
+        "brand_object": "SpaceX + chopsticks",
+        "bridge": "the tower catch",
+        "line": "catching the rockets"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Concept fusion: brand plus object"
+      ]
+    },
+    {
+      "id": "brand-object-fusions-pac-man-pizza",
+      "name": "Pac-Man + pizza",
+      "kind": "fusion",
+      "fields": {
+        "brand_object": "Pac-Man + pizza",
+        "bridge": "shared shape (a slice missing)",
+        "line": "play with your food"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Concept fusion: brand plus object"
+      ]
+    },
+    {
+      "id": "brand-object-fusions-crocs-alligator-skin",
+      "name": "Crocs + alligator skin",
+      "kind": "fusion",
+      "fields": {
+        "brand_object": "Crocs + alligator skin",
+        "bridge": "name pun; clustered holes",
+        "line": "trypophobia"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Concept fusion: brand plus object"
+      ]
+    },
+    {
+      "id": "brand-object-fusions-google-dinosaur",
+      "name": "Google + dinosaur",
+      "kind": "fusion",
+      "fields": {
+        "brand_object": "Google + dinosaur",
+        "bridge": "the Chrome offline T-rex",
+        "line": "no internet = prehistory"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Concept fusion: brand plus object"
+      ]
+    },
+    {
+      "id": "brand-object-fusions-pok-mon-fishing-bobber",
+      "name": "Pokémon + fishing bobber",
+      "kind": "fusion",
+      "fields": {
+        "brand_object": "Pokémon + fishing bobber",
+        "bridge": "a red-and-white bobber = a Poké Ball",
+        "line": "catch them all"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Concept fusion: brand plus object"
+      ]
+    }
+  ]
+}

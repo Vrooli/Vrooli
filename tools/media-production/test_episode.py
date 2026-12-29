@@ -36,6 +36,33 @@ class EpisodeTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Asset changed"):
                 inspect(root, child)
 
+    def test_continuation_proves_reused_asset_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "art").write_bytes(b"character rig")
+            (root / "cut").write_bytes(b"mp4")
+            parent, child = root / "parent.json", root / "child.json"
+            record = {
+                "schema": SCHEMA, "series": "series", "episode": "first", "format": "animation",
+                "files": [
+                    {"id": "rig", "role": "source", "path": "art", "carry_forward": True, "provenance": "Original rig"},
+                    {"id": "master", "role": "master", "path": "cut", "provenance": "Render"},
+                ],
+            }
+            parent.write_text(json.dumps(record))
+            parent.write_text(json.dumps(inspect(root, parent, lock=True)))
+            record["episode"] = "second"
+            record["files"][0]["reuses"] = "rig"
+            record["continues"] = {"path": "parent.json", "sha256": file_hash(parent), "reuse": ["rig"]}
+            child.write_text(json.dumps(record))
+            child.write_text(json.dumps(inspect(root, child, lock=True)))
+            self.assertEqual(inspect(root, child)["files"][0]["reuses"], "rig")
+            (root / "different-rig").write_bytes(b"new rig")
+            record["files"][0]["path"] = "different-rig"
+            child.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "Reused asset differs from parent"):
+                inspect(root, child, lock=True)
+
     def test_rejects_asset_outside_topic(self):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory)

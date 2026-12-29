@@ -120,24 +120,19 @@
 .place-items-center {
     place-items: center
 }
-.justify-items-center {
-    justify-items: center
+.items-center {
+    align-items: center
+}
+.gap-2 {
+    gap: 0.5rem
 }
 .gap-space-2xs {
     gap: var(--space-2xs)
-}
-.gap-space-xs {
-    gap: var(--space-xs)
 }
 .space-y-space-sm > :not([hidden]) ~ :not([hidden]) {
     --tw-space-y-reverse: 0;
     margin-top: calc(var(--space-sm) * calc(1 - var(--tw-space-y-reverse)));
     margin-bottom: calc(var(--space-sm) * var(--tw-space-y-reverse))
-}
-.space-y-space-xs > :not([hidden]) ~ :not([hidden]) {
-    --tw-space-y-reverse: 0;
-    margin-top: calc(var(--space-xs) * calc(1 - var(--tw-space-y-reverse)));
-    margin-bottom: calc(var(--space-xs) * var(--tw-space-y-reverse))
 }
 .overflow-hidden {
     overflow: hidden
@@ -296,4 +291,7 @@
 }
 .ease-in-out {
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1)
+}
+.ease-out {
+    transition-timing-function: cubic-bezier(0, 0, 0.2, 1)
 }

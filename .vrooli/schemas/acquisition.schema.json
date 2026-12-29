@@ -1,0 +1,330 @@
+{
+  "$id": "acquisition.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "enum": [
+        "url",
+        "oci-image",
+        "none",
+        "composed",
+        "npm"
+      ],
+      "type": "string"
+    },
+    "license": {
+      "type": "string"
+    },
+    "provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "checksum_manifest_url": {
+          "format": "uri",
+          "type": "string"
+        },
+        "checksum_signature_url": {
+          "format": "uri",
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "key_url": {
+          "format": "uri",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "none",
+            "gpg-checksums"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "targets": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "archive": {
+            "enum": [
+              "tar.gz",
+              "tar.bz2",
+              "tar.zst",
+              "tar.xz",
+              "zip",
+              "zstd-file",
+              "none"
+            ],
+            "type": "string"
+          },
+          "artifact_sha256": {
+            "pattern": "^[a-fA-F0-9]{64}$",
+            "type": "string"
+          },
+          "auth": {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "logical_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "scheme": {
+                "const": "bearer"
+              }
+            },
+            "required": [
+              "scheme",
+              "logical_id",
+              "field"
+            ],
+            "type": "object"
+          },
+          "bin_path": {
+            "type": "string"
+          },
+          "channel": {
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "type": "string"
+          },
+          "compose": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "allow_sdists": {
+                  "type": "boolean"
+                },
+                "archive": {
+                  "enum": [
+                    "tar.gz",
+                    "tar.bz2",
+                    "tar.zst",
+                    "tar.xz",
+                    "zip"
+                  ],
+                  "type": "string"
+                },
+                "bin_path": {
+                  "type": "string"
+                },
+                "dest": {
+                  "type": "string"
+                },
+                "download_bytes": {
+                  "description": "Exact compressed representation size for bounded URL compose inputs.",
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "extra_index_url": {
+                  "items": {
+                    "format": "uri",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "index_url": {
+                  "format": "uri",
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "url",
+                    "python-wheels",
+                    "local"
+                  ],
+                  "type": "string"
+                },
+                "lockfile": {
+                  "type": "string"
+                },
+                "max_entries": {
+                  "description": "Maximum entries for a bounded URL compose input; requires download_bytes and max_expanded_bytes.",
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "max_expanded_bytes": {
+                  "description": "Maximum expanded bytes for a bounded URL compose input; requires download_bytes and max_entries.",
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "mode": {
+                  "pattern": "^0[0-7]{3}$",
+                  "type": "string"
+                },
+                "module_only": {
+                  "type": "boolean"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "pattern": "^[a-fA-F0-9]{64}$",
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "url": {
+                  "format": "uri",
+                  "type": "string"
+                },
+                "wheels": {
+                  "description": "Complete digest-pinned wheel catalog used by the python-wheels compose step. The executor does not resolve these packages from an index.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "download_bytes": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "max_entries": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "max_expanded_bytes": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "sha256": {
+                        "pattern": "^[a-fA-F0-9]{64}$",
+                        "type": "string"
+                      },
+                      "url": {
+                        "format": "uri",
+                        "pattern": "^https://[^/@?#]+(?:/[^#]*)?(?:\\?[^#]*)?$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "url",
+                      "sha256",
+                      "download_bytes",
+                      "max_expanded_bytes",
+                      "max_entries"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "role",
+                "kind",
+                "dest"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "download_bytes": {
+            "description": "Exact downloaded representation size in bytes, including an archive when present; used for bounded staging and capacity admission.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "executable": {
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "url",
+              "oci-image",
+              "none",
+              "composed",
+              "npm"
+            ],
+            "type": "string"
+          },
+          "layout": {
+            "enum": [
+              "file",
+              "dir"
+            ],
+            "type": "string"
+          },
+          "max_entries": {
+            "description": "Maximum archive entries for a bounded URL archive. Requires download_bytes and max_expanded_bytes.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "max_expanded_bytes": {
+            "description": "Maximum total expanded bytes for a bounded URL archive. Requires download_bytes and max_entries.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mode": {
+            "pattern": "^0[0-7]{3}$",
+            "type": "string"
+          },
+          "package": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "runtime_env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "sha256": {
+            "pattern": "^[a-fA-F0-9]{64}$",
+            "type": "string"
+          },
+          "unsupported": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "version": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "when": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "accel.backend",
+                "accel.backends",
+                "accel.cuda_compute",
+                "accel.vendor",
+                "accel.vram_bytes",
+                "arch",
+                "gpu.cuda_compute",
+                "operator.accel_preference",
+                "os"
+              ]
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "kind",
+    "targets"
+  ],
+  "title": "Declared artifact acquisition",
+  "type": "object"
+}

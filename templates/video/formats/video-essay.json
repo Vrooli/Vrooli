@@ -1,0 +1,122 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "video-essay",
+  "name": "Long-Form Video Essay",
+  "category": "longform-education",
+  "description": "A thesis-driven film that uses archive footage, maps, on-screen text, data and a talking head to change how the viewer understands a subject.",
+  "promise": "The viewer leaves with a sharper argument than they arrived with, and knows what evidence it rests on.",
+  "runtime_seconds": {
+    "min": 480,
+    "max": 1800,
+    "default": 900
+  },
+  "aspect_ratios": [
+    "16:9"
+  ],
+  "channels": [
+    "youtube"
+  ],
+  "hook": {
+    "archetype": "contrarian",
+    "first_seconds": 10,
+    "guidance": "State the surprising claim plainly, then promise the evidence, without a greeting or a channel intro."
+  },
+  "structure": [
+    {
+      "role": "claim",
+      "seconds": [
+        0,
+        40
+      ],
+      "guidance": "The counterintuitive thesis in two sentences; name the subject."
+    },
+    {
+      "role": "why-you-believe-it",
+      "seconds": [
+        40,
+        240
+      ],
+      "guidance": "Charitably state the common view and the evidence people use for it."
+    },
+    {
+      "role": "the-evidence",
+      "seconds": [
+        240,
+        540
+      ],
+      "guidance": "Bring the primary evidence: clips, documents, data, screenshots, with sources on screen."
+    },
+    {
+      "role": "the-complication",
+      "seconds": [
+        540,
+        780
+      ],
+      "guidance": "The strongest counterargument and what it changes; do not strawman."
+    },
+    {
+      "role": "what-it-means",
+      "seconds": [
+        780,
+        900
+      ],
+      "guidance": "The revised claim, what would change it, and why it matters; no summary slide."
+    }
+  ],
+  "visual_grammar": "A mix of real archive footage, animated maps/graphics, on-screen text and a talking head; the texture changes with the evidence; every third-party clip is attributed on screen.",
+  "typography": "Editorial type for claims and citations; source lower-thirds for evidence; captions always on.",
+  "motion": "Motivated motion: maps that draw, text that underlines the point, cuts that land on evidence; no decorative transitions.",
+  "sound": "Original score under a clear voice; duck under archive audio; one motif for the thesis.",
+  "design_aesthetics": [
+    "neo-swiss",
+    "surfaces-materials-finishes-halftone"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; the first seconds name the subject, artefact or question.",
+    "Every factual claim traces to a cited source or a captured artefact, or is explicitly marked as a gap or an intuition.",
+    "No page chrome: no section labels, slide numbers, headers, footers, counters or progress bars ever appear in frame.",
+    "One idea per beat; every beat resolves before the next begins.",
+    "Type is legible at phone width and stays inside platform masks; captions are timed to the mix."
+  ],
+  "technologies": [
+    "clip-harvest",
+    "ffmpeg",
+    "html-film",
+    "ai-avatar",
+    "prose-studio"
+  ],
+  "skills": [
+    "video-research",
+    "video-sourcing",
+    "video-prose",
+    "video-story",
+    "video-voice",
+    "video-edit",
+    "video-review",
+    "video-channel-big-think"
+  ],
+  "workflow": [
+    "Write the thesis and the honest counterargument first; list the evidence each part needs.",
+    "Source and clear the evidence: archive, documents, data, screenshots, with provenance and rights notes.",
+    "Draft the script and the on-screen citation plan; keep one idea per beat.",
+    "Build the picture: talking head, archive, maps, graphics, with attributed sources on screen.",
+    "Review with a cold viewer for whether the argument lands; register the master with a source pack."
+  ],
+  "failure_modes": [
+    "A rant with no counterargument or evidence",
+    "Unattributed third-party clips",
+    "On-screen text repeated verbatim in the narration",
+    "Stock b-roll standing in for missing evidence",
+    "A conclusion the evidence does not support"
+  ],
+  "skill_description": "Produce a thesis-driven long-form video essay with real, attributed evidence, a fair counterargument and a conclusion the evidence supports.",
+  "disclosure": "Attribute every third-party clip and each contested claim on screen; distinguish fact, inference and opinion.",
+  "sources": [
+    "templates/video/channels/big-think.json",
+    "templates/video/capabilities/sourcing.json",
+    "docs/research/video/corpora/video-story-and-formats/lists/04-story-structure.md"
+  ],
+  "evidence_grade": "directional",
+  "status": "active",
+  "generate_skill": true
+}

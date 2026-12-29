@@ -1,0 +1,66 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "pbs-eons",
+  "name": "PBS Eons",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@pbsEons",
+  "promise": "Take the viewer deep into deep time with fossils, animation and a story of what really happened.",
+  "audience": "Viewers who love natural history and want a rigorous but storytelling-led tour of the past.",
+  "runtime": {
+    "min": 480,
+    "max": 1500,
+    "default": 720
+  },
+  "topic_selection": "Pick a moment in the history of life with real evidence (a fossil, an extinction, an odd animal); favour narrative and controversy.",
+  "narrative": "Open on the strange organism or event, follow the evidence in order, dramatise the scene with animation, then state what we still don't know.",
+  "audio": "Warm, curious narration over an atmospheric score; ambience matched to each era; host/interview where useful.",
+  "visual_grammar": "Fossil/field footage plus painterly 2D animation of extinct life; a consistent era palette; diagrams for phylogeny and time.",
+  "pacing": "Documentary pace; scenes hold; animation dramatises rather than explains charts.",
+  "packaging": "Intriguing creature/event titles; thumbnails show a dramatic animated animal; a strong natural-history brand.",
+  "signature_devices": [
+    "Painterly dramatic reconstruction of extinct life",
+    "A time/scale diagram that puts the moment in context",
+    "Explicit 'what we don't know' beat",
+    "Expert voice for contested points"
+  ],
+  "copy_without": [
+    "Copying their reconstructions or palettes",
+    "Presenting reconstruction as photographic fact",
+    "Uncited fossil claims",
+    "Dry chart-only explanations"
+  ],
+  "routes": {
+    "formats": [
+      "archive-documentary"
+    ],
+    "styles": [
+      "colored-pencil"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "clip-harvest",
+      "ffmpeg",
+      "html-film",
+      "image-tools",
+      "audio-tools"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@pbsEons",
+    "templates/video/formats/archive-documentary.json"
+  ]
+}

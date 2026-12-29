@@ -54,9 +54,11 @@ func (errBoom) Error() string { return "boom" }
 
 func TestNewAppliesEveryResourceDifference(t *testing.T) {
 	wrapped := false
+	updateWrapped := false
 	app := testBuild(t, Spec{
 		Name: "grok", NoModelDiscovery: true,
 		WrapInstall:     func(c cliapp.Command) cliapp.Command { wrapped = true; return c },
+		WrapUpdate:      func(c cliapp.Command) cliapp.Command { updateWrapped = true; return c },
 		InstallCommands: []cliapp.Command{{Name: "extra-install", Description: "x"}},
 		CommandGroups:   []cliapp.CommandGroup{{Title: "Execution", Commands: []cliapp.Command{{Name: "run", Description: "r"}}}},
 		Groups: func(agentinstall.Spec) ([]cliapp.SubcommandGroup, error) {
@@ -65,6 +67,9 @@ func TestNewAppliesEveryResourceDifference(t *testing.T) {
 	})
 	if !wrapped {
 		t.Fatal("WrapInstall was not applied")
+	}
+	if !updateWrapped {
+		t.Fatal("WrapUpdate was not applied")
 	}
 	var help strings.Builder
 	if err := app.CLI.RunWithWriters([]string{"--help"}, &help, &help); err != nil {

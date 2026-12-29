@@ -1,0 +1,42 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "ffmpeg",
+  "name": "FFmpeg",
+  "kind": "renderer",
+  "owner_type": "local",
+  "owner": "vrooli",
+  "description": "Deterministic mux/trim/encode/audio-swap and loudness measurement backend used by film.py and scene audio.",
+  "capabilities": [
+    "mux",
+    "encode",
+    "stream-copy",
+    "audio-swap",
+    "loudness",
+    "probe",
+    "captions-burn"
+  ],
+  "inputs": [
+    "picture-master",
+    "audio-stems",
+    "mix",
+    "srt",
+    "timing-data"
+  ],
+  "outputs": [
+    "mp4",
+    "webm",
+    "wav",
+    "srt",
+    "vtt",
+    "render-receipt"
+  ],
+  "aspect_ratios": [
+    "any"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "Used by film.py, release-check.py, scene_audio.py and film_scorecard.py."
+}

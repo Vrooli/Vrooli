@@ -1,0 +1,67 @@
+{
+  "schema": "vrooli.video.production-kit/v1",
+  "id": "archive-documentary",
+  "name": "Archive / Public-Domain Documentary Kit",
+  "kind": "documentary",
+  "description": "The environment for a documentary built on archival and public-domain footage, with a provenance record for every asset.",
+  "promise": "Produce an archive documentary that shows primary evidence in order and attributes every asset.",
+  "audience": "Viewers who want the real footage and an honest read of what it shows.",
+  "objective": "A 10-25 minute archive documentary with a source-and-licence inventory for every clip and still.",
+  "runtime": {
+    "min": 600,
+    "max": 1500,
+    "default": 900
+  },
+  "adapters": [
+    "clip-harvest",
+    "ffmpeg",
+    "html-film",
+    "audio-tools",
+    "video-studio"
+  ],
+  "formats": [
+    "archive-documentary",
+    "video-essay"
+  ],
+  "styles": [
+    "blueprint-teardown",
+    "dataviz-story"
+  ],
+  "capabilities": [
+    "research",
+    "sourcing",
+    "prose",
+    "capture",
+    "voice",
+    "edit",
+    "review",
+    "delivery"
+  ],
+  "tools": [
+    "yt-dlp --download-sections \"*00:01:00-00:01:20\" -f 'bv*+ba' -o clip.%(ext)s <url>",
+    "video-studio register-location <version> --uri file://<clip> --rights public-domain"
+  ],
+  "prerequisites": [
+    "A documented rights/licence decision per archive asset; public-domain or licensed sources preferred; the operator confirms rights before release."
+  ],
+  "research": [
+    "templates/video/channels/everyday-astronaut.json",
+    "templates/video/channels/pbs-space-time.json",
+    "templates/video/channels/pbs-eons.json",
+    "templates/video/capabilities/sourcing.json"
+  ],
+  "evidence": [
+    "A provenance inventory (source, date, licence) for every asset",
+    "An operator rating >= 9.5 publishable for the first master"
+  ],
+  "failure_modes": [
+    "Unattributed or unlicensed footage",
+    "Stock b-roll standing in for missing evidence",
+    "Treating 'public on the web' as cleared"
+  ],
+  "status": "active",
+  "sources": [
+    "templates/video/formats/archive-documentary.json",
+    "templates/video/capabilities/sourcing.json"
+  ]
+}

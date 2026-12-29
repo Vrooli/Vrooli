@@ -1,0 +1,99 @@
+{
+  "schema": "vrooli.video.craft.ui-motion/v1",
+  "source": "ui-perspective-shots (UI interaction timing table and capture rules), adapted",
+  "note": "Real-UI capture and in-UI motion priors. Capture the real product instead of hand-rebuilding it as proof; never recolour or replace captured UI. Everything is a function of time; disable CSS wall-clock transitions.",
+  "capture_rules": [
+    "Capture the real running app DOM/CSS/fonts with test or disconnected accounts only.",
+    "List every screen and state needed; pick records with rich content; freeze demo data before capture.",
+    "Clean temporary chrome (announcement banners, migration prompts, dev overlays); keep product navigation and controls.",
+    "Check every scene flat before any camera work; fix truncated, empty or duplicated content.",
+    "Never hand-draw a replica of the product UI as proof; report product bugs instead of silently shipping them.",
+    "Keep UI motion running in every shot: rows arrive, values swap, highlights settle, lists push."
+  ],
+  "interactions": [
+    {
+      "id": "list-push",
+      "name": "List push (new row arrives)",
+      "curve": "ease-in-out-cubic (0.645, 0.045, 0.355, 1)",
+      "duration_seconds": 0.42,
+      "arrival_gap_seconds": 0.5,
+      "why": "List is already on screen; overlapping pushes start the next at full speed and jerk."
+    },
+    {
+      "id": "arriving-row",
+      "name": "Arriving row",
+      "curve": "ease-out-quint (0.23, 1, 0.32, 1)",
+      "duration_seconds": 0.36,
+      "why": "Fades in as it leaves the clip edge instead of popping from under the header."
+    },
+    {
+      "id": "new-row-highlight",
+      "name": "New row highlight",
+      "curve": "ease-out-quint rise, ease-in-out-cubic settle",
+      "rise_seconds": 0.15,
+      "hold_seconds": 0.35,
+      "settle_seconds": 1.1,
+      "why": "A highlight starting at full strength reads as a flash."
+    },
+    {
+      "id": "value-change",
+      "name": "Value change",
+      "swap_out_seconds": 0.12,
+      "swap_in_seconds": 0.2,
+      "bridge": "2px blur, 3px rise",
+      "total_seconds": 0.32,
+      "why": "A one-frame text swap reads as a glitch at 60 fps.",
+      "curve": "swap out ease-in, 2px blur bridge, swap in ease-out"
+    },
+    {
+      "id": "changed-row-background",
+      "name": "Changed row background",
+      "rise_seconds": 0.12,
+      "settle_seconds": 0.9,
+      "intensity": "6% foreground",
+      "why": "Leads the eye to the change without a flash.",
+      "curve": "pulse rise ease-out, settle ease-in-out"
+    },
+    {
+      "id": "popover-open",
+      "name": "Popover open",
+      "curve": "ease-out-quint opacity + scale 0.97 to 1",
+      "duration_seconds": 0.2,
+      "origin": "top",
+      "why": "Match the product's own popover; never scale from 0."
+    },
+    {
+      "id": "popover-lift",
+      "name": "Popover lift",
+      "curve": "ease-out-quart translateZ 0 to 22px with shared shadow",
+      "duration_seconds": 0.55,
+      "why": "The lift is the filmed part; above 30px it covers the field."
+    },
+    {
+      "id": "focus-ring",
+      "name": "Focus ring / selection",
+      "curve": "ease-out-quint",
+      "duration_seconds": 0.15,
+      "why": "Colour changes stay under 150 ms."
+    }
+  ],
+  "camera_language": [
+    "Pick one move family for the video and keep it; pans plus holds are the default.",
+    "One move per shot; a pan keeps dz constant; a push-in keeps target and offset constant.",
+    "Keep angle and distance identical across the reel; only the target changes.",
+    "Run pans in the same direction, left to right by default.",
+    "Three or four shots is enough; every extra shot is another cut the eye recovers from.",
+    "Drift at about 5% of frame width per second, tracks up to 12.5%; holds 1.5-5 s at zero.",
+    "Never hold-glide-hold inside a shot; cuts are hard and land on motion.",
+    "Rotation inside one shot changes by at most 2 deg unless the shot is an arc.",
+    "First frame is the thumbnail: never fade in from black."
+  ],
+  "look_defaults": {
+    "grain_opacity": 0.025,
+    "far_depth_darken": 0.42,
+    "near_depth_darken": 0.14,
+    "vignette_corner": 0.38,
+    "stage_background": "#070605",
+    "note": "Grain reseeds each frame; heavier grain reads as a filter and bloats the file. Captured UI keeps its own surfaces and colours."
+  }
+}

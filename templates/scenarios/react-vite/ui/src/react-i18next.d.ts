@@ -41,7 +41,7 @@ import en from "./i18n/locales/en.json";
  * Strip catalog *sentinel* keys (any segment whose first character is `_`,
  * e.g. `_comment`) recursively. Sentinels live in catalogs as documentation
  * but never go through `t()` — `gen-strings.mjs` excludes them from the
- * typed `strings.*` registry and `eslint-rules/no-unused-keys.js` skips
+ * typed `strings.*` registry and `@vrooli/string-registry` skips
  * them in the audit. Mirroring the rule in the augmentation makes
  * `t("_comment")` a TypeScript error too — closing the only path by which
  * sentinels could leak into runtime translation lookups.

@@ -32,7 +32,7 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": {
-            "enum": ["web-public-v1", "electron-v1"]
+            "enum": ["web-public-v1", "electron-v1", "store-v1"]
           },
           "description": "brand-manager target profiles; sizes live in brand-manager docs/concepts/BRAND-ASSET-PIPELINE.md."
         }
@@ -206,7 +206,29 @@
         "system_required": {
           "type": "boolean",
           "default": false,
-          "description": "When true, this scenario is part of Vrooli's own operation (e.g. vrooli-onboarding, secrets-manager). Onboarding renders system-required scenarios as enabled and not user-toggleable."
+          "description": "True when Vrooli cannot run without this app. It is always on and cannot be put away. Read only from Vrooli's own files: an app that was added later cannot lock itself."
+        },
+        "restore_first": {
+          "type": "boolean",
+          "default": false,
+          "description": "True when this app is brought back before the others and given up last when memory runs out, because a person needs it to reach or repair the rest. A locked app always is."
+        },
+        "checks_others": {
+          "type": "boolean",
+          "default": false,
+          "description": "True when this app connects to other apps and engines only to see how they are. Its connections then do not keep them awake. What it declares as a dependency is still held while it runs."
+        },
+        "pages": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Pages of this app that show something about another app. Vrooli links to them while this app runs.",
+          "properties": {
+            "app_logs": {
+              "type": "string",
+              "pattern": "^/[^\\s]*\\{app\\}[^\\s]*$",
+              "description": "Where the logs of one app can be read. {app} stands for the id of that app, for example /logs/{app}."
+            }
+          }
         }
       },
       "additionalProperties": false
@@ -250,6 +272,32 @@
         }
       },
       "additionalProperties": false
+    },
+    "profiles": {
+      "type": "object",
+      "description": "Owner-declared alternative component and port sets for lifecycle instances. The Go service owner requires a default profile and validates each selected component/port reference.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+        "not": { "const": "live" }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["components"],
+        "additionalProperties": false,
+        "properties": {
+          "components": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+          },
+          "ports": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z0-9_]+$" }
+          }
+        }
+      }
     },
     "build_identity": {
       "type": "object",
@@ -399,7 +447,7 @@
     },
     "runtime": {
       "type": "object",
-      "description": "How this scenario or service is meant to be run. Declares the scenario's recommended runtime shape; per-install operator choices (whether to actually keep it running) live in operator-state.json.",
+      "description": "How this scenario or service is meant to be run. When it runs on a particular computer is its mode in operator-state.json.",
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -415,7 +463,7 @@
         "auto_restart_default": {
           "type": "boolean",
           "default": false,
-          "description": "Recommended default for the auto-heal toggle in onboarding. Operators can override per-install via operator-state.json. Typically true for long_running scenarios that are part of system operation; false for user applications the operator may prefer to start manually."
+          "description": "Whether a server this scenario is deployed to by Scenario to Cloud restarts it. On this computer the mode in operator state decides, and this has no effect."
         },
         "node": {
           "type": "object",
@@ -606,6 +654,13 @@
           ]
         }
       }
+    },
+    {
+      "if": {
+        "properties": { "profiles": { "type": "object", "minProperties": 1 } },
+        "required": ["profiles"]
+      },
+      "then": { "properties": { "profiles": { "required": ["default"] } } }
     }
   ],
   "definitions": {
@@ -1014,6 +1069,10 @@
         "role",
         "build"
       ],
+      "allOf": [{
+        "if": { "properties": { "build": { "required": ["kind"], "properties": { "kind": { "const": "protoc_descriptor" } } } } },
+        "then": { "properties": { "role": { "const": "asset" } } }
+      }],
       "if": {
         "properties": {
           "role": {
@@ -1045,6 +1104,8 @@
             "go_module",
             "node_bundle",
             "pnpm_vite",
+            "pnpm_vite_preview",
+            "protoc_descriptor",
             "python_uv",
             "reuse"
           ]
@@ -1084,6 +1145,18 @@
         "reuse": {
           "type": "string",
           "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "source_identity_symbol": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_./-]+\\.[A-Za-z_][A-Za-z0-9_]*$",
+          "description": "Go string variable stamped with the lifecycle-computed source identity. Requires build.kind go_module."
+        },
+        "tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "description": "Go build constraints included in the component build and freshness identity. Requires build.kind go_module."
         }
       },
       "oneOf": [
@@ -1106,6 +1179,24 @@
               "kind"
             ]
           }
+        }
+      ],
+      "allOf": [
+        {
+          "if": { "required": ["kind"], "properties": { "kind": { "const": "protoc_descriptor" } } },
+          "then": {
+            "required": ["dir"],
+            "not": { "anyOf": [{ "required": ["entry"] }, { "required": ["output"] }, { "required": ["outputs"] }] }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              { "required": ["source_identity_symbol"] },
+              { "required": ["tags"] }
+            ]
+          },
+          "then": { "properties": { "kind": { "const": "go_module" } }, "required": ["kind"] }
         }
       ],
       "additionalProperties": false
@@ -1144,6 +1235,11 @@
         "log_dir": {
           "type": "string",
           "minLength": 1
+        },
+        "artifact_health_check": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the HTTP health check serving this component's artifact_build_identity. Required when source identity stamping cannot be mapped to a unique check through run.port."
         },
         "readiness": {
           "$ref": "#/definitions/componentReadiness"
@@ -1602,7 +1698,7 @@
             "reuse_running",
             "rebuild_only"
           ],
-          "description": "How lifecycle orchestration should treat this dependency when it is running and healthy but its sources have changed (stale). Orthogonal to `startup_policy`. Defaults to `restart_when_stale` (rebuild and restart, gated so a byte-identical rebuild does not restart). `reuse_running` keeps the running process untouched; `rebuild_only` rebuilds the artifact without restarting. Per-edge policy may only reduce disruption on a shared dependency, never increase it. Invalid on `ignore` edges."
+          "description": "Controls how lifecycle handles a healthy dependency when its sources change. The default `reuse_running` keeps the serving process and reports drift. Use `restart_when_stale` to authorize replacement on confirmed drift or `rebuild_only` to rebuild without restarting. Shared consumers can reduce disruption. Independent of `startup_policy` and invalid on `ignore` edges."
         },
         "versionRange": {
           "type": "string",
